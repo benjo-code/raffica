@@ -174,6 +174,31 @@ public sealed class PausedLayoutEditTests
         LayoutOracle.AssertEqualToFull(layout, model);
     }
 
+    // A page made by an earlier fill can depend on a block the current one has not looked at: a paragraph that kept with it moved to the next page. Only the walk back over keep with next finds that page's paragraph.
+    [Fact]
+    public void AnEditOfTheParagraphAnotherMovedOnToKeepWithEqualsAFullLayout()
+    {
+        var body = PageTestKit.P("a", "<w:pageBreakBefore/>") + PageTestKit.P("b" + PageTestKit.Repeat(" words in b", 36), "<w:keepNext/>")
+            + "<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t>k one</w:t><w:br w:type=\"column\"/><w:t>k two</w:t></w:r></w:p>"
+            + PageTestKit.P("x", "<w:keepNext/>") + PageTestKit.P("z words in z", "<w:keepLines/>") + PageTestKit.Numbered("after {0}", 30) + PageTestKit.TallFor(4);
+        var model = LayoutModel.Document(body);
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        layout.LayOutThrough(2);
+
+        // A paragraph inserted far down: the refill starts on page 2, at the paragraph that moved there, and never looks at the one behind it.
+        var added = (Paragraph)LayoutModel.Document(PageTestKit.P("added")).Body.Blocks[0];
+        layout.ApplyEdit(TestEdit.InsertBlock(model.Body.Blocks, 20, added), 2);
+        Assert.False(layout.IsComplete);
+
+        var x = (Paragraph)model.Body.Blocks[3];
+        var before = x.Clone();
+        x.Properties.SetFlag(XName.Get("pageBreakBefore", LayoutModel.W), true);
+        layout.ApplyEdit(new BlockChange(StoryRef.Body, model.Body.Blocks, 3, 1, 1, [before]), 0);
+
+        Assert.True(layout.PagesLaidOut > 0, "the pages depend on the paragraph: its edit must be laid out");
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
     // The fill holds the block objects it was made with: an unreached paragraph replaced by another object is not the one it would read.
     [Fact]
     public void AnUnreachedParagraphReplacedByANewObjectEqualsAFullLayout()
