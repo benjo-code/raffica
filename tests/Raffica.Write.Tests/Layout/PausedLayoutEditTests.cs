@@ -106,6 +106,7 @@ public sealed class PausedLayoutEditTests
             layout.LayOutThrough(9);
             var first = TestEdit.Paragraphs(model)[0].Paragraph;
             layout.ApplyEdit(TestEdit.InsertText(model, first, 0, "x"), 1);
+            Assert.True(layout.PagesLaidOut < 10 && layout.LaidOutPages == 10 && !layout.IsComplete, $"the old pages behind the edit were put back: {layout.PagesLaidOut} laid out of {layout.LaidOutPages}");
 
             layout.ApplyEdit(Change(model, TestEdit.Paragraphs(model)[i].Paragraph, i), 1);
 
@@ -135,6 +136,96 @@ public sealed class PausedLayoutEditTests
         }
     }
 
+    // A layout of the chains stopped after page 1: the last paragraph is far beyond what it has looked at.
+    private static (WordDocument Model, DocumentLayout Layout, Paragraph Far) Stopped(WordDocument? document = null)
+    {
+        var model = document ?? Chains();
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        layout.LayOutThrough(1);
+        Assert.False(layout.IsComplete);
+        return (model, layout, (Paragraph)model.Body.Blocks[^1]);
+    }
+
+    // The fill that resumes at a page a long paragraph runs over, and stops on that page, has looked at no block at all: only the block table says that the paragraph is on a page.
+    [Fact]
+    public void AnEditOfAParagraphThatRunsOverThePageTheFillStoppedOnEqualsAFullLayout()
+    {
+        var split = PageTestKit.Repeat("long paragraph text ", 40);
+        var body = ChromeTestKit.Para(ChromeTestKit.Text(split) + ChromeTestKit.FootnoteRef(2) + ChromeTestKit.Text(PageTestKit.Repeat("and more of it ", 150)))
+            + PageTestKit.P("after") + PageTestKit.TallFor(6);
+        var model = ChromeTestKit.Document(body, footnotes: ChromeTestKit.FootnotesPart(ChromeTestKit.Footnote(2, "a note")));
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        layout.LayOutThrough(3);
+
+        // The note on page 1 grows: the refill resumes there, at the carried piece of the paragraph, which fills the page alone.
+        var note = model.Footnotes!.Notes.Single(n => n.Kind == NoteKind.Normal);
+        var text = (Paragraph)note.Content.Blocks[0];
+        var before = text.Clone();
+        var more = new Run();
+        more.Content.Add(new TextContent(PageTestKit.Repeat(" and the note grows", 8)));
+        text.Inlines.Add(more);
+        layout.ApplyEdit(new BlockChange(new StoryRef(StoryKind.Note, "2"), note.Content.Blocks, 0, 1, 1, [before]), 1);
+        Assert.Equal((PageStartKind.Carry, 1), (layout.LastResume!.Kind, layout.LastResume.PageIndex));
+        Assert.Equal(2, layout.LaidOutPages);
+
+        layout.ApplyEdit(TestEdit.InsertText(model, (Paragraph)model.Body.Blocks[0], 0, "changed at its start "), 1);
+
+        Assert.True(layout.PagesLaidOut > 0, "the paragraph is on the pages: its edit must be laid out");
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // The fill holds the block objects it was made with: an unreached paragraph replaced by another object is not the one it would read.
+    [Fact]
+    public void AnUnreachedParagraphReplacedByANewObjectEqualsAFullLayout()
+    {
+        var (model, layout, far) = Stopped();
+
+        layout.ApplyEdit(TestEdit.InsertText(model, far, 0, Long, replace: true), 1);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // Two blocks changed by one change, the second of them replaced: only a change of one block for one is left to the fill.
+    [Fact]
+    public void AChangeOfTwoUnreachedBlocksEqualsAFullLayout()
+    {
+        var (model, layout, _) = Stopped();
+        var first = model.Body.Blocks.Count - 2;
+        var old = new[] { model.Body.Blocks[first].Clone(), model.Body.Blocks[first + 1].Clone() };
+        model.Body.Blocks[first + 1] = LayoutModel.Document(PageTestKit.P("another paragraph " + Long)).Body.Blocks[0];
+
+        layout.ApplyEdit(new BlockChange(StoryRef.Body, model.Body.Blocks, first, 2, 2, old), 1);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    [Fact]
+    public void ThePagesAskedForAreThereAfterAnEditFarBeyondThem()
+    {
+        var (model, layout, far) = Stopped();
+
+        layout.ApplyEdit(TestEdit.InsertText(model, far, 0, Long), 5);
+
+        Assert.True(layout.LaidOutPages > 5, "pages laid out: " + layout.LaidOutPages);
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // The section a paragraph ends is read when the layout is made: new properties on an unreached break start the layout over.
+    [Fact]
+    public void NewPropertiesOfAnUnreachedSectionBreakEqualAFullLayout()
+    {
+        var body = PageTestKit.Numbered("paragraph {0}", 40) + PageTestKit.PEnd("the end of the first section", PageTestKit.TallFor(6)) + PageTestKit.P("the second section") + PageTestKit.TallFor(6);
+        var (model, layout, _) = Stopped(LayoutModel.Document(body));
+        var index = model.Body.Blocks.ToList().FindIndex(b => b is Paragraph { SectionBreak: not null });
+        var ends = (Paragraph)model.Body.Blocks[index];
+        var before = ends.Clone();
+        ends.SectionBreak = ((Paragraph)LayoutModel.Document(PageTestKit.PEnd("x", PageTestKit.TallFor(3))).Body.Blocks[0]).SectionBreak;
+
+        layout.ApplyEdit(new BlockChange(StoryRef.Body, model.Body.Blocks, index, 1, 1, [before]), 1);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
     public static TheoryData<string, LayoutMode> CorpusFiles()
     {
         var data = new TheoryData<string, LayoutMode>();
@@ -147,7 +238,15 @@ public sealed class PausedLayoutEditTests
         return data;
     }
 
-    // Over the compatibility corpus: a layout stopped after its first pages, then edits in place in up to some forty paragraphs spread over the body (table cells and content controls included).
+    // The corpus cases in which edits are left to the fill. In the others the layout is complete after its first page, or every edited place is already within its reach.
+    private static readonly HashSet<(string, LayoutMode)> s_reachTheFill =
+    [
+        ("poi-60316", LayoutMode.Pages), ("poi-60329", LayoutMode.Pages), ("poi-60329", LayoutMode.Flow), ("poi-bug54849", LayoutMode.Pages), ("poi-bug54849", LayoutMode.Flow),
+        ("poi-complex-numbered-lists", LayoutMode.Pages), ("poi-endnotes", LayoutMode.Pages), ("poi-page-specific-head-foot", LayoutMode.Pages), ("poi-table-columns", LayoutMode.Pages),
+        ("thesis", LayoutMode.Pages), ("thesis", LayoutMode.Flow),
+    ];
+
+    // Over the compatibility corpus: a layout stopped after its first page, then edits in place in up to some forty paragraphs spread over the body (table cells and content controls included).
     [Theory]
     [MemberData(nameof(CorpusFiles))]
     public void EditsOnAStoppedLayoutOfACorpusFileEqualAFullLayout(string id, LayoutMode mode)
@@ -156,14 +255,17 @@ public sealed class PausedLayoutEditTests
         var model = file.Model;
         var options = new LayoutOptions(mode);
         var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
-        layout.LayOutThrough(1);
+        layout.LayOutThrough(0);
         var count = TestEdit.Paragraphs(model).Count;
+        var left = 0;
         for (var i = 0; i < count; i += Math.Max(1, count / 40))
         {
             var paragraph = TestEdit.Paragraphs(model)[i].Paragraph;
-            layout.ApplyEdit(TestEdit.InsertText(model, paragraph, 0, Long), 1);
+            layout.ApplyEdit(TestEdit.InsertText(model, paragraph, 0, Long), 0);
+            left += layout.PagesLaidOut == 0 ? 1 : 0;
         }
 
+        Assert.True(s_reachTheFill.Contains((id, mode)) == (left > 0), $"{id} {mode}: {left} edits left to the fill");
         LayoutOracle.AssertEqualToFull(layout, model, options, $"{id} {mode}");
     }
 
