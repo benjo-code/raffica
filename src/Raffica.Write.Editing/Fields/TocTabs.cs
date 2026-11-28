@@ -220,10 +220,11 @@ internal sealed class TocTabs(FieldStyles styles, IFieldHost host)
     // How the text lies at the start of a paragraph with the indents of the owner and the tab stops given.
     private LineGeometry Measure(Paragraph owner, XElement? tabs, string text)
     {
+        // The probe only is read (IFieldHost.MeasureLine), so it holds the same elements as the paragraph and the caller, not copies of them: an entry is measured for every heading of a list.
         var probe = new Paragraph();
         foreach (var child in owner.Properties.Children)
         {
-            probe.Properties.Set(child.Name, new XElement(child));
+            probe.Properties.Set(child.Name, child);
         }
 
         if (tabs is null)
@@ -232,7 +233,7 @@ internal sealed class TocTabs(FieldStyles styles, IFieldHost host)
         }
         else
         {
-            probe.Properties.Set(W + "tabs", new XElement(tabs));
+            probe.Properties.Set(W + "tabs", tabs);
         }
 
         return host.MeasureLine(probe, text);

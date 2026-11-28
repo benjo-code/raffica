@@ -347,23 +347,20 @@ internal sealed class TocRefresh(WordDocument document, FieldStyles styles, IFie
 
     private static void Collect(IList<Block> container, List<TocSite> sites, int depth)
     {
-        var covered = new HashSet<int>();
-        var here = new List<TocSite>();
-        if (TocRanges.In(container) is { } ranges)
+        // Most lists of blocks (the body once, every table cell) have no table of contents: nothing is made for them.
+        var ranges = TocRanges.In(container);
+        List<TocSite>? here = null;
+        if (ranges is not null)
         {
             foreach (var range in ranges)
             {
-                here.Add(new TocSite(container, range.First, range.Last, range.Instruction));
-                for (var i = range.First; i <= range.Last; i++)
-                {
-                    covered.Add(i);
-                }
+                (here ??= []).Add(new TocSite(container, range.First, range.Last, range.Instruction));
             }
         }
 
         for (var i = 0; i < container.Count; i++)
         {
-            if (covered.Contains(i) || container[i] is not Paragraph paragraph || !FieldRefresh.HasFieldMarkup(paragraph))
+            if (container[i] is not Paragraph paragraph || !FieldRefresh.HasFieldMarkup(paragraph) || IsCovered(ranges, i))
             {
                 continue;
             }
@@ -372,29 +369,44 @@ internal sealed class TocRefresh(WordDocument document, FieldStyles styles, IFie
             {
                 if (span.Parent is null && span.Support.Kind == FieldKind.Toc && span.IsComplete)
                 {
-                    here.Add(new TocSite(container, i, i, span.Info!.Instruction));
+                    (here ??= []).Add(new TocSite(container, i, i, span.Info!.Instruction));
                     break;
                 }
             }
         }
 
-        sites.AddRange(here.OrderBy(s => s.First));
+        if (here is not null)
+        {
+            sites.AddRange(here.OrderBy(s => s.First));
+        }
+
         if (depth >= BookmarkOperations.MaxDepth)
         {
             return;
         }
 
-        foreach (var block in container)
+        for (var i = 0; i < container.Count; i++)
         {
-            switch (block)
+            switch (container[i])
             {
                 case ContentControlBlock control:
                     Collect(control.Content, sites, depth + 1);
                     break;
                 case Table table:
-                    foreach (var cell in table.Rows.OfType<TableRow>().SelectMany(r => r.Items.OfType<TableCell>()))
+                    for (var r = 0; r < table.Rows.Count; r++)
                     {
-                        Collect(cell.Blocks, sites, depth + 1);
+                        if (table.Rows[r] is not TableRow row)
+                        {
+                            continue;
+                        }
+
+                        for (var c = 0; c < row.Items.Count; c++)
+                        {
+                            if (row.Items[c] is TableCell cell)
+                            {
+                                Collect(cell.Blocks, sites, depth + 1);
+                            }
+                        }
                     }
 
                     break;
@@ -402,6 +414,25 @@ internal sealed class TocRefresh(WordDocument document, FieldStyles styles, IFie
                     break;
             }
         }
+    }
+
+    // Whether the paragraph at the index belongs to one of the tables of contents that span paragraphs.
+    private static bool IsCovered(List<TocRange>? ranges, int index)
+    {
+        if (ranges is null)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < ranges.Count; i++)
+        {
+            if (index >= ranges[i].First && index <= ranges[i].Last)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ---- the shape of a table of contents ----------------------------------------------------------------------------------------------------
@@ -668,8 +699,9 @@ internal sealed class TocRefresh(WordDocument document, FieldStyles styles, IFie
             if (!_idsKnown)
             {
                 _idsKnown = true;
-                _nextId = BookmarkOperations.NextId(document);
-                _used = new HashSet<string>(BookmarkOperations.AllNames(document), StringComparer.OrdinalIgnoreCase);
+                var taken = BookmarkOperations.NamesAndNextId(document);
+                _nextId = taken.NextId;
+                _used = new HashSet<string>(taken.Names, StringComparer.OrdinalIgnoreCase);
                 _number = 100_000_000;
                 foreach (var used in _used)
                 {

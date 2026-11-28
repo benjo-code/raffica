@@ -1094,18 +1094,20 @@ public sealed class EditHistory
         _ => 32,
     };
 
-    private static long SizeOf(IEnumerable<Inline> inlines)
+    // Indexes and the sibling links of the XML, no iterators: every step sizes the blocks it keeps, and a table of contents is hundreds of them.
+    private static long SizeOf(IList<Inline> inlines)
     {
         long size = 0;
-        foreach (var inline in inlines)
+        for (var k = 0; k < inlines.Count; k++)
         {
+            var inline = inlines[k];
             size += 32;
             if (inline is Run run)
             {
                 size += SizeOf(run.Properties);
-                foreach (var content in run.Content)
+                for (var c = 0; c < run.Content.Count; c++)
                 {
-                    size += 32 + content switch
+                    size += 32 + run.Content[c] switch
                     {
                         TextContent t => 2L * t.Text.Length,
                         DeletedText d => 2L * d.Text.Length,
@@ -1146,9 +1148,10 @@ public sealed class EditHistory
     private static long SizeOf(PropertyBag bag)
     {
         long size = 32;
-        foreach (var child in bag.Children)
+        var children = bag.Children;
+        for (var i = 0; i < children.Count; i++)
         {
-            size += SizeOf(child);
+            size += SizeOf(children[i]);
         }
 
         return size;
@@ -1157,12 +1160,12 @@ public sealed class EditHistory
     private static long SizeOf(XElement element)
     {
         long size = 48 + (2L * element.Name.LocalName.Length);
-        foreach (var attribute in element.Attributes())
+        for (var attribute = element.FirstAttribute; attribute is not null; attribute = attribute.NextAttribute)
         {
             size += 32 + (2L * attribute.Value.Length);
         }
 
-        foreach (var node in element.Nodes())
+        for (var node = element.FirstNode; node is not null; node = node.NextNode)
         {
             size += node switch
             {

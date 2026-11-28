@@ -485,14 +485,23 @@ public sealed class FieldRefreshRunnerTests
         // A record attached by hand to the newest step; then the step is made unable to undo (the style sheet it swapped is gone), so the undo reverts the record, cannot go on and puts it back.
         Assert.NotNull(session.Apply(e => e.SetHeadingNumbering(true, new TextPosition(StoryRef.Body, (Paragraph)model.Body.Blocks[0], 0)), 0));
         var copy = model.Body.Blocks[1].Clone();
-        model.Body.Blocks.Insert(2, copy);
         var change = new BlockChange(StoryRef.Body, model.Body.Blocks, 2, 0, 1, []);
-        model.Edits.RaiseDerived();
-        model.Edits.AttributeDerived([change]);
-        h.Tab.Runner.PageLayout.ApplyEdit(change, 2);
+        // The model and the layout change under the edit lease: the step before started the background layout again, which reads both.
+        using (h.Tab.Runner.PauseForEdit())
+        {
+            model.Body.Blocks.Insert(2, copy);
+            model.Edits.RaiseDerived();
+            model.Edits.AttributeDerived([change]);
+            h.Tab.Runner.PageLayout.ApplyEdit(change, 2);
+        }
+
         Assert.Equal(AttachOutcome.Attached, editor.History.AttachDerived(new DerivedRecord([change])));
         var restarts = h.Tab.Runner.PageLayout.Stats.Restarts;
-        model.Styles = null;
+        using (h.Tab.Runner.PauseForEdit())
+        {
+            model.Styles = null;
+        }
+
         var derived = model.Edits.DerivedVersion;
 
         var result = session.Apply(e => e.History.Undo(), 0);
@@ -689,7 +698,12 @@ public sealed class FieldRefreshRunnerTests
         var heading = model.Body.Blocks[0];
         var change = new BlockChange(StoryRef.Body, model.Body.Blocks, 0, 1, 1, [heading.Clone()]);
         Assert.Equal(AttachOutcome.Attached, session.Editor.History.AttachDerived(new DerivedRecord([change])));
-        model.Body.Blocks.RemoveAt(model.Body.Blocks.Count - 1);
+        // Changes of the model by hand are made under the edit lease: the layout in the background reads the model.
+        using (h.Tab.Runner.PauseForEdit())
+        {
+            model.Body.Blocks.RemoveAt(model.Body.Blocks.Count - 1);
+        }
+
         var derived = model.Edits.DerivedVersion;
         Assert.Null(session.Apply(e => e.History.Undo(), 0));
         Assert.True(model.Edits.DerivedVersion > derived);
@@ -699,8 +713,12 @@ public sealed class FieldRefreshRunnerTests
         Assert.True(session.ResolveParagraph(StoryRef.Body, (Paragraph)model.Body.Blocks[0]).NumberingId > 0);
         var styleRef = (Paragraph)model.Body.Blocks[3];
         var field = FieldView.InParagraph(styleRef).Single();
-        Assert.True(FieldWriter.SetResult(styleRef, field, "9"));
-        model.Edits.RaiseDerived();
+        using (h.Tab.Runner.PauseForEdit())
+        {
+            Assert.True(FieldWriter.SetResult(styleRef, field, "9"));
+            model.Edits.RaiseDerived();
+        }
+
         runner.Notify(null);
 
         // The refresh of the whole body waits for a complete layout (the timer starts over until it is): the edits above lay out in the background, so the tick that matters is the one after that has finished.

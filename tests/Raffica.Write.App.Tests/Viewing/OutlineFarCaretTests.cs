@@ -225,8 +225,9 @@ public sealed class OutlineFarCaretTests
         ViewHarness.Pump();
 
         // The pages the key's own edit laid out, not the number of pages the layout holds at that moment: the background layout resumes after the move and adds pages for as long
-        // as the key takes (64 and 67 on slow CI runners, 120 after a pause of 400 ms, all of them after 1.5 s), while the edit lays out 1 page. The bug gives 289.
-        Assert.True(far.PagesLaidOutAtChange is >= 1 and <= AtMost, $"the first key laid out {far.PagesLaidOutAtChange} pages (the document has 309)");
+        // as the key takes (64 and 67 on slow CI runners, 120 after a pause of 400 ms, all of them after 1.5 s), while the edit lays out no page when the background layout has not
+        // reached the heading yet (the edit is left to it) and 1 page when it has. The bug gives 289. (-1: the key changed nothing.)
+        Assert.True(far.PagesLaidOutAtChange is >= 0 and <= AtMost, $"the first key laid out {far.PagesLaidOutAtChange} pages (the document has 309)");
         var caret = far.Session.Caret!.Value;
         Assert.Equal("Z" + moved, Text(caret.Paragraph));
         Assert.Equal(1, caret.Offset);

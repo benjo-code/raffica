@@ -12,9 +12,10 @@ public sealed class Run : Inline
         var copy = new Run();
         Properties.CopyStateTo(copy.Properties);
         CopyAttributesTo(copy);
-        foreach (var content in Content)
+        // By index, here and in the other clones: a step copies hundreds of blocks, and an enumerator of an IList is a new object each time.
+        for (var i = 0; i < Content.Count; i++)
         {
-            copy.Content.Add(content.Clone());
+            copy.Content.Add(Content[i].Clone());
         }
 
         return copy;

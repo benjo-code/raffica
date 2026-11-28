@@ -19,7 +19,7 @@ public interface IFieldHost
 
     /// <summary>
     /// How <paramref name="text"/> would lie at the start of the first line of <paramref name="paragraph"/> (its style and direct formatting; the paragraph need not be in the document): the left indent, where the text ends and the tab
-    /// stops of that line (see <see cref="LineGeometry"/>). The width is that of the layout's fonts.
+    /// stops of that line (see <see cref="LineGeometry"/>). The width is that of the layout's fonts. The paragraph is only read: its property elements may belong to a paragraph of the document, and no reference to them is kept.
     /// </summary>
     LineGeometry MeasureLine(Paragraph paragraph, string text);
 
