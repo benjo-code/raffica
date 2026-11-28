@@ -100,6 +100,9 @@ public sealed partial class DocumentLayout
         /// <summary>The highest body index the filler had looked at when page 1 was made (-1 before that); page 1 is final when the document goes on beyond it.</summary>
         public int FirstTouched { get; set; } = -1;
 
+        /// <summary>True when an edit put old pages back behind the ones it made: <see cref="PageFiller.MaxTouchedBodyIndex"/> then says nothing about what those looked at.</summary>
+        public bool KeptTail { get; init; }
+
         public static Engine Build(WordDocument document, FontCatalog fonts, LayoutOptions options, List<string> notes, object gate, PreeditSlot preedit)
         {
             var flow = options.Mode == LayoutMode.Flow;

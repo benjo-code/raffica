@@ -392,6 +392,11 @@ public sealed partial class DocumentLayout
         EditPlan? chosen;
         if (change.Story.Kind == StoryKind.Body)
         {
+            if (TryLeaveToTheFill(change, old, oldCount, throughPage))
+            {
+                return new EditRefill(0, -1, false);
+            }
+
             chosen = PlanEdit(change, old, oldCount, _options);
         }
         else if (TryRefreshChrome(change, old, oldCount, throughPage) is { } refreshed)
@@ -495,6 +500,7 @@ public sealed partial class DocumentLayout
             FinalPages = old.FinalPages,
             FinalSectionPages = old.FinalSectionPages,
             FirstTouched = firstTouched,
+            KeptTail = filler.StopMatched,
         };
 
         int keepFrom;
@@ -606,6 +612,71 @@ public sealed partial class DocumentLayout
         }
 
         return new EditRefill(first, first + fresh.Count - 1, plan.StartsOver);
+    }
+
+    // An edit inside a paragraph or table of the body (the same top-level object at the same place) that lies beyond everything the fill of an unfinished layout has looked at changes no page there is and nothing the fill
+    // holds: only the cached plan goes, and the fill reads the block when it gets there. A step like a table of contents, which gives every heading it lists a bookmark, brings hundreds of such changes; laying out the last
+    // page again for each of them cost many times the edit itself. False, and nothing done, whenever that cannot be shown: the caller then lays out as for any other change, which is always right.
+    private bool TryLeaveToTheFill(BlockChange change, Engine old, int oldCount, int throughPage)
+    {
+        // The pages through throughPage must be there already. Pages put back behind a stop (KeptTail) were made by an earlier fill, whose look ahead the current one does not know.
+        if (IsComplete || old.KeptTail || oldCount <= throughPage || (_options.Mode != LayoutMode.Flow && HasSectionBreak(change)))
+        {
+            return false;
+        }
+
+        var body = old.Document.Body.Blocks;
+        if (body.Count != old.BlockPage.Length)
+        {
+            return false;
+        }
+
+        var top = ReferenceEquals(change.Container, body);
+        if (top && (change.Removed != 1 || change.Added != 1))
+        {
+            return false;
+        }
+
+        var at = top ? change.First : OwnerOf(body, change.Container);
+        // A table is planned whole, so a change inside it leaves the flat list as it is; the blocks of a content control are entries of their own and may have changed in number.
+        if (at < 0 || at >= body.Count || !(body[at] is Table || (top && body[at] is Paragraph)))
+        {
+            return false;
+        }
+
+        var flat = old.Filler.Blocks;
+        var index = LowerBound(flat, at);
+        if (index >= flat.Count || !ReferenceEquals(flat[index].Block, body[at]))
+        {
+            return false;
+        }
+
+        // The first block a look ahead for keep with next could reach this one from: it and every block after it up to this one must be beyond what the fill has looked at and on no page.
+        var head = index;
+        while (head > 0 && index - head <= LookAhead && old.Planner.MayKeepWithNext(flat[head - 1].Block))
+        {
+            head--;
+        }
+
+        var from = flat[head].BodyIndex;
+        if (from <= old.Filler.MaxTouchedBodyIndex)
+        {
+            return false;
+        }
+
+        for (var i = from; i <= at; i++)
+        {
+            if (old.BlockPage[i] >= 0)
+            {
+                return false;
+            }
+        }
+
+        old.Planner.Forget(body[at]);
+        PagesLaidOut = 0;
+        LastResume = null;
+        Volatile.Write(ref _revision, _revision + 1);
+        return true;
     }
 
     // An edit of a header or footer part whose laid-out block keeps its height on every page that shows it changes no body item: the body of every page is as it was, only
@@ -1216,7 +1287,7 @@ public sealed partial class DocumentLayout
     }
 
     // The first index of the flat list whose block has a body index of at least bodyIndex (the list's body indexes never decrease).
-    private static int LowerBound(List<FlatBlock> flat, int bodyIndex)
+    private static int LowerBound(IReadOnlyList<FlatBlock> flat, int bodyIndex)
     {
         var low = 0;
         var high = flat.Count;

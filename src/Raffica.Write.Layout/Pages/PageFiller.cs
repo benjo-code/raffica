@@ -43,6 +43,9 @@ internal sealed class PageFiller
     /// <summary>Headers, footers and notes; null in the writing view.</summary>
     public IPageChrome? Chrome { get; set; }
 
+    /// <summary>The blocks the filler pours, in reading order.</summary>
+    public IReadOnlyList<FlatBlock> Blocks => _blocks;
+
     /// <summary>The highest body block index the filler has looked at so far, placed or only measured ahead.</summary>
     public int MaxTouchedBodyIndex => _maxTouched;
 
