@@ -6,6 +6,7 @@ using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using Raffica.Write.Tests.Support;
+using WriteCorpus;
 using Xunit;
 
 namespace Raffica.Write.Tests.Layout;
@@ -134,6 +135,38 @@ public sealed class PausedLayoutEditTests
         }
     }
 
+    public static TheoryData<string, LayoutMode> CorpusFiles()
+    {
+        var data = new TheoryData<string, LayoutMode>();
+        foreach (var entry in CorpusManifest.Load(Path.Combine(TestData.Root, "testdata", "write-corpus")).Files)
+        {
+            data.Add(entry.Id, LayoutMode.Pages);
+            data.Add(entry.Id, LayoutMode.Flow);
+        }
+
+        return data;
+    }
+
+    // Over the compatibility corpus: a layout stopped after its first pages, then edits in place in up to some forty paragraphs spread over the body (table cells and content controls included).
+    [Theory]
+    [MemberData(nameof(CorpusFiles))]
+    public void EditsOnAStoppedLayoutOfACorpusFileEqualAFullLayout(string id, LayoutMode mode)
+    {
+        using var file = DocxFile.Open(Path.Combine(TestData.Root, "testdata", "write-corpus", id, id + ".docx"));
+        var model = file.Model;
+        var options = new LayoutOptions(mode);
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        layout.LayOutThrough(1);
+        var count = TestEdit.Paragraphs(model).Count;
+        for (var i = 0; i < count; i += Math.Max(1, count / 40))
+        {
+            var paragraph = TestEdit.Paragraphs(model)[i].Paragraph;
+            layout.ApplyEdit(TestEdit.InsertText(model, paragraph, 0, Long), 1);
+        }
+
+        LayoutOracle.AssertEqualToFull(layout, model, options, $"{id} {mode}");
+    }
+
     [Fact]
     public async Task ATableOfContentsLaysOutNoPageForTheBookmarksBeyondThePagesInView()
     {
@@ -144,7 +177,6 @@ public sealed class PausedLayoutEditTests
         var editor = new TextEditor(model, (story, paragraph) => layout.ProjectionHost(story, paragraph));
         var heading = model.Body.Blocks.OfType<Paragraph>().First(p => p.Properties.StyleId == "Heading1");
         var through = layout.Locate(TestEdit.TopLevelIndex(model, heading))!.Value.Page + 1;
-
 
         // The first insert makes the entry styles (and starts the layout over); undone, they stay, and the second one is an edit of blocks only.
         var options = new TocOptions(1, 3, true, true, TocLeader.Dots, null);
