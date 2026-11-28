@@ -67,6 +67,34 @@ public sealed class CarriedPieceIndexTests
         }
     }
 
+    // A part that referred to the part before it would keep every earlier part and its items alive, and ask for its index through all of them.
+    [Fact]
+    public void EveryPartAfterAManualBreakRefersToThePlanOfTheBlock()
+    {
+        const int Breaks = 4;
+        var runs = string.Concat(Enumerable.Repeat("<w:t>text</w:t><w:br w:type=\"page\"/>", Breaks));
+        var model = LayoutModel.Document($"<w:p><w:r>{runs}<w:t>end</w:t></w:r></w:p>");
+        var styles = new StyleResolver(model.Styles, model.Settings, model.Numbering);
+        var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.Fonts), model.Settings);
+        var whole = (ParagraphPlan)planner.PlanFor(FlatBlocks.From(model.Body.Blocks)[0])!;
+
+        var parts = new List<ParagraphPlan>();
+        for (var part = whole; part.Input.Items.ToList().FindIndex(item => item is BreakItem) is var at and >= 0;)
+        {
+            part = part.After(at + 1);
+            parts.Add(part);
+        }
+
+        Assert.Equal(Breaks, parts.Count);
+        Assert.All(parts, part => Assert.Same(whole, part.Whole));
+
+        model.Body.Blocks.Insert(0, LayoutModel.Document(PageTestKit.P("inserted")).Body.Blocks[0]);
+        planner.RebaseAll(FlatBlocks.From(model.Body.Blocks));
+
+        Assert.Equal(1, whole.BodyIndex);
+        Assert.All(parts, part => Assert.Equal(1, part.BodyIndex));
+    }
+
     [Fact]
     public void APlaceholderThatMovedToTheNextPageNamesItsBlockAfterBlocksMovedBeforeIt()
     {

@@ -10,8 +10,14 @@ internal abstract class BlockPlan
 
     protected BlockPlan(int bodyIndex) => _bodyIndex = bodyIndex;
 
-    /// <summary>A plan for a part of the block of <paramref name="whole"/>. Only flows hold such a plan, so nothing rebases it: its <see cref="BodyIndex"/> is the whole's.</summary>
-    protected BlockPlan(BlockPlan whole) => _whole = whole;
+    /// <summary>
+    /// A plan for a part of the block of <paramref name="from"/>. Only flows hold such a plan, so nothing rebases it: its <see cref="BodyIndex"/> is the one of the block's plan.
+    /// It refers to that plan also when <paramref name="from"/> is a part itself: a chain would keep every earlier part alive and be walked for each index.
+    /// </summary>
+    protected BlockPlan(BlockPlan from) => _whole = from._whole ?? from;
+
+    /// <summary>The plan of the block this one is a part of; null for the plan of a block.</summary>
+    internal BlockPlan? Whole => _whole;
 
     /// <summary>Where the block is now. A flow reads it from its plan every time and never keeps a copy: a page record keeps flows while blocks move before them.</summary>
     public int BodyIndex => _whole?.BodyIndex ?? _bodyIndex;
