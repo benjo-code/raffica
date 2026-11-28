@@ -288,7 +288,7 @@ internal sealed class BlockPlanner
         switch (flat.Block)
         {
             case Paragraph paragraph:
-                return new ParagraphPlan(flat.BodyIndex, Input(paragraph, cell), _layouter, isContinuation: false);
+                return new ParagraphPlan(flat.BodyIndex, Input(paragraph, cell), _layouter);
             case Table table when depth < TableLimits.MaximumDepth:
                 return TableReader.Read(this, table, flat.BodyIndex, depth);
             case var block when TakesNoRoom(block):
@@ -360,7 +360,7 @@ internal sealed class BlockPlanner
                 {
                     if (spec is { Kind: FloatKind.TextBox, Content: { } content })
                     {
-                        spec.Plans = [.. content.Select(p => new ParagraphPlan(-1, Input(p, null), _layouter, isContinuation: false))];
+                        spec.Plans = [.. content.Select(p => new ParagraphPlan(-1, Input(p, null), _layouter))];
                     }
                 }
             }
@@ -685,7 +685,7 @@ internal sealed class PlaceholderPlan : BlockPlan
         _height = height;
     }
 
-    protected override IBlockFlow Make(float width) => new PlaceholderFlow(BodyIndex, width, _height);
+    protected override IBlockFlow Make(float width) => new PlaceholderFlow(this, width, _height);
 }
 
 /// <summary>The flow of a placeholder: one unsplittable box as wide as the column.</summary>
@@ -693,16 +693,17 @@ internal sealed class PlaceholderFlow : IBlockFlow
 {
     private const float After = 8f;
 
+    private readonly PlaceholderPlan _plan;
     private readonly float _width;
 
-    public PlaceholderFlow(int bodyIndex, float width, float height)
+    public PlaceholderFlow(PlaceholderPlan plan, float width, float height)
     {
-        BodyIndex = bodyIndex;
+        _plan = plan;
         _width = width;
         Height = height;
     }
 
-    public int BodyIndex { get; }
+    public int BodyIndex => _plan.BodyIndex;
 
     public bool IsFirstPiece => true;
 

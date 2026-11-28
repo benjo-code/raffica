@@ -3,22 +3,28 @@ namespace Raffica.Write.Layout;
 /// <summary>A body block that is ready to be laid out at whatever width the filler asks for. Numbering and style work happen once, when the plan is made.</summary>
 internal abstract class BlockPlan
 {
+    private readonly BlockPlan? _whole;
+    private int _bodyIndex;
     private float _width = float.NaN;
     private IBlockFlow? _flow;
 
-    protected BlockPlan(int bodyIndex) => BodyIndex = bodyIndex;
+    protected BlockPlan(int bodyIndex) => _bodyIndex = bodyIndex;
 
-    public int BodyIndex { get; private set; }
+    /// <summary>A plan for a part of the block of <paramref name="whole"/>. Only flows hold such a plan, so nothing rebases it: its <see cref="BodyIndex"/> is the whole's.</summary>
+    protected BlockPlan(BlockPlan whole) => _whole = whole;
+
+    /// <summary>Where the block is now. A flow reads it from its plan every time and never keeps a copy: a page record keeps flows while blocks move before them.</summary>
+    public int BodyIndex => _whole?.BodyIndex ?? _bodyIndex;
 
     /// <summary>
-    /// Moves the plan to another body index (a block was inserted or removed before it). The flow memoised for the last width carries the
-    /// old index, so it is dropped and made again on the next <see cref="Layout"/>.
+    /// Moves the plan to another body index (a block was inserted or removed before it). The flow memoised for the last width is dropped
+    /// and made again on the next <see cref="Layout"/>.
     /// </summary>
     public virtual void Rebase(int bodyIndex)
     {
         if (BodyIndex != bodyIndex)
         {
-            BodyIndex = bodyIndex;
+            _bodyIndex = bodyIndex;
             _flow = null;
         }
     }
@@ -50,12 +56,20 @@ internal sealed class ParagraphPlan : BlockPlan
     private int[]? _markOffsets;
     private (float Min, float Max)? _widths;
 
-    public ParagraphPlan(int bodyIndex, ParagraphInput input, ParagraphLayouter layouter, bool isContinuation)
+    public ParagraphPlan(int bodyIndex, ParagraphInput input, ParagraphLayouter layouter)
         : base(bodyIndex)
     {
         Input = input;
         _layouter = layouter;
-        IsContinuation = isContinuation;
+    }
+
+    // The rest of a paragraph after a manual break (After).
+    private ParagraphPlan(ParagraphPlan whole, ParagraphInput input)
+        : base(whole)
+    {
+        Input = input;
+        _layouter = whole._layouter;
+        IsContinuation = true;
     }
 
     public ParagraphInput Input { get; }
@@ -72,7 +86,7 @@ internal sealed class ParagraphPlan : BlockPlan
         // A floating object anchored after the break belongs to the part after it.
         var floats = Input.Floats?.Where(f => f.ItemIndex >= item).Select(f => f.WithItemIndex(f.ItemIndex - item)).ToArray();
         var map = (Input.ProjectionMap ?? OffsetMap.Identity).Slice(LayoutLength(Input.Items, item));
-        return new ParagraphPlan(BodyIndex, Input with { Items = rest, Label = null, NoteMarks = marks, Floats = floats is { Length: > 0 } ? floats : null, ProjectionMap = map }, _layouter, isContinuation: true);
+        return new ParagraphPlan(this, Input with { Items = rest, Label = null, NoteMarks = marks, Floats = floats is { Length: > 0 } ? floats : null, ProjectionMap = map });
     }
 
     /// <summary>
