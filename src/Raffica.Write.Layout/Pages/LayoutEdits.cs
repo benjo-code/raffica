@@ -652,13 +652,7 @@ public sealed partial class DocumentLayout
         }
 
         // The first block a look ahead for keep with next could reach this one from: it and every block after it up to this one must be beyond what the fill has looked at and on no page.
-        var head = index;
-        while (head > 0 && index - head <= LookAhead && old.Planner.MayKeepWithNext(flat[head - 1].Block))
-        {
-            head--;
-        }
-
-        var from = flat[head].BodyIndex;
+        var from = flat[KeepWithNextHead(flat, old.Planner, index, LookAhead + 1)].BodyIndex;
         if (from <= old.Filler.MaxTouchedBodyIndex)
         {
             return false;
@@ -677,6 +671,22 @@ public sealed partial class DocumentLayout
         LastResume = null;
         Volatile.Write(ref _revision, _revision + 1);
         return true;
+    }
+
+    // The first flat block whose look ahead for keep with next could reach the block at index: back over the blocks that may keep with the next one, until reach of them that take room are passed.
+    // A block that takes none (a bookmark mark) is walked over without counting, as the filler's look ahead does not count it.
+    private static int KeepWithNextHead(IReadOnlyList<FlatBlock> flat, BlockPlanner planner, int index, int reach)
+    {
+        var head = index;
+        for (var counted = 0; head > 0 && counted < reach && planner.MayKeepWithNext(flat[head - 1].Block); head--)
+        {
+            if (!BlockPlanner.TakesNoRoom(flat[head - 1].Block))
+            {
+                counted++;
+            }
+        }
+
+        return head;
     }
 
     // An edit of a header or footer part whose laid-out block keeps its height on every page that shows it changes no body item: the body of every page is as it was, only
@@ -900,7 +910,8 @@ public sealed partial class DocumentLayout
     }
 
     // The new run's page start is the old run's start of the same page index: the same block and line, the same planner state and counters,
-    // and a block that the edit did not touch (a start at or inside the edited blocks proves nothing, they have new content).
+    // and a block that the edit did not touch (a start at or inside the edited blocks proves nothing, they have new content). The start of a section behind a blank page names no block, so it
+    // proves nothing either when the section begins right where the edit ends: blocks removed there leave it with another first block, and the old pages show the removed ones.
     private static bool IsOldStart(PageFiller filler, EditPlan plan, FillerState state, FillerState? old)
     {
         if (old is null || !state.SameAs(old))
@@ -908,8 +919,9 @@ public sealed partial class DocumentLayout
             return false;
         }
 
-        var start = state.Start.Block is { } block ? filler.FlatIndexOf(block) : plan.Sections[state.Start.SectionIndex].FirstBlock;
-        return start > plan.EndFlat - 1;
+        return state.Start.Block is { } block
+            ? filler.FlatIndexOf(block) >= plan.EndFlat
+            : plan.Sections[state.Start.SectionIndex].FirstBlock > plan.EndFlat;
     }
 
     private static void ResetFrom(int[] pages, float[] ys, int fromBody)
@@ -1079,11 +1091,7 @@ public sealed partial class DocumentLayout
         // The page the refill starts at: the first page of the block a look-ahead could have reached the edit from, or an earlier page that can be resumed.
         // A block decides where it goes with a look at the blocks after it only when it keeps with the next one, so the first page to lay out again is the
         // page of the first block of the run of such blocks that ends before the edit (a block with no plan on record counts as one that does).
-        var target = firstFlat;
-        while (target > 0 && firstFlat - target < LookAhead && old.Planner.MayKeepWithNext(flat[target - 1].Block))
-        {
-            target--;
-        }
+        var target = KeepWithNextHead(flat, old.Planner, firstFlat, LookAhead);
 
         var bodyIndex = flat.Count == 0 ? -1 : flat[Math.Min(target, flat.Count - 1)].BodyIndex;
         bodyIndex = Math.Min(bodyIndex, Math.Min(lo, oldBodyCount) - 1);
