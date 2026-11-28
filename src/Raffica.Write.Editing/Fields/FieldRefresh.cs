@@ -285,8 +285,36 @@ internal static class FieldRefresh
         span.Support.Kind != FieldKind.None && span.Support.IsSupported && span.IsComplete && !span.InTrackedChange;
 
     // True when the paragraph has an instruction or a simple field anywhere: the cheap test before the fields are parsed.
-    internal static bool HasFieldMarkup(Paragraph paragraph) =>
-        Leaves(paragraph.Inlines, false).Any(l => l.Inline is SimpleField || (l.Inline is Run run && run.Content.Any(c => c is InstructionText)));
+    internal static bool HasFieldMarkup(Paragraph paragraph) => HasFieldMarkup(paragraph.Inlines);
+
+    // Plain loops over the inlines Leaves enters: this runs for every paragraph of a walk, nearly all of which have no field.
+    private static bool HasFieldMarkup(IList<Inline> inlines)
+    {
+        for (var i = 0; i < inlines.Count; i++)
+        {
+            switch (inlines[i])
+            {
+                case SimpleField:
+                    return true;
+                case Run run:
+                    for (var c = 0; c < run.Content.Count; c++)
+                    {
+                        if (run.Content[c] is InstructionText)
+                        {
+                            return true;
+                        }
+                    }
+
+                    break;
+                case var other when ParagraphMap.ChildrenOf(other) is { } children && HasFieldMarkup(children):
+                    return true;
+                default:
+                    break;
+            }
+        }
+
+        return false;
+    }
 
     internal static string TrimLabel(string label) => label.TrimEnd('.');
 

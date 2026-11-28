@@ -11,9 +11,9 @@ public abstract class OoxmlElement
     protected internal void CopyAttributesTo(OoxmlElement target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        foreach (var attribute in UnknownAttributes)
+        for (var i = 0; i < UnknownAttributes.Count; i++)
         {
-            target.UnknownAttributes.Add(new XAttribute(attribute));
+            target.UnknownAttributes.Add(new XAttribute(UnknownAttributes[i]));
         }
     }
 }

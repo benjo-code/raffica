@@ -15,9 +15,9 @@ public sealed class Paragraph : Block
         var copy = new Paragraph { SectionBreak = SectionBreak?.Clone() };
         Properties.CopyStateTo(copy.Properties);
         CopyAttributesTo(copy);
-        foreach (var inline in Inlines)
+        for (var i = 0; i < Inlines.Count; i++)
         {
-            copy.Inlines.Add(inline.Clone());
+            copy.Inlines.Add(Inlines[i].Clone());
         }
 
         return copy;

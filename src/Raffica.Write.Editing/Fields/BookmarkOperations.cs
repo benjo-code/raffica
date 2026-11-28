@@ -75,6 +75,26 @@ public static class BookmarkOperations
         return highest >= int.MaxValue ? null : (int)(highest + 1);
     }
 
+    /// <summary><see cref="AllNames"/> and <see cref="NextId"/> from one walk, for what needs both (a table of contents that makes its bookmarks): each walk reads everything the document holds.</summary>
+    internal static (List<string> Names, int? NextId) NamesAndNextId(WordDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var names = new List<string>();
+        var highest = -1L;
+        Walk(
+            document,
+            (id, name) =>
+            {
+                highest = Math.Max(highest, id ?? -1);
+                if (name is not null)
+                {
+                    names.Add(name);
+                }
+            },
+            null);
+        return (names, highest >= int.MaxValue ? null : (int)(highest + 1));
+    }
+
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
     // One walk over everything the document holds, for the commands that make a bookmark (never for a key). It reports each marker (its id when it is a number, and the name of a start) and, when asked, the text that can point at a
@@ -149,8 +169,19 @@ public static class BookmarkOperations
     {
         // An instruction may be split over several runs: the pieces of the paragraph are read as one text.
         StringBuilder? instruction = null;
-        foreach (var inline in InlinesOf(paragraph.Inlines))
+        Read(paragraph.Inlines, 0, marker, pointer, ref instruction);
+        if (instruction is not null)
         {
+            pointer!(instruction.ToString());
+        }
+    }
+
+    // The inlines in the order of InlinesOf, without its iterators: this walks every inline of the document.
+    private static void Read(IList<Inline> inlines, int depth, Action<int?, string?> marker, Action<string>? pointer, ref StringBuilder? instruction)
+    {
+        for (var i = 0; i < inlines.Count; i++)
+        {
+            var inline = inlines[i];
             switch (inline)
             {
                 case BookmarkStart start:
@@ -160,8 +191,9 @@ public static class BookmarkOperations
                     marker(end.Id, null);
                     break;
                 case Run run:
-                    foreach (var content in run.Content)
+                    for (var c = 0; c < run.Content.Count; c++)
                     {
+                        var content = run.Content[c];
                         if (content is UnknownRunContent unknown)
                         {
                             Kept(unknown.Content.Element, marker, pointer);
@@ -192,11 +224,11 @@ public static class BookmarkOperations
                 default:
                     break;
             }
-        }
 
-        if (instruction is not null)
-        {
-            pointer!(instruction.ToString());
+            if (depth < MaxDepth && ParagraphMap.ChildrenOf(inline) is { } children)
+            {
+                Read(children, depth + 1, marker, pointer, ref instruction);
+            }
         }
     }
 

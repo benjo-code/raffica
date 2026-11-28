@@ -68,7 +68,22 @@ public class PropertyBag : OoxmlElement
     public XElement? Get(XName name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return _children.Find(c => c.Name == name);
+        var index = IndexOf(name);
+        return index < 0 ? null : _children[index];
+    }
+
+    // The index of the first child of the name, or -1. A plain loop: this runs for every paragraph and run of a walk, and a predicate would be a new delegate each time.
+    private int IndexOf(XName name)
+    {
+        for (var i = 0; i < _children.Count; i++)
+        {
+            if (_children[i].Name == name)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>Replaces the child of this name in place, or inserts it where the schema order of this kind puts it. A name the order does not know is appended.</summary>
@@ -81,35 +96,32 @@ public class PropertyBag : OoxmlElement
             throw new ArgumentException("The element name does not match the name it is set under.", nameof(value));
         }
 
-        var existing = _children.FindIndex(c => c.Name == name);
+        var existing = IndexOf(name);
         if (existing >= 0)
         {
             _children[existing] = value;
             return;
         }
 
-        var index = SchemaOrder.IndexOf(Kind, name);
-        if (index is null)
+        if (SchemaOrder.IndexOf(Kind, name) is { } index)
         {
-            _children.Add(value);
-            return;
+            for (var at = 0; at < _children.Count; at++)
+            {
+                if (SchemaOrder.IndexOf(Kind, _children[at].Name) is int other && other > index)
+                {
+                    _children.Insert(at, value);
+                    return;
+                }
+            }
         }
 
-        var at = _children.FindIndex(c => SchemaOrder.IndexOf(Kind, c.Name) is int other && other > index);
-        if (at < 0)
-        {
-            _children.Add(value);
-        }
-        else
-        {
-            _children.Insert(at, value);
-        }
+        _children.Add(value);
     }
 
     public bool Remove(XName name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        var existing = _children.FindIndex(c => c.Name == name);
+        var existing = IndexOf(name);
         if (existing < 0)
         {
             return false;

@@ -9,9 +9,9 @@ public abstract class Inline : OoxmlElement
     /// <summary>Clones a list of inlines into <paramref name="target"/>.</summary>
     protected static void CloneInto(IList<Inline> source, IList<Inline> target)
     {
-        foreach (var inline in source)
+        for (var i = 0; i < source.Count; i++)
         {
-            target.Add(inline.Clone());
+            target.Add(source[i].Clone());
         }
     }
 }
