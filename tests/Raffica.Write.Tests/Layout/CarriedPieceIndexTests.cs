@@ -1,3 +1,4 @@
+using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using Xunit;
@@ -35,11 +36,35 @@ public sealed class CarriedPieceIndexTests
         LayoutOracle.AssertEqualToFull(layout, model);
     }
 
+    private const string Broken = "<w:p><w:r><w:t>before the break</w:t><w:br w:type=\"page\"/><w:t>after the break</w:t></w:r></w:p>";
+
     [Fact]
-    public void TheRestOfAParagraphAfterAManualBreakNamesItsBlockAfterBlocksMovedBeforeIt()
+    public void TheRestOfAParagraphAfterAManualBreakNamesItsBlockAfterBlocksMovedBeforeIt() =>
+        InsertBeforeThenEditAfter(FirstPages("on the second page") + Broken + After, 2, "after two");
+
+    // The same through the editor, as a user meets it in a document with a manual page break: Enter on the first page, then typing on a page behind the break.
+    [Fact]
+    public void EnterBeforeAManualBreakAndTypingBehindItEqualAFullLayout()
     {
-        var broken = "<w:p><w:r><w:t>before the break</w:t><w:br w:type=\"page\"/><w:t>after the break</w:t></w:r></w:p>";
-        InsertBeforeThenEditAfter(FirstPages("on the second page") + broken + After, 2, "after two");
+        var model = LayoutModel.Document(FirstPages("on the second page") + Broken + After);
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        PageTestKit.Finish(layout);
+        var editor = new TextEditor(model, (story, paragraph) => layout.ProjectionHost(story, paragraph));
+
+        Type(editor, layout, "first", 5, "\n", 0);
+        Type(editor, layout, "after two", 0, "x", 2);
+
+        Assert.Equal(PageStartKind.Carry, layout.LastResume?.Kind);
+        LayoutOracle.AssertEqualToFull(layout, model);
+
+        void Type(TextEditor with, DocumentLayout pages, string text, int offset, string typed, int through)
+        {
+            var at = new TextPosition(StoryRef.Body, TestEdit.Paragraphs(model).Single(p => TestEdit.TextOf(p.Paragraph) == text).Paragraph, offset);
+            foreach (var change in with.InsertText(new TextRange(at, at), typed).ChangesInApplyOrder())
+            {
+                pages.ApplyEdit(change, through);
+            }
+        }
     }
 
     [Fact]
