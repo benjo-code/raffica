@@ -102,10 +102,14 @@ internal sealed class OpenFlow(WriteWorkspace workspace, OpenWork work, Action<s
     /// The work runs on a pool thread, the tab is made on the thread that called, the UI thread; it is never in the recent list.
     /// </summary>
     /// <exception cref="OperationCanceledException">The token was cancelled before the tab was added.</exception>
-    public async Task<WriteTab?> NewDocumentAsync(PaperSize paper, CancellationToken token)
+    public Task<WriteTab?> NewDocumentAsync(PaperSize paper, CancellationToken token) => NewDocumentAsync(paper, BlankLanguage.English, token);
+
+    /// <summary>Like the other overload, in the language given.</summary>
+    /// <exception cref="OperationCanceledException">The token was cancelled before the tab was added.</exception>
+    public async Task<WriteTab?> NewDocumentAsync(PaperSize paper, BlankLanguage language, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var attempt = await Task.Run(() => BlankOpener(BlankDocument.Create(paper), work, token), token);
+        var attempt = await Task.Run(() => BlankOpener(BlankDocument.Create(paper, language), work, token), token);
         return AddUntitled(attempt, null, token);
     }
 

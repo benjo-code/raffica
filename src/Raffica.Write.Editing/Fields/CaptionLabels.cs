@@ -82,6 +82,19 @@ public static class CaptionLabels
         return text.Length <= max && IsXmlText(text) && !text.Any(char.IsControl);
     }
 
+    /// <summary>
+    /// The text of a caption as it follows the number: with a space in front of it, unless it is empty or brings its own separator: white space, a colon, a long dash, or another punctuation mark that ends there (a space or nothing follows it;
+    /// "-5 degrees" and ".NET" are words).
+    /// Word leaves that space to the person, who types behind the number in its dialog; the card of Write has a box of its own for the text.
+    /// </summary>
+    public static string AfterNumber(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var separated = text.Length == 0 || char.IsWhiteSpace(text[0]) || text[0] is ':' or '–' or '—'
+            || (text[0] is '.' or ',' or ';' or '!' or '?' or ')' or ']' or '}' or '-' && (text.Length == 1 || char.IsWhiteSpace(text[1])));
+        return separated ? text : " " + text;
+    }
+
     // No lone surrogate, no U+FFFE or U+FFFF: the XML writer would throw or write a file Word refuses.
     private static bool IsXmlText(string text)
     {

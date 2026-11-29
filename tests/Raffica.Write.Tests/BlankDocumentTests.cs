@@ -2,6 +2,7 @@ using System.Globalization;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using Raffica.Write.Docx;
+using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using Raffica.Write.Tests.Layout;
@@ -38,6 +39,28 @@ public sealed class BlankDocumentTests
     }
 
     private static double ContrastOnWhite(uint rgb) => 1.05 / (Luminance(rgb) + 0.05);
+
+    [Fact]
+    public void TheLanguageOfANewDocumentIsTheOneAsked()
+    {
+        using var german = DocxFile.Open(BlankDocument.Create(PaperSize.A4, BlankLanguage.German));
+        using var english = OpenBlank(PaperSize.A4);
+
+        Assert.Equal("de", CaptionLabels.DocumentLanguage(german.Model));
+        Assert.Equal("en", CaptionLabels.DocumentLanguage(english.Model));
+        Assert.Equal("de-DE", (string?)german.Model.Styles!.Defaults!.Descendants(W + "lang").Single().Attribute(W + "val"));
+        Assert.Equal("Abbildung", CaptionLabels.WordFor(german.Model, CaptionLabels.Figure, CultureInfo.GetCultureInfo("en")));
+        Assert.Equal(BlankDocument.Create(PaperSize.A4, BlankLanguage.German), BlankDocument.Create(PaperSize.A4, BlankLanguage.German));
+        Assert.Equal(BlankDocument.Create(PaperSize.A4), BlankDocument.Create(PaperSize.A4, BlankLanguage.English));
+    }
+
+    [Theory]
+    [InlineData("de", BlankLanguage.German)]
+    [InlineData("de-AT", BlankLanguage.German)]
+    [InlineData("en", BlankLanguage.English)]
+    [InlineData("fr-FR", BlankLanguage.English)]
+    public void TheLanguageFollowsTheInterface(string culture, BlankLanguage expected) =>
+        Assert.Equal(expected, BlankLanguages.For(CultureInfo.GetCultureInfo(culture)));
 
     [Fact]
     public void EveryBuiltInStyleExists()

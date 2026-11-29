@@ -3,9 +3,12 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
 using Raffica.Write;
 using Raffica.Write.Commands;
@@ -774,6 +777,134 @@ public sealed class TableCommandTests
         shading.Chosen("00B050");
         WindowFixture.Pump();
         Assert.Equal(steps + 3, session.Editor.History.UndoCount);
+    }
+
+    // A card opened from a popup of the ribbon (the list of the Borders picker, the grid of Insert table): its opener is gone when the card closes, and the page must still get the keys.
+    [AvaloniaFact]
+    public async Task AfterCancelOfTheBordersCardOfThePickerThePageHasTheFocus()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture);
+        CaretIn(session, tab, 1, 1);
+        Settle(window);
+        window.Ribbon.ActiveTab = window.Ribbon.Definition!.Tabs.Single(t => t.Letter == WriteRibbon.TableLetter);
+        Settle(window);
+        window.Ribbon.OpenPicker(Command(window, WriteCommandIds.TableBorders));
+        WindowFixture.Pump();
+
+        // The last entry of the list is "More borders": chosen with Enter while it has the focus in the open list.
+        var picker = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().Single(p => p.Command.Id == WriteCommandIds.TableBorders);
+        Assert.True(picker.IsDropDownOpen);
+        picker.ScrollIntoView(picker.ItemCount - 1);
+        WindowFixture.Pump();
+        window.UpdateLayout();
+        var more = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(picker.ItemCount - 1));
+        more.Focus(NavigationMethod.Directional);
+        WindowFixture.Pump();
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        WindowFixture.Pump();
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen);
+        WindowFixture.Pump();
+        Assert.True(window.Host.ActiveDialog!.IsKeyboardFocusWithin, "the card has the keyboard, not the list behind it");
+
+        await CancelCardAsync(window);
+
+        Assert.True(window.ActiveView!.IsFocused);
+    }
+
+    [AvaloniaFact]
+    public async Task AfterCancelOfTheCardOfTheTableGridThePageHasTheFocus()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture);
+        CaretOutside(session, tab);
+        Settle(window);
+        window.Ribbon.ActiveTab = window.Ribbon.Definition!.Tabs.Single(t => t.Letter == WriteRibbon.InsertLetter);
+        Settle(window);
+        window.ShowTableGrid();
+        WindowFixture.Pump();
+        var more = Assert.IsType<TableGridPicker>(window.TableGrid).MoreButton;
+        more.Focus(NavigationMethod.Tab);
+        WindowFixture.Pump();
+
+        more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await CancelCardAsync(window);
+
+        Assert.True(window.ActiveView!.IsFocused);
+    }
+
+    // The ribbon runs the action of a command that is chosen, and a picker reports its choice itself: a command with both did two things (every border preset also opened the Borders card).
+    [AvaloniaFact]
+    public void NoCommandOfTheRibbonHasBothAListAndAnAction()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+
+        var both = window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Where(c => c.Picker is not null && c.Run is not null).Select(c => c.Id);
+
+        Assert.Empty(both);
+    }
+
+    [AvaloniaFact]
+    public async Task ChoosingABorderPresetInTheListAppliesItAndOpensNoCard()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture);
+        CaretIn(session, tab, 1, 1);
+        Settle(window);
+        var cards = new FakeCards();
+        window.TableCards = cards;
+        window.Ribbon.ActiveTab = window.Ribbon.Definition!.Tabs.Single(t => t.Letter == WriteRibbon.TableLetter);
+        Settle(window);
+        var steps = session.Editor.History.UndoCount;
+        window.Ribbon.OpenPicker(Command(window, WriteCommandIds.TableBorders));
+        WindowFixture.Pump();
+        var picker = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().Single(p => p.Command.Id == WriteCommandIds.TableBorders);
+
+        picker.SelectedIndex = TablePayloads.BorderPresets.ToList().IndexOf("box");
+        WindowFixture.Pump();
+
+        Assert.Equal(steps + 1, session.Editor.History.UndoCount);
+        Assert.Equal(0, cards.BordersAsked);
+        Assert.False(window.Host.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeyTipOfBordersOpensItsListAndNoCard()
+    {
+        using var fixture = new WindowFixture { KeyTips = true };
+        var (window, tab, session) = await OpenAsync(fixture);
+        CaretIn(session, tab, 1, 1);
+        Settle(window);
+        var cards = new FakeCards();
+        window.TableCards = cards;
+        window.ActiveView!.Focus();
+        WindowFixture.Pump();
+
+        window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+        foreach (var key in new[] { PhysicalKey.T, PhysicalKey.Digit3, PhysicalKey.Digit3 })
+        {
+            WindowFixture.Pump();
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        }
+
+        WindowFixture.Pump();
+        var picker = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().Single(p => p.Command.Id == WriteCommandIds.TableBorders);
+        Assert.True(picker.IsDropDownOpen);
+        Assert.Equal(0, cards.BordersAsked);
+        Assert.False(window.Host.IsOpen);
+    }
+
+    private static async Task CancelCardAsync(WriteWindow window)
+    {
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        await WindowFixture.WaitAsync(() => !window.Host.IsOpen);
+        WindowFixture.Pump();
     }
 
     private sealed class FakeCards : ITableCards

@@ -99,6 +99,31 @@ public sealed class CaptionEditingTests
         Assert.True(editor.History.CanUndo);
     }
 
+    [Theory]
+    [InlineData("Results", "Figure 1 Results")]
+    [InlineData("2024 totals", "Figure 1 2024 totals")]
+    [InlineData("(left) the map", "Figure 1 (left) the map")]
+    [InlineData(" Results", "Figure 1 Results")]
+    [InlineData(": Results", "Figure 1: Results")]
+    [InlineData(". Results", "Figure 1. Results")]
+    [InlineData(" – Results", "Figure 1 – Results")]
+    [InlineData("–Results", "Figure 1–Results")]
+    [InlineData(":Results", "Figure 1:Results")]
+    [InlineData("- Results", "Figure 1- Results")]
+    [InlineData(".", "Figure 1.")]
+    [InlineData(".NET runtime", "Figure 1 .NET runtime")]
+    [InlineData("...and more", "Figure 1 ...and more")]
+    [InlineData("-5 degrees", "Figure 1 -5 degrees")]
+    [InlineData("!important", "Figure 1 !important")]
+    public void TheTextStandsApartFromTheNumberUnlessItBringsItsOwnSeparator(string text, string expected)
+    {
+        var document = Doc(Text("the picture"));
+
+        Assert.NotNull(Editor(document).InsertCaption(At(document, 0), "Figure", text, CaptionPlace.Below, false, "Figure"));
+
+        Assert.Equal(expected, TextOf(Para(document, 1)));
+    }
+
     [Fact]
     public void TheFirstCaptionNumberIs1AndTheNextIs2AfterRefresh()
     {

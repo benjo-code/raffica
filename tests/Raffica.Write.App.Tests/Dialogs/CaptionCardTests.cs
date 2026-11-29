@@ -131,6 +131,10 @@ public sealed class CaptionCardTests
         card.Find<SelectBox>("PART_Label").SelectedIndex = 1;
         CardWindow.Pump();
         Assert.Equal("Table 2-1: Results", preview.Text);
+
+        // A text that starts with a word gets the space the user did not type.
+        card.Type("PART_Text", "Results");
+        Assert.Equal("Table 2-1 Results", preview.Text);
     }
 
     [AvaloniaFact]
@@ -184,6 +188,22 @@ public sealed class CaptionCardTests
             entered.Press(entered.Find<TextBox>("PART_Text"), PhysicalKey.Enter, Key.Enter);
             Assert.Equal([new CaptionRequest("Figure", "x", CaptionPlace.Below, ChapterNumber: false)], taken);
         }
+    }
+
+    [AvaloniaFact]
+    public void EnterOnTheChapterNumberBoxInsertsAndKeepsTheTick()
+    {
+        var (card, answers) = Show(Context());
+        using var _ = card;
+        var box = card.Find<CheckBox>("PART_Chapter");
+        box.IsChecked = true;
+        box.Focus();
+        CardWindow.Pump();
+
+        card.Press(box, PhysicalKey.Enter, Key.Enter);
+
+        Assert.True(box.IsChecked);
+        Assert.Equal([new CaptionRequest("Figure", string.Empty, CaptionPlace.Below, ChapterNumber: true)], answers);
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -115,13 +117,22 @@ public class Dialog : ContentControl
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
             // An open select consumes Esc to close its list first.
-            if (e.Source is Visual source && source.FindAncestorOfType<ComboBox>(includeSelf: true) is { IsDropDownOpen: true })
+            if (OpenSelectOf(e.Source) is not null)
             {
                 return;
             }
 
             e.Handled = true;
             RaiseCancelRequested();
+        }
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is CheckBox or RadioButton)
+        {
+            // Space ticks a box; Enter answers the card, as it does everywhere else in it.
+            e.Handled = true;
+            if (FocusableControls().OfType<Button>().FirstOrDefault(b => b.IsDefault) is { } answer)
+            {
+                ControlAutomationPeer.CreatePeerForElement(answer).GetProvider<IInvokeProvider>()?.Invoke();
+            }
         }
         else if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
         {
@@ -132,13 +143,21 @@ public class Dialog : ContentControl
 
     private void MoveFocus(bool backwards)
     {
+        var current = FocusedElement();
+
+        // Tab leaves an open drop-down list: the list closes and the focus goes on from its control.
+        if (OpenSelectOf(current) is { } open)
+        {
+            open.IsDropDownOpen = false;
+            current = open;
+        }
+
         var candidates = FocusableControls();
         if (candidates.Count == 0)
         {
             return;
         }
 
-        var current = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         var index = candidates.FindIndex(c => ReferenceEquals(c, current));
         var next = index < 0
             ? (backwards ? candidates.Count - 1 : 0)
@@ -149,10 +168,32 @@ public class Dialog : ContentControl
         (candidates[next] as Control)?.BringIntoView();
     }
 
-    /// <summary>The controls Tab can reach inside the dialog, in visual order.</summary>
-    private List<InputElement> FocusableControls() =>
-        this.GetVisualDescendants()
+    private static ComboBox? OpenSelectOf(object? element) =>
+        PopupOwners.SelfAndOwners(element).OfType<ComboBox>().FirstOrDefault(c => c.IsDropDownOpen);
+
+    private IInputElement? FocusedElement() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+
+    /// <summary>The controls Tab can reach inside the dialog, in visual order. A list is one stop (the arrows move inside it): its entry with the focus, else the selected one, else the first.</summary>
+    private List<InputElement> FocusableControls()
+    {
+        var all = this.GetVisualDescendants()
             .OfType<InputElement>()
             .Where(c => c.Focusable && c.IsTabStop && c.IsEffectivelyEnabled && c.IsEffectivelyVisible)
             .ToList();
+        var focused = FocusedElement();
+        var stops = new Dictionary<ListBox, ListBoxItem>();
+        foreach (var entries in all.OfType<ListBoxItem>().GroupBy(ListOf))
+        {
+            if (entries.Key is { } list)
+            {
+                stops[list] = entries.FirstOrDefault(e => ReferenceEquals(e, focused))
+                    ?? entries.FirstOrDefault(e => list.IndexFromContainer(e) == list.SelectedIndex)
+                    ?? entries.MinBy(list.IndexFromContainer)!;
+            }
+        }
+
+        return all.Where(c => c is not ListBoxItem entry || ListOf(entry) is not { } list || ReferenceEquals(stops[list], entry)).ToList();
+    }
+
+    private static ListBox? ListOf(ListBoxItem entry) => ItemsControl.ItemsControlFromItemContainer(entry) as ListBox;
 }

@@ -100,6 +100,22 @@ public sealed class PageRefreshTests
         Assert.Equal("1", Stored(document, document.Body.Blocks.Count - 1));
     }
 
+    // A PAGEREF with a switch Write does not know keeps its result and is one of the fields the notice counts, as every other such field is, in the body and in a header.
+    [Theory]
+    [InlineData(RefreshScope.OrderBased)]
+    [InlineData(RefreshScope.WithPages)]
+    public async Task APagerefWriteCannotUpdateIsCounted(RefreshScope scope)
+    {
+        var body = P(Mark(1, "Here", "here")) + P(Run("see ") + Field(@"PAGEREF Here \p", "above")) + P(Run("and ") + Field(@"PAGEREF Here \x", "kept")) + Plain;
+        var document = LayoutModel.Document(body, Styles());
+        var host = await HostAsync(document);
+
+        var result = Editor(document).RefreshFields(host, scope);
+
+        Assert.Equal(2, result.NotUpdated);
+        Assert.Equal(["above", "kept"], new[] { Stored(document, 1), Stored(document, 2) });
+    }
+
     private static string TocDocumentBody()
     {
         var body = P(string.Empty);

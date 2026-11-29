@@ -126,6 +126,51 @@ public sealed class RibbonPickerTests
         Assert.Equal(2, state.ListReads);
     }
 
+    // The picker puts the selection back to the state after a choice. The list must not read that as a second choice: "More borders" opened its card twice.
+    [AvaloniaTheory]
+    [InlineData("b")]
+    [InlineData(null)]
+    public void EnterOnAnEntryOfTheOpenListChoosesItOnce(string? shown)
+    {
+        var (window, ribbon, state) = Show();
+        state.Selected = shown;
+        var picker = PickerOf(ribbon);
+        picker.IsDropDownOpen = true;
+        ControlHarness.Settle(window);
+        var entry = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(2));
+        entry.Focus(NavigationMethod.Directional);
+        ControlHarness.Settle(window);
+        Assert.Empty(state.Chosen);
+
+        Press(window, PhysicalKey.Enter);
+
+        Assert.Equal(["c"], state.Chosen);
+        Assert.Equal(["font.family"], state.Invoked);
+        Assert.False(picker.IsDropDownOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("b")]
+    [InlineData(null)]
+    public void AClickOnAnEntryOfTheOpenListChoosesItOnce(string? shown)
+    {
+        var (window, ribbon, state) = Show();
+        state.Selected = shown;
+        var picker = PickerOf(ribbon);
+        picker.IsDropDownOpen = true;
+        ControlHarness.Settle(window);
+        var entry = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(2));
+        var root = TopLevel.GetTopLevel(entry)!;
+        var at = entry.TranslatePoint(new Point(entry.Bounds.Width / 2, entry.Bounds.Height / 2), root)!.Value;
+
+        root.MouseDown(at, MouseButton.Left);
+        root.MouseUp(at, MouseButton.Left);
+        ControlHarness.Settle(window);
+
+        Assert.Equal(["c"], state.Chosen);
+        Assert.False(picker.IsDropDownOpen);
+    }
+
     [AvaloniaFact]
     public void MixedShowsNoSelection()
     {

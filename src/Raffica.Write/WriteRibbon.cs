@@ -41,7 +41,8 @@ internal static class WriteRibbon
                 command.Name,
                 "Raffica.Icon." + command.Icon,
                 command.FieldCode,
-                run,
+                // The ribbon runs the action of a chosen command, and a picker reports its choice itself: a command with a list has no action here (the menu runs it by id).
+                picker is null ? run : null,
                 command.Size,
                 CompactPlacement.Inline,
                 IconOnly: false,

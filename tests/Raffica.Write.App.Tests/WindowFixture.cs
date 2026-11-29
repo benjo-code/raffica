@@ -21,6 +21,9 @@ internal sealed class WindowFixture : IDisposable
     /// <summary>Runs on each window after it was made and before it is shown (tests set what the start looks at).</summary>
     public Action<WriteWindow>? BeforeShow { get; set; }
 
+    /// <summary>Whether the next windows offer the Alt key tips (null: as the app does on this system).</summary>
+    public bool? KeyTips { get; set; }
+
     public string SettingsFile => Path.Combine(Folder, "settings.json");
 
     public WriteWindow Window => _windows[^1];
@@ -38,7 +41,7 @@ internal sealed class WindowFixture : IDisposable
     public WriteWindow ShowWith(Raffica.Write.Settings.WriteSettings? app, OpenWork? work, bool deferRibbon, params string[] files)
     {
         var options = WriteOptions.Parse(["--settings-file", SettingsFile, .. files]);
-        var window = new WriteWindow(options, new SettingsStore(SettingsFile).Load(), app, work, deferRibbon);
+        var window = new WriteWindow(options, new SettingsStore(SettingsFile).Load(), app, work, deferRibbon, KeyTips);
         _windows.Add(window);
         BeforeShow?.Invoke(window);
         window.Show();

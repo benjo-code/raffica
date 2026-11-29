@@ -67,7 +67,8 @@ public sealed partial class TextEditor
     /// </summary>
     public EditResult InsertText(TextRange selection, string text) => InsertCore(selection, text, null);
 
-    private EditResult InsertCore(TextRange selection, string text, IReadOnlyList<PropertyChange>? typingFormat)
+    // enter: the text is the one paragraph break of the Enter key (a pasted line break is not).
+    private EditResult InsertCore(TextRange selection, string text, IReadOnlyList<PropertyChange>? typingFormat, bool enter = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         LastFieldRefusal = null;
@@ -116,6 +117,8 @@ public sealed partial class TextEditor
 
         var map = Map(span.Story, paragraph);
         offset = EditRules.Snap(map, offset);
+        // Asked of the text the caret was placed in: the new paragraph is on no page yet, and the host of such a paragraph gives room to what the pages give none (a comment reference, a floating picture).
+        var atEnd = enter && offset >= map.Projection.Text.Length;
         var point = ResolvePoint(map, offset);
         TextPosition caret;
         var added = 1;
@@ -148,6 +151,11 @@ public sealed partial class TextEditor
         else
         {
             var last = InsertLines(span, paragraph, map, point, lines);
+            if (atEnd)
+            {
+                StartNextStyle(last);
+            }
+
             added = lines.Count;
             caret = new TextPosition(span.Story, last, lines[^1].Length);
         }
@@ -268,11 +276,45 @@ public sealed partial class TextEditor
 
     /// <summary>
     /// Replaces the selection with a paragraph break (on an empty list paragraph, Enter ends the list instead: see <see cref="ToggleList"/>): the second paragraph has the properties of the first and takes what follows the caret.
+    /// When nothing follows the caret and the style of the paragraph names another paragraph style as the next one (<c>w:next</c>, a heading names the body style), the second paragraph is in that style and has no direct formatting.
     /// At an outer edge of a table of contents, where nothing else may be typed, it makes room instead: at the end edge a plain paragraph after the field (it takes the section break of the paragraph that holds the end of the
     /// field), and at the start edge of a field that is first in its body, cell or content control a plain paragraph above it, with the caret in the new paragraph in both cases.
     /// </summary>
     public EditResult SplitParagraph(TextRange selection) =>
-        (selection.IsEmpty ? SplitAtTocEdge(selection.Start) ?? EndEmptyListItem(selection.Start) : null) ?? InsertText(selection, "\n");
+        (selection.IsEmpty ? SplitAtTocEdge(selection.Start) ?? EndEmptyListItem(selection.Start) : null) ?? InsertCore(selection, "\n", null, enter: true);
+
+    // Enter with nothing behind the caret, as Word does it: the new paragraph is in the style its style names as the next one, without direct formatting. A style that names itself, a missing style or none leaves the copy as it is.
+    // The records of tracked changes of the old paragraph mark stay: that mark goes with the new paragraph.
+    private void StartNextStyle(Paragraph created)
+    {
+        if (_document.Styles is not { } sheet
+            || EffectiveParagraphStyleId(sheet, created) is not { } id
+            || sheet.Find(id)?.Next is not { } next
+            || next == id
+            || sheet.Find(next) is not { Type: null or "paragraph" } style)
+        {
+            return;
+        }
+
+        var properties = created.Properties;
+        var mark = properties.Get(W + "rPr")?.Elements().Where(e => e.Name.Namespace == W && e.Name.LocalName is "ins" or "del" or "moveFrom" or "moveTo").Select(e => new XElement(e)).ToList() ?? [];
+        var change = properties.Get(W + "pPrChange");
+        while (properties.Children.Count > 0)
+        {
+            properties.Remove(properties.Children[0].Name);
+        }
+
+        properties.StyleId = style.IsDefault ? null : next;
+        if (mark.Count > 0)
+        {
+            properties.Set(W + "rPr", new XElement(W + "rPr", mark));
+        }
+
+        if (change is not null)
+        {
+            properties.Set(W + "pPrChange", change);
+        }
+    }
 
     // The first Backspace or Delete next to a field: it selects the unit and changes nothing; the caller deletes the selection next.
     private static EditResult Select(TextPosition caret, (int Start, int End) unit) =>

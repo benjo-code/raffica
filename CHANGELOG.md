@@ -20,6 +20,10 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ### Fixed
 
+- **Drop-down lists in dialogs work with the keyboard (Raffica PDF and Write).** With a list open, the arrow keys jumped to the first field of the dialog and Esc closed the whole dialog; both now belong to the list. Tab passes a list of entries in one step, and Enter on a check box confirms the dialog instead of unticking it (Space ticks).
+- **Raffica Write: the keyboard behaves as in Word.** Enter at the end of a heading starts a normal paragraph; a bare Alt shows the key tips; after a dialog opened from the ribbon the cursor is back in the text, so typing and Undo work at once.
+- **Raffica Write: the Borders list of the Table tab no longer opens the Borders dialog after every choice**, and "More borders" opens it once, with the keyboard in it. A toolbar list opened by keyboard now appears under its box.
+- **Raffica Write: captions and field notices.** A caption text no longer sticks to its number, a new document in a German interface is German (captions say "Abbildung"), and the notice about fields Write cannot update counts every one of them.
 - **Raffica Write: moving a chapter in the outline while the caret is far away no longer stalls.** A chapter move (the outline pane, a drag or Alt+Shift with Up and Down) made while the cursor sat many pages from the view laid out the whole document first, about half a second on the thesis; it now takes a few milliseconds, as with the cursor in view.
 - **Raffica Write: a saved file no longer asks Word to repair it.** Pressing Enter or pasting several lines into a plain-text, combo box, drop-down list or date content control made a second paragraph that Word refuses; these controls now keep one paragraph (Enter makes a line break only in a multi-line text control).
 - **Raffica Write: page breaks match Word.** The extra room of a line spacing such as 1.5 is below the text of a line and no longer needed to fit the last line of a page; the thesis test document is 309 pages, as in Word (it was 311).

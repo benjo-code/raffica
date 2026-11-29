@@ -460,7 +460,7 @@ public sealed class FieldRefreshTests
         var inNote = (Paragraph)LayoutModel.Document(P(Run("n ") + Field("SEQ Figure", "66"))).Body.Blocks[0];
         notes.Notes[0].Content.Blocks.Add(inNote);
         var header = new Story(new OoxmlRoot(XName.Get("hdr", LayoutModel.W), []));
-        var inHeader = (Paragraph)LayoutModel.Document(P(Run("h ") + Field("SEQ Figure", "77"))).Body.Blocks[0];
+        var inHeader = (Paragraph)LayoutModel.Document(P(Run("h ") + Field("SEQ Figure", "77") + Run(" p. ") + Field("PAGEREF Nowhere", "88"))).Body.Blocks[0];
         header.Blocks.Add(inHeader);
         document.HeadersFooters["h1"] = new HeaderFooterPart(header);
 
@@ -470,8 +470,8 @@ public sealed class FieldRefreshTests
         Assert.Equal(["1", "3"], new[] { Stored(document, 0), Stored(document, 2) });
         Assert.Equal("55", Stored(document, 1));
         Assert.Equal("66", ReferenceFields.Stored(inNote, 0));
-        Assert.Equal("77", ReferenceFields.Stored(inHeader, 0));
-        Assert.Equal(3, result.NotUpdated);
+        Assert.Equal(["77", "88"], new[] { ReferenceFields.Stored(inHeader, 0), ReferenceFields.Stored(inHeader, 1) });
+        Assert.Equal(4, result.NotUpdated);
     }
 
     [Fact]
