@@ -304,7 +304,8 @@ public sealed partial class DocumentLayout
     /// a header or footer part that a section shows (the engine and its plans are kept, the part's laid-out blocks are dropped), an edit of a block that
     /// ends a section in the page view (one with a section break), a change of the section structure, a note nothing shows yet, and anything the engine
     /// cannot place (a list it does not know, a block it cannot find, no recorded page start to resume from). An edit of a note is laid out again from the
-    /// page its reference is on (back to a page that no notes run over onto) and may stop after the last page that showed it; an edit of a comment, of a
+    /// page before the first one that shows it (back to a page that no notes run over onto; further back for an endnote
+    /// when the end of the body keeps with the next block) and may stop after the last page that showed it; an edit of a comment, of a
     /// part no section shows and of any non-body story in the writing view changes nothing and returns an empty refill. The pages up to
     /// <paramref name="throughPage"/> are made at once and published together, the rest follows in the background. The result is equal to a layout of the
     /// same model made from scratch once the rest has been laid out (the tests compare page count, text, numbers, items, spans, lines, glyph runs and the block tables).
@@ -1018,11 +1019,17 @@ public sealed partial class DocumentLayout
 
         /// <summary>
         /// The first body index whose entry in the block tables belongs to the blocks from a page start on: the blocks before the first flat block that
-        /// has not been placed when the page begins (a carried piece that is not the start of its block belongs to a page before).
+        /// has not been placed when the page begins (a carried piece that is not the start of its block belongs to a page before). A mark in front of that block, inside the
+        /// same content control, is not placed either and does not count the control as placed.
         /// </summary>
         public static int BodyIndexAfterPlaced(List<FlatBlock> flat, FillerState state, int startFlat)
         {
             var firstUnplaced = state.Kind == PageStartKind.Carry && state.Carry is { IsFirstPiece: false } ? startFlat + 1 : startFlat;
+            while (firstUnplaced > 0 && firstUnplaced < flat.Count && BlockPlanner.TakesNoRoom(flat[firstUnplaced - 1].Block) && flat[firstUnplaced - 1].BodyIndex == flat[firstUnplaced].BodyIndex)
+            {
+                firstUnplaced--;
+            }
+
             return firstUnplaced > 0 && firstUnplaced - 1 < flat.Count ? flat[firstUnplaced - 1].BodyIndex + 1 : 0;
         }
     }
@@ -1095,13 +1102,7 @@ public sealed partial class DocumentLayout
 
         var bodyIndex = flat.Count == 0 ? -1 : flat[Math.Min(target, flat.Count - 1)].BodyIndex;
         bodyIndex = Math.Min(bodyIndex, Math.Min(lo, oldBodyCount) - 1);
-        while (bodyIndex >= 0 && old.BlockPage[bodyIndex] < 0)
-        {
-            bodyIndex--;
-        }
-
-        var page = bodyIndex >= 0 ? old.BlockPage[bodyIndex] : 0;
-        page = Math.Min(page, Math.Min(oldCount, records.Count) - 1);
+        var page = Math.Min(PageOfPlaced(old.BlockPage, bodyIndex), Math.Min(oldCount, records.Count) - 1);
         if (FindResume(records, page, flat, sections, target, requireNoCarry: false, out var resume, out var startFlat) is false)
         {
             return null;
@@ -1140,6 +1141,17 @@ public sealed partial class DocumentLayout
             ShiftedPage = pages,
             ShiftedY = ys,
         };
+    }
+
+    // The first page of the body block at bodyIndex, or of the nearest block before it that has been placed; 0 when none has.
+    private static int PageOfPlaced(int[] blockPages, int bodyIndex)
+    {
+        while (bodyIndex >= 0 && blockPages[bodyIndex] < 0)
+        {
+            bodyIndex--;
+        }
+
+        return bodyIndex >= 0 ? blockPages[bodyIndex] : 0;
     }
 
     // The latest page at or before startPage that a refill can begin at: a page whose start was recorded (and, when requireNoCarry, that has no notes
@@ -1193,7 +1205,7 @@ public sealed partial class DocumentLayout
 
     // An edit of a story other than the body. The writing view shows no header, footer, note or comment; a comment is never laid out; a header or footer
     // part makes the layout start over from page 1 on the same engine (the body plans and the numbering are still good, the chrome blocks of the part are
-    // dropped); a note is laid out again from the page whose notes it can have changed (back to a page that no notes run over onto) to the last page
+    // dropped); a note is laid out again from the page before the one whose notes it can have changed (back to a page that no notes run over onto) to the last page
     // that shows it, and the refill may stop after that as for the body.
     private StoryEffect PlanStoryEdit(BlockChange change, Engine old, int oldCount, LayoutOptions options, out EditPlan? plan)
     {
@@ -1244,7 +1256,8 @@ public sealed partial class DocumentLayout
                     return StoryEffect.Restart;
                 }
 
-                startPage = Math.Min(first, records.Count - 1);
+                // The page before too: the line that cites the note may have been moved off it for the room the note takes, and it shows nothing of the note then.
+                startPage = Math.Max(0, Math.Min(first - 1, records.Count - 1));
                 stopAfter = last;
                 startsOver = false;
                 requireNoCarry = true;
@@ -1255,7 +1268,19 @@ public sealed partial class DocumentLayout
 
         var flat = FlatBlocks.From(body);
         var sections = old.Sections;
-        if (!FindResume(records, startPage, flat, sections, flat.Count, requireNoCarry, out var resume, out var startFlat))
+        var limit = flat.Count;
+        if (change.Story.Kind == StoryKind.Note && key.StartsWith("endnote:", StringComparison.Ordinal))
+        {
+            // The endnotes follow the body, so the paragraphs at its end that keep with the next one look at them, as before an edit of the body.
+            var head = KeepWithNextHead(flat, old.Planner, flat.Count, LookAhead);
+            if (head < flat.Count)
+            {
+                limit = head;
+                startPage = Math.Min(startPage, PageOfPlaced(old.BlockPage, flat[head].BodyIndex));
+            }
+        }
+
+        if (!FindResume(records, startPage, flat, sections, limit, requireNoCarry, out var resume, out var startFlat))
         {
             return StoryEffect.Restart;
         }

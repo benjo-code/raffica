@@ -134,4 +134,124 @@ public sealed class StaleResumeTests
         Assert.Equal(1, layout.PagesLaidOut);
         LayoutOracle.AssertEqualToFull(layout, model);
     }
+
+    // A paragraph of three lines held together.
+    private static string ThreeLines(string first) => $"<w:p><w:pPr><w:keepLines/></w:pPr><w:r><w:t>{first}</w:t><w:br/><w:t>two</w:t><w:br/><w:t>three</w:t></w:r></w:p>";
+
+    // Puts a new first paragraph into a note and gives the change that says so.
+    private static BlockChange ReplaceNoteText(StoryRef story, IList<Block> blocks, Block with)
+    {
+        var before = blocks[0];
+        blocks[0] = with;
+        return new BlockChange(story, blocks, 0, 1, 1, [before]);
+    }
+
+    private static Block Parsed(string xml) => LayoutModel.Document(xml).Body.Blocks[0];
+
+    private static string CitingBody() => PageTestKit.Numbered("before {0}", 3) + "<w:p><w:r><w:t>cites</w:t></w:r>" + ChromeTestKit.FootnoteRef(2) + "</w:p>"
+        + PageTestKit.Numbered("after {0}", 12) + PageTestKit.TallFor(6);
+
+    // The line that cites a tall footnote moved to the next page. Once the note is short the line fits the page it left, which shows nothing of the note.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public void AShrunkFootnoteBringsTheLineThatCitesItBack(int through)
+    {
+        var note = "<w:footnote w:id=\"2\">" + ThreeLines("note") + "</w:footnote>";
+        var model = ChromeTestKit.Document(CitingBody(), footnotes: ChromeTestKit.FootnotesPart(note));
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        PageTestKit.Finish(layout);
+        Assert.StartsWith("cites", layout.Page(1).Text, StringComparison.Ordinal);
+
+        layout.ApplyEdit(ReplaceNoteText(new StoryRef(StoryKind.Note, "2"), model.Footnotes!.Find(2)!.Content.Blocks, Parsed(PageTestKit.P("short"))), through);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // What a user does: write in a footnote until the line that cites it leaves the page, then take the text out again; also while an input method is composing.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFootnoteGrownAndShrunkAgainEqualsAFullLayout(bool preedit)
+    {
+        var model = ChromeTestKit.Document(CitingBody(), footnotes: ChromeTestKit.FootnotesPart(ChromeTestKit.Footnote(2, "note")));
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        PageTestKit.Finish(layout);
+        Assert.Contains("cites", layout.Page(0).Text, StringComparison.Ordinal);
+        var blocks = model.Footnotes!.Find(2)!.Content.Blocks;
+        var paragraph = (Paragraph)blocks[0];
+        var story = new StoryRef(StoryKind.Note, "2");
+        var longer = PageTestKit.Repeat(" a note that wraps over many lines", 12);
+
+        if (preedit)
+        {
+            Assert.True(layout.SetPreedit(new TextPosition(story, paragraph, 2), longer, 100));
+            Assert.DoesNotContain("cites", layout.Page(0).Text, StringComparison.Ordinal);
+            layout.SetPreedit(new TextPosition(story, paragraph, 2), string.Empty, 100);
+        }
+        else
+        {
+            var grown = ReplaceNoteText(story, blocks, Parsed(PageTestKit.P("note" + longer)));
+            layout.ApplyEdit(grown, 100);
+            PageTestKit.Finish(layout);
+            Assert.DoesNotContain("cites", layout.Page(0).Text, StringComparison.Ordinal);
+            layout.ApplyEdit(ReplaceNoteText(story, blocks, paragraph), 100);
+        }
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // The endnotes follow the body, so the paragraphs at its end that keep with the next one look at them: with a shorter endnote they fit the page they left.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, 100)]
+    [InlineData(10, 100)]
+    public void AShrunkEndnoteBringsTheLastParagraphThatKeepsWithItBack(int marks, int through)
+    {
+        var body = "<w:p><w:r><w:t>cites</w:t></w:r>" + ChromeTestKit.EndnoteRef(2) + "</w:p>" + PageTestKit.Numbered("before {0}", 2)
+            + PageTestKit.P("head", "<w:keepNext/>") + Marks(marks) + PageTestKit.TallFor(6);
+        var note = "<w:endnote w:id=\"2\">" + ThreeLines("note") + "</w:endnote>";
+        var model = ChromeTestKit.Document(body, endnotes: ChromeTestKit.EndnotesPart(note));
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        PageTestKit.Finish(layout);
+        Assert.StartsWith("head", layout.Page(1).Text, StringComparison.Ordinal);
+
+        layout.ApplyEdit(ReplaceNoteText(new StoryRef(StoryKind.Note, "endnote:2"), model.Endnotes!.Find(2)!.Content.Blocks, Parsed(PageTestKit.P("short"))), through);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // A mark is never placed, so one at the start of a content control must not count as the control placed: a refill that stops where the control begins a page keeps where the control is.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void AControlThatBeginsWithMarksKeepsItsPlaceAfterAStop(int marks)
+    {
+        var body = PageTestKit.Numbered("before {0}", 6) + "<w:sdt><w:sdtContent>" + Marks(marks) + PageTestKit.P("in the control") + "</w:sdtContent></w:sdt>"
+            + PageTestKit.Numbered("after {0}", 12) + PageTestKit.TallFor(6);
+        var model = LayoutModel.Document(body);
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        PageTestKit.Finish(layout);
+        Assert.StartsWith("in the control", layout.Page(1).Text, StringComparison.Ordinal);
+
+        layout.ApplyEdit(TestEdit.InsertText(model, (Paragraph)model.Body.Blocks[0], 0, "x"), 0);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
+
+    // Only the marks of the same control are walked back over: past a mark of the body lies the control the edit emptied, whose old place must not come back.
+    [Fact]
+    public void AnEmptiedControlBeforeAMarkHasNoPlaceAfterAStop()
+    {
+        var body = PageTestKit.Numbered("before {0}", 3) + "<w:sdt><w:sdtContent>" + PageTestKit.P("in the control") + "</w:sdtContent></w:sdt>" + Marks(1)
+            + PageTestKit.P("next page", "<w:pageBreakBefore/>") + PageTestKit.Numbered("after {0}", 12) + PageTestKit.TallFor(6);
+        var model = LayoutModel.Document(body);
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        PageTestKit.Finish(layout);
+
+        layout.ApplyEdit(TestEdit.RemoveBlock(((ContentControlBlock)model.Body.Blocks[3]).Content, 0), 0);
+
+        LayoutOracle.AssertEqualToFull(layout, model);
+    }
 }

@@ -150,14 +150,14 @@ public sealed class PausedLayoutEditTests
     [Fact]
     public void AnEditOfAParagraphThatRunsOverThePageTheFillStoppedOnEqualsAFullLayout()
     {
-        var split = PageTestKit.Repeat("long paragraph text ", 40);
+        var split = PageTestKit.Repeat("long paragraph text ", 75);
         var body = ChromeTestKit.Para(ChromeTestKit.Text(split) + ChromeTestKit.FootnoteRef(2) + ChromeTestKit.Text(PageTestKit.Repeat("and more of it ", 150)))
             + PageTestKit.P("after") + PageTestKit.TallFor(6);
         var model = ChromeTestKit.Document(body, footnotes: ChromeTestKit.FootnotesPart(ChromeTestKit.Footnote(2, "a note")));
         var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
         layout.LayOutThrough(3);
 
-        // The note on page 1 grows: the refill resumes there, at the carried piece of the paragraph, which fills the page alone.
+        // The note on page 2 grows: the refill resumes a page before it, at the carried piece of the paragraph, which fills that page alone.
         var note = model.Footnotes!.Notes.Single(n => n.Kind == NoteKind.Normal);
         var text = (Paragraph)note.Content.Blocks[0];
         var before = text.Clone();
