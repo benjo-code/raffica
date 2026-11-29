@@ -61,6 +61,30 @@ public sealed class UntitledTabTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("de", "de")]
+    [InlineData("en", "en")]
+    public async Task ANewDocumentHasTheLanguageOfTheInterface(string ui, string expected)
+    {
+        var saved = WriteStrings.Culture;
+        try
+        {
+            WriteStrings.Culture = CultureInfo.GetCultureInfo(ui);
+            using var fixture = new WindowFixture();
+            var window = fixture.Show();
+
+            var tab = await window.NewDocumentAsync();
+            WindowFixture.Pump();
+
+            Assert.NotNull(tab);
+            Assert.Equal(expected, Raffica.Write.Editing.CaptionLabels.DocumentLanguage(tab.Docx.Model));
+        }
+        finally
+        {
+            WriteStrings.Culture = saved;
+        }
+    }
+
     [AvaloniaFact]
     public async Task AnUntitledTabIsEditableAtOnce()
     {

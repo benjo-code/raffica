@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
@@ -49,7 +50,9 @@ internal sealed partial class WriteWindow
 
     // The pickers of the Table tab: made with the ribbon (two small records, no read), the lists are asked when one opens.
     private void CreateTablePickers() =>
-        _tablePickers = new TablePickers((id, value) => RunCommand(id, value), () => _ = GuardAsync(TableBordersAsync));
+        // "More borders" opens its card once the list has closed: the list takes the keyboard back when it closes, and it would take it from the card. Background priority: what closing the list still has to do runs first (on Linux a
+        // plain post ran before it).
+        _tablePickers = new TablePickers((id, value) => RunCommand(id, value), () => Dispatcher.UIThread.Post(() => _ = GuardAsync(TableBordersAsync), DispatcherPriority.Background));
 
     // The ribbon actions of the table commands: the buttons run by id; the value commands (the size of a table, a border, a shading colour, the properties) run through RunCommand(id, payload) with the value their
     // picker or card chose; Insert table opens the grid and Table properties its card.

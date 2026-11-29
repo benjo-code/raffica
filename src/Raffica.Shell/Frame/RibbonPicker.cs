@@ -5,6 +5,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
@@ -104,6 +105,8 @@ public sealed class RibbonPicker : SelectBox
         }
 
         Focus(NavigationMethod.Tab);
+        // The focus scrolls a box that was out of view into the band; the list is placed by where its box is, so the band is laid out first (without this the list of a real window opened beside the window).
+        (TopLevel.GetTopLevel(this) as Layoutable)?.UpdateLayout();
         if (!IsEditable)
         {
             SetCurrentValue(IsDropDownOpenProperty, true);

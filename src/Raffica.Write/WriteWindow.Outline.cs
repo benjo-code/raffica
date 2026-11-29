@@ -73,6 +73,7 @@ internal sealed partial class WriteWindow
         {
             // F6 and Shift+F6 run through the outline pane and the document (the pane is made on first use, so it joins the ring then).
             _outlineHost = new Pane { Title = WriteStrings.PaneOutline, Width = OutlinePaneWidth, IsOpen = false };
+            MarkKeyTip(_outlineHost, OutlineKeyTip);
             _paneFocus.Insert(0, _outlineHost);
         }
 

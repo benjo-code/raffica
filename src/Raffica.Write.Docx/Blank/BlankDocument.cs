@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Raffica.Write.Docx;
 
-/// <summary>Makes the bytes of a new, empty DOCX: one empty paragraph, the built-in styles and the numbering definitions. The bytes are the same for the same paper.</summary>
+/// <summary>Makes the bytes of a new, empty DOCX: one empty paragraph, the built-in styles and the numbering definitions. The bytes are the same for the same paper and language.</summary>
 public static class BlankDocument
 {
     private const string W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -13,7 +13,7 @@ public static class BlankDocument
     private const string HeadingFont = "Caladea";
     private static readonly DateTimeOffset s_entryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    public static byte[] Create(PaperSize paper)
+    public static byte[] Create(PaperSize paper, BlankLanguage language = BlankLanguage.English)
     {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -22,7 +22,7 @@ public static class BlankDocument
             Add(zip, "_rels/.rels", RootRels);
             Add(zip, "word/document.xml", DocumentXml(paper));
             Add(zip, "word/_rels/document.xml.rels", DocumentRels);
-            Add(zip, "word/styles.xml", StylesXml());
+            Add(zip, "word/styles.xml", StylesXml(language == BlankLanguage.German ? "de-DE" : "en-US"));
             Add(zip, "word/numbering.xml", NumberingXml());
             Add(zip, "word/settings.xml", SettingsXml);
             Add(zip, "word/fontTable.xml", FontTableXml);
@@ -97,10 +97,11 @@ public static class BlankDocument
 
     private static string Fonts(string name) => $"<w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:eastAsia=\"{name}\" w:cs=\"{name}\"/>";
 
-    private static string StylesXml()
+    // The East Asian and complex-script tags stay as Word writes them for either language.
+    private static string StylesXml(string language)
     {
         var sb = new StringBuilder();
-        sb.Append(CultureInfo.InvariantCulture, $"<w:styles xmlns:w=\"{W}\"><w:docDefaults><w:rPrDefault><w:rPr>{Fonts(BodyFont)}<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"en-US\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>");
+        sb.Append(CultureInfo.InvariantCulture, $"<w:styles xmlns:w=\"{W}\"><w:docDefaults><w:rPrDefault><w:rPr>{Fonts(BodyFont)}<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"{language}\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>");
         sb.Append("<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"264\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>");
         sb.Append("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>");
         sb.Append("<w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultParagraphFont\"><w:name w:val=\"Default Paragraph Font\"/><w:uiPriority w:val=\"1\"/><w:semiHidden/><w:unhideWhenUsed/></w:style>");

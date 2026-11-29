@@ -135,7 +135,7 @@ internal static class CaptionBuilder
 
         if (text.Length > 0)
         {
-            paragraph.Inlines.Add(TextRun(text));
+            paragraph.Inlines.Add(TextRun(CaptionLabels.AfterNumber(text)));
         }
 
         return paragraph;

@@ -258,7 +258,7 @@ internal static class FieldRefresh
                     continue;
                 }
 
-                count += FieldView.InParagraph(paragraph).Count(f => f.Parent is null && f.Support.Kind is FieldKind.Seq or FieldKind.StyleRef or FieldKind.Ref or FieldKind.NoteRef);
+                count += FieldView.InParagraph(paragraph).Count(f => f.Parent is null && f.Support.Kind is FieldKind.Seq or FieldKind.StyleRef or FieldKind.Ref or FieldKind.PageRef or FieldKind.NoteRef);
             }
         }
 
@@ -520,10 +520,11 @@ internal static class FieldRefresh
 
                     if (span.Support.Kind == FieldKind.PageRef)
                     {
-                        // A PAGEREF outside every table of contents is a result of its own, given only when the pages are (the entries of a list are the table of contents' own).
-                        if (pagesOn && inTarget && Usable(span) && !(_tocParagraphs ??= tocParagraphs()).Contains(paragraph))
+                        // A PAGEREF outside every table of contents is a result of its own (the entries of a list are the table of contents' own): given only when the pages are, and counted with the other fields when Write cannot update it.
+                        if (inTarget && (pagesOn || !Usable(span)) && !(_tocParagraphs ??= tocParagraphs()).Contains(paragraph))
                         {
-                            wantsReferences = true;
+                            NotUpdated += Usable(span) ? 0 : 1;
+                            wantsReferences |= Usable(span);
                         }
 
                         continue;

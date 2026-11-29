@@ -67,6 +67,7 @@ internal sealed partial class WriteWindow
         {
             // F6 and Shift+F6 run through the panes and the document (the slot joins the ring after the document, when it is first needed).
             _formattingHost = new Pane { Title = WriteStrings.CmdFormatting, Width = FormattingPaneWidth, IsOpen = false };
+            MarkKeyTip(_formattingHost, RightPaneKeyTip);
             _paneFocus.Insert(int.MaxValue, _formattingHost);
         }
 

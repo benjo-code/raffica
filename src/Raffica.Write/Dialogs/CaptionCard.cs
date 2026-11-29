@@ -82,7 +82,7 @@ internal static class CaptionCard
             var current = CurrentLabel();
             var word = CaptionLabels.Problem(current) is null ? context.WordFor(current) : current;
             var number = chapter.IsChecked == true && context.CanChapterNumber ? SampleChapterNumber : "1";
-            preview.Text = word + " " + number + text.Text;
+            preview.Text = word + " " + number + CaptionLabels.AfterNumber(text.Text ?? string.Empty);
         }
 
         label.SelectionChanged += (_, _) =>

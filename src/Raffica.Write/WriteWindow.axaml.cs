@@ -70,8 +70,10 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     /// <param name="appSettings">The Write settings, read once at startup by the caller (null: the defaults; the window reads no file).</param>
     /// <param name="work">The fonts of the process and the counters; the windows of one app share it (null: one of its own).</param>
     /// <param name="deferRibbon">True (the app): the content of the ribbon band is put on screen after the first page of the first file, so the page is not held back by laying out about 40 buttons and pickers (the ribbon appears two frames later; the key tips, the command search and the pickers release it at once). False (the tests): the band is there from the start.</param>
-    public WriteWindow(WriteOptions options, ShellSettings settings, WriteSettings? appSettings = null, OpenWork? work = null, bool deferRibbon = false)
+    /// <param name="keyTips">Whether the Alt key tips exist (tests force either; null: every system except macOS, where Option types characters and the menu bar replaces them).</param>
+    public WriteWindow(WriteOptions options, ShellSettings settings, WriteSettings? appSettings = null, OpenWork? work = null, bool deferRibbon = false, bool? keyTips = null)
     {
+        HasKeyTips = keyTips ?? !OperatingSystem.IsMacOS();
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(settings);
         _options = options;
@@ -139,6 +141,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         // Window-wide keys: the command search (Alt+Q; Cmd+K on macOS), Open, Close tab and the tab switch.
         FrameKeys.Attach(this, TitleSearch, SearchShortcut.AltQ);
         AttachKeys();
+        AttachKeyTips();
+        AttachCardFocus();
         AttachRecovery();
 
         Closing += OnWindowClosing;
@@ -235,7 +239,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
         try
         {
-            var tab = await Flow.NewDocumentAsync((paper ?? PaperSource)(), _closeToken);
+            var tab = await Flow.NewDocumentAsync((paper ?? PaperSource)(), BlankLanguages.For(WriteStrings.Culture), _closeToken);
             if (tab is null)
             {
                 ShowOpenError(WriteStrings.UntitledName, OpenError.Other);
@@ -1026,6 +1030,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         Step(() => AppDomain.CurrentDomain.ProcessExit -= _processExit);
+        Step(() => _keyTips?.Dispose());
         Step(() =>
         {
             // A session event after the close (a tab disposing) must not start a timer again.
