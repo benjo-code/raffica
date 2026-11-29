@@ -950,8 +950,8 @@ jobs:
 
       # Fields (milestone 4.5b): a caption, a cross-reference, a table of contents and a bookmark inserted, and the field refresh after a heading edit, after a pagination change and as the first look at a document with a
       # stale table of contents, on the thesis with heading numbering and a table of contents of the levels 1 and 2 added (--measure-fields); rows fields/<case>-median and -p95, fields-settle/<case>-..., fields-open/....
-      # The metric fields (worst median of the four commands) is judged against a fixed regression limit on every platform (decisions entry "Raffica Write: the fields limit (M4.5b)"); the refresh rows are recorded and
-      # never judged. Three launches.
+      # Two metrics are judged against fixed regression limits on every platform: fields, the worst median of the four commands (decisions entry "Raffica Write: the fields limit (M4.5b)"), and settle, the worst
+      # fields-settle/<case>-flush-median-ms, the UI time of the refresh passes that complete a change (decisions entry "Raffica Write: the settle limit (M4.5b)"). The other rows are recorded and never judged. Three launches.
       - name: Fields, captions and tables of contents in the thesis (write)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case fields --out ${{ env.OUT }}/fields.csv

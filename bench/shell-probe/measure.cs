@@ -18,7 +18,7 @@
 // recorded as typing/pane-<case>-<view>-p95 so that the worst p95 of typing holds them), format (the app's --measure-format: bold on one word and the alignment of one paragraph at the places of the
 // typing run, rows format/<kind>/<place>-<view>-median and -p95; the metric format is the worst p95), structure (the app's --measure-structure: three chapter moves, the heading numbering on and off and a numbered list toggle, rows structure/<case>-median and -p95, structure-refresh/<case>-ms; the metric structure is the worst median of the three move rows, a fixed 100 ms limit on every platform, the far-caret row recorded only), typing-sections-pane (the typing run with the Sections pane open, rows typing/sections-pane-<case>-<view>-p95: they count into typing), sections (the app's --measure-sections: Number pages from page 3, an appendix prefix, removing a section marker, the page setup of the whole document and of one section, a footer page number, rows sections/<case>-median and -p95, sections-full/<case>-median-ms and -max-ms (the full layout after the command), sections-refresh/<case>-ms; the metric sections is the worst median of the six rows and has NO limit yet: recorded, check says "not judged") and engine (the median of
 // objects (the app's --measure-objects: a table inserted, a row added, two cells merged, borders set, a picture inserted, pasted, resized and moved, a footnote inserted and deleted, rows objects/<case>-median and -p95, objects-refresh/<case>-ms; the metric objects is the worst median of the ten, a fixed limit on every platform), gesture (--measure-gesture: pointer moves of six drag kinds, rows gesture/<kind>-median and -p95; the metric gesture is the worst p95, the fixed 16 ms) and typing-objects (typing in a paragraph that holds a picture and in a table cell, rows typing/objects-<case>-<view>-p95: they count into typing),
-// fields (--measure-fields: the field commands and the field refresh, rows fields/<case>-median and -p95, fields-settle/<case>-..., fields-open/...; the metric fields is the worst median of the four commands, a fixed limit on every platform),
+// fields (--measure-fields: the field commands and the field refresh, rows fields/<case>-median and -p95, fields-settle/<case>-..., fields-open/...; the metric fields is the worst median of the four commands and the metric settle the worst flush median of fields-settle, each a fixed limit on every platform),
 // typing-fields (--measure-typing-fields: typing in a document with a table of contents while the field refresh runs at the pauses, rows typing/fields-<case>-<view>-p95: they count into typing; fields-refresh/... recorded) and engine (the median of
 // write-layout-bench run, one row). check --target write judges only the metrics that have a limit (see s_writeBudgets).
 //
@@ -1302,7 +1302,7 @@ static class WriteRun
     /// <summary>The typing run while recovery snapshots are written back to back (<c>--measure-typing-snapshot</c>): rows <c>typing-snapshot/&lt;case&gt;-&lt;view&gt;-median|p95</c> count into the judged metric <c>typing</c>; <c>snapshot/lease-ms</c> and <c>snapshot/total-ms</c> are recorded, never judged.</summary>
     public const string TypingSnapshotCase = "typing-snapshot";
 
-    /// <summary>The fields run of the app (<c>--measure-fields</c>): the four field commands and the field refresh on the thesis with a table of contents of more than 100 entries added (page view). Rows <c>fields/&lt;case&gt;-median</c> and <c>-p95</c>; the metric <c>fields</c> is the worst median of the four command rows against a fixed limit (<see cref="CheckCommand.FieldsBudget"/>).</summary>
+    /// <summary>The fields run of the app (<c>--measure-fields</c>): the four field commands and the field refresh on the thesis with a table of contents of more than 100 entries added (page view). Rows <c>fields/&lt;case&gt;-median</c> and <c>-p95</c>; the metric <c>fields</c> is the worst median of the four command rows against a fixed limit (<see cref="CheckCommand.FieldsBudget"/>), the metric <c>settle</c> the worst <c>fields-settle/&lt;case&gt;-flush-median-ms</c> against another (<see cref="CheckCommand.SettleBudget"/>).</summary>
     public const string FieldsCase = "fields";
 
     /// <summary>The cases of the fields run, in the order of the app (<c>Measurement.Fields.cs</c>, <c>FieldPlaces.All</c>; the bench has the first seven, <c>FieldCases.Names</c>).</summary>
@@ -1324,7 +1324,7 @@ static class WriteRun
     /// The rows of a fields run from the output of the app: for every case of <see cref="FieldsNames"/> <c>fields/&lt;case&gt;-median</c> and <c>-p95</c> (the command, or for a refresh case the first refresh: the handler,
     /// the render pass and the page draws), the recorded split of each in the family <c>fields-split</c>, the line of the case about the refresh that completes the change as <c>fields-settle/&lt;case&gt;-flush-median-ms</c>,
     /// <c>-flush-max-ms</c>, <c>-full-median-ms</c>, <c>-full-max-ms</c> and <c>-passes</c>, and the first refresh of the file as it was opened as <c>fields-open/flush-ms</c>, <c>full-ms</c> and <c>passes</c>. Every case with
-    /// its settle line and the line of the opened file must be there, or the run failed (<paramref name="error"/>). The metric <c>fields</c> is the worst median of the four command rows (<see cref="CheckCommand.WorstFieldsMedian"/>).
+    /// its settle line and the line of the opened file must be there, or the run failed (<paramref name="error"/>). The metric <c>fields</c> is the worst median of the four command rows (<see cref="CheckCommand.WorstFieldsMedian"/>), the metric <c>settle</c> the worst flush median of the settle rows (<see cref="CheckCommand.WorstSettleFlushMedian"/>).
     /// </summary>
     public static List<(string Case, string Run, double Value)>? ParseFields(string output, out string? error)
     {
@@ -2240,6 +2240,7 @@ static class CheckCommand
         ("objects", "objects, worst command median (ms)"),
         ("gesture", "gesture, worst move p95 (ms)"),
         ("fields", "fields, worst command median (ms)"),
+        ("settle", "settle after a field change, worst UI time (ms)"),
     ];
 
     // THE limit table of the Write app (target write), the only place for these numbers. The app rows (cold, warm, thesis, second, scroll, memory,
@@ -2251,9 +2252,9 @@ static class CheckCommand
     // format at 16 ms on every platform. A miss is a finding for the owner, never a loosened number; a change is a new decisions entry.
     private static readonly Dictionary<string, Dictionary<string, double>> s_writeBudgets = new()
     {
-        ["windows"] = new() { ["cold"] = 270, ["warm"] = 270, ["thesis"] = 280, ["second"] = 20, ["scroll"] = 20, ["memory"] = 115, ["size"] = 73, ["zip"] = 28, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget },
-        ["linux"] = new() { ["cold"] = 280, ["warm"] = 270, ["thesis"] = 300, ["second"] = 50, ["scroll"] = 20, ["memory"] = 210, ["size"] = 67, ["zip"] = 29, ["engine"] = 80, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget },
-        ["macos"] = new() { ["cold"] = 730, ["warm"] = 800, ["thesis"] = 800, ["second"] = 80, ["scroll"] = 20, ["memory"] = 155, ["size"] = 69, ["zip"] = 30, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget },
+        ["windows"] = new() { ["cold"] = 270, ["warm"] = 270, ["thesis"] = 280, ["second"] = 20, ["scroll"] = 20, ["memory"] = 115, ["size"] = 73, ["zip"] = 28, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget },
+        ["linux"] = new() { ["cold"] = 280, ["warm"] = 270, ["thesis"] = 300, ["second"] = 50, ["scroll"] = 20, ["memory"] = 210, ["size"] = 67, ["zip"] = 29, ["engine"] = 80, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget },
+        ["macos"] = new() { ["cold"] = 730, ["warm"] = 800, ["thesis"] = 800, ["second"] = 80, ["scroll"] = 20, ["memory"] = 155, ["size"] = 69, ["zip"] = 30, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget },
     };
 
     /// <summary>
@@ -2307,11 +2308,19 @@ static class CheckCommand
 
     /// <summary>
     /// The budget of <c>fields</c> in the table: a FIXED limit, entered for every platform, the first measurement times 1.25 as the milestone 4.5b plan says (the worst median of the four commands of
-    /// <c>--measure-fields</c>, the CPU cost of the command: handler plus render pass plus page draws; the frame latency, the split, the refresh cases and the settle rows are recorded and never judged). The first measurement
+    /// <c>--measure-fields</c>, the CPU cost of the command: handler plus render pass plus page draws; the frame latency, the split, the refresh cases and the settle rows are not part of it; the settle has its own metric, <see cref="SettleBudget"/>). The first measurement
     /// on the Windows PC on 2026-11-27 (three launches) had a worst median of 52.79 ms (a table of contents of the levels 1 to 3 inserted), rounded up to a 60 ms budget (the M4.2 rule for time budgets); the limit is 75 ms
     /// (Docs/DECISIONS.md, "Raffica Write: the fields limit (M4.5b)"). A regression guard and not an aim. Never loosened to make a run pass; a change is a new decisions entry.
     /// </summary>
     public const double FieldsBudget = 60;
+
+    /// <summary>
+    /// The budget of <c>settle</c> in the table: a FIXED limit of 250 ms (budget 200 x 1.25), entered for every platform, on the UI time of the refresh passes that complete a field change (the owner's call of 2026-11-29,
+    /// Docs/DECISIONS.md, "Raffica Write: the settle limit (M4.5b)"; the first measurement, 188.3 ms on the Windows PC, rounded up to the budget). The judged value is the worst <c>fields-settle/&lt;case&gt;-flush-median-ms</c> of <c>--measure-fields</c>; the worst per machine before the limit was
+    /// 167 ms (Linux laptop), 188 ms (Windows PC) and 212 ms (Intel Mac), each after a table of contents insert. The time until the layout is complete again is recorded and never judged. A regression guard and not the
+    /// 100 ms aim, which no machine meets. Never loosened to make a run pass; a change is a new decisions entry.
+    /// </summary>
+    public const double SettleBudget = 200;
 
     /// <summary>The message of a check of the Write app when none of the metrics it judges has a limit.</summary>
     public const string NoWriteLimits = "no limits recorded for target write";
@@ -2376,11 +2385,11 @@ static class CheckCommand
     /// </summary>
     public static List<Result> JudgeWrite(string platform, IReadOnlyDictionary<string, double?> measured, params string[] only)
     {
-        // "engine", "typing", "format", "structure", "sections", "objects", "gesture" and "fields" are fixed limits (the engine for Linux, the others for every platform), not the owner's 4.2 budgets: none makes a platform one with an app row.
+        // "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields" and "settle" are fixed limits (the engine for Linux, the others for every platform), not the owner's 4.2 budgets: none makes a platform one with an app row.
         // "sections" is a fixed regression guard of 600 ms since 2026-11-24 ("Raffica Write: the sections limit (M4.4b)"); a table without it (the selftest's) leaves it "not judged" and never "unrecorded".
-        var hasAppRow = s_writeMetrics.Any(m => m.Key is not ("engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields") && LimitOf(WriteTable, platform, m.Key) is not null);
+        var hasAppRow = s_writeMetrics.Any(m => m.Key is not ("engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields" or "settle") && LimitOf(WriteTable, platform, m.Key) is not null);
         return [.. Judge(WriteTable, s_writeMetrics, platform, measured, only, indicativeOnMac: false)
-            .Select(r => r.Verdict == "unrecorded" && (r.Key is "engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields" || !hasAppRow) ? r with { Verdict = "not judged" } : r)];
+            .Select(r => r.Verdict == "unrecorded" && (r.Key is "engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields" or "settle" || !hasAppRow) ? r with { Verdict = "not judged" } : r)];
     }
 
     private static List<Result> Judge(Dictionary<string, Dictionary<string, double>> budgets, (string Key, string Label)[] metrics, string platform, IReadOnlyDictionary<string, double?> measured, string[] only, bool indicativeOnMac)
@@ -2471,6 +2480,7 @@ static class CheckCommand
             ["objects"] = WorstObjectsMedian(rows),
             ["gesture"] = WorstGestureP95(rows),
             ["fields"] = WorstFieldsMedian(rows),
+            ["settle"] = WorstSettleFlushMedian(rows),
         };
         return JudgeWrite(platform, measured, [.. s_writeMetrics.Select(m => m.Key)]);
     }
@@ -2556,6 +2566,20 @@ static class CheckCommand
     {
         var perCase = rows
             .Where(r => r.Mode == "write" && r.Case == "fields" && WriteRun.FieldsCommandNames.Any(c => r.Run == c + "-median"))
+            .GroupBy(r => r.Run, StringComparer.Ordinal)
+            .Select(g => Stats.Median([.. g.Select(r => r.Value)]))
+            .ToList();
+        return perCase.Count == 0 ? null : perCase.Max();
+    }
+
+    /// <summary>
+    /// The value of the metric <c>settle</c>: the worst UI time of the refresh passes that complete a field change (<c>fields-settle/&lt;case&gt;-flush-median-ms</c> of the fields run, the median over the launches per
+    /// row, then the largest over all cases). The time until the layout is complete and the maxima are never part of it. null without such a row.
+    /// </summary>
+    public static double? WorstSettleFlushMedian(IReadOnlyList<BudgetsCommand.Row> rows)
+    {
+        var perCase = rows
+            .Where(r => r.Mode == "write" && r.Case == "fields-settle" && WriteRun.FieldsNames.Any(c => r.Run == c + "-flush-median-ms"))
             .GroupBy(r => r.Run, StringComparer.Ordinal)
             .Select(g => Stats.Median([.. g.Select(r => r.Value)]))
             .ToList();
@@ -3150,14 +3174,14 @@ static class SelfTest
         }
     }
 
-    private static readonly string[] s_writeKeys = ["cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip", "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields"];
+    private static readonly string[] s_writeKeys = ["cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip", "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields", "settle"];
 
     // TEST-ONLY numbers to exercise the verdict logic; they are budgets of nothing. The recorded table is s_writeBudgets in CheckCommand.
     private static Dictionary<string, Dictionary<string, double>> WriteTestTable() => new()
     {
-        ["windows"] = new() { ["cold"] = 100, ["warm"] = 80, ["thesis"] = 120, ["second"] = 40, ["scroll"] = 30, ["memory"] = 120, ["size"] = 40, ["zip"] = 16, ["engine"] = 70, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget },
-        ["linux"] = new() { ["cold"] = 120, ["warm"] = 90, ["thesis"] = 140, ["second"] = 50, ["scroll"] = 35, ["memory"] = 110, ["size"] = 36, ["zip"] = 16, ["engine"] = 80, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget },
-        ["macos"] = new() { ["cold"] = 150, ["warm"] = 100, ["thesis"] = 160, ["second"] = 60, ["scroll"] = 40, ["memory"] = 130, ["size"] = 45, ["zip"] = 18, ["engine"] = 90, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget },
+        ["windows"] = new() { ["cold"] = 100, ["warm"] = 80, ["thesis"] = 120, ["second"] = 40, ["scroll"] = 30, ["memory"] = 120, ["size"] = 40, ["zip"] = 16, ["engine"] = 70, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget },
+        ["linux"] = new() { ["cold"] = 120, ["warm"] = 90, ["thesis"] = 140, ["second"] = 50, ["scroll"] = 35, ["memory"] = 110, ["size"] = 36, ["zip"] = 16, ["engine"] = 80, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget },
+        ["macos"] = new() { ["cold"] = 150, ["warm"] = 100, ["thesis"] = 160, ["second"] = 60, ["scroll"] = 40, ["memory"] = 130, ["size"] = 45, ["zip"] = 18, ["engine"] = 90, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget },
     };
 
     /// <summary>Rows of the Write app with every metric at <c>limit + delta</c> of the platform in the table in force; <paramref name="only"/> restricts the delta to one metric, <paramref name="without"/> leaves a metric out.</summary>
@@ -3205,8 +3229,12 @@ static class SelfTest
             // The fields rows (same reduction as objects): the worst command row's median over the launches is At("fields"); the refresh cases, the p95 rows and the other families are never judged.
             new("pc", "write", "fields", "toc-insert-median", At("fields"), "ms"), new("pc", "write", "fields", "toc-insert-median", At("fields") + 5, "ms"), new("pc", "write", "fields", "toc-insert-median", At("fields") - 5, "ms"),
             new("pc", "write", "fields", "bookmark-add-median", 1, "ms"), new("pc", "write", "fields", "first-settle-median", 9999, "ms"), new("pc", "write", "fields", "refresh-pages-median", 9999, "ms"), new("pc", "write", "fields", "toc-insert-p95", 9999, "ms"), new("pc", "write", "fields-settle", "toc-insert-full-median-ms", 9999, "ms"),
+
+            // The settle rows (same reduction): the worst case's UI time of the refresh passes, its median over the launches is At("settle"); the maximum and the time until the layout is complete are never judged.
+            new("pc", "write", "fields-settle", "toc-insert-flush-median-ms", At("settle"), "ms"), new("pc", "write", "fields-settle", "toc-insert-flush-median-ms", At("settle") + 5, "ms"), new("pc", "write", "fields-settle", "toc-insert-flush-median-ms", At("settle") - 5, "ms"),
+            new("pc", "write", "fields-settle", "first-settle-flush-median-ms", 1, "ms"), new("pc", "write", "fields-settle", "toc-insert-flush-max-ms", 9999, "ms"),
         ];
-        return without is null ? rows : [.. rows.Where(r => without == "size" ? !(r.Case == "size" && r.Run == "total") : without == "zip" ? !(r.Case == "size" && r.Run == "zip") : r.Case != without)];
+        return without is null ? rows : [.. rows.Where(r => without == "settle" ? !(r.Case == "fields-settle" && r.Run.EndsWith("-flush-median-ms", StringComparison.Ordinal)) : without == "size" ?!(r.Case == "size" && r.Run == "total") : without == "zip" ? !(r.Case == "size" && r.Run == "zip") : r.Case != without)];
     }
 
     /// <summary>A stand-in for write-layout-bench: prints the lines of its <c>run</c> command, ignoring its arguments.</summary>
@@ -3291,8 +3319,8 @@ static class SelfTest
 
         // The production table: the app rows of the owner's runs of 2026-11-21, the fixed engine limit of the Linux laptop (100 ms = budget 80 x 1.25) and the fixed typing and format limits.
         Expect("write limits: linux engine is budget 80 x 1.25 = 100 ms", CheckCommand.LimitOf(CheckCommand.WriteTable, "linux", "engine"), 100.0);
-        Expect("write limits: linux holds the app rows, the engine, typing, format, structure, sections, objects, gesture and fields", string.Join(',', CheckCommand.WriteTable["linux"].Keys), "cold,warm,thesis,second,scroll,memory,size,zip,engine,typing,format,structure,sections,objects,gesture,fields");
-        Expect("write limits: windows and macos hold the app rows, typing, format, structure and sections, no engine", string.Join('|', CheckCommand.WriteTable["windows"].Keys.Concat(CheckCommand.WriteTable["macos"].Keys)), "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields".Replace(",", "|") + "|" + "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields".Replace(",", "|"));
+        Expect("write limits: linux holds the app rows, the engine, typing, format, structure, sections, objects, gesture, fields and settle", string.Join(',', CheckCommand.WriteTable["linux"].Keys), "cold,warm,thesis,second,scroll,memory,size,zip,engine,typing,format,structure,sections,objects,gesture,fields,settle");
+        Expect("write limits: windows and macos hold the app rows, typing, format, structure and sections, no engine", string.Join('|', CheckCommand.WriteTable["windows"].Keys.Concat(CheckCommand.WriteTable["macos"].Keys)), "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields,settle".Replace(",", "|") + "|" + "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields,settle".Replace(",", "|"));
 Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, limit = budget x 1.25", string.Join(' ', new[] { "windows", "linux", "macos" }.Select(p => string.Join(',', new[] { "cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip" }.Select(k => CheckCommand.LimitOf(CheckCommand.WriteTable, p, k)?.ToString(CultureInfo.InvariantCulture))))), "337.5,337.5,350,25,25,143.75,91.25,35 350,337.5,375,62.5,25,262.5,83.75,36.25 912.5,1000,1000,100,25,193.75,86.25,37.5");
         Expect("write limits: typing is a fixed 16 ms on every platform (budget 12.8 x 1.25)", new[] { "windows", "linux", "macos" }.Select(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "typing")).All(l => l == 16.0), true);
         Expect("write limits: the typing budget constant", CheckCommand.TypingBudget, 12.8);
@@ -3313,7 +3341,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         {
             PdfCsv(csv, WriteRows(platform));
             Expect($"check write {platform} (recorded): the typing row at its limit exits 0", CheckCommand.Execute(Options.Parse(["--target", "write", "--platform", platform, "--in", csv], out _)!), 0);
-            Expect($"check write {platform} (recorded): every row but the engine is judged", string.Join(',', CheckCommand.EvaluateWrite(platform, WriteRows(platform)).Where(r => r.Verdict == "ok").Select(r => r.Key)), "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields");
+            Expect($"check write {platform} (recorded): every row but the engine is judged", string.Join(',', CheckCommand.EvaluateWrite(platform, WriteRows(platform)).Where(r => r.Verdict == "ok").Select(r => r.Key)), "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields,settle");
             PdfCsv(csv, WriteRows(platform, "typing", 0.1));
             Expect($"check write {platform} (recorded): a typing row 0.1 ms above 16 exits 1", CheckCommand.Execute(Options.Parse(["--target", "write", "--platform", platform, "--in", csv], out _)!), 1);
             PdfCsv(csv, WriteRows(platform, without: "typing"));
@@ -3389,7 +3417,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
             Expect("TheFormatCaseIsJudgedAgainst16Ms: a format limit alone judges the format row", CheckCommand.EvaluateWrite("windows", WriteRows("windows")).First(r => r.Key == "format").Verdict, "ok");
             Expect("TheFormatCaseIsJudgedAgainst16Ms: a format limit alone, a format row above it is over", CheckCommand.EvaluateWrite("windows", WriteRows("windows", "format", 0.1)).First(r => r.Key == "format").Verdict, "over");
             CheckCommand.WriteTableForTests = new() { ["windows"] = new() { ["cold"] = 100 }, ["linux"] = [], ["macos"] = [] };
-            Expect("check write: engine and typing without a limit stay not judged next to an app row", string.Join(',', partial.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "engine,typing,format,structure,sections,objects,gesture,fields");
+            Expect("check write: engine and typing without a limit stay not judged next to an app row", string.Join(',', partial.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "engine,typing,format,structure,sections,objects,gesture,fields,settle");
             Expect("check write: a half-filled table exits 1", CheckCommand.ExitCode(partial), 1);
             PdfCsv(csv, WriteRows("windows"));
             Expect("check command write: a half-filled table exits 1", CheckCommand.Execute(Options.Parse(["--target", "write", "--platform", "windows", "--in", csv], out _)!), 1);
@@ -3642,7 +3670,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         FieldsTests();
     }
 
-    // The fields run (milestone 4.5b): the first refresh of the file as opened, one line and one settle line per case, every one required; the metric fields is the worst median of the four commands.
+    // The fields run (milestone 4.5b): the first refresh of the file as opened, one line and one settle line per case, every one required; the metric fields is the worst median of the four commands, the metric settle the worst flush median.
     private static void FieldsTests()
     {
         var line = "fields case=caption-insert view=page n=8 median-ms=4.00 p95-ms=9.00 max-ms=12.00 handler-median-ms=3.00 frame-median-ms=20.00 frame-p95-ms=30.00 render-median-ms=1.00 render-p95-ms=2.00 draw-median-ms=0.50 draw-p95-ms=1.00";
@@ -3673,6 +3701,15 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("fields: a worst median above the limit is over and fails the check", CheckCommand.EvaluateWrite("windows", WriteRows("windows", "fields", 0.1)).First(r => r.Key == "fields").Verdict, "over");
         Expect("fields: a worst median at the limit is ok, the refresh and other rows do not count", CheckCommand.EvaluateWrite("windows", WriteRows("windows")).First(r => r.Key == "fields").Verdict, "ok");
         Expect("fields: no row is missing, not a pass", CheckCommand.EvaluateWrite("windows", WriteRows("windows", without: "fields")).First(r => r.Key == "fields").Verdict, "missing");
+
+        // The settle after a field change: its UI time is judged since 2026-11-29, over every case; the time until the layout is complete and the maxima are recorded.
+        Expect("settle: the worst flush median over the cases, never a full, maximum, command or refresh row", CheckCommand.WorstSettleFlushMedian([new("pc", "write", "fields-settle", "toc-insert-flush-median-ms", 30, "ms"), new("pc", "write", "fields-settle", "toc-insert-flush-median-ms", 90, "ms"), new("pc", "write", "fields-settle", "toc-insert-flush-median-ms", 50, "ms"), new("pc", "write", "fields-settle", "refresh-heading-edit-far-view-flush-median-ms", 60, "ms"), new("pc", "write", "fields-settle", "toc-insert-full-median-ms", 999, "ms"), new("pc", "write", "fields-settle", "toc-insert-flush-max-ms", 999, "ms"), new("pc", "write", "fields", "toc-insert-median", 999, "ms"), new("pc", "write", "fields-refresh", "caption-page-median-ms", 999, "ms")]), 60.0);
+        Expect("settle: no flush row, no value", CheckCommand.WorstSettleFlushMedian([new("pc", "write", "fields-settle", "toc-insert-full-median-ms", 999, "ms")]), (double?)null);
+        Expect("TheSettleIsJudgedAgainst250Ms: the limit is a fixed 250 ms on every platform (budget 200 x 1.25)", new[] { "windows", "linux", "macos" }.All(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "settle") == 250.0), true);
+        Expect("TheSettleIsJudgedAgainst250Ms: the settle budget constant", CheckCommand.SettleBudget, 200.0);
+        Expect("settle: a worst flush median above the limit is over and fails the check", CheckCommand.EvaluateWrite("windows", WriteRows("windows", "settle", 0.1)).First(r => r.Key == "settle").Verdict, "over");
+        Expect("settle: a worst flush median at the limit is ok, the other settle rows do not count", CheckCommand.EvaluateWrite("windows", WriteRows("windows")).First(r => r.Key == "settle").Verdict, "ok");
+        Expect("settle: no row is missing, not a pass", CheckCommand.EvaluateWrite("windows", WriteRows("windows", without: "settle")).First(r => r.Key == "settle").Verdict, "missing");
 
         // The typing run with fields: four places in both views, each with the refresh of its pauses; its typing rows count into typing.
         var typing = new StringBuilder("first-page\nfields-open view=page n=1 flush-ms=80.50 full-ms=600.00 passes=2\n");
