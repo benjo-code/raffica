@@ -141,7 +141,8 @@ public sealed class KeyTipTests
         WindowFixture.Pump();
 
         Assert.False(window.Ribbon.ShowFieldCodes);
-        Assert.True(window.TitleSearch.IsKeyboardFocusWithin);
+        // Alt+Q is the command search except on the Mac, which has Cmd+K there (Option types characters).
+        Assert.Equal(!OperatingSystem.IsMacOS(), window.TitleSearch.IsKeyboardFocusWithin);
     }
 
     [AvaloniaFact]
