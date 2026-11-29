@@ -801,12 +801,19 @@ public sealed class TableCommandTests
         var more = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(picker.ItemCount - 1));
         more.Focus(NavigationMethod.Directional);
         WindowFixture.Pump();
+        Assert.True(more.IsFocused, "the last entry has the focus");
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        string State() => $"list open {picker.IsDropDownOpen}, card {window.Host.ActiveDialog?.Title}, focus {window.FocusManager!.GetFocusedElement()?.GetType().Name}";
+        for (var i = 0; i < 400 && !window.Host.IsOpen; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
         WindowFixture.Pump();
-        await WindowFixture.WaitAsync(() => window.Host.IsOpen);
-        WindowFixture.Pump();
-        Assert.True(window.Host.ActiveDialog!.IsKeyboardFocusWithin, "the card has the keyboard, not the list behind it");
+        Assert.True(window.Host.IsOpen, "no card: " + State());
+        Assert.True(window.Host.ActiveDialog!.IsKeyboardFocusWithin, "the card has the keyboard, not the list behind it: " + State());
 
         await CancelCardAsync(window);
 
