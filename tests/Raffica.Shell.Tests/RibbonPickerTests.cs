@@ -126,7 +126,7 @@ public sealed class RibbonPickerTests
         Assert.Equal(2, state.ListReads);
     }
 
-    // The picker puts the selection back to the state after a choice. The list must not read that as a second choice: "More borders" opened its card twice.
+    // The picker puts the selection back to the state after a choice, which must not count as a second choice: one choice is reported once, by key and by click.
     [AvaloniaTheory]
     [InlineData("b")]
     [InlineData(null)]
