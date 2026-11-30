@@ -24,9 +24,23 @@ internal static class MediaPartWriter
             return used;
         }
 
-        var wanted = entries.Select(e => e.Ref.RelationshipId).ToHashSet(StringComparer.Ordinal);
+        var found = Referenced(mainPart, entries.Select(e => e.Ref.RelationshipId).ToHashSet(StringComparer.Ordinal));
+        foreach (var entry in entries)
+        {
+            if (found.Contains(entry.Ref.RelationshipId))
+            {
+                used.Add(entry);
+            }
+        }
+
+        return used;
+    }
+
+    /// <summary>The ids of <paramref name="wanted"/> a serialised part refers to by an attribute in the relationships namespace.</summary>
+    public static HashSet<string> Referenced(byte[] part, HashSet<string> wanted)
+    {
         var found = new HashSet<string>(StringComparer.Ordinal);
-        using var stream = new MemoryStream(mainPart, writable: false);
+        using var stream = new MemoryStream(part, writable: false);
         using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
         while (found.Count < wanted.Count && reader.Read())
         {
@@ -46,54 +60,16 @@ internal static class MediaPartWriter
             reader.MoveToElement();
         }
 
-        foreach (var entry in entries)
-        {
-            if (found.Contains(entry.Ref.RelationshipId))
-            {
-                used.Add(entry);
-            }
-        }
-
-        return used;
+        return found;
     }
 
-    /// <summary>The relationship ids of the main part, read from the package bytes (not through the package layer); empty when the part has none or cannot be read.</summary>
-    public static List<string> RelationshipIds(byte[] package, string mainPartName)
-    {
-        var ids = new List<string>();
-        try
-        {
-            var slash = mainPartName.LastIndexOf('/');
-            var name = (mainPartName[..(slash + 1)] + "_rels/" + mainPartName[(slash + 1)..] + ".rels").TrimStart('/');
-            using var memory = new MemoryStream(package, writable: false);
-            using var zip = new ZipArchive(memory, ZipArchiveMode.Read);
-            if (zip.GetEntry(name) is not { } entry)
-            {
-                return ids;
-            }
-
-            using var stream = entry.Open();
-            using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
-            while (reader.Read())
-            {
-                if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship" && reader.GetAttribute("Id") is { } id)
-                {
-                    ids.Add(id);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is InvalidDataException or XmlException or IOException)
-        {
-            // An unreadable relationships part: the save refuses a colliding id itself, so the ids that were read are the best the store can be seeded with.
-        }
-
-        return ids;
-    }
+    /// <summary>The relationship ids of a part, read from the package bytes (not through the package layer); empty when the part has none or cannot be read, so the save, which refuses a colliding id itself, gets the best seed there is.</summary>
+    public static List<string> RelationshipIds(byte[] package, string partName) => [.. LinkPartWriter.Read(package, partName).Select(r => r.Id)];
 
     /// <summary>A new picture to add: its relationship id in the main part, its content type and its bytes.</summary>
     public sealed record NewPicture(string RelationshipId, string ContentType, byte[] Bytes);
 
-    private static readonly XNamespace s_packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
+    public static readonly XNamespace PackageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
     private static readonly XNamespace s_contentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
     private const string ImageRelationshipType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
 
@@ -117,7 +93,7 @@ internal static class MediaPartWriter
         using var zip = new ZipArchive(file, ZipArchiveMode.Update);
 
         var relsName = RelationshipsPartOf(mainPartName).TrimStart('/');
-        var relationships = zip.GetEntry(relsName) is { } relsEntry ? LoadXml(relsEntry) : new XDocument(new XElement(s_packageRelationships + "Relationships"));
+        var relationships = zip.GetEntry(relsName) is { } relsEntry ? LoadXml(relsEntry) : new XDocument(new XElement(PackageRelationships + "Relationships"));
         var types = LoadXml(zip.GetEntry("[Content_Types].xml") ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/[Content_Types].xml"));
         var usedIds = relationships.Root!.Elements().Select(e => (string?)e.Attribute("Id")).ToHashSet(StringComparer.Ordinal);
         var stems = zip.Entries
@@ -149,7 +125,7 @@ internal static class MediaPartWriter
 
             var relativeTarget = name.StartsWith(mainFolder, StringComparison.OrdinalIgnoreCase) ? name[mainFolder.Length..] : "/" + name;
             relationships.Root.Add(new XElement(
-                s_packageRelationships + "Relationship",
+                PackageRelationships + "Relationship",
                 new XAttribute("Id", picture.RelationshipId),
                 new XAttribute("Type", ImageRelationshipType),
                 new XAttribute("Target", relativeTarget)));
@@ -171,13 +147,14 @@ internal static class MediaPartWriter
         return added;
     }
 
-    private static string RelationshipsPartOf(string partName)
+    /// <summary>The name of the relationships part of a part: <c>/word/document.xml</c> has <c>/word/_rels/document.xml.rels</c>.</summary>
+    public static string RelationshipsPartOf(string partName)
     {
         var slash = partName.LastIndexOf('/');
         return partName[..(slash + 1)] + "_rels/" + partName[(slash + 1)..] + ".rels";
     }
 
-    private static XDocument LoadXml(ZipArchiveEntry entry)
+    public static XDocument LoadXml(ZipArchiveEntry entry)
     {
         try
         {
@@ -191,7 +168,7 @@ internal static class MediaPartWriter
         }
     }
 
-    private static void Replace(ZipArchive zip, string name, XDocument document)
+    public static void Replace(ZipArchive zip, string name, XDocument document)
     {
         zip.GetEntry(name)?.Delete();
         using var stream = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
