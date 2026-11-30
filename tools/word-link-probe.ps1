@@ -25,7 +25,8 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$OutDir,
-    # Existing files (made for the check, with made-up text) that Word only opens read-only and reports on; with this the built cases are skipped.
+    # Existing files (made for the check, with made-up text) that Word opens read-only and reports on, a file in an older compatibility mode also after a copy of it
+    # was switched to mode 15 and opened again; with this the built cases are skipped.
     [string[]]$ReadFiles,
     # A wildcard that limits the built cases to the matching names.
     [string]$Only = '*'
@@ -318,7 +319,7 @@ try {
             Copy-Item -LiteralPath $full -Destination $script:readPath
             $script:current = [System.Xml.Linq.XElement]::new('word-case', @(
                     [System.Xml.Linq.XAttribute]::new('name', $name),
-                    [System.Xml.Linq.XAttribute]::new('action', 'a file Write saved, opened read-only in Word'),
+                    [System.Xml.Linq.XAttribute]::new('action', 'a file Write saved, opened read-only in Word; one that is not in compatibility mode 15 also switched to it, saved and opened again'),
                     [System.Xml.Linq.XAttribute]::new('word', "$($word.Version) build $($word.Build)"),
                     [System.Xml.Linq.XAttribute]::new([System.Xml.Linq.XNamespace]::Xmlns + 'w', $wNs.NamespaceName),
                     [System.Xml.Linq.XAttribute]::new([System.Xml.Linq.XNamespace]::Xmlns + 'r', $rNs.NamespaceName)))
@@ -327,7 +328,19 @@ try {
                 $missing = [Type]::Missing
                 $document = $word.Documents.Open($script:readPath, $false, $true, $false, $missing, $missing, $false, $missing, $missing, $missing, $missing, $false, $false)
                 $script:current.SetAttributeValue('compatibilityMode', [string]$document.CompatibilityMode)
-                Save-Step $document 'opened' -ReadOnly
+                Save-Step $document 'opened' @{ compatibilityMode = $document.CompatibilityMode } -ReadOnly
+                if ($document.CompatibilityMode -ne 15) {
+                    # The same file in the mode of a new document: switched, saved to a second file and opened again, so that the layout is that of a file in mode 15.
+                    $document.SetCompatibilityMode(15)
+                    $path = Join-Path $work ([guid]::NewGuid().ToString('N') + '.docx')
+                    $document.SaveAs2($path, 12, $false, '', $false)
+                    $document.Close($false)
+                    $document = $null
+                    $script:readPath = $path
+                    $document = $word.Documents.Open($path, $false, $true, $false, $missing, $missing, $false, $missing, $missing, $missing, $missing, $false, $false)
+                    Save-Step $document 'saved-in-mode-15' @{ compatibilityMode = $document.CompatibilityMode } -ReadOnly
+                }
+
                 Write-Fixture $script:current (Join-Path $OutDir "$name.xml")
             }
             catch {
