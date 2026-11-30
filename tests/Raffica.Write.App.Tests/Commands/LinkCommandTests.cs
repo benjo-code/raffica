@@ -378,6 +378,52 @@ public sealed class LinkCommandTests
         Assert.Equal("Go to the sample page now.", TextOf(P(tab, 0)));
     }
 
+    // A keyboard or drag selection of a whole paragraph can end at the start of the next one, in either direction: it is the link of that paragraph for all three commands.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASelectionToTheStartOfTheNextParagraphOverAWholeLinkIsThatLink(bool backwards)
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture);
+        var cards = new FakeCards { Answer = c => Apply(c.Text, Web), Confirmation = new TaskCompletionSource<bool>() };
+        window.LinkCards = cards;
+        var length = TextOf(P(tab, 0)).Length;
+        Select(session, tab, 0, 0, length);
+        Assert.True(window.RunCommand(WriteCommandIds.LinkInsert));
+        await WindowFixture.WaitAsync(() => Links(tab, 0).Length == 1);
+
+        void SelectToTheNext()
+        {
+            var first = new TextPosition(StoryRef.Body, P(tab, 0), 0);
+            var next = new TextPosition(StoryRef.Body, P(tab, 1), 0);
+            session.SetSelection(backwards ? new TextRange(next, first) : new TextRange(first, next));
+            Settle(window);
+        }
+
+        SelectToTheNext();
+        Assert.All(Ids, id => Assert.True(Command(window, id).IsEnabled, id + " " + Command(window, id).CurrentDisabledReason));
+
+        Assert.True(window.RunCommand(WriteCommandIds.LinkOpen));
+        Assert.Equal(Web, Assert.Single(cards.Confirmed).Url);
+
+        cards.Answer = c => Apply("changed", "https://example.org/other");
+        cards.Seen.Clear();
+        SelectToTheNext();
+        Stroke(window, PhysicalKey.K, CommandKey);
+        await WindowFixture.WaitAsync(() => TextOf(P(tab, 0)) == "changed");
+        var seen = Assert.Single(cards.Seen);
+        Assert.Equal((true, "Go to the example page now.", Web), (seen.Editing, seen.Text, seen.Address));
+        Assert.Single(Links(tab, 0));
+
+        SelectToTheNext();
+        Assert.True(window.RunCommand(WriteCommandIds.LinkRemove));
+        WindowFixture.Pump();
+        Assert.Empty(Links(tab, 0));
+        Assert.Equal("changed", TextOf(P(tab, 0)));
+        Assert.Equal("Second paragraph.", TextOf(P(tab, 1)));
+    }
+
     [AvaloniaFact]
     public async Task APlaceOfTheCardIsAHeadingTheLinkGoesTo()
     {

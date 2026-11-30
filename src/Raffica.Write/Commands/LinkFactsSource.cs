@@ -38,12 +38,12 @@ internal sealed class LinkFactsSource
     public int Reads { get; private set; }
 
     /// <summary>
-    /// The link the commands act on for a selection: for a caret the one it is in or touches (<see cref="TextEditor.LinkAt"/>), for a selection the one that holds all of it; null when there is none. A stale position
-    /// throws <see cref="StalePositionException"/>.
+    /// The link the commands act on for a selection: for a caret the one it is in or touches (<see cref="TextEditor.LinkAt"/>), for a selection the one that holds all of it, an end at the start of the following paragraph
+    /// counting as the end of the link's paragraph (<see cref="TextEditor.InOneParagraph"/>); null when there is none. A stale position throws <see cref="StalePositionException"/>.
     /// </summary>
     public static LinkInfo? LinkOf(TextEditor editor, TextRange selection)
     {
-        var range = selection.Normalized();
+        var range = editor.InOneParagraph(selection);
         if (editor.LinkAt(range.Start) is not { } link)
         {
             return null;
@@ -106,7 +106,7 @@ internal sealed class LinkFactsSource
             return (new LinkBlock(false, editor.RefusalForLink(selection)), none, none);
         }
 
-        var change = new LinkBlock(false, editor.RefusalForExistingLink(selection.Normalized().Start));
+        var change = new LinkBlock(false, editor.RefusalForExistingLink(editor.InOneParagraph(selection).Start));
         return (change, default, change);
     }
 }

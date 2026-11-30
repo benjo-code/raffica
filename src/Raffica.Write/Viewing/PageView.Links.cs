@@ -10,7 +10,7 @@ using TextPosition = Raffica.Write.Model.TextPosition;
 
 namespace Raffica.Write.Viewing;
 
-/// <summary>What the Link card was opened for: its content and the selection of the moment (a link that is changed is the one that holds it).</summary>
+/// <summary>What the Link card was opened for: its content and the selection of the moment as <see cref="TextEditor.InOneParagraph"/> gives it (a link that is changed is the one that holds it).</summary>
 internal sealed record LinkCardPlan(LinkEditContext Context, TextRange Selection);
 
 /// <summary>
@@ -52,7 +52,7 @@ internal sealed partial class PageView
         {
             var editor = session.Editor;
             var link = LinkFactsSource.LinkOf(editor, selection);
-            var refusal = link is null ? editor.RefusalForLink(selection) : editor.RefusalForExistingLink(selection.Normalized().Start);
+            var refusal = link is null ? editor.RefusalForLink(selection) : editor.RefusalForExistingLink(selection.Start);
             if (refusal is { } refused)
             {
                 StructureNote?.Invoke(LinkWording.ReasonText(refused));
@@ -89,7 +89,7 @@ internal sealed partial class PageView
             return true;
         }
 
-        var at = card.Selection.Normalized().Start;
+        var at = card.Selection.Start;
         ApplyLink(found.Session, editor =>
         {
             if (request.Action == LinkEditAction.Remove)
@@ -113,7 +113,7 @@ internal sealed partial class PageView
 
         if (LinkCommandSession() is { } found && LinkOfSelection(found.Session, found.Selection) is not null)
         {
-            ApplyLink(found.Session, editor => editor.RemoveLink(found.Selection.Normalized().Start));
+            ApplyLink(found.Session, editor => editor.RemoveLink(found.Selection.Start));
         }
 
         return true;
@@ -135,7 +135,7 @@ internal sealed partial class PageView
         return true;
     }
 
-    // The session and the selection a link command works on: null (with a note where there is something to tell) for a prefix document, a document that cannot be edited and while a save runs.
+    // The session and the selection a link command works on (as TextEditor.InOneParagraph gives it): null (with a note where there is something to tell) for a prefix document, a document that cannot be edited and while a save runs.
     private (EditSession Session, TextRange Selection)? LinkCommandSession()
     {
         if (_released)
@@ -161,13 +161,20 @@ internal sealed partial class PageView
         }
 
         session.SetObjectSelection(null);
-        if (session.Selection is not { } selection)
+        try
         {
-            StructureNote?.Invoke(WriteStrings.NoteStructureFailed);
-            return null;
+            if (session.Selection is { } selection)
+            {
+                return (session, session.Editor.InOneParagraph(selection));
+            }
+        }
+        catch (StalePositionException)
+        {
+            // A selection that does not belong to the model any more: the note below says the command did nothing.
         }
 
-        return (session, selection);
+        StructureNote?.Invoke(WriteStrings.NoteStructureFailed);
+        return null;
     }
 
     private LinkInfo? LinkOfSelection(EditSession session, TextRange selection)

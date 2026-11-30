@@ -12,23 +12,7 @@ public sealed partial class TextEditor
             return (null, LinkRefusal.PrefixDocument);
         }
 
-        var (story, container, index) = Locate(selection.Start);
-        var (endStory, endContainer, endIndex) = Locate(selection.End);
-        if (story != endStory || !ReferenceEquals(container, endContainer))
-        {
-            return (null, LinkRefusal.SeveralParagraphs);
-        }
-
-        var (from, to) = (selection.Start, selection.End);
-        if (endIndex < index || (endIndex == index && to.Offset < from.Offset))
-        {
-            (from, to) = (to, from);
-            (index, endIndex) = (endIndex, index);
-        }
-
-        // A double or triple click selects up to the start of the next paragraph: that is the one paragraph.
-        var toEnd = endIndex == index + 1 && to.Offset <= 0;
-        if (endIndex != index && !toEnd)
+        if (OnOneParagraph(selection) is not var (story, container, index, from, to, toEnd))
         {
             return (null, LinkRefusal.SeveralParagraphs);
         }
@@ -76,6 +60,28 @@ public sealed partial class TextEditor
         return refusal is null ? (new LinkSite(story, container, index, paragraph, start, end), null) : (null, refusal);
     }
 
+    // A selection of one paragraph, its two ends in the order of the text; ToEnd: it runs to the start of the following paragraph, which counts as the end of this one (a drag or Shift with an arrow can leave a selection
+    // there). Null for a selection over more.
+    private (StoryRef Story, IList<Block> Container, int Index, TextPosition From, TextPosition To, bool ToEnd)? OnOneParagraph(TextRange selection)
+    {
+        var (story, container, index) = Locate(selection.Start);
+        var (endStory, endContainer, endIndex) = Locate(selection.End);
+        if (story != endStory || !ReferenceEquals(container, endContainer))
+        {
+            return null;
+        }
+
+        var (from, to) = (selection.Start, selection.End);
+        if (endIndex < index || (endIndex == index && to.Offset < from.Offset))
+        {
+            (from, to) = (to, from);
+            (index, endIndex) = (endIndex, index);
+        }
+
+        var toEnd = endIndex == index + 1 && to.Offset <= 0;
+        return endIndex == index || toEnd ? (story, container, index, from, to, toEnd) : null;
+    }
+
     private static bool IsFieldAt(ParagraphMap map, int offset) =>
         map.Projection.Pieces.FirstOrDefault(p => p.Length > 0 && p.Start == offset) is { } piece && map.FlatOf(piece) is >= 0 and var flat && map.FieldAt(flat) is not null;
 
@@ -92,7 +98,8 @@ public sealed partial class TextEditor
         var point = ResolvePoint(map, offset);
         if (point.Kind == PointKind.Empty)
         {
-            return null;
+            // Without a run to stand beside (a field whose value is shown but that holds no text of its own) the link would go to the end of the paragraph: that is the caret's place only there.
+            return offset < map.Projection.Text.Length ? LinkRefusal.CutsField : null;
         }
 
         Inline anchor = point.Kind is PointKind.AfterInline or PointKind.BeforeInline ? point.Simple!.Field : map.Items[point.Flat].Run;
@@ -134,6 +141,12 @@ public sealed partial class TextEditor
         var (head, tail) = (inside[0], inside[^1]);
         var first = map.FlatOf(head);
         var last = map.FlatOf(tail);
+        if (first < 0 || last < 0)
+        {
+            // A field whose value is shown but that holds no text of its own stands for no run content: a wrap cannot start or end on it.
+            return LinkRefusal.CutsField;
+        }
+
         var firstChars = head is TextPiece && head.Start < start ? start - head.Start : 0;
         var lastChars = tail is TextPiece && tail.End > end ? end - tail.Start : -1;
         if (map.FieldAt(first) is { } opening)

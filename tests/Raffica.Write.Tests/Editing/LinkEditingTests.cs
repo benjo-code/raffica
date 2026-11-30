@@ -626,6 +626,203 @@ public sealed class LinkEditingTests
         }
     }
 
+    // A simple field whose value the host gives and that holds no text of its own: its piece of the projection stands for no run content. A header with "Page {PAGE}" can hold one.
+    private sealed class FieldValues : IProjectionHost
+    {
+        public string? FieldValue(string instruction) => "12";
+
+        public string? NoteMarkText(RunContent reference) => null;
+
+        public bool IsHidden(Run run) => false;
+    }
+
+    private const string NoContent = "<w:fldSimple w:instr=\" PAGE \"/>";
+    private const string EmptyRun = "<w:fldSimple w:instr=\" PAGE \"><w:r/></w:fldSimple>";
+    private const string EmptyRunFirst = "<w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:b/></w:rPr></w:r><w:r><w:t>5</w:t></w:r></w:fldSimple>";
+    private const string LinkInside = "<w:fldSimple w:instr=\" PAGE \"><w:hyperlink w:anchor=\"y\"><w:r><w:t>5</w:t></w:r></w:hyperlink></w:fldSimple>";
+
+    public static TheoryData<string> ValueFields() => new() { NoContent, EmptyRun, EmptyRunFirst, LinkInside };
+
+    private static TextEditor FieldEditor(WordDocument document) => new(document, (_, _) => new FieldValues()) { AcceptsAddress = Accepts, FragmentCodec = new DocxFragmentCodec() };
+
+    [Theory]
+    [MemberData(nameof(ValueFields))]
+    public void ASelectionThatStartsOrEndsOnAFieldWithoutTextOfItsOwnIsRefused(string field)
+    {
+        // The whole field alone, and then the field as head, tail and middle of a longer selection. The shown value is "12".
+        foreach (var (body, start, end) in new[]
+        {
+            (field, 0, 2),
+            (field + R(" of"), 0, 5),
+            (R("Page ") + field, 5, 7),
+            (R("Page ") + field, 0, 7),
+            (R("Page ") + field, 3, 6),
+        })
+        {
+            var document = Doc(P(body));
+            var editor = FieldEditor(document);
+            var paragraph = Para(document, 0);
+            var before = Dump(document);
+
+            Assert.Equal(LinkRefusal.CutsField, editor.RefusalForLink(Range(paragraph, start, end)));
+            Assert.Null(editor.LinkSiteText(Range(paragraph, start, end)));
+            Assert.Null(editor.InsertLink(Range(paragraph, start, end), "new", Address(Web)));
+            Assert.Equal(LinkRefusal.CutsField, editor.LastLinkRefusal);
+            Assert.Equal(before, Dump(document));
+            Assert.Equal(0, editor.History.UndoCount);
+        }
+
+        // The text beside the field takes a link, and so does a range that has the field in its middle (one that holds a link of its own cannot: no link goes around a link).
+        foreach (var (start, end) in new[] { (0, 4), (0, 10) })
+        {
+            var document = Doc(P(R("Page ") + field + R(" of")));
+            var editor = FieldEditor(document);
+            var paragraph = Para(document, 0);
+            if (field == LinkInside && end > 5)
+            {
+                Assert.Equal(LinkRefusal.CutsLink, editor.RefusalForLink(Range(paragraph, start, end)));
+                continue;
+            }
+
+            var shown = editor.LinkSiteText(Range(paragraph, start, end))!;
+
+            Assert.NotNull(editor.InsertLink(Range(paragraph, start, end), shown, Address(Web)));
+            Assert.NotNull(editor.History.Undo());
+        }
+    }
+
+    // A caret beside such a field names no run content either. Where that would put a new link at the end of the paragraph instead of at the caret, the link is refused; at the end of the paragraph it is made.
+    [Theory]
+    [MemberData(nameof(ValueFields))]
+    public void ACaretBesideAFieldWithoutTextOfItsOwnTakesALinkOnlyWhereTheLinkStandsAtTheCaret(string field)
+    {
+        foreach (var (body, offset) in new[] { (field + R(" of"), 0), (R("Page ") + field + R(" of"), 7), (field + field, 2) })
+        {
+            var document = Doc(P(body));
+            var editor = FieldEditor(document);
+            var paragraph = Para(document, 0);
+            var before = Dump(document);
+
+            Assert.Equal(LinkRefusal.CutsField, editor.RefusalForLink(Range(paragraph, offset, offset)));
+            Assert.Null(editor.InsertLink(Range(paragraph, offset, offset), "new", Address(Web)));
+            Assert.Equal(before, Dump(document));
+        }
+
+        // In front of the field, behind the text, and behind the field at the end of the paragraph.
+        foreach (var (offset, shown) in new[] { (5, "Page new12"), (7, "Page 12new") })
+        {
+            var document = Doc(P(R("Page ") + field));
+            var editor = FieldEditor(document);
+            var paragraph = Para(document, 0);
+
+            var made = editor.InsertLink(Range(paragraph, offset, offset), "new", Address(Web))!;
+
+            Assert.Equal(shown, ParagraphProjection.Build(paragraph, new FieldValues()).Text);
+            Assert.Equal(offset + 3, made.Caret.Offset);
+        }
+    }
+
+    // The end rule of a link: a selection that ends at the start of the following paragraph is the rest of the one paragraph, in either direction. A selection over more stays as it is.
+    [Fact]
+    public void ASelectionToTheStartOfTheNextParagraphIsOneParagraph()
+    {
+        var document = Doc(P(Link(R("whole"))) + P(R("next")) + P(R("last")));
+        var editor = EditorOf(document);
+        var (first, next, last) = (Para(document, 0), Para(document, 1), Para(document, 2));
+        var whole = Range(first, 0, 5);
+
+        Assert.Equal(whole, editor.InOneParagraph(new TextRange(At(first, 0), At(next, 0))));
+        Assert.Equal(whole, editor.InOneParagraph(new TextRange(At(next, 0), At(first, 0))));
+        Assert.Equal(Range(first, 2, 4), editor.InOneParagraph(Range(first, 4, 2)));
+        foreach (var more in new[] { new TextRange(At(first, 0), At(next, 1)), new TextRange(At(first, 0), At(last, 0)), new TextRange(At(next, 1), At(first, 0)) })
+        {
+            Assert.Equal(more, editor.InOneParagraph(more));
+        }
+    }
+
+    // Typing over the text of a link in front of such a field: the field is what is left at the start of the link.
+    [Theory]
+    [MemberData(nameof(ValueFields))]
+    public void TypingOverTheTextInFrontOfAFieldWithoutTextInALinkWorks(string field)
+    {
+        var document = Doc(P(Link(R("abc") + field) + R(" end")));
+        var editor = FieldEditor(document);
+        var paragraph = Para(document, 0);
+
+        var typed = editor.InsertText(Range(paragraph, 0, 3), "XY");
+
+        var link = Assert.Single(paragraph.Inlines.OfType<Hyperlink>());
+        Assert.Equal("XY12 end", ParagraphProjection.Build(paragraph, new FieldValues()).Text);
+        Assert.Equal(2, typed.Caret.Offset);
+        Assert.Equal(2, link.Inlines.Count);
+        Assert.NotNull(editor.History.Undo());
+    }
+
+    // Every operation of the editor at every caret and over every selection of a paragraph with such a field: none may fail.
+    [Theory]
+    [MemberData(nameof(ValueFields))]
+    public void NoOperationFailsAtAFieldWithoutTextOfItsOwn(string field)
+    {
+        var bodies = new[]
+        {
+            field, R("Page ") + field, field + R(" of"), R("Page ") + field + R(" of"), field + field, R("a") + field + field + R("b"),
+            Link(R("abc") + field) + R(" end"), Link(field + R("abc")), Link(R("ab") + field + R("cd")), Link(field), R("go ") + Link(field) + R(" on"), R("go ") + field + Link(R("abc")) + field,
+        };
+        var clip = new ClipboardContent("pasted", null);
+        var failures = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var number = 0; number < bodies.Length; number++)
+        {
+            var length = ParagraphProjection.Build(Para(Doc(P(bodies[number])), 0), new FieldValues()).Text.Length;
+            for (var start = 0; start <= length; start++)
+            {
+                for (var end = start; end <= length; end++)
+                {
+                    var (s, e) = (start, end);
+                    var operations = new (string Name, Action<TextEditor, Paragraph, TextRange> Run)[]
+                    {
+                        ("judge", (editor, p, range) => { _ = editor.RefusalForLink(range); _ = editor.LinkSiteText(range); }),
+                        ("insert link", (editor, _, range) => editor.InsertLink(range, editor.LinkSiteText(range) ?? "new", Address(Web))),
+                        ("insert link with a new text", (editor, _, range) => editor.InsertLink(range, "new", Address(Web))),
+                        ("link at", (editor, p, range) => { _ = editor.LinkAt(At(p, s)); _ = editor.RefusalForExistingLink(At(p, s)); }),
+                        ("edit link", (editor, p, _) => editor.EditLink(At(p, s), "new", Address("https://example.org/other"))),
+                        ("remove link", (editor, p, _) => editor.RemoveLink(At(p, s))),
+                        ("type", (editor, _, range) => editor.InsertText(range, "Z")),
+                        ("type lines", (editor, _, range) => editor.InsertText(range, "Z\nY")),
+                        ("line break", (editor, _, range) => editor.InsertLineBreak(range)),
+                        ("enter", (editor, _, range) => editor.SplitParagraph(range)),
+                        ("delete", (editor, _, range) => editor.Delete(range)),
+                        ("backspace", (editor, p, _) => editor.Backspace(At(p, s), DeleteUnit.Word)),
+                        ("delete forward", (editor, p, _) => editor.DeleteForward(At(p, s), DeleteUnit.Cluster)),
+                        ("copy and paste", (editor, p, range) => editor.Paste(new TextRange(At(p, e), At(p, e)), editor.Copy(range), _ => true)),
+                        ("cut", (editor, _, range) => editor.Cut(range)),
+                        ("paste over", (editor, _, range) => editor.Paste(range, clip, _ => true)),
+                    };
+                    foreach (var (name, run) in operations)
+                    {
+                        var document = Doc(P(bodies[number]));
+                        var editor = FieldEditor(document);
+                        var paragraph = Para(document, 0);
+                        try
+                        {
+                            run(editor, paragraph, Range(paragraph, s, e));
+                            while (editor.History.UndoCount > 0)
+                            {
+                                editor.History.Undo();
+                            }
+                        }
+                        catch (Exception failure) when (failure is not OutOfMemoryException)
+                        {
+                            var method = failure.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Raffica.Write.", StringComparison.Ordinal) && !l.Contains(".Tests.", StringComparison.Ordinal))?.Trim();
+                            failures.TryAdd($"{name}: {failure.GetType().Name} {method}", $"body {number} [{s},{e}]");
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join('\n', failures.Select(f => f.Key + " first at " + f.Value)));
+    }
+
     [Fact]
     public void TheCardAsksWhatALinkWouldHoldAndWhetherOneCanBeChangedWithoutChangingAnything()
     {

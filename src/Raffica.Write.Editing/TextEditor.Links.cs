@@ -27,6 +27,20 @@ public sealed partial class TextEditor
     /// </summary>
     public LinkInfo? LinkAt(TextPosition at) => FindLink(at) is { } found ? InfoOf(found) : null;
 
+    /// <summary>
+    /// <paramref name="selection"/> as a range of one paragraph where it is one, as the link operations take it: its ends in the order of the text, and an end at the start of the following paragraph as the end of this one.
+    /// A selection over more comes back as it is. Nothing changes. A stale position throws <see cref="StalePositionException"/>.
+    /// </summary>
+    public TextRange InOneParagraph(TextRange selection)
+    {
+        if (OnOneParagraph(selection) is not var (story, _, _, start, end, toEnd))
+        {
+            return selection;
+        }
+
+        return new TextRange(start, toEnd ? start with { Offset = Map(story, start.Paragraph).Projection.Text.Length } : end);
+    }
+
     /// <summary>The places in the document a link can point at: the headings, then the bookmarks the user may see. The labels of numbered headings come from <paramref name="host"/>.</summary>
     public IReadOnlyList<LinkPlace> LinkPlaces(IFieldHost host)
     {
