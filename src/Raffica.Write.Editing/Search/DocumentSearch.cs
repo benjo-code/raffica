@@ -231,13 +231,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
                 yield break;
             }
 
-            // The first note of an id, as NoteCollection.Find answers, looked up once.
-            var byId = new Dictionary<int, Note>();
-            foreach (var note in notes.Notes)
-            {
-                byId.TryAdd(note.Id, note);
-            }
-
+            var byId = StoryLookup.ById(notes);
             foreach (var id in ids)
             {
                 if (byId.TryGetValue(id, out var note) && note.Kind == NoteKind.Normal)

@@ -12,6 +12,9 @@ public sealed record ReplaceAllResult(EditResult? Result, int Replaced, int Skip
 /// <summary>Replacing hits of the search. Every hit is checked before the first change; each paragraph is then rewritten in one pass, so the cost grows with the text and the hits, not with their product.</summary>
 public sealed partial class TextEditor
 {
+    /// <summary>A test seam: runs after each paragraph of a replace was rewritten, so with the model changed and no edit raised yet.</summary>
+    internal Action? AfterParagraphRewritten { get; set; }
+
     /// <summary>
     /// Replaces one hit with the text as one history step and puts the caret behind the new text. Null, with nothing changed, when the hit is stale or not replaceable (see <see cref="ReplaceAll"/>, which says what the new
     /// text looks like).
@@ -57,6 +60,7 @@ public sealed partial class TextEditor
         {
             var old = plan.Map.Paragraph.Clone();
             Rewrite(plan, text);
+            AfterParagraphRewritten?.Invoke();
             replaced += plan.Hits.Count;
             changes.Add(new BlockChange(plan.Story, plan.Container, plan.Index, 1, 1, [old]));
         }
@@ -145,9 +149,10 @@ public sealed partial class TextEditor
     {
         var found = new Dictionary<(StoryRef Story, Paragraph Paragraph), (IList<Block> Container, int Index, bool InField)>();
         var asked = wanted.ToHashSet();
+        var stories = new StoryLookup(_document);
         foreach (var story in wanted.Select(w => w.Story).Distinct())
         {
-            if (StoryResolver.TryBlocks(_document, story) is not { } blocks)
+            if (stories.TryBlocks(story) is not { } blocks)
             {
                 continue;
             }
@@ -202,7 +207,8 @@ public sealed partial class TextEditor
                 && hit.StartOffset >= 0 && hit.StartOffset < startLength && hit.EndOffset > 0 && hit.EndOffset <= endLength
                 && (start < end || (start == end && hit.StartOffset < hit.EndOffset))
                 && ReferenceEquals(map.Items[start].Owner, map.Items[end].Owner)
-                && inField[end + 1] == inField[start])
+                && inField[end + 1] == inField[start]
+                && !SearchText.SplitsAPair(((hit.StartContent as TextContent)?.Text, hit.StartOffset), ((hit.EndContent as TextContent)?.Text, hit.EndOffset)))
             {
                 candidates.Add(new ReplacedPiece(start, hit.StartOffset, end, hit.EndOffset, range.Start.Offset));
             }

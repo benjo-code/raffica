@@ -36,6 +36,7 @@ public sealed partial class TextEditor
         ArgumentNullException.ThrowIfNull(hits);
         var ranges = new TextRange?[hits.Count];
         Dictionary<StoryRef, HashSet<Paragraph>>? stories = null;
+        var lookup = new StoryLookup(_document);
         (StoryRef Story, Paragraph Paragraph)? last = null;
         HitPlaces? places = null;
         for (var i = 0; i < hits.Count; i++)
@@ -44,7 +45,7 @@ public sealed partial class TextEditor
             if (last is not { } read || read.Story != hit.Story || !ReferenceEquals(read.Paragraph, hit.Paragraph))
             {
                 last = (hit.Story, hit.Paragraph);
-                var present = _search?.Knows(hit.Story, hit.Paragraph) == true || ParagraphsOfStory(hit.Story, ref stories).Contains(hit.Paragraph);
+                var present = _search?.Knows(hit.Story, hit.Paragraph) == true || ParagraphsOfStory(hit.Story, lookup, ref stories).Contains(hit.Paragraph);
                 places = present ? new HitPlaces(Map(hit.Story, hit.Paragraph)) : null;
             }
 
@@ -57,13 +58,13 @@ public sealed partial class TextEditor
         return ranges;
     }
 
-    private HashSet<Paragraph> ParagraphsOfStory(StoryRef story, ref Dictionary<StoryRef, HashSet<Paragraph>>? stories)
+    private static HashSet<Paragraph> ParagraphsOfStory(StoryRef story, StoryLookup lookup, ref Dictionary<StoryRef, HashSet<Paragraph>>? stories)
     {
         stories ??= [];
         if (!stories.TryGetValue(story, out var paragraphs))
         {
             paragraphs = new HashSet<Paragraph>(ReferenceEqualityComparer.Instance);
-            if (StoryResolver.TryBlocks(_document, story) is { } blocks)
+            if (lookup.TryBlocks(story) is { } blocks)
             {
                 paragraphs.UnionWith(BookmarkOperations.ParagraphsOf(blocks));
             }

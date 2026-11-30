@@ -515,9 +515,10 @@ public sealed class EditHistory
 
         // One walk of each story gives the paths of all its lists: a walk for each change would cost the story times the changes.
         var paths = new Dictionary<IList<Block>, int[]>(ReferenceEqualityComparer.Instance);
+        var stories = new StoryLookup(_document);
         foreach (var story in changes.GroupBy(change => change.Story))
         {
-            if (Root(story.Key) is not { } root)
+            if (stories.TryBlocks(story.Key) is not { } root)
             {
                 Clear();
                 return;
@@ -575,9 +576,10 @@ public sealed class EditHistory
 
         var places = step.Batch!;
         var containers = new IList<Block>[places.Length];
+        var stories = new StoryLookup(_document);
         for (var i = 0; i < places.Length; i++)
         {
-            if (Root(places[i].Story) is not { } root || FollowPath(root, places[i].Path) is not { } container || !Fits(container, places[i].Index, 1))
+            if (stories.TryBlocks(places[i].Story) is not { } root || FollowPath(root, places[i].Path) is not { } container || !Fits(container, places[i].Index, 1))
             {
                 return RollBackDerived(step, derivedUndone);
             }

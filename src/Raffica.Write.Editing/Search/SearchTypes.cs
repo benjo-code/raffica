@@ -27,7 +27,7 @@ public enum SearchScope
 /// <param name="EndOffset">The offset behind the last character in that content.</param>
 /// <param name="Replaceable">
 /// False when a replace must not touch the hit: it is in a field result or in a paragraph of a field that spans paragraphs; it crosses or surrounds the edge of a hyperlink, a content control or a tracked insertion, or
-/// holds a field, content Write does not understand or hidden content between its ends; or it lies in moved text.
+/// holds a field, content Write does not understand or hidden content between its ends; it lies in moved text; or it begins or ends in the middle of a surrogate pair.
 /// </param>
 /// <param name="Stamp">The state of the document the hit was found in: a hit of another state is stale. An undo brings an earlier state back with other objects, so a hit of the same state still needs <see cref="TextEditor.RangeOf"/> to answer.</param>
 public sealed record SearchHit(StoryRef Story, Paragraph Paragraph, RunContent StartContent, int StartOffset, RunContent EndContent, int EndOffset, bool Replaceable, EditStamp Stamp);

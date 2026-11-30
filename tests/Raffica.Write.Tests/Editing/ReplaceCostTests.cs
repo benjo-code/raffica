@@ -25,10 +25,13 @@ public sealed class ReplaceCostTests
 
     private static string Many(int count, Func<int, string> one) => string.Concat(Enumerable.Range(0, count).Select(one));
 
-    private static void Run(string label, WordDocument document, string query, string by, int expected)
+    private static TextEditor EditorOf(WordDocument document) => new(document, (_, _) => ProjectionHost.Plain, format: new LayoutEffectiveFormat(document));
+
+    // With <paramref name="foreign"/> the hits come from the search of another editor, so the editor that replaces looks every paragraph up itself.
+    private static void Run(string label, WordDocument document, string query, string by, int expected, bool foreign = false)
     {
-        var editor = new TextEditor(document, (_, _) => ProjectionHost.Plain, format: new LayoutEffectiveFormat(document));
-        var search = editor.Search(new SearchQuery(query), SearchScope.BodyAndNotes);
+        var editor = EditorOf(document);
+        var search = (foreign ? EditorOf(document) : editor).Search(new SearchQuery(query), SearchScope.BodyAndNotes);
         while (!search.IsDone)
         {
             search.Step(1000);
@@ -74,6 +77,36 @@ public sealed class ReplaceCostTests
         var rows = Many(10_000, _ => "<w:tr><w:tc>" + P(R("ab")) + "</w:tc><w:tc><w:sdt><w:sdtPr/><w:sdtContent>" + P(R("ab")) + "</w:sdtContent></w:sdt></w:tc></w:tr>");
         var controls = Many(10_000, _ => "<w:sdt><w:sdtPr/><w:sdtContent>" + P(R("ab")) + "</w:sdtContent></w:sdt>");
         Run("cells and controls", LayoutModel.Document("<w:tbl><w:tblPr/><w:tblGrid/>" + rows + "</w:tbl>" + controls), "ab", "cd", 30_000);
+    }
+
+    // One hit in each note, half footnotes and half endnotes: every note is a story of its own, which must not be looked up by walking all notes.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ManyNotesWithAHit(bool foreign)
+    {
+        const int Each = 32_000;
+        var document = LayoutModel.Document(P(R("body")));
+        var body = (Paragraph)document.Body.Blocks[0];
+        foreach (var type in new[] { NoteType.Footnote, NoteType.Endnote })
+        {
+            var notes = NotesParts.Ensure(document, type);
+            for (var id = 1; id <= Each; id++)
+            {
+                var reference = new Run();
+                reference.Content.Add(type == NoteType.Footnote ? new FootnoteReference(id) : new EndnoteReference(id));
+                body.Inlines.Add(reference);
+                var run = new Run();
+                run.Content.Add(new TextContent("an ab here"));
+                var paragraph = new Paragraph();
+                paragraph.Inlines.Add(run);
+                var note = new Note(id, NoteKind.Normal, new Story(new OoxmlRoot(System.Xml.Linq.XName.Get("footnote", LayoutModel.W), [])));
+                note.Content.Blocks.Add(paragraph);
+                notes.Notes.Add(note);
+            }
+        }
+
+        Run(foreign ? "notes, hits of another editor" : "notes", document, "ab", "cd", 2 * Each, foreign);
     }
 
     [Fact]

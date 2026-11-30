@@ -483,6 +483,71 @@ public sealed class ReplaceTests
         Assert.True(XNode.DeepEquals(ModelSnapshot.Of(file.Model), ModelSnapshot.Of(reopened.Model)));
     }
 
+    // A query of one half of a surrogate pair finds a place no replace may touch: the other half would stay alone, and a document with a lone surrogate cannot be saved.
+    [Theory]
+    [InlineData("high")]
+    [InlineData("low")]
+    [InlineData("before and high")]
+    [InlineData("low and behind")]
+    public async Task AHitThatSplitsASurrogatePairIsNeverReplaced(string kind)
+    {
+        // U+1F600, spelled by its two halves.
+        var (high, low) = (((char)0xD83D).ToString(), ((char)0xDE00).ToString());
+        var pair = high + low;
+        var query = kind switch { "high" => high, "low" => low, "before and high" => "a" + high, _ => low + "b" };
+        using var folder = new TempFolder();
+        var path = folder.File("pair.docx");
+        DocxBuilder.WithBody(path, P(R("a" + pair + "b a" + pair + "b")) + P(R("a" + pair, "<w:b/>") + R("b")));
+        using var file = DocxFile.Open(path);
+        var editor = EditorOf(file.Model);
+        var hits = Find(editor, query);
+        Assert.Equal(3, hits.Count);
+        var before = Dump(file.Model);
+
+        // The search says so, and the editor refuses a hit that claims otherwise.
+        Assert.All(hits, h => Assert.False(h.Replaceable));
+        var forged = hits.Select(h => h with { Replaceable = true }).ToList();
+        var result = editor.ReplaceAll(forged, "x");
+        Assert.Equal((0, 3), (result.Replaced, result.Skipped));
+        Assert.Null(result.Result);
+        Assert.All(forged, h => Assert.Null(editor.Replace(h, string.Empty)));
+        Assert.Equal(before, Dump(file.Model));
+
+        // The whole pair is replaced like any character, and the file saves.
+        Assert.Equal(3, editor.ReplaceAll(Find(editor, pair), pair + "!").Replaced);
+        var saved = folder.File("saved.docx");
+        await file.SaveAsync(saved, Cancel);
+        using var reopened = DocxFile.Open(saved);
+        Assert.True(XNode.DeepEquals(ModelSnapshot.Of(file.Model), ModelSnapshot.Of(reopened.Model)));
+    }
+
+    // Halves of a pair in two texts (no file holds that, but a model could): a hit of one half is refused, a hit of both takes the pair away.
+    [Fact]
+    public async Task AHitThatSplitsAPairOverTwoTextsIsNeverReplaced()
+    {
+        var (high, low) = (((char)0xD83D).ToString(), ((char)0xDE00).ToString());
+        using var folder = new TempFolder();
+        var path = folder.File("pair.docx");
+        DocxBuilder.WithBody(path, P(R("a") + R("b", "<w:b/>")));
+        using var file = DocxFile.Open(path);
+        var runs = Para(file.Model, 0).Inlines.Cast<Run>().ToList();
+        ((TextContent)runs[0].Content[0]).Text = "a" + high;
+        ((TextContent)runs[1].Content[0]).Text = low + "b";
+        var editor = EditorOf(file.Model);
+        foreach (var query in new[] { high, low, "a" + high, low + "b" })
+        {
+            var hits = Find(editor, query);
+            Assert.False(Assert.Single(hits).Replaceable);
+            Assert.Null(editor.Replace(hits[0] with { Replaceable = true }, "x"));
+        }
+
+        var both = Assert.Single(Find(editor, high + low));
+        Assert.True(both.Replaceable);
+        Assert.NotNull(editor.Replace(both, "x"));
+        Assert.Equal("axb", Text(Para(file.Model, 0)));
+        await file.SaveAsync(folder.File("saved.docx"), Cancel);
+    }
+
     [Fact]
     public void ReplaceAllOfNothingRecordsNoStep()
     {

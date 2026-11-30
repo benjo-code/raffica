@@ -42,7 +42,7 @@ internal sealed partial class EditSession
     public const int MaxQueued = 10_000;
 
     /// <summary>
-    /// A replace (or its undo or redo) that changed more paragraphs than this starts the layout over; up to it the layout takes the changed paragraphs one by one. One by one costs about a millisecond a paragraph,
+    /// A replace (or its undo or redo) that changed more paragraphs than this, or more than one note or section-ending paragraph, starts the layout over; else the layout takes the changed paragraphs one by one. One by one costs about a millisecond a paragraph,
     /// starting over costs the layout through the page asked for, whatever changed: under 2 ms at the front of the thesis, about 500 ms at its end (decision "Raffica Write: links, find and replace and breaks (M4.5c)").
     /// </summary>
     internal const int BatchRestartThreshold = 200;
@@ -117,7 +117,7 @@ internal sealed partial class EditSession
     public int SectionEpoch { get; private set; }
 
     /// <summary>
-    /// Raised on the UI thread, once per replayed batch, when input that a save queued was not (fully) replayed and the user must hear of it: the session could no longer
+    /// Raised on the UI thread, once, when a replace failed and faulted the session (<see cref="Replace"/>), and once per replayed batch when input that a save queued was not (fully) replayed and the user must hear of it: the session could no longer
     /// edit when the save ended (the reason says why), or a replayed operation failed and faulted the session (<see cref="EditBlockedReason.Faulted"/>). The operations that were
     /// not replayed are counted in <see cref="DroppedWhileSaving"/>. A stale-position refusal of one operation is only skipped and raises nothing.
     /// </summary>
@@ -451,14 +451,15 @@ internal sealed partial class EditSession
 
     /// <summary>
     /// Replaces one search hit (<see cref="TextEditor.Replace"/>) through <see cref="Apply"/>. Null when nothing was replaced: the hit is stale or not replaceable, or the session cannot edit now. Unlike typed input a replace
-    /// is never queued behind a save (<see cref="BlockedReason"/>). A prefix document cannot be edited at all (<see cref="EditBlockedReason.StillOpening"/>).
+    /// is never queued behind a save (<see cref="BlockedReason"/>). A prefix document cannot be edited at all (<see cref="EditBlockedReason.StillOpening"/>). Nothing is thrown for a failure of the operation: it faults
+    /// the session (<see cref="MustFault"/>), raises <see cref="Changed"/> and <see cref="InputDropped"/> and gives null.
     /// </summary>
     public EditResult? Replace(SearchHit hit, string replacement, int throughPage) =>
-        CanEdit ? Apply(editor => editor.Replace(hit, replacement), throughPage) : null;
+        CanEdit ? Guarded(() => Apply(editor => editor.Replace(hit, replacement), throughPage)) : null;
 
     /// <summary>
     /// Replaces the search hits as one undo step (<see cref="TextEditor.ReplaceAll"/>) through <see cref="Apply"/> and says how many were replaced and skipped. Null when the session cannot edit now: a save runs (a replace is
-    /// never queued), the whole model is not there yet, or the session has failed.
+    /// never queued), the whole model is not there yet, the session has failed, or this replace failed it (see <see cref="Replace"/>).
     /// </summary>
     public ReplaceAllResult? ReplaceAll(IReadOnlyList<SearchHit> hits, string replacement, int throughPage)
     {
@@ -468,9 +469,41 @@ internal sealed partial class EditSession
             return null;
         }
 
-        ReplaceAllResult? outcome = null;
-        Apply(editor => (outcome = editor.ReplaceAll(hits, replacement)).Result, throughPage);
-        return outcome;
+        return Guarded(() =>
+        {
+            ReplaceAllResult? outcome = null;
+            Apply(editor => (outcome = editor.ReplaceAll(hits, replacement)).Result, throughPage);
+            return outcome;
+        });
+    }
+
+    // A command that has no view to guard it, under the rule of the keys (MustFault): any failure but the editor's refusal of a stale position faults the session, because the model may have changed without an edit being
+    // raised, and the view and the owner of the tab hear of it. The failure stays with the runner; the caller gets null.
+    private T? Guarded<T>(Func<T?> command)
+        where T : class
+    {
+        try
+        {
+            return command();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            var runner = _tab.Runner;
+            if (BlockedReason != EditBlockedReason.Faulted)
+            {
+                if (!MustFault(ex))
+                {
+                    return null;
+                }
+
+                runner.FailEdit(ex);
+                Changed?.Invoke();
+            }
+
+            // A failure of the layout has faulted the session inside Apply, which raised Changed.
+            InputDropped?.Invoke(EditBlockedReason.Faulted);
+            return null;
+        }
     }
 
     /// <summary>The measurement's record of where the time of an edit goes; null in a normal run (see <see cref="EditPhases"/>).</summary>
@@ -683,11 +716,11 @@ internal sealed partial class EditSession
                     // as for a style, and the block changes (a carrier paragraph) are not applied into it either. Nothing else is rebuilt: the editor's format does not read sections.
                     active.Resection(throughPage);
                 }
-                else if (styled || unexplained || (result.Batch && result.Changes.Count > BatchRestartThreshold))
+                else if (styled || unexplained || (result.Batch && IsCheaperStartedOver(result.Changes)))
                 {
                     // Restyle starts the layout over on a fresh engine that reads the model as it is now, block changes included: applying the block changes into it as well
-                    // would plan the same blocks twice, so they are not applied (the oracle gates of the formatting steps do the same). A replace of many paragraphs is
-                    // cheaper that way than one by one.
+                    // would plan the same blocks twice, so they are not applied (the oracle gates of the formatting steps do the same). A replace of many paragraphs, or of
+                    // several that would each start the layout over, is cheaper that way than one by one.
                     active.Restyle(throughPage);
                 }
                 else
@@ -713,6 +746,12 @@ internal sealed partial class EditSession
         DropOther(runner);
         return result;
     }
+
+    // Whether the layout takes the changes of a replace faster started over than one by one: more of them than the threshold, or more than one that can start it over by itself. A note the layout does not show (yet,
+    // or any more: an earlier change cuts the pages behind the one asked for) and a paragraph that ends a section each do that, every time.
+    private static bool IsCheaperStartedOver(IReadOnlyList<BlockChange> changes) =>
+        changes.Count > BatchRestartThreshold
+        || changes.Count(change => change.Story.Kind != StoryKind.Body || change.Container[change.First] is Paragraph { SectionBreak: not null }) > 1;
 
     // A list command on a document that had no numbering part makes one inside the edit; the editor's resolver was built with none and would not see any list (a toggle of the same list would add
     // one again). The resolver is made again whenever the numbering part is another object than the one it was built for (a part that appears, never one that goes: definitions are never removed).

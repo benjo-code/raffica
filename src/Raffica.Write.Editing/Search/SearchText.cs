@@ -58,7 +58,7 @@ internal sealed class SearchText
         var last = _projection.PieceAt(start + length - 1)!;
         var (from, to) = (first.Content!, last.Content!);
         var replaceable = false;
-        if (!inField)
+        if (!inField && !SplitsAPair((Text, start), (Text, start + length)))
         {
             var marks = _marks ??= Marks.Of(_paragraph, HiddenOf(_projection));
             var (head, tail) = (marks[from], marks[to]);
@@ -67,6 +67,14 @@ internal sealed class SearchText
 
         return new SearchHit(story, _paragraph, from, start - first.Start + first.ContentOffset, to, start + length - last.Start + last.ContentOffset, replaceable, stamp);
     }
+
+    /// <summary>
+    /// True when taking the characters from the start up to the end would leave one half of a surrogate pair: the first of them is a low surrogate, or the last a high one. Each is a text and an offset in it (the end behind
+    /// the last character); a text of null is content that is not text. The halves may stand in two texts. A lone half cannot be saved.
+    /// </summary>
+    public static bool SplitsAPair((string? Text, int Offset) start, (string? Text, int Offset) end) =>
+        (start.Text is { } first && start.Offset < first.Length && char.IsLowSurrogate(first[start.Offset]))
+        || (end.Text is { } last && end.Offset > 0 && char.IsHighSurrogate(last[end.Offset - 1]));
 
     // The pieces whose characters can be matched: text, a tab, and the text of a field result. The projection makes a result piece of a text piece only: of a text, or of content shown as text, such as a
     // non-breaking hyphen.

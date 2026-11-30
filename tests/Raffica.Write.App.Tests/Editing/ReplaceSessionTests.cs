@@ -116,6 +116,102 @@ public sealed class ReplaceSessionTests
         Assert.Equal(2, session.ReplaceAll(hits, "cd", 0)!.Replaced);
     }
 
+    // A change of a note the layout does not show starts it over, each time: more than one change of a note (or of a paragraph that ends a section) starts it over once instead.
+    [AvaloniaTheory]
+    [InlineData("notes")]
+    [InlineData("sections")]
+    public async Task SeveralChangesThatWouldEachStartTheLayoutOverStartItOverOnce(string kind)
+    {
+        using var fixture = new WindowFixture();
+        var (session, tab) = await Document(fixture, 4);
+        var model = tab.Docx.Model;
+        // The later paragraph first: a split before a paragraph may move the ones behind it.
+        foreach (var i in new[] { 3, 1 })
+        {
+            var paragraph = (Paragraph)model.Body.Blocks[i];
+            var end = new TextPosition(StoryRef.Body, paragraph, "an ab here".Length);
+            var middle = new TextPosition(StoryRef.Body, paragraph, "an ab".Length);
+            if (kind == "notes")
+            {
+                var note = session.Apply(e => e.InsertNote(end, NoteType.Footnote), 0)!;
+                Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(note.Caret, note.Caret), "ab"), 0));
+            }
+            else
+            {
+                Assert.NotNull(session.Apply(e => e.InsertSectionBreak(middle, SectionBreakKind.NextPage), 0));
+            }
+        }
+
+        var hits = kind == "notes"
+            ? Hits(session).Where(h => h.Story.Kind == StoryKind.Note).ToList()
+            : Hits(session).Where(h => h.Paragraph.SectionBreak is not null).ToList();
+        Assert.Equal(2, hits.Count);
+        var layout = tab.Runner.PageLayout;
+        var edits = layout.Stats.Edits;
+        var restarts = layout.Stats.Restarts;
+
+        Assert.Equal(2, session.ReplaceAll(hits, "cd", 0)!.Replaced);
+
+        Assert.Equal((1, 1), (layout.Stats.Edits - edits, layout.Stats.Restarts - restarts));
+        edits = layout.Stats.Edits;
+        Assert.NotNull(session.Apply(e => e.History.Undo(), 0));
+        Assert.Equal(1, layout.Stats.Edits - edits);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReplaceThatFailsHalfWayFaultsTheSession(bool all)
+    {
+        using var fixture = new WindowFixture();
+        var (session, tab) = await Document(fixture, 3);
+        var hits = Hits(session);
+        var changes = 0;
+        var dropped = new List<EditBlockedReason>();
+        session.Changed += () => changes++;
+        session.InputDropped += dropped.Add;
+        var revision = tab.Docx.Model.Edits.Revision;
+
+        // The first paragraph is rewritten, then the operation fails: the model has changed and no edit was raised.
+        session.Editor.AfterParagraphRewritten = () => throw new InvalidOperationException("test");
+        if (all)
+        {
+            Assert.Null(session.ReplaceAll(hits, "cd", 0));
+        }
+        else
+        {
+            Assert.Null(session.Replace(hits[0], "cd", 0));
+        }
+
+        Assert.Equal("an cd here", Text(tab.Docx.Model, 0));
+        Assert.Equal(revision, tab.Docx.Model.Edits.Revision);
+        Assert.Equal(EditBlockedReason.Faulted, session.BlockedReason);
+        Assert.True(tab.Runner.IsFaulted);
+        Assert.True(tab.Runner.FaultedByEdit);
+        Assert.Equal(1, changes);
+        Assert.Equal([EditBlockedReason.Faulted], dropped);
+        Assert.Null(session.ReplaceAll(hits, "cd", 0));
+    }
+
+    // The one exception that faults nothing: the editor's refusal of a stale position, thrown before any change (here thrown by the seam to stand for it).
+    [AvaloniaFact]
+    public async Task AStalePositionRefusalDoesNotFaultTheSession()
+    {
+        using var fixture = new WindowFixture();
+        var (session, tab) = await Document(fixture, 1);
+        var hits = Hits(session);
+        var changes = 0;
+        session.Changed += () => changes++;
+        session.Editor.AfterParagraphRewritten = () => throw new StalePositionException("test");
+
+        Assert.Null(session.Replace(hits[0], "cd", 0));
+        Assert.Null(session.ReplaceAll(hits, "cd", 0));
+
+        Assert.True(session.CanEdit);
+        Assert.False(tab.Runner.IsFaulted);
+        Assert.Equal(0, changes);
+    }
+
     [AvaloniaFact]
     public async Task AFaultedSessionReplacesNothing()
     {
