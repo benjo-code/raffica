@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="enter-link-inside" action="TypeParagraph inside a link, then TypeText" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="enter" pages="1" paragraphPages="1 1 1" caretParagraph="2" caretOffset="0" caretPosition="58" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1" link1="address=[https://example.org/page] subAddress=[] range=10-63 result=49-62 text=[example \rpage]">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Go to the </w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="begin" />
+        </w:r>
+        <w:r>
+          <w:instrText>HYPERLINK "https://example.org/page"</w:instrText>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="separate" />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+          <w:t xml:space="preserve">example </w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+          <w:t>page</w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="end" />
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> now.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="character" w:styleId="Hyperlink">
+        <w:name w:val="Hyperlink" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:color w:val="467886" w:themeColor="hyperlink" />
+          <w:u w:val="single" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+  <step name="typed" pages="1" paragraphPages="1 1 1" caretParagraph="2" caretOffset="2" caretPosition="60" textBeforeCaret="XY" caretParagraphStyle="Standard" caretPage="1" link1="address=[https://example.org/page] subAddress=[] range=10-65 result=49-64 text=[example \rXYpage]">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Go to the </w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="begin" />
+        </w:r>
+        <w:r>
+          <w:instrText>HYPERLINK "https://example.org/page"</w:instrText>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="separate" />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+          <w:t xml:space="preserve">example </w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+          <w:t>XY</w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Hyperlink" />
+          </w:rPr>
+          <w:t>page</w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="end" />
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> now.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="character" w:styleId="Hyperlink">
+        <w:name w:val="Hyperlink" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:color w:val="467886" w:themeColor="hyperlink" />
+          <w:u w:val="single" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+</word-case>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="page-break-heading-end-type" action="InsertBreak(7) at the end of a Heading 1; TypeText at once" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="break-typed" pages="2" paragraphPages="1 1 1 2 2" caretParagraph="4" caretOffset="5" caretPosition="38" textBeforeCaret="typed" caretParagraphStyle="Überschrift 1" caretPage="2" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="berschrift1" />
+        </w:pPr>
+        <w:r>
+          <w:t>Chapter title</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:rFonts w:asciiTheme="majorHAnsi" w:eastAsiaTheme="majorEastAsia" w:hAnsiTheme="majorHAnsi" w:cstheme="majorBidi" />
+            <w:color w:val="0F4761" w:themeColor="accent1" w:themeShade="BF" />
+            <w:sz w:val="40" />
+            <w:szCs w:val="40" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="berschrift1" />
+        </w:pPr>
+        <w:r>
+          <w:t>typed</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="paragraph" w:styleId="berschrift1">
+        <w:name w:val="heading 1" />
+        <w:basedOn w:val="Standard" />
+        <w:next w:val="Standard" />
+        <w:link w:val="berschrift1Zchn" />
+        <w:uiPriority w:val="9" />
+        <w:qFormat />
+        <w:pPr>
+          <w:keepNext />
+          <w:keepLines />
+          <w:spacing w:before="360" w:after="80" />
+          <w:outlineLvl w:val="0" />
+        </w:pPr>
+        <w:rPr>
+          <w:rFonts w:asciiTheme="majorHAnsi" w:eastAsiaTheme="majorEastAsia" w:hAnsiTheme="majorHAnsi" w:cstheme="majorBidi" />
+          <w:color w:val="0F4761" w:themeColor="accent1" w:themeShade="BF" />
+          <w:sz w:val="40" />
+          <w:szCs w:val="40" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+</word-case>

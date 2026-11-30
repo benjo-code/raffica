@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="line-break-rich-control" action="TypeText('X'), TypeText of a vertical tab (a line break), InsertBreak(6), TypeParagraph and InsertBreak(7) inside a content control (type 0, multiline False)" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="typed" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="15" caretPosition="15" textBeforeCaret="Start inside X" caretParagraphStyle="Standard" caretPage="1" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="1180314843" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside Xwords</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="typed-vertical-tab" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="16" caretPosition="16" textBeforeCaret="Start inside X\v" caretParagraphStyle="Standard" caretPage="1" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="1180314843" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside X</w:t>
+            </w:r>
+            <w:r>
+              <w:br />
+            </w:r>
+            <w:r>
+              <w:t>words</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="line-break" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="16" caretPosition="16" textBeforeCaret="Start inside X\v" caretParagraphStyle="Standard" caretPage="1" result="Word refused: Diese Methode oder Eigenschaft ist nicht verfügbar, weil sich die aktuelle Auswahl in einem Bereich mit eingeschränkten Bearbeitungsrechten befindet..">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="1180314843" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside X</w:t>
+            </w:r>
+            <w:r>
+              <w:br />
+            </w:r>
+            <w:r>
+              <w:t>words</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="enter" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="16" caretPosition="16" textBeforeCaret="Start inside X\v" caretParagraphStyle="Standard" caretPage="1" result="Word refused: Die TypeParagraph-Methode oder -Eigenschaft ist nicht verfügbar, weil sich die aktuelle Auswahl in einem Bereich mit eingeschränkten Bearbeitungsrechten befindet..">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="1180314843" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside X</w:t>
+            </w:r>
+            <w:r>
+              <w:br />
+            </w:r>
+            <w:r>
+              <w:t>words</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="page-break" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="16" caretPosition="16" textBeforeCaret="Start inside X\v" caretParagraphStyle="Standard" caretPage="1" result="Word refused: Diese Methode oder Eigenschaft ist nicht verfügbar, weil sich die aktuelle Auswahl in einem Bereich mit eingeschränkten Bearbeitungsrechten befindet..">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="1180314843" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside X</w:t>
+            </w:r>
+            <w:r>
+              <w:br />
+            </w:r>
+            <w:r>
+              <w:t>words</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

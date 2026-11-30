@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="trailing-page-break-split" action="a file Write saved, opened read-only in Word" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="12">
+  <step name="opened" pages="2" paragraphPages="1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 1.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 2.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 3.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 4.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 5.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 6.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 7.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 8.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:sectPr />
+        </w:pPr>
+        <w:r>
+          <w:t>Last line of the page.</w:t>
+        </w:r>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 1.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 2.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 3.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 4.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 5.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 6.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 7.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 8.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

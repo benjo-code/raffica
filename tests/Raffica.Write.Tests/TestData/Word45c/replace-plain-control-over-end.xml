@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="replace-plain-control-over-end" action="Find.Execute(wdReplaceAll) of [words end] by [NEWTEXT]: a hit over the end of a plain-text content control" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="before" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="-579833198" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+            <w:text />
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside words</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="replaced" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1" controls="[inside words]" findOnly="True" findOnlySelects="14-24 [words end]" found="False" selectionReplaceOne="False">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Start </w:t>
+        </w:r>
+        <w:sdt>
+          <w:sdtPr>
+            <w:id w:val="-579833198" />
+            <w:placeholder>
+              <w:docPart w:val="DefaultPlaceholder_-1854013440" />
+            </w:placeholder>
+            <w:text />
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:r>
+              <w:t>inside words</w:t>
+            </w:r>
+          </w:sdtContent>
+        </w:sdt>
+        <w:r>
+          <w:t xml:space="preserve"> end.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

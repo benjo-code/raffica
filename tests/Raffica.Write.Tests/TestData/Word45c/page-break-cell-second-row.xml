@@ -1,0 +1,409 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="page-break-cell-second-row" action="InsertBreak(7) in the middle of the text of a cell of the second table row; TypeParagraph; TypeText" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="before" pages="1" paragraphPages="1 1 1 1 1 1 1 1" caretParagraph="5" caretOffset="5" caretPosition="49" textBeforeCaret="Cell " caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell alpha bravo</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell two</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell three</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell four</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="break" pages="2" paragraphPages="1 1 1 1 1 2 2 2 2" caretParagraph="5" caretOffset="1" caretPosition="45" textBeforeCaret="\f" caretParagraphStyle="Standard" caretPage="1" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell alpha bravo</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell two</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell three</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell four</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="enter" pages="2" paragraphPages="1 1 1 1 1 2 2 2 2 2" caretParagraph="6" caretOffset="0" caretPosition="46" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="2" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell alpha bravo</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell two</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p />
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell three</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell four</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="typed" pages="2" paragraphPages="1 1 1 1 1 2 2 2 2 2" caretParagraph="6" caretOffset="5" caretPosition="51" textBeforeCaret="typed" caretParagraphStyle="Standard" caretPage="2">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell alpha bravo</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell two</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>typed</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell three</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Cell four</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

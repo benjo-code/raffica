@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="line-break-middle" action="InsertBreak(6) in the middle of a paragraph, before its bold half; TypeText" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="break" pages="1" paragraphPages="1 1 1" caretParagraph="2" caretOffset="13" caretPosition="30" textBeforeCaret="Alpha bravo \v" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+        <w:r>
+          <w:br />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="typed" pages="1" paragraphPages="1 1 1" caretParagraph="2" caretOffset="18" caretPosition="35" textBeforeCaret="Alpha bravo \vtyped" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+        <w:r>
+          <w:br />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>typed</w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>
