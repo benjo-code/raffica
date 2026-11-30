@@ -2437,8 +2437,8 @@ static class CheckCommand
 
     /// <summary>
     /// The budgets of the four find metrics in the table: FIXED limits, entered for every platform, the first measurement times 1.25 as the design of milestone 4.5c says (the median of each case of <c>--measure-find</c> on
-    /// the Windows PC, three launches, rounded up to the next 10 ms; Docs/DECISIONS.md, "Raffica Write: the find limit (M4.5c)"). <c>find-first</c> and <c>find-next</c> are everything from the call to the frame with the marked
-    /// hit (handler, turns of the search, render passes, page draws); <c>find-replace-all</c> and <c>find-link</c> are the CPU cost of the command (handler, render pass, page draws). Regression guards and not an aim.
+    /// the Windows PC, three launches, rounded up to the next 10 ms; Docs/DECISIONS.md, "Raffica Write: the find limit (M4.5c)"). <c>find-first</c> and <c>find-next</c> are the measured work from the call to the frame with the marked
+    /// hit: handler, turns of the search, render passes of the page view and its overlay, page draws (not layout passes, the find bar's own re-layout and rendering or other dispatcher work); <c>find-replace-all</c> and <c>find-link</c> are the CPU cost of the command (handler, render pass, page draws). Regression guards and not an aim.
     /// Never loosened to make a run pass; a change is a new decisions entry.
     /// </summary>
     public const double FindFirstBudget = 10;

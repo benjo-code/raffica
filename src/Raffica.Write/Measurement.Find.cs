@@ -16,10 +16,11 @@ namespace Raffica.Write;
 /// <para>
 /// The find run writes rows <c>find case=&lt;case&gt; view=page n=… median-ms=… p95-ms=… max-ms=… handler-median-ms=… frame-median-ms=… …</c> (the words of a typing row) for the cases of <see cref="FindPlaces.Names"/>.
 /// <c>first-hit</c>: the find text changes (the pause before a search is skipped, as the pause timer of a field refresh is) with the caret in the middle of the document; the time ends with the frame that shows the
-/// current hit marked. <c>next-far</c>: Find next on the last hit, which goes back to the first, at least half the document away. For these two the judged time is everything the UI thread and the render thread do from
-/// the call until that frame: the handler, the turns of the search, every render pass of the page view (pages and the overlay with the marks) and every page draw. <c>replace-all</c> (a word with hundreds of hits, once
+/// current hit marked. <c>next-far</c>: Find next on the last hit, which goes back to the first, at least half the document away. For these two the judged time is the measured work from
+/// the call until that frame: the handler, the turns of the search, the render passes of the page view (pages and the overlay with the marks) and the page draws. Layout (measure and arrange) passes, the find bar's own
+/// re-layout and rendering and other dispatcher work are not in it. <c>replace-all</c> (a word with hundreds of hits, once
 /// the search is complete) and <c>link-insert</c> (the answer of the Link card for a selected word, an address) are judged as a command is: the handler, the render pass that shows the result and its page draws. Both
-/// are undone outside the timing, and the run fails when the document is not exactly the one it was. The first link of a document adds the <c>Hyperlink</c> style when it lacks one, which starts the layout over: it is
+/// are undone outside the timing, and the run fails when the document is not exactly the one it was, or when the search that follows a replace all does not show that hundreds of hits are gone. The first link of a document adds the <c>Hyperlink</c> style when it lacks one, which starts the layout over: it is
 /// a line of its own (<c>find-link-first view=page n=1 ms=… handler-ms=…</c>), not a sample of <c>link-insert</c>. After each case <c>find-turns case=… view=… n=… median-ms=… max-ms=… step-max-ms=…
 /// resolve-max-ms=… marks-max-ms=… over8=… alloc-kb=… gc0=… gc1=… gc2=… gc-pause-ms=… sum-median-ms=… keys=… running=…</c> records every turn of the search during the case (<c>sum-median-ms</c>: the turns inside one
 /// judged sample). The judged metrics <c>find-first</c>, <c>find-next</c>, <c>find-replace-all</c> and <c>find-link</c> of <c>measure.cs</c> are the medians of the four rows against fixed limits; everything else is
@@ -64,7 +65,7 @@ internal sealed partial class Measurement
     private long _findArmedAt;
     private int _findRunning;
 
-    // A sample that ends with the marked hit (first-hit, next-far): everything between the call and that frame is added up.
+    // A sample that ends with the marked hit (first-hit, next-far): the turns, the render passes and the page draws between the call and that frame are added to the handler.
     private bool _findAccumulates;
     private TextRange? _findMarkBefore;
     private double _findTurnMs;
@@ -520,6 +521,13 @@ internal sealed partial class Measurement
                 var history = view.Tab.EnsureEditor().Editor.History;
                 if (_findAfter == 1)
                 {
+                    // The search that followed the replace has come to rest. The replacement does not hold the word, so what it still finds was skipped: a replace that did less than its work would be a fast sample.
+                    if (_job.Case == "replace-all" && !(find.CountText.Length > 0 && (find.HitCount == 0 || _findHits - find.HitCount >= FindHundreds)))
+                    {
+                        FailTyping($"the replace all left {find.HitCount} of {_findHits} hits, fewer than {FindHundreds} were replaced");
+                        return false;
+                    }
+
                     if (!UndoSteps(view, 1))
                     {
                         FailTyping($"a measured find case could not be undone ({_job.Case})");
