@@ -154,6 +154,38 @@ public sealed class PageBreakLayoutTests
         Assert.Equal(expected.Pages, layout.LaidOutPages);
     }
 
+    // A line break, the text typed behind it, and both taken back and made again: after every step the incremental layout equals a full one.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(12, 12)]
+    [InlineData(26, 26)]
+    [InlineData(6, 12)]
+    public async Task ALineBreakAndItsUndoAndRedoEqualAFullLayout(int from, int to)
+    {
+        using var file = WordBreakFixtures.Open(WordBreakFixtures.Load("page-break-middle", "before"));
+        var model = file.Model;
+        var layout = await CompleteAsync(model);
+        var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p), format: new LayoutEffectiveFormat(model));
+        var selection = new TextRange(WordBreakFixtures.At(model, 2, from), WordBreakFixtures.At(model, 2, to));
+        string Text() => string.Join('\n', PageTestKit.Pages(layout).Select(p => p.Text));
+        var original = Text();
+
+        var broken = editor.InsertLineBreak(selection)!;
+        await CheckAsync(layout, model, broken, "line break");
+        var made = Text();
+        Assert.NotEqual(original, made);
+        await CheckAsync(layout, model, editor.History.Undo()!, "undo line break");
+        Assert.Equal(original, Text());
+        var redone = editor.History.Redo()!;
+        await CheckAsync(layout, model, redone, "redo line break");
+        Assert.Equal(made, Text());
+
+        await CheckAsync(layout, model, editor.InsertText(new TextRange(redone.Caret, redone.Caret), "typed"), "typed");
+        await CheckAsync(layout, model, editor.History.Undo()!, "undo typed");
+        Assert.Equal(made, Text());
+        await CheckAsync(layout, model, editor.History.Redo()!, "redo typed");
+    }
+
     // The file the check of 4.4b found: a paragraph that ends in a page break, then a split (numbering from the next paragraph). Word shows 2 pages.
     [Fact]
     public async Task ASplitAfterATrailingPageBreakAddsNoBlankPage()

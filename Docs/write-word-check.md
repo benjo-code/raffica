@@ -376,6 +376,8 @@ All rows: 2026-11-30, Word 16.0 (build 16.0.20625, German, Microsoft 365), Windo
 
 Write against the rows of the table below (differences that remain, none from the break itself): Enter on the empty list item behind a break at the end of a list item ends the list in Write (as at a keyboard, 4.4a), `TypeParagraph` added another item; Enter in front of bold text gives Word an empty paragraph with a bold mark, Write's has none.
 
+Text typed behind a line break takes the format of what follows, as in the rows below, where text (or a tab or another break) stands right behind it in the same link, content control or tracked change, or where the break ends the paragraph. Where something else follows (a link, a control, a tracked change, a field, a note reference, an object, a bookmark or comment mark, or the end of the container that holds the break), the text stays beside the break with the break's format, so that it never enters or leaves one of them by itself; Word was not asked about these places.
+
 ### Hyperlinks
 
 | Date | Word | Case (fixtures) | XML shape Word leaves, and what Word reports | Pages |

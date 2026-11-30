@@ -58,6 +58,7 @@ public sealed partial class TextEditor
         AfterInline,
         BeforeInline,
         Empty,
+        AfterRun,
     }
 
     /// <summary>
@@ -140,7 +141,7 @@ public sealed partial class TextEditor
         }
         else if (lines.Count == 1)
         {
-            InsertContents(paragraph, map, AfterLineBreak(paragraph, map, point, offset), Contents(lines[0]), null);
+            InsertContents(paragraph, map, AfterLineBreak(map, point, offset), Contents(lines[0]), null);
             if (typingFormat is { Count: > 0 } && lines[0].Length > 0)
             {
                 FormatRange(span.Story, Map(span.Story, paragraph), offset, offset + lines[0].Length, typingFormat);
@@ -478,32 +479,36 @@ public sealed partial class TextEditor
         }
     }
 
-    // Text typed right behind a line break takes the formatting of what follows, as Word types it: it goes in front of the content behind the break, or at the end of the paragraph into a run of the paragraph's own formatting.
-    private static InsertPoint AfterLineBreak(Paragraph paragraph, ParagraphMap map, InsertPoint point, int offset)
+    // Text typed right behind a line break takes the formatting of what follows, as Word types it, but it never leaves the list of inlines that holds the break (a link, a content control, a tracked change) and never
+    // enters another one: it goes in front of the content behind the break only when that is text, a tab or a break standing right behind it, in the same run or the next one of that list. A break at the very end of
+    // the paragraph's own list gets a new run of the paragraph's formatting behind its run. In every other case (a link, a control, a field, a note reference, an object or a mark follows) the text joins the break's run.
+    private static InsertPoint AfterLineBreak(ParagraphMap map, InsertPoint point, int offset)
     {
-        if (point.Kind != PointKind.AfterContent || map.Items[point.Flat].Content is not BreakContent { Kind: BreakKind.TextWrapping })
+        if (point.Kind != PointKind.AfterContent || map.Items[point.Flat] is not { Content: BreakContent { Kind: BreakKind.TextWrapping } } broken)
         {
             return point;
         }
 
-        if (map.Projection.Pieces.FirstOrDefault(p => p.Length > 0 && p.Start == offset) is { } next && map.FlatOf(next) is var flat and >= 0)
+        if (map.Projection.Pieces.FirstOrDefault(p => p.Length > 0 && p.Start == offset) is not { } next)
         {
-            if (next is TextPiece { Content: TextContent })
-            {
-                return new InsertPoint(PointKind.InText, flat, 0, null, map.Items[flat].Run);
-            }
-
-            if (next is AtomicPiece { Atomic: AtomicKind.FieldResult } && map.FieldAt(flat) is { } field)
-            {
-                return field.Simple is { } simple
-                    ? new InsertPoint(PointKind.BeforeInline, flat, 0, simple, map.Items[flat].Run)
-                    : new InsertPoint(PointKind.BeforeContent, field.First, 0, null, map.Items[field.First].Run);
-            }
-
-            return new InsertPoint(PointKind.BeforeContent, flat, 0, null, map.Items[flat].Run);
+            return ReferenceEquals(broken.Owner, map.Paragraph.Inlines) && point.Flat == map.Items.Count - 1
+                ? new InsertPoint(PointKind.AfterRun, point.Flat, 0, null, broken.Run)
+                : point;
         }
 
-        return new InsertPoint(PointKind.Empty, -1, 0, null, null);
+        var flat = map.FlatOf(next);
+        if (next is AtomicPiece || flat != point.Flat + 1)
+        {
+            return point;
+        }
+
+        var behind = map.Items[flat];
+        if (!ReferenceEquals(behind.Owner, broken.Owner) || (!ReferenceEquals(behind.Run, broken.Run) && broken.Owner.IndexOf(behind.Run) != broken.Owner.IndexOf(broken.Run) + 1))
+        {
+            return point;
+        }
+
+        return new InsertPoint(next is TextPiece { Content: TextContent } ? PointKind.InText : PointKind.BeforeContent, flat, 0, null, behind.Run);
     }
 
     private static void InsertContents(Paragraph paragraph, ParagraphMap map, InsertPoint point, List<RunContent> contents, Run? fallback)
@@ -540,6 +545,13 @@ public sealed partial class TextEditor
                 break;
             case PointKind.BeforeContent:
                 InsertRange(map.Items[point.Flat].Run.Content, map.Items[point.Flat].Index, contents);
+                break;
+            case PointKind.AfterRun:
+                // A new run of the paragraph's own formatting right behind the run of the item, so that a mark behind that run (a bookmark end) stays behind the new text.
+                var preceding = map.Items[point.Flat];
+                var added = MakeRun(paragraph, fallback);
+                InsertRange(added.Content, 0, contents);
+                preceding.Owner.Insert(preceding.Owner.IndexOf(preceding.Run) + 1, added);
                 break;
             case PointKind.AfterInline:
             case PointKind.BeforeInline:

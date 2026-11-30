@@ -35,7 +35,7 @@ public sealed partial class TextEditor
 
     /// <summary>
     /// Replaces the selection with a line break (<c>w:br</c> without a type) in the same paragraph, as one history step. The break joins the run before it and so has that formatting (at a paragraph start the run
-    /// after it); text typed behind it takes the formatting of what follows (<see cref="InsertText(TextRange, string)"/>). Null, with <see cref="LastBreakRefusal"/>, in a content control that holds one line of plain
+    /// after it); text typed behind it takes the formatting of the text that follows in the same link, control or tracked change; where the break ends the paragraph, that of the paragraph; otherwise that of the break (<see cref="InsertText(TextRange, string)"/>). Null, with <see cref="LastBreakRefusal"/>, in a content control that holds one line of plain
     /// text, in a table of contents and for a selection that cannot be deleted; nothing changes then. A stale position throws <see cref="StalePositionException"/> before anything changes.
     /// </summary>
     public EditResult? InsertLineBreak(TextRange selection)

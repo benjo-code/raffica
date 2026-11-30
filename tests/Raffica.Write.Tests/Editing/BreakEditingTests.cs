@@ -230,6 +230,88 @@ public sealed class BreakEditingTests
         Assert.False(editor.History.CanUndo);
     }
 
+    private const string MultiLine = "<w:text w:multiLine=\"1\"/>";
+
+    private static string R(string text, string rPr = "") => $"<w:r>{(rPr.Length == 0 ? string.Empty : "<w:rPr>" + rPr + "</w:rPr>")}<w:t xml:space=\"preserve\">{text}</w:t></w:r>";
+
+    private static string Sdt(string kind, string inner) => $"<w:sdt><w:sdtPr>{kind}</w:sdtPr><w:sdtContent>{inner}</w:sdtContent></w:sdt>";
+
+    private static string Link(string inner) => $"<w:hyperlink w:anchor=\"x\">{inner}</w:hyperlink>";
+
+    private static string Ins(string inner) => $"<w:ins w:id=\"1\" w:author=\"A\">{inner}</w:ins>";
+
+    private static string Mark(string kind) => $"<w:r><w:fldChar w:fldCharType=\"{kind}\"/></w:r>";
+
+    private static string ComplexField(string result) => Mark("begin") + "<w:r><w:instrText> DATE </w:instrText></w:r>" + Mark("separate") + R(result) + Mark("end");
+
+    // The inlines as text: a line break is "|", a bold run is marked with "*", a note reference is "#", a field mark "^", and every container is named around its content.
+    private static string Shape(IEnumerable<Inline> inlines) => string.Concat(inlines.Select(inline => inline switch
+    {
+        Run run => (run.Properties.Get(W + "rStyle") is null ? string.Empty : "~") + (run.Properties.Bold ? "*" : string.Empty)
+            + string.Concat(run.Content.Select(c => c switch { TextContent t => t.Text, BreakContent => "|", FootnoteReference => "#", FieldChar => "^", InstructionText => "i", _ => "?" })) + ";",
+        Hyperlink link => "LINK(" + Shape(link.Inlines) + ")",
+        ContentControlInline control => "SDT(" + Shape(control.Inlines) + ")",
+        TrackedChange change => "INS(" + Shape(change.Inlines) + ")",
+        SimpleField field => "FLD(" + Shape(field.Inlines) + ")",
+        BookmarkStart => "<",
+        BookmarkEnd => ">",
+        _ => "?",
+    }));
+
+    private static readonly System.Xml.Linq.XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    // Shift+Enter, then typing: the text lands where the user is. It joins what follows the break only when that stands right behind it in the same container; it never enters a link, a control, a tracked change,
+    // a field or a reference run the caret was not in, and never leaves the one that holds the break.
+    public static TheoryData<string, string, int, string> TypingBehindABreak() => new()
+    {
+        { "multi-line control end, text behind", R("Start ") + Sdt(MultiLine, R("abc")) + R(" end."), 9, "Start ;SDT(abc|TYPED;) end.;" },
+        { "multi-line control end at the paragraph end", R("Start ") + Sdt(MultiLine, R("abc")), 9, "Start ;SDT(abc|TYPED;)" },
+        { "rich control end, text behind", R("Start ") + Sdt(string.Empty, R("abc")) + R(" end."), 9, "Start ;SDT(abc|TYPED;) end.;" },
+        { "rich control end at the paragraph end", R("Start ") + Sdt(string.Empty, R("abc")), 9, "Start ;SDT(abc|TYPED;)" },
+        { "in front of a single-line control", R("Start ") + Sdt("<w:text/>", R("abc")), 6, "Start |TYPED;SDT(abc;)" },
+        { "in front of a rich control", R("Start ") + Sdt(string.Empty, R("abc", "<w:b/>")), 6, "Start |TYPED;SDT(*abc;)" },
+        { "inside a control", Sdt(string.Empty, R("one") + R("two", "<w:b/>")), 3, "SDT(one|;*TYPEDtwo;)" },
+        { "in front of a link", R("one") + Link(R("link")), 3, "one|TYPED;LINK(link;)" },
+        { "link end, text behind", Link(R("link")) + R(" end."), 4, "LINK(link|TYPED;) end.;" },
+        { "inside a link", Link(R("one") + R("two", "<w:b/>")), 3, "LINK(one|;*TYPEDtwo;)" },
+        { "in front of an insertion", R("one") + Ins(R("added")), 3, "one|TYPED;INS(added;)" },
+        { "insertion end, text behind", Ins(R("added")) + R(" end."), 5, "INS(added|TYPED;) end.;" },
+        { "in front of a note reference", R("one") + "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r>", 3, "one|TYPED;~#;" },
+        { "in front of a field", R("one") + ComplexField("today") + R(" end."), 3, "one|TYPED;^;i;^;today;^; end.;" },
+        { "in front of a simple field", R("one") + "<w:fldSimple w:instr=\" DATE \">" + R("today") + "</w:fldSimple>", 3, "one|TYPED;FLD(today;)" },
+        { "in front of a bookmark", R("one") + "<w:bookmarkStart w:id=\"0\" w:name=\"m\"/>" + R("two", "<w:b/>") + "<w:bookmarkEnd w:id=\"0\"/>", 3, "one|TYPED;<*two;>" },
+        { "at the end of a bookmark and the paragraph", "<w:bookmarkStart w:id=\"0\" w:name=\"m\"/>" + R("one", "<w:b/>") + "<w:bookmarkEnd w:id=\"0\"/>", 3, "<*one|;TYPED;>" },
+        { "in front of another break", R("one") + "<w:r><w:rPr><w:b/></w:rPr><w:br/></w:r>", 3, "one|;*TYPED|;" },
+    };
+
+    [Theory]
+    [MemberData(nameof(TypingBehindABreak))]
+    public void TextTypedBehindALineBreakStaysWhereTheCaretIs(string name, string body, int offset, string expected)
+    {
+        foreach (var host in new IProjectionHost[] { ProjectionHost.Plain, new NumberedNotes() })
+        {
+            var document = LayoutModel.Document($"<w:p>{body}</w:p>");
+            var editor = new TextEditor(document, (_, _) => host);
+            var paragraph = (Paragraph)document.Body.Blocks[0];
+            var broken = editor.InsertLineBreak(Caret(paragraph, offset));
+            Assert.True(broken is not null, name);
+
+            var typed = editor.InsertText(Caret(broken!.Caret), "TYPED");
+
+            Assert.True(expected == Shape(paragraph.Inlines), $"{name}: {Shape(paragraph.Inlines)}, expected {expected}");
+            Assert.Equal(offset + 1 + "TYPED".Length, typed.Caret.Offset);
+        }
+    }
+
+    private sealed class NumberedNotes : IProjectionHost
+    {
+        public string? FieldValue(string instruction) => null;
+
+        public string? NoteMarkText(RunContent reference) => "1";
+
+        public bool IsHidden(Run run) => false;
+    }
+
     // A field over three paragraphs, with a plain paragraph before and after it.
     private static string Field(string instruction) =>
         "<w:p><w:r><w:t>Before.</w:t></w:r></w:p>"
