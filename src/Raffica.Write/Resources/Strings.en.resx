@@ -2520,4 +2520,103 @@
   <data name="ReasonBreakSelection" xml:space="preserve">
     <value>A break cannot replace a selection that runs over a section break or out of its table cell or content control.</value>
   </data>
+  <data name="CmdLinkInsert" xml:space="preserve">
+    <value>Insert or edit link</value>
+  </data>
+  <data name="DescLinkInsert" xml:space="preserve">
+    <value>Link the selected text or a new text to an address or to a place in the document, or change the link at the caret</value>
+  </data>
+  <data name="CmdLinkOpen" xml:space="preserve">
+    <value>Open link</value>
+  </data>
+  <data name="DescLinkOpen" xml:space="preserve">
+    <value>Follow the link at the caret: an address is shown before it is opened, a place in the document is shown at once</value>
+  </data>
+  <data name="CmdLinkRemove" xml:space="preserve">
+    <value>Remove link</value>
+  </data>
+  <data name="DescLinkRemove" xml:space="preserve">
+    <value>Remove the link at the caret and keep its text</value>
+  </data>
+  <data name="LinkCardTitle" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="LinkTextLabel" xml:space="preserve">
+    <value>Text to show</value>
+  </data>
+  <data name="LinkToLabel" xml:space="preserve">
+    <value>Link to</value>
+  </data>
+  <data name="LinkToAddress" xml:space="preserve">
+    <value>Web or e-mail</value>
+  </data>
+  <data name="LinkToPlace" xml:space="preserve">
+    <value>Place in this document</value>
+  </data>
+  <data name="LinkAddressLabel" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="LinkPlaceLabel" xml:space="preserve">
+    <value>Place</value>
+  </data>
+  <data name="LinkNoPlaces" xml:space="preserve">
+    <value>This document has no headings or bookmarks.</value>
+  </data>
+  <data name="LinkCurrentPlace" xml:space="preserve">
+    <value>Current destination</value>
+  </data>
+  <data name="LinkCurrentPlaceFormat" xml:space="preserve">
+    <value>Current destination: {0}</value>
+  </data>
+  <data name="LinkInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="LinkApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="LinkRemove" xml:space="preserve">
+    <value>Remove link</value>
+  </data>
+  <data name="LinkProblemAddress" xml:space="preserve">
+    <value>Enter a web address (http or https) or an e-mail address, without spaces.</value>
+  </data>
+  <data name="LinkProblemNoText" xml:space="preserve">
+    <value>Enter the text to show.</value>
+  </data>
+  <data name="LinkProblemNoPlace" xml:space="preserve">
+    <value>Choose a place in the document.</value>
+  </data>
+  <data name="ReasonLinkNone" xml:space="preserve">
+    <value>There is no link at the caret.</value>
+  </data>
+  <data name="ReasonLinkSeveralParagraphs" xml:space="preserve">
+    <value>A link stays inside one paragraph.</value>
+  </data>
+  <data name="ReasonLinkCutsField" xml:space="preserve">
+    <value>The selection takes only part of a field, or the link is part of a field result.</value>
+  </data>
+  <data name="ReasonLinkCutsLink" xml:space="preserve">
+    <value>The selection holds or overlaps another link.</value>
+  </data>
+  <data name="ReasonLinkCutsTrackedChange" xml:space="preserve">
+    <value>The selection is in a tracked change or crosses its edge.</value>
+  </data>
+  <data name="ReasonLinkInsideField" xml:space="preserve">
+    <value>A link cannot be made or changed in a table of contents or another field over several paragraphs.</value>
+  </data>
+  <data name="ReasonLinkNoText" xml:space="preserve">
+    <value>There is no text to show.</value>
+  </data>
+  <data name="ReasonLinkPrefix" xml:space="preserve">
+    <value>Only the first part of this large file is open. Links can be used when it is complete.</value>
+  </data>
+  <data name="ReasonLinkRestrictedControl" xml:space="preserve">
+    <value>A link cannot go into a content control for plain text, a list choice or a date, or cross the edge of a content control.</value>
+  </data>
+  <data name="NoteLinkNotOpened" xml:space="preserve">
+    <value>Write does not open this address. Insert or edit link shows it.</value>
+  </data>
+  <data name="NotePasteLinksAsText" xml:space="preserve">
+    <value>Links that could not be taken over were pasted as text.</value>
+  </data>
 </root>

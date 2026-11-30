@@ -97,9 +97,9 @@ public sealed class PictureCommandTests
         Assert.False(WriteCommandIds.IsTable("picture.insert"));
         Assert.False(WriteCommandIds.IsNote("picture.insert"));
 
-        // The Insert tab: the table group (1), the picture group (2) the notes (3) and the breaks (5); the field codes are unique and none begins another.
+        // The Insert tab: the table group (1), the picture group (2), the notes (3), the links (4) and the breaks (5); the field codes are unique and none begins another.
         var insert = WriteCommandCatalog.Tabs.Single(t => t.Letter == WriteRibbon.InsertLetter);
-        Assert.Equal(["1", "2", "3", "5"], insert.Groups.Select(g => g.Digit).ToArray());
+        Assert.Equal(["1", "2", "3", "4", "5"], insert.Groups.Select(g => g.Digit).ToArray());
         var codes = insert.Groups.SelectMany(g => g.Commands.Select(c => c.FieldCode)).ToList();
         Assert.Equal(codes.Count, codes.Distinct().Count());
         Assert.All(codes, a => Assert.DoesNotContain(codes, b => a != b && b.StartsWith(a, StringComparison.Ordinal)));

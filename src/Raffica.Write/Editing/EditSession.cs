@@ -851,7 +851,7 @@ internal sealed partial class EditSession
             }
 
             _format.Invalidate(model);
-            _editor = new TextEditor(model, Host, EditorTime, format: _format) { FragmentCodec = s_fragmentCodec, PictureBytes = ReadPictureBytes };
+            _editor = new TextEditor(model, Host, EditorTime, format: _format) { FragmentCodec = s_fragmentCodec, PictureBytes = ReadPictureBytes, AcceptsAddress = OpensAddress };
             _bound = model;
             _numberingSeen = model.Numbering;
             _selection = StartOf(model);
@@ -859,6 +859,9 @@ internal sealed partial class EditSession
 
         return _editor;
     }
+
+    /// <summary>The addresses Write writes and opens: what the gate of Core accepts (web and e-mail addresses).</summary>
+    internal static bool OpensAddress(string address) => Raffica.Core.Text.ExternalLink.TryParse(address, out _);
 
     /// <summary>The clock of the editor the session makes (null: the system clock). A test sets it before the editor is first used, so that the one-step-per-second rule of the nudges cannot depend on how long the machine takes.</summary>
     internal TimeProvider? EditorTime { get; set; }

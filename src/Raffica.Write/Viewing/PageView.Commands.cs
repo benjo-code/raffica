@@ -241,6 +241,7 @@ internal sealed partial class PageView
         var picture = ImageOnly(content) ? content.Image : null;
         PictureRefusal? refusal = null;
         var leftOut = 0;
+        var linksAsText = 0;
         var prefix = IsPrefixDocument;
         var result = ApplyOperation(ed =>
         {
@@ -257,6 +258,7 @@ internal sealed partial class PageView
             var styles = _tab.Docx.Model.Styles;
             var pasted = ed.Paste(selection, content, id => styles?.Find(id) is not null);
             leftOut = ed.LastPasteDroppedPictures;
+            linksAsText = ed.LastPasteDroppedLinks;
             return pasted;
         });
 
@@ -266,10 +268,11 @@ internal sealed partial class PageView
             StructureNote?.Invoke(PictureWording.ReasonText(reason));
         }
 
-        // A fragment that held pictures or drawings pastes without them (also when nothing else was left): the user is told, never left to wonder where the picture went. A paste that a save queued says nothing now.
-        if (leftOut > 0 && session.BlockedReason is null)
+        // A fragment that held pictures or drawings pastes without them (also when nothing else was left), and a link that cannot come along stays as text: the user is told in one note, never left to wonder. A paste that a save queued says nothing now.
+        var notes = new[] { leftOut > 0 ? WriteStrings.NotePasteLeftOutPictures : null, linksAsText > 0 ? WriteStrings.NotePasteLinksAsText : null }.OfType<string>().ToList();
+        if (notes.Count > 0 && session.BlockedReason is null)
         {
-            StructureNote?.Invoke(WriteStrings.NotePasteLeftOutPictures);
+            StructureNote?.Invoke(string.Join(" ", notes));
         }
     }
 

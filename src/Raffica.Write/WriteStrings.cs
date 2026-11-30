@@ -336,6 +336,12 @@ internal static class WriteStrings
     public static string GroupBreaks => Table.Get("GroupBreaks");
     public static string CmdPageBreak => Table.Get("CmdPageBreak");
     public static string DescPageBreak => Table.Get("DescPageBreak");
+    public static string CmdLinkInsert => Table.Get("CmdLinkInsert");
+    public static string DescLinkInsert => Table.Get("DescLinkInsert");
+    public static string CmdLinkOpen => Table.Get("CmdLinkOpen");
+    public static string DescLinkOpen => Table.Get("DescLinkOpen");
+    public static string CmdLinkRemove => Table.Get("CmdLinkRemove");
+    public static string DescLinkRemove => Table.Get("DescLinkRemove");
     public static string ReasonBreakNotInBody => Table.Get("ReasonBreakNotInBody");
     public static string ReasonBreakInTableCell => Table.Get("ReasonBreakInTableCell");
     public static string ReasonBreakControl => Table.Get("ReasonBreakControl");
@@ -780,6 +786,33 @@ internal static class WriteStrings
     public static string PpOk => Table.Get("PpOk");
     public static string PpInvalidValueFormat => Table.Get("PpInvalidValueFormat");
     public static string PpOutOfRangeFormat => Table.Get("PpOutOfRangeFormat");
+    public static string LinkCardTitle => Table.Get("LinkCardTitle");
+    public static string LinkTextLabel => Table.Get("LinkTextLabel");
+    public static string LinkToLabel => Table.Get("LinkToLabel");
+    public static string LinkToAddress => Table.Get("LinkToAddress");
+    public static string LinkToPlace => Table.Get("LinkToPlace");
+    public static string LinkAddressLabel => Table.Get("LinkAddressLabel");
+    public static string LinkPlaceLabel => Table.Get("LinkPlaceLabel");
+    public static string LinkNoPlaces => Table.Get("LinkNoPlaces");
+    public static string LinkCurrentPlace => Table.Get("LinkCurrentPlace");
+    public static string LinkCurrentPlaceFormat => Table.Get("LinkCurrentPlaceFormat");
+    public static string LinkInsert => Table.Get("LinkInsert");
+    public static string LinkApply => Table.Get("LinkApply");
+    public static string LinkRemove => Table.Get("LinkRemove");
+    public static string LinkProblemAddress => Table.Get("LinkProblemAddress");
+    public static string LinkProblemNoText => Table.Get("LinkProblemNoText");
+    public static string LinkProblemNoPlace => Table.Get("LinkProblemNoPlace");
+    public static string ReasonLinkNone => Table.Get("ReasonLinkNone");
+    public static string ReasonLinkSeveralParagraphs => Table.Get("ReasonLinkSeveralParagraphs");
+    public static string ReasonLinkCutsField => Table.Get("ReasonLinkCutsField");
+    public static string ReasonLinkCutsLink => Table.Get("ReasonLinkCutsLink");
+    public static string ReasonLinkCutsTrackedChange => Table.Get("ReasonLinkCutsTrackedChange");
+    public static string ReasonLinkInsideField => Table.Get("ReasonLinkInsideField");
+    public static string ReasonLinkNoText => Table.Get("ReasonLinkNoText");
+    public static string ReasonLinkPrefix => Table.Get("ReasonLinkPrefix");
+    public static string ReasonLinkRestrictedControl => Table.Get("ReasonLinkRestrictedControl");
+    public static string NoteLinkNotOpened => Table.Get("NoteLinkNotOpened");
+    public static string NotePasteLinksAsText => Table.Get("NotePasteLinksAsText");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>
         template.Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal);

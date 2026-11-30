@@ -114,8 +114,8 @@ public sealed class WriteCommandTests
         Assert.False(ReservedShortcuts.IsReserved(search.ShortcutFor(true)!.Key, KeyModifiers.Meta | KeyModifiers.Shift));
         Assert.Equal("Alt+Q", search.ShortcutFor(false)!.Text(false));
 
-        // ⌘K stays free for the link command.
-        Assert.DoesNotContain(WriteCommandCatalog.Commands, c => c.ShortcutFor(true)?.Matches(Key.K, KeyModifiers.Meta, KeyModifiers.Meta) == true);
+        // ⌘K is the link key.
+        Assert.Equal(WriteCommandIds.LinkInsert, Assert.Single(WriteCommandCatalog.Commands, c => c.ShortcutFor(true)?.Matches(Key.K, KeyModifiers.Meta, KeyModifiers.Meta) == true).Id);
     }
 
     [Fact]

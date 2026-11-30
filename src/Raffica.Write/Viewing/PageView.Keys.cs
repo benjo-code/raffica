@@ -52,6 +52,7 @@ internal sealed partial class PageView
     protected override void OnKeyUp(KeyEventArgs e)
     {
         _held.Remove(e.Key);
+        FollowKeyChanged(e.Key, held: false);
         base.OnKeyUp(e);
     }
 

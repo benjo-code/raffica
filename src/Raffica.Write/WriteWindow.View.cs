@@ -41,7 +41,7 @@ internal sealed partial class WriteWindow
     // Made once, before the frame shows anything: the commands, the rules that decide when they run and the ribbon built from them.
     private void CreateRibbon()
     {
-        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts);
+        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts);
         _actions = CreateActions();
         _pickers = new FormatPickers(() => EditCommandState.FormatOf(Workspace.Active), () => Workspace.Active?.Docx.Model, () => Workspace.Active?.Fonts, (id, value) => RunCommand(id, value));
         AddFormatActions();
@@ -50,6 +50,7 @@ internal sealed partial class WriteWindow
         AddSectionActions();
         AddObjectActions();
         AddBreakActions();
+        AddLinkActions();
         AddFieldActions();
         CreateTablePickers();
         AddTableActions();
@@ -337,7 +338,10 @@ internal sealed partial class WriteWindow
             }
         };
         // The keys of the page view run the command on the view that has the focus and the rules decide (no focus change: the view has it).
-        view.EditCommandHandler = id => WriteCommandIds.IsBreak(id) ? RunPageBreakKey(view) : (_rules.Allows(id) || view.TakesClipboardKeyOfSelectedPicture(id)) && view.RunEditCommand(id);
+        view.EditCommandHandler = id => WriteCommandIds.IsBreak(id) ? RunPageBreakKey(view)
+            : WriteCommandIds.IsLink(id) ? RunLinkKey(view, id)
+            : (_rules.Allows(id) || view.TakesClipboardKeyOfSelectedPicture(id)) && view.RunEditCommand(id);
+        view.ConfirmOpenLink = link => LinkCards.ConfirmOpenAsync(link);
         view.FormatKeyHandler = id => _rules.Allows(id) && view.RunFormatCommand(id);
         view.StructureKeyHandler = id => RunStructureKey(view, id);
         view.OutlineParagraphSource = EngagedOutlineParagraph;

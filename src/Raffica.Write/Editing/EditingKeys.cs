@@ -58,7 +58,7 @@ internal readonly record struct EditAction(
 /// </summary>
 /// <remarks>
 /// Windows and Linux: Ctrl with Left and Right moves by words, Ctrl with Up and Down by paragraphs, Home and End go to the line ends, Ctrl+Home and Ctrl+End to the document
-/// ends, Backspace and Delete with Ctrl take a word, Ctrl+A selects all, Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo. Shift+Enter is a line break and Ctrl+Enter a page break (⇧↩ and ⌘↩ on macOS). macOS: Option with Left and Right moves by words, ⌘ with
+/// ends, Backspace and Delete with Ctrl take a word, Ctrl+A selects all, Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo. Shift+Enter is a line break and Ctrl+Enter a page break (⇧↩ and ⌘↩ on macOS). Ctrl+K (⌘K) inserts or edits a link. macOS: Option with Left and Right moves by words, ⌘ with
 /// Left and Right to the line ends, ⌘ with Up and Down to the document ends, Option with Up and Down by paragraphs, Home and End to the document ends, Option with Backspace and
 /// Delete takes a word, ⌘A, ⌘Z and ⇧⌘Z. Shift adds the selection to every move. None of them is one of the shortcuts macOS reserves (the Write tests check the table against that
 /// list). Undo, redo and the clipboard keys are command ids (<see cref="UndoCommand"/> and the others, defined with the commands of the clipboard and the history) that the window runs.
@@ -83,6 +83,9 @@ internal static class EditingKeys
 
     /// <summary>The id of the page break command (Ctrl+Enter, Cmd+Return on macOS).</summary>
     public const string PageBreakCommand = "insert.pageBreak";
+
+    /// <summary>The id of the command that inserts or edits a link (Ctrl+K, Cmd+K on macOS).</summary>
+    public const string LinkCommand = "link.insert";
 
     private const KeyModifiers Chord = KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift;
 
@@ -175,6 +178,8 @@ internal static class EditingKeys
                 return command && !shift ? EditAction.Run(CutCommand) : null;
             case Key.V:
                 return command && !shift ? EditAction.Run(PasteCommand) : null;
+            case Key.K:
+                return command && !shift ? EditAction.Run(LinkCommand) : null;
             default:
                 return null;
         }

@@ -97,6 +97,14 @@ internal sealed partial class PageView
 
         AttachSession(session);
         SyncActiveMode();
+
+        // A bookmark outside the header or footer that is being edited leaves that mode (a link followed from there).
+        if (_story is not null && found.Start.Story.Kind != StoryKind.HeaderFooter)
+        {
+            _story = null;
+            _bodySelection = null;
+        }
+
         Place(session, found, CaretAffinity.Downstream);
         EnsureCaretVisible();
     }

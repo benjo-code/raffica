@@ -460,6 +460,12 @@ internal sealed partial class PageView
             return false;
         }
 
+        // The command key and a click on the characters of a link follow it, before anything else of the press: no caret is placed or snapped.
+        if (!rightButton && TryFollowAt(layout, page, x, y, modifiers))
+        {
+            return false;
+        }
+
         var session = _tab.EnsureEditor();
         AttachSession(session);
         SyncActiveMode();
@@ -871,6 +877,7 @@ internal sealed partial class PageView
         base.OnPointerMoved(e);
         _lastPointer = e.GetPosition(this);
         _pointerModifiers = e.KeyModifiers;
+        _followKeyHeld = e.KeyModifiers.HasFlag(FollowModifier);
         if (MoveObjectDrag(_lastPointer))
         {
             return;
@@ -970,7 +977,7 @@ internal sealed partial class PageView
     private void UpdateCursor(Point point)
     {
         var over = CanPlaceCaret && _scroller is { Count: > 0 } scroller && InsideAPage(scroller, point);
-        SetCursorType(over ? ObjectCursorAt(point) ?? StandardCursorType.Ibeam : null);
+        SetCursorType(!over ? null : _followKeyHeld && IsOverLink(point) ? StandardCursorType.Hand : ObjectCursorAt(point) ?? StandardCursorType.Ibeam);
     }
 
     private void SetCursorType(StandardCursorType? type)
@@ -1063,6 +1070,7 @@ internal sealed partial class PageView
     {
         base.OnLostFocus(e);
         _held.Clear();
+        _followKeyHeld = false;
         CancelComposition();
         UpdateBlink();
     }

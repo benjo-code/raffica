@@ -28,9 +28,10 @@ namespace Raffica.Write.Commands;
 /// <param name="sectionFacts">The facts a section command of the Layout tab needs at the caret, by command id (the caret's section, a prefix document, where the caret is); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="objectFacts">The facts a note command of the Insert tab needs at the caret, by command id (the writing view, a prefix document, where the caret is); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="breakFacts">Why the page break is refused at the selection (see <see cref="BreakFactsSource"/>); asked only when that command is (and only while editing is not blocked); null reads as a document where it is offered.</param>
+/// <param name="linkFacts">Why a link command is refused at the selection, by command id (see <see cref="LinkFactsSource"/>); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="tableFacts">The facts a table command needs at the caret or on the selected cells, by command id (a prefix document, the writing view for the width commands, the cell the caret is in, the refusal of the editor); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="pictureFacts">The facts a picture command of the Insert tab needs at the caret or on the selected picture, by command id (a prefix document, whether a picture is selected, the refusal of the editor); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
-internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoom, Func<bool>? outlineAvailable = null, Func<EditCommandState>? editState = null, Func<SaveCommandState>? saveState = null, Func<FormatFacts>? formatFacts = null, Func<bool>? isClosing = null, Func<string, StructureFacts>? structureFacts = null, Func<string, SectionCommandFacts>? sectionFacts = null, Func<string, ObjectCommandFacts>? objectFacts = null, Func<string, TableCommandFacts>? tableFacts = null, Func<string, PictureCommandFacts>? pictureFacts = null, Func<BreakRefusal?>? breakFacts = null)
+internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoom, Func<bool>? outlineAvailable = null, Func<EditCommandState>? editState = null, Func<SaveCommandState>? saveState = null, Func<FormatFacts>? formatFacts = null, Func<bool>? isClosing = null, Func<string, StructureFacts>? structureFacts = null, Func<string, SectionCommandFacts>? sectionFacts = null, Func<string, ObjectCommandFacts>? objectFacts = null, Func<string, TableCommandFacts>? tableFacts = null, Func<string, PictureCommandFacts>? pictureFacts = null, Func<BreakRefusal?>? breakFacts = null, Func<string, LinkBlock>? linkFacts = null)
 {
     private const double Tolerance = 1e-9;
 
@@ -66,6 +67,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         _ when WriteCommandIds.IsStructure(id) => hasDocument() && StructureReason(id) is null,
         _ when WriteCommandIds.IsSection(id) => hasDocument() && SectionReason(id) is null,
         _ when WriteCommandIds.IsBreak(id) => hasDocument() && BreakReason() is null,
+        _ when WriteCommandIds.IsLink(id) => hasDocument() && LinkReason(id) is null,
         _ when WriteCommandIds.IsNote(id) => hasDocument() && NoteReason(id) is null,
         _ when WriteCommandIds.IsBookmark(id) => hasDocument() && BookmarkReason(id) is null,
         _ when WriteCommandIds.IsCaption(id) => hasDocument() && CaptionReason(id) is null,
@@ -115,6 +117,11 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         if (WriteCommandIds.IsBreak(id))
         {
             return BreakReason();
+        }
+
+        if (WriteCommandIds.IsLink(id))
+        {
+            return LinkReason(id);
         }
 
         if (WriteCommandIds.IsNote(id))
@@ -246,6 +253,26 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         }
 
         return SectionWording.ReasonText((sectionFacts?.Invoke(id) ?? SectionCommandFacts.Permissive).Block);
+    }
+
+    // The reason a link command is disabled, or null when it may run. The block comes first, a save included (the commands read the link of the selection from the model as it is now), then what the selection says
+    // (no link to open or remove, or the editor's refusal); the facts are read only while editing is not blocked.
+    private string? LinkReason(string id)
+    {
+        switch (State.Blocked)
+        {
+            case EditBlockedReason.StillOpening:
+                return WriteStrings.ReasonEditOpening;
+            case EditBlockedReason.Faulted:
+                return WriteStrings.EditUnavailable;
+            case EditBlockedReason.Saving:
+                return WriteStrings.ReasonEditSaving;
+            default:
+                break;
+        }
+
+        var block = linkFacts?.Invoke(id) ?? default;
+        return block.Refusal is { } refusal ? LinkWording.ReasonText(refusal) : block.NoLink ? WriteStrings.ReasonLinkNone : null;
     }
 
     // The reason the page break is disabled, or null when it may run. The block comes first, a save included (a page break is placed from the model as it is now; the line break of Shift+Enter is typing and is queued),

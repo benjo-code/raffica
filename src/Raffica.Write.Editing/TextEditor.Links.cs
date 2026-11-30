@@ -31,7 +31,8 @@ public sealed partial class TextEditor
     public IReadOnlyList<LinkPlace> LinkPlaces(IFieldHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
-        var places = CrossReferences.Targets(_document, host, CrossRefTargetKind.Heading).Select(t => new LinkPlace(LinkPlaceKind.Heading, t.Position, null, t.Display)).ToList();
+        var styles = new FieldStyles(_document);
+        var places = CrossReferences.Targets(_document, host, CrossRefTargetKind.Heading).Where(t => IsLinkableHeading(t.Position, styles)).Select(t => new LinkPlace(LinkPlaceKind.Heading, t.Position, null, t.Display)).ToList();
         places.AddRange(CrossReferences.Targets(_document, host, CrossRefTargetKind.Bookmark).Select(t => new LinkPlace(LinkPlaceKind.Bookmark, t.Position, t.Display, t.Display)));
         return places;
     }
@@ -45,6 +46,32 @@ public sealed partial class TextEditor
         var field = LastFieldRefusal;
         var refusal = JudgeSite(selection, prefixDocument).Refusal;
         LastFieldRefusal = field;
+        return refusal;
+    }
+
+    /// <summary>
+    /// The text <see cref="InsertLink"/> compares its own with for <paramref name="selection"/> (the range widened to whole units, empty for a caret): given back unchanged, it wraps the selected content instead of replacing it.
+    /// Null where no link can be made (<see cref="RefusalForLink"/> says why). Nothing changes. A stale position throws <see cref="StalePositionException"/>.
+    /// </summary>
+    public string? LinkSiteText(TextRange selection)
+    {
+        var field = LastFieldRefusal;
+        var site = JudgeSite(selection, prefixDocument: false).Site;
+        LastFieldRefusal = field;
+        return site is null ? null : Map(site.Story, site.Paragraph).Projection.Text[site.Start..site.End];
+    }
+
+    /// <summary>
+    /// Why the link at <paramref name="at"/> (see <see cref="LinkAt"/>) cannot be changed or removed, or null when it can or there is none. Nothing changes and the last refusals stay as they were. A stale position throws
+    /// <see cref="StalePositionException"/>.
+    /// </summary>
+    public LinkRefusal? RefusalForExistingLink(TextPosition at, bool prefixDocument = false)
+    {
+        var (field, last) = (LastFieldRefusal, LastLinkRefusal);
+        LastLinkRefusal = null;
+        _ = ExistingLink(at, prefixDocument);
+        var refusal = LastLinkRefusal;
+        (LastFieldRefusal, LastLinkRefusal) = (field, last);
         return refusal;
     }
 
@@ -266,14 +293,18 @@ public sealed partial class TextEditor
             return found is null ? throw new StalePositionException("The bookmark of the link is not in the document.") : new LinkTarget(null, found.Name);
         }
 
-        if (place.Position is not { Story.Kind: StoryKind.Body, Paragraph: { } heading } || FindIn(_document.Body.Blocks, heading) is not { } at
-            || _tocs.Around(at.Container, at.Index) is not null || new FieldStyles(_document).HeadingLevel(heading) is null)
+        if (place.Position is not { Paragraph: { } heading } position || !IsLinkableHeading(position, new FieldStyles(_document)) || FindIn(_document.Body.Blocks, heading) is not { } at)
         {
             throw new StalePositionException("The heading of the link is not in the document.");
         }
 
         return HiddenRefFor(heading, 0, heading, TextLengthOf(StoryRef.Body, at.Container, at.Index)) is { } bookmark ? new LinkTarget(null, bookmark.Name, bookmark, heading) : null;
     }
+
+    // Whether a link can point at the heading at the position: a heading paragraph of the body outside every table of contents. The places that are listed and the places that are accepted are the same ones.
+    private bool IsLinkableHeading(TextPosition position, FieldStyles styles) =>
+        position is { Story.Kind: StoryKind.Body, Paragraph: { } heading } && FindIn(_document.Body.Blocks, heading) is { } at
+            && _tocs.Around(at.Container, at.Index) is null && styles.HeadingLevel(heading) is not null;
 
     // Places the hidden bookmark of a heading that has none yet; the derived changes of the step.
     private List<BlockChange> PlaceTarget(LinkTarget target, Paragraph changed)

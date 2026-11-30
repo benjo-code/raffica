@@ -278,6 +278,49 @@ public sealed class DialogTests
         Assert.False(f.Host.IsOpen);
     }
 
+    [AvaloniaFact]
+    public void ACardsOwnInitialFocusWins()
+    {
+        var first = new TextBox { Text = "one" };
+        var second = new TextBox { Text = "two" };
+        var list = new ListBox { ItemsSource = new[] { "a", "b", "c" }, SelectedIndex = 1 };
+        foreach (var (own, expected) in new (Control?, Func<object?, bool>)[]
+        {
+            (null, f => ReferenceEquals(f, first)),
+            (second, f => ReferenceEquals(f, second)),
+            (list, f => f is ListBoxItem item && ReferenceEquals(item, list.ContainerFromIndex(1))),
+        })
+        {
+            var body = new StackPanel { Children = { first, second, list } };
+            var dialog = new Dialog { Title = "Focus", Content = body, InitialFocus = own };
+            var host = new DialogHost { Content = new Button { Content = "Behind" } };
+            var window = ControlHarness.Show(host, ThemeMode.Light);
+            window.Width = 600;
+            window.Height = 600;
+            ControlHarness.Settle(window);
+
+            host.Show(dialog);
+            ControlHarness.Settle(window);
+
+            var focused = window.FocusManager!.GetFocusedElement();
+            Assert.True(expected(focused), $"{own?.GetType().Name ?? "none"}: {focused}");
+            window.Close();
+            body.Children.Clear();
+        }
+
+        // A control that cannot take the focus leaves the card to its first one.
+        var hidden = new TextBox { IsVisible = false };
+        var usable = new TextBox();
+        var fallback = new Dialog { Title = "Focus", Content = new StackPanel { Children = { usable, hidden } }, InitialFocus = hidden };
+        var last = new DialogHost { Content = new Button() };
+        var shown = ControlHarness.Show(last, ThemeMode.Light);
+        ControlHarness.Settle(shown);
+        last.Show(fallback);
+        ControlHarness.Settle(shown);
+        Assert.Same(usable, shown.FocusManager!.GetFocusedElement());
+        shown.Close();
+    }
+
     // A card taller than a 320 DIP host: a text box first, 30 buttons below, the footer with a default and a cancel button.
     private sealed record Tall(Window Window, DialogHost Host, Dialog Dialog, TextBox Input, Button Last, Button Ok, Counter Cancels, Counter OkClicks)
     {

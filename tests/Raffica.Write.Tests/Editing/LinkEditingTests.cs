@@ -608,6 +608,51 @@ public sealed class LinkEditingTests
     }
 
     [Fact]
+    public void EveryListedPlaceCanBeLinked()
+    {
+        // A heading paragraph that holds the begin mark of a table of contents is part of it: it is no place of a link, as the insert would refuse it.
+        var body = "<w:p><w:pPr><w:pStyle w:val=\"berschrift1\"/></w:pPr>" + Mark("begin") + "<w:r><w:instrText xml:space=\"preserve\"> TOC \\o \"1-3\" </w:instrText></w:r>" + Mark("separate") + R("Contents") + "</w:p>"
+            + P(R("last line") + Mark("end")) + Heading("Real heading") + P(R("see here"));
+        var document = Doc(body, HeadingStyleXml + LinkStyleXml);
+        var editor = EditorOf(document);
+
+        var places = editor.LinkPlaces(new FakeFieldHost(document));
+
+        Assert.Equal(["Real heading"], places.Select(p => p.Display).ToArray());
+        foreach (var place in places)
+        {
+            Assert.NotNull(editor.InsertLink(Range(Para(document, 3), 4, 8), "here", new LinkDestination(null, place)));
+            Assert.NotNull(editor.History.Undo());
+        }
+    }
+
+    [Fact]
+    public void TheCardAsksWhatALinkWouldHoldAndWhetherOneCanBeChangedWithoutChangingAnything()
+    {
+        var document = Doc(FieldOver("TOC \\o \"1-3\" \\h", P(Link(R("entry")))) + P(R("plain ") + Link(R("link")) + R(" text")) + P(Ins(Link(R("tracked")))));
+        var editor = EditorOf(document);
+        var plain = Para(document, 4);
+        var before = Dump(document);
+
+        // The text InsertLink compares with: widened to whole units, a selection to the start of the next paragraph being the rest of this one.
+        Assert.Equal("plain", editor.LinkSiteText(Range(plain, 0, 5)));
+        Assert.Equal(" text", editor.LinkSiteText(new TextRange(At(plain, 10), At(Para(document, 5), 0))));
+        Assert.Equal(string.Empty, editor.LinkSiteText(Range(plain, 2, 2)));
+        Assert.Null(editor.LinkSiteText(Range(plain, 0, 8)));
+
+        Assert.Null(editor.RefusalForExistingLink(At(plain, 8)));
+        Assert.Null(editor.RefusalForExistingLink(At(plain, 2)));
+        Assert.Equal(LinkRefusal.PrefixDocument, editor.RefusalForExistingLink(At(plain, 8), prefixDocument: true));
+        Assert.Equal(LinkRefusal.InsideField, editor.RefusalForExistingLink(At(Para(document, 1), 2)));
+        Assert.Equal(LinkRefusal.CutsTrackedChange, editor.RefusalForExistingLink(At(Para(document, 5), 2)));
+
+        Assert.Null(editor.LastLinkRefusal);
+        Assert.Null(editor.LastFieldRefusal);
+        Assert.Equal(before, Dump(document));
+        Assert.Equal(0, editor.History.UndoCount);
+    }
+
+    [Fact]
     public async Task RemoveKeepsTheTextAndTakesTheLinkStyleOff()
     {
         using var folder = new TempFolder();

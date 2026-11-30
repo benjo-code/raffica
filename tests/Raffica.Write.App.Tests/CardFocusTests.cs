@@ -1,13 +1,18 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Write;
 using Raffica.Write.Commands;
+using Raffica.Write.Dialogs;
 using Raffica.Write.Documents;
+using Raffica.Write.Editing;
+using Raffica.Write.Model;
 using Xunit;
 
 namespace Raffica.WriteApp.Tests;
@@ -31,6 +36,31 @@ public sealed class CardFocusTests
         window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         await WindowFixture.WaitAsync(() => !window.Host.IsOpen);
         WindowFixture.Pump();
+    }
+
+    [AvaloniaFact]
+    public void ACardOfTheReferencesTabStartsOnTheControlItAsksFor()
+    {
+        var target = new CrossRefTarget(CrossRefTargetKind.Heading, new TextPosition(StoryRef.Body, new Paragraph(), 0), "Introduction");
+        foreach (var (dialog, expected) in new (Dialog, string)[]
+        {
+            (BookmarkCard.Create(new BookmarkContext(["Intro"], ["Intro"]), _ => { }), "PART_Name"),
+            (CaptionCard.Create(new CaptionContext(["Figure", "Table"], "Figure", true, label => label), _ => { }), "PART_Text"),
+            (CrossReferenceCard.Create(new CrossRefContext(_ => [target], CrossRefTargetKind.Heading), _ => { }), "PART_List"),
+            (TocCard.Create(new TocContext(["Figure"], true), _ => { }), "PART_Kind"),
+        })
+        {
+            var host = new DialogHost();
+            var window = new Avalonia.Controls.Window { Width = 800, Height = 900, Content = host };
+            window.Show();
+            WindowFixture.Pump();
+            host.Show(dialog);
+            WindowFixture.Pump();
+
+            var focused = Assert.IsAssignableFrom<Visual>(window.FocusManager!.GetFocusedElement());
+            Assert.Contains(focused.GetSelfAndVisualAncestors().OfType<Control>(), c => c.Name == expected);
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

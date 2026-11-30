@@ -667,6 +667,11 @@ internal sealed partial class PageView : Control, IDisposable
     {
         base.OnKeyDown(e);
         var repeat = !_held.Add(e.Key);
+        if (!repeat)
+        {
+            FollowKeyChanged(e.Key, held: true);
+        }
+
         if (IsComposing)
         {
             HandleKeyWhileComposing(e);
