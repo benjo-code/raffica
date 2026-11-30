@@ -15,6 +15,29 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-11-30 – Raffica Write: links, find and replace and breaks (M4.5c)
+**Context:** Milestone 4.5.3 closes the long-document tools with hyperlinks, find and replace and line and page breaks (design `Docs/superpowers/specs/2026-11-30-raffica-write-4-5c-links-find-and-breaks-design.md`, plan `Docs/superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md`, Word's behaviour in `Docs/write-word-check.md`). This entry is a draft until the milestone ends; it holds replace so far.
+**Decisions (replace):**
+- *One step.* "Replace" and "Replace all" are one history step that holds, for every changed paragraph, the story, the path of its list, its index and a copy before and after (`EditHistory.RecordBatch`). Undo and redo find every place before they change one. The step counts against `HistoryLimits` like any other; the newest step is kept even when it alone is larger (50,000 changed paragraphs are about 19 MiB, over the 16 MiB, and the older steps go).
+- *All hits are checked first.* A hit is skipped and counted when it is not replaceable, is of another state of the document, is not where it was found (an undo brings the state back with other paragraph objects), lies in a field or crosses the edge of a link, control or insertion (checked again, also for a hit that claims to be replaceable), or overlaps a hit that is replaced.
+- *One pass per paragraph.* The paragraph's map is built once and each run once, so tens of thousands of hits in one paragraph cost its length. One walk of each story finds all paragraphs and one all paths.
+- *Marks.* Bookmarks and comment marks are kept, where Word removes those wholly inside a hit: the new text goes in front of the marks inside the hit and, as in Word, outside a range whose start or end the hit crosses. A link or content control left without text stays (Word leaves the same empty `w:hyperlink`); an emptied tracked insertion goes, as with a delete.
+- *The replacement text* is one paragraph: a tab is a tab, line breaks become a blank, other control characters, lone surrogates, U+FFFE and U+FFFF are left out.
+- *Caret.* After a replace the caret is behind the new text of the first replaced hit; undo puts it in front of that place.
+- *Layout.* The session gives the layout the changed paragraphs one by one up to `EditSession.BatchRestartThreshold` (200) and starts the layout over above it. A replace is never queued behind a save.
+
+**Measurements** (thesis, 309 pages, JIT Release, the Windows PC, 2026-11-30; layout time through the given page index, all other paragraphs left to the background):
+
+| Changed paragraphs | Through page 1: one by one / start over | Through page 150 | Through page 308 |
+| --- | --- | --- | --- |
+| 10 | 8 to 17 / 0.8 ms | 3 to 26 / 270 to 290 ms | 4 to 35 / 505 to 555 ms |
+| 100 | 7 to 23 / 0.9 ms | 73 to 141 / 260 to 275 ms | 102 to 158 / 505 to 525 ms |
+| 1,000 | 40 to 46 / 0.9 ms | 590 to 990 / 230 ms | 870 to 1050 / 500 to 525 ms |
+
+The editor's part of "Replace all" (checks, rewrite, history) for 1,207 hits in 709 paragraphs of the thesis is 49 ms, its undo 11 ms; 100,000 hits in one run 186 ms, 40,000 hits in one paragraph of 80,000 runs 502 ms, 20,000 hits that each cross a bookmark 392 ms, 50,000 paragraphs 756 ms (undo 300 ms), 30,000 paragraphs in cells and controls 667 ms (`ReplaceCostTests`, bound 10 s). Native AOT was not measured.
+**Rationale:** One block change from the first to the last hit would copy up to the whole body and cannot cross stories; one step per hit would need as many undos.
+**Rejected alternatives:** Rewriting a paragraph once per hit from the last to the first (quadratic in a paragraph of many hits); always starting the layout over (half a second at the end of the thesis for one changed paragraph); no threshold (a second for a frequent word).
+
 ## 2026-11-29 – Raffica Write: seven fixes after trying the app (M4.5b)
 **Context:** The owner asked for the open manual checks of milestone 4.5b to be done for them ("test it as if you were me"). Driving the Native AOT app on Windows found seven problems, most of them older than the milestone; the owner chose to have all of them fixed before the milestone is closed.
 **Decisions:**

@@ -21,7 +21,7 @@ public sealed record HistoryLimits(int MaxSteps, long MaxBytes)
 /// <summary>
 /// One linear undo and redo history for a document, across all of its stories. A step is the <see cref="BlockChange"/> of one
 /// editing operation: clones of the blocks before and after, the story, the place of the list of blocks, the caret before and after and
-/// the document revision at both ends. <see cref="UnknownContent"/> is shared with the document, never copied.
+/// the document revision at both ends. A replace is one step of many such places (<c>RecordBatch</c>). <see cref="UnknownContent"/> is shared with the document, never copied.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -140,6 +140,11 @@ public sealed class EditHistory
             return StepMove(step, undo: true);
         }
 
+        if (step.Batch is not null)
+        {
+            return StepBatch(step, undo: true);
+        }
+
         var derivedUndone = RevertDerived(step, out var complete);
         if (!complete)
         {
@@ -178,6 +183,11 @@ public sealed class EditHistory
         if (step.Move is not null)
         {
             return StepMove(step, undo: false);
+        }
+
+        if (step.Batch is not null)
+        {
+            return StepBatch(step, undo: false);
         }
 
         if (Resolve(step) is not { } container || !Fits(container, step.First, step.Old.Length) || !SectionsApplicable(step, undo: false) || !ObjectsApplicable(step, undo: false) || !TrySwapStyle(step, undo: false))
@@ -488,6 +498,171 @@ public sealed class EditHistory
     {
         RecordCore(result, before, revisionBefore, typed, typingFormat, keepsBodySelection, after, nudge);
         PruneMedia();
+    }
+
+    /// <summary>
+    /// Records a replace as one step: for every <see cref="BlockChange"/> of the result (one block for one block, each in another place, of any lists and stories) the story, the path of the list, the index and clones of
+    /// the block before and after. <paramref name="before"/> is the caret before the operation and <see cref="EditResult.Caret"/> the one after, both in the list of the first change. Undo puts every block back, redo
+    /// replays them; the step never takes typing and counts against <see cref="HistoryLimits"/> with all its blocks. A change the history cannot place clears the history.
+    /// </summary>
+    internal void RecordBatch(EditResult result, Point before, int revisionBefore)
+    {
+        var changes = result.Changes;
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        // One walk of each story gives the paths of all its lists: a walk for each change would cost the story times the changes.
+        var paths = new Dictionary<IList<Block>, int[]>(ReferenceEqualityComparer.Instance);
+        foreach (var story in changes.GroupBy(change => change.Story))
+        {
+            if (Root(story.Key) is not { } root)
+            {
+                Clear();
+                return;
+            }
+
+            var wanted = new HashSet<IList<Block>>(story.Select(change => change.Container), ReferenceEqualityComparer.Instance);
+            PathsOf(root, wanted, [], paths);
+        }
+
+        var places = new BatchPlace[changes.Count];
+        var old = new Block[changes.Count];
+        var added = new Block[changes.Count];
+        for (var i = 0; i < changes.Count; i++)
+        {
+            var change = changes[i];
+            if (change.Removed != 1 || change.Added != 1 || change.OldBlocks.Count != 1 || !paths.TryGetValue(change.Container, out var path) || !Fits(change.Container, change.First, 1))
+            {
+                Clear();
+                return;
+            }
+
+            places[i] = new BatchPlace(change.Story, path, change.First);
+            old[i] = change.OldBlocks[0];
+            added[i] = change.Container[change.First].Clone();
+        }
+
+        var endRevision = _document.Edits.Revision;
+        DropRedo();
+        var step = new Step(places[0].Story, places[0].Path, places[0].Index, old, added, before, new Point(places[0].Index, result.Caret.Offset), revisionBefore, endRevision)
+        {
+            Batch = places,
+        };
+        step.Bytes = SizeOf(old) + SizeOf(added);
+        _undo.Add(step);
+        _undoBytes += step.Bytes;
+        _expected = endRevision;
+        _open = null;
+        _openContainer = null;
+        Trim();
+        PruneMedia();
+    }
+
+    // Undo or redo of a replace: every place is found and checked before the first block is swapped, so the step applies all or nothing.
+    private EditResult? StepBatch(Step step, bool undo)
+    {
+        var derivedUndone = new List<BlockChange>();
+        if (undo)
+        {
+            derivedUndone = RevertDerived(step, out var complete);
+            if (!complete)
+            {
+                return RollBackDerived(step, derivedUndone);
+            }
+        }
+
+        var places = step.Batch!;
+        var containers = new IList<Block>[places.Length];
+        for (var i = 0; i < places.Length; i++)
+        {
+            if (Root(places[i].Story) is not { } root || FollowPath(root, places[i].Path) is not { } container || !Fits(container, places[i].Index, 1))
+            {
+                return RollBackDerived(step, derivedUndone);
+            }
+
+            containers[i] = container;
+        }
+
+        var (from, to) = undo ? (step.New, step.Old) : (step.Old, step.New);
+        var changes = new BlockChange[places.Length];
+        for (var i = 0; i < places.Length; i++)
+        {
+            Swap(containers[i], places[i].Index, 1, [to[i]]);
+            changes[i] = new BlockChange(places[i].Story, containers[i], places[i].Index, 1, 1, [from[i]]);
+        }
+
+        if (undo)
+        {
+            _undo.RemoveAt(_undo.Count - 1);
+            _undoBytes -= step.Bytes;
+            _redo.Add(step);
+        }
+        else
+        {
+            _redo.RemoveAt(_redo.Count - 1);
+            _undo.Add(step);
+            _undoBytes += step.Bytes;
+        }
+
+        var revision = undo ? step.StartRevision : step.EndRevision;
+        _document.Edits.Restore(revision);
+        _expected = revision;
+        _open = null;
+        var caret = undo ? step.Before : step.After;
+        var paragraph = containers[0][places[0].Index] as Paragraph ?? throw new InvalidOperationException("The restored block is not a paragraph.");
+        var result = new EditResult(new TextPosition(places[0].Story, paragraph, caret.Offset), changes, Batch: true);
+        result.Attribute(_document);
+        return WithDerived(result, undo ? derivedUndone : ReplayDerived(step), derivedFirst: undo);
+    }
+
+    // The paths (see PathTo) of every wanted list of blocks below the list, found in one walk.
+    private static void PathsOf(IList<Block> blocks, HashSet<IList<Block>> wanted, List<int> path, Dictionary<IList<Block>, int[]> found)
+    {
+        if (wanted.Contains(blocks))
+        {
+            found[blocks] = [.. path];
+        }
+
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            path.Add(i);
+            switch (blocks[i])
+            {
+                case Table table:
+                    PathsOfItems(table.Rows, wanted, path, found);
+                    break;
+                case ContentControlBlock control:
+                    PathsOf(control.Content, wanted, path, found);
+                    break;
+                default:
+                    break;
+            }
+
+            path.RemoveAt(path.Count - 1);
+        }
+    }
+
+    private static void PathsOfItems(IList<RowItem> items, HashSet<IList<Block>> wanted, List<int> path, Dictionary<IList<Block>, int[]> found)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            path.Add(i);
+            switch (items[i])
+            {
+                case TableCell cell:
+                    PathsOf(cell.Blocks, wanted, path, found);
+                    break;
+                case TableRow row:
+                    PathsOfItems(row.Items, wanted, path, found);
+                    break;
+                default:
+                    break;
+            }
+
+            path.RemoveAt(path.Count - 1);
+        }
     }
 
     /// <summary>The place in a list of blocks a caret has: the index of its paragraph and the offset.</summary>
@@ -839,7 +1014,12 @@ public sealed class EditHistory
     private void Swap(IList<Block> container, int first, int remove, Block[] insert, IReadOnlyList<SectionProperties>? identities = null)
     {
         var removedBreaks = Carriers(container, first, remove);
-        if (container is List<Block> list)
+        if (remove == 1 && insert.Length == 1)
+        {
+            // In place: taking the block out and putting its successor in would move everything behind it, for each of the many blocks of a replace.
+            container[first] = insert[0].Clone();
+        }
+        else if (container is List<Block> list)
         {
             list.RemoveRange(first, remove);
             list.InsertRange(first, insert.Select(b => b.Clone()));
@@ -1213,6 +1393,9 @@ public sealed class EditHistory
         /// <summary>Set for a move of top-level blocks: the step then holds no blocks.</summary>
         public BlockMove? Move { get; init; }
 
+        /// <summary>Set for a replace: the place of each block of <see cref="Old"/> and <see cref="New"/>, which are then one for one and need not stand side by side.</summary>
+        public BatchPlace[]? Batch { get; init; }
+
         /// <summary>The pending format the typed text of this step took (the list of the session, compared by reference), or null for plain typing.</summary>
         public object? TypingFormat { get; init; }
 
@@ -1222,6 +1405,9 @@ public sealed class EditHistory
         /// <summary>Set for a step recorded from a caret in the body that changed only a header or footer story (insert page number): undo and redo carry <see cref="EditResult.KeepSelection"/>, so the owner keeps the body selection it has instead of moving it into that story.</summary>
         public bool KeepsBodySelection { get; init; }
     }
+
+    /// <summary>The place of one block of a replace: the list by story and path, and the index in it.</summary>
+    private readonly record struct BatchPlace(StoryRef Story, int[] Path, int Index);
 
     /// <summary>One block change of a derived record, as the history keeps it: the list by story and path, the place, and clones of the blocks before and after.</summary>
     private sealed record DerivedEntry(StoryRef Story, int[] Path, int First, Block[] Old, Block[] New)

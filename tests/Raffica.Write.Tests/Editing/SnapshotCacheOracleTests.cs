@@ -663,6 +663,25 @@ public sealed class SnapshotCacheOracleTests
     }
 
     [Fact]
+    public void ReplacingHitsAndItsUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        var inner = TocEdgeTests.P(TocEdgeTests.Run("ab above the line.")) + TocEdgeTests.P(TocEdgeTests.Run("Below it, ab."));
+        using var file = TocEdgeTests.File(inner + TocEdgeTests.Control(inner) + TocEdgeTests.P(TocEdgeTests.Run("No hit here.")) + TocEdgeTests.P(TocEdgeTests.Run("The ab end.")));
+        var editor = new TextEditor(file.Model, (_, _) => ProjectionHost.Plain, format: new Raffica.Write.Layout.LayoutEffectiveFormat(file.Model));
+
+        IReadOnlyList<SearchHit> Hits(string text)
+        {
+            var run = editor.Search(new SearchQuery(text), SearchScope.BodyAndNotes);
+            run.Step(1000);
+            Assert.True(run.IsDone);
+            return run.Hits;
+        }
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.ReplaceAll(Hits("ab"), "changed").Result);
+        AssertTheWarmCacheFollows(file, editor, () => editor.Replace(Hits("changed")[2], string.Empty));
+    }
+
+    [Fact]
     public void LinkOperationsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
     {
         var heading = "<w:p><w:pPr><w:pStyle w:val=\"H\"/></w:pPr>" + TocEdgeTests.Run("The chapter") + "</w:p>";

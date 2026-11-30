@@ -21,7 +21,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
     public IEnumerable<bool> Walk(SearchQuery query, SearchScope scope, List<SearchHit> hits)
     {
         var notes = scope == SearchScope.BodyAndNotes ? new References() : null;
-        foreach (var (paragraph, inField) in Paragraphs(document.Body.Blocks))
+        foreach (var (paragraph, inField, _, _) in Paragraphs(document.Body.Blocks, fields))
         {
             var text = Search(query, StoryRef.Body, paragraph, inField, hits);
             notes?.Add(text);
@@ -35,7 +35,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
 
         foreach (var (story, blocks) in notes.Stories(document))
         {
-            foreach (var (paragraph, inField) in Paragraphs(blocks))
+            foreach (var (paragraph, inField, _, _) in Paragraphs(blocks, fields))
             {
                 Search(query, story, paragraph, inField, hits);
                 yield return true;
@@ -83,9 +83,11 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
         return entry.Text;
     }
 
-    // The paragraphs of a list of blocks in document order, tables and content controls entered, each with whether it lies in a field that spans paragraphs of its own list or of a list around it.
-    // Without recursion: the depth of a file is not bounded.
-    private IEnumerable<(Paragraph Paragraph, bool InField)> Paragraphs(IList<Block> blocks)
+    /// <summary>
+    /// The paragraphs of a list of blocks in document order, tables and content controls entered, each with whether it lies in a field that spans paragraphs of its own list or of a list around it, and with its place: the
+    /// list that holds it and its index there. A row with a tracked deletion is not entered. Without recursion: the depth of a file is not bounded.
+    /// </summary>
+    internal static IEnumerable<(Paragraph Paragraph, bool InField, IList<Block> Container, int Index)> Paragraphs(IList<Block> blocks, TocIndex fields)
     {
         var open = new Stack<Frame>();
         open.Push(new Frame(blocks, false, fields));
@@ -103,7 +105,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
             switch (frame.Blocks[index])
             {
                 case Paragraph paragraph:
-                    yield return (paragraph, inField);
+                    yield return (paragraph, inField, frame.Blocks, index);
                     break;
                 case ContentControlBlock control:
                     open.Push(new Frame(control.Content, inField, fields));
