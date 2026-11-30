@@ -272,7 +272,7 @@ public sealed class BreakEditingTests
         { "in front of a rich control", R("Start ") + Sdt(string.Empty, R("abc", "<w:b/>")), 6, "Start |TYPED;SDT(*abc;)" },
         { "inside a control", Sdt(string.Empty, R("one") + R("two", "<w:b/>")), 3, "SDT(one|;*TYPEDtwo;)" },
         { "in front of a link", R("one") + Link(R("link")), 3, "one|TYPED;LINK(link;)" },
-        { "link end, text behind", Link(R("link")) + R(" end."), 4, "LINK(link|TYPED;) end.;" },
+        { "link end, text behind", Link(R("link")) + R(" end."), 4, "LINK(link;)|;TYPED end.;" },
         { "inside a link", Link(R("one") + R("two", "<w:b/>")), 3, "LINK(one|;*TYPEDtwo;)" },
         { "in front of an insertion", R("one") + Ins(R("added")), 3, "one|TYPED;INS(added;)" },
         { "insertion end, text behind", Ins(R("added")) + R(" end."), 5, "INS(added|TYPED;) end.;" },

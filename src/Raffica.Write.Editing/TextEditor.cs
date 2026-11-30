@@ -139,12 +139,14 @@ public sealed partial class TextEditor
                 contents.AddRange(Contents(lines[i]));
             }
 
-            InsertContents(paragraph, map, point, contents, null);
+            // A break typed at an outer edge of a link goes outside it, also when a deleted selection left the caret there; a paste of text and breaks over a link is typed over as text is.
+            var typesText = lines[0].Length > 0;
+            InsertContents(paragraph, map, OutsideLink(map, point, offset, typesText ? overlapped : null, typesText), contents, null);
             caret = new TextPosition(span.Story, paragraph, offset + lines.Sum(l => l.Length) + lines.Count - 1);
         }
         else if (lines.Count == 1)
         {
-            point = held is not null && ReferenceEquals(paragraph, span.First) ? IntoLink(span.Story, paragraph, ref map, held, point, offset) : OutsideLink(map, point, offset, overlapped);
+            point = held is not null && ReferenceEquals(paragraph, span.First) ? IntoLink(span.Story, paragraph, ref map, held, point, offset) : OutsideLink(map, point, offset, overlapped, typesText: true);
             InsertContents(paragraph, map, AfterLineBreak(map, point, offset), Contents(lines[0]), null);
             if (typingFormat is { Count: > 0 } && lines[0].Length > 0)
             {
@@ -1119,7 +1121,7 @@ public sealed partial class TextEditor
     {
         // Typed inside a link the lines go into the parts of the link the break cuts it into; elsewhere an outer edge of a link keeps them out of it. An Enter alone types nothing and looks at no link.
         var outside = lines.Any(l => l.Length > 0) && !InsideLink(map, offset);
-        var typed = outside ? OutsideLink(map, point, offset, overlapped) : point;
+        var typed = outside ? OutsideLink(map, point, offset, overlapped, typesText: true) : point;
         var shell = Shell(paragraph);
         var (item, chars) = CutOf(map, point);
         var rest = InlineSplitter.Split(paragraph, item, chars);
@@ -1138,7 +1140,7 @@ public sealed partial class TextEditor
             var head = Map(span.Story, paragraph);
             var end = head.Projection.Text.Length;
             var last = ResolvePoint(head, end);
-            InsertContents(paragraph, head, outside ? OutsideLink(head, last, end, overlapped) : last, Contents(lines[0]), template);
+            InsertContents(paragraph, head, outside ? OutsideLink(head, last, end, overlapped, typesText: true) : last, Contents(lines[0]), template);
         }
 
         var created = new List<Block>(lines.Count - 1);
@@ -1164,7 +1166,7 @@ public sealed partial class TextEditor
         {
             var tailMap = Map(span.Story, tail);
             var start = ResolvePoint(tailMap, 0);
-            InsertContents(tail, tailMap, outside ? OutsideLink(tailMap, start, 0, overlapped) : start, Contents(lines[^1]), template);
+            InsertContents(tail, tailMap, outside ? OutsideLink(tailMap, start, 0, overlapped, typesText: true) : start, Contents(lines[^1]), template);
         }
 
         created.Add(tail);

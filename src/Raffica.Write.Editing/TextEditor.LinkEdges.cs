@@ -20,7 +20,7 @@ public sealed partial class TextEditor
         }
 
         var spans = new LinkSpans(map);
-        return spans.Links.Any(link => spans.Visible(link) is var (start, end) && offset > start && offset < end);
+        return spans.Links.Any(link => link.Visible is var (start, end) && offset > start && offset < end);
     }
 
     // The links a selection overlaps in its first and last paragraph: typing over it treats their edges as before.
@@ -45,7 +45,7 @@ public sealed partial class TextEditor
             var spans = new LinkSpans(Map(span.Story, paragraph));
             foreach (var link in spans.Links)
             {
-                if (spans.Visible(link) is var (start, end) && from < end && to > start)
+                if (link.Visible is var (start, end) && from < end && to > start)
                 {
                     (found ??= new HashSet<Hyperlink>(ReferenceEqualityComparer.Instance)).Add((Hyperlink)link.Inline);
                 }
@@ -73,7 +73,7 @@ public sealed partial class TextEditor
         var spans = new LinkSpans(map);
         foreach (var link in spans.Links)
         {
-            if (spans.Visible(link) is not var (start, end) || from < start || to > end || link.Ancestors().Any(a => a.Inline is not ContentControlInline))
+            if (link.Visible is not var (start, end) || from < start || to > end || link.Ancestors().Any(a => a.Inline is not ContentControlInline))
             {
                 continue;
             }
@@ -99,7 +99,7 @@ public sealed partial class TextEditor
         }
 
         var spans = new LinkSpans(map);
-        if (spans.Visible(spans.Of(held.Link)) is not var (start, _))
+        if (spans.Of(held.Link).Visible is not var (start, _))
         {
             var at = 0;
             while (at < held.Link.Inlines.Count && held.Link.Inlines[at] is BookmarkStart or CommentRangeStart)
@@ -128,9 +128,9 @@ public sealed partial class TextEditor
         return new InsertPoint(piece is TextPiece { Content: TextContent } ? PointKind.InText : PointKind.BeforeContent, flat, 0, null, map.Items[flat].Run);
     }
 
-    // A point at the outer start or end of a link, moved outside it. The links in <kept> are left alone (a selection that overlapped them is typed over as before). A link that holds a line break keeps what is typed at
-    // its end: text typed behind a break never leaves the container of the break (AfterLineBreak), and the keys after the first one must go to the same place.
-    private InsertPoint OutsideLink(ParagraphMap map, InsertPoint point, int offset, HashSet<Hyperlink>? kept)
+    // A point at the outer start or end of a link, moved outside it, for typed text and for a typed line break alike. The links in <kept> are left alone (a selection that overlapped them is typed over as before). Text typed
+    // right behind a line break never leaves the container of the break (AfterLineBreak), also where that break ends a link; a further break typed there leaves it like any break at an end.
+    private InsertPoint OutsideLink(ParagraphMap map, InsertPoint point, int offset, HashSet<Hyperlink>? kept, bool typesText)
     {
         if (point.Kind is PointKind.Empty or PointKind.Between || !LinkSpans.HoldsLink(map.Paragraph.Inlines))
         {
@@ -140,13 +140,13 @@ public sealed partial class TextEditor
         var spans = new LinkSpans(map);
         Inline anchor = point.Kind is PointKind.AfterInline or PointKind.BeforeInline ? point.Simple!.Field : map.Items[point.Flat].Run;
         var link = spans.Of(anchor).Ancestors().FirstOrDefault(a => a.Inline is Hyperlink);
-        if (link is null || kept?.Contains((Hyperlink)link.Inline) == true || spans.Visible(link) is not var (start, end))
+        if (link is null || kept?.Contains((Hyperlink)link.Inline) == true || link.Visible is not var (start, end))
         {
             return point;
         }
 
         var after = offset >= end && offset > 0;
-        if (after ? HoldsLineBreak(map, link) : offset > start)
+        if ((!after && offset > start) || (typesText && point.Kind == PointKind.AfterContent && map.Items[point.Flat].Content is BreakContent { Kind: BreakKind.TextWrapping }))
         {
             return point;
         }
@@ -162,19 +162,6 @@ public sealed partial class TextEditor
         }
 
         return new InsertPoint(PointKind.Between, link.Owner.IndexOf(link.Inline) + (after ? 1 : 0), 0, null, template, link.Owner);
-    }
-
-    private static bool HoldsLineBreak(ParagraphMap map, InlineSpan link)
-    {
-        for (var i = link.First; i < link.End; i++)
-        {
-            if (map.Items[i].Content is BreakContent { Kind: BreakKind.TextWrapping })
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // A run with the properties of the given one and no content.

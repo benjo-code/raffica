@@ -141,19 +141,67 @@ public sealed class LinkEdgeTests
         Assert.Equal(offset + 5, typed.Caret.Offset);
     }
 
-    // Every keystroke behind a line break at the end of a link stays where the first one went.
-    [Fact]
-    public void TypingGoesOnBehindALineBreakAtTheEndOfALink()
+    // Shift+Enter is typing: at an outer edge of a link the break goes outside it, and so does every keystroke behind the break. A selection that is deleted first and leaves the caret at an edge does the same.
+    public static TheoryData<string, string, int, int, string> BreaksAtAnEdge() => new()
     {
-        var document = LayoutModel.Document($"<w:p>{Link(R("link", Styled))}{R(" end.")}</w:p>", Sheet);
+        { "behind a link, text behind", Link(R("link", Styled)) + R(" end."), 4, 4, "LINK(~link;)|;ab end.;" },
+        { "behind a link at the paragraph end", Link(R("link", Styled)), 4, 4, "LINK(~link;)|;ab;" },
+        { "in front of a link at the paragraph start", Link(R("link", Styled)), 0, 0, "|ab;LINK(~link;)" },
+        { "in front of a link behind text", R("go ") + Link(R("link", Styled)), 3, 3, "go |ab;LINK(~link;)" },
+        { "over the last word of a link", Link(R("two words", Styled)), 4, 9, "LINK(~two ;)|;ab;" },
+        { "over the first word of a link", Link(R("two words", Styled)), 0, 3, "|ab;LINK(~ words;)" },
+        { "over a selection across the end of a link", Link(R("two words", Styled)) + R(" end"), 4, 11, "LINK(~two ;)|;abnd;" },
+        { "inside a link", Link(R("two words", Styled)), 4, 4, "LINK(~two |abwords;)" },
+        { "over a word inside a link", Link(R("one two six", Styled)), 4, 7, "LINK(~one |ab six;)" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BreaksAtAnEdge))]
+    public void ALineBreakAtAnOuterEdgeLandsOutsideTheLink(string name, string body, int start, int end, string expected)
+    {
+        var document = LayoutModel.Document($"<w:p>{body}</w:p>", Sheet);
         var editor = EditorOf(document);
         var paragraph = Para(document, 0);
-        var broken = editor.InsertLineBreak(Range(paragraph, 4, 4))!;
+        var broken = editor.InsertLineBreak(Range(paragraph, start, end))!;
 
         var first = editor.InsertText(new TextRange(broken.Caret, broken.Caret), "a");
         editor.InsertText(new TextRange(first.Caret, first.Caret), "b");
 
-        Assert.Equal("LINK(~link|ab;) end.;", Shape(paragraph.Inlines));
+        Assert.True(expected == Shape(paragraph.Inlines), $"{name}: {Shape(paragraph.Inlines)}, expected {expected}");
+    }
+
+    // A break somewhere inside a link of a file changes nothing about its end: what is typed there goes outside.
+    [Fact]
+    public void TypingAtTheEndOfALinkThatHoldsALineBreakStaysOutside()
+    {
+        var document = LayoutModel.Document($"<w:p>{Link(R("first", Styled) + "<w:r><w:br/></w:r>" + R("second", Styled))}{R(" end")}</w:p>", Sheet);
+        var editor = EditorOf(document);
+        var paragraph = Para(document, 0);
+
+        var first = editor.InsertText(Range(paragraph, 12, 12), "X");
+        editor.InsertText(new TextRange(first.Caret, first.Caret), "Y");
+
+        Assert.Equal("LINK(~first;|;~second;)XY; end;", Shape(paragraph.Inlines));
+    }
+
+    // A link of a file that ends in a line break: text right behind the break never leaves the break's container (the rule of the breaks), so the one insert directly behind it stays in the link; the next one is behind
+    // text again, at the end of the link, and goes outside. A further line break there goes outside at once.
+    [Fact]
+    public void RightBehindALineBreakThatEndsALinkTextStaysAndABreakLeaves()
+    {
+        var document = LayoutModel.Document($"<w:p>{Link(R("one", Styled) + "<w:r><w:br/></w:r>")}</w:p>", Sheet);
+        var editor = EditorOf(document);
+        var paragraph = Para(document, 0);
+
+        var first = editor.InsertText(Range(paragraph, 4, 4), "a");
+        editor.InsertText(new TextRange(first.Caret, first.Caret), "b");
+        Assert.Equal("LINK(~one;|a;)b;", Shape(paragraph.Inlines));
+        document = LayoutModel.Document($"<w:p>{Link(R("one", Styled) + "<w:r><w:br/></w:r>")}</w:p>", Sheet);
+        editor = EditorOf(document);
+        paragraph = Para(document, 0);
+        editor.InsertLineBreak(Range(paragraph, 4, 4));
+
+        Assert.Equal("LINK(~one;|;)|;", Shape(paragraph.Inlines));
     }
 
     // A selection that crosses an edge of a link is typed over as before: the text joins what stands before the caret.

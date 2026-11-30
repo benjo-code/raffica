@@ -329,7 +329,7 @@ public sealed partial class TextEditor
         FoundLink? ending = null;
         foreach (var link in spans.Links)
         {
-            if (spans.Visible(link) is not var (start, end))
+            if (link.Visible is not var (start, end))
             {
                 continue;
             }

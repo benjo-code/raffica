@@ -84,7 +84,7 @@ public sealed partial class TextEditor
     {
         beside = null;
         var spans = new LinkSpans(map);
-        if (spans.Links.Any(l => spans.Visible(l) is var (s, e) && offset > s && offset < e))
+        if (spans.Links.Any(l => l.Visible is var (s, e) && offset > s && offset < e))
         {
             return LinkRefusal.CutsLink;
         }
@@ -108,7 +108,7 @@ public sealed partial class TextEditor
                 continue;
             }
 
-            var visible = spans.Visible(around);
+            var visible = around.Visible;
             if (visible is var (start, end) && offset > start && offset < end)
             {
                 return RefusalOfCut(around.Inline);
@@ -157,7 +157,7 @@ public sealed partial class TextEditor
             return LinkRefusal.CutsLink;
         }
 
-        bool Covered(InlineSpan span) => spans.Visible(span) is var (s, e) && s >= start && e <= end;
+        bool Covered(InlineSpan span) => span.Visible is var (s, e) && s >= start && e <= end;
         var firstRun = spans.Of(map.Items[first].Run);
         var lastRun = spans.Of(map.Items[last].Run);
         var firstPath = firstRun.Ancestors();
@@ -270,13 +270,11 @@ public sealed partial class TextEditor
             throw new InvalidOperationException("The range of the link changed while its runs were cut.");
         }
 
+        // Taken out of the list in one go: one by one would move the rest of the list for every inline.
         var owner = plan.Owner;
-        for (var i = plan.From; i <= plan.To; i++)
-        {
-            link.Inlines.Add(owner[plan.From]);
-            owner.RemoveAt(plan.From);
-        }
-
+        var count = plan.To - plan.From + 1;
+        AppendAll(link.Inlines, owner.Skip(plan.From).Take(count));
+        RemoveRange(owner, plan.From, count);
         owner.Insert(plan.From, link);
         return owner;
     }
@@ -332,6 +330,6 @@ public sealed partial class TextEditor
         link.Inlines.Insert(at, run);
         var after = Map(story, paragraph);
         var spans = new LinkSpans(after);
-        return spans.Visible(spans.Of(run))?.End ?? from + text.Length;
+        return spans.Of(run).Visible?.End ?? from + text.Length;
     }
 }
