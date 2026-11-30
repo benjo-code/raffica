@@ -59,6 +59,10 @@ public sealed partial class TextEditor
     // The tables of contents of a list of blocks, kept between edits (see TocIndex); the answer the tests compare with a fresh search.
     internal List<TocRange>? TocRangesOf(IList<Block> container) => _tocs.RangesOf(container);
 
+    // Whether the block at the index lies in any field that spans paragraphs of the list (a table of contents, a bibliography, an index), the paragraphs of its first and last mark included. Kept between edits like the tables of
+    // contents. It refuses nothing by itself: typing in such a field stays allowed, a command that must not change it asks.
+    internal bool IsInMultiParagraphField(IList<Block> container, int index) => _tocs.IsInField(container, index);
+
     private bool TryLocate(TextPosition position, out StoryRef story, out IList<Block> container, out int index)
     {
         story = position.Story;
