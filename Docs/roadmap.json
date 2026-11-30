@@ -402,6 +402,11 @@
       "date": "2026-11-29",
       "context": "Milestone 4.5.2",
       "text": "The two checks the acceptance criteria give to the owner (Word with the files of the commands, and a look at the Native AOT app on three machines) were done by Claude on the owner's instruction, and the milestone is closed on that basis with the owner's approval. The look at Linux and the Intel Mac happened on GitHub-hosted machines with scripted screenshots, not on the owner's laptop and Mac, and the Bookmarks and Cross-reference cards were looked at on Windows only."
+    },
+    {
+      "date": "2026-11-30",
+      "context": "Milestone 4.5.3",
+      "text": "The owner added line breaks (Shift+Enter) and page breaks (Ctrl+Enter, ⌘↩ on macOS) to the milestone, because neither key did anything and a thesis cannot be written from scratch without them; the known extra blank page after a page break is fixed with them. The one acceptance criterion became seven (design approved on 2026-11-30). Not added: header text from nothing, non-breaking spaces and symbols, first-line and hanging indents, a bibliography. Left out of find and replace and of links, for the backlog: search of headers, footers and comments, regular expressions and wildcards, following cross-references and `HYPERLINK` fields by click, keeping links when pasting into another document."
     }
   ],
   "subprojects": [
@@ -1127,15 +1132,24 @@
         {
           "id": "4.5.3",
           "title": "Hyperlinks and find and replace (4.5c)",
-          "status": "open",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md",
           "prerequisites": ["4.5.2"],
           "goal": "A thesis can be written in Write from scratch, with links and search, and opens in Word with working fields.",
           "tasks": [
             { "text": "Hyperlinks with Ctrl+K (⌘K on macOS) in Write; command search on Alt+Q in Write (an app-level option of the frame, never on AltGr+Q) and a ⌘ shortcut on macOS from the `ReservedShortcuts` audit", "done": false },
-            { "text": "Find and replace (match case, whole words)", "done": false }
+            { "text": "Find and replace (match case, whole words)", "done": false },
+            { "text": "Line break (Shift+Enter) and page break (Ctrl+Enter, ⌘↩ on macOS), with the extra blank page after a page break fixed (added by the owner on 2026-11-30)", "done": false },
+            { "text": "Measure the commands (engine bench, app switch, budget rows)", "done": false }
           ],
           "acceptance": [
-            { "text": "A thesis made in Write from scratch opens in Word with working fields (owner, recorded)", "done": false }
+            { "text": "After every link, replace and break command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model (tests)", "done": false },
+            { "text": "The save accepts exactly the new link relationships it wrote and still refuses every other change of a relationship part (tests)", "done": false },
+            { "text": "An address opens only after the confirmation card and only if the address gate accepts it (tests)", "done": false },
+            { "text": "Word opens the files made by the link, replace and break commands without repair, with the same links, text and page count (script check, recorded)", "done": false },
+            { "text": "A thesis made in Write from scratch opens in Word with working fields (owner, recorded)", "done": false },
+            { "text": "Showing the first hit, going to a far hit, \"Replace all\" and inserting a link on the generated thesis take at most the fixed limits set from the first measurement, and typing stays within 16 ms with the find bar open (measured on all three machines)", "done": false },
+            { "text": "A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the link card, Ctrl or ⌘ click, the find bar and its marks, the breaks, ⇧⌘K (owner)", "done": false }
           ]
         },
         {
@@ -1253,6 +1267,10 @@
     {
       "title": "Write: small problems found in the 4.5b app check",
       "text": "Found by trying the app on 2026-11-29 and not fixed. The Caption card starts on the label list instead of the text box: a card's own focus call at attach time is overridden by `DialogHost` (the Bookmarks, Cross-reference and Number pages from cards use the same call; not looked at). Esc in the command search leaves the text and the focus in the field. In the German interface the caption card lists Figure, Table and Equation and the style lists show the built-in names (`heading 1`). The notice about fields Write cannot update stands at the bottom of the window, the spec says above the page. Enter on a closed drop-down list in a card opens the list instead of answering the card, and Esc while the context menu of a text box is open in a card closes the card. The start view shows Open document under the heading New. The note about a refused edit in a table of contents stays after the table of contents is removed. Layout differences from Word: a wider gap after a heading number, more room above a heading at the top of a new page, other automatic column widths. A test problem, not one of the app: `SectionCommandTests.ThePrefixDocumentRefusesEverySectionCommand` failed once on the macOS runner (2026-11-29, PR 144), because the whole file can finish loading between its prefix check and its assertions."
+    },
+    {
+      "title": "Write: left out of links, find and replace and breaks (4.5c)",
+      "text": "Not in the design of 4.5c (2026-11-30): search of headers, footers and comments; regular expressions, wildcards, formatting search and codes for tabs or breaks; following cross-references and `HYPERLINK` fields by click and editing such fields; links on pictures, a hover preview and a context menu; keeping links when pasting into another document; typing is still allowed in the later paragraphs of a field over several paragraphs that is not a table of contents; a column break command and visible break marks; header text from nothing, a symbol dialog, non-breaking spaces and indent settings."
     },
     {
       "title": "Write: built-in styles by name outside the fields",

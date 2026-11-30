@@ -1,6 +1,6 @@
 # Raffica Write 4.5c: hyperlinks, find and replace, line and page breaks (design)
 
-Status: draft for the owner's approval, 2026-11-30. Milestone 4.5.3 of `Docs/roadmap.json`. The subproject spec is `Docs/superpowers/specs/2026-11-13-raffica-write-design.md` (section 6, "Long-document tools", "Keys" and "External relationships"); this document settles how 4.5c builds what that spec decided.
+Status: approved by the owner on 2026-11-30 (builder check done: its four questions are settled in goals 1.8, 1.9, 2.3 and 2.6). Milestone 4.5.3 of `Docs/roadmap.json`. The subproject spec is `Docs/superpowers/specs/2026-11-13-raffica-write-design.md` (section 6, "Long-document tools", "Keys" and "External relationships"); this document settles how 4.5c builds what that spec decided.
 
 Items marked **(call)** are decisions of the author of this document, not of the owner. The owner decided on 2026-11-30 that the milestone also covers **Shift+Enter (line break) and Ctrl+Enter (page break)** (a scope change: neither does anything today), and left the way of building to the author, to be checked by reading this document.
 
