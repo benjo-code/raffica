@@ -154,8 +154,9 @@ public sealed class PageRefreshTests
         editor.RefreshFields(await HostAsync(document), RefreshScope.WithPages);
         Assert.Equal(["Chapter A|1", "Chapter B|2", "Chapter C|3"], Lines(document));
 
-        // A page break before chapter B: B and C move one page down, A stays.
+        // Two page breaks before chapter B: B and C move one page down, A stays. (One break alone moves nothing: B starts a new page by itself, and Word lets the two be one page change.)
         var index = document.Body.Blocks.ToList().FindIndex(b => b is Paragraph p && TextOf(p) == "Chapter B");
+        document.Body.Blocks.Insert(index, Break());
         document.Body.Blocks.Insert(index, Break());
         var again = editor.RefreshFields(await HostAsync(document), RefreshScope.WithPages);
 

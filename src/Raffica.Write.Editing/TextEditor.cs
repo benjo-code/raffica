@@ -67,8 +67,8 @@ public sealed partial class TextEditor
     /// </summary>
     public EditResult InsertText(TextRange selection, string text) => InsertCore(selection, text, null);
 
-    // enter: the text is the one paragraph break of the Enter key (a pasted line break is not).
-    private EditResult InsertCore(TextRange selection, string text, IReadOnlyList<PropertyChange>? typingFormat, bool enter = false)
+    // enter: the text is the one paragraph break of the Enter key (a pasted line break is not). lineBreak: it is the line break of Shift+Enter (InsertLineBreak).
+    private EditResult InsertCore(TextRange selection, string text, IReadOnlyList<PropertyChange>? typingFormat, bool enter = false, bool lineBreak = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         LastFieldRefusal = null;
@@ -85,7 +85,7 @@ public sealed partial class TextEditor
         }
 
         // In a text, combo box, drop-down list or date control a line break is a w:br or nothing, never a new paragraph.
-        var breakRule = lines.Count > 1 ? BreakRuleOf(span.Story, span.Container) : BreakRule.Paragraph;
+        var breakRule = lineBreak ? BreakRule.LineBreak : lines.Count > 1 ? BreakRuleOf(span.Story, span.Container) : BreakRule.Paragraph;
         if (breakRule == BreakRule.None)
         {
             lines = [string.Join(" ", lines.Where(l => l.Length > 0))];
@@ -140,7 +140,7 @@ public sealed partial class TextEditor
         }
         else if (lines.Count == 1)
         {
-            InsertContents(paragraph, map, point, Contents(lines[0]), null);
+            InsertContents(paragraph, map, AfterLineBreak(paragraph, map, point, offset), Contents(lines[0]), null);
             if (typingFormat is { Count: > 0 } && lines[0].Length > 0)
             {
                 FormatRange(span.Story, Map(span.Story, paragraph), offset, offset + lines[0].Length, typingFormat);
@@ -476,6 +476,34 @@ public sealed partial class TextEditor
             default:
                 return (map.Items.Count, 0);
         }
+    }
+
+    // Text typed right behind a line break takes the formatting of what follows, as Word types it: it goes in front of the content behind the break, or at the end of the paragraph into a run of the paragraph's own formatting.
+    private static InsertPoint AfterLineBreak(Paragraph paragraph, ParagraphMap map, InsertPoint point, int offset)
+    {
+        if (point.Kind != PointKind.AfterContent || map.Items[point.Flat].Content is not BreakContent { Kind: BreakKind.TextWrapping })
+        {
+            return point;
+        }
+
+        if (map.Projection.Pieces.FirstOrDefault(p => p.Length > 0 && p.Start == offset) is { } next && map.FlatOf(next) is var flat and >= 0)
+        {
+            if (next is TextPiece { Content: TextContent })
+            {
+                return new InsertPoint(PointKind.InText, flat, 0, null, map.Items[flat].Run);
+            }
+
+            if (next is AtomicPiece { Atomic: AtomicKind.FieldResult } && map.FieldAt(flat) is { } field)
+            {
+                return field.Simple is { } simple
+                    ? new InsertPoint(PointKind.BeforeInline, flat, 0, simple, map.Items[flat].Run)
+                    : new InsertPoint(PointKind.BeforeContent, field.First, 0, null, map.Items[field.First].Run);
+            }
+
+            return new InsertPoint(PointKind.BeforeContent, flat, 0, null, map.Items[flat].Run);
+        }
+
+        return new InsertPoint(PointKind.Empty, -1, 0, null, null);
     }
 
     private static void InsertContents(Paragraph paragraph, ParagraphMap map, InsertPoint point, List<RunContent> contents, Run? fallback)

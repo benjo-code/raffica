@@ -96,7 +96,7 @@ public sealed class SnapshotCacheOracleTests
             var pick = random.Next(10) < 8 && body.Count > 0 ? body[random.Next(body.Count)] : all[random.Next(all.Count)];
             int Len(StoryRef story, Paragraph paragraph) => ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text.Length;
             var at = new TextPosition(pick.Story, pick.Paragraph, random.Next(Len(pick.Story, pick.Paragraph) + 1));
-            var kind = random.Next(18);
+            var kind = random.Next(20);
             if (id == "thesis" && step is 5 or 31)
             {
                 kind = 17;
@@ -222,6 +222,14 @@ public sealed class SnapshotCacheOracleTests
                         break;
                     }
 
+                case 18:
+                    what = "line-break";
+                    result = editor.InsertLineBreak(new TextRange(at, at));
+                    break;
+                case 19:
+                    what = "page-break";
+                    result = editor.InsertPageBreak(new TextRange(at, at));
+                    break;
                 case 16:
                     {
                         what = "move";
@@ -613,6 +621,23 @@ public sealed class SnapshotCacheOracleTests
         Check("undo");
         Assert.NotNull(editor.History.Redo());
         Check("redo");
+    }
+
+    [Fact]
+    public void LineAndPageBreaksAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        var inner = TocEdgeTests.P(TocEdgeTests.Run("Above the line.")) + TocEdgeTests.P(TocEdgeTests.Run("Below it."));
+        using var file = TocEdgeTests.File(inner + TocEdgeTests.Control(inner) + TocEdgeTests.P(TocEdgeTests.Run("The end.")));
+        var editor = new TextEditor(file.Model, (_, _) => ProjectionHost.Plain);
+        var first = (Paragraph)file.Model.Body.Blocks[0];
+        TextRange At(Paragraph paragraph, int offset) => new(new TextPosition(StoryRef.Body, paragraph, offset), new TextPosition(StoryRef.Body, paragraph, offset));
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertLineBreak(At(first, 5)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At((Paragraph)file.Model.Body.Blocks[0], 3)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At((Paragraph)file.Model.Body.Blocks[^1], 0)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At((Paragraph)file.Model.Body.Blocks[^1], 8)));
+        var inside = file.Model.Body.Blocks.OfType<ContentControlBlock>().Single().Content.OfType<Paragraph>().First();
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At(inside, 5)));
     }
 
     [Fact]

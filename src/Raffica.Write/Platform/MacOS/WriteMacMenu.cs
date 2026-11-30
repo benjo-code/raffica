@@ -168,7 +168,7 @@ internal sealed class WriteMacMenu
             Menu.Items.Add(formatMenu);
             _headers.Add((formatMenu, () => WriteStrings.MenuFormat));
 
-            // Insert: the notes and the pictures (no keys: Esc in a note and a double click do the same as Back to the text).
+            // Insert: the notes and the pictures (no keys: Esc in a note and a double click do the same as Back to the text), then the page break.
             var insertMenu = new NativeMenuItem(WriteStrings.MenuInsert) { Menu = new NativeMenu() };
             insertMenu.Menu!.NeedsUpdate += _onNeedsUpdate;
             insertMenu.Menu.Items.Add(CommandItem(WriteCommandIds.NoteFootnote, () => WriteCatalogName(WriteCommandIds.NoteFootnote), null));
@@ -181,6 +181,8 @@ internal sealed class WriteMacMenu
             insertMenu.Menu.Items.Add(ValueMenu(WriteCommandIds.PictureWrap, PicturePayloads.Wraps, payload => () => PicturePayloads.WrapLabel(payload)));
             insertMenu.Menu.Items.Add(CommandItem(WriteCommandIds.PictureReset, () => WriteCatalogName(WriteCommandIds.PictureReset), null));
             insertMenu.Menu.Items.Add(CommandItem(WriteCommandIds.PictureDelete, () => WriteCatalogName(WriteCommandIds.PictureDelete), null));
+            insertMenu.Menu.Items.Add(new NativeMenuItemSeparator());
+            insertMenu.Menu.Items.Add(CommandItem(WriteCommandIds.PageBreak, () => WriteCatalogName(WriteCommandIds.PageBreak), MacGesture(WriteCommandIds.PageBreak)));
             Menu.Items.Add(insertMenu);
             _headers.Add((insertMenu, () => WriteStrings.MenuInsert));
 

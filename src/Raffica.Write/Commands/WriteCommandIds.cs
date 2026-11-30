@@ -79,6 +79,7 @@ internal static class WriteCommandIds
     public const string PageColumns = "page.columns";
     public const string PageSetup = "page.setup";
     public const string InsertPageNumber = "insert.pageNumber";
+    public const string PageBreak = EditingKeys.PageBreakCommand;
     public const string NoteFootnote = "note.footnote";
     public const string NoteEndnote = "note.endnote";
     public const string NoteBack = "note.back";
@@ -141,6 +142,9 @@ internal static class WriteCommandIds
     /// (the page view owns none of them); the facts that enable them are read through <see cref="SectionFactsSource"/>.
     /// </summary>
     public static bool IsSection(string id) => id.StartsWith("section.", StringComparison.Ordinal) || id.StartsWith("page.", StringComparison.Ordinal) || id == InsertPageNumber;
+
+    /// <summary>Whether the command is a break command of the Insert tab (<c>insert.pageBreak</c>): its key belongs to the page view, so the window never matches it itself.</summary>
+    public static bool IsBreak(string id) => id == PageBreak;
 
     /// <summary>
     /// Whether the command is one of the note commands of the Insert tab: a footnote, an endnote and Back to the text. They have no keys (Esc in a note and a double click on a reference or a note number

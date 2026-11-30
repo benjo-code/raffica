@@ -361,6 +361,21 @@ All rows: 2026-11-30, Word 16.0 (build 16.0.20625, German, Microsoft 365), Windo
 | 2026-11-30 | 16.0.20625 | A paragraph that ends in an inline break (`TypeText` of a form feed; `trailing-break-enter-after`, `-before`, `-next`) | The break stays in its paragraph. Page 2 starts at the next paragraph: **no blank page**. Enter behind the break (the caret could stand there) or at the start of the next paragraph adds one empty paragraph on page 2; Enter in front of the break gives the text paragraph, then a paragraph with the break alone. | 2 throughout |
 | 2026-11-30 | 16.0.20625 | Write's `trailing-page-break-split.docx` opened (`trailing-page-break-split`; step `opened` in mode 12, which Word takes for this file with no compatibility setting, and step `saved-in-mode-15`: switched to mode 15, saved to a second file and opened again) | The paragraph holds the text, `<w:br w:type="page"/>` and the (next-page) section break in its `w:pPr` (in the mode 15 file Word wrote page size, margins and columns into that `w:sectPr`); the final section with `w:pgNumType` is not in the fixture. In **both modes** the paragraph starts on page 1 and the next on page 2: **2 pages, no blank page** (Write shows 3, known since 4.4b). | 2 in mode 12, 2 in mode 15 |
 
+### Pages around a page break (asked for Write's layout)
+
+`pwsh tools/word-break-pages.ps1 -OutDir <folder> -Mode 15` (and `-Mode 12`) builds small documents with made-up text, opens each read-only and prints the page and the height of every paragraph. Write's page layout follows these rows (`PageBreakLayoutTests`, mode 15).
+
+| Date | Word | Cases | What Word does | Pages |
+| --- | --- | --- | --- | --- |
+| 2026-11-30 | 16.0.20625 | A break at the end of a paragraph or alone in one, text behind it (`trail-next`, `alone-next`, `trail-next-before`, `trail-after`) | The paragraph mark stays with the break: **no empty line on the next page**. The next paragraph is at the top of the page, its space before kept (36 pt gives y 108 instead of 72); the space after of the break paragraph does not carry. | 2 |
+| 2026-11-30 | 16.0.20625 | The break is the last thing of the document (`trail-last`, `alone-last`, `alone-only`) | **No second page.** With an empty paragraph behind it (`alone-empty`, the shape Write and Word make at the end) there is one. | 1, with the empty paragraph 2 |
+| 2026-11-30 | 16.0.20625 | Two breaks; "page break before" behind a break (`two-alone`, `trail-twice`, `trail-pbb`, `alone-pbb`) | Each break starts one page; the paragraph with "page break before" adds no second one. | 3, 3, 2, 2 |
+| 2026-11-30 | 16.0.20625 | A break in a paragraph that ends a section, and a continuous section behind it (`trail-sectnext`, `alone-sectnext`, `trail-sectcont`, `alone-sectcont`) | One new page: no blank page between the break and the section break. A continuous section starts on the new page. **In mode 12 the continuous cases have 1 page** (the break is not honoured there); Write follows mode 15. | 2 (mode 12, continuous: 1) |
+| 2026-11-30 | 16.0.20625 | An empty paragraph that only ends a section, behind a break (`trail-then-sectmark`, `ab-sectmark`, `ab-sectmarkcont`, `first-sectmark`) | It **stays with the break on its page** (same height as the break paragraph). A paragraph with text, or an empty one in front of the section mark, goes to the next page as usual (`ab-sectmarktext`, `ab-empty-sectmark`, `ab-sectmarkcont-c`, `after-sect-alone`, `trail-trail-sectmark`). | 2; the others 3, 3, 2, 3, 3 |
+| 2026-11-30 | 16.0.20625 | A break in the middle or at the start of a paragraph, and in front of a table (`middle`, `lead`, `trail-table`) | The text behind the break is at the top of the next page. | 2 |
+
+Write against the rows of the table below (differences that remain, none from the break itself): Enter on the empty list item behind a break at the end of a list item ends the list in Write (as at a keyboard, 4.4a), `TypeParagraph` added another item; Enter in front of bold text gives Word an empty paragraph with a bold mark, Write's has none.
+
 ### Hyperlinks
 
 | Date | Word | Case (fixtures) | XML shape Word leaves, and what Word reports | Pages |

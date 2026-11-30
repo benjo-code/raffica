@@ -333,6 +333,16 @@ internal static class WriteStrings
     public static string ReasonNoteInNote => Table.Get("ReasonNoteInNote");
     public static string ReasonNoteRestricted => Table.Get("ReasonNoteRestricted");
     public static string ReasonNoteNotInNote => Table.Get("ReasonNoteNotInNote");
+    public static string GroupBreaks => Table.Get("GroupBreaks");
+    public static string CmdPageBreak => Table.Get("CmdPageBreak");
+    public static string DescPageBreak => Table.Get("DescPageBreak");
+    public static string ReasonBreakNotInBody => Table.Get("ReasonBreakNotInBody");
+    public static string ReasonBreakInTableCell => Table.Get("ReasonBreakInTableCell");
+    public static string ReasonBreakControl => Table.Get("ReasonBreakControl");
+    public static string ReasonBreakInsideField => Table.Get("ReasonBreakInsideField");
+    public static string ReasonBreakNoLineBreak => Table.Get("ReasonBreakNoLineBreak");
+    public static string ReasonBreakPrefix => Table.Get("ReasonBreakPrefix");
+    public static string ReasonBreakSelection => Table.Get("ReasonBreakSelection");
     public static string ReasonNoteIdsUsedUp => Table.Get("ReasonNoteIdsUsedUp");
     public static string NoteNoteNotFound => Table.Get("NoteNoteNotFound");
     public static string ObjectPicture => Table.Get("ObjectPicture");

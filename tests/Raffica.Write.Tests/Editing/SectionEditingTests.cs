@@ -831,8 +831,8 @@ public sealed class SectionEditingTests
     [Fact]
     public void AParagraphThatEndsInAPageBreakCarriesTheBreakLikeAnyOther()
     {
-        // The layout puts the paragraph mark behind a trailing page break on the next page (it already draws an empty line there before the command), so a next-page section break after it
-        // shows that page empty. A different carrier would sit on that page too, so the splitter does not special-case it; the layout restart equals a full layout.
+        // The paragraph mark stays with a trailing page break (milestone 4.5c, as in Word), so the next-page section break behind it starts the one new page the break asks for: no blank page between them.
+        // The splitter does not special-case the carrier; the layout restart equals a full layout.
         var body = P("p1") + "<w:p><w:r><w:t>p2</w:t></w:r><w:r><w:br w:type=\"page\"/></w:r></w:p>" + P("p3") + Sect();
         var document = Doc(body);
         var layout = Lay(document);
@@ -841,8 +841,8 @@ public sealed class SectionEditingTests
 
         Assert.NotNull(editor.NumberPagesFrom(At(document, 2), PlainOne));
 
-        Assert.Equal(pagesBefore + 1, Lay(document).LaidOutPages);
-        Assert.Equal(["p1/p2", string.Empty, "p3/1"], Pages(Lay(document)).Select(page => page.Text.Replace("\n", "/")).ToArray());
+        Assert.Equal(pagesBefore, Lay(document).LaidOutPages);
+        Assert.Equal(["p1/p2", "p3/1"], Pages(Lay(document)).Select(page => page.Text.Replace("\n", "/")).ToArray());
         LayoutAgrees(layout, document, "page break before the split");
         Assert.NotNull(editor.History.Undo());
         Assert.Equal(pagesBefore, Lay(document).LaidOutPages);

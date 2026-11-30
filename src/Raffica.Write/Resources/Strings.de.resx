@@ -2490,4 +2490,34 @@
   <data name="NoteTocLabel" xml:space="preserve">
     <value>Diese Beschriftungsart kann nicht für ein Verzeichnis verwendet werden.</value>
   </data>
+  <data name="GroupBreaks" xml:space="preserve">
+    <value>Umbrüche</value>
+  </data>
+  <data name="CmdPageBreak" xml:space="preserve">
+    <value>Seitenumbruch</value>
+  </data>
+  <data name="DescPageBreak" xml:space="preserve">
+    <value>Beginnt an der Schreibmarke eine neue Seite. Umschalt+Eingabe beginnt eine neue Zeile im selben Absatz.</value>
+  </data>
+  <data name="ReasonBreakNotInBody" xml:space="preserve">
+    <value>Ein Seitenumbruch gehört in den Text des Dokuments, nicht in eine Kopfzeile, Fußzeile, Anmerkung oder einen Kommentar.</value>
+  </data>
+  <data name="ReasonBreakInTableCell" xml:space="preserve">
+    <value>In eine Tabellenzelle kann kein Seitenumbruch eingefügt werden.</value>
+  </data>
+  <data name="ReasonBreakControl" xml:space="preserve">
+    <value>Dieses Inhaltssteuerelement nimmt keinen Seitenumbruch auf.</value>
+  </data>
+  <data name="ReasonBreakInsideField" xml:space="preserve">
+    <value>Hier kann kein Umbruch eingefügt werden: Ein Inhaltsverzeichnis oder ein anderes Feld über mehrere Absätze aktualisiert sich selbst.</value>
+  </data>
+  <data name="ReasonBreakNoLineBreak" xml:space="preserve">
+    <value>Dieses Inhaltssteuerelement enthält nur eine Zeile einfachen Text und nimmt daher keinen Zeilenumbruch auf.</value>
+  </data>
+  <data name="ReasonBreakPrefix" xml:space="preserve">
+    <value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value>
+  </data>
+  <data name="ReasonBreakSelection" xml:space="preserve">
+    <value>Ein Umbruch kann keine Markierung ersetzen, die über einen Abschnittsumbruch oder aus ihrer Tabellenzelle oder ihrem Inhaltssteuerelement hinausreicht.</value>
+  </data>
 </root>

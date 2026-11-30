@@ -39,7 +39,7 @@ namespace Raffica.Write.Commands;
  *   view.formatting -> panel-right
  *   page.size -> ruler, page.margins -> frame, page.orientation -> rotate-ccw-square, page.columns -> columns-2, page.setup -> file-sliders
  *   section.numberFrom -> arrow-down-0-1, section.break -> separator-horizontal, section.remove -> fold-vertical, section.firstPage -> panel-top, section.leftRight -> book-open-text
- *   insert.pageNumber -> hash
+ *   insert.pageNumber -> hash, insert.pageBreak -> scissors-line-dashed
  *   note.footnote -> asterisk, note.endnote -> book-open, note.back -> corner-left-up
  *   table.insert -> table, table.rowAbove -> between-vertical-start, table.rowBelow -> between-vertical-end, table.colLeft -> between-horizontal-start, table.colRight -> between-horizontal-end
  *   table.deleteRows -> list-x, table.deleteColumns -> delete, table.delete -> trash-2, table.merge -> table-cells-merge, table.split -> table-cells-split
@@ -273,7 +273,7 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.DifferentFirstPage, "CmdDifferentFirstPage", "PanelTop", "32", toggle: true, describe: true)
             .Add(WriteCommandIds.LeftRightPages, "CmdLeftRightPages", "BookOpenText", "33", toggle: true, describe: true);
 
-        // The Insert tab: the group Table (digit 1) has the grid, the group Picture (digit 2) the picture commands, the notes are digit 3.
+        // The Insert tab: the group Table (digit 1) has the grid, the group Picture (digit 2) the picture commands, the notes are digit 3, the page break is digit 5 (4 is kept for the links).
         var insert = new CatalogTab("TabInsert", WriteRibbon.InsertLetter);
         insert.Group("GroupTable", "1")
             .Add(WriteCommandIds.TableInsert, "CmdTableInsert", "Table", "11", size: CommandSize.Large, describe: true);
@@ -287,6 +287,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.NoteFootnote, "CmdFootnote", "Asterisk", "31", describe: true)
             .Add(WriteCommandIds.NoteEndnote, "CmdEndnote", "BookOpen", "32", describe: true)
             .Add(WriteCommandIds.NoteBack, "CmdNoteBack", "CornerLeftUp", "33", describe: true);
+        insert.Group("GroupBreaks", "5")
+            .Add(WriteCommandIds.PageBreak, "CmdPageBreak", "ScissorsLineDashed", "51", Cmd(Key.Enter, "Enter"), describe: true);
 
         // The Table tab (key tip T): always present, its commands disabled with a reason outside a table (the Layout tab's way: no tab appears or goes away).
         var table = new CatalogTab("TabTable", WriteRibbon.TableLetter);
@@ -350,13 +352,13 @@ internal static class WriteCommandCatalog
     /// <summary>Every command, in ribbon order.</summary>
     public static IReadOnlyList<CatalogCommand> Commands { get; }
 
-    /// <summary>The command a key press stands for, or null. The command search is the frame's (it handles its own key) and the keys of undo, redo, the clipboard, select all and the formatting commands are the page view's (a text box has its own Ctrl+C), so none of them is ever returned.</summary>
+    /// <summary>The command a key press stands for, or null. The command search is the frame's (it handles its own key) and the keys of undo, redo, the clipboard, select all, the page break and the formatting commands are the page view's (a text box has its own Ctrl+C), so none of them is ever returned.</summary>
     public static CatalogCommand? Find(Key key, KeyModifiers modifiers, KeyModifiers command, bool? macOs = null)
     {
         var mac = macOs ?? OperatingSystem.IsMacOS();
         foreach (var candidate in Commands)
         {
-            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
+            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
             {
                 return candidate;
             }

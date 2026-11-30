@@ -2490,4 +2490,34 @@
   <data name="NoteTocLabel" xml:space="preserve">
     <value>That label cannot be used for a list.</value>
   </data>
+  <data name="GroupBreaks" xml:space="preserve">
+    <value>Breaks</value>
+  </data>
+  <data name="CmdPageBreak" xml:space="preserve">
+    <value>Page break</value>
+  </data>
+  <data name="DescPageBreak" xml:space="preserve">
+    <value>Starts a new page at the caret. Shift+Enter starts a new line in the same paragraph.</value>
+  </data>
+  <data name="ReasonBreakNotInBody" xml:space="preserve">
+    <value>A page break goes into the text of the document, not into a header, footer, note or comment.</value>
+  </data>
+  <data name="ReasonBreakInTableCell" xml:space="preserve">
+    <value>A page break cannot be put into a table cell.</value>
+  </data>
+  <data name="ReasonBreakControl" xml:space="preserve">
+    <value>This content control takes no page break.</value>
+  </data>
+  <data name="ReasonBreakInsideField" xml:space="preserve">
+    <value>No break can be put here: a table of contents or another field over several paragraphs updates itself.</value>
+  </data>
+  <data name="ReasonBreakNoLineBreak" xml:space="preserve">
+    <value>This content control holds one line of plain text, so it takes no line break.</value>
+  </data>
+  <data name="ReasonBreakPrefix" xml:space="preserve">
+    <value>Only the first part of this large file is open. Wait until it is complete.</value>
+  </data>
+  <data name="ReasonBreakSelection" xml:space="preserve">
+    <value>A break cannot replace a selection that runs over a section break or out of its table cell or content control.</value>
+  </data>
 </root>
