@@ -91,6 +91,31 @@ public sealed class WriteCommandTests
     }
 
     [Fact]
+    public void NoWriteShortcutIsReservedOnMacOs()
+    {
+        var audited = 0;
+        foreach (var command in WriteCommandCatalog.Commands)
+        {
+            if (command.ShortcutFor(true) is { } shortcut)
+            {
+                audited++;
+                Assert.DoesNotContain(ReservedShortcuts.MacOs, r => shortcut.Matches(r.Key, r.Modifiers, KeyModifiers.Meta));
+            }
+        }
+
+        Assert.True(audited > 20);
+
+        // The command search of the frame: the entry of the catalog names the key the frame listens for (the gesture itself is audited in the shell tests).
+        var search = WriteCommandCatalog.Commands.Single(c => c.Id == WriteCommandIds.Search);
+        Assert.Equal("Meta+Shift+K", search.ShortcutFor(true)!.Text(true));
+        Assert.False(ReservedShortcuts.IsReserved(search.ShortcutFor(true)!.Key, KeyModifiers.Meta | KeyModifiers.Shift));
+        Assert.Equal("Alt+Q", search.ShortcutFor(false)!.Text(false));
+
+        // ⌘K stays free for the link command.
+        Assert.DoesNotContain(WriteCommandCatalog.Commands, c => c.ShortcutFor(true)?.Matches(Key.K, KeyModifiers.Meta, KeyModifiers.Meta) == true);
+    }
+
+    [Fact]
     public void TheCatalogFindsAShortcutByItsKeysAndTheCommandSearchIsTheFrames()
     {
         Assert.Equal(WriteCommandIds.Open, WriteCommandCatalog.Find(Key.O, KeyModifiers.Control, KeyModifiers.Control, macOs: false)?.Id);
@@ -100,6 +125,7 @@ public sealed class WriteCommandTests
         Assert.Null(WriteCommandCatalog.Find(Key.O, KeyModifiers.Control | KeyModifiers.Alt, KeyModifiers.Control, macOs: false));
         Assert.Null(WriteCommandCatalog.Find(Key.Q, KeyModifiers.Alt, KeyModifiers.Control, macOs: false));
         Assert.Null(WriteCommandCatalog.Find(Key.K, KeyModifiers.Meta, KeyModifiers.Meta, macOs: true));
+        Assert.Null(WriteCommandCatalog.Find(Key.K, KeyModifiers.Meta | KeyModifiers.Shift, KeyModifiers.Meta, macOs: true));
     }
 
     [Fact]

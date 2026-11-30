@@ -952,7 +952,6 @@ public sealed class EditCommandTests : IDisposable
     [Fact]
     public void EditShortcutsAreNotReserved()
     {
-        var reserved = EditingKeysTests.s_reservedOnMac;
         var shortcuts = new List<(WriteShortcut Shortcut, string Id)>();
         foreach (var id in s_editIds)
         {
@@ -965,7 +964,7 @@ public sealed class EditCommandTests : IDisposable
                     var modifiers = KeyModifiers.Meta | (shortcut.Shift ? KeyModifiers.Shift : KeyModifiers.None);
                     foreach (var key in shortcut.Keys)
                     {
-                        Assert.DoesNotContain(reserved, r => r.Key == key && r.Modifiers == modifiers);
+                        Assert.False(ReservedShortcuts.IsReserved(key, modifiers), id);
                     }
 
                     shortcuts.Add((shortcut, id));
@@ -975,7 +974,7 @@ public sealed class EditCommandTests : IDisposable
 
         // The audit sees something, and the six are distinct on the Mac.
         Assert.Equal(6, shortcuts.Select(s => s.Shortcut.Text(true)).Distinct().Count());
-        Assert.NotEmpty(reserved);
+        Assert.NotEmpty(ReservedShortcuts.MacOs);
     }
 
     [AvaloniaFact]

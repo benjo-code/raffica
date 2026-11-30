@@ -255,7 +255,7 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.Promote, "CmdPromote", "ArrowLeftToLine", "93", AltShift(Key.Left, "Left"), describe: true, noMacShortcut: true)
             .Add(WriteCommandIds.Demote, "CmdDemote", "ArrowRightToLine", "94", AltShift(Key.Right, "Right"), describe: true, noMacShortcut: true);
         home.Group("GroupSearch", "2")
-            .Add(WriteCommandIds.Search, "CmdSearch", "Search", "21", new WriteShortcut(Key.Q, "Q", WriteShortcutBase.Alt), CommandSize.Large, macShortcut: Cmd(Key.K, "K"));
+            .Add(WriteCommandIds.Search, "CmdSearch", "Search", "21", new WriteShortcut(Key.Q, "Q", WriteShortcutBase.Alt), CommandSize.Large, macShortcut: new WriteShortcut(Key.K, "K", Shift: true));
 
         var layout = new CatalogTab("TabLayout", WriteRibbon.LayoutLetter);
         layout.Group("GroupPageSetup", "1")

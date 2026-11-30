@@ -74,7 +74,7 @@ public class SearchField : TemplatedControl
         }
     }
 
-    /// <summary>The tooltip: "Search (Ctrl+K)" / "Suchen (Strg+K)", the shortcut written by <see cref="KeyNames"/> (Cmd+K on macOS, "Alt+Q" for <see cref="SearchShortcut.AltQ"/>).</summary>
+    /// <summary>The tooltip: "Search (Ctrl+K)" / "Suchen (Strg+K)", the shortcut written by <see cref="KeyNames"/> (Cmd+K on macOS; for <see cref="SearchShortcut.AltQ"/> "Alt+Q", Shift+Cmd+K on macOS).</summary>
     internal static TooltipContent CreateTooltip(SearchShortcut shortcut = SearchShortcut.CtrlK) =>
         new() { Title = ShellStrings.SearchTooltip(KeyNames.Format(FrameKeys.TextOf(shortcut, OperatingSystem.IsMacOS()), ShellStrings.Culture)) };
 

@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Raffica.Pdf.Commands;
+using Raffica.Shell.Frame;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Commands;
@@ -12,8 +13,11 @@ public sealed class ReservedShortcutTests
     private const KeyModifiers Ctrl = KeyModifiers.Control;
 
     [Fact]
-    public void NoCatalogShortcutClashesWithAReservedMacShortcutOnMacOs() =>
-        Assert.Empty(ReservedShortcuts.ClashesIn(true));
+    public void NoCatalogShortcutClashesWithAReservedMacShortcutOnMacOs()
+    {
+        Assert.Empty(PdfCommandCatalog.ClashesIn(true));
+        Assert.Empty(PdfCommandCatalog.ClashesIn(false));
+    }
 
     [Fact]
     public void TheUnmovedCatalogHasExactlyOneClash()

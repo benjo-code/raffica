@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Raffica.Shell.Frame;
 using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Xunit;
@@ -106,13 +107,6 @@ public sealed class EditingKeysTests
         Assert.True(s_table.Length > 50);
     }
 
-    // The shortcuts macOS keeps for itself (copied from the PDF app's list: Write never references the PDF app).
-    internal static readonly (Key Key, KeyModifiers Modifiers)[] s_reservedOnMac =
-    [
-        (Key.H, Cmd), (Key.H, Alt | Cmd), (Key.M, Cmd), (Key.Q, Cmd), (Key.Q, Shift | Cmd), (Key.Tab, Cmd), (Key.Space, Cmd), (Key.OemTilde, Cmd),
-        (Key.F, Ctrl | Cmd), (Key.D3, Shift | Cmd), (Key.D4, Shift | Cmd), (Key.D5, Shift | Cmd),
-    ];
-
     [Fact]
     public void NoMacEntryIsAShortcutMacOsReserves()
     {
@@ -127,7 +121,7 @@ public sealed class EditingKeysTests
         {
             foreach (var modifiers in modifierSets)
             {
-                if (EditingKeys.For(key, modifiers, macOs: true) is not null && s_reservedOnMac.Any(r => r.Key == key && r.Modifiers == modifiers))
+                if (EditingKeys.For(key, modifiers, macOs: true) is not null && ReservedShortcuts.IsReserved(key, modifiers))
                 {
                     clashes.Add($"{modifiers}+{key}");
                 }

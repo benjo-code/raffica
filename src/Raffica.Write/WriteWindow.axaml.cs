@@ -138,7 +138,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
         Refresh();
 
-        // Window-wide keys: the command search (Alt+Q; Cmd+K on macOS), Open, Close tab and the tab switch.
+        // Window-wide keys: the command search (Alt+Q; Shift+Cmd+K on macOS), Open, Close tab and the tab switch.
         FrameKeys.Attach(this, TitleSearch, SearchShortcut.AltQ);
         AttachKeys();
         AttachKeyTips();

@@ -8,7 +8,7 @@ using Raffica.Core.Text;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Hosting;
 
 /// <summary>
 /// The confirmation before an address outside the document is opened. It shows the address in full and exactly as it will be opened, and,
@@ -38,9 +38,9 @@ internal static class LinkCard
         var delay = TimeSpan.FromMilliseconds(ArmingDelayMilliseconds);
         bool IsArmed() => time.GetElapsedTime(started) >= delay;
 
-        var message = new TextBlock { Text = PdfStrings.LinkMessage, TextWrapping = TextWrapping.Wrap };
+        var message = new TextBlock { Text = ShellStrings.LinkMessage, TextWrapping = TextWrapping.Wrap };
         var address = new TextBlock { Name = "PART_Address", Text = link.Url, TextWrapping = TextWrapping.Wrap };
-        AutomationProperties.SetName(address, PdfStrings.LinkAddressName + ": " + link.Url);
+        AutomationProperties.SetName(address, ShellStrings.LinkAddressName + ": " + link.Url);
         var addressBox = new Border
         {
             Padding = new Thickness(10, 8),
@@ -59,12 +59,12 @@ internal static class LinkCard
 
         var cancelButton = new Button { Name = "PART_Cancel", Content = ShellStrings.Cancel };
         cancelButton.Classes.Add("boxed");
-        var openButton = new Button { Name = "PART_Open", Content = PdfStrings.LinkOpen, IsEnabled = false };
+        var openButton = new Button { Name = "PART_Open", Content = ShellStrings.LinkOpen, IsEnabled = false };
         openButton.Classes.Add("primary");
 
         var dialog = new Dialog
         {
-            Title = PdfStrings.LinkTitle,
+            Title = ShellStrings.LinkTitle,
             Content = body,
             Footer = CardFooter.Build(openButton, null, cancelButton),
         };
@@ -115,8 +115,8 @@ internal static class LinkCard
 
     private static string? WarningText(ExternalLink link) => link.Warning switch
     {
-        ExternalLinkWarning.UserInfo => PdfStrings.LinkWarningUserInfo,
-        ExternalLinkWarning.Punycode => PdfStrings.Fill(PdfStrings.LinkWarningPunycodeFormat, link.UnicodeHost),
+        ExternalLinkWarning.UserInfo => ShellStrings.LinkWarningUserInfo,
+        ExternalLinkWarning.Punycode => ShellStrings.LinkWarningPunycode(link.UnicodeHost),
         _ => null,
     };
 

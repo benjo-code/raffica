@@ -937,11 +937,16 @@ public sealed class TypingTests : IDisposable
         Assert.False(input.IsFocused);
         Assert.Equal("Body@ text of the first paragraph.", ParagraphProjection.Build((Paragraph)view.Tab.Docx.Model.Body.Blocks[0], view.Runner.PageLayout.ProjectionHost(StoryRef.Body, (Paragraph)view.Tab.Docx.Model.Body.Blocks[0])).Text);
 
-        // The command search opens by its own key: Alt+Q alone, ⌘K on macOS.
+        // The command search opens by its own key: Alt+Q alone, ⇧⌘K on macOS.
         var searchKey = OperatingSystem.IsMacOS() ? PhysicalKey.K : PhysicalKey.Q;
         // The shell takes the command key from the platform settings, which a headless run on macOS reports as Ctrl, so ask the same source.
         var command = Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
         var searchModifiers = !OperatingSystem.IsMacOS() ? RawInputModifiers.Alt : command.HasFlag(KeyModifiers.Meta) ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        if (OperatingSystem.IsMacOS())
+        {
+            searchModifiers |= RawInputModifiers.Shift;
+        }
+
         window.KeyPressQwerty(searchKey, searchModifiers);
         window.KeyReleaseQwerty(searchKey, searchModifiers);
         Assert.True(input.IsFocused);

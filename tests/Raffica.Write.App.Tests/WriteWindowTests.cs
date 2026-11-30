@@ -280,17 +280,14 @@ public sealed class WriteWindowTests
         // The command key of the window is the platform's hotkey configuration (Meta in a real macOS app; the headless platform binds Control on every OS).
         var command = (RawInputModifiers)(int)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
         var mac = OperatingSystem.IsMacOS();
-        if (!mac)
-        {
-            // Ctrl+K is the key of the PDF app; here it does nothing to the search.
-            window.KeyPressQwerty(PhysicalKey.K, command);
-            window.KeyReleaseQwerty(PhysicalKey.K, command);
-            WindowFixture.Pump();
-            Assert.False(input.IsFocused);
-        }
+        // Ctrl+K (⌘K on a Mac) is the key of the PDF app's search and of Write's links; it does nothing to the search here.
+        window.KeyPressQwerty(PhysicalKey.K, command);
+        window.KeyReleaseQwerty(PhysicalKey.K, command);
+        WindowFixture.Pump();
+        Assert.False(input.IsFocused);
 
-        // Alt+Q focuses it; macOS keeps Cmd+K for this option until milestone 4.5 chooses the Write shortcut there.
-        var modifiers = mac ? command : RawInputModifiers.Alt;
+        // Alt+Q focuses it; on macOS it is ⇧⌘K.
+        var modifiers = mac ? command | RawInputModifiers.Shift : RawInputModifiers.Alt;
         var key = mac ? PhysicalKey.K : PhysicalKey.Q;
         window.KeyPressQwerty(key, modifiers);
         window.KeyReleaseQwerty(key, modifiers);

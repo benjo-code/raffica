@@ -77,6 +77,15 @@ public static class ShellStrings
     public static string SettingsCompact => Table.Get("SettingsCompact");
     public static string SettingsAutosave => Table.Get("SettingsAutosave");
 
+    public static string LinkTitle => Table.Get("LinkTitle");
+    public static string LinkMessage => Table.Get("LinkMessage");
+    public static string LinkAddressName => Table.Get("LinkAddressName");
+    public static string LinkOpen => Table.Get("LinkOpen");
+    public static string LinkWarningUserInfo => Table.Get("LinkWarningUserInfo");
+
+    /// <summary>The warning of the link card for an internationalised host name, with the decoded host.</summary>
+    public static string LinkWarningPunycode(string host) => string.Format(Culture, Table.Get("LinkWarningPunycodeFormat"), host);
+
     /// <summary>"Focus: {0}": the status bar text during F6 pane navigation.</summary>
     public static string FocusPane(string pane) => string.Format(Culture, Table.Get("FocusPane"), pane);
 

@@ -127,12 +127,6 @@ internal static class PdfStrings
     public static string SearchHitsFormat => Table.Get("SearchHitsFormat");
     public static string SearchLimitFormat => Table.Get("SearchLimitFormat");
     public static string SearchSearching => Table.Get("SearchSearching");
-    public static string LinkTitle => Table.Get("LinkTitle");
-    public static string LinkMessage => Table.Get("LinkMessage");
-    public static string LinkAddressName => Table.Get("LinkAddressName");
-    public static string LinkOpen => Table.Get("LinkOpen");
-    public static string LinkWarningUserInfo => Table.Get("LinkWarningUserInfo");
-    public static string LinkWarningPunycodeFormat => Table.Get("LinkWarningPunycodeFormat");
     public static string PaletteGroupGoTo => Table.Get("PaletteGroupGoTo");
     public static string OpenFileButton => Table.Get("OpenFileButton");
     public static string PaletteSearchDocumentFormat => Table.Get("PaletteSearchDocumentFormat");

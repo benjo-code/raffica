@@ -6,6 +6,10 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ## [Unreleased]
 
+### Changed
+
+- **Raffica Write on a Mac: the command search moved from ⌘K to ⇧⌘K**, so that ⌘K is free for links, as in other word processors. Windows and Linux keep Alt+Q, and Raffica PDF keeps Ctrl+K and ⌘K.
+
 ### Added
 
 - **Raffica Write: line and page breaks.** Shift+Enter starts a new line in the same paragraph and Ctrl+Enter (⌘↩ on a Mac, or Insert > "Page break") starts a new page, in the form Word writes them. A page break is not put into a table cell, a header, a footer, a note, a content control inside a line or a table of contents or other field over several paragraphs; Write says why.
