@@ -31,8 +31,17 @@ public sealed class LayoutEffectiveFormat(WordDocument document) : IEffectiveFor
     public EffectiveRun ForRun(StoryRef story, Paragraph paragraph, Run run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var resolved = Resolve(story, paragraph);
-        return Map(_resolver.ForRun(resolved, run));
+        return Of(RunOwner(story, paragraph), run);
+    }
+
+    public Func<Run, EffectiveRun> RunsOf(StoryRef story, Paragraph paragraph)
+    {
+        var owner = RunOwner(story, paragraph);
+        return run =>
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            return Of(owner, run);
+        };
     }
 
     public EffectiveRun ForMark(StoryRef story, Paragraph paragraph)
@@ -56,6 +65,25 @@ public sealed class LayoutEffectiveFormat(WordDocument document) : IEffectiveFor
 
     /// <summary>The fully resolved formatting of a paragraph (styles, numbering and table style applied).</summary>
     public ResolvedParagraph ResolveParagraph(StoryRef story, Paragraph paragraph) => Resolve(story, paragraph);
+
+    // What answers for the runs of a paragraph: its style and its cell, never its other properties, whose reading would cost each run as much as the paragraph is long.
+    private ResolvedParagraph RunOwner(StoryRef story, Paragraph paragraph)
+    {
+        ArgumentNullException.ThrowIfNull(paragraph);
+        var cell = CellFormatOf(story, paragraph);
+        lock (_gate)
+        {
+            return _resolver.ForRunsOf(paragraph.Properties.StyleId, cell);
+        }
+    }
+
+    private EffectiveRun Of(ResolvedParagraph owner, Run run)
+    {
+        lock (_gate)
+        {
+            return Map(_resolver.ForRun(owner, run));
+        }
+    }
 
     private ResolvedParagraph Resolve(StoryRef story, Paragraph paragraph)
     {
@@ -218,48 +246,60 @@ public sealed class LayoutEffectiveFormat(WordDocument document) : IEffectiveFor
     private readonly record struct Place(TableEntry? Table, TableCell? Cell);
 
     // A table whose geometry is read on the first question about one of its cells (the rows, starts and column count come from the layout's own reader, so the conditional regions resolve as they
-    // do on the page); a cell the geometry does not hold (a hidden or unknown one) has no cell format.
+    // do on the page); a cell the geometry does not hold (a hidden or unknown one) has no cell format. The places of all cells are listed with the geometry and the table's own properties are read
+    // once: a reader of every cell would otherwise search the rows and read those properties again for each of them.
     private sealed class TableEntry(Table table)
     {
         private TableGeometry? _geometry;
-        private Dictionary<TableCell, CellEntry?>? _cells;
+        private ResolvedTable? _resolved;
+        private Dictionary<TableCell, (int Row, int Column)>? _places;
+        private Dictionary<TableCell, CellEntry>? _cells;
 
         public CellEntry? CellOf(TableCell cell)
         {
-            _cells ??= new Dictionary<TableCell, CellEntry?>(ReferenceEqualityComparer.Instance);
-            if (_cells.TryGetValue(cell, out var known))
+            if (_geometry is null || _places is null)
             {
-                return known;
-            }
-
-            _geometry ??= TableGeometry.Of(table);
-            CellEntry? found = null;
-            for (var r = 0; r < _geometry.Rows.Count && found is null; r++)
-            {
-                var cells = _geometry.Rows[r].Cells;
-                for (var c = 0; c < cells.Count; c++)
+                _geometry = TableGeometry.Of(table);
+                _places = new Dictionary<TableCell, (int Row, int Column)>(ReferenceEqualityComparer.Instance);
+                for (var r = 0; r < _geometry.Rows.Count; r++)
                 {
-                    if (ReferenceEquals(cells[c], cell))
+                    var cells = _geometry.Rows[r].Cells;
+                    for (var c = 0; c < cells.Count; c++)
                     {
-                        found = new CellEntry(table, _geometry, r, c, cell);
-                        break;
+                        if (cells[c] is { } own)
+                        {
+                            _places.TryAdd(own, (r, c));
+                        }
                     }
                 }
             }
 
-            _cells[cell] = found;
-            return found;
+            if (!_places.TryGetValue(cell, out var place))
+            {
+                return null;
+            }
+
+            _cells ??= new Dictionary<TableCell, CellEntry>(ReferenceEqualityComparer.Instance);
+            if (!_cells.TryGetValue(cell, out var entry))
+            {
+                entry = new CellEntry(this, _geometry, place.Row, place.Column, cell);
+                _cells[cell] = entry;
+            }
+
+            return entry;
         }
+
+        public ResolvedTable Resolved(StyleResolver resolver) => _resolved ??= resolver.ForTable(table);
     }
 
     // The place of a cell; its format is resolved on the first paragraph that asks and then kept for the revision.
-    private sealed class CellEntry(Table table, TableGeometry geometry, int row, int column, TableCell cell)
+    private sealed class CellEntry(TableEntry table, TableGeometry geometry, int row, int column, TableCell cell)
     {
         private ResolvedCellFormat? _format;
 
         public ResolvedCellFormat? Format(StyleResolver resolver)
         {
-            return _format ??= resolver.ForTable(table).CellFormat(row, geometry.Starts[row][column], geometry.Rows.Count, geometry.Columns, cell);
+            return _format ??= table.Resolved(resolver).CellFormat(row, geometry.Starts[row][column], geometry.Rows.Count, geometry.Columns, cell);
         }
     }
 

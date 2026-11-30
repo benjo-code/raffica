@@ -174,6 +174,132 @@ public sealed class SearchCostTests
     }
 
     [Fact]
+    public void AParagraphWithManyPropertiesAndManyRuns()
+    {
+        var tabs = string.Concat(Enumerable.Range(1, 4_000).Select(i => $"<w:tab w:val=\"left\" w:pos=\"{i}\"/>"));
+        var runs = string.Concat(Enumerable.Repeat("<w:r><w:t>a</w:t></w:r>", 4_000));
+        SearchAndPlace("tab stops and runs", LayoutModel.Document($"<w:p><w:pPr><w:tabs>{tabs}</w:tabs></w:pPr>{runs}</w:p>"), 4_000);
+
+        var children = string.Concat(Enumerable.Repeat("<w:keepNext/>", 20_000));
+        var many = string.Concat(Enumerable.Repeat("<w:r><w:t>a</w:t></w:r>", 20_000));
+        SearchAndPlace("repeated properties and runs", LayoutModel.Document($"<w:p><w:pPr>{children}</w:pPr>{many}</w:p>"), 20_000);
+        SearchAndPlace(
+            "repeated properties and runs in a cell",
+            LayoutModel.Document($"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:p><w:pPr>{children}</w:pPr>{many}</w:p></w:tc></w:tr></w:tbl>"),
+            20_000);
+    }
+
+    [Fact]
+    public void OneHugeFieldResult()
+    {
+        var paragraph = new Paragraph();
+        paragraph.Inlines.Add(Mark(FieldCharKind.Begin));
+        paragraph.Inlines.Add(Code(" REF x "));
+        paragraph.Inlines.Add(Mark(FieldCharKind.Separate));
+        paragraph.Inlines.Add(Text(new string('a', 300_000)));
+        paragraph.Inlines.Add(Mark(FieldCharKind.End));
+
+        SearchAndPlace("one huge field result", Document(paragraph), 300_000);
+    }
+
+    [Fact]
+    public void ManyFieldsNestedInEachOther()
+    {
+        var paragraph = new Paragraph();
+        for (var i = 0; i < Many; i++)
+        {
+            paragraph.Inlines.Add(Mark(FieldCharKind.Begin));
+            paragraph.Inlines.Add(Mark(FieldCharKind.Separate));
+        }
+
+        for (var i = 0; i < Many; i++)
+        {
+            paragraph.Inlines.Add(Text("a"));
+        }
+
+        SearchAndPlace("nested fields", Document(paragraph), Many);
+    }
+
+    [Fact]
+    public void ATableOfManyCells()
+    {
+        const int rows = 80_000;
+        var body = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>" + string.Concat(Enumerable.Repeat("<w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr>", rows)) + "</w:tbl>";
+
+        SearchAndPlace("many cells", LayoutModel.Document(body), rows);
+    }
+
+    [Fact]
+    public void ManyCellsOfATableWithManyProperties()
+    {
+        const int rows = 20_000;
+        var borders = string.Concat(Enumerable.Repeat("<w:top w:val=\"single\"/>", 20_000));
+        var body = $"<w:tbl><w:tblPr><w:tblBorders>{borders}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+            + string.Concat(Enumerable.Repeat("<w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr>", rows)) + "</w:tbl>";
+
+        SearchAndPlace("many cells and table properties", LayoutModel.Document(body), rows);
+    }
+
+    [Fact]
+    public void ManyTablesThatNameMissingStyles()
+    {
+        const int tables = 5_000;
+        var children = string.Concat(Enumerable.Repeat("<w:tblCellMar/>", 5_000));
+        var styles = LayoutModel.StylesPart($"<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"T\"><w:tblPr>{children}</w:tblPr></w:style>");
+        var body = string.Concat(Enumerable.Range(0, tables).Select(i =>
+            $"<w:tbl><w:tblPr><w:tblStyle w:val=\"Missing{i}\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"));
+
+        SearchAndPlace("tables with missing styles", LayoutModel.Document(body, styles), tables);
+    }
+
+    [Fact]
+    public void ManyParagraphsOfALongStyleChainOrOfMissingStyles()
+    {
+        const int length = 2_000;
+        var chain = new System.Text.StringBuilder("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"S0\"><w:rPr><w:b/></w:rPr></w:style>");
+        for (var i = 1; i < length; i++)
+        {
+            chain.Append(CultureInfo.InvariantCulture, $"<w:style w:type=\"paragraph\" w:styleId=\"S{i}\"><w:basedOn w:val=\"S{i - 1}\"/><w:rPr><w:i/></w:rPr></w:style>");
+        }
+
+        var missing = string.Concat(Enumerable.Range(0, Many).Select(i => $"<w:p><w:pPr><w:pStyle w:val=\"Missing{i}\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>"));
+        SearchAndPlace("missing styles", LayoutModel.Document(missing, LayoutModel.StylesPart(chain.ToString())), Many);
+
+        var direct = string.Concat(Enumerable.Repeat($"<w:p><w:pPr><w:pStyle w:val=\"S{length - 1}\"/><w:keepNext/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>", Many));
+        SearchAndPlace("a long chain", LayoutModel.Document(direct, LayoutModel.StylesPart(chain.ToString())), Many);
+    }
+
+    [Fact]
+    public void ManyFieldsThatNeverEnd()
+    {
+        var body = string.Concat(Enumerable.Repeat("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r></w:p>", 300))
+            + string.Concat(Enumerable.Repeat("<w:p><w:r><w:t>a</w:t></w:r></w:p>", Many));
+
+        SearchAndPlace("fields without an end", LayoutModel.Document(body), Many);
+    }
+
+    [Fact]
+    public async Task ManyParagraphsOnOnePageOfTheLayout()
+    {
+        const int paragraphs = 60_000;
+        var body = string.Concat(Enumerable.Repeat("<w:p><w:pPr><w:spacing w:line=\"0\" w:lineRule=\"exact\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>", paragraphs));
+        var document = LayoutModel.Document(body);
+        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
+        var editor = new TextEditor(document, layout.ProjectionHost, format: new LayoutEffectiveFormat(document));
+        var run = Whole(editor, "a");
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"pages: {layout.LaidOutPages}"));
+
+        var ranges = Timed("paragraphs on few pages, ranges", () => editor.RangesOf(run.Hits));
+
+        Assert.All(ranges, r => Assert.NotNull(r));
+
+        // A page of very many lines still answers with the host of each of its paragraphs, and for that story only.
+        Assert.All(run.Hits, h => Assert.NotSame(ProjectionHost.Plain, layout.ProjectionHost(h.Story, h.Paragraph)));
+        Assert.Same(ProjectionHost.Plain, layout.ProjectionHost(new StoryRef(StoryKind.Note, "1"), run.Hits[0].Paragraph));
+    }
+
+    [Fact]
     public void TheThesisIsSearchedInSmallSteps()
     {
         var path = Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx");

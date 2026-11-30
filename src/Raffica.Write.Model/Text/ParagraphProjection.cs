@@ -128,12 +128,16 @@ public sealed class ParagraphProjection
         private int _simpleDepth;
         private int _groupStart = -1;
 
+        // How many of the open fields keep what is inside them from showing, counted as the fields change: a walk of the open fields for every content would cost the square of their depth.
+        private int _hiding;
+
         public ParagraphProjection Run(Paragraph paragraph)
         {
             AddInlines(paragraph.Inlines);
 
             // A complex field without an End mark is closed with the paragraph: its text is one atomic range.
             _frames.Clear();
+            _hiding = 0;
             _simpleDepth = 0;
             CloseGroup();
             return new ParagraphProjection(_text.ToString(), [.. _pieces], [.. _atomic]);
@@ -168,7 +172,7 @@ public sealed class ParagraphProjection
 
         private void AddSimpleField(SimpleField field)
         {
-            if (!Visible(_frames.Count))
+            if (_hiding > 0)
             {
                 return;
             }
@@ -214,10 +218,10 @@ public sealed class ParagraphProjection
                     continue;
                 }
 
-                if (!Visible(_frames.Count))
+                if (_hiding > 0)
                 {
                     // Inside an instruction, or in the result of a field that has a value: the first text of such a result is replaced by the value.
-                    if (content is TextContent && _frames.Count > 0 && _frames[^1] is { Value: not null, Emitted: false } top && Visible(_frames.Count - 1))
+                    if (content is TextContent && _frames.Count > 0 && _frames[^1] is { Value: not null, Emitted: false } top && _hiding == Hides(top))
                     {
                         top.Emitted = true;
                         Emit(new AtomicPiece(AtomicKind.FieldResult, 0, 0, run, content, 0), top.Value, hidden, inField: true);
@@ -293,35 +297,31 @@ public sealed class ParagraphProjection
         private void EmitObject(AtomicPiece template, string? markText, bool hidden) =>
             Emit(template, string.IsNullOrEmpty(markText) ? ObjectChar.ToString() : markText, hidden);
 
-        private bool Visible(int depth)
-        {
-            for (var i = 0; i < depth; i++)
-            {
-                if (!_frames[i].InResult || _frames[i].Value is not null)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
+        // 1 for a field whose content does not show: in its instruction, or with a value that stands for its result.
+        private static int Hides(Frame frame) => !frame.InResult || frame.Value is not null ? 1 : 0;
 
         private void FieldChange(FieldChar fieldChar, Model.Run run, bool hidden)
         {
             switch (fieldChar.Kind)
             {
                 case FieldCharKind.Begin:
-                    _frames.Add(new Frame());
+                    var opened = new Frame();
+                    _frames.Add(opened);
+                    _hiding += Hides(opened);
                     break;
                 case FieldCharKind.Separate when _frames.Count > 0:
-                    _frames[^1].InResult = true;
-                    Decide(_frames[^1]);
+                    var separated = _frames[^1];
+                    _hiding -= Hides(separated);
+                    separated.InResult = true;
+                    Decide(separated);
+                    _hiding += Hides(separated);
                     break;
                 case FieldCharKind.End when _frames.Count > 0:
                     var closed = _frames[^1];
                     _frames.RemoveAt(_frames.Count - 1);
+                    _hiding -= Hides(closed);
                     Decide(closed);
-                    if (closed is { Value: not null, Emitted: false } && Visible(_frames.Count))
+                    if (closed is { Value: not null, Emitted: false } && _hiding == 0)
                     {
                         Emit(new AtomicPiece(AtomicKind.FieldResult, 0, 0, run, fieldChar, 0), closed.Value, hidden, inField: true);
                     }

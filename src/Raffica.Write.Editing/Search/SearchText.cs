@@ -60,7 +60,7 @@ internal sealed class SearchText
         var replaceable = false;
         if (!inField)
         {
-            var marks = _marks ??= Marks.Of(_paragraph);
+            var marks = _marks ??= Marks.Of(_paragraph, HiddenOf(_projection));
             var (head, tail) = (marks[from], marks[to]);
             replaceable = !head.Blocked && !tail.Blocked && head.Region == tail.Region;
         }
@@ -68,17 +68,36 @@ internal sealed class SearchText
         return new SearchHit(story, _paragraph, from, start - first.Start + first.ContentOffset, to, start + length - last.Start + last.ContentOffset, replaceable, stamp);
     }
 
-    // The pieces whose characters can be matched: text, a tab, and the text of a field result.
-    private static bool IsText(ProjectionPiece piece) => piece is TextPiece or TabPiece || piece is AtomicPiece { Atomic: AtomicKind.FieldResult, Content: TextContent };
+    // The pieces whose characters can be matched: text, a tab, and the text of a field result. The projection makes a result piece of a text piece only: of a text, or of content shown as text, such as a
+    // non-breaking hyphen.
+    private static bool IsText(ProjectionPiece piece) => piece is TextPiece or TabPiece || piece is AtomicPiece { Atomic: AtomicKind.FieldResult, Content: TextContent or UnknownRunContent };
+
+    // The hidden content of the paragraph: what the projection holds without a length. A comment reference shows nothing in any case (a text delete keeps it), and a text without characters is nothing.
+    private static HashSet<RunContent>? HiddenOf(ParagraphProjection projection)
+    {
+        HashSet<RunContent>? hidden = null;
+        foreach (var piece in projection.Pieces)
+        {
+            if (piece is { Length: 0, Content: { } content } && content is not CommentReference && content is not TextContent { Text.Length: 0 })
+            {
+                (hidden ??= new HashSet<RunContent>(ReferenceEqualityComparer.Instance)).Add(content);
+            }
+        }
+
+        return hidden;
+    }
 
     private sealed class Host(StoryRef story, Paragraph paragraph, IEffectiveFormat format) : IProjectionHost
     {
+        // The paragraph is read once for all its runs, on the first of them.
+        private Func<Run, EffectiveRun>? _runs;
+
         public string? FieldValue(string instruction) => null;
 
         // Every mark is one separator, also a note's own mark, which a host without a text leaves out.
         public string? NoteMarkText(RunContent reference) => s_separator;
 
-        public bool IsHidden(Run run) => format.ForRun(story, paragraph, run).Hidden;
+        public bool IsHidden(Run run) => (_runs ??= format.RunsOf(story, paragraph))(run).Hidden;
 
         // A comment reference shows nothing, so it does not end a word.
         public bool HasText(RunContent content) => content is not CommentReference;
@@ -88,16 +107,16 @@ internal sealed class SearchText
     private readonly record struct Mark(int Region, bool Blocked);
 
     // One walk over every inline of the paragraph, tracked deletions included: the region number rises at everything a replaced hit must not hold or cross.
-    private sealed class Marks
+    private sealed class Marks(HashSet<RunContent>? hidden)
     {
         private readonly Dictionary<RunContent, Mark> _found = new(ReferenceEqualityComparer.Instance);
         private int _region;
         private int _fields;
         private int _moved;
 
-        public static Dictionary<RunContent, Mark> Of(Paragraph paragraph)
+        public static Dictionary<RunContent, Mark> Of(Paragraph paragraph, HashSet<RunContent>? hidden)
         {
-            var marks = new Marks();
+            var marks = new Marks(hidden);
             marks.Walk(paragraph.Inlines, deleted: false);
             return marks._found;
         }
@@ -182,7 +201,8 @@ internal sealed class SearchText
                         break;
                 }
 
-                if (unknown)
+                // Hidden content between the ends of a hit would be removed with it by an editor whose host does not hide it (that of a paragraph that is not laid out).
+                if (unknown || hidden?.Contains(content) == true)
                 {
                     _region++;
                 }

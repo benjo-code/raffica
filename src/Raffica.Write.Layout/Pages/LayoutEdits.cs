@@ -276,12 +276,9 @@ public sealed partial class DocumentLayout
                     continue;
                 }
 
-                foreach (var line in page.TextLines)
+                if (page.HostOf(story, paragraph) is { } host)
                 {
-                    if (ReferenceEquals(line.Paragraph, paragraph) && line.Story == story && line.Host is { } host)
-                    {
-                        return host is LayoutProjectionHost layout ? new ReplayProjectionHost(layout) : host;
-                    }
+                    return host is LayoutProjectionHost layout ? new ReplayProjectionHost(layout) : host;
                 }
             }
         }

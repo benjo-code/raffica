@@ -83,4 +83,44 @@ public sealed class LaidOutPage
 
     /// <summary>The line records of the page in reading order (header, body, notes, footer): the way back from what is drawn to the model.</summary>
     internal TextLine[] TextLines { get; }
+
+    // A page of more lines than this answers HostOf from a list made on the first question; a page of ordinary text has far fewer and is searched, which allocates nothing.
+    private const int SearchedLines = 256;
+
+    private Dictionary<(Paragraph Paragraph, StoryRef Story), IProjectionHost>? _hosts;
+
+    /// <summary>The projection host of the first line of the paragraph on this page, or null when the page shows no such line.</summary>
+    internal IProjectionHost? HostOf(StoryRef story, Paragraph paragraph)
+    {
+        if (TextLines.Length <= SearchedLines)
+        {
+            foreach (var line in TextLines)
+            {
+                if (ReferenceEquals(line.Paragraph, paragraph) && line.Story == story && line.Host is { } host)
+                {
+                    return host;
+                }
+            }
+
+            return null;
+        }
+
+        // The page does not change, so a second maker of the list only does the work again. Without the list, asking for every paragraph of a page of very many lines costs the square of their number.
+        var hosts = Volatile.Read(ref _hosts);
+        if (hosts is null)
+        {
+            hosts = [];
+            foreach (var line in TextLines)
+            {
+                if (line.Host is { } host)
+                {
+                    hosts.TryAdd((line.Paragraph, line.Story), host);
+                }
+            }
+
+            Volatile.Write(ref _hosts, hosts);
+        }
+
+        return hosts.GetValueOrDefault((paragraph, story));
+    }
 }

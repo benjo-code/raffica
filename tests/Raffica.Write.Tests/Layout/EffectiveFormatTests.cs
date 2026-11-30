@@ -178,6 +178,38 @@ public sealed class EffectiveFormatTests
     }
 
     [Fact]
+    public void TheRunsOfAParagraphAreThoseOfItsFullResolutionForEveryRunOfTheCorpus()
+    {
+        var runs = 0;
+        var inCells = 0;
+        foreach (var entry in CorpusManifest.Load(Root).Files)
+        {
+            using var docx = DocxFile.Open(Path.Combine(Root, entry.Id, entry.Id + ".docx"));
+            var format = new LayoutEffectiveFormat(docx.Model);
+            foreach (var (paragraph, inTable) in AllParagraphs(docx.Model.Body.Blocks))
+            {
+                var reader = format.RunsOf(StoryRef.Body, paragraph);
+                foreach (var run in paragraph.Inlines.OfType<Run>())
+                {
+                    // The full resolution reads every property of the paragraph; the reader only its style and its cell.
+                    var full = format.ResolveRun(StoryRef.Body, paragraph, run);
+                    var read = reader(run);
+                    Assert.True(
+                        (full.Bold, full.Italic, full.Underline != UnderlineKind.None, full.Strike, full.SmallCaps, full.Caps, (int)full.VerticalAlignment, full.Hidden)
+                        == (read.Bold, read.Italic, read.Underline, read.Strike, read.SmallCaps, read.Caps, (int)read.Position, read.Hidden),
+                        entry.Id);
+                    Assert.Equal(read, format.ForRun(StoryRef.Body, paragraph, run));
+                    runs++;
+                    inCells += inTable ? 1 : 0;
+                }
+            }
+        }
+
+        Assert.True(runs > 1000, $"only {runs} runs compared");
+        Assert.True(inCells > 0, "no run in a table compared");
+    }
+
+    [Fact]
     public void ForParagraphEqualsThePlannerForEveryParagraphOfTheCorpus()
     {
         var compared = 0;

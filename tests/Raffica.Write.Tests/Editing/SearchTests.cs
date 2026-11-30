@@ -199,11 +199,11 @@ public sealed class SearchTests
         var rows = Doc("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:trPr><w:del w:id=\"4\" w:author=\"A\"/></w:trPr>" + Cell(P(R("row"))) + "</w:tr><w:tr>" + Cell(P(R("row"))) + "</w:tr></w:tbl>");
         Assert.Single(Find(rows, "row"));
 
-        // What is around deleted or hidden text is one text, and such a hit can be replaced: the text between stays.
+        // What is around deleted or hidden text is one text. A deletion between stays when the hit is replaced; hidden text between makes it not replaceable.
         Assert.True(Assert.Single(Find(document, "seen")).Replaceable);
         var editor = EditorOf(document, (_, _) => new HidesUnseen());
         var hit = Assert.Single(Run(editor, "abcd").Hits);
-        Assert.True(hit.Replaceable);
+        Assert.False(hit.Replaceable);
         Assert.Equal("abcd", Text(editor, hit, (_, _) => new HidesUnseen()));
     }
 
@@ -371,6 +371,56 @@ public sealed class SearchTests
 
         // A deletion between the two ends stays as it is: the hit is replaced around it.
         Assert.Equal([true], Replaceable(P(R("ab") + Del("x") + R("cd")), "bc"));
+    }
+
+    [Fact]
+    public void HiddenContentBetweenTheEndsMakesAHitNotReplaceable()
+    {
+        const string Vanish = "<w:rPr><w:vanish/></w:rPr>";
+        foreach (var hidden in new[]
+        {
+            R("SECRET", "<w:vanish/>"),
+            R("SECRET", "<w:rStyle w:val=\"Unseen\"/>"),
+            $"<w:r>{Vanish}<w:tab/></w:r>",
+            $"<w:r>{Vanish}<w:br/></w:r>",
+            $"<w:r>{Vanish}<w:footnoteReference w:id=\"1\"/></w:r>",
+            Link(R("SECRET", "<w:vanish/>")),
+            Del("x") + R("SECRET", "<w:vanish/>"),
+        })
+        {
+            // Whatever host the editor has: one that hides nothing would let a replace delete what Write does not show.
+            var body = P(R("ab") + hidden + R("cd"));
+            Assert.Equal([false], Replaceable(body, "bc"));
+            Assert.Equal([false], Replaceable(body, "abcd"));
+            Assert.Equal([true], Replaceable(body, "ab"));
+            Assert.Equal([true], Replaceable(body, "cd"));
+        }
+
+        // Hidden text before the first or behind the last character of a hit does not matter, and neither does a comment reference or a text with nothing in it.
+        Assert.Equal([true], Replaceable(P(R("x", "<w:vanish/>") + R("ab") + R("y", "<w:vanish/>")), "ab"));
+        Assert.Equal([true], Replaceable(P(R("ab") + $"<w:r>{Vanish}<w:commentReference w:id=\"0\"/></w:r>" + R("cd")), "bc"));
+        Assert.Equal([true], Replaceable(P(R("ab") + R(string.Empty) + R("cd")), "bc"));
+    }
+
+    [Fact]
+    public void ANonBreakingHyphenIsFoundInAFieldResultAsInText()
+    {
+        const string Word = "<w:r><w:t>E</w:t><w:noBreakHyphen/><w:t>Mail</w:t></w:r>";
+        var document = Doc(P(Word) + P(Mark("begin") + Code("REF x") + Mark("separate") + Word + Mark("end")) + P(Simple(Word)));
+        var editor = EditorOf(document);
+
+        var hits = Run(editor, "E\u2011Mail").Hits;
+
+        Assert.Equal(3, hits.Count);
+        Assert.All(hits, h => Assert.Equal("E\u2011Mail", Text(editor, h)));
+        Assert.All(hits, h => Assert.False(h.Replaceable));
+
+        // Also where the editor shows a value in place of a result that holds one.
+        var values = new Values();
+        var shown = Doc(P(Mark("begin") + Code("PAGE") + Mark("separate") + Word + Mark("end")));
+        var replaced = EditorOf(shown, (_, _) => values);
+        var hit = Assert.Single(Run(replaced, "\u2011").Hits);
+        Assert.Equal((0, 1), Offsets(replaced, hit));
     }
 
     [Fact]

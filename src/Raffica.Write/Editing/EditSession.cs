@@ -923,6 +923,8 @@ internal sealed partial class EditSession
 
         public EffectiveRun ForRun(StoryRef story, Paragraph paragraph, Run run) => Inner().ForRun(story, paragraph, run);
 
+        public Func<Run, EffectiveRun> RunsOf(StoryRef story, Paragraph paragraph) => Inner().RunsOf(story, paragraph);
+
         public EffectiveRun ForMark(StoryRef story, Paragraph paragraph) => Inner().ForMark(story, paragraph);
 
         public EffectiveParagraph ForParagraph(StoryRef story, Paragraph paragraph) => Inner().ForParagraph(story, paragraph);

@@ -22,6 +22,7 @@ public sealed class StyleResolver
     private readonly Dictionary<string, RunProps?> _characterLayers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TableStyleData> _tables = new(StringComparer.Ordinal);
     private readonly Dictionary<(int NumId, int Level), NumberingLevel?> _levels = [];
+    private readonly Dictionary<(CellLayer? Cell, Style? Style), ResolvedParagraph> _runOwners = [];
 
     public StyleResolver(StyleSheet? styles, DocumentSettings? settings, NumberingDefinitions? numbering = null)
     {
@@ -87,6 +88,23 @@ public sealed class StyleResolver
         return resolved;
     }
 
+    /// <summary>
+    /// What answers <see cref="ForRun"/> for the paragraphs of a style (in a cell of a table style): the run base that <see cref="ForParagraph(Paragraph, ResolvedCellFormat?)"/> gives them, which no paragraph property
+    /// changes, so it costs one walk of the style's chain and nothing per paragraph. Its paragraph values are those of no paragraph: it is for the runs only.
+    /// </summary>
+    internal ResolvedParagraph ForRunsOf(string? paragraphStyle, ResolvedCellFormat? cell)
+    {
+        // Kept by the style the chain starts at: ids that name no style share the default's.
+        var key = (cell?.Layer, StyleOf(paragraphStyle, _defaultParagraph));
+        if (!_runOwners.TryGetValue(key, out var owner))
+        {
+            owner = new ResolvedParagraph(new ParaProps(), BaseRunOf(Chain(paragraphStyle, _defaultParagraph), cell?.Layer), null, null);
+            _runOwners[key] = owner;
+        }
+
+        return owner;
+    }
+
     public ResolvedRun ForRun(ResolvedParagraph owner, Run run)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -114,7 +132,8 @@ public sealed class StyleResolver
     {
         ArgumentNullException.ThrowIfNull(table);
         var styleId = table.Properties.StyleId;
-        var key = styleId ?? string.Empty;
+        // Ids that name no style share the default's data: a file full of them reads the default style once.
+        var key = styleId is not null && _byId.ContainsKey(styleId) ? styleId : string.Empty;
         if (!_tables.TryGetValue(key, out var data))
         {
             data = new TableStyleData(Chain(styleId, _defaultTable));
@@ -142,22 +161,18 @@ public sealed class StyleResolver
     {
         var props = new ParaProps();
         props.Overlay(_defaultParagraphProperties);
-        var run = _defaultRun.Clone();
         if (cell is not null)
         {
             props.Overlay(cell.Paragraph);
-            run.CombineStyleLayer(cell.Run);
         }
 
         var chain = Chain(styleId, _defaultParagraph);
-        var layer = new RunProps();
         foreach (var style in chain)
         {
             props.Overlay(style.ParagraphProperties.Children);
-            layer.Overlay(style.RunProperties.Children);
         }
 
-        run.CombineStyleLayer(layer);
+        var run = BaseRunOf(chain, cell);
         if (direct is not null)
         {
             props.OverlayNumbering(direct.Children);
@@ -170,6 +185,25 @@ public sealed class StyleResolver
         }
 
         return new ResolvedParagraph(props, run, styleId ?? _defaultParagraph?.Id, direct?.Get(Ooxml.W + "rPr"));
+    }
+
+    // The run properties a paragraph gives its runs before their own: the defaults, the table style's cell and the chain of the paragraph style.
+    private RunProps BaseRunOf(List<Style> chain, CellLayer? cell)
+    {
+        var run = _defaultRun.Clone();
+        if (cell is not null)
+        {
+            run.CombineStyleLayer(cell.Run);
+        }
+
+        var layer = new RunProps();
+        foreach (var style in chain)
+        {
+            layer.Overlay(style.RunProperties.Children);
+        }
+
+        run.CombineStyleLayer(layer);
+        return run;
     }
 
     private void ApplyNumberingLevel(ParaProps props)
@@ -266,10 +300,12 @@ public sealed class StyleResolver
         return layer;
     }
 
+    private Style? StyleOf(string? id, Style? fallback) => id is not null && _byId.TryGetValue(id, out var found) ? found : fallback;
+
     /// <summary>The style and the styles it is based on, base first. A cycle ends at the first style seen twice; an unknown id gives the fallback's chain.</summary>
     private List<Style> Chain(string? id, Style? fallback)
     {
-        var current = id is not null && _byId.TryGetValue(id, out var found) ? found : fallback;
+        var current = StyleOf(id, fallback);
         var chain = new List<Style>();
         var seen = new HashSet<Style>(ReferenceEqualityComparer.Instance);
         while (current is not null && seen.Add(current))

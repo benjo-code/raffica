@@ -80,15 +80,24 @@ public sealed partial class TextEditor
         private readonly ParagraphMap _map;
         private readonly Dictionary<RunContent, ProjectionPiece> _pieces = new(ReferenceEqualityComparer.Instance);
         private List<(int Flat, ProjectionPiece Piece)>? _results;
+        private HashSet<RunContent>? _values;
 
         public HitPlaces(ParagraphMap map)
         {
             _map = map;
             foreach (var piece in map.Projection.Pieces)
             {
-                if (piece.Content is not null)
+                if (piece.Content is null)
                 {
-                    _pieces[piece.Content] = piece;
+                    continue;
+                }
+
+                _pieces[piece.Content] = piece;
+
+                // A value shown in place of the stored text of a field stands on the first text of the result. Compared once for each piece: the text of a result can be long and hold many hits.
+                if (piece is AtomicPiece { Length: > 0, Content: TextContent text } && !map.Projection.Text.AsSpan(piece.Start, piece.Length).SequenceEqual(text.Text))
+                {
+                    (_values ??= new HashSet<RunContent>(ReferenceEqualityComparer.Instance)).Add(text);
                 }
             }
         }
@@ -117,8 +126,8 @@ public sealed partial class TextEditor
                     return null;
                 }
 
-                // A value shown in place of the stored text of a field stands on the first text of the result: the whole value is the place.
-                if (content is TextContent text && piece is AtomicPiece && !_map.Projection.Text.AsSpan(piece.Start, piece.Length).SequenceEqual(text.Text))
+                // The whole value is the place.
+                if (_values?.Contains(content) == true)
                 {
                     return end ? piece.End : piece.Start;
                 }
