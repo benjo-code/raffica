@@ -284,6 +284,7 @@ public sealed class EditCommandTests : IDisposable
         Assert.Equal("Ctrl+Z", Text(WriteCommandIds.Undo, false));
         Assert.Equal("Ctrl+Y", Text(WriteCommandIds.Redo, false));
         Assert.Equal("Meta+Shift+Z", Text(WriteCommandIds.Redo, true));
+        Assert.Equal("⇧⌘Z", Raffica.Shell.Localization.KeyNames.Format(Text(WriteCommandIds.Redo, true), System.Globalization.CultureInfo.GetCultureInfo("en"), macOs: true));
         Assert.Equal("Ctrl+X", Text(WriteCommandIds.Cut, false));
         Assert.Equal("Meta+C", Text(WriteCommandIds.Copy, true));
         Assert.Equal("Ctrl+V", Text(WriteCommandIds.Paste, false));

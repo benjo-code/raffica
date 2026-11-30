@@ -25,6 +25,7 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ### Fixed
 
+- **Mac shortcuts are written in the Mac order** (Raffica PDF and Write): tooltips, the command search and the help show for example ⇧⌘D instead of ⌘⇧D.
 - **Raffica Write: no extra blank page or empty line behind a page break.** A paragraph that ends in a page break no longer leaves an empty line, or a blank page before a new section, on the next page, and a document that ends in a break has no empty last page, as in Word.
 - **Drop-down lists in dialogs work with the keyboard (Raffica PDF and Write).** With a list open, the arrow keys jumped to the first field of the dialog and Esc closed the whole dialog; both now belong to the list. Tab passes a list of entries in one step, and Enter on a check box confirms the dialog instead of unticking it (Space ticks).
 - **Raffica Write: the keyboard behaves as in Word.** Enter at the end of a heading starts a normal paragraph; a bare Alt shows the key tips; after a dialog opened from the ribbon the cursor is back in the text, so typing and Undo work at once.

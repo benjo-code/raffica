@@ -7,7 +7,8 @@ namespace Raffica.Shell.Localization;
 /// <summary>
 /// Writes shortcuts the way the UI language and the platform read them: <c>Ctrl+K</c> in English, <c>Strg+K</c> in German
 /// (<c>Umschalt</c>, <c>Entf</c>, <c>Eingabe</c>), and on macOS symbols without a separator in both languages
-/// (<c>⌃⌥⇧⌘K</c>: Ctrl, Option, Shift, Command). A name that is not known passes through unchanged. The names come from
+/// (<c>⌃⌥⇧⌘K</c>: Ctrl, Option, Shift, Command, in this order whatever order a text names them; elsewhere the order of the
+/// text stays). A name that is not known passes through unchanged. The names come from
 /// the string resources (<c>KeyCtrl</c>, <c>KeyShift</c>, <c>KeyAlt</c>, <c>KeyCmd</c>, <c>KeyOption</c>, <c>KeyEsc</c>,
 /// <c>KeyDelete</c>, <c>KeyEnter</c>); no reflection.
 /// </summary>
@@ -80,18 +81,28 @@ public static class KeyNames
     private static string Join(List<string> parts, CultureInfo ui, bool macOs)
     {
         var text = new StringBuilder();
-        for (var i = 0; i < parts.Count; i++)
+        foreach (var part in macOs ? parts.OrderBy(MacPlace) : parts.AsEnumerable())
         {
-            if (i > 0 && !macOs)
+            if (text.Length > 0 && !macOs)
             {
                 text.Append('+');
             }
 
-            text.Append(Name(parts[i], ui, macOs));
+            text.Append(Name(part, ui, macOs));
         }
 
         return text.ToString();
     }
+
+    // The one order macOS writes modifiers in (⌃⌥⇧⌘); everything else follows them in the order it came (the sort is stable).
+    private static int MacPlace(string token) => token.ToLowerInvariant() switch
+    {
+        "ctrl" or "control" => 0,
+        "alt" or "option" => 1,
+        "shift" => 2,
+        "meta" or "cmd" or "command" => 3,
+        _ => 4,
+    };
 
     private static string Name(string token, CultureInfo ui, bool macOs) => token.ToLowerInvariant() switch
     {

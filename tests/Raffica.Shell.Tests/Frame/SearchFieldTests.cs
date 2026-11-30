@@ -301,6 +301,12 @@ public sealed class SearchFieldTests
         Assert.Equal(Key.K, mac.Key);
         Assert.Equal(KeyModifiers.Meta | KeyModifiers.Shift, mac.KeyModifiers);
         Assert.Equal("Meta+Shift+K", FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true));
+        foreach (var language in new[] { "en", "de" })
+        {
+            var ui = CultureInfo.GetCultureInfo(language);
+            Assert.Equal("⇧⌘K", KeyNames.Format(FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true), ui, macOs: true));
+            Assert.Equal("⌘K", KeyNames.Format(FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: true), ui, macOs: true));
+        }
         Assert.Equal("Meta+K", FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: true));
         Assert.Equal("Ctrl+K", FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: false));
 
