@@ -15,6 +15,9 @@ internal sealed class TocIndex(DocumentEdits edits)
     /// <summary>The tables of contents of the list (null for none).</summary>
     public List<TocRange>? RangesOf(IList<Block> container) => EntryOf(container).Tocs;
 
+    /// <summary>The fields that span paragraphs of the list, in order (<see cref="FieldRanges.In"/>); null when it has none.</summary>
+    public List<FieldRange>? FieldsOf(IList<Block> container) => EntryOf(container).Fields;
+
     /// <summary>True when the block at <paramref name="index"/> lies in a field that spans paragraphs of the list (<see cref="FieldRanges"/>), the paragraphs of its first and last mark included.</summary>
     public bool IsInField(IList<Block> container, int index)
     {

@@ -40,10 +40,17 @@ public sealed class DocumentEdits
         FieldMarkEpoch = ++_epochCounter;
     }
 
+    /// <summary>
+    /// Counts every time the content moved: an edit, an undo, a redo or a derived change. It never falls, unlike <see cref="Revision"/>, which an undo sets back although the state it restores may be made of new objects.
+    /// What holds on to objects of the model (a paragraph, a list of blocks) asks this; what asks whether the text is the same asks <see cref="Stamp"/>.
+    /// </summary>
+    public long Moves { get; private set; }
+
     /// <summary>Notes a derived change: the content changed, the history did not.</summary>
     public void RaiseDerived()
     {
         DerivedVersion++;
+        Moves++;
         FieldMarksMayHaveChanged(revertible: false);
     }
 
@@ -54,6 +61,7 @@ public sealed class DocumentEdits
     public void Raise()
     {
         Revision = ++_highest;
+        Moves++;
         FieldMarksMayHaveChanged(revertible: true);
         NoteRaised();
     }
@@ -68,6 +76,7 @@ public sealed class DocumentEdits
         ArgumentOutOfRangeException.ThrowIfNegative(revision);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(revision, _highest);
         Revision = revision;
+        Moves++;
         FieldMarksMayHaveChanged(revertible: true);
         NoteRaised();
     }

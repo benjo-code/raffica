@@ -9,4 +9,4 @@ public enum VerticalPosition
 }
 
 /// <summary>The character formatting that is really in force for a run: styles, table style, defaults and direct formatting resolved.</summary>
-public sealed record EffectiveRun(bool Bold, bool Italic, bool Underline, bool Strike, bool SmallCaps, bool Caps, VerticalPosition Position);
+public sealed record EffectiveRun(bool Bold, bool Italic, bool Underline, bool Strike, bool SmallCaps, bool Caps, VerticalPosition Position, bool Hidden = false);
