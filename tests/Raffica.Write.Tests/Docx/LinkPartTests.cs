@@ -275,22 +275,113 @@ public sealed class LinkPartTests
         }
     }
 
-    [Fact]
-    public async Task TheLinksAreTakenWhileTheModelIsHeld()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheLinksAreTakenWhileTheModelIsHeld(bool snapshot)
     {
         using var folder = new TempFolder();
         using var file = DocxFile.Open(LinkFiles.Create(folder.File("source.docx")));
         var (_, paragraph) = LinkFiles.Place(file.Model, "body");
         paragraph.Inlines.Add(LinkFiles.Link(file.Model.Links.Add(StoryRef.Body, "https://example.org/held"), "held"));
 
-        // A link added once the model is given back belongs to the next save, and the one being written is unharmed by it.
-        file.AfterModelRead = () => file.Model.Links.Add(StoryRef.Body, "https://example.org/late");
+        // The body already names the id the late address will get: only the moment the links are taken keeps it out of this save.
+        paragraph.Inlines.Add(LinkFiles.Link("rLink2", "late"));
+        string? late = null;
+        file.AfterModelRead = () => late = file.Model.Links.Add(StoryRef.Body, "https://example.org/late");
         var target = folder.File("saved.docx");
+        await (snapshot ? file.SaveSnapshotAsync(target, Cancel) : file.SaveAsync(target, Cancel));
+
+        Assert.Equal("rLink2", late);
+        Assert.Contains("rLink2", System.Text.Encoding.UTF8.GetString(LinkFiles.Entries(target)["word/document.xml"]), StringComparison.Ordinal);
+        var relationships = LinkFiles.Relationships(target, "word/document.xml");
+        Assert.Contains(relationships, r => r.Id == "rLink1" && r.Target == "https://example.org/held");
+        Assert.DoesNotContain(relationships, r => r.Id == "rLink2" || r.Target == "https://example.org/late");
+    }
+
+    [Fact]
+    public async Task ManyNewLinksReadTheFilesRelationshipsOncePerPart()
+    {
+        using var folder = new TempFolder();
+        var target = folder.File("many.docx");
+        using var file = DocxFile.Open(LinkFiles.Create(folder.File("source.docx")));
+        var model = file.Model;
+        var links = model.Links;
+        var targets = 0;
+        var ids = 0;
+        var readTargets = links.Existing!;
+        var readIds = links.ExistingIds!;
+        links.Existing = story =>
+        {
+            targets++;
+            return readTargets(story);
+        };
+        links.ExistingIds = story =>
+        {
+            ids++;
+            return readIds(story);
+        };
+        var copy = HeaderFooterParts.Create(model, HeaderFooterKind.Header, model.HeadersFooters["rIdHeader"].Content);
+        model.Body.FinalSection!.HeaderFooterReferences.Add(new HeaderFooterReference(HeaderFooterKind.Header, HeaderFooterType.First, copy));
+        var places = new[]
+        {
+            (Story: StoryRef.Body, Paragraph: (Paragraph)model.Body.Blocks[0]),
+            (Story: Footnote(1), Paragraph: (Paragraph)model.Footnotes!.Find(1)!.Content.Blocks[0]),
+            (Story: HeaderOrFooter(copy), Paragraph: (Paragraph)model.HeadersFooters[copy].Content.Blocks[0]),
+        };
+
+        // No wall-clock bound: the cost is pinned by the reads of the file, one per part whatever the number of links (the copy and the header it was copied from are two parts).
+        const int Count = 3000;
+        foreach (var (story, paragraph) in places)
+        {
+            var made = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < Count; i++)
+            {
+                var address = "https://example.org/" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var id = links.Add(story, address);
+                Assert.True(made.Add(id));
+                Assert.Equal(id, links.Add(story, address));
+                Assert.Equal(address, links.TargetOf(story, id));
+                Assert.Null(links.TargetOf(story, "rIdNowhere"));
+                paragraph.Inlines.Add(LinkFiles.Link(id, "x"));
+            }
+        }
+
+        Assert.Equal(4, ids);
+        Assert.Equal(4, targets);
+        Assert.Equal(places.Length * Count, links.Added.Count);
+
         await file.SaveAsync(target, Cancel);
 
-        Assert.Equal(2, file.Model.Links.Added.Count);
-        Assert.DoesNotContain(LinkFiles.Relationships(target, "word/document.xml"), r => r.Target == "https://example.org/late");
-        Assert.Contains(LinkFiles.Relationships(target, "word/document.xml"), r => r.Target == "https://example.org/held");
+        foreach (var (story, _) in places)
+        {
+            Assert.Equal(Count, LinkFiles.Relationships(target, LinkFiles.PartOf(target, story)).Count(r => r.Id.StartsWith("rLink", StringComparison.Ordinal)));
+        }
+    }
+
+    [Theory]
+    [InlineData("rLink9223372036854775807", "rLink1")]
+    [InlineData("rLink9223372036854775806", "rLink9223372036854775807")]
+    [InlineData("rLink999999999999999999", "rLink1000000000000000000")]
+    public async Task AHugeLinkNumberOfTheFileIsNeverMadeAgain(string first, string second)
+    {
+        using var folder = new TempFolder();
+        var source = LinkFiles.Create(folder.File("source.docx"), bodyLinkId: first, otherRelationshipId: second);
+        var target = folder.File("saved.docx");
+        using var file = DocxFile.Open(source);
+        var paragraph = LinkFiles.Place(file.Model, "body").Paragraph;
+        var made = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            var id = file.Model.Links.Add(StoryRef.Body, "https://example.org/" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            made.Add(id);
+            paragraph.Inlines.Add(LinkFiles.Link(id, "x"));
+        }
+
+        Assert.Equal(3, made.Distinct(StringComparer.Ordinal).Count());
+        Assert.DoesNotContain(first, made);
+        Assert.DoesNotContain(second, made);
+        await file.SaveAsync(target, Cancel);
     }
 
     [Fact]
@@ -409,6 +500,28 @@ public sealed class LinkPartTests
 
         using var reopened = DocxFile.Open(target);
         Assert.Equal(address, reopened.Model.Links.TargetOf(HeaderOrFooter(copy), "rIdHead"));
+    }
+
+    // Entries that end in .rels but are no relationships of a part a header can be copied from: the guard never reads them, so they cannot refuse a save.
+    [Theory]
+    [InlineData("__MACOSX/word/_rels/._header1.xml.rels", "\u0000\u0005\u0016\u0007 not xml", false)]
+    [InlineData("__MACOSX/word/_rels/._header1.xml.rels", "\u0000\u0005\u0016\u0007 not xml", true)]
+    [InlineData("customXml/_rels/stray.xml.rels", "", false)]
+    [InlineData("customXml/_rels/stray.xml.rels", "<Relationships>", true)]
+    public async Task AnUnreadableRelationshipsEntryNothingUsesDoesNotRefuseACopiedHeader(string entry, string content, bool snapshot)
+    {
+        using var folder = new TempFolder();
+        var source = LinkFiles.Create(folder.File("source.docx"));
+        DocxBuilder.EditInPlace(source, entry, System.Text.Encoding.UTF8.GetBytes(content));
+        var target = folder.File("saved.docx");
+        using var file = DocxFile.Open(source);
+        var copy = HeaderFooterParts.Create(file.Model, HeaderFooterKind.Header, file.Model.HeadersFooters["rIdHeader"].Content);
+        file.Model.Body.FinalSection!.HeaderFooterReferences.Add(new HeaderFooterReference(HeaderFooterKind.Header, HeaderFooterType.First, copy));
+
+        await (snapshot ? file.SaveSnapshotAsync(target, Cancel) : file.SaveAsync(target, Cancel));
+
+        Assert.Single(LinkFiles.Relationships(target, LinkFiles.PartOf(target, HeaderOrFooter(copy))), r => r.Id == "rIdHead" && r.Target == LinkFiles.HeaderTarget);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(content), LinkFiles.Entries(target)[entry]);
     }
 
     [Theory]
