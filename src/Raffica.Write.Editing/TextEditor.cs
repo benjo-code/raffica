@@ -59,6 +59,7 @@ public sealed partial class TextEditor
         BeforeInline,
         Empty,
         AfterRun,
+        Between,
     }
 
     /// <summary>
@@ -105,6 +106,8 @@ public sealed partial class TextEditor
 
         var old = CloneBlocks(span);
         var references = span.IsCollapsed ? [] : ReferencesIn(span);
+        var overlapped = span.IsCollapsed ? null : LinksOverlapping(span);
+        var held = span.IsCollapsed || lines.Count > 1 || breakRule == BreakRule.LineBreak ? null : LinkHolding(span);
         var paragraph = span.First;
         var offset = span.FirstOffset;
         var removed = 1;
@@ -141,6 +144,7 @@ public sealed partial class TextEditor
         }
         else if (lines.Count == 1)
         {
+            point = held is not null && ReferenceEquals(paragraph, span.First) ? IntoLink(span.Story, paragraph, ref map, held, point, offset) : OutsideLink(map, point, offset, overlapped);
             InsertContents(paragraph, map, AfterLineBreak(map, point, offset), Contents(lines[0]), null);
             if (typingFormat is { Count: > 0 } && lines[0].Length > 0)
             {
@@ -151,7 +155,7 @@ public sealed partial class TextEditor
         }
         else
         {
-            var last = InsertLines(span, paragraph, map, point, lines);
+            var last = InsertLines(span, paragraph, map, point, offset, lines, overlapped);
             if (atEnd)
             {
                 StartNextStyle(last);
@@ -545,6 +549,11 @@ public sealed partial class TextEditor
                 break;
             case PointKind.BeforeContent:
                 InsertRange(map.Items[point.Flat].Run.Content, map.Items[point.Flat].Index, contents);
+                break;
+            case PointKind.Between:
+                var between = MakeRun(paragraph, point.Run ?? fallback);
+                InsertRange(between.Content, 0, contents);
+                point.Owner!.Insert(point.Flat, between);
                 break;
             case PointKind.AfterRun:
                 // A new run of the paragraph's own formatting right behind the run of the item, so that a mark behind that run (a bookmark end) stays behind the new text.
@@ -1106,8 +1115,11 @@ public sealed partial class TextEditor
 
     // Inserts the lines of a multi-line text at the point; the paragraph keeps the first line, the lines in between become new paragraphs
     // and the last line starts the paragraph that takes what followed the caret. Returns that last paragraph.
-    private Paragraph InsertLines(Span span, Paragraph paragraph, ParagraphMap map, InsertPoint point, List<string> lines)
+    private Paragraph InsertLines(Span span, Paragraph paragraph, ParagraphMap map, InsertPoint point, int offset, List<string> lines, HashSet<Hyperlink>? overlapped)
     {
+        // Typed inside a link the lines go into the parts of the link the break cuts it into; elsewhere an outer edge of a link keeps them out of it. An Enter alone types nothing and looks at no link.
+        var outside = lines.Any(l => l.Length > 0) && !InsideLink(map, offset);
+        var typed = outside ? OutsideLink(map, point, offset, overlapped) : point;
         var shell = Shell(paragraph);
         var (item, chars) = CutOf(map, point);
         var rest = InlineSplitter.Split(paragraph, item, chars);
@@ -1119,12 +1131,14 @@ public sealed partial class TextEditor
 
         tail.SectionBreak = paragraph.SectionBreak;
         paragraph.SectionBreak = null;
-        var template = point.Run;
+        var template = typed.Run;
 
         if (lines[0].Length > 0)
         {
             var head = Map(span.Story, paragraph);
-            InsertContents(paragraph, head, ResolvePoint(head, head.Projection.Text.Length), Contents(lines[0]), template);
+            var end = head.Projection.Text.Length;
+            var last = ResolvePoint(head, end);
+            InsertContents(paragraph, head, outside ? OutsideLink(head, last, end, overlapped) : last, Contents(lines[0]), template);
         }
 
         var created = new List<Block>(lines.Count - 1);
@@ -1149,7 +1163,8 @@ public sealed partial class TextEditor
         if (lines[^1].Length > 0)
         {
             var tailMap = Map(span.Story, tail);
-            InsertContents(tail, tailMap, ResolvePoint(tailMap, 0), Contents(lines[^1]), template);
+            var start = ResolvePoint(tailMap, 0);
+            InsertContents(tail, tailMap, outside ? OutsideLink(tailMap, start, 0, overlapped) : start, Contents(lines[^1]), template);
         }
 
         created.Add(tail);
@@ -1158,7 +1173,8 @@ public sealed partial class TextEditor
         return tail;
     }
 
-    private sealed record InsertPoint(PointKind Kind, int Flat, int Chars, SimpleFieldSpan? Simple, Run? Run);
+    // Owner is set for a point between two inlines of a list (Between): Flat is then the index in that list and Run the template of the new run.
+    private sealed record InsertPoint(PointKind Kind, int Flat, int Chars, SimpleFieldSpan? Simple, Run? Run, IList<Inline>? Owner = null);
 
     private sealed record Span(StoryRef Story, IList<Block> Container, int FirstIndex, Paragraph First, int FirstOffset, int LastIndex, Paragraph Last, int LastOffset)
     {

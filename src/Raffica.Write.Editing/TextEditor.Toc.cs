@@ -63,6 +63,69 @@ public sealed partial class TextEditor
     // contents. It refuses nothing by itself: typing in such a field stays allowed, a command that must not change it asks.
     internal bool IsInMultiParagraphField(IList<Block> container, int index) => _tocs.IsInField(container, index);
 
+    // The same for the blocks [first, last] of a list anywhere below the blocks of a story: also true when a table or content control around the list lies in a field of its own list (a control or a table in a field's result is part of the field).
+    private bool IsInFieldAt(IList<Block> story, IList<Block> container, int first, int last)
+    {
+        for (var i = first; i <= last; i++)
+        {
+            if (IsInMultiParagraphField(container, i))
+            {
+                return true;
+            }
+        }
+
+        return !ReferenceEquals(container, story) && EnclosedByField(story, container, 0) == true;
+    }
+
+    // Whether a block that holds the target list (a content control or a table, at any depth below blocks) lies in a field of its own list; null when the target is not below these blocks.
+    private bool? EnclosedByField(IList<Block> blocks, IList<Block> target, int depth)
+    {
+        if (depth > 64)
+        {
+            return null;
+        }
+
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            var inner = blocks[i] switch
+            {
+                ContentControlBlock control => ReferenceEquals(control.Content, target) ? false : EnclosedByField(control.Content, target, depth + 1),
+                Table table => EnclosedByFieldInRows(table.Rows, target, depth + 1),
+                _ => null,
+            };
+            if (inner is { } found)
+            {
+                return found || IsInMultiParagraphField(blocks, i);
+            }
+        }
+
+        return null;
+    }
+
+    private bool? EnclosedByFieldInRows(IList<RowItem> items, IList<Block> target, int depth)
+    {
+        if (depth > 64)
+        {
+            return null;
+        }
+
+        foreach (var item in items)
+        {
+            var inner = item switch
+            {
+                TableRow row => EnclosedByFieldInRows(row.Items, target, depth + 1),
+                TableCell cell => ReferenceEquals(cell.Blocks, target) ? false : EnclosedByField(cell.Blocks, target, depth + 1),
+                _ => null,
+            };
+            if (inner is not null)
+            {
+                return inner;
+            }
+        }
+
+        return null;
+    }
+
     private bool TryLocate(TextPosition position, out StoryRef story, out IList<Block> container, out int index)
     {
         story = position.Story;

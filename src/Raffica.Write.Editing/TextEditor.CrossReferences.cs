@@ -84,51 +84,22 @@ public sealed partial class TextEditor
             return null;
         }
 
-        // The bookmark of an earlier reference to the same place, if it is still exactly there and shows what a reference reads.
-        var reused = BookmarkOperations.Scan(_document, _hosts).FirstOrDefault(f =>
-            CrossReferences.IsRefName(f.Name) && ReferenceEquals(f.StartParagraph, extent.First) && f.StartOffset == extent.FirstOffset && f.EndParagraph is not null && ReferenceEquals(f.EndParagraph, extent.Last) && f.EndOffset == extent.LastOffset);
-        int? id = reused?.Id;
-        string? name = reused?.Name;
-        if (reused is null)
+        if (HiddenRefFor(extent.First, extent.FirstOffset, extent.Last, extent.LastOffset) is not { } bookmark)
         {
-            name = CrossReferences.NextRefName(BookmarkOperations.TakenNames(_document));
-            id = BookmarkOperations.NextId(_document);
-            if (name is null || id is null)
-            {
-                LastCrossRefRefusal = CrossRefRefusal.IdsUsedUp;
-                return null;
-            }
+            LastCrossRefRefusal = CrossRefRefusal.IdsUsedUp;
+            return null;
         }
 
         var revision = History.BeginOperation();
-
-        // The paragraphs the step changes and nothing between them: the caret's (the field goes in) and, for a bookmark made now, the one or two that get its markers. The caret's is the step's block change; the others
-        // are derived changes of the step (the markers are zero-width, so no block moves): undo and redo swap them with the step, in the layout, the snapshot tracker and the history, and the history keeps clones of
-        // these few paragraphs only, never of the blocks that lie between them.
-        var marked = new List<(Paragraph Paragraph, IList<Block> Container, int Index, Block Old)>();
-        if (reused is null)
-        {
-            foreach (var paragraph in ReferenceEquals(extent.First, extent.Last) ? [extent.First] : new[] { extent.First, extent.Last })
-            {
-                if (!ReferenceEquals(paragraph, at.Paragraph) && FindIn(_document.Body.Blocks, paragraph) is { } place)
-                {
-                    marked.Add((paragraph, place.Container, place.Index, paragraph.Clone()));
-                }
-            }
-        }
-
         var old = at.Paragraph.Clone();
-        if (reused is null)
-        {
-            PlaceBookmarkMarkers(StoryRef.Body, extent.First, extent.FirstOffset, extent.Last, extent.LastOffset, id!.Value, name!);
-        }
+        var derived = PlaceHiddenRef(bookmark, extent.First, extent.FirstOffset, extent.Last, extent.LastOffset, at.Paragraph);
 
-        var text = ResultOf(form, extent, id!.Value, host);
+        var text = ResultOf(form, extent, bookmark.Id, host);
         if (text is null)
         {
             // A reused bookmark that no longer reads as a reference does: nothing has changed yet. A bookmark made just now always does (both markers stand in the paragraph, start first, and a note
             // reference of the target is visible: see ExtentOf).
-            LastCrossRefRefusal = reused is null ? throw new InvalidOperationException("The cross-reference has no result.") : CrossRefRefusal.TargetGone;
+            LastCrossRefRefusal = bookmark.IsNew ? throw new InvalidOperationException("The cross-reference has no result.") : CrossRefRefusal.TargetGone;
             return null;
         }
 
@@ -136,7 +107,7 @@ public sealed partial class TextEditor
         var offset = EditRules.Snap(map, Math.Clamp(at.Offset, 0, map.Projection.Text.Length));
         var point = ResolvePoint(map, offset);
         var like = point.Run is { } near && near.Content.All(c => c is TextContent) ? near : null;
-        var inlines = FieldWriter.Make(form.Instruction(name!), text, like);
+        var inlines = FieldWriter.Make(form.Instruction(bookmark.Name), text, like);
         PlaceRun(at.Paragraph, map, offset, inlines[0]);
         var placed = BookmarkOperations.Find(at.Paragraph.Inlines, inlines[0]) ?? throw new InvalidOperationException("The field was not placed.");
         for (var i = 1; i < inlines.Count; i++)
@@ -148,7 +119,6 @@ public sealed partial class TextEditor
         var behind = Map(story, at.Paragraph).Projection.Pieces.FirstOrDefault(p => ReferenceEquals(p.Run, inlines[3]))?.End ?? offset + text.Length;
         var caret = new TextPosition(story, at.Paragraph, behind);
         var change = new BlockChange(story, atContainer, atIndex, 1, 1, [old]);
-        var derived = marked.Select(m => new BlockChange(StoryRef.Body, m.Container, m.Index, 1, 1, [m.Old])).ToList();
         var result = new EditResult(caret, [change], DerivedChanges: derived.Count > 0 ? derived : null);
 
         // One attribution call per raise: the caret's block and the paragraphs that got markers.
@@ -161,6 +131,46 @@ public sealed partial class TextEditor
         }
 
         return result;
+    }
+
+    // The hidden bookmark a field or a link points at: its id and name, and whether it is still to be placed.
+    private sealed record HiddenRef(int Id, string Name, bool IsNew);
+
+    // The hidden bookmark over exactly that range of the body: the one of an earlier reference to the same place, if it is still exactly there, else a new name and id. Null when the names or ids are used up. Changes nothing.
+    private HiddenRef? HiddenRefFor(Paragraph first, int firstOffset, Paragraph last, int lastOffset)
+    {
+        var reused = BookmarkOperations.Scan(_document, _hosts).FirstOrDefault(f =>
+            CrossReferences.IsRefName(f.Name) && ReferenceEquals(f.StartParagraph, first) && f.StartOffset == firstOffset && f.EndParagraph is not null && ReferenceEquals(f.EndParagraph, last) && f.EndOffset == lastOffset);
+        if (reused is not null)
+        {
+            return new HiddenRef(reused.Id, reused.Name, IsNew: false);
+        }
+
+        var name = CrossReferences.NextRefName(BookmarkOperations.TakenNames(_document));
+        return name is not null && BookmarkOperations.NextId(_document) is { } id ? new HiddenRef(id, name, IsNew: true) : null;
+    }
+
+    // Places the markers of a new hidden bookmark (an existing one stays as it is) as part of a step that changes the paragraph <paramref name="changed"/>. The paragraphs the step changes and nothing between them: that one
+    // (the step's block change, whose clone the caller takes before this) and, for a bookmark made now, the one or two other paragraphs that get its markers. Those are returned as derived changes of the step (the markers are
+    // zero-width, so no block moves): undo and redo swap them with the step, in the layout, the snapshot tracker and the history, and the history keeps clones of these few paragraphs only, never of the blocks that lie between them.
+    private List<BlockChange> PlaceHiddenRef(HiddenRef bookmark, Paragraph first, int firstOffset, Paragraph last, int lastOffset, Paragraph changed)
+    {
+        var marked = new List<BlockChange>();
+        if (!bookmark.IsNew)
+        {
+            return marked;
+        }
+
+        foreach (var paragraph in ReferenceEquals(first, last) ? [first] : new[] { first, last })
+        {
+            if (!ReferenceEquals(paragraph, changed) && FindIn(_document.Body.Blocks, paragraph) is { } place)
+            {
+                marked.Add(new BlockChange(StoryRef.Body, place.Container, place.Index, 1, 1, [paragraph.Clone()]));
+            }
+        }
+
+        PlaceBookmarkMarkers(StoryRef.Body, first, firstOffset, last, lastOffset, bookmark.Id, bookmark.Name);
+        return marked;
     }
 
     // The way a reference is written: which field, which switches, and what its result is made of.

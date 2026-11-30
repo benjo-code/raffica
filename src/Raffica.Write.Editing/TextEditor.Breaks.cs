@@ -164,16 +164,7 @@ public sealed partial class TextEditor
             return BreakRefusal.Selection;
         }
 
-        // The list of the place and every list around it: a control in a field's result is part of the field.
-        for (var i = span.FirstIndex; i <= span.LastIndex; i++)
-        {
-            if (IsInMultiParagraphField(span.Container, i))
-            {
-                return BreakRefusal.InsideField;
-            }
-        }
-
-        if (!ReferenceEquals(span.Container, body) && EnclosedByField(body, span.Container, 0) == true)
+        if (IsInFieldAt(body, span.Container, span.FirstIndex, span.LastIndex))
         {
             return BreakRefusal.InsideField;
         }
@@ -188,35 +179,6 @@ public sealed partial class TextEditor
     private EditResult? Refuse(BreakRefusal refusal)
     {
         LastBreakRefusal = refusal;
-        return null;
-    }
-
-    // Whether a block that holds the target list (a content control or a table, at any depth below blocks) lies in a field of its own list; null when the target is not below these blocks.
-    private bool? EnclosedByField(IList<Block> blocks, IList<Block> target, int depth)
-    {
-        if (depth > 64)
-        {
-            return null;
-        }
-
-        for (var i = 0; i < blocks.Count; i++)
-        {
-            if (blocks[i] is not ContentControlBlock control)
-            {
-                continue;
-            }
-
-            if (ReferenceEquals(control.Content, target))
-            {
-                return IsInMultiParagraphField(blocks, i);
-            }
-
-            if (EnclosedByField(control.Content, target, depth + 1) is { } inner)
-            {
-                return inner || IsInMultiParagraphField(blocks, i);
-            }
-        }
-
         return null;
     }
 

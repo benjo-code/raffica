@@ -178,7 +178,7 @@ internal sealed class FieldStyles(WordDocument document)
 
     private static bool IsParagraphStyle(Style style) => style.Type is null || string.Equals(style.Type, "paragraph", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsCustom(Style style) => style.UnknownAttributes.Any(a => a.Name == s_customStyle && a.Value is "1" or "true" or "on");
+    internal static bool IsCustom(Style style) => style.UnknownAttributes.Any(a => a.Name == s_customStyle && a.Value is "1" or "true" or "on");
 
     // The cheap tests of the name first: this runs for every paragraph.
     private static int? HeadingOf(Style? style) =>

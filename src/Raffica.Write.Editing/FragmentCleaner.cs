@@ -9,7 +9,7 @@ namespace Raffica.Write.Editing;
 /// command and a bookmark name is unique), comment references and tracked changes (the accepted text stays as plain runs, deleted text
 /// goes). A paste also flattens what cannot be pasted as itself: a field becomes its current result text (except a complete, supported <c>SEQ</c> or <c>STYLEREF</c> field, which stays a field: a caption keeps its number), a picture, a note reference and
 /// a drawing become nothing, a content control becomes its content, and, unless the paste is into the
-/// same part of the document it was copied from (relationship ids belong to a part), a link with a relationship id becomes its text and
+/// same part of the document it was copied from (relationship ids belong to a part), a link with a relationship id becomes its text (unless the caller takes it, to give it a relationship of the destination's part) and
 /// unknown inline or run content with any attribute of the relationships namespace is dropped. Into another document a style id the
 /// target does not have is dropped as well, and so is the numbering reference.
 /// </summary>
@@ -22,12 +22,15 @@ internal static class FragmentCleaner
     /// <summary>The cleaning of a copy: what the clipboard must not carry.</summary>
     public static void ForCopy(Paragraph paragraph) => Clean(paragraph, new Options(false, true, true, null));
 
-    /// <summary>The cleaning of a paste (the fragment is untrusted: the copy rules apply as well). Returns how many pictures and drawings it left out (a picture or a drawing is never pasted).</summary>
-    public static int ForPaste(Paragraph paragraph, bool sameDocument, bool sameRelationships, Func<string, bool> styleExists)
+    /// <summary>
+    /// The cleaning of a paste (the fragment is untrusted: the copy rules apply as well). A link with a relationship id of another part stays only when <paramref name="keepsLink"/> takes it (null takes none). Returns how many
+    /// pictures and drawings it left out (a picture or a drawing is never pasted) and how many links it turned into their text.
+    /// </summary>
+    public static (int Drawings, int Links) ForPaste(Paragraph paragraph, bool sameDocument, bool sameRelationships, Func<string, bool> styleExists, Func<Hyperlink, bool>? keepsLink = null)
     {
-        var options = new Options(true, sameDocument, sameRelationships, styleExists);
+        var options = new Options(true, sameDocument, sameRelationships, styleExists) { KeepsLink = keepsLink };
         Clean(paragraph, options);
-        return options.DrawingsDropped;
+        return (options.DrawingsDropped, options.LinksDropped);
     }
 
     private static void Clean(Paragraph paragraph, Options options)
@@ -99,7 +102,8 @@ internal static class FragmentCleaner
                 }
 
                 break;
-            case Hyperlink link when options.Paste && !options.SameRelationships && link.RelationshipId is not null:
+            case Hyperlink link when options.Paste && !options.SameRelationships && link.RelationshipId is not null && options.KeepsLink?.Invoke(link) != true:
+                options.LinksDropped++;
                 foreach (var child in link.Inlines)
                 {
                     Emit(child, output, options, fields);
@@ -297,6 +301,12 @@ internal static class FragmentCleaner
     {
         /// <summary>The pictures and drawings a paste left out (counted so that the caller can say so).</summary>
         public int DrawingsDropped { get; set; }
+
+        /// <summary>The links a paste turned into their text.</summary>
+        public int LinksDropped { get; set; }
+
+        /// <summary>Whether a link of another part stays a link (see <see cref="ForPaste"/>).</summary>
+        public Func<Hyperlink, bool>? KeepsLink { get; init; }
 
         /// <summary>The begin characters of the complex fields the paste keeps (see <see cref="KeptFieldsOf"/>).</summary>
         public HashSet<FieldChar>? KeptFields { get; set; }
