@@ -202,6 +202,28 @@ public sealed class EngineBenchTests
     }
 
     [Fact]
+    public void FindCasesExistInTheBenchAndRun()
+    {
+        // The app keeps a near copy (FindPlaces in the Write app; measure.cs WriteRun.FindNames has the same four): change them together.
+        string[] names = ["first-hit", "next-far", "replace-all", "link-insert"];
+        Assert.Equal(names, FindCases.Names);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        var rows = EditCommand.MeasureFind(Thesis, 2, error);
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal(FindCases.Names, rows.Select(r => r.Case));
+        Assert.All(rows, r =>
+        {
+            Assert.Equal("page", r.View);
+            Assert.Equal(2, r.Millis.Length);
+            Assert.All(r.Millis, ms => Assert.True(ms >= 0 && double.IsFinite(ms)));
+        });
+
+        var csv = EditCommand.Csv(rows);
+        Assert.All(FindCases.Names, n => Assert.Contains("\n" + n + ",page,", csv, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void SelectAllBoldIsMeasuredOnTheThesisAndUndone()
     {
         var result = EditCommand.MeasureSelectAll(Thesis);

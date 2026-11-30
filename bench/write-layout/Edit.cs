@@ -101,9 +101,11 @@ internal static partial class EditCommand
         output.Write(Table(objects, "recorded, never judged: the editor and the layout through the pages in view; the limit of the objects cases is judged on the app (--measure-objects)."));
         var fields = MeasureFields(file, Math.Max(1, Math.Min(keystrokes, FieldRuns)), error);
         output.Write(Table(fields, "recorded, never judged: the editor, the field refresh and the layout through the pages in view; the limit of the field commands is judged on the app (--measure-fields)."));
+        var find = MeasureFind(file, Math.Max(1, Math.Min(keystrokes, FindRuns)), error);
+        output.Write(Table(find, "recorded, never judged: the search, the replace and a link through the editor and the layout; the limits of the find cases are judged on the app (--measure-find)."));
         if (options.Value("--csv") is { } path)
         {
-            File.WriteAllText(path, Csv([.. rows, .. format.Rows, .. structure, .. sections, .. objects, .. fields]));
+            File.WriteAllText(path, Csv([.. rows, .. format.Rows, .. structure, .. sections, .. objects, .. fields, .. find]));
         }
 
         return 0;

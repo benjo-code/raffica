@@ -466,6 +466,13 @@ internal sealed class FindController : IDisposable
     /// <summary>Runs a search that waits for its pause now.</summary>
     internal void Flush() => Debounce.Flush();
 
+    /// <summary>Searches again now, as the pause after a change does, to mark the hits only (the typing measurement, which types while the search is at work).</summary>
+    internal void Recount()
+    {
+        Restart(Intent.Mark, null, now: true);
+        Bar.Refresh();
+    }
+
     /// <summary>Goes to the next hit: behind the current one, or behind the selection when the user moved it; wraps around. A closed bar opens first.</summary>
     public void Next() => Go(forward: true);
 

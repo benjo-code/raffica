@@ -962,6 +962,20 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-fields --out ${{ env.OUT }}/typing-fields.csv
 
+      # Find, replace and links (milestone 4.5c): the first marked hit after the find text changed, Find next to a far page, Replace all of a word with hundreds of hits and a link inserted on the thesis
+      # (--measure-find); rows find/<case>-median and -p95, find-split/... (allocation and collections), find-turns/... (every turn of the search), find-link-first/... (the first link of the document, which adds
+      # its style). Each of the four cases is judged against a fixed regression limit on every platform (metrics find-first, find-next, find-replace-all and find-link; decisions entry "Raffica Write: the find limit
+      # (M4.5c)"): the check fails above it. The other rows are recorded and never judged. Three launches.
+      - name: Find, replace all and links in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case find --out ${{ env.OUT }}/find.csv
+
+      # Typing with the find bar open while the search recounts (--measure-typing-find): the places of the typing run in both views, every key between two turns of a search; the typing rows are
+      # typing/find-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms); find-typing-turns/... is recorded and never judged. Three launches, about a minute each.
+      - name: Typing with the find bar open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-find --out ${{ env.OUT }}/typing-find.csv
+
       # Typing while the layout of the rest of the document still runs (the wait for the edit lease is in the time): recorded for the owner, never judged.
       - name: Typing during the background layout (write)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}

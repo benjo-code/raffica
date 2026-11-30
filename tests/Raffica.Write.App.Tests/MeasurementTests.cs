@@ -1,13 +1,16 @@
 using System.Globalization;
 using Avalonia.Headless.XUnit;
 using Raffica.Hosting;
+using Raffica.Write.Docx;
+using Raffica.Write.Find;
+using Raffica.Write.Model;
 using Xunit;
 
 namespace Raffica.WriteApp.Tests;
 
 public sealed class MeasurementTests
 {
-    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields"];
+    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find"];
 
     /// <summary>Collects the lines and the exit codes of a <see cref="Measurement"/>.</summary>
     private sealed class Probe
@@ -673,6 +676,137 @@ public sealed class MeasurementTests
         Assert.Equal(8, refreshes.Length);
         Assert.All(refreshes, r => Assert.Matches(@"^fields-refresh case=[a-z-]+ view=(page|writing) n=1 median-ms=\d+\.\d\d max-ms=\d+\.\d\d full-median-ms=\d+\.\d\d full-max-ms=\d+\.\d\d passes=[1-9]\d*$", r));
         Assert.Equal(0, f.Window.Workspace.Active!.Fields!.Failures);
+    }
+
+    [AvaloniaFact]
+    public async Task FindMeasurementWritesOneRowPerCaseAndLeavesTheDocumentAsFound()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var options = WriteOptions.Parse(["--measure-find", "--settings-file", Path.Combine(f.Folder, "m.json"), WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
+        measurement.Start();
+
+        await f.Window.OpenFilesAsync([WindowFixture.Thesis]);
+
+        // The real measurement run has no field refresh (WriteOptions.IsMeasuring); the window of this test is not made with those options.
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+
+        // The cases of the find run, in this order (measure.cs lists the same four: WriteRun.FindNames; the bench has the same four).
+        string[] names = ["first-hit", "next-far", "replace-all", "link-insert"];
+        Assert.Equal(names, FindPlaces.Names);
+        var rows = probe.Lines.Where(l => l.StartsWith("find case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names.Length, rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            Assert.Matches($@"^find case={names[i]} view=page n=2 median-ms=\d+\.\d\d p95-ms=\d+\.\d\d max-ms=\d+\.\d\d handler-median-ms=\d+\.\d\d frame-median-ms=\d+\.\d\d frame-p95-ms=\d+\.\d\d .* alloc-median-kb=\d+\.\d\d alloc-p95-kb=\d+\.\d\d gc0=\d+ gc1=\d+ gc2=\d+ gc-pause-ms=\d+\.\d\d$", rows[i]);
+        }
+
+        var turns = probe.Lines.Where(l => l.StartsWith("find-turns case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names, turns.Select(r => r.Split(' ')[1]["case=".Length..]));
+        Assert.All(turns, r => Assert.Matches(@"^find-turns case=[a-z-]+ view=page n=\d+ median-ms=\d+\.\d\d max-ms=\d+\.\d\d step-max-ms=\d+\.\d\d resolve-max-ms=\d+\.\d\d marks-max-ms=\d+\.\d\d over8=\d+ alloc-kb=\d+ gc0=\d+ gc1=\d+ gc2=\d+ gc-pause-ms=\d+\.\d\d sum-median-ms=\d+\.\d\d keys=0 running=0$", r));
+
+        // The searching cases ran turns of the search.
+        Assert.DoesNotContain(" n=0 ", turns[0], StringComparison.Ordinal);
+        Assert.Single(probe.Lines, l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^find-link-first view=page n=1 ms=\d+\.\d\d handler-ms=\d+\.\d\d$"));
+
+        // Every sample was undone, no search text is in a line and no recovery copy was written.
+        var tab = f.Window.Workspace.Active!;
+        Assert.Equal(0, tab.Editor!.Editor.History.UndoCount);
+        Assert.DoesNotContain(probe.Lines, l => Measurement.FindWords.Any(w => l.Contains(w, StringComparison.OrdinalIgnoreCase)));
+        Assert.False(Directory.Exists(f.Window.RecoveryFolder) && Directory.GetFiles(f.Window.RecoveryFolder).Length > 0, "a measurement run starts no autosave");
+    }
+
+    [AvaloniaFact]
+    public async Task TypingWithTheFindBarIsMeasuredWhileTheSearchRecounts()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var options = WriteOptions.Parse(["--measure-typing-find", "--settings-file", Path.Combine(f.Folder, "m.json"), WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 4);
+        measurement.Start();
+
+        await f.Window.OpenFilesAsync([WindowFixture.Thesis]);
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+        string[] places = ["middle", "page-break", "section-break", "chapter-end", "table-cell", "footnote", "header", "footer"];
+        var rows = probe.Lines.Where(l => l.StartsWith("typing case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(places.Concat(places), rows.Select(r => r.Split(' ')[1]["case=".Length..]));
+        Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=4 median-ms=\d+\.\d\d p95-ms=", r));
+
+        // Every key found the bar open; every other key went in while the search was still at work, the rest right behind the turn that put the marks.
+        var turns = probe.Lines.Where(l => l.StartsWith("find-turns case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(16, turns.Length);
+        Assert.All(turns, r => Assert.Matches(@"^find-turns case=[a-z-]+ view=(page|writing) n=[1-9]\d* .* keys=4 running=[2-4]$", r));
+        Assert.True(f.Window.ActiveFind!.IsOpen);
+    }
+
+    [Fact]
+    public void TheFindTurnsLineUsesTheInvariantCulture()
+    {
+        var saved = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var step = new FindTurn(FindTurnKind.Step, 10, 0, 1, 2.0, 2048, 1, 0, 0, 0.5, 0);
+            var marks = new FindTurn(FindTurnKind.Marks, 0, 5, 0, 10.0, 0, 0, 0, 0, 0, 0);
+            Assert.Equal(
+                "find-turns case=first-hit view=page n=2 median-ms=6.00 max-ms=10.00 step-max-ms=2.00 resolve-max-ms=0.00 marks-max-ms=10.00 over8=1 alloc-kb=2 gc0=1 gc1=0 gc2=0 gc-pause-ms=0.50 sum-median-ms=8.00 keys=0 running=0",
+                Measurement.FindTurnsLine("first-hit", "page", [step, marks], [12.0, 4.0]));
+            Assert.Equal(
+                "find-turns case=middle view=writing n=0 median-ms=0.00 max-ms=0.00 step-max-ms=0.00 resolve-max-ms=0.00 marks-max-ms=0.00 over8=0 alloc-kb=0 gc0=0 gc1=0 gc2=0 gc-pause-ms=0.00 sum-median-ms=0.00 keys=4 running=3",
+                Measurement.FindTurnsLine("middle", "writing", [], [], keys: 4, running: 3));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = saved;
+        }
+    }
+
+    [Fact]
+    public void TheFindRunsFingerprintSeesAChangeInACellAndInANote()
+    {
+        using var docx = DocxFile.Open(WindowFixture.Thesis);
+        var model = docx.Model;
+        var before = Measurement.ContentFingerprint(model);
+        Assert.Equal(before, Measurement.ContentFingerprint(model));
+
+        var cell = model.Body.Blocks.OfType<Table>().First().Rows.OfType<TableRow>().First().Items.OfType<TableCell>().First().Blocks.OfType<Paragraph>().First();
+        var note = model.Footnotes!.Notes.SelectMany(n => n.Content.Blocks.OfType<Paragraph>()).Last();
+        foreach (var paragraph in new[] { cell, note })
+        {
+            var text = paragraph.Inlines.OfType<Run>().SelectMany(r => r.Content.OfType<TextContent>()).First(t => t.Text.Length > 0);
+            var old = text.Text;
+            text.Text = old + "x";
+            Assert.NotEqual(before, Measurement.ContentFingerprint(model));
+            text.Text = old;
+            Assert.Equal(before, Measurement.ContentFingerprint(model));
+
+            // A run left behind with no text of its own shows too.
+            var added = new Run();
+            paragraph.Inlines.Add(added);
+            Assert.NotEqual(before, Measurement.ContentFingerprint(model));
+            paragraph.Inlines.Remove(added);
+        }
     }
 
     [Fact]
