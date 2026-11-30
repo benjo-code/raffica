@@ -28,6 +28,8 @@ public sealed class FindInterleavingTests
         target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key, KeyModifiers = modifiers, Source = target });
     }
 
+    private static void Type(Control target, string text) => target.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text, Source = target });
+
     private static string[] Needles(int count, int needle) => [.. Enumerable.Range(0, count).Select(i => R(i == needle ? "needle" : "the "))];
 
     // A search that is at work: it steps one paragraph a turn and has run some of them.
@@ -397,6 +399,234 @@ public sealed class FindInterleavingTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASaveThatStartsWhileTheSearchStepsLeavesTheSelectionToTheUser(bool typedFirst)
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture, Needles(41, 40));
+        var find = Running(h, "needle");
+        h.View.Focus();
+        var save = h.Session.BeginSave();
+        if (typedFirst)
+        {
+            // Typed before the search resolves: queued, and no move of the selection yet.
+            Type(h.View, "q");
+        }
+
+        h.Settle();
+        Assert.False(find.IsSearching);
+        Assert.False(h.View.IsShowPending);
+        Type(h.View, typedFirst ? "z" : "q");
+        h.Settle();
+        save.Dispose();
+        h.Settle();
+
+        Assert.Equal("needle", h.TextOf(40));
+        Assert.Equal(typedFirst ? "qzthe " : "qthe ", h.TextOf(0));
+        Assert.Equal(typedFirst ? (0, 2, 2) : (0, 1, 1), h.Selected());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASaveThatStartsWhileAHitWaitsForItsPageLeavesTheSelectionToTheUser(bool typedFirst)
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenCutAsync(fixture);
+        FindController find;
+        TextRange left;
+        IDisposable save;
+        using (h.Tab.Runner.PauseForEdit())
+        {
+            find = h.Search("needle");
+            Assert.True(h.View.IsShowPending);
+            h.View.Focus();
+            left = h.Session.Selection!.Value;
+            save = h.Session.BeginSave();
+            if (typedFirst)
+            {
+                Type(h.View, "q");
+            }
+        }
+
+        await WindowFixture.WaitAsync(() => h.Tab.Runner.PageLayout.IsComplete);
+        h.Settle();
+        Assert.False(h.View.IsShowPending);
+        Assert.Equal(left, h.Session.Selection);
+        Type(h.View, typedFirst ? "z" : "q");
+        h.Settle();
+        save.Dispose();
+        await WindowFixture.WaitAsync(() => !find.IsSearching);
+        h.Settle();
+
+        Assert.Equal("the needle", h.TextOf(2990));
+        Assert.Contains(typedFirst ? "shift qzparagraph 0" : "shift qparagraph 0", h.TextOf(0), StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task NoFindCommandDuringASaveSelectsInFrontOfWhatIsTyped()
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture, R("alpha beta"), R("gamma alpha"));
+        var find = h.Search("alpha");
+        h.Select(0, 6);
+        var save = h.Session.BeginSave();
+        find.Next();
+        find.Previous();
+        Assert.False(h.Window.RunCommand(WriteCommandIds.FindNext));
+        find.Bar.FindBox.Focus();
+        h.Stroke(PhysicalKey.Enter);
+        h.Stroke(PhysicalKey.Enter, RawInputModifiers.Shift);
+        h.View.Focus();
+        h.Stroke(PhysicalKey.F3);
+        Type(h.View, "q");
+        h.Settle();
+        Assert.False(h.View.IsShowPending);
+
+        // And with the bar closed.
+        find.Close();
+        find.Next();
+        Type(h.View, "z");
+        h.Settle();
+        save.Dispose();
+        h.Settle();
+
+        Assert.False(find.IsOpen);
+        Assert.Equal("alpha qzbeta", h.TextOf(0));
+        Assert.Equal("gamma alpha", h.TextOf(1));
+        Assert.Equal((0, 8, 8), h.Selected());
+    }
+
+    [AvaloniaFact]
+    public async Task AReplaceAllThatTheFindCommandTakesOverSaysSo()
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture, Needles(60, 50));
+        var find = Running(h, "needle");
+        find.SetReplacement("pin");
+        find.ReplaceAll();
+        h.Session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, h.P(1), 0), new TextPosition(StoryRef.Body, h.P(1), 3)));
+
+        Assert.True(h.Window.RunCommand(WriteCommandIds.FindOpen));
+        h.Settle();
+
+        Assert.Equal("the", find.Query);
+        Assert.Equal(WriteStrings.FindReplaceAllDropped, find.Bar.MessageLabel.Text);
+        Assert.True(find.Bar.MessageLabel.IsEffectivelyVisible);
+        Assert.Equal("needle", h.TextOf(50));
+        Assert.Equal("the ", h.TextOf(1));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("replacement")]
+    [InlineData("box")]
+    [InlineData("replace")]
+    public async Task AReplaceAllIsGivenUpWhenItsReplacementChangesOrReplaceIsPressed(string how)
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture, Needles(60, 50));
+        var find = Running(h, "needle");
+        find.SetReplacement("pin");
+        find.ReplaceAll();
+        Assert.True(find.IsSearching);
+        switch (how)
+        {
+            case "replacement":
+                find.SetReplacement(string.Empty);
+                break;
+            case "box":
+                find.Bar.ReplaceBox.Text = "other";
+                break;
+            default:
+                find.Replace();
+                break;
+        }
+
+        h.Settle();
+
+        Assert.Equal(WriteStrings.FindReplaceAllDropped, find.Bar.MessageLabel.Text);
+        Assert.True(find.Bar.MessageLabel.IsEffectivelyVisible);
+        Assert.Equal("needle", h.TextOf(50));
+        Assert.False(find.IsSearching);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("wheel")]
+    [InlineData("press")]
+    [InlineData("outline")]
+    [InlineData("key")]
+    [InlineData("tab")]
+    public async Task ReplaceShowsAHitThatWasNeverShownInsteadOfReplacingIt(string how)
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenCutAsync(fixture);
+        var other = Assert.IsType<Opened>(await h.Window.Flow.OpenAsync(StyledDocx.Write(fixture.Folder, "other.docx", StyledDocx.Styles, R("none")))).Tab;
+        h.Window.Workspace.Select(h.Tab);
+        await WindowFixture.WaitAsync(() => h.Window.ActiveView is { IsLayoutComplete: true });
+        h.Select(0, 0);
+
+        // Cut the pages again, just before the search.
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("again ", 150)))));
+        FindController find;
+        TextRange left;
+        using (h.Tab.Runner.PauseForEdit())
+        {
+            if (how == "key")
+            {
+                h.Session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, h.P(0), 0), new TextPosition(StoryRef.Body, h.P(0), 0)));
+            }
+
+            find = h.Search("needle", replace: true);
+            find.SetReplacement("pin");
+            Assert.True(h.View.IsShowPending);
+            left = h.Session.Selection!.Value;
+            switch (how)
+            {
+                case "wheel":
+                    Assert.True(h.View.ScrollByWheel(-1));
+                    break;
+                case "press":
+                    h.View.HandlePress(h.View.CaretBounds(left.End)!.Value.Center, 1, KeyModifiers.None, rightButton: false);
+                    break;
+                case "outline":
+                    h.View.ScrollToBlock(1);
+                    break;
+                case "key":
+                    h.View.Focus();
+                    Press(h.View, Key.Home);
+                    break;
+                default:
+                    h.Window.Workspace.Select(other);
+                    h.Window.Workspace.Select(h.Tab);
+                    break;
+            }
+
+            Assert.False(h.View.IsShowPending);
+            Assert.Equal(left, h.Session.Selection);
+        }
+
+        await WindowFixture.WaitAsync(() => h.View.IsLayoutComplete);
+        h.Settle();
+        Assert.Equal(left, h.Session.Selection);
+        var steps = h.Session.Editor.History.UndoCount;
+
+        find.Replace();
+        h.Settle();
+
+        Assert.Equal(steps, h.Session.Editor.History.UndoCount);
+        Assert.Equal("the needle", h.TextOf(2990));
+        Assert.Equal((2990, 4, 10), h.Selected());
+        Assert.Equal(WriteStrings.FindReplaceNotShown, find.Bar.MessageLabel.Text);
+        Assert.True(find.Bar.MessageLabel.IsEffectivelyVisible);
+
+        // Now the user has seen it.
+        find.Replace();
+        h.Settle();
+        Assert.Equal("the pin", h.TextOf(2990));
+    }
+
+    [AvaloniaTheory]
     [InlineData("steps", "edit")]
     [InlineData("steps", "undo")]
     [InlineData("steps", "tab")]
@@ -509,11 +739,8 @@ public sealed class FindInterleavingTests
             Assert.Equal(WriteStrings.FindReplaceAllDropped, find.Bar.MessageLabel.Text);
         }
 
-        // Only what was asked for before a save still happens: after anything else the selection is where it was left.
-        if (happens != "save")
-        {
-            Assert.Equal(left, h.Session.Selection);
-        }
+        // Whatever happened, the selection is where it was left.
+        Assert.Equal(left, h.Session.Selection);
 
     }
 }

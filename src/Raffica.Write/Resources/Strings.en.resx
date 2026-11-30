@@ -2645,7 +2645,7 @@
   <data name="FindNotReplaceable" xml:space="preserve"><value>This result cannot be replaced: it is inside a field or a table of contents, or lies across the edge of a link, a content control, a tracked change or hidden text.</value></data>
   <data name="FindReplacedFormat" xml:space="preserve"><value>{0} replaced</value></data>
   <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} replaced, {1} not replaced (inside fields or tables of contents, or across the edge of a link, a content control, a tracked change or hidden text)</value></data>
-  <data name="FindReplaceNotShown" xml:space="preserve"><value>Nothing was replaced: the result is not on screen yet. Choose "Replace" again once it is shown.</value></data>
+  <data name="FindReplaceNotShown" xml:space="preserve"><value>Nothing was replaced, because the result was not on screen. Choose "Replace" again once it is shown.</value></data>
   <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nothing was replaced, because something changed during the search. Choose "Replace all" again.</value></data>
   <data name="ReasonFindEmpty" xml:space="preserve"><value>Enter a text to find.</value></data>
 </root>

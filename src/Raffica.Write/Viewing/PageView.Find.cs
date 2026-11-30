@@ -141,7 +141,7 @@ internal sealed partial class PageView
 
     /// <summary>
     /// Scrolls to a range and, with <paramref name="select"/>, makes it the selection. When its page is not laid out yet both wait for it (<see cref="IsShowPending"/>); the whole document is never laid out for it
-    /// on the UI thread. A range that the finished layout does not show is dropped.
+    /// on the UI thread. A range that the finished layout does not show is dropped, and so is one asked for or still waiting while a save runs.
     /// </summary>
     public void ShowRange(TextRange range, bool select) => ShowRange(() => range, select, null);
 
@@ -172,8 +172,9 @@ internal sealed partial class PageView
             return;
         }
 
-        // The selection is the user's: once it has moved the wait is over, with nothing selected and nothing scrolled.
-        if (_runner.IsFaulted || SelectionMovedSince(show.Mark))
+        // The selection is the user's: once it has moved the wait is over, with nothing selected and nothing scrolled. A save ends it too: it queues what is typed, and a range selected now would be selected in front
+        // of that text, so the next key would replace it.
+        if (_runner.IsFaulted || _tab.Editor is { IsSaving: true } || SelectionMovedSince(show.Mark))
         {
             _show = null;
             return;

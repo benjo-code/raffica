@@ -94,6 +94,7 @@ internal sealed class FindController : IDisposable
     private bool _inTurn;
     private bool _marksPosted;
     private bool _waiting;
+    private bool _currentShown;
     private bool _active = true;
     private bool _disposed;
 
@@ -453,6 +454,13 @@ internal sealed class FindController : IDisposable
 
         Replacement = cleaned;
         Bar.ShowReplacement(cleaned);
+
+        // A replace all that waits was asked for with the other text: it is given up, never run with one the user did not choose it for.
+        if (_intent == Intent.ReplaceAll)
+        {
+            Abandon();
+            Bar.Refresh();
+        }
     }
 
     /// <summary>Runs a search that waits for its pause now.</summary>
@@ -481,6 +489,15 @@ internal sealed class FindController : IDisposable
             return;
         }
 
+        if (_intent == Intent.ReplaceAll)
+        {
+            // The user wants one replace now: the replace all is given up and says so.
+            Abandon();
+            Debounce.Flush();
+            Bar.Refresh();
+            return;
+        }
+
         if (IsAsked)
         {
             // The search still has to find or show its hit: nothing is replaced before the user has seen it.
@@ -504,6 +521,15 @@ internal sealed class FindController : IDisposable
 
         if (_view.IsShowPending)
         {
+            _message = WriteStrings.FindReplaceNotShown;
+            Bar.Refresh();
+            return;
+        }
+
+        if (!_currentShown)
+        {
+            // Its wait for the page was ended (a scroll, a press, the outline, another tab) before it was ever on screen: it is shown now, and replaced only when Replace is chosen again.
+            ShowHit(current);
             _message = WriteStrings.FindReplaceNotShown;
             Bar.Refresh();
             return;
@@ -707,7 +733,7 @@ internal sealed class FindController : IDisposable
 
     private void TextsChanged(TextPosition? anchor)
     {
-        _message = _intent == Intent.ReplaceAll ? WriteStrings.FindReplaceAllDropped : null;
+        _message = null;
         if (IsOpen && _active)
         {
             Restart(Intent.Show, anchor, now: false);
@@ -771,7 +797,7 @@ internal sealed class FindController : IDisposable
         }
 
         // The latest step takes the place of whatever the search was still to do. Right after typing, Enter asks for what the search is about to show anyway.
-        _message = _intent == Intent.ReplaceAll ? WriteStrings.FindReplaceAllDropped : null;
+        _message = null;
         var asShown = forward && _intent == Intent.Show && !_view.SelectionMovedSince(_intentSelection);
         if (Debounce.IsPending || _waiting)
         {
@@ -836,9 +862,14 @@ internal sealed class FindController : IDisposable
         Bar.Refresh();
     }
 
-    // Takes what the search is to do from now, for the selection as it is now.
+    // Takes what the search is to do from now, for the selection as it is now. Whatever takes the place of a waiting replace all, it says that nothing was replaced.
     private void Want(Intent intent)
     {
+        if (_intent == Intent.ReplaceAll && intent != Intent.ReplaceAll)
+        {
+            _message = WriteStrings.FindReplaceAllDropped;
+        }
+
         _intent = intent;
         _intentSelection = _view.MarkSelection();
         _firstAtAnchor = null;
@@ -884,6 +915,7 @@ internal sealed class FindController : IDisposable
         _editor = null;
         _model = null;
         CurrentIndex = null;
+        _currentShown = false;
         _firstAtAnchor = null;
         _groups.Clear();
         _ranges.Clear();
@@ -1007,7 +1039,8 @@ internal sealed class FindController : IDisposable
     // Does what the search was started for as soon as enough hits are there.
     private void Resolve(SearchRun run)
     {
-        if (IsAsked && _view.SelectionMovedSince(_intentSelection))
+        // Nothing is selected or replaced for a user who has gone elsewhere, or while a save queues what is typed.
+        if (IsAsked && (Blocked == EditBlockedReason.Saving || _view.SelectionMovedSince(_intentSelection)))
         {
             Abandon();
         }
@@ -1163,6 +1196,9 @@ internal sealed class FindController : IDisposable
             {
                 _shownSelection = selection;
                 _shownStart = range.Start;
+
+                // The selection is on it: whoever made it has had it in front of them.
+                _currentShown = true;
                 return group.First + i;
             }
         }
@@ -1185,6 +1221,7 @@ internal sealed class FindController : IDisposable
         }
 
         CurrentIndex = index;
+        _currentShown = false;
         _shownStart = range.Start;
         _shownSelection = _followed is { CanEdit: true } session ? session.Selection : null;
 
@@ -1195,6 +1232,7 @@ internal sealed class FindController : IDisposable
             select,
             shown =>
             {
+                _currentShown = true;
                 if (select)
                 {
                     _shownStart = shown.Start;
@@ -1539,5 +1577,26 @@ internal sealed class FindController : IDisposable
 
     private void OnFaulted() => Bar.Refresh();
 
-    private void OnSaveStarted() => Bar.Refresh();
+    // A save queues what is typed: a hit selected from now on would be selected in front of that text, and the next key would replace it. So whatever the search was asked to do is given up, and a range that waits
+    // for its page with it; the hits stay marked.
+    private void OnSaveStarted()
+    {
+        if (IsAsked)
+        {
+            Abandon();
+            if (_run is { IsDone: true })
+            {
+                _intent = Intent.None;
+            }
+        }
+
+        // The save says what it is; the line of a replace that waited for its hit goes.
+        if (_message == WriteStrings.FindReplaceNotShown)
+        {
+            _message = null;
+        }
+
+        _view.CancelShow();
+        Bar.Refresh();
+    }
 }
