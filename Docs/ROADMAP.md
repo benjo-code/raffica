@@ -49,7 +49,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.4.2 | Sections, page numbers, headers and footers, page setup (4.4b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-23-milestone-04-4b-sections-page-numbers-and-page-setup.md) | 2026-11-24 |
 | 4.5.1 | Tables, pictures and notes (4.5a) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-24-milestone-04-5a-tables-pictures-and-notes.md) | 2026-11-25 |
 | 4.5.2 | Fields: captions, cross-references and tables of contents (4.5b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-26-milestone-04-5b-bookmarks-captions-cross-references-and-tables-of-contents.md) | 2026-11-29 |
-| 4.5.3 | Hyperlinks and find and replace (4.5c) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) | – |
+| 4.5.3 | Hyperlinks and find and replace (4.5c) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) | – |
 | 4.6 | Review and proofing | 5 – Raffica Write | ⬜ open | – | – |
 | 4.7 | Print and PDF | 5 – Raffica Write | ⬜ open | – | – |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
@@ -825,7 +825,7 @@ Goal: Captions, cross-references, a table of contents and lists of figures and t
 - [x] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the References tab, the cards, the bar and a table of contents that follows an edit (owner) – Done by Claude on 2026-11-29 at the owner's request instead of by the owner, and not on the owner's Linux laptop or Intel Mac (the owner approved closing the milestone on that basis). Windows PC, Native AOT app driven by scripts with screenshots, English and German: the References tab, the Table of contents, Caption, Bookmarks and Cross-reference cards, the fields bar, and a table of contents that follows a rename, a page break and a new chapter. GitHub-hosted machines, Native AOT, Ubuntu 24.04 under Xvfb and macOS 15 on Apple silicon and on Intel: the Caption and Table of contents cards, documents with lists, captions and cross-references, the fields bar, and a table of contents that follows a renamed heading; the Bookmarks and Cross-reference cards were not opened there. The nine problems found were fixed (PR 144, decision "Raffica Write: seven fixes after trying the app (M4.5b)"), those left are in the backlog
 
 ## Milestone 4.5.3 – Hyperlinks and find and replace (4.5c)
-**Status:** 🟡 planned · **Plan:** [2026-11-30-milestone-04-5c-links-find-and-breaks.md](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) · **Prerequisites:** M4.5.2
+**Status:** 🔵 in progress · **Plan:** [2026-11-30-milestone-04-5c-links-find-and-breaks.md](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) · **Prerequisites:** M4.5.2
 
 Goal: A thesis can be written in Write from scratch, with links and search, and opens in Word with working fields.
 
