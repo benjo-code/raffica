@@ -10,13 +10,34 @@ using TextPosition = Raffica.Write.Model.TextPosition;
 
 namespace Raffica.Write.Find;
 
+/// <summary>What one turn of a search does; a turn does one of these and nothing of the others.</summary>
+internal enum FindTurnKind
+{
+    /// <summary>Searches more paragraphs.</summary>
+    Step,
+
+    /// <summary>Does what the search was started for: chooses and shows a hit, or replaces all.</summary>
+    Resolve,
+
+    /// <summary>Asks the ranges of the hits of the visible pages and puts the marks over them.</summary>
+    Marks,
+}
+
+/// <summary>
+/// The work of one turn, for tests and measurements: the paragraphs searched, the hits whose ranges were asked and the hits found, the time, what the garbage collector did meanwhile and how long the thread spent compiling (none in a Native AOT app).
+/// </summary>
+internal readonly record struct FindTurn(FindTurnKind Kind, int Paragraphs, int Ranges, int NewHits, double Milliseconds, long AllocatedBytes, int Gen0, int Gen1, int Gen2, double GcPauseMs, double CompilingMs);
+
 /// <summary>
 /// The search of one tab behind its find bar: the texts and switches, the running search, the current hit, the marks over the visible pages and the two replaces. Made on the first use of a find command; the window
 /// owns it and disposes it with its tab. UI thread only (the dispatcher is captured at construction).
 /// </summary>
 /// <remarks>
-/// <para>The search never blocks typing: it runs in turns of the dispatcher below the input, each of which steps the editor's search one paragraph at a time until <see cref="SliceBudget"/> is used up. A change of the
-/// texts, the switches, the view or the content starts it again after a pause (<see cref="DebounceDelay"/>). A bar that is closed, and one of a tab that is not shown, follows nothing and searches nothing.</para>
+/// <para>The search never blocks typing: it runs in turns of the dispatcher below the input (<see cref="FindTurnKind"/>). A turn steps the editor's search one paragraph at a time until <see cref="SliceBudget"/> is used
+/// up, or resolves what the search is for, or asks the ranges of some of the visible hits; never two of these. A change of the texts, the switches, the view or the content starts the search again after a pause
+/// (<see cref="DebounceDelay"/>), and every further change starts the pause again. A bar that is closed, and one of a tab that is not shown, follows nothing and searches nothing.</para>
+/// <para>The selection belongs to the user: what a search was asked to show, step to or replace is given up as soon as the user has used the selection or changed the document, and the hits are only marked
+/// (<see cref="PageView.SelectionMovedSince"/>). A replace all that is given up says so.</para>
 /// <para>A hit counts only for the content it was found in: after any change (an edit, an undo, a redo, a field refresh) the marks go at once and the document is searched again. Ranges are asked for the hits of the
 /// visible pages and for the current hit only, so tens of thousands of hits cost no more to show than a few.</para>
 /// <para>Nothing of the search text is logged or stored.</para>
@@ -28,6 +49,12 @@ internal sealed class FindController : IDisposable
 
     /// <summary>The most marks of one paragraph; a paragraph with more shows those around the current hit, or its first ones.</summary>
     internal const int MaxMarksPerParagraph = 2000;
+
+    /// <summary>The most paragraphs one turn searches, whatever the time says.</summary>
+    internal const int MaxParagraphsPerTurn = 1000;
+
+    /// <summary>After this many hits' ranges a turn asks no further paragraph; the paragraph that reaches it is finished.</summary>
+    internal const int MaxRangesPerTurn = 1000;
 
     /// <summary>How long typing and editing must pause before the document is searched again.</summary>
     public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(150);
@@ -47,16 +74,25 @@ internal sealed class FindController : IDisposable
     private EditSession? _followed;
     private WriteView _mode;
     private Intent _intent;
+    private PageView.SelectionMark _intentSelection;
     private TextPosition? _anchor;
+    private int? _firstAtAnchor;
     private (Paragraph Paragraph, int From, int To)? _replaced;
     private TextRange? _shownSelection;
     private TextPosition? _shownStart;
+    private WordDocument? _seenModel;
+    private long _seenMoves;
     private ((object? Layout, int Revision, int First, int Last) Pages, int? Current, int Hits) _marked;
     private (object? Layout, int Revision) _rangesOf;
     private long _markedAt;
     private string? _message;
     private int _grouped;
     private int _generation;
+    private int _turnParagraphs;
+    private int _turnRanges;
+    private int _turnHits;
+    private bool _inTurn;
+    private bool _marksPosted;
     private bool _waiting;
     private bool _active = true;
     private bool _disposed;
@@ -68,12 +104,13 @@ internal sealed class FindController : IDisposable
         _tab = tab;
         _view = view;
         _dispatcher = Dispatcher.UIThread;
-        Debounce = new FormatDisplayRefresh(StartSearch, DebounceDelay);
+        Debounce = new FormatDisplayRefresh(StartSearch, Delay);
         Bar = new FindBar(this) { IsVisible = false };
         tab.Disposing += Dispose;
     }
 
-    // What the search is to do with its hits: mark them (and keep the one that is selected current), show the first at the anchor, go to the next or previous one from the anchor or from the current one, or replace them all.
+    // What the search is to do with its hits: mark them (and keep the one that is selected current), show the first at the anchor, go to the next or previous one from the anchor or from the current one, or replace
+    // them all. Every one but marking is something the user asked for, and it is given up when the user takes the selection or changes the document.
     private enum Intent
     {
         None,
@@ -82,8 +119,12 @@ internal sealed class FindController : IDisposable
         Next,
         Previous,
         StepForward,
+        StepBackward,
         ReplaceAll,
     }
+
+    /// <summary>The pause new searches get (tests make it long, to prove that typing faster than the pause starts nothing).</summary>
+    internal static TimeSpan Delay { get; set; } = DebounceDelay;
 
     /// <summary>The bar of this tab.</summary>
     public FindBar Bar { get; }
@@ -107,25 +148,31 @@ internal sealed class FindController : IDisposable
     /// <summary>The place of the current hit among the hits, from 0; null when there is none.</summary>
     public int? CurrentIndex { get; private set; }
 
-    /// <summary>True while the search waits for its pause, for the document, or for its next turn.</summary>
-    public bool IsSearching => IsOpen && (Debounce.IsPending || _waiting || _run is { IsDone: false });
+    /// <summary>True while the search waits for its pause, for the document, or for a turn that searches or resolves.</summary>
+    public bool IsSearching => IsOpen && (Debounce.IsPending || _waiting || _run is { IsDone: false } || (_run is not null && _intent != Intent.None));
 
     /// <summary>The pause before a search starts again (tests run it now).</summary>
     internal FormatDisplayRefresh Debounce { get; }
 
-    /// <summary>How long one turn of the search steps through paragraphs; with the work that follows a turn stays below 8 ms (one paragraph is the smallest step).</summary>
-    internal TimeSpan SliceBudget { get; set; } = TimeSpan.FromMilliseconds(5);
+    /// <summary>How long a turn goes on to the next paragraph; one paragraph is the smallest step, so a turn can take longer.</summary>
+    internal TimeSpan SliceBudget { get; set; } = TimeSpan.FromMilliseconds(4);
 
-    /// <summary>How many turns the search has run (tests).</summary>
+    /// <summary>How many turns have searched paragraphs (tests).</summary>
     internal int SlicesRun { get; private set; }
 
     /// <summary>The longest turn so far, in milliseconds (tests and reports).</summary>
     internal double LongestSliceMs { get; set; }
 
+    /// <summary>Hears of every turn (tests and measurements); null, and nothing is measured, in the app.</summary>
+    internal Action<FindTurn>? Probe { get; set; }
+
     private bool IsWriting => _view.Mode == WriteView.Writing;
 
     // Why the document cannot be edited now; also before the first session.
     private EditBlockedReason? Blocked => EditCommandState.Of(_tab).Blocked;
+
+    // Something the user asked the search for is still to be done.
+    private bool IsAsked => _intent is not (Intent.None or Intent.Mark);
 
     /// <summary>What stands beside the find box: the current hit among all, the number of hits, or that the search runs.</summary>
     public string CountText
@@ -170,6 +217,12 @@ internal sealed class FindController : IDisposable
             if (Query.Length == 0)
             {
                 return null;
+            }
+
+            // While a save runs no search starts and no key goes to a hit; the line goes with the save.
+            if (Blocked == EditBlockedReason.Saving)
+            {
+                return WriteStrings.ReasonEditSaving;
             }
 
             if (_waiting && Blocked == EditBlockedReason.StillOpening)
@@ -220,6 +273,7 @@ internal sealed class FindController : IDisposable
         for (var i = 0; i < text.Length && cleaned.Length <= MaxText; i++)
         {
             var c = text[i];
+
             // Line feed, return, the other line ends of Unicode (next line, line and paragraph separator).
             if (c is '\r' or '\n' or '\v' or '\f' or (char)0x85 or (char)0x2028 or (char)0x2029)
             {
@@ -257,6 +311,7 @@ internal sealed class FindController : IDisposable
         }
 
         var wasOpen = IsOpen;
+
         // The hit the bar itself selected is not taken over as a new find text (a hit in a field selects the whole result).
         var selected = _shownSelection is not null && !SelectionMoved() ? null : SelectedText();
         IsOpen = true;
@@ -333,7 +388,7 @@ internal sealed class FindController : IDisposable
         Bar.Refresh();
     }
 
-    /// <summary>Another tab is shown: the search stops.</summary>
+    /// <summary>Another tab is shown: the search stops, and what it was still to do is given up.</summary>
     public void Deactivate()
     {
         if (!_active)
@@ -344,8 +399,11 @@ internal sealed class FindController : IDisposable
         _active = false;
         Debounce.Cancel();
         _generation++;
+        _marksPosted = false;
+        var unfinished = _run is { IsDone: false } || IsAsked;
+        Abandon();
         _intent = Intent.None;
-        if (_run is { IsDone: false })
+        if (unfinished)
         {
             Drop();
         }
@@ -406,7 +464,10 @@ internal sealed class FindController : IDisposable
     /// <summary>Goes to the previous hit, in the same way.</summary>
     public void Previous() => Go(forward: false);
 
-    /// <summary>Replaces the current hit and goes to the next one. Without a current hit, or when the user moved the selection, it only goes to the next hit; a hit that cannot be replaced says why.</summary>
+    /// <summary>
+    /// Replaces the current hit and goes to the next one. Without a current hit, or when the user moved the selection, it only goes to the next hit. A hit that cannot be replaced, and one that is not on screen yet,
+    /// say why nothing was replaced.
+    /// </summary>
     public void Replace()
     {
         if (!IsOpen || !_active || Query.Length == 0)
@@ -415,31 +476,35 @@ internal sealed class FindController : IDisposable
         }
 
         _message = null;
-        if (ReplaceReason is { } reason)
+        if (RefusedNow())
         {
-            _message = reason;
+            return;
+        }
+
+        if (IsAsked)
+        {
+            // The search still has to find or show its hit: nothing is replaced before the user has seen it.
+            _message = WriteStrings.FindReplaceNotShown;
+            Debounce.Flush();
             Bar.Refresh();
             return;
         }
 
         if (Debounce.IsPending || _waiting || _run is null || CurrentIndex is not { } current || SelectionMoved())
         {
-            if (_intent is Intent.None or Intent.Mark)
+            Go(forward: true);
+            if (IsAsked || _view.IsShowPending)
             {
-                Go(forward: true);
-            }
-            else
-            {
-                Debounce.Flush();
+                _message = WriteStrings.FindReplaceNotShown;
             }
 
             Bar.Refresh();
             return;
         }
 
-        // A hit that still waits for its page is not replaced before the user can see it.
         if (_view.IsShowPending)
         {
+            _message = WriteStrings.FindReplaceNotShown;
             Bar.Refresh();
             return;
         }
@@ -482,10 +547,8 @@ internal sealed class FindController : IDisposable
         }
 
         _message = null;
-        if (ReplaceReason is { } reason)
+        if (RefusedNow())
         {
-            _message = reason;
-            Bar.Refresh();
             return;
         }
 
@@ -495,7 +558,7 @@ internal sealed class FindController : IDisposable
         }
         else if (!_run.IsDone)
         {
-            _intent = Intent.ReplaceAll;
+            Want(Intent.ReplaceAll);
         }
         else
         {
@@ -505,10 +568,87 @@ internal sealed class FindController : IDisposable
         Bar.Refresh();
     }
 
-    /// <summary>One turn of the search (the dispatcher calls it; tests too).</summary>
-    internal void Slice()
+    /// <summary>One turn that searches (the dispatcher calls it; tests too).</summary>
+    internal void Slice() => Turn(FindTurnKind.Step, run =>
     {
-        if (_disposed || !IsOpen || !_active || _run is not { IsDone: false } run)
+        if (run.IsDone)
+        {
+            return;
+        }
+
+        var started = Stopwatch.GetTimestamp();
+        do
+        {
+            run.Step(1);
+
+            // The step that finds the end searches no paragraph.
+            if (!run.IsDone)
+            {
+                _turnParagraphs++;
+            }
+        }
+        while (!run.IsDone && !run.IsStale && _turnParagraphs < MaxParagraphsPerTurn && Stopwatch.GetElapsedTime(started) < SliceBudget);
+
+        SlicesRun++;
+        Group(run);
+        if (CanResolve(run))
+        {
+            Post(ResolveTurn);
+        }
+        else
+        {
+            Continue(run);
+        }
+    });
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        Close(focusPage: false);
+        _disposed = true;
+        Debounce.Dispose();
+        _tab.Disposing -= Dispose;
+    }
+
+    private void ResolveTurn() => Turn(FindTurnKind.Resolve, run =>
+    {
+        Resolve(run);
+
+        // A replace all has changed the content and started another run.
+        if (ReferenceEquals(_run, run))
+        {
+            Continue(run);
+        }
+    });
+
+    private void MarksTurn()
+    {
+        _marksPosted = false;
+        Turn(FindTurnKind.Marks, _ => UpdateMarks());
+    }
+
+    // What follows a turn of the search: the marks when they are due, in a turn of their own, and the next paragraphs.
+    private void Continue(SearchRun run)
+    {
+        if (run.IsDone || Stopwatch.GetElapsedTime(_markedAt) >= MarkInterval)
+        {
+            RequestMarks();
+        }
+
+        if (!run.IsDone)
+        {
+            Post(Slice);
+        }
+    }
+
+    // One turn: nothing for a search that is gone or whose content changed; a failure ends the search and says so.
+    private void Turn(FindTurnKind kind, Action<SearchRun> work)
+    {
+        if (_disposed || !IsOpen || !_active || _run is not { } run)
         {
             return;
         }
@@ -526,32 +666,14 @@ internal sealed class FindController : IDisposable
             return;
         }
 
+        var probe = Probe;
+        var measured = probe is null ? default : (Allocated: GC.GetAllocatedBytesForCurrentThread(), Gen0: GC.CollectionCount(0), Gen1: GC.CollectionCount(1), Gen2: GC.CollectionCount(2), Pause: GC.GetTotalPauseDuration(), Compiling: System.Runtime.JitInfo.GetCompilationTime(currentThread: true));
+        (_turnParagraphs, _turnRanges, _turnHits) = (0, 0, 0);
         var started = Stopwatch.GetTimestamp();
+        _inTurn = true;
         try
         {
-            do
-            {
-                run.Step(1);
-            }
-            while (!run.IsDone && !run.IsStale && Stopwatch.GetElapsedTime(started) < SliceBudget);
-
-            SlicesRun++;
-            Group(run);
-            Resolve(run);
-
-            // A replace all that followed the end of the search has changed the content and started another run.
-            if (ReferenceEquals(_run, run))
-            {
-                if (run.IsDone || Stopwatch.GetElapsedTime(_markedAt) >= MarkInterval)
-                {
-                    RefreshMarks();
-                }
-
-                if (!run.IsDone)
-                {
-                    Post();
-                }
-            }
+            work(run);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -561,27 +683,31 @@ internal sealed class FindController : IDisposable
             _intent = Intent.None;
             _message = WriteStrings.NoteStructureFailed;
         }
-
-        LongestSliceMs = Math.Max(LongestSliceMs, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-        Bar.Refresh();
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
+        finally
         {
-            return;
+            _inTurn = false;
         }
 
-        Close(focusPage: false);
-        _disposed = true;
-        Debounce.Dispose();
-        _tab.Disposing -= Dispose;
+        Bar.Refresh();
+        var milliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        LongestSliceMs = Math.Max(LongestSliceMs, milliseconds);
+        probe?.Invoke(new FindTurn(
+            kind,
+            _turnParagraphs,
+            _turnRanges,
+            _turnHits,
+            milliseconds,
+            GC.GetAllocatedBytesForCurrentThread() - measured.Allocated,
+            GC.CollectionCount(0) - measured.Gen0,
+            GC.CollectionCount(1) - measured.Gen1,
+            GC.CollectionCount(2) - measured.Gen2,
+            (GC.GetTotalPauseDuration() - measured.Pause).TotalMilliseconds,
+            (System.Runtime.JitInfo.GetCompilationTime(currentThread: true) - measured.Compiling).TotalMilliseconds));
     }
 
     private void TextsChanged(TextPosition? anchor)
     {
-        _message = null;
+        _message = _intent == Intent.ReplaceAll ? WriteStrings.FindReplaceAllDropped : null;
         if (IsOpen && _active)
         {
             Restart(Intent.Show, anchor, now: false);
@@ -590,21 +716,48 @@ internal sealed class FindController : IDisposable
         Bar.Refresh();
     }
 
+    // A replace asked for while the document cannot be edited: the reason is said; the one of a save goes with the save (MessageText).
+    private bool RefusedNow()
+    {
+        if (ReplaceReason is not { } reason)
+        {
+            return false;
+        }
+
+        _message = Blocked == EditBlockedReason.Saving ? null : reason;
+        Bar.Refresh();
+        return true;
+    }
+
     private void Go(bool forward)
     {
-        if (_disposed || !_active || Blocked is EditBlockedReason.Saving or EditBlockedReason.Faulted)
+        if (_disposed || !_active)
         {
             return;
         }
 
-        var intent = forward ? Intent.Next : Intent.Previous;
+        switch (Blocked)
+        {
+            case EditBlockedReason.Faulted:
+                Bar.Refresh();
+                return;
+            case EditBlockedReason.Saving:
+                // Going to a hit moves the selection, which waits for the end of the save: the line says so.
+                _message = null;
+                Bar.Refresh();
+                return;
+            default:
+                break;
+        }
+
+        var step = forward ? Intent.Next : Intent.Previous;
         if (!IsOpen)
         {
             // Opening shows the hit at the caret; a step goes on from the selection instead, which the hit of before may still be.
             Open(replace: false);
             if (Query.Length > 0)
             {
-                Restart(intent, AnchorFrom(end: forward), now: true);
+                Restart(step, AnchorFrom(end: forward), now: true);
                 Bar.Refresh();
             }
 
@@ -617,57 +770,102 @@ internal sealed class FindController : IDisposable
             return;
         }
 
-        _message = null;
+        // The latest step takes the place of whatever the search was still to do. Right after typing, Enter asks for what the search is about to show anyway.
+        _message = _intent == Intent.ReplaceAll ? WriteStrings.FindReplaceAllDropped : null;
+        var asShown = forward && _intent == Intent.Show && !_view.SelectionMovedSince(_intentSelection);
         if (Debounce.IsPending || _waiting)
         {
-            // Right after typing, Enter shows the first hit as the pause would; else the step is taken once the search runs again.
-            if (_intent != Intent.Show)
+            if (asShown)
             {
-                _intent = intent;
+                Want(Intent.Show);
+            }
+            else
+            {
                 _anchor = AnchorFrom(end: forward);
+                _replaced = null;
+                Want(step);
             }
 
             Debounce.Flush();
         }
         else if (_run is not { IsStale: false } run || !ReferenceEquals(_model, _tab.Docx.Model))
         {
-            Restart(intent, AnchorFrom(end: forward), now: true);
+            Restart(step, AnchorFrom(end: forward), now: true);
         }
-        else if (_intent is Intent.None or Intent.Mark)
+        else if (_intent is Intent.Show or Intent.Next or Intent.Previous or Intent.ReplaceAll)
         {
-            if (CurrentIndex is { } current && !SelectionMoved())
+            // Its turn is still to come. From the same paragraph the run goes on; from another one it starts again, to find the place of that paragraph among the hits.
+            if (!asShown)
             {
-                var next = forward ? current + 1 : current - 1;
-                if (next >= 0 && next < run.Hits.Count)
+                var anchor = AnchorFrom(end: forward);
+                if (ReferenceEquals(anchor?.Paragraph, run.Watched))
                 {
-                    ShowHit(next);
+                    _anchor = anchor;
+                    Want(step);
                 }
-                else if (run.IsDone)
+                else
                 {
-                    ShowHit(forward ? 0 : run.Hits.Count - 1);
+                    Restart(step, anchor, now: true);
                 }
-                else if (forward)
-                {
-                    _intent = Intent.StepForward;
-                }
+            }
+        }
+        else if (CurrentIndex is { } current && !SelectionMoved())
+        {
+            _intent = Intent.None;
+            var next = forward ? current + 1 : current - 1;
+            if (next >= 0 && next < run.Hits.Count)
+            {
+                ShowHit(next);
+            }
+            else if (run.IsDone)
+            {
+                ShowHit(forward ? 0 : run.Hits.Count - 1);
             }
             else
             {
-                // The user is elsewhere: the next hit from there.
-                Restart(intent, AnchorFrom(end: forward), now: true);
+                // The hit asked for is still to be found.
+                Want(forward ? Intent.StepForward : Intent.StepBackward);
             }
+        }
+        else
+        {
+            // The user is elsewhere: the next hit from there.
+            Restart(step, AnchorFrom(end: forward), now: true);
         }
 
         Bar.Refresh();
+    }
+
+    // Takes what the search is to do from now, for the selection as it is now.
+    private void Want(Intent intent)
+    {
+        _intent = intent;
+        _intentSelection = _view.MarkSelection();
+        _firstAtAnchor = null;
+    }
+
+    // The user has gone elsewhere: nothing is selected, shown or replaced any more, the hits are only marked. A replace all says that it replaced nothing.
+    private void Abandon()
+    {
+        if (_intent == Intent.ReplaceAll)
+        {
+            _message = WriteStrings.FindReplaceAllDropped;
+        }
+        else if (_message == WriteStrings.FindReplaceNotShown)
+        {
+            _message = null;
+        }
+
+        _intent = Intent.Mark;
     }
 
     // Starts the search again, now or after the pause; the old hits and marks go at once.
     private void Restart(Intent intent, TextPosition? anchor, bool now)
     {
         Drop();
-        _intent = intent;
         _anchor = anchor;
         _replaced = null;
+        Want(intent);
         if (now)
         {
             StartSearch();
@@ -681,10 +879,12 @@ internal sealed class FindController : IDisposable
     private void Drop()
     {
         _generation++;
+        _marksPosted = false;
         _run = null;
         _editor = null;
         _model = null;
         CurrentIndex = null;
+        _firstAtAnchor = null;
         _groups.Clear();
         _ranges.Clear();
         _grouped = 0;
@@ -701,10 +901,15 @@ internal sealed class FindController : IDisposable
             return;
         }
 
-        var intent = _intent;
         Drop();
-        _intent = intent;
         _waiting = false;
+        var session = _tab.EnsureEditor();
+        FollowSession(session);
+        var blocked = session.BlockedReason;
+
+        // The content this search is about. Reading the whole file replaces the prefix, which is no change anybody made.
+        _seenModel = blocked == EditBlockedReason.StillOpening ? null : _tab.Docx.Model;
+        _seenMoves = _seenModel?.Edits.Moves ?? 0;
         if (Query.Length == 0)
         {
             _intent = Intent.None;
@@ -712,9 +917,7 @@ internal sealed class FindController : IDisposable
             return;
         }
 
-        var session = _tab.EnsureEditor();
-        FollowSession(session);
-        switch (session.BlockedReason)
+        switch (blocked)
         {
             case EditBlockedReason.Faulted:
                 _intent = Intent.None;
@@ -740,7 +943,7 @@ internal sealed class FindController : IDisposable
                 }
                 else
                 {
-                    Post();
+                    Post(Slice);
                 }
 
                 break;
@@ -754,13 +957,17 @@ internal sealed class FindController : IDisposable
         if (!_disposed && _waiting && Blocked != EditBlockedReason.StillOpening)
         {
             // What a replace asked for during the wait was refused for the wait; that is over.
-            _message = null;
+            if (_message == WriteStrings.ReasonEditOpening)
+            {
+                _message = null;
+            }
+
             StartSearch();
         }
     }
 
-    // The next turn comes below the input, so a key is never behind the search.
-    private void Post()
+    // The next turn comes below the input, so a key is never behind the search; a turn of a search that was dropped does nothing.
+    private void Post(Action turn)
     {
         var generation = _generation;
         _dispatcher.Post(
@@ -768,7 +975,7 @@ internal sealed class FindController : IDisposable
             {
                 if (generation == _generation)
                 {
-                    Slice();
+                    turn();
                 }
             },
             DispatcherPriority.Background);
@@ -781,12 +988,30 @@ internal sealed class FindController : IDisposable
         {
             var paragraph = run.Hits[_grouped].Paragraph;
             _groups[paragraph] = _groups.TryGetValue(paragraph, out var group) ? (group.First, group.Count + 1) : (_grouped, 1);
+            _turnHits++;
         }
     }
+
+    // Whether the search has found enough for what it was started for.
+    private bool CanResolve(SearchRun run) => _intent switch
+    {
+        Intent.None => false,
+        Intent.Mark or Intent.ReplaceAll or Intent.StepBackward => run.IsDone,
+        Intent.StepForward => run.IsDone || (CurrentIndex is { } current && run.Hits.Count > current + 1),
+        _ when run.IsDone => true,
+        _ when run.Hits.Count == 0 => false,
+        _ when _anchor is null => _intent != Intent.Previous,
+        _ => run.HitsBeforeWatched is not null && (_firstAtAnchor is not { } first || (_intent == Intent.Previous ? first > 0 : first < run.Hits.Count)),
+    };
 
     // Does what the search was started for as soon as enough hits are there.
     private void Resolve(SearchRun run)
     {
+        if (IsAsked && _view.SelectionMovedSince(_intentSelection))
+        {
+            Abandon();
+        }
+
         var count = run.Hits.Count;
         switch (_intent)
         {
@@ -802,12 +1027,16 @@ internal sealed class FindController : IDisposable
                 _intent = Intent.None;
                 ShowHit(count > current + 1 ? current + 1 : 0);
                 break;
+            case Intent.StepBackward when run.IsDone:
+                _intent = Intent.None;
+                ShowHit(count - 1);
+                break;
             case Intent.Show or Intent.Next or Intent.Previous:
                 if (count == 0)
                 {
                     if (run.IsDone)
                     {
-                        _intent = Intent.None;
+                        NothingToShow();
                     }
 
                     return;
@@ -819,7 +1048,7 @@ internal sealed class FindController : IDisposable
                 int first;
                 if (_anchor is { } anchor && run.HitsBeforeWatched is { } before)
                 {
-                    first = FirstAtOrAfter(run, before, anchor);
+                    first = _firstAtAnchor ??= FirstAtOrAfter(run, before, anchor);
                 }
                 else if (_anchor is not null && !run.IsDone)
                 {
@@ -846,22 +1075,51 @@ internal sealed class FindController : IDisposable
                     index = backward ? count - 1 : 0;
                 }
 
-                _intent = Intent.None;
                 var replaced = _replaced;
                 _replaced = null;
                 if (replaced is { } range && ReferenceEquals(run.Hits[index].Paragraph, range.Paragraph)
-                    && _editor!.RangeOf(run.Hits[index]) is { } at && at.Start.Offset >= range.From && at.Start.Offset < range.To)
+                    && RangeOf(run.Hits[index]) is { } at && at.Start.Offset >= range.From && at.Start.Offset < range.To)
                 {
                     // Only the new text itself holds the find text: there is no next hit.
+                    NothingToShow();
                     RefreshMarks(force: true);
                     return;
                 }
 
+                _intent = Intent.None;
                 ShowHit(index);
                 break;
             default:
                 break;
         }
+    }
+
+    private void NothingToShow()
+    {
+        _intent = Intent.None;
+        if (_message == WriteStrings.FindReplaceNotShown)
+        {
+            _message = null;
+        }
+    }
+
+    private TextRange? RangeOf(SearchHit hit)
+    {
+        _turnRanges++;
+        return _editor!.RangeOf(hit);
+    }
+
+    // The ranges of hits that follow each other, in one call.
+    private IReadOnlyList<TextRange?> RangesOf(SearchRun run, int first, int count)
+    {
+        var hits = new SearchHit[count];
+        for (var i = 0; i < count; i++)
+        {
+            hits[i] = run.Hits[first + i];
+        }
+
+        _turnRanges += count;
+        return _editor!.RangesOf(hits);
     }
 
     private int FirstAtOrAfter(SearchRun run, int before, TextPosition anchor)
@@ -877,7 +1135,7 @@ internal sealed class FindController : IDisposable
             return before;
         }
 
-        var ranges = _editor!.RangesOf([.. run.Hits.Skip(before).Take(end - before)]);
+        var ranges = RangesOf(run, before, end - before);
         for (var i = 0; i < ranges.Count; i++)
         {
             if (ranges[i] is { } range && range.Start.Offset >= anchor.Offset)
@@ -898,7 +1156,7 @@ internal sealed class FindController : IDisposable
         }
 
         var wanted = selection.Normalized();
-        var ranges = _editor!.RangesOf([.. run.Hits.Skip(group.First).Take(group.Count)]);
+        var ranges = RangesOf(run, group.First, group.Count);
         for (var i = 0; i < ranges.Count; i++)
         {
             if (ranges[i] is { } range && Same(Whole(range), wanted))
@@ -920,7 +1178,7 @@ internal sealed class FindController : IDisposable
         }
 
         var hit = run.Hits[index];
-        if (editor.RangeOf(hit) is not { } range)
+        if (RangeOf(hit) is not { } range)
         {
             Restart(Intent.Mark, null, now: false);
             return;
@@ -941,6 +1199,18 @@ internal sealed class FindController : IDisposable
                 {
                     _shownStart = shown.Start;
                     _shownSelection = _followed?.Selection;
+                }
+
+                // The selection the search has just made is no move of the user for what is asked next.
+                if (_intent != Intent.None)
+                {
+                    _intentSelection = _view.MarkSelection();
+                }
+
+                if (_message == WriteStrings.FindReplaceNotShown)
+                {
+                    _message = null;
+                    Bar.Refresh();
                 }
             });
         RefreshMarks(force: true);
@@ -963,6 +1233,8 @@ internal sealed class FindController : IDisposable
 
     private void ReplaceFound()
     {
+        // Done here and now: nothing else the search was asked for is left, and the edit below is not a change that gives it up.
+        _intent = Intent.None;
         if (_run is not { IsDone: true, IsStale: false } run || run.Hits.Count == 0)
         {
             return;
@@ -970,7 +1242,7 @@ internal sealed class FindController : IDisposable
 
         if (ReplaceReason is { } reason)
         {
-            _message = reason;
+            _message = Blocked == EditBlockedReason.Saving ? WriteStrings.FindReplaceAllDropped : reason;
             return;
         }
 
@@ -991,22 +1263,50 @@ internal sealed class FindController : IDisposable
         }
     }
 
-    // Puts the marks of the hits of the visible pages over the view; nothing is done while the same pages, hits and current hit are shown.
+    // The marks follow the pages in view. Inside a turn of the search they get a turn of their own; else (a scroll, a step of the user) the first of them are put at once.
     private void RefreshMarks(bool force = false)
     {
-        if (!IsOpen || !_active || _run is not { IsStale: false } run || _editor is not { } editor || !ReferenceEquals(_model, _tab.Docx.Model))
+        if (force)
+        {
+            _marked = default;
+        }
+
+        if (_inTurn)
+        {
+            RequestMarks();
+        }
+        else
+        {
+            UpdateMarks();
+        }
+    }
+
+    private void RequestMarks()
+    {
+        if (!_marksPosted && _run is not null)
+        {
+            _marksPosted = true;
+            Post(MarksTurn);
+        }
+    }
+
+    // Puts the marks of the hits of the visible pages over the view; nothing is done while the same pages, hits and current hit are shown. At most about MaxRangesPerTurn ranges, or the time of a turn, are asked
+    // at once: the rest follows in turns of their own.
+    private void UpdateMarks()
+    {
+        if (!IsOpen || !_active || _run is not { IsStale: false } run || _editor is null || !ReferenceEquals(_model, _tab.Docx.Model))
         {
             return;
         }
 
         var key = (_view.VisiblePagesKey(), CurrentIndex, run.Hits.Count);
-        if (!force && key.Equals(_marked))
+        if (key.Equals(_marked))
         {
             return;
         }
 
-        _marked = key;
-        _markedAt = Stopwatch.GetTimestamp();
+        var started = Stopwatch.GetTimestamp();
+        _markedAt = started;
 
         // The offsets of a paragraph are those of the layout that shows it: another layout or revision asks again.
         var layout = (key.Item1.Layout, key.Item1.Revision);
@@ -1018,6 +1318,8 @@ internal sealed class FindController : IDisposable
 
         var marks = new List<TextRange>();
         TextRange? current = null;
+        var asked = 0;
+        var complete = true;
         foreach (var paragraph in _view.VisibleParagraphs())
         {
             if (!_groups.TryGetValue(paragraph, out var group))
@@ -1034,14 +1336,15 @@ internal sealed class FindController : IDisposable
 
             if (!_ranges.TryGetValue(paragraph, out var known) || known.First != first || known.Ranges.Length != count)
             {
-                var hits = new SearchHit[count];
-                for (var i = 0; i < count; i++)
+                if (asked > 0 && (asked >= MaxRangesPerTurn || Stopwatch.GetElapsedTime(started) >= SliceBudget))
                 {
-                    hits[i] = run.Hits[first + i];
+                    complete = false;
+                    continue;
                 }
 
-                known = (first, [.. editor.RangesOf(hits)]);
+                known = (first, [.. RangesOf(run, first, count)]);
                 _ranges[paragraph] = known;
+                asked += count;
             }
 
             foreach (var range in known.Ranges)
@@ -1057,10 +1360,19 @@ internal sealed class FindController : IDisposable
         {
             current = _ranges.TryGetValue(run.Hits[index].Paragraph, out var entry) && index >= entry.First && index < entry.First + entry.Ranges.Length
                 ? entry.Ranges[index - entry.First]
-                : editor.RangeOf(run.Hits[index]);
+                : RangeOf(run.Hits[index]);
         }
 
         _view.SetFindMarks(marks, current);
+        if (complete)
+        {
+            _marked = key;
+        }
+        else
+        {
+            _marked = default;
+            RequestMarks();
+        }
     }
 
     // The place a search starts from: the hit that is shown while the user has not moved away from it, else the selection (its end for the next hit, its start otherwise).
@@ -1169,21 +1481,37 @@ internal sealed class FindController : IDisposable
         }
     }
 
-    // Cheap when nothing changed (a selection change raises the same events): one comparison.
+    // Cheap when nothing changed (a selection change raises the same events): one comparison. Every change counts, also while the search waits for its pause: the pause starts again.
     private void ContentMayHaveChanged()
     {
-        if (!IsOpen || !_active || _run is not { } run)
+        if (!IsOpen || !_active || _seenModel is not { } seen)
         {
             return;
         }
 
-        if (!run.IsStale && ReferenceEquals(_model, _tab.Docx.Model))
+        var model = _tab.Docx.Model;
+        if (ReferenceEquals(model, seen) && model.Edits.Moves == _seenMoves)
         {
             return;
         }
 
-        // Whatever the search was to do with the old content is gone; the selection stays where the edit put it.
-        Restart(Intent.Mark, null, now: false);
+        _seenModel = model;
+        _seenMoves = model.Edits.Moves;
+
+        // Whatever the search was to do with the old content is given up; the selection stays where the change left it.
+        Abandon();
+        if (Query.Length > 0)
+        {
+            if (_run is not null)
+            {
+                Drop();
+            }
+
+            _anchor = null;
+            _replaced = null;
+            Debounce.Request();
+        }
+
         Bar.Refresh();
     }
 
@@ -1199,6 +1527,7 @@ internal sealed class FindController : IDisposable
         if (_run is not null && _mode != _view.Mode)
         {
             // The writing view searches less, and its offsets are those of another layout.
+            Abandon();
             Restart(Intent.Mark, null, now: false);
             Bar.Refresh();
             return;

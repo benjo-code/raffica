@@ -462,7 +462,7 @@ internal sealed partial class PageView
     internal bool HandlePress(Point point, int clickCount, KeyModifiers modifiers, bool rightButton)
     {
         EndDrag();
-        CancelShow();
+        NoteUserSelection();
         CancelObjectDrag(ObjectDragCancel.DocumentChanged);
         EndCompositionForPointer();
         _gesture = new object();
@@ -637,6 +637,11 @@ internal sealed partial class PageView
     // Puts the selection: now, or (while a save runs) as an operation queued in arrival order that is replayed when the save ends.
     private void Place(EditSession session, TextRange range, CaretAffinity affinity, TextPosition? from = null)
     {
+        if (!_placingShown)
+        {
+            NoteUserSelection();
+        }
+
         range = SnapToTocEdges(session, range, from);
         _affinity = affinity;
         _affinityFor = range.End;

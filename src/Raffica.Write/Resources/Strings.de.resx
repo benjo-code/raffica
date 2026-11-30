@@ -2645,5 +2645,7 @@
   <data name="FindNotReplaceable" xml:space="preserve"><value>Dieser Treffer kann nicht ersetzt werden: Er steht in einem Feld oder Inhaltsverzeichnis oder reicht über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg.</value></data>
   <data name="FindReplacedFormat" xml:space="preserve"><value>{0} ersetzt</value></data>
   <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} ersetzt, {1} nicht ersetzt (in Feldern oder Inhaltsverzeichnissen oder über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg)</value></data>
+  <data name="FindReplaceNotShown" xml:space="preserve"><value>Nichts wurde ersetzt: Der Treffer wird noch nicht angezeigt. Wählen Sie noch einmal „Ersetzen“, sobald er zu sehen ist.</value></data>
+  <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nichts wurde ersetzt, weil sich während der Suche etwas geändert hat. Wählen Sie noch einmal „Alle ersetzen“.</value></data>
   <data name="ReasonFindEmpty" xml:space="preserve"><value>Geben Sie einen Suchtext ein.</value></data>
 </root>

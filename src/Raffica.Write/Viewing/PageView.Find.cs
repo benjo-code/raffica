@@ -25,8 +25,31 @@ internal sealed partial class PageView
     private const double CurrentMarkOpacity = 0.3;
 
     private FindMarkSet? _find;
-    private (Func<TextRange?> Resolve, bool Select, Action<TextRange>? Shown)? _show;
+    private (Func<TextRange?> Resolve, bool Select, Action<TextRange>? Shown, SelectionMark Mark)? _show;
     private bool _keepScroll;
+    private bool _placingShown;
+    private int _userMoves;
+
+    /// <summary>
+    /// The selection as it is now. Something that waits and then selects (the search, a range that waits for its page) takes this when it is asked for and does nothing to the selection once
+    /// <see cref="SelectionMovedSince"/> says the user has taken it elsewhere.
+    /// </summary>
+    internal SelectionMark MarkSelection() => new(_userMoves, _tab.IsDisposed ? null : _tab.Editor?.Selection);
+
+    /// <summary>
+    /// Whether the user has used the selection since <paramref name="mark"/>: a press on the page, a caret move or selection by pointer or keys (also one that ends where it began, or that a save has queued), or any other
+    /// change of the selection. The range this view shows for <see cref="ShowRange(TextRange, bool)"/> is no such move.
+    /// </summary>
+    internal bool SelectionMovedSince(SelectionMark mark) =>
+        _userMoves != mark.UserMoves
+        || (mark.Selection is { } before && !_tab.IsDisposed && _tab.Editor?.Selection is { } now && !(SamePosition(before.Start, now.Start) && SamePosition(before.End, now.End)));
+
+    // The user takes the selection: whatever waits to show a range gives up.
+    private void NoteUserSelection()
+    {
+        _userMoves++;
+        _show = null;
+    }
 
     /// <summary>The marks that are drawn now: empty without a search and when the content has changed since they were set.</summary>
     internal IReadOnlyList<TextRange> FindMarks => CurrentFindSet?.All ?? [];
@@ -135,7 +158,7 @@ internal sealed partial class PageView
         }
 
         CancelPendingAnchor();
-        _show = (resolve, select, shown);
+        _show = (resolve, select, shown, MarkSelection());
         TryShow();
     }
 
@@ -149,7 +172,8 @@ internal sealed partial class PageView
             return;
         }
 
-        if (_runner.IsFaulted)
+        // The selection is the user's: once it has moved the wait is over, with nothing selected and nothing scrolled.
+        if (_runner.IsFaulted || SelectionMovedSince(show.Mark))
         {
             _show = null;
             return;
@@ -226,7 +250,17 @@ internal sealed partial class PageView
             _bodySelection = null;
         }
 
-        Place(session, range, CaretAffinity.Downstream);
+        // This selection is the one that was asked for, not a move of the user.
+        _placingShown = true;
+        try
+        {
+            Place(session, range, CaretAffinity.Downstream);
+        }
+        finally
+        {
+            _placingShown = false;
+        }
+
         InvalidateAll();
     }
 
@@ -306,6 +340,9 @@ internal sealed partial class PageView
             }
         }
     }
+
+    /// <summary>The selection at one moment: the count of the user's selection moves and the range that was selected (null without an editing session).</summary>
+    internal readonly record struct SelectionMark(int UserMoves, TextRange? Selection);
 
     // The marks of one state of the content: all of them, the current one and, for the drawing, the offsets of each paragraph in order.
     private sealed record FindMarkSet(long Moves, IReadOnlyList<TextRange> All, TextRange? Current, Dictionary<Paragraph, (StoryRef Story, List<(int Start, int End)> Ranges)> Paragraphs);

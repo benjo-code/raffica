@@ -460,6 +460,7 @@ internal sealed partial class PageView : Control, IDisposable
     public void ScrollToAnchor(ViewAnchor anchor)
     {
         _pending = anchor;
+        _show = null;
         EnsureCurrent();
         TryApplyPending();
         UpdateScrollBars();

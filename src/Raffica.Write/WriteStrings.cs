@@ -839,6 +839,8 @@ internal static class WriteStrings
     public static string FindNotReplaceable => Table.Get("FindNotReplaceable");
     public static string FindReplacedFormat => Table.Get("FindReplacedFormat");
     public static string FindReplacedSkippedFormat => Table.Get("FindReplacedSkippedFormat");
+    public static string FindReplaceNotShown => Table.Get("FindReplaceNotShown");
+    public static string FindReplaceAllDropped => Table.Get("FindReplaceAllDropped");
     public static string ReasonFindEmpty => Table.Get("ReasonFindEmpty");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>

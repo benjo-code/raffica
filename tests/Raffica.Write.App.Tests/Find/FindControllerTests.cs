@@ -467,6 +467,67 @@ public sealed class FindControllerTests(ITestOutputHelper output)
         Assert.Empty(h.View.FindMarks);
     }
 
+    // What one turn may do, whatever the machine: one kind of work, and no more of it than its bound. Counts, not times, so a slow or busy machine cannot fail it.
+    private static void AssertBounded(IReadOnlyList<FindTurn> turns)
+    {
+        Assert.All(turns, turn =>
+        {
+            switch (turn.Kind)
+            {
+                case FindTurnKind.Step:
+                    Assert.InRange(turn.Paragraphs, 0, FindController.MaxParagraphsPerTurn);
+                    Assert.Equal(0, turn.Ranges);
+                    break;
+                case FindTurnKind.Resolve:
+                    // The hits of the paragraph the search started in, and the hit it shows.
+                    Assert.Equal((0, 0), (turn.Paragraphs, turn.NewHits));
+                    Assert.InRange(turn.Ranges, 0, 20);
+                    break;
+                default:
+                    // The paragraph that reaches the bound is finished; and the current hit.
+                    Assert.Equal((0, 0), (turn.Paragraphs, turn.NewHits));
+                    Assert.InRange(turn.Ranges, 0, FindController.MaxRangesPerTurn + FindController.MaxMarksPerParagraph + 1);
+                    break;
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task EveryTurnOfASearchDoesOneKindOfWorkWithinItsBound()
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture, [.. Enumerable.Range(0, 2500).Select(_ => R("ab ab ab ab ab ab ab ab ab ab"))]);
+        Assert.True(h.Window.RunCommand(WriteCommandIds.FindOpen));
+        var find = h.Find;
+        var turns = new List<FindTurn>();
+        find.Probe = turns.Add;
+
+        // One paragraph a turn when the time of a turn is nothing.
+        find.SliceBudget = TimeSpan.Zero;
+        find.SetQuery("ab");
+        h.Settle();
+        Assert.False(find.IsSearching);
+        AssertBounded(turns);
+        Assert.Equal(25_000, turns.Sum(t => t.NewHits));
+        // Each searching turn takes one paragraph; the last one only finds the end.
+        var steps = turns.Where(t => t.Kind == FindTurnKind.Step).ToList();
+        Assert.All(steps.SkipLast(1), t => Assert.Equal((1, 10), (t.Paragraphs, t.NewHits)));
+        Assert.Equal((2501, 0, 0), (steps.Count, steps[^1].Paragraphs, steps[^1].NewHits));
+        Assert.All(turns.Where(t => t.Kind == FindTurnKind.Marks), t => Assert.InRange(t.Ranges, 0, 11));
+        Assert.Single(turns, t => t.Kind == FindTurnKind.Resolve);
+        Assert.True(turns.Count(t => t.Kind == FindTurnKind.Marks) > 1);
+        Assert.InRange(h.View.FindMarks.Count, 10, 5_000);
+
+        // With all the time in the world a turn still stops at its paragraphs and ranges.
+        turns.Clear();
+        find.SliceBudget = TimeSpan.FromMinutes(1);
+        find.SetQuery("a");
+        h.Settle();
+        Assert.False(find.IsSearching);
+        AssertBounded(turns);
+        Assert.Equal([1000, 1000, 500], turns.Where(t => t.Kind == FindTurnKind.Step).Select(t => t.Paragraphs).ToArray());
+    }
+
     [AvaloniaFact]
     public async Task TheThesisAndAFileOfFiftyThousandHitsStayUsable()
     {
@@ -488,13 +549,14 @@ public sealed class FindControllerTests(ITestOutputHelper output)
         Assert.Equal(50_000, many.Find.HitCount);
         Assert.InRange(many.View.FindMarks.Count, 10, 5_000);
 
+        // Reports the times (a machine's, never asserted) and asserts the work.
         void Time(FindHarness h, string query, string name)
         {
             Assert.True(h.Window.RunCommand(WriteCommandIds.FindOpen));
             var find = h.Find;
+            var turns = new List<FindTurn>();
+            find.Probe = turns.Add;
             var started = Stopwatch.GetTimestamp();
-            find.LongestSliceMs = 0;
-            var before = find.SlicesRun;
             find.SetQuery(query);
             h.Settle();
             for (var i = 0; i < 20 && find.IsSearching; i++)
@@ -504,8 +566,8 @@ public sealed class FindControllerTests(ITestOutputHelper output)
 
             var total = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             Assert.False(find.IsSearching);
-            var longest = find.LongestSliceMs;
-            var slices = find.SlicesRun - before;
+            AssertBounded(turns);
+            var search = turns.ToList();
             started = Stopwatch.GetTimestamp();
             find.Next();
             h.Settle();
@@ -514,7 +576,23 @@ public sealed class FindControllerTests(ITestOutputHelper output)
             h.View.ScrollToPage(h.View.PageCount / 2);
             h.Settle();
             var scroll = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            output.WriteLine($"{name}: {find.HitCount} hits, search {total:0} ms in {slices} slices, longest slice {longest:0.0} ms, next {next:0.0} ms, scroll with marks {scroll:0.0} ms, {h.View.FindMarks.Count} marks");
+            output.WriteLine($"{name}: {find.HitCount} hits, search {total:0} ms in {search.Count} turns, next {next:0.0} ms, scroll with marks {scroll:0.0} ms, {h.View.FindMarks.Count} marks");
+            foreach (var kind in search.GroupBy(t => t.Kind))
+            {
+                var worst = kind.MaxBy(t => t.Milliseconds);
+                output.WriteLine($"  {kind.Key}: {kind.Count()} turns, median {Median(kind):0.0} ms, longest {worst.Milliseconds:0.0} ms, {kind.Count(t => t.Milliseconds > 8)} above 8 ms; allocated {kind.Sum(t => t.AllocatedBytes) / 1024} KB, collections {kind.Sum(t => t.Gen0)}/{kind.Sum(t => t.Gen1)}/{kind.Sum(t => t.Gen2)}, pause {kind.Sum(t => t.GcPauseMs):0.0} ms");
+            }
+
+            foreach (var turn in search.Where(t => t.Milliseconds > 8))
+            {
+                output.WriteLine($"    above 8 ms: {turn.Kind} {turn.Milliseconds:0.0} ms, pause {turn.GcPauseMs:0.0} ms, compiling {turn.CompilingMs:0.0} ms, collections {turn.Gen0}/{turn.Gen1}/{turn.Gen2}, {turn.AllocatedBytes / 1024} KB, {turn.Paragraphs} paragraphs, {turn.Ranges} ranges, {turn.NewHits} new hits");
+            }
+        }
+
+        static double Median(IEnumerable<FindTurn> turns)
+        {
+            var times = turns.Select(t => t.Milliseconds).Order().ToList();
+            return times[times.Count / 2];
         }
     }
 }
