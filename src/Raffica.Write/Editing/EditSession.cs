@@ -716,11 +716,12 @@ internal sealed partial class EditSession
                     // as for a style, and the block changes (a carrier paragraph) are not applied into it either. Nothing else is rebuilt: the editor's format does not read sections.
                     active.Resection(throughPage);
                 }
-                else if (styled || unexplained || (result.Batch && IsCheaperStartedOver(result.Changes)))
+                else if (styled || unexplained || CarriesRefreshRecords(result) || (result.Batch && IsCheaperStartedOver(result.Changes)))
                 {
                     // Restyle starts the layout over on a fresh engine that reads the model as it is now, block changes included: applying the block changes into it as well
                     // would plan the same blocks twice, so they are not applied (the oracle gates of the formatting steps do the same). A replace of many paragraphs, or of
-                    // several that would each start the layout over, is cheaper that way than one by one.
+                    // several that would each start the layout over, is cheaper that way than one by one; one that also carries refresh records has indices to give it that no
+                    // longer fit.
                     active.Restyle(throughPage);
                 }
                 else
@@ -747,11 +748,16 @@ internal sealed partial class EditSession
         return result;
     }
 
+    // An undo or redo of a replace that also reverted or replayed the records of a field refresh: the indices of its changes and of its records are each those of one moment (see EditResult.DerivedChanges) and need not
+    // fit the model as it is now, which holds all of them. Nothing is read at those indices: the layout starts over and the next field refresh looks at everything.
+    private static bool CarriesRefreshRecords(EditResult result) => result.Batch && result.DerivedChanges is { Count: > 0 };
+
     // Whether the layout takes the changes of a replace faster started over than one by one: more of them than the threshold, or more than one that can start it over by itself. A note the layout does not show (yet,
-    // or any more: an earlier change cuts the pages behind the one asked for) and a paragraph that ends a section each do that, every time.
+    // or any more: an earlier change cuts the pages behind the one asked for) and a paragraph that ends a section each do that, every time. The block as it was says whether it ends one (a replace does not change that),
+    // so no index of a change is read: after a redo the records of a refresh may have moved the blocks.
     private static bool IsCheaperStartedOver(IReadOnlyList<BlockChange> changes) =>
         changes.Count > BatchRestartThreshold
-        || changes.Count(change => change.Story.Kind != StoryKind.Body || change.Container[change.First] is Paragraph { SectionBreak: not null }) > 1;
+        || changes.Count(change => change.Story.Kind != StoryKind.Body || change.OldBlocks[0] is Paragraph { SectionBreak: not null }) > 1;
 
     // A list command on a document that had no numbering part makes one inside the edit; the editor's resolver was built with none and would not see any list (a toggle of the same list would add
     // one again). The resolver is made again whenever the numbering part is another object than the one it was built for (a part that appears, never one that goes: definitions are never removed).
@@ -799,7 +805,7 @@ internal sealed partial class EditSession
             return;
         }
 
-        if (resync || result is null || result.Style is not null || result.Sections is not null)
+        if (resync || result is null || result.Style is not null || result.Sections is not null || CarriesRefreshRecords(result))
         {
             _fieldAll = true;
             return;
