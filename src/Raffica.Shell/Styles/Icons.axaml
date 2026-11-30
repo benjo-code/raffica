@@ -9,6 +9,9 @@
   -->
   <StreamGeometry x:Key="Raffica.Icon.Check">M20 6 9 17l-5-5</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ChevronDown">M6 9l 6 6 6-6</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.ChevronUp">M18 15l-6-6-6 6</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.TextSearch">M21 5H3 M10 12H3 M10 19H3 M14 15a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M21 19l-1.9-1.9</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.Replace">M14 4a1 1 0 0 1 1-1 M15 10a1 1 0 0 1-1-1 M21 4a1 1 0 0 0-1-1 M21 9a1 1 0 0 1-1 1 M3 7l3 3 3-3 M6 10V5a2 2 0 0 1 2-2h2 M4 14H9a1 1 0 0 1 1 1V20a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V15a1 1 0 0 1 1 -1z</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ChevronRight">M9 18l 6-6-6-6</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.X">M18 6 6 18 M6 6l 12 12</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Search">M21 21l-4.34-4.34 M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0</StreamGeometry>

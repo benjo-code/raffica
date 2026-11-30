@@ -116,6 +116,10 @@ internal static class WriteCommandIds
     public const string CrossReferenceInsert = "xref.insert";
     public const string TocInsert = "toc.insert";
     public const string TocRemove = "toc.remove";
+    public const string FindOpen = "find.open";
+    public const string FindReplace = "find.replace";
+    public const string FindNext = "find.next";
+    public const string FindPrevious = "find.previous";
 
     /// <summary>Whether the command belongs to the text (undo, redo, the clipboard and select all): the page view owns their keys, so the window never matches them itself.</summary>
     public static bool IsEditing(string id) => id.StartsWith("edit.", StringComparison.Ordinal);
@@ -199,4 +203,10 @@ internal static class WriteCommandIds
     /// a table of contents or a place that takes none, a caret outside one for Remove) are read through <see cref="FieldFactsSource"/>.
     /// </summary>
     public static bool IsToc(string id) => id.StartsWith("toc.", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the command is one of the find commands (<c>find.*</c>: the Search group of the View tab): find, find and replace, the next and the previous hit. Their keys are the window's, so they also work from the
+    /// find bar; they need no facts of the selection.
+    /// </summary>
+    public static bool IsFind(string id) => id.StartsWith("find.", StringComparison.Ordinal);
 }

@@ -41,7 +41,7 @@ public sealed class SearchRun
     private readonly WordDocument _document;
     private readonly long _moves;
     private readonly List<SearchHit> _hits = [];
-    private IEnumerator<bool>? _steps;
+    private IEnumerator<Paragraph>? _steps;
 
     internal SearchRun(WordDocument document, DocumentSearch search, SearchQuery query, SearchScope scope)
     {
@@ -68,17 +68,28 @@ public sealed class SearchRun
     /// <summary>True when the document changed since the run was made, also when an undo has brought back the state it was made at.</summary>
     public bool IsStale => _document.Edits.Moves != _moves;
 
+    /// <summary>A paragraph whose place among the hits the caller wants to know (see <see cref="HitsBeforeWatched"/>), set before the first step; null: none.</summary>
+    public Paragraph? Watched { get; set; }
+
+    /// <summary>How many hits stand in front of the watched paragraph, in reading order; null until the run has reached it, and when it is not searched at all (a header, a comment, a note in the writing view).</summary>
+    public int? HitsBeforeWatched { get; private set; }
+
     /// <summary>Searches up to <paramref name="paragraphs"/> more paragraphs. Does nothing when the run is done or stale.</summary>
     public void Step(int paragraphs)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(paragraphs);
         for (var i = 0; i < paragraphs && _steps is not null && !IsStale; i++)
         {
+            var before = _hits.Count;
             if (!_steps.MoveNext())
             {
                 _steps.Dispose();
                 _steps = null;
                 IsDone = true;
+            }
+            else if (HitsBeforeWatched is null && ReferenceEquals(_steps.Current, Watched))
+            {
+                HitsBeforeWatched = before;
             }
         }
     }

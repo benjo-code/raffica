@@ -575,5 +575,15 @@ public sealed class LinkCommandTests
         Assert.Equal(reads, window.LinkFactReads);
         Assert.Equal(0, view.LinkLookups);
         Assert.False(window.LinkCardsExist);
+
+        // Nothing of find exists before its first use: no controller, no bar, no mark.
+        Assert.Equal(0, window.FindControllersMade);
+        Assert.Null(window.ActiveFind);
+        Assert.Empty(view.FindMarks);
+        Assert.False(view.IsShowPending);
+        Assert.Same(view, window.DocumentPane.Content);
+
+        Assert.True(window.RunCommand(WriteCommandIds.FindOpen));
+        Assert.Equal(1, window.FindControllersMade);
     }
 }

@@ -76,6 +76,83 @@ public sealed partial class DocumentLayout
 
     /// <summary>The rectangles that cover a selection on one page, one per line (the selection may begin or end on other pages); empty when the page does not show it.</summary>
     public IReadOnlyList<TextBox> SelectionBoxes(TextRange range, int pageIndex) => Navigator.SelectionBoxes(range, pageIndex);
+
+    /// <summary>The paragraphs that have a line on a page, each once, in the order of their first line; empty when the layout has no such page now. For marks that are drawn over the pages.</summary>
+    public IReadOnlyList<(StoryRef Story, Paragraph Paragraph)> ParagraphsOn(int pageIndex)
+    {
+        if (!TryGetPage(pageIndex, out var page) || page is null)
+        {
+            return [];
+        }
+
+        var paragraphs = new List<(StoryRef Story, Paragraph Paragraph)>();
+        var seen = new HashSet<Paragraph>(ReferenceEqualityComparer.Instance);
+        foreach (var line in page.TextLines)
+        {
+            if (seen.Add(line.Paragraph))
+            {
+                paragraphs.Add((line.Story, line.Paragraph));
+            }
+        }
+
+        return paragraphs;
+    }
+
+    /// <summary>
+    /// The rectangles of many ranges on one page, one for each line a range touches, appended to <paramref name="boxes"/> until it holds <paramref name="limit"/> of them. <paramref name="rangesOf"/> gives the ranges of a paragraph as offsets, sorted
+    /// and not overlapping, or null for none; it is asked once for each line. The cost grows with the lines of the page and the ranges on them, not with their product, which <see cref="SelectionBoxes"/> for each range would cost.
+    /// </summary>
+    public void AddRangeBoxes(int pageIndex, Func<StoryRef, Paragraph, IReadOnlyList<(int Start, int End)>?> rangesOf, List<TextBox> boxes, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(rangesOf);
+        ArgumentNullException.ThrowIfNull(boxes);
+        if (!TryGetPage(pageIndex, out var page) || page is null)
+        {
+            return;
+        }
+
+        foreach (var line in page.TextLines)
+        {
+            if (rangesOf(line.Story, line.Paragraph) is not { Count: > 0 } ranges)
+            {
+                continue;
+            }
+
+            // The first range that ends behind the start of the line.
+            var low = 0;
+            var high = ranges.Count;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (ranges[middle].End <= line.Start)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            var last = line.End >= line.Projection.Text.Length;
+            for (var i = low; i < ranges.Count && (ranges[i].Start < line.End || (last && ranges[i].Start <= line.End)); i++)
+            {
+                if (boxes.Count >= limit)
+                {
+                    return;
+                }
+
+                var stops = line.Stops;
+                var (start, end) = ranges[i];
+                var x1 = stops.XAt(Math.Max(start, line.Start));
+                var x2 = stops.XAt(end < line.End ? end : last ? Math.Min(end, stops.VisibleEnd) : line.End);
+                if (x2 > x1)
+                {
+                    boxes.Add(new TextBox(x1, line.Top, x2 - x1, line.Height));
+                }
+            }
+        }
+    }
 }
 
 /// <summary>What <see cref="DocumentLayout.ApplyEdit"/> did: the pages that were laid out again (<paramref name="FirstPage"/> to <paramref name="LastPage"/>, both inclusive; <c>LastPage</c> is <c>FirstPage - 1</c> when none was) and whether it had to start from the first page. <paramref name="ChromeOnly"/> is true when only the header and footer of the pages that show an edited part were made again (the body of every page is as it was; not a restart).</summary>

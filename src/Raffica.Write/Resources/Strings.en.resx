@@ -2619,4 +2619,31 @@
   <data name="NotePasteLinksAsText" xml:space="preserve">
     <value>Links that could not be taken over were pasted as text.</value>
   </data>
+  <data name="CmdFind" xml:space="preserve"><value>Find</value></data>
+  <data name="CmdFindReplace" xml:space="preserve"><value>Find and replace</value></data>
+  <data name="CmdFindNext" xml:space="preserve"><value>Find next</value></data>
+  <data name="CmdFindPrevious" xml:space="preserve"><value>Find previous</value></data>
+  <data name="DescFind" xml:space="preserve"><value>Search the text of the document</value></data>
+  <data name="DescFindReplace" xml:space="preserve"><value>Search the text of the document and replace what is found</value></data>
+  <data name="DescFindNext" xml:space="preserve"><value>Go to the next result of the search</value></data>
+  <data name="DescFindPrevious" xml:space="preserve"><value>Go to the previous result of the search</value></data>
+  <data name="FindBarName" xml:space="preserve"><value>Find and replace</value></data>
+  <data name="FindBox" xml:space="preserve"><value>Find</value></data>
+  <data name="FindReplaceBox" xml:space="preserve"><value>Replace with</value></data>
+  <data name="FindMatchCase" xml:space="preserve"><value>Match case</value></data>
+  <data name="FindWholeWords" xml:space="preserve"><value>Whole words</value></data>
+  <data name="FindClose" xml:space="preserve"><value>Close</value></data>
+  <data name="FindReplaceOne" xml:space="preserve"><value>Replace</value></data>
+  <data name="FindReplaceAll" xml:space="preserve"><value>Replace all</value></data>
+  <data name="FindCountFormat" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="FindFoundFormat" xml:space="preserve"><value>{0} found</value></data>
+  <data name="FindSearching" xml:space="preserve"><value>Searching…</value></data>
+  <data name="FindWaiting" xml:space="preserve"><value>The document is still opening. The search starts when it is complete.</value></data>
+  <data name="FindNoResults" xml:space="preserve"><value>No results. Headers, footers and comments are not searched.</value></data>
+  <data name="FindNoResultsWriting" xml:space="preserve"><value>No results. The writing view searches the text only: not footnotes, endnotes, headers, footers or comments.</value></data>
+  <data name="FindWritingScope" xml:space="preserve"><value>The writing view does not search footnotes and endnotes.</value></data>
+  <data name="FindNotReplaceable" xml:space="preserve"><value>This result cannot be replaced: it is inside a field or a table of contents, or lies across the edge of a link, a content control, a tracked change or hidden text.</value></data>
+  <data name="FindReplacedFormat" xml:space="preserve"><value>{0} replaced</value></data>
+  <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} replaced, {1} not replaced (inside fields or tables of contents, or across the edge of a link, a content control, a tracked change or hidden text)</value></data>
+  <data name="ReasonFindEmpty" xml:space="preserve"><value>Enter a text to find.</value></data>
 </root>

@@ -17,15 +17,15 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
     /// <summary>True when the paragraph was read as a paragraph of the story and the content has not moved since: it is still there.</summary>
     public bool Knows(StoryRef story, Paragraph paragraph) => _moves == document.Edits.Moves && _read.TryGetValue(paragraph, out var entry) && entry.Story == story;
 
-    /// <summary>One item for every paragraph searched; its hits are added to <paramref name="hits"/> before it is given.</summary>
-    public IEnumerable<bool> Walk(SearchQuery query, SearchScope scope, List<SearchHit> hits)
+    /// <summary>Gives each paragraph once it is searched; its hits are added to <paramref name="hits"/> before it is given.</summary>
+    public IEnumerable<Paragraph> Walk(SearchQuery query, SearchScope scope, List<SearchHit> hits)
     {
         var notes = scope == SearchScope.BodyAndNotes ? new References() : null;
         foreach (var (paragraph, inField, _, _) in Paragraphs(document.Body.Blocks, fields))
         {
             var text = Search(query, StoryRef.Body, paragraph, inField, hits);
             notes?.Add(text);
-            yield return true;
+            yield return paragraph;
         }
 
         if (notes is null)
@@ -38,7 +38,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
             foreach (var (paragraph, inField, _, _) in Paragraphs(blocks, fields))
             {
                 Search(query, story, paragraph, inField, hits);
-                yield return true;
+                yield return paragraph;
             }
         }
     }

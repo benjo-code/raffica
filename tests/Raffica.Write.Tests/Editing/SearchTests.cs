@@ -67,6 +67,31 @@ public sealed class SearchTests
 
     private static IReadOnlyList<SearchHit> Find(WordDocument document, string text, bool matchCase = false, bool wholeWord = false) => Run(EditorOf(document), text, matchCase, wholeWord).Hits;
 
+    [Fact]
+    public void TheWatchedParagraphSaysHowManyHitsStandBeforeIt()
+    {
+        var document = Doc(P(R("aa aa")) + Table(Cell(P(R("none")))) + P(R("aa")) + P(R("last")));
+        var editor = EditorOf(document);
+        foreach (var (block, before) in new[] { (0, 0), (2, 2), (3, 3) })
+        {
+            var run = editor.Search(new SearchQuery("aa"), SearchScope.Body);
+            run.Watched = Para(document, block);
+            while (!run.IsDone)
+            {
+                run.Step(1);
+            }
+
+            Assert.Equal(before, run.HitsBeforeWatched);
+        }
+
+        // A paragraph the run does not search is never reached.
+        var other = editor.Search(new SearchQuery("aa"), SearchScope.Body);
+        other.Watched = new Paragraph();
+        other.Step(100);
+        Assert.True(other.IsDone);
+        Assert.Null(other.HitsBeforeWatched);
+    }
+
     private static string Text(TextEditor editor, SearchHit hit, Func<StoryRef, Paragraph, IProjectionHost>? hosts = null)
     {
         var range = editor.RangeOf(hit);

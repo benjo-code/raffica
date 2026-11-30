@@ -73,6 +73,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         _ when WriteCommandIds.IsCaption(id) => hasDocument() && CaptionReason(id) is null,
         _ when WriteCommandIds.IsCrossReference(id) => hasDocument() && CrossReferenceReason(id) is null,
         _ when WriteCommandIds.IsToc(id) => hasDocument() && TocReason(id) is null,
+        _ when WriteCommandIds.IsFind(id) => hasDocument() && FindReason(id) is null,
         _ when WriteCommandIds.IsTable(id) => hasDocument() && TableReason(id) is null,
         _ when WriteCommandIds.IsPicture(id) => hasDocument() && PictureReason(id) is null,
         _ => hasDocument(),
@@ -147,6 +148,11 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         if (WriteCommandIds.IsToc(id))
         {
             return TocReason(id);
+        }
+
+        if (WriteCommandIds.IsFind(id))
+        {
+            return FindReason(id);
         }
 
         if (WriteCommandIds.IsTable(id))
@@ -344,6 +350,16 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
     // The reason a table of contents command (the Table of contents group of the References tab) is disabled, or null when it may run: the same ladder (the block first, a save included, then what the place says: a prefix
     // document, a caret in a table of contents or a place that takes none for Insert, a caret outside a table of contents for Remove); what the card asks for (the levels, the kind) is the card's to say, never a disabled command.
     private string? TocReason(string id) => BookmarkReason(id);
+
+    // The reason a find command is disabled, or null when it may run. A failed session takes none. Find itself is offered while the file is still opening (the bar waits for it) and while a save runs; going to a hit
+    // moves the selection and so waits for the end of a save, and the replace row is offered only where the document can be edited now.
+    private string? FindReason(string id) => State.Blocked switch
+    {
+        EditBlockedReason.Faulted => WriteStrings.EditUnavailable,
+        EditBlockedReason.StillOpening when id == WriteCommandIds.FindReplace => WriteStrings.ReasonEditOpening,
+        EditBlockedReason.Saving when id != WriteCommandIds.FindOpen => WriteStrings.ReasonEditSaving,
+        _ => null,
+    };
 
     // The reason a table command (the grid of the Insert tab and the Table tab) is disabled, or null when it may run. The block comes first, a save included (the commands read the cells from the model as it is
     // now), then what the place says (a prefix document, the writing view for the width commands, a caret outside a table, the editor's refusal); the facts are read only while editing is not blocked.

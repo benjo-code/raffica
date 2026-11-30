@@ -48,6 +48,7 @@ namespace Raffica.Write.Commands;
  *   table.rowUp -> move-up, table.rowDown -> move-down, table.selectRow -> grip-horizontal, table.selectColumn -> grip-vertical, table.selectTable -> grid-2x2
  *   picture.insert -> image-plus, picture.properties -> sliders-horizontal, picture.wrap -> text-wrap, picture.reset -> image-upscale, picture.delete -> image-off
  *   bookmark.insert -> bookmark, caption.insert -> captions, xref.insert -> external-link, toc.insert -> table-of-contents, toc.remove -> list-minus
+ *   find.open -> text-search, find.replace -> replace, find.next -> chevron-down, find.previous -> chevron-up
  */
 
 /// <summary>Which modifier a shortcut starts with: the command key of the platform (Ctrl, Cmd on macOS) or Alt.</summary>
@@ -58,6 +59,9 @@ internal enum WriteShortcutBase
 
     /// <summary>The Alt key (the command search, which the frame handles itself).</summary>
     Alt,
+
+    /// <summary>No modifier of its own: the function keys (F3 finds the next hit).</summary>
+    None,
 }
 
 /// <summary>
@@ -71,7 +75,8 @@ internal enum WriteShortcutBase
 /// <param name="Alternates">Keys that do the same as <paramref name="Key"/> (number pad keys).</param>
 /// <param name="AllowsRepeat">Whether holding the key repeats the command (zoom); every other shortcut runs once per press.</param>
 /// <param name="Shift">Whether Shift is part of the shortcut (redo on macOS is Cmd+Shift+Z).</param>
-internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Base = WriteShortcutBase.Command, bool AnyShift = false, Key[]? Alternates = null, bool AllowsRepeat = false, bool Shift = false)
+/// <param name="Option">Whether Option is part of the shortcut besides its modifier. Only for the macOS shortcut of a command (Option+Cmd+F): on Windows and Linux Ctrl with Alt is AltGr and types text.</param>
+internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Base = WriteShortcutBase.Command, bool AnyShift = false, Key[]? Alternates = null, bool AllowsRepeat = false, bool Shift = false, bool Option = false)
 {
     private const KeyModifiers Relevant = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
 
@@ -79,7 +84,27 @@ internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Ba
     public IEnumerable<Key> Keys => Alternates is null ? [Key] : [Key, .. Alternates];
 
     /// <summary>The shortcut written with English names, the way the shell reads them (<c>Ctrl+O</c>, <c>Meta+O</c> on macOS, <c>Alt+Q</c>).</summary>
-    public string Text(bool macOs) => (Base == WriteShortcutBase.Alt ? "Alt" : macOs ? "Meta" : "Ctrl") + (Shift ? "+Shift" : string.Empty) + "+" + Token;
+    public string Text(bool macOs)
+    {
+        var parts = new List<string>(4);
+        if (Base != WriteShortcutBase.None)
+        {
+            parts.Add(Base == WriteShortcutBase.Alt ? "Alt" : macOs ? "Meta" : "Ctrl");
+        }
+
+        if (Option)
+        {
+            parts.Add("Alt");
+        }
+
+        if (Shift)
+        {
+            parts.Add("Shift");
+        }
+
+        parts.Add(Token);
+        return string.Join('+', parts);
+    }
 
     /// <summary>Whether a key press is this shortcut. <paramref name="command"/> is the command modifier of the platform; any modifier the shortcut does not name makes it no match.</summary>
     public bool Matches(Key key, KeyModifiers modifiers, KeyModifiers command)
@@ -95,7 +120,13 @@ internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Ba
             actual &= ~KeyModifiers.Shift;
         }
 
-        return actual == ((Base == WriteShortcutBase.Alt ? KeyModifiers.Alt : command) | (Shift ? KeyModifiers.Shift : KeyModifiers.None));
+        var wanted = Base switch
+        {
+            WriteShortcutBase.Alt => KeyModifiers.Alt,
+            WriteShortcutBase.None => KeyModifiers.None,
+            _ => command,
+        };
+        return actual == (wanted | (Option ? KeyModifiers.Alt : KeyModifiers.None) | (Shift ? KeyModifiers.Shift : KeyModifiers.None));
     }
 }
 
@@ -335,6 +366,11 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.Outline, "CmdOutline", "ListTree", "31", toggle: true)
             .Add(WriteCommandIds.FormattingPane, "CmdFormatting", "PanelRight", "32", toggle: true)
             .Add(WriteCommandIds.SectionsPane, "CmdSections", "Rows3", "33", toggle: true);
+        view.Group("GroupSearch", "4")
+            .Add(WriteCommandIds.FindOpen, "CmdFind", "TextSearch", "41", Cmd(Key.F, "F"), describe: true)
+            .Add(WriteCommandIds.FindReplace, "CmdFindReplace", "Replace", "42", Cmd(Key.H, "H"), macShortcut: new WriteShortcut(Key.F, "F", Option: true), describe: true)
+            .Add(WriteCommandIds.FindNext, "CmdFindNext", "ChevronDown", "43", new WriteShortcut(Key.F3, "F3", WriteShortcutBase.None, AllowsRepeat: true), macShortcut: new WriteShortcut(Key.G, "G", AllowsRepeat: true), describe: true)
+            .Add(WriteCommandIds.FindPrevious, "CmdFindPrevious", "ChevronUp", "44", new WriteShortcut(Key.F3, "F3", WriteShortcutBase.None, AllowsRepeat: true, Shift: true), macShortcut: new WriteShortcut(Key.G, "G", AllowsRepeat: true, Shift: true), describe: true);
 
         // The References tab (key tip R): the group Captions (digit 2) holds the caption command and the group Links (digit 3) the bookmark and the cross-reference commands; the group Table of contents (digit 1) holds the two table of contents commands.
         var references = new CatalogTab("TabReferences", WriteRibbon.ReferencesLetter);

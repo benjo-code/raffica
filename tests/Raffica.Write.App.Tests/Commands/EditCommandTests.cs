@@ -929,7 +929,10 @@ public sealed class EditCommandTests : IDisposable
         Assert.Equal(["File", "Edit", "Format", "Insert", "Table", "Layout", "References", "View", "Window"], menu.Menu.Items.OfType<NativeMenuItem>().Select(i => i.Header!).ToArray());
         var edit = menu.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Edit").Menu!;
         var items = edit.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ToList();
-        Assert.Equal(["Undo", "Redo", "Cut", "Copy", "Paste", "Select all"], items.Select(i => i.Header!).ToArray());
+        Assert.Equal(["Undo", "Redo", "Cut", "Copy", "Paste", "Select all", "Find", "Find and replace", "Find next", "Find previous"], items.Select(i => i.Header!).ToArray());
+
+        // The find commands behind them have their own tests (FindCommandTests).
+        items = items.Take(6).ToList();
         Assert.Equal(
             [KeyGesture.Parse("Meta+Z"), KeyGesture.Parse("Meta+Shift+Z"), KeyGesture.Parse("Meta+X"), KeyGesture.Parse("Meta+C"), KeyGesture.Parse("Meta+V"), KeyGesture.Parse("Meta+A")],
             items.Select(i => i.Gesture!).ToArray());

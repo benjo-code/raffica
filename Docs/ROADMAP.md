@@ -831,7 +831,7 @@ Goal: A thesis can be written in Write from scratch, with links and search, and 
 
 **Tasks**
 - [x] Hyperlinks with Ctrl+K (⌘K on macOS) in Write; command search on Alt+Q in Write (an app-level option of the frame, never on AltGr+Q) and a ⌘ shortcut on macOS from the `ReservedShortcuts` audit
-- [ ] Find and replace (match case, whole words)
+- [x] Find and replace (match case, whole words)
 - [x] Line break (Shift+Enter) and page break (Ctrl+Enter, ⌘↩ on macOS), with the extra blank page after a page break fixed (added by the owner on 2026-11-30)
 - [ ] Measure the commands (engine bench, app switch, budget rows)
 

@@ -342,6 +342,14 @@ internal static class WriteStrings
     public static string DescLinkOpen => Table.Get("DescLinkOpen");
     public static string CmdLinkRemove => Table.Get("CmdLinkRemove");
     public static string DescLinkRemove => Table.Get("DescLinkRemove");
+    public static string CmdFind => Table.Get("CmdFind");
+    public static string CmdFindReplace => Table.Get("CmdFindReplace");
+    public static string CmdFindNext => Table.Get("CmdFindNext");
+    public static string CmdFindPrevious => Table.Get("CmdFindPrevious");
+    public static string DescFind => Table.Get("DescFind");
+    public static string DescFindReplace => Table.Get("DescFindReplace");
+    public static string DescFindNext => Table.Get("DescFindNext");
+    public static string DescFindPrevious => Table.Get("DescFindPrevious");
     public static string ReasonBreakNotInBody => Table.Get("ReasonBreakNotInBody");
     public static string ReasonBreakInTableCell => Table.Get("ReasonBreakInTableCell");
     public static string ReasonBreakControl => Table.Get("ReasonBreakControl");
@@ -813,6 +821,25 @@ internal static class WriteStrings
     public static string ReasonLinkRestrictedControl => Table.Get("ReasonLinkRestrictedControl");
     public static string NoteLinkNotOpened => Table.Get("NoteLinkNotOpened");
     public static string NotePasteLinksAsText => Table.Get("NotePasteLinksAsText");
+    public static string FindBarName => Table.Get("FindBarName");
+    public static string FindBox => Table.Get("FindBox");
+    public static string FindReplaceBox => Table.Get("FindReplaceBox");
+    public static string FindMatchCase => Table.Get("FindMatchCase");
+    public static string FindWholeWords => Table.Get("FindWholeWords");
+    public static string FindClose => Table.Get("FindClose");
+    public static string FindReplaceOne => Table.Get("FindReplaceOne");
+    public static string FindReplaceAll => Table.Get("FindReplaceAll");
+    public static string FindCountFormat => Table.Get("FindCountFormat");
+    public static string FindFoundFormat => Table.Get("FindFoundFormat");
+    public static string FindSearching => Table.Get("FindSearching");
+    public static string FindWaiting => Table.Get("FindWaiting");
+    public static string FindNoResults => Table.Get("FindNoResults");
+    public static string FindNoResultsWriting => Table.Get("FindNoResultsWriting");
+    public static string FindWritingScope => Table.Get("FindWritingScope");
+    public static string FindNotReplaceable => Table.Get("FindNotReplaceable");
+    public static string FindReplacedFormat => Table.Get("FindReplacedFormat");
+    public static string FindReplacedSkippedFormat => Table.Get("FindReplacedSkippedFormat");
+    public static string ReasonFindEmpty => Table.Get("ReasonFindEmpty");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>
         template.Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal);

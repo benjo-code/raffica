@@ -242,7 +242,17 @@ internal sealed partial class PageView
         EditPhases.Lap(phases, EditPhases.ViewScrollBars, ref stamp);
         RestartBlink();
         EditPhases.Lap(phases, EditPhases.ViewBlink, ref stamp);
-        EnsureCaretVisible();
+        // An edit ends the wait for a range. Replace all moves the caret to its first place and leaves the view where it is: the caret may be far away, so its page is unknown.
+        CancelShow();
+        if (_keepScroll)
+        {
+            _caretPage = -1;
+        }
+        else
+        {
+            EnsureCaretVisible();
+        }
+
         EditPhases.Lap(phases, EditPhases.ViewCaret, ref stamp);
         InvalidateAll();
         EditPhases.Lap(phases, EditPhases.ViewInvalidate, ref stamp);
@@ -452,6 +462,7 @@ internal sealed partial class PageView
     internal bool HandlePress(Point point, int clickCount, KeyModifiers modifiers, bool rightButton)
     {
         EndDrag();
+        CancelShow();
         CancelObjectDrag(ObjectDragCancel.DocumentChanged);
         EndCompositionForPointer();
         _gesture = new object();
@@ -1187,6 +1198,7 @@ internal sealed partial class PageView
         {
             RenderCount++;
             _owner.OverlayProbe?.Invoke(-1);
+            _owner.DrawFind(context);
             _owner.DrawEditing(context);
             _owner.DrawObjects(context);
             _owner.DrawTableGesture(context);

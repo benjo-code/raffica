@@ -51,6 +51,7 @@ internal sealed partial class WriteWindow
         AddObjectActions();
         AddBreakActions();
         AddLinkActions();
+        AddFindActions();
         AddFieldActions();
         CreateTablePickers();
         AddTableActions();
@@ -489,7 +490,7 @@ internal sealed partial class WriteWindow
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || FocusedElement() is TextBox || InOutline(FocusedElement()) || InFormatting(FocusedElement()))
+                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || FocusedElement() is TextBox || InOutline(FocusedElement()) || InFormatting(FocusedElement()) || InFindBar(FocusedElement()))
                 {
                     return;
                 }
@@ -515,7 +516,7 @@ internal sealed partial class WriteWindow
     // only when nothing has the focus (they move inside the ribbon and the tabs); PageUp, PageDown, Home and End also when a button or tab has it, never a text box, a slider or the outline list (they are its own keys).
     private bool ForwardNavigationKey(KeyEventArgs e)
     {
-        if (ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers))
+        if (ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers) || InFindBar(FocusedElement()))
         {
             return false;
         }
@@ -563,6 +564,7 @@ internal sealed partial class WriteWindow
         Ribbon.RefreshCommandStates();
         RefreshOutlineButtons();
         FormattingStatesChanged();
+        ActiveFind?.Bar.Refresh();
         StatesChanged?.Invoke();
     }
 }

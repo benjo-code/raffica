@@ -2619,4 +2619,31 @@
   <data name="NotePasteLinksAsText" xml:space="preserve">
     <value>Nicht übernehmbare Links wurden als Text eingefügt.</value>
   </data>
+  <data name="CmdFind" xml:space="preserve"><value>Suchen</value></data>
+  <data name="CmdFindReplace" xml:space="preserve"><value>Suchen und Ersetzen</value></data>
+  <data name="CmdFindNext" xml:space="preserve"><value>Weitersuchen</value></data>
+  <data name="CmdFindPrevious" xml:space="preserve"><value>Rückwärts suchen</value></data>
+  <data name="DescFind" xml:space="preserve"><value>Den Text des Dokuments durchsuchen</value></data>
+  <data name="DescFindReplace" xml:space="preserve"><value>Den Text des Dokuments durchsuchen und Gefundenes ersetzen</value></data>
+  <data name="DescFindNext" xml:space="preserve"><value>Zum nächsten Treffer der Suche gehen</value></data>
+  <data name="DescFindPrevious" xml:space="preserve"><value>Zum vorherigen Treffer der Suche gehen</value></data>
+  <data name="FindBarName" xml:space="preserve"><value>Suchen und Ersetzen</value></data>
+  <data name="FindBox" xml:space="preserve"><value>Suchen</value></data>
+  <data name="FindReplaceBox" xml:space="preserve"><value>Ersetzen durch</value></data>
+  <data name="FindMatchCase" xml:space="preserve"><value>Groß-/Kleinschreibung</value></data>
+  <data name="FindWholeWords" xml:space="preserve"><value>Nur ganze Wörter</value></data>
+  <data name="FindClose" xml:space="preserve"><value>Schließen</value></data>
+  <data name="FindReplaceOne" xml:space="preserve"><value>Ersetzen</value></data>
+  <data name="FindReplaceAll" xml:space="preserve"><value>Alle ersetzen</value></data>
+  <data name="FindCountFormat" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="FindFoundFormat" xml:space="preserve"><value>{0} gefunden</value></data>
+  <data name="FindSearching" xml:space="preserve"><value>Suche läuft…</value></data>
+  <data name="FindWaiting" xml:space="preserve"><value>Das Dokument wird noch geöffnet. Die Suche beginnt, sobald es vollständig ist.</value></data>
+  <data name="FindNoResults" xml:space="preserve"><value>Keine Treffer. Kopfzeilen, Fußzeilen und Kommentare werden nicht durchsucht.</value></data>
+  <data name="FindNoResultsWriting" xml:space="preserve"><value>Keine Treffer. Die Schreibansicht durchsucht nur den Text: keine Fußnoten, Endnoten, Kopfzeilen, Fußzeilen oder Kommentare.</value></data>
+  <data name="FindWritingScope" xml:space="preserve"><value>Die Schreibansicht durchsucht keine Fußnoten und Endnoten.</value></data>
+  <data name="FindNotReplaceable" xml:space="preserve"><value>Dieser Treffer kann nicht ersetzt werden: Er steht in einem Feld oder Inhaltsverzeichnis oder reicht über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg.</value></data>
+  <data name="FindReplacedFormat" xml:space="preserve"><value>{0} ersetzt</value></data>
+  <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} ersetzt, {1} nicht ersetzt (in Feldern oder Inhaltsverzeichnissen oder über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg)</value></data>
+  <data name="ReasonFindEmpty" xml:space="preserve"><value>Geben Sie einen Suchtext ein.</value></data>
 </root>
