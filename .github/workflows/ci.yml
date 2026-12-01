@@ -441,7 +441,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.macos == 'true'
     runs-on: macos-15
-    timeout-minutes: 45
+    # Green runs took 38 to 43 minutes before M4.5c, whose tests add about 5; 60 leaves room for a slow hosted runner.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
