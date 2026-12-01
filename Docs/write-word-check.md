@@ -428,9 +428,41 @@ The same link can be saved as `w:hyperlink` or as a `HYPERLINK` complex field: i
 | 2026-11-30 | 16.0.20625 | A hit that crosses a bookmark's start or its end (`replace-bookmark-over`, `-over-end`) | Replaced. The new text lands **outside** the bookmark (before its start, or behind its end), and the bookmark keeps the characters that were not in the hit. | 1 |
 | 2026-11-30 | (Write) | The same hits in Write (`ReplaceTests.BookmarksAndCommentMarksSurvive`) | **Differs from Word, owner-approved (design 2.5):** a bookmark or comment wholly inside a hit is kept, empty, behind the new text (Word removes it). A range whose start or end the hit crosses is treated as in Word (new text outside it). Also not probed in Word: an empty tracked insertion left by a replace is removed, a replace across the edge of a tracked insertion is refused, and a line break in the replacement text becomes a blank. | - |
 
+### The files Write saved (checked 2026-12-01)
+
+```
+$env:RAFFICA_WORD_CHECK_DIR = '<folder>'
+dotnet test tests/Raffica.Write.Tests -c Release --filter-class "*WordCheckLinkFilesTests"
+pwsh tools/word-open-check.ps1 (Get-ChildItem <folder> -Filter *.docx).FullName
+pwsh tools/word-links.ps1 <folder>\*.docx
+pwsh tools/word-field-results.ps1 (Get-ChildItem <folder> -Filter *.docx).FullName
+```
+
+`WordCheckLinkFilesTests` makes 72 files, every operation through the editor as the app calls it: links (body, table cell, footnote, header, a heading and a bookmark as places, `#` and `mailto:` addresses, edited, removed, undone, undone and redone, pasted into other stories and into content controls), "Replace all" over body, table, footnote and endnote (tab, link, bookmark), empty replacements (a whole link, a bookmark, content controls inline and as a block), every page and line break case of the first part of this section (alone and with Enter and typing), breaks in content controls, a page break in front of a new section, and `thesis-from-scratch.docx`, made with editor commands only on a blank document (title page, contents, three chapters, a picture, a table, captions, cross-references, footnotes, a web and a heading link, page breaks, page numbers, one "Replace all"). Next to each file `<name>.expected.json` holds the pages of Write's layout, the visible text of every paragraph of the body and the notes, and every link (story, address, sub-address, text) as Write reads the saved file. `word-links.ps1` opens each file in Word and compares them.
+
+All rows: Word 16.0 (build 16.0.20625, German, Microsoft 365), Windows 11, driven by automation with repair off; a script check and Claude looking at pictures of pages, **not the owner's check**. Carlito and Caladea are not installed on this PC, so Word drew Calibri and Cambria.
+
+| Check | Result |
+| --- | --- |
+| `word-open-check.ps1` on the 72 files | All open, exit 0. |
+| `word-links.ps1` on the 72 files | Links (address, sub-address, text), paragraph texts of body and notes and page counts are the same in all 72, exit 0. A copy of `links-body.docx` with a wrong address in its `.expected.json`: 4 differences, exit 1. A file that is not there: exit 2. |
+| `word-field-results.ps1` on the 72 files | Exit 0, no DIFFERENT result. One expected difference: see the empty link below. |
+| The generated thesis opened in the Native AOT app, edited there with real keys and clicks (a link through the card, a typed line break and page break) and saved with Ctrl+S | Opens with no repair, 6 pages as the app showed, 9 fields without a difference, the new link with its address, the line break on page 3 and the text behind the page break at the top of page 4. A thesis **typed from an empty document in the app was not made** (the PC's display was not usable any more when that step came). |
+| `thesis-from-scratch.docx` | 5 pages in both, 8 fields without a difference. Word's PDF of the file as saved and after "Update table" and an update of the fields, looked at beside `write-layout-bench render`: the same pages, breaks, contents, captions, references, footnotes and page numbers (title and contents pages 1 and 2, the chapters from 1). Layout differences seen: a wider gap after a heading number and more room above a heading at the top of a page (both recorded for 4.5b), more room under the paragraph that holds the picture in Write (not investigated), and after Word's own update a small gap between the dot leader and the page numbers of the list. |
+
+Findings, each seen in the files above or in a probe of the same day:
+
+| Case | Word 16 | Write |
+| --- | --- | --- |
+| A link followed at once by a field (header text, then `PAGE`) | The link's range, as automation reports it, takes the page number with it (`the site1`); the XML Word saves again holds the link around its own text, as Write wrote it. | The generated file keeps a space between the two, so the script compares the link's own text. |
+| Copied content (a link from the body or from a footnote) pasted inside an inline plain text, date, drop-down, combo box or rich text control | Opens with no repair and shows two controls with the link between them, also when both halves carry one `w:id`. | **Cuts the control in two** and puts the pasted content between the halves, as any paste of copied content has done since 4.3a (backlog). No link ends up inside a control that Word allows none in. |
+| The same pasted into a block control of one paragraph (plain text, date, drop-down, combo box) | Opens; the control holds plain text. | Pastes the plain text; the link is dropped **without a note**. A rich text block control keeps the link. |
+| A whole link text replaced by nothing | Opens with an empty `w:hyperlink`, the shape Word's own replace leaves. "Update field" writes the address as the link's text, in a file Word made itself too. | Leaves the same shape (the expected difference of `replace-empty-link.docx`). |
+| A content control emptied by a replace (inline: plain text, date, drop-down, combo box, rich text; block: all of these but the combo box) | Opens with no repair; an empty control, no placeholder text; saved again by Word it stays empty (looked at for inline plain text, date and drop-down and block plain and rich text). | Leaves the empty control. |
+
 ## Checking a file from a script
 
-On a Windows machine with Word, `pwsh tools/word-open-check.ps1 <files>` opens each file through Word's COM automation (read-only, repair off, on a temporary copy) and prints whether Word accepted it; the exit code is the number of files Word refused. It answers the repair-prompt question for any number of files at once and is how the cause of the first finding was bisected (`Docs/DECISIONS.md`, "one paragraph in a text, combo box, drop-down list or date control"). It does not look at the result, so the "looks as in Write" columns stay the owner's. `pwsh tools/word-object-counts.ps1 <file>` (4.5a) goes one step further for the files that have a `.facts.txt`: it compares the tables, notes and pictures Word reports with the model's (see the section above); `tools/word-page-numbers.ps1` does it for page numbers (4.4b).
+On a Windows machine with Word, `pwsh tools/word-open-check.ps1 <files>` opens each file through Word's COM automation (read-only, repair off, on a temporary copy) and prints whether Word accepted it; the exit code is the number of files Word refused. It answers the repair-prompt question for any number of files at once and is how the cause of the first finding was bisected (`Docs/DECISIONS.md`, "one paragraph in a text, combo box, drop-down list or date control"). It does not look at the result, so the "looks as in Write" columns stay the owner's. `pwsh tools/word-object-counts.ps1 <file>` (4.5a) goes one step further for the files that have a `.facts.txt`: it compares the tables, notes and pictures Word reports with the model's (see the section above); `tools/word-page-numbers.ps1` does it for page numbers (4.4b), `tools/word-field-results.ps1` for field results (4.5b) and `tools/word-links.ps1` for links, text and page counts (4.5c).
 
 ## In Word
 
