@@ -660,6 +660,13 @@ internal static class LinkFiles
                 return (new StoryRef(StoryKind.HeaderFooter, "rIdHeader"), (Paragraph)model.HeadersFooters["rIdHeader"].Content.Blocks[0]);
             case "footnotes without rels":
                 return (new StoryRef(StoryKind.Note, "1"), (Paragraph)model.Footnotes!.Find(1)!.Content.Blocks[0]);
+            case "copied header":
+                {
+                    var copy = HeaderFooterParts.Create(model, HeaderFooterKind.Header, model.HeadersFooters["rIdHeader"].Content);
+                    model.Body.FinalSection!.HeaderFooterReferences.Add(new HeaderFooterReference(HeaderFooterKind.Header, HeaderFooterType.First, copy));
+                    return (new StoryRef(StoryKind.HeaderFooter, copy), (Paragraph)model.HeadersFooters[copy].Content.Blocks[0]);
+                }
+
             case "created footnotes":
             case "created endnotes":
                 {

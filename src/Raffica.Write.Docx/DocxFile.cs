@@ -1205,7 +1205,7 @@ public sealed class DocxFile : IDisposable
         {
             var before = Load(original);
             var after = Load(saved);
-            if (before.Name != after.Name)
+            if (before.Name != after.Name || RepeatsAnId(after))
             {
                 return false;
             }
@@ -1241,7 +1241,13 @@ public sealed class DocxFile : IDisposable
         try
         {
             var baseUri = new Uri("http://parts" + partName[..(partName.LastIndexOf('/') + 1)], UriKind.Absolute);
-            foreach (var element in Load(entry).Elements())
+            var relationships = Load(entry);
+            if (RepeatsAnId(relationships))
+            {
+                return false;
+            }
+
+            foreach (var element in relationships.Elements())
             {
                 if (element.Name.LocalName != "Relationship")
                 {
@@ -1277,12 +1283,20 @@ public sealed class DocxFile : IDisposable
     {
         try
         {
-            return Load(entry).Elements().All(e => IsRelationshipToCreated(e, mainName, created) || IsWrittenLink(e, links));
+            var relationships = Load(entry);
+            return !RepeatsAnId(relationships) && relationships.Elements().All(e => IsRelationshipToCreated(e, mainName, created) || IsWrittenLink(e, links));
         }
         catch (XmlException)
         {
             return false;
         }
+    }
+
+    // Whether a relationship id stands more than once (the content types have no ids): no package has that, so an entry written twice is a change the save did not mean.
+    private static bool RepeatsAnId(XElement relationships)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        return relationships.Elements().Any(e => (string?)e.Attribute("Id") is { } id && !ids.Add(id));
     }
 
     /// <summary>An <c>Override</c> for a created part, or a <c>Default</c> for the extension of one.</summary>

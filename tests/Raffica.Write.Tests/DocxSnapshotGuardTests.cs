@@ -217,6 +217,23 @@ public sealed class DocxSnapshotGuardTests
         }),
         where);
 
+    // An entry the package had already, written once more, is a change too: in the main part's relationships, in a part that gains a link and in a part the save made.
+    [Theory]
+    [InlineData(false, "body", MainRelationships)]
+    [InlineData(true, "body", MainRelationships)]
+    [InlineData(false, "header", MainRelationships)]
+    [InlineData(false, "header", "word/_rels/header1.xml.rels")]
+    [InlineData(true, "header", "word/_rels/header1.xml.rels")]
+    [InlineData(false, "copied header", null)]
+    [InlineData(true, "copied header", null)]
+    public Task ARepeatedExistingRelationshipIsRefused(bool snapshot, string where, string? entry) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = package => Rewrite(
+            package,
+            entry ?? Entries(package).Single(e => e.Key != "word/_rels/header1.xml.rels" && e.Key.EndsWith(".rels", StringComparison.Ordinal) && Encoding.UTF8.GetString(e.Value).Contains("example.org/header", StringComparison.Ordinal)).Key,
+            text => new Regex(@"<Relationship (?![^>]*example\.org/new)[^>]*>", RegexOptions.None, TimeSpan.FromSeconds(1)).Replace(text, m => m.Value + m.Value, 1)),
+        where);
+
     [Theory]
     [InlineData(false, "body", "file:///c:/windows/example.org")]
     [InlineData(true, "body", "file:///c:/windows/example.org")]
