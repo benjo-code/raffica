@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Raffica.Write.Model;
 
 namespace Raffica.Write.Editing;
@@ -9,6 +10,8 @@ namespace Raffica.Write.Editing;
 internal sealed class SearchText
 {
     private static readonly string s_separator = ParagraphProjection.ObjectChar.ToString();
+    private static readonly XName s_lock = XName.Get("lock", "http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+    private static readonly XName s_value = XName.Get("val", "http://schemas.openxmlformats.org/wordprocessingml/2006/main");
 
     private readonly Paragraph _paragraph;
     private readonly ParagraphProjection _projection;
@@ -24,6 +27,9 @@ internal sealed class SearchText
 
     /// <summary>The string to search; its offsets are those of the plain projection.</summary>
     public string Text { get; }
+
+    /// <summary>True for a content control whose lock forbids editing its content (<c>w:lock</c> <c>contentLocked</c> or <c>sdtContentLocked</c>): a replace leaves what it holds, at every depth.</summary>
+    public static bool LocksContent(PropertyBag control) => control.Get(s_lock)?.Attribute(s_value)?.Value is "contentLocked" or "sdtContentLocked";
 
     /// <summary>The footnote and endnote references that show in the paragraph, in order; null when there is none.</summary>
     public IReadOnlyList<RunContent>? NoteReferences { get; }
@@ -51,14 +57,17 @@ internal sealed class SearchText
         return new SearchText(paragraph, projection, separated is null ? projection.Text : new string(separated), notes);
     }
 
-    /// <summary>The hit of the characters [<paramref name="start"/>, <paramref name="start"/> + <paramref name="length"/>) of <see cref="Text"/>, none of them a separator.</summary>
-    public SearchHit Hit(StoryRef story, int start, int length, bool inField, EditStamp stamp)
+    /// <summary>
+    /// The hit of the characters [<paramref name="start"/>, <paramref name="start"/> + <paramref name="length"/>) of <see cref="Text"/>, none of them a separator. <paramref name="closed"/>: the whole paragraph is closed to a
+    /// replace (a field over several paragraphs, or a block content control that locks its content).
+    /// </summary>
+    public SearchHit Hit(StoryRef story, int start, int length, bool closed, EditStamp stamp)
     {
         var first = _projection.PieceAt(start)!;
         var last = _projection.PieceAt(start + length - 1)!;
         var (from, to) = (first.Content!, last.Content!);
         var replaceable = false;
-        if (!inField && !SplitsAPair((Text, start), (Text, start + length)))
+        if (!closed && !SplitsAPair((Text, start), (Text, start + length)))
         {
             var marks = _marks ??= Marks.Of(_paragraph, HiddenOf(_projection));
             var (head, tail) = (marks[from], marks[to]);
@@ -121,6 +130,7 @@ internal sealed class SearchText
         private int _region;
         private int _fields;
         private int _moved;
+        private int _locked;
 
         public static Dictionary<RunContent, Mark> Of(Paragraph paragraph, HashSet<RunContent>? hidden)
         {
@@ -160,7 +170,10 @@ internal sealed class SearchText
                         Inside(link.Inlines, deleted);
                         break;
                     case ContentControlInline control:
+                        var locked = LocksContent(control.Properties) ? 1 : 0;
+                        _locked += locked;
                         Inside(control.Inlines, deleted);
+                        _locked -= locked;
                         break;
                     case UnknownInline unknown when unknown.Content.Element.Name.LocalName != "proofErr":
                         _region++;
@@ -217,7 +230,7 @@ internal sealed class SearchText
 
                 if (!deleted)
                 {
-                    _found[content] = new Mark(_region, unknown || _fields > 0 || _moved > 0);
+                    _found[content] = new Mark(_region, unknown || _fields > 0 || _moved > 0 || _locked > 0);
                 }
 
                 if (unknown)

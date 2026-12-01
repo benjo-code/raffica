@@ -21,9 +21,9 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
     public IEnumerable<Paragraph> Walk(SearchQuery query, SearchScope scope, List<SearchHit> hits)
     {
         var notes = scope == SearchScope.BodyAndNotes ? new References() : null;
-        foreach (var (paragraph, inField, _, _) in Paragraphs(document.Body.Blocks, fields))
+        foreach (var (paragraph, inField, locked, _, _) in Paragraphs(document.Body.Blocks, fields))
         {
-            var text = Search(query, StoryRef.Body, paragraph, inField, hits);
+            var text = Search(query, StoryRef.Body, paragraph, inField || locked, hits);
             notes?.Add(text);
             yield return paragraph;
         }
@@ -35,15 +35,15 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
 
         foreach (var (story, blocks) in notes.Stories(document))
         {
-            foreach (var (paragraph, inField, _, _) in Paragraphs(blocks, fields))
+            foreach (var (paragraph, inField, locked, _, _) in Paragraphs(blocks, fields))
             {
-                Search(query, story, paragraph, inField, hits);
+                Search(query, story, paragraph, inField || locked, hits);
                 yield return paragraph;
             }
         }
     }
 
-    private SearchText Search(SearchQuery query, StoryRef story, Paragraph paragraph, bool inField, List<SearchHit> hits)
+    private SearchText Search(SearchQuery query, StoryRef story, Paragraph paragraph, bool closed, List<SearchHit> hits)
     {
         if (_moves != document.Edits.Moves)
         {
@@ -76,7 +76,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
                 continue;
             }
 
-            hits.Add(entry.Text.Hit(story, at, wanted.Length, inField, document.Edits.Stamp));
+            hits.Add(entry.Text.Hit(story, at, wanted.Length, closed, document.Edits.Stamp));
             from = at + wanted.Length;
         }
 
@@ -84,13 +84,13 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
     }
 
     /// <summary>
-    /// The paragraphs of a list of blocks in document order, tables and content controls entered, each with whether it lies in a field that spans paragraphs of its own list or of a list around it, and with its place: the
-    /// list that holds it and its index there. A row with a tracked deletion is not entered. Without recursion: the depth of a file is not bounded.
+    /// The paragraphs of a list of blocks in document order, tables and content controls entered, each with whether it lies in a field that spans paragraphs of its own list or of a list around it, whether a block content control
+    /// around it locks its content, and with its place: the list that holds it and its index there. A row with a tracked deletion is not entered. Without recursion: the depth of a file is not bounded.
     /// </summary>
-    internal static IEnumerable<(Paragraph Paragraph, bool InField, IList<Block> Container, int Index)> Paragraphs(IList<Block> blocks, TocIndex fields)
+    internal static IEnumerable<(Paragraph Paragraph, bool InField, bool Locked, IList<Block> Container, int Index)> Paragraphs(IList<Block> blocks, TocIndex fields)
     {
         var open = new Stack<Frame>();
-        open.Push(new Frame(blocks, false, fields));
+        open.Push(new Frame(blocks, false, false, fields));
         while (open.Count > 0)
         {
             var frame = open.Peek();
@@ -105,17 +105,17 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
             switch (frame.Blocks[index])
             {
                 case Paragraph paragraph:
-                    yield return (paragraph, inField, frame.Blocks, index);
+                    yield return (paragraph, inField, frame.Locked, frame.Blocks, index);
                     break;
                 case ContentControlBlock control:
-                    open.Push(new Frame(control.Content, inField, fields));
+                    open.Push(new Frame(control.Content, inField, frame.Locked || SearchText.LocksContent(control.Properties), fields));
                     break;
                 case Table table:
                     var cells = new List<TableCell>();
                     CellsOf(table, cells);
                     for (var i = cells.Count - 1; i >= 0; i--)
                     {
-                        open.Push(new Frame(cells[i].Blocks, inField, fields));
+                        open.Push(new Frame(cells[i].Blocks, inField, frame.Locked, fields));
                     }
 
                     break;
@@ -155,7 +155,7 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
     }
 
     // One list of blocks being walked. Its fields are asked for when its first block is reached, so that a table does not read all its cells at once; they are in order and do not hold each other, so they are passed once.
-    private sealed class Frame(IList<Block> blocks, bool enclosed, TocIndex fields)
+    private sealed class Frame(IList<Block> blocks, bool enclosed, bool locked, TocIndex fields)
     {
         private List<FieldRange>? _ranges;
         private bool _asked;
@@ -164,6 +164,8 @@ internal sealed class DocumentSearch(WordDocument document, IEffectiveFormat for
         public IList<Block> Blocks { get; } = blocks;
 
         public int Next { get; set; }
+
+        public bool Locked { get; } = locked;
 
         // Asked with rising indexes only.
         public bool IsInField(int index)

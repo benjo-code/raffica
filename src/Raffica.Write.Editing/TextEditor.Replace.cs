@@ -30,7 +30,7 @@ public sealed partial class TextEditor
     /// The caret ends behind the new text of the first replaced hit of the first of them.
     /// <para>
     /// Skipped and counted, never an error: a hit that is not replaceable (<see cref="SearchHit.Replaceable"/>), a hit of another state of the document (its stamp) or one whose text is not where it was
-    /// (<see cref="RangesOf"/>: an undo brings the state back with other paragraphs), a hit of another document, a hit in a field or crossing the edge of a link, content control or insertion (also when it claims to be
+    /// (<see cref="RangesOf"/>: an undo brings the state back with other paragraphs), a hit of another document, a hit in a field or in locked content or crossing the edge of a link, content control or insertion (also when it claims to be
     /// replaceable), and a hit that overlaps one that is replaced (the same hit twice included). All hits are checked before the first change.
     /// </para>
     /// <para>
@@ -114,7 +114,7 @@ public sealed partial class TextEditor
             var group = groups[key];
             var from = next;
             next += group.Count;
-            if (!places.TryGetValue(key, out var place) || place.InField)
+            if (!places.TryGetValue(key, out var place) || place.Closed)
             {
                 continue;
             }
@@ -144,10 +144,10 @@ public sealed partial class TextEditor
         return plans;
     }
 
-    // Where each of the paragraphs is, and whether it lies in a field over several paragraphs: one walk of each story, however many paragraphs are asked for.
-    private Dictionary<(StoryRef Story, Paragraph Paragraph), (IList<Block> Container, int Index, bool InField)> PlacesOf(List<(StoryRef Story, Paragraph Paragraph)> wanted)
+    // Where each of the paragraphs is, and whether it is closed to a replace (in a field over several paragraphs, or in a block content control that locks its content): one walk of each story, however many paragraphs are asked for.
+    private Dictionary<(StoryRef Story, Paragraph Paragraph), (IList<Block> Container, int Index, bool Closed)> PlacesOf(List<(StoryRef Story, Paragraph Paragraph)> wanted)
     {
-        var found = new Dictionary<(StoryRef Story, Paragraph Paragraph), (IList<Block> Container, int Index, bool InField)>();
+        var found = new Dictionary<(StoryRef Story, Paragraph Paragraph), (IList<Block> Container, int Index, bool Closed)>();
         var asked = wanted.ToHashSet();
         var stories = new StoryLookup(_document);
         foreach (var story in wanted.Select(w => w.Story).Distinct())
@@ -162,7 +162,7 @@ public sealed partial class TextEditor
                 var key = (story, place.Paragraph);
                 if (asked.Contains(key))
                 {
-                    found[key] = (place.Container, place.Index, place.InField);
+                    found[key] = (place.Container, place.Index, place.InField || place.Locked);
                 }
             }
         }
@@ -170,7 +170,7 @@ public sealed partial class TextEditor
         return found;
     }
 
-    // Of the hits of one paragraph, those whose content is text or a tab of one list of inlines, outside every field, with no edge of a link, control, field or insertion between their ends, and not overlapping one before.
+    // Of the hits of one paragraph, those whose content is text or a tab of one list of inlines, outside every field and locked content control, with no edge of a link, control, field or insertion between their ends, and not overlapping one before.
     private static List<ReplacedPiece> Accept(ParagraphMap map, List<(SearchHit Hit, TextRange Range)> found)
     {
         var inField = new int[map.Items.Count + 1];
@@ -199,6 +199,7 @@ public sealed partial class TextEditor
             covered += open > 0 ? 1 : 0;
         }
 
+        var locked = LockedLists(map.Paragraph.Inlines);
         var candidates = new List<ReplacedPiece>(found.Count);
         foreach (var (hit, range) in found)
         {
@@ -207,6 +208,7 @@ public sealed partial class TextEditor
                 && hit.StartOffset >= 0 && hit.StartOffset < startLength && hit.EndOffset > 0 && hit.EndOffset <= endLength
                 && (start < end || (start == end && hit.StartOffset < hit.EndOffset))
                 && ReferenceEquals(map.Items[start].Owner, map.Items[end].Owner)
+                && locked?.Contains(map.Items[start].Owner) != true
                 && inField[end + 1] == inField[start]
                 && !SearchText.SplitsAPair(((hit.StartContent as TextContent)?.Text, hit.StartOffset), ((hit.EndContent as TextContent)?.Text, hit.EndOffset)))
             {
@@ -232,6 +234,35 @@ public sealed partial class TextEditor
         return accepted;
 
         static int? LengthOf(RunContent content) => content switch { TextContent text => text.Text.Length, TabContent => 1, _ => null };
+    }
+
+    // The lists of inlines inside a content control that locks its content, at every depth; null when there is none.
+    private static HashSet<IList<Inline>>? LockedLists(IList<Inline> inlines)
+    {
+        HashSet<IList<Inline>>? locked = null;
+        var open = new Stack<(IList<Inline> List, bool Locked)>();
+        open.Push((inlines, false));
+        while (open.Count > 0)
+        {
+            var (list, within) = open.Pop();
+            foreach (var inline in list)
+            {
+                if (ParagraphMap.ChildrenOf(inline) is not { } children)
+                {
+                    continue;
+                }
+
+                var held = within || (inline is ContentControlInline control && SearchText.LocksContent(control.Properties));
+                if (held)
+                {
+                    (locked ??= new HashSet<IList<Inline>>(ReferenceEqualityComparer.Instance)).Add(children);
+                }
+
+                open.Push((children, held));
+            }
+        }
+
+        return locked;
     }
 
     // True when a link, a content control, a simple field or an insertion (or moved text) stands between the first and the last run of the hit.

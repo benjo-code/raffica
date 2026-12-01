@@ -233,7 +233,7 @@ public sealed class FindControllerTests(ITestOutputHelper output)
         h.Settle();
         Assert.Equal(steps, h.Session.Editor.History.UndoCount);
         Assert.Equal(
-            "This result cannot be replaced: it is inside a field or a table of contents, or lies across the edge of a link, a content control, a tracked change or hidden text.",
+            "This result cannot be replaced: it is inside a field, a table of contents or a locked content control, or lies across the edge of a link, a content control, a tracked change or hidden text.",
             find.Bar.MessageLabel.Text);
 
         find.Next();

@@ -436,36 +436,38 @@ public sealed class FindBarTests
     public async Task ReplaceAllReportsReplacedAndSkipped()
     {
         using var fixture = new WindowFixture();
-        var paragraphs = Enumerable.Range(0, 17).Select(i => R($"old {i}")).Concat([R("x ") + Field("old field"), R("y ") + Field("old again")]).ToArray();
+        var locked = "<w:sdt><w:sdtPr><w:lock w:val=\"contentLocked\"/></w:sdtPr><w:sdtContent>" + R("old locked") + "</w:sdtContent></w:sdt>";
+        var paragraphs = Enumerable.Range(0, 17).Select(i => R($"old {i}")).Concat([R("x ") + Field("old field"), R("y ") + Field("old again"), R("z ") + locked]).ToArray();
         var h = await OpenAsync(fixture, paragraphs);
         h.Search("old", replace: true);
         h.Find.Bar.ReplaceBox.Text = "new";
         h.Settle();
-        Assert.Equal(19, h.Find.HitCount);
+        Assert.Equal(20, h.Find.HitCount);
         var steps = h.Session.Editor.History.UndoCount;
 
         Click(h.Find.Bar.ReplaceAllButton);
         h.Settle();
 
         Assert.Equal(
-            "17 replaced, 2 not replaced (inside fields or tables of contents, or across the edge of a link, a content control, a tracked change or hidden text)",
+            "17 replaced, 3 not replaced (inside fields, tables of contents or locked content controls, or across the edge of a link, a content control, a tracked change or hidden text)",
             h.Find.Bar.MessageLabel.Text);
         Assert.True(h.Find.Bar.MessageLabel.IsEffectivelyVisible);
         Assert.Equal(steps + 1, h.Session.Editor.History.UndoCount);
         Assert.Equal("new 16", h.TextOf(16));
         Assert.Equal("x old field", h.TextOf(17));
-        Assert.Equal(2, h.Find.HitCount);
+        Assert.Equal("z old locked", h.TextOf(19));
+        Assert.Equal(3, h.Find.HitCount);
 
         // German, in the Sie register.
         Assert.Equal(
-            "17 ersetzt, 2 nicht ersetzt (in Feldern oder Inhaltsverzeichnissen oder über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg)",
-            WriteStrings.Fill(WriteStrings.GetIn("FindReplacedSkippedFormat", CultureInfo.GetCultureInfo("de")), 17, 2));
+            "17 ersetzt, 3 nicht ersetzt (in Feldern, Inhaltsverzeichnissen oder gesperrten Inhaltssteuerelementen oder über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg)",
+            WriteStrings.Fill(WriteStrings.GetIn("FindReplacedSkippedFormat", CultureInfo.GetCultureInfo("de")), 17, 3));
 
         // One Ctrl+Z puts every place back.
         Assert.True(h.Window.RunCommand(Raffica.Write.Commands.WriteCommandIds.Undo));
         h.Settle();
         Assert.Equal("old 16", h.TextOf(16));
-        Assert.Equal(19, h.Find.HitCount);
+        Assert.Equal(20, h.Find.HitCount);
 
         // With nothing skipped the message does not mention skipping.
         h.Find.SetQuery("old 1");

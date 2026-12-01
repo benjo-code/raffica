@@ -2645,9 +2645,9 @@
   <data name="FindNoResults" xml:space="preserve"><value>No results. Headers, footers and comments are not searched.</value></data>
   <data name="FindNoResultsWriting" xml:space="preserve"><value>No results. The writing view searches the text only: not footnotes, endnotes, headers, footers or comments.</value></data>
   <data name="FindWritingScope" xml:space="preserve"><value>The writing view does not search footnotes and endnotes.</value></data>
-  <data name="FindNotReplaceable" xml:space="preserve"><value>This result cannot be replaced: it is inside a field or a table of contents, or lies across the edge of a link, a content control, a tracked change or hidden text.</value></data>
+  <data name="FindNotReplaceable" xml:space="preserve"><value>This result cannot be replaced: it is inside a field, a table of contents or a locked content control, or lies across the edge of a link, a content control, a tracked change or hidden text.</value></data>
   <data name="FindReplacedFormat" xml:space="preserve"><value>{0} replaced</value></data>
-  <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} replaced, {1} not replaced (inside fields or tables of contents, or across the edge of a link, a content control, a tracked change or hidden text)</value></data>
+  <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} replaced, {1} not replaced (inside fields, tables of contents or locked content controls, or across the edge of a link, a content control, a tracked change or hidden text)</value></data>
   <data name="FindReplaceNotShown" xml:space="preserve"><value>Nothing was replaced, because the result was not on screen. Choose "Replace" again once it is shown.</value></data>
   <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nothing was replaced, because something changed during the search. Choose "Replace all" again.</value></data>
   <data name="ReasonFindEmpty" xml:space="preserve"><value>Enter a text to find.</value></data>
