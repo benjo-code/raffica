@@ -58,8 +58,8 @@ public sealed partial class TextEditor
     public int LastPasteDroppedPictures { get; private set; }
 
     /// <summary>
-    /// How many links the last <see cref="Paste"/> turned into their text: a link from another document, and a link from another part of this document (another header, the notes, the body) whose address the editor does not
-    /// accept or the source part does not have. 0 for a paste without any, for a paste that was refused and at the start of every paste; the caller reads it right after the call to say so.
+    /// How many links the last <see cref="Paste"/> turned into their text: a link from another document, a link from another part of this document (another header, the notes, the body) whose address the editor does not
+    /// accept or the source part does not have, and every link pasted into a content control of one paragraph, which takes plain text only. 0 for a paste without any, for a paste that was refused and at the start of every paste; the caller reads it right after the call to say so.
     /// </summary>
     public int LastPasteDroppedLinks { get; private set; }
 
@@ -78,7 +78,8 @@ public sealed partial class TextEditor
     /// history step, no revision.
     /// Without a fragment, or when the fragment cannot be read (a refused fragment is treated as absent, never partly pasted), the plain
     /// text goes through <see cref="InsertText"/>; when there is no text either and the content has an <see cref="ClipboardContent.Image"/> it goes in as a
-    /// picture (<see cref="PastePicture"/>, which replaces a selection in the same one step). A selection that leaves its story or block list or runs over a section break pastes
+    /// picture (<see cref="PastePicture"/>, which replaces a selection in the same one step). A content control of one paragraph takes the plain text only, and every link of the fragment is counted in
+    /// <see cref="LastPasteDroppedLinks"/>. A selection that leaves its story or block list or runs over a section break pastes
     /// nothing and records nothing.
     /// </summary>
     public EditResult Paste(TextRange selection, ClipboardContent content, Func<string, bool> styleExists)
@@ -97,8 +98,14 @@ public sealed partial class TextEditor
                 return PastePicture(selection, image) ?? NoChange(selection.Start);
             }
 
-            // A text, combo box, drop-down list or date control keeps one paragraph: only the text of the clipboard goes in (InsertText applies the break rule).
-            return InsertText(selection, content.PlainText ?? string.Empty);
+            // A text, combo box, drop-down list or date control keeps one paragraph: only the text of the clipboard goes in (InsertText applies the break rule). Every link of a fragment is text then, which the caller says.
+            var inserted = InsertText(selection, content.PlainText ?? string.Empty);
+            if (paragraphs is not null && inserted.Changes.Count > 0)
+            {
+                LastPasteDroppedLinks = paragraphs.Sum(p => LinksIn(p.Inlines));
+            }
+
+            return inserted;
         }
 
         var same = content.SourceId is not null && content.SourceId == _sourceId;
@@ -121,6 +128,16 @@ public sealed partial class TextEditor
 
         return PasteParagraphs(selection, paragraphs, relinks, droppedLinks);
     }
+
+    // The links among the inlines of a fragment's paragraph, those inside other links and containers too; what a tracked change took away is not part of the clipboard's text.
+    private static int LinksIn(IList<Inline> inlines) => inlines.Sum(inline => inline switch
+    {
+        Hyperlink link => 1 + LinksIn(link.Inlines),
+        SimpleField field => LinksIn(field.Inlines),
+        ContentControlInline control => LinksIn(control.Inlines),
+        TrackedChange { Kind: TrackedChangeKind.Insert or TrackedChangeKind.MoveTo } change => LinksIn(change.Inlines),
+        _ => 0,
+    });
 
     private bool InSingleParagraphControl(TextPosition position) =>
         Locate(position) is var (story, container, _) && BreakRuleOf(story, container) != BreakRule.Paragraph;

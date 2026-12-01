@@ -413,4 +413,29 @@ public sealed class PageViewLinkTests : IDisposable
         Assert.Empty(P(h, 1).Inlines.OfType<Hyperlink>());
         Assert.Equal([WriteStrings.NotePasteLinksAsText], follower.Notes);
     }
+
+    [AvaloniaFact]
+    public async Task APasteOfALinkIntoABlockControlOfOneParagraphSaysSo()
+    {
+        const string control = "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:sdtContent></w:sdt>";
+        using var h = await OpenAsync(R(Line), "<w:r><w:t>Before.</w:t></w:r></w:p>" + control + "<w:p><w:r><w:t>After.</w:t></w:r>");
+        Link(h, 0, 10, 17, Web);
+        var session = Park(h, 0);
+        var clipboard = new FakeClipboard();
+        h.View.EditClipboard = clipboard;
+        session.SetSelection(new TextRange(At(h, 0, 0), At(h, 0, Line.Length)));
+        Assert.True(await h.View.RunEditCommandAsync(Raffica.Write.Commands.WriteCommandIds.Copy));
+        var inside = (Paragraph)((ContentControlBlock)h.View.Tab.Docx.Model.Body.Blocks[2]).Content[0];
+        var at = new TextPosition(StoryRef.Body, inside, 6);
+        session.SetSelection(new TextRange(at, at));
+        var follower = new Follower();
+        follower.Attach(h.View);
+
+        Assert.True(await h.View.RunEditCommandAsync(Raffica.Write.Commands.WriteCommandIds.Paste));
+        ViewHarness.Pump();
+
+        var pasted = (Paragraph)((ContentControlBlock)h.View.Tab.Docx.Model.Body.Blocks[2]).Content[0];
+        Assert.Empty(pasted.Inlines.OfType<Hyperlink>());
+        Assert.Equal([WriteStrings.NotePasteLinksAsText], follower.Notes);
+    }
 }

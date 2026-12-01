@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
+using Raffica.Write.Tests.Layout;
 using Xunit;
 
 namespace Raffica.Write.Tests.Editing;
@@ -444,6 +445,45 @@ public sealed class ClipboardTests
         Assert.Equal(0, editor.LastPasteDroppedLinks);
     }
 
+
+    // A content control of one paragraph takes the plain text of the clipboard only, so every link of it, a web link or a place, becomes text and is counted for the note (design 1.9).
+    [Theory]
+    [InlineData("<w:text/>")]
+    [InlineData("<w:text w:multiLine=\"1\"/>")]
+    [InlineData("<w:comboBox/>")]
+    [InlineData("<w:dropDownList/>")]
+    [InlineData("<w:date/>")]
+    public void APasteIntoABlockControlOfOneParagraphCountsTheLinksItTurnsIntoText(string kind)
+    {
+        var document = LayoutModel.Document(
+            "<w:p><w:r><w:t xml:space=\"preserve\">body </w:t></w:r></w:p>"
+            + $"<w:sdt><w:sdtPr>{kind}</w:sdtPr><w:sdtContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:sdtContent></w:sdt>"
+            + "<w:p><w:r><w:t>end</w:t></w:r></w:p>");
+        var source = (Paragraph)document.Body.Blocks[0];
+        source.Inlines.Add(LinkTo(document, StoryRef.Body, LinkAddress, "click"));
+        var place = new Hyperlink { Anchor = "x" };
+        place.Inlines.Add(R(" here"));
+        source.Inlines.Add(place);
+        var inside = (Paragraph)((ContentControlBlock)document.Body.Blocks[1]).Content[0];
+        var editor = Gated(document);
+        var content = editor.Copy(Sel(source, 0, 15));
+
+        var result = editor.Paste(Caret(inside, 6), content, _ => true);
+
+        Assert.NotEmpty(result.Changes);
+        Assert.Equal("insidebody click here", Text(inside));
+        Assert.Empty(inside.Inlines.OfType<Hyperlink>());
+        Assert.Equal(2, editor.LastPasteDroppedLinks);
+
+        // A refused paste (a selection from inside the control to the paragraph behind it) counts nothing.
+        var refused = editor.Paste(new TextRange(new TextPosition(StoryRef.Body, inside, 0), new TextPosition(StoryRef.Body, (Paragraph)document.Body.Blocks[2], 1)), content, _ => true);
+        Assert.Empty(refused.Changes);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+
+        // Plain text from elsewhere holds no link.
+        Assert.NotEmpty(editor.Paste(Caret(inside, 0), new ClipboardContent("plain", null, null, null), _ => true).Changes);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+    }
 
     [Fact]
     public void ARelationshipBearingUnknownInlineIsDroppedAcrossStoriesAndKeptWithinOne()
