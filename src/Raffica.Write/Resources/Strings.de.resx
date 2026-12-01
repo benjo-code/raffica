@@ -2613,6 +2613,9 @@
   <data name="ReasonLinkRestrictedControl" xml:space="preserve">
     <value>Ein Link ist in einem Inhaltssteuerelement für einfachen Text, eine Listenauswahl oder ein Datum und über den Rand eines Inhaltssteuerelements hinweg nicht möglich.</value>
   </data>
+  <data name="ReasonLinkTextFixed" xml:space="preserve">
+    <value>Der Text lässt sich hier nicht ändern: Er enthält eine Fuß- oder Endnote, einen Kommentar, ein Bild, ein Feld, einen Zeilenumbruch, ausgeblendeten Text oder anderen Inhalt, den das Eingabefeld nicht erhalten kann. Ändern Sie ihn im Dokument.</value>
+  </data>
   <data name="NoteLinkNotOpened" xml:space="preserve">
     <value>Diese Adresse öffnet Write nicht. „Link einfügen oder bearbeiten“ zeigt sie an.</value>
   </data>

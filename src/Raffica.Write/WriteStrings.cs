@@ -819,6 +819,7 @@ internal static class WriteStrings
     public static string ReasonLinkNoText => Table.Get("ReasonLinkNoText");
     public static string ReasonLinkPrefix => Table.Get("ReasonLinkPrefix");
     public static string ReasonLinkRestrictedControl => Table.Get("ReasonLinkRestrictedControl");
+    public static string ReasonLinkTextFixed => Table.Get("ReasonLinkTextFixed");
     public static string NoteLinkNotOpened => Table.Get("NoteLinkNotOpened");
     public static string NotePasteLinksAsText => Table.Get("NotePasteLinksAsText");
     public static string FindBarName => Table.Get("FindBarName");

@@ -12,7 +12,8 @@ namespace Raffica.Write.Dialogs;
 /// <summary>
 /// The Link card: the text to show, where the link goes (a web or e-mail address, or a place in the document) and Insert, or Apply and Remove link for a link that is there. An address that Write does not open, a missing
 /// text and a missing place show a hint and keep the card open; nothing is repaired silently (see <see cref="LinkAddress"/>). What the user did not change goes back exactly as it came: the text with its breaks and
-/// picture characters, and the address of a link from elsewhere. Cancel and Esc answer null.
+/// picture characters, and the address of a link from elsewhere. A text that holds more than the box can keep (a note, a picture, a field, a break and the like) is shown read-only with the reason and always goes back as it came; the
+/// destination then has the keyboard. Cancel and Esc answer null.
 /// </summary>
 internal static class LinkEditCard
 {
@@ -24,6 +25,16 @@ internal static class LinkEditCard
         ArgumentNullException.ThrowIfNull(done);
 
         var text = CardParts.Text("PART_Text", WriteStrings.LinkTextLabel, OneLine(context.Text), minWidth: 360);
+        text.IsReadOnly = context.TextFixed;
+        var textField = CardParts.Field(WriteStrings.LinkTextLabel, text);
+        if (context.TextFixed)
+        {
+            var why = new TextBlock { Name = "PART_TextFixed", Text = WriteStrings.ReasonLinkTextFixed, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 380, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            why.Classes.Add("secondary");
+            textField.Children.Add(why);
+            AutomationProperties.SetHelpText(text, WriteStrings.ReasonLinkTextFixed);
+        }
+
         var shownText = text.Text ?? string.Empty;
         var web = new RadioButton { Name = "PART_Web", Content = WriteStrings.LinkToAddress, IsChecked = context.Anchor is null };
         var place = new RadioButton { Name = "PART_Place", Content = WriteStrings.LinkToPlace, IsChecked = context.Anchor is not null };
@@ -63,13 +74,14 @@ internal static class LinkEditCard
         }
 
         var body = new StackPanel { Spacing = 10, MinWidth = 380 };
-        body.Children.Add(CardParts.Field(WriteStrings.LinkTextLabel, text));
+        body.Children.Add(textField);
         body.Children.Add(CardParts.Field(WriteStrings.LinkToLabel, kinds));
         body.Children.Add(addressField);
         body.Children.Add(placeField);
         body.Children.Add(none);
         body.Children.Add(hint);
-        var dialog = new Dialog { Title = WriteStrings.LinkCardTitle, Content = body, Footer = CardFooter.Build(ok, remove is null ? null : [remove], cancel), InitialFocus = text };
+        Control destination = context.Anchor is null ? address : list;
+        var dialog = new Dialog { Title = WriteStrings.LinkCardTitle, Content = body, Footer = CardFooter.Build(ok, remove is null ? null : [remove], cancel), InitialFocus = context.TextFixed ? destination : text };
 
         var finish = CardParts.Once(done);
 
@@ -97,7 +109,7 @@ internal static class LinkEditCard
         void Confirm()
         {
             var typed = text.Text ?? string.Empty;
-            var shown = typed == shownText ? context.Text : typed;
+            var shown = context.TextFixed || typed == shownText ? context.Text : typed;
             if (shown.Length == 0)
             {
                 Refuse(WriteStrings.LinkProblemNoText, text);

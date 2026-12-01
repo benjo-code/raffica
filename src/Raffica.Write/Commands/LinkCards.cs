@@ -23,9 +23,9 @@ internal sealed record LinkEditRequest(LinkEditAction Action, string Text, strin
 
 /// <summary>
 /// What the Link card shows: the text of the selection or of the link (as the paragraph holds it), the address of the link as it is in the file (empty for none), the bookmark of a link to a place, whether a link is
-/// changed (else one is made) and the places of the document a link can point at. Read from the model when the card opens, never earlier.
+/// changed (else one is made), the places of the document a link can point at and whether the text can be changed (else the box is read-only, see <see cref="TextEditor.LinkTextIsFixed"/>). Read from the model when the card opens, never earlier.
 /// </summary>
-internal sealed record LinkEditContext(string Text, string Address, string? Anchor, bool Editing, IReadOnlyList<LinkPlace> Places);
+internal sealed record LinkEditContext(string Text, string Address, string? Anchor, bool Editing, IReadOnlyList<LinkPlace> Places, bool TextFixed = false);
 
 /// <summary>The two cards of the links, which the window owns: the Link card and the confirmation before an address is opened. The window uses <see cref="DialogLinkCards"/>; a test puts its own in.</summary>
 internal interface ILinkCards

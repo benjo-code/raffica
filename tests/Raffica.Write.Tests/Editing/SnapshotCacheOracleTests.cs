@@ -231,9 +231,16 @@ public sealed class SnapshotCacheOracleTests
                     result = editor.InsertPageBreak(new TextRange(at, at));
                     break;
                 case 20:
-                    what = "link-insert";
-                    result = editor.InsertLink(new TextRange(at, at with { Offset = random.Next(2) == 0 ? at.Offset : Len(pick.Story, pick.Paragraph) }), "linked words", new LinkDestination("https://example.org/" + step, null));
-                    break;
+                    {
+                        what = "link-insert";
+                        var range = new TextRange(at, at with { Offset = random.Next(2) == 0 ? at.Offset : Len(pick.Story, pick.Paragraph) });
+
+                        // Content that takes no other text is wrapped as it is, so that the step is made.
+                        var words = editor.LinkTextIsFixed(range) ? editor.LinkSiteText(range)! : "linked words";
+                        result = editor.InsertLink(range, words, new LinkDestination("https://example.org/" + step, null));
+                        break;
+                    }
+
                 case 21:
                 case 22:
                     {
@@ -245,7 +252,9 @@ public sealed class SnapshotCacheOracleTests
                             var place = Enumerable.Range(0, Len(story, linked) + 1).Select(o => new TextPosition(story, linked, o)).FirstOrDefault(p => editor.LinkAt(p) is not null);
                             if (place.Paragraph is not null)
                             {
-                                result = kind == 21 ? editor.EditLink(place, "changed link " + step, new LinkDestination("https://example.org/changed", null)) : editor.RemoveLink(place);
+                                var link = editor.LinkAt(place)!;
+                                var changed = editor.ExistingLinkTextIsFixed(place) ? ParagraphProjection.Build(linked, ProjectionHost.Plain).Text[link.Start..link.End] : "changed link " + step;
+                                result = kind == 21 ? editor.EditLink(place, changed, new LinkDestination("https://example.org/changed", null)) : editor.RemoveLink(place);
                             }
                         }
 

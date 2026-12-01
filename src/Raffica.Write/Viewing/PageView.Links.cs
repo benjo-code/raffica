@@ -62,9 +62,10 @@ internal sealed partial class PageView
             // The labels of numbered headings come from the field host of the tab; a tab that follows no fields (a measurement run) offers no places.
             var places = _tab.RefreshesFields ? editor.LinkPlaces(_tab.EnsureFields().Host) : [];
             var context = link is null
-                ? new LinkEditContext(editor.LinkSiteText(selection) ?? string.Empty, string.Empty, null, Editing: false, places)
+                ? new LinkEditContext(editor.LinkSiteText(selection) ?? string.Empty, string.Empty, null, Editing: false, places, editor.LinkTextIsFixed(selection))
                 : new LinkEditContext(
-                    ParagraphProjection.Build(link.Paragraph, session.ProjectionHostFor(link.Story, link.Paragraph)).Text[link.Start..link.End], link.Address ?? string.Empty, link.Anchor, Editing: true, places);
+                    ParagraphProjection.Build(link.Paragraph, session.ProjectionHostFor(link.Story, link.Paragraph)).Text[link.Start..link.End], link.Address ?? string.Empty, link.Anchor, Editing: true, places,
+                    editor.ExistingLinkTextIsFixed(selection.Start));
             return new LinkCardPlan(context, selection);
         }
         catch (StalePositionException)

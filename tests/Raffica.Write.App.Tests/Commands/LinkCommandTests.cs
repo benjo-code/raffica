@@ -322,7 +322,10 @@ public sealed class LinkCommandTests
         await WindowFixture.WaitAsync(() => window.Host.IsOpen);
         var dialog = window.Host.ActiveDialog!;
         TextBox Box(string name) => dialog.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == name);
-        await WindowFixture.WaitAsync(() => dialog.GetVisualDescendants().OfType<TextBox>().Any(b => b.Name == "PART_Text" && b.IsFocused));
+        await WindowFixture.WaitAsync(() => dialog.GetVisualDescendants().OfType<TextBox>().Any(b => b.Name == "PART_Address" && b.IsFocused));
+
+        // The box cannot keep the break: it is shown and not editable, and the address has the keyboard.
+        Assert.True(Box("PART_Text").IsReadOnly);
         Box("PART_Address").Text = "www.example.org";
         dialog.GetVisualDescendants().Concat(((StackPanel)dialog.Footer!).Children).OfType<Button>().First(b => b.Name == "PART_Ok").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WindowFixture.WaitAsync(() => Links(tab, 0).Length == 1);
@@ -331,6 +334,48 @@ public sealed class LinkCommandTests
         Assert.Equal(text, TextOf(P(tab, 0)));
         Assert.Contains(Links(tab, 0)[0].Inlines.OfType<Run>().SelectMany(r => r.Content), c => c is BreakContent);
         await WindowFixture.WaitAsync(() => window.ActiveView!.IsFocused);
+    }
+
+    // A footnote mark in the selection: the card shows the text read-only, and an answer with another text is refused with the reason while the note stays.
+    [AvaloniaFact]
+    public async Task AnotherTextOverAFootnoteIsRefusedWithItsReason()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, R("Reference") + "<w:r><w:footnoteReference w:id=\"1\"/></w:r>" + R(" here"));
+        var cards = new FakeCards { Answer = c => Apply("REFERENCE", Web) };
+        window.LinkCards = cards;
+        var text = TextOf(P(tab, 0));
+        Select(session, tab, 0, 0, text.IndexOf(' ', StringComparison.Ordinal));
+        var steps = session.Editor.History.UndoCount;
+
+        Assert.True(window.RunCommand(WriteCommandIds.LinkInsert));
+        await WindowFixture.WaitAsync(() => window.Status.Hint == LinkWording.ReasonText(LinkRefusal.TextCannotBeChanged));
+
+        Assert.True(Assert.Single(cards.Seen).TextFixed);
+        Assert.Empty(Links(tab, 0));
+        Assert.Equal(steps, session.Editor.History.UndoCount);
+        Assert.Single(P(tab, 0).Inlines.OfType<Run>().SelectMany(r => r.Content).OfType<FootnoteReference>());
+
+        // The text as the card got it makes the link around the note; editing it later is held the same way.
+        cards.Answer = c => Apply(c.Text, Web);
+        Assert.True(window.RunCommand(WriteCommandIds.LinkInsert));
+        await WindowFixture.WaitAsync(() => Links(tab, 0).Length == 1);
+        Assert.Single(Links(tab, 0)[0].Inlines.OfType<Run>().SelectMany(r => r.Content).OfType<FootnoteReference>());
+
+        cards.Answer = _ => null;
+        cards.Seen.Clear();
+        Select(session, tab, 0, 2);
+        Assert.True(window.RunCommand(WriteCommandIds.LinkInsert));
+        WindowFixture.Pump();
+        Assert.Equal((true, true), (Assert.Single(cards.Seen).Editing, cards.Seen[0].TextFixed));
+
+        // Plain words take another text.
+        cards.Seen.Clear();
+        var all = TextOf(P(tab, 0));
+        Select(session, tab, 0, all.Length - 4, all.Length);
+        Assert.True(window.RunCommand(WriteCommandIds.LinkInsert));
+        WindowFixture.Pump();
+        Assert.False(Assert.Single(cards.Seen).TextFixed);
     }
 
     [AvaloniaFact]

@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -257,6 +258,56 @@ public sealed class LinkEditCardTests
         }
 
         Assert.Equal("other", Assert.Single(changed)!.Text);
+    }
+
+    [AvaloniaFact]
+    public void ATextTheBoxCannotKeepIsReadOnlyWithItsReasonAndComesBackAsItIs()
+    {
+        // The footnote's mark in the text of the selection, which the box leaves out.
+        var raw = "Referenc" + ParagraphProjection.ObjectChar + "e";
+        var (card, answers) = Show(Editing(raw, "https://example.org/") with { TextFixed = true });
+        using (card)
+        {
+            var box = card.Find<TextBox>("PART_Text");
+            Assert.True(box.IsReadOnly);
+            Assert.Equal("Reference", box.Text);
+            Assert.Equal(WriteStrings.ReasonLinkTextFixed, card.Find<TextBlock>("PART_TextFixed").Text);
+            Assert.Contains(WriteStrings.ReasonLinkTextFixed, card.Texts());
+            Assert.Equal(WriteStrings.ReasonLinkTextFixed, AutomationProperties.GetHelpText(box));
+
+            // Even a text that got into the box another way is not answered.
+            card.Type("PART_Text", "REFERENCE");
+            card.Type("PART_Address", "https://example.org/other");
+            card.Click("PART_Ok");
+        }
+
+        Assert.Equal([new LinkEditRequest(LinkEditAction.Apply, raw, "https://example.org/other", null)], answers);
+
+        var (second, _) = Show(Editing("there", "https://example.org/"));
+        using (second)
+        {
+            Assert.False(second.Find<TextBox>("PART_Text").IsReadOnly);
+            Assert.Null(second.FindOrNull<TextBlock>("PART_TextFixed"));
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheDestinationHasTheFocusWhenTheTextCannotBeChanged()
+    {
+        foreach (var (context, name) in new[] { (New("selected") with { TextFixed = true }, "PART_Address"), (Editing("there", string.Empty, "summary") with { TextFixed = true }, "PART_Places") })
+        {
+            var host = new DialogHost();
+            var window = new Window { Width = 800, Height = 700, Content = host };
+            window.Show();
+            CardWindow.Pump();
+
+            host.Show(LinkEditCard.Create(context, _ => { }));
+            CardWindow.Pump();
+
+            var focused = Assert.IsAssignableFrom<Control>(window.FocusManager!.GetFocusedElement());
+            Assert.True(focused.Name == name || focused.GetVisualAncestors().OfType<Control>().Any(a => a.Name == name), focused.GetType().Name + " " + focused.Name);
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

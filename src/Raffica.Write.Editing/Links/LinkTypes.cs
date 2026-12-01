@@ -61,4 +61,9 @@ public enum LinkRefusal
 
     /// <summary>The place is in a content control that holds plain text, a list choice or a date, or the selection crosses the edge of a content control.</summary>
     RestrictedControl,
+
+    /// <summary>
+    /// Another text was given for content that a one-line text box cannot show or that the replace would take or flatten (<see cref="TextEditor.LinkTextIsFixed"/>). The link can still be made or changed with the text as it is.
+    /// </summary>
+    TextCannotBeChanged,
 }

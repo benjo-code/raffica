@@ -91,7 +91,7 @@ public sealed partial class TextEditor
 
     /// <summary>
     /// Makes a link as one history step. With a selection and its own text as <paramref name="text"/> the selected content is wrapped and keeps its formatting; another text replaces it with the formatting of its first character
-    /// (bookmark and comment marks and tracked deletions stay); a collapsed selection inserts the text with the formatting at that place. The runs of the link take the character style named <c>Hyperlink</c>, which is added when
+    /// (bookmark and comment marks and tracked deletions stay) and is refused over content that is more than text (<see cref="LinkTextIsFixed"/>); a collapsed selection inserts the text with the formatting at that place. The runs of the link take the character style named <c>Hyperlink</c>, which is added when
     /// the document lacks it (<see cref="EditResult.Style"/>). An address becomes a relationship target as a whole, <c>#</c> included; a heading gets a hidden <c>_Ref</c> bookmark as a cross-reference does
     /// (<see cref="EditResult.DerivedChanges"/>). The caret is at the end of the link. Null, with <see cref="LastLinkRefusal"/>, and nothing changed, where no link can be made. A stale position, or a place that is no longer
     /// there, throws <see cref="StalePositionException"/> before anything changes; a destination with both or neither of address and place throws <see cref="ArgumentException"/>.
@@ -120,6 +120,11 @@ public sealed partial class TextEditor
             return RefuseLink(LinkRefusal.NoText);
         }
 
+        if (replacement is not null && HoldsMoreThanText(site))
+        {
+            return RefuseLink(LinkRefusal.TextCannotBeChanged);
+        }
+
         if (TargetOf(to) is not { } target)
         {
             return null;
@@ -127,7 +132,6 @@ public sealed partial class TextEditor
 
         var revision = History.BeginOperation();
         var paragraph = site.Paragraph;
-        var references = replacement is null ? [] : NoteOperations.References([paragraph]);
         var old = paragraph.Clone();
         var derived = PlaceTarget(target, paragraph);
         var style = LinkStyle.Ensure(_document, out var styleId);
@@ -154,12 +158,12 @@ public sealed partial class TextEditor
             }
         }
 
-        var gone = RemoveNotesOf(references);
-        return FinishLink(new TextPosition(site.Story, paragraph, end), site.Container, site.Index, old, derived, revision, site.Start, style, gone, keepSelection: false);
+        return FinishLink(new TextPosition(site.Story, paragraph, end), site.Container, site.Index, old, derived, revision, site.Start, style, keepSelection: false);
     }
 
     /// <summary>
-    /// Changes the link at <paramref name="at"/> (see <see cref="LinkAt"/>) as one history step: another <paramref name="text"/> replaces its text with the formatting of its first character, another destination replaces both the
+    /// Changes the link at <paramref name="at"/> (see <see cref="LinkAt"/>) as one history step: another <paramref name="text"/> replaces its text with the formatting of its first character (refused over content that is more
+    /// than text, <see cref="ExistingLinkTextIsFixed"/>), another destination replaces both the
     /// relationship and the anchor (an existing relationship is never rewritten; a changed address gets a new one). A destination equal to the link's own is no change, also for an address the editor does not accept. Nothing to
     /// change gives a result without changes and no step. Null, with <see cref="LastLinkRefusal"/>, where the link cannot be changed, and with no reason when there is no link at the place. Throws as <see cref="InsertLink"/> does.
     /// </summary>
@@ -190,6 +194,11 @@ public sealed partial class TextEditor
             return RefuseLink(LinkRefusal.NoText);
         }
 
+        if (replacement is not null && HoldsMoreThanText(found))
+        {
+            return RefuseLink(LinkRefusal.TextCannotBeChanged);
+        }
+
         LinkTarget? target = null;
         if (!same)
         {
@@ -209,7 +218,6 @@ public sealed partial class TextEditor
 
         var revision = History.BeginOperation();
         var paragraph = at.Paragraph;
-        var references = replacement is null ? [] : NoteOperations.References([paragraph]);
         var old = paragraph.Clone();
         var derived = target is null ? [] : PlaceTarget(target, paragraph);
         if (target is not null)
@@ -223,8 +231,7 @@ public sealed partial class TextEditor
             caret = new TextPosition(at.Story, paragraph, ReplaceText(at.Story, paragraph, found.Link.Owner, link, found.Start, found.End, replacement));
         }
 
-        var gone = RemoveNotesOf(references);
-        return FinishLink(caret, found.Container, found.Index, old, derived, revision, at.Offset, null, gone, keepSelection: replacement is null);
+        return FinishLink(caret, found.Container, found.Index, old, derived, revision, at.Offset, null, keepSelection: replacement is null);
     }
 
     /// <summary>
@@ -255,7 +262,7 @@ public sealed partial class TextEditor
             }
         }
 
-        return FinishLink(at, found.Container, found.Index, old, [], revision, at.Offset, null, null, keepSelection: true);
+        return FinishLink(at, found.Container, found.Index, old, [], revision, at.Offset, null, keepSelection: true);
     }
 
     // The place of a new link: one paragraph and the range of it, offsets inside it and widened to whole units.
@@ -425,11 +432,11 @@ public sealed partial class TextEditor
     }
 
     // The one step of a link operation: the paragraph, and the paragraphs a new bookmark went to as derived changes.
-    private EditResult FinishLink(TextPosition caret, IList<Block> container, int index, Block old, List<BlockChange> derived, int revision, int offsetBefore, StyleChange? style, ObjectChange? gone, bool keepSelection)
+    private EditResult FinishLink(TextPosition caret, IList<Block> container, int index, Block old, List<BlockChange> derived, int revision, int offsetBefore, StyleChange? style, bool keepSelection)
     {
         _document.Edits.Raise();
         var change = new BlockChange(caret.Story, container, index, 1, 1, [old]);
-        var result = new EditResult(caret, [change], Style: style, KeepSelection: keepSelection, Objects: gone, DerivedChanges: derived.Count > 0 ? derived : null);
+        var result = new EditResult(caret, [change], Style: style, KeepSelection: keepSelection, DerivedChanges: derived.Count > 0 ? derived : null);
 
         // One attribution call per raise.
         _document.Edits.Attribute([change, .. derived]);

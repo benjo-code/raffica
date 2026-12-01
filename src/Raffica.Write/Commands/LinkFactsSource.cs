@@ -22,6 +22,7 @@ internal static class LinkWording
         LinkRefusal.NoText => WriteStrings.ReasonLinkNoText,
         LinkRefusal.PrefixDocument => WriteStrings.ReasonLinkPrefix,
         LinkRefusal.RestrictedControl => WriteStrings.ReasonLinkRestrictedControl,
+        LinkRefusal.TextCannotBeChanged => WriteStrings.ReasonLinkTextFixed,
         _ => throw new ArgumentOutOfRangeException(nameof(refusal)),
     };
 }

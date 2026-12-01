@@ -69,6 +69,7 @@ public sealed class LinkOracleTests
 
         int Len(Paragraph paragraph) => ParagraphProjection.Build(paragraph, layout.ProjectionHost(StoryRef.Body, paragraph)).Text.Length;
         TextPosition At(Paragraph paragraph, int offset) => new(StoryRef.Body, paragraph, offset);
+        string TextOf(LinkInfo link) => ParagraphProjection.Build(link.Paragraph, layout.ProjectionHost(StoryRef.Body, link.Paragraph)).Text[link.Start..link.End];
 
         EditResult? Insert(List<Paragraph> paragraphs, bool toHeading)
         {
@@ -92,6 +93,13 @@ public sealed class LinkOracleTests
 
                 var to = toHeading ? new LinkDestination(null, headings[random.Next(headings.Count)]) : new LinkDestination("https://example.org/" + attempt, null);
                 var text = start < end && random.Next(2) == 0 ? ParagraphProjection.Build(paragraph, layout.ProjectionHost(StoryRef.Body, paragraph)).Text[start..end] : "a link that was made here";
+
+                // Content that takes no other text is wrapped as it is, so that the step is made.
+                if (editor.LinkTextIsFixed(range))
+                {
+                    text = editor.LinkSiteText(range)!;
+                }
+
                 return editor.InsertLink(range, text, to);
             }
 
@@ -124,7 +132,7 @@ public sealed class LinkOracleTests
             {
                 Kind.Insert => Insert(paragraphs, toHeading: false),
                 Kind.InsertHeading => Insert(paragraphs, toHeading: true),
-                Kind.Edit when place is { } at => editor.EditLink(at, "the changed words of the link " + step, new LinkDestination("https://example.org/changed", null)),
+                Kind.Edit when place is { } at => editor.EditLink(at, editor.ExistingLinkTextIsFixed(at) ? TextOf(editor.LinkAt(at)!) : "the changed words of the link " + step, new LinkDestination("https://example.org/changed", null)),
                 Kind.Remove when place is { } at => editor.RemoveLink(at),
                 Kind.Type when place is { } at && editor.LinkAt(at) is { } info => editor.InsertText(new TextRange(At(at.Paragraph, info.End), At(at.Paragraph, info.End)), "typed behind "),
                 Kind.Undo => editor.History.Undo(),

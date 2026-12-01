@@ -2613,6 +2613,9 @@
   <data name="ReasonLinkRestrictedControl" xml:space="preserve">
     <value>A link cannot go into a content control for plain text, a list choice or a date, or cross the edge of a content control.</value>
   </data>
+  <data name="ReasonLinkTextFixed" xml:space="preserve">
+    <value>The text cannot be changed here: it holds a footnote or endnote, a comment, a picture, a field, a line break, hidden text or other content that this box cannot keep. Change it in the document.</value>
+  </data>
   <data name="NoteLinkNotOpened" xml:space="preserve">
     <value>Write does not open this address. Insert or edit link shows it.</value>
   </data>

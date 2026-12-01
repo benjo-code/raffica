@@ -201,21 +201,22 @@ public sealed class LinkEditingTests
         Assert.NotNull(editor.FindBookmark("mark"));
     }
 
+    // Another text would take the reference and with it the whole note, which the box of the card does not show: it is refused (LinkTextTests covers the rest).
     [Fact]
-    public void ChangedTextRemovesTheNoteWhoseReferenceGoes()
+    public void AChangedTextNeverRemovesANote()
     {
         var document = Doc(P(R("one two")));
         var editor = EditorOf(document);
         var paragraph = Para(document, 0);
         var note = Assert.Single(editor.InsertNote(At(paragraph, 3), NoteType.Footnote)!.Objects!.NotesAdded);
+        var dump = Dump(document);
 
-        var result = editor.InsertLink(Range(paragraph, 0, 8), "new", Address(Web))!;
+        Assert.Null(editor.InsertLink(Range(paragraph, 0, 8), "new", Address(Web)));
 
-        Assert.Equal("new", Text(paragraph));
-        Assert.DoesNotContain(note, document.Footnotes!.Notes);
-        Assert.Contains(note, result.Objects!.NotesRemoved);
-        Assert.NotNull(editor.History.Undo());
-        Assert.Contains(note, document.Footnotes.Notes);
+        Assert.Equal(LinkRefusal.TextCannotBeChanged, editor.LastLinkRefusal);
+        Assert.Equal(dump, Dump(document));
+        Assert.Contains(note, document.Footnotes!.Notes);
+        Assert.Equal(1, editor.History.UndoCount);
     }
 
     [Fact]
@@ -367,6 +368,7 @@ public sealed class LinkEditingTests
         { LinkRefusal.NoText, P("<w:r><w:footnoteReference w:id=\"1\"/></w:r>" + R(" b")), 0, 1 },
         { LinkRefusal.AddressNotAccepted, P(R("one")), 0, 3 },
         { LinkRefusal.PrefixDocument, P(R("one")), 0, 3 },
+        { LinkRefusal.TextCannotBeChanged, P(R("a") + "<w:r><w:footnoteReference w:id=\"1\"/></w:r>" + R("b")), 0, 3 },
     };
 
     [Theory]
@@ -383,8 +385,8 @@ public sealed class LinkEditingTests
         var prefix = refusal == LinkRefusal.PrefixDocument;
         var address = refusal == LinkRefusal.AddressNotAccepted ? "file:///c:/secret.txt" : Web;
 
-        // The address is no part of the place.
-        Assert.Equal(refusal == LinkRefusal.AddressNotAccepted ? null : refusal, editor.RefusalForLink(selection, prefix));
+        // The address and the new text are no part of the place.
+        Assert.Equal(refusal is LinkRefusal.AddressNotAccepted or LinkRefusal.TextCannotBeChanged ? null : refusal, editor.RefusalForLink(selection, prefix));
         Assert.Null(editor.InsertLink(selection, "text", Address(address), prefix));
 
         Assert.Equal(refusal, editor.LastLinkRefusal);

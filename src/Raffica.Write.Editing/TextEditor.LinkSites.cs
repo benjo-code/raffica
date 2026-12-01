@@ -319,7 +319,7 @@ public sealed partial class TextEditor
         item.Owner.Insert(item.Owner.IndexOf(run) + 1, tail);
     }
 
-    // Replaces the visible text of a link, the range [start, end) of its paragraph, with the formatting of the first replaced character. What a text delete keeps (marks, comment references, tracked deletions) stays. Returns the offset behind the new text.
+    // Replaces the visible text of a link, the range [start, end) of its paragraph, with the formatting of the first replaced character; the caller has made sure that it is text only (HoldsMoreThanText). What a text delete keeps (marks, tracked deletions) stays. Returns the offset behind the new text.
     private int ReplaceText(StoryRef story, Paragraph paragraph, IList<Inline> owner, Hyperlink link, int start, int end, string text)
     {
         var map = Map(story, paragraph);
