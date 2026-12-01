@@ -479,7 +479,7 @@ public sealed class FindInterleavingTests
         h.Stroke(PhysicalKey.Enter);
         h.Stroke(PhysicalKey.Enter, RawInputModifiers.Shift);
         h.View.Focus();
-        h.Stroke(PhysicalKey.F3);
+        h.Stroke(OperatingSystem.IsMacOS() ? PhysicalKey.G : PhysicalKey.F3, OperatingSystem.IsMacOS() ? WindowCommandKey : RawInputModifiers.None);
         Type(h.View, "q");
         h.Settle();
         Assert.False(h.View.IsShowPending);

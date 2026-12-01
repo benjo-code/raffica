@@ -33,7 +33,7 @@ public sealed class FindBarTests
         var h = await OpenAsync(fixture);
         h.Select(0, 6, 10);
 
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
 
         var bar = h.Find.Bar;
         Assert.True(h.Find.IsOpen);
@@ -75,7 +75,7 @@ public sealed class FindBarTests
         var page = ControlAutomationPeer.CreatePeerForElement(h.View);
         Assert.Contains(page, read);
 
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
 
         foreach (var peer in read.Where(p => p is ControlAutomationPeer { Owner: var owner } && TopLevel.GetTopLevel(owner) is not null))
         {
@@ -92,7 +92,7 @@ public sealed class FindBarTests
         h.Session.SetSelection(new Raffica.Write.Model.TextRange(
             new Raffica.Write.Model.TextPosition(Raffica.Write.Model.StoryRef.Body, h.P(0), 2),
             new Raffica.Write.Model.TextPosition(Raffica.Write.Model.StoryRef.Body, h.P(1), 3)));
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         Assert.Equal(string.Empty, h.Find.Bar.FindBox.Text ?? string.Empty);
 
         // Pasted line breaks become blanks and the search goes on.
@@ -121,7 +121,7 @@ public sealed class FindBarTests
 
         if (OperatingSystem.IsMacOS())
         {
-            h.Stroke(PhysicalKey.F, RawInputModifiers.Meta | RawInputModifiers.Alt);
+            h.Stroke(PhysicalKey.F, WindowCommandKey | RawInputModifiers.Alt);
         }
         else
         {
@@ -135,7 +135,7 @@ public sealed class FindBarTests
         Assert.True(bar.ReplaceBox.IsFocused);
 
         // Ctrl+F afterwards keeps the row and goes to the find box.
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         Assert.True(h.Find.ShowsReplace);
         Assert.True(bar.FindBox.IsFocused);
     }
@@ -145,7 +145,7 @@ public sealed class FindBarTests
     {
         using var fixture = new WindowFixture();
         var h = await OpenAsync(fixture, R("alpha one"), R("two alpha alpha"), R("three"));
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         h.Window.KeyTextInput("alpha");
         h.Settle();
         Assert.Equal((0, 0, 5), h.Selected());
@@ -161,7 +161,7 @@ public sealed class FindBarTests
         Assert.Equal((1, 10, 15), h.Selected());
         Assert.Equal("3 of 3", h.Find.Bar.CountLabel.Text);
 
-        var (next, previous, modifiers) = OperatingSystem.IsMacOS() ? (PhysicalKey.G, PhysicalKey.G, RawInputModifiers.Meta) : (PhysicalKey.F3, PhysicalKey.F3, RawInputModifiers.None);
+        var (next, previous, modifiers) = OperatingSystem.IsMacOS() ? (PhysicalKey.G, PhysicalKey.G, WindowCommandKey) : (PhysicalKey.F3, PhysicalKey.F3, RawInputModifiers.None);
         h.Stroke(next, modifiers);
         Assert.Equal((0, 0, 5), h.Selected());
         h.Stroke(previous, modifiers | RawInputModifiers.Shift);
@@ -195,7 +195,7 @@ public sealed class FindBarTests
     {
         using var fixture = new WindowFixture();
         var h = await OpenAsync(fixture);
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         h.Window.KeyTextInput("gamma");
         h.Settle();
         Assert.NotEmpty(h.View.FindMarks);
@@ -210,12 +210,12 @@ public sealed class FindBarTests
         Assert.Null(h.View.CurrentFindMark);
 
         // The close button does the same, from any control of the bar.
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         Assert.True(h.Find.IsOpen);
         h.Find.Bar.MatchCaseBox.Focus();
         h.Stroke(PhysicalKey.Escape);
         Assert.False(h.Find.IsOpen);
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         Click(h.Find.Bar.CloseButton);
         Assert.False(h.Find.IsOpen);
         Assert.True(h.View.IsFocused);
@@ -234,7 +234,7 @@ public sealed class FindBarTests
 
         h.Find.Close();
         WriteStrings.Culture = CultureInfo.GetCultureInfo("de");
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         h.Find.Bar.Refresh();
         Assert.Equal("3 von 17", h.Find.Bar.CountLabel.Text);
     }
@@ -293,7 +293,7 @@ public sealed class FindBarTests
     {
         using var fixture = new WindowFixture();
         var h = await OpenAsync(fixture, [.. Enumerable.Range(0, 200).Select(i => R($"line {i}"))]);
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         var box = h.Find.Bar.FindBox;
         h.Window.KeyTextInput("line");
         h.Settle();
@@ -419,7 +419,7 @@ public sealed class FindBarTests
         h.Settle();
         Assert.Equal((2, 3, 12), h.Selected());
         find.Close();
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         Assert.Equal("Auth", find.Bar.FindBox.Text);
 
         // With no find text yet, the box waits for one.

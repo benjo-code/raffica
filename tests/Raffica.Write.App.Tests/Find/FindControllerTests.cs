@@ -381,7 +381,7 @@ public sealed class FindControllerTests(ITestOutputHelper output)
     {
         using var fixture = new WindowFixture();
         var h = await OpenAsync(fixture, [.. Enumerable.Range(0, 500).Select(i => R($"abc {i}"))]);
-        h.Stroke(PhysicalKey.F, CommandKey);
+        h.Stroke(PhysicalKey.F, WindowCommandKey);
         var find = h.Find;
         find.SliceBudget = TimeSpan.Zero;
         h.Window.KeyTextInput("ab");

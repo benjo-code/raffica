@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Raffica.Write;
@@ -15,7 +16,11 @@ namespace Raffica.WriteApp.Tests.Find;
 /// <summary>A window with one open, fully laid out document, for the tests of the find bar.</summary>
 internal sealed record FindHarness(WriteWindow Window, WriteTab Tab, EditSession Session)
 {
+    /// <summary>The command key of the keys the page view handles itself (formatting, page break, select all): ⌘ on a Mac.</summary>
     public static readonly RawInputModifiers CommandKey = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    /// <summary>The command key of the window's catalog shortcuts, the find keys among them. The window takes it from the platform settings, which a headless run on macOS reports as Ctrl, so ask the same source.</summary>
+    public static RawInputModifiers WindowCommandKey => (RawInputModifiers)(int)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
 
     public PageView View => Window.ActiveView!;
 
