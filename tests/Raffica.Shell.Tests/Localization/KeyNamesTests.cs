@@ -54,6 +54,49 @@ public sealed class KeyNamesTests
         }
     }
 
+    // macOS has one order of the modifiers (Control, Option, Shift, Command); the English text of a catalog names Command first.
+    [Theory]
+    [InlineData("Meta+Shift+K", "⇧⌘K")]
+    [InlineData("Meta+Shift+Z", "⇧⌘Z")]
+    [InlineData("Meta+Alt+X", "⌥⌘X")]
+    [InlineData("Shift+Ctrl+G", "⌃⇧G")]
+    [InlineData("Command+Option+Control+K", "⌃⌥⌘K")]
+    [InlineData("Alt+Home", "⌥Home")]
+    [InlineData("Meta++", "⌘+")]
+    [InlineData("Meta+Shift++", "⇧⌘+")]
+    public void MacOrdersTheModifiersOfAText(string shortcut, string expected)
+    {
+        Assert.Equal(expected, KeyNames.Format(shortcut, En, macOs: true));
+        Assert.Equal(expected, KeyNames.Format(shortcut, De, macOs: true));
+    }
+
+    [Fact]
+    public void MacWritesAllFourModifiersInOneOrderWhateverOrderTheyComeIn()
+    {
+        string[] modifiers = ["Ctrl", "Alt", "Shift", "Meta"];
+        var orders =
+            (from a in modifiers
+             from b in modifiers
+             from c in modifiers
+             from d in modifiers
+             let order = new[] { a, b, c, d }
+             where order.Distinct().Count() == 4
+             select string.Join('+', order) + "+K").ToList();
+
+        Assert.Equal(24, orders.Count);
+        Assert.All(orders, shortcut => Assert.Equal("⌃⌥⇧⌘K", KeyNames.Format(shortcut, En, macOs: true)));
+        var all = new KeyGesture(Key.K, KeyModifiers.Meta | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Control);
+        Assert.Equal("⌃⌥⇧⌘K", KeyNames.Format(all, En, macOs: true));
+    }
+
+    [Fact]
+    public void WindowsAndLinuxKeepTheOrderOfTheText()
+    {
+        Assert.Equal("Meta+Shift+K", KeyNames.Format("Meta+Shift+K", En, macOs: false));
+        Assert.Equal("Umschalt+Strg+E", KeyNames.Format("Shift+Ctrl+E", De, macOs: false));
+        Assert.Equal("Shift+Alt+Ctrl+K", KeyNames.Format("Shift+Alt+Ctrl+K", En, macOs: false));
+    }
+
     [Fact]
     public void UnknownKeyIsPassedThrough()
     {

@@ -258,6 +258,51 @@ public sealed class FieldOracleTests
         TestContext.Current.SendDiagnosticMessage($"page results {seed}: {steps.PageResultsCompared} compared, {steps.SettlePasses} passes over {steps.Compared} steps");
     }
 
+    // A page break at the start, in the middle and at the end of every heading of a document with a table of contents: the lists follow the break, every step equals a full layout exactly, and the undo and the redo of the break
+    // take back and bring again what the refresh did.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task APageBreakInAHeadingEqualsAFullLayoutThroughRefreshUndoAndRedo(int place)
+    {
+        var model = WithPageResults();
+        var layout = await SectionOracleTests.LaidAsync(model);
+        var steps = new FieldSteps(model, layout, new LayoutOptions());
+        var random = new Random(50 + place);
+        var headings = steps.HeadingCount;
+        var broken = 0;
+        int Entries() => TocRefresh.Find(model.Body.Blocks).Sum(s => s.Last - s.First + 1);
+        for (var number = 0; number < headings; number++)
+        {
+            var label = $"page break {place} in heading {number}";
+            await steps.RunKindAsync(FieldStepKind.Refresh, random, label + " before");
+            var entries = Entries();
+            if (!await steps.PageBreakInHeadingAsync(number, place, label))
+            {
+                continue;
+            }
+
+            // A break in the middle makes two headings of one, each with its entry; at an end the new paragraph has no text and so no entry.
+            broken++;
+            var with = place == 1 ? entries + 1 : entries;
+            Assert.Equal(with, Entries());
+            ReferenceToc.AssertEqualToExpected(model, new FakeFieldHost(model), label);
+            foreach (var (kind, expected) in new[] { (FieldStepKind.Undo, entries), (FieldStepKind.Redo, with), (FieldStepKind.Undo, entries) })
+            {
+                Assert.True(await steps.RunKindAsync(kind, random, label + " " + kind), label + " " + kind);
+                Assert.Equal(expected, Entries());
+                ReferenceToc.AssertEqualToExpected(model, new FakeFieldHost(model), label + " " + kind);
+            }
+
+            Assert.Equal(headings, steps.HeadingCount);
+        }
+
+        // The heading in the table cell takes no page break; the two chapters, the appendix and the heading in the content control do.
+        Assert.Equal(4, broken);
+        Assert.True(steps.PageResultsCompared > 0);
+    }
+
     // The page results document as a German Word names its styles (numbered headings, the entry style of one level only): the fields know the built-in styles by name, and the refresh adds the entry styles the lists lack, which
     // starts the layout over.
     private static WordDocument German()

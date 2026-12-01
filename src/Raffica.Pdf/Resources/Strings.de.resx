@@ -308,24 +308,6 @@
   <data name="SearchSearching" xml:space="preserve">
     <value>Suche läuft…</value>
   </data>
-  <data name="LinkTitle" xml:space="preserve">
-    <value>Diesen Link öffnen?</value>
-  </data>
-  <data name="LinkMessage" xml:space="preserve">
-    <value>Dieser Link führt aus dem Dokument hinaus. Er wird in Ihrem Browser oder Mailprogramm geöffnet.</value>
-  </data>
-  <data name="LinkAddressName" xml:space="preserve">
-    <value>Adresse</value>
-  </data>
-  <data name="LinkOpen" xml:space="preserve">
-    <value>Öffnen</value>
-  </data>
-  <data name="LinkWarningUserInfo" xml:space="preserve">
-    <value>Prüfen Sie diese Adresse. Sie enthält vor dem Rechnernamen einen Benutzernamen, eine häufige Tarnung für eine andere Seite.</value>
-  </data>
-  <data name="LinkWarningPunycodeFormat" xml:space="preserve">
-    <value>Prüfen Sie diese Adresse. Die Domain enthält Sonderzeichen und kann einen anderen Namen vortäuschen. Entschlüsselte Domain: {0}</value>
-  </data>
   <data name="PaletteGroupGoTo" xml:space="preserve">
     <value>Springen</value>
   </data>

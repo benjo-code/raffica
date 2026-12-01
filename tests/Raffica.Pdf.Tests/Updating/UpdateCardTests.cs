@@ -8,6 +8,7 @@ using Raffica.Core.Updates;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Pdf.Updating;
+using Raffica.Shell.Localization;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Updating;
@@ -75,7 +76,7 @@ public sealed class UpdateCardTests
 
         // The page opens only after the card that shows the address in full; Cancel there opens nothing.
         Click(Find(f, "PART_Page"));
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.LinkTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == ShellStrings.LinkTitle);
         Assert.Equal(UpdateTrust.ReleasesPageUrl, f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Address").Text);
         Click(Find(f, "PART_Cancel"));
         await ViewFixture.WaitAsync(() => !f.Window.Host.IsOpen);
@@ -88,7 +89,7 @@ public sealed class UpdateCardTests
         Click(f.Window.UpdateButton);
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
         Click(Find(f, "PART_Page"));
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.LinkTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == ShellStrings.LinkTitle);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
         Click(Find(f, "PART_Open"));

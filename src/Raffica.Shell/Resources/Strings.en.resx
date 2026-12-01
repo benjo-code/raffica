@@ -213,4 +213,22 @@
   <data name="ContextRedo" xml:space="preserve">
     <value>Redo</value>
   </data>
+  <data name="LinkTitle" xml:space="preserve">
+    <value>Open this link?</value>
+  </data>
+  <data name="LinkMessage" xml:space="preserve">
+    <value>This link leads outside the document. It opens in your browser or mail program.</value>
+  </data>
+  <data name="LinkAddressName" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="LinkOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="LinkWarningUserInfo" xml:space="preserve">
+    <value>Check this address. It contains a user name before the host name, a common disguise for a different site.</value>
+  </data>
+  <data name="LinkWarningPunycodeFormat" xml:space="preserve">
+    <value>Check this address. The domain uses special characters and can imitate another name. Decoded domain: {0}</value>
+  </data>
 </root>

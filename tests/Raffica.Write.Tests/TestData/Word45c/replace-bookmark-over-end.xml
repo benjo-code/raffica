@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="replace-bookmark-over-end" action="Find.Execute(wdReplaceAll) of [lie delta] by [NEWTEXT]: a hit that crosses the end of a bookmark" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="before" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Say alpha bravo </w:t>
+        </w:r>
+        <w:bookmarkStart w:id="0" w:name="Mark_1" />
+        <w:r>
+          <w:t>charlie</w:t>
+        </w:r>
+        <w:bookmarkEnd w:id="0" />
+        <w:r>
+          <w:t xml:space="preserve"> delta echo.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="replaced" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1" bookmarks="Mark_1=[char] 16-20" found="True">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Say alpha bravo </w:t>
+        </w:r>
+        <w:bookmarkStart w:id="0" w:name="Mark_1" />
+        <w:r>
+          <w:t>char</w:t>
+        </w:r>
+        <w:bookmarkEnd w:id="0" />
+        <w:r>
+          <w:t>NEWTEXT</w:t>
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> echo.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

@@ -89,7 +89,7 @@ internal static class CrossReferenceCard
         ok.Click += (_, _) => Confirm();
         cancel.Click += (_, _) => finish(null);
         dialog.CancelRequested += (_, _) => finish(null);
-        dialog.AttachedToVisualTree += (_, _) => list.Focus();
+        dialog.InitialFocus = list;
         Load();
         return dialog;
     }

@@ -168,6 +168,7 @@ internal sealed partial class PageView : Control, IDisposable
             }
 
             _pending = anchor;
+            _show = null;
             _offsetY = 0;
             _dirty = true;
             EnsureCurrent();
@@ -258,6 +259,8 @@ internal sealed partial class PageView : Control, IDisposable
         }
 
         _released = true;
+        _show = null;
+        _find = null;
         _chipRefresh?.Dispose();
         _chipLayer?.CloseFlyouts();
         _runner.Changed -= OnRunnerChanged;
@@ -300,6 +303,7 @@ internal sealed partial class PageView : Control, IDisposable
         InvalidateAll();
         UpdateScrollBars();
         UpdateBlink();
+        TryShow();
         NotifyViewChanged();
     }
 
@@ -456,6 +460,7 @@ internal sealed partial class PageView : Control, IDisposable
     public void ScrollToAnchor(ViewAnchor anchor)
     {
         _pending = anchor;
+        _show = null;
         EnsureCurrent();
         TryApplyPending();
         UpdateScrollBars();
@@ -478,6 +483,7 @@ internal sealed partial class PageView : Control, IDisposable
     private void ScrollTo(double x, double y)
     {
         _pending = null;
+        _show = null;
         EnsureCurrent();
         var height = _scroller?.ContentHeight ?? 0;
         var width = _scroller?.ContentWidth ?? 0;
@@ -604,6 +610,7 @@ internal sealed partial class PageView : Control, IDisposable
         _scroller = next;
         _zoom = zoom;
         _pending = null;
+        _show = null;
         ClampOffsets();
         UpdateScrollBars();
         InvalidateAll();
@@ -667,6 +674,11 @@ internal sealed partial class PageView : Control, IDisposable
     {
         base.OnKeyDown(e);
         var repeat = !_held.Add(e.Key);
+        if (!repeat)
+        {
+            FollowKeyChanged(e.Key, held: true);
+        }
+
         if (IsComposing)
         {
             HandleKeyWhileComposing(e);

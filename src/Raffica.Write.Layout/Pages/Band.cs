@@ -83,6 +83,11 @@ internal sealed class Band
     /// </summary>
     public bool AtPageTop => !PageHadContent && Column == 0;
 
+    /// <summary>
+    /// True when the last piece placed ends in a page break with nothing behind it: whatever comes next starts a new page. The break itself makes none, so a document that ends in one has no empty page.
+    /// </summary>
+    public bool BreakPending { get; private set; }
+
     /// <summary>True in a trial fill: page breaks before blocks are not asked again.</summary>
     public bool IgnorePageBreaks { get; init; }
 
@@ -105,6 +110,20 @@ internal sealed class Band
         Inputs.Add(first);
         var flow = first;
         var strip = Geometry.IsStrip;
+        if (BreakPending)
+        {
+            if (!first.IsBareSectionMark)
+            {
+                return new PlaceResult(PlaceStatus.NewPage, first, false);
+            }
+
+            // An empty paragraph that only ends the section stays with the break, also where the page has no room left for its line (Word).
+            Placed.Add(new Placed(first, Geometry.Columns.Lefts[Column], Y, Column));
+            Y += first.Height;
+            MaxY = Math.Max(MaxY, Y);
+            return new PlaceResult(PlaceStatus.Placed, null, false);
+        }
+
         while (true)
         {
             if (!strip && !IgnorePageBreaks && flow.PageBreakBefore && HasContent)
@@ -182,6 +201,13 @@ internal sealed class Band
 
             if (head.EndBreak is not { } kind)
             {
+                return new PlaceResult(PlaceStatus.Placed, null, false);
+            }
+
+            // Nothing of the paragraph is behind the break: the next block starts the new page (the writing view shows the empty line as before).
+            if (!strip && !IgnorePageBreaks && head.NothingAfterBreak)
+            {
+                BreakPending = true;
                 return new PlaceResult(PlaceStatus.Placed, null, false);
             }
 
@@ -271,7 +297,7 @@ internal sealed class Band
         var width = ColumnWidth;
         var need = flow.Height;
         var previous = flow;
-        for (var k = 0; k < MaximumChain && previous.KeepNext; k++)
+        for (var k = 0; k < MaximumChain && previous.KeepNext && !previous.NothingAfterBreak; k++)
         {
             if (look.Peek(k, width) is not { } next || next.PageBreakBefore)
             {

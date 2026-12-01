@@ -284,6 +284,7 @@ public sealed class EditCommandTests : IDisposable
         Assert.Equal("Ctrl+Z", Text(WriteCommandIds.Undo, false));
         Assert.Equal("Ctrl+Y", Text(WriteCommandIds.Redo, false));
         Assert.Equal("Meta+Shift+Z", Text(WriteCommandIds.Redo, true));
+        Assert.Equal("⇧⌘Z", Raffica.Shell.Localization.KeyNames.Format(Text(WriteCommandIds.Redo, true), System.Globalization.CultureInfo.GetCultureInfo("en"), macOs: true));
         Assert.Equal("Ctrl+X", Text(WriteCommandIds.Cut, false));
         Assert.Equal("Meta+C", Text(WriteCommandIds.Copy, true));
         Assert.Equal("Ctrl+V", Text(WriteCommandIds.Paste, false));
@@ -928,7 +929,10 @@ public sealed class EditCommandTests : IDisposable
         Assert.Equal(["File", "Edit", "Format", "Insert", "Table", "Layout", "References", "View", "Window"], menu.Menu.Items.OfType<NativeMenuItem>().Select(i => i.Header!).ToArray());
         var edit = menu.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header == "Edit").Menu!;
         var items = edit.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ToList();
-        Assert.Equal(["Undo", "Redo", "Cut", "Copy", "Paste", "Select all"], items.Select(i => i.Header!).ToArray());
+        Assert.Equal(["Undo", "Redo", "Cut", "Copy", "Paste", "Select all", "Find", "Find and replace", "Find next", "Find previous"], items.Select(i => i.Header!).ToArray());
+
+        // The find commands behind them have their own tests (FindCommandTests).
+        items = items.Take(6).ToList();
         Assert.Equal(
             [KeyGesture.Parse("Meta+Z"), KeyGesture.Parse("Meta+Shift+Z"), KeyGesture.Parse("Meta+X"), KeyGesture.Parse("Meta+C"), KeyGesture.Parse("Meta+V"), KeyGesture.Parse("Meta+A")],
             items.Select(i => i.Gesture!).ToArray());
@@ -952,7 +956,6 @@ public sealed class EditCommandTests : IDisposable
     [Fact]
     public void EditShortcutsAreNotReserved()
     {
-        var reserved = EditingKeysTests.s_reservedOnMac;
         var shortcuts = new List<(WriteShortcut Shortcut, string Id)>();
         foreach (var id in s_editIds)
         {
@@ -965,7 +968,7 @@ public sealed class EditCommandTests : IDisposable
                     var modifiers = KeyModifiers.Meta | (shortcut.Shift ? KeyModifiers.Shift : KeyModifiers.None);
                     foreach (var key in shortcut.Keys)
                     {
-                        Assert.DoesNotContain(reserved, r => r.Key == key && r.Modifiers == modifiers);
+                        Assert.False(ReservedShortcuts.IsReserved(key, modifiers), id);
                     }
 
                     shortcuts.Add((shortcut, id));
@@ -975,7 +978,7 @@ public sealed class EditCommandTests : IDisposable
 
         // The audit sees something, and the six are distinct on the Mac.
         Assert.Equal(6, shortcuts.Select(s => s.Shortcut.Text(true)).Distinct().Count());
-        Assert.NotEmpty(reserved);
+        Assert.NotEmpty(ReservedShortcuts.MacOs);
     }
 
     [AvaloniaFact]

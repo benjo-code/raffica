@@ -120,6 +120,7 @@ public sealed class CommandCatalogTests
     {
         Assert.Equal("Meta+O", PdfCommandCatalog.Commands.Single(c => c.Id == "file.open").Shortcut!.Text(macOs: true));
         Assert.Equal("Meta+Shift+D", PdfCommandCatalog.Commands.Single(c => c.Id == "page.dark").Shortcut!.Text(macOs: true));
+        Assert.Equal("⇧⌘D", KeyNames.Format(PdfCommandCatalog.Commands.Single(c => c.Id == "page.dark").Shortcut!.Text(macOs: true), System.Globalization.CultureInfo.GetCultureInfo("en"), macOs: true));
         Assert.Equal("Ctrl+Tab", PdfCommandCatalog.Commands.Single(c => c.Id == "tabs.next").Shortcut!.Text(macOs: true));
         Assert.Equal("F3", PdfCommandCatalog.Commands.Single(c => c.Id == "find.next").Shortcut!.Text(macOs: true));
     }

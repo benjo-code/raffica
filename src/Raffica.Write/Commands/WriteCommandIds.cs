@@ -79,6 +79,10 @@ internal static class WriteCommandIds
     public const string PageColumns = "page.columns";
     public const string PageSetup = "page.setup";
     public const string InsertPageNumber = "insert.pageNumber";
+    public const string PageBreak = EditingKeys.PageBreakCommand;
+    public const string LinkInsert = EditingKeys.LinkCommand;
+    public const string LinkOpen = "link.open";
+    public const string LinkRemove = "link.remove";
     public const string NoteFootnote = "note.footnote";
     public const string NoteEndnote = "note.endnote";
     public const string NoteBack = "note.back";
@@ -112,6 +116,10 @@ internal static class WriteCommandIds
     public const string CrossReferenceInsert = "xref.insert";
     public const string TocInsert = "toc.insert";
     public const string TocRemove = "toc.remove";
+    public const string FindOpen = "find.open";
+    public const string FindReplace = "find.replace";
+    public const string FindNext = "find.next";
+    public const string FindPrevious = "find.previous";
 
     /// <summary>Whether the command belongs to the text (undo, redo, the clipboard and select all): the page view owns their keys, so the window never matches them itself.</summary>
     public static bool IsEditing(string id) => id.StartsWith("edit.", StringComparison.Ordinal);
@@ -141,6 +149,15 @@ internal static class WriteCommandIds
     /// (the page view owns none of them); the facts that enable them are read through <see cref="SectionFactsSource"/>.
     /// </summary>
     public static bool IsSection(string id) => id.StartsWith("section.", StringComparison.Ordinal) || id.StartsWith("page.", StringComparison.Ordinal) || id == InsertPageNumber;
+
+    /// <summary>
+    /// Whether the command is one of the link commands (<c>link.*</c>: the Links group of the Insert tab): insert or edit, open and remove. The key of the first belongs to the page view, so the window never matches it itself;
+    /// the facts that enable them are read through <see cref="LinkFactsSource"/>.
+    /// </summary>
+    public static bool IsLink(string id) => id.StartsWith("link.", StringComparison.Ordinal);
+
+    /// <summary>Whether the command is a break command of the Insert tab (<c>insert.pageBreak</c>): its key belongs to the page view, so the window never matches it itself.</summary>
+    public static bool IsBreak(string id) => id == PageBreak;
 
     /// <summary>
     /// Whether the command is one of the note commands of the Insert tab: a footnote, an endnote and Back to the text. They have no keys (Esc in a note and a double click on a reference or a note number
@@ -186,4 +203,10 @@ internal static class WriteCommandIds
     /// a table of contents or a place that takes none, a caret outside one for Remove) are read through <see cref="FieldFactsSource"/>.
     /// </summary>
     public static bool IsToc(string id) => id.StartsWith("toc.", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the command is one of the find commands (<c>find.*</c>: the Search group of the View tab): find, find and replace, the next and the previous hit. Their keys are the window's, so they also work from the
+    /// find bar; they need no facts of the selection.
+    /// </summary>
+    public static bool IsFind(string id) => id.StartsWith("find.", StringComparison.Ordinal);
 }

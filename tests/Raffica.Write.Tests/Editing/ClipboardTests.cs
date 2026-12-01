@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
+using Raffica.Write.Tests.Layout;
 using Xunit;
 
 namespace Raffica.Write.Tests.Editing;
@@ -327,6 +328,163 @@ public sealed class ClipboardTests
         Assert.Equal("rId9", Assert.IsType<Hyperlink>(inBody.Inlines[0]).RelationshipId);
     }
 
+    private const string LinkAddress = "https://example.org/copied";
+
+    private static TextEditor Gated(WordDocument document) =>
+        new(document, (_, _) => ProjectionHost.Plain) { FragmentCodec = new DocxFragmentCodec(), AcceptsAddress = a => a.StartsWith("https://", StringComparison.Ordinal) };
+
+    private static Hyperlink LinkTo(WordDocument document, StoryRef story, string target, string text, string? anchor = null)
+    {
+        var link = new Hyperlink { RelationshipId = document.Links.Add(story, target), Anchor = anchor };
+        link.Inlines.Add(R(text));
+        return link;
+    }
+
+    [Fact]
+    public void APasteInTheSamePartKeepsTheRelationship()
+    {
+        var (document, _, inBody, _) = NoteAndBody(null);
+        // Also an address the editor does not open: nothing new is written.
+        inBody.Inlines.Add(LinkTo(document, StoryRef.Body, "file:///c:/a.docx", "click"));
+        var id = ((Hyperlink)inBody.Inlines[1]).RelationshipId;
+        var editor = Gated(document);
+        var content = editor.Copy(Sel(inBody, 5, 10));
+
+        editor.Paste(Caret(inBody, 0), content, _ => true);
+
+        Assert.Equal(id, Assert.IsType<Hyperlink>(inBody.Inlines[0]).RelationshipId);
+        Assert.Single(document.Links.Added);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+    }
+
+    [Theory]
+    [InlineData(null, LinkAddress)]
+    [InlineData("part", LinkAddress + "#part")]
+    public void APasteIntoAnotherStoryMakesANewRelationshipForAnAcceptedAddress(string? anchor, string address)
+    {
+        var (document, inNote, inBody, note) = NoteAndBody(null);
+        inBody.Inlines.Add(LinkTo(document, StoryRef.Body, LinkAddress, "click", anchor));
+        var editor = Gated(document);
+        var content = editor.Copy(Sel(inBody, 0, 10));
+
+        editor.Paste(new TextRange(new TextPosition(note, inNote, 5), new TextPosition(note, inNote, 5)), content, _ => true);
+
+        var link = Assert.Single(inNote.Inlines.OfType<Hyperlink>());
+        Assert.Equal(LinkAddress, document.Links.TargetOf(note, link.RelationshipId!));
+        Assert.Equal(anchor, link.Anchor);
+        Assert.Equal(address, editor.LinkAt(new TextPosition(note, inNote, 12))!.Address);
+        Assert.Equal(2, document.Links.Added.Count);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+
+        // And back: from the note into the body, which has the address already.
+        var back = editor.Copy(new TextRange(new TextPosition(note, inNote, 0), new TextPosition(note, inNote, 15)));
+        editor.Paste(Caret(inBody, 0), back, _ => true);
+        Assert.Equal(((Hyperlink)inBody.Inlines.Last(i => i is Hyperlink)).RelationshipId, Assert.IsType<Hyperlink>(inBody.Inlines.First(i => i is Hyperlink)).RelationshipId);
+        Assert.Equal(2, document.Links.Added.Count);
+    }
+
+    [Theory]
+    [InlineData("file:///c:/a.docx", null)]
+    [InlineData(null, null)]
+    [InlineData("file:///c:/a.docx", "part")]
+    public void ARefusedAddressPastedIntoAnotherStoryBecomesTextAndIsCounted(string? target, string? anchor)
+    {
+        var (document, inNote, inBody, note) = NoteAndBody(null);
+        // A target the gate refuses, and a relationship the document does not have.
+        var refused = target is null ? new Hyperlink { RelationshipId = "rId99", Anchor = anchor } : LinkTo(document, StoryRef.Body, target, "click", anchor);
+        if (target is null)
+        {
+            refused.Inlines.Add(R("click"));
+        }
+
+        inBody.Inlines.Add(refused);
+        inBody.Inlines.Add(LinkTo(document, StoryRef.Body, LinkAddress, " good"));
+        var editor = Gated(document);
+        var content = editor.Copy(Sel(inBody, 0, 15));
+        var added = document.Links.Added.Count;
+
+        editor.Paste(new TextRange(new TextPosition(note, inNote, 5), new TextPosition(note, inNote, 5)), content, _ => true);
+
+        Assert.Equal("note body click good", Text(inNote));
+        Assert.Equal(" good", Text(Assert.Single(inNote.Inlines.OfType<Hyperlink>())));
+        Assert.Equal(1, editor.LastPasteDroppedLinks);
+        Assert.Equal(added + 1, document.Links.Added.Count);
+        Assert.All(document.Links.Added.Skip(added), l => Assert.Equal(LinkAddress, l.Target));
+
+        // A refused paste adds no address and counts nothing.
+        var other = editor.Paste(new TextRange(new TextPosition(note, inNote, 0), Caret(inBody, 0).Start), content, _ => true);
+        Assert.Empty(other.Changes);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+        Assert.Equal(added + 1, document.Links.Added.Count);
+
+        // Pasting into the same part again counts nothing.
+        editor.Paste(Caret(inBody, 0), content, _ => true);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+    }
+
+    private static string Text(Hyperlink link) => string.Concat(link.Inlines.OfType<Run>().SelectMany(r => r.Content).OfType<TextContent>().Select(t => t.Text));
+
+    [Fact]
+    public void APasteIntoAnotherDocumentBecomesText()
+    {
+        var (document, _, inBody, _) = NoteAndBody(null);
+        inBody.Inlines.Add(LinkTo(document, StoryRef.Body, LinkAddress, "click"));
+        var content = Gated(document).Copy(Sel(inBody, 0, 10));
+        var target = P("T");
+        var other = Doc(target);
+        var editor = Gated(other);
+
+        editor.Paste(Caret(target, 1), content, _ => true);
+
+        Assert.Equal("Tbody click", Text(target));
+        Assert.DoesNotContain(target.Inlines, i => i is Hyperlink);
+        Assert.Equal(1, editor.LastPasteDroppedLinks);
+        Assert.Empty(other.Links.Added);
+
+        editor.Paste(Caret(target, 0), new ClipboardContent("plain", null, null, null), _ => true);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+    }
+
+
+    // A content control of one paragraph takes the plain text of the clipboard only, so every link of it, a web link or a place, becomes text and is counted for the note (design 1.9).
+    [Theory]
+    [InlineData("<w:text/>")]
+    [InlineData("<w:text w:multiLine=\"1\"/>")]
+    [InlineData("<w:comboBox/>")]
+    [InlineData("<w:dropDownList/>")]
+    [InlineData("<w:date/>")]
+    public void APasteIntoABlockControlOfOneParagraphCountsTheLinksItTurnsIntoText(string kind)
+    {
+        var document = LayoutModel.Document(
+            "<w:p><w:r><w:t xml:space=\"preserve\">body </w:t></w:r></w:p>"
+            + $"<w:sdt><w:sdtPr>{kind}</w:sdtPr><w:sdtContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:sdtContent></w:sdt>"
+            + "<w:p><w:r><w:t>end</w:t></w:r></w:p>");
+        var source = (Paragraph)document.Body.Blocks[0];
+        source.Inlines.Add(LinkTo(document, StoryRef.Body, LinkAddress, "click"));
+        var place = new Hyperlink { Anchor = "x" };
+        place.Inlines.Add(R(" here"));
+        source.Inlines.Add(place);
+        var inside = (Paragraph)((ContentControlBlock)document.Body.Blocks[1]).Content[0];
+        var editor = Gated(document);
+        var content = editor.Copy(Sel(source, 0, 15));
+
+        var result = editor.Paste(Caret(inside, 6), content, _ => true);
+
+        Assert.NotEmpty(result.Changes);
+        Assert.Equal("insidebody click here", Text(inside));
+        Assert.Empty(inside.Inlines.OfType<Hyperlink>());
+        Assert.Equal(2, editor.LastPasteDroppedLinks);
+
+        // A refused paste (a selection from inside the control to the paragraph behind it) counts nothing.
+        var refused = editor.Paste(new TextRange(new TextPosition(StoryRef.Body, inside, 0), new TextPosition(StoryRef.Body, (Paragraph)document.Body.Blocks[2], 1)), content, _ => true);
+        Assert.Empty(refused.Changes);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+
+        // Plain text from elsewhere holds no link.
+        Assert.NotEmpty(editor.Paste(Caret(inside, 0), new ClipboardContent("plain", null, null, null), _ => true).Changes);
+        Assert.Equal(0, editor.LastPasteDroppedLinks);
+    }
+
     [Fact]
     public void ARelationshipBearingUnknownInlineIsDroppedAcrossStoriesAndKeptWithinOne()
     {
@@ -414,9 +572,9 @@ public sealed class ClipboardTests
         var paragraph = new Paragraph();
         paragraph.Inlines.Add(run);
 
-        Assert.Equal(3, FragmentCleaner.ForPaste(paragraph, sameDocument: true, sameRelationships: true, _ => true));
+        Assert.Equal(3, FragmentCleaner.ForPaste(paragraph, sameDocument: true, sameRelationships: true, _ => true).Drawings);
         Assert.Equal("text", Text(paragraph));
-        Assert.Equal(0, FragmentCleaner.ForPaste(P("plain"), sameDocument: true, sameRelationships: true, _ => true));
+        Assert.Equal(0, FragmentCleaner.ForPaste(P("plain"), sameDocument: true, sameRelationships: true, _ => true).Drawings);
     }
     [Fact]
     public void AFragmentThatFlattensToNothingLeavesTheSelectionAlone()

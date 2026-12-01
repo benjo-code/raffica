@@ -137,7 +137,7 @@ internal static class CaptionCard
         ok.Click += (_, _) => Confirm();
         cancel.Click += (_, _) => finish(null);
         dialog.CancelRequested += (_, _) => finish(null);
-        dialog.AttachedToVisualTree += (_, _) => text.Focus();
+        dialog.InitialFocus = text;
         return dialog;
     }
 

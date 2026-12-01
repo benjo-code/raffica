@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="type-link-inside" action="TypeText('XY') inside the link" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="caret" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="57" caretPosition="57" textBeforeCaret="Go to the example " caretParagraphStyle="Standard" caretPage="1" link1="address=[https://example.org/page] subAddress=[] range=10-62 result=49-61 text=[example page]">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Go to the </w:t>
+        </w:r>
+        <w:hyperlink r:id="rId4" w:history="1">
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Hyperlink" />
+            </w:rPr>
+            <w:t>example page</w:t>
+          </w:r>
+        </w:hyperlink>
+        <w:r>
+          <w:t xml:space="preserve"> now.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <relationships>
+      <Relationship Id="rId4" Type="hyperlink" Target="https://example.org/page" TargetMode="External" />
+    </relationships>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="character" w:styleId="Hyperlink">
+        <w:name w:val="Hyperlink" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:color w:val="467886" w:themeColor="hyperlink" />
+          <w:u w:val="single" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+  <step name="typed" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="59" caretPosition="59" textBeforeCaret="Go to the example XY" caretParagraphStyle="Standard" caretPage="1" link1="address=[https://example.org/page] subAddress=[] range=10-64 result=49-63 text=[example XYpage]">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Go to the </w:t>
+        </w:r>
+        <w:hyperlink r:id="rId4" w:history="1">
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Hyperlink" />
+            </w:rPr>
+            <w:t xml:space="preserve">example </w:t>
+          </w:r>
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Hyperlink" />
+            </w:rPr>
+            <w:t>XY</w:t>
+          </w:r>
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Hyperlink" />
+            </w:rPr>
+            <w:t>page</w:t>
+          </w:r>
+        </w:hyperlink>
+        <w:r>
+          <w:t xml:space="preserve"> now.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <relationships>
+      <Relationship Id="rId4" Type="hyperlink" Target="https://example.org/page" TargetMode="External" />
+    </relationships>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="character" w:styleId="Hyperlink">
+        <w:name w:val="Hyperlink" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:color w:val="467886" w:themeColor="hyperlink" />
+          <w:u w:val="single" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+</word-case>

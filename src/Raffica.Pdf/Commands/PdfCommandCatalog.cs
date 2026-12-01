@@ -339,6 +339,23 @@ internal static class PdfCommandCatalog
     /// <summary>Every command, in ribbon order.</summary>
     public static IReadOnlyList<CatalogCommand> Commands { get; }
 
+    /// <summary>
+    /// The audit against <see cref="ReservedShortcuts"/>: the commands whose shortcut on the given system is one of the reserved ones (empty on
+    /// any system but macOS).
+    /// </summary>
+    public static IReadOnlyList<CatalogCommand> ClashesIn(bool macOs)
+    {
+        if (!macOs)
+        {
+            return [];
+        }
+
+        return Commands
+            .Where(c => c.ShortcutFor(true) is { } shortcut
+                && ReservedShortcuts.MacOs.Any(r => shortcut.Matches(r.Key, r.Modifiers, KeyModifiers.Meta)))
+            .ToList();
+    }
+
     /// <summary>The command a key press stands for, or null. <paramref name="command"/> is the command modifier of the platform.</summary>
     public static CatalogCommand? Find(Key key, KeyModifiers modifiers, KeyModifiers command, bool? macOs = null)
     {

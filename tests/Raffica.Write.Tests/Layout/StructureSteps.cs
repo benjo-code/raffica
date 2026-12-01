@@ -19,13 +19,15 @@ internal enum StructureKind
     ToggleList,
     ChangeLevel,
     Restart,
+    LineBreak,
+    PageBreak,
     Undo,
     Redo,
 }
 
 /// <summary>
 /// The structure steps of the oracle gates (milestone 4.4a): a chapter move (a heading's subtree, or a random block range when the file has fewer than two headings), promote and demote,
-/// deleting headings, inserting a heading, switching the numbering of the headings, list toggles, level changes, restarts, and undo and redo, each made by the real <see cref="TextEditor"/>,
+/// deleting headings, inserting a heading, switching the numbering of the headings, list toggles, level changes, restarts, line and page breaks, and undo and redo, each made by the real <see cref="TextEditor"/>,
 /// brought into the layout exactly as the session does (a style change restyles, everything else is <see cref="DocumentLayout.ApplyEdit"/>) and compared with a full layout, exactly,
 /// and the labels drawn on the pages with the independent <see cref="ReferenceNumbering"/>. A step the editor refuses (null, or no change) is counted as a refusal and compared nowhere,
 /// except a move, an undo and a redo with something on the stack, which must always change something.
@@ -138,6 +140,9 @@ internal sealed class StructureSteps
                 return await ChangeLevelAsync(random, label);
             case StructureKind.Restart:
                 return await RestartAsync(random, label);
+            case StructureKind.LineBreak:
+            case StructureKind.PageBreak:
+                return await BreakAsync(random, kind == StructureKind.PageBreak, label);
             case StructureKind.Undo:
                 if (!Editor.History.CanUndo)
                 {
@@ -410,6 +415,40 @@ internal sealed class StructureSteps
         return await CheckAsync(Editor.ToggleList(new TextRange(At(a, 0), At(b, Len(b))), kind), label, required: false);
     }
 
+    // A line break or a page break at a place in the body, over a selection into the next paragraph one time in four; a page break also followed by the Enter that comes after it one time in two.
+    private async Task<bool> BreakAsync(Random random, bool page, string label)
+    {
+        var blocks = _model.Body.Blocks;
+        var paragraphs = Enumerable.Range(0, blocks.Count).Where(i => blocks[i] is Paragraph).ToList();
+        if (paragraphs.Count == 0)
+        {
+            return false;
+        }
+
+        var index = paragraphs[random.Next(paragraphs.Count)];
+        var paragraph = (Paragraph)blocks[index];
+        var offset = random.Next(3) switch { 0 => 0, 1 => Len(paragraph), _ => random.Next(Len(paragraph) + 1) };
+        var end = At(paragraph, offset);
+        if (random.Next(4) == 0 && index + 1 < blocks.Count && blocks[index + 1] is Paragraph next)
+        {
+            end = At(next, random.Next(Len(next) + 1));
+        }
+
+        var range = new TextRange(At(paragraph, offset), end);
+        var result = page ? Editor.InsertPageBreak(range) : Editor.InsertLineBreak(range);
+        if (!await CheckAsync(result, label, required: false))
+        {
+            return false;
+        }
+
+        if (page && random.Next(2) == 0)
+        {
+            await CheckAsync(Editor.SplitParagraph(new TextRange(result!.Caret, result.Caret)), label + " enter", required: false);
+        }
+
+        return true;
+    }
+
     // A paragraph that is in a list (counted by the independent reference), else any top-level paragraph.
     private Paragraph? ListParagraph(Random random)
     {
@@ -485,12 +524,13 @@ internal sealed class StructureSteps
         return true;
     }
 
-    // The files whose drawn labels could not all be read because a page's text does not line up with its lines (a text box), and the most pages and paragraphs one reading skipped. The bound is what
+    // The files whose drawn labels could not all be read because a page's text does not line up with its lines (a text box), and the most pages and paragraphs one reading skipped (the page break steps can move one of
+    // two paragraphs with text boxes to a second page). The bound is what
     // the seeded runs showed; any other file, and every generated document, must read every page.
     private static readonly Dictionary<string, (int Pages, int Paragraphs)> s_unreadable = new(StringComparer.Ordinal)
     {
         ["poi-comment"] = (1, 0),
-        ["poi-shapes-with-text"] = (1, 3),
+        ["poi-shapes-with-text"] = (2, 6),
     };
 
     /// <summary>Fails when a reading skipped more pages or paragraphs than the file's allowance (none for a file that is not listed).</summary>

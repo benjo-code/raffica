@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
@@ -113,6 +114,135 @@ public sealed class DocxSnapshotGuardTests
 
         DocxFile.ReadBackWellFormed("/word/document.xml", Encoding.UTF8.GetBytes(xml));
     }
+
+    // The guard of the new link relationships: the package is broken behind the writer's back, for a user save and for a recovery copy.
+    private const string MainRelationships = "word/_rels/document.xml.rels";
+
+    private static async Task RefusesLinks(bool snapshot, Action<DocxFile> prepare, string where = "body", string target = "https://example.org/new")
+    {
+        using var folder = new TempFolder();
+        var source = LinkFiles.Create(folder.File("source.docx"));
+        var saved = folder.File("saved.docx");
+        var names = folder.Names();
+        using var file = DocxFile.Open(source);
+        var (story, paragraph) = LinkFiles.Place(file.Model, where);
+        paragraph.Inlines.Add(LinkFiles.Link(file.Model.Links.Add(story, target), "new"));
+        prepare(file);
+
+        var error = await Assert.ThrowsAsync<DocxSaveException>(() => snapshot ? file.SaveSnapshotAsync(saved, Cancel) : file.SaveAsync(saved, Cancel));
+
+        Assert.Equal(DocxSaveReason.PartsChanged, error.Reason);
+        Assert.DoesNotContain("example.org", error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(saved));
+        Assert.Equal(names, folder.Names());
+    }
+
+    private static void Rewrite(string package, string entry, Func<string, string> change)
+    {
+        var before = Encoding.UTF8.GetString(Entries(package)[entry]);
+        var after = change(before);
+        Assert.NotEqual(before, after);
+        DocxBuilder.EditInPlace(package, entry, Encoding.UTF8.GetBytes(after));
+    }
+
+    // Changes the one relationship element that holds the new link, wherever it is.
+    private static Action<string> ChangeTheNewRelationship(Func<string, string> change) => package =>
+    {
+        var entry = Entries(package).Single(e => e.Key.EndsWith(".rels", StringComparison.Ordinal) && Encoding.UTF8.GetString(e.Value).Contains("example.org/new", StringComparison.Ordinal)).Key;
+        Rewrite(package, entry, text => Regex.Replace(text, "<Relationship [^>]*example\\.org/new[^>]*>", m => change(m.Value)));
+    };
+
+    [Theory]
+    [InlineData(false, "body", MainRelationships)]
+    [InlineData(true, "body", MainRelationships)]
+    [InlineData(false, "header", "word/_rels/header1.xml.rels")]
+    [InlineData(false, "footnotes without rels", "word/_rels/footnotes.xml.rels")]
+    [InlineData(true, "footnotes without rels", "word/_rels/footnotes.xml.rels")]
+    [InlineData(false, "created footer", null)]
+    [InlineData(true, "created footer", null)]
+    public Task AnExtraExternalRelationshipIsRefused(bool snapshot, string where, string? entry) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = package => Rewrite(
+            package,
+            entry ?? Entries(package).Keys.Single(k => k.StartsWith("word/_rels/footer", StringComparison.Ordinal)),
+            text => text.Replace(
+                "</Relationships>",
+                $"<Relationship Id=\"rLink99\" Type=\"{LinkFiles.HyperlinkType}\" Target=\"https://example.org/extra\" TargetMode=\"External\" /></Relationships>",
+                StringComparison.Ordinal)),
+        where);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AChangedExistingRelationshipIsRefused(bool snapshot) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = package => Rewrite(package, MainRelationships, text => text.Replace("example.org/body", "example.org/other", StringComparison.Ordinal)));
+
+    [Theory]
+    [InlineData(false, "body")]
+    [InlineData(true, "body")]
+    [InlineData(false, "header")]
+    [InlineData(false, "footnotes without rels")]
+    [InlineData(true, "created footer")]
+    public Task ANewLinkWithAnotherTargetIsRefused(bool snapshot, string where) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = ChangeTheNewRelationship(e => e.Replace("example.org/new", "example.org/evil", StringComparison.Ordinal)),
+        where);
+
+    [Theory]
+    [InlineData(false, "body")]
+    [InlineData(true, "body")]
+    [InlineData(false, "created footer")]
+    [InlineData(false, "footnotes without rels")]
+    public Task ANonHyperlinkExternalRelationshipIsRefused(bool snapshot, string where) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = ChangeTheNewRelationship(e => e.Replace("/relationships/hyperlink", "/relationships/image", StringComparison.Ordinal)),
+        where);
+
+    [Theory]
+    [InlineData(false, "body", "missing")]
+    [InlineData(true, "body", "missing")]
+    [InlineData(false, "footnotes without rels", "missing")]
+    [InlineData(false, "body", "twice")]
+    [InlineData(true, "footnotes without rels", "twice")]
+    [InlineData(false, "body", "internal")]
+    [InlineData(false, "created footer", "internal")]
+    public Task AMissingRepeatedOrInternalLinkRelationshipIsRefused(bool snapshot, string where, string how) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = ChangeTheNewRelationship(e => how switch
+        {
+            "missing" => string.Empty,
+            "twice" => e + e,
+            _ => e.Replace(" TargetMode=\"External\"", string.Empty, StringComparison.Ordinal),
+        }),
+        where);
+
+    // An entry the package had already, written once more, is a change too: in the main part's relationships, in a part that gains a link and in a part the save made.
+    [Theory]
+    [InlineData(false, "body", MainRelationships)]
+    [InlineData(true, "body", MainRelationships)]
+    [InlineData(false, "header", MainRelationships)]
+    [InlineData(false, "header", "word/_rels/header1.xml.rels")]
+    [InlineData(true, "header", "word/_rels/header1.xml.rels")]
+    [InlineData(false, "copied header", null)]
+    [InlineData(true, "copied header", null)]
+    public Task ARepeatedExistingRelationshipIsRefused(bool snapshot, string where, string? entry) => RefusesLinks(
+        snapshot,
+        file => file.AfterPackageWritten = package => Rewrite(
+            package,
+            entry ?? Entries(package).Single(e => e.Key != "word/_rels/header1.xml.rels" && e.Key.EndsWith(".rels", StringComparison.Ordinal) && Encoding.UTF8.GetString(e.Value).Contains("example.org/header", StringComparison.Ordinal)).Key,
+            text => new Regex(@"<Relationship (?![^>]*example\.org/new)[^>]*>", RegexOptions.None, TimeSpan.FromSeconds(1)).Replace(text, m => m.Value + m.Value, 1)),
+        where);
+
+    [Theory]
+    [InlineData(false, "body", "file:///c:/windows/example.org")]
+    [InlineData(true, "body", "file:///c:/windows/example.org")]
+    [InlineData(false, "header", "javascript:alert('example.org')")]
+    [InlineData(false, "footnotes without rels", "example.org/relative")]
+    [InlineData(true, "created footer", "ftp://example.org/x")]
+    [InlineData(false, "body", "https://example.org/\u0001")]
+    [InlineData(true, "header", "https://example.org/￿")]
+    public Task ATargetTheGateRefusesIsRefused(bool snapshot, string where, string target) => RefusesLinks(snapshot, _ => { }, where, target);
 
     [Fact]
     public async Task ACopyHoldsTheSamePartsAsASaveOfTheSameModelBeforeAndAfterEdits()

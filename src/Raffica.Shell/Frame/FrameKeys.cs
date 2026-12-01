@@ -13,7 +13,8 @@ public enum SearchShortcut
 
     /// <summary>
     /// Alt+Q (the Write app, where Ctrl+K is the key of links). On Windows and Linux it matches only with Alt alone: AltGr+Q types "@" on layouts that have it, and Windows
-    /// reports AltGr as Ctrl+Alt, so a chord with Ctrl down never matches. macOS keeps Cmd+K until the Write commands there are settled.
+    /// reports AltGr as Ctrl+Alt, so a chord with Ctrl down never matches. On macOS the key is Shift+Cmd+K (⇧⌘K): Option types characters there, and
+    /// Cmd+K is the key of links.
     /// </summary>
     AltQ,
 }
@@ -22,16 +23,24 @@ public enum SearchShortcut
 public static class FrameKeys
 {
     /// <summary>The gesture of a search shortcut on a system; <paramref name="command"/> is the command modifier of the platform (Ctrl, Cmd on macOS).</summary>
-    internal static KeyGesture GestureOf(SearchShortcut shortcut, KeyModifiers command, bool macOs) =>
-        shortcut == SearchShortcut.AltQ && !macOs ? new KeyGesture(Key.Q, KeyModifiers.Alt) : new KeyGesture(Key.K, command);
+    internal static KeyGesture GestureOf(SearchShortcut shortcut, KeyModifiers command, bool macOs) => shortcut switch
+    {
+        SearchShortcut.AltQ when macOs => new KeyGesture(Key.K, command | KeyModifiers.Shift),
+        SearchShortcut.AltQ => new KeyGesture(Key.Q, KeyModifiers.Alt),
+        _ => new KeyGesture(Key.K, command),
+    };
 
-    /// <summary>The text of a search shortcut as <see cref="Raffica.Shell.Localization.KeyNames"/> reads it ("Alt+Q", "Ctrl+K", "Meta+K").</summary>
-    internal static string TextOf(SearchShortcut shortcut, bool macOs) =>
-        shortcut == SearchShortcut.AltQ && !macOs ? "Alt+Q" : macOs ? "Meta+K" : "Ctrl+K";
+    /// <summary>The text of a search shortcut as <see cref="Raffica.Shell.Localization.KeyNames"/> reads it ("Alt+Q", "Meta+Shift+K", "Ctrl+K", "Meta+K").</summary>
+    internal static string TextOf(SearchShortcut shortcut, bool macOs) => shortcut switch
+    {
+        SearchShortcut.AltQ when macOs => "Meta+Shift+K",
+        SearchShortcut.AltQ => "Alt+Q",
+        _ => macOs ? "Meta+K" : "Ctrl+K",
+    };
 
     /// <summary>
     /// Makes the search shortcut (Ctrl+K by default, Cmd+K on macOS: the command modifier of the platform's hotkey configuration; or Alt+Q, see
-    /// <see cref="SearchShortcut"/>) focus the search field and select its text, wherever the focus is in the window. The key is handled on the way
+    /// <see cref="SearchShortcut"/>, which is Shift+Cmd+K on macOS) focus the search field and select its text, wherever the focus is in the window. The key is handled on the way
     /// down, so a text box does not see it. While a <see cref="Raffica.Shell.Controls.DialogHost"/> of the window shows a dialog the shortcut does nothing (the dialog is modal).
     /// The field's tooltip names the shortcut.
     /// </summary>

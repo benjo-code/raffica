@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="link-hidden-bookmark" action="Hyperlinks.Add with SubAddress of a hidden _Ref bookmark" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="added" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1" link1="address=[] subAddress=[_Ref100000001] range=10-55 result=42-54 text=[example page]" bookmarkResult="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Go to the </w:t>
+        </w:r>
+        <w:hyperlink w:anchor="_Ref100000001" w:history="1">
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Hyperlink" />
+            </w:rPr>
+            <w:t>example page</w:t>
+          </w:r>
+        </w:hyperlink>
+        <w:r>
+          <w:t xml:space="preserve"> now.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="berschrift1" />
+        </w:pPr>
+        <w:bookmarkStart w:id="0" w:name="_Ref100000001" />
+        <w:r>
+          <w:t>Target heading</w:t>
+        </w:r>
+        <w:bookmarkEnd w:id="0" />
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="paragraph" w:styleId="berschrift1">
+        <w:name w:val="heading 1" />
+        <w:basedOn w:val="Standard" />
+        <w:next w:val="Standard" />
+        <w:link w:val="berschrift1Zchn" />
+        <w:uiPriority w:val="9" />
+        <w:qFormat />
+        <w:pPr>
+          <w:keepNext />
+          <w:keepLines />
+          <w:spacing w:before="360" w:after="80" />
+          <w:outlineLvl w:val="0" />
+        </w:pPr>
+        <w:rPr>
+          <w:rFonts w:asciiTheme="majorHAnsi" w:eastAsiaTheme="majorEastAsia" w:hAnsiTheme="majorHAnsi" w:cstheme="majorBidi" />
+          <w:color w:val="0F4761" w:themeColor="accent1" w:themeShade="BF" />
+          <w:sz w:val="40" />
+          <w:szCs w:val="40" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:styleId="Hyperlink">
+        <w:name w:val="Hyperlink" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:color w:val="467886" w:themeColor="hyperlink" />
+          <w:u w:val="single" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+</word-case>

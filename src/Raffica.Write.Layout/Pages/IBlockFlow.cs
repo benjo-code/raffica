@@ -57,6 +57,12 @@ internal interface IBlockFlow
     /// <summary>The block's content after <see cref="EndBreak"/>, laid out at <paramref name="width"/>; null when <see cref="EndBreak"/> is null.</summary>
     IBlockFlow? AfterBreak(float width);
 
+    /// <summary>True when <see cref="EndBreak"/> is a page break and nothing of the block is behind it: Word keeps the paragraph mark with the break, so no empty line goes to the next page.</summary>
+    bool NothingAfterBreak => false;
+
+    /// <summary>True for an empty paragraph that only ends a section: behind such a page break it stays with the break on its page (Word).</summary>
+    bool IsBareSectionMark => false;
+
     /// <summary>
     /// Cuts the flow so that the head is at most <paramref name="available"/> points high. Everything fits: <c>(this, null)</c>.
     /// Nothing may stay: <c>(null, this)</c>, but only when <paramref name="mustProgress"/> is false. When it is true the flow is at

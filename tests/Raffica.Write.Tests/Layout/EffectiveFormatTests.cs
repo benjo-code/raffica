@@ -100,6 +100,31 @@ public sealed class EffectiveFormatTests
     }
 
     [Fact]
+    public void HiddenTextFromAStyleOrTheRunIsEffective()
+    {
+        var (doc, format) = Setup(
+            "<w:style w:type=\"character\" w:styleId=\"Unseen\"><w:rPr><w:vanish/></w:rPr></w:style>",
+            "<w:p><w:r><w:rPr><w:rStyle w:val=\"Unseen\"/></w:rPr><w:t>a</w:t></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:t>b</w:t></w:r><w:r><w:t>c</w:t></w:r></w:p>");
+        var p = LayoutModel.Para(doc, 0);
+        Assert.Equal([true, true, false], p.Inlines.Cast<Run>().Select(r => format.ForRun(StoryRef.Body, p, r).Hidden).ToList());
+    }
+
+    [Fact]
+    public void ParagraphsOfAContentControlOutsideTablesTakeOneWalk()
+    {
+        var (doc, format) = Setup(
+            string.Empty,
+            "<w:sdt><w:sdtContent><w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>c</w:t></w:r></w:p>");
+        foreach (var (paragraph, _) in AllParagraphs(doc.Body.Blocks))
+        {
+            _ = format.ForRun(StoryRef.Body, paragraph, FirstRun(paragraph));
+            _ = format.ForRun(StoryRef.Body, paragraph, FirstRun(paragraph));
+        }
+
+        Assert.Equal(1, format.StoryWalks);
+    }
+
+    [Fact]
     public void ForMarkReadsTheParagraphMark()
     {
         var (doc, format) = Setup(
@@ -141,6 +166,7 @@ public sealed class EffectiveFormatTests
                     Assert.True(
                         expected.Bold == actual.Bold && expected.Italic == actual.Italic && (expected.Underline != UnderlineKind.None) == actual.Underline
                         && expected.Strike == actual.Strike && expected.SmallCaps == actual.SmallCaps && expected.Caps == actual.Caps
+                        && expected.Hidden == actual.Hidden
                         && (int)expected.VerticalAlignment == (int)actual.Position,
                         entry.Id);
                     runs++;
@@ -149,6 +175,38 @@ public sealed class EffectiveFormatTests
         }
 
         Assert.True(runs > 1000, $"only {runs} runs compared");
+    }
+
+    [Fact]
+    public void TheRunsOfAParagraphAreThoseOfItsFullResolutionForEveryRunOfTheCorpus()
+    {
+        var runs = 0;
+        var inCells = 0;
+        foreach (var entry in CorpusManifest.Load(Root).Files)
+        {
+            using var docx = DocxFile.Open(Path.Combine(Root, entry.Id, entry.Id + ".docx"));
+            var format = new LayoutEffectiveFormat(docx.Model);
+            foreach (var (paragraph, inTable) in AllParagraphs(docx.Model.Body.Blocks))
+            {
+                var reader = format.RunsOf(StoryRef.Body, paragraph);
+                foreach (var run in paragraph.Inlines.OfType<Run>())
+                {
+                    // The full resolution reads every property of the paragraph; the reader only its style and its cell.
+                    var full = format.ResolveRun(StoryRef.Body, paragraph, run);
+                    var read = reader(run);
+                    Assert.True(
+                        (full.Bold, full.Italic, full.Underline != UnderlineKind.None, full.Strike, full.SmallCaps, full.Caps, (int)full.VerticalAlignment, full.Hidden)
+                        == (read.Bold, read.Italic, read.Underline, read.Strike, read.SmallCaps, read.Caps, (int)read.Position, read.Hidden),
+                        entry.Id);
+                    Assert.Equal(read, format.ForRun(StoryRef.Body, paragraph, run));
+                    runs++;
+                    inCells += inTable ? 1 : 0;
+                }
+            }
+        }
+
+        Assert.True(runs > 1000, $"only {runs} runs compared");
+        Assert.True(inCells > 0, "no run in a table compared");
     }
 
     [Fact]
@@ -289,8 +347,8 @@ public sealed class EffectiveFormatTests
                         var expected = styles.ForRun(resolved, run);
                         var actual = format.ForRun(StoryRef.Body, paragraph, run);
                         Assert.Equal(
-                            (expected.Bold, expected.Italic, expected.Underline != UnderlineKind.None, expected.Strike),
-                            (actual.Bold, actual.Italic, actual.Underline, actual.Strike));
+                            (expected.Bold, expected.Italic, expected.Underline != UnderlineKind.None, expected.Strike, expected.Hidden),
+                            (actual.Bold, actual.Italic, actual.Underline, actual.Strike, actual.Hidden));
                         compared++;
                     }
                 }

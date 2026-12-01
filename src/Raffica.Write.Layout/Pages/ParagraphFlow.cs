@@ -95,6 +95,11 @@ internal sealed class ParagraphPlan : BlockPlan
         return new ParagraphPlan(this, Input with { Items = rest, Label = null, NoteMarks = marks, Floats = floats is { Length: > 0 } ? floats : null, ProjectionMap = map });
     }
 
+    /// <summary>True when the items from <paramref name="item"/> on show nothing: no text, no object, no further break.</summary>
+    public bool NothingFrom(int item) =>
+        Input.Items.Skip(item).All(i => i is TextSpan span && (span.Run.Hidden || span.Text.Length == 0))
+        && Input.Floats?.Any(f => f.ItemIndex >= item) != true;
+
     /// <summary>
     /// The length of the layout text of the first <paramref name="count"/> items (a hidden span has none, every box and break counts one).
     /// This is the counting rule of <c>ParagraphLayouter</c> (a hidden text span adds 0, everything else adds its text length or 1): the
@@ -301,6 +306,10 @@ internal sealed class ParagraphFlow : IBlockFlow, IFloatAware
 
     public IBlockFlow? AfterBreak(float width) =>
         EndBreak is null ? null : _plan.After(_layout.RemainderItem).Layout(width);
+
+    public bool NothingAfterBreak => EndBreak == BreakKind.Page && _plan.NothingFrom(_layout.RemainderItem);
+
+    public bool IsBareSectionMark => IsFirstPiece && _plan.Input.Source?.Paragraph.SectionBreak is not null && _plan.Input.Label is null && _plan.NothingFrom(0);
 
     public FlowSplit Split(float available, bool mustProgress)
     {

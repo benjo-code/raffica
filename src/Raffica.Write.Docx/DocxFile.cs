@@ -1,9 +1,11 @@
+using System.Collections.ObjectModel;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Xml;
 using System.Xml.Linq;
 using DocumentFormat.OpenXml.Packaging;
 using Raffica.Core.Saving;
+using Raffica.Core.Text;
 using Raffica.Write.Docx.Xml;
 using Raffica.Write.Model;
 
@@ -273,6 +275,9 @@ public sealed class DocxFile : IDisposable
             var model = ReadModel(main, map, parts, maxBlocks, early, out var truncated);
             var mainName = main.Uri.OriginalString;
             model.MainRelationshipIds = () => MediaPartWriter.RelationshipIds(snapshot, mainName);
+            var mainRelationships = new Lazy<List<(string Id, string Type, string Target)>>(() => LinkPartWriter.Read(snapshot, mainName));
+            model.Links.Existing = story => HyperlinksOf(snapshot, PartNameOf(mainRelationships.Value, mainName, map, story));
+            model.Links.ExistingIds = story => PartNameOf(mainRelationships.Value, mainName, map, story) is { } part ? MediaPartWriter.RelationshipIds(snapshot, part) : [];
             var contentType = main.ContentType;
             var kind = contentType is MacroMainType or MacroTemplateMainType ? DocxKind.Docm : DocxKind.Docx;
             return new DocxFile(snapshot, model, kind, map, originPath, originStamp, truncated);
@@ -285,6 +290,59 @@ public sealed class DocxFile : IDisposable
         {
             throw new DocxFormatException("The file is not a usable DOCX package.", ex);
         }
+    }
+
+    /// <summary>The name of the part of the file that holds a story, found through <paramref name="mainRelationships"/> (those of the main part in the package bytes); null when the file has none.</summary>
+    private static string? PartNameOf(List<(string Id, string Type, string Target)> mainRelationships, string mainName, PartMap map, StoryRef story)
+    {
+        if (story.Kind == StoryKind.Body)
+        {
+            return mainName;
+        }
+
+        var wanted = story.Kind switch
+        {
+            StoryKind.Note => story.Key?.StartsWith("endnote:", StringComparison.Ordinal) == true ? map.Endnotes : map.Footnotes,
+            StoryKind.Comment => map.Comments,
+            _ => story.Key,
+        };
+        foreach (var (id, type, target) in mainRelationships)
+        {
+            if (id != wanted)
+            {
+                continue;
+            }
+
+            if (story.Kind == StoryKind.HeaderFooter && type is not (PartMap.HeaderType or PartMap.FooterType))
+            {
+                return null;
+            }
+
+            var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
+            return Uri.TryCreate(baseUri, target, out var resolved) ? Uri.UnescapeDataString(resolved.AbsolutePath) : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>The hyperlink relationships of a part of the file: each id with its address as written.</summary>
+    private static Dictionary<string, string> HyperlinksOf(byte[] snapshot, string? partName)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (partName is null)
+        {
+            return found;
+        }
+
+        foreach (var (id, type, target) in LinkPartWriter.Read(snapshot, partName))
+        {
+            if (type == LinkPartWriter.RelationshipType)
+            {
+                found.TryAdd(id, target);
+            }
+        }
+
+        return found;
     }
 
     private static WordDocument ReadModel(MainDocumentPart main, PartMap map, DocxParts parts, int? maxBlocks, Task<byte[]?>? early, out bool truncated)
@@ -624,6 +682,7 @@ public sealed class DocxFile : IDisposable
             }
         }
 
+        TakeLinks(list);
         return list;
     }
 
@@ -650,11 +709,12 @@ public sealed class DocxFile : IDisposable
         return stream.ToArray();
     }
 
-    private sealed record Intent(WrittenKind Kind, string? Id, byte[] Bytes, HeaderFooterKind HeaderKind = HeaderFooterKind.Header, HeaderFooterPart? Part = null, string? ContentType = null);
+    private sealed record Intent(WrittenKind Kind, string? Id, byte[] Bytes, HeaderFooterKind HeaderKind = HeaderFooterKind.Header, HeaderFooterPart? Part = null, string? ContentType = null, IReadOnlyList<NewLink>? Links = null);
 
-    private (List<Written> Parts, string MainName) WritePackage(string temporary, List<Intent> intents)
+    private (List<Written> Parts, string MainName, List<LinkPartWriter.NewRelationship> Links) WritePackage(string temporary, List<Intent> intents)
     {
         var written = new List<Written>();
+        var links = new List<LinkPartWriter.NewRelationship>();
         var writtenUris = new HashSet<string>(StringComparer.Ordinal);
         string mainName;
         using (var package = WordprocessingDocument.Open(temporary, true, new OpenSettings { AutoSave = false }))
@@ -692,6 +752,7 @@ public sealed class DocxFile : IDisposable
                 }
 
                 written.Add(new Written(name, intent.Kind, intent.Bytes, created));
+                AddLinks(links, name, intent);
             }
         }
 
@@ -701,7 +762,46 @@ public sealed class DocxFile : IDisposable
             written.Add(new Written(name, WrittenKind.Media, bytes, true, relationshipId, contentType));
         }
 
-        return (written, mainName);
+        LinkPartWriter.AddTo(temporary, links);
+        return (written, mainName, links);
+    }
+
+    /// <summary>Adds the new links the serialised part still refers to: an undone or removed link leaves no relationship.</summary>
+    private static void AddLinks(List<LinkPartWriter.NewRelationship> links, string partName, Intent intent)
+    {
+        if (intent.Links is not { Count: > 0 } candidates)
+        {
+            return;
+        }
+
+        var used = MediaPartWriter.Referenced(intent.Bytes, candidates.Select(l => l.RelationshipId).ToHashSet(StringComparer.Ordinal));
+        links.AddRange(candidates.Where(l => used.Contains(l.RelationshipId)).Select(l => new LinkPartWriter.NewRelationship(partName, l.RelationshipId, l.Target)));
+    }
+
+    /// <summary>Gives each intent the new links its part could refer to; taken with the model, like the pictures, so the model is not read again afterwards.</summary>
+    private void TakeLinks(List<Intent> intents)
+    {
+        if (!Model.HasNewLinks)
+        {
+            return;
+        }
+
+        for (var i = 0; i < intents.Count; i++)
+        {
+            StoryRef? story = intents[i].Kind switch
+            {
+                WrittenKind.Document => StoryRef.Body,
+                WrittenKind.Footnotes => new StoryRef(StoryKind.Note, null),
+                WrittenKind.Endnotes => new StoryRef(StoryKind.Note, "endnote:"),
+                WrittenKind.Comments => new StoryRef(StoryKind.Comment, null),
+                WrittenKind.HeaderFooter => new StoryRef(StoryKind.HeaderFooter, intents[i].Id),
+                _ => null,
+            };
+            if (story is { } known)
+            {
+                intents[i] = intents[i] with { Links = Model.Links.AddedFor(known) };
+            }
+        }
     }
 
     /// <summary>Finds the part of an intent in the copy, or creates it (with its relationship and content type) when the file had none. A part is never deleted.</summary>
@@ -809,9 +909,14 @@ public sealed class DocxFile : IDisposable
     /// read the main part back into a whole model, 20 of the 25 MiB a copy of the 311-page thesis allocated). The written bytes are compared in chunks, not copied into one more array, and the
     /// main part is read back as well-formed XML with the root <c>w:document</c> (a model that cannot be read from it is found when the copy is opened).
     /// </param>
-    private void Guard(string temporary, (List<Written> Parts, string MainName) package, bool forSnapshot = false)
+    private void Guard(string temporary, (List<Written> Parts, string MainName, List<LinkPartWriter.NewRelationship> Links) package, bool forSnapshot = false)
     {
         var written = package.Parts;
+
+        // The new links (id and address) by the zip entry of the relationships part that gains them.
+        var links = package.Links.GroupBy(l => MediaPartWriter.RelationshipsPartOf(l.PartName).TrimStart('/'), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<string, string>)g.ToDictionary(l => l.RelationshipId, l => l.Target, StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<string, string> LinksIn(string entryName) => links.GetValueOrDefault(entryName, ReadOnlyDictionary<string, string>.Empty);
         using var snapshotStream = new MemoryStream(_snapshot, writable: false);
         using var original = new ZipArchive(snapshotStream, ZipArchiveMode.Read);
         using var saved = ZipFile.OpenRead(temporary);
@@ -819,11 +924,14 @@ public sealed class DocxFile : IDisposable
         var writtenNames = new HashSet<string>(written.Select(w => w.Name.TrimStart('/')), StringComparer.Ordinal);
         var created = written.Where(w => w.Created).Select(w => w.Name).ToList();
         var createdNames = new HashSet<string>(created.Select(n => n.TrimStart('/')), StringComparer.Ordinal);
-        var createdRels = created.ToDictionary(n => RelationshipsPartOf(n).TrimStart('/'), n => n, StringComparer.Ordinal);
+        var createdRels = created.ToDictionary(n => MediaPartWriter.RelationshipsPartOf(n).TrimStart('/'), n => n, StringComparer.Ordinal);
 
         // Creating a part adds relationships to the main part. When the main part had none, the SDK also creates its
         // relationships part; that entry (and only that one) may appear, and its content is checked below.
-        var mainRels = created.Count > 0 ? RelationshipsPartOf(package.MainName).TrimStart('/') : null;
+        var mainRels = created.Count > 0 ? MediaPartWriter.RelationshipsPartOf(package.MainName).TrimStart('/') : null;
+
+        // Read only when a created part has an external relationship that is no new link.
+        var copyable = new Lazy<HashSet<string>>(() => ExternalRelationshipsOfHeadersAndFooters(original, package.MainName));
 
         foreach (var entry in original.Entries)
         {
@@ -833,7 +941,7 @@ public sealed class DocxFile : IDisposable
             }
 
             var other = saved.GetEntry(entry.FullName) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
-            if (IsStructural(entry.FullName) ? !StructureKept(entry, other, package.MainName, created) : !SameContent(entry, other))
+            if (IsStructural(entry.FullName) ? !StructureKept(entry, other, package.MainName, created, LinksIn(entry.FullName)) : !SameContent(entry, other))
             {
                 throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
             }
@@ -847,8 +955,9 @@ public sealed class DocxFile : IDisposable
             }
 
             var allowed = createdNames.Contains(entry.FullName)
-                || (createdRels.TryGetValue(entry.FullName, out var ofPart) && RelationshipsOfCreatedPartAreKnown(entry, ofPart, original))
-                || (entry.FullName == mainRels && AddsOnlyRelationshipsTo(entry, package.MainName, created));
+                || (createdRels.TryGetValue(entry.FullName, out var ofPart) && RelationshipsOfCreatedPartAreKnown(entry, ofPart, original, LinksIn(entry.FullName), copyable))
+                || (entry.FullName == mainRels && AddsOnlyRelationshipsTo(entry, package.MainName, created, LinksIn(entry.FullName)))
+                || (links.ContainsKey(entry.FullName) && AddsOnlyRelationshipsTo(entry, package.MainName, [], LinksIn(entry.FullName)));
             if (!allowed)
             {
                 throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
@@ -856,6 +965,7 @@ public sealed class DocxFile : IDisposable
         }
 
         CheckMedia(saved, package.MainName, written);
+        CheckLinks(saved, links);
 
         foreach (var part in written)
         {
@@ -1042,18 +1152,49 @@ public sealed class DocxFile : IDisposable
         return total;
     }
 
-    /// <summary>The name of the relationships part of a part: <c>/word/document.xml</c> has <c>/word/_rels/document.xml.rels</c>.</summary>
-    private static string RelationshipsPartOf(string partName)
+    /// <summary>
+    /// The external relationships, as <see cref="Describe"/> puts them, of the headers and footers the main part relates to: what a copy of one repeats. No other entry of the package is
+    /// read (one that merely ends in <c>.rels</c> is not a relationships part anything is copied from), and one that cannot be read adds nothing.
+    /// </summary>
+    private static HashSet<string> ExternalRelationshipsOfHeadersAndFooters(ZipArchive package, string mainName)
     {
-        var slash = partName.LastIndexOf('/');
-        return partName[..(slash + 1)] + "_rels/" + partName[(slash + 1)..] + ".rels";
+        var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
+        var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var mainRels = MediaPartWriter.RelationshipsPartOf(mainName).TrimStart('/');
+        foreach (var relationship in ElementsOf(package.GetEntry(mainRels)))
+        {
+            if ((string?)relationship.Attribute("Type") is PartMap.HeaderType or PartMap.FooterType
+                && (string?)relationship.Attribute("Target") is { Length: > 0 } target
+                && Uri.TryCreate(baseUri, target, out var resolved))
+            {
+                wanted.Add(MediaPartWriter.RelationshipsPartOf(Uri.UnescapeDataString(resolved.AbsolutePath)).TrimStart('/'));
+            }
+        }
+
+        return package.Entries.Where(e => wanted.Contains(Uri.UnescapeDataString(e.FullName)))
+            .SelectMany(ElementsOf)
+            .Where(r => (string?)r.Attribute("TargetMode") == "External")
+            .Select(Describe)
+            .ToHashSet(StringComparer.Ordinal);
+
+        static IEnumerable<XElement> ElementsOf(ZipArchiveEntry? entry)
+        {
+            try
+            {
+                return entry is null ? [] : Load(entry).Elements();
+            }
+            catch (Exception ex) when (ex is XmlException or InvalidDataException)
+            {
+                return [];
+            }
+        }
     }
 
     /// <summary>
-    /// The content types and the relationship parts may gain entries that belong to the parts the save created, and nothing
-    /// else: every entry the file had must still be there, unchanged. Identical bytes pass at once.
+    /// The content types and the relationship parts may gain entries that belong to the parts the save created, a relationship
+    /// part the new links of its part too, and nothing else: every entry the file had must still be there, unchanged. Identical bytes pass at once.
     /// </summary>
-    private static bool StructureKept(ZipArchiveEntry original, ZipArchiveEntry saved, string mainName, List<string> created)
+    private static bool StructureKept(ZipArchiveEntry original, ZipArchiveEntry saved, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
     {
         if (SameContent(original, saved))
         {
@@ -1064,7 +1205,7 @@ public sealed class DocxFile : IDisposable
         {
             var before = Load(original);
             var after = Load(saved);
-            if (before.Name != after.Name)
+            if (before.Name != after.Name || RepeatsAnId(after))
             {
                 return false;
             }
@@ -1082,7 +1223,8 @@ public sealed class DocxFile : IDisposable
                 return added.All(e => IsContentTypeOfCreated(e, created));
             }
 
-            return original.FullName == RelationshipsPartOf(mainName).TrimStart('/') && added.All(e => IsRelationshipToCreated(e, mainName, created));
+            var main = original.FullName == MediaPartWriter.RelationshipsPartOf(mainName).TrimStart('/');
+            return (main || links.Count > 0) && added.All(e => IsWrittenLink(e, links) || (main && IsRelationshipToCreated(e, mainName, created)));
         }
         catch (XmlException)
         {
@@ -1090,13 +1232,22 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    /// <summary>The relationships of a part the save created: external targets, or parts the file already had (a copied header shares the pictures of its source); never a part that is not in the file.</summary>
-    private static bool RelationshipsOfCreatedPartAreKnown(ZipArchiveEntry entry, string partName, ZipArchive original)
+    /// <summary>
+    /// The relationships of a part the save created: its new links, external relationships the file already had (a copied header repeats those of its source), or parts the file
+    /// already had (it shares the pictures of its source); never another external target and never a part that is not in the file.
+    /// </summary>
+    private static bool RelationshipsOfCreatedPartAreKnown(ZipArchiveEntry entry, string partName, ZipArchive original, IReadOnlyDictionary<string, string> links, Lazy<HashSet<string>> copyable)
     {
         try
         {
             var baseUri = new Uri("http://parts" + partName[..(partName.LastIndexOf('/') + 1)], UriKind.Absolute);
-            foreach (var element in Load(entry).Elements())
+            var relationships = Load(entry);
+            if (RepeatsAnId(relationships))
+            {
+                return false;
+            }
+
+            foreach (var element in relationships.Elements())
             {
                 if (element.Name.LocalName != "Relationship")
                 {
@@ -1105,7 +1256,12 @@ public sealed class DocxFile : IDisposable
 
                 if ((string?)element.Attribute("TargetMode") == "External")
                 {
-                    continue;
+                    if (IsWrittenLink(element, links) || copyable.Value.Contains(Describe(element)))
+                    {
+                        continue;
+                    }
+
+                    return false;
                 }
 
                 var target = (string?)element.Attribute("Target");
@@ -1123,16 +1279,24 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static bool AddsOnlyRelationshipsTo(ZipArchiveEntry entry, string mainName, List<string> created)
+    private static bool AddsOnlyRelationshipsTo(ZipArchiveEntry entry, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
     {
         try
         {
-            return Load(entry).Elements().All(e => IsRelationshipToCreated(e, mainName, created));
+            var relationships = Load(entry);
+            return !RepeatsAnId(relationships) && relationships.Elements().All(e => IsRelationshipToCreated(e, mainName, created) || IsWrittenLink(e, links));
         }
         catch (XmlException)
         {
             return false;
         }
+    }
+
+    // Whether a relationship id stands more than once (the content types have no ids): no package has that, so an entry written twice is a change the save did not mean.
+    private static bool RepeatsAnId(XElement relationships)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        return relationships.Elements().Any(e => (string?)e.Attribute("Id") is { } id && !ids.Add(id));
     }
 
     /// <summary>An <c>Override</c> for a created part, or a <c>Default</c> for the extension of one.</summary>
@@ -1161,7 +1325,7 @@ public sealed class DocxFile : IDisposable
 
         const string imageType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
         var types = Load(saved.GetEntry("[Content_Types].xml") ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/[Content_Types].xml"));
-        var relsName = RelationshipsPartOf(mainName).TrimStart('/');
+        var relsName = MediaPartWriter.RelationshipsPartOf(mainName).TrimStart('/');
         var rels = Load(saved.GetEntry(relsName) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + relsName));
         var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
         foreach (var part in media)
@@ -1184,6 +1348,37 @@ public sealed class DocxFile : IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// What the save said about each new link is what the saved package says: exactly one relationship of its part with the intended id, an external hyperlink with that address,
+    /// and an address the gate for external links accepts. The failure names the relationships part, never the address.
+    /// </summary>
+    private static void CheckLinks(ZipArchive saved, Dictionary<string, IReadOnlyDictionary<string, string>> links)
+    {
+        foreach (var (name, expected) in links)
+        {
+            var entry = saved.Entries.FirstOrDefault(e => string.Equals(e.FullName, name, StringComparison.OrdinalIgnoreCase)) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + name);
+            var relationships = Load(entry).Elements().ToLookup(e => (string?)e.Attribute("Id") ?? string.Empty, StringComparer.Ordinal);
+            foreach (var (id, target) in expected)
+            {
+                var own = relationships[id].ToList();
+                if (own.Count != 1 || !IsWrittenLink(own[0], expected) || !ExternalLink.TryParse(target, out _))
+                {
+                    throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
+                }
+            }
+        }
+    }
+
+    /// <summary>An external hyperlink relationship that is one of <paramref name="links"/> (address by id): its id and its address, and nothing besides.</summary>
+    private static bool IsWrittenLink(XElement element, IReadOnlyDictionary<string, string> links) =>
+        element.Name.LocalName == "Relationship"
+        && element.Attributes().Count(a => !a.IsNamespaceDeclaration) == 4
+        && (string?)element.Attribute("Type") == LinkPartWriter.RelationshipType
+        && (string?)element.Attribute("TargetMode") == "External"
+        && (string?)element.Attribute("Id") is { } id
+        && links.TryGetValue(id, out var target)
+        && (string?)element.Attribute("Target") == target;
 
     /// <summary>An internal relationship of the main part whose target is a created part.</summary>
     private static bool IsRelationshipToCreated(XElement element, string mainName, List<string> created)

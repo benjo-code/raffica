@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
@@ -34,14 +35,6 @@ public sealed class FormattingKeysTests : IDisposable
             // The system cleans the temp folder.
         }
     }
-
-    // The shortcuts macOS reserves, copied by value from the PDF app's ReservedShortcuts (Write never references the PDF app).
-    private static readonly (Key Key, KeyModifiers Modifiers)[] s_reservedOnMac =
-    [
-        (Key.H, KeyModifiers.Meta), (Key.H, KeyModifiers.Alt | KeyModifiers.Meta), (Key.M, KeyModifiers.Meta), (Key.Q, KeyModifiers.Meta), (Key.Q, KeyModifiers.Shift | KeyModifiers.Meta),
-        (Key.Tab, KeyModifiers.Meta), (Key.Space, KeyModifiers.Meta), (Key.OemTilde, KeyModifiers.Meta), (Key.F, KeyModifiers.Control | KeyModifiers.Meta),
-        (Key.D3, KeyModifiers.Shift | KeyModifiers.Meta), (Key.D4, KeyModifiers.Shift | KeyModifiers.Meta), (Key.D5, KeyModifiers.Shift | KeyModifiers.Meta),
-    ];
 
     private static readonly (Key Key, string Id)[] s_keys =
     [
@@ -237,8 +230,8 @@ public sealed class FormattingKeysTests : IDisposable
             {
                 var shortcut = candidate.ShortcutFor(macOs)!;
 
-                // Not one of the shortcuts macOS reserves (the list copied above), tested with the shortcut's own matcher on every chord of the reserved list.
-                Assert.DoesNotContain(s_reservedOnMac, r => shortcut.Matches(r.Key, r.Modifiers, command));
+                // Not one of the shortcuts macOS reserves (the shell's list), tested with the shortcut's own matcher on every chord of the reserved list.
+                Assert.DoesNotContain(ReservedShortcuts.MacOs, r => shortcut.Matches(r.Key, r.Modifiers, command));
 
                 // Not the key of any other command of the catalog (the same key, the same base and Shift).
                 foreach (var other in WriteCommandCatalog.Commands.Where(o => o.Id != candidate.Id && o.ShortcutFor(macOs) is not null))
@@ -257,7 +250,7 @@ public sealed class FormattingKeysTests : IDisposable
                     }
                 }
 
-                // The window never matches it itself (it is the view's key), and the command search stays Alt+Q (Cmd+K on macOS).
+                // The window never matches it itself (it is the view's key), and the command search stays Alt+Q (⇧⌘K on macOS).
                 Assert.Null(WriteCommandCatalog.Find(shortcut.Key, command, command, macOs));
             }
         }

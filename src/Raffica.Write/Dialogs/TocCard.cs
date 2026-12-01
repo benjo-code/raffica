@@ -114,7 +114,7 @@ internal static class TocCard
 
         cancel.Click += (_, _) => finish(null);
         dialog.CancelRequested += (_, _) => finish(null);
-        dialog.AttachedToVisualTree += (_, _) => kind.Focus();
+        dialog.InitialFocus = kind;
         return dialog;
     }
 }

@@ -58,6 +58,12 @@ public sealed partial class TextEditor
     public int LastPasteDroppedPictures { get; private set; }
 
     /// <summary>
+    /// How many links the last <see cref="Paste"/> turned into their text: a link from another document, a link from another part of this document (another header, the notes, the body) whose address the editor does not
+    /// accept or the source part does not have, and every link pasted into a content control of one paragraph, which takes plain text only. 0 for a paste without any, for a paste that was refused and at the start of every paste; the caller reads it right after the call to say so.
+    /// </summary>
+    public int LastPasteDroppedLinks { get; private set; }
+
+    /// <summary>
     /// Replaces the selection with the clipboard content as one history step and one raise. With a readable fragment the paragraphs
     /// are pasted with their direct formatting: the first one joins the paragraph at the caret (which keeps its paragraph properties
     /// unless nothing stands before the caret, then it takes the first pasted paragraph's), middle ones keep their own, the last one
@@ -65,13 +71,15 @@ public sealed partial class TextEditor
     /// pasted as its current result text, a picture, drawing or note reference as nothing. In the same document (the content was copied
     /// by this editor) styles and numbering stay; from anywhere else a paragraph or run style is kept only where
     /// <paramref name="styleExists"/> says so and the numbering reference is dropped. Relationship ids belong to a package part, so a link
-    /// with a relationship id stays a link, and unknown content with a relationship attribute stays, only when the paste is into the same
-    /// part of the same document (the same body, header, footnotes, endnotes or comments); otherwise the link becomes its text and that
-    /// content is dropped. A fragment that flattens to nothing (a picture only) changes nothing, also over a selection: no delete, no
+    /// keeps its relationship, and unknown content with a relationship attribute stays, only when the paste is into the same part of the same
+    /// document (the same body, header, footnotes, endnotes or comments). A link pasted into another part of the same document gets a new
+    /// relationship there when <see cref="AcceptsAddress"/> accepts its address; every other link with a relationship id becomes its text
+    /// (<see cref="LastPasteDroppedLinks"/>), and that unknown content is dropped. A fragment that flattens to nothing (a picture only) changes nothing, also over a selection: no delete, no
     /// history step, no revision.
     /// Without a fragment, or when the fragment cannot be read (a refused fragment is treated as absent, never partly pasted), the plain
     /// text goes through <see cref="InsertText"/>; when there is no text either and the content has an <see cref="ClipboardContent.Image"/> it goes in as a
-    /// picture (<see cref="PastePicture"/>, which replaces a selection in the same one step). A selection that leaves its story or block list or runs over a section break pastes
+    /// picture (<see cref="PastePicture"/>, which replaces a selection in the same one step). A content control of one paragraph takes the plain text only, and every link of the fragment is counted in
+    /// <see cref="LastPasteDroppedLinks"/>. A selection that leaves its story or block list or runs over a section break pastes
     /// nothing and records nothing.
     /// </summary>
     public EditResult Paste(TextRange selection, ClipboardContent content, Func<string, bool> styleExists)
@@ -79,6 +87,7 @@ public sealed partial class TextEditor
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(styleExists);
         LastPasteDroppedPictures = 0;
+        LastPasteDroppedLinks = 0;
         LastFieldRefusal = null;
         var paragraphs = ReadFragment(content);
         if (paragraphs is null || InSingleParagraphControl(selection.Start))
@@ -89,15 +98,27 @@ public sealed partial class TextEditor
                 return PastePicture(selection, image) ?? NoChange(selection.Start);
             }
 
-            // A text, combo box, drop-down list or date control keeps one paragraph: only the text of the clipboard goes in (InsertText applies the break rule).
-            return InsertText(selection, content.PlainText ?? string.Empty);
+            // A text, combo box, drop-down list or date control keeps one paragraph: only the text of the clipboard goes in (InsertText applies the break rule). Every link of a fragment is text then, which the caller says.
+            var inserted = InsertText(selection, content.PlainText ?? string.Empty);
+            if (paragraphs is not null && inserted.Changes.Count > 0)
+            {
+                LastPasteDroppedLinks = paragraphs.Sum(p => LinksIn(p.Inlines));
+            }
+
+            return inserted;
         }
 
         var same = content.SourceId is not null && content.SourceId == _sourceId;
         var sameRelationships = same && content.SourcePart is not null && content.SourcePart == PartOf(selection.Start.Story);
+        var source = same && !sameRelationships ? StoryOfPart(content.SourcePart) : null;
+        var relinks = new List<(Hyperlink Link, string Target)>();
+        Func<Hyperlink, bool>? keeps = source is { } from ? link => TakesPastedLink(link, from, relinks) : null;
+        var droppedLinks = 0;
         foreach (var paragraph in paragraphs)
         {
-            LastPasteDroppedPictures += FragmentCleaner.ForPaste(paragraph, same, sameRelationships, styleExists);
+            var dropped = FragmentCleaner.ForPaste(paragraph, same, sameRelationships, styleExists, keeps);
+            LastPasteDroppedPictures += dropped.Drawings;
+            droppedLinks += dropped.Links;
         }
 
         if (paragraphs.Count == 1 && paragraphs[0].Inlines.Count == 0)
@@ -105,8 +126,18 @@ public sealed partial class TextEditor
             return NoChange(selection.Start);
         }
 
-        return PasteParagraphs(selection, paragraphs);
+        return PasteParagraphs(selection, paragraphs, relinks, droppedLinks);
     }
+
+    // The links among the inlines of a fragment's paragraph, those inside other links and containers too; what a tracked change took away is not part of the clipboard's text.
+    private static int LinksIn(IList<Inline> inlines) => inlines.Sum(inline => inline switch
+    {
+        Hyperlink link => 1 + LinksIn(link.Inlines),
+        SimpleField field => LinksIn(field.Inlines),
+        ContentControlInline control => LinksIn(control.Inlines),
+        TrackedChange { Kind: TrackedChangeKind.Insert or TrackedChangeKind.MoveTo } change => LinksIn(change.Inlines),
+        _ => 0,
+    });
 
     private bool InSingleParagraphControl(TextPosition position) =>
         Locate(position) is var (story, container, _) && BreakRuleOf(story, container) != BreakRule.Paragraph;
@@ -119,6 +150,18 @@ public sealed partial class TextEditor
         StoryKind.Note when story.Key is not null && story.Key.StartsWith("endnote:", StringComparison.Ordinal) => "endnotes",
         StoryKind.Note => "footnotes",
         _ => "comments",
+    };
+
+    // A story of the part a clipboard content names (see PartOf), for the relationships of that part; null when it names none.
+    private static StoryRef? StoryOfPart(string? part) => part switch
+    {
+        null => null,
+        "document" => StoryRef.Body,
+        "footnotes" => new StoryRef(StoryKind.Note, "0"),
+        "endnotes" => new StoryRef(StoryKind.Note, "endnote:0"),
+        "comments" => new StoryRef(StoryKind.Comment, "0"),
+        _ when part.StartsWith("header:", StringComparison.Ordinal) => new StoryRef(StoryKind.HeaderFooter, part["header:".Length..]),
+        _ => null,
     };
 
     private string SourceId() => _sourceId ??= Guid.NewGuid().ToString("N");
@@ -141,7 +184,20 @@ public sealed partial class TextEditor
         }
     }
 
-    private EditResult PasteParagraphs(TextRange selection, List<Paragraph> paragraphs)
+    // Whether a pasted link of another part of this document may become a link of the destination's part: its address, the source's target (and anchor), must be accepted. The new relationship is added later, only when the paste goes ahead.
+    private bool TakesPastedLink(Hyperlink link, StoryRef source, List<(Hyperlink Link, string Target)> relinks)
+    {
+        if (link.RelationshipId is not { } id || _document.Links.TargetOf(source, id)?.Trim() is not { Length: > 0 } target
+            || !Accepted(CombinedAddress(target, link.Anchor).Trim()) || !Accepted(target))
+        {
+            return false;
+        }
+
+        relinks.Add((link, target));
+        return true;
+    }
+
+    private EditResult PasteParagraphs(TextRange selection, List<Paragraph> paragraphs, List<(Hyperlink Link, string Target)> relinks, int droppedLinks)
     {
         LastFieldRefusal = null;
         var revision = History.BeginOperation();
@@ -160,6 +216,13 @@ public sealed partial class TextEditor
             return NoChange(span.Story, span.First, span.FirstOffset);
         }
 
+        // Nothing can refuse the paste any more: the links that go to another part get their relationships there.
+        foreach (var (link, target) in relinks)
+        {
+            link.RelationshipId = _document.Links.Add(span.Story, target);
+        }
+
+        LastPasteDroppedLinks = droppedLinks;
         var old = CloneBlocks(span);
         var references = span.IsCollapsed ? [] : ReferencesIn(span);
         var paragraph = span.First;

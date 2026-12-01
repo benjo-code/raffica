@@ -9,17 +9,17 @@ namespace Raffica.WriteApp.Tests.Commands;
 public sealed class ObjectRibbonTests
 {
     [Fact]
-    public void TheInsertTabHasTheKeyTipIAndTheTablePictureAndNotesGroups()
+    public void TheInsertTabHasTheKeyTipIAndTheTablePictureNotesLinksAndBreaksGroups()
     {
         var insert = WriteCommandCatalog.Tabs.Single(t => t.Letter == WriteRibbon.InsertLetter);
         Assert.Equal("I", insert.Letter);
         Assert.Equal("TabInsert", insert.NameKey);
-        Assert.Equal(["GroupTable", "GroupPicture", "GroupNotes"], insert.Groups.Select(g => g.LabelKey).ToArray());
+        Assert.Equal(["GroupTable", "GroupPicture", "GroupNotes", "GroupLinks", "GroupBreaks"], insert.Groups.Select(g => g.LabelKey).ToArray());
         Assert.Equal(["picture.insert", "picture.properties", "picture.wrap", "picture.reset", "picture.delete"], insert.Groups[1].Commands.Select(c => c.Id).ToArray());
         Assert.Equal(["note.footnote", "note.endnote", "note.back"], insert.Groups[2].Commands.Select(c => c.Id).ToArray());
 
         // The table group (digit 1) comes first, the picture group (digit 2) between it and the notes (digit 3): no field code changed when the groups came in.
-        Assert.Equal(["1", "2", "3"], insert.Groups.Select(g => g.Digit).ToArray());
+        Assert.Equal(["1", "2", "3", "4", "5"], insert.Groups.Select(g => g.Digit).ToArray());
 
         // The tabs are Home, Insert, Layout, View in this order, with unique key tips; the field codes of the tab are unique and none begins another.
         Assert.Equal(["H", "I", "T", "P", "R", "V"], WriteCommandCatalog.Tabs.Select(t => t.Letter).ToArray());

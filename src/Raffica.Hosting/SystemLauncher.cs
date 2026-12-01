@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Raffica.Core.Text;
 
-namespace Raffica.Pdf.Text;
+namespace Raffica.Hosting;
 
 /// <summary>
 /// Opens an address with the system: the browser for http and https, the mail program for mailto. The address is validated again here

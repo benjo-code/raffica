@@ -2490,4 +2490,165 @@
   <data name="NoteTocLabel" xml:space="preserve">
     <value>Diese Beschriftungsart kann nicht für ein Verzeichnis verwendet werden.</value>
   </data>
+  <data name="GroupBreaks" xml:space="preserve">
+    <value>Umbrüche</value>
+  </data>
+  <data name="CmdPageBreak" xml:space="preserve">
+    <value>Seitenumbruch</value>
+  </data>
+  <data name="DescPageBreak" xml:space="preserve">
+    <value>Beginnt an der Schreibmarke eine neue Seite. Umschalt+Eingabe beginnt eine neue Zeile im selben Absatz.</value>
+  </data>
+  <data name="ReasonBreakNotInBody" xml:space="preserve">
+    <value>Ein Seitenumbruch gehört in den Text des Dokuments, nicht in eine Kopfzeile, Fußzeile, Anmerkung oder einen Kommentar.</value>
+  </data>
+  <data name="ReasonBreakInTableCell" xml:space="preserve">
+    <value>In eine Tabellenzelle kann kein Seitenumbruch eingefügt werden.</value>
+  </data>
+  <data name="ReasonBreakControl" xml:space="preserve">
+    <value>Dieses Inhaltssteuerelement nimmt keinen Seitenumbruch auf.</value>
+  </data>
+  <data name="ReasonBreakInsideField" xml:space="preserve">
+    <value>Hier kann kein Umbruch eingefügt werden: Ein Inhaltsverzeichnis oder ein anderes Feld über mehrere Absätze aktualisiert sich selbst.</value>
+  </data>
+  <data name="ReasonBreakNoLineBreak" xml:space="preserve">
+    <value>Dieses Inhaltssteuerelement enthält nur eine Zeile einfachen Text und nimmt daher keinen Zeilenumbruch auf.</value>
+  </data>
+  <data name="ReasonBreakPrefix" xml:space="preserve">
+    <value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value>
+  </data>
+  <data name="ReasonBreakSelection" xml:space="preserve">
+    <value>Ein Umbruch kann keine Markierung ersetzen, die über einen Abschnittsumbruch oder aus ihrer Tabellenzelle oder ihrem Inhaltssteuerelement hinausreicht.</value>
+  </data>
+  <data name="CmdLinkInsert" xml:space="preserve">
+    <value>Link einfügen oder bearbeiten</value>
+  </data>
+  <data name="DescLinkInsert" xml:space="preserve">
+    <value>Den markierten oder einen neuen Text mit einer Adresse oder einer Stelle im Dokument verknüpfen oder den Link an der Einfügemarke ändern</value>
+  </data>
+  <data name="CmdLinkOpen" xml:space="preserve">
+    <value>Link öffnen</value>
+  </data>
+  <data name="DescLinkOpen" xml:space="preserve">
+    <value>Dem Link an der Einfügemarke folgen: Eine Adresse wird vor dem Öffnen angezeigt, eine Stelle im Dokument wird sofort angezeigt</value>
+  </data>
+  <data name="CmdLinkRemove" xml:space="preserve">
+    <value>Link entfernen</value>
+  </data>
+  <data name="DescLinkRemove" xml:space="preserve">
+    <value>Den Link an der Einfügemarke entfernen und seinen Text behalten</value>
+  </data>
+  <data name="LinkCardTitle" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="LinkTextLabel" xml:space="preserve">
+    <value>Anzuzeigender Text</value>
+  </data>
+  <data name="LinkToLabel" xml:space="preserve">
+    <value>Verknüpfen mit</value>
+  </data>
+  <data name="LinkToAddress" xml:space="preserve">
+    <value>Web oder E-Mail</value>
+  </data>
+  <data name="LinkToPlace" xml:space="preserve">
+    <value>Stelle in diesem Dokument</value>
+  </data>
+  <data name="LinkAddressLabel" xml:space="preserve">
+    <value>Adresse</value>
+  </data>
+  <data name="LinkPlaceLabel" xml:space="preserve">
+    <value>Stelle</value>
+  </data>
+  <data name="LinkNoPlaces" xml:space="preserve">
+    <value>Dieses Dokument hat keine Überschriften oder Textmarken.</value>
+  </data>
+  <data name="LinkCurrentPlace" xml:space="preserve">
+    <value>Bisheriges Ziel</value>
+  </data>
+  <data name="LinkCurrentPlaceFormat" xml:space="preserve">
+    <value>Bisheriges Ziel: {0}</value>
+  </data>
+  <data name="LinkInsert" xml:space="preserve">
+    <value>Einfügen</value>
+  </data>
+  <data name="LinkApply" xml:space="preserve">
+    <value>Übernehmen</value>
+  </data>
+  <data name="LinkRemove" xml:space="preserve">
+    <value>Link entfernen</value>
+  </data>
+  <data name="LinkProblemAddress" xml:space="preserve">
+    <value>Geben Sie eine Webadresse (http oder https) oder eine E-Mail-Adresse ohne Leerzeichen ein.</value>
+  </data>
+  <data name="LinkProblemNoText" xml:space="preserve">
+    <value>Geben Sie den anzuzeigenden Text ein.</value>
+  </data>
+  <data name="LinkProblemNoPlace" xml:space="preserve">
+    <value>Wählen Sie eine Stelle im Dokument.</value>
+  </data>
+  <data name="ReasonLinkNone" xml:space="preserve">
+    <value>An der Einfügemarke steht kein Link.</value>
+  </data>
+  <data name="ReasonLinkSeveralParagraphs" xml:space="preserve">
+    <value>Ein Link bleibt innerhalb eines Absatzes.</value>
+  </data>
+  <data name="ReasonLinkCutsField" xml:space="preserve">
+    <value>Die Markierung erfasst nur einen Teil eines Felds, oder der Link gehört zu einem Feldergebnis.</value>
+  </data>
+  <data name="ReasonLinkCutsLink" xml:space="preserve">
+    <value>Die Markierung enthält oder schneidet einen anderen Link.</value>
+  </data>
+  <data name="ReasonLinkCutsTrackedChange" xml:space="preserve">
+    <value>Die Markierung liegt in einer nachverfolgten Änderung oder überschreitet deren Rand.</value>
+  </data>
+  <data name="ReasonLinkInsideField" xml:space="preserve">
+    <value>In einem Inhaltsverzeichnis oder einem anderen Feld über mehrere Absätze lässt sich kein Link einfügen oder ändern.</value>
+  </data>
+  <data name="ReasonLinkNoText" xml:space="preserve">
+    <value>Es gibt keinen anzuzeigenden Text.</value>
+  </data>
+  <data name="ReasonLinkPrefix" xml:space="preserve">
+    <value>Von dieser großen Datei ist erst der Anfang geöffnet. Links sind nutzbar, sobald sie vollständig geladen ist.</value>
+  </data>
+  <data name="ReasonLinkRestrictedControl" xml:space="preserve">
+    <value>Ein Link ist in einem Inhaltssteuerelement für einfachen Text, eine Listenauswahl oder ein Datum und über den Rand eines Inhaltssteuerelements hinweg nicht möglich.</value>
+  </data>
+  <data name="ReasonLinkTextFixed" xml:space="preserve">
+    <value>Der Text lässt sich hier nicht ändern: Er enthält eine Fuß- oder Endnote, einen Kommentar, ein Bild, ein Feld, einen Zeilenumbruch, ausgeblendeten Text oder anderen Inhalt, den das Eingabefeld nicht erhalten kann. Ändern Sie ihn im Dokument.</value>
+  </data>
+  <data name="NoteLinkNotOpened" xml:space="preserve">
+    <value>Diese Adresse öffnet Write nicht. „Link einfügen oder bearbeiten“ zeigt sie an.</value>
+  </data>
+  <data name="NotePasteLinksAsText" xml:space="preserve">
+    <value>Nicht übernehmbare Links wurden als Text eingefügt.</value>
+  </data>
+  <data name="CmdFind" xml:space="preserve"><value>Suchen</value></data>
+  <data name="CmdFindReplace" xml:space="preserve"><value>Suchen und Ersetzen</value></data>
+  <data name="CmdFindNext" xml:space="preserve"><value>Weitersuchen</value></data>
+  <data name="CmdFindPrevious" xml:space="preserve"><value>Rückwärts suchen</value></data>
+  <data name="DescFind" xml:space="preserve"><value>Den Text des Dokuments durchsuchen</value></data>
+  <data name="DescFindReplace" xml:space="preserve"><value>Den Text des Dokuments durchsuchen und Gefundenes ersetzen</value></data>
+  <data name="DescFindNext" xml:space="preserve"><value>Zum nächsten Treffer der Suche gehen</value></data>
+  <data name="DescFindPrevious" xml:space="preserve"><value>Zum vorherigen Treffer der Suche gehen</value></data>
+  <data name="FindBarName" xml:space="preserve"><value>Suchen und Ersetzen</value></data>
+  <data name="FindBox" xml:space="preserve"><value>Suchen</value></data>
+  <data name="FindReplaceBox" xml:space="preserve"><value>Ersetzen durch</value></data>
+  <data name="FindMatchCase" xml:space="preserve"><value>Groß-/Kleinschreibung</value></data>
+  <data name="FindWholeWords" xml:space="preserve"><value>Nur ganze Wörter</value></data>
+  <data name="FindClose" xml:space="preserve"><value>Schließen</value></data>
+  <data name="FindReplaceOne" xml:space="preserve"><value>Ersetzen</value></data>
+  <data name="FindReplaceAll" xml:space="preserve"><value>Alle ersetzen</value></data>
+  <data name="FindCountFormat" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="FindFoundFormat" xml:space="preserve"><value>{0} gefunden</value></data>
+  <data name="FindSearching" xml:space="preserve"><value>Suche läuft…</value></data>
+  <data name="FindWaiting" xml:space="preserve"><value>Das Dokument wird noch geöffnet. Die Suche beginnt, sobald es vollständig ist.</value></data>
+  <data name="FindNoResults" xml:space="preserve"><value>Keine Treffer. Kopfzeilen, Fußzeilen und Kommentare werden nicht durchsucht.</value></data>
+  <data name="FindNoResultsWriting" xml:space="preserve"><value>Keine Treffer. Die Schreibansicht durchsucht nur den Text: keine Fußnoten, Endnoten, Kopfzeilen, Fußzeilen oder Kommentare.</value></data>
+  <data name="FindWritingScope" xml:space="preserve"><value>Die Schreibansicht durchsucht keine Fußnoten und Endnoten.</value></data>
+  <data name="FindNotReplaceable" xml:space="preserve"><value>Dieser Treffer kann nicht ersetzt werden: Er steht in einem Feld, Inhaltsverzeichnis oder gesperrten Inhaltssteuerelement oder reicht über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg.</value></data>
+  <data name="FindReplacedFormat" xml:space="preserve"><value>{0} ersetzt</value></data>
+  <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} ersetzt, {1} nicht ersetzt (in Feldern, Inhaltsverzeichnissen oder gesperrten Inhaltssteuerelementen oder über den Rand eines Links, eines Inhaltssteuerelements, einer nachverfolgten Änderung oder von ausgeblendetem Text hinweg)</value></data>
+  <data name="FindReplaceNotShown" xml:space="preserve"><value>Nichts wurde ersetzt, weil der Treffer nicht angezeigt war. Wählen Sie noch einmal „Ersetzen“, sobald er zu sehen ist.</value></data>
+  <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nichts wurde ersetzt, weil sich während der Suche etwas geändert hat. Wählen Sie noch einmal „Alle ersetzen“.</value></data>
+  <data name="ReasonFindEmpty" xml:space="preserve"><value>Geben Sie einen Suchtext ein.</value></data>
 </root>

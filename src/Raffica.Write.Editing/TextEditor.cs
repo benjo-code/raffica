@@ -58,6 +58,8 @@ public sealed partial class TextEditor
         AfterInline,
         BeforeInline,
         Empty,
+        AfterRun,
+        Between,
     }
 
     /// <summary>
@@ -67,8 +69,8 @@ public sealed partial class TextEditor
     /// </summary>
     public EditResult InsertText(TextRange selection, string text) => InsertCore(selection, text, null);
 
-    // enter: the text is the one paragraph break of the Enter key (a pasted line break is not).
-    private EditResult InsertCore(TextRange selection, string text, IReadOnlyList<PropertyChange>? typingFormat, bool enter = false)
+    // enter: the text is the one paragraph break of the Enter key (a pasted line break is not). lineBreak: it is the line break of Shift+Enter (InsertLineBreak).
+    private EditResult InsertCore(TextRange selection, string text, IReadOnlyList<PropertyChange>? typingFormat, bool enter = false, bool lineBreak = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         LastFieldRefusal = null;
@@ -85,7 +87,7 @@ public sealed partial class TextEditor
         }
 
         // In a text, combo box, drop-down list or date control a line break is a w:br or nothing, never a new paragraph.
-        var breakRule = lines.Count > 1 ? BreakRuleOf(span.Story, span.Container) : BreakRule.Paragraph;
+        var breakRule = lineBreak ? BreakRule.LineBreak : lines.Count > 1 ? BreakRuleOf(span.Story, span.Container) : BreakRule.Paragraph;
         if (breakRule == BreakRule.None)
         {
             lines = [string.Join(" ", lines.Where(l => l.Length > 0))];
@@ -104,6 +106,8 @@ public sealed partial class TextEditor
 
         var old = CloneBlocks(span);
         var references = span.IsCollapsed ? [] : ReferencesIn(span);
+        var overlapped = span.IsCollapsed ? null : LinksOverlapping(span);
+        var held = span.IsCollapsed || lines.Count > 1 || breakRule == BreakRule.LineBreak ? null : LinkHolding(span);
         var paragraph = span.First;
         var offset = span.FirstOffset;
         var removed = 1;
@@ -135,12 +139,15 @@ public sealed partial class TextEditor
                 contents.AddRange(Contents(lines[i]));
             }
 
-            InsertContents(paragraph, map, point, contents, null);
+            // A break typed at an outer edge of a link goes outside it, also when a deleted selection left the caret there; a paste of text and breaks over a link is typed over as text is.
+            var typesText = lines[0].Length > 0;
+            InsertContents(paragraph, map, OutsideLink(map, point, offset, typesText ? overlapped : null, typesText), contents, null);
             caret = new TextPosition(span.Story, paragraph, offset + lines.Sum(l => l.Length) + lines.Count - 1);
         }
         else if (lines.Count == 1)
         {
-            InsertContents(paragraph, map, point, Contents(lines[0]), null);
+            point = held is not null && ReferenceEquals(paragraph, span.First) ? IntoLink(span.Story, paragraph, ref map, held, point, offset) : OutsideLink(map, point, offset, overlapped, typesText: true);
+            InsertContents(paragraph, map, AfterLineBreak(map, point, offset), Contents(lines[0]), null);
             if (typingFormat is { Count: > 0 } && lines[0].Length > 0)
             {
                 FormatRange(span.Story, Map(span.Story, paragraph), offset, offset + lines[0].Length, typingFormat);
@@ -150,7 +157,7 @@ public sealed partial class TextEditor
         }
         else
         {
-            var last = InsertLines(span, paragraph, map, point, lines);
+            var last = InsertLines(span, paragraph, map, point, offset, lines, overlapped);
             if (atEnd)
             {
                 StartNextStyle(last);
@@ -478,6 +485,38 @@ public sealed partial class TextEditor
         }
     }
 
+    // Text typed right behind a line break takes the formatting of what follows, as Word types it, but it never leaves the list of inlines that holds the break (a link, a content control, a tracked change) and never
+    // enters another one: it goes in front of the content behind the break only when that is text, a tab or a break standing right behind it, in the same run or the next one of that list. A break at the very end of
+    // the paragraph's own list gets a new run of the paragraph's formatting behind its run. In every other case (a link, a control, a field, a note reference, an object or a mark follows) the text joins the break's run.
+    private static InsertPoint AfterLineBreak(ParagraphMap map, InsertPoint point, int offset)
+    {
+        if (point.Kind != PointKind.AfterContent || map.Items[point.Flat] is not { Content: BreakContent { Kind: BreakKind.TextWrapping } } broken)
+        {
+            return point;
+        }
+
+        if (map.Projection.Pieces.FirstOrDefault(p => p.Length > 0 && p.Start == offset) is not { } next)
+        {
+            return ReferenceEquals(broken.Owner, map.Paragraph.Inlines) && point.Flat == map.Items.Count - 1
+                ? new InsertPoint(PointKind.AfterRun, point.Flat, 0, null, broken.Run)
+                : point;
+        }
+
+        var flat = map.FlatOf(next);
+        if (next is AtomicPiece || flat != point.Flat + 1)
+        {
+            return point;
+        }
+
+        var behind = map.Items[flat];
+        if (!ReferenceEquals(behind.Owner, broken.Owner) || (!ReferenceEquals(behind.Run, broken.Run) && broken.Owner.IndexOf(behind.Run) != broken.Owner.IndexOf(broken.Run) + 1))
+        {
+            return point;
+        }
+
+        return new InsertPoint(next is TextPiece { Content: TextContent } ? PointKind.InText : PointKind.BeforeContent, flat, 0, null, behind.Run);
+    }
+
     private static void InsertContents(Paragraph paragraph, ParagraphMap map, InsertPoint point, List<RunContent> contents, Run? fallback)
     {
         if (contents.Count == 0)
@@ -512,6 +551,18 @@ public sealed partial class TextEditor
                 break;
             case PointKind.BeforeContent:
                 InsertRange(map.Items[point.Flat].Run.Content, map.Items[point.Flat].Index, contents);
+                break;
+            case PointKind.Between:
+                var between = MakeRun(paragraph, point.Run ?? fallback);
+                InsertRange(between.Content, 0, contents);
+                point.Owner!.Insert(point.Flat, between);
+                break;
+            case PointKind.AfterRun:
+                // A new run of the paragraph's own formatting right behind the run of the item, so that a mark behind that run (a bookmark end) stays behind the new text.
+                var preceding = map.Items[point.Flat];
+                var added = MakeRun(paragraph, fallback);
+                InsertRange(added.Content, 0, contents);
+                preceding.Owner.Insert(preceding.Owner.IndexOf(preceding.Run) + 1, added);
                 break;
             case PointKind.AfterInline:
             case PointKind.BeforeInline:
@@ -1066,8 +1117,11 @@ public sealed partial class TextEditor
 
     // Inserts the lines of a multi-line text at the point; the paragraph keeps the first line, the lines in between become new paragraphs
     // and the last line starts the paragraph that takes what followed the caret. Returns that last paragraph.
-    private Paragraph InsertLines(Span span, Paragraph paragraph, ParagraphMap map, InsertPoint point, List<string> lines)
+    private Paragraph InsertLines(Span span, Paragraph paragraph, ParagraphMap map, InsertPoint point, int offset, List<string> lines, HashSet<Hyperlink>? overlapped)
     {
+        // Typed inside a link the lines go into the parts of the link the break cuts it into; elsewhere an outer edge of a link keeps them out of it. An Enter alone types nothing and looks at no link.
+        var outside = lines.Any(l => l.Length > 0) && !InsideLink(map, offset);
+        var typed = outside ? OutsideLink(map, point, offset, overlapped, typesText: true) : point;
         var shell = Shell(paragraph);
         var (item, chars) = CutOf(map, point);
         var rest = InlineSplitter.Split(paragraph, item, chars);
@@ -1079,12 +1133,14 @@ public sealed partial class TextEditor
 
         tail.SectionBreak = paragraph.SectionBreak;
         paragraph.SectionBreak = null;
-        var template = point.Run;
+        var template = typed.Run;
 
         if (lines[0].Length > 0)
         {
             var head = Map(span.Story, paragraph);
-            InsertContents(paragraph, head, ResolvePoint(head, head.Projection.Text.Length), Contents(lines[0]), template);
+            var end = head.Projection.Text.Length;
+            var last = ResolvePoint(head, end);
+            InsertContents(paragraph, head, outside ? OutsideLink(head, last, end, overlapped, typesText: true) : last, Contents(lines[0]), template);
         }
 
         var created = new List<Block>(lines.Count - 1);
@@ -1109,7 +1165,8 @@ public sealed partial class TextEditor
         if (lines[^1].Length > 0)
         {
             var tailMap = Map(span.Story, tail);
-            InsertContents(tail, tailMap, ResolvePoint(tailMap, 0), Contents(lines[^1]), template);
+            var start = ResolvePoint(tailMap, 0);
+            InsertContents(tail, tailMap, outside ? OutsideLink(tailMap, start, 0, overlapped, typesText: true) : start, Contents(lines[^1]), template);
         }
 
         created.Add(tail);
@@ -1118,7 +1175,8 @@ public sealed partial class TextEditor
         return tail;
     }
 
-    private sealed record InsertPoint(PointKind Kind, int Flat, int Chars, SimpleFieldSpan? Simple, Run? Run);
+    // Owner is set for a point between two inlines of a list (Between): Flat is then the index in that list and Run the template of the new run.
+    private sealed record InsertPoint(PointKind Kind, int Flat, int Chars, SimpleFieldSpan? Simple, Run? Run, IList<Inline>? Owner = null);
 
     private sealed record Span(StoryRef Story, IList<Block> Container, int FirstIndex, Paragraph First, int FirstOffset, int LastIndex, Paragraph Last, int LastOffset)
     {

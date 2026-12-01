@@ -73,6 +73,12 @@ internal enum FieldStepKind
 
     /// <summary>A table of contents inserted at the end of its body, cell or content control (the last paragraph of that list), which leaves an empty paragraph after the field: text is typed there, Enter at the end edge of the field gives a paragraph before it and text is typed there too; the layout must equal a full layout after each.</summary>
     InsertTocAtEnd,
+
+    /// <summary>
+    /// A page break at the start, in the middle or at the end of a heading of a document with a table of contents (one is inserted first when there is none), once everything is settled, then a refresh: the heading splits around
+    /// the paragraph of the break and the lists follow. The last kind, and not drawn at random: every run ends with it, its undo and its redo, so the random steps of the other kinds stay as they were.
+    /// </summary>
+    PageBreakInHeading,
 }
 
 /// <summary>
@@ -203,7 +209,7 @@ internal sealed class FieldSteps
     /// <summary>How many bookmarks a whole-range delete took away with their text.</summary>
     public int RemovedByDelete { get; private set; }
 
-    /// <summary>One of every kind in a fixed order, then <paramref name="steps"/> random steps from <paramref name="random"/>. Returns how many steps were compared.</summary>
+    /// <summary>One of every kind in a fixed order, then <paramref name="steps"/> random steps from <paramref name="random"/>, then a page break in a heading with its undo and redo. Returns how many steps were compared.</summary>
     public async Task<int> RunAsync(Random random, int steps, string label)
     {
         var before = Compared;
@@ -214,8 +220,13 @@ internal sealed class FieldSteps
 
         for (var i = 0; i < steps; i++)
         {
-            var kind = (FieldStepKind)random.Next(Kinds);
+            var kind = (FieldStepKind)random.Next((int)FieldStepKind.PageBreakInHeading);
             await RunKindAsync(kind, random, $"{label} step {i} {kind}");
+        }
+
+        foreach (var kind in new[] { FieldStepKind.PageBreakInHeading, FieldStepKind.Undo, FieldStepKind.Redo })
+        {
+            await RunKindAsync(kind, random, $"{label} last {kind}");
         }
 
         return Compared - before;
@@ -254,6 +265,7 @@ internal sealed class FieldSteps
             FieldStepKind.MoveChapter => await MoveChapterAsync(random, label),
             FieldStepKind.TypeSkippingPages => await TypeSkippingPagesAsync(random, label),
             FieldStepKind.InsertTocAtEnd => await InsertTocAtEndAsync(random, label),
+            FieldStepKind.PageBreakInHeading => await PageBreakInHeadingAsync(random, label),
             FieldStepKind.Undo => Editor.History.CanUndo ? await UndoRedoAsync(undo: true, label) : Refuse(),
             _ => Editor.History.CanRedo ? await UndoRedoAsync(undo: false, label) : Refuse(),
         };
@@ -559,6 +571,50 @@ internal sealed class FieldSteps
         }
 
         return set;
+    }
+
+    /// <summary>How many headings the body holds outside every table of contents.</summary>
+    public int HeadingCount => Headings().Count;
+
+    // A page break into a random heading, at a random one of its three places.
+    private async Task<bool> PageBreakInHeadingAsync(Random random, string label)
+    {
+        // The list the break is about; inserting it is a step of its own kind.
+        if (TocRefresh.Find(_model.Body.Blocks).Count == 0)
+        {
+            _kind = FieldStepKind.InsertToc;
+            await InsertTocAsync(random, figures: false, label + " a list first");
+        }
+
+        var count = HeadingCount;
+        _kind = FieldStepKind.PageBreakInHeading;
+        return count == 0 ? Refuse() : await PageBreakInHeadingAsync(random.Next(count), random.Next(3), label);
+    }
+
+    /// <summary>A page break at the start (0), in the middle (1) or at the end (2) of the heading of this number, after everything is settled, then a refresh. False when the editor refused it or the document has no table of contents.</summary>
+    public async Task<bool> PageBreakInHeadingAsync(int number, int place, string label)
+    {
+        _strictUndo = false;
+        _strictRedo = false;
+        _kind = FieldStepKind.Refresh;
+        var fresh = await SettleAsync(label);
+        _kind = FieldStepKind.PageBreakInHeading;
+        if (TocRefresh.Find(_model.Body.Blocks).Count == 0)
+        {
+            return Refuse();
+        }
+
+        var heading = Headings()[number];
+        var length = TextLength(heading);
+        var at = new TextPosition(StoryRef.Body, heading, place switch { 0 => 0, 1 => length / 2, _ => length });
+        if (!await CheckAsync(Editor.InsertPageBreak(new TextRange(at, at)), label, required: false))
+        {
+            return false;
+        }
+
+        var done = await RefreshAsync(label + " refresh", touchedOnly: true);
+        _strictUndo = fresh;
+        return done;
     }
 
     private List<Paragraph> Headings()

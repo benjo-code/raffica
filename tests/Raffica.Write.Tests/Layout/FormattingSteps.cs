@@ -298,6 +298,8 @@ internal sealed class FormattingSteps
 
         public EffectiveRun ForRun(StoryRef story, Paragraph paragraph, Run run) => _inner.ForRun(story, paragraph, run);
 
+        public Func<Run, EffectiveRun> RunsOf(StoryRef story, Paragraph paragraph) => _inner.RunsOf(story, paragraph);
+
         public EffectiveRun ForMark(StoryRef story, Paragraph paragraph) => _inner.ForMark(story, paragraph);
 
         public EffectiveParagraph ForParagraph(StoryRef story, Paragraph paragraph) => _inner.ForParagraph(story, paragraph);

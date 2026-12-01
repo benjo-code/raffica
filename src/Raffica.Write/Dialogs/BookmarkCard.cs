@@ -115,7 +115,7 @@ internal static class BookmarkCard
         };
         close.Click += (_, _) => finish(null);
         dialog.CancelRequested += (_, _) => finish(null);
-        dialog.AttachedToVisualTree += (_, _) => name.Focus();
+        dialog.InitialFocus = name;
         return dialog;
     }
 

@@ -41,7 +41,7 @@ internal sealed partial class WriteWindow
     // Made once, before the frame shows anything: the commands, the rules that decide when they run and the ribbon built from them.
     private void CreateRibbon()
     {
-        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts);
+        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts);
         _actions = CreateActions();
         _pickers = new FormatPickers(() => EditCommandState.FormatOf(Workspace.Active), () => Workspace.Active?.Docx.Model, () => Workspace.Active?.Fonts, (id, value) => RunCommand(id, value));
         AddFormatActions();
@@ -49,6 +49,9 @@ internal sealed partial class WriteWindow
         CreateSectionPickers();
         AddSectionActions();
         AddObjectActions();
+        AddBreakActions();
+        AddLinkActions();
+        AddFindActions();
         AddFieldActions();
         CreateTablePickers();
         AddTableActions();
@@ -336,7 +339,10 @@ internal sealed partial class WriteWindow
             }
         };
         // The keys of the page view run the command on the view that has the focus and the rules decide (no focus change: the view has it).
-        view.EditCommandHandler = id => (_rules.Allows(id) || view.TakesClipboardKeyOfSelectedPicture(id)) && view.RunEditCommand(id);
+        view.EditCommandHandler = id => WriteCommandIds.IsBreak(id) ? RunPageBreakKey(view)
+            : WriteCommandIds.IsLink(id) ? RunLinkKey(view, id)
+            : (_rules.Allows(id) || view.TakesClipboardKeyOfSelectedPicture(id)) && view.RunEditCommand(id);
+        view.ConfirmOpenLink = link => LinkCards.ConfirmOpenAsync(link);
         view.FormatKeyHandler = id => _rules.Allows(id) && view.RunFormatCommand(id);
         view.StructureKeyHandler = id => RunStructureKey(view, id);
         view.OutlineParagraphSource = EngagedOutlineParagraph;
@@ -484,7 +490,7 @@ internal sealed partial class WriteWindow
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || FocusedElement() is TextBox || InOutline(FocusedElement()) || InFormatting(FocusedElement()))
+                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || FocusedElement() is TextBox || InOutline(FocusedElement()) || InFormatting(FocusedElement()) || InFindBar(FocusedElement()))
                 {
                     return;
                 }
@@ -510,7 +516,7 @@ internal sealed partial class WriteWindow
     // only when nothing has the focus (they move inside the ribbon and the tabs); PageUp, PageDown, Home and End also when a button or tab has it, never a text box, a slider or the outline list (they are its own keys).
     private bool ForwardNavigationKey(KeyEventArgs e)
     {
-        if (ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers))
+        if (ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers) || InFindBar(FocusedElement()))
         {
             return false;
         }
@@ -558,6 +564,7 @@ internal sealed partial class WriteWindow
         Ribbon.RefreshCommandStates();
         RefreshOutlineButtons();
         FormattingStatesChanged();
+        ActiveFind?.Bar.Refresh();
         StatesChanged?.Invoke();
     }
 }

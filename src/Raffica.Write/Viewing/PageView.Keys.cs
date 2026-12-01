@@ -52,6 +52,7 @@ internal sealed partial class PageView
     protected override void OnKeyUp(KeyEventArgs e)
     {
         _held.Remove(e.Key);
+        FollowKeyChanged(e.Key, held: false);
         base.OnKeyUp(e);
     }
 
@@ -201,7 +202,7 @@ internal sealed partial class PageView
         }
     }
 
-    // Backspace, Delete, Enter, Tab (and the claimed no-op): need the whole model. Tab and Shift+Tab are claimed only while the document can be edited: while it is still opening or
+    // Backspace, Delete, Enter, the line break, Tab (and the claimed no-op): need the whole model. Tab and Shift+Tab are claimed only while the document can be edited: while it is still opening or
     // failed they type nothing and must keep moving the focus, or the page view would trap the keyboard.
     private bool EditByKey(EditAction action)
     {
@@ -233,6 +234,9 @@ internal sealed partial class PageView
         {
             case EditActionKind.Enter:
                 ApplyKey(session => ed => session.Selection is { } s ? ed.SplitParagraph(s) : null);
+                break;
+            case EditActionKind.LineBreak:
+                ApplyLineBreak();
                 break;
             case EditActionKind.Tab:
                 ApplyKey(TabOperation(+1));
@@ -351,12 +355,12 @@ internal sealed partial class PageView
 
     /// <summary>
     /// Runs an editing operation on the session through <see cref="EditSession.Apply"/> with the pages through the caret's page and the last page in view (an <paramref name="outline"/> operation: through the last page in view only, see <see cref="ThroughPageInView"/>), and decides what a failure
-    /// means. What can fail: the layout (then <see cref="EditSession.Apply"/> has failed the runner, the session is faulted and shows no more caret, and <see cref="InputRefused"/> says so
+    /// means (a <paramref name="newPage"/> operation lays out one page more, the one the caret goes to). What can fail: the layout (then <see cref="EditSession.Apply"/> has failed the runner, the session is faulted and shows no more caret, and <see cref="InputRefused"/> says so
     /// once); the operation itself, with any exception but one: it may have changed the model (it can fail between its change and the raising of the revision, and an argument exception of the framework can come from there as well as from anywhere), so model, history and layout may now disagree and the session is failed on purpose, through the runner, and <see cref="InputRefused"/> says editing is unavailable. The one exception is the text editor refusing a stale position with a <see cref="StalePositionException"/>
     /// (it checks positions before it changes anything, so model, history and layout are as they were: the operation is refused). That refusal is a bug and no state of the document: a Debug build rethrows it, a Release build refuses silently and traces only the exception type (no message, no stack, no text). Write has
     /// no crash guard yet (shared crash handling is a later milestone). Returns the result of the operation, or null when it was refused, queued, blocked or failed.
     /// </summary>
-    private EditResult? ApplyGuarded(EditSession session, Func<TextEditor, EditResult?> operation, bool typing = false, bool outline = false)
+    private EditResult? ApplyGuarded(EditSession session, Func<TextEditor, EditResult?> operation, bool typing = false, bool outline = false, bool newPage = false)
     {
         // A table of contents updates itself: an edit that the editor refused for that reason (it changed nothing and left its reason) says why (a save that queued the edit says nothing now, as for every refusal).
         var refusedByToc = false;
@@ -370,7 +374,7 @@ internal sealed partial class PageView
 
         try
         {
-            var done = session.Apply(Watch, outline ? ThroughPageInView() : ThroughPage(), typing: typing);
+            var done = session.Apply(Watch, outline ? ThroughPageInView() : ThroughPage() + (newPage ? 1 : 0), typing: typing);
             if (refusedByToc && session.BlockedReason is null)
             {
                 StructureNote?.Invoke(WriteStrings.NoteTocProtected);

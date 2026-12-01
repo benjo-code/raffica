@@ -312,6 +312,13 @@ internal sealed partial class Measurement
         _probed = view;
         view.RenderProbe = handed =>
         {
+            if (_findAccumulates)
+            {
+                // A sample of the find run that ends with its marked hit adds up every pass.
+                FindRender(view, handed, overlay: false);
+                return;
+            }
+
             if (!_awaiting || _renderSeen)
             {
                 return;
@@ -334,7 +341,7 @@ internal sealed partial class Measurement
             _drawTicksAtRender = Volatile.Read(ref _drawTicks);
             _renderStamp = Stopwatch.GetTimestamp();
         };
-        view.OverlayProbe = _gestureRun ? view.RenderProbe : null;
+        view.OverlayProbe = _gestureRun ? view.RenderProbe : _findRun ? handed => FindRender(view, handed, overlay: true) : null;
         view.DrawProbe = (start, end) =>
         {
             Interlocked.Add(ref _drawTicks, end - start);
@@ -416,7 +423,7 @@ internal sealed partial class Measurement
 
         if (_awaiting)
         {
-            var drawn = Volatile.Read(ref _draws) >= _drawsAtRender + _expectedDraws;
+            var drawn = Volatile.Read(ref _draws) >= (_findAccumulates ? _findDrawsAtKey + _findHanded : _drawsAtRender + _expectedDraws);
             if (!_renderSeen || !drawn)
             {
                 if (Stopwatch.GetElapsedTime(_keyAt) > s_noFrameAfterKey)
@@ -429,12 +436,12 @@ internal sealed partial class Measurement
                 return;
             }
 
-            var end = _expectedDraws == 0 ? _renderStamp : Math.Max(_renderStamp, Volatile.Read(ref _lastDrawStamp));
+            var end = _expectedDraws == 0 && !_findAccumulates ? _renderStamp : Math.Max(_renderStamp, Volatile.Read(ref _lastDrawStamp));
             var handler = Stopwatch.GetElapsedTime(_keyAt, _handlerEnd).TotalMilliseconds;
             _handlerSamples.Add(handler);
             _frameSamples.Add(Stopwatch.GetElapsedTime(_keyAt, end).TotalMilliseconds);
-            var drawing = Stopwatch.GetElapsedTime(0, Volatile.Read(ref _drawTicks) - _drawTicksAtRender).TotalMilliseconds;
-            var renderPass = Stopwatch.GetElapsedTime(_renderStart, _renderStamp).TotalMilliseconds;
+            var drawing = Stopwatch.GetElapsedTime(0, Volatile.Read(ref _drawTicks) - (_findAccumulates ? _findTicksAtKey : _drawTicksAtRender)).TotalMilliseconds;
+            var renderPass = _findAccumulates ? _findRenderMs : Stopwatch.GetElapsedTime(_renderStart, _renderStamp).TotalMilliseconds;
             _renderSamples.Add(renderPass);
             _drawSamples.Add(drawing);
             var inPhases = 0.0;
@@ -450,7 +457,8 @@ internal sealed partial class Measurement
 
             _phaseSamples[^1].Add(Math.Max(0, handler - inPhases));
             _allocSamples.Add(_allocKb);
-            var judged = handler + renderPass + drawing;
+            // A sample that ends with a marked hit holds the turns of the search too.
+            var judged = handler + renderPass + drawing + (_findAccumulates ? _findTurnMs : 0);
             _samples.Add(judged);
             _leaseSamples.Add(view.Runner.LastLeaseWaitMilliseconds);
             if (_keyIncomplete)
@@ -483,6 +491,13 @@ internal sealed partial class Measurement
                 NextTypingFrame();
                 return;
             }
+            else if (_findRun)
+            {
+                // The search comes to rest and a change is undone before the next sample (see FinishFindSample).
+                _findAfter = 1;
+                NextTypingFrame();
+                return;
+            }
             else if (_typingFieldsRun && _keyInJob % FieldKeysPerPause == 0)
             {
                 // The user pauses: the refresh the keys asked for runs now.
@@ -498,7 +513,7 @@ internal sealed partial class Measurement
             return;
         }
 
-        if ((_fieldsAfter > 0 && !FinishFieldsSample(view)) || (_fieldsPause && !FinishTypingPause(view)))
+        if ((_fieldsAfter > 0 && !FinishFieldsSample(view)) || (_fieldsPause && !FinishTypingPause(view)) || (_findAfter > 0 && !FinishFindSample(view)))
         {
             return;
         }
@@ -507,7 +522,15 @@ internal sealed partial class Measurement
         {
             if (_job is not null)
             {
-                Write(_background ? TypingBackgroundLine(_samples, _leaseSamples, _incompleteSamples) : _job.FirstWhen is { } when ? TypingFirstLine(when, ViewName(_job.View), _samples[0]) : TypingLine(_job.Case, ViewName(_job.View), _samples, _handlerSamples, _frameSamples, _formatRun ? "format" : _structureRun ? "structure" : _sectionsRun ? "sections" : _objectsRun ? "objects" : _gestureRun ? "gesture" : _fieldsRun ? "fields" : "typing", _renderSamples, _drawSamples, _phaseSamples, _allocSamples, _gc0, _gc1, _gc2, _gcPauseMs));
+                Write(_background ? TypingBackgroundLine(_samples, _leaseSamples, _incompleteSamples)
+                    : _job.FirstWhen is { } when ? TypingFirstLine(when, ViewName(_job.View), _samples[0])
+                    : _job.Case == LinkFirst ? string.Create(CultureInfo.InvariantCulture, $"find-link-first view={ViewName(_job.View)} n=1 ms={_samples[0]:0.00} handler-ms={_handlerSamples[0]:0.00}")
+                    : TypingLine(_job.Case, ViewName(_job.View), _samples, _handlerSamples, _frameSamples, _formatRun ? "format" : _structureRun ? "structure" : _sectionsRun ? "sections" : _objectsRun ? "objects" : _gestureRun ? "gesture" : _fieldsRun ? "fields" : _findRun ? "find" : "typing", _renderSamples, _drawSamples, _phaseSamples, _allocSamples, _gc0, _gc1, _gc2, _gcPauseMs));
+            }
+
+            if (_job is not null && (_findRun || _typingFindRun))
+            {
+                WriteFindTurns();
             }
 
             if (_job is not null && _paneRun)
@@ -579,8 +602,9 @@ internal sealed partial class Measurement
             _settleFlushSamples.Clear();
             _settleFullSamples.Clear();
             _settlePasses = 0;
-            // A case of the fields run places itself for every sample (SendFields): an undo may replace paragraph objects, so it reads them from the body again.
-            _placeStage = _fieldsRun ? 2 : 0;
+            // A case of the fields run places itself for every sample (SendFields): an undo may replace paragraph objects, so it reads them from the body again. So does a case of the find run.
+            _placeStage = _fieldsRun || _findRun ? 2 : 0;
+            ResetFindCase();
         }
 
         if (view.Mode != _job.View)
@@ -643,6 +667,10 @@ internal sealed partial class Measurement
             {
                 SendFields(view, formatKind["fields-".Length..]);
             }
+            else if (_findRun)
+            {
+                SendFind(view, formatKind["find-".Length..]);
+            }
             else
             {
                 SendFormat(view, formatKind);
@@ -651,6 +679,19 @@ internal sealed partial class Measurement
             return;
         }
 
+        if (_typingFindRun)
+        {
+            ArmFindKey();
+            return;
+        }
+
+        SendKey(view);
+        NextTypingFrame();
+    }
+
+    // One letter, raised on the page view as the keyboard would, with its probes.
+    private void SendKey(PageView view)
+    {
         var text = TypingPlaces.KeyText(_random, _keySequence++);
         _keyIncomplete = !view.IsLayoutComplete;
         _renderSeen = false;
@@ -662,7 +703,6 @@ internal sealed partial class Measurement
         view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text, Source = view });
         _handlerEnd = Stopwatch.GetTimestamp();
         EndKeyProbe();
-        NextTypingFrame();
     }
 
     // What one key allocated on this (the UI) thread and the collections that ran during its handler: taken around the handler only, so the frame that follows is not in it.
@@ -801,6 +841,16 @@ internal sealed partial class Measurement
         if (_typingFieldsRun)
         {
             return PlanTypingFields(view);
+        }
+
+        if (_findRun)
+        {
+            return PlanFind(view);
+        }
+
+        if (_typingFindRun)
+        {
+            return PlanTypingFind(view);
         }
 
         var layout = view.Runner.PageLayout;

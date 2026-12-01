@@ -19,6 +19,7 @@ internal sealed class ParagraphMap
 {
     private readonly List<(int Begin, int End)> _fields = [];
     private readonly List<SimpleFieldSpan> _simpleFields = [];
+    private Dictionary<Run, int>? _firstItems;
 
     private ParagraphMap(Paragraph paragraph, ParagraphProjection projection)
     {
@@ -65,15 +66,17 @@ internal sealed class ParagraphMap
     /// <summary>The flat index of the first content of the run, or -1 when it has none.</summary>
     public int FirstItemOf(Run run)
     {
-        for (var i = 0; i < Items.Count; i++)
+        // Made when first asked and kept: a piece without content (a field with a value) asks for each of them, and a walk of the items each time would grow with the square of the paragraph.
+        if (_firstItems is null)
         {
-            if (ReferenceEquals(Items[i].Run, run))
+            _firstItems = new Dictionary<Run, int>(ReferenceEqualityComparer.Instance);
+            for (var i = 0; i < Items.Count; i++)
             {
-                return i;
+                _firstItems.TryAdd(Items[i].Run, i);
             }
         }
 
-        return -1;
+        return _firstItems.GetValueOrDefault(run, -1);
     }
 
     /// <summary>The flat index of the content a piece stands for, or -1.</summary>

@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Raffica.Write.Docx;
+using Raffica.Write.Model;
 using Raffica.Write.Tests.Support;
 using WriteCorpus;
 using Xunit;
@@ -120,6 +121,55 @@ public sealed class CorpusRoundTripTests
         }
 
         return facts;
+    }
+
+    /// <summary>Every address the model's hyperlinks name reads the same after a save, and a new one in the body is read back beside them.</summary>
+    [Theory]
+    [MemberData(nameof(Ids))]
+    public async Task LinkAddressesSurviveTheSaveAndANewOneJoinsThem(string id)
+    {
+        var entry = CorpusManifest.Load(Root).Files.Single(e => e.Id == id);
+        var original = CorpusCheck.Resolve(Root, entry.Path);
+        Assert.NotNull(original);
+        using var folder = new TempFolder();
+        var saved = folder.File("saved.docx");
+        const string Added = "https://example.org/added#here";
+        List<(StoryRef Story, string Id, string? Target)> before;
+        string newId;
+        using (var file = DocxFile.Open(original))
+        {
+            before = Addresses(file.Model);
+            newId = file.Model.Links.Add(StoryRef.Body, Added);
+            Assert.DoesNotContain(before, a => a.Story == StoryRef.Body && a.Id == newId);
+            var link = new Hyperlink { RelationshipId = newId };
+            var run = new Run();
+            run.Content.Add(new TextContent("added"));
+            link.Inlines.Add(run);
+            var paragraph = new Paragraph();
+            paragraph.Inlines.Add(link);
+            file.Model.Body.Blocks.Insert(0, paragraph);
+            await file.SaveAsync(saved, Cancel);
+        }
+
+        using var reopened = DocxFile.Open(saved);
+        Assert.Equal(Added, reopened.Model.Links.TargetOf(StoryRef.Body, newId));
+        Assert.Equal(before, Addresses(reopened.Model).Where(a => !(a.Story == StoryRef.Body && a.Id == newId)).ToList());
+    }
+
+    // The relationship id and address of every hyperlink in a top-level paragraph of the body, the headers, footers and notes.
+    private static List<(StoryRef Story, string Id, string? Target)> Addresses(WordDocument document)
+    {
+        var stories = new List<(StoryRef Story, IEnumerable<Block> Blocks)> { (StoryRef.Body, document.Body.Blocks) };
+        stories.AddRange(document.HeadersFooters.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => (new StoryRef(StoryKind.HeaderFooter, p.Key), (IEnumerable<Block>)p.Value.Content.Blocks)));
+        stories.AddRange((document.Footnotes?.Notes ?? []).Select(n => (new StoryRef(StoryKind.Note, n.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)), (IEnumerable<Block>)n.Content.Blocks)));
+        stories.AddRange((document.Endnotes?.Notes ?? []).Select(n => (new StoryRef(StoryKind.Note, "endnote:" + n.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)), (IEnumerable<Block>)n.Content.Blocks)));
+        return
+        [
+            .. stories.SelectMany(s => s.Blocks.OfType<Paragraph>()
+                .SelectMany(p => p.Inlines.OfType<Hyperlink>())
+                .Where(h => h.RelationshipId is not null)
+                .Select(h => (s.Story, h.RelationshipId!, document.Links.TargetOf(s.Story, h.RelationshipId!)))),
+        ];
     }
 
     [Fact]

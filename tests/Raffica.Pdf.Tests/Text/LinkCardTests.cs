@@ -6,10 +6,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Core.Text;
-using Raffica.Pdf.Dialogs;
+using Raffica.Hosting;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Pdf.Text;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Localization;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Text;
@@ -274,16 +275,26 @@ public sealed class LinkCardTests
     public async Task ThePunycodeWarningNamesTheDecodedDomainInBothLanguages()
     {
         using var f = await TextFixture.OpenAsync("text-rich.pdf");
-        foreach (var language in new[] { "en", "de" })
+        var before = ShellStrings.Culture;
+        try
         {
-            PdfStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo(language);
-            var action = LinkController.Resolve(UriLink("https://xn--80ak6aa92e.com/"), 10)!;
-            var task = f.Text.Links.ActivateAsync(action);
-            var card = Card(f);
-            var warning = card.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Warning");
-            Assert.Contains(((OpenExternal)action).Link.UnicodeHost, warning.Text, StringComparison.Ordinal);
-            Click(Button(card, "PART_Cancel"));
-            await task.WaitAsync(TimeSpan.FromSeconds(10));
+            foreach (var (language, title) in new[] { ("en", "Open this link?"), ("de", "Diesen Link öffnen?") })
+            {
+                ShellStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+                var action = LinkController.Resolve(UriLink("https://xn--80ak6aa92e.com/"), 10)!;
+                var task = f.Text.Links.ActivateAsync(action);
+                var card = Card(f);
+                Assert.Equal(title, card.Title);
+                var warning = card.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Warning");
+                Assert.Contains(((OpenExternal)action).Link.UnicodeHost, warning.Text, StringComparison.Ordinal);
+                Assert.DoesNotContain("{0}", warning.Text, StringComparison.Ordinal);
+                Click(Button(card, "PART_Cancel"));
+                await task.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
+        finally
+        {
+            ShellStrings.Culture = before;
         }
     }
 
@@ -325,37 +336,6 @@ public sealed class LinkCardTests
         Assert.Null(LinkController.Resolve(new PageLink([new PageRect(0, 0, 1, 1)], new PageTarget(5, null)), 2));
         Assert.Null(LinkController.Resolve(new PageLink([new PageRect(0, 0, 1, 1)], new PageTarget(-1, null)), 2));
         Assert.NotNull(LinkController.Resolve(new PageLink([new PageRect(0, 0, 1, 1)], new PageTarget(1, null)), 2));
-    }
-
-    [AvaloniaFact]
-    public async Task OnlyTheValidatedAddressesReachTheDefaultLauncherAndNothingIsRunWithoutAClick()
-    {
-        // The default launcher is the system one; here only its own gate is checked, nothing is started.
-        Assert.Null(SystemLauncher.CreateStartInfo(new Uri("javascript:alert(1)")));
-        Assert.Null(SystemLauncher.CreateStartInfo(new Uri("file:///C:/x.exe")));
-        Assert.Null(SystemLauncher.CreateStartInfo(new Uri("ftp://example.org/")));
-        Assert.Null(SystemLauncher.CreateStartInfo(new Uri("https://example.org/a b", UriKind.Absolute)));
-
-        var info = SystemLauncher.CreateStartInfo(new Uri(Docs))!;
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.True(info.UseShellExecute);
-            Assert.Equal(Docs, info.FileName);
-            Assert.Empty(info.Arguments);
-        }
-        else
-        {
-            Assert.False(info.UseShellExecute);
-            Assert.Equal(Docs, Assert.Single(info.ArgumentList));
-            Assert.Empty(info.Arguments);
-        }
-
-        // An address with characters that a shell would read as syntax stays one argument: the shape of the address is the gate.
-        Assert.Null(SystemLauncher.CreateStartInfo(new Uri("https://example.org/x\" --some-flag \"")));
-        var tricky = SystemLauncher.CreateStartInfo(new Uri("https://example.org/x?a=1&b=2;c=$(id)"));
-        Assert.NotNull(tricky);
-        Assert.Contains("$(id)", tricky!.UseShellExecute ? tricky.FileName : tricky.ArgumentList.Single(), StringComparison.Ordinal);
-        await Task.CompletedTask;
     }
 
     [AvaloniaFact]

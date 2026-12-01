@@ -242,7 +242,17 @@ internal sealed partial class PageView
         EditPhases.Lap(phases, EditPhases.ViewScrollBars, ref stamp);
         RestartBlink();
         EditPhases.Lap(phases, EditPhases.ViewBlink, ref stamp);
-        EnsureCaretVisible();
+        // An edit ends the wait for a range. Replace all moves the caret to its first place and leaves the view where it is: the caret may be far away, so its page is unknown.
+        CancelShow();
+        if (_keepScroll)
+        {
+            _caretPage = -1;
+        }
+        else
+        {
+            EnsureCaretVisible();
+        }
+
         EditPhases.Lap(phases, EditPhases.ViewCaret, ref stamp);
         InvalidateAll();
         EditPhases.Lap(phases, EditPhases.ViewInvalidate, ref stamp);
@@ -452,10 +462,17 @@ internal sealed partial class PageView
     internal bool HandlePress(Point point, int clickCount, KeyModifiers modifiers, bool rightButton)
     {
         EndDrag();
+        NoteUserSelection();
         CancelObjectDrag(ObjectDragCancel.DocumentChanged);
         EndCompositionForPointer();
         _gesture = new object();
         if (!CanPlaceCaret || ActiveLayout() is not { } layout || !TryMapPoint(point, out var page, out var x, out var y))
+        {
+            return false;
+        }
+
+        // The command key and a click on the characters of a link follow it, before anything else of the press: no caret is placed or snapped.
+        if (!rightButton && TryFollowAt(layout, page, x, y, modifiers))
         {
             return false;
         }
@@ -620,6 +637,11 @@ internal sealed partial class PageView
     // Puts the selection: now, or (while a save runs) as an operation queued in arrival order that is replayed when the save ends.
     private void Place(EditSession session, TextRange range, CaretAffinity affinity, TextPosition? from = null)
     {
+        if (!_placingShown)
+        {
+            NoteUserSelection();
+        }
+
         range = SnapToTocEdges(session, range, from);
         _affinity = affinity;
         _affinityFor = range.End;
@@ -871,6 +893,7 @@ internal sealed partial class PageView
         base.OnPointerMoved(e);
         _lastPointer = e.GetPosition(this);
         _pointerModifiers = e.KeyModifiers;
+        _followKeyHeld = e.KeyModifiers.HasFlag(FollowModifier);
         if (MoveObjectDrag(_lastPointer))
         {
             return;
@@ -970,7 +993,7 @@ internal sealed partial class PageView
     private void UpdateCursor(Point point)
     {
         var over = CanPlaceCaret && _scroller is { Count: > 0 } scroller && InsideAPage(scroller, point);
-        SetCursorType(over ? ObjectCursorAt(point) ?? StandardCursorType.Ibeam : null);
+        SetCursorType(!over ? null : _followKeyHeld && IsOverLink(point) ? StandardCursorType.Hand : ObjectCursorAt(point) ?? StandardCursorType.Ibeam);
     }
 
     private void SetCursorType(StandardCursorType? type)
@@ -1063,6 +1086,7 @@ internal sealed partial class PageView
     {
         base.OnLostFocus(e);
         _held.Clear();
+        _followKeyHeld = false;
         CancelComposition();
         UpdateBlink();
     }
@@ -1179,6 +1203,7 @@ internal sealed partial class PageView
         {
             RenderCount++;
             _owner.OverlayProbe?.Invoke(-1);
+            _owner.DrawFind(context);
             _owner.DrawEditing(context);
             _owner.DrawObjects(context);
             _owner.DrawTableGesture(context);

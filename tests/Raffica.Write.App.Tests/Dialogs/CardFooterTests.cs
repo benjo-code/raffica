@@ -35,6 +35,7 @@ public sealed class CardFooterTests
         yield return ("CaptionCard.Create", () => CaptionCard.Create(new CaptionContext(["Figure", "Table", "Equation"], "Figure", true, label => label), _ => { }));
         yield return ("TocCard.Create", () => TocCard.Create(new TocContext(["Figure", "Table"], true), _ => { }));
         yield return ("CrossReferenceCard.Create", () => CrossReferenceCard.Create(new CrossRefContext(_ => [new CrossRefTarget(CrossRefTargetKind.Heading, new TextPosition(StoryRef.Body, new Paragraph(), 0), "Introduction")], CrossRefTargetKind.Heading), _ => { }));
+        yield return ("LinkEditCard.Create", () => LinkEditCard.Create(new LinkEditContext("text", "https://example.org/", null, true, []), _ => { }));
     }
 
     // The button that Enter presses on each card: the safe answer, never Overwrite or Don't save.
@@ -55,6 +56,7 @@ public sealed class CardFooterTests
         ["CaptionCard.Create"] = "PART_Ok",
         ["TocCard.Create"] = "PART_Ok",
         ["CrossReferenceCard.Create"] = "PART_Ok",
+        ["LinkEditCard.Create"] = "PART_Ok",
     };
 
     private static List<Button> Buttons(Dialog dialog) => [.. Assert.IsType<StackPanel>(dialog.Footer).Children.OfType<Button>()];

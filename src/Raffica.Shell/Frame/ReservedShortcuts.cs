@@ -1,15 +1,15 @@
 using Avalonia.Input;
 
-namespace Raffica.Pdf.Commands;
+namespace Raffica.Shell.Frame;
 
 /// <summary>A shortcut that macOS keeps for itself, with what it does there.</summary>
-internal sealed record ReservedShortcut(Key Key, KeyModifiers Modifiers, string Meaning);
+public sealed record ReservedShortcut(Key Key, KeyModifiers Modifiers, string Meaning);
 
 /// <summary>
-/// The shortcuts macOS reserves (the app never gets them, or taking them would surprise the user). The catalog is audited against this list so a
-/// command never lands on one; <see cref="ClashesIn"/> is the audit.
+/// The shortcuts macOS reserves (the app never gets them, or taking them would surprise the user). Every app audits its command catalog and its
+/// search key against this list so that neither lands on one.
 /// </summary>
-internal static class ReservedShortcuts
+public static class ReservedShortcuts
 {
     private const KeyModifiers Cmd = KeyModifiers.Meta;
     private const KeyModifiers Shift = KeyModifiers.Shift;
@@ -33,17 +33,6 @@ internal static class ReservedShortcuts
         new(Key.D5, Shift | Cmd, "Screenshot and recording options"),
     ];
 
-    /// <summary>The commands whose shortcut on the given system is one of the reserved ones (empty on any system but macOS).</summary>
-    public static IReadOnlyList<CatalogCommand> ClashesIn(bool macOs)
-    {
-        if (!macOs)
-        {
-            return [];
-        }
-
-        return PdfCommandCatalog.Commands
-            .Where(c => c.ShortcutFor(true) is { } shortcut
-                && MacOs.Any(r => shortcut.Matches(r.Key, r.Modifiers, Cmd)))
-            .ToList();
-    }
+    /// <summary>Whether the key with exactly these modifiers is one of the shortcuts macOS reserves.</summary>
+    public static bool IsReserved(Key key, KeyModifiers modifiers) => MacOs.Any(r => r.Key == key && r.Modifiers == modifiers);
 }

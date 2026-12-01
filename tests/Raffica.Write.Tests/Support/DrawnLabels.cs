@@ -52,7 +52,8 @@ internal static class DrawnLabels
         for (var i = 0; i < layout.LaidOutPages; i++)
         {
             var page = layout.Page(i);
-            var lines = page.Text.Length == 0 ? [] : page.Text.Split('\n');
+            // The text of a page whose only line is empty (a paragraph that holds a page break alone) is empty too: that is one line, not none.
+            var lines = page.Text.Length == 0 && page.TextLines.Length == 0 ? [] : page.Text.Split('\n');
             if (lines.Length != page.TextLines.Length)
             {
                 // A line that has no model paragraph (a text box) makes the two lists differ in length; the labels of such a page cannot be read.

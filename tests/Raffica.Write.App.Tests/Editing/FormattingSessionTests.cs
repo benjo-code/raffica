@@ -103,7 +103,7 @@ public sealed class FormattingSessionTests
         AssertSameAsFresh(fresh, layout);
     }
 
-    private static void AssertSameAsFresh(DocumentLayout fresh, DocumentLayout layout)
+    internal static void AssertSameAsFresh(DocumentLayout fresh, DocumentLayout layout)
     {
         Assert.True(layout.IsComplete && fresh.IsComplete);
         Assert.Equal(fresh.LaidOutPages, layout.LaidOutPages);

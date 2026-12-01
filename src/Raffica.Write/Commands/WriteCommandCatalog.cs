@@ -39,7 +39,8 @@ namespace Raffica.Write.Commands;
  *   view.formatting -> panel-right
  *   page.size -> ruler, page.margins -> frame, page.orientation -> rotate-ccw-square, page.columns -> columns-2, page.setup -> file-sliders
  *   section.numberFrom -> arrow-down-0-1, section.break -> separator-horizontal, section.remove -> fold-vertical, section.firstPage -> panel-top, section.leftRight -> book-open-text
- *   insert.pageNumber -> hash
+ *   insert.pageNumber -> hash, insert.pageBreak -> scissors-line-dashed
+ *   link.insert -> link-2, link.open -> mouse-pointer-click, link.remove -> unlink
  *   note.footnote -> asterisk, note.endnote -> book-open, note.back -> corner-left-up
  *   table.insert -> table, table.rowAbove -> between-vertical-start, table.rowBelow -> between-vertical-end, table.colLeft -> between-horizontal-start, table.colRight -> between-horizontal-end
  *   table.deleteRows -> list-x, table.deleteColumns -> delete, table.delete -> trash-2, table.merge -> table-cells-merge, table.split -> table-cells-split
@@ -47,6 +48,7 @@ namespace Raffica.Write.Commands;
  *   table.rowUp -> move-up, table.rowDown -> move-down, table.selectRow -> grip-horizontal, table.selectColumn -> grip-vertical, table.selectTable -> grid-2x2
  *   picture.insert -> image-plus, picture.properties -> sliders-horizontal, picture.wrap -> text-wrap, picture.reset -> image-upscale, picture.delete -> image-off
  *   bookmark.insert -> bookmark, caption.insert -> captions, xref.insert -> external-link, toc.insert -> table-of-contents, toc.remove -> list-minus
+ *   find.open -> text-search, find.replace -> replace, find.next -> chevron-down, find.previous -> chevron-up
  */
 
 /// <summary>Which modifier a shortcut starts with: the command key of the platform (Ctrl, Cmd on macOS) or Alt.</summary>
@@ -57,6 +59,9 @@ internal enum WriteShortcutBase
 
     /// <summary>The Alt key (the command search, which the frame handles itself).</summary>
     Alt,
+
+    /// <summary>No modifier of its own: the function keys (F3 finds the next hit).</summary>
+    None,
 }
 
 /// <summary>
@@ -70,7 +75,8 @@ internal enum WriteShortcutBase
 /// <param name="Alternates">Keys that do the same as <paramref name="Key"/> (number pad keys).</param>
 /// <param name="AllowsRepeat">Whether holding the key repeats the command (zoom); every other shortcut runs once per press.</param>
 /// <param name="Shift">Whether Shift is part of the shortcut (redo on macOS is Cmd+Shift+Z).</param>
-internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Base = WriteShortcutBase.Command, bool AnyShift = false, Key[]? Alternates = null, bool AllowsRepeat = false, bool Shift = false)
+/// <param name="Option">Whether Option is part of the shortcut besides its modifier. Only for the macOS shortcut of a command (Option+Cmd+F): on Windows and Linux Ctrl with Alt is AltGr and types text.</param>
+internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Base = WriteShortcutBase.Command, bool AnyShift = false, Key[]? Alternates = null, bool AllowsRepeat = false, bool Shift = false, bool Option = false)
 {
     private const KeyModifiers Relevant = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
 
@@ -78,7 +84,27 @@ internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Ba
     public IEnumerable<Key> Keys => Alternates is null ? [Key] : [Key, .. Alternates];
 
     /// <summary>The shortcut written with English names, the way the shell reads them (<c>Ctrl+O</c>, <c>Meta+O</c> on macOS, <c>Alt+Q</c>).</summary>
-    public string Text(bool macOs) => (Base == WriteShortcutBase.Alt ? "Alt" : macOs ? "Meta" : "Ctrl") + (Shift ? "+Shift" : string.Empty) + "+" + Token;
+    public string Text(bool macOs)
+    {
+        var parts = new List<string>(4);
+        if (Base != WriteShortcutBase.None)
+        {
+            parts.Add(Base == WriteShortcutBase.Alt ? "Alt" : macOs ? "Meta" : "Ctrl");
+        }
+
+        if (Option)
+        {
+            parts.Add("Alt");
+        }
+
+        if (Shift)
+        {
+            parts.Add("Shift");
+        }
+
+        parts.Add(Token);
+        return string.Join('+', parts);
+    }
 
     /// <summary>Whether a key press is this shortcut. <paramref name="command"/> is the command modifier of the platform; any modifier the shortcut does not name makes it no match.</summary>
     public bool Matches(Key key, KeyModifiers modifiers, KeyModifiers command)
@@ -94,7 +120,13 @@ internal sealed record WriteShortcut(Key Key, string Token, WriteShortcutBase Ba
             actual &= ~KeyModifiers.Shift;
         }
 
-        return actual == ((Base == WriteShortcutBase.Alt ? KeyModifiers.Alt : command) | (Shift ? KeyModifiers.Shift : KeyModifiers.None));
+        var wanted = Base switch
+        {
+            WriteShortcutBase.Alt => KeyModifiers.Alt,
+            WriteShortcutBase.None => KeyModifiers.None,
+            _ => command,
+        };
+        return actual == (wanted | (Option ? KeyModifiers.Alt : KeyModifiers.None) | (Shift ? KeyModifiers.Shift : KeyModifiers.None));
     }
 }
 
@@ -255,7 +287,7 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.Promote, "CmdPromote", "ArrowLeftToLine", "93", AltShift(Key.Left, "Left"), describe: true, noMacShortcut: true)
             .Add(WriteCommandIds.Demote, "CmdDemote", "ArrowRightToLine", "94", AltShift(Key.Right, "Right"), describe: true, noMacShortcut: true);
         home.Group("GroupSearch", "2")
-            .Add(WriteCommandIds.Search, "CmdSearch", "Search", "21", new WriteShortcut(Key.Q, "Q", WriteShortcutBase.Alt), CommandSize.Large, macShortcut: Cmd(Key.K, "K"));
+            .Add(WriteCommandIds.Search, "CmdSearch", "Search", "21", new WriteShortcut(Key.Q, "Q", WriteShortcutBase.Alt), CommandSize.Large, macShortcut: new WriteShortcut(Key.K, "K", Shift: true));
 
         var layout = new CatalogTab("TabLayout", WriteRibbon.LayoutLetter);
         layout.Group("GroupPageSetup", "1")
@@ -273,7 +305,7 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.DifferentFirstPage, "CmdDifferentFirstPage", "PanelTop", "32", toggle: true, describe: true)
             .Add(WriteCommandIds.LeftRightPages, "CmdLeftRightPages", "BookOpenText", "33", toggle: true, describe: true);
 
-        // The Insert tab: the group Table (digit 1) has the grid, the group Picture (digit 2) the picture commands, the notes are digit 3.
+        // The Insert tab: the group Table (digit 1) has the grid, the group Picture (digit 2) the picture commands, the notes are digit 3, the links digit 4, the page break digit 5.
         var insert = new CatalogTab("TabInsert", WriteRibbon.InsertLetter);
         insert.Group("GroupTable", "1")
             .Add(WriteCommandIds.TableInsert, "CmdTableInsert", "Table", "11", size: CommandSize.Large, describe: true);
@@ -287,6 +319,12 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.NoteFootnote, "CmdFootnote", "Asterisk", "31", describe: true)
             .Add(WriteCommandIds.NoteEndnote, "CmdEndnote", "BookOpen", "32", describe: true)
             .Add(WriteCommandIds.NoteBack, "CmdNoteBack", "CornerLeftUp", "33", describe: true);
+        insert.Group("GroupLinks", "4")
+            .Add(WriteCommandIds.LinkInsert, "CmdLinkInsert", "Link2", "41", Cmd(Key.K, "K"), describe: true)
+            .Add(WriteCommandIds.LinkOpen, "CmdLinkOpen", "MousePointerClick", "42", describe: true)
+            .Add(WriteCommandIds.LinkRemove, "CmdLinkRemove", "Unlink", "43", describe: true);
+        insert.Group("GroupBreaks", "5")
+            .Add(WriteCommandIds.PageBreak, "CmdPageBreak", "ScissorsLineDashed", "51", Cmd(Key.Enter, "Enter"), describe: true);
 
         // The Table tab (key tip T): always present, its commands disabled with a reason outside a table (the Layout tab's way: no tab appears or goes away).
         var table = new CatalogTab("TabTable", WriteRibbon.TableLetter);
@@ -328,6 +366,11 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.Outline, "CmdOutline", "ListTree", "31", toggle: true)
             .Add(WriteCommandIds.FormattingPane, "CmdFormatting", "PanelRight", "32", toggle: true)
             .Add(WriteCommandIds.SectionsPane, "CmdSections", "Rows3", "33", toggle: true);
+        view.Group("GroupSearch", "4")
+            .Add(WriteCommandIds.FindOpen, "CmdFind", "TextSearch", "41", Cmd(Key.F, "F"), describe: true)
+            .Add(WriteCommandIds.FindReplace, "CmdFindReplace", "Replace", "42", Cmd(Key.H, "H"), macShortcut: new WriteShortcut(Key.F, "F", Option: true), describe: true)
+            .Add(WriteCommandIds.FindNext, "CmdFindNext", "ChevronDown", "43", new WriteShortcut(Key.F3, "F3", WriteShortcutBase.None, AllowsRepeat: true), macShortcut: new WriteShortcut(Key.G, "G", AllowsRepeat: true), describe: true)
+            .Add(WriteCommandIds.FindPrevious, "CmdFindPrevious", "ChevronUp", "44", new WriteShortcut(Key.F3, "F3", WriteShortcutBase.None, AllowsRepeat: true, Shift: true), macShortcut: new WriteShortcut(Key.G, "G", AllowsRepeat: true, Shift: true), describe: true);
 
         // The References tab (key tip R): the group Captions (digit 2) holds the caption command and the group Links (digit 3) the bookmark and the cross-reference commands; the group Table of contents (digit 1) holds the two table of contents commands.
         var references = new CatalogTab("TabReferences", WriteRibbon.ReferencesLetter);
@@ -350,13 +393,13 @@ internal static class WriteCommandCatalog
     /// <summary>Every command, in ribbon order.</summary>
     public static IReadOnlyList<CatalogCommand> Commands { get; }
 
-    /// <summary>The command a key press stands for, or null. The command search is the frame's (it handles its own key) and the keys of undo, redo, the clipboard, select all and the formatting commands are the page view's (a text box has its own Ctrl+C), so none of them is ever returned.</summary>
+    /// <summary>The command a key press stands for, or null. The command search is the frame's (it handles its own key) and the keys of undo, redo, the clipboard, select all, the page break, the link and the formatting commands are the page view's (a text box has its own Ctrl+C), so none of them is ever returned.</summary>
     public static CatalogCommand? Find(Key key, KeyModifiers modifiers, KeyModifiers command, bool? macOs = null)
     {
         var mac = macOs ?? OperatingSystem.IsMacOS();
         foreach (var candidate in Commands)
         {
-            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
+            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
             {
                 return candidate;
             }

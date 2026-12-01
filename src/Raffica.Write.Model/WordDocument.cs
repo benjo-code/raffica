@@ -10,6 +10,7 @@ public sealed class WordDocument
     {
         ArgumentNullException.ThrowIfNull(body);
         Body = body;
+        Links = new LinkTargets(this);
     }
 
     public Story Body { get; }
@@ -45,6 +46,12 @@ public sealed class WordDocument
         var made = new MediaStore(MainRelationshipIds?.Invoke());
         return Interlocked.CompareExchange(ref _media, made, null) ?? made;
     }
+
+    /// <summary>The hyperlink addresses: the file's and the new ones.</summary>
+    public LinkTargets Links { get; }
+
+    /// <summary>Whether an address was ever added to <see cref="Links"/>.</summary>
+    public bool HasNewLinks => Links.Any;
 
     /// <summary>The header and footer parts, keyed by the relationship id the sections' <see cref="HeaderFooterReference"/>s use.</summary>
     public IDictionary<string, HeaderFooterPart> HeadersFooters { get; } = new Dictionary<string, HeaderFooterPart>(StringComparer.Ordinal);

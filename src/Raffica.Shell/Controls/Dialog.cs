@@ -53,14 +53,22 @@ public class Dialog : ContentControl
     }
 
     /// <summary>
-    /// Moves the focus to the first control of the body, else to the default button of the footer (the card's safe or primary answer, wherever the
+    /// The control a card starts on, when it is not the first of its body: the dialog host puts the focus there when it shows the card (a list gets it on its selected entry). A control that cannot take the focus then
+    /// is ignored. A card sets this instead of calling Focus itself: when it attaches, its controls are not in the tree yet.
+    /// </summary>
+    public Control? InitialFocus { get; set; }
+
+    /// <summary>
+    /// Moves the focus to <see cref="InitialFocus"/>, else to the first control of the body, else to the default button of the footer (the card's safe or primary answer, wherever the
     /// footer order puts it), else to the first control of the footer, else to the close button.
     /// </summary>
     internal void FocusFirst()
     {
         var candidates = FocusableControls();
         bool InFooter(InputElement c) => _footerBar is not null && _footerBar.IsVisualAncestorOf(c);
-        var first = candidates.FirstOrDefault(c => !ReferenceEquals(c, _close) && !InFooter(c))
+        var own = InitialFocus is { } wanted ? candidates.FirstOrDefault(c => ReferenceEquals(c, wanted) || (c is Visual visual && wanted.IsVisualAncestorOf(visual))) : null;
+        var first = own
+            ?? candidates.FirstOrDefault(c => !ReferenceEquals(c, _close) && !InFooter(c))
             ?? candidates.OfType<Button>().FirstOrDefault(b => b.IsDefault && InFooter(b))
             ?? candidates.FirstOrDefault(c => !ReferenceEquals(c, _close))
             ?? candidates.FirstOrDefault();

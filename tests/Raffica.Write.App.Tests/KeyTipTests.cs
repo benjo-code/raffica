@@ -141,7 +141,7 @@ public sealed class KeyTipTests
         WindowFixture.Pump();
 
         Assert.False(window.Ribbon.ShowFieldCodes);
-        // Alt+Q is the command search except on the Mac, which has Cmd+K there (Option types characters).
+        // Alt+Q is the command search except on the Mac, which has ⇧⌘K there (Option types characters).
         Assert.Equal(!OperatingSystem.IsMacOS(), window.TitleSearch.IsKeyboardFocusWithin);
     }
 

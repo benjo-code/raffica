@@ -17,6 +17,7 @@ using Raffica.Core.Saving;
 using Raffica.Core.Signatures;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
+using Raffica.Hosting;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Ocr;
@@ -25,6 +26,7 @@ using Raffica.Pdf.Printing;
 using Raffica.Pdf.Signing;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
+using Raffica.Shell.Localization;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Dialogs;
@@ -38,7 +40,11 @@ public sealed class CardFooterTests : IDisposable
 {
     private static readonly PdfPageSize A4 = new(595, 842);
 
-    public void Dispose() => PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+    public void Dispose()
+    {
+        PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+        ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
+    }
 
     private static LanguageList ListOf(params string[] names) =>
         new([.. names.Select(n => new TessdataLanguage(n, TessdataOrigin.Shipped, 16, n + ".traineddata"))], "en", stored: null);
@@ -218,6 +224,7 @@ public sealed class CardFooterTests : IDisposable
     public void EveryCardFooterHasThePrimaryFirstAndTheCancelLast(string language)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(language);
+        ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
         var problems = new List<string>();
         foreach (var (key, make) in Entries())
         {
@@ -264,7 +271,7 @@ public sealed class CardFooterTests : IDisposable
     {
         var listed = Entries().Select(e => e.Key.Split('(')[0]).ToHashSet(StringComparer.Ordinal);
         var found = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var assembly in new[] { typeof(HelpCard).Assembly, typeof(SettingsDialog).Assembly })
+        foreach (var assembly in new[] { typeof(HelpCard).Assembly, typeof(LinkCard).Assembly, typeof(SettingsDialog).Assembly })
         {
             foreach (var type in assembly.GetTypes().Where(t => !t.IsNested))
             {

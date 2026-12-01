@@ -131,7 +131,8 @@ internal sealed class PageFiller
             pendingStart = null;
 
             var geometry = section.Geometry;
-            var continuous = page is not null && !_flowMode && section.Start == SectionStart.Continuous && page.Geometry.SamePaper(geometry);
+            // A continuous section behind a page break at the end of the one before starts on the new page the break asks for.
+            var continuous = page is not null && !_flowMode && section.Start == SectionStart.Continuous && page.Geometry.SamePaper(geometry) && !bands[^1].BreakPending;
             IBlockFlow? carry = null;
             var firstBlock = section.FirstBlock;
             if (resumeCarry)

@@ -46,7 +46,7 @@ public sealed class SnapshotCacheOracleTests
     {
         using var file = DocxFile.Open(Path.Combine(Root, id, id + ".docx"));
         var model = file.Model;
-        var editor = new TextEditor(model, (_, _) => ProjectionHost.Plain) { FragmentCodec = new DocxFragmentCodec() };
+        var editor = new TextEditor(model, (_, _) => ProjectionHost.Plain) { FragmentCodec = new DocxFragmentCodec(), AcceptsAddress = _ => true };
         var seed = Seed(id);
         var random = new Random(seed);
         ClipboardContent? clip = null;
@@ -96,7 +96,7 @@ public sealed class SnapshotCacheOracleTests
             var pick = random.Next(10) < 8 && body.Count > 0 ? body[random.Next(body.Count)] : all[random.Next(all.Count)];
             int Len(StoryRef story, Paragraph paragraph) => ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text.Length;
             var at = new TextPosition(pick.Story, pick.Paragraph, random.Next(Len(pick.Story, pick.Paragraph) + 1));
-            var kind = random.Next(18);
+            var kind = random.Next(23);
             if (id == "thesis" && step is 5 or 31)
             {
                 kind = 17;
@@ -217,6 +217,45 @@ public sealed class SnapshotCacheOracleTests
                         if (result is not null && result.Changes.Count > 0)
                         {
                             shifted++;
+                        }
+
+                        break;
+                    }
+
+                case 18:
+                    what = "line-break";
+                    result = editor.InsertLineBreak(new TextRange(at, at));
+                    break;
+                case 19:
+                    what = "page-break";
+                    result = editor.InsertPageBreak(new TextRange(at, at));
+                    break;
+                case 20:
+                    {
+                        what = "link-insert";
+                        var range = new TextRange(at, at with { Offset = random.Next(2) == 0 ? at.Offset : Len(pick.Story, pick.Paragraph) });
+
+                        // Content that takes no other text is wrapped as it is, so that the step is made.
+                        var words = editor.LinkTextIsFixed(range) ? editor.LinkSiteText(range)! : "linked words";
+                        result = editor.InsertLink(range, words, new LinkDestination("https://example.org/" + step, null));
+                        break;
+                    }
+
+                case 21:
+                case 22:
+                    {
+                        what = kind == 21 ? "link-edit" : "link-remove";
+                        var holder = all.Where(a => a.Paragraph.Inlines.OfType<Hyperlink>().Any()).Select(a => (a.Story, a.Paragraph)).ToList();
+                        if (holder.Count > 0)
+                        {
+                            var (story, linked) = holder[random.Next(holder.Count)];
+                            var place = Enumerable.Range(0, Len(story, linked) + 1).Select(o => new TextPosition(story, linked, o)).FirstOrDefault(p => editor.LinkAt(p) is not null);
+                            if (place.Paragraph is not null)
+                            {
+                                var link = editor.LinkAt(place)!;
+                                var changed = editor.ExistingLinkTextIsFixed(place) ? ParagraphProjection.Build(linked, ProjectionHost.Plain).Text[link.Start..link.End] : "changed link " + step;
+                                result = kind == 21 ? editor.EditLink(place, changed, new LinkDestination("https://example.org/changed", null)) : editor.RemoveLink(place);
+                            }
                         }
 
                         break;
@@ -613,6 +652,71 @@ public sealed class SnapshotCacheOracleTests
         Check("undo");
         Assert.NotNull(editor.History.Redo());
         Check("redo");
+    }
+
+    [Fact]
+    public void LineAndPageBreaksAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        var inner = TocEdgeTests.P(TocEdgeTests.Run("Above the line.")) + TocEdgeTests.P(TocEdgeTests.Run("Below it."));
+        using var file = TocEdgeTests.File(inner + TocEdgeTests.Control(inner) + TocEdgeTests.P(TocEdgeTests.Run("The end.")));
+        var editor = new TextEditor(file.Model, (_, _) => ProjectionHost.Plain);
+        var first = (Paragraph)file.Model.Body.Blocks[0];
+        TextRange At(Paragraph paragraph, int offset) => new(new TextPosition(StoryRef.Body, paragraph, offset), new TextPosition(StoryRef.Body, paragraph, offset));
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertLineBreak(At(first, 5)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At((Paragraph)file.Model.Body.Blocks[0], 3)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At((Paragraph)file.Model.Body.Blocks[^1], 0)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At((Paragraph)file.Model.Body.Blocks[^1], 8)));
+        var inside = file.Model.Body.Blocks.OfType<ContentControlBlock>().Single().Content.OfType<Paragraph>().First();
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertPageBreak(At(inside, 5)));
+    }
+
+    [Fact]
+    public void ReplacingHitsAndItsUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        var inner = TocEdgeTests.P(TocEdgeTests.Run("ab above the line.")) + TocEdgeTests.P(TocEdgeTests.Run("Below it, ab."));
+        using var file = TocEdgeTests.File(inner + TocEdgeTests.Control(inner) + TocEdgeTests.P(TocEdgeTests.Run("No hit here.")) + TocEdgeTests.P(TocEdgeTests.Run("The ab end.")));
+        var editor = new TextEditor(file.Model, (_, _) => ProjectionHost.Plain, format: new Raffica.Write.Layout.LayoutEffectiveFormat(file.Model));
+
+        IReadOnlyList<SearchHit> Hits(string text)
+        {
+            var run = editor.Search(new SearchQuery(text), SearchScope.BodyAndNotes);
+            run.Step(1000);
+            Assert.True(run.IsDone);
+            return run.Hits;
+        }
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.ReplaceAll(Hits("ab"), "changed").Result);
+        AssertTheWarmCacheFollows(file, editor, () => editor.Replace(Hits("changed")[2], string.Empty));
+    }
+
+    [Fact]
+    public void LinkOperationsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        var heading = "<w:p><w:pPr><w:pStyle w:val=\"H\"/></w:pPr>" + TocEdgeTests.Run("The chapter") + "</w:p>";
+        var inner = TocEdgeTests.P(TocEdgeTests.Run("Above the line.")) + TocEdgeTests.P(TocEdgeTests.Run("Below it."));
+        using var folder = new Raffica.Write.Tests.Support.TempFolder();
+        var path = folder.File("links.docx");
+        Raffica.Write.Tests.Support.DocxBuilder.WithStyles(
+            path,
+            heading + inner + TocEdgeTests.Control(inner) + TocEdgeTests.P(TocEdgeTests.Run("The end.")),
+            Raffica.Write.Tests.Layout.LayoutModel.StylesPart("<w:style w:type=\"paragraph\" w:styleId=\"H\"><w:name w:val=\"heading 1\"/></w:style>"));
+        using var file = DocxFile.Open(path);
+        var editor = new TextEditor(file.Model, (_, _) => ProjectionHost.Plain) { AcceptsAddress = _ => true };
+        TextPosition At(int block, int offset) => new(StoryRef.Body, (Paragraph)file.Model.Body.Blocks[block], offset);
+        var target = new LinkDestination("https://example.org/page", null);
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertLink(new TextRange(At(1, 0), At(1, 5)), "Above", target));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertLink(new TextRange(At(2, 2), At(2, 2)), "new", target));
+        AssertTheWarmCacheFollows(file, editor, () => editor.EditLink(At(1, 2), "Over", new LinkDestination("https://example.org/other", null)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.RemoveLink(At(1, 2)));
+
+        // A heading gets its bookmark in the same step: two paragraphs change.
+        var place = Assert.Single(editor.LinkPlaces(new Raffica.Write.Tests.Support.FakeFieldHost(file.Model)));
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertLink(new TextRange(At(4, 0), At(4, 3)), "The", new LinkDestination(null, place)));
+        var control = file.Model.Body.Blocks.OfType<ContentControlBlock>().Single().Content.OfType<Paragraph>().First();
+        var inside = new TextPosition(StoryRef.Body, control, 0);
+        AssertTheWarmCacheFollows(file, editor, () => editor.InsertLink(new TextRange(inside, inside), "in", target));
     }
 
     [Fact]

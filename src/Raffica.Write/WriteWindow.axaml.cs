@@ -138,7 +138,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
         Refresh();
 
-        // Window-wide keys: the command search (Alt+Q; Cmd+K on macOS), Open, Close tab and the tab switch.
+        // Window-wide keys: the command search (Alt+Q; Shift+Cmd+K on macOS), Open, Close tab and the tab switch.
         FrameKeys.Attach(this, TitleSearch, SearchShortcut.AltQ);
         AttachKeys();
         AttachKeyTips();
@@ -710,6 +710,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             ForgetFormatting(tab);
             ForgetRecovery(tab);
             ForgetFields(tab);
+            ForgetFind(tab);
             Tabs.Items.Remove(tab.Tab);
         }
 
@@ -741,7 +742,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             _areas[active] = area;
         }
 
-        DocumentPane.Content = area;
+        DocumentPane.Content = DocumentContentOf(area);
+        FollowActiveFind();
         SyncFieldsBar();
     }
 
@@ -823,6 +825,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
                     }
                     else
                     {
+                        SayWhyFindIsRefused(found.Id);
                         RunCommand(found.Id);
                     }
                 }
@@ -874,9 +877,11 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         }
     }
 
-    // The edit keys of the menu (Cmd+C and the others) are key equivalents of the whole window: while a text box (the command search) has the focus they are its own, so the items step aside.
+    // The edit keys of the menu (Cmd+C and the others) are key equivalents of the whole window: while a text box (the command search) has the focus they are its own, so the items step aside; in the find bar the
+    // formatting keys, the page break and the link do as well, so nothing typed there changes the document.
     bool IWriteMenuWindow.CanRun(string commandId) =>
-        _rules.Allows(commandId) && (_actions.ContainsKey(commandId) || _payloadActions.ContainsKey(commandId)) && (!WriteCommandIds.IsEditing(commandId) || FocusedElement() is not TextBox);
+        _rules.Allows(commandId) && (_actions.ContainsKey(commandId) || _payloadActions.ContainsKey(commandId)) && (!WriteCommandIds.IsEditing(commandId) || FocusedElement() is not TextBox)
+        && (!InFindBar(FocusedElement()) || !(WriteCommandIds.IsFormatting(commandId) || WriteCommandIds.IsBreak(commandId) || WriteCommandIds.IsLink(commandId)));
 
     void IWriteMenuWindow.RunCommand(string commandId) => RunCommand(commandId);
 

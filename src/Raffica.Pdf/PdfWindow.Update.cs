@@ -3,9 +3,9 @@ using Raffica.Core;
 using Raffica.Core.Settings;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
+using Raffica.Hosting;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Settings;
-using Raffica.Pdf.Text;
 using Raffica.Pdf.Updating;
 using Raffica.Shell.Frame;
 

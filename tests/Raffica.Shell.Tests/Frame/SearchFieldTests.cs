@@ -271,10 +271,12 @@ public sealed class SearchFieldTests
 
         if (OperatingSystem.IsMacOS())
         {
-            // macOS keeps Cmd+K for this option (the command key of the platform), and Alt+Q does nothing.
+            // On macOS the option is ⇧⌘K (the command key of the platform with Shift): ⌘K alone is left to the app, and Alt+Q does nothing.
             Press(window, PhysicalKey.Q, RawInputModifiers.Alt);
             Assert.False(input.IsFocused);
             Press(window, PhysicalKey.K, CommandKey);
+            Assert.False(input.IsFocused);
+            Press(window, PhysicalKey.K, CommandKey | RawInputModifiers.Shift);
         }
         else
         {
@@ -288,7 +290,7 @@ public sealed class SearchFieldTests
     }
 
     [Fact]
-    public void TheAltQGestureIsAltQOnWindowsAndLinuxAndTheCommandKeyOnMacOs()
+    public void TheAltQGestureIsAltQOnWindowsAndLinuxAndShiftCommandKOnMacOs()
     {
         var other = FrameKeys.GestureOf(SearchShortcut.AltQ, KeyModifiers.Control, macOs: false);
         Assert.Equal(Key.Q, other.Key);
@@ -297,8 +299,16 @@ public sealed class SearchFieldTests
 
         var mac = FrameKeys.GestureOf(SearchShortcut.AltQ, KeyModifiers.Meta, macOs: true);
         Assert.Equal(Key.K, mac.Key);
-        Assert.Equal(KeyModifiers.Meta, mac.KeyModifiers);
-        Assert.Equal("Meta+K", FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true));
+        Assert.Equal(KeyModifiers.Meta | KeyModifiers.Shift, mac.KeyModifiers);
+        Assert.Equal("Meta+Shift+K", FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true));
+        foreach (var language in new[] { "en", "de" })
+        {
+            var ui = CultureInfo.GetCultureInfo(language);
+            Assert.Equal("⇧⌘K", KeyNames.Format(FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true), ui, macOs: true));
+            Assert.Equal("⌘K", KeyNames.Format(FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: true), ui, macOs: true));
+        }
+        Assert.Equal("Meta+K", FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: true));
+        Assert.Equal("Ctrl+K", FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: false));
 
         Assert.Equal(new KeyGesture(Key.K, KeyModifiers.Control), FrameKeys.GestureOf(SearchShortcut.CtrlK, KeyModifiers.Control, macOs: false));
         Assert.Equal(new KeyGesture(Key.K, KeyModifiers.Meta), FrameKeys.GestureOf(SearchShortcut.CtrlK, KeyModifiers.Meta, macOs: true));
@@ -320,9 +330,9 @@ public sealed class SearchFieldTests
         try
         {
             ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
-            Assert.Equal(OperatingSystem.IsMacOS() ? "Search (⌘K)" : "Search (Alt+Q)", SearchField.CreateTooltip(SearchShortcut.AltQ).Title);
+            Assert.Equal(OperatingSystem.IsMacOS() ? "Search (⇧⌘K)" : "Search (Alt+Q)", SearchField.CreateTooltip(SearchShortcut.AltQ).Title);
             ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
-            Assert.Equal(OperatingSystem.IsMacOS() ? "Suchen (⌘K)" : "Suchen (Alt+Q)", SearchField.CreateTooltip(SearchShortcut.AltQ).Title);
+            Assert.Equal(OperatingSystem.IsMacOS() ? "Suchen (⇧⌘K)" : "Suchen (Alt+Q)", SearchField.CreateTooltip(SearchShortcut.AltQ).Title);
         }
         finally
         {

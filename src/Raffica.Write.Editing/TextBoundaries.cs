@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Raffica.Write.Model;
 
 namespace Raffica.Write.Editing;
 
@@ -132,6 +133,24 @@ internal static class TextBoundaries
         }
 
         return (start, end);
+    }
+
+    /// <summary>True when a word starts or ends at <paramref name="offset"/>: at an end of the text, beside a separator (<see cref="ParagraphProjection.ObjectChar"/>, a mark, picture or break) and where the kind of character changes.</summary>
+    public static bool IsWordBoundary(string text, int offset) =>
+        offset <= 0 || offset >= text.Length
+        || text[offset] == ParagraphProjection.ObjectChar || text[offset - 1] == ParagraphProjection.ObjectChar
+        || Classify(text[offset - 1]) != Classify(text[offset]);
+
+    /// <summary>The next word boundary behind <paramref name="offset"/>.</summary>
+    public static int RunEnd(string text, int offset)
+    {
+        var end = offset + 1;
+        while (!IsWordBoundary(text, end))
+        {
+            end++;
+        }
+
+        return end;
     }
 
     /// <summary>

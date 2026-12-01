@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="trailing-page-break-split" action="a file Write saved, opened read-only in Word; one that is not in compatibility mode 15 also switched to it, saved and opened again" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="12">
+  <step name="opened" pages="2" paragraphPages="1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2" compatibilityMode="12">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 1.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 2.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 3.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 4.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 5.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 6.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 7.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 8.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:sectPr />
+        </w:pPr>
+        <w:r>
+          <w:t>Last line of the page.</w:t>
+        </w:r>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 1.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 2.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 3.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 4.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 5.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 6.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 7.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 8.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="saved-in-mode-15" pages="2" paragraphPages="1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2" compatibilityMode="15">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 1.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 2.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 3.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 4.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 5.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 6.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 7.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Before the break 8.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:sectPr>
+            <w:pgSz w:w="12240" w:h="15840" />
+            <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="720" w:footer="720" w:gutter="0" />
+            <w:cols w:space="720" />
+          </w:sectPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Last line of the page.</w:t>
+        </w:r>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 1.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 2.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 3.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 4.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 5.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 6.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 7.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>After the break 8.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>
