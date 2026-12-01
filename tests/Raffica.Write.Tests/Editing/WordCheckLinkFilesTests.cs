@@ -15,7 +15,7 @@ namespace Raffica.Write.Tests.Editing;
 /// <summary>
 /// Makes the files of the Word check for milestone 4.5c (<c>Docs/write-word-check.md</c>, section "Links, replace and breaks (milestone 4.5c)"): every link, replace and break command goes through the editor as the app calls
 /// it, and <c>thesis-from-scratch.docx</c> is made with editor commands only on a blank document. Every file has a <c>&lt;name&gt;.expected.json</c> with what the saved file holds as Write reads it back: the pages of Write's
-/// layout, the visible text of every paragraph of the body and of the notes, and every link with its story, address, anchor and text as Word reports them. <c>pwsh tools/word-open-check.ps1 &lt;files&gt;</c> asks Word whether it
+/// layout, the text of every paragraph of the body and of the notes (empty ones too, the breaks written as <c>{line}</c>, <c>{page}</c> and <c>{column}</c>, spaces and tabs at the ends trimmed, no note marks or pictures; a section break is not written), the distinct texts of the headers and footers with every number as <c>#</c>, and every link with its story, address, anchor and text as Word reports them. <c>pwsh tools/word-open-check.ps1 &lt;files&gt;</c> asks Word whether it
 /// opens them without repair, <c>pwsh tools/word-links.ps1 &lt;files&gt;</c> whether Word reads the same links, text and page count and <c>pwsh tools/word-field-results.ps1</c> whether Word's own field update gives the same
 /// results. The tests write nothing and skip unless the folder is named by <c>RAFFICA_WORD_CHECK_DIR</c>.
 /// </summary>
@@ -164,25 +164,24 @@ public sealed class WordCheckLinkFilesTests
             }
         }
 
+        var headers = new List<string>();
         foreach (var (id, part) in document.HeadersFooters)
         {
-            Texts(document, new StoryRef(StoryKind.HeaderFooter, id), part.Content.Blocks, "headerfooter", links);
+            headers.AddRange(Texts(document, new StoryRef(StoryKind.HeaderFooter, id), part.Content.Blocks, "headerfooter", links));
         }
 
-        return new WordCheckExpected(pages, [.. body], [.. notes], [.. links]);
+        // A page number reads differently on every page, so the numbers of headers and footers are not compared; Word shows a part in every section that uses it, so each text counts once.
+        var distinct = headers.Select(h => System.Text.RegularExpressions.Regex.Replace(h, "[0-9]+", "#")).Where(h => h.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+        return new WordCheckExpected(pages, [.. body], [.. notes], [.. distinct], [.. links]);
     }
 
-    // The text of every paragraph as a reader sees it (stored field results, no instructions, no note marks or pictures), without empty ones, and the links on the way.
+    // The text of every paragraph as a reader sees it (stored field results, no instructions, no note marks or pictures), the breaks written out, and the links on the way.
     private static List<string> Texts(WordDocument document, StoryRef story, IEnumerable<Block> blocks, string name, List<WordCheckLink> links)
     {
         var texts = new List<string>();
         foreach (var paragraph in ModelWalk.Blocks(blocks).OfType<Paragraph>())
         {
-            var text = Shown(paragraph.Inlines);
-            if (text.Length > 0)
-            {
-                texts.Add(text);
-            }
+            texts.Add(Shown(paragraph.Inlines));
 
             foreach (var link in ModelWalk.Inlines(paragraph.Inlines).OfType<Hyperlink>())
             {
@@ -204,11 +203,19 @@ public sealed class WordCheckLinkFilesTests
         {
             foreach (var content in run.Content)
             {
-                text.Append(content switch { TextContent t => t.Text, TabContent => "\t", _ => string.Empty });
+                text.Append(content switch
+                {
+                    TextContent t => t.Text,
+                    TabContent => "\t",
+                    BreakContent { Kind: Raffica.Write.Model.BreakKind.Page } => "{page}",
+                    BreakContent { Kind: Raffica.Write.Model.BreakKind.Column } => "{column}",
+                    BreakContent => "{line}",
+                    _ => string.Empty,
+                });
             }
         }
 
-        return text.ToString().Trim();
+        return text.ToString().Trim(' ', '\t');
     }
 
     // ---- links ------------------------------------------------------------------------------------------------------------------
@@ -437,7 +444,7 @@ public sealed class WordCheckLinkFilesTests
         await SaveAsync(file, folder, "replace-all.docx");
     }
 
-    public static TheoryData<string> Emptied() => new() { "link", "bookmark", "text-inline", "date-inline", "dropdown-inline", "combo-inline", "rich-inline", "text-block", "date-block", "dropdown-block", "rich-block" };
+    public static TheoryData<string> Emptied() => new() { "link", "bookmark", "text-inline", "date-inline", "dropdown-inline", "combo-inline", "rich-inline", "text-block", "date-block", "dropdown-block", "combo-block", "rich-block" };
 
     [Theory]
     [MemberData(nameof(Emptied))]
@@ -481,13 +488,13 @@ public sealed class WordCheckLinkFilesTests
     public static TheoryData<string> PageBreaks() => new()
     {
         "page-break-middle", "page-break-start", "page-break-end", "page-break-document-end", "page-break-heading-end", "page-break-heading-middle", "page-break-heading-start",
-        "page-break-empty", "page-break-list-end", "page-break-list-middle", "page-break-list-start", "page-break-selection",
+        "page-break-empty", "page-break-list-end", "page-break-list-middle", "page-break-list-start", "page-break-selection", "page-break-ribbon",
     };
 
     // The case's document before the break, with Word's compatibility setting (the fixtures' package has none, which Word reads as an older mode).
     private static (DocxFile File, TextRange At) Before(string name)
     {
-        var source = name == "page-break-selection" ? "page-break-middle" : name;
+        var source = name is "page-break-selection" or "page-break-ribbon" ? "page-break-middle" : name;
         var before = WordBreakFixtures.Load(source, "before");
         var file = WordBreakFixtures.Open(before);
         var at = name == "page-break-selection"
@@ -507,6 +514,14 @@ public sealed class WordCheckLinkFilesTests
         Did(editor.InsertPageBreak(selection), "a page break");
         await SaveAsync(file, folder, $"break-{name}.docx");
 
+        // The same with typing right behind the break.
+        var (typedFile, third) = Before(name);
+        using var typedOpen = typedFile;
+        var typist = EditorOf(typedFile);
+        var made = Did(typist.InsertPageBreak(third), "a page break");
+        Did(typist.InsertText(Caret(made.Caret), "typed"), "typing");
+        await SaveAsync(typedFile, folder, $"break-{name}-type.docx");
+
         // The same with Enter and typing behind the break.
         var (second, again) = Before(name);
         using var reopened = second;
@@ -516,7 +531,55 @@ public sealed class WordCheckLinkFilesTests
         Did(other.InsertText(Caret(split.Caret), "typed"), "typing");
         Assert.NotNull(other.History.Undo());
         Assert.NotNull(other.History.Redo());
-        await SaveAsync(second, folder, $"break-{name}-typed.docx");
+        await SaveAsync(second, folder, $"break-{name}-enter.docx");
+    }
+
+    [Fact]
+    public async Task BackspaceBehindAPageBreakIsSavedForWord()
+    {
+        var folder = Folder();
+        var (file, selection) = Before("page-break-middle");
+        using var opened = file;
+        var editor = EditorOf(file);
+        var broken = Did(editor.InsertPageBreak(selection), "a page break");
+        var first = Did(editor.Backspace(broken.Caret, DeleteUnit.Cluster), "Backspace");
+        await SaveAsync(file, folder, "break-page-break-backspace-1.docx");
+        Did(editor.Backspace(first.Caret, DeleteUnit.Cluster), "the second Backspace");
+        await SaveAsync(file, folder, "break-page-break-backspace-2.docx");
+    }
+
+    // A paragraph that ends in a break of its own (Word's inline break), then Enter behind it, in front of it and at the start of the next paragraph.
+    [Theory]
+    [InlineData("trailing-break-enter-after")]
+    [InlineData("trailing-break-enter-before")]
+    [InlineData("trailing-break-enter-next")]
+    public async Task EnterAroundATrailingBreakIsSavedForWord(string name)
+    {
+        var folder = Folder();
+        using var file = WordBreakFixtures.Open(WordBreakFixtures.Load(name, "inline-break"));
+        var editor = EditorOf(file);
+        var caret = WordBreakFixtures.Load(name, "caret");
+        Assert.NotEmpty(editor.SplitParagraph(Caret(WordBreakFixtures.At(file.Model, caret.CaretParagraph, caret.CaretOffset))).Changes);
+        await SaveAsync(file, folder, $"break-{name}.docx");
+    }
+
+    // The file the check of 4.4b found with a blank page in Write: a paragraph that ends in a page break, then a section split behind it.
+    [Fact]
+    public async Task ASplitBehindAParagraphThatEndsInAPageBreakIsSavedForWord()
+    {
+        var folder = Folder();
+        using var source = new TempFolder();
+        var path = source.File("source.docx");
+        static string Line(string text) => $"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>";
+        DocxBuilder.WithBody(
+            path,
+            string.Concat(Enumerable.Range(1, 8).Select(i => Line(string.Create(CultureInfo.InvariantCulture, $"Before the break {i}."))))
+            + "<w:p><w:r><w:t>Last line of the page.</w:t></w:r><w:r><w:br w:type=\"page\"/></w:r></w:p>"
+            + string.Concat(Enumerable.Range(1, 8).Select(i => Line(string.Create(CultureInfo.InvariantCulture, $"After the break {i}.")))));
+        using var file = DocxFile.Open(path);
+        var editor = EditorOf(file);
+        Did(editor.NumberPagesFrom(new TextPosition(StoryRef.Body, (Paragraph)file.Model.Body.Blocks[9], 0), new PageNumbering(1, PageNumberFormat.Arabic, string.Empty)), "a new section behind the break");
+        await SaveAsync(file, folder, "break-trailing-page-break-split.docx");
     }
 
     [Theory]
@@ -531,8 +594,14 @@ public sealed class WordCheckLinkFilesTests
         var editor = EditorOf(file);
         var selection = new TextRange(WordBreakFixtures.At(file.Model, 2, from), WordBreakFixtures.At(file.Model, 2, to));
         var result = Did(editor.InsertLineBreak(selection), "a line break");
-        Did(editor.InsertText(Caret(result.Caret), "typed"), "typing");
         await SaveAsync(file, folder, $"break-{name}.docx");
+        var typed = Did(editor.InsertText(Caret(result.Caret), "typed"), "typing");
+        await SaveAsync(file, folder, $"break-{name}-type.docx");
+
+        // Enter behind the typed text, and typing in the new paragraph.
+        var split = editor.SplitParagraph(Caret(typed.Caret));
+        Did(editor.InsertText(Caret(split.Caret), "more"), "typing behind Enter");
+        await SaveAsync(file, folder, $"break-{name}-enter.docx");
     }
 
     [Theory]
@@ -695,7 +764,7 @@ public sealed class WordCheckLinkFilesTests
 }
 
 /// <summary>What Word should read in a file of the 4.5c check (<c>tools/word-links.ps1</c>).</summary>
-internal sealed record WordCheckExpected(int Pages, string[] Body, string[] Notes, WordCheckLink[] Links);
+internal sealed record WordCheckExpected(int Pages, string[] Body, string[] Notes, string[] Headers, WordCheckLink[] Links);
 
 /// <summary>A link as Word reports it: the story ("body", "footnote", "endnote" or "headerfooter"), the address, the sub-address and the text.</summary>
 internal sealed record WordCheckLink(string Story, string Address, string Anchor, string Text);
