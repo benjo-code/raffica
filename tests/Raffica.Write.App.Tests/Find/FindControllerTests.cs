@@ -451,6 +451,54 @@ public sealed class FindControllerTests(ITestOutputHelper output)
         Assert.False(last.Debounce.IsPending);
     }
 
+    // What the search read of every paragraph is dropped with the bar and with the tab; opened again, it searches again and Replace works.
+    [AvaloniaFact]
+    public async Task ClosingTheBarOrTheTabReleasesTheSearch()
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture, R("cat one"), R("cat two"));
+        var find = h.Search("cat", replace: true);
+        var editor = h.Session.Editor;
+        Assert.True(editor.HoldsSearch);
+
+        find.Close();
+
+        Assert.False(editor.HoldsSearch);
+        Assert.Equal(0, find.HitCount);
+        Assert.True(h.Window.RunCommand(WriteCommandIds.FindReplace));
+        h.Settle();
+        Assert.True(editor.HoldsSearch);
+        Assert.Equal(2, find.HitCount);
+        find.SetReplacement("dog");
+        find.Replace();
+        h.Settle();
+        find.Replace();
+        h.Settle();
+        Assert.Equal("dog one|dog two", h.TextOf(0) + "|" + h.TextOf(1));
+
+        // Find next with the bar closed opens it and searches again, too.
+        h.Search("one");
+        find.Close();
+        Assert.False(editor.HoldsSearch);
+        find.Next();
+        h.Settle();
+        Assert.Equal(1, find.HitCount);
+        Assert.True(editor.HoldsSearch);
+
+        // A clean document closes without a question.
+        Assert.True(h.Window.RunCommand(WriteCommandIds.Undo));
+        Assert.True(h.Window.RunCommand(WriteCommandIds.Undo));
+        h.Settle();
+        Assert.False(h.Tab.IsDirty);
+        Assert.True(find.IsOpen);
+        Assert.True(editor.HoldsSearch);
+        h.Window.CloseActiveTab();
+        WindowFixture.Pump();
+
+        Assert.True(h.Tab.IsDisposed);
+        Assert.False(editor.HoldsSearch);
+    }
+
     [AvaloniaFact]
     public async Task ABarThatIsClosedFollowsNothing()
     {

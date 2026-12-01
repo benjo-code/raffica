@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Raffica.TestSupport;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
@@ -109,6 +110,50 @@ public sealed class SearchTests
     }
 
     private static List<bool> Replaceable(string body, string text) => [.. Find(Doc(body), text).Select(h => h.Replaceable)];
+
+    // The find bar releases the search when it closes: what the search read of every paragraph goes, with the paragraphs the document does not hold any more.
+    [Fact]
+    public void ReleasingTheSearchDropsWhatItKeptAndTheNextOneReadsAgain()
+    {
+        var document = Doc(P(R("lost one")) + P(R("kept one")));
+        var editor = EditorOf(document);
+        var (gone, hit) = SearchAndRemove(document, editor);
+        Collect();
+        Assert.True(gone.IsAlive, "the search keeps what it read until it is released");
+        Assert.True(editor.HoldsSearch);
+
+        editor.ReleaseSearch();
+        Collect();
+
+        Assert.False(editor.HoldsSearch);
+        Assert.False(gone.IsAlive, "nothing keeps the text of a released search");
+
+        // A hit of before still finds its place, and a new search reads the document again.
+        Assert.NotNull(editor.RangeOf(hit));
+        Assert.Same(Para(document, 0), Assert.Single(Run(editor, "one").Hits).Paragraph);
+        Assert.NotNull(editor.Replace(hit, "two"));
+        Assert.Empty(Run(editor, "one").Hits);
+        editor.ReleaseSearch();
+        editor.ReleaseSearch();
+    }
+
+    // Not inlined: no local of the test may keep the removed paragraph alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Gone, SearchHit Kept) SearchAndRemove(WordDocument document, TextEditor editor)
+    {
+        var hits = Run(editor, "one").Hits;
+        Assert.Equal(2, hits.Count);
+        var gone = new WeakReference(Para(document, 0));
+        document.Body.Blocks.RemoveAt(0);
+        return (gone, hits[1]);
+    }
+
+    private static void Collect()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
 
     [Fact]
     public void ExactTextWithinOneParagraph()

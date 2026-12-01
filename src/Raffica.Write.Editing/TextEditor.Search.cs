@@ -8,6 +8,15 @@ public sealed partial class TextEditor
     private DocumentSearch? _search;
 
     /// <summary>
+    /// Drops what the searches have read: the searchable text of every searched paragraph, with the paragraphs it holds, also those the document does not hold any more. The next <see cref="Search"/> reads again; hits that were
+    /// found before stay good, and a run made before keeps its own until it is dropped. The find bar calls it when it closes.
+    /// </summary>
+    public void ReleaseSearch() => _search = null;
+
+    /// <summary>Whether what a search read is kept (tests).</summary>
+    internal bool HoldsSearch => _search is not null;
+
+    /// <summary>
     /// Starts a search of the visible text (tracked deletions and hidden text are not in it). Nothing is read until <see cref="SearchRun.Step"/> is called. Needs the effective format of the editor, which decides what is
     /// hidden; where a hit lies does not depend on the layout.
     /// </summary>

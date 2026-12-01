@@ -70,6 +70,9 @@ internal sealed class FindController : IDisposable
 
     private SearchRun? _run;
     private TextEditor? _editor;
+
+    // The editor that keeps what the last search read, until the bar closes (also when the run itself was dropped).
+    private TextEditor? _searched;
     private WordDocument? _model;
     private EditSession? _followed;
     private WriteView _mode;
@@ -341,7 +344,7 @@ internal sealed class FindController : IDisposable
         Bar.FocusBox(replace && Query.Length > 0);
     }
 
-    /// <summary>Hides the bar, ends the search and removes the marks; the current hit stays selected. With <paramref name="focusPage"/> the page takes the focus.</summary>
+    /// <summary>Hides the bar, ends the search, releases what it read and removes the marks; the current hit stays selected. With <paramref name="focusPage"/> the page takes the focus.</summary>
     public void Close(bool focusPage = true)
     {
         if (!IsOpen)
@@ -353,6 +356,13 @@ internal sealed class FindController : IDisposable
         Unfollow();
         Debounce.Cancel();
         Drop();
+
+        // A closed bar keeps nothing of the document: not what the search read of every paragraph, and not the places it was at.
+        _searched?.ReleaseSearch();
+        _searched = null;
+        _anchor = null;
+        _replaced = null;
+        _shownStart = null;
         _intent = Intent.None;
         _waiting = false;
         _message = null;
@@ -975,6 +985,7 @@ internal sealed class FindController : IDisposable
                 _model = _tab.Docx.Model;
                 _mode = _view.Mode;
                 _run = _editor.Search(new SearchQuery(Query, MatchCase, WholeWord), _mode == WriteView.Writing ? SearchScope.Body : SearchScope.BodyAndNotes);
+                _searched = _editor;
                 _run.Watched = _anchor?.Paragraph;
                 if (_run.IsDone)
                 {
