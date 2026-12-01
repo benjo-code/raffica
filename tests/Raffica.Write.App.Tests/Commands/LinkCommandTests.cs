@@ -581,7 +581,7 @@ public sealed class LinkCommandTests
         Assert.Null(window.ActiveFind);
         Assert.Empty(view.FindMarks);
         Assert.False(view.IsShowPending);
-        Assert.Same(view, window.DocumentPane.Content);
+        Assert.Same(view, Assert.Single(Assert.IsType<Avalonia.Controls.DockPanel>(window.DocumentPane.Content).Children));
 
         Assert.True(window.RunCommand(WriteCommandIds.FindOpen));
         Assert.Equal(1, window.FindControllersMade);

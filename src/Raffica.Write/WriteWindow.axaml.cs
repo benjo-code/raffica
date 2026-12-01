@@ -742,7 +742,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             _areas[active] = area;
         }
 
-        DocumentPane.Content = DocumentContentOf(active, area);
+        DocumentPane.Content = DocumentContentOf(area);
         FollowActiveFind();
         SyncFieldsBar();
     }

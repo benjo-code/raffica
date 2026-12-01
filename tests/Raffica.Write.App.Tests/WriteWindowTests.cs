@@ -99,7 +99,7 @@ public sealed class WriteWindowTests
         Assert.Equal("poi-test-document.docx", Assert.Single(window.Tabs.Items).Title);
         Assert.Same(window.DocumentPane, window.Frame.Document);
         Assert.Same(window.Status, window.Frame.StatusBar);
-        var view = Assert.IsType<Raffica.Write.Viewing.PageView>(window.DocumentPane.Content);
+        var view = Assert.IsType<Raffica.Write.Viewing.PageView>(Assert.Single(Assert.IsType<Avalonia.Controls.DockPanel>(window.DocumentPane.Content).Children));
         Assert.Same(tab, view.Tab);
         Assert.StartsWith("Document: poi-test-document.docx", Avalonia.Automation.AutomationProperties.GetName(view), StringComparison.Ordinal);
         Assert.True(tab.Layout.LaidOutPages >= 1);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -49,6 +50,38 @@ public sealed class FindBarTests
         var top = bar.TranslatePoint(default, h.Window)!.Value.Y + bar.Bounds.Height;
         Assert.True(h.View.TranslatePoint(default, h.Window)!.Value.Y >= top - 0.5);
         Assert.Same(h.View, h.Window.ActiveView);
+    }
+
+    // The elements an automation client has read once, top down.
+    private static List<AutomationPeer> ReadAutomation(AutomationPeer parent, List<AutomationPeer> read)
+    {
+        foreach (var child in parent.GetChildren())
+        {
+            read.Add(child);
+            ReadAutomation(child, read);
+        }
+
+        return read;
+    }
+
+    // A client such as a screen reader walks on from an element it has: it asks the element for its parent and that parent for the siblings. An element that is not among them ends the walk with an error.
+    [AvaloniaFact]
+    public async Task OpeningTheBarKeepsTheAutomationTreeWhole()
+    {
+        using var fixture = new WindowFixture();
+        var h = await OpenAsync(fixture);
+        var root = ControlAutomationPeer.CreatePeerForElement(h.Window);
+        var read = ReadAutomation(root, []);
+        var page = ControlAutomationPeer.CreatePeerForElement(h.View);
+        Assert.Contains(page, read);
+
+        h.Stroke(PhysicalKey.F, CommandKey);
+
+        foreach (var peer in read.Where(p => p is ControlAutomationPeer { Owner: var owner } && TopLevel.GetTopLevel(owner) is not null))
+        {
+            var parent = peer.GetParent();
+            Assert.True(parent is not null && parent.GetChildren().Contains(peer), $"{peer.GetClassName()} is not among the children of the parent it names, {parent?.GetClassName()}");
+        }
     }
 
     [AvaloniaFact]

@@ -14,14 +14,14 @@ namespace Raffica.Write;
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    // The search of each tab that used one, with the area that holds its bar above the page view.
-    private Dictionary<WriteTab, (FindController Controller, DockPanel Area)>? _finds;
+    // The search of each tab that used one.
+    private Dictionary<WriteTab, FindController>? _finds;
 
     /// <summary>How many tabs got a search (tests; 0 before the first use).</summary>
     internal int FindControllersMade { get; private set; }
 
     /// <summary>The search of the active tab; null when it never used one.</summary>
-    internal FindController? ActiveFind => Workspace.Active is { } tab && _finds is not null && _finds.TryGetValue(tab, out var found) ? found.Controller : null;
+    internal FindController? ActiveFind => Workspace.Active is { } tab && _finds is not null && _finds.TryGetValue(tab, out var found) ? found : null;
 
     private void AddFindActions()
     {
@@ -31,7 +31,7 @@ internal sealed partial class WriteWindow
         _actions[WriteCommandIds.FindPrevious] = () => FindFor()?.Previous();
     }
 
-    // The search of the active tab, made on its first use: the page view moves into an area under the bar.
+    // The search of the active tab, made on its first use: its bar comes into the tab's area, above the page view.
     private FindController? FindFor()
     {
         if (Workspace.Active is not { } tab || ActiveView is not { } view)
@@ -42,31 +42,21 @@ internal sealed partial class WriteWindow
         _finds ??= [];
         if (_finds.TryGetValue(tab, out var found))
         {
-            return found.Controller;
+            return found;
         }
 
         var controller = new FindController(tab, view);
         FindControllersMade++;
-        var hadFocus = view.IsFocused;
-        DocumentPane.Content = null;
-        UpdateLayout();
-        var area = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(controller.Bar, Dock.Top);
-        area.Children.Add(controller.Bar);
-        area.Children.Add(view);
-        _finds[tab] = (controller, area);
-        DocumentPane.Content = area;
+        DocumentContentOf(view).Children.Insert(0, controller.Bar);
+        _finds[tab] = controller;
         UpdateLayout();
-        if (hadFocus)
-        {
-            view.Focus();
-        }
-
         return controller;
     }
 
-    // What the document slot shows for a tab: its page view, or the area with the find bar once it has one.
-    private Control DocumentContentOf(WriteTab tab, Control view) => _finds is not null && _finds.TryGetValue(tab, out var found) ? found.Area : view;
+    // What the document slot shows for a tab: the area of its page view, made with the first showing. The view stands in it from the start and never moves: a view moved into another parent keeps its old place in the
+    // automation tree (Avalonia), and the walk of a screen reader then ends in an error.
+    private static DockPanel DocumentContentOf(Control view) => view.Parent as DockPanel ?? new DockPanel { LastChildFill = true, Children = { view } };
 
     // Only the search of the shown tab runs.
     private void FollowActiveFind()
@@ -80,11 +70,11 @@ internal sealed partial class WriteWindow
         {
             if (ReferenceEquals(tab, Workspace.Active))
             {
-                found.Controller.Activate();
+                found.Activate();
             }
             else
             {
-                found.Controller.Deactivate();
+                found.Deactivate();
             }
         }
     }
@@ -93,7 +83,7 @@ internal sealed partial class WriteWindow
     {
         if (_finds is not null && _finds.Remove(tab, out var found))
         {
-            found.Controller.Dispose();
+            found.Dispose();
         }
     }
 
