@@ -285,9 +285,9 @@ public sealed class TableCorpusStructureTests
 
         TestContext.Current.SendDiagnosticMessage($"corpus tables: {tables}, with spans {spans}, with vertical merges {merges}, autofit {autofit}, percentage width {percent}, not regular {irregular}, regular but not consistent {inconsistent}, restructurable with spans {regularSpans}");
         // The measured corpus of 2026-11-25: 27 top-level tables, 1 that is not regular (gridBefore/gridAfter, a tracked-deleted row, an sdt row or cell: refused with UnsupportedStructure, DeleteTable still works),
-        // none regular but inconsistent, 1 restructurable table with a grid span. A change of the corpus moves these numbers on purpose.
+        // none regular but inconsistent, 1 restructurable table with a grid span. A change of the corpus moves these numbers on purpose: generated-revisions (4.6a) has a tracked-deleted row, which makes it the second irregular table.
         Assert.True(tables >= 27, $"only {tables} top-level tables in the corpus");
-        Assert.True(irregular <= 1, $"{irregular} tables are not regular (1 measured)");
+        Assert.True(irregular <= 2, $"{irregular} tables are not regular (2 measured)");
         Assert.True(inconsistent == 0, $"{inconsistent} tables are regular but their grid and cells disagree (0 measured)");
         Assert.True(regularSpans >= 1, $"{regularSpans} restructurable tables have a grid span (1 measured)");
         Assert.True(spans > 0, "no table with a grid span");
