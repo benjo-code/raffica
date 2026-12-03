@@ -21,7 +21,7 @@ public sealed partial class TextEditor
     /// <item>An insertion is accepted by taking its wrapper off and rejected by removing it; a deletion is accepted by removing it and rejected by taking the wrapper off and making its deleted text (and the instruction of a deleted field) text again.</item>
     /// <item>A move is resolved with its other half and its range markers, as a pair by the name of the range.</item>
     /// <item>A paragraph mark that takes effect (an accepted deletion or move-away, a rejected insertion or move-to) joins the paragraph to the one behind it, which keeps its properties (Word's rule); any other resolution of a mark only takes the marker off. The mark of the last block of the body can never take effect: it is left by "all" and by author, and resolving that one revision takes the marker off.</item>
-    /// <item>The notes whose reference goes with removed text go with it (<see cref="ObjectChange.NotesRemoved"/>); comment ranges and references and bookmarks of removed text stay at the place of the removed text, and those of a removed table row stay in the nearest surviving row (or, when the table goes, in a paragraph that takes its place; Word removes them: a deliberate deviation, nothing is lost); a link left with no text is removed (Word leaves it empty).</item>
+    /// <item>The notes whose reference goes with removed text go with it (<see cref="ObjectChange.NotesRemoved"/>); comment ranges and references and bookmarks of removed text stay at the place of the removed text, and those of a removed table row stay in the nearest surviving row (or, when the table goes, in a paragraph that takes its place). For text Word removes them (probed: a deliberate deviation, nothing is lost); for table rows Word was not probed, the rule is Write's own; a link left with no text is removed (Word leaves it empty).</item>
     /// <item>Left alone, counted: a revision in a field over several paragraphs or in locked content, a mark with no paragraph behind it in its own list of blocks (before a table, a content control or an unknown block), a paragraph whose properties hold another revision or end a section when its mark would take effect, a deletion that holds part of a field, a move whose other half cannot be resolved, a rejected row property change that Word writes as a change of the row's exceptions while the row keeps properties of its own (the old ones are not recorded), a removed row with a vertically merged cell.</item>
     /// </list>
     /// The caret goes to the start of the first resolved revision. <paramref name="prefixDocument"/> is true when only the first blocks of a file are open: nothing is changed then.
@@ -408,33 +408,57 @@ public sealed partial class TextEditor
             rows.Add(row);
         }
 
+        // For each table with anchors to place, the paragraph each row's anchors go to, found in two linear passes: the last paragraph of the nearest surviving row before it, else the first of the nearest one behind it.
+        var targets = new Dictionary<Table, (Dictionary<TableRow, int> Position, Paragraph?[] Before, Paragraph?[] After)>(ReferenceEqualityComparer.Instance);
+        foreach (var table in new HashSet<Table>(anchored.Select(a => a.Table), ReferenceEqualityComparer.Instance))
+        {
+            var rows = before[table];
+            var removed = gone[table];
+            var position = new Dictionary<TableRow, int>(ReferenceEqualityComparer.Instance);
+            var near = new Paragraph?[rows.Count];
+            var far = new Paragraph?[rows.Count];
+            Paragraph? last = null;
+            for (var i = 0; i < rows.Count; i++)
+            {
+                near[i] = last;
+                if (rows[i] is TableRow row)
+                {
+                    position[row] = i;
+                    if (!removed.Contains(row))
+                    {
+                        last = row.Items.OfType<TableCell>().Reverse().Select(c => c.Blocks.OfType<Paragraph>().LastOrDefault()).FirstOrDefault(p => p is not null) ?? last;
+                    }
+                }
+            }
+
+            Paragraph? next = null;
+            for (var i = rows.Count - 1; i >= 0; i--)
+            {
+                far[i] = next;
+                if (rows[i] is TableRow row && !removed.Contains(row))
+                {
+                    next = row.Items.OfType<TableCell>().Select(c => c.Blocks.OfType<Paragraph>().FirstOrDefault()).FirstOrDefault(p => p is not null) ?? next;
+                }
+            }
+
+            targets[table] = (position, near, far);
+        }
+
         var atEnd = new Dictionary<Paragraph, List<Inline>>(ReferenceEqualityComparer.Instance);
         var atStart = new Dictionary<Paragraph, List<Inline>>(ReferenceEqualityComparer.Instance);
         foreach (var (table, row, anchors) in anchored)
         {
-            var rows = before[table];
-            var removed = gone[table];
-            var place = rows.FindIndex(r => ReferenceEquals(r, row));
-            var done2 = false;
-            for (var i = place - 1; i >= 0 && !done2; i--)
+            var (position, nearBefore, nearAfter) = targets[table];
+            var place = position[row];
+            if (nearBefore[place] is { } last)
             {
-                if (rows[i] is TableRow near && !removed.Contains(near) && near.Items.OfType<TableCell>().Reverse().Select(c => c.Blocks.OfType<Paragraph>().LastOrDefault()).FirstOrDefault(p => p is not null) is { } last)
-                {
-                    Add(atEnd, last, anchors);
-                    done2 = true;
-                }
+                Add(atEnd, last, anchors);
             }
-
-            for (var i = place + 1; i < rows.Count && !done2; i++)
+            else if (nearAfter[place] is { } first)
             {
-                if (rows[i] is TableRow near && !removed.Contains(near) && near.Items.OfType<TableCell>().Select(c => c.Blocks.OfType<Paragraph>().FirstOrDefault()).FirstOrDefault(p => p is not null) is { } first)
-                {
-                    Add(atStart, first, anchors);
-                    done2 = true;
-                }
+                Add(atStart, first, anchors);
             }
-
-            if (!done2)
+            else
             {
                 if (!goneTables.TryGetValue(table, out var list))
                 {
@@ -455,12 +479,14 @@ public sealed partial class TextEditor
 
         foreach (var (paragraph, anchors) in atStart)
         {
-            for (var i = 0; i < anchors.Count; i++)
+            // One rebuild of the list for all the anchors that go in front (an insert for each would move the rest each time).
+            var rest = paragraph.Inlines.ToList();
+            paragraph.Inlines.Clear();
+            foreach (var inline in anchors.Concat(rest))
             {
-                paragraph.Inlines.Insert(i, anchors[i]);
+                paragraph.Inlines.Add(inline);
             }
         }
-
         foreach (var (table, removed) in gone)
         {
             var kept = new List<RowItem>();

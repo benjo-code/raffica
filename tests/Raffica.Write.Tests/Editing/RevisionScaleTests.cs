@@ -90,4 +90,45 @@ public sealed class RevisionScaleTests
         // Measured: 0.85 to 1.2 s on the Windows PC after the indexes, 6.6 s before (one scan of all items per removed row). A bound of 4 s catches the old quadratic cost but only by a factor of 1.6, and only on a machine as fast as this one.
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4), message);
     }
+
+    [Theory]
+    [InlineData("survivor-first")]
+    [InlineData("survivor-last")]
+    [InlineData("nested")]
+    public void AcceptingTwentyThousandAnchoredDeletedRowsMovesTheirAnchorsInLinearTime(string shape)
+    {
+        // Every deleted row holds a comment end with its reference and a bookmark: all of them move to the one surviving row (the one before them, the one behind them, or the one next to a nested table) and none is lost.
+        const int Rows = 20_000;
+        var deleted = new StringBuilder();
+        for (var r = 0; r < Rows; r++)
+        {
+            var id = 1_000_000 + (r * 10);
+            deleted.Append("<w:tr><w:trPr>" + Mark("del", id) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>"
+                + MarkedPara("del", Stamped("del", DelRun("r" + r), id + 1) + $"<w:commentRangeEnd w:id=\"{r}\"/><w:r><w:commentReference w:id=\"{r}\"/></w:r><w:bookmarkStart w:id=\"{r}\" w:name=\"b{r}\"/><w:bookmarkEnd w:id=\"{r}\"/>", id: id + 2) + "</w:tc></w:tr>");
+        }
+
+        var keep = "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>" + Para(Run("keep")) + "</w:tc></w:tr>";
+        var grid = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>";
+        var table = shape switch
+        {
+            "survivor-first" => grid + keep + deleted + "</w:tbl>",
+            "survivor-last" => grid + deleted + keep + "</w:tbl>",
+            _ => grid + keep + "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>" + Para(Run("outer")) + grid + keep + deleted + "</w:tbl>" + Para(Run("tail")) + "</w:tc></w:tr></w:tbl>",
+        };
+        var document = LayoutModel.Document(Para(Run("intro")) + table + Para(Run("end")));
+        var editor = Editor(document);
+
+        var watch = Stopwatch.StartNew();
+        var result = editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.All());
+        watch.Stop();
+
+        Assert.NotNull(result);
+        var inlines = TableRevisions.ParagraphsUnder(document.Body.Blocks).SelectMany(p => RevisionOperations.Flatten(p.Inlines)).ToList();
+        Assert.Equal(Rows, inlines.OfType<CommentRangeEnd>().Count());
+        Assert.Equal(Rows, inlines.OfType<BookmarkStart>().Count());
+        Assert.Equal(Rows, inlines.OfType<Run>().Count(r => r.Content.OfType<CommentReference>().Any()));
+        var message = FormattableString.Invariant($"{shape}: {Rows} anchored rows in {watch.ElapsedMilliseconds} ms");
+        // Measured on the Windows PC: 7.4, 6.9 and 12.3 s before (a walk over the rows for every anchored row), 1.3, 1.0 and 0.6 s after. The 3 s bound is 2.3 times the slowest time after and 2.3 times below the fastest time before: it separates the two on this machine only, a machine twice as slow would need a larger bound.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), message);
+    }
 }
