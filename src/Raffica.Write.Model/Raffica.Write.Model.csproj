@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Write.App.Tests" />
+    <InternalsVisibleTo Include="Raffica.Write.Editing" />
     <InternalsVisibleTo Include="Raffica.Write.Tests" />
   </ItemGroup>
 </Project>

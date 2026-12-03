@@ -5,6 +5,7 @@ using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 using Raffica.Write.Tests.Layout;
+using Raffica.Write.Tests.Support;
 using Xunit;
 
 namespace Raffica.Write.Tests.Editing;
@@ -688,6 +689,15 @@ public sealed class SnapshotCacheOracleTests
 
         AssertTheWarmCacheFollows(file, editor, () => editor.ReplaceAll(Hits("ab"), "changed").Result);
         AssertTheWarmCacheFollows(file, editor, () => editor.Replace(Hits("changed")[2], string.Empty));
+    }
+
+    [Fact]
+    public void ResolvingRevisionsAndItsUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        using var file = DocxFile.Open(GeneratedRevisions.Build());
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.All()));
     }
 
     [Fact]

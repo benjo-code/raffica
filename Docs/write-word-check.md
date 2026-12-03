@@ -521,6 +521,13 @@ Word 16.0 build 16.0.20625, German UI, probed 2026-12-03 on the Windows PC. "Acc
 
 **Word's per-element attributes.** Word writes `w16du:dateUtc` (`p6:dateUtc`-style prefixes with an `xmlns` declaration on the element itself) on `w:ins`, `w:del`, `w:pPrChange`, `w:rPrChange` and similar. The fixtures keep them as Word wrote them; Write keeps these attributes and any `xmlns` declarations **untouched on every element that stays** (a revision that stays pending, a part of a pair that is not resolved) and never adds or rewrites them on elements it writes itself. An element Write removes takes its attributes with it.
 
+### Where Write's accept and reject differ from Word on purpose (Task 5)
+
+- **Comments and bookmarks of removed text are moved, never deleted.** Word removes a comment or bookmark that lies in accepted-deleted or rejected-inserted text; Write leaves the range marks and the comment reference (as a run of its own) at the place of the removed text, so nothing a person wrote is lost.
+- **A hyperlink left with no text is removed** (Word leaves an empty `w:hyperlink`; it reads the same).
+- **Left alone and counted:** a mark whose next block is not a paragraph of its own list (before a table, a content control or an unknown block; Word moves the text into the first cell); a deletion that holds only part of a field; a paragraph whose properties hold a `pPrChange`, an `rPrChange`, a numbering revision or another unresolved mark when its mark would take effect, or that ends a section; a revision inside a field over several paragraphs or in locked content.
+- **Revisions in tracked-deleted rows** wait for the row and property revisions of Task 6.
+
 ## Checking a file from a script
 
 On a Windows machine with Word, `pwsh tools/word-open-check.ps1 <files>` opens each file through Word's COM automation (read-only, repair off, on a temporary copy) and prints whether Word accepted it; the exit code is the number of files Word refused. It answers the repair-prompt question for any number of files at once and is how the cause of the first finding was bisected (`Docs/DECISIONS.md`, "one paragraph in a text, combo box, drop-down list or date control"). It does not look at the result, so the "looks as in Write" columns stay the owner's. `pwsh tools/word-object-counts.ps1 <file>` (4.5a) goes one step further for the files that have a `.facts.txt`: it compares the tables, notes and pictures Word reports with the model's (see the section above); `tools/word-page-numbers.ps1` does it for page numbers (4.4b), `tools/word-field-results.ps1` for field results (4.5b) and `tools/word-links.ps1` for links, paragraph texts with their breaks, header and footer texts and page counts (4.5c).

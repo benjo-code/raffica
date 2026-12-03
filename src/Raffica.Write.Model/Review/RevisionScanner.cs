@@ -578,7 +578,8 @@ public static class RevisionScanner
                     draft.Support,
                     stamp,
                     draft.Handle,
-                    draft.Owner);
+                    draft.Owner,
+                    draft.MoveName);
                 Add(item);
                 if (!_comment && draft.Target == RevisionTarget.Content && draft.Kind is RevisionKind.MoveFrom or RevisionKind.MoveTo)
                 {

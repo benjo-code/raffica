@@ -16,7 +16,8 @@ public sealed class RevisionItem
         RevisionSupport support,
         EditStamp stamp,
         object handle,
-        object? owner)
+        object? owner,
+        string? moveName = null)
     {
         Kind = kind;
         Change = change;
@@ -31,6 +32,7 @@ public sealed class RevisionItem
         Stamp = stamp;
         Handle = handle;
         Owner = owner;
+        MoveName = moveName;
     }
 
     /// <summary>What happened. Check <see cref="Target"/> first: <see cref="RevisionKind.Insert"/> and <see cref="RevisionKind.Delete"/> are also used for a <see cref="RevisionTarget.Row"/>, a <see cref="RevisionTarget.CellChange"/> and a <see cref="RevisionTarget.RowItem"/>, not only for <see cref="RevisionTarget.Content"/>.</summary>
@@ -65,6 +67,9 @@ public sealed class RevisionItem
 
     /// <summary>The live object of the model the revision is: the <see cref="TrackedChange"/>, the element of a property bag or grid, or the <see cref="UnknownRowItem"/>. For the editor.</summary>
     internal object Handle { get; }
+
+    /// <summary>The <c>w:name</c> of the move range a <see cref="RevisionTarget.Content"/> moveFrom or moveTo wrapper belongs to (both halves of a pair have the same name), or null for every other revision and for a move wrapper outside a named range.</summary>
+    public string? MoveName { get; }
 
     /// <summary>The object that holds <see cref="Handle"/> (paragraph, row, cell, table, section), or null.</summary>
     internal object? Owner { get; }
