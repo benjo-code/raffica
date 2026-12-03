@@ -696,7 +696,17 @@ public sealed class EditHistory
         _open = null;
         var caret = undo ? step.Before : step.After;
         var at = CaretPlace(places);
-        var paragraph = containers[at][places[at].Index] as Paragraph ?? throw new InvalidOperationException("The restored block is not a paragraph.");
+        // A place is named as its list stands after the places before it: where the blocks of the list stand once all are undone, the places before it in the same list (which removed or added blocks) have to be added back.
+        var shift = 0;
+        for (var j = 0; undo && j < at; j++)
+        {
+            if (ReferenceEquals(containers[j], containers[at]))
+            {
+                shift += places[j].Removed - places[j].Added;
+            }
+        }
+
+        var paragraph = containers[at][places[at].Index + shift] as Paragraph ?? throw new InvalidOperationException("The restored block is not a paragraph.");
         var result = new EditResult(new TextPosition(places[at].Story, paragraph, caret.Offset), changes, Objects: undo ? step.Objects?.Inverse : step.Objects, Batch: true);
         result.Attribute(_document);
         return WithDerived(result, undo ? derivedUndone : ReplayDerived(step), derivedFirst: undo);

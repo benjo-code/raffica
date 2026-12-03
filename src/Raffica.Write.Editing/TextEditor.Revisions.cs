@@ -71,6 +71,15 @@ public sealed partial class TextEditor
             }
         }
 
+        var vanished = new HashSet<Paragraph>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < segments.Count; i++)
+        {
+            if (made[i] is null && segments[i].Story.Kind == StoryKind.Note && gone.Contains(segments[i].Story))
+            {
+                vanished.UnionWith(segments[i].Parts.Where(p => p.Paragraph is not null).Select(p => p.Paragraph!));
+            }
+        }
+
         var objects = RemoveNotesOf(references);
         var changes = new List<BlockChange>(segments.Count);
         var where = new List<RevisionPlan.Segment>(segments.Count);
@@ -83,8 +92,9 @@ public sealed partial class TextEditor
             }
         }
 
-        var resolved = new HashSet<RevisionItem>(plan.Resolved, ReferenceEqualityComparer.Instance);
-        LastRevisionOutcome = new RevisionOutcome(resolved.Count, scoped.Count(i => !resolved.Contains(i)));
+        // A revision in a note that went with its reference is neither changed nor left: it is gone with the note.
+        var resolved = new HashSet<RevisionItem>(plan.Resolved.Where(i => !vanished.Contains(i.Position.Paragraph)), ReferenceEqualityComparer.Instance);
+        LastRevisionOutcome = new RevisionOutcome(resolved.Count, scoped.Count(i => !resolved.Contains(i) && !vanished.Contains(i.Position.Paragraph)));
         if (changes.Count == 0)
         {
             return null;

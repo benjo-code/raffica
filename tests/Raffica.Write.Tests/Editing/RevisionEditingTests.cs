@@ -20,38 +20,38 @@ public sealed class RevisionEditingTests
 
     private static readonly XNamespace Wn = LayoutModel.W;
 
-    private static string Stamped(string tag, string inner = "", int id = 1, string author = "Ann") => $"<w:{tag} w:id=\"{id}\" w:author=\"{author}\" w:date=\"{Date}\">{inner}</w:{tag}>";
+    internal static string Stamped(string tag, string inner = "", int id = 1, string author = "Ann") => $"<w:{tag} w:id=\"{id}\" w:author=\"{author}\" w:date=\"{Date}\">{inner}</w:{tag}>";
 
-    private static string Mark(string tag, int id = 1, string author = "Ann") => $"<w:{tag} w:id=\"{id}\" w:author=\"{author}\" w:date=\"{Date}\"/>";
+    internal static string Mark(string tag, int id = 1, string author = "Ann") => $"<w:{tag} w:id=\"{id}\" w:author=\"{author}\" w:date=\"{Date}\"/>";
 
-    private static string Run(string text) => $"<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>";
+    internal static string Run(string text) => $"<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>";
 
-    private static string DelRun(string text) => $"<w:r><w:delText xml:space=\"preserve\">{text}</w:delText></w:r>";
+    internal static string DelRun(string text) => $"<w:r><w:delText xml:space=\"preserve\">{text}</w:delText></w:r>";
 
-    private static string Range(string tag, int id, string? name = null) =>
+    internal static string Range(string tag, int id, string? name = null) =>
         $"<w:{tag} w:id=\"{id}\" w:author=\"Ann\" w:date=\"{Date}\"" + (name is null ? string.Empty : $" w:name=\"{name}\"") + "/>";
 
-    private static string Para(string inner, string pPr = "") => "<w:p>" + (pPr.Length == 0 ? string.Empty : "<w:pPr>" + pPr + "</w:pPr>") + inner + "</w:p>";
+    internal static string Para(string inner, string pPr = "") => "<w:p>" + (pPr.Length == 0 ? string.Empty : "<w:pPr>" + pPr + "</w:pPr>") + inner + "</w:p>";
 
-    private static string MarkedPara(string tag, string inner, string pPr = "", int id = 1, string author = "Ann") =>
+    internal static string MarkedPara(string tag, string inner, string pPr = "", int id = 1, string author = "Ann") =>
         Para(inner, pPr + "<w:rPr>" + Mark(tag, id, author) + "</w:rPr>");
 
-    private static TextEditor Editor(WordDocument document) => new(document, (_, _) => ProjectionHost.Plain);
+    internal static TextEditor Editor(WordDocument document) => new(document, (_, _) => ProjectionHost.Plain);
 
-    private static string Dump(WordDocument document) => ModelSnapshot.Of(document).ToString(SaveOptions.DisableFormatting);
+    internal static string Dump(WordDocument document) => ModelSnapshot.Of(document).ToString(SaveOptions.DisableFormatting);
 
-    private static string TextOf(Paragraph paragraph) => ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text;
+    internal static string TextOf(Paragraph paragraph) => ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text;
 
-    private static List<Paragraph> Paragraphs(WordDocument document) => [.. document.Body.Blocks.OfType<Paragraph>()];
+    internal static List<Paragraph> Paragraphs(WordDocument document) => [.. document.Body.Blocks.OfType<Paragraph>()];
 
-    private static EditResult Resolve(TextEditor editor, RevisionAction action, RevisionSelector selector)
+    internal static EditResult Resolve(TextEditor editor, RevisionAction action, RevisionSelector selector)
     {
         var result = editor.ResolveRevisions(action, selector);
         Assert.NotNull(result);
         return result;
     }
 
-    private static RevisionItem Only(WordDocument document, Func<RevisionItem, bool> where) => Assert.Single(RevisionScanner.Scan(document).Items, i => where(i));
+    internal static RevisionItem Only(WordDocument document, Func<RevisionItem, bool> where) => Assert.Single(RevisionScanner.Scan(document).Items, i => where(i));
 
     private static string FixtureBody(string name, string step = "tracked")
     {

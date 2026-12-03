@@ -150,6 +150,20 @@ internal sealed class RevisionPlan
         var units = new List<Unit>();
         var scopedSet = new HashSet<RevisionItem>(_scoped, ReferenceEqualityComparer.Instance);
         var movesDone = new HashSet<string>(StringComparer.Ordinal);
+        var halves = new Dictionary<string, List<RevisionItem>>(StringComparer.Ordinal);
+        foreach (var half in _scan.Items)
+        {
+            if (half.Target == RevisionTarget.Content && half.Kind is RevisionKind.MoveFrom or RevisionKind.MoveTo && half.MoveName is { } halfName)
+            {
+                if (!halves.TryGetValue(halfName, out var list))
+                {
+                    halves[halfName] = list = [];
+                }
+
+                list.Add(half);
+            }
+        }
+
         foreach (var item in _scoped)
         {
             if (item.Target == RevisionTarget.Content && item.Kind is RevisionKind.MoveFrom or RevisionKind.MoveTo)
@@ -159,7 +173,7 @@ internal sealed class RevisionPlan
                     continue;
                 }
 
-                var group = _scan.Items.Where(i => i.Target == RevisionTarget.Content && i.Kind is RevisionKind.MoveFrom or RevisionKind.MoveTo && string.Equals(i.MoveName, name, StringComparison.Ordinal)).ToList();
+                var group = halves[name];
 
                 // A move is resolved whole or not at all: every half supported, and (unless one revision stands for it) every half selected.
                 if (group.All(i => i.Support == RevisionSupport.Supported) && (_single || group.All(scopedSet.Contains)))
@@ -407,8 +421,8 @@ internal sealed class RevisionPlan
             return 0;
         }
 
-        var before = paragraphs.LastOrDefault(p => p.Index < index);
-        return before == default ? paragraphs[0].Order - 0.5 : before.Order + 0.5;
+        var before = paragraphs.FindLastIndex(p => p.Index < index);
+        return before < 0 ? paragraphs[0].Order - 0.5 : paragraphs[before].Order + 0.5;
     }
 
     // Every move range marker of the stories, inside paragraphs and as blocks of the lists of paragraphs (and of the story).

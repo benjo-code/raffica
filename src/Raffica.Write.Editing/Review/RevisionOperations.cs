@@ -138,6 +138,8 @@ internal static class RevisionOperations
     {
         var stub = new Run();
         run.Properties.CopyStateTo(stub.Properties);
+        // A change of the run's formatting went with the removed text; the stub must not repeat its revision id.
+        stub.Properties.Remove(W + "rPrChange");
         return stub;
     }
 
