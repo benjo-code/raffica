@@ -50,7 +50,9 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.5.1 | Tables, pictures and notes (4.5a) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-24-milestone-04-5a-tables-pictures-and-notes.md) | 2026-11-25 |
 | 4.5.2 | Fields: captions, cross-references and tables of contents (4.5b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-26-milestone-04-5b-bookmarks-captions-cross-references-and-tables-of-contents.md) | 2026-11-29 |
 | 4.5.3 | Hyperlinks and find and replace (4.5c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) | 2026-12-03 |
-| 4.6 | Review and proofing | 5 – Raffica Write | ⬜ open | – | – |
+| 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | – |
+| 4.6.2 | Comments (4.6b) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | – |
+| 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | – |
 | 4.7 | Print and PDF | 5 – Raffica Write | ⬜ open | – | – |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
 | 4.9 | Release | 5 – Raffica Write | ⬜ open | – | – |
@@ -140,6 +142,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-11-29 (Milestone 4.5.2):** Seven problems found by trying the Native AOT app on Windows for the open manual checks of the milestone (done by Claude at the owner's request) are fixed inside the milestone on the owner's instruction, although most are older than it: the style after Enter at the end of a heading, the Alt key tips of Write, the keyboard in the drop-down lists of dialogs (shell, so Raffica PDF too), the focus after a card, the space between a caption number and its text together with Enter on a check box, the count of fields Write cannot update, and the language of a new document, plus an eighth that the review of these fixes found: the Borders list of the Table tab also opened its dialog after every choice, and a ninth found in the real app: a toolbar list opened by keyboard could appear beside the window. Decision "Raffica Write: seven fixes after trying the app (M4.5b)".
 - **2026-11-29 (Milestone 4.5.2):** The two checks the acceptance criteria give to the owner (Word with the files of the commands, and a look at the Native AOT app on three machines) were done by Claude on the owner's instruction, and the milestone is closed on that basis with the owner's approval. The look at Linux and the Intel Mac happened on GitHub-hosted machines with scripted screenshots, not on the owner's laptop and Mac, and the Bookmarks and Cross-reference cards were looked at on Windows only.
 - **2026-11-30 (Milestone 4.5.3):** The owner added line breaks (Shift+Enter) and page breaks (Ctrl+Enter, ⌘↩ on macOS) to the milestone, because neither key did anything and a thesis cannot be written from scratch without them; the known extra blank page after a page break is fixed with them. The one acceptance criterion became seven (design approved on 2026-11-30). Not added: header text from nothing, non-breaking spaces and symbols, first-line and hanging indents, a bibliography. Left out of find and replace and of links, for the backlog: search of headers, footers and comments, regular expressions and wildcards, following cross-references and `HYPERLINK` fields by click, keeping links when pasting into another document.
+- **2026-12-03 (Milestone 4.6):** The owner chose on 2026-12-03 to split milestone 4.6 (review and proofing) into three milestones with one plan each, as 4.3 to 4.5 were split: 4.6.1 tracked changes, 4.6.2 comments, 4.6.3 spelling. The two acceptance criteria of 4.6 became five or six per part (layout equals full layout, Word opens the files, speed and typing limits, a look at the app). Added in the design: a new Review ribbon tab (key tip E), the two views All markup and Final, the revisions pane as a third right-slot pane, a name card for comment authors, and a command to set the language of a selection (needed for spelling). Not in the first release, for the backlog: recording the user's own changes, accepting inside comments, comments in headers, footers and notes, a layout and input-method client for a comment story, spelling in notes, headers and footers, grammar, other languages.
 
 ---
 
@@ -844,22 +847,63 @@ Goal: A thesis can be written in Write from scratch, with links and search, and 
 - [x] Showing the first hit, going to a far hit, "Replace all" and inserting a link on the generated thesis take at most the fixed limits set from the first measurement, and typing stays within 16 ms with the find bar open (measured on all three machines) – `measure.yml` target `write` on commit d839384 (dev) with the limits in force, every check step green: the Linux laptop on mains power (run 47096434929, 2026-12-03, machine note "Mains power online: 1", 66 C at start): first hit 11.54 ms, next to a far page 3.68 ms, link inserted 4.35 ms, "Replace all" 232.79 ms, worst typing p95 15.26 ms of 16 (the worst row is `typing/find-page-break-writing`; plain typing rows reach 15.88 ms in the same run, so the thin room is the laptop's, not the find bar's); the Intel Mac on AC power (run 47096439972): first hit 5.72 ms, next 1.66 ms, link 1.99 ms, "Replace all" 317.09 ms, worst typing p95 7.87 ms. The Windows PC is the measurement of the milestone (decision "Raffica Write: the find limit (M4.5c)"). Limits 12.5, 12.5, 12.5, 337.5 and 16 ms.
 - [x] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the link card, Ctrl or ⌘ click, the find bar and its marks, the breaks, ⇧⌘K (owner) – Done by Claude on 2026-12-03 at the owner's request instead of by the owner, and not on the owner's Linux laptop or Intel Mac (the same basis as 4.5b). Windows PC: the Native AOT app driven with real input and screenshots (2026-12-01 and 2026-12-03: link card, Ctrl click with the confirmation card, find bar with its marks, line and page breaks, the thesis typed by hand). GitHub-hosted machines, Native AOT, English and German: Ubuntu 24.04 under Xvfb and macOS 15 on Apple silicon and on Intel, real key and mouse events (xdotool, CGEvent) and screenshots (throwaway workflow, run 47110524885 for the last round): ⌘K or Ctrl+K opens the link card and Insert makes the link, a Ctrl or ⌘ click on it shows "Open this link?" with the address and Cancel as the default, find bar with "1 of 2" and the marks, next hit, Replace all ("2 replaced") and undo, Shift+Enter, ⌘↩ or Ctrl+Enter making a second page, Alt+Q on Linux and ⇧⌘K on the Mac moving focus to the command search, and the Mac menus (Edit with Find, Find and replace, Find next and previous and their keys). Not seen: the owner's laptop and Mac, IME, a real browser opening after "Open" (not pressed).
 
-## Milestone 4.6 – Review and proofing
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4.5.3
+## Milestone 4.6.1 – Tracked changes (4.6a)
+**Status:** 🟡 planned · **Plan:** [2026-12-03-milestone-04-6a-tracked-changes.md](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) · **Prerequisites:** M4.5.3
 
-Goal: Comments and tracked changes from Word files can be worked through, and spelling is checked in English and German offline.
+Goal: A reviewer's tracked changes are visible, listed and can be accepted or rejected one at a time, all at once or by author, with the same text as Word's own "Accept all" and "Reject all".
 
 **Tasks**
-- [ ] Spelling with Hunspell, English (US, UK) and German dictionaries shipped, user dictionary
-- [ ] Comments pane: add, reply, delete, resolve
-- [ ] Tracked changes: show, accept, reject (one, all, by author), formatting changes filtered by default; the "edits are not tracked" bar
+- [ ] Ask Word how it accepts and rejects every kind of revision, and add corpus files with every kind of revision and Word's PDFs for them
+- [ ] The revision scan, ghost text and author colours in the layout (All markup and Final)
+- [ ] Accept and reject: text, paragraph marks, moves, property changes, rows and sections; one, all, by author; unsupported revisions listed and left alone
+- [ ] The Review tab, the revisions pane (formatting changes filtered by default), the "edits are not tracked" bar and one choice for the right slot
+- [ ] Measure the commands (engine bench, app switches, budget rows)
 
 **Acceptance criteria**
-- [ ] "Accept all" and "Reject all" give the same text as Word's PDFs of them on the corpus files with tracked changes (corpus tool)
+- [ ] "Accept all" and "Reject all" give the same text as Word's PDFs of them on the corpus files with tracked changes (corpus tool), and the same paragraph texts as Word's own accept and reject (script)
+- [ ] After every accept and reject command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model (tests)
+- [ ] Word opens the files made by the accept and reject commands without repair (script check, recorded)
+- [ ] An accept, reject or markup toggle on the generated thesis with 200 revisions takes at most the fixed limit set from the first measurement, and typing stays within 16 ms with the pane open and markup on (measured on all three machines)
+- [ ] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: markup, the pane, the bar, the commands (owner)
+
+## Milestone 4.6.2 – Comments (4.6b)
+**Status:** 🟡 planned · **Plan:** [2026-12-03-milestone-04-6b-comments.md](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) · **Prerequisites:** M4.6.1
+
+Goal: Comments from Word files can be read, answered, resolved, edited and deleted in Write, new ones can be added, and the resolved state goes back to the file.
+
+**Tasks**
+- [ ] Ask Word what it writes for a comment, a reply, a resolved thread and a deleted one
+- [ ] The comments part on first use, the anchor view, and the operations add, reply, resolve, edit and delete as one history step each
+- [ ] The comments pane, the anchor mark in the overlay, the author name card and the commands on the Review tab
+- [ ] Measure the commands (engine bench, app switches, budget rows)
+
+**Acceptance criteria**
+- [ ] After every comment command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model, anchors and threads included (tests)
+- [ ] Word opens the files made by the comment commands without repair and its automation reports the same comments, authors, scope text, resolved state and parents (script check, recorded)
+- [ ] A comment command on the generated thesis with 300 comments takes at most the fixed limit set from the first measurement, and typing stays within 16 ms with the pane open (measured on all three machines)
+- [ ] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the pane, the anchor mark, the author card (owner)
+
+## Milestone 4.6.3 – Spelling (4.6c)
+**Status:** 🟡 planned · **Plan:** [2026-12-03-milestone-04-6c-spelling.md](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) · **Prerequisites:** M4.6.2
+
+Goal: Spelling is checked in English (US, UK) and German, offline, with suggestions and a user dictionary, and never slows typing.
+
+**Tasks**
+- [ ] The Hunspell spike with its go or no-go decision and the licence check of the dictionaries
+- [ ] Ship the dictionaries and the engine in a new UI-free project; language mapping, user dictionary, ignore list and the tokenizer
+- [ ] The language of a run and the set-language command
+- [ ] The background check, the marks, the suggestions menu and the commands
+- [ ] Measure spelling, the published size and the memory (budget rows, decision entries)
+
+**Acceptance criteria**
 - [ ] Spelling marks and suggestions in both languages (tests)
+- [ ] The check never runs in the key handler, a result for changed text is dropped, and typing stays within 16 ms with spelling on (tests; measured on all three machines)
+- [ ] The Native AOT publish has no IL warning from the engine, the dictionaries are in the publish folders and `tools/licenses.cs check` is green (CI)
+- [ ] The published size and the memory with a dictionary loaded are measured and recorded as new budget entries, within the limits or the miss recorded for the owner
+- [ ] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: marks, the menu, Ignore all, Add to dictionary, the set-language command (owner)
 
 ## Milestone 4.7 – Print and PDF
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4.6
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4.6.3
 
 Goal: Write prints itself on each system and exports a PDF with real text.
 

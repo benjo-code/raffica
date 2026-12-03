@@ -407,7 +407,8 @@
       "date": "2026-11-30",
       "context": "Milestone 4.5.3",
       "text": "The owner added line breaks (Shift+Enter) and page breaks (Ctrl+Enter, ⌘↩ on macOS) to the milestone, because neither key did anything and a thesis cannot be written from scratch without them; the known extra blank page after a page break is fixed with them. The one acceptance criterion became seven (design approved on 2026-11-30). Not added: header text from nothing, non-breaking spaces and symbols, first-line and hanging indents, a bibliography. Left out of find and replace and of links, for the backlog: search of headers, footers and comments, regular expressions and wildcards, following cross-references and `HYPERLINK` fields by click, keeping links when pasting into another document."
-    }
+    },
+    {"date":"2026-12-03","context":"Milestone 4.6","text":"The owner chose on 2026-12-03 to split milestone 4.6 (review and proofing) into three milestones with one plan each, as 4.3 to 4.5 were split: 4.6.1 tracked changes, 4.6.2 comments, 4.6.3 spelling. The two acceptance criteria of 4.6 became five or six per part (layout equals full layout, Word opens the files, speed and typing limits, a look at the app). Added in the design: a new Review ribbon tab (key tip E), the two views All markup and Final, the revisions pane as a third right-slot pane, a name card for comment authors, and a command to set the language of a selection (needed for spelling). Not in the first release, for the backlog: recording the user's own changes, accepting inside comments, comments in headers, footers and notes, a layout and input-method client for a comment story, spelling in notes, headers and footers, grammar, other languages."}
   ],
   "subprojects": [
     {
@@ -1154,26 +1155,74 @@
           ]
         },
         {
-          "id": "4.6",
-          "title": "Review and proofing",
-          "status": "open",
+          "id": "4.6.1",
+          "title": "Tracked changes (4.6a)",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md",
           "prerequisites": ["4.5.3"],
-          "goal": "Comments and tracked changes from Word files can be worked through, and spelling is checked in English and German offline.",
+          "goal": "A reviewer's tracked changes are visible, listed and can be accepted or rejected one at a time, all at once or by author, with the same text as Word's own \"Accept all\" and \"Reject all\".",
           "tasks": [
-            { "text": "Spelling with Hunspell, English (US, UK) and German dictionaries shipped, user dictionary", "done": false },
-            { "text": "Comments pane: add, reply, delete, resolve", "done": false },
-            { "text": "Tracked changes: show, accept, reject (one, all, by author), formatting changes filtered by default; the \"edits are not tracked\" bar", "done": false }
+            { "text": "Ask Word how it accepts and rejects every kind of revision, and add corpus files with every kind of revision and Word's PDFs for them", "done": false },
+            { "text": "The revision scan, ghost text and author colours in the layout (All markup and Final)", "done": false },
+            { "text": "Accept and reject: text, paragraph marks, moves, property changes, rows and sections; one, all, by author; unsupported revisions listed and left alone", "done": false },
+            { "text": "The Review tab, the revisions pane (formatting changes filtered by default), the \"edits are not tracked\" bar and one choice for the right slot", "done": false },
+            { "text": "Measure the commands (engine bench, app switches, budget rows)", "done": false }
           ],
           "acceptance": [
-            { "text": "\"Accept all\" and \"Reject all\" give the same text as Word's PDFs of them on the corpus files with tracked changes (corpus tool)", "done": false },
-            { "text": "Spelling marks and suggestions in both languages (tests)", "done": false }
+            { "text": "\"Accept all\" and \"Reject all\" give the same text as Word's PDFs of them on the corpus files with tracked changes (corpus tool), and the same paragraph texts as Word's own accept and reject (script)", "done": false },
+            { "text": "After every accept and reject command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model (tests)", "done": false },
+            { "text": "Word opens the files made by the accept and reject commands without repair (script check, recorded)", "done": false },
+            { "text": "An accept, reject or markup toggle on the generated thesis with 200 revisions takes at most the fixed limit set from the first measurement, and typing stays within 16 ms with the pane open and markup on (measured on all three machines)", "done": false },
+            { "text": "A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: markup, the pane, the bar, the commands (owner)", "done": false }
+          ]
+        },
+        {
+          "id": "4.6.2",
+          "title": "Comments (4.6b)",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-12-03-milestone-04-6b-comments.md",
+          "prerequisites": ["4.6.1"],
+          "goal": "Comments from Word files can be read, answered, resolved, edited and deleted in Write, new ones can be added, and the resolved state goes back to the file.",
+          "tasks": [
+            { "text": "Ask Word what it writes for a comment, a reply, a resolved thread and a deleted one", "done": false },
+            { "text": "The comments part on first use, the anchor view, and the operations add, reply, resolve, edit and delete as one history step each", "done": false },
+            { "text": "The comments pane, the anchor mark in the overlay, the author name card and the commands on the Review tab", "done": false },
+            { "text": "Measure the commands (engine bench, app switches, budget rows)", "done": false }
+          ],
+          "acceptance": [
+            { "text": "After every comment command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model, anchors and threads included (tests)", "done": false },
+            { "text": "Word opens the files made by the comment commands without repair and its automation reports the same comments, authors, scope text, resolved state and parents (script check, recorded)", "done": false },
+            { "text": "A comment command on the generated thesis with 300 comments takes at most the fixed limit set from the first measurement, and typing stays within 16 ms with the pane open (measured on all three machines)", "done": false },
+            { "text": "A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the pane, the anchor mark, the author card (owner)", "done": false }
+          ]
+        },
+        {
+          "id": "4.6.3",
+          "title": "Spelling (4.6c)",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-12-03-milestone-04-6c-spelling.md",
+          "prerequisites": ["4.6.2"],
+          "goal": "Spelling is checked in English (US, UK) and German, offline, with suggestions and a user dictionary, and never slows typing.",
+          "tasks": [
+            { "text": "The Hunspell spike with its go or no-go decision and the licence check of the dictionaries", "done": false },
+            { "text": "Ship the dictionaries and the engine in a new UI-free project; language mapping, user dictionary, ignore list and the tokenizer", "done": false },
+            { "text": "The language of a run and the set-language command", "done": false },
+            { "text": "The background check, the marks, the suggestions menu and the commands", "done": false },
+            { "text": "Measure spelling, the published size and the memory (budget rows, decision entries)", "done": false }
+          ],
+          "acceptance": [
+            { "text": "Spelling marks and suggestions in both languages (tests)", "done": false },
+            { "text": "The check never runs in the key handler, a result for changed text is dropped, and typing stays within 16 ms with spelling on (tests; measured on all three machines)", "done": false },
+            { "text": "The Native AOT publish has no IL warning from the engine, the dictionaries are in the publish folders and `tools/licenses.cs check` is green (CI)", "done": false },
+            { "text": "The published size and the memory with a dictionary loaded are measured and recorded as new budget entries, within the limits or the miss recorded for the owner", "done": false },
+            { "text": "A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: marks, the menu, Ignore all, Add to dictionary, the set-language command (owner)", "done": false }
           ]
         },
         {
           "id": "4.7",
           "title": "Print and PDF",
           "status": "open",
-          "prerequisites": ["4.6"],
+          "prerequisites": ["4.6.3"],
           "goal": "Write prints itself on each system and exports a PDF with real text.",
           "tasks": [
             { "text": "Move the platform print services out of `Raffica.Pdf` into a shared project; the PDF tests stay green", "done": false },
