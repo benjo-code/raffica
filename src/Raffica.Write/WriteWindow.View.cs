@@ -8,6 +8,7 @@ using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
+using Raffica.Write.Panes;
 using Raffica.Write.Settings;
 using Raffica.Write.Viewing;
 
@@ -213,8 +214,8 @@ internal sealed partial class WriteWindow
             WriteCommandIds.FitWidth => view.ZoomMode == ZoomMode.FitWidth,
             WriteCommandIds.FitPage => view.ZoomMode == ZoomMode.FitPage,
             WriteCommandIds.Outline => _outlineWanted,
-            WriteCommandIds.FormattingPane => _formattingWanted,
-            WriteCommandIds.SectionsPane => _sectionsWanted,
+            WriteCommandIds.FormattingPane => _rightPane == RightPane.Formatting,
+            WriteCommandIds.SectionsPane => _rightPane == RightPane.Sections,
             _ => false,
         };
     }
