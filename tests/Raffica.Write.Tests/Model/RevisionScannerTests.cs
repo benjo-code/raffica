@@ -1,14 +1,17 @@
 using System.Diagnostics;
 using System.Text;
+using System.Xml.Linq;
 using Raffica.Write.Docx;
 using Raffica.Write.Docx.Xml;
 using Raffica.Write.Model;
+using Raffica.Write.Tests.Editing;
 using Raffica.Write.Tests.Layout;
 using Raffica.Write.Tests.Support;
 using Xunit;
 
 namespace Raffica.Write.Tests.Model;
 
+[Collection(WallClockGroup.Name)]
 public sealed class RevisionScannerTests
 {
     private const string W = LayoutModel.W;
@@ -220,4 +223,93 @@ public sealed class RevisionScannerTests
         Assert.NotEmpty(old);
         Assert.Equal(old, mine);
     }
+
+    private static string Range(string tag, int id, string? name = null) =>
+        $"<w:{tag} w:id=\"{id}\"" + (name is null ? string.Empty : $" w:name=\"{name}\"") + "/>";
+
+    private static List<RevisionItem> Moves(string body) =>
+        [.. RevisionScanner.Scan(LayoutModel.Document(body + "<w:p/>")).Items.Where(i => i.Target == RevisionTarget.Content && i.Kind is RevisionKind.MoveFrom or RevisionKind.MoveTo)];
+
+    [Fact]
+    public void TwoWrappersInOneMoveRangePairWithTheOtherHalf()
+    {
+        var from = "<w:p>" + Range("moveFromRangeStart", 1, "m") + Stamped("moveFrom", Run("a"), 2) + Stamped("moveFrom", Run("b"), 3) + Range("moveFromRangeEnd", 1) + "</w:p>";
+        var to = "<w:p>" + Range("moveToRangeStart", 4, "m") + Stamped("moveTo", Run("a"), 5) + Range("moveToRangeEnd", 4) + "</w:p>";
+
+        var moves = Moves(from + to);
+
+        Assert.Equal(3, moves.Count);
+        Assert.All(moves, i => Assert.Equal(RevisionSupport.Supported, i.Support));
+    }
+
+    [Fact]
+    public void AMoveRangeThatSpansParagraphsPairsEveryWrapperInIt()
+    {
+        var from = "<w:p>" + Range("moveFromRangeStart", 1, "m") + Stamped("moveFrom", Run("a"), 2) + "</w:p>"
+            + "<w:p>" + Stamped("moveFrom", Run("b"), 3) + Range("moveFromRangeEnd", 1) + "</w:p>";
+        var to = "<w:p>" + Range("moveToRangeStart", 4, "m") + Stamped("moveTo", Run("a"), 5) + "</w:p>"
+            + "<w:p>" + Stamped("moveTo", Run("b"), 6) + Range("moveToRangeEnd", 4) + "</w:p>";
+
+        var moves = Moves(from + to);
+
+        Assert.Equal(4, moves.Count);
+        Assert.All(moves, i => Assert.Equal(RevisionSupport.Supported, i.Support));
+    }
+
+    [Fact]
+    public void AMoveHalfWithNoOtherHalfOrOutsideItsRangeStaysUnpaired()
+    {
+        // Two ranges with different names, and a wrapper after its range ended.
+        var body = "<w:p>" + Range("moveFromRangeStart", 1, "x") + Stamped("moveFrom", Run("a"), 2) + Range("moveFromRangeEnd", 1) + Stamped("moveFrom", Run("late"), 3) + "</w:p>"
+            + "<w:p>" + Range("moveToRangeStart", 4, "y") + Stamped("moveTo", Run("b"), 5) + Range("moveToRangeEnd", 4) + "</w:p>";
+
+        var moves = Moves(body);
+
+        Assert.Equal(3, moves.Count);
+        Assert.All(moves, i => Assert.Equal(RevisionSupport.UnpairedMove, i.Support));
+    }
+
+    private static string FixtureBody(string name)
+    {
+        var path = Path.Combine(Raffica.TestSupport.TestData.Root, "tests", "Raffica.Write.Tests", "TestData", "Word46a", name + ".xml");
+        var step = XDocument.Load(path).Descendants("step").First(s => (string?)s.Attribute("name") == "tracked");
+        return string.Concat(step.Element(XName.Get("body", W))!.Nodes().Select(n => n.ToString()));
+    }
+
+    [Theory]
+    [InlineData("mark-delete-before-table-crafted", RevisionSupport.UnsupportedMarkBeforeTable)]
+    [InlineData("last-mark-delete-crafted", RevisionSupport.UnsupportedMarkAtBodyEnd)]
+    [InlineData("last-mark-insert-crafted", RevisionSupport.UnsupportedMarkAtBodyEnd)]
+    [InlineData("two-first-mark-delete-crafted", RevisionSupport.Supported)]
+    [InlineData("two-first-mark-insert-crafted", RevisionSupport.Supported)]
+    [InlineData("mark-insert-in-heading", RevisionSupport.Supported)]
+    public void TheMarksOfTheWordFixturesAreJudgedWhereTheScanIs(string fixture, RevisionSupport expected)
+    {
+        var document = LayoutModel.Document(FixtureBody(fixture));
+        var item = Assert.Single(RevisionScanner.Scan(document).Items, i => i.Target == RevisionTarget.ParagraphMark);
+        Assert.Equal(expected, item.Support);
+    }
+
+    [Fact]
+    public void OnlyADeletedMarkInFrontOfATableAndOnlyTheLastBodyMarkAreSpecial()
+    {
+        var table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"1000\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{0}</w:tc></w:tr></w:tbl>";
+        string Marked(string tag) => $"<w:p><w:pPr><w:rPr>{Mark(tag)}</w:rPr></w:pPr>" + Run("x") + "</w:p>";
+
+        // An inserted mark before a table, a deleted mark before a paragraph, a moved-away mark before a table (Word reads it as a deletion).
+        Assert.Equal(RevisionSupport.Supported, Support(Marked("ins") + string.Format(System.Globalization.CultureInfo.InvariantCulture, table, "<w:p/>") + "<w:p/>"));
+        Assert.Equal(RevisionSupport.Supported, Support(Marked("del") + "<w:p/>"));
+        Assert.Equal(RevisionSupport.UnsupportedMarkBeforeTable, Support(Marked("moveFrom") + string.Format(System.Globalization.CultureInfo.InvariantCulture, table, "<w:p/>") + "<w:p/>"));
+
+        // The last paragraph of a cell, of a content control or of a note is not the end of the body.
+        Assert.Equal(RevisionSupport.Supported, Support(string.Format(System.Globalization.CultureInfo.InvariantCulture, table, Marked("ins")) + "<w:p/>"));
+        Assert.Equal(RevisionSupport.Supported, Support("<w:sdt><w:sdtContent>" + Marked("del") + "</w:sdtContent></w:sdt><w:p/>"));
+
+        // A moved mark at the end of the body is the body's last mark too; a property change on it is not a mark revision.
+        Assert.Equal(RevisionSupport.UnsupportedMarkAtBodyEnd, Support("<w:p/>" + Marked("moveTo")));
+        Assert.Equal(RevisionSupport.Supported, Support("<w:p/><w:p><w:pPr>" + Stamped("pPrChange", "<w:pPr/>") + "</w:pPr></w:p>", RevisionTarget.ParagraphProperties));
+    }
+
+    private static RevisionSupport Support(string body, RevisionTarget target = RevisionTarget.ParagraphMark) =>
+        Assert.Single(RevisionScanner.Scan(LayoutModel.Document(body)).Items, i => i.Target == target).Support;
 }

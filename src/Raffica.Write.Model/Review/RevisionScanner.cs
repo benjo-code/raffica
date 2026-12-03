@@ -133,7 +133,14 @@ public static class RevisionScanner
         public string? MoveName { get; } = moveName;
     }
 
-    private readonly record struct Work(object Node, int Depth, TrackedChangeKind? RowMark);
+    private enum MarkPlace
+    {
+        Anywhere,
+        BeforeTable,
+        BodyEnd,
+    }
+
+    private readonly record struct Work(object Node, int Depth, TrackedChangeKind? RowMark, MarkPlace Place = MarkPlace.Anywhere);
 
     private sealed class Walker(EditStamp stamp)
     {
@@ -149,7 +156,9 @@ public static class RevisionScanner
             _story = reference;
             _comment = comment;
             _work.Clear();
-            Push(story.Blocks, 0, null);
+            Push(story.Blocks, 0, null, bodyTop: story.Root.Name.LocalName == "document" && reference.Kind == StoryKind.Body);
+            _from = null;
+            _to = null;
             Drain();
         }
 
@@ -166,6 +175,38 @@ public static class RevisionScanner
                 }
             }
         }
+
+        // The move range that is open now, per direction: wrappers inside it, in this paragraph or the next, take its name; it ends at its end marker.
+        private (string? Name, int Id)? _from;
+        private (string? Name, int Id)? _to;
+
+        private void MoveRange(XElement element)
+        {
+            var name = element.Name;
+            if (name == W + "moveFromRangeStart")
+            {
+                _from = ((string?)element.Attribute(W + "name"), IdOf(element));
+            }
+            else if (name == W + "moveToRangeStart")
+            {
+                _to = ((string?)element.Attribute(W + "name"), IdOf(element));
+            }
+            else if (name == W + "moveFromRangeEnd" && _from?.Id == IdOf(element))
+            {
+                _from = null;
+            }
+            else if (name == W + "moveToRangeEnd" && _to?.Id == IdOf(element))
+            {
+                _to = null;
+            }
+        }
+
+        private static RevisionSupport MarkSupport(TrackedChangeKind kind, MarkPlace place) => place switch
+        {
+            MarkPlace.BodyEnd => RevisionSupport.UnsupportedMarkAtBodyEnd,
+            MarkPlace.BeforeTable when kind is TrackedChangeKind.Delete or TrackedChangeKind.MoveFrom => RevisionSupport.UnsupportedMarkBeforeTable,
+            _ => RevisionSupport.Supported,
+        };
 
         private Paragraph FirstParagraphOfBody() => _firstBodyParagraph ?? new Paragraph();
 
@@ -203,11 +244,14 @@ public static class RevisionScanner
             return item;
         }
 
-        private void Push(IList<Block> blocks, int depth, TrackedChangeKind? rowMark)
+        private void Push(IList<Block> blocks, int depth, TrackedChangeKind? rowMark, bool bodyTop = false)
         {
             for (var i = blocks.Count - 1; i >= 0; i--)
             {
-                _work.Push(new Work(blocks[i], depth, rowMark));
+                var place = bodyTop && i == blocks.Count - 1 ? MarkPlace.BodyEnd
+                    : i + 1 < blocks.Count && blocks[i + 1] is Table ? MarkPlace.BeforeTable
+                    : MarkPlace.Anywhere;
+                _work.Push(new Work(blocks[i], depth, rowMark, place));
             }
         }
 
@@ -215,7 +259,7 @@ public static class RevisionScanner
         {
             while (_work.Count > 0)
             {
-                var (node, depth, rowMark) = _work.Pop();
+                var (node, depth, rowMark, place) = _work.Pop();
                 if (depth > MaxDepth)
                 {
                     continue;
@@ -224,7 +268,7 @@ public static class RevisionScanner
                 switch (node)
                 {
                     case Paragraph paragraph:
-                        Paragraph(paragraph, rowMark);
+                        Paragraph(paragraph, rowMark, place);
                         break;
                     case Table table:
                         Table(table, depth);
@@ -240,6 +284,9 @@ public static class RevisionScanner
                         break;
                     case ContentControlBlock control:
                         Push(control.Content, depth + 1, null);
+                        break;
+                    case UnknownBlock { Content.Element: var unknownElement }:
+                        MoveRange(unknownElement);
                         break;
                     default:
                         break;
@@ -412,7 +459,7 @@ public static class RevisionScanner
             }
         }
 
-        private void Paragraph(Paragraph paragraph, TrackedChangeKind? rowMark)
+        private void Paragraph(Paragraph paragraph, TrackedChangeKind? rowMark, MarkPlace place)
         {
             _firstBodyParagraph ??= _story.Kind == StoryKind.Body ? paragraph : null;
             var drafts = new List<Draft>();
@@ -473,7 +520,7 @@ public static class RevisionScanner
                             continue;
                         }
 
-                        drafts.Add(new Draft(RevisionKind.ParagraphMark, kind, RevisionTarget.ParagraphMark, IdOf(mark), AuthorOf(mark), DateOf(mark), mark, paragraph, null, OffsetMode.End));
+                        drafts.Add(new Draft(RevisionKind.ParagraphMark, kind, RevisionTarget.ParagraphMark, IdOf(mark), AuthorOf(mark), DateOf(mark), mark, paragraph, null, OffsetMode.End, support: MarkSupport(kind, place)));
                     }
                     else if (mark.Name == W + "rPrChange")
                     {
@@ -545,10 +592,8 @@ public static class RevisionScanner
             }
         }
 
-        private static void WalkInlines(Paragraph paragraph, List<Draft> drafts, List<Run> runs)
+        private void WalkInlines(Paragraph paragraph, List<Draft> drafts, List<Run> runs)
         {
-            string? fromName = null;
-            string? toName = null;
             var stack = new Stack<(IList<Inline> List, int Index, bool Accepted, int Depth)>();
             stack.Push((paragraph.Inlines, 0, true, 0));
             while (stack.Count > 0)
@@ -580,13 +625,11 @@ public static class RevisionScanner
                             string? name = null;
                             if (change.Kind == TrackedChangeKind.MoveFrom)
                             {
-                                name = fromName;
-                                fromName = null;
+                                name = _from?.Name;
                             }
                             else if (change.Kind == TrackedChangeKind.MoveTo)
                             {
-                                name = toName;
-                                toName = null;
+                                name = _to?.Name;
                             }
 
                             drafts.Add(new Draft(KindOf(change.Kind), null, RevisionTarget.Content, change.Info.Id, change.Info.Author, change.Info.Date, change, paragraph, Excerpt(change.Inlines), OffsetMode.Run, runs.Count, moveName: name));
@@ -603,16 +646,7 @@ public static class RevisionScanner
                             children = control.Inlines;
                             break;
                         case UnknownInline unknown:
-                            var element = unknown.Content.Element;
-                            if (element.Name == W + "moveFromRangeStart")
-                            {
-                                fromName = (string?)element.Attribute(W + "name");
-                            }
-                            else if (element.Name == W + "moveToRangeStart")
-                            {
-                                toName = (string?)element.Attribute(W + "name");
-                            }
-
+                            MoveRange(unknown.Content.Element);
                             break;
                         default:
                             break;

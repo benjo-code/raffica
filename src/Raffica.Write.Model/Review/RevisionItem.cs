@@ -33,6 +33,7 @@ public sealed class RevisionItem
         Owner = owner;
     }
 
+    /// <summary>What happened. Check <see cref="Target"/> first: <see cref="RevisionKind.Insert"/> and <see cref="RevisionKind.Delete"/> are also used for a <see cref="RevisionTarget.Row"/>, a <see cref="RevisionTarget.CellChange"/> and a <see cref="RevisionTarget.RowItem"/>, not only for <see cref="RevisionTarget.Content"/>.</summary>
     public RevisionKind Kind { get; }
 
     /// <summary>Insertion, deletion or move of a <see cref="RevisionKind.ParagraphMark"/>; null for the other kinds.</summary>
@@ -51,7 +52,7 @@ public sealed class RevisionItem
 
     public StoryRef Story { get; }
 
-    /// <summary>Where the revision starts: a layout offset into the paragraph's accepted text (<see cref="ParagraphProjection"/> with no field values). A mark is at the end of its paragraph, a property change of a paragraph at 0, a revision of a row or table in its first paragraph.</summary>
+    /// <summary>Where the revision starts: a layout offset into the paragraph's accepted text (<see cref="ParagraphProjection"/> with no field values). A mark is at the end of its paragraph, a property change of a paragraph at 0, a revision of a row or table in its first paragraph. A revision of the body's final section anchors on the body's first paragraph (or a detached empty paragraph) and comes after the other items of the body in <see cref="RevisionScan.Items"/>; one of an unknown row item anchors on a detached empty paragraph that is not in the document.</summary>
     public TextPosition Position { get; }
 
     /// <summary>At most 60 characters of the changed text, for the interface only (never put into a log or exception).</summary>
