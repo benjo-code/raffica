@@ -1162,18 +1162,18 @@
           "prerequisites": ["4.5.3"],
           "goal": "A reviewer's tracked changes are visible, listed and can be accepted or rejected one at a time, all at once or by author, with the same text as Word's own \"Accept all\" and \"Reject all\".",
           "tasks": [
-            { "text": "Ask Word how it accepts and rejects every kind of revision, and add corpus files with every kind of revision and Word's PDFs for them", "done": false },
-            { "text": "The revision scan, ghost text and author colours in the layout (All markup and Final)", "done": false },
-            { "text": "Accept and reject: text, paragraph marks, moves, property changes, rows and sections; one, all, by author; unsupported revisions listed and left alone", "done": false },
-            { "text": "The Review tab, the revisions pane (formatting changes filtered by default), the \"edits are not tracked\" bar and one choice for the right slot", "done": false },
-            { "text": "Measure the commands (engine bench, app switches, budget rows)", "done": false }
+            { "text": "Ask Word how it accepts and rejects every kind of revision, and add corpus files with every kind of revision and Word's PDFs for them", "done": true },
+            { "text": "The revision scan, ghost text and author colours in the layout (All markup and Final)", "done": true },
+            { "text": "Accept and reject: text, paragraph marks, moves, property changes, rows and sections; one, all, by author; unsupported revisions listed and left alone", "done": true },
+            { "text": "The Review tab, the revisions pane (formatting changes filtered by default), the \"edits are not tracked\" bar and one choice for the right slot", "done": true },
+            { "text": "Measure the commands (engine bench, app switches, budget rows)", "done": true }
           ],
           "acceptance": [
-            { "text": "\"Accept all\" and \"Reject all\" give the same text as Word's PDFs of them on the corpus files with tracked changes (corpus tool), and the same paragraph texts as Word's own accept and reject (script)", "done": false },
-            { "text": "After every accept and reject command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model (tests)", "done": false },
-            { "text": "Word opens the files made by the accept and reject commands without repair (script check, recorded)", "done": false },
-            { "text": "An accept, reject or markup toggle on the generated thesis with 200 revisions takes at most the fixed limit set from the first measurement, and typing stays within 16 ms with the pane open and markup on (measured on all three machines)", "done": false },
-            { "text": "A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: markup, the pane, the bar, the commands (owner)", "done": false }
+            { "text": "\"Accept all\" and \"Reject all\" give the same text as Word's PDFs of them on the corpus files with tracked changes (corpus tool), and the same paragraph texts as Word's own accept and reject (script)", "done": false, "evidence": "Open: met for `generated-revisions`, `poi-58067` and all three accepts (mean Dice 1.0000) and for the paragraph texts of Word's own accept and reject on the three generated sources, but the reject of `poi-tika-792` differs from Word's PDF and is unexplained (nine probe variants, backlog item); tick it when that file is explained or the criterion is narrowed by the owner." },
+            { "text": "After every accept and reject command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model (tests)", "done": true, "evidence": "`RevisionSteps` (each step ends in `LayoutOracle.AssertEqualToFull`, markup off and on), `SnapshotCacheOracleTests`, the round trip of the saved file; full run 2026-12-04 with `RAFFICA_REQUIRE_OCR=1`: 11,951 tests, 0 failed, 217 skipped." },
+            { "text": "Word opens the files made by the accept and reject commands without repair (script check, recorded)", "done": true, "evidence": "`tools/word-open-check.ps1` on all 55 result files and on two files the Native AOT app saved after a real Accept all and Reject all: all open without repair (Windows PC, 2026-12-04; `Docs/write-word-check.md`, \"The final tree\")." },
+            { "text": "An accept, reject or markup toggle on the generated thesis with 200 revisions takes at most the fixed limit set from the first measurement, and typing stays within 16 ms with the pane open and markup on (measured on all three machines)", "done": false, "evidence": "Open: measured on the Windows PC only (review worst median 236.48 ms against the fixed 300 ms, typing-review p95 6.76 ms against 16). Missing: `gh workflow run measure.yml --ref dev -f platform=linux -f target=write -f note=\"<machine>\"` (laptop on mains) and `-f platform=macos` (Intel Mac) after the merge to dev; the Intel Mac may exceed 300 ms (decision \"Raffica Write: the review limit (M4.6a)\")." },
+            { "text": "A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: markup, the pane, the bar, the commands (owner)", "done": false, "evidence": "Open: done on the Windows PC with real input, English and German (2026-12-04, findings in the decision); the Linux laptop and the Intel Mac are the owner's." }
           ]
         },
         {
@@ -1187,7 +1187,7 @@
             { "text": "Ask Word what it writes for a comment, a reply, a resolved thread and a deleted one", "done": false },
             { "text": "The comments part on first use, the anchor view, and the operations add, reply, resolve, edit and delete as one history step each", "done": false },
             { "text": "The comments pane, the anchor mark in the overlay, the author name card and the commands on the Review tab", "done": false },
-            { "text": "Measure the commands (engine bench, app switches, budget rows)", "done": false }
+            { "text": "Measure the commands (engine bench, app switches, budget rows)", "done": true }
           ],
           "acceptance": [
             { "text": "After every comment command, and its undo and redo, the incremental layout equals a full layout, the recovery cache equals a full write and the saved file read again gives the same model, anchors and threads included (tests)", "done": false },
@@ -1314,6 +1314,22 @@
     }
   ],
   "backlog": [
+    {
+      "title": "Write: the markup switch and accept all / reject all at the 100 ms aim (4.6a)",
+      "text": "On the thesis with 200 tracked changes the switch to Final or back (`toggle-markup`) takes 236.48 ms in the app on the Windows PC against the 100 ms aim (the metric `review` has a fixed 300 ms guard), because `LayoutRunner.SetMarkup` starts a fresh `DocumentLayout` and lays it out from page 1 through the page in view; the engine alone takes 0.8 ms through page 2. Accept all and reject all have little headroom too. The remedy is the same as for the section commands: an incremental restart that keeps the pages before the first change. Fold it into \"Write: incremental Resection (the 100 ms aim of 4.4b)\" or do it with it, prove it with `LayoutOracle.AssertEqualToFull`, then cut `ReviewBudget` to the aim in a new decisions entry."
+    },
+    {
+      "title": "Write: page results while the markup is off (4.6a)",
+      "text": "Word's PAGEREF, table of contents and `Information` page numbers do not follow the view: with tracked deletions in the text they stay on the pagination that includes them in every view (`tools/word-revision-page-results.ps1`, `Docs/write-word-check.md`, \"The final tree\"). Write's page results follow the layout in use, so in Final they differ from Word's. Decide whether the page pass should always run on the markup layout; until then the difference is recorded as a deviation."
+    },
+    {
+      "title": "Write: the reject of poi-tika-792 and tracked-deleted rows (4.6a)",
+      "text": "The reject of `poi-tika-792` (a move pair whose halves hold different words) differs from Word's PDF and no rule was found in nine probe variants; Write's exact text is pinned by the corpus test. A row deleted with tracking is left alone by accept and reject (Known limits of the decision \"Raffica Write: tracked changes (M4.6a)\"). Probe Word further and either explain or fix both before 4.6b relies on them."
+    },
+    {
+      "title": "Write: one lifecycle for the right-slot panes (before 4.6b)",
+      "text": "`FormattingPane`, `SectionsPane` and `RevisionsPane` repeat the same lifecycle (hidden, shown, detach, cancel a pending refresh) and share only `IRightSlotPane`. Extract the shared part before 4.6b adds the comments pane as the fourth."
+    },
     {
       "title": "Write: small problems found in the 4.5b app check",
       "text": "Found by trying the app on 2026-11-29 and not fixed. Esc in the command search leaves the text and the focus in the field. In the German interface the caption card lists Figure, Table and Equation and the style lists show the built-in names (`heading 1`). The notice about fields Write cannot update stands at the bottom of the window, the spec says above the page. Enter on a closed drop-down list in a card opens the list instead of answering the card, and Esc while the context menu of a text box is open in a card closes the card. The start view shows Open document under the heading New. The note about a refused edit in a table of contents stays after the table of contents is removed. Layout differences from Word: a wider gap after a heading number, more room above a heading at the top of a new page, other automatic column widths. A test problem, not one of the app: `SectionCommandTests.ThePrefixDocumentRefusesEverySectionCommand` failed once on the macOS runner (2026-11-29, PR 144), because the whole file can finish loading between its prefix check and its assertions."
