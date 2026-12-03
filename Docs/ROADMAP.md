@@ -50,7 +50,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.5.1 | Tables, pictures and notes (4.5a) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-24-milestone-04-5a-tables-pictures-and-notes.md) | 2026-11-25 |
 | 4.5.2 | Fields: captions, cross-references and tables of contents (4.5b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-26-milestone-04-5b-bookmarks-captions-cross-references-and-tables-of-contents.md) | 2026-11-29 |
 | 4.5.3 | Hyperlinks and find and replace (4.5c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) | 2026-12-03 |
-| 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | – |
+| 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | – |
 | 4.6.2 | Comments (4.6b) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | – |
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | – |
 | 4.7 | Print and PDF | 5 – Raffica Write | ⬜ open | – | – |
@@ -848,7 +848,7 @@ Goal: A thesis can be written in Write from scratch, with links and search, and 
 - [x] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the link card, Ctrl or ⌘ click, the find bar and its marks, the breaks, ⇧⌘K (owner) – Done by Claude on 2026-12-03 at the owner's request instead of by the owner, and not on the owner's Linux laptop or Intel Mac (the same basis as 4.5b). Windows PC: the Native AOT app driven with real input and screenshots (2026-12-01 and 2026-12-03: link card, Ctrl click with the confirmation card, find bar with its marks, line and page breaks, the thesis typed by hand). GitHub-hosted machines, Native AOT, English and German: Ubuntu 24.04 under Xvfb and macOS 15 on Apple silicon and on Intel, real key and mouse events (xdotool, CGEvent) and screenshots (throwaway workflow, run 47110524885 for the last round): ⌘K or Ctrl+K opens the link card and Insert makes the link, a Ctrl or ⌘ click on it shows "Open this link?" with the address and Cancel as the default, find bar with "1 of 2" and the marks, next hit, Replace all ("2 replaced") and undo, Shift+Enter, ⌘↩ or Ctrl+Enter making a second page, Alt+Q on Linux and ⇧⌘K on the Mac moving focus to the command search, and the Mac menus (Edit with Find, Find and replace, Find next and previous and their keys). Not seen: the owner's laptop and Mac, IME, a real browser opening after "Open" (not pressed).
 
 ## Milestone 4.6.1 – Tracked changes (4.6a)
-**Status:** 🟡 planned · **Plan:** [2026-12-03-milestone-04-6a-tracked-changes.md](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) · **Prerequisites:** M4.5.3
+**Status:** 🔵 in progress · **Plan:** [2026-12-03-milestone-04-6a-tracked-changes.md](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) · **Prerequisites:** M4.5.3
 
 Goal: A reviewer's tracked changes are visible, listed and can be accepted or rejected one at a time, all at once or by author, with the same text as Word's own "Accept all" and "Reject all".
 

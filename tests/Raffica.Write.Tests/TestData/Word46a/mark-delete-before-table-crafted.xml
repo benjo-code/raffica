@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="mark-delete-before-table-crafted" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Alpha one</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="4000" w:type="dxa" />
+          <w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4000" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4000" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>cell</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Gamma three</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="4000" w:type="dxa" />
+          <w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4000" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4000" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>Alpha one</w:t>
+              </w:r>
+              <w:r>
+                <w:t>cell</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Gamma three</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Alpha one</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="4000" w:type="dxa" />
+          <w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4000" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4000" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>cell</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p>
+        <w:r>
+          <w:t>Gamma three</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+</word-case>

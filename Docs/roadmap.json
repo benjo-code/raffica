@@ -1157,7 +1157,7 @@
         {
           "id": "4.6.1",
           "title": "Tracked changes (4.6a)",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md",
           "prerequisites": ["4.5.3"],
           "goal": "A reviewer's tracked changes are visible, listed and can be accepted or rejected one at a time, all at once or by author, with the same text as Word's own \"Accept all\" and \"Reject all\".",
