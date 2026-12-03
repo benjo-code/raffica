@@ -56,6 +56,9 @@ internal static class LayoutMarkup
     public static IReadOnlyList<Ghost> GhostsOf(Paragraph paragraph, ParagraphProjection projection, LayoutProjectionHost host, ResolvedRun markFormat) =>
         Read(paragraph, projection, host, markFormat)?.Ghosts ?? [];
 
+    /// <summary>True when the paragraph holds a tracked change the markup shows: one around inlines (anywhere inside a link, a field or a content control) or a deleted paragraph mark.</summary>
+    internal static bool HoldsMarkup(Paragraph paragraph) => HasChange(paragraph.Inlines, 0) || DeletedMarkAuthor(paragraph) is not null;
+
     private static bool HasChange(IEnumerable<Inline> inlines, int depth)
     {
         if (depth > MaxDepth)

@@ -189,11 +189,14 @@ internal static class DocumentOpener
         var docx = first;
         try
         {
-            var options = new LayoutOptions(LayoutMode.Pages, ImageBytes: images.Read);
+            var plain = new LayoutOptions(LayoutMode.Pages, ImageBytes: images.Read);
             var blocks = initialBlocks;
             while (true)
             {
                 token.ThrowIfCancellationRequested();
+
+                // A file with a revision in what was read opens in All markup (the tab's own switch follows later); the walk reads the blocks of this prefix only and stops at the first revision.
+                var options = plain with { Markup = MarkupPresence.Holds(docx.Model) };
                 var layout = DocumentLayout.Create(docx.Model, fonts, options);
                 work.NoteLayoutCreated();
                 layout.LayOutFirstPage();
@@ -218,7 +221,7 @@ internal static class DocumentOpener
                 if (blocks > LargestPrefixBlocks)
                 {
                     token.ThrowIfCancellationRequested();
-                    var wholeLayout = DocumentLayout.Create(docx.Model, fonts, options);
+                    var wholeLayout = DocumentLayout.Create(docx.Model, fonts, plain with { Markup = MarkupPresence.Holds(docx.Model) });
                     work.NoteLayoutCreated();
                     wholeLayout.LayOutFirstPage();
                     pictures.Warm(PagePictures.Of(wholeLayout.Page(0)), token);

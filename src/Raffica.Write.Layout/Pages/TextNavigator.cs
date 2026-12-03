@@ -385,6 +385,16 @@ internal sealed class TextNavigator(PageList pages, ParagraphPageMap map)
 
     private static TextHit HitOnLine(int pageIndex, TextLine hit, float x)
     {
+        // Ghost text of the markup (deleted text) has no offset: a point on it is at the offset it stands at, the same place whichever letter of it was hit.
+        foreach (var run in hit.Runs)
+        {
+            if (run.IsGhost && run.TextEnd > run.TextStart && x >= hit.X + run.X && x < hit.X + run.X + run.Width)
+            {
+                var at = Math.Clamp(hit.Map.Map(run.TextStart), hit.Start, hit.End);
+                return new TextHit(pageIndex, new TextPosition(hit.Story, hit.Paragraph, at), false);
+            }
+        }
+
         var stops = hit.Stops;
         var offset = stops.OffsetAt(x, out var trailing);
         if (hit.Projection.AtomicAt(offset) is var (atomicStart, atomicEnd) && offset > atomicStart)

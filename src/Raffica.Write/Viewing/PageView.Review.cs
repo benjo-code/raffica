@@ -14,6 +14,37 @@ namespace Raffica.Write.Viewing;
 internal sealed partial class PageView
 {
     /// <summary>
+    /// Shows the tracked changes of this view's document as markup or as Final (the window's switch). The layouts start over on the same model (<see cref="LayoutRunner.SetMarkup"/>), so the pages are new objects and
+    /// <see cref="DocumentLayout.Revision"/> rises: the view re-reads them on its next pass and keeps what it held nothing of. The caret and the selection are positions of the model and the ghost text has none, so they stay;
+    /// the scroll position is kept by the block at the top of the view (the same anchor as a switch of the view), so the text the reader is looking at stays in place while deleted text comes and goes. A composition ends
+    /// (the layout it was drawn in is gone) and so does a drag of an object. A document with no revision, or one that is not open whole yet, changes nothing here.
+    /// </summary>
+    internal void SetMarkup(bool wanted)
+    {
+        if (_released)
+        {
+            return;
+        }
+
+        // The anchor is read where TryApplyPending puts one back (the block start lies half an edge below the top of the view), so the same block comes back and a second switch does not drift by a block.
+        var anchor = _scroller?.AnchorAt(_offsetY + (EdgeOf(_mode) / 2));
+        CancelComposition();
+        CancelObjectDrag(ObjectDragCancel.ViewChanged);
+        if (!_tab.SetMarkup(wanted))
+        {
+            return;
+        }
+
+        _pending = anchor;
+        _show = null;
+        _dirty = true;
+        EnsureCurrent();
+        InvalidateAll();
+        UpdateScrollBars();
+        NotifyViewChanged();
+    }
+
+    /// <summary>
     /// Runs a Review command that resolves changes (<see cref="WriteCommandIds.AcceptChange"/>, <see cref="WriteCommandIds.RejectChange"/>, <see cref="WriteCommandIds.AcceptAll"/>, <see cref="WriteCommandIds.RejectAll"/>,
     /// <see cref="WriteCommandIds.AcceptAuthor"/> and <see cref="WriteCommandIds.RejectAuthor"/>) at the caret; true when it was taken (also when it changed nothing), false for a released view.
     /// </summary>

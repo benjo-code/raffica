@@ -336,6 +336,7 @@ internal sealed partial class WriteWindow
     // The area of a tab: its page view in the view and zoom the settings give a new tab. The first drawn page starts the rest of the layout.
     private PageView CreateDocumentArea(WriteTab tab)
     {
+        tab.SetMarkup(MarkupOn);
         var view = new PageView(tab, Settings.App.DefaultView, Settings.App.DefaultZoomMode);
         view.ViewChanged += () =>
         {

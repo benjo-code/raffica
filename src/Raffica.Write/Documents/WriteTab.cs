@@ -165,6 +165,16 @@ internal sealed class WriteTab : IDisposable
     /// </summary>
     public LayoutRunner Runner => _runner ??= new LayoutRunner(this);
 
+    /// <summary>Whether the window shows tracked changes as markup for this tab (All markup; false is Final). The window sets it before the first view of the tab; the runner reads it when it is made. A document with no revision shows no difference either way.</summary>
+    internal bool MarkupWanted { get; private set; } = true;
+
+    /// <summary>Takes the window's choice for this tab: remembered for a runner that does not exist yet, else applied to its layouts (see <see cref="LayoutRunner.SetMarkup"/>). UI thread. True when a layout changed.</summary>
+    internal bool SetMarkup(bool wanted)
+    {
+        MarkupWanted = wanted;
+        return _runner?.SetMarkup(wanted) ?? false;
+    }
+
     /// <summary>The editing session of the tab; null until the first caret or key asked for it (<see cref="EnsureEditor"/>). Nothing of editing exists before that.</summary>
     public EditSession? Editor => _editor;
 

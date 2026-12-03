@@ -13,7 +13,7 @@ internal sealed partial class WriteWindow
 {
     private ReviewFactsSource? _review;
 
-    /// <summary>Whether tracked changes are shown with their marks (the switch of the Review tab; the layout follows it in a later step). On at the start.</summary>
+    /// <summary>Whether tracked changes are shown with their marks, All markup against Final (the switch of the Review tab; the layouts of every tab follow it, a document with no revision shows no difference). On at the start of every window and never saved.</summary>
     internal bool MarkupOn { get; private set; } = true;
 
     /// <summary>Whether the facts source of the Review commands exists (tests; false before the first question of a Review command that needs facts).</summary>
@@ -37,9 +37,22 @@ internal sealed partial class WriteWindow
         }
     }
 
+    // The switch is the window's: every tab follows it (a tab shown later takes it when its view is made). A tab with a view keeps its place through the view; the layouts of a tab with no revision are not touched.
     private void ToggleMarkup()
     {
         MarkupOn = !MarkupOn;
+        foreach (var tab in Workspace.Tabs)
+        {
+            if (ViewOf(tab) is { } view)
+            {
+                view.SetMarkup(MarkupOn);
+            }
+            else
+            {
+                tab.SetMarkup(MarkupOn);
+            }
+        }
+
         RefreshCommandStates();
     }
 

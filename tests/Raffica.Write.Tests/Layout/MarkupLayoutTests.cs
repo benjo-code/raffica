@@ -394,4 +394,62 @@ public sealed class MarkupLayoutTests
             LayoutOracle.AssertEqualToFull(layout, document, options, $"{mode} undo at {offset}");
         }
     }
+
+    [Fact]
+    public void AClickAnywhereOnAGhostIsAtTheOffsetItStandsAt()
+    {
+        var (document, layout) = Lay(Para(Run("alpha "), Del(1, "gone gone gone "), Run("beta")), On);
+        var color = AuthorColors.For("Ada Reviewer");
+        var ghost = Assert.Single(layout.Page(0).Items.OfType<GlyphRunItem>(), g => g.Color == color);
+        var width = ghost.Xs.Span[^1];
+        var y = ghost.Baseline - 3f;
+        Assert.True(width > 30f);
+        foreach (var fraction in new[] { 0.02f, 0.25f, 0.5f, 0.75f, 0.98f })
+        {
+            var hit = layout.HitTest(0, ghost.X + (width * fraction), y)!.Value;
+            Assert.Equal(6, hit.Position.Offset);
+            Assert.Same(First(document), hit.Position.Paragraph);
+            Assert.False(hit.Trailing);
+        }
+
+        // Next to it (on the letters of the text) the nearest stop decides as before.
+        Assert.InRange(layout.HitTest(0, ghost.X + width + 40f, y)!.Value.Position.Offset, 7, 10);
+        Assert.InRange(layout.HitTest(0, ghost.X - 10f, y)!.Value.Position.Offset, 1, 6);
+    }
+
+    [Fact]
+    public void AClickOnTheGhostPilcrowOfADeletedParagraphMarkIsAtTheEndOfTheText()
+    {
+        var body = "<w:p><w:pPr><w:rPr><w:del w:id=\"3\" w:author=\"Ada Reviewer\" w:date=\"2026-03-02T09:00:00Z\"/></w:rPr></w:pPr>" + Run("alpha") + "</w:p>" + Para(Run("beta"));
+        var (document, layout) = Lay(body, On);
+        var color = AuthorColors.For("Ada Reviewer");
+        var pilcrow = layout.Page(0).Items.OfType<GlyphRunItem>().Where(g => g.Color == color).OrderBy(g => g.X).Last();
+        var hit = layout.HitTest(0, pilcrow.X + 1f, pilcrow.Baseline - 3f)!.Value;
+        Assert.Same(First(document), hit.Position.Paragraph);
+        Assert.Equal(5, hit.Position.Offset);
+    }
+
+    [Fact]
+    public void MarkupPresenceSeesOnlyWhatTheMarkupDraws()
+    {
+        const string Sdt = "<w:sdt><w:sdtPr><w:alias w:val=\"c\"/></w:sdtPr><w:sdtContent>";
+        Assert.False(Holds(Para(Run("plain")) + Para(Run("text"))));
+        Assert.True(Holds(Para(Run("a"), Ins(1, "b"))));
+        Assert.True(Holds(Para(Run("a")) + Para(Run("b"), Del(2, "c"))));
+        Assert.True(Holds(Para(Run("a")) + "<w:tbl><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr><w:tc>" + Para(Run("x"), Del(3, "y")) + "</w:tc></w:tr></w:tbl>"));
+        Assert.True(Holds(Sdt + Para(Run("x"), Ins(4, "y")) + "</w:sdtContent></w:sdt>"));
+        Assert.True(Holds("<w:p><w:pPr><w:rPr><w:del w:id=\"5\" w:author=\"Ada Reviewer\" w:date=\"2026-03-02T09:00:00Z\"/></w:rPr></w:pPr>" + Run("a") + "</w:p>"));
+
+        // A property change is drawn by nothing, so it does not count.
+        Assert.False(Holds("<w:p><w:r><w:rPr><w:b/><w:rPrChange w:id=\"6\" w:author=\"Ada Reviewer\" w:date=\"2026-03-02T09:00:00Z\"><w:rPr/></w:rPrChange></w:rPr><w:t>a</w:t></w:r></w:p>"));
+
+        // Notes and headers hold revisions too.
+        var note = "<w:footnote w:id=\"1\"><w:p>" + FootnoteRef(1) + Ins(7, "n") + "</w:p></w:footnote>";
+        var withNote = ChromeTestKit.Document(Para(Run("a"), FootnoteRef(1)) + Sect(), footnotes: FootnotesPart(note));
+        Assert.True(MarkupPresence.Holds(withNote));
+        var header = new Dictionary<string, string> { ["rId9"] = $"<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p>{Del(8, "h")}</w:p></w:hdr>" };
+        Assert.True(MarkupPresence.Holds(ChromeTestKit.Document(Para(Run("a")) + Sect(), header)));
+    }
+
+    private static bool Holds(string body) => MarkupPresence.Holds(LayoutModel.Document(body + Sect()));
 }

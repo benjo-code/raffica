@@ -371,6 +371,10 @@ public sealed class ReviewCommandTests
         Settle(window);
         Assert.False(window.ReviewFactsExist);
         Assert.Equal(0, window.ReviewFactReads);
+
+        // The page view draws the markup of this file (it opened with one), and that asked for nothing of the review: no scan of the revisions, no facts, and the whole file was not walked for it (the first read held the revision).
+        Assert.True(tab.Runner.PageLayout.Markup);
+        Assert.Equal(0, tab.Runner.MarkupScans);
         Assert.Equal(WriteRibbon.HomeLetter, window.Ribbon.ActiveTab!.Letter);
 
         // No pane, no slot and no choice exist before the user asks for the revisions pane.
