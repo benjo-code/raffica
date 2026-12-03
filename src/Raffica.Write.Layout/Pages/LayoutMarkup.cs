@@ -45,7 +45,7 @@ internal static class LayoutMarkup
         walk.Finish();
         if (markRevision is { } author)
         {
-            var color = AuthorColors.For(author.Name);
+            var color = AuthorColors.For(author);
             info.Ghosts.Add(new Ghost(projection.Text.Length, Pilcrow, markFormat with { Color = color, Underline = UnderlineKind.None, Strike = false, Hidden = false, ParagraphMarkOnly = false, Mark = RevisionMark.Ghost }));
         }
 
@@ -81,7 +81,8 @@ internal static class LayoutMarkup
         return false;
     }
 
-    private static (string Name, int Id)? DeletedMarkAuthor(Paragraph paragraph)
+    // The author of a deleted (or moved away) paragraph mark, empty when the file names none; null when the mark is not deleted.
+    private static string? DeletedMarkAuthor(Paragraph paragraph)
     {
         foreach (var child in paragraph.Properties.Children)
         {
@@ -94,7 +95,7 @@ internal static class LayoutMarkup
             {
                 if (mark.Name == W + "del" || mark.Name == W + "moveFrom")
                 {
-                    return ((string?)mark.Attribute(W + "author") ?? string.Empty, 0);
+                    return (string?)mark.Attribute(W + "author") ?? string.Empty;
                 }
             }
         }

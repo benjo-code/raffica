@@ -402,7 +402,7 @@ internal sealed class ParagraphFlow : IBlockFlow, IFloatAware
         {
             var line = _layout.Lines[i];
             var lineTop = y + (line.Top - _top);
-            LineItems.Emit(page, line, x, lineTop);
+            LineItems.Emit(page, line, x, lineTop, _plan.Input.Source?.Cell is not null);
             if (_plan.Input is { Source: { } source, Projection: { } projection } input)
             {
                 page.AddTextLine(new TextLine(source.Story, source.Paragraph, projection, RunsOf(line), StartOf(input, line, i), EndOf(input, line, i), x, lineTop, lineTop + line.Baseline, line.Height, input.ProjectionMap ?? OffsetMap.Identity, source.Cell, line.X, line.X + line.Width, input.Host));

@@ -78,24 +78,41 @@ public sealed class MarkupLayoutTests
         Assert.Equal(5, (int)(GeneratedRevisions.Fnv1a("Cleo Author") % 8));
     }
 
-    [Fact]
-    public void WithMarkupOffTheThesisWithRevisionsIsUnchanged()
+    private static string GoldenLine(DocumentLayout layout)
     {
-        using var file = DocxFile.Open(GeneratedRevisions.Build());
-        var plain = GeneratedLayout(file.Model, new LayoutOptions());
-        var off = GeneratedLayout(file.Model, new LayoutOptions(Markup: false));
-        var on = GeneratedLayout(file.Model, On);
-
-        LayoutOracle.AssertEqualToFull(plain, file.Model, new LayoutOptions(Markup: false), "markup off");
-        Assert.Equal(plain.LaidOutPages, off.LaidOutPages);
-        for (var i = 0; i < plain.LaidOutPages; i++)
+        var lines = new List<string> { layout.LaidOutPages.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        for (var i = 0; i < layout.LaidOutPages; i++)
         {
-            Assert.Equal(plain.Page(i).Text, off.Page(i).Text);
-            Assert.Equal(plain.Page(i).Items.Count, off.Page(i).Items.Count);
-            Assert.Equal(plain.Page(i).Text, on.Page(i).Text);
+            var page = layout.Page(i);
+            lines.Add(System.Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(page.Text)))[..16] + ":" + page.Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        Assert.NotEqual(plain.Page(0).Items.Count, on.Page(0).Items.Count);
+        return string.Join(' ', lines);
+    }
+
+    private static string Words(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // The pages of the files with revisions with the markup off are the recorded ones (layout-golden.json, made before the markup existed), in both views; with it on the words of every page
+    // are the words of the accepted text and the layout differs (ghost text, bars).
+    [Theory]
+    [InlineData("generated-revisions", LayoutMode.Pages)]
+    [InlineData("generated-revisions", LayoutMode.Flow)]
+    [InlineData("poi-tika-792", LayoutMode.Pages)]
+    [InlineData("poi-tika-792", LayoutMode.Flow)]
+    public void WithMarkupOffTheFilesWithRevisionsAreUnchanged(string id, LayoutMode mode)
+    {
+        var root = Path.Combine(Raffica.TestSupport.TestData.Root, "testdata", "write-corpus", id, id + ".docx");
+        using var file = DocxFile.Open(root);
+        var golden = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(Raffica.TestSupport.TestData.Root, "tests", "Raffica.Write.Tests", "Layout", "Golden", "layout-golden.json")))!;
+        var off = GeneratedLayout(file.Model, new LayoutOptions(mode, Markup: false));
+        var on = GeneratedLayout(file.Model, new LayoutOptions(mode, Markup: true));
+
+        Assert.Equal(golden[id + "/" + mode], GoldenLine(off));
+        LayoutOracle.AssertEqualToFull(off, file.Model, new LayoutOptions(mode), "markup off");
+        var offWords = string.Join(' ', Enumerable.Range(0, off.LaidOutPages).Select(i => Words(off.Page(i).Text)));
+        var onWords = string.Join(' ', Enumerable.Range(0, on.LaidOutPages).Select(i => Words(on.Page(i).Text)));
+        Assert.Equal(offWords, onWords);
+        Assert.NotEqual(GoldenLine(off), GoldenLine(on));
     }
 
     [Fact]
@@ -198,7 +215,7 @@ public sealed class MarkupLayoutTests
         Assert.True(bar.X < 72f, "the bar stands in the left margin");
         var line = on.Page(0).TextLines[1];
         Assert.Equal(line.Top, bar.Y, 0.5);
-        Assert.Equal(line.Height, bar.Height, 0.5);
+        Assert.Equal(line.Height + 0.5, bar.Height, 0.01);
     }
 
     [Fact]
@@ -290,5 +307,91 @@ public sealed class MarkupLayoutTests
 
         layout.SetPreedit(At(paragraph, 6), null);
         LayoutOracle.AssertEqualToFull(layout, document, On, "preedit cleared");
+    }
+
+    [Fact]
+    public void InTheWritingViewTheChangeBarStandsInAGutterLeftOfTheText()
+    {
+        var body = Para(Run("plain first line")) + Para(Run("alpha "), Ins(2, "inserted "), Del(3, "removed "), Run("omega"));
+        var document = LayoutModel.Document(body + Sect());
+        var off = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(LayoutMode.Flow)));
+        var on = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(LayoutMode.Flow, Markup: true)));
+
+        // Off: the strip is as wide as the text (no gutter, no bar); on: a gutter of its own, in which the bar stands.
+        Assert.Equal(520f, off.Page(0).Width);
+        Assert.Empty(Rules(off.Page(0)));
+        Assert.True(on.Page(0).Width > 520f);
+        var bar = Assert.Single(Rules(on.Page(0)), r => r.Width < 3f && r.Height > 5f);
+        Assert.True(bar.X >= 0f, "the bar is on the strip: " + bar.X);
+        var line = on.Page(0).TextLines[1];
+        var leftmost = line.Runs.Where(r => !r.IsLabel && r.Width > 0f).Min(r => line.X + r.X);
+        Assert.True(bar.X + bar.Width <= leftmost, $"the bar ends at {bar.X + bar.Width}, the text begins at {leftmost}");
+        foreach (var glyphs in on.Page(0).Items.OfType<GlyphRunItem>().Where(g => g.Baseline > bar.Y && g.Baseline < bar.Y + bar.Height))
+        {
+            Assert.True(glyphs.X >= bar.X + bar.Width, "no glyph run lies under the bar");
+        }
+
+        LayoutOracle.AssertEqualToFull(on, document, new LayoutOptions(LayoutMode.Flow, Markup: true), "flow markup");
+    }
+
+    [Fact]
+    public void ABarInATableCellEndsBeforeTheText()
+    {
+        var cell = "<w:tc><w:tcPr><w:tcW w:w=\"4000\" w:type=\"dxa\"/></w:tcPr>" + Para(Run("alpha "), Ins(2, "inserted "), Run("omega")) + "</w:tc>";
+        var body = "<w:tbl><w:tblPr><w:tblW w:w=\"4000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr>" + cell + "</w:tr></w:tbl>" + Para(Run("after"));
+        var (_, on) = Lay(body, On);
+
+        var bar = Assert.Single(Rules(on.Page(0)), r => r.Width < 3f && r.Height > 5f);
+        var line = on.Page(0).TextLines[0];
+        var leftmost = line.Runs.Where(r => !r.IsLabel && r.Width > 0f).Min(r => line.X + r.X);
+        Assert.True(bar.X + bar.Width <= leftmost);
+        Assert.True(bar.X > 0f);
+    }
+
+    [Fact]
+    public void AGhostBeforeARunWithoutTextWaitsForTheNextPieceOrTheEnd()
+    {
+        var empty = "<w:r><w:rPr><w:b/></w:rPr></w:r>";
+        var middle = Para(Run("a "), Del(1, "gone "), empty, Run("b"));
+        var (document, on) = Lay(middle, On);
+
+        // The ghost is drawn between the two texts, though the run after it has nothing the projection holds.
+        var runs = on.Page(0).Items.OfType<GlyphRunItem>().ToList();
+        Assert.Equal(3, runs.Count);
+        Assert.Equal(AuthorColors.For("Ada Reviewer"), runs[1].Color);
+        Assert.True(runs[0].X < runs[1].X && runs[1].X < runs[2].X);
+        var caretB = on.Caret(At(First(document), 2), 0)!.Value.X;
+        Assert.True(caretB > runs[1].X);
+
+        // At the end of the paragraph the ghost stands after the text.
+        var end = Para(Run("a "), Del(1, "gone "), empty);
+        var (_, atEnd) = Lay(end, On);
+        var endRuns = atEnd.Page(0).Items.OfType<GlyphRunItem>().ToList();
+        var ghost = endRuns.Where(g => g.Color == AuthorColors.For("Ada Reviewer")).ToList();
+        Assert.NotEmpty(ghost);
+        Assert.True(ghost.Min(g => g.X) > endRuns.Where(g => g.Color != AuthorColors.For("Ada Reviewer")).Max(g => g.X));
+    }
+
+    [Theory]
+    [InlineData(LayoutMode.Pages)]
+    [InlineData(LayoutMode.Flow)]
+    public void EditsNextToGhostsInCellsAndNotesEqualAFullLayoutWithMarkup(LayoutMode mode)
+    {
+        var options = new LayoutOptions(mode, Markup: true);
+        var cell = "<w:tc><w:tcPr><w:tcW w:w=\"4000\" w:type=\"dxa\"/></w:tcPr>" + Para(Run("cell "), Del(5, "removed words in a cell "), Run("tail")) + "</w:tc>";
+        var body = Para(Run("head "), Del(1, "ghost words that wrap on the line "), Run("tail of the first paragraph")) +
+            "<w:tbl><w:tblPr><w:tblW w:w=\"4000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr>" + cell + "</w:tr></w:tbl>" + Para(Run("after ") + Ins(2, "new "), Del(3, "old "));
+        var document = LayoutModel.Document(body + Sect());
+        var layout = Finish(DocumentLayout.Create(document, Fonts, options));
+        var edits = TestEdit.Paragraphs(document);
+        foreach (var (paragraph, offset) in new[] { (edits[0].Paragraph, 5), (edits[0].Paragraph, 4), (edits[0].Paragraph, 6), (edits[1].Paragraph, 5), (edits[1].Paragraph, 0), (edits[2].Paragraph, 6) })
+        {
+            var change = TestEdit.InsertText(document, paragraph, offset, "XYZ");
+            layout.ApplyEdit(change, 1);
+            LayoutOracle.AssertEqualToFull(layout, document, options, $"{mode} edit at {offset}");
+            var undone = TestEdit.DeleteText(document, paragraph, offset, 3);
+            layout.ApplyEdit(undone, 1);
+            LayoutOracle.AssertEqualToFull(layout, document, options, $"{mode} undo at {offset}");
+        }
     }
 }

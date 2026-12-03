@@ -329,8 +329,10 @@ public sealed class ParagraphLayout
         ArgumentNullException.ThrowIfNull(line);
         var span = Text.AsSpan(line.Start, line.End - line.Start);
         List<(int Start, int End)>? ghosts = null;
-        foreach (var run in line.Runs)
+        var runs = line.Runs;
+        for (var r = 0; r < runs.Count; r++)
         {
+            var run = runs[r];
             if (run.IsGhost && run.TextEnd > run.TextStart)
             {
                 (ghosts ??= []).Add((run.TextStart, run.TextEnd));

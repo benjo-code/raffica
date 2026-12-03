@@ -75,7 +75,10 @@ public sealed class LaidOutPage
     /// The text of the page for the corpus comparison: the label of a numbered paragraph, a space, then the lines of each paragraph,
     /// one line per row, joined by <c>\n</c>. The hyphen that automatic hyphenation draws at a line end is not part of the text
     /// (the glyph run has <see cref="GlyphRun.IsHyphen"/> and an empty text range), so "hyphen" and "ation" appear without the "-"
-    /// that Word's PDF text has; a comparison must account for it.
+    /// that Word's PDF text has; a comparison must account for it. Ghost text of the markup (deleted text shown in the layout, see <see cref="DocumentLayout.Markup"/>) is
+    /// no text of the page either, but it can move words to another line, so with the markup on the rows (the line breaks) can differ from those of the accepted text while the words
+    /// stay the same. A glyph run of ghost text has a real layout text range (it takes room in the paragraph's flat text): a consumer that reads <see cref="GlyphRun.TextStart"/> or
+    /// <see cref="GlyphRun.TextEnd"/> must skip the runs with <see cref="GlyphRun.IsGhost"/> (like those of a hyphen).
     /// </summary>
     public string Text { get; }
 

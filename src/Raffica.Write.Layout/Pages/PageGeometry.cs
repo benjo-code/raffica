@@ -88,9 +88,12 @@ internal sealed class PageGeometry
 
     public bool SamePaper(PageGeometry other) => MathF.Abs(Width - other.Width) < 0.5f && MathF.Abs(Height - other.Height) < 0.5f;
 
-    /// <summary>One column of the given width and no margins; the writing view cuts the text into strips of up to <paramref name="maxHeight"/>.</summary>
-    public static PageGeometry ForStrips(float textWidth, float maxHeight) =>
-        new(textWidth, maxHeight, 0f, 0f, 0f, 0f, 0f, 0f, new ColumnLayout([0f], [textWidth], false), isStrip: true);
+    /// <summary>
+    /// One column of the given width and no margins; the writing view cuts the text into strips of up to <paramref name="maxHeight"/>. A <paramref name="gutter"/> (0 unless the
+    /// markup is on) is a left margin of that width, in which the change bars stand; the strip is that much wider than the text.
+    /// </summary>
+    public static PageGeometry ForStrips(float textWidth, float maxHeight, float gutter = 0f) =>
+        new(textWidth + gutter, maxHeight, gutter, 0f, 0f, 0f, 0f, 0f, new ColumnLayout([gutter], [textWidth], false), isStrip: true);
 
     /// <summary>Reads the geometry from a <c>w:sectPr</c> (null: Word's defaults); repairs are appended to <paramref name="notes"/>.</summary>
     public static PageGeometry Read(SectionProperties? section, string where, List<string> notes)

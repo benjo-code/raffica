@@ -14,6 +14,10 @@ internal static class MarkupCommand
 {
     private const double Limit = 1.10;
 
+    // Bytes allocated by each full layout (the whole process, precise), to see that the markup-off path allocates no more than it did before the markup existed.
+    private static readonly List<long> s_allocatedOff = [];
+    private static readonly List<long> s_allocatedOn = [];
+
     public static int Run(Options options, TextWriter output, TextWriter error)
     {
         var file = options.FileOrThesis();
@@ -50,6 +54,7 @@ internal static class MarkupCommand
         var ratio = medianOn / Math.Max(0.001, medianOff);
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"revisions={added} pages off={pagesOff} on={pagesOn}"));
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"full layout median markup off={medianOff:0.0} ms on={medianOn:0.0} ms ratio={ratio:0.000} over {runs} runs"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"allocated per full layout (median) markup off={Median(s_allocatedOff) / 1048576.0:0.00} MiB on={Median(s_allocatedOn) / 1048576.0:0.00} MiB"));
         if (ratio > Limit)
         {
             error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"write-layout-bench: the markup makes the full layout {(ratio - 1) * 100:0.0} percent slower, more than 10 percent"));
@@ -59,8 +64,11 @@ internal static class MarkupCommand
         return 0;
     }
 
+    private static long Median(List<long> values) => values.Order().ElementAt(values.Count / 2);
+
     private static int LayOut(DocxFile docx, FontCatalog fonts, PackageImages images, bool markup, out double milliseconds)
     {
+        var before = GC.GetTotalAllocatedBytes(precise: true);
         var clock = Stopwatch.StartNew();
         var layout = DocumentLayout.Create(docx.Model, fonts, new LayoutOptions(LayoutMode.Pages, ImageBytes: images.Read, Markup: markup));
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
@@ -70,6 +78,7 @@ internal static class MarkupCommand
         }
 
         milliseconds = clock.Elapsed.TotalMilliseconds;
+        (markup ? s_allocatedOn : s_allocatedOff).Add(GC.GetTotalAllocatedBytes(precise: true) - before);
         return layout.LaidOutPages;
     }
 
