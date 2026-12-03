@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <word-case name="delete-with-bookmark" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1">
+  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>
           <w:t xml:space="preserve">Before </w:t>
         </w:r>
         <w:bookmarkStart w:id="0" w:name="Mark1" />
-        <w:del w:id="1" w:author="Probe Author" w:date="2026-12-03T14:01:00Z" p6:dateUtc="2026-12-03T13:01:00Z" xmlns:p6="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+        <w:del w:id="1" w:author="Probe Author" w:date="2026-12-03T14:08:00Z" p6:dateUtc="2026-12-03T13:08:00Z" xmlns:p6="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
           <w:r>
             <w:delText>MID</w:delText>
           </w:r>
@@ -28,7 +28,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>
@@ -43,7 +43,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>
@@ -66,7 +66,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="accept-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="accept-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>
@@ -81,7 +81,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="reject-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="reject-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>
@@ -107,7 +107,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="accept-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="accept-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>
@@ -122,7 +122,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="reject-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="reject-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:r>

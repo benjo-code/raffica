@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <word-case name="mark-delete-crafted-different-styles-no-pprchange" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1">
+  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:pPr>
+          <w:pStyle w:val="berschrift1" />
           <w:rPr>
             <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
           </w:rPr>
@@ -33,7 +34,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:pPr>
@@ -59,9 +60,12 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
+        <w:pPr>
+          <w:pStyle w:val="berschrift1" />
+        </w:pPr>
         <w:r>
           <w:t>Alpha one</w:t>
         </w:r>
@@ -87,7 +91,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="accept-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="accept-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:pPr>
@@ -113,9 +117,12 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="reject-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="reject-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
+        <w:pPr>
+          <w:pStyle w:val="berschrift1" />
+        </w:pPr>
         <w:r>
           <w:t>Alpha one</w:t>
         </w:r>
@@ -141,7 +148,7 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="accept-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="accept-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
         <w:pPr>
@@ -167,9 +174,12 @@
       </w:sectPr>
     </w:body>
   </step>
-  <step name="reject-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+  <step name="reject-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
     <w:body>
       <w:p>
+        <w:pPr>
+          <w:pStyle w:val="berschrift1" />
+        </w:pPr>
         <w:r>
           <w:t>Alpha one</w:t>
         </w:r>
