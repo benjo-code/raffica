@@ -843,6 +843,35 @@ internal static class WriteStrings
     public static string FindReplaceNotShown => Table.Get("FindReplaceNotShown");
     public static string FindReplaceAllDropped => Table.Get("FindReplaceAllDropped");
     public static string ReasonFindEmpty => Table.Get("ReasonFindEmpty");
+    public static string TabReview => Table.Get("TabReview");
+    public static string MenuReview => Table.Get("MenuReview");
+    public static string GroupChanges => Table.Get("GroupChanges");
+    public static string CmdShowMarkup => Table.Get("CmdShowMarkup");
+    public static string DescShowMarkup => Table.Get("DescShowMarkup");
+    public static string CmdRevisionsPane => Table.Get("CmdRevisionsPane");
+    public static string DescRevisionsPane => Table.Get("DescRevisionsPane");
+    public static string CmdAcceptChange => Table.Get("CmdAcceptChange");
+    public static string DescAcceptChange => Table.Get("DescAcceptChange");
+    public static string CmdRejectChange => Table.Get("CmdRejectChange");
+    public static string DescRejectChange => Table.Get("DescRejectChange");
+    public static string CmdAcceptAll => Table.Get("CmdAcceptAll");
+    public static string DescAcceptAll => Table.Get("DescAcceptAll");
+    public static string CmdRejectAll => Table.Get("CmdRejectAll");
+    public static string DescRejectAll => Table.Get("DescRejectAll");
+    public static string CmdAcceptAuthor => Table.Get("CmdAcceptAuthor");
+    public static string DescAcceptAuthor => Table.Get("DescAcceptAuthor");
+    public static string CmdRejectAuthor => Table.Get("CmdRejectAuthor");
+    public static string DescRejectAuthor => Table.Get("DescRejectAuthor");
+    public static string CmdNextChange => Table.Get("CmdNextChange");
+    public static string DescNextChange => Table.Get("DescNextChange");
+    public static string CmdPreviousChange => Table.Get("CmdPreviousChange");
+    public static string DescPreviousChange => Table.Get("DescPreviousChange");
+    public static string ReasonReviewPrefix => Table.Get("ReasonReviewPrefix");
+    public static string ReasonReviewNone => Table.Get("ReasonReviewNone");
+    public static string ReasonReviewNoneAtCaret => Table.Get("ReasonReviewNoneAtCaret");
+    public static string ReasonRevisionsPaneNotReady => Table.Get("ReasonRevisionsPaneNotReady");
+    public static string NoteReviewLeftOne => Table.Get("NoteReviewLeftOne");
+    public static string NoteReviewLeftMany => Table.Get("NoteReviewLeftMany");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>
         template.Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal);

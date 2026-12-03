@@ -42,7 +42,7 @@ internal sealed partial class WriteWindow
     // Made once, before the frame shows anything: the commands, the rules that decide when they run and the ribbon built from them.
     private void CreateRibbon()
     {
-        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts);
+        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts, ReadReviewFacts, () => RevisionsPaneReady);
         _actions = CreateActions();
         _pickers = new FormatPickers(() => EditCommandState.FormatOf(Workspace.Active), () => Workspace.Active?.Docx.Model, () => Workspace.Active?.Fonts, (id, value) => RunCommand(id, value));
         AddFormatActions();
@@ -53,6 +53,7 @@ internal sealed partial class WriteWindow
         AddBreakActions();
         AddLinkActions();
         AddFindActions();
+        AddReviewActions();
         AddFieldActions();
         CreateTablePickers();
         AddTableActions();
@@ -199,6 +200,11 @@ internal sealed partial class WriteWindow
         if (WriteCommandIds.IsSection(id))
         {
             return SectionIsOn(id);
+        }
+
+        if (WriteCommandIds.IsReview(id))
+        {
+            return ReviewIsOn(id);
         }
 
         if (WriteCommandIds.IsTable(id))

@@ -2651,4 +2651,33 @@
   <data name="FindReplaceNotShown" xml:space="preserve"><value>Nichts wurde ersetzt, weil der Treffer nicht angezeigt war. Wählen Sie noch einmal „Ersetzen“, sobald er zu sehen ist.</value></data>
   <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nichts wurde ersetzt, weil sich während der Suche etwas geändert hat. Wählen Sie noch einmal „Alle ersetzen“.</value></data>
   <data name="ReasonFindEmpty" xml:space="preserve"><value>Geben Sie einen Suchtext ein.</value></data>
+  <data name="TabReview" xml:space="preserve"><value>Überprüfen</value></data>
+  <data name="MenuReview" xml:space="preserve"><value>Überprüfen</value></data>
+  <data name="GroupChanges" xml:space="preserve"><value>Änderungen</value></data>
+  <data name="CmdShowMarkup" xml:space="preserve"><value>Markierungen anzeigen</value></data>
+  <data name="DescShowMarkup" xml:space="preserve"><value>Zeigt die nachverfolgten Änderungen mit ihren Markierungen auf den Seiten oder nur den Text, wie er mit allen angenommenen Änderungen lautet.</value></data>
+  <data name="CmdRevisionsPane" xml:space="preserve"><value>Änderungsbereich</value></data>
+  <data name="DescRevisionsPane" xml:space="preserve"><value>Listet jede nachverfolgte Änderung des Dokuments mit Autor und Datum auf.</value></data>
+  <data name="CmdAcceptChange" xml:space="preserve"><value>Annehmen</value></data>
+  <data name="DescAcceptChange" xml:space="preserve"><value>Nimmt die nachverfolgte Änderung an der Schreibmarke an.</value></data>
+  <data name="CmdRejectChange" xml:space="preserve"><value>Ablehnen</value></data>
+  <data name="DescRejectChange" xml:space="preserve"><value>Lehnt die nachverfolgte Änderung an der Schreibmarke ab und stellt den Text wieder her.</value></data>
+  <data name="CmdAcceptAll" xml:space="preserve"><value>Alle annehmen</value></data>
+  <data name="DescAcceptAll" xml:space="preserve"><value>Nimmt jede nachverfolgte Änderung des Dokuments in einem Schritt an, der sich rückgängig machen lässt.</value></data>
+  <data name="CmdRejectAll" xml:space="preserve"><value>Alle ablehnen</value></data>
+  <data name="DescRejectAll" xml:space="preserve"><value>Lehnt jede nachverfolgte Änderung des Dokuments in einem Schritt ab, der sich rückgängig machen lässt.</value></data>
+  <data name="CmdAcceptAuthor" xml:space="preserve"><value>Nach Autor annehmen</value></data>
+  <data name="DescAcceptAuthor" xml:space="preserve"><value>Nimmt jede nachverfolgte Änderung des Autors an, von dem die Änderung an der Schreibmarke stammt.</value></data>
+  <data name="CmdRejectAuthor" xml:space="preserve"><value>Nach Autor ablehnen</value></data>
+  <data name="DescRejectAuthor" xml:space="preserve"><value>Lehnt jede nachverfolgte Änderung des Autors ab, von dem die Änderung an der Schreibmarke stammt.</value></data>
+  <data name="CmdNextChange" xml:space="preserve"><value>Nächste Änderung</value></data>
+  <data name="DescNextChange" xml:space="preserve"><value>Springt zur nächsten nachverfolgten Änderung im Text und in den Fuß- und Endnoten.</value></data>
+  <data name="CmdPreviousChange" xml:space="preserve"><value>Vorherige Änderung</value></data>
+  <data name="DescPreviousChange" xml:space="preserve"><value>Springt zur vorherigen nachverfolgten Änderung im Text und in den Fuß- und Endnoten.</value></data>
+  <data name="ReasonReviewPrefix" xml:space="preserve"><value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value></data>
+  <data name="ReasonReviewNone" xml:space="preserve"><value>Dieses Dokument enthält keine nachverfolgten Änderungen.</value></data>
+  <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>Die Schreibmarke steht in keiner nachverfolgten Änderung. Springen Sie mit Nächste Änderung zu einer.</value></data>
+  <data name="ReasonRevisionsPaneNotReady" xml:space="preserve"><value>Der Änderungsbereich ist noch nicht verfügbar.</value></data>
+  <data name="NoteReviewLeftOne" xml:space="preserve"><value>Eine Änderung wurde nicht verändert: Write kann sie hier nicht annehmen oder ablehnen.</value></data>
+  <data name="NoteReviewLeftMany" xml:space="preserve"><value>{0} Änderungen wurden nicht verändert: Write kann sie hier nicht annehmen oder ablehnen.</value></data>
 </root>

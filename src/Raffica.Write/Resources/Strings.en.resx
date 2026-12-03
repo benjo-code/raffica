@@ -2651,4 +2651,33 @@
   <data name="FindReplaceNotShown" xml:space="preserve"><value>Nothing was replaced, because the result was not on screen. Choose "Replace" again once it is shown.</value></data>
   <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nothing was replaced, because something changed during the search. Choose "Replace all" again.</value></data>
   <data name="ReasonFindEmpty" xml:space="preserve"><value>Enter a text to find.</value></data>
+  <data name="TabReview" xml:space="preserve"><value>Review</value></data>
+  <data name="MenuReview" xml:space="preserve"><value>Review</value></data>
+  <data name="GroupChanges" xml:space="preserve"><value>Changes</value></data>
+  <data name="CmdShowMarkup" xml:space="preserve"><value>Show markup</value></data>
+  <data name="DescShowMarkup" xml:space="preserve"><value>Shows the tracked changes with their marks on the pages, or only the text as it reads with every change accepted.</value></data>
+  <data name="CmdRevisionsPane" xml:space="preserve"><value>Changes pane</value></data>
+  <data name="DescRevisionsPane" xml:space="preserve"><value>Lists every tracked change of the document with its author and date.</value></data>
+  <data name="CmdAcceptChange" xml:space="preserve"><value>Accept</value></data>
+  <data name="DescAcceptChange" xml:space="preserve"><value>Accepts the tracked change at the caret.</value></data>
+  <data name="CmdRejectChange" xml:space="preserve"><value>Reject</value></data>
+  <data name="DescRejectChange" xml:space="preserve"><value>Rejects the tracked change at the caret and puts the text back as it was.</value></data>
+  <data name="CmdAcceptAll" xml:space="preserve"><value>Accept all</value></data>
+  <data name="DescAcceptAll" xml:space="preserve"><value>Accepts every tracked change of the document in one step that can be undone.</value></data>
+  <data name="CmdRejectAll" xml:space="preserve"><value>Reject all</value></data>
+  <data name="DescRejectAll" xml:space="preserve"><value>Rejects every tracked change of the document in one step that can be undone.</value></data>
+  <data name="CmdAcceptAuthor" xml:space="preserve"><value>Accept by author</value></data>
+  <data name="DescAcceptAuthor" xml:space="preserve"><value>Accepts every tracked change by the author of the change at the caret.</value></data>
+  <data name="CmdRejectAuthor" xml:space="preserve"><value>Reject by author</value></data>
+  <data name="DescRejectAuthor" xml:space="preserve"><value>Rejects every tracked change by the author of the change at the caret.</value></data>
+  <data name="CmdNextChange" xml:space="preserve"><value>Next change</value></data>
+  <data name="DescNextChange" xml:space="preserve"><value>Goes to the next tracked change in the text and in the footnotes and endnotes.</value></data>
+  <data name="CmdPreviousChange" xml:space="preserve"><value>Previous change</value></data>
+  <data name="DescPreviousChange" xml:space="preserve"><value>Goes to the previous tracked change in the text and in the footnotes and endnotes.</value></data>
+  <data name="ReasonReviewPrefix" xml:space="preserve"><value>Only the first part of this large file is open. Wait until it is complete.</value></data>
+  <data name="ReasonReviewNone" xml:space="preserve"><value>This document has no tracked changes.</value></data>
+  <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>The caret is not in a tracked change. Go to one with Next change.</value></data>
+  <data name="ReasonRevisionsPaneNotReady" xml:space="preserve"><value>The changes pane is not available yet.</value></data>
+  <data name="NoteReviewLeftOne" xml:space="preserve"><value>One change was left as it was: Write cannot accept or reject it here.</value></data>
+  <data name="NoteReviewLeftMany" xml:space="preserve"><value>{0} changes were left as they were: Write cannot accept or reject them here.</value></data>
 </root>

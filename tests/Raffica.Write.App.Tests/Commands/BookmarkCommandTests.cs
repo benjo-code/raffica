@@ -96,7 +96,7 @@ public sealed class BookmarkCommandTests
         Assert.False(command.Toggle);
         Assert.Null(command.ShortcutFor(macOs: false));
         Assert.Null(command.ShortcutFor(macOs: true));
-        Assert.Equal(["H", "I", "T", "P", "R", "V"], WriteCommandCatalog.Tabs.Select(t => t.Letter).ToArray());
+        Assert.Equal(["H", "I", "T", "P", "R", "E", "V"], WriteCommandCatalog.Tabs.Select(t => t.Letter).ToArray());
 
         var modifiers = new[] { KeyModifiers.None, KeyModifiers.Control, KeyModifiers.Control | KeyModifiers.Alt, KeyModifiers.Control | KeyModifiers.Shift, KeyModifiers.Alt, KeyModifiers.Meta };
         foreach (var key in Enum.GetValues<Key>())
@@ -339,7 +339,7 @@ public sealed class BookmarkCommandTests
         Assert.Equal(revision, tab.Docx.Model.Edits.Revision);
         Assert.Empty(BookmarkOperations.AllNames(tab.Docx.Model));
         Assert.False(session.Editor.History.CanUndo);
-        Assert.Equal(["H", "I", "T", "P", "R", "V"], window.Ribbon.Definition!.Tabs.Select(t => t.Letter).ToArray());
+        Assert.Equal(["H", "I", "T", "P", "R", "E", "V"], window.Ribbon.Definition!.Tabs.Select(t => t.Letter).ToArray());
         Assert.Equal(0, window.Ribbon.Definition.Tabs.Single(t => t.Letter == WriteRibbon.ReferencesLetter).FullWidthAtLeast);
     }
 }
