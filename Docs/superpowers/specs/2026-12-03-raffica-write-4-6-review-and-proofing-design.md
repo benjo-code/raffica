@@ -1,6 +1,6 @@
 # Raffica Write 4.6: review and proofing (design)
 
-Status: **draft, waiting for the owner's approval** · Date: 2026-12-03 · Milestones 4.6.1 (4.6a tracked changes), 4.6.2 (4.6b comments) and 4.6.3 (4.6c spelling) of `Docs/roadmap.json`. The subproject spec is `Docs/superpowers/specs/2026-11-13-raffica-write-design.md` (goals 11 and 12, section 6 "Review" and "Proofing", section 3 for the "edits are not tracked" bar); this document settles how 4.6 builds what that spec decided. The owner chose on 2026-12-03 to split 4.6 into three milestones with one plan each, as 4.3 to 4.5 were split.
+Status: approved by the owner on 2026-12-03 · Date: 2026-12-03 · Milestones 4.6.1 (4.6a tracked changes), 4.6.2 (4.6b comments) and 4.6.3 (4.6c spelling) of `Docs/roadmap.json`. The subproject spec is `Docs/superpowers/specs/2026-11-13-raffica-write-design.md` (goals 11 and 12, section 6 "Review" and "Proofing", section 3 for the "edits are not tracked" bar); this document settles how 4.6 builds what that spec decided. The owner chose on 2026-12-03 to split 4.6 into three milestones with one plan each, as 4.3 to 4.5 were split.
 
 Items marked **(call)** are decisions of the author of this document, not of the owner.
 
