@@ -92,6 +92,53 @@ internal static class TableRevisions
     /// <summary>What a revision owner belongs to: its table, the outermost table around it, how deep it lies (0 for the outermost), its row, whether a locked content control is around it and the list of blocks the table stands in.</summary>
     internal sealed record Info(Table Table, Table Outer, int Depth, TableRow? Row, bool Locked, IList<Block> List);
 
+    /// <summary>
+    /// True when rejecting a <c>w:tblPrExChange</c> loses nothing a person asked to reject. Word writes a change of a row's property (do not split, a height) as a change of the row's <c>w:tblPrEx</c> and keeps the old <c>w:trPr</c>
+    /// to itself: the change element holds only the old exceptions, which equal the current ones then. Putting them back would leave the new <c>w:trPr</c> in place while the revision counts as resolved, so the reject is
+    /// supported only where the exceptions themselves changed (old and current differ) or the row has no visible row property (nothing could stay); else the revision is left and counted.
+    /// </summary>
+    public static bool RejectLosesNothing(TableRow row, UnknownRowItem item, XElement change)
+    {
+        var current = item.Content.Element.Elements().Where(e => !ReferenceEquals(e, change));
+        if (!current.SequenceEqual(PropertyRevisions.OldChildren(change), SameElements.Instance))
+        {
+            return true;
+        }
+
+        return !row.Properties.Children.Any(c => c.Name != W + "ins" && c.Name != W + "del" && c.Name != W + "trPrChange");
+    }
+
+    // Element equality that ignores the white space between elements (an indented file and a compact one are the same properties) and namespace declarations.
+    private sealed class SameElements : IEqualityComparer<XElement>
+    {
+        public static readonly SameElements Instance = new();
+
+        public bool Equals(XElement? x, XElement? y)
+        {
+            if (ReferenceEquals(x, y))
+            {
+                return true;
+            }
+
+            if (x is null || y is null || x.Name != y.Name)
+            {
+                return false;
+            }
+
+            var left = x.Attributes().Where(a => !a.IsNamespaceDeclaration).ToDictionary(a => a.Name, a => a.Value);
+            var right = y.Attributes().Where(a => !a.IsNamespaceDeclaration).ToDictionary(a => a.Name, a => a.Value);
+            if (left.Count != right.Count || left.Any(pair => !right.TryGetValue(pair.Key, out var value) || value != pair.Value))
+            {
+                return false;
+            }
+
+            var leftText = string.Concat(x.Nodes().OfType<XText>().Select(n => n.Value)).Trim();
+            var rightText = string.Concat(y.Nodes().OfType<XText>().Select(n => n.Value)).Trim();
+            return leftText == rightText && x.Elements().SequenceEqual(y.Elements(), this);
+        }
+
+        public int GetHashCode(XElement obj) => obj.Name.GetHashCode();
+    }
     /// <summary>True when the row carries a tracked deletion of its own (<c>w:del</c> in <c>w:trPr</c>).</summary>
     public static bool IsDeleted(TableRow row) => row.Properties.Get(W + "del") is not null;
 

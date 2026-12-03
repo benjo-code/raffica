@@ -52,4 +52,42 @@ public sealed class RevisionScaleTests
         }
 
     }
+
+    [Fact]
+    public void AcceptingFiveThousandDeletedRowsBesideTwentyThousandOtherRevisionsIsFast()
+    {
+        // 5,000 deleted rows in one table (a row is a revision, so is the deleted text and the deleted mark in it) beside the 20,000 revisions of Build(), and a second table of 5,000 inserted rows rejected in the same call.
+        const int Rows = 5000;
+        var deleted = new StringBuilder();
+        var inserted = new StringBuilder();
+        for (var r = 0; r < Rows; r++)
+        {
+            var id = 1_000_000 + (r * 10);
+            deleted.Append("<w:tr><w:trPr>" + Mark("del", id) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>" + MarkedPara("del", Stamped("del", DelRun("r" + r), id + 1), id: id + 2) + "</w:tc></w:tr>");
+            inserted.Append("<w:tr><w:trPr>" + Mark("ins", id + 5) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>" + MarkedPara("ins", Stamped("ins", Run("n" + r), id + 6), id: id + 7) + "</w:tc></w:tr>");
+        }
+
+        var keep = "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>" + Para(Run("keep")) + "</w:tc></w:tr>";
+        var grid = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>";
+        var body = Build() + Para(Run("between")) + grid + keep + deleted + "</w:tbl>" + Para(Run("middle")) + grid + keep + inserted + "</w:tbl>" + Para(Run("end"));
+        var document = LayoutModel.Document(body);
+        var total = RevisionScanner.Scan(document).Items.Count;
+        Assert.True(total >= 40_000, "revisions: " + total);
+        var editor = Editor(document);
+
+        var watch = Stopwatch.StartNew();
+        var result = editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.All());
+        watch.Stop();
+
+        Assert.NotNull(result);
+        // Accepting removes the 5,000 deleted rows and keeps the inserted ones: only the deleted rows are removed from the first table.
+        var tables = document.Body.Blocks.OfType<Table>().ToList();
+        Assert.Equal(2, tables.Count);
+        Assert.Single(tables[0].Rows);
+        Assert.Equal(1 + Rows, tables[1].Rows.Count);
+        Assert.Equal(total, editor.LastRevisionOutcome.Changed + editor.LastRevisionOutcome.Left);
+        var message = FormattableString.Invariant($"{total} revisions in {watch.ElapsedMilliseconds} ms");
+        // Measured: 0.85 to 1.2 s on the Windows PC after the indexes, 6.6 s before (one scan of all items per removed row). A bound of 4 s catches the old quadratic cost but only by a factor of 1.6, and only on a machine as fast as this one.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4), message);
+    }
 }

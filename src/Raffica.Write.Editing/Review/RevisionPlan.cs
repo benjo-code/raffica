@@ -26,6 +26,10 @@ internal sealed class RevisionPlan
     private readonly TableRevisions.Map? _map;
     private readonly Dictionary<Table, TableWork> _workByTable = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<RevisionItem> _extra = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Table, bool> _inFieldByTable = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<Paragraph, List<RevisionItem>>? _byParagraph;
+    private Dictionary<TableCell, List<RevisionItem>>? _byCell;
+    private Dictionary<object, RevisionItem>? _deletedContent;
     private HashSet<SectionProperties>? _sectionsOfDocument;
     private List<MarkerRecord>? _markers;
 
@@ -495,12 +499,59 @@ internal sealed class RevisionPlan
         return -1;
     }
 
-    // A table inside a field that spans paragraphs is left alone, as every paragraph there is.
+    // A table inside a field that spans paragraphs is left alone, as every paragraph there is (asked once for each table).
     private bool InField(TableRevisions.Info info)
     {
+        if (_inFieldByTable.TryGetValue(info.Outer, out var known))
+        {
+            return known;
+        }
+
         var outerInfo = _map!.Of(info.Outer)!;
         var index = IndexIn(outerInfo.List, info.Outer);
-        return _fields.FieldsOf(outerInfo.List) is { } ranges && ranges.Any(r => r.First <= index && index <= r.Last);
+        var inField = _fields.FieldsOf(outerInfo.List) is { } ranges && ranges.Any(r => r.First <= index && index <= r.Last);
+        _inFieldByTable[info.Outer] = inField;
+        return inField;
+    }
+
+    // The scan's items by paragraph, by cell and (deleted text) by wrapper, made once: a row looks up what lies in it instead of reading the whole scan.
+    private void EnsureIndexes()
+    {
+        if (_byParagraph is not null)
+        {
+            return;
+        }
+
+        _byParagraph = new Dictionary<Paragraph, List<RevisionItem>>(ReferenceEqualityComparer.Instance);
+        _byCell = new Dictionary<TableCell, List<RevisionItem>>(ReferenceEqualityComparer.Instance);
+        _deletedContent = new Dictionary<object, RevisionItem>(ReferenceEqualityComparer.Instance);
+        foreach (var item in _scan.Items)
+        {
+            if (item.Position.Paragraph is { } paragraph)
+            {
+                if (!_byParagraph.TryGetValue(paragraph, out var list))
+                {
+                    _byParagraph[paragraph] = list = [];
+                }
+
+                list.Add(item);
+            }
+
+            if (item.Owner is TableCell cell)
+            {
+                if (!_byCell.TryGetValue(cell, out var list))
+                {
+                    _byCell[cell] = list = [];
+                }
+
+                list.Add(item);
+            }
+
+            if (item.Target == RevisionTarget.Content && item.Kind == RevisionKind.Delete && item.Handle is not null)
+            {
+                _deletedContent[item.Handle] = item;
+            }
+        }
     }
 
     // Whether the change can be resolved in the place it stands in, and for a row what is done to it.
@@ -518,10 +569,16 @@ internal sealed class RevisionPlan
                 {
                     if (action == RowAction.Restore)
                     {
+                        EnsureIndexes();
                         foreach (var paragraph in row.Items.OfType<TableCell>().SelectMany(c => c.Blocks.OfType<Paragraph>()))
                         {
-                            var wrappers = TableRevisions.DeletionsIn(paragraph);
-                            _extra.UnionWith(_scan.Items.Where(i => i.Target == RevisionTarget.Content && i.Kind == RevisionKind.Delete && wrappers.Any(w => ReferenceEquals(w, i.Handle))));
+                            foreach (var wrapper in TableRevisions.DeletionsIn(paragraph))
+                            {
+                                if (_deletedContent!.TryGetValue(wrapper, out var content))
+                                {
+                                    _extra.Add(content);
+                                }
+                            }
                         }
                     }
 
@@ -530,7 +587,24 @@ internal sealed class RevisionPlan
 
                 // A row goes with everything in it: refused when it holds a revision Write does not resolve (which would be dropped with the row) or a vertically merged cell.
                 var inside = new HashSet<Paragraph>(TableRevisions.ParagraphsUnder(row.Items.OfType<TableCell>().SelectMany(c => c.Blocks)), ReferenceEqualityComparer.Instance);
-                var covered = _scan.Items.Where(i => !ReferenceEquals(i, item) && (inside.Contains(i.Position.Paragraph) || (i.Owner is TableCell cell && row.Items.Contains(cell)))).ToList();
+                EnsureIndexes();
+                var covered = new List<RevisionItem>();
+                foreach (var paragraph in inside)
+                {
+                    if (_byParagraph!.TryGetValue(paragraph, out var found))
+                    {
+                        covered.AddRange(found.Where(i => !ReferenceEquals(i, item)));
+                    }
+                }
+
+                foreach (var cell in row.Items.OfType<TableCell>())
+                {
+                    if (_byCell!.TryGetValue(cell, out var found))
+                    {
+                        covered.AddRange(found.Where(i => !ReferenceEquals(i, item)));
+                    }
+                }
+
                 if (TableRevisions.HasMergedCell(row) || covered.Any(i => i.Support != RevisionSupport.Supported))
                 {
                     return false;
@@ -541,7 +615,9 @@ internal sealed class RevisionPlan
             case RevisionTarget.TableGrid:
                 return TableRevisions.CanResolveGrid(info.Table, (XElement)item.Handle, accept);
             case RevisionTarget.TableRowExceptions:
-                return item.Owner is UnknownRowItem && info.Row is not null && info.Row.Items.Any(i => ReferenceEquals(i, item.Owner)) && (item.Handle as XElement)?.Parent is not null;
+                // A reject also needs the row's own properties to lose nothing (see RejectLosesNothing); judged here because it depends on the action and on the row's state, which the scan does not look at.
+                return item.Owner is UnknownRowItem exceptions && info.Row is not null && info.Row.Items.Any(i => ReferenceEquals(i, item.Owner)) && item.Handle is XElement { Parent: not null } change
+                    && (accept || TableRevisions.RejectLosesNothing(info.Row, exceptions, change));
             default:
                 return PropertyRevisions.CanResolve(item);
         }

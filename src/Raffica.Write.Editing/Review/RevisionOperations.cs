@@ -94,7 +94,7 @@ internal static class RevisionOperations
     }
 
     // The anchors of a removed subtree go to the output in the order they stood in, a comment reference as a run holding only it; the note references are handed back.
-    private static void TakeAnchors(IList<Inline> removed, List<Inline> output, List<RunContent> removedReferences)
+    internal static void TakeAnchors(IList<Inline> removed, List<Inline> output, List<RunContent> removedReferences)
     {
         foreach (var inline in Flatten(removed))
         {

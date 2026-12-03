@@ -726,6 +726,32 @@ public sealed class SnapshotCacheOracleTests
         }
     }
 
+    [Theory]
+    [InlineData("accept")]
+    [InlineData("reject")]
+    public void ResolvingAJoinInACellAndRowWorkTogetherGivesTheBytesOfAFullWrite(string which)
+    {
+        // A merging paragraph mark in a cell (its paragraph joins the next), a deleted row with a comment end and a bookmark, an inserted row and a property change: one batch step over one table.
+        const string Date = "2026-01-01T00:00:00Z";
+        string Mark(string tag, int id) => $"<w:{tag} w:id=\"{id}\" w:author=\"Ann\" w:date=\"{Date}\"/>";
+        var cell = "<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/><w:tcPrChange w:id=\"70\" w:author=\"Ann\" w:date=\"" + Date + "\"><w:tcPr/></w:tcPrChange></w:tcPr>"
+            + "<w:p><w:pPr><w:rPr>" + Mark("del", 71) + "</w:rPr></w:pPr><w:r><w:t>one </w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p></w:tc>";
+        var deleted = "<w:tr><w:trPr>" + Mark("del", 72) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:rPr>" + Mark("del", 73) + "</w:rPr></w:pPr>"
+            + $"<w:del w:id=\"74\" w:author=\"Ann\" w:date=\"{Date}\"><w:r><w:delText>gone</w:delText></w:r></w:del><w:commentRangeEnd w:id=\"9\"/><w:r><w:commentReference w:id=\"9\"/></w:r><w:bookmarkStart w:id=\"8\" w:name=\"b8\"/><w:bookmarkEnd w:id=\"8\"/></w:p></w:tc></w:tr>";
+        var inserted = "<w:tr><w:trPr>" + Mark("ins", 75) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:rPr>" + Mark("ins", 76) + "</w:rPr></w:pPr>"
+            + $"<w:ins w:id=\"77\" w:author=\"Ann\" w:date=\"{Date}\"><w:r><w:t>new</w:t></w:r></w:ins></w:p></w:tc></w:tr>";
+        var body = "<w:p><w:r><w:t>Untouched one.</w:t></w:r></w:p><w:p><w:commentRangeStart w:id=\"9\"/><w:r><w:t>Untouched two.</w:t></w:r></w:p>"
+            + "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>" + cell + "</w:tr>" + deleted + inserted + "</w:tbl>"
+            + "<w:p><w:r><w:t>Untouched three.</w:t></w:r></w:p><w:p><w:r><w:t>Untouched four.</w:t></w:r></w:p>";
+        using var folder = new Raffica.Write.Tests.Support.TempFolder();
+        var path = folder.File("rowjoin.docx");
+        Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, body);
+        using var file = DocxFile.Open(path);
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(which == "accept" ? RevisionAction.Accept : RevisionAction.Reject, new RevisionSelector.All()));
+    }
+
     [Fact]
     public void LinkOperationsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
     {

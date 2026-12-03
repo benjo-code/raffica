@@ -425,19 +425,75 @@ public sealed class RevisionPropertyAndTableTests
         Assert.Equal(SkeletonOfFixture("row-property-change-crafted", "accept-all"), Skeleton(accepted));
     }
 
+    private const string Margins = "<w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/></w:tblCellMar>";
+
+    private static string RowExceptions(string current, string old, int id = 30) =>
+        "<w:tblPrEx>" + current + "<w:tblPrExChange w:id=\"" + id + "\" w:author=\"Ann\" w:date=\"2026-01-01T00:00:00Z\"><w:tblPrEx>" + old + "</w:tblPrEx></w:tblPrExChange></w:tblPrEx>";
+
+    private static string RowWithExceptions(string exceptions, string trPr, string cells) =>
+        "<w:tr>" + exceptions + (trPr.Length == 0 ? string.Empty : "<w:trPr>" + trPr + "</w:trPr>") + cells + "</w:tr>";
+
     [Fact]
-    public void ARowPropertyChangeWordWritesAsATblPrExChangeRestoresTheExceptionsOnly()
+    public void ARejectedRowPropertyChangeWordRecordsAsATblPrExChangeIsLeftWhileTheRowKeepsPropertiesWriteCannotRestore()
     {
-        // Word records a changed row property (a height, "do not split") as tblPrExChange and keeps the old trPr to itself: Write restores the old tblPrEx and cannot know the old trPr (a recorded deviation).
+        // Word records a changed row property (a height, "do not split") as tblPrExChange and keeps the old trPr to itself: rejecting would put back the exceptions but leave the new trPr, so the revision is left and counted.
         var document = LayoutModel.Document(FixtureBody("row-property-change"));
+        var editor = Editor(document);
+        var exceptions = RevisionScanner.Scan(document).Items.Count(i => i.Target == RevisionTarget.TableRowExceptions);
+        Assert.True(exceptions >= 2, "the fixture has a row exceptions revision per row");
 
-        Resolve(Editor(document), RevisionAction.Reject, new RevisionSelector.All());
+        Resolve(editor, RevisionAction.Reject, new RevisionSelector.All());
 
-        Assert.Empty(RevisionScanner.Scan(document).Items);
+        var remaining = RevisionScanner.Scan(document).Items;
+        Assert.Equal(exceptions, remaining.Count(i => i.Target == RevisionTarget.TableRowExceptions));
+        Assert.Equal(remaining.Count, editor.LastRevisionOutcome.Left);
         var rows = Tables(document).Single().Rows.OfType<TableRow>().ToList();
         Assert.Equal(["cantSplit"], rows[0].Properties.Children.Select(c => c.Name.LocalName));
         Assert.Equal(["trHeight"], rows[1].Properties.Children.Select(c => c.Name.LocalName));
-        Assert.All(Tables(document).Single().Rows.OfType<TableRow>().SelectMany(r => r.Items).OfType<UnknownRowItem>(), item => Assert.Empty(item.Content.Element.Elements(Wn + "tblPrExChange")));
+
+        // Accepting resolves every one of them.
+        var accepted = LayoutModel.Document(FixtureBody("row-property-change"));
+        Resolve(Editor(accepted), RevisionAction.Accept, new RevisionSelector.All());
+        Assert.Empty(RevisionScanner.Scan(accepted).Items);
+    }
+
+    [Fact]
+    public void ARefusedRowPropertyRejectChangesNothingAndMakesNoHistoryStep()
+    {
+        var body = Para(Run("intro")) + Table(RowWithExceptions(RowExceptions(Margins, Margins), "<w:cantSplit/>", Cell(Para(Run("one"))))) + Para(Run("after"));
+        var document = LayoutModel.Document(body);
+        var editor = Editor(document);
+        var original = Dump(document);
+        var steps = editor.History.UndoCount;
+
+        var result = editor.ResolveRevisions(RevisionAction.Reject, new RevisionSelector.All());
+
+        Assert.Null(result);
+        Assert.Equal(original, Dump(document));
+        Assert.Equal(steps, editor.History.UndoCount);
+        Assert.Equal(new RevisionOutcome(0, 1), editor.LastRevisionOutcome);
+        Assert.False(editor.History.CanUndo);
+    }
+
+    [Fact]
+    public void ARowPropertyRejectIsResolvedWhereNothingVisibleCanStay()
+    {
+        var other = "<w:tblCellMar><w:top w:w=\"60\" w:type=\"dxa\"/></w:tblCellMar>";
+        // Old exceptions that differ from the current ones: the exceptions are the changed part. No row properties and equal exceptions (the shape of table-cell-revisions): nothing could stay.
+        var body = Para(Run("intro"))
+            + Table(RowWithExceptions(RowExceptions(Margins, other, 30), "<w:cantSplit/>", Cell(Para(Run("one")))) + RowWithExceptions(RowExceptions(Margins, Margins, 31), string.Empty, Cell(Para(Run("two")))))
+            + Para(Run("after"));
+        var document = LayoutModel.Document(body);
+        var editor = Editor(document);
+
+        Resolve(editor, RevisionAction.Reject, new RevisionSelector.All());
+
+        Assert.Empty(RevisionScanner.Scan(document).Items);
+        var rows = Tables(document).Single().Rows.OfType<TableRow>().ToList();
+        var restored = rows[0].Items.OfType<UnknownRowItem>().Single().Content.Element;
+        Assert.Contains("60", restored.ToString(SaveOptions.DisableFormatting));
+        Assert.Equal(["cantSplit"], rows[0].Properties.Children.Select(c => c.Name.LocalName));
+        Assert.DoesNotContain("tblPrExChange", rows[1].Items.OfType<UnknownRowItem>().Single().Content.Element.ToString(SaveOptions.DisableFormatting));
     }
 
     [Fact]
@@ -520,12 +576,16 @@ public sealed class RevisionPropertyAndTableTests
     }
 
     [Fact]
-    public void ASectionChangeAndABlockChangeAreOneStep()
+    public async Task ASectionChangeAndABlockChangeAreOneStep()
     {
+        var token = TestContext.Current.CancellationToken;
         var body = PageTestKit.PEnd("a", Sect("12240", SectChange("8000", 1))) + Para(Run("b ") + Stamped("ins", Run("new"), 5)) + Para(Run("z")) + Sect("12240");
-        var document = LayoutModel.Document(body);
-        var editor = Editor(document);
-        var original = Dump(document);
+        var model = LayoutModel.Document(body);
+        var options = new LayoutOptions();
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        await layout.LayOutRestAsync(null, token);
+        var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
+        var original = Dump(model);
         var steps = editor.History.UndoCount;
 
         var result = Resolve(editor, RevisionAction.Reject, new RevisionSelector.All());
@@ -533,13 +593,21 @@ public sealed class RevisionPropertyAndTableTests
         Assert.Equal(steps + 1, editor.History.UndoCount);
         Assert.NotNull(result.Sections);
         Assert.Single(result.Changes);
-        Assert.Equal(["a", "b ", "z"], Paragraphs(document).Select(TextOf));
-        Assert.Equal("8000", (string?)SectionList.Of(document)[0].Properties.Get(Wn + "pgSz")!.Attribute(Wn + "w"));
-        var resolved = Dump(document);
-        Assert.NotNull(editor.History.Undo());
-        Assert.Equal(original, Dump(document));
-        Assert.NotNull(editor.History.Redo());
-        Assert.Equal(resolved, Dump(document));
+        Assert.Equal(["a", "b ", "z"], Paragraphs(model).Select(TextOf));
+        Assert.Equal("8000", (string?)SectionList.Of(model)[0].Properties.Get(Wn + "pgSz")!.Attribute(Wn + "w"));
+        await Settle(layout, result, token);
+        LayoutOracle.AssertEqualToFull(layout, model, options, "section and block change");
+        var resolved = Dump(model);
+        var undone = editor.History.Undo();
+        Assert.NotNull(undone);
+        await Settle(layout, undone, token);
+        LayoutOracle.AssertEqualToFull(layout, model, options, "section and block change, undone");
+        Assert.Equal(original, Dump(model));
+        var redone = editor.History.Redo();
+        Assert.NotNull(redone);
+        await Settle(layout, redone, token);
+        LayoutOracle.AssertEqualToFull(layout, model, options, "section and block change, redone");
+        Assert.Equal(resolved, Dump(model));
     }
 
     [Theory]
@@ -580,23 +648,23 @@ public sealed class RevisionPropertyAndTableTests
             LayoutOracle.AssertEqualToFull(layout, model, options, fixture + " " + action + ", redone");
             Assert.Equal(resolved, Dump(model));
         }
+    }
 
-        static async Task Settle(DocumentLayout layout, EditResult result, CancellationToken token)
+    private static async Task Settle(DocumentLayout layout, EditResult result, CancellationToken token)
+    {
+        if (result.Sections is not null)
         {
-            if (result.Sections is not null)
-            {
-                layout.Resection(2);
-            }
-            else
-            {
-                foreach (var change in result.ChangesInApplyOrder())
-                {
-                    layout.ApplyEdit(change, 2);
-                }
-            }
-
-            await layout.LayOutRestAsync(null, token);
+            layout.Resection(2);
         }
+        else
+        {
+            foreach (var change in result.ChangesInApplyOrder())
+            {
+                layout.ApplyEdit(change, 2);
+            }
+        }
+
+        await layout.LayOutRestAsync(null, token);
     }
 
     [Theory]
@@ -624,6 +692,175 @@ public sealed class RevisionPropertyAndTableTests
 
             Assert.True(XNode.DeepEquals(ModelSnapshot.Of(file.Model!), ModelSnapshot.Of(reopened.Model!)), fixture + " " + action + ": the file read again gives another model");
             Assert.DoesNotContain(RevisionScanner.Scan(reopened.Model!).Items, i => i.Target is RevisionTarget.RunProperties or RevisionTarget.ParagraphProperties or RevisionTarget.TableProperties or RevisionTarget.RowProperties or RevisionTarget.CellProperties or RevisionTarget.Row);
+        }
+    }
+
+    private static readonly string ObjectReplacement = ((char)0xFFFC).ToString();
+
+    private static string Change(string tag, string inner = "") => $"<w:{tag} w:id=\"90\" w:author=\"Ann\" w:date=\"2026-01-01T00:00:00Z\">{inner}</w:{tag}>";
+
+    private static string CommentEnd(int id) => "<w:commentRangeEnd w:id=\"" + id + "\"/><w:r><w:commentReference w:id=\"" + id + "\"/></w:r>";
+
+    private static string BookmarkPair(int id) => "<w:bookmarkStart w:id=\"" + id + "\" w:name=\"bm" + id + "\"/><w:bookmarkEnd w:id=\"" + id + "\"/>";
+
+    // A deleted row (accepted: removed) or an inserted row (rejected: removed) whose paragraph holds a comment end with its reference and a bookmark.
+    private static string RowWithAnchors(string kind, int id) => kind == "del"
+        ? Row(Cell(MarkedPara("del", Stamped("del", DelRun("gone"), id + 1) + CommentEnd(id) + BookmarkPair(id), id: id + 2)), Mark("del", id))
+        : Row(Cell(MarkedPara("ins", Stamped("ins", Run("new"), id + 1) + CommentEnd(id) + BookmarkPair(id), id: id + 2)), Mark("ins", id));
+
+    private static (int Starts, int Ends, int References, int BookmarkStarts, int BookmarkEnds) AnchorCounts(WordDocument document)
+    {
+        var inlines = new List<Inline>();
+        foreach (var paragraph in TableRevisions.ParagraphsUnder(document.Body.Blocks))
+        {
+            inlines.AddRange(RevisionOperations.Flatten(paragraph.Inlines));
+        }
+
+        return (
+            inlines.OfType<CommentRangeStart>().Count(),
+            inlines.OfType<CommentRangeEnd>().Count(),
+            inlines.OfType<Run>().Count(r => r.Content.OfType<CommentReference>().Any()),
+            inlines.OfType<BookmarkStart>().Count(),
+            inlines.OfType<BookmarkEnd>().Count());
+    }
+
+    [Theory]
+    [InlineData("del", "survives")]
+    [InlineData("ins", "survives")]
+    [InlineData("del", "whole")]
+    [InlineData("ins", "whole")]
+    [InlineData("del", "nested")]
+    public async Task ARemovedRowKeepsItsCommentAndBookmarkAnchors(string kind, string shape)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var action = kind == "del" ? RevisionAction.Accept : RevisionAction.Reject;
+        var intro = Para("<w:commentRangeStart w:id=\"5\"/>" + Run("intro"));
+        var keep = Row(Cell(Para(Run("keep"))));
+        var rows = shape switch
+        {
+            "survives" => keep + RowWithAnchors(kind, 5),
+            "whole" => RowWithAnchors(kind, 5) + RowWithAnchors(kind, 20),
+            _ => keep + Row(Cell(Para(Run("outer")) + Table(RowWithAnchors(kind, 5)) + Para(Run("tail")))),
+        };
+        var body = intro + Table(rows) + Para(Run("after")) + Para(Run("end"));
+        var model = LayoutModel.Document(body);
+        var options = new LayoutOptions();
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        await layout.LayOutRestAsync(null, token);
+        var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
+        var original = Dump(model);
+        var before = AnchorCounts(model);
+        Assert.Equal(shape == "whole" ? 2 : 1, before.Ends);
+
+        var result = Resolve(editor, action, new RevisionSelector.All());
+        await Settle(layout, result, token);
+        LayoutOracle.AssertEqualToFull(layout, model, options, kind + " " + shape);
+
+        Assert.Equal(before, AnchorCounts(model));
+        Assert.Empty(RevisionScanner.Scan(model).Items);
+        if (shape == "survives")
+        {
+            // The anchors stand in the last paragraph of the nearest surviving row, after its text.
+            var table = Tables(model).Single();
+            Assert.Single(table.Rows);
+            var kept = ((TableCell)((TableRow)table.Rows[0]).Items.OfType<TableCell>().Single()).Blocks.OfType<Paragraph>().Single();
+            Assert.Equal("keep", TextOf(kept).Replace(ObjectReplacement, string.Empty));
+            Assert.Contains(RevisionOperations.Flatten(kept.Inlines), i => i is CommentRangeEnd);
+            Assert.Contains(RevisionOperations.Flatten(kept.Inlines), i => i is BookmarkStart);
+        }
+        else if (shape == "whole")
+        {
+            Assert.Empty(Tables(model));
+            var holder = Paragraphs(model).Single(p => RevisionOperations.Flatten(p.Inlines).Any(i => i is CommentRangeEnd));
+            Assert.Equal(string.Empty, TextOf(holder).Replace(ObjectReplacement, string.Empty));
+            Assert.Equal(["intro", string.Empty, "after", "end"], Paragraphs(model).Select(p => TextOf(p).Replace(ObjectReplacement, string.Empty)));
+        }
+
+        var resolved = Dump(model);
+        var undone = editor.History.Undo();
+        Assert.NotNull(undone);
+        await Settle(layout, undone, token);
+        LayoutOracle.AssertEqualToFull(layout, model, options, kind + " " + shape + ", undone");
+        Assert.Equal(original, Dump(model));
+        Assert.Equal(before, AnchorCounts(model));
+
+        var redone = editor.History.Redo();
+        Assert.NotNull(redone);
+        await Settle(layout, redone, token);
+        LayoutOracle.AssertEqualToFull(layout, model, options, kind + " " + shape + ", redone");
+        Assert.Equal(resolved, Dump(model));
+    }
+
+    [Theory]
+    [InlineData("del", "survives")]
+    [InlineData("ins", "whole")]
+    public async Task AFileWithARemovedRowsAnchorsReadAgainGivesTheSameModel(string kind, string shape)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var rows = shape == "survives" ? Row(Cell(Para(Run("keep")))) + RowWithAnchors(kind, 5) : RowWithAnchors(kind, 5);
+        using var folder = new TempFolder();
+        var source = folder.File("source.docx");
+        DocxBuilder.WithBody(source, Para("<w:commentRangeStart w:id=\"5\"/>" + Run("intro")) + Table(rows) + Para(Run("after")));
+        using var file = Raffica.Write.Docx.DocxFile.Open(source);
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+        var before = AnchorCounts(file.Model!);
+        Resolve(editor, kind == "del" ? RevisionAction.Accept : RevisionAction.Reject, new RevisionSelector.All());
+
+        var path = folder.File("resolved.docx");
+        await file.SaveAsync(path, token);
+        using var reopened = Raffica.Write.Docx.DocxFile.Open(path);
+
+        Assert.True(XNode.DeepEquals(ModelSnapshot.Of(file.Model!), ModelSnapshot.Of(reopened.Model!)), "the file read again gives another model");
+        Assert.Equal(before, AnchorCounts(reopened.Model!));
+    }
+
+    [Fact]
+    public void AMarkAloneIsLeftWhileAnRPrChangeOnThatMarkStays()
+    {
+        var change = Change("rPrChange", "<w:rPr/>");
+        var body = Para(Run("a"), "<w:rPr>" + Mark("del", 1) + change + "</w:rPr>") + Para(Run("b"));
+        var document = LayoutModel.Document(body);
+        var editor = Editor(document);
+        var original = Dump(document);
+        var mark = RevisionScanner.Scan(document).Items.Single(i => i.Target == RevisionTarget.ParagraphMark);
+
+        var result = editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.One(mark));
+
+        Assert.Null(result);
+        Assert.Equal(original, Dump(document));
+        Assert.True(editor.LastRevisionOutcome.Left >= 1);
+        Assert.Equal(0, editor.LastRevisionOutcome.Changed);
+    }
+
+    [Fact]
+    public void AnInsertedRowWithAVerticallyMergedCellIsKeptAndUnmarkedByAccept()
+    {
+        var merged = Row(Cell(Para(Run("m")), "<w:tcW w:w=\"2000\" w:type=\"dxa\"/><w:vMerge w:val=\"restart\"/>"), Mark("ins", 1))
+            + Row(Cell(Para(Run("n")), "<w:tcW w:w=\"2000\" w:type=\"dxa\"/><w:vMerge/>"), Mark("ins", 2));
+        var document = LayoutModel.Document(Para(Run("intro")) + Table(merged) + Para(Run("after")));
+        var editor = Editor(document);
+
+        Resolve(editor, RevisionAction.Accept, new RevisionSelector.All());
+
+        Assert.DoesNotContain(RevisionScanner.Scan(document).Items, i => i.Target == RevisionTarget.Row);
+        Assert.Equal(2, Tables(document).Single().Rows.Count);
+        Assert.Equal(new RevisionOutcome(2, 0), editor.LastRevisionOutcome);
+    }
+
+    [Fact]
+    public void AGridChangeIsLeftWhenTheGridWasEditedAfterTheReadWhateverTheAction()
+    {
+        foreach (var action in new[] { RevisionAction.Accept, RevisionAction.Reject })
+        {
+            var document = LayoutModel.Document(FixtureBody("table-cell-revisions"));
+            var table = Tables(document).Single();
+            table.GridColumns[0] += 100;
+            var editor = Editor(document);
+
+            editor.ResolveRevisions(action, new RevisionSelector.All());
+
+            Assert.Contains(RevisionScanner.Scan(document).Items, i => i.Target == RevisionTarget.TableGrid);
+            Assert.True(editor.LastRevisionOutcome.Left >= 1, action.ToString());
         }
     }
 }
