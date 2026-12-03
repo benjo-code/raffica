@@ -207,6 +207,11 @@ internal static partial class Program
         }
         else if (options.Value("--reference") is { } referenceFile && options.Value("--candidate") is { } candidateFile)
         {
+            if (options.Value("--revisions") is not null)
+            {
+                return Fail(error, "--revisions is for --id only (the word-accept.pdf or word-reject.pdf of a corpus entry); a candidate DOCX is laid out as it is");
+            }
+
             reference = LoadFacts(referenceFile, error);
             candidate = reference is null ? null : options.Has("--layout") ? LoadWriteFacts(candidateFile, error) : LoadFacts(candidateFile, error);
         }

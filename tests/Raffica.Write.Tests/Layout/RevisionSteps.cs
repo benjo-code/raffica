@@ -22,7 +22,7 @@ internal enum RevisionStepKind
 /// <summary>
 /// The revision steps of the oracle gate (milestone 4.6a): accept and reject one revision, all of them and those of one author, each made by the real <see cref="TextEditor"/>, then undo and redo. A result is brought into
 /// the layout as the session does it (section properties start the layout over with <see cref="DocumentLayout.Resection"/>, a replace that is cheaper started over is <see cref="DocumentLayout.Restyle"/>, anything else
-/// is <see cref="DocumentLayout.ApplyEdit"/> change by change), into a layout without markup and one with markup, and each is compared with a full layout, exactly. The paragraph texts are compared with the
+/// is <see cref="DocumentLayout.ApplyEdit"/> change by change), into a layout without markup and one with markup, and each is compared with a full layout, exactly. The paragraph texts of every story (body, shown notes, headers and footers) are compared with the
 /// independent <see cref="ReferenceRevisions"/>: resolving a revision never changes what the document reads like once that same kind of change is accepted (or rejected) everywhere, so the view of the action must be
 /// equal before and after; an undo and a redo must give back the views of the state they lead to. A step the editor refuses (null) is counted as a refusal, except an undo and a redo with something on the stack, which must always change something.
 /// </summary>
@@ -71,7 +71,7 @@ internal sealed class RevisionSteps
 
     private readonly record struct Views(IReadOnlyList<string> Accept, IReadOnlyList<string> Reject);
 
-    private static Views ViewsOf(WordDocument model) => new(ReferenceRevisions.Resolved(model, RevisionAction.Accept), ReferenceRevisions.Resolved(model, RevisionAction.Reject));
+    private static Views ViewsOf(WordDocument model) => new(ReferenceRevisions.ResolvedStories(model, RevisionAction.Accept), ReferenceRevisions.ResolvedStories(model, RevisionAction.Reject));
 
     public static DocumentLayout Laid(WordDocument model, LayoutOptions options)
     {

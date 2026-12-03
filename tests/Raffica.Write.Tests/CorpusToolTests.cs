@@ -448,4 +448,19 @@ public sealed class CorpusToolTests
         Assert.Equal(0, result.Code);
         Assert.Contains("mean dice: 1.0000", result.Out, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void CompareRevisionsIsForAnIdAndAnythingElseIsAnError()
+    {
+        using var folder = new TempFolder();
+        MakeRoot(folder, ("one", PlainBody));
+        var facts = folder.File("ref.json");
+        File.WriteAllText(facts, """{"pageCount":1,"pageTexts":["Plain"]}""");
+        var docx = folder.File("one/one.docx");
+
+        var withCandidate = RunTool("compare", "--reference", facts, "--candidate", docx, "--layout", "--revisions", "accept");
+        Assert.Equal(2, withCandidate.Code);
+        Assert.Contains("--revisions is for --id only", withCandidate.Err, StringComparison.Ordinal);
+        Assert.Equal(2, RunTool("compare", "--id", "one", "--root", folder.Path, "--revisions", "keep").Code);
+    }
 }

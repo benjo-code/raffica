@@ -35,6 +35,7 @@ public sealed class RevisionOracleTests
 
         data.Add("revisions-gen-tables");
         data.Add("revisions-gen-inline");
+        data.Add("revisions-gen-stories");
         return data;
     }
 
@@ -59,7 +60,19 @@ public sealed class RevisionOracleTests
         }
 
         var path = folder.File(name + ".docx");
-        DocxBuilder.WithBody(path, name == "revisions-gen-tables" ? RevisionDocuments.Tables() : RevisionDocuments.Inline());
+        switch (name)
+        {
+            case "revisions-gen-tables":
+                DocxBuilder.WithBody(path, RevisionDocuments.Tables());
+                break;
+            case "revisions-gen-stories":
+                DocxBuilder.WithStories(path, RevisionDocuments.Stories());
+                break;
+            default:
+                DocxBuilder.WithBody(path, RevisionDocuments.Inline());
+                break;
+        }
+
         return DocxFile.Open(path);
     }
 
@@ -140,6 +153,7 @@ public sealed class RevisionOracleTests
     [Theory]
     [InlineData("revisions-gen-tables")]
     [InlineData("revisions-gen-inline")]
+    [InlineData("revisions-gen-stories")]
     [InlineData("generated-revisions")]
     public async Task UndoAllThenRedoAllReturnsToTheSameTexts(string name)
     {
@@ -183,7 +197,7 @@ public sealed class RevisionOracleTests
     }
 
     private static string Fingerprint(WordDocument model) =>
-        string.Join("\n", ReferenceRevisions.Resolved(model, RevisionAction.Accept)) + "\n--\n" + string.Join("\n", ReferenceRevisions.Resolved(model, RevisionAction.Reject)) + "\n--\n"
+        string.Join("\n", ReferenceRevisions.ResolvedStories(model, RevisionAction.Accept)) + "\n--\n" + string.Join("\n", ReferenceRevisions.ResolvedStories(model, RevisionAction.Reject)) + "\n--\n"
         + ModelSnapshot.Of(model).ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
 
     // Word resolves a move half that has no partner on its own (probed on 2026-12-03, Docs/write-word-check.md): a moveFrom goes when accepted and stays when rejected, a moveTo the other way round.
@@ -214,6 +228,57 @@ public sealed class RevisionOracleTests
             Assert.Equal(0, RevisionScanner.Scan(file.Model).Count);
         }
     }
+    // The expected lines are worked out by hand from the XML of RevisionDocuments.Stories: a note shows only when a reference that is shown names it (the note of a deleted reference is gone once that is accepted,
+    // the note of an inserted one once that is rejected), a header or footer is always read, and a deleted (accepted) or inserted (rejected) paragraph mark joins its paragraph to the next of its own story.
+    [Fact]
+    public void TheReferenceReadsTheStoriesOfTheGeneratedDocumentAsWordWould()
+    {
+        using var folder = new TempFolder();
+        using var file = Open("revisions-gen-stories", folder);
+        Assert.Equal(
+            [
+                "body: Body text with a footnote and an endnote.",
+                "body: A deleted reference  and  ends here.",
+                "body: An inserted reference to a footnote and to an endnote ends here.",
+                "body: Last body paragraph.",
+                "footnote 1:  Footnote one with an insertion",
+                "footnote 3:  note of inserted text",
+                "footnote 3: second paragraph of note three",
+                "endnote 1:  inserted in endnote one",
+                "endnote 3:  endnote of inserted text",
+                "footer rIdFtr: Footer: inserted in the footer",
+                "footer rIdFtr: footer tail added",
+                "header rIdHdr: Header: inserted in the header ",
+                "header rIdHdr: header joined header second",
+                "header rIdHdr: an inserted header line",
+                "header rIdHdr: header tail",
+            ],
+            ReferenceRevisions.ResolvedStories(file.Model, RevisionAction.Accept));
+        Assert.Equal(
+            [
+                "body: Body text with a footnote and an endnote.",
+                "body: A deleted reference to a footnote and to an endnote ends here.",
+                "body: An inserted reference  and  ends here.",
+                "body: Last body paragraph.",
+                "footnote 1:  Footnote one  and a deletion",
+                "footnote 2:  Note of deleted text gone ",
+                "footnote 2: second paragraph of note two",
+                "endnote 1:  deleted in endnote one",
+                "endnote 2:  Endnote two gone",
+                "endnote 2: second paragraph of endnote two",
+                "footer rIdFtr: Footer: deleted in the footer ",
+                "footer rIdFtr: a deleted footer line",
+                "footer rIdFtr: footer tail",
+                "header rIdHdr: Header: deleted in the header",
+                "header rIdHdr: header joined gone ",
+                "header rIdHdr: header second",
+                "header rIdHdr: header tail",
+            ],
+            ReferenceRevisions.ResolvedStories(file.Model, RevisionAction.Reject));
+        // Counted by hand: 4 in the body, 6 in the header, 5 in the footer, 6 in the footnotes and 5 in the endnotes (every wrapper and every paragraph mark once).
+        Assert.Equal(26, ReferenceRevisions.Remaining(file.Model, _ => true));
+    }
+
     [Fact]
     public void TheReferenceReadsTheGeneratedDocumentsAsWordWould()
     {

@@ -5,8 +5,10 @@ namespace Raffica.Write.Editing;
 
 /// <summary>
 /// What <see cref="TextEditor.ResolveRevisions"/> is going to do, found without changing anything: which selected revisions are resolved and how, which paragraphs and blocks that touches, and the segments the history step is made of.
-/// A revision that Write does not resolve (not <see cref="RevisionSupport.Supported"/>, or refused by a rule of the editor: a field over several paragraphs, locked content, a paragraph mark with no paragraph behind it in its own list of
-/// blocks, a deletion that would cut a field in two) is left, and so is everything that goes with it (the other half of a move, the revisions that share its paragraph mark).
+/// A revision that Write does not resolve is left, and so is everything that goes with it (the other half of a move, the revisions that share its paragraph mark). What is left comes from two places: the scan's own
+/// verdict (<see cref="RevisionItem.Support"/>: a wrapper around rows or cells, a cell change, a numbering change, a revision in a comment, a mark before a table or at the end of the body) and a rule of the editor (a field over
+/// several paragraphs, locked content, a paragraph mark with no paragraph behind it in its own list of blocks, a deletion that would cut a field in two). <see cref="RevisionSupport.UnpairedMove"/> is not left: a move half with no
+/// partner is resolved on its own, as Word does (Task 7); the rule that "not Supported means not resolved" in the text of <see cref="RevisionSupport"/> holds unless a member says otherwise.
 /// </summary>
 internal sealed class RevisionPlan
 {

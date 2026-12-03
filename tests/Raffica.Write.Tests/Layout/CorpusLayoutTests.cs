@@ -90,7 +90,7 @@ public sealed class CorpusLayoutTests
     {
         [("poi-tika-792", RevisionAction.Reject)] = (
             "s",
-            "A deletion nested in a moveTo whose range markers run into the next paragraph (an Apache POI file made by hand): Word keeps the deleted '.' when it rejects everything and prints \"s.\"; Write removes the moved-in text as for every other move (Word on made-up files: Docs/write-word-check.md, \"Tracked changes (milestone 4.6a)\")."),
+            "Unexplained, different-content move pair, cause not established: the moveTo holds a deleted '.', the moveFrom an inserted 'b' and the range end of the moveTo runs on into the next paragraph (an Apache POI file made by hand). Word prints \"s.\" when it rejects everything, Write \"s\". Nine variants were probed, none gave a rule (Docs/write-word-check.md, \"Accept and reject against Word's PDFs and Word's own texts\")."),
     };
 
     [Theory]

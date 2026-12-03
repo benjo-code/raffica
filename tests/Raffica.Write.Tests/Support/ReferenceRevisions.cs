@@ -12,7 +12,7 @@ namespace Raffica.Write.Tests.Support;
 /// <item>A paragraph mark that takes effect (accepted: deleted or moved away; rejected: inserted or moved here) joins the paragraph to the one behind it, which keeps the text of both and its own properties; the join chains. A mark with no paragraph behind it in its own list of blocks (the last of a body, a cell or a control, or one before a table) never takes effect (Word, recorded).</item>
 /// <item>A table row marked deleted goes when accepted, one marked inserted goes when rejected. A table that loses every row goes; an empty paragraph takes its place when the list of blocks would have no paragraph left, would end in a table, would hold two tables side by side, or when a removed row carried a bookmark or comment anchor (Write's rule for anchors, Word's for the rest).</item>
 /// </list>
-/// The answer is the text of every paragraph of the body in document order, tables and content controls entered: text, <c>\t</c> for a tab, <c>\n</c> for a line break and <c>\f</c> for a page or column break; pictures, fields' instructions and unknown content have no text. Notes, headers and footers are not read.
+/// The answer is the text of every paragraph of the body in document order, tables and content controls entered: text, <c>\t</c> for a tab, <c>\n</c> for a line break and <c>\f</c> for a page or column break; pictures, fields' instructions and unknown content have no text. <see cref="Resolved"/> reads the body only; <see cref="ResolvedStories"/> reads the notes, headers and footers as well.
 /// </summary>
 internal static class ReferenceRevisions
 {
@@ -32,14 +32,68 @@ internal static class ReferenceRevisions
     }
 
     /// <summary>
-    /// How many revisions of the body can still be resolved by text: content wrappers, paragraph marks and table rows (marked inserted or deleted) of the authors <paramref name="by"/> accepts. Property changes do not count.
+    /// How many revisions of the body, of its notes and of its headers and footers can still be resolved by text: content wrappers, paragraph marks and table rows (marked inserted or deleted) of the authors <paramref name="by"/> accepts. Property changes do not count.
     /// </summary>
     public static int Remaining(WordDocument document, Func<string, bool> by)
     {
         ArgumentNullException.ThrowIfNull(document);
         var count = 0;
         CountBlocks(document.Body.Blocks, by, ref count);
+        foreach (var note in NormalNotes(document.Footnotes).Concat(NormalNotes(document.Endnotes)))
+        {
+            CountBlocks(note.Content.Blocks, by, ref count);
+        }
+
+        foreach (var part in document.HeadersFooters.Values)
+        {
+            CountBlocks(part.Content.Blocks, by, ref count);
+        }
+
         return count;
+    }
+
+    /// <summary>
+    /// The text of every story after every change was accepted or rejected, one line for each paragraph: the body (<c>body</c>), each ordinary note that a shown reference of the body names (<c>footnote 1</c>, <c>endnote 2</c>; the
+    /// note of a reference in text that goes is gone with it, as in Word) and each header and footer by the key of its relationship (<c>header rId7</c>). The same rules as <see cref="Resolved"/>.
+    /// </summary>
+    public static IReadOnlyList<string> ResolvedStories(WordDocument document, RevisionAction action)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var references = new HashSet<(bool Endnote, int Id)>();
+        var lines = new List<string>();
+        foreach (var node in Nodes(document.Body.Blocks, action, references))
+        {
+            Lines("body", node, lines);
+        }
+
+        foreach (var (endnote, collection) in new[] { (false, document.Footnotes), (true, document.Endnotes) })
+        {
+            foreach (var note in collection?.Notes.Where(n => n.Kind == NoteKind.Normal && references.Contains((endnote, n.Id))) ?? [])
+            {
+                foreach (var node in Nodes(note.Content.Blocks, action))
+                {
+                    Lines($"{(endnote ? "endnote" : "footnote")} {note.Id}", node, lines);
+                }
+            }
+        }
+
+        foreach (var key in document.HeadersFooters.Keys.Order(StringComparer.Ordinal))
+        {
+            var part = document.HeadersFooters[key];
+            foreach (var node in Nodes(part.Content.Blocks, action))
+            {
+                Lines($"{(part.Kind == HeaderFooterKind.Footer ? "footer" : "header")} {key}", node, lines);
+            }
+        }
+
+        return lines;
+
+        static void Lines(string story, Node node, List<string> lines)
+        {
+            var texts = new List<string>();
+            node.Flatten(texts);
+            lines.AddRange(texts.Select(t => story + ": " + t));
+        }
     }
 
     // ----------------------------------------------------------------------------------------------------------------------------
@@ -75,7 +129,7 @@ internal static class ReferenceRevisions
         public override void Flatten(List<string> output) => throw new InvalidOperationException("A removed table was never resolved.");
     }
 
-    private static List<Node> Nodes(IList<Block> blocks, RevisionAction action)
+    private static List<Node> Nodes(IList<Block> blocks, RevisionAction action, HashSet<(bool Endnote, int Id)>? references = null)
     {
         // First the nodes of the blocks, a paragraph that goes into the next left out and its text carried on.
         var nodes = new List<Node>();
@@ -86,7 +140,7 @@ internal static class ReferenceRevisions
             switch (blocks[i])
             {
                 case Paragraph paragraph:
-                    carried.Append(TextOf(paragraph.Inlines, action, true));
+                    carried.Append(TextOf(paragraph.Inlines, action, true, references));
                     carrying = true;
                     if (MarkTakesEffect(paragraph, action) && NextBlock(blocks, i) is Paragraph)
                     {
@@ -98,11 +152,11 @@ internal static class ReferenceRevisions
                     carrying = false;
                     break;
                 case Table table:
-                    nodes.Add(TableNode(table, action));
+                    nodes.Add(TableNode(table, action, references));
                     break;
                 case ContentControlBlock control:
                     // A control is its own list of blocks: the nodes of its content stand where it stands.
-                    nodes.AddRange(Nodes(control.Content, action));
+                    nodes.AddRange(Nodes(control.Content, action, references));
                     break;
             }
         }
@@ -138,9 +192,11 @@ internal static class ReferenceRevisions
         return nodes;
     }
 
+    private static IEnumerable<Note> NormalNotes(NoteCollection? notes) => notes?.Notes.Where(n => n.Kind == NoteKind.Normal) ?? Enumerable.Empty<Note>();
+
     private static Block? NextBlock(IList<Block> blocks, int index) => index + 1 < blocks.Count ? blocks[index + 1] : null;
 
-    private static Node TableNode(Table table, RevisionAction action)
+    private static Node TableNode(Table table, RevisionAction action, HashSet<(bool Endnote, int Id)>? references)
     {
         var rows = table.Rows.OfType<TableRow>().ToList();
         var kept = new List<TableRow>();
@@ -167,7 +223,7 @@ internal static class ReferenceRevisions
         {
             foreach (var cell in row.Items.OfType<TableCell>())
             {
-                cells.Add(Nodes(cell.Blocks, action));
+                cells.Add(Nodes(cell.Blocks, action, references));
             }
         }
 
@@ -246,14 +302,14 @@ internal static class ReferenceRevisions
     private static bool Shown(TrackedChangeKind kind, RevisionAction action) =>
         action == RevisionAction.Accept ? kind is TrackedChangeKind.Insert or TrackedChangeKind.MoveTo : kind is TrackedChangeKind.Delete or TrackedChangeKind.MoveFrom;
 
-    private static string TextOf(IEnumerable<Inline> inlines, RevisionAction action, bool shown)
+    private static string TextOf(IEnumerable<Inline> inlines, RevisionAction action, bool shown, HashSet<(bool Endnote, int Id)>? references)
     {
         var text = new System.Text.StringBuilder();
-        Append(text, inlines, action, shown);
+        Append(text, inlines, action, shown, references);
         return text.ToString();
     }
 
-    private static void Append(System.Text.StringBuilder text, IEnumerable<Inline> inlines, RevisionAction action, bool shown)
+    private static void Append(System.Text.StringBuilder text, IEnumerable<Inline> inlines, RevisionAction action, bool shown, HashSet<(bool Endnote, int Id)>? references)
     {
         foreach (var inline in inlines)
         {
@@ -270,6 +326,12 @@ internal static class ReferenceRevisions
                             case DeletedText d:
                                 text.Append(d.Text);
                                 break;
+                            case FootnoteReference f:
+                                references?.Add((false, f.Id));
+                                break;
+                            case EndnoteReference e:
+                                references?.Add((true, e.Id));
+                                break;
                             case TabContent:
                                 text.Append('\t');
                                 break;
@@ -284,16 +346,16 @@ internal static class ReferenceRevisions
 
                     break;
                 case TrackedChange change:
-                    Append(text, change.Inlines, action, shown && Shown(change.Kind, action));
+                    Append(text, change.Inlines, action, shown && Shown(change.Kind, action), references);
                     break;
                 case Hyperlink link:
-                    Append(text, link.Inlines, action, shown);
+                    Append(text, link.Inlines, action, shown, references);
                     break;
                 case SimpleField field:
-                    Append(text, field.Inlines, action, shown);
+                    Append(text, field.Inlines, action, shown, references);
                     break;
                 case ContentControlInline control:
-                    Append(text, control.Inlines, action, shown);
+                    Append(text, control.Inlines, action, shown, references);
                     break;
             }
         }

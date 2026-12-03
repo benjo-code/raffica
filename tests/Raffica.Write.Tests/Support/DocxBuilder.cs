@@ -31,6 +31,22 @@ internal static class DocxBuilder
         WriteMain(package.AddMainDocumentPart(), bodyXml);
     }
 
+    /// <summary>
+    /// A document with a header part (<c>rIdHdr</c>), a footer part (<c>rIdFtr</c>), a footnotes part and an endnotes part; each of the four is the XML inside its root element (<c>w:hdr</c>, <c>w:ftr</c>, <c>w:footnotes</c>,
+    /// <c>w:endnotes</c>) and the body is the XML inside <c>w:body</c>.
+    /// </summary>
+    public static void WithStories(string path, RevisionDocuments.StoryParts parts)
+    {
+        using var package = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
+        var main = package.AddMainDocumentPart();
+        var namespaces = "xmlns:w=\"" + XmlSnippets.W + "\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+        WritePart(main.AddNewPart<HeaderPart>("rIdHdr"), "<w:hdr " + namespaces + ">" + parts.Header + "</w:hdr>");
+        WritePart(main.AddNewPart<FooterPart>("rIdFtr"), "<w:ftr " + namespaces + ">" + parts.Footer + "</w:ftr>");
+        WritePart(main.AddNewPart<FootnotesPart>(), "<w:footnotes " + namespaces + ">" + parts.Footnotes + "</w:footnotes>");
+        WritePart(main.AddNewPart<EndnotesPart>(), "<w:endnotes " + namespaces + ">" + parts.Endnotes + "</w:endnotes>");
+        WriteMain(main, parts.Body);
+    }
+
     /// <summary>A document whose main part is exactly the given bytes (any root, prefix, encoding or byte order mark) and no other part.</summary>
     public static void WithMainBytes(string path, byte[] mainPart)
     {
