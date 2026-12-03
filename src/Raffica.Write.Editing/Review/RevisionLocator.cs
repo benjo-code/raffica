@@ -104,6 +104,23 @@ public static class RevisionLocator
         return Offered(document, scan, StoryOrder(document, includeNotes), []).Count;
     }
 
+    /// <summary>
+    /// Whether <see cref="Step"/> can go to <paramref name="item"/> (the same filter: its story is one the caret can be in, with <paramref name="includeNotes"/> as for <see cref="Step"/>, and its paragraph is in that story). A row of a pane
+    /// asks this before it moves the caret: an item in a header, a footer or a comment, a note where the view draws none, and an item anchored on a paragraph that is not in the document are not offered.
+    /// </summary>
+    public static bool Offers(WordDocument document, RevisionItem item, bool includeNotes = true)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(item);
+        if (!StoryOrder(document, includeNotes).ContainsKey(item.Story))
+        {
+            return false;
+        }
+
+        var order = ParagraphOrder(document, item.Story, []);
+        return order is not null && order.ContainsKey(item.Position.Paragraph);
+    }
+
     // The items Step can go to, in document order (a stable sort: items at one place keep the order of the scan).
     private static List<(RevisionItem Item, (int Story, int Paragraph, int Offset) Key, int Index)> Offered(WordDocument document, RevisionScan scan, Dictionary<StoryRef, int> stories, Dictionary<StoryRef, Dictionary<Paragraph, int>> paragraphs)
     {

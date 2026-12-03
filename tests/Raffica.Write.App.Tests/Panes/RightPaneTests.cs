@@ -132,4 +132,92 @@ public sealed class RightPaneTests
             Assert.False(window.FormattingHost.IsKeyboardFocusWithin);
         }
     }
+
+    [AvaloniaFact]
+    public async Task CurrentFollowsShowRightPaneAndToggleSwitchesTheSame()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _) = await OpenAsync(fixture, "doc.docx");
+        Assert.Equal(RightPane.None, window.Current);
+
+        window.ShowRightPane(RightPane.Revisions);
+        WindowFixture.Pump();
+        Assert.Equal(RightPane.Revisions, window.Current);
+        Assert.True(window.IsRevisionsOpen);
+        Assert.False(window.IsFormattingOpen);
+        Assert.False(window.IsSectionsOpen);
+        Assert.Equal(WriteStrings.RevisionsTitle, window.FormattingHost!.Title);
+
+        window.ToggleRightPane(RightPane.Revisions);
+        WindowFixture.Pump();
+        Assert.Equal(RightPane.None, window.Current);
+        Assert.False(window.FormattingHost.IsOpen);
+
+        window.ToggleRightPane(RightPane.Sections);
+        Assert.Equal(RightPane.Sections, window.Current);
+        window.ToggleRightPane(RightPane.Revisions);
+        Assert.Equal(RightPane.Revisions, window.Current);
+        Assert.False(window.IsSectionsOpen);
+        window.ShowRightPane(RightPane.None);
+        Assert.Equal(RightPane.None, window.Current);
+    }
+
+    [AvaloniaFact]
+    public async Task APaneThatCannotBeBuiltLeavesTheChoiceAndTheSlotAsTheyWere()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _) = await OpenAsync(fixture, "doc.docx");
+        Run(window, WriteCommandIds.SectionsPane);
+        Assert.True(window.IsSectionsOpen);
+
+        // The comments pane does not exist yet: the call throws before the choice or the slot change.
+        Assert.Throws<NotSupportedException>(() => window.ShowRightPane(RightPane.Comments));
+        Assert.Equal(RightPane.Sections, window.Current);
+        Assert.True(window.IsSectionsOpen);
+        Assert.True(window.FormattingHost!.IsOpen);
+        Assert.Equal(WriteStrings.CmdSections, window.FormattingHost.Title);
+
+        // Nothing is left unbuildable: the next valid choice works.
+        window.ShowRightPane(RightPane.Revisions);
+        Assert.True(window.IsRevisionsOpen);
+        Assert.Throws<NotSupportedException>(() => window.ToggleRightPane(RightPane.Comments));
+        Assert.Equal(RightPane.Revisions, window.Current);
+        window.ShowRightPane(RightPane.None);
+        Assert.Throws<NotSupportedException>(() => window.ShowRightPane(RightPane.Comments));
+        Assert.Equal(RightPane.None, window.Current);
+        window.ShowRightPane(RightPane.Formatting);
+        Assert.True(window.IsFormattingOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task TheChoiceIsTheWindowsAndFollowsTheActiveTab()
+    {
+        using var fixture = new WindowFixture();
+        var (window, first) = await OpenAsync(fixture, "first.docx");
+        window.ShowRightPane(RightPane.Revisions);
+        WindowFixture.Pump();
+        var firstPane = window.RevisionsOf(first)!;
+        Assert.Same(firstPane, window.FormattingHost!.Content);
+
+        // A second tab takes the same choice: its own pane fills the slot and the first one lets go.
+        var (_, second) = await OpenAsync(fixture, "second.docx", window);
+        WindowFixture.Pump();
+        Assert.Equal(RightPane.Revisions, window.Current);
+        Assert.True(window.IsRevisionsOpen);
+        var secondPane = window.RevisionsOf(second)!;
+        Assert.NotNull(secondPane);
+        Assert.NotSame(firstPane, secondPane);
+        Assert.Same(secondPane, window.FormattingHost.Content);
+
+        // Back on the first tab the slot holds its pane again; closing the first tab forgets it.
+        window.Workspace.Select(first);
+        WindowFixture.Pump();
+        Assert.Equal(RightPane.Revisions, window.Current);
+        Assert.Same(firstPane, window.FormattingHost.Content);
+        window.Workspace.Close(first);
+        WindowFixture.Pump();
+        Assert.Null(window.RevisionsOf(first));
+        Assert.True(firstPane.IsDisposed);
+        Assert.Same(secondPane, window.FormattingHost.Content);
+    }
 }

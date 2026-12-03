@@ -14,9 +14,9 @@ internal enum RightPane
     /// <summary>The Sections pane.</summary>
     Sections,
 
-    /// <summary>The revisions pane. Its factory throws <see cref="NotSupportedException"/> until it exists (Task 10 of milestone 4.6a); nothing may choose it yet.</summary>
+    /// <summary>The revisions pane (the tracked changes of the document).</summary>
     Revisions,
 
-    /// <summary>The comments pane. Its factory throws <see cref="NotSupportedException"/> until it exists (milestone 4.6b); nothing may choose it yet.</summary>
+    /// <summary>The comments pane. <c>WriteWindow.ShowRightPane</c> throws <see cref="NotSupportedException"/> for it until it exists (milestone 4.6b); nothing may choose it yet.</summary>
     Comments,
 }

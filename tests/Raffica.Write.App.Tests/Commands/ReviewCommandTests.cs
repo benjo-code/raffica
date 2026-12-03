@@ -13,6 +13,7 @@ using Raffica.Write.Documents;
 using Raffica.Write.Docx.Xml;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
+using Raffica.Write.Panes;
 using Raffica.Write.Platform.MacOS;
 using Raffica.Write.Settings;
 using Raffica.WriteApp.Tests.Platform;
@@ -148,15 +149,12 @@ public sealed class ReviewCommandTests
                     {
                         foreach (var refusal in new ReviewRefusal?[] { null, ReviewRefusal.PrefixDocument, ReviewRefusal.NoChanges, ReviewRefusal.NoneAtCaret })
                         {
-                            foreach (var ready in new[] { true, false })
+                            var rules = new WriteCommandRules(() => true, () => 1.0, () => true, () => new EditCommandState(blocked, true, true, true), reviewFacts: _ => refusal);
+                            var reason = rules.ReasonFor(id);
+                            Assert.Equal(!rules.Allows(id), reason is not null);
+                            if (reason is not null)
                             {
-                                var rules = new WriteCommandRules(() => true, () => 1.0, () => true, () => new EditCommandState(blocked, true, true, true), reviewFacts: _ => refusal, revisionsPaneReady: () => ready);
-                                var reason = rules.ReasonFor(id);
-                                Assert.Equal(!rules.Allows(id), reason is not null);
-                                if (reason is not null)
-                                {
-                                    Assert.False(string.IsNullOrWhiteSpace(reason), $"{id} {blocked} {refusal}");
-                                }
+                                Assert.False(string.IsNullOrWhiteSpace(reason), $"{id} {blocked} {refusal}");
                             }
                         }
                     }
@@ -171,11 +169,11 @@ public sealed class ReviewCommandTests
         var none = new WriteCommandRules(() => false, () => 1.0);
         Assert.All(Ids, id => Assert.Null(none.ReasonFor(id)));
 
-        // The window, the markup switch and the pane switch: the first needs only a document, the second waits for its pane with a reason of its own.
-        var open = new WriteCommandRules(() => true, () => 1.0, () => true, () => new EditCommandState(EditBlockedReason.Saving, true, true, true), revisionsPaneReady: () => false);
+        // The two switches (the markup and the pane) change what is shown and need a document only: a running save does not disable them, the changes themselves it does.
+        var open = new WriteCommandRules(() => true, () => 1.0, () => true, () => new EditCommandState(EditBlockedReason.Saving, true, true, true));
         Assert.True(open.Allows(WriteCommandIds.ShowMarkup));
-        Assert.False(open.Allows(WriteCommandIds.RevisionsPane));
-        Assert.Equal(WriteStrings.ReasonRevisionsPaneNotReady, open.ReasonFor(WriteCommandIds.RevisionsPane));
+        Assert.True(open.Allows(WriteCommandIds.RevisionsPane));
+        Assert.Null(open.ReasonFor(WriteCommandIds.RevisionsPane));
         Assert.Equal(WriteStrings.ReasonEditSaving, open.ReasonFor(WriteCommandIds.AcceptAll));
 
         var menuWindow = new WriteMacMenuTests.FakeWindow { HasTab = true };
@@ -350,10 +348,18 @@ public sealed class ReviewCommandTests
         Assert.False(Command(window, WriteCommandIds.ShowMarkup).IsChecked);
         Assert.Equal(revision, tab.Docx.Model.Edits.Revision);
 
-        // The pane has no home yet: disabled with its reason, never run.
-        Assert.False(Command(window, WriteCommandIds.RevisionsPane).IsEnabled);
-        Assert.Equal(WriteStrings.ReasonRevisionsPaneNotReady, Command(window, WriteCommandIds.RevisionsPane).CurrentDisabledReason);
-        Assert.False(window.RunCommand(WriteCommandIds.RevisionsPane));
+        // The pane switch needs a document only; it toggles the choice of the right slot and the command follows it.
+        Assert.True(Command(window, WriteCommandIds.RevisionsPane).IsEnabled);
+        Assert.False(Command(window, WriteCommandIds.RevisionsPane).IsChecked);
+        Assert.True(window.RunCommand(WriteCommandIds.RevisionsPane));
+        WindowFixture.Pump();
+        Assert.Equal(RightPane.Revisions, window.Current);
+        Assert.True(window.IsRevisionsOpen);
+        Assert.True(Command(window, WriteCommandIds.RevisionsPane).IsChecked);
+        Assert.True(window.RunCommand(WriteCommandIds.RevisionsPane));
+        WindowFixture.Pump();
+        Assert.Equal(RightPane.None, window.Current);
+        Assert.False(Command(window, WriteCommandIds.RevisionsPane).IsChecked);
     }
 
     [AvaloniaFact]
@@ -366,6 +372,11 @@ public sealed class ReviewCommandTests
         Assert.False(window.ReviewFactsExist);
         Assert.Equal(0, window.ReviewFactReads);
         Assert.Equal(WriteRibbon.HomeLetter, window.Ribbon.ActiveTab!.Letter);
+
+        // No pane, no slot and no choice exist before the user asks for the revisions pane.
+        Assert.Null(window.RevisionsOf(tab));
+        Assert.Equal(RightPane.None, window.Current);
+        Assert.Null(window.FormattingHost);
 
         // The first question of a command that needs the facts reads the document once; the same caret and stamp read nothing more.
         Assert.True(Command(window, WriteCommandIds.AcceptChange).IsEnabled);

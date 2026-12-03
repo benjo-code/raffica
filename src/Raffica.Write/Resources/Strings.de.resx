@@ -2677,7 +2677,53 @@
   <data name="ReasonReviewPrefix" xml:space="preserve"><value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value></data>
   <data name="ReasonReviewNone" xml:space="preserve"><value>Dieses Dokument enthält keine nachverfolgten Änderungen.</value></data>
   <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>Die Schreibmarke steht in keiner nachverfolgten Änderung. Springen Sie mit Nächste Änderung zu einer.</value></data>
-  <data name="ReasonRevisionsPaneNotReady" xml:space="preserve"><value>Der Änderungsbereich ist noch nicht verfügbar.</value></data>
   <data name="NoteReviewLeftOne" xml:space="preserve"><value>Eine Änderung wurde nicht verändert: Write kann sie hier nicht annehmen oder ablehnen.</value></data>
   <data name="NoteReviewLeftMany" xml:space="preserve"><value>{0} Änderungen wurden nicht verändert: Write kann sie hier nicht annehmen oder ablehnen.</value></data>
+  <data name="RevisionsTitle" xml:space="preserve"><value>Änderungen</value></data>
+  <data name="RevisionsHint" xml:space="preserve"><value>Eine Zeile für jede nachverfolgte Änderung. Wählen Sie eine Zeile, um zur Änderung zu gehen.</value></data>
+  <data name="RevisionsNoneListed" xml:space="preserve"><value>Keine Änderung entspricht den Filtern.</value></data>
+  <data name="RevisionsTooMany" xml:space="preserve"><value>{0} Änderungen entsprechen den Filtern. Nur die ersten {1} sind aufgeführt; grenzen Sie die Liste nach Autor oder Art ein.</value></data>
+  <data name="RevisionsFormattingHiddenOne" xml:space="preserve"><value>1 Formatierungsänderung ausgeblendet</value></data>
+  <data name="RevisionsFormattingHiddenMany" xml:space="preserve"><value>{0} Formatierungsänderungen ausgeblendet</value></data>
+  <data name="RevisionsAuthorLabel" xml:space="preserve"><value>Autor</value></data>
+  <data name="RevisionsAllAuthors" xml:space="preserve"><value>Alle Autoren</value></data>
+  <data name="RevisionsUnknownAuthor" xml:space="preserve"><value>Unbekannter Autor</value></data>
+  <data name="RevisionsKindLabel" xml:space="preserve"><value>Art</value></data>
+  <data name="RevisionsKindChanges" xml:space="preserve"><value>Alle außer Formatierung</value></data>
+  <data name="RevisionsKindInsertions" xml:space="preserve"><value>Einfügungen</value></data>
+  <data name="RevisionsKindDeletions" xml:space="preserve"><value>Löschungen</value></data>
+  <data name="RevisionsKindMoves" xml:space="preserve"><value>Verschiebungen</value></data>
+  <data name="RevisionsKindFormatting" xml:space="preserve"><value>Formatierungsänderungen</value></data>
+  <data name="RevisionsKindAll" xml:space="preserve"><value>Alle Änderungen</value></data>
+  <data name="RevisionsSelectRow" xml:space="preserve"><value>Wählen Sie zuerst eine Änderung in der Liste.</value></data>
+  <data name="RevisionsRowTitle" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="NoteRevisionRowStale" xml:space="preserve"><value>Die Liste hat sich geändert. Wählen Sie die Änderung erneut.</value></data>
+  <data name="NoteRevisionNotShown" xml:space="preserve"><value>Diese Ansicht kann nicht zu dieser Änderung gehen: Sie steht in einer Kopf- oder Fußzeile, in einem Kommentar oder in einer Fuß- oder Endnote, die hier nicht angezeigt wird.</value></data>
+  <data name="RevKindInsert" xml:space="preserve"><value>Eingefügter Text</value></data>
+  <data name="RevKindDelete" xml:space="preserve"><value>Gelöschter Text</value></data>
+  <data name="RevKindMoveFrom" xml:space="preserve"><value>Text weggeschoben</value></data>
+  <data name="RevKindMoveTo" xml:space="preserve"><value>Text hierher verschoben</value></data>
+  <data name="RevKindMarkInsert" xml:space="preserve"><value>Absatzmarke eingefügt</value></data>
+  <data name="RevKindMarkDelete" xml:space="preserve"><value>Absatzmarke gelöscht</value></data>
+  <data name="RevKindMarkMoveFrom" xml:space="preserve"><value>Absatzmarke weggeschoben</value></data>
+  <data name="RevKindMarkMoveTo" xml:space="preserve"><value>Absatzmarke hierher verschoben</value></data>
+  <data name="RevKindRowInsert" xml:space="preserve"><value>Tabellenzeile eingefügt</value></data>
+  <data name="RevKindRowDelete" xml:space="preserve"><value>Tabellenzeile gelöscht</value></data>
+  <data name="RevKindCell" xml:space="preserve"><value>Tabellenzelle eingefügt, gelöscht oder verbunden</value></data>
+  <data name="RevKindRowItem" xml:space="preserve"><value>Änderung um Tabellenzeilen oder -zellen</value></data>
+  <data name="RevKindParagraphFormat" xml:space="preserve"><value>Absatzformatierung geändert</value></data>
+  <data name="RevKindTextFormat" xml:space="preserve"><value>Textformatierung geändert</value></data>
+  <data name="RevKindTableFormat" xml:space="preserve"><value>Tabellenformatierung geändert</value></data>
+  <data name="RevKindTableGrid" xml:space="preserve"><value>Tabellenspalten geändert</value></data>
+  <data name="RevKindRowFormat" xml:space="preserve"><value>Zeilenformatierung geändert</value></data>
+  <data name="RevKindCellFormat" xml:space="preserve"><value>Zellenformatierung geändert</value></data>
+  <data name="RevKindSectionFormat" xml:space="preserve"><value>Abschnittsformatierung geändert</value></data>
+  <data name="RevKindNumbering" xml:space="preserve"><value>Listennummerierung geändert</value></data>
+  <data name="RevSupportRowOrCell" xml:space="preserve"><value>Write kann diese Änderung nicht annehmen oder ablehnen; Word kann es. Sie steht um Tabellenzeilen oder -zellen.</value></data>
+  <data name="RevSupportCellChange" xml:space="preserve"><value>Write kann diese Änderung nicht annehmen oder ablehnen; Word kann es. Sie fügt eine Tabellenzelle ein, löscht oder verbindet sie.</value></data>
+  <data name="RevSupportNumbering" xml:space="preserve"><value>Write kann diese Änderung nicht annehmen oder ablehnen; Word kann es. Sie ändert eine Listennummerierung.</value></data>
+  <data name="RevSupportInComment" xml:space="preserve"><value>Write kann diese Änderung nicht annehmen oder ablehnen; Word kann es. Sie steht in einem Kommentar.</value></data>
+  <data name="RevSupportUnpairedMove" xml:space="preserve"><value>Die andere Hälfte dieser Verschiebung fehlt. Write löst diese Hälfte allein auf, wie Word es tut.</value></data>
+  <data name="RevSupportMarkBeforeTable" xml:space="preserve"><value>Das Annehmen dieser gelöschten Absatzmarke würde Text in die Tabelle verschieben, was Write nicht tut; Word kann es. Das Ablehnen funktioniert.</value></data>
+  <data name="RevSupportMarkAtBodyEnd" xml:space="preserve"><value>Dies ist die letzte Absatzmarke des Dokuments und kann nie wirksam werden. Annehmen oder Ablehnen entfernt nur die Marke.</value></data>
 </root>

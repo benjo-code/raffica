@@ -16,12 +16,6 @@ internal sealed partial class WriteWindow
     /// <summary>Whether tracked changes are shown with their marks (the switch of the Review tab; the layout follows it in a later step). On at the start.</summary>
     internal bool MarkupOn { get; private set; } = true;
 
-    /// <summary>
-    /// Whether the revisions pane exists. The switch of the Review tab is disabled with its reason until it does: the pane that fills the right slot (<see cref="RightPane.Revisions"/>) comes with the step that builds it,
-    /// which turns this on.
-    /// </summary>
-    internal bool RevisionsPaneReady { get; private set; }
-
     /// <summary>Whether the facts source of the Review commands exists (tests; false before the first question of a Review command that needs facts).</summary>
     internal bool ReviewFactsExist => _review is not null;
 
@@ -35,13 +29,7 @@ internal sealed partial class WriteWindow
     private void AddReviewActions()
     {
         _actions[WriteCommandIds.ShowMarkup] = ToggleMarkup;
-        _actions[WriteCommandIds.RevisionsPane] = () =>
-        {
-            if (RevisionsPaneReady)
-            {
-                ToggleRightPane(RightPane.Revisions);
-            }
-        };
+        _actions[WriteCommandIds.RevisionsPane] = ToggleRevisions;
         foreach (var id in new[] { WriteCommandIds.AcceptChange, WriteCommandIds.RejectChange, WriteCommandIds.AcceptAll, WriteCommandIds.RejectAll, WriteCommandIds.AcceptAuthor, WriteCommandIds.RejectAuthor, WriteCommandIds.NextChange, WriteCommandIds.PreviousChange })
         {
             var command = id;

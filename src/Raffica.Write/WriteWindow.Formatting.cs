@@ -34,9 +34,23 @@ internal sealed partial class WriteWindow
     /// <summary>The pane in the right slot, <see cref="RightPane.None"/> while the user wants none.</summary>
     internal RightPane Current => _rightPane;
 
-    /// <summary>Puts one pane in the slot (and closes the one that had it), gives it the focus, and refreshes the commands; <see cref="RightPane.None"/> closes the slot and gives the focus back to the document.</summary>
+    /// <summary>
+    /// Puts one pane in the slot (and closes the one that had it), gives it the focus, and refreshes the commands; <see cref="RightPane.None"/> closes the slot and gives the focus back to the document. A pane that does not
+    /// exist (<see cref="RightPane.Comments"/> until milestone 4.6b) throws <see cref="NotSupportedException"/> before anything changes, and so does a pane that cannot be built: the choice is made only after the pane of
+    /// the active tab exists, so a failure never leaves a choice that no placement can fulfil.
+    /// </summary>
     internal void ShowRightPane(RightPane pane)
     {
+        if (!Exists(pane))
+        {
+            throw new NotSupportedException("This pane does not exist yet.");
+        }
+
+        if (pane != RightPane.None && Workspace.Active is { } active && Tabs.Items.Count > 0 && ViewOf(active) is not null)
+        {
+            _ = RightPaneOf(pane, active);
+        }
+
         _rightPane = pane;
         PlaceFormatting();
         FocusSlotOrView(pane != RightPane.None);
@@ -46,15 +60,24 @@ internal sealed partial class WriteWindow
     /// <summary>The command of a pane: a switch. Choosing the pane that is shown closes the slot.</summary>
     internal void ToggleRightPane(RightPane pane) => ShowRightPane(_rightPane == pane ? RightPane.None : pane);
 
-    // The pane of a tab for the choice. Revisions and Comments have no pane yet (Task 10 and milestone 4.6b); nothing chooses them until they have.
+    // Whether a pane of the slot exists: the comments pane comes with milestone 4.6b, and nothing may choose it until then.
+    private static bool Exists(RightPane pane) => pane is RightPane.None or RightPane.Formatting or RightPane.Sections or RightPane.Revisions;
+
+    // The pane of a tab for the choice.
     private IRightSlotPane RightPaneOf(RightPane pane, WriteTab tab) => pane switch
     {
         RightPane.Formatting => FormattingPaneOf(tab),
         RightPane.Sections => SectionsPaneOf(tab),
+        RightPane.Revisions => RevisionsPaneOf(tab),
         _ => throw new NotSupportedException("This pane does not exist yet."),
     };
 
-    private static string RightPaneTitle(RightPane pane) => pane == RightPane.Sections ? WriteStrings.CmdSections : WriteStrings.CmdFormatting;
+    private static string RightPaneTitle(RightPane pane) => pane switch
+    {
+        RightPane.Sections => WriteStrings.CmdSections,
+        RightPane.Revisions => WriteStrings.RevisionsTitle,
+        _ => WriteStrings.CmdFormatting,
+    };
 
     // Opening a pane of the slot puts the focus in the pane that fills it; closing gives it back to the document.
     private void FocusSlotOrView(bool opened)
@@ -132,6 +155,7 @@ internal sealed partial class WriteWindow
         }
 
         ForgetSections(tab);
+        ForgetRevisions(tab);
     }
 
     // The rules of the commands may have changed (a save began or ended, the selection moved): the pane of the active tab reads its buttons again, and once a save has ended it reads the selection.
@@ -145,6 +169,10 @@ internal sealed partial class WriteWindow
         {
             sections.RefreshButtons();
         }
+        else if (_rightPane == RightPane.Revisions && Workspace.Active is { } revisionsTab && _revisionsPanes.TryGetValue(revisionsTab, out var revisions))
+        {
+            revisions.RefreshButtons();
+        }
     }
 
     private void FormattingSaveChanged()
@@ -156,6 +184,10 @@ internal sealed partial class WriteWindow
         else if (_rightPane == RightPane.Sections && Workspace.Active is { } active && _sectionsPanes.TryGetValue(active, out var sections))
         {
             sections.RequestRefresh();
+        }
+        else if (_rightPane == RightPane.Revisions && Workspace.Active is { } revisionsTab && _revisionsPanes.TryGetValue(revisionsTab, out var revisions))
+        {
+            revisions.RequestRefresh();
         }
     }
 }

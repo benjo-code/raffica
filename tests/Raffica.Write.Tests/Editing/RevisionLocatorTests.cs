@@ -109,4 +109,30 @@ public sealed class RevisionLocatorTests
         Assert.Equal(0, RevisionLocator.Navigable(other, scan, includeNotes: false));
         Assert.Null(RevisionLocator.Step(other, scan, null, forward: true, includeNotes: false));
     }
+
+    [Fact]
+    public void OffersAnItemExactlyWhenTheWalkCanGoToIt()
+    {
+        var document = WithNotes("<w:p>" + Run("aa ") + Stamped("ins", Run("one"), 1) + "</w:p><w:p>" + Run("bb") + "</w:p>");
+        var scan = RevisionScanner.Scan(document);
+        Assert.Equal(3, scan.Count);
+
+        foreach (var notes in new[] { true, false })
+        {
+            var offered = scan.Items.Count(i => RevisionLocator.Offers(document, i, notes));
+            Assert.Equal(RevisionLocator.Navigable(document, scan, notes), offered);
+        }
+
+        Assert.All(scan.Items.Where(i => i.Story.Kind == StoryKind.Note), i =>
+        {
+            Assert.True(RevisionLocator.Offers(document, i));
+            Assert.False(RevisionLocator.Offers(document, i, includeNotes: false));
+        });
+        Assert.True(RevisionLocator.Offers(document, scan.Items.Single(i => i.Story.Kind == StoryKind.Body), includeNotes: false));
+
+        // A change that has been taken out of the document (its paragraph is no longer in the story) is not offered.
+        var other = LayoutModel.Document("<w:p>" + Run("zz") + "</w:p>");
+        Assert.False(RevisionLocator.Offers(other, scan.Items.Single(i => i.Story.Kind == StoryKind.Body)));
+        Assert.Throws<ArgumentNullException>(() => RevisionLocator.Offers(document, null!));
+    }
 }

@@ -1,6 +1,7 @@
 using Raffica.Write.Commands;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
+using Raffica.Write.Panes;
 using Raffica.Write.Settings;
 
 namespace Raffica.Write.Viewing;
@@ -24,8 +25,7 @@ internal sealed partial class PageView
         }
 
         var accept = id is WriteCommandIds.AcceptChange or WriteCommandIds.AcceptAll or WriteCommandIds.AcceptAuthor;
-        var prefix = IsPrefixDocument;
-        if (prefix)
+        if (IsPrefixDocument)
         {
             StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.PrefixDocument));
             return true;
@@ -37,58 +37,170 @@ internal sealed partial class PageView
         }
 
         session.SetObjectSelection(null);
-        var model = _tab.Docx.Model;
-        RevisionOutcome? outcome = null;
-        var found = true;
 
         // The selector is made inside the operation from the model as it is when the operation runs (the document may have changed since the command was asked); the editor scans again and refuses a stale item.
-        var result = ApplyGuarded(
+        var run = ResolveRevisions(
             session,
-            editor =>
+            accept ? RevisionAction.Accept : RevisionAction.Reject,
+            model => id switch
             {
-                RevisionSelector? selector = id switch
-                {
-                    WriteCommandIds.AcceptAll or WriteCommandIds.RejectAll => new RevisionSelector.All(),
-                    _ => ItemAtCaret(model, session) is { } item
-                        ? id is WriteCommandIds.AcceptAuthor or WriteCommandIds.RejectAuthor ? new RevisionSelector.ByAuthor(item.Author) : new RevisionSelector.One(item)
-                        : null,
-                };
-                if (selector is null)
-                {
-                    found = false;
-                    return null;
-                }
-
-                var made = editor.ResolveRevisions(accept ? RevisionAction.Accept : RevisionAction.Reject, selector, prefix);
-                outcome = editor.LastRevisionOutcome;
-                return made;
-            },
-            outline: true);
+                WriteCommandIds.AcceptAll or WriteCommandIds.RejectAll => new RevisionSelector.All(),
+                _ => ItemAtCaret(model, session) is { } item
+                    ? id is WriteCommandIds.AcceptAuthor or WriteCommandIds.RejectAuthor ? new RevisionSelector.ByAuthor(item.Author) : new RevisionSelector.One(item)
+                    : null,
+            });
 
         if (session.BlockedReason is not null)
         {
             return true;
         }
 
-        if (!found)
+        if (!run.Selected)
         {
             StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.NoneAtCaret));
         }
-        else if (outcome is { Left: > 0 } left)
+        else if (run.Outcome is { Left: > 0 } left)
         {
             StructureNote?.Invoke(ReviewWording.LeftNote(left.Left));
         }
-        else if (result is null && outcome is not null)
+        else if (run.Result is null && run.Outcome is not null)
         {
             // The editor found nothing to resolve (the document changed since the command was asked, or the selected changes are gone).
             StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.NoChanges));
         }
-        else if (result is null)
+        else if (run.Result is null)
         {
             StructureNote?.Invoke(WriteStrings.NoteStructureFailed);
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Accepts or rejects the change of a row of the revisions pane as one history step: the row must equal the row the scan of the moment holds at its index (a row read before the document changed can never act on
+    /// another change; the note says so). A change Write leaves as it is (the pane's rows carry the scan's reason) says why, not only how many. True when the editor resolved it.
+    /// </summary>
+    internal bool RunRevisionRow(RevisionRowAction action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_released)
+        {
+            return false;
+        }
+
+        if (IsPrefixDocument)
+        {
+            StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.PrefixDocument));
+            return false;
+        }
+
+        if (SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        {
+            return false;
+        }
+
+        session.SetObjectSelection(null);
+        var row = action.Row;
+        var stale = false;
+        var run = ResolveRevisions(
+            session,
+            action.Action,
+            model =>
+            {
+                var scan = RevisionScanner.Scan(model);
+                if (!HoldsRow(scan, row))
+                {
+                    stale = true;
+                    return null;
+                }
+
+                return new RevisionSelector.One(scan.Items[row.Index]);
+            });
+
+        if (session.BlockedReason is not null)
+        {
+            return false;
+        }
+
+        if (stale)
+        {
+            StructureNote?.Invoke(WriteStrings.NoteRevisionRowStale);
+        }
+        else if (run.Outcome is { Left: > 0 } left)
+        {
+            StructureNote?.Invoke(RevisionRowWording.SupportReason(row.Support) ?? ReviewWording.LeftNote(left.Left));
+        }
+        else if (run.Result is null && run.Outcome is not null)
+        {
+            StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.NoChanges));
+        }
+        else if (run.Result is null)
+        {
+            StructureNote?.Invoke(WriteStrings.NoteStructureFailed);
+        }
+
+        return run.Result is not null;
+    }
+
+    /// <summary>
+    /// Moves the caret to the change of a row of the revisions pane and scrolls there. False, with a note, when the row no longer equals the row the scan holds at its index, and when this view cannot go there (a change in
+    /// a header, a footer or a comment, or in a note where the view draws none: the same offer as <see cref="RunReviewStep"/>).
+    /// </summary>
+    internal bool GoToRevisionRow(RevisionRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (_released || SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        {
+            return false;
+        }
+
+        var model = _tab.Docx.Model;
+        var scan = RevisionScanner.Scan(model);
+        if (!HoldsRow(scan, row))
+        {
+            StructureNote?.Invoke(WriteStrings.NoteRevisionRowStale);
+            return false;
+        }
+
+        var target = scan.Items[row.Index];
+        if (!RevisionLocator.Offers(model, target, includeNotes: Mode != WriteView.Writing))
+        {
+            StructureNote?.Invoke(WriteStrings.NoteRevisionNotShown);
+            return false;
+        }
+
+        session.SetObjectSelection(null);
+        ShowRange(new TextRange(target.Position, target.Position), select: true);
+        return true;
+    }
+
+    private static bool HoldsRow(RevisionScan scan, RevisionRow row) => (uint)row.Index < (uint)scan.Count && RevisionRow.Of(row.Index, scan.Items[row.Index]) == row;
+
+    private readonly record struct ResolveRun(EditResult? Result, RevisionOutcome? Outcome, bool Selected);
+
+    // One resolve as one operation: the selector is made from the model inside the operation (null: nothing was selected), the editor says what it left.
+    private ResolveRun ResolveRevisions(EditSession session, RevisionAction action, Func<WordDocument, RevisionSelector?> select)
+    {
+        var model = _tab.Docx.Model;
+        var prefix = IsPrefixDocument;
+        RevisionOutcome? outcome = null;
+        var selected = true;
+        var result = ApplyGuarded(
+            session,
+            editor =>
+            {
+                if (select(model) is not { } selector)
+                {
+                    selected = false;
+                    return null;
+                }
+
+                var made = editor.ResolveRevisions(action, selector, prefix);
+                outcome = editor.LastRevisionOutcome;
+                return made;
+            },
+            outline: true);
+        return new ResolveRun(result, outcome, selected);
     }
 
     /// <summary>Goes to the next (or the previous) tracked change after the caret in document order, the body first and then the notes, going on from the other end when there is none; true when the command was taken.</summary>
