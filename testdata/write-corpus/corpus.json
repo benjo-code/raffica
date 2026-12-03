@@ -258,6 +258,38 @@
         "rtl-text",
         "tables"
       ]
+    },
+    {
+      "id": "poi-58067",
+      "path": "poi-58067/poi-58067.docx",
+      "sha256": "719b5076b736e6208be4b10fd268e9e3b7e0029c819d485d53ca14700fc98fc5",
+      "source": "https://raw.githubusercontent.com/apache/poi/e0658769cb7f7da25ec09178805e04069dedc6ed/test-data/document/58067.docx",
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/apache-poi/LICENSE",
+      "retrieved": "2026-12-03",
+      "features": [
+        "bookmarks",
+        "paragraphs-runs",
+        "styles",
+        "tracked-changes"
+      ]
+    },
+    {
+      "id": "generated-revisions",
+      "path": "generated-revisions/generated-revisions.docx",
+      "sha256": "8a8524580452034abd947e5ba0723108458e2f2d847e48abbd6f5c9f8dfe0c96",
+      "source": "generated: tests/Raffica.Write.Tests/Support/GeneratedRevisions.cs, seed generated-revisions",
+      "license": "GPL-3.0-or-later",
+      "licenseFile": "licenses/thesis-LICENSE",
+      "retrieved": "2026-12-03",
+      "features": [
+        "footnotes",
+        "hyperlinks",
+        "paragraphs-runs",
+        "styles",
+        "tables",
+        "tracked-changes"
+      ]
     }
   ]
 }
