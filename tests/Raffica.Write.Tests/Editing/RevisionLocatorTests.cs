@@ -86,4 +86,27 @@ public sealed class RevisionLocatorTests
         Assert.Null(RevisionLocator.At(scan, At(7)));
         Assert.Null(RevisionLocator.At(scan, new TextPosition(new StoryRef(StoryKind.Note, "9"), paragraph, 4)));
     }
+
+    [Fact]
+    public void WithoutNotesStepAndNavigableShareOneFilter()
+    {
+        var document = WithNotes("<w:p>" + Run("aa ") + Stamped("ins", Run("one"), 1) + "</w:p><w:p>" + Run("bb ") + Stamped("ins", Run("two"), 2) + "</w:p>");
+        var scan = RevisionScanner.Scan(document);
+        Assert.Equal(2, RevisionLocator.Navigable(document, scan, includeNotes: false));
+        Assert.Equal(4, RevisionLocator.Navigable(document, scan));
+
+        // From the last change of the body the walk goes round to the first, the notes left out; with them it goes on into the footnote.
+        var last = scan.Items.Last(i => i.Story == StoryRef.Body).Position;
+        Assert.Equal(StoryRef.Body, RevisionLocator.Step(document, scan, last, forward: true, includeNotes: false)!.Story);
+        Assert.Equal(new StoryRef(StoryKind.Note, "1"), RevisionLocator.Step(document, scan, last, forward: true)!.Story);
+
+        // A caret in a note counts as the start of the body when the notes are left out.
+        var inNote = scan.Items.Single(i => i.Story == new StoryRef(StoryKind.Note, "1")).Position;
+        Assert.Equal(3, RevisionLocator.Step(document, scan, inNote, forward: true, includeNotes: false)!.Position.Offset);
+
+        // An item whose paragraph is not in the document (a stale scan of another model) is in neither.
+        var other = WithNotes("<w:p>" + Run("zz") + "</w:p>");
+        Assert.Equal(0, RevisionLocator.Navigable(other, scan, includeNotes: false));
+        Assert.Null(RevisionLocator.Step(other, scan, null, forward: true, includeNotes: false));
+    }
 }

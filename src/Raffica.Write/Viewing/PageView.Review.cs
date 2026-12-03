@@ -1,6 +1,7 @@
 using Raffica.Write.Commands;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
+using Raffica.Write.Settings;
 
 namespace Raffica.Write.Viewing;
 
@@ -77,7 +78,12 @@ internal sealed partial class PageView
         {
             StructureNote?.Invoke(ReviewWording.LeftNote(left.Left));
         }
-        else if (result is null && outcome is null)
+        else if (result is null && outcome is not null)
+        {
+            // The editor found nothing to resolve (the document changed since the command was asked, or the selected changes are gone).
+            StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.NoChanges));
+        }
+        else if (result is null)
         {
             StructureNote?.Invoke(WriteStrings.NoteStructureFailed);
         }
@@ -100,7 +106,7 @@ internal sealed partial class PageView
 
         var model = _tab.Docx.Model;
         var scan = RevisionScanner.Scan(model);
-        if (RevisionLocator.Step(model, scan, session.Caret, forward) is not { } target)
+        if (RevisionLocator.Step(model, scan, session.Caret, forward, includeNotes: Mode != WriteView.Writing) is not { } target)
         {
             StructureNote?.Invoke(ReviewWording.ReasonText(ReviewRefusal.NoChanges));
             return true;

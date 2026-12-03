@@ -1,5 +1,6 @@
 using Raffica.Write.Commands;
 using Raffica.Write.Panes;
+using Raffica.Write.Settings;
 
 namespace Raffica.Write;
 
@@ -28,7 +29,7 @@ internal sealed partial class WriteWindow
     internal int ReviewFactReads => _review?.Reads ?? 0;
 
     // The facts of the rules: the refusal of a Review command at the caret, or null. Nothing is read before the active tab has an editing session.
-    private ReviewRefusal? ReadReviewFacts(string id) => (_review ??= new ReviewFactsSource()).Read(Workspace.Active, id);
+    private ReviewRefusal? ReadReviewFacts(string id) => (_review ??= new ReviewFactsSource()).Read(Workspace.Active, id, ActiveView?.Mode != WriteView.Writing);
 
     // The ribbon actions of the ten commands: the buttons run by id on the active view.
     private void AddReviewActions()

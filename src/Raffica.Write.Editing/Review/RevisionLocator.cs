@@ -49,40 +49,22 @@ public static class RevisionLocator
     }
 
     /// <summary>
-    /// The first revision after (<paramref name="forward"/>) or before the caret in document order, going on from the other end when there is none. The body comes first, then the footnotes and the endnotes in
-    /// the order of the file; revisions in headers, footers and comments are not offered (the view cannot take the caret there). Null when the document has no such revision. A caret that is in none of the stories
-    /// counts as the start of the body.
+    /// The first revision after (<paramref name="forward"/>) or before the caret in document order, going on from the other end when there is none. The body comes first, then (with <paramref name="includeNotes"/>) the
+    /// footnotes and the endnotes in the order of the file; revisions in headers, footers and comments are not offered (the view cannot take the caret there), and neither are notes where the view draws none (the writing
+    /// view: pass false). Null when the document has no such revision. A caret that is in none of the offered stories counts as the start of the body.
     /// </summary>
-    public static RevisionItem? Step(WordDocument document, RevisionScan scan, TextPosition? caret, bool forward)
+    public static RevisionItem? Step(WordDocument document, RevisionScan scan, TextPosition? caret, bool forward, bool includeNotes = true)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(scan);
-        var stories = StoryOrder(document);
+        var stories = StoryOrder(document, includeNotes);
         var paragraphs = new Dictionary<StoryRef, Dictionary<Paragraph, int>>();
-        var ordered = new List<(RevisionItem Item, (int Story, int Paragraph, int Offset) Key)>();
-        foreach (var item in scan.Items)
-        {
-            if (!stories.TryGetValue(item.Story, out var story))
-            {
-                continue;
-            }
-
-            var order = ParagraphOrder(document, item.Story, paragraphs);
-            if (order is null || !order.TryGetValue(item.Position.Paragraph, out var paragraph))
-            {
-                continue;
-            }
-
-            ordered.Add((item, (story, paragraph, item.Position.Offset)));
-        }
-
-        if (ordered.Count == 0)
+        var sorted = Offered(document, scan, stories, paragraphs);
+        if (sorted.Count == 0)
         {
             return null;
         }
 
-        // A stable sort: items at one place keep the order of the scan.
-        var sorted = ordered.Select((entry, index) => (entry.Item, entry.Key, index)).OrderBy(e => e.Key).ThenBy(e => e.index).ToList();
         var from = (Story: 0, Paragraph: 0, Offset: 0);
         if (caret is { } position && stories.TryGetValue(position.Story, out var caretStory))
         {
@@ -114,18 +96,46 @@ public static class RevisionLocator
         return sorted[^1].Item;
     }
 
-    /// <summary>How many revisions <see cref="Step"/> can go to: the ones in the body and the notes.</summary>
-    public static int Navigable(WordDocument document, RevisionScan scan)
+    /// <summary>How many revisions <see cref="Step"/> can go to with the same <paramref name="includeNotes"/> (they share one filter: an item whose story or paragraph is not in the document is in neither).</summary>
+    public static int Navigable(WordDocument document, RevisionScan scan, bool includeNotes = true)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(scan);
-        return scan.Items.Count(i => i.Story.Kind is StoryKind.Body or StoryKind.Note);
+        return Offered(document, scan, StoryOrder(document, includeNotes), []).Count;
+    }
+
+    // The items Step can go to, in document order (a stable sort: items at one place keep the order of the scan).
+    private static List<(RevisionItem Item, (int Story, int Paragraph, int Offset) Key, int Index)> Offered(WordDocument document, RevisionScan scan, Dictionary<StoryRef, int> stories, Dictionary<StoryRef, Dictionary<Paragraph, int>> paragraphs)
+    {
+        var ordered = new List<(RevisionItem Item, (int Story, int Paragraph, int Offset) Key, int Index)>();
+        foreach (var item in scan.Items)
+        {
+            if (!stories.TryGetValue(item.Story, out var story))
+            {
+                continue;
+            }
+
+            var order = ParagraphOrder(document, item.Story, paragraphs);
+            if (order is null || !order.TryGetValue(item.Position.Paragraph, out var paragraph))
+            {
+                continue;
+            }
+
+            ordered.Add((item, (story, paragraph, item.Position.Offset), ordered.Count));
+        }
+
+        return [.. ordered.OrderBy(e => e.Key).ThenBy(e => e.Index)];
     }
 
     // The stories the caret can be in, in document order: the body, the footnotes, then the endnotes.
-    private static Dictionary<StoryRef, int> StoryOrder(WordDocument document)
+    private static Dictionary<StoryRef, int> StoryOrder(WordDocument document, bool includeNotes)
     {
         var stories = new Dictionary<StoryRef, int> { [StoryRef.Body] = 0 };
+        if (!includeNotes)
+        {
+            return stories;
+        }
+
         if (document.Footnotes is { } footnotes)
         {
             foreach (var note in footnotes.Notes)

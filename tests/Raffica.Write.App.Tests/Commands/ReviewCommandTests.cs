@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -9,9 +10,11 @@ using Raffica.Shell.Frame;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
+using Raffica.Write.Docx.Xml;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 using Raffica.Write.Platform.MacOS;
+using Raffica.Write.Settings;
 using Raffica.WriteApp.Tests.Platform;
 using Xunit;
 
@@ -371,5 +374,150 @@ public sealed class ReviewCommandTests
         _ = Command(window, WriteCommandIds.RejectAll).IsEnabled;
         _ = Command(window, WriteCommandIds.AcceptAuthor).IsEnabled;
         Assert.Equal(reads, window.ReviewFactReads);
+    }
+
+    private static void AddFootnote(WriteTab tab, string inner)
+    {
+        const string W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        using var notes = new MemoryStream(Encoding.UTF8.GetBytes($"<w:footnotes xmlns:w=\"{W}\"><w:footnote w:id=\"1\"><w:p>{inner}</w:p></w:footnote></w:footnotes>"));
+        tab.Docx.Model.Footnotes = NotesXml.Read(notes, "footnotes");
+    }
+
+    [AvaloniaFact]
+    public async Task InTheWritingViewNextNeverStopsInANoteItDoesNotDraw()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, "<w:r><w:t>aa </w:t></w:r>" + Ins(1, "Ann", "one"), "<w:r><w:t>bb </w:t></w:r>" + Ins(2, "Ann", "two"));
+        AddFootnote(tab, Ins(3, "Ann", "note"));
+        window.SetView(WriteView.Writing);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { Mode: WriteView.Writing, IsLayoutComplete: true });
+        Caret(session, tab, 1, 3);
+        Settle(window);
+
+        // The last change of the body is under the caret and a note change follows it in the file: Next goes round to the first change of the body.
+        Assert.True(Command(window, WriteCommandIds.NextChange).IsEnabled);
+        Assert.True(window.RunCommand(WriteCommandIds.NextChange));
+        await WindowFixture.WaitAsync(() => ReferenceEquals(session.Caret!.Value.Paragraph, P(tab, 0)));
+        Assert.Equal(StoryRef.Body, session.Caret!.Value.Story);
+        Assert.Equal(3, session.Caret.Value.Offset);
+
+        Assert.True(window.RunCommand(WriteCommandIds.PreviousChange));
+        await WindowFixture.WaitAsync(() => ReferenceEquals(session.Caret!.Value.Paragraph, P(tab, 1)));
+        Assert.Equal(StoryRef.Body, session.Caret!.Value.Story);
+
+        // The page view offers the note as well.
+        Assert.Equal(3, RevisionLocator.Navigable(tab.Docx.Model, RevisionScanner.Scan(tab.Docx.Model)));
+        Assert.Equal(2, RevisionLocator.Navigable(tab.Docx.Model, RevisionScanner.Scan(tab.Docx.Model), includeNotes: false));
+    }
+
+    [AvaloniaFact]
+    public async Task WhenEveryChangeIsInANoteTheWalkIsDisabledInTheWritingViewOnly()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, "<w:r><w:t>plain</w:t></w:r>");
+        AddFootnote(tab, Ins(3, "Ann", "note"));
+        Caret(session, tab, 0, 0);
+        Settle(window);
+        Assert.True(Command(window, WriteCommandIds.NextChange).IsEnabled);
+        Assert.True(Command(window, WriteCommandIds.PreviousChange).IsEnabled);
+
+        window.SetView(WriteView.Writing);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { Mode: WriteView.Writing, IsLayoutComplete: true });
+        Settle(window);
+        foreach (var id in new[] { WriteCommandIds.NextChange, WriteCommandIds.PreviousChange })
+        {
+            Assert.False(Command(window, id).IsEnabled, id);
+            Assert.Equal(WriteStrings.ReasonReviewNone, Command(window, id).CurrentDisabledReason);
+            Assert.False(window.RunCommand(id));
+        }
+
+        // Accept all still sees the change in the note (the operation does not depend on what is drawn).
+        Assert.True(Command(window, WriteCommandIds.AcceptAll).IsEnabled);
+
+        window.SetView(WriteView.Page);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { Mode: WriteView.Page, IsLayoutComplete: true });
+        Settle(window);
+        Assert.True(Command(window, WriteCommandIds.NextChange).IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public async Task MovingTheCaretNeverScansAgainAndAnEditDoes()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, "<w:r><w:t>aa </w:t></w:r>" + Ins(1, "Ann", "one"), "<w:r><w:t>bb</w:t></w:r>");
+        Caret(session, tab, 0, 4);
+        Settle(window);
+        Assert.True(Command(window, WriteCommandIds.AcceptChange).IsEnabled);
+        Assert.Equal(1, window.ReviewFactReads);
+
+        Caret(session, tab, 1, 1);
+        Settle(window);
+        Assert.False(Command(window, WriteCommandIds.AcceptChange).IsEnabled);
+        Caret(session, tab, 0, 5);
+        Settle(window);
+        Assert.True(Command(window, WriteCommandIds.AcceptChange).IsEnabled);
+        _ = Command(window, WriteCommandIds.AcceptAll).IsEnabled;
+        _ = Command(window, WriteCommandIds.NextChange).IsEnabled;
+        Assert.Equal(1, window.ReviewFactReads);
+
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(session.Selection!.Value, "x")));
+        Settle(window);
+        _ = Command(window, WriteCommandIds.AcceptChange).IsEnabled;
+        Assert.Equal(2, window.ReviewFactReads);
+    }
+
+    [AvaloniaFact]
+    public async Task AcceptKeepsTheTextRejectAllAndRejectByAuthorUndoAsOneStep()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, "<w:r><w:t>aa </w:t></w:r>" + Ins(1, "Ann", "one"), "<w:r><w:t>bb </w:t></w:r>" + Ins(2, "Ben", "two") + Del(3, "Ann", "gone"));
+        Caret(session, tab, 0, 4);
+        Settle(window);
+        Assert.True(window.RunCommand(WriteCommandIds.AcceptChange));
+        WindowFixture.Pump();
+        Assert.Equal(["aa one", "bb two"], Texts(tab));
+        Assert.Equal(2, RevisionScanner.Scan(tab.Docx.Model).Count);
+        Assert.NotNull(session.Editor.History.Undo());
+
+        Caret(session, tab, 1, 4);
+        Settle(window);
+        Assert.True(window.RunCommand(WriteCommandIds.RejectAuthor));
+        WindowFixture.Pump();
+        Assert.Equal("Ann", Assert.Single(RevisionScanner.Scan(tab.Docx.Model).Items.Select(i => i.Author).Distinct()));
+
+        Assert.True(window.RunCommand(WriteCommandIds.RejectAll));
+        WindowFixture.Pump();
+        Assert.Equal(0, RevisionScanner.Scan(tab.Docx.Model).Count);
+        Assert.Equal(["aa ", "bb gone"], Texts(tab));
+    }
+
+    [AvaloniaFact]
+    public async Task APrefixDocumentAndAFailedSessionAndAMissingChangeSayWhy()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, "<w:r><w:t>aa </w:t></w:r>" + Ins(1, "Ann", "one"), "<w:r><w:t>bb</w:t></w:r>");
+        var notes = new List<string>();
+        window.ActiveView!.StructureNote += notes.Add;
+        var revision = tab.Docx.Model.Edits.Revision;
+
+        // No change at the caret (the rules would have said so; the view says it when asked anyway).
+        Caret(session, tab, 1, 1);
+        Assert.True(window.ActiveView.RunReviewCommand(WriteCommandIds.AcceptChange));
+        Assert.Equal([WriteStrings.ReasonReviewNoneAtCaret], notes);
+
+        // A prefix document changes nothing.
+        window.ActiveView.PrefixProbe = () => true;
+        Assert.True(window.ActiveView.RunReviewCommand(WriteCommandIds.AcceptAll));
+        Assert.Equal(WriteStrings.ReasonReviewPrefix, notes[^1]);
+        window.ActiveView.PrefixProbe = null;
+        Assert.Equal(revision, tab.Docx.Model.Edits.Revision);
+
+        // A failed session is disabled with the reason of the failure, and the commands do nothing.
+        tab.Runner.FailEdit(new InvalidOperationException("layout failed"));
+        Settle(window);
+        Assert.False(Command(window, WriteCommandIds.AcceptAll).IsEnabled);
+        Assert.Equal(WriteStrings.EditUnavailable, Command(window, WriteCommandIds.AcceptAll).CurrentDisabledReason);
+        Assert.Equal(WriteStrings.EditUnavailable, Command(window, WriteCommandIds.NextChange).CurrentDisabledReason);
+        Assert.Equal(revision, tab.Docx.Model.Edits.Revision);
     }
 }
