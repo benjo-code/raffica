@@ -17,7 +17,7 @@ internal static class ParagraphMerge
 
     /// <summary>
     /// True when the paragraph can be joined into the one behind it without losing anything but what Word loses: it ends no section, and its properties hold no revision that is not about to be resolved too
-    /// (<paramref name="resolvedMarks"/> are the marks of this paragraph that are being resolved): a change of its properties or of the formatting of its mark, a change of its numbering or another author's mark stay a revision of
+    /// (<paramref name="resolvedMarks"/> are the marks and property changes of this paragraph that are being resolved too): a change of its properties or of the formatting of its mark, a change of its numbering or another author's mark stay a revision of
     /// their own and are never dropped with the properties.
     /// </summary>
     public static bool CanBeJoined(Paragraph earlier, ISet<XElement> resolvedMarks)
@@ -29,12 +29,12 @@ internal static class ParagraphMerge
 
         foreach (var child in earlier.Properties.Children)
         {
-            if (child.Name == W + "pPrChange")
+            if (child.Name == W + "pPrChange" && !resolvedMarks.Contains(child))
             {
                 return false;
             }
 
-            if (child.Name == W + "rPr" && child.Elements().Any(e => e.Name == W + "rPrChange" || (IsMarkElement(e) && !resolvedMarks.Contains(e))))
+            if (child.Name == W + "rPr" && child.Elements().Any(e => (e.Name == W + "rPrChange" || IsMarkElement(e)) && !resolvedMarks.Contains(e)))
             {
                 return false;
             }

@@ -571,8 +571,9 @@ public sealed class EditHistory
         {
             Batch = places,
             Objects = result.Objects,
+            Sections = result.Sections,
         };
-        step.Bytes = SizeOf(old) + SizeOf(added) + SizeOf(step.Objects);
+        step.Bytes = SizeOf(old) + SizeOf(added) + SizeOf(step.Objects) + SizeOf(step.Sections);
         _undo.Add(step);
         _undoBytes += step.Bytes;
         _expected = endRevision;
@@ -660,7 +661,7 @@ public sealed class EditHistory
             sizes[containers[i]] = size - present + replacing;
         }
 
-        if (!ObjectsApplicable(step, undo))
+        if (!ObjectsApplicable(step, undo) || !SectionsApplicable(step, undo))
         {
             return RollBackDerived(step, derivedUndone);
         }
@@ -676,6 +677,7 @@ public sealed class EditHistory
             changes.Add(new BlockChange(place.Story, containers[i], place.Index, leaving.Length, entering.Length, leaving));
         }
 
+        SwapSections(step, undo);
         step.Objects?.Apply(_document, undo);
         if (undo)
         {
@@ -706,8 +708,18 @@ public sealed class EditHistory
             }
         }
 
-        var paragraph = containers[at][places[at].Index + shift] as Paragraph ?? throw new InvalidOperationException("The restored block is not a paragraph.");
-        var result = new EditResult(new TextPosition(places[at].Story, paragraph, caret.Offset), changes, Objects: undo ? step.Objects?.Inverse : step.Objects, Batch: true);
+        // A table (a place that holds one) puts the caret in its first paragraph.
+        var caretIndex = places[at].Index + shift;
+        var offset = caret.Offset;
+        var block = caretIndex >= 0 && caretIndex < containers[at].Count ? containers[at][caretIndex] : null;
+        var paragraph = block as Paragraph;
+        if (paragraph is null)
+        {
+            paragraph = (block is null ? null : TextEditor.FirstParagraph([block])) ?? TextEditor.FirstParagraph(containers[at]) ?? throw new InvalidOperationException("The restored block is not a paragraph.");
+            offset = 0;
+        }
+
+        var result = new EditResult(new TextPosition(places[at].Story, paragraph, offset), changes, Objects: undo ? step.Objects?.Inverse : step.Objects, Sections: step.Sections, Batch: true);
         result.Attribute(_document);
         return WithDerived(result, undo ? derivedUndone : ReplayDerived(step), derivedFirst: undo);
     }

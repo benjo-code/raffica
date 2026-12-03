@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Raffica.Write.Model;
 
 namespace Raffica.Write.Editing;
@@ -41,7 +42,7 @@ public sealed partial class TextEditor
 
         var plan = RevisionPlan.Build(_document, _tocs, action, scan, scoped, selector is RevisionSelector.One);
         var starts = plan.Segments.Count == 0 ? null : History.PathsBefore(plan.Segments.Select(s => (s.Story, s.Container)));
-        if (starts is null)
+        if (starts is null && (plan.Segments.Count > 0 || plan.SectionChanges.Count == 0))
         {
             LastRevisionOutcome = new RevisionOutcome(0, scoped.Count);
             return null;
@@ -57,7 +58,7 @@ public sealed partial class TextEditor
         {
             if (segments[i].Story.Kind != StoryKind.Note)
             {
-                made[i] = ApplySegment(segments[i], delta, references);
+                made[i] = ApplySegment(segments[i], delta, references, plan.Accepts);
             }
         }
 
@@ -67,7 +68,7 @@ public sealed partial class TextEditor
         {
             if (segments[i].Story.Kind == StoryKind.Note && !gone.Contains(segments[i].Story))
             {
-                made[i] = ApplySegment(segments[i], delta, ignored);
+                made[i] = ApplySegment(segments[i], delta, ignored, plan.Accepts);
             }
         }
 
@@ -95,9 +96,22 @@ public sealed partial class TextEditor
         // A revision in a note that went with its reference is neither changed nor left: it is gone with the note.
         var resolved = new HashSet<RevisionItem>(plan.Resolved.Where(i => !vanished.Contains(i.Position.Paragraph)), ReferenceEqualityComparer.Instance);
         LastRevisionOutcome = new RevisionOutcome(resolved.Count, scoped.Count(i => !resolved.Contains(i) && !vanished.Contains(i.Position.Paragraph)));
-        if (changes.Count == 0)
+        var sections = ResolveSections(plan);
+        if (changes.Count == 0 && sections is null)
         {
             return null;
+        }
+
+        if (changes.Count == 0)
+        {
+            // Only section properties changed: no block is replaced, the sections are swapped in place and the caret stays in the first paragraph.
+            var first = FirstParagraph(_document.Body.Blocks) ?? throw new InvalidOperationException("The document holds no paragraph.");
+            var found = FindIn(_document.Body.Blocks, first) ?? throw new InvalidOperationException("The paragraph is not in the body.");
+            _document.Edits.Raise();
+            var only = new EditResult(new TextPosition(StoryRef.Body, first, 0), [], KeepSelection: true, Sections: sections, Objects: objects);
+            only.Attribute(_document);
+            History.Record(only, new EditHistory.Point(found.Index, 0), revision, null);
+            return only;
         }
 
         var caretPlace = changes.FindIndex(c => c.Removed > 0 && c.Added > 0);
@@ -108,10 +122,29 @@ public sealed partial class TextEditor
 
         var caret = CaretOfRevisions(plan, changes[caretPlace], where[caretPlace]);
         _document.Edits.Raise();
-        var result = new EditResult(caret, changes, Objects: objects, Batch: true);
+        var result = new EditResult(caret, changes, Objects: objects, Sections: sections, Batch: true);
         result.Attribute(_document);
         History.RecordBatch(result, new EditHistory.Point(changes[caretPlace].First, caret.Offset), revision, starts);
         return result;
+    }
+
+    // The changes of section properties, resolved in place on the sections of the document: one swap for each section (the object stays, undo and redo copy content into it). Null when there is none.
+    private static SectionChange? ResolveSections(RevisionPlan plan)
+    {
+        if (plan.SectionChanges.Count == 0)
+        {
+            return null;
+        }
+
+        var before = new Dictionary<SectionProperties, SectionProperties>(ReferenceEqualityComparer.Instance);
+        foreach (var item in plan.SectionChanges)
+        {
+            var live = (SectionProperties)item.Owner!;
+            before.TryAdd(live, live.Clone());
+            PropertyRevisions.ResolveSectionProperties(live, (XElement)item.Handle, plan.Accepts);
+        }
+
+        return new SectionChange([.. before.Select(pair => new SectionSwap(pair.Key, pair.Value, pair.Key.Clone()))], null, null);
     }
 
     // The items of the scan the selector names. A single revision is looked up by identity in the fresh scan: the state it was read from must be the state of the document now.
@@ -161,11 +194,16 @@ public sealed partial class TextEditor
 
     // One place: the paragraphs are resolved in place, joined into the last of them when the segment has more than one, and the block change is made from the state before and after. The place
     // is named as the list stands after the segments before it in the same list (a join removed blocks), which is also where it stands after all of them.
-    private static BlockChange ApplySegment(RevisionPlan.Segment segment, Dictionary<IList<Block>, int> delta, List<RunContent> references)
+    private static BlockChange ApplySegment(RevisionPlan.Segment segment, Dictionary<IList<Block>, int> delta, List<RunContent> references, bool accept)
     {
         var container = segment.Container;
         var index = segment.Index - delta.GetValueOrDefault(container);
         var parts = segment.Parts;
+        if (parts[0].Work is { } work)
+        {
+            return ApplyTable(work, segment, index, delta, references, accept);
+        }
+
         var old = new Block[parts.Count];
         for (var i = 0; i < parts.Count; i++)
         {
@@ -177,6 +215,18 @@ public sealed partial class TextEditor
             if (part.Paragraph is not { } paragraph)
             {
                 continue;
+            }
+
+            foreach (var property in part.PropertyItems)
+            {
+                if (property.Target == RevisionTarget.ParagraphProperties)
+                {
+                    PropertyRevisions.ResolveParagraphProperties(paragraph, (XElement)property.Handle, accept);
+                }
+                else
+                {
+                    PropertyRevisions.ResolveRunProperties(property, accept);
+                }
             }
 
             RevisionOperations.Apply(paragraph, part.Decisions, references);
@@ -211,10 +261,182 @@ public sealed partial class TextEditor
         return new BlockChange(segment.Story, container, index, parts.Count, added, old);
     }
 
+    // A table with revisions to resolve: its paragraph changes, then the changes of its properties, grid, rows and cells, then the rows that go, all in place on the live table after one clone of it was taken for the history;
+    // a table left with no row goes too (and a paragraph takes its place where it would leave a table last in a list or two tables together, as removing a table of contents does).
+    private static BlockChange ApplyTable(RevisionPlan.TableWork work, RevisionPlan.Segment segment, int index, Dictionary<IList<Block>, int> delta, List<RunContent> references, bool accept)
+    {
+        var container = segment.Container;
+        var table = work.Outer;
+        Block[] old = [table.Clone()];
+        foreach (var inner in work.Inner)
+        {
+            ApplySegment(inner, delta, references, accept);
+        }
+
+        foreach (var (item, info) in work.Properties)
+        {
+            var change = (XElement)item.Handle;
+            switch (item.Target)
+            {
+                case RevisionTarget.TableProperties:
+                    PropertyRevisions.ResolveTableProperties(info.Table, change, accept);
+                    break;
+                case RevisionTarget.TableGrid:
+                    TableRevisions.ResolveGrid(info.Table, change, accept);
+                    break;
+                case RevisionTarget.TableRowExceptions:
+                    TableRevisions.ResolveRowExceptions(info, (UnknownRowItem)item.Owner!, change, accept);
+                    break;
+                case RevisionTarget.RowProperties:
+                    PropertyRevisions.ResolveRowProperties((TableRow)item.Owner!, change, accept);
+                    break;
+                case RevisionTarget.CellProperties:
+                    PropertyRevisions.ResolveCellProperties((TableCell)item.Owner!, change, accept);
+                    break;
+                default:
+                    throw new InvalidOperationException("The revision is not a table property change.");
+            }
+        }
+
+        var affected = new List<(TableRevisions.Info Info, TableRow Row)>();
+        foreach (var (item, info, action) in work.Rows)
+        {
+            var row = (TableRow)item.Owner!;
+            var marker = (XElement)item.Handle;
+            if (action == RevisionPlan.RowAction.Remove)
+            {
+                references.AddRange(NoteOperations.References(row.Items.OfType<TableCell>().SelectMany(cell => cell.Blocks)));
+                affected.Add((info, row));
+                continue;
+            }
+
+            if (ReferenceEquals(row.Properties.Get(marker.Name), marker))
+            {
+                row.Properties.Remove(marker.Name);
+                if (row.Properties.Children.Count == 0 && row.Properties.UnknownAttributes.Count == 0)
+                {
+                    row.Properties.WasPresent = false;
+                }
+            }
+
+            TableRevisions.RemoveCellMarks(row, marker.Name);
+            if (action == RevisionPlan.RowAction.Restore)
+            {
+                foreach (var paragraph in row.Items.OfType<TableCell>().SelectMany(cell => cell.Blocks.OfType<Paragraph>()))
+                {
+                    var decisions = new Dictionary<TrackedChange, ContentDecision>(ReferenceEqualityComparer.Instance);
+                    foreach (var wrapper in TableRevisions.DeletionsIn(paragraph))
+                    {
+                        decisions[wrapper] = new ContentDecision(Remove: false, Restore: true);
+                    }
+
+                    RevisionOperations.Apply(paragraph, decisions, references);
+                }
+            }
+        }
+
+        foreach (var (info, row) in affected)
+        {
+            var at = IndexOfRow(info.Table.Rows, row);
+            if (at < 0)
+            {
+                continue;
+            }
+
+            info.Table.Rows.RemoveAt(at);
+            if (at < info.Table.PropertiesPosition)
+            {
+                info.Table.PropertiesPosition--;
+            }
+
+            if (at < info.Table.GridPosition)
+            {
+                info.Table.GridPosition--;
+            }
+        }
+
+        // A table left without a row goes, the deepest first (a nested one leaves its cell, which keeps a paragraph).
+        var outerGone = false;
+        foreach (var info in affected.Select(a => a.Info).DistinctBy(i => i.Table, ReferenceEqualityComparer.Instance).OrderByDescending(i => i.Depth))
+        {
+            if (info.Table.Rows.OfType<TableRow>().Any())
+            {
+                continue;
+            }
+
+            if (ReferenceEquals(info.Table, table))
+            {
+                outerGone = true;
+            }
+            else
+            {
+                RemoveBlock(info.List, info.Table);
+            }
+        }
+
+        var added = 1;
+        if (outerGone)
+        {
+            added = RemoveBlock(container, table) ? 1 : 0;
+        }
+
+        delta[container] = delta.GetValueOrDefault(container) + 1 - added;
+        return new BlockChange(segment.Story, container, index, 1, added, old);
+    }
+
+    private static int IndexOfRow(IList<RowItem> rows, TableRow row)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (ReferenceEquals(rows[i], row))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // Takes a block out of a list; true when an empty paragraph took its place (a list with no paragraph left, a table last in it or two tables side by side).
+    private static bool RemoveBlock(IList<Block> list, Block block)
+    {
+        var at = -1;
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (ReferenceEquals(list[i], block))
+            {
+                at = i;
+                break;
+            }
+        }
+
+        if (at < 0)
+        {
+            return false;
+        }
+
+        list.RemoveAt(at);
+        if (!list.OfType<Paragraph>().Any() || LeavesATableOpen(list, at))
+        {
+            list.Insert(Math.Min(at, list.Count), new Paragraph());
+            return true;
+        }
+
+        return false;
+    }
+
     // The start of the first resolved revision of the place that holds the caret: in the paragraph that stands there now (the later one of a join, whose text starts with that of the earlier ones).
     private TextPosition CaretOfRevisions(RevisionPlan plan, BlockChange change, RevisionPlan.Segment segment)
     {
-        var survivor = change.Container[change.First] as Paragraph ?? throw new InvalidOperationException("The changed block is not a paragraph.");
+        if (change.Added == 0 || change.Container[change.First] is not Paragraph survivor)
+        {
+            // A table (its first paragraph) or a place that only lost blocks: the first paragraph there is.
+            var stand = change.Added > 0 ? FirstParagraph([change.Container[change.First]]) : null;
+            stand ??= FirstParagraph(change.Container) ?? FirstParagraph(StoryResolver.TryBlocks(_document, change.Story) ?? []) ?? FirstParagraph(_document.Body.Blocks)
+                ?? throw new InvalidOperationException("The document holds no paragraph.");
+            return new TextPosition(change.Story, stand, 0);
+        }
+
         var first = plan.Resolved.FirstOrDefault(item => segment.Parts.Any(part => ReferenceEquals(part.Paragraph, item.Position.Paragraph)));
         var map = Map(change.Story, survivor);
         var offset = EditRules.Snap(map, Math.Clamp(first?.Position.Offset ?? 0, 0, map.Projection.Text.Length));

@@ -365,9 +365,9 @@ public sealed class RevisionEditingTests
     [Fact]
     public void TheOutcomeCountsWhatWasLeft()
     {
-        // One supported insertion, a mark on the last block of the body (left by "all"), a paragraph property change (a later kind) and a comment's revision.
+        // One supported insertion, a mark on the last block of the body (left by "all") and a change of numbering (a kind Write does not resolve).
         var body = Para(Run("a") + Stamped("ins", Run("1"), 1))
-            + Para(Run("b"), Stamped("pPrChange", "<w:pPr/>", 2))
+            + Para(Run("b"), "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/>" + Mark("ins", 2) + "</w:numPr>")
             + MarkedPara("ins", Run("last"), id: 3);
         var document = LayoutModel.Document(body);
         var editor = Editor(document);
@@ -383,7 +383,7 @@ public sealed class RevisionEditingTests
         // A single unsupported item: nothing changes and the outcome says one was left.
         var dump = Dump(document);
         var revision = document.Edits.Revision;
-        var property = Only(document, i => i.Target == RevisionTarget.ParagraphProperties);
+        var property = Only(document, i => i.Target == RevisionTarget.Numbering);
         Assert.Null(editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.One(property)));
         Assert.Equal(new RevisionOutcome(0, 1), editor.LastRevisionOutcome);
         Assert.Equal(dump, Dump(document));

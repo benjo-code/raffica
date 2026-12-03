@@ -129,20 +129,13 @@ public sealed class RevisionGuardTests
         }
     }
 
+    // A pPrChange or an rPrChange of the mark itself is resolved with it since Task 6 (RevisionPropertyAndTableTests).
     [Fact]
     public void AMarkWhoseParagraphHoldsAnotherRevisionOfItsPropertiesIsLeft()
     {
-        var change = Change("pPrChange", "<w:pPr/>");
-        var run = Change("rPrChange", "<w:rPr/>");
         var numbering = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/>" + Mark("ins", 91) + "</w:numPr>";
         var bodies = new[]
         {
-            // pPrChange next to the deleted mark.
-            Para(Run("a"), "<w:rPr>" + Mark("del") + "</w:rPr>" + change) + Para(Run("b")),
-
-            // rPrChange in the rPr of the mark.
-            Para(Run("a"), "<w:rPr>" + Mark("del") + run + "</w:rPr>") + Para(Run("b")),
-
             // A numbering revision of the paragraph.
             Para(Run("a"), numbering + "<w:rPr>" + Mark("del") + "</w:rPr>") + Para(Run("b")),
         };

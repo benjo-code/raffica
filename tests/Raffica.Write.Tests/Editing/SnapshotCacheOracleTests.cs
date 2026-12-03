@@ -700,6 +700,32 @@ public sealed class SnapshotCacheOracleTests
         AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.All()));
     }
 
+    [Theory]
+    [InlineData("format-run-change")]
+    [InlineData("format-paragraph-change")]
+    [InlineData("table-cell-revisions")]
+    [InlineData("row-delete")]
+    [InlineData("row-insert")]
+    [InlineData("row-property-change")]
+    public void ResolvingPropertyAndRowRevisionsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite(string fixture)
+    {
+        var xml = System.Xml.Linq.XDocument.Load(Path.Combine(Raffica.TestSupport.TestData.Root, "tests", "Raffica.Write.Tests", "TestData", "Word46a", fixture + ".xml"));
+        XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        var step = xml.Descendants("step").First(s => (string?)s.Attribute("name") == "tracked");
+        var untouched = "<w:p><w:r><w:t>Untouched one.</w:t></w:r></w:p><w:p><w:r><w:t>Untouched two.</w:t></w:r></w:p>";
+        var body = untouched + string.Concat(step.Element(w + "body")!.Nodes().Select(n => n.ToString())) + untouched;
+        foreach (var action in new[] { RevisionAction.Accept, RevisionAction.Reject })
+        {
+            using var folder = new Raffica.Write.Tests.Support.TempFolder();
+            var path = folder.File("revisions.docx");
+            Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, body);
+            using var file = DocxFile.Open(path);
+            var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+
+            AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(action, new RevisionSelector.All()));
+        }
+    }
+
     [Fact]
     public void LinkOperationsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
     {
