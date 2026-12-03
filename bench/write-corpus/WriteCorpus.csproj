@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Raffica.Write.Docx\Raffica.Write.Docx.csproj" />
+    <ProjectReference Include="..\..\src\Raffica.Write.Editing\Raffica.Write.Editing.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Write.Layout\Raffica.Write.Layout.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Core\Raffica.Core.csproj" />
   </ItemGroup>

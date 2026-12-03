@@ -727,6 +727,66 @@ public sealed class SnapshotCacheOracleTests
     }
 
     [Theory]
+    [InlineData("generated-revisions", "accept")]
+    [InlineData("generated-revisions", "reject")]
+    [InlineData("tables", "accept")]
+    [InlineData("tables", "reject")]
+    [InlineData("inline", "accept")]
+    [InlineData("inline", "reject")]
+    public void ResolvingOneRevisionAndThoseOfOneAuthorAndTheirUndoAndRedoGiveTheBytesOfAFullWrite(string source, string which)
+    {
+        var action = which == "accept" ? RevisionAction.Accept : RevisionAction.Reject;
+        using var folder = new Raffica.Write.Tests.Support.TempFolder();
+        var path = folder.File("revisions.docx");
+        switch (source)
+        {
+            case "generated-revisions":
+                File.WriteAllBytes(path, GeneratedRevisions.Build());
+                break;
+            case "tables":
+                Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, Raffica.Write.Tests.Support.RevisionDocuments.Tables());
+                break;
+            default:
+                Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, Raffica.Write.Tests.Support.RevisionDocuments.Inline());
+                break;
+        }
+
+        // One revision (the first from a place that resolves), one author's, then all: each starts from the state the one before left, and each is undone and redone.
+        using var file = DocxFile.Open(path);
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+        var steps = 0;
+        for (var round = 0; round < 3; round++)
+        {
+            var scan = RevisionScanner.Scan(file.Model!);
+            if (scan.Count == 0)
+            {
+                break;
+            }
+
+            var start = (round + 1) * 5 % scan.Count;
+            var author = scan.Authors[round % Math.Max(1, scan.Authors.Count)];
+            AssertTheWarmCacheFollows(file, editor, () =>
+            {
+                if (round == 0)
+                {
+                    for (var k = 0; k < scan.Count; k++)
+                    {
+                        if (editor.ResolveRevisions(action, new RevisionSelector.One(scan.Items[(start + k) % scan.Count])) is { } one)
+                        {
+                            return one;
+                        }
+                    }
+
+                    return null;
+                }
+
+                return editor.ResolveRevisions(action, round == 1 ? new RevisionSelector.ByAuthor(author) : new RevisionSelector.All());
+            });
+            steps++;
+        }
+        Assert.True(steps > 0, "no step resolved anything");
+    }
+    [Theory]
     [InlineData("accept")]
     [InlineData("reject")]
     public void ResolvingAJoinInACellAndRowWorkTogetherGivesTheBytesOfAFullWrite(string which)

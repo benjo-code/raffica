@@ -303,7 +303,8 @@ public sealed class RevisionEditingTests
             Assert.Equal(steps + 1, editor.History.UndoCount);
             var remaining = RevisionScanner.Scan(model).Items.Where(Resolvable).Select(i => $"{i.Kind}/{i.Target}/{i.Story.Kind}/{i.Excerpt}").ToList();
             Assert.True(editor.LastRevisionOutcome.Changed >= supported, "left: " + string.Join("; ", remaining));
-            Assert.True(editor.LastRevisionOutcome.Left > 0, "the kinds of 4.6b and the rest are left");
+            // Every revision of the file is resolved, the move that has no partner included (Word resolves such a half by itself).
+            Assert.Equal(0, editor.LastRevisionOutcome.Left);
             await Settle(layout, result, token);
             LayoutOracle.AssertEqualToFull(layout, model, options, action + " all");
             var resolved = Dump(model);

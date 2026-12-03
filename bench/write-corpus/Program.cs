@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
+using Raffica.Write.Editing;
 
 namespace WriteCorpus;
 
@@ -23,7 +24,7 @@ internal static partial class Program
           write-corpus add <docx> --root <dir> --id <id> --source <url|text> --license <spdx> --license-file <path>
           write-corpus pdf-facts <pdf> [--out <json>]
           write-corpus compare --reference <pdf|json> --candidate <pdf|json|docx with --layout> [--layout] [--require-same-page-count]
-          write-corpus compare --id <id> [--root <dir>] [--reference <pdf|json>] [--require-same-page-count]   (word.pdf of the entry against Write's layout)
+          write-corpus compare --id <id> [--root <dir>] [--reference <pdf|json>] [--revisions accept|reject] [--require-same-page-count]   (word.pdf of the entry against Write's layout; with --revisions word-accept.pdf or word-reject.pdf against the layout after every tracked change was accepted or rejected)
           write-corpus table --root <dir> --out <md>
         """;
 
@@ -151,7 +152,7 @@ internal static partial class Program
 
     private static int Compare(string[] args, TextWriter output, TextWriter error)
     {
-        if (!Options.TryParse(args, ["--reference", "--candidate", "--id", "--root"], ["--require-same-page-count", "--layout"], 0, out var options, out var problem))
+        if (!Options.TryParse(args, ["--reference", "--candidate", "--id", "--root", "--revisions"], ["--require-same-page-count", "--layout"], 0, out var options, out var problem))
         {
             return Fail(error, problem ?? "compare needs --id or --reference and --candidate");
         }
@@ -185,15 +186,24 @@ internal static partial class Program
                 return 2;
             }
 
-            var referencePath = options.Value("--reference") ?? Path.Combine(Path.GetDirectoryName(docx)!, CorpusTable.WordPdf);
+            var which = options.Value("--revisions");
+            if (which is not (null or "accept" or "reject"))
+            {
+                return Fail(error, "--revisions is accept or reject");
+            }
+
+            RevisionAction? resolve = which is null ? null : which == "accept" ? RevisionAction.Accept : RevisionAction.Reject;
+
+            var defaultPdf = resolve switch { RevisionAction.Accept => CorpusTable.WordAcceptPdf, RevisionAction.Reject => CorpusTable.WordRejectPdf, _ => CorpusTable.WordPdf };
+            var referencePath = options.Value("--reference") ?? Path.Combine(Path.GetDirectoryName(docx)!, defaultPdf);
             if (!File.Exists(referencePath))
             {
-                error.WriteLine($"write-corpus: there is no {CorpusTable.WordPdf} for this id (the owner's Word PDF, see testdata/write-corpus/README.md); a page count comparison needs it");
+                error.WriteLine($"write-corpus: there is no {Path.GetFileName(referencePath)} for this id (the owner's Word PDF, see testdata/write-corpus/README.md); a page count comparison needs it");
                 return 2;
             }
 
             reference = LoadFacts(referencePath, error);
-            candidate = reference is null ? null : LoadWriteFacts(docx, error);
+            candidate = reference is null ? null : LoadWriteFacts(docx, error, resolve);
         }
         else if (options.Value("--reference") is { } referenceFile && options.Value("--candidate") is { } candidateFile)
         {
@@ -278,7 +288,7 @@ internal static partial class Program
     }
 
     /// <summary>The pages of Write's layout of a DOCX; on an unreadable input writes one line to <paramref name="error"/> and returns null.</summary>
-    private static PageFacts? LoadWriteFacts(string path, TextWriter error)
+    private static PageFacts? LoadWriteFacts(string path, TextWriter error, RevisionAction? resolve = null)
     {
         if (!File.Exists(path))
         {
@@ -288,7 +298,7 @@ internal static partial class Program
 
         try
         {
-            return WriteLayoutFacts.Load(path);
+            return WriteLayoutFacts.Load(path, null, resolve);
         }
         catch (Exception ex) when (ex is Raffica.Write.Docx.DocxFormatException or IOException or UnauthorizedAccessException)
         {

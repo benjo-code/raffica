@@ -387,11 +387,11 @@ public sealed class CorpusToolTests
         var outPath = folder.File("table.md");
         Assert.Equal(0, RunTool("table", "--root", folder.Path, "--out", outPath).Code);
         var lines = await File.ReadAllLinesAsync(outPath, TestContext.Current.CancellationToken);
-        Assert.EndsWith("| Write pages | Pages equal | Text match |", lines.Single(l => l.StartsWith("| id ", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.EndsWith("| Write pages | Pages equal | Text match | Accept text | Reject text |", lines.Single(l => l.StartsWith("| id ", StringComparison.Ordinal)), StringComparison.Ordinal);
         var withPdf = lines.Single(l => l.StartsWith("| with-pdf ", StringComparison.Ordinal));
-        Assert.EndsWith("| 2 | – | – | 1 | no | 0.0000 |", withPdf, StringComparison.Ordinal);
+        Assert.EndsWith("| 2 | – | – | 1 | no | 0.0000 | – | – |", withPdf, StringComparison.Ordinal);
         var noPdf = lines.Single(l => l.StartsWith("| no-pdf ", StringComparison.Ordinal));
-        Assert.EndsWith("| – | – | – | 1 | – | – |", noPdf, StringComparison.Ordinal);
+        Assert.EndsWith("| – | – | – | 1 | – | – | – | – |", noPdf, StringComparison.Ordinal);
     }
 
     [Fact]

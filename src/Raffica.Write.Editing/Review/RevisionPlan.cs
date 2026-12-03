@@ -241,15 +241,26 @@ internal sealed class RevisionPlan
         {
             if (item.Target == RevisionTarget.Content && item.Kind is RevisionKind.MoveFrom or RevisionKind.MoveTo)
             {
-                if (item.MoveName is not { } name || !movesDone.Add(name))
+                if (item.MoveName is not { } name)
+                {
+                    // A half with no name has no partner: Word resolves it by itself as a plain revision (probed, Docs/write-word-check.md).
+                    if (item.Support == RevisionSupport.UnpairedMove)
+                    {
+                        units.Add(new Unit(UnitKind.Move, [item]));
+                    }
+
+                    continue;
+                }
+
+                if (!movesDone.Add(name))
                 {
                     continue;
                 }
 
                 var group = halves[name];
 
-                // A move is resolved whole or not at all: every half supported, and (unless one revision stands for it) every half selected.
-                if (group.All(i => i.Support == RevisionSupport.Supported) && (_single || group.All(scopedSet.Contains)))
+                // A move is resolved whole or not at all: every half supported, and (unless one revision stands for it) every half selected. Halves that have no partner (a moveFrom without a moveTo, or the reverse) are resolved on their own, as Word does.
+                if (group.All(i => i.Support is RevisionSupport.Supported or RevisionSupport.UnpairedMove) && (_single || group.All(scopedSet.Contains)))
                 {
                     var unit = new Unit(UnitKind.Move, group);
                     unit.MoveNames.Add(name);

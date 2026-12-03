@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 
 namespace WriteCorpus;
@@ -33,8 +34,9 @@ internal static class CorpusTable
         text.Append($"- \"{Missing}\" means there is no such PDF in the entry folder (or the column does not apply to the file).\n");
         text.Append("- **Write pages**: the page count of Raffica Write's own layout of the file (default options, the whole file, final page count), shown for every file whether or not Word's PDF exists. ");
         text.Append("**Pages equal** (does Write's count equal Word's `word.pdf`) and **Text match** (mean Dice of the per-page word multisets, a surplus page counts as 0; 1.0000 is the same words on every page) need `word.pdf` and are empty without it. Word's text is read from the PDF, so line-end hyphens may differ slightly (no corpus file turns automatic hyphenation on).\n\n");
-        text.Append("| id | source | licence | features | opens | saves | identical | Word pages | Accept | Reject | Write pages | Pages equal | Text match |\n");
-        text.Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        text.Append("- **Accept text** and **Reject text**: the same comparison for a file with tracked changes and its `word-accept.pdf` or `word-reject.pdf`, against Write's layout after every tracked change it can resolve was accepted or rejected (`compare --id <id> --revisions accept|reject`): the mean Dice, with \"(pages differ)\" when the page counts are not equal.\n\n");
+        text.Append("| id | source | licence | features | opens | saves | identical | Word pages | Accept | Reject | Write pages | Pages equal | Text match | Accept text | Reject text |\n");
+        text.Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var (entry, row) in rows)
         {
             var folder = CorpusCheck.Resolve(root, entry.Path) is { } docx ? Path.GetDirectoryName(docx) : null;
@@ -43,12 +45,35 @@ internal static class CorpusTable
             var accept = tracked ? await PagesAsync(folder, WordAcceptPdf, cancellationToken).ConfigureAwait(false) : Missing;
             var reject = tracked ? await PagesAsync(folder, WordRejectPdf, cancellationToken).ConfigureAwait(false) : Missing;
             var (writePages, equal, match) = await WriteColumnsAsync(folder, row.Opens, CorpusCheck.Resolve(root, entry.Path), fonts, cancellationToken).ConfigureAwait(false);
+            var acceptText = tracked ? await ResolvedAsync(folder, WordAcceptPdf, row.Opens, CorpusCheck.Resolve(root, entry.Path), RevisionAction.Accept, fonts, cancellationToken).ConfigureAwait(false) : Missing;
+            var rejectText = tracked ? await ResolvedAsync(folder, WordRejectPdf, row.Opens, CorpusCheck.Resolve(root, entry.Path), RevisionAction.Reject, fonts, cancellationToken).ConfigureAwait(false) : Missing;
             text.Append(string.Create(
                 CultureInfo.InvariantCulture,
-                $"| {Cell(entry.Id)} | {Cell(entry.Source)} | {Cell(entry.License)} | {Cell(string.Join(", ", entry.Features.Order(StringComparer.Ordinal)))} | {Flag(row.Opens)} | {Flag(row.Saves)} | {Flag(row.UnloadedIdentical && row.LoadedEquivalent)} | {word} | {accept} | {reject} | {writePages} | {equal} | {match} |\n"));
+                $"| {Cell(entry.Id)} | {Cell(entry.Source)} | {Cell(entry.License)} | {Cell(string.Join(", ", entry.Features.Order(StringComparer.Ordinal)))} | {Flag(row.Opens)} | {Flag(row.Saves)} | {Flag(row.UnloadedIdentical && row.LoadedEquivalent)} | {word} | {accept} | {reject} | {writePages} | {equal} | {match} | {acceptText} | {rejectText} |\n"));
         }
 
         return text.ToString();
+    }
+
+    // Write's layout after every tracked change was accepted or rejected, against Word's PDF of that: the mean Dice, with a note when the page counts differ.
+    private static async Task<string> ResolvedAsync(string? folder, string pdfName, bool opens, string? docx, RevisionAction action, FontCatalog fonts, CancellationToken cancellationToken)
+    {
+        var pdf = folder is null ? null : Path.Combine(folder, pdfName);
+        if (!opens || docx is null || pdf is null || !File.Exists(pdf))
+        {
+            return Missing;
+        }
+
+        try
+        {
+            var write = WriteLayoutFacts.Load(docx, fonts, action);
+            var comparison = PageComparer.Compare(await PdfPageFacts.ReadAsync(pdf, cancellationToken).ConfigureAwait(false), write);
+            return comparison.MeanDice.ToString("0.0000", CultureInfo.InvariantCulture) + (comparison.PageCountEqual ? string.Empty : " (pages differ)");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or Raffica.Write.Docx.DocxFormatException)
+        {
+            return "error";
+        }
     }
 
     private static async Task<(string Pages, string Equal, string Match)> WriteColumnsAsync(string? folder, bool opens, string? docx, FontCatalog fonts, CancellationToken cancellationToken)
