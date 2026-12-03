@@ -5,10 +5,27 @@ internal static class LineItems
 {
     private const uint Black = 0xFF000000;
 
+    private const float BarGap = 6f;
+    private const float BarWidth = 1.5f;
+
+    // The bar of the markup: a line that holds a change (an insertion or ghost text) has a thin bar in the author's colour just left of the text area.
+    private static void ChangeBar(PageBuilder page, LineBox line, float x, float top)
+    {
+        foreach (var run in line.Runs)
+        {
+            if (run.Run.Mark != RevisionMark.None && !run.IsLabel)
+            {
+                page.Add(new RuleItem(Math.Max(1f, x - BarGap), top, BarWidth, line.Height, run.Run.Color ?? Black));
+                return;
+            }
+        }
+    }
+
     /// <summary>Adds the items of <paramref name="line"/>, whose left edge is <paramref name="x"/> and top is <paramref name="top"/> on the page.</summary>
     public static void Emit(PageBuilder page, LineBox line, float x, float top)
     {
         var baseline = top + line.Baseline;
+        ChangeBar(page, line, x, top);
         foreach (var run in line.Runs)
         {
             if (run.Glyphs.Length == 0 && run.Width <= 0f)

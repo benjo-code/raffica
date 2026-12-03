@@ -71,6 +71,9 @@ public sealed class GlyphRun
     /// <summary>True for the hyphen added where automatic hyphenation breaks a word; it draws no text (<see cref="TextStart"/> equals <see cref="TextEnd"/>).</summary>
     public bool IsHyphen { get; internal init; }
 
+    /// <summary>True for ghost text of the markup (a deleted run shown struck through): it takes room and is drawn but is no text, so it has no caret stop and a hit on it is a hit next to it.</summary>
+    public bool IsGhost => Run.Mark == RevisionMark.Ghost;
+
     // The glyph indices of the spaces that justification may stretch, and the first glyph of the spaces that end the text of the run.
     internal int[]? Spaces { get; init; }
 
@@ -324,6 +327,41 @@ public sealed class ParagraphLayout
     public string TextOf(LineBox line)
     {
         ArgumentNullException.ThrowIfNull(line);
-        return Text.AsSpan(line.Start, line.End - line.Start).TrimEnd(" \n\r\f").ToString();
+        var span = Text.AsSpan(line.Start, line.End - line.Start);
+        List<(int Start, int End)>? ghosts = null;
+        foreach (var run in line.Runs)
+        {
+            if (run.IsGhost && run.TextEnd > run.TextStart)
+            {
+                (ghosts ??= []).Add((run.TextStart, run.TextEnd));
+            }
+        }
+
+        if (ghosts is null)
+        {
+            return span.TrimEnd(" \n\r\f").ToString();
+        }
+
+        // Ghost text of the markup is drawn but is no text of the page.
+        var kept = new System.Text.StringBuilder(span.Length);
+        for (var i = line.Start; i < line.End; i++)
+        {
+            var inGhost = false;
+            foreach (var (start, end) in ghosts)
+            {
+                if (i >= start && i < end)
+                {
+                    inGhost = true;
+                    break;
+                }
+            }
+
+            if (!inGhost)
+            {
+                kept.Append(Text[i]);
+            }
+        }
+
+        return kept.ToString().TrimEnd(' ', '\n', '\r', '\f');
     }
 }

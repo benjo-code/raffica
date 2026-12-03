@@ -115,6 +115,9 @@ internal sealed class BlockPlanner
     /// </summary>
     internal PreeditSlot? Preedit { get; set; }
 
+    /// <summary>Whether tracked changes are shown as markup: ghost text for deletions, insertions in the author's colour (see <see cref="LayoutMarkup"/>). Off, a paragraph is planned as the accepted text.</summary>
+    internal bool Markup { get; init; }
+
     /// <summary>What the stories planned next are planned for (fields, note references); the default evaluates nothing and numbers nothing.</summary>
     internal PlanContext Context { get; set; } = new();
 
@@ -315,7 +318,8 @@ internal sealed class BlockPlanner
         _current = paragraph;
         var map = new OffsetMap.Builder();
         var preedit = Preedit?.Current is { } current && !_planningBox && ReferenceEquals(current.Paragraph, paragraph) && current.Story == Story ? current : null;
-        AddPieces(projection, host, resolved, items, text, ref textRun, map, preedit);
+        var markup = Markup && !_planningBox ? LayoutMarkup.Read(paragraph, projection, host, MarkRun(resolved)) : null;
+        AddPieces(projection, host, resolved, items, text, ref textRun, map, Insertions(markup, preedit), markup?.Inserted);
         Flush(items, text, ref textRun);
         IReadOnlyList<NoteMark>? marks = _marks;
         var floats = _floats;
@@ -422,34 +426,69 @@ internal sealed class BlockPlanner
         run = null;
     }
 
-    // Turns the pieces of the projection into items: the projection decides what is visible and what a field shows, this decides how it is drawn. The preedit of an
-    // input method composition, when this paragraph has one, is put in as a span of its own (underlined, in the format of the text it stands in) before the piece that
-    // starts at its offset, in the middle of a text piece (which is cut there), or after the last piece; the map describes it as layout characters without projection text.
-    private void AddPieces(ParagraphProjection projection, LayoutProjectionHost host, ResolvedParagraph owner, List<ParagraphItem> items, StringBuilder text, ref ResolvedRun? textRun, OffsetMap.Builder map, PreeditState? preedit)
+    // The text the layout shows that is not in the projection, in the order it stands: the ghosts of the markup, and the preedit of an input method composition (after the ghosts at its offset).
+    private static List<Insertion>? Insertions(MarkupInfo? markup, PreeditState? preedit)
+    {
+        if (markup is not { Ghosts.Count: > 0 } && preedit is null)
+        {
+            return null;
+        }
+
+        var list = new List<Insertion>();
+        if (markup is not null)
+        {
+            // Ghosts of equal offsets keep the order they were read in.
+            foreach (var ghost in markup.Ghosts.OrderBy(g => g.At))
+            {
+                list.Add(new Insertion(ghost.At, ghost.Text, ghost.Format));
+            }
+        }
+
+        if (preedit is not null)
+        {
+            var at = preedit.At;
+            var index = list.FindLastIndex(i => i.At <= at) + 1;
+            list.Insert(index, new Insertion(at, preedit.Text, null));
+        }
+
+        return list;
+    }
+
+    // Text laid out but not in the projection: a ghost (own format) or the preedit (no format: underlined, in the format of the text around it).
+    private sealed record Insertion(int At, string Text, ResolvedRun? Format);
+
+    // Turns the pieces of the projection into items: the projection decides what is visible and what a field shows, this decides how it is drawn. The insertions (ghosts of the markup and the
+    // preedit of an input method composition) are put in as spans of their own before the piece that starts at their offset, in the middle of a text piece (which is cut there), or after the last
+    // piece; the map describes them as layout characters without projection text. The runs of an insertion of the markup are drawn in the author's colour.
+    private void AddPieces(ParagraphProjection projection, LayoutProjectionHost host, ResolvedParagraph owner, List<ParagraphItem> items, StringBuilder text, ref ResolvedRun? textRun, OffsetMap.Builder map, List<Insertion>? insertions, Dictionary<Run, ResolvedRun>? inserted)
     {
         var counted = 0;
         var itemLength = 0;
-        var placed = preedit is null;
+        var next = 0;
         ResolvedRun? last = null;
         foreach (var piece in projection.Pieces)
         {
-            var format = piece.Run is { } run ? host.Format(run) : FieldFormat(owner);
-            if (!placed && preedit!.At <= piece.Start)
+            var format = piece.Run is { } run ? (inserted is not null && inserted.TryGetValue(run, out var drawn) ? drawn : host.Format(run)) : FieldFormat(owner);
+            while (insertions is not null && next < insertions.Count && insertions[next].At <= piece.Start)
             {
-                PutPreedit(preedit, last ?? format, items, text, ref textRun, map, ref itemLength, ref counted);
-                placed = true;
+                Put(insertions[next++], last ?? format, items, text, ref textRun, map, ref itemLength, ref counted);
             }
 
-            if (!placed && piece is TextPiece { Length: > 0 } inside && inside.Start < preedit!.At && preedit.At < inside.End)
+            if (insertions is not null && next < insertions.Count && piece is TextPiece { Length: > 0 } inside && insertions[next].At < inside.End)
             {
-                // The preedit stands inside this text: the text before it, the preedit, the text after it.
-                var cut = preedit.At - inside.Start;
-                Append(projection.Text.Substring(inside.Start, cut), format, items, text, ref textRun);
-                Settle(map, items, text, textRun, ref itemLength, ref counted, inside.Start, cut);
-                PutPreedit(preedit, format, items, text, ref textRun, map, ref itemLength, ref counted);
-                placed = true;
-                Append(projection.Text.Substring(preedit.At, inside.End - preedit.At), format, items, text, ref textRun);
-                Settle(map, items, text, textRun, ref itemLength, ref counted, preedit.At, inside.End - preedit.At);
+                // The insertions stand inside this text: the text before each, the insertion, and at the end the text after the last.
+                var from = inside.Start;
+                while (next < insertions.Count && insertions[next].At < inside.End)
+                {
+                    var cut = insertions[next].At - from;
+                    Append(projection.Text.Substring(from, cut), format, items, text, ref textRun);
+                    Settle(map, items, text, textRun, ref itemLength, ref counted, from, cut);
+                    Put(insertions[next++], format, items, text, ref textRun, map, ref itemLength, ref counted);
+                    from += cut;
+                }
+
+                Append(projection.Text.Substring(from, inside.End - from), format, items, text, ref textRun);
+                Settle(map, items, text, textRun, ref itemLength, ref counted, from, inside.End - from);
                 last = format;
                 continue;
             }
@@ -479,9 +518,9 @@ internal sealed class BlockPlanner
             last = format;
         }
 
-        if (!placed)
+        while (insertions is not null && next < insertions.Count)
         {
-            PutPreedit(preedit!, last ?? FieldFormat(owner), items, text, ref textRun, map, ref itemLength, ref counted);
+            Put(insertions[next++], last ?? FieldFormat(owner), items, text, ref textRun, map, ref itemLength, ref counted);
         }
     }
 
@@ -494,14 +533,21 @@ internal sealed class BlockPlanner
         map.Add(start, length, total - map.LayoutLength);
     }
 
-    private static void PutPreedit(PreeditState preedit, ResolvedRun around, List<ParagraphItem> items, StringBuilder text, ref ResolvedRun? textRun, OffsetMap.Builder map, ref int itemLength, ref int counted)
+    private static void Put(Insertion insertion, ResolvedRun around, List<ParagraphItem> items, StringBuilder text, ref ResolvedRun? textRun, OffsetMap.Builder map, ref int itemLength, ref int counted)
     {
         Flush(items, text, ref textRun);
         itemLength += ParagraphPlan.LayoutLength(items, counted, items.Count);
-        items.Add(new TextSpan(preedit.Text, around with { Underline = UnderlineKind.Solid, Hidden = false, ParagraphMarkOnly = false }));
-        itemLength += preedit.Text.Length;
+        items.Add(new TextSpan(insertion.Text, insertion.Format ?? (around with { Underline = UnderlineKind.Solid, Hidden = false, ParagraphMarkOnly = false })));
+        itemLength += insertion.Text.Length;
         counted = items.Count;
-        map.AddTransient(preedit.At, preedit.Text.Length);
+        if (insertion.Format is null)
+        {
+            map.AddTransient(insertion.At, insertion.Text.Length);
+        }
+        else
+        {
+            map.AddGhost(insertion.At, insertion.Text.Length);
+        }
     }
 
     private void AddAtomic(AtomicPiece piece, ParagraphProjection projection, LayoutProjectionHost host, ResolvedRun format, List<ParagraphItem> items, StringBuilder text, ref ResolvedRun? textRun)

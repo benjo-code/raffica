@@ -428,6 +428,28 @@ public sealed partial class DocumentLayout
     public EditRefill Restyle(int throughPage) => RestartFresh(throughPage);
 
     /// <summary>
+    /// Turns the markup of tracked changes on or off: with it, a deletion is laid out as ghost text (struck through, in the author's colour, no text of the page and no caret
+    /// stop), an insertion is underlined in the author's colour and a line that holds a change has a bar in the left margin; without it the pages are those of the accepted text. The layout starts
+    /// over on a fresh engine like <see cref="Restyle"/> (same rules: the caller holds the edit gate, the pages up to <paramref name="throughPage"/> are right when this returns). Returns false
+    /// when the markup was already as asked and nothing changed.
+    /// </summary>
+    public bool SetMarkup(bool on, int throughPage = 0)
+    {
+        lock (_gate)
+        {
+            _fault?.Throw();
+            if (_options.Markup == on)
+            {
+                return false;
+            }
+
+            _options = _options with { Markup = on };
+            RestartFresh(throughPage);
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Lays out again from the first page on a fresh engine after section properties of the model changed (a page size, margins, the references to headers and footers, the flag of left and
     /// right pages: the engine reads them once when it is made). Same rules as <see cref="Restyle"/>.
     /// </summary>

@@ -23,7 +23,7 @@ public enum LayoutMode
 /// a marked box of the stated size) and to size a picture whose extent is missing; it never decodes a bitmap. Null: every picture is
 /// assumed drawable. The function may throw for a missing part.
 /// </param>
-public sealed record LayoutOptions(LayoutMode Mode = LayoutMode.Pages, float FlowTextWidth = 520f, Func<string, ReadOnlyMemory<byte>>? ImageBytes = null);
+public sealed record LayoutOptions(LayoutMode Mode = LayoutMode.Pages, float FlowTextWidth = 520f, Func<string, ReadOnlyMemory<byte>>? ImageBytes = null, bool Markup = false);
 
 /// <summary>
 /// The pages of one document. <see cref="LayOutFirstPage"/> makes page 1, <see cref="LayOutRestAsync"/> the rest on another thread;
@@ -51,7 +51,7 @@ public sealed partial class DocumentLayout
     private readonly ParagraphPageMap _paragraphPages = new();
     private readonly PreeditSlot _preedit = new();
     private readonly FontCatalog _fonts;
-    private readonly LayoutOptions _options;
+    private LayoutOptions _options;
     private List<string> _notes;
     private Engine _engine;
     private Action<PageBuilder>? _pageFinished;
@@ -118,13 +118,13 @@ public sealed partial class DocumentLayout
             var styles = new StyleResolver(document.Styles, document.Settings, document.Numbering);
             var layouter = new ParagraphLayouter(fonts) { Hyphenator = Hyphenator.Default };
             var probe = new ImageProbe(options.ImageBytes);
-            var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), layouter, document.Settings, probe, flow) { Gate = gate, Preedit = preedit, BodyBlocks = () => document.Body.Blocks };
+            var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), layouter, document.Settings, probe, flow) { Gate = gate, Preedit = preedit, BodyBlocks = () => document.Body.Blocks, Markup = options.Markup };
             var filler = new PageFiller(sections, flat, planner, flow, blockPage, blockY);
             HeaderFooterPlan? chrome = null;
             if (!flow)
             {
                 // Headers, footers and notes make their own planners: list numbers in them never disturb the numbering of the body.
-                BlockPlanner Aux() => new(styles, new NumberingCounter(document.Numbering), layouter, document.Settings, probe) { Preedit = preedit };
+                BlockPlanner Aux() => new(styles, new NumberingCounter(document.Numbering), layouter, document.Settings, probe) { Preedit = preedit, Markup = options.Markup };
                 var noteSource = new NotePlanner(document, Aux);
                 planner.Context = new PlanContext { Notes = noteSource };
                 chrome = new HeaderFooterPlan(document, sections, Aux, noteSource);
@@ -177,6 +177,9 @@ public sealed partial class DocumentLayout
     /// <see cref="IsComplete"/> turns true. When it changes, read again the pages that were provisional; every other page object is as it was.
     /// </summary>
     public int Revision => Volatile.Read(ref _revision);
+
+    /// <summary>Whether tracked changes are shown as markup (ghost text for deletions, insertions and change bars in the author's colour); see <see cref="SetMarkup"/>.</summary>
+    public bool Markup => _options.Markup;
 
     /// <summary>The view this layout makes: pages, or the strips of the writing view (which have no page numbers).</summary>
     public LayoutMode Mode => _options.Mode;

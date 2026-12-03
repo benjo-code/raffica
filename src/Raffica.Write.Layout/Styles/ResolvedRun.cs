@@ -13,6 +13,14 @@ public enum UnderlineKind
     Wave,
 }
 
+/// <summary>How tracked-change markup shows a run (see <see cref="ResolvedRun.Mark"/>).</summary>
+public enum RevisionMark
+{
+    None,
+    Inserted,
+    Ghost,
+}
+
 public enum RunVerticalAlignment
 {
     Baseline,
@@ -51,4 +59,7 @@ public sealed record ResolvedRun
 
     /// <summary>True for the formatting of a paragraph mark or a list label, not of a run of text.</summary>
     public bool ParagraphMarkOnly { get; init; }
+
+    /// <summary>What the markup of tracked changes made of this run: an insertion (author colour, underline) or ghost text (a deletion, shown but not part of the text). None for everything else and always without markup.</summary>
+    public RevisionMark Mark { get; init; }
 }

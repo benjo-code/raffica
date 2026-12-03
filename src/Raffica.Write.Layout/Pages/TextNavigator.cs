@@ -163,7 +163,7 @@ internal sealed class LineStops
                 continue;
             }
 
-            if (run.IsLeader || run.IsHyphen)
+            if (run.IsLeader || run.IsHyphen || run.IsGhost)
             {
                 continue;
             }
