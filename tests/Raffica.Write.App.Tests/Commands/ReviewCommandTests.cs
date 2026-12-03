@@ -387,6 +387,28 @@ public sealed class ReviewCommandTests
         Assert.Equal(reads, window.ReviewFactReads);
     }
 
+    [AvaloniaFact]
+    public async Task AnUndoInsideThePauseDoesNotLeaveAStaleScanBehindTheFacts()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, "<w:r><w:t>one </w:t></w:r>" + Ins(1, "Ann", "new"));
+        Caret(session, tab, 0, 5);
+        Settle(window);
+        Assert.True(Command(window, WriteCommandIds.NextChange).IsEnabled);
+        Assert.True(Command(window, WriteCommandIds.AcceptChange).IsEnabled);
+
+        // An edit and its undo bring back the stamp the facts were read at, with the paragraphs of the document replaced by new objects: the walk must count the changes of this state.
+        var at = new TextPosition(StoryRef.Body, P(tab, 0), 0);
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(new TextRange(at, at), "x")));
+        Assert.True(window.RunCommand(WriteCommandIds.Undo));
+        WindowFixture.Pump();
+        Caret(session, tab, 0, 5);
+        Settle(window);
+        Assert.True(Command(window, WriteCommandIds.NextChange).IsEnabled);
+        Assert.True(Command(window, WriteCommandIds.PreviousChange).IsEnabled);
+        Assert.True(Command(window, WriteCommandIds.AcceptChange).IsEnabled);
+    }
+
     private static void AddFootnote(WriteTab tab, string inner)
     {
         const string W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";

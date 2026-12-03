@@ -128,7 +128,7 @@ internal sealed partial class PageView
         }
         else if (run.Outcome is { Left: > 0 } left)
         {
-            StructureNote?.Invoke(RevisionRowWording.SupportReason(row.Support) ?? ReviewWording.LeftNote(left.Left));
+            StructureNote?.Invoke(RevisionRowWording.LeftReason(row.Support, action.Action) ?? ReviewWording.LeftNote(left.Left));
         }
         else if (run.Result is null && run.Outcome is not null)
         {

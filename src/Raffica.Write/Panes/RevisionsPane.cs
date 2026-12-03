@@ -260,9 +260,9 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
             return;
         }
 
-        if (_tab.Editor?.BlockedReason == EditBlockedReason.Saving)
+        if (_actions.BlockedReason() is not null)
         {
-            // The model is not read while a save holds it; what is on show stays until the save ends (the window asks again then).
+            // The model is not read while a save holds it (the check the buttons use, so it holds with or without a session); what is on show stays until the save ends (the window asks again then).
             UpdateControls();
             return;
         }
@@ -420,7 +420,19 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
         }
 
         UpdateControls();
-        if (_list.SelectedItem is RevisionRow row && !_actions.GoTo(row))
+        if (_list.SelectedItem is not RevisionRow row)
+        {
+            return;
+        }
+
+        // A blocked document (a save runs) goes nowhere; the row says why, as the buttons do, and the list is not read.
+        if (_actions.BlockedReason() is { } blocked)
+        {
+            _actions.Note?.Invoke(blocked);
+            return;
+        }
+
+        if (!_actions.GoTo(row))
         {
             ForceRefresh();
         }

@@ -565,4 +565,95 @@ public sealed class RevisionsPaneTests
             CultureInfo.CurrentUICulture = current;
         }
     }
+
+    [AvaloniaFact]
+    public async Task AnUndoInsideTheDebounceDoesNotLeaveAStaleScanBehindAFilterChange()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, Text("one ") + Ins(1, "Ann", "new") + Format(2, "Cy", "bold"));
+        Caret(session, tab, 0, 0);
+        var pane = Open(window, tab);
+        Assert.True(pane.ControlOf("PART_Next")!.IsEnabled);
+
+        // An edit and its undo before the pause is over: the stamp is the one the pane read, but the paragraphs of the document are new objects.
+        var at = new TextPosition(StoryRef.Body, P(tab, 0), 0);
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(new TextRange(at, at), "x")));
+        Assert.True(window.RunCommand(WriteCommandIds.Undo));
+        WindowFixture.Pump();
+        Assert.True(pane.Refresh.IsPending);
+
+        // A change of the filter reads again: the scan must be the one of this state, so the walk still finds the changes.
+        Choose(pane, "PART_Kind", WriteStrings.RevisionsKindAll);
+        Assert.Equal(2, pane.Rows.Count);
+        Assert.True(pane.ControlOf("PART_Next")!.IsEnabled);
+        Assert.True(pane.ControlOf("PART_Previous")!.IsEnabled);
+        Assert.Null(ToolTip.GetTip(pane.ControlOf("PART_Next")!));
+    }
+
+    [AvaloniaFact]
+    public async Task ARefreshDuringASaveReadsNothingAndTheEndOfTheSaveReadsOnce()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, Text("one ") + Ins(1, "Ann", "new"), Text("two"));
+        Caret(session, tab, 1, 0);
+        string? blocked = null;
+        using var pane = new RevisionsPane(tab, Actions(() => blocked));
+        var host = Host(pane);
+        var reads = pane.Source.Reads;
+        Assert.Single(pane.Rows);
+
+        // The blocked check the pane is given holds a refresh back: the model is not read, the rows stay.
+        blocked = WriteStrings.ReasonEditSaving;
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(new TextRange(session.Caret!.Value, session.Caret!.Value), "x")));
+        Assert.True(pane.Refresh.IsPending);
+        pane.Refresh.Flush();
+        Assert.Equal(reads, pane.Source.Reads);
+        Assert.Single(pane.Rows);
+
+        // Once the block is over the next refresh reads.
+        blocked = null;
+        pane.RequestRefresh();
+        pane.Refresh.Flush();
+        Assert.Equal(reads + 1, pane.Source.Reads);
+        host.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ARowSelectedWhileTheDocumentIsBlockedShowsTheReasonAndGoesNowhere()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, _) = await OpenAsync(fixture, Text("one ") + Ins(1, "Ann", "new"));
+        _ = window;
+        string? blocked = null;
+        var notes = new List<string>();
+        var went = 0;
+        var actions = new RevisionsPaneActions(() => blocked, _ => true, _ => { went++; return true; }, _ => true, () => true, notes.Add);
+        using var pane = new RevisionsPane(tab, actions);
+        var host = Host(pane);
+        blocked = WriteStrings.ReasonEditSaving;
+        pane.RefreshButtons();
+        Select(pane, 0);
+        Assert.Equal([WriteStrings.ReasonEditSaving], notes);
+        Assert.Equal(0, went);
+
+        blocked = null;
+        pane.RefreshButtons();
+        Select(pane, -1);
+        Select(pane, 0);
+        Assert.Equal(1, went);
+        host.Close();
+    }
+
+    [Fact]
+    public void WhatTheEditorLeavesIsNamedByItsReasonOnlyWhenTheReasonHolds()
+    {
+        // The shapes Write cannot resolve are always named; the half of a move with no partner and the last mark are resolved on their own, so a "left" for them has another cause and gets the plain note.
+        Assert.Equal(WriteStrings.RevSupportNumbering, RevisionRowWording.LeftReason(RevisionSupport.UnsupportedNumbering, RevisionAction.Reject));
+        Assert.Equal(WriteStrings.RevSupportInComment, RevisionRowWording.LeftReason(RevisionSupport.UnsupportedInComment, RevisionAction.Accept));
+        Assert.Equal(WriteStrings.RevSupportMarkBeforeTable, RevisionRowWording.LeftReason(RevisionSupport.UnsupportedMarkBeforeTable, RevisionAction.Accept));
+        Assert.Null(RevisionRowWording.LeftReason(RevisionSupport.UnsupportedMarkBeforeTable, RevisionAction.Reject));
+        Assert.Null(RevisionRowWording.LeftReason(RevisionSupport.UnpairedMove, RevisionAction.Accept));
+        Assert.Null(RevisionRowWording.LeftReason(RevisionSupport.UnsupportedMarkAtBodyEnd, RevisionAction.Reject));
+        Assert.Null(RevisionRowWording.LeftReason(RevisionSupport.Supported, RevisionAction.Accept));
+    }
 }

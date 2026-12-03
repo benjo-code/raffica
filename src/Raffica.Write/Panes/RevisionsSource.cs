@@ -28,7 +28,6 @@ internal sealed record RevisionRow(int Index, RevisionKind Kind, TrackedChangeKi
     }
 
     /// <summary>Whether the revision is a change of formatting (hidden by default in the pane).</summary>
-    public bool IsFormatting => Kind == RevisionKind.PropertyChange;
 }
 
 /// <summary>What a row control asks for: accept or reject the revision of a row.</summary>
@@ -104,8 +103,8 @@ internal sealed record RevisionFilter(string? Author, RevisionKindFilter Kind)
 internal sealed record RevisionsView(IReadOnlyList<RevisionRow> Rows, int Matching, int FormattingHidden, int Total, IReadOnlyList<string> Authors, bool HasUnknownAuthor, int Navigable);
 
 /// <summary>
-/// Reads the revisions of a document for the revisions pane, the way the sections pane reads sections: on the UI thread, where the model is edited, remembered for the model and its edit stamp (the same question asks
-/// nothing again) and bounded (<see cref="MaximumRows"/>). The scan is read once for a stamp and the filter is applied to it (a change of the filter never scans again, and only the rows that are shown are made).
+/// Reads the revisions of a document for the revisions pane, the way the sections pane reads sections: on the UI thread, where the model is edited, remembered for the model and its edit moves (the same question asks
+/// nothing again; an undo restores an old stamp with other paragraph objects, a move count that never falls does not) and bounded (<see cref="MaximumRows"/>). The scan is read once for a stamp and the filter is applied to it (a change of the filter never scans again, and only the rows that are shown are made).
 /// Nothing exists and nothing is read before the first ask.
 /// </summary>
 internal sealed class RevisionsSource
@@ -113,18 +112,11 @@ internal sealed class RevisionsSource
     /// <summary>The most rows the pane lists; with more it lists the first ones and says how many there are.</summary>
     internal const int MaximumRows = 2000;
 
-    private ((WordDocument Model, EditStamp Stamp) Key, RevisionScan Scan, IReadOnlyList<string> Authors, bool Unknown)? _scan;
+    private ((WordDocument Model, long Moves) Key, RevisionScan Scan, IReadOnlyList<string> Authors, bool Unknown)? _scan;
     private (RevisionScan Scan, RevisionFilter Filter, bool Notes, RevisionsView View)? _view;
 
     /// <summary>How many times the document was scanned (tests; 0 before the first ask).</summary>
     public int Reads { get; private set; }
-
-    /// <summary>The scan of the model as it is now (read once per edit stamp).</summary>
-    public RevisionScan ScanOf(WordDocument model)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        return Scanned(model).Scan;
-    }
 
     /// <summary>The view of the model as it is now for a filter; <paramref name="includeNotes"/> is false where the view draws no notes (the writing view).</summary>
     public RevisionsView Read(WordDocument model, RevisionFilter filter, bool includeNotes)
@@ -167,7 +159,7 @@ internal sealed class RevisionsSource
 
     private (RevisionScan Scan, IReadOnlyList<string> Authors, bool Unknown) Scanned(WordDocument model)
     {
-        var key = (model, model.Edits.Stamp);
+        var key = (model, model.Edits.Moves);
         if (_scan is { } known && known.Key == key)
         {
             return (known.Scan, known.Authors, known.Unknown);
@@ -241,6 +233,17 @@ internal static class RevisionRowWording
     /// What the scan says about a revision Write cannot (or cannot fully) resolve, null for a supported one. It is the tooltip of the row and the note an Accept or Reject on it shows when the editor left it: the scan's
     /// value is what was found in the file, never a decision (<see cref="RevisionSupport"/>), so the buttons ask the editor and read its outcome.
     /// </summary>
+    /// <summary>
+    /// The note for a revision the editor LEFT when <paramref name="action"/> ran on it (<c>RevisionOutcome.Left</c> above 0), or null when the scan's value does not explain it: the shapes Write never resolves are named, the half of a move
+    /// with no partner and the last mark of the body are resolved on their own, and the mark before a table is left by Accept only, so a "left" for those has another cause and gets the plain note.
+    /// </summary>
+    public static string? LeftReason(RevisionSupport support, RevisionAction action) => support switch
+    {
+        RevisionSupport.UnsupportedRowOrCell or RevisionSupport.UnsupportedCellChange or RevisionSupport.UnsupportedNumbering or RevisionSupport.UnsupportedInComment => SupportReason(support),
+        RevisionSupport.UnsupportedMarkBeforeTable when action == RevisionAction.Accept => SupportReason(support),
+        _ => null,
+    };
+
     public static string? SupportReason(RevisionSupport support) => support switch
     {
         RevisionSupport.Supported => null,
