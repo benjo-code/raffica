@@ -10,7 +10,7 @@ namespace Raffica.WriteApp.Tests;
 
 public sealed class MeasurementTests
 {
-    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find"];
+    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review"];
 
     /// <summary>Collects the lines and the exit codes of a <see cref="Measurement"/>.</summary>
     private sealed class Probe
@@ -978,5 +978,164 @@ public sealed class MeasurementTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    [Fact]
+    public void OnlyTheReviewSwitchesMakeTheCopyWithTrackedChanges()
+    {
+        var folder = Directory.CreateTempSubdirectory("raffica-write-measure-review-").FullName;
+        try
+        {
+            foreach (var name in s_switches)
+            {
+                var options = WriteOptions.Parse([name, "--settings-file", Path.Combine(folder, "s.json"), WindowFixture.Thesis]);
+                Assert.Equal(name is "--measure-review" or "--measure-typing-review", options.MeasuresReview);
+            }
+
+            Assert.False(WriteOptions.Parse(["a.docx"]).MeasuresReview);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheReviewSeedMakesTheSameTwoHundredChangesTheBenchMakes()
+    {
+        // The bench's ReviewSeed (EngineBenchTests pins the same text) is a near copy of this one: both must put the same 200 changes into the thesis.
+        Assert.Equal(["accept-one", "reject-one", "accept-all", "reject-all", "toggle-markup", "next-change"], ReviewPlaces.Names);
+        using var docx = DocxFile.Open(WindowFixture.Thesis);
+        Assert.Equal(ReviewSeed.Count, ReviewSeed.Add(docx.Model, ReviewSeed.Count));
+        var scan = RevisionScanner.Scan(docx.Model);
+        var blocks = docx.Model.Body.Blocks;
+        var text = string.Join(';', scan.Items.Select(i => string.Create(CultureInfo.InvariantCulture, $"{i.Kind}|{i.Author}|{i.Id}|{blocks.ToList().FindIndex(b => ReferenceEquals(b, i.Position.Paragraph))}|{i.Position.Offset}")));
+        Assert.Equal(200, scan.Count);
+        Assert.Equal("50B9DE28FA6BA0B2", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16]);
+    }
+
+    [Fact]
+    public void ThePreparedCopyHoldsTheChangesAndLeavesTheOriginalAlone()
+    {
+        var folder = Directory.CreateTempSubdirectory("raffica-write-review-seed-").FullName;
+        try
+        {
+            var before = File.ReadAllBytes(WindowFixture.Thesis);
+            var path = ReviewSeed.Prepare(WindowFixture.Thesis, Path.Combine(folder, "m.json"));
+
+            Assert.Equal(Path.Combine(folder, ReviewSeed.FileName), path);
+            using var prepared = DocxFile.Open(path);
+            Assert.Equal(ReviewSeed.Count, RevisionScanner.Scan(prepared.Model).Count);
+            using var plain = DocxFile.Open(WindowFixture.Thesis);
+            Assert.True(RevisionScanner.Scan(plain.Model).Count < ReviewSeed.Count);
+            Assert.Equal(before, File.ReadAllBytes(WindowFixture.Thesis));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ReviewMeasurementWritesOneRowPerCommandAndLeavesTheDocumentAsFound()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var settings = Path.Combine(f.Folder, "m.json");
+        var options = WriteOptions.Parse(["--measure-review", "--settings-file", settings, WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
+        measurement.Start();
+
+        // The app opens the prepared copy (App.CreateWindow); the test window is made without it, so the copy is opened here.
+        var prepared = ReviewSeed.Prepare(WindowFixture.Thesis, settings);
+        await f.Window.OpenFilesAsync([prepared]);
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+
+        // The six commands of the review milestone, in this order (measure.cs lists the same six: WriteRun.ReviewNames; the bench has the same six).
+        string[] names = ["accept-one", "reject-one", "accept-all", "reject-all", "toggle-markup", "next-change"];
+        var rows = probe.Lines.Where(l => l.StartsWith("review case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names.Length, rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            Assert.Matches($@"^review case={names[i]} view=page n=2 median-ms=\d+\.\d\d p95-ms=\d+\.\d\d max-ms=\d+\.\d\d handler-median-ms=\d+\.\d\d frame-median-ms=\d+\.\d\d frame-p95-ms=\d+\.\d\d", rows[i]);
+        }
+
+        var refreshes = probe.Lines.Where(l => l.StartsWith("review-refresh case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names, refreshes.Select(r => r.Split(' ')[1]["case=".Length..]));
+        Assert.All(refreshes, r => Assert.Matches(@"^review-refresh case=[a-z-]+ view=page n=1 ms=\d+\.\d\d$", r));
+
+        // Every sample was undone and the markup is shown again: the document holds its 200 changes and nothing is left on the history.
+        var tab = f.Window.Workspace.Active!;
+        Assert.Equal(ReviewSeed.Count, RevisionScanner.Scan(tab.Docx.Model).Count);
+        Assert.Equal(0, tab.Editor!.Editor.History.UndoCount);
+        Assert.True(f.Window.MarkupOn);
+        Assert.True(tab.Runner.MarkupShown);
+        Assert.False(Directory.Exists(f.Window.RecoveryFolder) && Directory.GetFiles(f.Window.RecoveryFolder).Length > 0, "a measurement run starts no autosave");
+    }
+
+    [AvaloniaFact]
+    public async Task ReviewMeasurementOnAFileWithoutTheChangesFailsAndSaysSo()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var options = WriteOptions.Parse(["--measure-review", "--settings-file", Path.Combine(f.Folder, "m.json"), WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
+        measurement.Start();
+
+        await f.Window.OpenFilesAsync([WindowFixture.Thesis]);
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 4800 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal([Measurement.Failed], probe.Exits);
+        Assert.Contains("tracked changes", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(probe.Lines, l => l.StartsWith("review case=", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task TypingWithTheRevisionsPaneOpenIsMeasuredWithTheRealSubscribers()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var settings = Path.Combine(f.Folder, "m.json");
+        var options = WriteOptions.Parse(["--measure-typing-review", "--settings-file", settings, WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 3);
+        measurement.Start();
+
+        await f.Window.OpenFilesAsync([ReviewSeed.Prepare(WindowFixture.Thesis, settings)]);
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+        Assert.True(f.Window.IsRevisionsOpen, "the revisions pane is open during the typing run");
+        Assert.False(f.Window.IsFormattingOpen, "the formatting pane has the slot of the other run");
+        var pane = f.Window.RevisionsOf(f.Window.Workspace.Active!);
+        Assert.NotNull(pane);
+        var rows = probe.Lines.Where(l => l.StartsWith("typing case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(16, rows.Length);
+        Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
+        Assert.Equal(18, probe.Lines.Count(l => l.StartsWith("typing-refresh case=", StringComparison.Ordinal)));
     }
 }
