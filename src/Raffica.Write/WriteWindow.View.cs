@@ -375,6 +375,7 @@ internal sealed partial class WriteWindow
             FirstSharpPageDrawn?.Invoke(tab);
             RequestRecoveryOffer();
             ReleaseRibbonAfterTheFirstFrames();
+            OfferTrackingBar(tab);
             tab.Runner.Start();
             if (ReferenceEquals(ActiveView, view))
             {

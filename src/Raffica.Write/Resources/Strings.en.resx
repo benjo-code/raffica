@@ -2283,6 +2283,12 @@
   <data name="FieldsBarDismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
+  <data name="TrackingBarText" xml:space="preserve">
+    <value>Track changes is on in this document. Edits you make in Write are not tracked.</value>
+  </data>
+  <data name="TrackingBarDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="StatusFieldNotUpdated" xml:space="preserve">
     <value>Field not updated by Write</value>
   </data>

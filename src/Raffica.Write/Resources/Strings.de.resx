@@ -2283,6 +2283,12 @@
   <data name="FieldsBarDismiss" xml:space="preserve">
     <value>Ausblenden</value>
   </data>
+  <data name="TrackingBarText" xml:space="preserve">
+    <value>Die Änderungsverfolgung ist in diesem Dokument eingeschaltet. Änderungen, die Sie in Write vornehmen, werden nicht nachverfolgt.</value>
+  </data>
+  <data name="TrackingBarDismiss" xml:space="preserve">
+    <value>Ausblenden</value>
+  </data>
   <data name="StatusFieldNotUpdated" xml:space="preserve">
     <value>Feld wird von Write nicht aktualisiert</value>
   </data>

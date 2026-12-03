@@ -370,6 +370,8 @@ internal static class WriteStrings
     public static string FieldsBarOne => Table.Get("FieldsBarOne");
     public static string FieldsBarManyFormat => Table.Get("FieldsBarManyFormat");
     public static string FieldsBarDismiss => Table.Get("FieldsBarDismiss");
+    public static string TrackingBarText => Table.Get("TrackingBarText");
+    public static string TrackingBarDismiss => Table.Get("TrackingBarDismiss");
     public static string StatusFieldNotUpdated => Table.Get("StatusFieldNotUpdated");
     public static string NoteSectionBreakNoMarker => Table.Get("NoteSectionBreakNoMarker");
     public static string NoteTocProtected => Table.Get("NoteTocProtected");
