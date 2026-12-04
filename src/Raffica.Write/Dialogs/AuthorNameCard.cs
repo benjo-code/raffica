@@ -62,7 +62,7 @@ internal static class AuthorNameCard
 
         void Confirm()
         {
-            var text = (nameBox.Text ?? string.Empty).Trim();
+            var text = WriteSettings.CleanAuthorText(nameBox.Text, MaxNameLength);
             if (text.Length == 0)
             {
                 hint.Text = WriteStrings.AuthorProblemEmpty;
@@ -72,7 +72,7 @@ internal static class AuthorNameCard
                 return;
             }
 
-            var typed = (initialsBox.Text ?? string.Empty).Trim();
+            var typed = WriteSettings.CleanAuthorText(initialsBox.Text, MaxInitialsLength);
             finish((text, typed.Length == 0 ? InitialsFor(text) : typed));
         }
 

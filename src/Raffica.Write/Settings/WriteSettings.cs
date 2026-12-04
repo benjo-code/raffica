@@ -38,19 +38,63 @@ internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, Zoo
     {
         DefaultView = Enum.IsDefined(DefaultView) ? DefaultView : WriteView.Page,
         DefaultZoomMode = DefaultZoomMode is ZoomMode.ActualSize or ZoomMode.FitWidth or ZoomMode.FitPage ? DefaultZoomMode : ZoomMode.FitWidth,
-        AuthorName = Clean(AuthorName, MaxAuthorNameLength),
-        AuthorInitials = Clean(AuthorInitials, MaxAuthorInitialsLength),
+        AuthorName = CleanAuthorText(AuthorName, MaxAuthorNameLength),
+        AuthorInitials = CleanAuthorText(AuthorInitials, MaxAuthorInitialsLength),
     };
 
-    private static string Clean(string? text, int max)
+    /// <summary>
+    /// A name or initials as a comment may carry them: control characters, characters XML 1.0 forbids (including unpaired surrogates and U+FFFE and U+FFFF) become a space, runs of
+    /// white space become one space, the result is trimmed, cut to <paramref name="max"/> UTF-16 units without splitting a surrogate pair and trimmed again. The one implementation
+    /// for the settings file and the card, because the text goes into attributes of the comments part.
+    /// </summary>
+    internal static string CleanAuthorText(string? text, int max)
     {
-        var trimmed = (text ?? string.Empty).Trim();
-        if (trimmed.Length > max)
+        if (string.IsNullOrEmpty(text))
         {
-            trimmed = char.IsHighSurrogate(trimmed[max - 1]) ? trimmed[..(max - 1)] : trimmed[..max];
+            return string.Empty;
         }
 
-        return trimmed.Trim();
+        var builder = new System.Text.StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            var valid = true;
+            var width = 1;
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                width = 2;
+            }
+            else if (char.IsSurrogate(c) || c is '￾' or '￿' || char.IsControl(c))
+            {
+                valid = false;
+            }
+
+            if (valid && width == 1 && char.IsWhiteSpace(c))
+            {
+                valid = false;
+            }
+
+            if (!valid)
+            {
+                if (builder.Length > 0 && builder[^1] != ' ')
+                {
+                    builder.Append(' ');
+                }
+
+                continue;
+            }
+
+            builder.Append(text, i, width);
+            i += width - 1;
+        }
+
+        var cleaned = builder.ToString().Trim();
+        if (cleaned.Length > max)
+        {
+            cleaned = char.IsHighSurrogate(cleaned[max - 1]) ? cleaned[..(max - 1)] : cleaned[..max];
+        }
+
+        return cleaned.Trim();
     }
 }
 

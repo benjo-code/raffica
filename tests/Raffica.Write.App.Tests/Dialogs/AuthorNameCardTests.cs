@@ -129,6 +129,42 @@ public sealed class AuthorNameCardTests
         Assert.Same(card.Find<TextBox>("PART_Name"), card.Dialog.InitialFocus);
     }
 
+    [AvaloniaFact]
+    public void ControlCharactersAndALoneSurrogateNeverReachTheAnswer()
+    {
+        var (card, answers) = Show();
+        using var _ = card;
+        card.Type("PART_Name", "Ada\tLove\r\nlace\u0000\u0001");
+        card.Type("PART_Initials", "A\nL￾");
+        card.Click("PART_Ok");
+        Assert.Equal([("Ada Love lace", "A L")], answers.Select(a => a!.Value));
+
+        var (cut, cutAnswers) = Show();
+        using var __ = cut;
+        cut.Type("PART_Name", new string('a', 254) + "\U00010400");
+        cut.Click("PART_Ok");
+        var name = cutAnswers.Single()!.Value.Name;
+        Assert.Equal(new string('a', 254), name);
+
+        var (lone, loneAnswers) = Show();
+        using var ___ = lone;
+        lone.Type("PART_Name", new string('b', 254) + "\uD800");
+        lone.Click("PART_Ok");
+        Assert.Equal(new string('b', 254), loneAnswers.Single()!.Value.Name);
+    }
+
+    [AvaloniaFact]
+    public void ANameOfControlCharactersOnlyCountsAsEmpty()
+    {
+        var (card, answers) = Show();
+        using var _ = card;
+        card.Type("PART_Name", "\t\n\u0000\u0001 \u007F");
+        card.Click("PART_Ok");
+
+        Assert.Empty(answers);
+        Assert.True(card.Find<TextBlock>("PART_Hint").IsVisible);
+    }
+
     [Fact]
     public void BothLanguagesHaveEveryString()
     {
@@ -150,13 +186,21 @@ public sealed class AuthorNameCardTests
         Assert.Equal(string.Empty, WriteSettings.Default.AuthorName);
         Assert.Equal(string.Empty, WriteSettings.Default.AuthorInitials);
 
-        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Raffica.Write", "Dialogs", "AuthorNameCard.cs"));
-        var settings = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Raffica.Write", "Settings", "WriteSettings.cs"));
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Raffica.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        Assert.NotNull(root);
+        var source = File.ReadAllText(Path.Combine(root, "src", "Raffica.Write", "Dialogs", "AuthorNameCard.cs"));
+        var settings = File.ReadAllText(Path.Combine(root, "src", "Raffica.Write", "Settings", "WriteSettings.cs"));
         foreach (var text in new[] { source, settings })
         {
-            Assert.DoesNotContain("Environment.UserName", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("UserDomainName", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("GetFolderPath", text, StringComparison.Ordinal);
+            foreach (var forbidden in new[] { "Environment.UserName", "Environment.MachineName", "Environment.GetEnvironmentVariable", "UserDomainName", "GetFolderPath", "Process" })
+            {
+                Assert.DoesNotContain(forbidden, text, StringComparison.Ordinal);
+            }
         }
     }
 }
