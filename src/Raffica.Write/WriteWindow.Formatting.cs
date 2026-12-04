@@ -138,7 +138,7 @@ internal sealed partial class WriteWindow
     }
 
     // A tab closed: every pane of the slot goes with it.
-    private void ForgetRightPanes(WriteTab tab) => _rightPanes?.Forget(tab);
+    internal void ForgetRightPanes(WriteTab tab) => _rightPanes?.Forget(tab);
 
     // The pane the user chose, in the active tab, if it was made (this never makes one).
     private IRightSlotPane? ActiveRightPane() =>

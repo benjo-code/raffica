@@ -341,7 +341,7 @@ internal sealed partial class Measurement
             _drawTicksAtRender = Volatile.Read(ref _drawTicks);
             _renderStamp = Stopwatch.GetTimestamp();
         };
-        view.OverlayProbe = _gestureRun ? view.RenderProbe : _findRun ? handed => FindRender(view, handed, overlay: true) : null;
+        view.OverlayProbe = _gestureRun ? view.RenderProbe : _findRun ? handed => FindRender(view, handed, overlay: true) : _commentsRun ? view.RenderProbe : _typingCommentsRun ? OverlayOfCommentMove(view) : null;
         view.DrawProbe = (start, end) =>
         {
             Interlocked.Add(ref _drawTicks, end - start);
@@ -477,6 +477,15 @@ internal sealed partial class Measurement
                     return;
                 }
             }
+            else if (_commentsRun)
+            {
+                RestoreComments(view);
+
+                if (_finished)
+                {
+                    return;
+                }
+            }
             else if (_structureRun || _objectsRun)
             {
                 RestoreStructure(view);
@@ -534,7 +543,7 @@ internal sealed partial class Measurement
                 Write(_background ? TypingBackgroundLine(_samples, _leaseSamples, _incompleteSamples)
                     : _job.FirstWhen is { } when ? TypingFirstLine(when, ViewName(_job.View), _samples[0])
                     : _job.Case == LinkFirst ? string.Create(CultureInfo.InvariantCulture, $"find-link-first view={ViewName(_job.View)} n=1 ms={_samples[0]:0.00} handler-ms={_handlerSamples[0]:0.00}")
-                    : TypingLine(_job.Case, ViewName(_job.View), _samples, _handlerSamples, _frameSamples, _formatRun ? "format" : _structureRun ? "structure" : _sectionsRun ? "sections" : _objectsRun ? "objects" : _gestureRun ? "gesture" : _fieldsRun ? "fields" : _findRun ? "find" : _reviewRun ? "review" : "typing", _renderSamples, _drawSamples, _phaseSamples, _allocSamples, _gc0, _gc1, _gc2, _gcPauseMs));
+                    : TypingLine(_job.Case, ViewName(_job.View), _samples, _handlerSamples, _frameSamples, _formatRun ? "format" : _structureRun ? "structure" : _sectionsRun ? "sections" : _objectsRun ? "objects" : _gestureRun ? "gesture" : _fieldsRun ? "fields" : _findRun ? "find" : _reviewRun ? "review" : _commentsRun ? "comments" : "typing", _renderSamples, _drawSamples, _phaseSamples, _allocSamples, _gc0, _gc1, _gc2, _gcPauseMs));
             }
 
             if (_job is not null && (_findRun || _typingFindRun))
@@ -565,6 +574,11 @@ internal sealed partial class Measurement
             if (_job is not null && _reviewRun)
             {
                 WriteReviewRefresh();
+            }
+
+            if (_job is not null && _commentsRun)
+            {
+                WriteCommentsRefresh(view);
             }
 
             if (_job is not null && _sectionsRun)
@@ -619,6 +633,11 @@ internal sealed partial class Measurement
             // A case of the fields run places itself for every sample (SendFields): an undo may replace paragraph objects, so it reads them from the body again. So does a case of the find run.
             _placeStage = _fieldsRun || _findRun ? 2 : 0;
             ResetFindCase();
+            if (_commentsRun)
+            {
+                StartCommentsJob(view);
+            }
+
         }
 
         if (view.Mode != _job.View)
@@ -644,6 +663,12 @@ internal sealed partial class Measurement
                 var session = view.Tab.EnsureEditor();
                 session.Phases = _phases;
                 _ = session.Selection;
+                if (_typingCommentsRun)
+                {
+                    // The marks of the anchors are current at the start of every place (the keys of a place make them stale, as for a user).
+                    view.FlushCommentMarks();
+                }
+
                 var position = new TextPosition(_job.Place.Story, _job.Place.Paragraph, _job.Place.Offset);
                 _range = _job.Format == "format-word" ? FormatRange(view, _job.Place) : null;
                 session.SetSelection(_range ?? new TextRange(position, position));
@@ -688,6 +713,14 @@ internal sealed partial class Measurement
             else if (_reviewRun)
             {
                 SendReview(view, formatKind["review-".Length..]);
+            }
+            else if (_commentsRun)
+            {
+                SendComments(view, formatKind["comments-".Length..]);
+            }
+            else if (_typingCommentsRun)
+            {
+                SendCommentMove(view);
             }
             else
             {
@@ -753,6 +786,7 @@ internal sealed partial class Measurement
         _window.FormattingOf(view.Tab)?.Refresh.Flush();
         _window.SectionsOf(view.Tab)?.Refresh.Flush();
         _window.RevisionsOf(view.Tab)?.Refresh.Flush();
+        _window.CommentsOf(view.Tab)?.Refresh.Flush();
         var end = Stopwatch.GetTimestamp();
         Write(string.Create(
             CultureInfo.InvariantCulture,
@@ -870,6 +904,16 @@ internal sealed partial class Measurement
         if (_reviewRun)
         {
             return PlanReview(view);
+        }
+
+        if (_commentsRun)
+        {
+            return PlanComments(view);
+        }
+
+        if (_typingCommentsRun)
+        {
+            return PlanTypingComments(view);
         }
 
         if (_typingFindRun)

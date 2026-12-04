@@ -990,6 +990,20 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-review --out ${{ env.OUT }}/typing-review.csv
 
+      # Comment commands (milestone 4.6b): a new comment, a reply, resolving a thread, deleting a thread with a reply and the first opening of the comments pane on the thesis with 300 comments that the run puts into
+      # a copy of it (--measure-comments); rows comments/<case>-median and -p95, comments-split/... (handler, render and draw time) and comments-refresh/... (the debounced reads after a case). The metric comments is the
+      # worst median of the five rows, judged against a fixed regression limit on every platform (decisions entry "Raffica Write: the comments limit (M4.6b)"): the check fails above it. The other rows are recorded
+      # and never judged. Three launches, about a minute each.
+      - name: Comment commands on the thesis with 300 comments (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case comments --out ${{ env.OUT }}/comments.csv
+
+      # Typing with the comments pane open and the anchor marks current on the same document (--measure-typing-comments): typing outside any range, typing inside a range and a Right, Left, Shift+Right, Shift+Left
+      # sequence, in both views; the typing rows are typing/comments-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the comments pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-comments --out ${{ env.OUT }}/typing-comments.csv
+
       # Typing while the layout of the rest of the document still runs (the wait for the edit lease is in the time): recorded for the owner, never judged.
       - name: Typing during the background layout (write)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}

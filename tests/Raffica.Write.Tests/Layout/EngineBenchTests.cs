@@ -258,6 +258,57 @@ public sealed class EngineBenchTests
         Assert.Equal("50B9DE28FA6BA0B2", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16]);
     }
 
+
+    [Fact]
+    public void CommentCasesExistInTheBenchAndRun()
+    {
+        // The app keeps the first four (CommentPlaces in the Write app, which adds the opening of the pane; measure.cs WriteRun.CommentsNames has the same five): change them together.
+        string[] names = ["add", "reply", "resolve", "delete-thread", "edit-text", "anchors-walk"];
+        Assert.Equal(names, CommentCases.Names);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        var rows = EditCommand.MeasureComments(Thesis, 2, error);
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal(CommentCases.Names, rows.Select(r => r.Case));
+        Assert.All(rows, r =>
+        {
+            Assert.Equal("page", r.View);
+            Assert.Equal(2, r.Millis.Length);
+            Assert.All(r.Millis, ms => Assert.True(ms >= 0 && double.IsFinite(ms)));
+        });
+
+        var csv = EditCommand.Csv(rows);
+        Assert.All(CommentCases.Names, n => Assert.Contains("\n" + n + ",page,", csv, StringComparison.Ordinal));
+    }
+
+    private sealed class NoRoom : Raffica.Write.Model.IProjectionHost
+    {
+        public string? FieldValue(string instruction) => null;
+
+        public string? NoteMarkText(Raffica.Write.Model.RunContent reference) => null;
+
+        public bool IsHidden(Raffica.Write.Model.Run run) => false;
+
+        public bool HasText(Raffica.Write.Model.RunContent content) => content is not Raffica.Write.Model.CommentReference;
+    }
+
+    [Fact]
+    public void TheCommentSeedOfTheBenchMakesTheDocumentOfTheApp()
+    {
+        // The app's CommentSeed (Write app, MeasurementTests pins the same text) is a near copy of this one: both must put the same 300 comments into the thesis.
+        using var docx = Raffica.Write.Docx.DocxFile.Open(Thesis);
+        var model = docx.Model;
+        Assert.Equal(CommentSeed.Count, CommentSeed.Add(model, CommentSeed.Count));
+        var blocks = model.Body.Blocks;
+        var view = Raffica.Write.Editing.CommentAnchors.View(model, static (_, _) => new NoRoom());
+        var text = string.Join(';', model.Comments!.Comments.Select(c =>
+        {
+            var anchor = view.AnchorOf(c)!;
+            return string.Create(CultureInfo.InvariantCulture, $"{c.Id}|{c.Author}|{c.Done}|{c.ParentParaId is not null}|{blocks.ToList().FindIndex(b => ReferenceEquals(b, anchor.Start.Paragraph))}|{anchor.Start.Offset}|{anchor.End.Offset}");
+        }));
+        Assert.Equal(300, model.Comments.Comments.Count);
+        Assert.Equal("4C6809668ED4053F", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16]);
+    }
     [Fact]
     public void SelectAllBoldIsMeasuredOnTheThesisAndUndone()
     {

@@ -10,7 +10,9 @@ namespace Raffica.WriteApp.Tests;
 
 public sealed class MeasurementTests
 {
-    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review"];
+    private static readonly string[] s_viewNames = ["page", "writing"];
+
+    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review", "--measure-comments", "--measure-typing-comments"];
 
     /// <summary>Collects the lines and the exit codes of a <see cref="Measurement"/>.</summary>
     private sealed class Probe
@@ -1137,5 +1139,179 @@ public sealed class MeasurementTests
         Assert.Equal(16, rows.Length);
         Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
         Assert.Equal(18, probe.Lines.Count(l => l.StartsWith("typing-refresh case=", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void OnlyTheCommentSwitchesMakeTheCopyWithComments()
+    {
+        var folder = Directory.CreateTempSubdirectory("raffica-write-measure-comments-").FullName;
+        try
+        {
+            foreach (var name in s_switches)
+            {
+                var options = WriteOptions.Parse([name, "--settings-file", Path.Combine(folder, "s.json"), WindowFixture.Thesis]);
+                Assert.Equal(name is "--measure-comments" or "--measure-typing-comments", options.MeasuresComments);
+            }
+
+            Assert.False(WriteOptions.Parse(["a.docx"]).MeasuresComments);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // The fingerprint of the document both CommentSeeds make (the bench's EngineBenchTests pins the same text): every comment with its number, author, state, kind, block and range.
+    internal static string CommentFingerprint(WordDocument model)
+    {
+        var blocks = model.Body.Blocks;
+        var view = Raffica.Write.Editing.CommentAnchors.View(model, static (_, _) => new NoRoom());
+        var text = string.Join(';', model.Comments!.Comments.Select(c =>
+        {
+            var anchor = view.AnchorOf(c)!;
+            return string.Create(CultureInfo.InvariantCulture, $"{c.Id}|{c.Author}|{c.Done}|{c.ParentParaId is not null}|{blocks.ToList().FindIndex(b => ReferenceEquals(b, anchor.Start.Paragraph))}|{anchor.Start.Offset}|{anchor.End.Offset}");
+        }));
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16];
+    }
+
+    private sealed class NoRoom : IProjectionHost
+    {
+        public string? FieldValue(string instruction) => null;
+
+        public string? NoteMarkText(RunContent reference) => null;
+
+        public bool IsHidden(Run run) => false;
+
+        public bool HasText(RunContent content) => content is not CommentReference;
+    }
+
+    [Fact]
+    public void TheCommentSeedMakesTheSameThreeHundredCommentsTheBenchMakes()
+    {
+        // The bench's CommentSeed (EngineBenchTests pins the same text) is a near copy of this one: both must put the same 300 comments into the thesis.
+        Assert.Equal(["add", "reply", "resolve", "delete-thread", "open-pane"], CommentPlaces.Names);
+        Assert.Equal(["outside", "in-range", "caret-move"], TypingCommentPlaces.Names);
+        using var docx = DocxFile.Open(WindowFixture.Thesis);
+        Assert.Equal(CommentSeed.Count, CommentSeed.Add(docx.Model, CommentSeed.Count));
+        Assert.Equal(300, docx.Model.Comments!.Comments.Count);
+        Assert.Equal(60, docx.Model.Comments.Comments.Count(c => c.ParentParaId is not null));
+        Assert.Equal("4C6809668ED4053F", CommentFingerprint(docx.Model));
+    }
+
+    [Fact]
+    public void ThePreparedCopyHoldsTheCommentsAndLeavesTheOriginalAlone()
+    {
+        var folder = Directory.CreateTempSubdirectory("raffica-write-comment-seed-").FullName;
+        try
+        {
+            var before = File.ReadAllBytes(WindowFixture.Thesis);
+            var path = CommentSeed.Prepare(WindowFixture.Thesis, Path.Combine(folder, "m.json"));
+
+            Assert.Equal(Path.Combine(folder, CommentSeed.FileName), path);
+            using var prepared = DocxFile.Open(path);
+            Assert.Equal(CommentSeed.Count, prepared.Model.Comments!.Comments.Count);
+            using var plain = DocxFile.Open(WindowFixture.Thesis);
+            Assert.True((plain.Model.Comments?.Comments.Count ?? 0) < CommentSeed.Count);
+            Assert.Equal(before, File.ReadAllBytes(WindowFixture.Thesis));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static async Task<(WindowFixture Fixture, Probe Probe, StringWriter Error, Measurement Measurement)> RunCommentsAsync(string switchName, int keys, string? file = null)
+    {
+        var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var settings = Path.Combine(f.Folder, "m.json");
+        var options = WriteOptions.Parse([switchName, "--settings-file", settings, WindowFixture.Thesis]);
+        var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: keys);
+        measurement.Start();
+
+        // The app opens the prepared copy (App.CreateWindow); the test window is made without it, so the copy is opened here.
+        await f.Window.OpenFilesAsync([file ?? CommentSeed.Prepare(WindowFixture.Thesis, settings)]);
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        return (f, probe, error, measurement);
+    }
+
+    [AvaloniaFact]
+    public async Task CommentMeasurementWritesOneRowPerCaseAndLeavesTheDocumentAsFound()
+    {
+        var (f, probe, error, measurement) = await RunCommentsAsync("--measure-comments", 2);
+        using var _ = f;
+        using var __ = measurement;
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+
+        // The five cases of the comments milestone, in this order (measure.cs lists the same five: WriteRun.CommentsNames; the bench starts with the same four).
+        string[] names = ["add", "reply", "resolve", "delete-thread", "open-pane"];
+        var rows = probe.Lines.Where(l => l.StartsWith("comments case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names.Length, rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            Assert.Matches($@"^comments case={names[i]} view=page n=2 median-ms=\d+\.\d\d p95-ms=\d+\.\d\d max-ms=\d+\.\d\d handler-median-ms=\d+\.\d\d frame-median-ms=\d+\.\d\d frame-p95-ms=\d+\.\d\d", rows[i]);
+        }
+
+        var refreshes = probe.Lines.Where(l => l.StartsWith("comments-refresh case=", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(names, refreshes.Select(r => r.Split(' ')[1]["case=".Length..]));
+        Assert.All(refreshes, r => Assert.Matches(@"^comments-refresh case=[a-z-]+ view=page n=1 ms=\d+\.\d\d$", r));
+
+        // Every sample was undone: the document holds its 300 comments as the seed made them and nothing is left on the history.
+        var tab = f.Window.Workspace.Active!;
+        Assert.Equal(CommentSeed.Count, tab.Docx.Model.Comments!.Comments.Count);
+        Assert.Equal("4C6809668ED4053F", CommentFingerprint(tab.Docx.Model));
+        Assert.Equal(0, tab.Editor!.Editor.History.UndoCount);
+        Assert.False(f.Window.IsCommentsOpen, "the pane of the last case (the opening) is closed again");
+        Assert.False(Directory.Exists(f.Window.RecoveryFolder) && Directory.GetFiles(f.Window.RecoveryFolder).Length > 0, "a measurement run starts no autosave");
+    }
+
+    [AvaloniaFact]
+    public async Task CommentMeasurementOnAFileWithoutTheCommentsFailsAndSaysSo()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter();
+        var options = WriteOptions.Parse(["--measure-comments", "--settings-file", Path.Combine(f.Folder, "m.json"), WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
+        measurement.Start();
+
+        await f.Window.OpenFilesAsync([WindowFixture.Thesis]);
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 4800 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal([Measurement.Failed], probe.Exits);
+        Assert.Contains("comments", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(probe.Lines, l => l.StartsWith("comments case=", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task TypingWithTheCommentsPaneOpenIsMeasuredAtTheThreePlacesInBothViews()
+    {
+        var (f, probe, error, measurement) = await RunCommentsAsync("--measure-typing-comments", 3);
+        using var _ = f;
+        using var __ = measurement;
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+        Assert.True(f.Window.IsCommentsOpen, "the comments pane is open during the typing run");
+        Assert.NotNull(f.Window.CommentsOf(f.Window.Workspace.Active!));
+        var rows = probe.Lines.Where(l => l.StartsWith("typing case=", StringComparison.Ordinal)).ToArray();
+        string[] expected = [.. s_viewNames.SelectMany(v => TypingCommentPlaces.Names.Select(c => $"{c}/{v}"))];
+        Assert.Equal(expected, rows.Select(r => r.Split(' ')[1]["case=".Length..] + "/" + r.Split(' ')[2]["view=".Length..]));
+        Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
+        Assert.Equal(6, probe.Lines.Count(l => l.StartsWith("typing-refresh case=", StringComparison.Ordinal)));
     }
 }
