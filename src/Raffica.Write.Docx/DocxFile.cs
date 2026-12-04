@@ -75,7 +75,7 @@ public sealed class DocxFile : IDisposable
     /// <summary>
     /// True when this file came from <see cref="OpenPrefix(string, int)"/> and its body was cut short: <see cref="Model"/> holds the
     /// first blocks only (the final section is complete), so the file cannot be saved. False for a full open, and for a prefix open of
-    /// a document whose body fitted in the prefix (it is then the whole file, though its comments were not loaded).
+    /// a document whose body fitted in the prefix (it is then the whole file; its comments are read when first asked, see <see cref="WordDocument.Comments"/>).
     /// </summary>
     public bool IsPrefix { get; }
 
@@ -124,7 +124,7 @@ public sealed class DocxFile : IDisposable
         return Load(ReadAll(full), parts, full, stamp);
     }
 
-    /// <summary>The parts <see cref="OpenPrefix(string, int)"/> loads: everything a first page can need (comments are not shown).</summary>
+    /// <summary>The parts <see cref="OpenPrefix(string, int)"/> loads: everything a first page can need (comments are not shown; a body that fitted whole reads them when first asked).</summary>
     private const DocxParts PrefixParts = DocxParts.Styles | DocxParts.Numbering | DocxParts.Settings | DocxParts.Notes | DocxParts.HeadersFooters;
 
     /// <summary>
@@ -273,6 +273,12 @@ public sealed class DocxFile : IDisposable
             var main = package.MainDocumentPart ?? throw new DocxFormatException("The file has no main document part.");
             var map = PartMap.Locate(main);
             var model = ReadModel(main, map, parts, maxBlocks, early, out var truncated);
+            if (maxBlocks is not null && !truncated && !parts.HasFlag(DocxParts.Comments))
+            {
+                // The body fitted: this is the whole file, so its comments belong to the model, but they are read when first asked (the first page is on a time limit and does not show them).
+                model.CommentsLoader = () => ReadCommentsLater(snapshot, model);
+            }
+
             var mainName = main.Uri.OriginalString;
             model.MainRelationshipIds = () => MediaPartWriter.RelationshipIds(snapshot, mainName);
             var mainRelationships = new Lazy<List<(string Id, string Type, string Target)>>(() => LinkPartWriter.Read(snapshot, mainName));
@@ -345,6 +351,40 @@ public sealed class DocxFile : IDisposable
         return found;
     }
 
+    private static CommentCollection? ReadComments(MainDocumentPart main, PartMap map)
+    {
+        if (Find(main, map.Comments) is not { } comments)
+        {
+            return null;
+        }
+
+        var extended = ExtendedPart(main, map, comments);
+        using var commentsStream = comments.GetStream(FileMode.Open, FileAccess.Read);
+        using var extendedStream = extended?.GetStream(FileMode.Open, FileAccess.Read);
+        return CommentsXml.Read(commentsStream, extendedStream);
+    }
+
+    /// <summary>
+    /// Reads the comments of a package that was opened without them. A part that cannot be read leaves the model without comments and marks it (<see cref="WordDocument.CommentsUnreadable"/>): a getter must not throw, and the file opened
+    /// and showed its text without them.
+    /// </summary>
+    private static CommentCollection? ReadCommentsLater(byte[] snapshot, WordDocument model)
+    {
+        try
+        {
+            using var memory = new MemoryStream(snapshot, writable: false);
+            using var package = WordprocessingDocument.Open(memory, false, new OpenSettings { AutoSave = false });
+            var main = package.MainDocumentPart;
+            return main is null ? null : ReadComments(main, PartMap.Locate(main));
+        }
+        catch (Exception ex) when (ex is XmlException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
+        {
+            // Not "no comments": the model says the part is there and unreadable, so no comment is made over it and a save refuses (a full open refuses such a file).
+            model.CommentsUnreadable = true;
+            return null;
+        }
+    }
+
     private static WordDocument ReadModel(MainDocumentPart main, PartMap map, DocxParts parts, int? maxBlocks, Task<byte[]?>? early, out bool truncated)
     {
         var body = ReadBody(main, maxBlocks, early, out truncated);
@@ -383,12 +423,9 @@ public sealed class DocxFile : IDisposable
             }
         }
 
-        if (parts.HasFlag(DocxParts.Comments) && Find(main, map.Comments) is { } comments)
+        if (parts.HasFlag(DocxParts.Comments))
         {
-            var extended = ExtendedPart(main, map, comments);
-            using var commentsStream = comments.GetStream(FileMode.Open, FileAccess.Read);
-            using var extendedStream = extended?.GetStream(FileMode.Open, FileAccess.Read);
-            model.Comments = CommentsXml.Read(commentsStream, extendedStream);
+            model.Comments = ReadComments(main, map);
         }
 
         if (parts.HasFlag(DocxParts.HeadersFooters))
@@ -659,6 +696,12 @@ public sealed class DocxFile : IDisposable
 
         if (Model.Comments is { } comments)
         {
+            // The original part could not be read: a save would replace it with a part made from nothing (a full open refuses such a file).
+            if (Model.CommentsUnreadable)
+            {
+                throw new DocxSaveException(DocxSaveReason.ModelNotReadable, "word/comments.xml");
+            }
+
             using var extended = new MemoryStream();
             var needed = false;
             var commentBytes = Bytes(s => needed = CommentsXml.Write(comments, s, extended));

@@ -71,6 +71,18 @@ internal sealed class WriteSettingsController
         _ = new ShellSettingsStore(AppFiles.Write.ShellPathFor(_options.SettingsFile)).TrySave(_shell);
     }
 
+    /// <summary>
+    /// Remembers the author of comments (the first new comment or reply asks once): in memory at once and in the Write file through the same coalescing writer as the other settings; a file that cannot be written leaves it for
+    /// this run only. The values are normalised as the file does (<see cref="WriteSettings.Normalized"/>).
+    /// </summary>
+    public void SetAuthor(string name, string initials)
+    {
+        var app = (App with { AuthorName = name, AuthorInitials = initials }).Normalized();
+        App = app;
+        var path = AppFiles.Write.AppSettingsPathFor(_options.SettingsFile);
+        _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
+    }
+
     /// <summary>Completes when the Write file has been written (tests wait for it instead of sleeping).</summary>
     public Task FlushAsync() => _appWriter.FlushAsync();
 

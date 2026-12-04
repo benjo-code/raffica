@@ -54,12 +54,10 @@ internal sealed record SectionsPaneActions(Func<int, int> PageOfBlock, Func<int?
 /// Like the formatting inspector it is made when first opened and kept until the tab closes (nothing exists before), follows the session through one debounced refresh (never a read per key), reads on the UI thread
 /// where the model is edited, remembers its answer (<see cref="SectionsSource"/>), lists at most <see cref="SectionsSource.MaximumSections"/> sections, and lets go of everything while hidden.
 /// </summary>
-internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
+internal sealed class SectionsPane : RightSlotPane
 {
-    private readonly WriteTab _tab;
     private readonly SectionsPaneActions _actions;
     private readonly SectionsSource _source = new();
-    private readonly FormatDisplayRefresh _refresh;
     private readonly TextBlock _hint;
     private readonly TextBlock _defaultsHint;
     private readonly TextBlock _notice;
@@ -76,17 +74,13 @@ internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
     private LayoutRunner? _runner;
     private string? _focusName;
     private bool _forceRebuild;
-    private bool _active = true;
-    private bool _disposed;
 
     /// <summary>Makes the pane of a tab; it follows the tab's session once there is one (the pane never makes the session).</summary>
     public SectionsPane(WriteTab tab, SectionsPaneActions actions)
+        : base(tab, RefreshDelay, followsNewEditors: true)
     {
-        ArgumentNullException.ThrowIfNull(tab);
         ArgumentNullException.ThrowIfNull(actions);
-        _tab = tab;
         _actions = actions;
-        _refresh = new FormatDisplayRefresh(RefreshNow, RefreshDelay);
 
         _hint = Text("sections-hint");
         _hint.Text = WriteStrings.SectionsHint;
@@ -125,23 +119,14 @@ internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
         _scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Content = _scroll;
 
-        _tab.EditorCreated += OnEditorCreated;
-        _tab.Disposing += Dispose;
-        Attach();
-        RefreshNow();
+        Start();
     }
 
     /// <summary>How long typing and selecting must pause before the pane reads again.</summary>
     internal static TimeSpan RefreshDelay => FormatDisplayRefresh.DefaultDelay;
 
-    /// <summary>The refresh that waits for the pause (tests run it now with <see cref="FormatDisplayRefresh.Flush"/>).</summary>
-    internal FormatDisplayRefresh Refresh => _refresh;
-
     /// <summary>The source the pane reads through (tests count its reads).</summary>
     internal SectionsSource Source => _source;
-
-    /// <summary>How many times the pane showed a state (the first fill and every refresh that ran).</summary>
-    internal int RefreshCount { get; private set; }
 
     /// <summary>What is on show: the sections as last read (null while a line stands in for them).</summary>
     internal SectionsView? View => _view;
@@ -164,101 +149,22 @@ internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
     /// <summary>The text of the hint at the top.</summary>
     internal string HintText => _hint.Text ?? string.Empty;
 
-    internal bool IsDisposed => _disposed;
-
-    /// <summary>A control of a row by its name (<c>PART_S2_Remove</c> and so on), or the left and right switch (<c>PART_LeftRight</c>); null when there is none.</summary>
-    internal Control? ControlOf(string name) => this.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name);
-
-    /// <summary>Puts the keyboard focus on the first control of the pane that can take it.</summary>
-    public void FocusContent()
-    {
-        var target = this.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsTabStop && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
-        target?.Focus(NavigationMethod.Tab);
-    }
-
-    /// <summary>The pane left the screen: nothing is read until it is shown again.</summary>
-    public void Hidden()
-    {
-        if (_disposed || !_active)
-        {
-            return;
-        }
-
-        _active = false;
-        Detach();
-        _refresh.Cancel();
-    }
-
-    /// <summary>The pane is on screen again: it follows the session and the layout again and shows what the document says now (one read).</summary>
-    public void Shown()
-    {
-        if (_disposed || _active)
-        {
-            return;
-        }
-
-        _active = true;
-        Attach();
-        RefreshNow();
-    }
-
-    /// <summary>Asks for a refresh once typing and selecting pause.</summary>
-    public void RequestRefresh()
-    {
-        if (!_disposed && _active)
-        {
-            _refresh.Request();
-        }
-    }
-
-    /// <summary>Reads the rules of the controls again (cheap); the rows wait for <see cref="RequestRefresh"/>.</summary>
-    public void RefreshButtons()
-    {
-        if (!_disposed && _active)
-        {
-            UpdateControls();
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _tab.EditorCreated -= OnEditorCreated;
-        _tab.Disposing -= Dispose;
-        Detach();
-        _refresh.Dispose();
-    }
-
-    private void OnEditorCreated(EditSession session)
-    {
-        if (!_disposed && _active)
-        {
-            Attach();
-            RequestRefresh();
-        }
-    }
-
     // The pane follows the session (a selection or an edit asks for the debounced refresh, which is the only read) and the layout (a page that comes into being gives a start page its number).
-    private void Attach()
+    protected override void Follow()
     {
-        Detach();
-        if (_tab.Editor is { } session)
+        Unfollow();
+        if (Tab.Editor is { } session)
         {
             _session = session;
             session.SelectionChanged += RequestRefresh;
             session.Changed += RequestRefresh;
         }
 
-        _runner = _tab.Runner;
+        _runner = Tab.Runner;
         _runner.Changed += RequestRefresh;
     }
 
-    private void Detach()
+    protected override void Unfollow()
     {
         if (_session is { } session)
         {
@@ -275,28 +181,22 @@ internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
     }
 
     // The read and the redraw of the pane (UI thread only: the model is edited there).
-    private void RefreshNow()
+    protected override void ShowNow()
     {
-        if (_disposed || !_active)
-        {
-            return;
-        }
-
-        RefreshCount++;
-        if (_tab.Docx.IsPrefix)
+        if (Tab.Docx.IsPrefix)
         {
             ShowNotice(WriteStrings.ReasonEditOpening);
             return;
         }
 
-        if (_tab.Editor?.BlockedReason == EditBlockedReason.Saving)
+        if (Tab.Editor?.BlockedReason == EditBlockedReason.Saving)
         {
             // The model is not read while a save holds it; what is on show stays until the save ends (the window asks again then).
             UpdateControls();
             return;
         }
 
-        var view = _source.Read(_tab.Docx.Model, _actions.PageOfBlock);
+        var view = _source.Read(Tab.Docx.Model, _actions.PageOfBlock);
         if (view.TooMany)
         {
             ShowNotice(WriteStrings.SectionsTooMany);
@@ -440,7 +340,7 @@ internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
         Avalonia.Threading.Dispatcher.UIThread.Post(
             () =>
             {
-                if (_disposed)
+                if (IsDisposed)
                 {
                     return;
                 }
@@ -466,36 +366,26 @@ internal sealed class SectionsPane : UserControl, IDisposable, IRightSlotPane
     }
 
     // The controls: enabled by the rules, and a disabled one says why in its tooltip and help text.
-    private void UpdateControls()
+    protected override void UpdateControls()
     {
         var blocked = _actions.BlockedReason();
         foreach (var (control, disabled) in _controls)
         {
-            ApplyRule(control, blocked ?? disabled());
+            DisabledReason.Apply(control, blocked ?? disabled());
         }
-    }
-
-    private static void ApplyRule(Control control, string? why)
-    {
-        control.IsEnabled = why is null;
-        ToolTip.SetTip(control, why);
-
-        // A disabled control shows no tooltip unless it is told to: the reason must reach the mouse user as well as the keyboard and screen reader user.
-        ToolTip.SetShowOnDisabled(control, true);
-        AutomationProperties.SetHelpText(control, why ?? string.Empty);
     }
 
     // A control made after the last read (the list makes its rows when it is first laid out) takes the rule at once.
     private void Register(Control control, Func<string?> disabled)
     {
         _controls.Add((control, disabled));
-        ApplyRule(control, _actions.BlockedReason() ?? disabled());
+        DisabledReason.Apply(control, _actions.BlockedReason() ?? disabled());
     }
 
     // A control acts on the section its row names, as the document is now: the pending refresh runs first, and a row that is not among the rows read now (a section removed or added before it) does nothing.
     private void Act(RowItem? item, SectionRowKind kind, string focusName)
     {
-        _refresh.Flush();
+        Refresh.Flush();
         SectionRow? live = null;
         if (item is not null)
         {

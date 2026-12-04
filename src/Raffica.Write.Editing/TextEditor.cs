@@ -30,6 +30,7 @@ public sealed partial class TextEditor
     private readonly Func<StoryRef, Paragraph, IProjectionHost> _hosts;
     private readonly IEffectiveFormat? _format;
     private readonly TocIndex _tocs;
+    private readonly TimeProvider _time;
 
     /// <summary>
     /// Makes an editor. The optional parameters come in the order <paramref name="time"/>, <paramref name="limits"/>, <paramref name="format"/>; a caller
@@ -44,7 +45,8 @@ public sealed partial class TextEditor
         _hosts = hosts;
         _format = format;
         _tocs = new TocIndex(document.Edits);
-        History = new EditHistory(document, time ?? TimeProvider.System, limits ?? HistoryLimits.Default);
+        _time = time ?? TimeProvider.System;
+        History = new EditHistory(document, _time, limits ?? HistoryLimits.Default);
     }
 
     /// <summary>The undo and redo history of the operations of this editor.</summary>

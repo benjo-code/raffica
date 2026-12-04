@@ -959,8 +959,9 @@ public sealed class EditHistory
         {
             Style = result.Style,
             Sections = result.Sections,
+            Objects = result.Objects,
         };
-        step.Bytes = SizeOf(step.Style) + SizeOf(step.Sections);
+        step.Bytes = SizeOf(step.Style) + SizeOf(step.Sections) + SizeOf(step.Objects);
         _undo.Add(step);
         _undoBytes += step.Bytes;
         _expected = endRevision;
@@ -1236,7 +1237,7 @@ public sealed class EditHistory
             caret = caret with { Offset = 0 };
         }
 
-        IReadOnlyList<BlockChange> changes = removed == 0 && added == 0 && (step.Style is not null || step.Sections is not null)
+        IReadOnlyList<BlockChange> changes = removed == 0 && added == 0 && (step.Style is not null || step.Sections is not null || step.Objects is not null)
             ? []
             : [new BlockChange(step.Story, container, step.First, removed, added, oldBlocks)];
         return new EditResult(new TextPosition(step.Story, paragraph, caret.Offset), changes, null, step.Style, KeepSelection: step.KeepsBodySelection, Sections: step.Sections, Objects: objects);
@@ -1420,7 +1421,7 @@ public sealed class EditHistory
     }
 
     // The notes a step holds (the live objects, kept for undo or redo): their blocks count like any snapshot.
-    private static long SizeOf(ObjectChange? change) => change is null ? 0 : change.NotesAdded.Concat(change.NotesRemoved).Sum(note => 64 + SizeOf(note.Content.Blocks));
+    private static long SizeOf(ObjectChange? change) => change is null ? 0 : change.NotesAdded.Concat(change.NotesRemoved).Sum(note => 64 + SizeOf(note.Content.Blocks)) + change.CommentsAdded.Concat(change.CommentsRemoved).Sum(snapshot => 96 + SizeOf(snapshot.Comment.Content.Blocks));
 
     internal static long SizeOf(SectionChange? change) => change is null ? 0 : change.Swaps.Sum(swap => SizeOf(swap.Old) + SizeOf(swap.New));
 

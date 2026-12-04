@@ -74,7 +74,7 @@ internal sealed partial class Measurement : IDisposable
         _error = error ?? Console.Error;
         _finish = finish;
         _exitProcess = exitProcess ?? Environment.Exit;
-        _timeout = timeout ?? (options.MeasureSwitch is "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" ? s_typingTimeout : s_defaultTimeout);
+        _timeout = timeout ?? (options.MeasureSwitch is "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-comments" or "--measure-typing-comments" ? s_typingTimeout : s_defaultTimeout);
         _scrollSteps = scrollSteps;
         _typingKeys = typingKeys;
         _background = options.MeasureSwitch == "--measure-typing-background";
@@ -91,7 +91,9 @@ internal sealed partial class Measurement : IDisposable
         _typingFindRun = options.MeasureSwitch == "--measure-typing-find";
         _reviewRun = options.MeasureSwitch == "--measure-review";
         _typingReviewRun = options.MeasureSwitch == "--measure-typing-review";
-        _paneRun = options.MeasureSwitch is "--measure-typing-pane" or "--measure-typing-sections-pane" or "--measure-typing-review";
+        _commentsRun = options.MeasureSwitch == "--measure-comments";
+        _typingCommentsRun = options.MeasureSwitch == "--measure-typing-comments";
+        _paneRun = options.MeasureSwitch is "--measure-typing-pane" or "--measure-typing-sections-pane" or "--measure-typing-review" or "--measure-typing-comments";
         _snapshotRun = options.MeasureSwitch == "--measure-typing-snapshot";
     }
 
@@ -193,7 +195,7 @@ internal sealed partial class Measurement : IDisposable
                 _lastFrame = 0;
                 _window.RequestAnimationFrame(_ => ScrollFrame());
                 break;
-            case "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review":
+            case "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-comments" or "--measure-typing-comments":
                 StartTyping();
                 break;
             case "--measure-second":

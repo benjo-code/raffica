@@ -183,4 +183,13 @@
   <StreamGeometry x:Key="Raffica.Icon.UserX">M16 21v-2a4 4 0 0 0 -4 -4H6a4 4 0 0 0 -4 4v2 M13 7a4 4 0 1 0 -8 0a4 4 0 1 0 8 0 M17 8l5 5 M22 8l-5 5</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.SkipForward">M5 4l10 8l-10 8z M19 5L19 19</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.SkipBack">M19 20L9 12l10 -8z M5 19L5 5</StreamGeometry>
+
+  <StreamGeometry x:Key="Raffica.Icon.MessageSquarePlus">M22 17a2 2 0 0 1 -2 2H6.828a2 2 0 0 0 -1.414 .586l-2.202 2.202A.71 .71 0 0 1 2 21.286V5a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2z M12 8v6 M9 11h6</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.Reply">M20 18v-2a4 4 0 0 0 -4 -4H4 M9 17l-5 -5l5 -5</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.MessageSquareCheck">M22 17a2 2 0 0 1 -2 2H6.828a2 2 0 0 0 -1.414 .586l-2.202 2.202A.71 .71 0 0 1 2 21.286V5a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2z M9 11l2 2l4 -4</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.MessageSquareX">M22 17a2 2 0 0 1 -2 2H6.828a2 2 0 0 0 -1.414 .586l-2.202 2.202A.71 .71 0 0 1 2 21.286V5a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2z M14.5 8.5l-5 5 M9.5 8.5l5 5</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.MessageSquareText">M22 17a2 2 0 0 1 -2 2H6.828a2 2 0 0 0 -1.414 .586l-2.202 2.202A.71 .71 0 0 1 2 21.286V5a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2z M7 7h10 M7 11h10 M7 15h6</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.SquareChevronRight">M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2z M10 8l4 4l-4 4</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.SquareChevronLeft">M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2z M14 16l-4 -4l4 -4</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.UserPen">M11.5 15H7a4 4 0 0 0 -4 4v2 M21.378 16.626a1 1 0 0 0 -3.004 -3.004l-4.01 4.012a2 2 0 0 0 -.506 .854l-.837 2.87a.5 .5 0 0 0 .62 .62l2.87 -.837a2 2 0 0 0 .854 -.506z M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0</StreamGeometry>
 </ResourceDictionary>

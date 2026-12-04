@@ -707,7 +707,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             _areas.Remove(tab);
             _faultShown.Remove(tab);
             ForgetOutline(tab);
-            ForgetFormatting(tab);
+            ForgetRightPanes(tab);
             ForgetRecovery(tab);
             ForgetFields(tab);
             ForgetFind(tab);

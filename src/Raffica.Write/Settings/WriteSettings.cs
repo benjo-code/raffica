@@ -21,8 +21,16 @@ internal enum WriteView
 /// </summary>
 /// <param name="DefaultView">The view a new tab starts in.</param>
 /// <param name="DefaultZoomMode">The zoom a new tab starts with: actual size, fit width or fit page (a free zoom is no default and is repaired to fit width).</param>
-internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth)
+/// <param name="AuthorName">The name comments carry; empty means the app asks the first time a comment is added (never taken from the system).</param>
+/// <param name="AuthorInitials">The initials that go with the name; empty means the card offers them from the name.</param>
+internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "")
 {
+    /// <summary>The longest author name a comment carries.</summary>
+    public const int MaxAuthorNameLength = 255;
+
+    /// <summary>The longest set of initials a comment carries (Word shows nine).</summary>
+    public const int MaxAuthorInitialsLength = 9;
+
     public static WriteSettings Default { get; } = new();
 
     /// <summary>The settings with every value inside its range.</summary>
@@ -30,7 +38,64 @@ internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, Zoo
     {
         DefaultView = Enum.IsDefined(DefaultView) ? DefaultView : WriteView.Page,
         DefaultZoomMode = DefaultZoomMode is ZoomMode.ActualSize or ZoomMode.FitWidth or ZoomMode.FitPage ? DefaultZoomMode : ZoomMode.FitWidth,
+        AuthorName = CleanAuthorText(AuthorName, MaxAuthorNameLength),
+        AuthorInitials = CleanAuthorText(AuthorInitials, MaxAuthorInitialsLength),
     };
+
+    /// <summary>
+    /// A name or initials as a comment may carry them: control characters, characters XML 1.0 forbids (including unpaired surrogates and U+FFFE and U+FFFF) become a space, runs of
+    /// white space become one space, the result is trimmed, cut to <paramref name="max"/> UTF-16 units without splitting a surrogate pair and trimmed again. The one implementation
+    /// for the settings file and the card, because the text goes into attributes of the comments part.
+    /// </summary>
+    internal static string CleanAuthorText(string? text, int max)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var builder = new System.Text.StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            var valid = true;
+            var width = 1;
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                width = 2;
+            }
+            else if (char.IsSurrogate(c) || c is '\uFFFE' or '\uFFFF' || char.IsControl(c))
+            {
+                valid = false;
+            }
+
+            if (valid && width == 1 && char.IsWhiteSpace(c))
+            {
+                valid = false;
+            }
+
+            if (!valid)
+            {
+                if (builder.Length > 0 && builder[^1] != ' ')
+                {
+                    builder.Append(' ');
+                }
+
+                continue;
+            }
+
+            builder.Append(text, i, width);
+            i += width - 1;
+        }
+
+        var cleaned = builder.ToString().Trim();
+        if (cleaned.Length > max)
+        {
+            cleaned = char.IsHighSurrogate(cleaned[max - 1]) ? cleaned[..(max - 1)] : cleaned[..max];
+        }
+
+        return cleaned.Trim();
+    }
 }
 
 /// <summary>Source-generated JSON metadata for the settings file (no reflection, Native AOT safe).</summary>

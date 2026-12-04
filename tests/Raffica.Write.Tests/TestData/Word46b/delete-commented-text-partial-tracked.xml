@@ -1,0 +1,493 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="delete-commented-text-partial-tracked" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:w16cex="http://schemas.microsoft.com/office/word/2018/wordml/cex">
+  <step name="before">
+    <clock local="2026-12-04T03:55:42+01:00" utc="2026-12-04T02:55:42Z" timeZone="W. Europe Standard Time" />
+    <automation count="1">
+      <comment index="1" author="Probe Author" initial="PA" date="2026-12-04T03:55:00" done="false" ancestor="none" replies="0" scope="one two three" scopeRange="6-19" text="Comment on three words" />
+    </automation>
+    <package>
+      <part name="word/comments.xml" />
+      <part name="word/commentsExtended.xml" />
+      <part name="word/commentsIds.xml" />
+      <part name="word/commentsExtensible.xml" />
+      <contentType partName="/word/comments.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml" />
+      <contentType partName="/word/commentsExtended.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml" />
+      <contentType partName="/word/commentsIds.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml" />
+      <contentType partName="/word/commentsExtensible.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml" />
+      <relationship type="http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible" target="commentsExtensible.xml" />
+      <relationship type="http://schemas.microsoft.com/office/2016/09/relationships/commentsIds" target="commentsIds.xml" />
+      <relationship type="http://schemas.microsoft.com/office/2011/relationships/commentsExtended" target="commentsExtended.xml" />
+      <relationship type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" target="comments.xml" />
+    </package>
+    <styles>
+      <w:style w:type="character" w:styleId="Kommentarzeichen">
+        <w:name w:val="annotation reference" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:sz w:val="16" />
+          <w:szCs w:val="16" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="paragraph" w:styleId="Kommentartext">
+        <w:name w:val="annotation text" />
+        <w:basedOn w:val="Standard" />
+        <w:link w:val="KommentartextZchn" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:pPr>
+          <w:spacing w:line="240" w:lineRule="auto" />
+        </w:pPr>
+        <w:rPr>
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="paragraph" w:styleId="Kommentarthema">
+        <w:name w:val="annotation subject" />
+        <w:basedOn w:val="Kommentartext" />
+        <w:next w:val="Kommentartext" />
+        <w:link w:val="KommentarthemaZchn" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:b />
+          <w:bCs />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:customStyle="1" w:styleId="KommentartextZchn">
+        <w:name w:val="Kommentartext Zchn" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:link w:val="Kommentartext" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:rPr>
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:customStyle="1" w:styleId="KommentarthemaZchn">
+        <w:name w:val="Kommentarthema Zchn" />
+        <w:basedOn w:val="KommentartextZchn" />
+        <w:link w:val="Kommentarthema" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:rPr>
+          <w:b />
+          <w:bCs />
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+    </styles>
+    <comments>
+      <w:comments xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14">
+        <w:comment w:id="0" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" w:initials="PA">
+          <w:p w14:paraId="10000001" w14:textId="77777777">
+            <w:pPr>
+              <w:pStyle w:val="Kommentartext" />
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rStyle w:val="Kommentarzeichen" />
+              </w:rPr>
+              <w:annotationRef />
+            </w:r>
+            <w:r>
+              <w:t>Comment on three words</w:t>
+            </w:r>
+          </w:p>
+        </w:comment>
+      </w:comments>
+    </comments>
+    <commentsExtended>
+      <w15:commentsEx xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w15">
+        <w15:commentEx w15:paraId="10000001" w15:done="0" />
+      </w15:commentsEx>
+    </commentsExtended>
+    <commentsIds>
+      <w16cid:commentsIds xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w16cid">
+        <w16cid:commentId w16cid:paraId="10000001" w16cid:durableId="20000001" />
+      </w16cid:commentsIds>
+    </commentsIds>
+    <commentsExtensible>
+      <w16cex:commentsExtensible xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w16cex">
+        <w16cex:commentExtensible w16cex:durableId="20000001" w16cex:dateUtc="2026-12-04T02:55:00Z" />
+      </w16cex:commentsExtensible>
+    </commentsExtensible>
+    <w:body>
+      <w:p w14:paraId="10000002" w14:textId="77777777">
+        <w:r>
+          <w:t xml:space="preserve">Alpha </w:t>
+        </w:r>
+        <w:commentRangeStart w:id="0" />
+        <w:r>
+          <w:t>one two three</w:t>
+        </w:r>
+        <w:commentRangeEnd w:id="0" />
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Kommentarzeichen" />
+            <w:sz w:val="24" />
+            <w:szCs w:val="24" />
+          </w:rPr>
+          <w:commentReference w:id="0" />
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000003" w14:textId="77777777">
+        <w:r>
+          <w:t>Beta four five six</w:t>
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000004" w14:textId="77777777">
+        <w:r>
+          <w:t>Gamma seven</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="middle-word-deleted-tracked">
+    <clock local="2026-12-04T03:55:43+01:00" utc="2026-12-04T02:55:43Z" timeZone="W. Europe Standard Time" />
+    <automation count="1">
+      <comment index="1" author="Probe Author" initial="PA" date="2026-12-04T03:55:00" done="false" ancestor="none" replies="0" scope="one two three" scopeRange="6-19" text="Comment on three words" />
+    </automation>
+    <revisions count="1">
+      <revision type="2" author="Probe Author" date="2026-12-04T03:55:00" />
+    </revisions>
+    <package>
+      <part name="word/comments.xml" />
+      <part name="word/commentsExtended.xml" />
+      <part name="word/commentsIds.xml" />
+      <part name="word/commentsExtensible.xml" />
+      <contentType partName="/word/comments.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml" />
+      <contentType partName="/word/commentsExtended.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml" />
+      <contentType partName="/word/commentsIds.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml" />
+      <contentType partName="/word/commentsExtensible.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml" />
+      <relationship type="http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible" target="commentsExtensible.xml" />
+      <relationship type="http://schemas.microsoft.com/office/2016/09/relationships/commentsIds" target="commentsIds.xml" />
+      <relationship type="http://schemas.microsoft.com/office/2011/relationships/commentsExtended" target="commentsExtended.xml" />
+      <relationship type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" target="comments.xml" />
+    </package>
+    <styles>
+      <w:style w:type="character" w:styleId="Kommentarzeichen">
+        <w:name w:val="annotation reference" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:sz w:val="16" />
+          <w:szCs w:val="16" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="paragraph" w:styleId="Kommentartext">
+        <w:name w:val="annotation text" />
+        <w:basedOn w:val="Standard" />
+        <w:link w:val="KommentartextZchn" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:pPr>
+          <w:spacing w:line="240" w:lineRule="auto" />
+        </w:pPr>
+        <w:rPr>
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="paragraph" w:styleId="Kommentarthema">
+        <w:name w:val="annotation subject" />
+        <w:basedOn w:val="Kommentartext" />
+        <w:next w:val="Kommentartext" />
+        <w:link w:val="KommentarthemaZchn" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:b />
+          <w:bCs />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:customStyle="1" w:styleId="KommentartextZchn">
+        <w:name w:val="Kommentartext Zchn" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:link w:val="Kommentartext" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:rPr>
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:customStyle="1" w:styleId="KommentarthemaZchn">
+        <w:name w:val="Kommentarthema Zchn" />
+        <w:basedOn w:val="KommentartextZchn" />
+        <w:link w:val="Kommentarthema" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:rPr>
+          <w:b />
+          <w:bCs />
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+    </styles>
+    <comments>
+      <w:comments xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14">
+        <w:comment w:id="0" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" w:initials="PA">
+          <w:p w14:paraId="10000001" w14:textId="77777777">
+            <w:pPr>
+              <w:pStyle w:val="Kommentartext" />
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rStyle w:val="Kommentarzeichen" />
+              </w:rPr>
+              <w:annotationRef />
+            </w:r>
+            <w:r>
+              <w:t>Comment on three words</w:t>
+            </w:r>
+          </w:p>
+        </w:comment>
+      </w:comments>
+    </comments>
+    <commentsExtended>
+      <w15:commentsEx xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w15">
+        <w15:commentEx w15:paraId="10000001" w15:done="0" />
+      </w15:commentsEx>
+    </commentsExtended>
+    <commentsIds>
+      <w16cid:commentsIds xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w16cid">
+        <w16cid:commentId w16cid:paraId="10000001" w16cid:durableId="20000001" />
+      </w16cid:commentsIds>
+    </commentsIds>
+    <commentsExtensible>
+      <w16cex:commentsExtensible xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w16cex">
+        <w16cex:commentExtensible w16cex:durableId="20000001" w16cex:dateUtc="2026-12-04T02:55:00Z" />
+      </w16cex:commentsExtensible>
+    </commentsExtensible>
+    <w:body>
+      <w:p w14:paraId="10000002" w14:textId="77777777">
+        <w:r>
+          <w:t xml:space="preserve">Alpha </w:t>
+        </w:r>
+        <w:commentRangeStart w:id="0" />
+        <w:r>
+          <w:t xml:space="preserve">one </w:t>
+        </w:r>
+        <w:del w:id="1" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" p11:dateUtc="2026-12-04T02:55:00Z" xmlns:p11="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+          <w:r>
+            <w:delText xml:space="preserve">two </w:delText>
+          </w:r>
+        </w:del>
+        <w:r>
+          <w:t>three</w:t>
+        </w:r>
+        <w:commentRangeEnd w:id="0" />
+        <w:r>
+          <w:rPr>
+            <w:rStyle w:val="Kommentarzeichen" />
+            <w:sz w:val="24" />
+            <w:szCs w:val="24" />
+          </w:rPr>
+          <w:commentReference w:id="0" />
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000003" w14:textId="77777777">
+        <w:r>
+          <w:t>Beta four five six</w:t>
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000004" w14:textId="77777777">
+        <w:r>
+          <w:t>Gamma seven</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="end-word-deleted-tracked">
+    <clock local="2026-12-04T03:55:43+01:00" utc="2026-12-04T02:55:43Z" timeZone="W. Europe Standard Time" />
+    <automation count="1">
+      <comment index="1" author="Probe Author" initial="PA" date="2026-12-04T03:55:00" done="false" ancestor="none" replies="0" scope="one two three" scopeRange="6-19" text="Comment on three words" />
+    </automation>
+    <revisions count="1">
+      <revision type="2" author="Probe Author" date="2026-12-04T03:55:00" />
+    </revisions>
+    <package>
+      <part name="word/comments.xml" />
+      <part name="word/commentsExtended.xml" />
+      <part name="word/commentsIds.xml" />
+      <part name="word/commentsExtensible.xml" />
+      <contentType partName="/word/comments.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml" />
+      <contentType partName="/word/commentsExtended.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml" />
+      <contentType partName="/word/commentsIds.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml" />
+      <contentType partName="/word/commentsExtensible.xml" type="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml" />
+      <relationship type="http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible" target="commentsExtensible.xml" />
+      <relationship type="http://schemas.microsoft.com/office/2016/09/relationships/commentsIds" target="commentsIds.xml" />
+      <relationship type="http://schemas.microsoft.com/office/2011/relationships/commentsExtended" target="commentsExtended.xml" />
+      <relationship type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" target="comments.xml" />
+    </package>
+    <styles>
+      <w:style w:type="character" w:styleId="Kommentarzeichen">
+        <w:name w:val="annotation reference" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:sz w:val="16" />
+          <w:szCs w:val="16" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="paragraph" w:styleId="Kommentartext">
+        <w:name w:val="annotation text" />
+        <w:basedOn w:val="Standard" />
+        <w:link w:val="KommentartextZchn" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:pPr>
+          <w:spacing w:line="240" w:lineRule="auto" />
+        </w:pPr>
+        <w:rPr>
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="paragraph" w:styleId="Kommentarthema">
+        <w:name w:val="annotation subject" />
+        <w:basedOn w:val="Kommentartext" />
+        <w:next w:val="Kommentartext" />
+        <w:link w:val="KommentarthemaZchn" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:b />
+          <w:bCs />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:customStyle="1" w:styleId="KommentartextZchn">
+        <w:name w:val="Kommentartext Zchn" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:link w:val="Kommentartext" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:rPr>
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+      <w:style w:type="character" w:customStyle="1" w:styleId="KommentarthemaZchn">
+        <w:name w:val="Kommentarthema Zchn" />
+        <w:basedOn w:val="KommentartextZchn" />
+        <w:link w:val="Kommentarthema" />
+        <w:uiPriority w:val="99" />
+        <w:semiHidden />
+        <w:rPr>
+          <w:b />
+          <w:bCs />
+          <w:sz w:val="20" />
+          <w:szCs w:val="20" />
+        </w:rPr>
+      </w:style>
+    </styles>
+    <comments>
+      <w:comments xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14">
+        <w:comment w:id="0" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" w:initials="PA">
+          <w:p w14:paraId="10000001" w14:textId="77777777">
+            <w:pPr>
+              <w:pStyle w:val="Kommentartext" />
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rStyle w:val="Kommentarzeichen" />
+              </w:rPr>
+              <w:annotationRef />
+            </w:r>
+            <w:r>
+              <w:t>Comment on three words</w:t>
+            </w:r>
+          </w:p>
+        </w:comment>
+      </w:comments>
+    </comments>
+    <commentsExtended>
+      <w15:commentsEx xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w15">
+        <w15:commentEx w15:paraId="10000001" w15:done="0" />
+      </w15:commentsEx>
+    </commentsExtended>
+    <commentsIds>
+      <w16cid:commentsIds xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w16cid">
+        <w16cid:commentId w16cid:paraId="10000001" w16cid:durableId="20000001" />
+      </w16cid:commentsIds>
+    </commentsIds>
+    <commentsExtensible>
+      <w16cex:commentsExtensible xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w16cex">
+        <w16cex:commentExtensible w16cex:durableId="20000001" w16cex:dateUtc="2026-12-04T02:55:00Z" />
+      </w16cex:commentsExtensible>
+    </commentsExtensible>
+    <w:body>
+      <w:p w14:paraId="10000002" w14:textId="77777777">
+        <w:r>
+          <w:t xml:space="preserve">Alpha </w:t>
+        </w:r>
+        <w:commentRangeStart w:id="0" />
+        <w:r>
+          <w:t xml:space="preserve">one </w:t>
+        </w:r>
+        <w:del w:id="1" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" p11:dateUtc="2026-12-04T02:55:00Z" xmlns:p11="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+          <w:r>
+            <w:delText xml:space="preserve">two </w:delText>
+          </w:r>
+          <w:r>
+            <w:delText>three</w:delText>
+          </w:r>
+          <w:commentRangeEnd w:id="0" />
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Kommentarzeichen" />
+              <w:sz w:val="24" />
+              <w:szCs w:val="24" />
+            </w:rPr>
+            <w:commentReference w:id="0" />
+          </w:r>
+        </w:del>
+      </w:p>
+      <w:p w14:paraId="10000003" w14:textId="77777777">
+        <w:r>
+          <w:t>Beta four five six</w:t>
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000004" w14:textId="77777777">
+        <w:r>
+          <w:t>Gamma seven</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+</word-case>

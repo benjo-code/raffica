@@ -34,6 +34,44 @@ public sealed class WriteSettingsTests : IDisposable
         Assert.Contains("Writing", File.ReadAllText(FilePath), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheNameIsSavedInTheSettings()
+    {
+        var store = new WriteSettingsStore(FilePath);
+        Assert.True(store.TrySave(WriteSettings.Default with { AuthorName = "Ada Lovelace", AuthorInitials = "AL" }));
+
+        var loaded = new WriteSettingsStore(FilePath).Load();
+        Assert.Equal("Ada Lovelace", loaded.AuthorName);
+        Assert.Equal("AL", loaded.AuthorInitials);
+    }
+
+    [Fact]
+    public void ControlCharactersInAHandEditedNameAreRepairedOnLoad()
+    {
+        File.WriteAllText(FilePath, "{ \"AuthorName\": \"A\\u0000B\\u0001\\nC\\tD\", \"AuthorInitials\": \"\\u0001\\u0002\" }");
+
+        var loaded = new WriteSettingsStore(FilePath).Load();
+        Assert.Equal("A B C D", loaded.AuthorName);
+        Assert.Equal(string.Empty, loaded.AuthorInitials);
+        Assert.Equal("ab", new WriteSettings(AuthorName: "a\uD800b").Normalized().AuthorName.Replace(" ", string.Empty));
+
+        var store = new WriteSettingsStore(FilePath);
+        Assert.True(store.TrySave(WriteSettings.Default with { AuthorName = "X\u0000Y\nZ", AuthorInitials = "X\u0001" }));
+        Assert.Equal(("X Y Z", "X"), (new WriteSettingsStore(FilePath).Load().AuthorName, new WriteSettingsStore(FilePath).Load().AuthorInitials));
+    }
+
+    [Fact]
+    public void AFileWithoutANameAsksAndAHandEditedNameIsTrimmedAndCapped()
+    {
+        File.WriteAllText(FilePath, "{ \"DefaultView\": \"Page\" }");
+        Assert.Equal(string.Empty, new WriteSettingsStore(FilePath).Load().AuthorName);
+
+        var edited = new WriteSettings(AuthorName: "  " + new string('a', 300) + "  ", AuthorInitials: " " + new string('b', 30)).Normalized();
+        Assert.Equal(255, edited.AuthorName.Length);
+        Assert.Equal(9, edited.AuthorInitials.Length);
+        Assert.Equal(string.Empty, new WriteSettings(AuthorName: "   ").Normalized().AuthorName);
+    }
+
     [Theory]
     [InlineData("{ \"DefaultView\": \"Nonsense\" }")]
     [InlineData("not json at all")]

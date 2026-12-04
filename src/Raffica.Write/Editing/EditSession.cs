@@ -664,7 +664,11 @@ internal sealed partial class EditSession
 
         var styled = result.Style is not null;
         var sectioned = result.Sections is not null;
-        if (result.Changes.Count == 0 && !styled && !sectioned && result.DerivedChanges is null && !unexplained)
+
+        // The state of a comment (resolved or open) and the comments an undo or redo brings back or takes away are in the comments part and change no block: the document changed all the same (the revision and the moves rose), so the
+        // tab is dirty and the pane, the marks and the outline are told. The layout shows no comment, so no layout work follows (the loop over the changes below has none to apply).
+        var commented = result.Objects is { CommentsAdded.Count: > 0 } or { CommentsRemoved.Count: > 0 };
+        if (result.Changes.Count == 0 && !styled && !sectioned && !commented && result.DerivedChanges is null && !unexplained)
         {
             if (result.Selected is { } selected)
             {

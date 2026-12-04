@@ -75,6 +75,15 @@ public static class BookmarkOperations
         return highest >= int.MaxValue ? null : (int)(highest + 1);
     }
 
+    /// <summary>The ids of every comment range marker and comment reference the document holds, in every place <see cref="AllNames"/> reads (the stories, the content the model keeps, drawings): what the id of a new comment must exceed.</summary>
+    internal static List<int> CommentMarkerIds(WordDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var ids = new List<int>();
+        Walk(document, static (_, _) => { }, null, ids.Add);
+        return ids;
+    }
+
     /// <summary><see cref="AllNames"/> and <see cref="NextId"/> from one walk, for what needs both (a table of contents that makes its bookmarks): each walk reads everything the document holds.</summary>
     internal static (List<string> Names, int? NextId) NamesAndNextId(WordDocument document)
     {
@@ -99,7 +108,7 @@ public static class BookmarkOperations
 
     // One walk over everything the document holds, for the commands that make a bookmark (never for a key). It reports each marker (its id when it is a number, and the name of a start) and, when asked, the text that can point at a
     // bookmark: field instructions and the anchors of links. A stack of the walk's own, so no depth of tables and content controls is left out.
-    private static void Walk(WordDocument document, Action<int?, string?> marker, Action<string>? pointer)
+    private static void Walk(WordDocument document, Action<int?, string?> marker, Action<string>? pointer, Action<int>? comment = null)
     {
         var pending = new Stack<object>();
         var notes = (document.Footnotes?.Notes ?? []).Concat(document.Endnotes?.Notes ?? []).Select(n => n.Content);
@@ -108,7 +117,7 @@ public static class BookmarkOperations
         {
             foreach (var kept in story.LeadingContent.Concat(story.TrailingContent))
             {
-                Kept(kept.Element, marker, pointer);
+                Kept(kept.Element, marker, pointer, comment);
             }
 
             foreach (var block in story.Blocks)
@@ -122,7 +131,7 @@ public static class BookmarkOperations
             switch (item)
             {
                 case Paragraph paragraph:
-                    Read(paragraph, marker, pointer);
+                    Read(paragraph, marker, pointer, comment);
                     break;
                 case Table table:
                     foreach (var row in table.Rows)
@@ -146,7 +155,7 @@ public static class BookmarkOperations
 
                     break;
                 case ContentControlBlock control:
-                    Frame(control.Frame, marker, pointer);
+                    Frame(control.Frame, marker, pointer, comment);
                     foreach (var block in control.Content)
                     {
                         pending.Push(block);
@@ -154,10 +163,10 @@ public static class BookmarkOperations
 
                     break;
                 case UnknownBlock unknown:
-                    Kept(unknown.Content.Element, marker, pointer);
+                    Kept(unknown.Content.Element, marker, pointer, comment);
                     break;
                 case UnknownRowItem unknown:
-                    Kept(unknown.Content.Element, marker, pointer);
+                    Kept(unknown.Content.Element, marker, pointer, comment);
                     break;
                 default:
                     break;
@@ -165,11 +174,11 @@ public static class BookmarkOperations
         }
     }
 
-    private static void Read(Paragraph paragraph, Action<int?, string?> marker, Action<string>? pointer)
+    private static void Read(Paragraph paragraph, Action<int?, string?> marker, Action<string>? pointer, Action<int>? comment)
     {
         // An instruction may be split over several runs: the pieces of the paragraph are read as one text.
         StringBuilder? instruction = null;
-        Read(paragraph.Inlines, 0, marker, pointer, ref instruction);
+        Read(paragraph.Inlines, 0, marker, pointer, comment, ref instruction);
         if (instruction is not null)
         {
             pointer!(instruction.ToString());
@@ -177,7 +186,7 @@ public static class BookmarkOperations
     }
 
     // The inlines in the order of InlinesOf, without its iterators: this walks every inline of the document.
-    private static void Read(IList<Inline> inlines, int depth, Action<int?, string?> marker, Action<string>? pointer, ref StringBuilder? instruction)
+    private static void Read(IList<Inline> inlines, int depth, Action<int?, string?> marker, Action<string>? pointer, Action<int>? comment, ref StringBuilder? instruction)
     {
         for (var i = 0; i < inlines.Count; i++)
         {
@@ -190,17 +199,27 @@ public static class BookmarkOperations
                 case BookmarkEnd end:
                     marker(end.Id, null);
                     break;
+                case CommentRangeStart commentStart:
+                    comment?.Invoke(commentStart.Id);
+                    break;
+                case CommentRangeEnd commentEnd:
+                    comment?.Invoke(commentEnd.Id);
+                    break;
                 case Run run:
                     for (var c = 0; c < run.Content.Count; c++)
                     {
                         var content = run.Content[c];
                         if (content is UnknownRunContent unknown)
                         {
-                            Kept(unknown.Content.Element, marker, pointer);
+                            Kept(unknown.Content.Element, marker, pointer, comment);
+                        }
+                        else if (content is CommentReference reference)
+                        {
+                            comment?.Invoke(reference.Id);
                         }
                         else if (content is Picture picture)
                         {
-                            Kept(picture.Raw, marker, pointer);
+                            Kept(picture.Raw, marker, pointer, comment);
                         }
                         else if (pointer is not null && content is InstructionText text)
                         {
@@ -216,10 +235,10 @@ public static class BookmarkOperations
                     pointer?.Invoke(anchor);
                     break;
                 case ContentControlInline control:
-                    Frame(control.Frame, marker, pointer);
+                    Frame(control.Frame, marker, pointer, comment);
                     break;
                 case UnknownInline unknown:
-                    Kept(unknown.Content.Element, marker, pointer);
+                    Kept(unknown.Content.Element, marker, pointer, comment);
                     break;
                 default:
                     break;
@@ -227,26 +246,26 @@ public static class BookmarkOperations
 
             if (depth < MaxDepth && ParagraphMap.ChildrenOf(inline) is { } children)
             {
-                Read(children, depth + 1, marker, pointer, ref instruction);
+                Read(children, depth + 1, marker, pointer, comment, ref instruction);
             }
         }
     }
 
-    private static void Frame(ContentControlFrame frame, Action<int?, string?> marker, Action<string>? pointer)
+    private static void Frame(ContentControlFrame frame, Action<int?, string?> marker, Action<string>? pointer, Action<int>? comment)
     {
         foreach (var other in frame.OtherChildren)
         {
-            Kept(other.Element, marker, pointer);
+            Kept(other.Element, marker, pointer, comment);
         }
 
         if (frame.EndProperties is { } end)
         {
-            Kept(end.Element, marker, pointer);
+            Kept(end.Element, marker, pointer, comment);
         }
     }
 
     // Content the model keeps as it was read: the markers anywhere inside it, and what points at a bookmark there.
-    private static void Kept(XElement element, Action<int?, string?> marker, Action<string>? pointer)
+    private static void Kept(XElement element, Action<int?, string?> marker, Action<string>? pointer, Action<int>? comment)
     {
         StringBuilder? instruction = null;
         foreach (var inner in element.DescendantsAndSelf())
@@ -263,6 +282,13 @@ public static class BookmarkOperations
                     break;
                 case "bookmarkEnd":
                     marker(IdOf(inner), null);
+                    break;
+                case "commentRangeStart" or "commentRangeEnd" or "commentReference" when comment is not null:
+                    if (IdOf(inner) is { } commentId)
+                    {
+                        comment(commentId);
+                    }
+
                     break;
                 case "instrText" or "delInstrText" when pointer is not null:
                     (instruction ??= new StringBuilder()).Append(inner.Value);
@@ -456,7 +482,17 @@ public static class BookmarkOperations
     /// The projection offset of every bookmark marker of the paragraph: the start of the next content that follows the marker in the paragraph, or the length of the text when none follows (a marker
     /// is zero-width, so it never changes an offset).
     /// </summary>
-    internal static List<(Inline Marker, int Offset)> OffsetsOfMarkers(Paragraph paragraph, IProjectionHost host)
+    internal static List<(Inline Marker, int Offset)> OffsetsOfMarkers(Paragraph paragraph, IProjectionHost host) =>
+        [.. SitesOf(paragraph, host, static i => i is BookmarkStart or BookmarkEnd, null).Select(s => (s.Inline, s.Offset))];
+
+    /// <summary>A zero-width marker inline of a paragraph, or a content that stands for one (<see cref="Content"/>, inside <see cref="Inline"/>, the run that holds it), with its projection offset.</summary>
+    internal readonly record struct MarkerSite(Inline Inline, RunContent? Content, int Offset);
+
+    /// <summary>
+    /// The sites of the paragraph in document order, with the offsets <see cref="OffsetsOfMarkers(Paragraph, IProjectionHost)"/> gives: every inline <paramref name="isMarker"/> accepts (it takes the offset of the next content), and
+    /// every run content <paramref name="isContent"/> accepts (it takes its own offset; null for none). The paragraph is projected once, however many sites it holds.
+    /// </summary>
+    internal static List<MarkerSite> SitesOf(Paragraph paragraph, IProjectionHost host, Func<Inline, bool> isMarker, Func<RunContent, bool>? isContent)
     {
         var map = ParagraphMap.Build(paragraph, host);
         var text = map.Projection.Text.Length;
@@ -484,33 +520,45 @@ public static class BookmarkOperations
             }
         }
 
-        var result = new List<(Inline, int)>();
+        var result = new List<MarkerSite>();
         var waiting = new List<Inline>();
         foreach (var inline in InlinesOf(paragraph.Inlines))
         {
-            switch (inline)
+            if (isMarker(inline))
             {
-                case BookmarkStart or BookmarkEnd:
-                    waiting.Add(inline);
-                    break;
-                case Run run:
-                    foreach (var content in run.Content)
+                waiting.Add(inline);
+                continue;
+            }
+
+            if (inline is not Run run)
+            {
+                continue;
+            }
+
+            foreach (var content in run.Content)
+            {
+                if ((waiting.Count > 0 || isContent is not null) && map.IndexOf.TryGetValue(content, out var flat))
+                {
+                    var offset = startOfFlat[flat];
+                    foreach (var marker in waiting)
                     {
-                        if (waiting.Count > 0 && map.IndexOf.TryGetValue(content, out var flat))
-                        {
-                            var offset = startOfFlat[flat];
-                            result.AddRange(waiting.Select(w => (w, offset)));
-                            waiting.Clear();
-                        }
+                        result.Add(new MarkerSite(marker, null, offset));
                     }
 
-                    break;
-                default:
-                    break;
+                    waiting.Clear();
+                    if (isContent?.Invoke(content) == true)
+                    {
+                        result.Add(new MarkerSite(run, content, offset));
+                    }
+                }
             }
         }
 
-        result.AddRange(waiting.Select(w => (w, text)));
+        foreach (var marker in waiting)
+        {
+            result.Add(new MarkerSite(marker, null, text));
+        }
+
         return result;
     }
 

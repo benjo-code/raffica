@@ -134,6 +134,36 @@ internal static class DocxBuilder
         });
     }
 
+    /// <summary>A document of <paramref name="paragraphs"/> paragraphs with <paramref name="comments"/> comments (each anchored on the first paragraphs, wrapping around), for tests of what a prefix open loads and costs.</summary>
+    public static void WithComments(string path, int paragraphs, int comments)
+    {
+        using var package = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
+        var main = package.AddMainDocumentPart();
+        var body = new StringBuilder();
+        for (var i = 0; i < paragraphs; i++)
+        {
+            var anchored = i < comments ? $"<w:commentRangeStart w:id=\"{i}\"/><w:r><w:t>Paragraph {i}</w:t></w:r><w:commentRangeEnd w:id=\"{i}\"/><w:r><w:commentReference w:id=\"{i}\"/></w:r>" : $"<w:r><w:t>Paragraph {i}</w:t></w:r>";
+            body.Append("<w:p>").Append(anchored).Append("</w:p>");
+        }
+
+        WriteMain(main, body.ToString());
+        var part = main.AddNewPart<WordprocessingCommentsPart>();
+        var list = new StringBuilder("<w:comments xmlns:w=\"" + XmlSnippets.W + "\">");
+        for (var i = 0; i < comments; i++)
+        {
+            list.Append(System.Globalization.CultureInfo.InvariantCulture, $"<w:comment w:id=\"{i}\" w:author=\"Ann\" w:initials=\"A\" w:date=\"2026-03-05T14:32:00Z\"><w:p><w:r><w:t>Comment number {i} says something of a realistic length.</w:t></w:r></w:p></w:comment>");
+        }
+
+        WritePart(part, list.Append("</w:comments>").ToString());
+    }
+
+    /// <summary>A document of <paramref name="paragraphs"/> paragraphs whose comments part is not well-formed XML.</summary>
+    public static void WithCorruptComments(string path, int paragraphs)
+    {
+        WithComments(path, paragraphs, 1);
+        EditInPlace(path, "word/comments.xml", Encoding.UTF8.GetBytes("<w:comments xmlns:w=\"" + XmlSnippets.W + "\"><w:comment w:id=\"0\"><w:p><w:r><w:t>broken"));
+    }
+
     public const string ExtendedParaId = "1A2B3C4D";
 
     /// <summary>A document with one done comment whose extension part (<c>commentsExtended</c>) is related from the comments part, not from the main part.</summary>

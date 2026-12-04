@@ -2732,4 +2732,71 @@
   <data name="RevSupportUnpairedMove" xml:space="preserve"><value>Die andere Hälfte dieser Verschiebung fehlt. Write löst diese Hälfte allein auf, wie Word es tut.</value></data>
   <data name="RevSupportMarkBeforeTable" xml:space="preserve"><value>Das Annehmen dieser gelöschten Absatzmarke würde Text in die Tabelle verschieben, was Write nicht tut; Word kann es. Das Ablehnen funktioniert.</value></data>
   <data name="RevSupportMarkAtBodyEnd" xml:space="preserve"><value>Dies ist die letzte Absatzmarke des Dokuments und kann nie wirksam werden. Annehmen oder Ablehnen entfernt nur die Marke.</value></data>
+  <data name="AuthorTitle" xml:space="preserve"><value>Ihr Name für Kommentare</value></data>
+  <data name="AuthorMessage" xml:space="preserve"><value>Kommentare, die Sie schreiben, tragen diesen Namen und diese Initialen. Sie werden im Dokument und in den Einstellungen dieser App gespeichert, sonst nirgends.</value></data>
+  <data name="AuthorNameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="AuthorInitialsLabel" xml:space="preserve"><value>Initialen</value></data>
+  <data name="AuthorOk" xml:space="preserve"><value>Weiter</value></data>
+  <data name="AuthorProblemEmpty" xml:space="preserve"><value>Geben Sie einen Namen für Ihre Kommentare ein.</value></data>
+  <data name="CommentsTitle" xml:space="preserve"><value>Kommentare</value></data>
+  <data name="CommentsHint" xml:space="preserve"><value>Die Kommentare dieses Dokuments in der Reihenfolge des Textes. Wählen Sie einen aus, um zu seiner Textstelle zu gehen.</value></data>
+  <data name="CommentsNone" xml:space="preserve"><value>Dieses Dokument hat keine Kommentare.</value></data>
+  <data name="CommentsAllResolved" xml:space="preserve"><value>Alle Kommentare sind erledigt. Schalten Sie „Erledigte anzeigen“ ein, um sie zu sehen.</value></data>
+  <data name="CommentsTooMany" xml:space="preserve"><value>{0} Kommentare; die ersten {1} sind aufgeführt.</value></data>
+  <data name="CommentsShowResolved" xml:space="preserve"><value>Erledigte anzeigen</value></data>
+  <data name="CommentsReply" xml:space="preserve"><value>Antworten</value></data>
+  <data name="CommentsResolve" xml:space="preserve"><value>Erledigen</value></data>
+  <data name="CommentsReopen" xml:space="preserve"><value>Wieder öffnen</value></data>
+  <data name="CommentsEdit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="CommentsDelete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="CommentsPost" xml:space="preserve"><value>Senden</value></data>
+  <data name="CommentsComposerLabel" xml:space="preserve"><value>Kommentartext</value></data>
+  <data name="CommentsComposerAdd" xml:space="preserve"><value>Neuer Kommentar zum markierten Text</value></data>
+  <data name="CommentsComposerReply" xml:space="preserve"><value>Antwort an {0}</value></data>
+  <data name="CommentsComposerEdit" xml:space="preserve"><value>Kommentar bearbeiten</value></data>
+  <data name="CommentsResolvedMark" xml:space="preserve"><value>Erledigt</value></data>
+  <data name="CommentsReadOnly" xml:space="preserve"><value>Dieser Kommentar enthält mehr als einfachen Text (Formatierung, einen Link oder ein Bild). Write zeigt ihn an, ändert aber seinen Text nicht.</value></data>
+  <data name="CommentsEmptyText" xml:space="preserve"><value>Geben Sie zuerst den Text des Kommentars ein.</value></data>
+  <data name="NoteCommentRowStale" xml:space="preserve"><value>Dieser Kommentar hat sich geändert oder ist nicht mehr da. Die Liste wurde neu gelesen.</value></data>
+  <data name="CommentProblemNoMarkers" xml:space="preserve"><value>Dieser Kommentar hat keinen vollständigen Bereich im Text. Er steht an seiner ersten Markierung.</value></data>
+  <data name="CommentProblemMarkersWithoutComment" xml:space="preserve"><value>Diese Markierungen im Text gehören zu keinem Kommentar.</value></data>
+  <data name="CommentProblemEndBeforeStart" xml:space="preserve"><value>Das Ende des Bereichs dieses Kommentars steht vor seinem Anfang. Er steht an seinem Ende.</value></data>
+  <data name="CommentProblemDuplicateId" xml:space="preserve"><value>Ein anderer Kommentar hat dieselbe Nummer, sodass Write sie nicht unterscheiden kann. Write lässt diesen unverändert.</value></data>
+  <data name="CommentProblemMissingParent" xml:space="preserve"><value>Dieser Kommentar antwortet auf einen Kommentar, der nicht in der Datei steht. Er wird als eigener Kommentar angezeigt.</value></data>
+  <data name="CommentProblemNoReferenceRun" xml:space="preserve"><value>Dieser Kommentar hat keinen Verweis im Text. Word zeigt einen solchen Kommentar nicht an.</value></data>
+  <data name="ReasonCommentNoRange" xml:space="preserve"><value>Markieren Sie zuerst Text, oder setzen Sie die Einfügemarke in oder neben ein Wort.</value></data>
+  <data name="ReasonCommentInHeaderOrFooter" xml:space="preserve"><value>Kommentare lassen sich zum Text des Dokuments setzen, nicht zu einer Kopf- oder Fußzeile.</value></data>
+  <data name="ReasonCommentInNote" xml:space="preserve"><value>Kommentare lassen sich zum Text des Dokuments setzen, nicht zu einer Fußnote oder Endnote.</value></data>
+  <data name="ReasonCommentInComment" xml:space="preserve"><value>Zum Text eines anderen Kommentars lässt sich kein Kommentar setzen.</value></data>
+  <data name="ReasonCommentCrossesField" xml:space="preserve"><value>Die Markierung beginnt oder endet in einem Feld oder liegt in einem Feld, das über mehrere Absätze reicht. Markieren Sie Text außerhalb des Felds.</value></data>
+  <data name="ReasonCommentCrossesControlEdge" xml:space="preserve"><value>Die Markierung reicht von einer Tabellenzelle oder einem Inhaltssteuerelement in ein anderes. Markieren Sie Text innerhalb eines davon.</value></data>
+  <data name="ReasonCommentPrefixDocument" xml:space="preserve"><value>Das Dokument wird noch geöffnet. Kommentare sind möglich, sobald es offen ist.</value></data>
+  <data name="ReasonCommentNotPlain" xml:space="preserve"><value>Dieser Kommentar enthält mehr als einfachen Text, daher ändert Write seinen Text nicht.</value></data>
+  <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>Dieser Kommentar ist nicht mehr im Dokument.</value></data>
+  <data name="ReasonCommentEmptyText" xml:space="preserve"><value>Ein Kommentar braucht Text.</value></data>
+  <data name="ReasonCommentCommentsPartUnreadable" xml:space="preserve"><value>Die Kommentare dieser Datei lassen sich nicht lesen, deshalb kann keiner hinzugefügt oder geändert werden. Beim Speichern würden sie ersetzt.</value></data>
+  <data name="GroupComments" xml:space="preserve"><value>Kommentare</value></data>
+  <data name="CmdCommentAdd" xml:space="preserve"><value>Neuer Kommentar</value></data>
+  <data name="DescCommentAdd" xml:space="preserve"><value>Setzt einen Kommentar auf den markierten Text oder auf das Wort an der Einfügemarke und öffnet den Kommentarbereich zum Schreiben.</value></data>
+  <data name="CmdCommentReply" xml:space="preserve"><value>Antworten</value></data>
+  <data name="DescCommentReply" xml:space="preserve"><value>Schreibt eine Antwort auf den Kommentar an der Einfügemarke oder den im Kommentarbereich gewählten.</value></data>
+  <data name="CmdCommentResolve" xml:space="preserve"><value>Erledigen oder öffnen</value></data>
+  <data name="DescCommentResolve" xml:space="preserve"><value>Markiert den Verlauf des Kommentars an der Einfügemarke oder des im Kommentarbereich gewählten als erledigt oder öffnet ihn wieder, wenn er erledigt ist.</value></data>
+  <data name="CmdCommentDelete" xml:space="preserve"><value>Kommentar löschen</value></data>
+  <data name="DescCommentDelete" xml:space="preserve"><value>Löscht den Kommentar an der Einfügemarke oder den im Kommentarbereich gewählten samt seinen Antworten. Mit Rückgängig kommt er zurück.</value></data>
+  <data name="CmdCommentNext" xml:space="preserve"><value>Nächster Kommentar</value></data>
+  <data name="DescCommentNext" xml:space="preserve"><value>Springt zum nächsten Kommentar im Text.</value></data>
+  <data name="CmdCommentPrevious" xml:space="preserve"><value>Vorheriger Kommentar</value></data>
+  <data name="DescCommentPrevious" xml:space="preserve"><value>Springt zum vorherigen Kommentar im Text.</value></data>
+  <data name="CmdCommentPane" xml:space="preserve"><value>Kommentarbereich</value></data>
+  <data name="DescCommentPane" xml:space="preserve"><value>Listet die Kommentare des Dokuments mit Autoren und Antworten auf.</value></data>
+  <data name="CmdCommentAuthorName" xml:space="preserve"><value>Meinen Namen ändern</value></data>
+  <data name="DescCommentAuthorName" xml:space="preserve"><value>Ändert den Namen und die Initialen, die Ihre Kommentare tragen.</value></data>
+  <data name="ReasonCommentNone" xml:space="preserve"><value>Dieses Dokument hat keine Kommentare.</value></data>
+  <data name="ReasonCommentNoneAtCaret" xml:space="preserve"><value>Die Einfügemarke steht in keinem Kommentar. Wählen Sie einen im Kommentarbereich, oder springen Sie mit Nächster Kommentar zu einem.</value></data>
+  <data name="NoteCommentResolved" xml:space="preserve"><value>Der Kommentar ist erledigt.</value></data>
+  <data name="NoteCommentReopened" xml:space="preserve"><value>Der Kommentar ist wieder offen.</value></data>
+  <data name="NoteCommentDeleted" xml:space="preserve"><value>Der Kommentar ist gelöscht. Mit Rückgängig kommt er zurück.</value></data>
+  <data name="NoteCommentWrappedForward" xml:space="preserve"><value>Zurück beim ersten Kommentar.</value></data>
+  <data name="NoteCommentWrappedBack" xml:space="preserve"><value>Zurück beim letzten Kommentar.</value></data>
 </root>

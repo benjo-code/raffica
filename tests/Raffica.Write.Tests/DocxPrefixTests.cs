@@ -107,6 +107,51 @@ public sealed class DocxPrefixTests
     }
 
     [Fact]
+    public void APrefixThatFittedTheWholeBodyHasTheComments()
+    {
+        var path = Path.Combine(TestData.Root, "testdata", "write-corpus", "poi-comment", "poi-comment.docx");
+        using var full = DocxFile.Open(path);
+        Assert.NotNull(full.Model.Comments);
+        Assert.NotEmpty(full.Model.Comments.Comments);
+
+        // The body fitted: the file is whole and so are its comments, read when first asked (the first page does not pay for them).
+        using var whole = DocxFile.OpenPrefix(path, 100000);
+        Assert.False(whole.IsPrefix);
+        Assert.NotNull(whole.Model.CommentsLoader);
+        Assert.NotNull(whole.Model.Comments);
+        Assert.Null(whole.Model.CommentsLoader);
+        Assert.Equal(full.Model.Comments.Comments.Count, whole.Model.Comments.Comments.Count);
+        Assert.Equal(ModelSnapshot.Of(full.Model).ToString(), ModelSnapshot.Of(whole.Model).ToString());
+
+    }
+
+    [Fact]
+    public void APrefixThatCutTheBodyHasNoComments()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("cut.docx");
+        DocxBuilder.WithComments(path, paragraphs: 5, comments: 3);
+
+        // The comments exist in the file, and a full open sees them.
+        using (var full = DocxFile.Open(path))
+        {
+            Assert.Equal(3, full.Model.Comments!.Comments.Count);
+        }
+
+        // A cut body is a first-page read: no comments part is parsed (the first page is on a time limit).
+        using var cut = DocxFile.OpenPrefix(path, 1);
+        Assert.True(cut.IsPrefix);
+        Assert.Null(cut.Model.CommentsLoader);
+        Assert.Null(cut.Model.Comments);
+
+        // The same file with room for the whole body reads them when first asked, not at open.
+        using var whole = DocxFile.OpenPrefix(path, 5);
+        Assert.False(whole.IsPrefix);
+        Assert.NotNull(whole.Model.CommentsLoader);
+        Assert.Equal(3, whole.Model.Comments!.Comments.Count);
+    }
+
+    [Fact]
     public void PrefixOfAShortFileIsTheWholeFile()
     {
         using var folder = new TempFolder();

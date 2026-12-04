@@ -40,6 +40,9 @@ internal sealed class WriteOptions
     /// <summary>True for the two measurement runs that measure a copy of the thesis with tracked changes (see <see cref="ReviewSeed"/>).</summary>
     public bool MeasuresReview => MeasureSwitch is "--measure-review" or "--measure-typing-review";
 
+    /// <summary>True for the two measurement runs that measure a copy of the thesis with comments (see <see cref="CommentSeed"/>).</summary>
+    public bool MeasuresComments => MeasureSwitch is "--measure-comments" or "--measure-typing-comments";
+
     /// <summary>The same options with other files to open (a window of the macOS host starts with the files it was given).</summary>
     public WriteOptions WithFiles(IReadOnlyList<string> files)
     {
@@ -100,7 +103,7 @@ internal sealed class WriteOptions
                 case "--print-string":
                     printString = Value(args, ref i);
                     break;
-                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory" or "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review":
+                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory" or "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-comments" or "--measure-typing-comments":
                     if (measure is not null)
                     {
                         throw new ArgumentException($"'{args[i]}' and '{measure}' cannot be combined (one measurement per run)");

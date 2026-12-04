@@ -13,47 +13,30 @@ namespace Raffica.Write;
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    private readonly Dictionary<WriteTab, SectionsPane> _sectionsPanes = [];
-
     /// <summary>Whether the Sections pane is on (the user asked for it and a document is open).</summary>
     internal bool IsSectionsOpen => _rightPane == RightPane.Sections && _formattingHost is { IsOpen: true };
 
     /// <summary>The Sections pane of a tab, or null while none was made (tests).</summary>
-    internal SectionsPane? SectionsOf(WriteTab tab) => _sectionsPanes.GetValueOrDefault(tab);
+    internal SectionsPane? SectionsOf(WriteTab tab) => _rightPanes?.Find<SectionsPane>(RightPane.Sections, tab);
 
     // The command of the pane: a switch. Opening it puts the focus in the pane (and closes the formatting pane, which has the slot); closing it gives the focus back to the document.
     private void ToggleSections() => ToggleRightPane(RightPane.Sections);
 
-    private SectionsPane SectionsPaneOf(WriteTab tab)
+    private SectionsPane CreateSectionsPane(WriteTab tab)
     {
-        if (!_sectionsPanes.TryGetValue(tab, out var pane))
-        {
-            var actions = new SectionsPaneActions(
-                block => tab.Layout.Locate(block) is { } place ? place.Page : -1,
-                () => ActiveSectionOf(tab),
-                () => SectionsBlockedReason(tab),
-                action => RunSectionRow(tab, action),
-                text =>
+        var actions = new SectionsPaneActions(
+            block => tab.Layout.Locate(block) is { } place ? place.Page : -1,
+            () => ActiveSectionOf(tab),
+            () => SectionsBlockedReason(tab),
+            action => RunSectionRow(tab, action),
+            text =>
+            {
+                if (ViewOf(tab) is { } view)
                 {
-                    if (ViewOf(tab) is { } view)
-                    {
-                        ShowStructureNote(view, text);
-                    }
-                });
-            pane = new SectionsPane(tab, actions);
-            _sectionsPanes[tab] = pane;
-        }
-
-        return pane;
-    }
-
-    // A tab closed: its pane goes with it.
-    private void ForgetSections(WriteTab tab)
-    {
-        if (_sectionsPanes.Remove(tab, out var pane))
-        {
-            pane.Dispose();
-        }
+                    ShowStructureNote(view, text);
+                }
+            });
+        return new SectionsPane(tab, actions);
     }
 
     // The section the caret is in, or, with a header or footer active, the section that owns that part (the one the status line names); null without a caret.

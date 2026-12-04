@@ -105,9 +105,11 @@ internal static partial class EditCommand
         output.Write(Table(find, "recorded, never judged: the search, the replace and a link through the editor and the layout; the limits of the find cases are judged on the app (--measure-find)."));
         var review = MeasureReview(file, Math.Max(1, Math.Min(keystrokes, ReviewRuns)), error);
         output.Write(Table(review, "recorded, never judged: the editor and the layout through the pages in view on the thesis with 200 tracked changes and the markup shown; the limit of the review commands is judged on the app (--measure-review)."));
+        var comments = MeasureComments(file, Math.Max(1, Math.Min(keystrokes, CommentRuns)), error);
+        output.Write(Table(comments, "recorded, never judged: the editor and the layout through the pages in view and the read of the anchors on the thesis with 300 comments; the limit of the comment commands is judged on the app (--measure-comments)."));
         if (options.Value("--csv") is { } path)
         {
-            File.WriteAllText(path, Csv([.. rows, .. format.Rows, .. structure, .. sections, .. objects, .. fields, .. find, .. review]));
+            File.WriteAllText(path, Csv([.. rows, .. format.Rows, .. structure, .. sections, .. objects, .. fields, .. find, .. review, .. comments]));
         }
 
         return 0;
