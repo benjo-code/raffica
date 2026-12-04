@@ -2774,6 +2774,7 @@
   <data name="ReasonCommentNotPlain" xml:space="preserve"><value>This comment holds more than plain text, so Write does not change its text.</value></data>
   <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>That comment is not in the document any more.</value></data>
   <data name="ReasonCommentEmptyText" xml:space="preserve"><value>A comment needs some text.</value></data>
+  <data name="ReasonCommentCommentsPartUnreadable" xml:space="preserve"><value>The comments of this file cannot be read, so none can be added or changed. Saving would replace them.</value></data>
   <data name="GroupComments" xml:space="preserve"><value>Comments</value></data>
   <data name="CmdCommentAdd" xml:space="preserve"><value>New comment</value></data>
   <data name="DescCommentAdd" xml:space="preserve"><value>Puts a comment on the selected text, or on the word at the caret, and opens the comments pane to write it.</value></data>

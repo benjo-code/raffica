@@ -64,7 +64,7 @@ internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, Zoo
             {
                 width = 2;
             }
-            else if (char.IsSurrogate(c) || c is '￾' or '￿' || char.IsControl(c))
+            else if (char.IsSurrogate(c) || c is '\uFFFE' or '\uFFFF' || char.IsControl(c))
             {
                 valid = false;
             }

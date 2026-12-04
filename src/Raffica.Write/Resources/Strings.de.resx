@@ -2774,6 +2774,7 @@
   <data name="ReasonCommentNotPlain" xml:space="preserve"><value>Dieser Kommentar enthält mehr als einfachen Text, daher ändert Write seinen Text nicht.</value></data>
   <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>Dieser Kommentar ist nicht mehr im Dokument.</value></data>
   <data name="ReasonCommentEmptyText" xml:space="preserve"><value>Ein Kommentar braucht Text.</value></data>
+  <data name="ReasonCommentCommentsPartUnreadable" xml:space="preserve"><value>Die Kommentare dieser Datei lassen sich nicht lesen, deshalb kann keiner hinzugefügt oder geändert werden. Beim Speichern würden sie ersetzt.</value></data>
   <data name="GroupComments" xml:space="preserve"><value>Kommentare</value></data>
   <data name="CmdCommentAdd" xml:space="preserve"><value>Neuer Kommentar</value></data>
   <data name="DescCommentAdd" xml:space="preserve"><value>Setzt einen Kommentar auf den markierten Text oder auf das Wort an der Einfügemarke und öffnet den Kommentarbereich zum Schreiben.</value></data>

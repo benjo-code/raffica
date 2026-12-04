@@ -14,8 +14,8 @@ internal static class CommentRules
         _ => CommentRefusal.InComment,
     };
 
-    /// <summary>True for a text that holds nothing but white space (or nothing): no comment, reply or new text is made of it.</summary>
-    public static bool IsEmptyText(string? text) => string.IsNullOrWhiteSpace(text);
+    /// <summary>True for a text that holds nothing but white space (or nothing) once what a comment cannot carry is taken out (control characters, what XML cannot hold): no comment, reply or new text is made of it.</summary>
+    public static bool IsEmptyText(string? text) => text is null || TextBoundaries.Lines(text).All(string.IsNullOrWhiteSpace);
 
     /// <summary>A character of a word, as the comment on a caret takes it: letters, digits, the underscore and the marks that belong to a letter. A blank, punctuation and an object (a picture, a field result's unit) are not.</summary>
     public static bool IsWordCharacter(char c)

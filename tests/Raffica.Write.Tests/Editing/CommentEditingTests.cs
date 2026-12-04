@@ -455,6 +455,7 @@ public sealed class CommentEditingTests
             [CommentRefusal.NotPlain] = () => { var (d, _) = FromWord("comment-text-paragraphs-and-format", "bold-word"); var e = Editor(d); e.SetCommentText(0, "new", false); return e.LastCommentRefusal; },
             [CommentRefusal.UnknownComment] = () => { var d = Doc("Alpha"); var e = Editor(d); e.DeleteComment(99); return e.LastCommentRefusal; },
             [CommentRefusal.EmptyText] = () => { var e = Editor(fixture); e.SetCommentText(0, "  ", false); return e.LastCommentRefusal; },
+            [CommentRefusal.CommentsPartUnreadable] = () => { var d = Doc("Alpha"); d.CommentsUnreadable = true; var e = Editor(d); e.DeleteComment(0); return e.LastCommentRefusal; },
         };
 
         foreach (var refusal in Enum.GetValues<CommentRefusal>().Where(r => r != CommentRefusal.None))

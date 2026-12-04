@@ -46,6 +46,11 @@ internal sealed class CommentFactsSource
             return new CommentAsk(AddRefusal(model, session), CommentGap.None);
         }
 
+        if (model.CommentsUnreadable)
+        {
+            return new CommentAsk(CommentRefusal.CommentsPartUnreadable, CommentGap.None);
+        }
+
         var count = model.Comments?.Comments.Count ?? 0;
         if (count == 0)
         {

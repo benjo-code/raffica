@@ -62,6 +62,32 @@ public sealed class WordDocument
         }
     }
 
+    private bool _commentsUnreadable;
+
+    /// <summary>
+    /// True when the document has a comments part that could not be read (a whole-fit prefix open read it on the first ask and failed): <see cref="Comments"/> is then null and no comment may be made or saved over the part, as a full
+    /// open would have refused the file. Asking reads the part if that has not happened yet.
+    /// </summary>
+    public bool CommentsUnreadable
+    {
+        get
+        {
+            _ = Comments;
+            lock (_commentsLock)
+            {
+                return _commentsUnreadable;
+            }
+        }
+
+        set
+        {
+            lock (_commentsLock)
+            {
+                _commentsUnreadable = value;
+            }
+        }
+    }
+
     /// <summary>Reads the comments part when <see cref="Comments"/> is first asked (null result: no comments); null when there is nothing to wait for. Set by the package layer only.</summary>
     public Func<CommentCollection?>? CommentsLoader
     {

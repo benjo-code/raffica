@@ -23,7 +23,8 @@ internal sealed record CommentRow(int Id, string Author, DateTimeOffset? Date, s
 /// <param name="Comments">The live comment of each row, at the same index (what the actions check; never kept across a refresh).</param>
 /// <param name="Total">How many comments the document has.</param>
 /// <param name="Matching">How many rows pass the filter (before the limit).</param>
-internal sealed record CommentsView(IReadOnlyList<CommentRow> Rows, IReadOnlyList<Comment> Comments, int Total, int Matching);
+/// <param name="Unreadable">The file has a comments part that could not be read (no row, and no comment can be made).</param>
+internal sealed record CommentsView(IReadOnlyList<CommentRow> Rows, IReadOnlyList<Comment> Comments, int Total, int Matching, bool Unreadable = false);
 
 /// <summary>What a button of a row asks: resolve or reopen the thread, or delete the comment (and the replies of a root).</summary>
 internal enum CommentRowCommand
@@ -128,7 +129,7 @@ internal sealed class CommentsSource
             }
         }
 
-        var result = new CommentsView(rows, comments, model.Comments?.Comments.Count ?? 0, matching);
+        var result = new CommentsView(rows, comments, model.Comments?.Comments.Count ?? 0, matching, model.CommentsUnreadable);
         _result = (view, showResolved, result);
         return result;
     }
@@ -206,6 +207,7 @@ internal static class CommentWording
         CommentRefusal.NotPlain => WriteStrings.ReasonCommentNotPlain,
         CommentRefusal.UnknownComment => WriteStrings.ReasonCommentUnknownComment,
         CommentRefusal.EmptyText => WriteStrings.ReasonCommentEmptyText,
+        CommentRefusal.CommentsPartUnreadable => WriteStrings.ReasonCommentCommentsPartUnreadable,
         _ => throw new ArgumentOutOfRangeException(nameof(refusal)),
     };
 }

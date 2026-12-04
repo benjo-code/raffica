@@ -82,6 +82,11 @@ public sealed partial class TextEditor
             return RefuseComment(CommentRefusal.PrefixDocument);
         }
 
+        if (_document.CommentsUnreadable)
+        {
+            return RefuseComment(CommentRefusal.CommentsPartUnreadable);
+        }
+
         if (_document.Comments?.Find(parentId) is not { } parent)
         {
             return RefuseComment(CommentRefusal.UnknownComment);
@@ -199,6 +204,11 @@ public sealed partial class TextEditor
             return RefuseComment(CommentRefusal.PrefixDocument);
         }
 
+        if (_document.CommentsUnreadable)
+        {
+            return RefuseComment(CommentRefusal.CommentsPartUnreadable);
+        }
+
         if (_document.Comments?.Find(rootId) is not { } comment)
         {
             return RefuseComment(CommentRefusal.UnknownComment);
@@ -246,6 +256,11 @@ public sealed partial class TextEditor
             return RefuseComment(CommentRefusal.PrefixDocument);
         }
 
+        if (_document.CommentsUnreadable)
+        {
+            return RefuseComment(CommentRefusal.CommentsPartUnreadable);
+        }
+
         if (_document.Comments?.Find(id) is not { } comment)
         {
             return RefuseComment(CommentRefusal.UnknownComment);
@@ -262,7 +277,7 @@ public sealed partial class TextEditor
         }
 
         LastCommentRefusal = CommentRefusal.None;
-        if (string.Join('\n', CommentOperations.Lines(text)) == CommentText.PlainText(comment))
+        if (string.Join('\n', TextBoundaries.Lines(text)) == CommentText.PlainText(comment))
         {
             return null;
         }
@@ -300,6 +315,11 @@ public sealed partial class TextEditor
         if (prefixDocument)
         {
             return RefuseComment(CommentRefusal.PrefixDocument);
+        }
+
+        if (_document.CommentsUnreadable)
+        {
+            return RefuseComment(CommentRefusal.CommentsPartUnreadable);
         }
 
         if (_document.Comments?.Find(id) is not { } comment)
@@ -497,6 +517,11 @@ public sealed partial class TextEditor
         if (prefixDocument)
         {
             return CommentRefusal.PrefixDocument;
+        }
+
+        if (_document.CommentsUnreadable)
+        {
+            return CommentRefusal.CommentsPartUnreadable;
         }
 
         if ((CommentRules.ForStory(selection.Start.Story) ?? CommentRules.ForStory(selection.End.Story)) is { } storyRefusal)

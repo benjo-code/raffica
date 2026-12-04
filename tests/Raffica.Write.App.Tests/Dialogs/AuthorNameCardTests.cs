@@ -135,7 +135,7 @@ public sealed class AuthorNameCardTests
         var (card, answers) = Show();
         using var _ = card;
         card.Type("PART_Name", "Ada\tLove\r\nlace\u0000\u0001");
-        card.Type("PART_Initials", "A\nL￾");
+        card.Type("PART_Initials", "A\nL\uFFFE");
         card.Click("PART_Ok");
         Assert.Equal([("Ada Love lace", "A L")], answers.Select(a => a!.Value));
 

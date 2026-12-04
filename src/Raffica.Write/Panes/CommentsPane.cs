@@ -265,7 +265,8 @@ internal sealed partial class CommentsPane : RightSlotPane
     private void ShowState(CommentsView view)
     {
         SetNotice(
-            view.Total == 0 ? WriteStrings.CommentsNone
+            view.Unreadable ? WriteStrings.ReasonCommentCommentsPartUnreadable
+            : view.Total == 0 ? WriteStrings.CommentsNone
             : view.Matching == 0 ? WriteStrings.CommentsAllResolved
             : view.Matching > CommentsSource.MaximumRows ? WriteStrings.Fill(WriteStrings.CommentsTooMany, view.Matching, CommentsSource.MaximumRows)
             : null);

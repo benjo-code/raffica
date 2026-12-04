@@ -276,7 +276,7 @@ public sealed class DocxFile : IDisposable
             if (maxBlocks is not null && !truncated && !parts.HasFlag(DocxParts.Comments))
             {
                 // The body fitted: this is the whole file, so its comments belong to the model, but they are read when first asked (the first page is on a time limit and does not show them).
-                model.CommentsLoader = () => ReadCommentsLater(snapshot);
+                model.CommentsLoader = () => ReadCommentsLater(snapshot, model);
             }
 
             var mainName = main.Uri.OriginalString;
@@ -365,10 +365,10 @@ public sealed class DocxFile : IDisposable
     }
 
     /// <summary>
-    /// Reads the comments of a package that was opened without them. A part that cannot be read leaves the model without comments (the save then keeps the part as it is): a getter must not throw, and the file opened
+    /// Reads the comments of a package that was opened without them. A part that cannot be read leaves the model without comments and marks it (<see cref="WordDocument.CommentsUnreadable"/>): a getter must not throw, and the file opened
     /// and showed its text without them.
     /// </summary>
-    private static CommentCollection? ReadCommentsLater(byte[] snapshot)
+    private static CommentCollection? ReadCommentsLater(byte[] snapshot, WordDocument model)
     {
         try
         {
@@ -377,8 +377,10 @@ public sealed class DocxFile : IDisposable
             var main = package.MainDocumentPart;
             return main is null ? null : ReadComments(main, PartMap.Locate(main));
         }
-        catch (Exception ex) when (ex is XmlException or InvalidDataException or IOException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OpenXmlPackageException)
+        catch (Exception ex) when (ex is XmlException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
         {
+            // Not "no comments": the model says the part is there and unreadable, so no comment is made over it and a save refuses (a full open refuses such a file).
+            model.CommentsUnreadable = true;
             return null;
         }
     }
@@ -694,6 +696,12 @@ public sealed class DocxFile : IDisposable
 
         if (Model.Comments is { } comments)
         {
+            // The original part could not be read: a save would replace it with a part made from nothing (a full open refuses such a file).
+            if (Model.CommentsUnreadable)
+            {
+                throw new DocxSaveException(DocxSaveReason.ModelNotReadable, "word/comments.xml");
+            }
+
             using var extended = new MemoryStream();
             var needed = false;
             var commentBytes = Bytes(s => needed = CommentsXml.Write(comments, s, extended));

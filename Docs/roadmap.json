@@ -1580,10 +1580,6 @@
       "text": "The markup switch (Show markup, Final, All markup) calls `PauseForEdit` on the UI thread, so it waits for the model-read lease while a save holds it; and a tab opened as a prefix gets markup only after the whole file is open (`LayoutRunner.SetMarkup` needs the full model). Make the toggle queue behind the save like the other commands (or refuse with a reason) and decide what a prefix tab shows before the file is whole (found in the final review of 4.6a)."
     },
     {
-      "title": "Write: an unreadable comments part in a whole-fit prefix open",
-      "text": "A document opened as a prefix that fitted the whole body reads its comments lazily (`WordDocument.CommentsLoader`, 4.6b); a getter must not throw, so an unreadable comments part reads as \"no comments\" there, and adding a comment and saving would replace the part where a full open refuses such a file. Decide: refuse the comment commands and the save of that part when the lazy read failed (a flag on the document), or make the full open tolerant. See `Docs/DECISIONS.md`, \"Raffica Write: comments (M4.6b)\", known limits."
-    },
-    {
       "title": "Write: comment marks that stay on a keystroke, and comment search",
       "text": "The anchor fill is read again 200 ms after the last edit and a stale mark is never drawn, so the marks vanish while one types. Idea: remap the cached spans by the edit (the `EditResult` knows the changed paragraph and offsets) and re-read only on a structural change; the pane has the same lag. Also open since 4.5c: find and replace does not search comments (their text or their author); a comment search is a small addition to the find bar."
     },

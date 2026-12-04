@@ -962,6 +962,8 @@ internal static class WriteStrings
     public static string ReasonCommentNotPlain => Table.Get("ReasonCommentNotPlain");
     public static string ReasonCommentUnknownComment => Table.Get("ReasonCommentUnknownComment");
     public static string ReasonCommentEmptyText => Table.Get("ReasonCommentEmptyText");
+
+    public static string ReasonCommentCommentsPartUnreadable => Table.Get("ReasonCommentCommentsPartUnreadable");
     public static string GroupComments => Table.Get("GroupComments");
     public static string CmdCommentAdd => Table.Get("CmdCommentAdd");
     public static string DescCommentAdd => Table.Get("DescCommentAdd");

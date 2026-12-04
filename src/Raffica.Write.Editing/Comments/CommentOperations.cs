@@ -111,31 +111,6 @@ internal static class CommentOperations
         style.KeptChildren.Add(new KeptChild(OrderedElement.NewPosition, new UnknownContent(new XElement(W + "unhideWhenUsed"))));
     }
 
-    /// <summary>The lines of a text for the paragraphs of a comment: <c>\r\n</c>, <c>\n</c> and <c>\r</c> each end a line, a tab stays, every other control character is dropped.</summary>
-    public static List<string> Lines(string text)
-    {
-        var lines = new List<string> { string.Empty };
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (c == '\r' || c == '\n')
-            {
-                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
-                {
-                    i++;
-                }
-
-                lines.Add(string.Empty);
-            }
-            else if (c == '\t' || !char.IsControl(c))
-            {
-                lines[^1] += c;
-            }
-        }
-
-        return lines;
-    }
-
     /// <summary>The run of a line: its text, a tab as a tab; no content for an empty line (the caller leaves the run out).</summary>
     public static Run? TextRun(string line, PropertyBag? properties)
     {
@@ -167,7 +142,7 @@ internal static class CommentOperations
     public static List<Paragraph> Paragraphs(string text, StyleIds ids, PropertyBag? paragraphProperties, Run? annotationRun, PropertyBag? textProperties)
     {
         var paragraphs = new List<Paragraph>();
-        var lines = Lines(text);
+        var lines = TextBoundaries.Lines(text);
         for (var i = 0; i < lines.Count; i++)
         {
             var paragraph = new Paragraph();

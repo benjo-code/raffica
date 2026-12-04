@@ -34,4 +34,7 @@ public enum CommentRefusal
 
     /// <summary>The text is empty.</summary>
     EmptyText,
+
+    /// <summary>The file has a comments part that could not be read, so no comment may be made or changed (a save would replace the part).</summary>
+    CommentsPartUnreadable,
 }

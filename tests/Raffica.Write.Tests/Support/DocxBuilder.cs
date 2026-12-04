@@ -157,6 +157,13 @@ internal static class DocxBuilder
         WritePart(part, list.Append("</w:comments>").ToString());
     }
 
+    /// <summary>A document of <paramref name="paragraphs"/> paragraphs whose comments part is not well-formed XML.</summary>
+    public static void WithCorruptComments(string path, int paragraphs)
+    {
+        WithComments(path, paragraphs, 1);
+        EditInPlace(path, "word/comments.xml", Encoding.UTF8.GetBytes("<w:comments xmlns:w=\"" + XmlSnippets.W + "\"><w:comment w:id=\"0\"><w:p><w:r><w:t>broken"));
+    }
+
     public const string ExtendedParaId = "1A2B3C4D";
 
     /// <summary>A document with one done comment whose extension part (<c>commentsExtended</c>) is related from the comments part, not from the main part.</summary>

@@ -71,6 +71,11 @@ public sealed class CommentsPaneTests
     private static async Task<(WriteWindow Window, WriteTab Tab, EditSession Session)> OpenAsync(WindowFixture fixture, string[]? comments, params string[] paragraphs)
     {
         var path = comments is null ? StyledDocx.Write(fixture.Folder, "doc.docx", StyledDocx.Styles, paragraphs) : WriteWithComments(fixture.Folder, "doc.docx", comments, paragraphs);
+        return await OpenFileAsync(fixture, path);
+    }
+
+    private static async Task<(WriteWindow Window, WriteTab Tab, EditSession Session)> OpenFileAsync(WindowFixture fixture, string path)
+    {
         var window = fixture.Show();
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
@@ -681,6 +686,80 @@ public sealed class CommentsPaneTests
     }
 
     private static string BodyText(WriteTab tab) => string.Join("|", tab.Docx.Model.Body.Blocks.OfType<Paragraph>().Select(p => ParagraphProjection.Build(p, ProjectionHost.Plain).Text.Replace("￼", string.Empty, StringComparison.Ordinal)));
+
+    [AvaloniaFact]
+    public async Task AnUnreadableCommentsPartShowsItsReasonAndTakesNoComment()
+    {
+        using var fixture = new WindowFixture();
+        var path = WriteWithComments(fixture.Folder, "broken.docx", [CommentXml(1, "x")], T("alpha beta"));
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+        {
+            Patch(zip, "word/comments.xml", _ => "<w:comments " + Namespaces + "><w:comment w:id=\"1\"><w:p><w:r><w:t>broken");
+        }
+
+        var (window, tab, session) = await OpenFileAsync(fixture, path);
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 0, 5);
+        var pane = Open(window, tab);
+
+        // The pane says why there are no rows, and a new comment is refused with the same reason, in both languages.
+        Assert.Empty(pane.Rows);
+        Assert.Equal(WriteStrings.ReasonCommentCommentsPartUnreadable, pane.NoticeText);
+        Assert.False(pane.BeginAdd());
+        Assert.False(pane.IsComposerOpen);
+        Assert.Equal(WriteStrings.ReasonCommentCommentsPartUnreadable, window.ActiveView!.CommentAddReason());
+        var current = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var language in new[] { "en", "de" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+                Assert.False(string.IsNullOrWhiteSpace(CommentWording.ReasonText(CommentRefusal.CommentsPartUnreadable)));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = current;
+        }
+
+        Assert.Null(tab.Docx.Model.Comments);
+        Assert.True(tab.Docx.Model.CommentsUnreadable);
+    }
+
+    [AvaloniaFact]
+    public async Task TheComposerTakesAtMostTheCapOfCharacters()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 6, 10);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var box = (TextBox)window.CommentsOf(tab)!.ControlOf("PART_Composer")!;
+        Assert.Equal(CommentsPane.MaxCommentLength, box.MaxLength);
+        Assert.InRange(box.MaxLength, 1, 1_000_000);
+    }
+
+    [AvaloniaFact]
+    public async Task AComposerThatNeverGotTheKeyboardStopsWaitingWhenThePaneIsHidden()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 6, 10);
+
+        // Opened without a pump: the pane has not been laid out, so the box cannot have the keyboard yet and the composer waits for it.
+        window.ShowComments();
+        var pane = window.CommentsOf(tab)!;
+        Assert.True(pane.BeginAdd());
+        Assert.True(pane.IsWaitingForFocus, "the composer waits for the keyboard");
+
+        pane.Hidden();
+        Assert.False(pane.IsWaitingForFocus);
+        WindowFixture.Pump();
+        pane.RetryComposerFocus();
+        Assert.False(((TextBox)pane.ControlOf("PART_Composer")!).IsFocused, "a hidden pane takes no focus later");
+    }
 
     [AvaloniaFact]
     public async Task TheFirstReplyAsksForTheAuthorOnce()

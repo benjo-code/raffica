@@ -23,6 +23,9 @@ internal sealed partial class CommentsPane
     private string _draft = string.Empty;
     private bool _focusPending;
 
+    /// <summary>The longest comment the composer takes (characters): a limit on what a paste can cost the UI thread, far above any comment a person writes.</summary>
+    internal const int MaxCommentLength = 200_000;
+
     /// <summary>Whether the composer is open.</summary>
     internal bool IsComposerOpen => _composerBox.IsVisible;
 
@@ -119,6 +122,7 @@ internal sealed partial class CommentsPane
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             MinHeight = 72,
             MaxHeight = 160,
+            MaxLength = MaxCommentLength,
         };
         AutomationProperties.SetName(_composerText, WriteStrings.CommentsComposerLabel);
         _composerText.TextChanged += (_, _) => OnComposerTextChanged();
@@ -196,8 +200,17 @@ internal sealed partial class CommentsPane
         }
     }
 
-    /// <summary>Whether the composer is open and still waiting for the keyboard.</summary>
-    internal bool IsWaitingForFocus => _focusPending && _composerBox.IsVisible && !IsDisposed;
+    /// <summary>Whether the composer is open, shown and still waiting for the keyboard (a hidden pane, or one of a tab that is not shown, waits for nothing).</summary>
+    internal bool IsWaitingForFocus => _focusPending && _composerBox.IsVisible && !IsDisposed && IsEffectivelyVisible;
+
+    // A pane that leaves the screen, or the tree (its tab is not the shown one), gives up the wait: a card that closes later must not pull the focus into a composer that never got it.
+    protected override void OnHidden() => _focusPending = false;
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        _focusPending = false;
+        base.OnDetachedFromVisualTree(e);
+    }
 
     // Esc and Cancel close the composer; what was typed in a new comment or a reply stays for the next one (an edit starts from its comment again).
     private void CloseComposer()
