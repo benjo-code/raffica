@@ -1,0 +1,713 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Raffica.Write;
+using Raffica.Write.Commands;
+using Raffica.Write.Documents;
+using Raffica.Write.Editing;
+using Raffica.Write.Model;
+using Raffica.Write.Panes;
+using Raffica.Write.Settings;
+using Raffica.WriteApp.Tests.Commands;
+using Xunit;
+
+namespace Raffica.WriteApp.Tests.Panes;
+
+/// <summary>
+/// The comments pane (milestone 4.6b, Task 7): the threads of the document in the right slot. It follows an add and its undo, shows a reply under its parent, dims a resolved thread and lets the filter hide it, posts through the
+/// editor's operation (one undo step), cancels the composer with Esc and keeps the text, shows a comment that is not plain read-only with the reason, builds no control per comment of a big document, selects and scrolls to a
+/// range, follows the caret, asks for the author once, reads nothing while hidden, rebuilds no row per typed character, refuses a stale row and a duplicate number, shows the date as the file has it, and joins the F6 ring.
+/// </summary>
+public sealed class CommentsPaneTests
+{
+    private const string Namespaces = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+
+    private static readonly CommentAuthor Ann = new("Ann Test", "AT");
+
+    private static string Marked(int id, string before, string word, string after = "") =>
+        $"<w:r><w:t xml:space=\"preserve\">{before}</w:t></w:r><w:commentRangeStart w:id=\"{id}\"/><w:r><w:t>{word}</w:t></w:r><w:commentRangeEnd w:id=\"{id}\"/><w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r><w:r><w:t xml:space=\"preserve\">{after}</w:t></w:r>";
+
+    private static string CommentXml(int id, string text, string author = "Ann", string date = "2026-03-05T14:32:00Z") =>
+        $"<w:comment w:id=\"{id}\" w:author=\"{author}\" w:initials=\"A\" w:date=\"{date}\"><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:comment>";
+
+    // A document that has comments: the plain test document with a comments part added to the package.
+    private static string WriteWithComments(string folder, string name, string[] comments, params string[] paragraphs)
+    {
+        var path = StyledDocx.Write(folder, name, StyledDocx.Styles, paragraphs);
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+        {
+            Patch(zip, "[Content_Types].xml", text => text.Replace("</Types>", "<Override PartName=\"/word/comments.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml\"/></Types>", StringComparison.Ordinal));
+            Patch(zip, "word/_rels/document.xml.rels", text => text.Replace("</Relationships>", "<Relationship Id=\"rId90\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"comments.xml\"/></Relationships>", StringComparison.Ordinal));
+            var entry = zip.CreateEntry("word/comments.xml");
+            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+            writer.Write($"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:comments {Namespaces}>{string.Concat(comments)}</w:comments>");
+        }
+
+        return path;
+    }
+
+    private static void Patch(ZipArchive zip, string name, Func<string, string> change)
+    {
+        var entry = zip.GetEntry(name)!;
+        string text;
+        using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
+        {
+            text = reader.ReadToEnd();
+        }
+
+        entry.Delete();
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+        writer.Write(change(text));
+    }
+
+    private static async Task<(WriteWindow Window, WriteTab Tab, EditSession Session)> OpenAsync(WindowFixture fixture, string[]? comments, params string[] paragraphs)
+    {
+        var path = comments is null ? StyledDocx.Write(fixture.Folder, "doc.docx", StyledDocx.Styles, paragraphs) : WriteWithComments(fixture.Folder, "doc.docx", comments, paragraphs);
+        var window = fixture.Show();
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
+        tab.Runner.Start();
+        await WindowFixture.WaitAsync(() => tab.Runner.FullModelReady || tab.Runner.IsFaulted);
+        Assert.True(tab.Runner.FullModelReady);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsLayoutComplete: true });
+        var session = tab.EnsureEditor();
+        _ = session.Selection;
+        window.ActiveView!.Focus();
+        return (window, tab, session);
+    }
+
+    private static string T(string text) => $"<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>";
+
+    private static Paragraph P(WriteTab tab, int index) => (Paragraph)tab.Docx.Model.Body.Blocks[index];
+
+    private static void Caret(EditSession session, WriteTab tab, int paragraph, int offset = 0)
+    {
+        var at = new TextPosition(StoryRef.Body, P(tab, paragraph), offset);
+        session.SetSelection(new TextRange(at, at));
+    }
+
+    private static void Select(EditSession session, WriteTab tab, int paragraph, int from, int to) =>
+        session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, P(tab, paragraph), from), new TextPosition(StoryRef.Body, P(tab, paragraph), to)));
+
+    private static IList<Comment> Comments(WriteTab tab) => tab.Docx.Model.Comments?.Comments ?? [];
+
+    private static CommentsPane Open(WriteWindow window, WriteTab tab)
+    {
+        window.ShowComments();
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        Settle(window, pane);
+        return pane;
+    }
+
+    private static void Settle(WriteWindow window, CommentsPane pane)
+    {
+        pane.Refresh.Flush();
+        WindowFixture.Pump();
+        window.UpdateLayout();
+        WindowFixture.Pump();
+    }
+
+    private static void Press(Control control)
+    {
+        control.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WindowFixture.Pump();
+    }
+
+    private static IEnumerable<Button> Buttons(CommentsPane pane, string text) =>
+        pane.GetVisualDescendants().OfType<Button>().Where(b => b.Content is string s && s == text);
+
+    private static IReadOnlyList<Border> RowBorders(CommentsPane pane) => [.. pane.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("comments-row"))];
+
+    private static Border BorderOf(CommentsPane pane, string text) => RowBorders(pane).Single(b => b.DataContext is CommentRow row && row.Text == text);
+
+    private static void Choose(CommentsPane pane, int row)
+    {
+        ((ListBox)pane.ControlOf("PART_List")!).SelectedIndex = row;
+        WindowFixture.Pump();
+    }
+
+    private static void KeyDown(Control target, Key key, KeyModifiers modifiers = KeyModifiers.None) =>
+        target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers });
+
+    private static async Task AddAsync(WriteWindow window, EditSession session, WriteTab tab, int paragraph, int from, int to, string text)
+    {
+        Select(session, tab, paragraph, from, to);
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.AddComment(session.Selection!.Value, text, Ann)));
+        await Task.Yield();
+        WindowFixture.Pump();
+    }
+
+    private static string[] ThreeParagraphs() => [T("alpha beta"), T("gamma delta"), T("epsilon zeta")];
+
+    [AvaloniaFact]
+    public async Task TheThreadsFollowAnAddAndItsUndo()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        var pane = Open(window, tab);
+        Assert.Empty(pane.Rows);
+        Assert.Equal(WriteStrings.CommentsNone, pane.NoticeText);
+
+        await AddAsync(window, session, tab, 1, 0, 5, "look here");
+        Settle(window, pane);
+        Assert.Single(pane.Rows);
+        Assert.Equal("look here", pane.Rows[0].Text);
+        Assert.Equal("Ann Test", pane.Rows[0].Author);
+        Assert.Null(pane.NoticeText);
+
+        Assert.True(window.RunCommand(WriteCommandIds.Undo));
+        WindowFixture.Pump();
+        Settle(window, pane);
+        Assert.Empty(pane.Rows);
+        Assert.Equal(WriteStrings.CommentsNone, pane.NoticeText);
+
+        Assert.True(window.RunCommand(WriteCommandIds.Redo));
+        WindowFixture.Pump();
+        Settle(window, pane);
+        Assert.Single(pane.Rows);
+    }
+
+    [AvaloniaFact]
+    public async Task AReplyIsShownUnderItsParent()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        await AddAsync(window, session, tab, 2, 0, 7, "second");
+        var firstId = Comments(tab).Single(c => CommentText.PlainText(c) == "first").Id;
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.ReplyToComment(firstId, "answer", new CommentAuthor("Bob", "B"))));
+        var pane = Open(window, tab);
+
+        Assert.Equal(["first", "answer", "second"], pane.Rows.Select(r => r.Text).ToArray());
+        Assert.Equal([false, true, false], pane.Rows.Select(r => r.IsReply).ToArray());
+        Assert.Equal("Bob", pane.Rows[1].Author);
+        Assert.Equal(2, RowBorders(pane).Count(b => !b.Classes.Contains("reply")));
+        Assert.Single(RowBorders(pane), b => b.Classes.Contains("reply"));
+    }
+
+    [AvaloniaFact]
+    public async Task ResolveDimsAndTheFilterHidesIt()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        await AddAsync(window, session, tab, 2, 0, 7, "second");
+        var pane = Open(window, tab);
+        Assert.Equal(2, pane.Rows.Count);
+
+        Press(Buttons(pane, WriteStrings.CommentsResolve).First());
+        Settle(window, pane);
+        Assert.True(pane.Rows[0].Done);
+        Assert.False(pane.Rows[1].Done);
+        var done = BorderOf(pane, "first");
+        var open = BorderOf(pane, "second");
+        Assert.Contains("resolved", done.Classes);
+        Assert.True(done.Opacity < 1);
+        Assert.DoesNotContain("resolved", open.Classes);
+        Assert.Equal(1, open.Opacity);
+        Assert.Single(Buttons(pane, WriteStrings.CommentsReopen));
+
+        // The filter hides the resolved thread; with every thread resolved it says so.
+        ((CheckBox)pane.ControlOf("PART_ShowResolved")!).IsChecked = false;
+        Settle(window, pane);
+        Assert.Equal(["second"], pane.Rows.Select(r => r.Text).ToArray());
+        Press(Buttons(pane, WriteStrings.CommentsResolve).First());
+        Settle(window, pane);
+        Assert.Empty(pane.Rows);
+        Assert.Equal(WriteStrings.CommentsAllResolved, pane.NoticeText);
+
+        ((CheckBox)pane.ControlOf("PART_ShowResolved")!).IsChecked = true;
+        Settle(window, pane);
+        Assert.Equal(2, pane.Rows.Count);
+        Assert.All(pane.Rows, r => Assert.True(r.Done));
+    }
+
+    [AvaloniaFact]
+    public async Task PostingCommitsThroughTheOperationAndOneUndoRemovesIt()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 6, 10);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        Assert.True(pane.IsComposerOpen);
+        Assert.Equal(CommentPostKind.Add, pane.ComposerKind);
+
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Text = "posted";
+        WindowFixture.Pump();
+        var revision = tab.Docx.Model.Edits.Revision;
+        Press(pane.ControlOf("PART_Post")!);
+        Settle(window, pane);
+
+        Assert.False(pane.IsComposerOpen);
+        Assert.True(tab.Docx.Model.Edits.Revision > revision);
+        Assert.Equal(["posted"], Comments(tab).Select(CommentText.PlainText).ToArray());
+        Assert.Equal("Ann Test", Comments(tab)[0].Author);
+        Assert.Equal(["posted"], pane.Rows.Select(r => r.Text).ToArray());
+
+        // One undo takes the comment (and its markers) away: the post was one history step.
+        Assert.True(window.RunCommand(WriteCommandIds.Undo));
+        WindowFixture.Pump();
+        Settle(window, pane);
+        Assert.Empty(Comments(tab));
+        Assert.Empty(pane.Rows);
+        Assert.False(session.Editor.History.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public async Task ControlEnterPostsAndAnEmptyTextDoesNot()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 0, 5);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+
+        // Empty: Post is disabled with its reason and the key says so and posts nothing.
+        var post = (Button)pane.ControlOf("PART_Post")!;
+        Assert.False(post.IsEnabled);
+        Assert.Equal(WriteStrings.CommentsEmptyText, AutomationProperties.GetHelpText(post));
+        KeyDown(box, Key.Enter, KeyModifiers.Control);
+        Assert.Empty(Comments(tab));
+        Assert.True(pane.IsComposerOpen);
+
+        box.Text = "by key";
+        WindowFixture.Pump();
+        Assert.True(post.IsEnabled);
+        KeyDown(box, Key.Enter, KeyModifiers.Meta);
+        Settle(window, pane);
+        Assert.Equal(["by key"], Comments(tab).Select(CommentText.PlainText).ToArray());
+        Assert.False(pane.IsComposerOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task EscCancelsTheComposerAndKeepsTheText()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 0, 5);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Text = "half a thought";
+        WindowFixture.Pump();
+
+        KeyDown(box, Key.Escape);
+        Assert.False(pane.IsComposerOpen);
+        Assert.Empty(Comments(tab));
+        Assert.Equal("half a thought", pane.ComposerText);
+
+        // The next new comment starts from what was typed.
+        Select(session, tab, 1, 0, 5);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        Assert.True(pane.IsComposerOpen);
+        Assert.Equal("half a thought", pane.ComposerText);
+    }
+
+    [AvaloniaFact]
+    public async Task ACommentWithFormattedTextIsReadOnlyWithAReason()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "plain one");
+        await AddAsync(window, session, tab, 1, 0, 5, "bold one");
+        var bold = Comments(tab).Single(c => CommentText.PlainText(c) == "bold one");
+        var run = bold.Content.Blocks.OfType<Paragraph>().SelectMany(p => p.Inlines.OfType<Run>()).First(r => r.Content.OfType<TextContent>().Any());
+        run.Properties.SetFlag(System.Xml.Linq.XName.Get("b", "http://schemas.openxmlformats.org/wordprocessingml/2006/main"), true);
+        tab.Docx.Model.Edits.Raise();
+        var pane = Open(window, tab);
+
+        Assert.True(pane.Rows[0].IsPlain);
+        Assert.False(pane.Rows[1].IsPlain);
+        var edits = Buttons(pane, WriteStrings.CommentsEdit).ToList();
+        Assert.True(edits[0].IsEnabled);
+        Assert.False(edits[1].IsEnabled);
+        Assert.Equal(WriteStrings.ReasonCommentNotPlain, AutomationProperties.GetHelpText(edits[1]));
+        Assert.Contains(pane.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == WriteStrings.CommentsReadOnly);
+        Press(edits[1]);
+        Assert.False(pane.IsComposerOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task AThousandsOfCommentsDoNotBuildThousandsOfControls()
+    {
+        using var fixture = new WindowFixture();
+        var count = 5000;
+        var comments = Enumerable.Range(1, count).Select(i => CommentXml(i, "c" + i.ToString(CultureInfo.InvariantCulture))).ToArray();
+        var paragraphs = Enumerable.Range(1, count).Select(i => Marked(i, "x ", "word")).ToArray();
+        var (window, tab, _) = await OpenAsync(fixture, comments, paragraphs);
+        var pane = Open(window, tab);
+
+        Assert.Equal(CommentsSource.MaximumRows, pane.Rows.Count);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.CommentsTooMany, count, CommentsSource.MaximumRows), pane.NoticeText);
+        Assert.Equal(1, pane.Source.Reads);
+        var borders = RowBorders(pane);
+        Assert.NotEmpty(borders);
+        Assert.True(borders.Count < 200, $"{borders.Count} row controls for {count} comments");
+        Assert.True(pane.RowsBuilt < 200, $"{pane.RowsBuilt} rows built");
+        Assert.True(pane.GetVisualDescendants().Count() < 4000);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectingAThreadSelectsAndScrollsToItsRange()
+    {
+        using var fixture = new WindowFixture();
+        var paragraphs = Enumerable.Range(0, 80).Select(i => i == 3 ? Marked(1, "one ", "near") : i == 78 ? Marked(2, "alpha ", "beta", " tail") : T("filler line " + i.ToString(CultureInfo.InvariantCulture))).ToArray();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "near"), CommentXml(2, "far")], paragraphs);
+        var pane = Open(window, tab);
+        Assert.Equal(2, pane.Rows.Count);
+        Caret(session, tab, 0, 0);
+        var before = window.ActiveView!.CurrentPage;
+
+        Choose(pane, 1);
+        await WindowFixture.WaitAsync(() => !window.ActiveView!.IsShowPending);
+        var selection = session.Selection!.Value;
+        Assert.Same(P(tab, 78), selection.Start.Paragraph);
+        Assert.Equal(6, selection.Start.Offset);
+        Assert.Equal(10, selection.End.Offset);
+        Assert.True(window.ActiveView.CurrentPage > before, "the view scrolled to the range");
+    }
+
+    [AvaloniaFact]
+    public async Task ACaretInsideARangeSelectsItsThread()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(
+            fixture,
+            [CommentXml(1, "one"), CommentXml(2, "two"), CommentXml(3, "three")],
+            Marked(1, "a ", "word"),
+            Marked(2, "bb ", "second", " end"),
+            Marked(3, "c ", "third"));
+        var pane = Open(window, tab);
+        Assert.Equal(3, pane.Rows.Count);
+
+        Caret(session, tab, 1, 6);
+        Assert.True(pane.CaretSync.IsPending, "the lookup waits for the caret to pause");
+        var caret = session.Caret;
+        pane.CaretSync.Flush();
+        WindowFixture.Pump();
+        Assert.Equal(1, pane.SelectedIndex);
+        Assert.Equal(caret, session.Caret);
+
+        // A caret outside every range leaves the row as it is; one in another range moves it.
+        Caret(session, tab, 1, 2);
+        pane.CaretSync.Flush();
+        Assert.Equal(1, pane.SelectedIndex);
+        Caret(session, tab, 2, 3);
+        pane.CaretSync.Flush();
+        WindowFixture.Pump();
+        Assert.Equal(2, pane.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task TheFirstReplyAsksForTheAuthorOnce()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        var asks = 0;
+        window.AuthorCardOverride = (_, _) =>
+        {
+            asks++;
+            return Task.FromResult<(string Name, string Initials)?>(("Cy Writer", "CW"));
+        };
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        Assert.Equal(string.Empty, window.Settings.App.AuthorName);
+
+        Press(Buttons(pane, WriteStrings.CommentsReply).First());
+        await WindowFixture.WaitAsync(() => pane.IsComposerOpen);
+        Assert.Equal(1, asks);
+        Assert.Equal("Cy Writer", window.Settings.App.AuthorName);
+        Assert.Equal("CW", window.Settings.App.AuthorInitials);
+        Assert.Equal(CommentPostKind.Reply, pane.ComposerKind);
+
+        // The answer is posted as the author of the reply and the card is not asked again.
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Text = "a reply";
+        WindowFixture.Pump();
+        Press(pane.ControlOf("PART_Post")!);
+        Settle(window, pane);
+        Assert.Equal(["one", "a reply"], pane.Rows.Select(r => r.Text).ToArray());
+        Assert.Equal("Cy Writer", pane.Rows[1].Author);
+        Press(Buttons(pane, WriteStrings.CommentsReply).First());
+        await WindowFixture.WaitAsync(() => pane.IsComposerOpen);
+        Assert.Equal(1, asks);
+        await window.Settings.FlushAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task CancellingTheAuthorCardAbortsTheReplyAndWritesNothing()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        var asks = 0;
+        window.AuthorCardOverride = (_, _) =>
+        {
+            asks++;
+            return Task.FromResult<(string Name, string Initials)?>(null);
+        };
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        var revision = tab.Docx.Model.Edits.Revision;
+
+        Press(Buttons(pane, WriteStrings.CommentsReply).First());
+        await WindowFixture.WaitAsync(() => asks == 1);
+        await Task.Delay(50);
+        WindowFixture.Pump();
+        Assert.False(pane.IsComposerOpen);
+        Assert.Equal(string.Empty, window.Settings.App.AuthorName);
+        Assert.Equal(revision, tab.Docx.Model.Edits.Revision);
+        Assert.Single(Comments(tab));
+
+        // Adding a comment asks again (nothing was saved) and Cancel aborts that too.
+        Select(session, tab, 1, 0, 3);
+        Assert.False(await window.BeginAddCommentAsync());
+        Assert.Equal(2, asks);
+        Assert.False(pane.IsComposerOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task AHiddenPaneReadsNothing()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        window.ShowRightPane(RightPane.None);
+        WindowFixture.Pump();
+        var (reads, refreshes) = (pane.Source.Reads, pane.RefreshCount);
+
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(new TextRange(session.Caret!.Value, session.Caret!.Value), "x")));
+        pane.RequestRefresh();
+        Caret(session, tab, 0, 1);
+        Assert.False(pane.Refresh.IsPending);
+        Assert.False(pane.CaretSync.IsPending);
+        await Task.Delay(300);
+        WindowFixture.Pump();
+        Assert.Equal(reads, pane.Source.Reads);
+        Assert.Equal(refreshes, pane.RefreshCount);
+
+        // Shown again, the pane reads once and shows the document as it is.
+        window.ShowComments();
+        WindowFixture.Pump();
+        Assert.Equal(reads + 1, pane.Source.Reads);
+    }
+
+    [AvaloniaFact]
+    public async Task TypingWithThePaneOpenDoesNotRebuildTheRows()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(
+            fixture,
+            [CommentXml(1, "one"), CommentXml(2, "two"), CommentXml(3, "three")],
+            Marked(1, "a ", "word"),
+            Marked(2, "b ", "word"),
+            Marked(3, "c ", "word"),
+            T("tail"));
+        Caret(session, tab, 3, 4);
+        var pane = Open(window, tab);
+        Assert.Equal(3, pane.Rows.Count);
+        var list = (ListBox)pane.ControlOf("PART_List")!;
+        Choose(pane, 1);
+        Caret(session, tab, 3, 4);
+        var (built, rebuilds, reads, revision) = (pane.RowsBuilt, pane.Rebuilds, pane.Source.Reads, tab.Docx.Model.Edits.Revision);
+
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(new TextRange(session.Caret!.Value, session.Caret!.Value), "x")));
+            Settle(window, pane);
+        }
+
+        Assert.True(tab.Docx.Model.Edits.Revision > revision);
+        Assert.True(pane.Source.Reads > reads, "the pane did read again");
+        Assert.Equal(built, pane.RowsBuilt);
+        Assert.Equal(rebuilds, pane.Rebuilds);
+        Assert.Same(list, pane.ControlOf("PART_List"));
+        Assert.Equal(1, list.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task AStaleRowIsRefusedAndTheListIsReadAgain()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        var resolve = Buttons(pane, WriteStrings.CommentsResolve).First();
+
+        // The comment is deleted behind the pane's back (no refresh has run): the row's button does nothing and says so.
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.DeleteComment(1)));
+        Press(resolve);
+        Assert.Equal(WriteStrings.NoteCommentRowStale, window.Status.Hint);
+        Assert.Empty(pane.Rows);
+        Assert.Empty(Comments(tab));
+    }
+
+    [AvaloniaFact]
+    public async Task TwoCommentsWithOneNumberAreToldApartByObject()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(
+            fixture,
+            [CommentXml(7, "first"), CommentXml(7, "second")],
+            Marked(7, "a ", "word"),
+            Marked(7, "b ", "word"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        Assert.Equal(CommentProblem.DuplicateId, pane.Rows[1].Problem);
+
+        // Resolve on the second row must never touch the first comment that has the number.
+        Press(Buttons(pane, WriteStrings.CommentsResolve).Last());
+        Assert.Equal(WriteStrings.CommentProblemDuplicateId, window.Status.Hint);
+        Assert.All(Comments(tab), c => Assert.False(c.Done));
+
+        // The first one acts on itself.
+        Press(Buttons(pane, WriteStrings.CommentsResolve).First());
+        Settle(window, pane);
+        Assert.True(Comments(tab)[0].Done);
+        Assert.False(Comments(tab)[1].Done);
+    }
+
+    [AvaloniaFact]
+    public async Task ARowWithAProblemShowsItsReasonInBothLanguages()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "lonely")], T("alpha"), "<w:r><w:commentReference w:id=\"1\"/></w:r>");
+        Caret(session, tab, 0, 0);
+        var pane = Open(window, tab);
+        Assert.Equal(CommentProblem.NoMarkers, pane.Rows[0].Problem);
+        Assert.Contains(pane.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == WriteStrings.CommentProblemNoMarkers);
+
+        var current = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var language in new[] { "en", "de" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+                var words = Enum.GetValues<CommentProblem>().Where(p => p != CommentProblem.None).Select(CommentWording.ProblemReason).ToList();
+                Assert.All(words, w => Assert.False(string.IsNullOrWhiteSpace(w)));
+                Assert.Equal(words.Count, words.Distinct().Count());
+                Assert.Null(CommentWording.ProblemReason(CommentProblem.None));
+                var reasons = Enum.GetValues<CommentRefusal>().Where(r => r != CommentRefusal.None).Select(CommentWording.ReasonText).ToList();
+                Assert.All(reasons, w => Assert.False(string.IsNullOrWhiteSpace(w)));
+                Assert.Equal(reasons.Count, reasons.Distinct().Count());
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = current;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ASaveDisablesTheControlsWithAReason()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 1, 0, 3);
+        Assert.True(await window.BeginAddCommentAsync());
+        ((TextBox)pane.ControlOf("PART_Composer")!).Text = "x";
+        WindowFixture.Pump();
+
+        using (session.BeginSave())
+        {
+            pane.RefreshButtons();
+            foreach (var button in new[] { WriteStrings.CommentsReply, WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete }.SelectMany(t => Buttons(pane, t)))
+            {
+                Assert.False(button.IsEnabled, (string?)button.Content);
+                Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetHelpText(button));
+            }
+
+            var post = (Button)pane.ControlOf("PART_Post")!;
+            Assert.False(post.IsEnabled);
+            Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetHelpText(post));
+
+            // Nothing is read while the save holds the document.
+            var reads = pane.Source.Reads;
+            pane.RequestRefresh();
+            pane.Refresh.Flush();
+            Assert.Equal(reads, pane.Source.Reads);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheDateIsShownAsTheFileHasItWithNoConversionInBothPanes()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, _) = await OpenAsync(fixture, [CommentXml(1, "dated", date: "2026-03-05T14:32:00Z")], Marked(1, "a ", "word"));
+        var expected = new DateTime(2026, 3, 5, 14, 32, 0).ToString("g", CultureInfo.CurrentCulture);
+        var pane = Open(window, tab);
+        Assert.Equal(expected, CommentWording.Date(pane.Rows[0]));
+        Assert.Contains(pane.GetVisualDescendants().OfType<TextBlock>(), t => t.Text != null && t.Text.StartsWith(expected, StringComparison.Ordinal));
+
+        var revisionRow = new RevisionRow(0, RevisionKind.Insert, null, RevisionTarget.Content, "Ann", DateTimeOffset.Parse("2026-01-01T23:15:00Z", CultureInfo.InvariantCulture), string.Empty, RevisionSupport.Supported, StoryRef.Body);
+        Assert.Equal(new DateTime(2026, 1, 1, 23, 15, 0).ToString("g", CultureInfo.CurrentCulture), RevisionRowWording.Date(revisionRow));
+        Assert.Equal(string.Empty, RevisionRowWording.Date(revisionRow with { Date = null }));
+    }
+
+    [AvaloniaFact]
+    public async Task NothingOfTheCommentsPaneExistsBeforeItIsAsked()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"));
+        Caret(session, tab, 0, 1);
+        Assert.Null(window.CommentsOf(tab));
+        Assert.Null(window.AuthorCardOverride);
+        Assert.Equal(string.Empty, window.Settings.App.AuthorName);
+        window.ShowRightPane(RightPane.Formatting);
+        WindowFixture.Pump();
+        Assert.Null(window.CommentsOf(tab));
+        Assert.False(window.IsCommentsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task ThePaneHasAccessibleNamesAndReachesF6()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.CommentsTitle, AutomationProperties.GetName(pane.ControlOf("PART_List")!));
+        Assert.Equal(WriteStrings.CommentsShowResolved, AutomationProperties.GetName(pane.ControlOf("PART_ShowResolved")!));
+        Assert.Equal(WriteStrings.CommentsComposerLabel, AutomationProperties.GetName(pane.ControlOf("PART_Composer")!));
+        Assert.Equal(WriteStrings.CommentsPost, AutomationProperties.GetName(pane.ControlOf("PART_Post")!));
+        var buttons = pane.GetVisualDescendants().OfType<Button>().Where(b => b.Tag is not null).ToList();
+        Assert.Equal(4, buttons.Count);
+        Assert.All(buttons, b => Assert.Contains("Ann", AutomationProperties.GetName(b), StringComparison.Ordinal));
+        Assert.All(RowBorders(pane), b => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(b))));
+
+        window.ActiveView!.Focus();
+        WindowFixture.Pump();
+        Assert.Same(pane, window.FormattingHost.Content);
+        for (var i = 0; i < 3 && !window.FormattingHost.IsPaneFocused; i++)
+        {
+            window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            WindowFixture.Pump();
+        }
+
+        Assert.True(window.FormattingHost.IsPaneFocused);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
+    }
+}

@@ -107,6 +107,24 @@ public sealed class DocxPrefixTests
     }
 
     [Fact]
+    public void APrefixThatFittedTheWholeBodyHasTheComments()
+    {
+        var path = Path.Combine(TestData.Root, "testdata", "write-corpus", "poi-comment", "poi-comment.docx");
+        using var full = DocxFile.Open(path);
+        Assert.NotNull(full.Model.Comments);
+        Assert.NotEmpty(full.Model.Comments.Comments);
+
+        // The body fitted: the file is whole and so are its comments (the comments pane reads them from this model).
+        using var whole = DocxFile.OpenPrefix(path, 100000);
+        Assert.False(whole.IsPrefix);
+        Assert.NotNull(whole.Model.Comments);
+        Assert.Equal(full.Model.Comments.Comments.Count, whole.Model.Comments.Comments.Count);
+        Assert.Equal(ModelSnapshot.Of(full.Model).ToString(), ModelSnapshot.Of(whole.Model).ToString());
+
+        // A cut body keeps the first-page parts only: PrefixHasTheFirstBlocksAndTheFinalSection asserts that no comments load then.
+    }
+
+    [Fact]
     public void PrefixOfAShortFileIsTheWholeFile()
     {
         using var folder = new TempFolder();

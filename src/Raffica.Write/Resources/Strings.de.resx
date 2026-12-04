@@ -2738,4 +2738,40 @@
   <data name="AuthorInitialsLabel" xml:space="preserve"><value>Initialen</value></data>
   <data name="AuthorOk" xml:space="preserve"><value>Weiter</value></data>
   <data name="AuthorProblemEmpty" xml:space="preserve"><value>Geben Sie einen Namen für Ihre Kommentare ein.</value></data>
+  <data name="CommentsTitle" xml:space="preserve"><value>Kommentare</value></data>
+  <data name="CommentsHint" xml:space="preserve"><value>Die Kommentare dieses Dokuments in der Reihenfolge des Textes. Wählen Sie einen aus, um zu seiner Textstelle zu gehen.</value></data>
+  <data name="CommentsNone" xml:space="preserve"><value>Dieses Dokument hat keine Kommentare.</value></data>
+  <data name="CommentsAllResolved" xml:space="preserve"><value>Alle Kommentare sind erledigt. Schalten Sie „Erledigte anzeigen“ ein, um sie zu sehen.</value></data>
+  <data name="CommentsTooMany" xml:space="preserve"><value>{0} Kommentare; die ersten {1} sind aufgeführt.</value></data>
+  <data name="CommentsShowResolved" xml:space="preserve"><value>Erledigte anzeigen</value></data>
+  <data name="CommentsReply" xml:space="preserve"><value>Antworten</value></data>
+  <data name="CommentsResolve" xml:space="preserve"><value>Erledigen</value></data>
+  <data name="CommentsReopen" xml:space="preserve"><value>Wieder öffnen</value></data>
+  <data name="CommentsEdit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="CommentsDelete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="CommentsPost" xml:space="preserve"><value>Senden</value></data>
+  <data name="CommentsComposerLabel" xml:space="preserve"><value>Kommentartext</value></data>
+  <data name="CommentsComposerAdd" xml:space="preserve"><value>Neuer Kommentar zum markierten Text</value></data>
+  <data name="CommentsComposerReply" xml:space="preserve"><value>Antwort an {0}</value></data>
+  <data name="CommentsComposerEdit" xml:space="preserve"><value>Kommentar bearbeiten</value></data>
+  <data name="CommentsResolvedMark" xml:space="preserve"><value>Erledigt</value></data>
+  <data name="CommentsReadOnly" xml:space="preserve"><value>Dieser Kommentar enthält mehr als einfachen Text (Formatierung, einen Link oder ein Bild). Write zeigt ihn an, ändert aber seinen Text nicht.</value></data>
+  <data name="CommentsEmptyText" xml:space="preserve"><value>Geben Sie zuerst den Text des Kommentars ein.</value></data>
+  <data name="NoteCommentRowStale" xml:space="preserve"><value>Dieser Kommentar hat sich geändert oder ist nicht mehr da. Die Liste wurde neu gelesen.</value></data>
+  <data name="CommentProblemNoMarkers" xml:space="preserve"><value>Dieser Kommentar hat keinen vollständigen Bereich im Text. Er steht an seiner ersten Markierung.</value></data>
+  <data name="CommentProblemMarkersWithoutComment" xml:space="preserve"><value>Diese Markierungen im Text gehören zu keinem Kommentar.</value></data>
+  <data name="CommentProblemEndBeforeStart" xml:space="preserve"><value>Das Ende des Bereichs dieses Kommentars steht vor seinem Anfang. Er steht an seinem Ende.</value></data>
+  <data name="CommentProblemDuplicateId" xml:space="preserve"><value>Ein anderer Kommentar hat dieselbe Nummer, sodass Write sie nicht unterscheiden kann. Write lässt diesen unverändert.</value></data>
+  <data name="CommentProblemMissingParent" xml:space="preserve"><value>Dieser Kommentar antwortet auf einen Kommentar, der nicht in der Datei steht. Er wird als eigener Kommentar angezeigt.</value></data>
+  <data name="CommentProblemNoReferenceRun" xml:space="preserve"><value>Dieser Kommentar hat keinen Verweis im Text. Word zeigt einen solchen Kommentar nicht an.</value></data>
+  <data name="ReasonCommentNoRange" xml:space="preserve"><value>Markieren Sie zuerst Text, oder setzen Sie die Einfügemarke in oder neben ein Wort.</value></data>
+  <data name="ReasonCommentInHeaderOrFooter" xml:space="preserve"><value>Kommentare lassen sich zum Text des Dokuments setzen, nicht zu einer Kopf- oder Fußzeile.</value></data>
+  <data name="ReasonCommentInNote" xml:space="preserve"><value>Kommentare lassen sich zum Text des Dokuments setzen, nicht zu einer Fußnote oder Endnote.</value></data>
+  <data name="ReasonCommentInComment" xml:space="preserve"><value>Zum Text eines anderen Kommentars lässt sich kein Kommentar setzen.</value></data>
+  <data name="ReasonCommentCrossesField" xml:space="preserve"><value>Die Markierung beginnt oder endet in einem Feld oder liegt in einem Feld, das über mehrere Absätze reicht. Markieren Sie Text außerhalb des Felds.</value></data>
+  <data name="ReasonCommentCrossesControlEdge" xml:space="preserve"><value>Die Markierung reicht von einer Tabellenzelle oder einem Inhaltssteuerelement in ein anderes. Markieren Sie Text innerhalb eines davon.</value></data>
+  <data name="ReasonCommentPrefixDocument" xml:space="preserve"><value>Das Dokument wird noch geöffnet. Kommentare sind möglich, sobald es offen ist.</value></data>
+  <data name="ReasonCommentNotPlain" xml:space="preserve"><value>Dieser Kommentar enthält mehr als einfachen Text, daher ändert Write seinen Text nicht.</value></data>
+  <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>Dieser Kommentar ist nicht mehr im Dokument.</value></data>
+  <data name="ReasonCommentEmptyText" xml:space="preserve"><value>Ein Kommentar braucht Text.</value></data>
 </root>

@@ -2738,4 +2738,40 @@
   <data name="AuthorInitialsLabel" xml:space="preserve"><value>Initials</value></data>
   <data name="AuthorOk" xml:space="preserve"><value>Continue</value></data>
   <data name="AuthorProblemEmpty" xml:space="preserve"><value>Enter a name for your comments.</value></data>
+  <data name="CommentsTitle" xml:space="preserve"><value>Comments</value></data>
+  <data name="CommentsHint" xml:space="preserve"><value>The comments of this document in the order of the text. Select one to go to its text.</value></data>
+  <data name="CommentsNone" xml:space="preserve"><value>This document has no comments.</value></data>
+  <data name="CommentsAllResolved" xml:space="preserve"><value>Every comment is resolved. Turn on Show resolved to see them.</value></data>
+  <data name="CommentsTooMany" xml:space="preserve"><value>{0} comments; the first {1} are listed.</value></data>
+  <data name="CommentsShowResolved" xml:space="preserve"><value>Show resolved</value></data>
+  <data name="CommentsReply" xml:space="preserve"><value>Reply</value></data>
+  <data name="CommentsResolve" xml:space="preserve"><value>Resolve</value></data>
+  <data name="CommentsReopen" xml:space="preserve"><value>Reopen</value></data>
+  <data name="CommentsEdit" xml:space="preserve"><value>Edit</value></data>
+  <data name="CommentsDelete" xml:space="preserve"><value>Delete</value></data>
+  <data name="CommentsPost" xml:space="preserve"><value>Post</value></data>
+  <data name="CommentsComposerLabel" xml:space="preserve"><value>Comment text</value></data>
+  <data name="CommentsComposerAdd" xml:space="preserve"><value>New comment on the selected text</value></data>
+  <data name="CommentsComposerReply" xml:space="preserve"><value>Reply to {0}</value></data>
+  <data name="CommentsComposerEdit" xml:space="preserve"><value>Edit comment</value></data>
+  <data name="CommentsResolvedMark" xml:space="preserve"><value>Resolved</value></data>
+  <data name="CommentsReadOnly" xml:space="preserve"><value>This comment holds more than plain text (formatting, a link or a picture), so Write shows it but does not change its text.</value></data>
+  <data name="CommentsEmptyText" xml:space="preserve"><value>Type the text of the comment first.</value></data>
+  <data name="NoteCommentRowStale" xml:space="preserve"><value>That comment has changed or is gone. The list was read again.</value></data>
+  <data name="CommentProblemNoMarkers" xml:space="preserve"><value>This comment has no complete range in the text. It is shown where its first mark is.</value></data>
+  <data name="CommentProblemMarkersWithoutComment" xml:space="preserve"><value>These marks in the text belong to no comment.</value></data>
+  <data name="CommentProblemEndBeforeStart" xml:space="preserve"><value>The end of this comment's range stands before its start. It is shown at its end.</value></data>
+  <data name="CommentProblemDuplicateId" xml:space="preserve"><value>Another comment has the same number, so Write cannot tell them apart. It leaves this one as it is.</value></data>
+  <data name="CommentProblemMissingParent" xml:space="preserve"><value>This comment replies to a comment that is not in the file. It is shown as a comment of its own.</value></data>
+  <data name="CommentProblemNoReferenceRun" xml:space="preserve"><value>This comment has no reference in the text. Word does not show such a comment.</value></data>
+  <data name="ReasonCommentNoRange" xml:space="preserve"><value>Select some text first, or put the caret in or next to a word.</value></data>
+  <data name="ReasonCommentInHeaderOrFooter" xml:space="preserve"><value>Comments can be put on the text of the document, not on a header or a footer.</value></data>
+  <data name="ReasonCommentInNote" xml:space="preserve"><value>Comments can be put on the text of the document, not on a footnote or an endnote.</value></data>
+  <data name="ReasonCommentInComment" xml:space="preserve"><value>A comment cannot be put on the text of another comment.</value></data>
+  <data name="ReasonCommentCrossesField" xml:space="preserve"><value>The selection starts or ends inside a field, or lies in a field that runs over several paragraphs. Select text outside the field.</value></data>
+  <data name="ReasonCommentCrossesControlEdge" xml:space="preserve"><value>The selection runs from one table cell or content control into another. Select text inside one of them.</value></data>
+  <data name="ReasonCommentPrefixDocument" xml:space="preserve"><value>The document is still opening. Comments are possible once it is open.</value></data>
+  <data name="ReasonCommentNotPlain" xml:space="preserve"><value>This comment holds more than plain text, so Write does not change its text.</value></data>
+  <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>That comment is not in the document any more.</value></data>
+  <data name="ReasonCommentEmptyText" xml:space="preserve"><value>A comment needs some text.</value></data>
 </root>

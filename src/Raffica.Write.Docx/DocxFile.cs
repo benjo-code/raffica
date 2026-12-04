@@ -75,7 +75,7 @@ public sealed class DocxFile : IDisposable
     /// <summary>
     /// True when this file came from <see cref="OpenPrefix(string, int)"/> and its body was cut short: <see cref="Model"/> holds the
     /// first blocks only (the final section is complete), so the file cannot be saved. False for a full open, and for a prefix open of
-    /// a document whose body fitted in the prefix (it is then the whole file, though its comments were not loaded).
+    /// a document whose body fitted in the prefix (it is then the whole file, with its comments loaded as well).
     /// </summary>
     public bool IsPrefix { get; }
 
@@ -124,7 +124,7 @@ public sealed class DocxFile : IDisposable
         return Load(ReadAll(full), parts, full, stamp);
     }
 
-    /// <summary>The parts <see cref="OpenPrefix(string, int)"/> loads: everything a first page can need (comments are not shown).</summary>
+    /// <summary>The parts <see cref="OpenPrefix(string, int)"/> loads: everything a first page can need (comments are not shown, except in a body that fitted whole, see <see cref="IsPrefix"/>).</summary>
     private const DocxParts PrefixParts = DocxParts.Styles | DocxParts.Numbering | DocxParts.Settings | DocxParts.Notes | DocxParts.HeadersFooters;
 
     /// <summary>
@@ -383,7 +383,8 @@ public sealed class DocxFile : IDisposable
             }
         }
 
-        if (parts.HasFlag(DocxParts.Comments) && Find(main, map.Comments) is { } comments)
+        // A prefix open whose body fitted whole is the whole file: its comments are loaded too (they are small beside the body that fitted), so the comments pane and the commands see them without a second open.
+        if ((parts.HasFlag(DocxParts.Comments) || (maxBlocks is not null && !truncated)) && Find(main, map.Comments) is { } comments)
         {
             var extended = ExtendedPart(main, map, comments);
             using var commentsStream = comments.GetStream(FileMode.Open, FileAccess.Read);

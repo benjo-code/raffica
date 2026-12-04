@@ -1,4 +1,3 @@
-using System.Globalization;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 
@@ -247,7 +246,7 @@ internal static class RevisionRowWording
     public static string Date(RevisionRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Date is { } date ? date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : string.Empty;
+        return ReviewDateWording.Shown(row.Date);
     }
 
     /// <summary>

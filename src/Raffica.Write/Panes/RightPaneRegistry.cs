@@ -4,8 +4,7 @@ namespace Raffica.Write.Panes;
 
 /// <summary>
 /// The panes of the right slot of one window: for each <see cref="RightPane"/> how its title reads and how its pane is made for a tab, and the panes made so far, one per pane kind and tab. A pane is made
-/// when it is first asked for (<see cref="PaneOf"/>) and kept until the tab closes (<see cref="Forget"/>); a new pane is one <see cref="Register"/> call. A <see cref="RightPane"/> that is not registered does not exist
-/// (<see cref="RightPane.Comments"/> until milestone 4.6b registers it). UI thread only.
+/// when it is first asked for (<see cref="PaneOf"/>) and kept until the tab closes (<see cref="Forget"/>); a new pane is one <see cref="Register"/> call. A <see cref="RightPane"/> that is not registered does not exist. UI thread only.
 /// </summary>
 internal sealed class RightPaneRegistry
 {

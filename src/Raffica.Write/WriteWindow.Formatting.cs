@@ -28,8 +28,7 @@ internal sealed partial class WriteWindow
         registry.Register(RightPane.Formatting, () => WriteStrings.CmdFormatting, CreateFormattingPane);
         registry.Register(RightPane.Sections, () => WriteStrings.CmdSections, CreateSectionsPane);
         registry.Register(RightPane.Revisions, () => WriteStrings.RevisionsTitle, CreateRevisionsPane);
-
-        // RightPane.Comments is not registered until milestone 4.6b: a pane that is not registered does not exist, and choosing it throws NotSupportedException before anything changes.
+        registry.Register(RightPane.Comments, () => WriteStrings.CommentsTitle, CreateCommentsPane);
         return registry;
     }
 
@@ -49,8 +48,8 @@ internal sealed partial class WriteWindow
     internal RightPane Current => _rightPane;
 
     /// <summary>
-    /// Puts one pane in the slot (and closes the one that had it), gives it the focus, and refreshes the commands; <see cref="RightPane.None"/> closes the slot and gives the focus back to the document. A pane that does not
-    /// exist (<see cref="RightPane.Comments"/> until milestone 4.6b) throws <see cref="NotSupportedException"/> before anything changes, and so does a pane that cannot be built: the choice is made only after the pane of
+    /// Puts one pane in the slot (and closes the one that had it), gives it the focus, and refreshes the commands; <see cref="RightPane.None"/> closes the slot and gives the focus back to the document. A pane that is not
+    /// registered throws <see cref="NotSupportedException"/> before anything changes, and so does a pane that cannot be built: the choice is made only after the pane of
     /// the active tab exists, so a failure never leaves a choice that no placement can fulfil.
     /// </summary>
     internal void ShowRightPane(RightPane pane)

@@ -170,8 +170,8 @@ public sealed class RightPaneTests
         Run(window, WriteCommandIds.SectionsPane);
         Assert.True(window.IsSectionsOpen);
 
-        // The comments pane does not exist yet: the call throws before the choice or the slot change.
-        Assert.Throws<NotSupportedException>(() => window.ShowRightPane(RightPane.Comments));
+        // A pane that is not one of the kinds throws before the choice or the slot change (RightPane.None is the closed slot, a value outside the enum is no pane).
+        Assert.Throws<NotSupportedException>(() => window.ShowRightPane((RightPane)99));
         Assert.Equal(RightPane.Sections, window.Current);
         Assert.True(window.IsSectionsOpen);
         Assert.True(window.FormattingHost!.IsOpen);
@@ -180,13 +180,53 @@ public sealed class RightPaneTests
         // Nothing is left unbuildable: the next valid choice works.
         window.ShowRightPane(RightPane.Revisions);
         Assert.True(window.IsRevisionsOpen);
-        Assert.Throws<NotSupportedException>(() => window.ToggleRightPane(RightPane.Comments));
+        Assert.Throws<NotSupportedException>(() => window.ToggleRightPane((RightPane)99));
         Assert.Equal(RightPane.Revisions, window.Current);
         window.ShowRightPane(RightPane.None);
-        Assert.Throws<NotSupportedException>(() => window.ShowRightPane(RightPane.Comments));
+        Assert.Throws<NotSupportedException>(() => window.ShowRightPane((RightPane)99));
         Assert.Equal(RightPane.None, window.Current);
         window.ShowRightPane(RightPane.Formatting);
         Assert.True(window.IsFormattingOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task TheCommentsPaneIsRegisteredAndExcludesTheOthers()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, "doc.docx");
+        Run(window, WriteCommandIds.RevisionsPane);
+        Assert.True(window.IsRevisionsOpen);
+
+        window.ShowRightPane(RightPane.Comments);
+        WindowFixture.Pump();
+        Assert.True(window.IsCommentsOpen);
+        Assert.False(window.IsRevisionsOpen);
+        Assert.Equal(RightPane.Comments, window.Current);
+        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost!.Title);
+        Assert.Same(window.CommentsOf(tab), window.FormattingHost.Content);
+
+        window.ToggleRightPane(RightPane.Comments);
+        Assert.Equal(RightPane.None, window.Current);
+        Assert.False(window.IsCommentsOpen);
+        window.ToggleRightPane(RightPane.Comments);
+        Assert.True(window.IsCommentsOpen);
+        window.ShowRightPane(RightPane.Formatting);
+        Assert.False(window.IsCommentsOpen);
+        Assert.True(window.IsFormattingOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task AClosedTabForgetsItsCommentsPane()
+    {
+        using var fixture = new WindowFixture();
+        var (window, first) = await OpenAsync(fixture, "first.docx");
+        window.ShowRightPane(RightPane.Comments);
+        Assert.NotNull(window.CommentsOf(first));
+        var (_, second) = await OpenAsync(fixture, "second.docx", window);
+        window.Workspace.Close(first);
+        WindowFixture.Pump();
+        Assert.Null(window.CommentsOf(first));
+        Assert.Equal(second, window.Workspace.Active);
     }
 
     [AvaloniaFact]
