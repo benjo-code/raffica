@@ -128,6 +128,61 @@ public sealed class CommentCollection : OrderedElement, IEnumerable<Comment>
         }
     }
 
+    /// <summary>Adds a comment after the last one. Its extended entry (done state, parent) is written from the comment itself, so there is nothing else to register.</summary>
+    public void Add(Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        if (Comments.Contains(comment))
+        {
+            throw new ArgumentException("The comment is already in the collection.", nameof(comment));
+        }
+
+        Comments.Add(comment);
+    }
+
+    /// <summary>
+    /// Removes the comment (the same object) and with it its extended entry: that entry is written from the comment, so nothing of it is written for a comment that is gone.
+    /// Entries of the extended part that matched no comment stay in <see cref="ExtendedKeptChildren"/>. Removing a comment does not touch the markers in the body or the replies of a thread.
+    /// </summary>
+    public bool Remove(Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        for (var i = 0; i < Comments.Count; i++)
+        {
+            if (ReferenceEquals(Comments[i], comment))
+            {
+                Comments.RemoveAt(i);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>One above the highest id of the collection (0 for none); see <see cref="NextId(IEnumerable{int})"/>.</summary>
+    public int NextId() => NextId([]);
+
+    /// <summary>
+    /// One above the highest id of the collection and of <paramref name="idsInUse"/> (the ids of every <c>commentRangeStart</c>, <c>commentRangeEnd</c> and <c>commentReference</c> of the stories of the
+    /// document, which the caller reads: a marker of a comment that is gone must not come to mean a new comment); 0 when there is none. Throws <see cref="InvalidOperationException"/> when the ids are used up.
+    /// </summary>
+    public int NextId(IEnumerable<int> idsInUse)
+    {
+        ArgumentNullException.ThrowIfNull(idsInUse);
+        var highest = -1;
+        foreach (var comment in Comments)
+        {
+            highest = Math.Max(highest, comment.Id);
+        }
+
+        foreach (var id in idsInUse)
+        {
+            highest = Math.Max(highest, id);
+        }
+
+        return highest == int.MaxValue ? throw new InvalidOperationException("The comment ids are used up.") : highest + 1;
+    }
+
     public IEnumerator<Comment> GetEnumerator() => Comments.GetEnumerator();
 
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
