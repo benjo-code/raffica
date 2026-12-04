@@ -51,7 +51,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.5.2 | Fields: captions, cross-references and tables of contents (4.5b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-26-milestone-04-5b-bookmarks-captions-cross-references-and-tables-of-contents.md) | 2026-11-29 |
 | 4.5.3 | Hyperlinks and find and replace (4.5c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) | 2026-12-03 |
 | 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | – |
-| 4.6.2 | Comments (4.6b) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | – |
+| 4.6.2 | Comments (4.6b) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | – |
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | – |
 | 4.7 | Print and PDF | 5 – Raffica Write | ⬜ open | – | – |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
@@ -867,7 +867,7 @@ Goal: A reviewer's tracked changes are visible, listed and can be accepted or re
 - [ ] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: markup, the pane, the bar, the commands (owner) – Open: done on the Windows PC with real input, English and German (2026-12-04, findings in the decision); the Linux laptop and the Intel Mac are the owner's.
 
 ## Milestone 4.6.2 – Comments (4.6b)
-**Status:** 🟡 planned · **Plan:** [2026-12-03-milestone-04-6b-comments.md](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) · **Prerequisites:** M4.6.1
+**Status:** 🔵 in progress · **Plan:** [2026-12-03-milestone-04-6b-comments.md](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) · **Prerequisites:** M4.6.1
 
 Goal: Comments from Word files can be read, answered, resolved, edited and deleted in Write, new ones can be added, and the resolved state goes back to the file.
 

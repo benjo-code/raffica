@@ -1179,7 +1179,7 @@
         {
           "id": "4.6.2",
           "title": "Comments (4.6b)",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-03-milestone-04-6b-comments.md",
           "prerequisites": ["4.6.1"],
           "goal": "Comments from Word files can be read, answered, resolved, edited and deleted in Write, new ones can be added, and the resolved state goes back to the file.",
