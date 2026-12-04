@@ -65,10 +65,15 @@ public sealed class StartupCreatesNoSpellingWorkTests
         Assert.Equal(0, made);
     }
 
-    [AvaloniaFact]
-    public async Task AMeasurementRunMakesNoSpellCheckEvenWithTheSettingOn()
+    [AvaloniaTheory]
+    [InlineData("--measure-startup")]
+    [InlineData("--measure-typing")]
+    [InlineData("--measure-comments")]
+    [InlineData("--measure-review")]
+    [InlineData("--measure-spell")]
+    public async Task AMeasurementRunMakesNoSpellCheckEvenWithTheSettingOn(string measureSwitch)
     {
-        using var fixture = new WindowFixture { MeasureSwitch = "--measure-startup" };
+        using var fixture = new WindowFixture { MeasureSwitch = measureSwitch };
         var made = 0;
         fixture.BeforeShow = window => window.SpellCheckerFactory = () =>
         {
@@ -87,6 +92,18 @@ public sealed class StartupCreatesNoSpellingWorkTests
         Assert.Null(window.SpellOf(tab));
         Assert.Null(window.SpellCheckerIfMade);
         Assert.Equal(0, made);
+    }
+
+    [AvaloniaFact]
+    public async Task TheTypingSpellRunIsTheOneMeasurementRunWhoseWindowMakesTheCheck()
+    {
+        using var fixture = new WindowFixture { MeasureSwitch = "--measure-typing-spell" };
+        var window = fixture.ShowWith(WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
+
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Thesis)).Tab;
+        await WindowFixture.WaitAsync(() => window.ViewOf(tab) is { FirstSharpPageShown: true } && window.SpellOf(tab) is not null);
+
+        Assert.NotNull(window.SpellOf(tab));
     }
 
     [AvaloniaFact]

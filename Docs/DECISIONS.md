@@ -15,6 +15,48 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-04 – Raffica Write: the spelling limit and the size after the dictionaries (M4.6c)
+
+**Context.** Milestone 4.6c adds the spell check (Hunspell through WeCantSpell.Hunspell, with en_US, en_GB and de_DE_frami embedded). Task 9 adds the measurements and checks the published size and the start against the commit before the milestone (base `b6d9a53`).
+
+**Run switches and cases.** `--measure-spell` makes and times its own `SpellRunner`s (the window of that run has none, so the cold sample is not perturbed): `load-german`, `load-english`, `first-pass`, `full-pass`, `suggest` (also recorded: `first-pass-warm`, `suggest-english`, `suggest-german` and a `spell-memory` line with the memory before and after the German dictionary is loaded). `--measure-typing-spell` is the only run whose window makes a spell runner (`WriteOptions.RunsSpelling`); it types in the middle of the body and in a table cell, both views, after the whole body is checked, with the marks drawn. The case lists (`SpellPlaces`, `TypingSpellPlaces`, `WriteRun.SpellNames`, `WriteRun.TypingSpellPlaces`) are pinned against each other. "First pass" is the time from a runner made once the full model is ready to every paragraph in view having a current, non-provisional entry (`SpellRunner.IsViewChecked`); the cold sample (a new runner, a new checker) is the judged one.
+
+**The limit.** The metric `spell` is the cold first pass over the view, a fixed 100 ms on every platform (`CheckCommand.SpellBudget` 80 x 1.25, a regression guard; never loosened to make a run pass). `typing-spell` rows count into the judged `typing` metric (16.0 ms). The other spell rows are recorded and never judged.
+
+**Windows PC (Native AOT, three launches, 2026-12-04).**
+
+| Row | Medians of the 3 launches (ms) |
+|---|---|
+| first-pass (cold, judged) | 64.73, 79.84, 87.88 (median 79.84 of limit 100) |
+| first-pass-warm | 11.92, 12.07, 12.08 |
+| full-pass (thesis, whole body) | 491.97, 498.46, 510.39 |
+| load-german | 144.47, 147.13, 156.89 (p95 about 300) |
+| load-english | 17.36, 17.63, 17.82 |
+| suggest (mixed) / English / German | 13.12 to 13.47 / 10.31 to 10.67 / 90.16 to 90.67 |
+
+Memory: private bytes 86.6 to 89.3 MB before, 117.9 to 119.7 MB after the German dictionary is loaded (about 30 MB for it), working set after 166.6 to 169.1 MB. The memory budget of the Write app is not changed here and the memory case does not load a dictionary; whether the German dictionary needs a memory amendment is open for the owner's runs.
+
+Typing with the spell check on (worst p95 over the four place and view pairs, three launches): page middle 3.93 to 4.27, page table cell 5.19 to 5.62, writing middle 4.39 to 4.93, writing table cell 6.39 to 6.70 ms; the worst is 6.70 ms against 16.0.
+
+**German `Check` on real prose.** Text of the Grundgesetz (public domain, section 5 UrhG), 7,000 words, 1,728 distinct, 99 words unknown to the dictionary, a Native AOT console build with the same assembly name (the Proofing types are internal). Check of 7,000 words: 806.6 ms in the first round (the dictionary is loaded and the JIT-free code is cold), then 252.5, 201.1, 251.0, 239.3, 198.6 ms; a warm repeat 132.7 ms. Load of the dictionary 115 to 391 ms. **The spec's criterion of 50 ms for a German `Check` of that size is not met on this machine** (about 200 ms warm); the runner works in turns of at most 4 ms on pool lookups and caches per paragraph, so the UI does not wait for it, but the time until a long German page is fully marked is that of the lookups. Reported to the owner; no limit is set on it and nothing was loosened.
+
+**Published size (Windows, Native AOT, `measure.cs size --check`).**
+
+| | Base `b6d9a53` | With the dictionaries | Limit |
+|---|---|---|---|
+| Write size (MiB) | 77.66 | 84.58 | 91.25 (budget 73) |
+| Write zip (MiB) | 29.50 | 31.73 | 35.0 (budget 28) |
+| PDF app size (MiB) | | 69.76 | 82.5 (budget 66) |
+| PDF app zip (MiB) | | 30.14 | 36.25 (budget 29) |
+
+The three dictionaries and the engine add 6.9 MiB to the Write publish and 2.2 MiB to its zip; both are inside their limits and no limit was changed. The PDF app does not carry the dictionaries and is inside its limits. Linux and macOS sizes are measured by `measure.yml` after the merge.
+
+**Start against base.** Native AOT publishes of `b6d9a53` and of this branch, three interleaved rounds of ten runs: warm median 230.9 against 231.3 ms and thesis median 239.7 against 237.6 ms (n = 30 each): no regression the method can see (nothing of spelling exists before the first dirty edit or the first sharp page, `StartupCreatesNoSpellingWorkTests`).
+
+**Known limits.** The first pass of a long German page is bound by the dictionary lookups (above); the German dictionary costs about 30 MB of memory once loaded and 115 to 390 ms to load; the full pass of the thesis (about 0.5 s) runs in the background and is never judged; `measure.yml` target `write` cases `spell`, `typing-spell` and `size` on the Linux laptop (mains power) and the Intel Mac are open owner gates and can run only after the merge to `dev`; the 100 ms limit is proven on the Windows PC only.
+
+**Machine.** Windows PC (DEV-PRODESK), Windows 11, Native AOT publishes of this branch and of `b6d9a53`.
+
 ## 2026-12-04 – Raffica Write: the Hunspell engine (M4.6c)
 **Context:** Milestone 4.6.3 adds spelling to Write in English (US, UK) and German, offline. The plan makes a go or no-go spike its first task: a managed port of Hunspell must work on Native AOT within fixed criteria, or the milestone stops and the owner decides (the fallback, native Hunspell by P/Invoke, is a different plan). The spike is `spikes/write/spell` (throwaway, never product code; README with sources, hashes and licence table).
 **Decision:** **GO: use `WeCantSpell.Hunspell` 7.0.1 with the LibreOffice dictionaries `en_US`, `en_GB` and `de_DE_frami`**, shipped unchanged (Task 2 of the plan).

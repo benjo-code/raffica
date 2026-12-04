@@ -48,7 +48,7 @@ internal sealed partial class WriteWindow
     // Called when the view of a tab is made: the runner starts at the first sharp page, so nothing of the check exists before it.
     private void WatchSpelling(WriteTab tab, PageView view)
     {
-        if (_options.IsMeasuring)
+        if (_options.IsMeasuring && !_options.RunsSpelling)
         {
             return;
         }
@@ -58,7 +58,7 @@ internal sealed partial class WriteWindow
 
     private void StartSpelling(WriteTab tab, PageView view)
     {
-        if (!Settings.App.Spelling || tab.IsDisposed || _spellRunners.ContainsKey(tab) || _options.IsMeasuring)
+        if (!Settings.App.Spelling || tab.IsDisposed || _spellRunners.ContainsKey(tab) || (_options.IsMeasuring && !_options.RunsSpelling))
         {
             return;
         }
@@ -100,7 +100,7 @@ internal sealed partial class WriteWindow
     /// </summary>
     internal void ApplySpellingSetting()
     {
-        if (_options.IsMeasuring)
+        if (_options.IsMeasuring && !_options.RunsSpelling)
         {
             return;
         }

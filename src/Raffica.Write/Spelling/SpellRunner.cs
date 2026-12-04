@@ -192,6 +192,34 @@ internal sealed class SpellRunner : IDisposable
     /// <summary>Whether the sweep has been through the whole body for the document as it is (tests).</summary>
     internal bool IsComplete => _fullDone && !_inFlight && !_editPending && _sweep is null && _dirty.Count == 0 && !_dirtyNested && _checker.Generation == _seenGeneration && ReferenceEquals(_trackedModel, _tab.Docx.Model);
 
+    /// <summary>
+    /// Whether every paragraph of the top-level blocks in view (<see cref="VisibleBlocks"/>; tables included) has an entry of the checker's generation that is not provisional: its marks, or the fact that it has none, are known.
+    /// This is the end of the "first pass" the spelling run times; false without a view. A paragraph the layout has not reached has no entry, so it is false until it has. Reads no model. UI thread.
+    /// </summary>
+    internal bool IsViewChecked()
+    {
+        if (_disposed || VisibleNow() is not { } view)
+        {
+            return false;
+        }
+
+        var blocks = _tab.Docx.Model.Body.Blocks;
+        var generation = _checker.Generation;
+        var last = Math.Min(view.Last, blocks.Count - 1);
+        for (var i = Math.Max(0, view.First); i <= last; i++)
+        {
+            foreach (var paragraph in ParagraphsOf(blocks[i], 0))
+            {
+                if (!_cache.TryGet(paragraph, out var entry) || entry.Generation != generation || entry.Provisional)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>How many paragraphs had their text and words read from the model in all: the sweeps, the application of results and <see cref="MarksOf"/> (tests: the work of an edit is the paragraphs it changed).</summary>
     internal int ParagraphsProjected { get; private set; }
 

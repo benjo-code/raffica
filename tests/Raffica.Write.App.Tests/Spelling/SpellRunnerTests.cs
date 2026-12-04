@@ -41,6 +41,27 @@ public sealed class SpellRunnerTests
     }
 
     [AvaloniaFact]
+    public async Task TheViewIsCheckedWhenEveryParagraphInViewHasItsEntryAndNotBefore()
+    {
+        using var h = await SpellHarness.OpenAsync(Many(100), step: 1, view: (60, 62));
+
+        // Nothing is read yet.
+        Assert.False(h.Runner.IsViewChecked());
+
+        // The first turn reads the view and its neighbours and hands them to the pool; the entries exist only once the result is applied.
+        Assert.True(h.RunOne());
+        Assert.False(h.Runner.IsViewChecked());
+        Assert.True(h.RunOne());
+        Assert.True(h.RunOne());
+        Assert.True(h.Runner.IsViewChecked());
+        Assert.False(h.Runner.IsComplete, "the rest of the body is still to be checked");
+
+        // A word added to the user dictionary starts a new generation: the entries of the old one do not count.
+        h.Runner.Checker.AddToUserDictionary("wrold");
+        Assert.False(h.Runner.IsViewChecked());
+    }
+
+    [AvaloniaFact]
     public async Task ATurnTakesAtMostFourMilliseconds()
     {
         using var h = await SpellHarness.OpenAsync(Many(300), step: 1, view: (0, 5));
