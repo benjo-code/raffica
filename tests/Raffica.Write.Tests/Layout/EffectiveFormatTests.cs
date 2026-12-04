@@ -178,6 +178,41 @@ public sealed class EffectiveFormatTests
     }
 
     [Fact]
+    public void TheEffectiveLanguageEqualsTheLayoutsForEveryRunOfTheCorpus()
+    {
+        var runs = 0;
+        var withLanguage = 0;
+        var marks = 0;
+        foreach (var entry in CorpusManifest.Load(Root).Files)
+        {
+            using var docx = DocxFile.Open(Path.Combine(Root, entry.Id, entry.Id + ".docx"));
+            var model = docx.Model;
+            var format = new LayoutEffectiveFormat(model);
+            var resolver = new StyleResolver(model.Styles, model.Settings, model.Numbering);
+            foreach (var (paragraph, _) in AllParagraphs(model.Body.Blocks))
+            {
+                // The planner's own reading of a run: BlockPlanner takes the language from the same resolver run (ResolvedRun.Language), which the hyphenation reads.
+                var resolved = format.ResolveParagraph(StoryRef.Body, paragraph);
+                foreach (var run in paragraph.Inlines.OfType<Run>())
+                {
+                    var expected = format.ResolveRun(StoryRef.Body, paragraph, run).Language;
+                    Assert.Equal(expected, format.ForRun(StoryRef.Body, paragraph, run).Language);
+                    Assert.Equal(expected, format.RunsOf(StoryRef.Body, paragraph)(run).Language);
+                    runs++;
+                    withLanguage += expected is null ? 0 : 1;
+                }
+
+                Assert.Equal(resolver.ForParagraphMark(resolved).Language, format.ForMark(StoryRef.Body, paragraph).Language);
+                marks++;
+            }
+        }
+
+        Assert.True(runs > 1000, $"only {runs} runs compared");
+        Assert.True(marks > 1000, $"only {marks} marks compared");
+        Assert.True(withLanguage > 100, $"only {withLanguage} runs have a language");
+    }
+
+    [Fact]
     public void TheRunsOfAParagraphAreThoseOfItsFullResolutionForEveryRunOfTheCorpus()
     {
         var runs = 0;

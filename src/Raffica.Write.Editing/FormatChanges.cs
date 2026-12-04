@@ -35,6 +35,40 @@ public static class FormatChanges
     public static IReadOnlyList<PropertyChange> Color(uint rgb) =>
         [new PropertyChange(W + "color", new XElement(W + "color", new XAttribute(W + "val", (rgb & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture))))];
 
+    /// <summary>
+    /// The language of text: <c>w:lang</c> with <c>w:val</c> only (an existing element keeps its <c>eastAsia</c> and <c>bidi</c> when this is applied, see <see cref="TextEditor.SetLanguage"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">The tag is not one <see cref="IsLanguageTag"/> accepts (the message never repeats it).</exception>
+    public static IReadOnlyList<PropertyChange> Language(string tag)
+    {
+        if (!IsLanguageTag(tag))
+        {
+            throw new ArgumentException("The value is not a language tag.", nameof(tag));
+        }
+
+        return [new PropertyChange(W + "lang", new XElement(W + "lang", new XAttribute(W + "val", tag)))];
+    }
+
+    /// <summary>
+    /// Whether <paramref name="tag"/> is a language tag Write writes: a BCP 47 shape (two or three ASCII letters, then up to three parts of two to eight ASCII letters or digits, such as
+    /// <c>en</c>, <c>en-GB</c>, <c>zh-Hans-CN</c>, <c>es-419</c>), at most 35 characters. A conservative gate, not a registry: whether a dictionary exists is another question.
+    /// </summary>
+    public static bool IsLanguageTag(string? tag)
+    {
+        if (tag is null || tag.Length is < 2 or > 35)
+        {
+            return false;
+        }
+
+        var parts = tag.Split('-');
+        if (parts.Length > 4 || parts[0].Length is < 2 or > 3 || !parts[0].All(char.IsAsciiLetter))
+        {
+            return false;
+        }
+
+        return parts.Skip(1).All(p => p.Length is >= 2 and <= 8 && p.All(char.IsAsciiLetterOrDigit));
+    }
+
     /// <summary>The highlight (a Word highlight name such as <c>yellow</c>); null removes it.</summary>
     public static IReadOnlyList<PropertyChange> Highlight(string? name) =>
         [new PropertyChange(W + "highlight", name is null ? null : new XElement(W + "highlight", new XAttribute(W + "val", name)))];

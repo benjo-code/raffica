@@ -6,8 +6,10 @@ namespace Raffica.Write.Editing;
 /// <param name="StyleMixed">Whether the selection touches paragraphs of different paragraph styles.</param>
 /// <param name="HasOverrides">Whether the selection has direct formatting that Clear direct formatting would remove.</param>
 /// <param name="CanUpdateStyle">Whether Update style to match would move something into the style.</param>
-public readonly record struct FormatFacts(bool HasStylesPart, bool StyleDefined, bool StyleMixed, bool HasOverrides, bool CanUpdateStyle)
+/// <param name="Language">The language tag (<c>w:lang w:val</c>, effective: styles and document defaults included) of the whole selection; null when the selection is mixed (see <paramref name="LanguageMixed"/>), names none, or was not read.</param>
+/// <param name="LanguageMixed">Whether the selection holds runs of different languages (tags compared ignoring case).</param>
+public readonly record struct FormatFacts(bool HasStylesPart, bool StyleDefined, bool StyleMixed, bool HasOverrides, bool CanUpdateStyle, string? Language = null, bool LanguageMixed = false)
 {
-    /// <summary>The facts of a selection that is not read (nothing to ask): nothing is held back by the facts.</summary>
+    /// <summary>The facts of a selection that is not read (nothing to ask): nothing is held back by the facts, and no language is known.</summary>
     public static FormatFacts Unknown => new(true, true, false, true, true);
 }

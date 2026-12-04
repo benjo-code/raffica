@@ -42,6 +42,9 @@ public sealed partial class TextEditor
         [XName.Get("rFonts", WordNamespace)] = new() { ["ascii"] = ["asciiTheme"], ["hAnsi"] = ["hAnsiTheme"], ["eastAsia"] = ["eastAsiaTheme"], ["cs"] = ["cstheme"] },
         [XName.Get("color", WordNamespace)] = new() { ["val"] = ["themeColor", "themeShade", "themeTint"] },
 
+        // A new language is merged into the element: eastAsia and bidi (the languages of other scripts) stay as they are.
+        [XName.Get("lang", WordNamespace)] = new(),
+
         // Paragraph attributes: a new value replaces the older spelling of the same thing, and first line and hanging exclude each other.
         [XName.Get("ind", WordNamespace)] = new() { ["left"] = ["start", "leftChars"], ["right"] = ["end", "rightChars"], ["firstLine"] = ["hanging", "firstLineChars", "hangingChars"], ["hanging"] = ["firstLine", "firstLineChars", "hangingChars"] },
         [XName.Get("spacing", WordNamespace)] = new() { ["before"] = ["beforeLines", "beforeAutospacing"], ["after"] = ["afterLines", "afterAutospacing"] },
@@ -63,6 +66,50 @@ public sealed partial class TextEditor
                 ApplyChange(target.Bag, change);
             }
         });
+    }
+
+    /// <summary>
+    /// Sets the language of the selected text: <c>w:lang w:val</c> only (an existing <c>w:lang</c> keeps its <c>w:eastAsia</c> and <c>w:bidi</c>; the element is merged, not replaced). A caret
+    /// means the word it touches (at its start, inside it or at its end, as Word takes it); a caret that touches no word changes nothing. Everything else is <see cref="ApplyCharacterChanges"/>:
+    /// one history step, runs split and merged again, a paragraph without text gets it on its mark. Returns null, and changes nothing, for a tag that <see cref="FormatChanges.IsLanguageTag"/> refuses.
+    /// </summary>
+    public EditResult? SetLanguage(TextRange selection, string tag)
+    {
+        if (!FormatChanges.IsLanguageTag(tag))
+        {
+            return null;
+        }
+
+        if (selection.IsEmpty && Resolve(selection) is { } span)
+        {
+            var map = Map(span.Story, span.First);
+            var text = map.Projection.Text;
+            if (text.Length > 0)
+            {
+                var offset = Math.Clamp(EditRules.Snap(map, span.FirstOffset), 0, text.Length);
+                bool Word(int i) => i >= 0 && i < text.Length && CommentRules.IsWordCharacter(text[i]);
+                if (!Word(offset) && !Word(offset - 1))
+                {
+                    return NoChange(span.Story, span.First, span.FirstOffset);
+                }
+
+                var start = Word(offset) ? offset : offset - 1;
+                var end = start + 1;
+                while (Word(start - 1))
+                {
+                    start--;
+                }
+
+                while (Word(end))
+                {
+                    end++;
+                }
+
+                selection = new TextRange(new TextPosition(span.Story, span.First, start), new TextPosition(span.Story, span.First, end));
+            }
+        }
+
+        return ApplyCharacterChanges(selection, FormatChanges.Language(tag));
     }
 
     /// <summary>

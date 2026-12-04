@@ -93,14 +93,48 @@ public sealed partial class TextEditor
 
         var view = Inspect(selection);
         var hasOverrides = view.Rows.Count > 0;
+        var (language, languageMixed) = ReadLanguage(selection);
         if (sheet is null)
         {
-            return new FormatFacts(false, false, false, hasOverrides, false);
+            return new FormatFacts(false, false, false, hasOverrides, false, language, languageMixed);
         }
 
         var id = view.ParagraphStyleId ?? DefaultParagraphStyleId(sheet);
         var defined = !view.ParagraphStyleMixed && id is not null && sheet.Find(id) is not null;
-        return new FormatFacts(true, defined, view.ParagraphStyleMixed, hasOverrides, defined && CanUpdateStyleToMatch(selection));
+        return new FormatFacts(true, defined, view.ParagraphStyleMixed, hasOverrides, defined && CanUpdateStyleToMatch(selection), language, languageMixed);
+    }
+
+    // The effective language of what the selection covers (a caret: the character before it): the tag when every run has the same one (compared ignoring case), mixed when they differ.
+    private (string? Language, bool Mixed) ReadLanguage(TextRange selection)
+    {
+        if (_format is null)
+        {
+            return (null, false);
+        }
+
+        var covered = ReadCovered(selection);
+        if (covered.Truncated)
+        {
+            return (null, false);
+        }
+
+        string? found = null;
+        var first = true;
+        foreach (var target in covered.Targets)
+        {
+            var language = (target.Run is null ? _format.ForMark(target.Story, target.Paragraph) : _format.ForRun(target.Story, target.Paragraph, target.Run)).Language;
+            if (first)
+            {
+                found = language;
+                first = false;
+            }
+            else if (!string.Equals(found, language, StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, true);
+            }
+        }
+
+        return (found, false);
     }
 
     // The paragraph style a paragraph uses: its own, or the default paragraph style of the file when it names none (null when the file has no default).
