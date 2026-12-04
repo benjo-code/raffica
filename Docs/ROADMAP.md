@@ -52,7 +52,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.5.3 | Hyperlinks and find and replace (4.5c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-11-30-milestone-04-5c-links-find-and-breaks.md) | 2026-12-03 |
 | 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | – |
 | 4.6.2 | Comments (4.6b) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | – |
-| 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | – |
+| 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | – |
 | 4.7 | Print and PDF | 5 – Raffica Write | ⬜ open | – | – |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
 | 4.9 | Release | 5 – Raffica Write | ⬜ open | – | – |
@@ -884,12 +884,12 @@ Goal: Comments from Word files can be read, answered, resolved, edited and delet
 - [ ] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: the pane, the anchor mark, the author card (owner) – Open: done on the Windows PC with real input, English and German (2026-12-04, findings in the decision "Raffica Write: comments (M4.6b)", one defect found: the composer takes no focus on the first New comment with the pane closed and the author card first, backlog); the Linux laptop and the Intel Mac are the owner's, with IME in the composer (`Docs/write-ime-check.md`) and a person's look at Word's rendered pages.
 
 ## Milestone 4.6.3 – Spelling (4.6c)
-**Status:** 🟡 planned · **Plan:** [2026-12-03-milestone-04-6c-spelling.md](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) · **Prerequisites:** M4.6.2
+**Status:** 🔵 in progress · **Plan:** [2026-12-03-milestone-04-6c-spelling.md](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) · **Prerequisites:** M4.6.2
 
 Goal: Spelling is checked in English (US, UK) and German, offline, with suggestions and a user dictionary, and never slows typing.
 
 **Tasks**
-- [ ] The Hunspell spike with its go or no-go decision and the licence check of the dictionaries
+- [x] The Hunspell spike with its go or no-go decision and the licence check of the dictionaries
 - [ ] Ship the dictionaries and the engine in a new UI-free project; language mapping, user dictionary, ignore list and the tokenizer
 - [ ] The language of a run and the set-language command
 - [ ] The background check, the marks, the suggestions menu and the commands

@@ -1199,12 +1199,12 @@
         {
           "id": "4.6.3",
           "title": "Spelling (4.6c)",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-03-milestone-04-6c-spelling.md",
           "prerequisites": ["4.6.2"],
           "goal": "Spelling is checked in English (US, UK) and German, offline, with suggestions and a user dictionary, and never slows typing.",
           "tasks": [
-            { "text": "The Hunspell spike with its go or no-go decision and the licence check of the dictionaries", "done": false },
+            { "text": "The Hunspell spike with its go or no-go decision and the licence check of the dictionaries", "done": true },
             { "text": "Ship the dictionaries and the engine in a new UI-free project; language mapping, user dictionary, ignore list and the tokenizer", "done": false },
             { "text": "The language of a run and the set-language command", "done": false },
             { "text": "The background check, the marks, the suggestions menu and the commands", "done": false },
