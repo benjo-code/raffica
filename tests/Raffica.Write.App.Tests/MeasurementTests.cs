@@ -1358,16 +1358,27 @@ public sealed class MeasurementTests
     public async Task SpellMeasurementWritesOneRowPerCaseAndTheMemoryLineAndMakesNoWindowRunner()
     {
         using var f = new WindowFixture { MeasureSwitch = "--measure-spell" };
-        var window = f.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
         var probe = new Probe();
         var error = new StringWriter();
         var options = WriteOptions.Parse(["--measure-spell", "--settings-file", f.SettingsFile, WindowFixture.Thesis]);
-        using var measurement = new Measurement(options, window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
-        measurement.Start();
-        await window.OpenFilesAsync([WindowFixture.Thesis]);
-        window.Workspace.Active!.RefreshesFields = false;
+        Measurement? measurement = null;
+
+        // The window opens the file given on its command line as soon as it is shown and draws its first sharp page within the pumps of the fixture: the run must be listening before that, as App.CreateWindow
+        // makes it before the window shows (a run made after the show missed the event whenever the page was drawn quickly, which it is in a process that has already warmed up).
+        f.BeforeShow = w =>
+        {
+            measurement = new Measurement(options, w, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
+            measurement.Start();
+        };
+        var window = f.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
+        using var run = measurement;
         for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
         {
+            if (window.Workspace.Active is { } active)
+            {
+                active.RefreshesFields = false;
+            }
+
             await Task.Delay(25);
             WindowFixture.Pump();
         }
@@ -1388,16 +1399,27 @@ public sealed class MeasurementTests
     public async Task TypingWithTheSpellCheckOnIsMeasuredAtTheTwoPlacesInBothViewsWithTheMarksDrawn()
     {
         using var f = new WindowFixture { MeasureSwitch = "--measure-typing-spell" };
-        var window = f.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
         var probe = new Probe();
         var error = new StringWriter();
         var options = WriteOptions.Parse(["--measure-typing-spell", "--settings-file", f.SettingsFile, WindowFixture.Thesis]);
-        using var measurement = new Measurement(options, window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 3);
-        measurement.Start();
-        await window.OpenFilesAsync([WindowFixture.Thesis]);
-        window.Workspace.Active!.RefreshesFields = false;
+        Measurement? measurement = null;
+
+        // The window opens the file given on its command line as soon as it is shown and draws its first sharp page within the pumps of the fixture: the run must be listening before that, as App.CreateWindow
+        // makes it before the window shows (a run made after the show missed the event whenever the page was drawn quickly, which it is in a process that has already warmed up).
+        f.BeforeShow = w =>
+        {
+            measurement = new Measurement(options, w, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 3);
+            measurement.Start();
+        };
+        var window = f.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
+        using var run = measurement;
         for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
         {
+            if (window.Workspace.Active is { } active)
+            {
+                active.RefreshesFields = false;
+            }
+
             await Task.Delay(25);
             WindowFixture.Pump();
         }
