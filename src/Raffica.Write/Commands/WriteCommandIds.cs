@@ -139,6 +139,24 @@ internal static class WriteCommandIds
     public const string CommentPane = "comment.pane";
     public const string CommentAuthorName = "comment.authorName";
 
+    /// <summary>Turns the spell check on or off (the setting <c>Spelling</c>); a switch of the Proofing group of the Review tab.</summary>
+    public const string SpellOn = "spell.on";
+
+    /// <summary>Sets the language of the selection or of the word at the caret (a picker; the payload is a language tag).</summary>
+    public const string SpellLanguage = "spell.language";
+
+    /// <summary>Goes to the next word marked as misspelled.</summary>
+    public const string SpellNext = "spell.next";
+
+    /// <summary>Opens the suggestions of the misspelled word at the caret.</summary>
+    public const string SpellSuggestions = "spell.suggestions";
+
+    /// <summary>Stops marking the word at the caret until Write is closed.</summary>
+    public const string SpellIgnoreAll = "spell.ignoreAll";
+
+    /// <summary>Adds the word at the caret to the user dictionary.</summary>
+    public const string SpellAdd = "spell.add";
+
     /// <summary>Whether the command belongs to the text (undo, redo, the clipboard and select all): the page view owns their keys, so the window never matches them itself.</summary>
     public static bool IsEditing(string id) => id.StartsWith("edit.", StringComparison.Ordinal);
 
@@ -160,7 +178,7 @@ internal static class WriteCommandIds
     /// <summary>Whether the command is a value command: the ribbon picker that chooses the value passes it to the action as the payload (<see cref="CatalogCommand.TakesPayload"/>).</summary>
     public static bool TakesPayload(string id) => id is Font or Size or SizeUp or SizeDown or Color or Highlight or SpaceBefore or SpaceAfter or LineSpacing or ParagraphStyle or CharacterStyle
         or SectionBreak or PageSize or PageMargins or PageOrientation or PageColumns or InsertPageNumber
-        or TableInsert or TableBorders or TableShading or TableProperties or PictureWrap;
+        or TableInsert or TableBorders or TableShading or TableProperties or PictureWrap or SpellLanguage;
 
     /// <summary>
     /// Whether the command is one of the section commands of the Layout tab: the page numbering, the section breaks, the header and footer switches, the page setup and the page number. They have no keys
@@ -245,4 +263,10 @@ internal static class WriteCommandIds
 
     /// <summary>Whether the command is one of the two comment commands that change no document: the comments pane and the author's name.</summary>
     public static bool IsCommentSwitch(string id) => id is CommentPane or CommentAuthorName;
+
+    /// <summary>Whether the command is one of the spelling commands (<c>spell.*</c>: the Proofing group of the Review tab). They have no keys (the page view opens the menu on the platform's context keys); the facts that enable them are read through <see cref="SpellFactsSource"/>.</summary>
+    public static bool IsSpell(string id) => id.StartsWith("spell.", StringComparison.Ordinal);
+
+    /// <summary>Whether the command is one of the spelling commands that change no document: the switch.</summary>
+    public static bool IsSpellSwitch(string id) => id == SpellOn;
 }

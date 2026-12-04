@@ -278,6 +278,15 @@ internal sealed class WriteMacMenu
                 reviewMenu.Menu.Items.Add(CommandItem(id, () => WriteCatalogName(id), null));
             }
 
+            // The proofing: the switch, the language of the selection (a submenu of the three dictionaries), the walk through the marks, the menu of the word at the caret, Ignore all and Add to dictionary (no keys).
+            reviewMenu.Menu.Items.Add(new NativeMenuItemSeparator());
+            reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.SpellOn, () => WriteCatalogName(WriteCommandIds.SpellOn), null, check: true));
+            reviewMenu.Menu.Items.Add(ValueMenu(WriteCommandIds.SpellLanguage, SpellLanguageChoices.Tags, payload => () => SpellLanguageChoices.LabelOf(payload)));
+            foreach (var id in new[] { WriteCommandIds.SpellNext, WriteCommandIds.SpellSuggestions, WriteCommandIds.SpellIgnoreAll, WriteCommandIds.SpellAdd })
+            {
+                reviewMenu.Menu.Items.Add(CommandItem(id, () => WriteCatalogName(id), null));
+            }
+
             Menu.Items.Add(reviewMenu);
             _headers.Add((reviewMenu, () => WriteStrings.MenuReview));
 

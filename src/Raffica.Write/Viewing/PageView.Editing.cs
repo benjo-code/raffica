@@ -149,6 +149,7 @@ internal sealed partial class PageView
 
     private void ReleaseEditing()
     {
+        ReleaseSpelling();
         EndDrag();
         CancelObjectDrag(ObjectDragCancel.Disposed);
         _blink?.Stop();
@@ -1208,6 +1209,7 @@ internal sealed partial class PageView
             _owner.OverlayProbe?.Invoke(-1);
             _owner.DrawFind(context);
             _owner.DrawComments(context);
+            _owner.DrawSpelling(context);
             _owner.DrawEditing(context);
             _owner.DrawObjects(context);
             _owner.DrawTableGesture(context);

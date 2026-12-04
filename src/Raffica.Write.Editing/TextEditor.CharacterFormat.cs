@@ -91,6 +91,9 @@ public sealed partial class TextEditor
         return ApplyCharacterChanges(word ?? selection, FormatChanges.Language(tag));
     }
 
+    /// <summary>Whether <paramref name="selection"/> is a caret in text that touches no word (a blank): <see cref="SetLanguage"/> changes nothing there, so a command layer says why it is off.</summary>
+    public bool CaretTouchesNoWord(TextRange selection) => CaretWord(selection).None;
+
     // The word a caret touches, the one unit the language command acts on and the language facts read: Word is the word, none is true for a caret in text that touches no word. A selection, a caret
     // in a paragraph without text and a caret that cannot be resolved give neither (the selection itself is meant).
     private (TextRange? Word, bool None) CaretWord(TextRange selection)

@@ -192,4 +192,8 @@
   <StreamGeometry x:Key="Raffica.Icon.SquareChevronRight">M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2z M10 8l4 4l-4 4</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.SquareChevronLeft">M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2z M14 16l-4 -4l4 -4</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.UserPen">M11.5 15H7a4 4 0 0 0 -4 4v2 M21.378 16.626a1 1 0 0 0 -3.004 -3.004l-4.01 4.012a2 2 0 0 0 -.506 .854l-.837 2.87a.5 .5 0 0 0 .62 .62l2.87 -.837a2 2 0 0 0 .854 -.506z M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.SpellCheck">M6 16l6 -12 6 12 M8 12h8 M16 20l2 2 4 -4</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.BookPlus">M12 7v6 M9 10h6 M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1 -1 1H6.5a1 1 0 0 1 0 -5H20</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.Lightbulb">M15 14c.2 -1 .7 -1.7 1.5 -2.5 1 -.9 1.5 -2.2 1.5 -3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7 .7 1.3 1.5 1.5 2.5 M9 18h6 M10 22h4</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.ArrowDownToDot">M12 2v14 M19 9l-7 7 -7 -7 M11 21a1 1 0 1 0 2 0a1 1 0 1 0 -2 0</StreamGeometry>
 </ResourceDictionary>

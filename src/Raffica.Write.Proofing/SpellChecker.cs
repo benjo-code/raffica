@@ -47,6 +47,15 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
         _engineSuggest = engineSuggest;
     }
 
+    /// <summary>Adds <paramref name="word"/> to the user's own words (see <see cref="UserDictionary.Add"/>); false when it was refused or could not be written (the word stays for this session then, <see cref="TryTakeUserDictionaryNote"/> says so once).</summary>
+    public bool AddToUserDictionary(string word) => _user.Add(word);
+
+    /// <summary>Marks <paramref name="word"/> as right for the rest of the session (the ignore list is never written).</summary>
+    public void IgnoreAll(string word) => _ignore.Add(word);
+
+    /// <summary>True once after the user dictionary could not be written.</summary>
+    public bool TryTakeUserDictionaryNote() => _user.TryTakeNote();
+
     /// <summary>How many times the engine failed on a word or a dictionary could not be loaded (a probe for the tests).</summary>
     internal int EngineFailures => Volatile.Read(ref _engineFailures);
 

@@ -136,6 +136,15 @@ internal sealed class SpellRunner : IDisposable
     /// <summary>Raised on the UI thread when marks of a story changed (a result was applied, or the checker's generation made the marks go): the view draws them again.</summary>
     public event Action<StoryRef>? Changed;
 
+    /// <summary>How many times <see cref="Changed"/> was raised: what a cache of marks keys on, next to <see cref="Generation"/> (UI thread).</summary>
+    public int ChangeCount { get; private set; }
+
+    private void RaiseChanged()
+    {
+        ChangeCount++;
+        Changed?.Invoke(StoryRef.Body);
+    }
+
     /// <summary>The checker's generation: it rises when a word is added to the user dictionary or ignored. Marks of an older generation are not shown.</summary>
     public int Generation => _checker.Generation;
 
@@ -143,6 +152,12 @@ internal sealed class SpellRunner : IDisposable
     /// The English names of the languages of the text in the view that has no dictionary, joined with a comma (never text of the document); null when there is none. The words are not marked and the status may say so.
     /// </summary>
     public string? UnsupportedLanguageNote => _note;
+
+    /// <summary>Raised on the UI thread when <see cref="UnsupportedLanguageNote"/> changed: the status line follows.</summary>
+    public event Action? NoteChanged;
+
+    /// <summary>The checker the marks come from: the menu asks it for suggestions, to add a word and to ignore one.</summary>
+    internal SpellChecker Checker => _checker;
 
     /// <summary>Gives the top-level body blocks the view shows (first and last), or null when it shows none; the sweep starts there. Set by the window.</summary>
     internal Func<(int First, int Last)?>? VisibleBlocks { get; set; }
@@ -169,7 +184,7 @@ internal sealed class SpellRunner : IDisposable
     internal int Batches { get; private set; }
 
     /// <summary>Whether the sweep has been through the whole body for the document as it is (tests).</summary>
-    internal bool IsComplete => _fullDone && !_editPending && _sweep is null && _dirty.Count == 0 && !_dirtyNested && _checker.Generation == _seenGeneration && ReferenceEquals(_trackedModel, _tab.Docx.Model);
+    internal bool IsComplete => _fullDone && !_inFlight && !_editPending && _sweep is null && _dirty.Count == 0 && !_dirtyNested && _checker.Generation == _seenGeneration && ReferenceEquals(_trackedModel, _tab.Docx.Model);
 
     /// <summary>How many paragraphs had their text and words read from the model in all: the sweeps, the application of results and <see cref="MarksOf"/> (tests: the work of an edit is the paragraphs it changed).</summary>
     internal int ParagraphsProjected { get; private set; }
@@ -218,6 +233,64 @@ internal sealed class SpellRunner : IDisposable
         return WithoutTheWordAtTheCaret(paragraph, entry.Marks);
     }
 
+    /// <summary>The mark that holds <paramref name="position"/> (either edge counts as inside), or null; only the body is checked. UI thread.</summary>
+    public SpellMark? MarkAt(TextPosition position)
+    {
+        if (position.Story != StoryRef.Body)
+        {
+            return null;
+        }
+
+        foreach (var mark in MarksOf(position.Story, position.Paragraph))
+        {
+            if (position.Offset >= mark.Start && position.Offset <= mark.End)
+            {
+                return mark;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first mark that starts at or after the place given (a paragraph of the body and an offset in it; a null paragraph is the start of the body), going through the paragraphs in document order, else the first mark of
+    /// the document with <c>Wrapped</c> true, else null. It reads the marks the runner holds and checks nothing itself: a part of the document that has not been checked yet has none. UI thread, for a command, never per key.
+    /// </summary>
+    internal (Paragraph Paragraph, SpellMark Mark, bool Wrapped)? FindNext(Paragraph? from, int offset)
+    {
+        if (_disposed || _tab.Docx.IsPrefix)
+        {
+            return null;
+        }
+
+        var seen = from is null;
+        (Paragraph, SpellMark)? first = null;
+        foreach (var block in _tab.Docx.Model.Body.Blocks)
+        {
+            foreach (var paragraph in ParagraphsOf(block, 0))
+            {
+                var here = !seen && ReferenceEquals(paragraph, from);
+                var marks = MarksOf(StoryRef.Body, paragraph);
+                if (marks.Count > 0)
+                {
+                    first ??= (paragraph, marks[0]);
+                    foreach (var mark in marks)
+                    {
+                        if (seen || (here && mark.Start >= offset))
+                        {
+                            return (paragraph, mark, false);
+                        }
+                    }
+                }
+
+                // Marks of the caret's paragraph before the caret are behind us; every later paragraph counts whole.
+                seen |= here;
+            }
+        }
+
+        return first is { } wrapped ? (wrapped.Item1, wrapped.Item2, true) : null;
+    }
+
     /// <summary>Stops the work (a save, a modal state): turns that run meanwhile do nothing, and nothing is read. Calls nest.</summary>
     public void Pause() => _pauses++;
 
@@ -264,7 +337,7 @@ internal sealed class SpellRunner : IDisposable
         RequestTurn();
         if (_checker.Generation != _seenGeneration)
         {
-            Changed?.Invoke(StoryRef.Body);
+            RaiseChanged();
         }
     }
 
@@ -356,7 +429,7 @@ internal sealed class SpellRunner : IDisposable
         _typing = null;
         if (!_disposed)
         {
-            Changed?.Invoke(StoryRef.Body);
+            RaiseChanged();
         }
     }
 
@@ -932,7 +1005,7 @@ internal sealed class SpellRunner : IDisposable
         if (applied)
         {
             RefreshNote();
-            Changed?.Invoke(StoryRef.Body);
+            RaiseChanged();
         }
 
         if (_results.Count > 0 || !_inFlight)
@@ -1052,7 +1125,12 @@ internal sealed class SpellRunner : IDisposable
             }
         }
 
+        var changed = !string.Equals(_note, note, StringComparison.Ordinal);
         _note = note;
+        if (changed)
+        {
+            NoteChanged?.Invoke();
+        }
     }
 
     private static string NameOf(string tag)
