@@ -418,6 +418,106 @@ public sealed class CommentsPaneTests
     }
 
     [AvaloniaFact]
+    public async Task ChoosingTheOuterOfTwoNestedThreadsKeepsItWhileTheCaretStaysInItsRange()
+    {
+        using var fixture = new WindowFixture();
+
+        // The inner range ends where the outer one ends: the caret at the end of the chosen range is in both.
+        var nested = "<w:r><w:t xml:space=\"preserve\">a </w:t></w:r><w:commentRangeStart w:id=\"1\"/><w:r><w:t xml:space=\"preserve\">out </w:t></w:r><w:commentRangeStart w:id=\"2\"/><w:r><w:t>inner</w:t></w:r><w:commentRangeEnd w:id=\"2\"/><w:commentRangeEnd w:id=\"1\"/>"
+            + "<w:r><w:commentReference w:id=\"1\"/></w:r><w:r><w:commentReference w:id=\"2\"/></w:r>";
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "outer"), CommentXml(2, "inner")], nested, T("tail"));
+        var pane = Open(window, tab);
+        Assert.Equal(["outer", "inner"], pane.Rows.Select(r => r.Text).ToArray());
+
+        Choose(pane, 0);
+        await WindowFixture.WaitAsync(() => !window.ActiveView!.IsShowPending);
+        Assert.Equal(0, pane.SelectedIndex);
+        pane.CaretSync.Flush();
+        WindowFixture.Pump();
+        Assert.Equal(0, pane.SelectedIndex);
+
+        // A real caret move into the inner range takes the inner thread, and one out of both leaves it.
+        Caret(session, tab, 0, 8);
+        pane.CaretSync.Flush();
+        WindowFixture.Pump();
+        Assert.Equal(1, pane.SelectedIndex);
+        Caret(session, tab, 0, 3);
+        pane.CaretSync.Flush();
+        WindowFixture.Pump();
+        Assert.Equal(0, pane.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task TextTypedForANewCommentSurvivesOpeningAReply()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 1, 0, 3);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Text = "half a thought";
+        WindowFixture.Pump();
+
+        Press(Buttons(pane, WriteStrings.CommentsReply).First());
+        await WindowFixture.WaitAsync(() => pane.ComposerKind == CommentPostKind.Reply);
+        Assert.Equal("half a thought", pane.ComposerText);
+    }
+
+    [AvaloniaFact]
+    public async Task FocusLeavesTheComposerForALiveControlAfterPosting()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 6, 10);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Text = "posted";
+        box.Focus();
+        WindowFixture.Pump();
+        Assert.True(box.IsFocused, "the composer has the focus before Post");
+        Press(pane.ControlOf("PART_Post")!);
+        Settle(window, pane);
+
+        Assert.False(pane.IsComposerOpen);
+        var focused = TopLevel.GetTopLevel(pane)!.FocusManager!.GetFocusedElement();
+        Assert.NotNull(focused);
+        Assert.False(ReferenceEquals(focused, box), "the hidden composer does not keep the focus");
+
+        // The focus is on a control that is shown and can be typed in or moved from: the list or the page, never nothing.
+        Assert.True(focused is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }, "the focus is on a live control");
+        Assert.True(ReferenceEquals(focused, pane.ControlOf("PART_List")) || focused is Raffica.Write.Viewing.PageView, "the list or the page has the focus");
+    }
+
+    [AvaloniaFact]
+    public async Task FocusGoesToThePageWhenTheComposerClosesAndNoListIsShown()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 6, 10);
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        Assert.False(pane.ControlOf("PART_List")!.IsVisible, "there is no comment yet, so no list");
+
+        // Esc closes the composer: a hidden list cannot take the focus, the page does.
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Focus();
+        WindowFixture.Pump();
+        Assert.True(box.IsFocused, "the composer has the focus before Esc");
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        WindowFixture.Pump();
+        Assert.False(pane.IsComposerOpen);
+        Assert.IsType<Raffica.Write.Viewing.PageView>(TopLevel.GetTopLevel(pane)!.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
     public async Task TheFirstReplyAsksForTheAuthorOnce()
     {
         using var fixture = new WindowFixture();
@@ -655,13 +755,13 @@ public sealed class CommentsPaneTests
     public async Task TheDateIsShownAsTheFileHasItWithNoConversionInBothPanes()
     {
         using var fixture = new WindowFixture();
-        var (window, tab, _) = await OpenAsync(fixture, [CommentXml(1, "dated", date: "2026-03-05T14:32:00Z")], Marked(1, "a ", "word"));
+        var (window, tab, _) = await OpenAsync(fixture, [CommentXml(1, "dated", date: "2026-03-05T14:32:00+05:00")], Marked(1, "a ", "word"));
         var expected = new DateTime(2026, 3, 5, 14, 32, 0).ToString("g", CultureInfo.CurrentCulture);
         var pane = Open(window, tab);
         Assert.Equal(expected, CommentWording.Date(pane.Rows[0]));
         Assert.Contains(pane.GetVisualDescendants().OfType<TextBlock>(), t => t.Text != null && t.Text.StartsWith(expected, StringComparison.Ordinal));
 
-        var revisionRow = new RevisionRow(0, RevisionKind.Insert, null, RevisionTarget.Content, "Ann", DateTimeOffset.Parse("2026-01-01T23:15:00Z", CultureInfo.InvariantCulture), string.Empty, RevisionSupport.Supported, StoryRef.Body);
+        var revisionRow = new RevisionRow(0, RevisionKind.Insert, null, RevisionTarget.Content, "Ann", DateTimeOffset.Parse("2026-01-01T23:15:00+05:00", CultureInfo.InvariantCulture), string.Empty, RevisionSupport.Supported, StoryRef.Body);
         Assert.Equal(new DateTime(2026, 1, 1, 23, 15, 0).ToString("g", CultureInfo.CurrentCulture), RevisionRowWording.Date(revisionRow));
         Assert.Equal(string.Empty, RevisionRowWording.Date(revisionRow with { Date = null }));
     }

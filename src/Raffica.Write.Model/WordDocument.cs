@@ -28,7 +28,59 @@ public sealed class WordDocument
 
     public NoteCollection? Endnotes { get; set; }
 
-    public CommentCollection? Comments { get; set; }
+    private CommentCollection? _comments;
+    private Func<CommentCollection?>? _commentsLoader;
+    private readonly Lock _commentsLock = new();
+
+    /// <summary>
+    /// The comments of the document, null when it has none. A document opened for its first page may hold the comments part unread (<see cref="CommentsLoader"/>): it is read by the first ask, whoever asks and from whichever
+    /// thread (one at a time), so the first page never pays for it. Setting the value, null included, ends any wait for the loader.
+    /// </summary>
+    public CommentCollection? Comments
+    {
+        get
+        {
+            lock (_commentsLock)
+            {
+                if (_commentsLoader is { } loader)
+                {
+                    _commentsLoader = null;
+                    _comments = loader();
+                }
+
+                return _comments;
+            }
+        }
+
+        set
+        {
+            lock (_commentsLock)
+            {
+                _commentsLoader = null;
+                _comments = value;
+            }
+        }
+    }
+
+    /// <summary>Reads the comments part when <see cref="Comments"/> is first asked (null result: no comments); null when there is nothing to wait for. Set by the package layer only.</summary>
+    public Func<CommentCollection?>? CommentsLoader
+    {
+        get
+        {
+            lock (_commentsLock)
+            {
+                return _commentsLoader;
+            }
+        }
+
+        set
+        {
+            lock (_commentsLock)
+            {
+                _commentsLoader = value;
+            }
+        }
+    }
 
     private MediaStore? _media;
 

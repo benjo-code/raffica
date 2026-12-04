@@ -95,6 +95,12 @@ internal sealed partial class CommentsPane
 
     private void OpenComposer(CommentPostKind kind, Comment? target, CommentRow? row)
     {
+        // Another target while the composer holds typed text of a new comment or a reply: the text is kept as the draft, not overwritten.
+        if (_composerBox.IsVisible && _postKind != CommentPostKind.Edit)
+        {
+            _draft = _composerText.Text ?? string.Empty;
+        }
+
         _postKind = kind;
         _postTarget = target;
         _composerTitle.Text = kind switch
@@ -125,7 +131,18 @@ internal sealed partial class CommentsPane
             _draft = _composerText.Text ?? string.Empty;
         }
 
-        _list.Focus(NavigationMethod.Tab);
+        FocusAfterComposer();
+    }
+
+    // The composer is gone with the focus that was in it: the list takes it when it is shown and accepts it, else the page (a hidden control takes none).
+    private void FocusAfterComposer()
+    {
+        if (_list.IsVisible && _list.Focus(NavigationMethod.Tab))
+        {
+            return;
+        }
+
+        _actions.FocusPage?.Invoke();
     }
 
     private void OnComposerTextChanged()
@@ -187,6 +204,7 @@ internal sealed partial class CommentsPane
         _composerBox.IsVisible = false;
         _postTarget = null;
         ForceRefresh();
+        FocusAfterComposer();
     }
 
     // Post is disabled with a reason while a save runs or the text is empty.

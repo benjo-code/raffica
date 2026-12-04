@@ -54,7 +54,10 @@ internal sealed partial class PageView
 
     /// <summary>The comment whose range holds the caret, null for none (and while the session cannot be asked).</summary>
     internal Comment? CommentAtCaret() =>
-        !_released && _tab.Editor is { BlockedReason: null, Caret: { } caret } session ? session.Editor.CommentAt(caret) : null;
+        !_released && _tab.Editor is { BlockedReason: null, Caret: { } caret } session && session.Selection != _commentSelection ? session.Editor.CommentAt(caret) : null;
+
+    // The range the pane itself selected by choosing a row: while the selection is exactly that, the caret says nothing new (an inner comment that ends where the chosen one ends must not take the choice over).
+    private TextRange? _commentSelection;
 
     /// <summary>
     /// Selects the range of a comment and scrolls there. False, with a note, when the comment is no longer in the document or has no place in the text; the range waits for its page like <see cref="ShowRange(TextRange, bool)"/>.
@@ -80,6 +83,7 @@ internal sealed partial class PageView
         }
 
         session.SetObjectSelection(null);
+        _commentSelection = range;
         ShowRange(range, select: true);
         return true;
     }
