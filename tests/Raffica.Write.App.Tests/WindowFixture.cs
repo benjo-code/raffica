@@ -41,7 +41,8 @@ internal sealed class WindowFixture : IDisposable
     public WriteWindow ShowWith(Raffica.Write.Settings.WriteSettings? app, OpenWork? work, bool deferRibbon, params string[] files)
     {
         var options = WriteOptions.Parse(["--settings-file", SettingsFile, .. files]);
-        var window = new WriteWindow(options, new SettingsStore(SettingsFile).Load(), app, work, deferRibbon, KeyTips);
+        // The spell check is off in a fixture window unless a test asks for it: it would sweep every document the tests open.
+        var window = new WriteWindow(options, new SettingsStore(SettingsFile).Load(), app ?? Raffica.Write.Settings.WriteSettings.Default with { Spelling = false }, work, deferRibbon, KeyTips);
         _windows.Add(window);
         BeforeShow?.Invoke(window);
         window.Show();

@@ -1,0 +1,935 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Xml.Linq;
+using Avalonia.Threading;
+using Raffica.Write.Documents;
+using Raffica.Write.Editing;
+using Raffica.Write.Layout;
+using Raffica.Write.Model;
+using Raffica.Write.Proofing;
+
+namespace Raffica.Write.Spelling;
+
+/// <summary>The clocks and the threads of a <see cref="SpellRunner"/>, so that a test drives it by hand. Every member left null is the app's own.</summary>
+internal sealed class SpellRunnerSeams
+{
+    /// <summary>The one timer of the runner (the pause after typing and the wait for a save).</summary>
+    public IFieldClock? Timers { get; init; }
+
+    /// <summary>The time in milliseconds, for the budget of a turn.</summary>
+    public Func<double>? Milliseconds { get; init; }
+
+    /// <summary>Runs an action on the UI thread below the input.</summary>
+    public Action<Action>? Post { get; init; }
+
+    /// <summary>Runs an action off the UI thread; the action itself posts its result back through <see cref="Post"/>.</summary>
+    public Action<Action>? Pool { get; init; }
+}
+
+/// <summary>
+/// The spell check of one tab: it finds the misspelled words of the body (tables and block content controls included; notes, headers, footers and comments are not checked) in the background and keeps them for the view to draw.
+/// </summary>
+/// <remarks>
+/// <para>Everything runs in dispatcher turns on the UI thread below the input. A turn takes at most <see cref="TurnBudgetMs"/> and does one kind of work: it reads paragraphs (the projection and the word list, the view first and then outward
+/// both ways, the paragraph at the caret before them), or it applies a result. The words of the paragraphs it read go to the pool as plain strings and records; the pool looks them up and posts the marks back through the
+/// dispatcher captured when the runner was made. A result is used only when the paragraph's text is the text that was checked and the checker's generation is the one it was checked in; any other result is dropped.</para>
+/// <para>Typing adds nothing to a queue. A change of the document only starts the one timer over (<see cref="Debounce"/>); when it fires the document is swept again, and every paragraph whose text or words are not those of its entry is
+/// checked. Until then <see cref="MarksOf"/> brings an entry to the text a paragraph has now (<see cref="SpellMarkShift"/>), so the other marks of a paragraph stay while a word is typed. The word at the caret is not marked while the
+/// caret stays where typing left it.</para>
+/// <para>The model is read only in turns and in <see cref="MarksOf"/> (UI thread). Nothing is read while the work is paused, while a save runs, for a document that is open only as a prefix, or for a session that failed. A failure in a read or in the
+/// pool is counted (<see cref="Failures"/>), retried once and never shown. No text of the document is logged or kept in a message.</para>
+/// </remarks>
+internal sealed class SpellRunner : IDisposable
+{
+    /// <summary>The time one turn may take.</summary>
+    public const double TurnBudgetMs = 4;
+
+    /// <summary>The paragraphs one batch for the pool holds at most.</summary>
+    internal const int MaxBatchParagraphs = 100;
+
+    /// <summary>The most blocks of the view the note about languages looks at.</summary>
+    private const int MaxNoteBlocks = 500;
+
+    private const int MaxDepth = 64;
+
+    private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    private static readonly SpellMark[] s_none = [];
+
+    /// <summary>How long typing and editing must pause before the document is swept again.</summary>
+    public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
+
+    // How often a save is asked whether it is over.
+    private static readonly TimeSpan SaveWait = TimeSpan.FromMilliseconds(250);
+
+    private readonly WriteTab _tab;
+    private readonly SpellChecker _checker;
+    private readonly Dispatcher _dispatcher;
+    private readonly IFieldClock _timers;
+    private readonly Func<double> _milliseconds;
+    private readonly Action<Action> _post;
+    private readonly Action<Action> _pool;
+    private readonly SpellCache _cache = new();
+    private readonly Queue<Result> _results = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Paragraph, object> _retried = [];
+    private IFieldTimer? _timer;
+    private TimerKind _timerKind;
+    private IEnumerator<Paragraph>? _sweep;
+    private (int First, int Last)? _sweepView;
+    private Batch? _flight;
+    private bool _retryNeeded;
+    private (WordDocument Model, EditStamp Stamp, long Moves, int Generation)? _completeKey;
+    private (int First, int Last)? _noteView;
+    private LayoutEffectiveFormat? _format;
+    private (WordDocument Model, EditStamp Stamp)? _formatKey;
+    private (Paragraph Paragraph, int Offset)? _typing;
+    private int _seenGeneration;
+    private int _pauses;
+    private bool _turnPosted;
+    private bool _quiet;
+    private bool _inFlight;
+    private bool _layoutWait;
+    private bool _disposed;
+    private string? _note;
+
+    public SpellRunner(WriteTab tab, SpellChecker checker, Dispatcher dispatcher)
+        : this(tab, checker, dispatcher, null)
+    {
+    }
+
+    internal SpellRunner(WriteTab tab, SpellChecker checker, Dispatcher dispatcher, SpellRunnerSeams? seams)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        ArgumentNullException.ThrowIfNull(checker);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        _tab = tab;
+        _checker = checker;
+        _dispatcher = dispatcher;
+        _timers = seams?.Timers ?? new DispatcherFieldClock();
+        _milliseconds = seams?.Milliseconds ?? (() => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency);
+
+        // The dispatcher is the one captured here, on the UI thread: a pool thread never reads Dispatcher.UIThread.
+        _post = seams?.Post ?? (action => dispatcher.Post(action, DispatcherPriority.Background));
+        _pool = seams?.Pool ?? (action => ThreadPool.QueueUserWorkItem(static state => ((Action)state!)(), action));
+        _seenGeneration = checker.Generation;
+        tab.Disposing += Dispose;
+        tab.ModelEdited += OnModelEdited;
+        tab.Runner.Changed += OnContentChanged;
+        RequestTurn();
+    }
+
+    /// <summary>Raised on the UI thread when marks of a story changed (a result was applied, or the checker's generation made the marks go): the view draws them again.</summary>
+    public event Action<StoryRef>? Changed;
+
+    /// <summary>The checker's generation: it rises when a word is added to the user dictionary or ignored. Marks of an older generation are not shown.</summary>
+    public int Generation => _checker.Generation;
+
+    /// <summary>
+    /// The English names of the languages of the text in the view that has no dictionary, joined with a comma (never text of the document); null when there is none. The words are not marked and the status may say so.
+    /// </summary>
+    public string? UnsupportedLanguageNote => _note;
+
+    /// <summary>Gives the top-level body blocks the view shows (first and last), or null when it shows none; the sweep starts there. Set by the window.</summary>
+    internal Func<(int First, int Last)?>? VisibleBlocks { get; set; }
+
+    /// <summary>The layout whose projections the marks follow (the view's mode); null is the tab's page layout. Set by the window.</summary>
+    internal Func<DocumentLayout?>? LayoutSource { get; set; }
+
+    /// <summary>How many failures were counted (a read, a lookup in the pool): never shown, retried once.</summary>
+    internal int Failures { get; private set; }
+
+    /// <summary>How many paragraphs were read in all (tests).</summary>
+    internal int ParagraphsRead { get; private set; }
+
+    /// <summary>How many paragraphs the last read turn read (tests).</summary>
+    internal int LastTurnParagraphs { get; private set; }
+
+    /// <summary>How many turns ran (tests).</summary>
+    internal int Turns { get; private set; }
+
+    /// <summary>How many results were dropped because the text or the generation was not the one checked (tests).</summary>
+    internal int ResultsDropped { get; private set; }
+
+    /// <summary>How many batches were handed to the pool (tests).</summary>
+    internal int Batches { get; private set; }
+
+    /// <summary>Whether the sweep has been through the whole body for the document as it is (tests).</summary>
+    internal bool IsComplete => _completeKey is { } key && key == KeyNow();
+
+    /// <summary>The marks of <paramref name="paragraph"/>: empty until it was checked, for a story that is not checked, after a change of the generation and for the word at the caret while typing. UI thread.</summary>
+    public IReadOnlyList<SpellMark> MarksOf(StoryRef story, Paragraph paragraph)
+    {
+        ArgumentNullException.ThrowIfNull(paragraph);
+        if (_disposed || story != StoryRef.Body || !_cache.TryGet(paragraph, out var entry) || entry.Generation != _checker.Generation)
+        {
+            return s_none;
+        }
+
+        var model = _tab.Docx.Model;
+        var stamp = model.Edits.Stamp;
+        var moves = model.Edits.Moves;
+        if (entry.Stamp != stamp || entry.Moves != moves)
+        {
+            try
+            {
+                var current = ProjectedText(paragraph, LayoutSource?.Invoke() ?? _tab.Runner.PageLayout);
+                if (current is null)
+                {
+                    return s_none;
+                }
+
+                if (string.Equals(current, entry.Text, StringComparison.Ordinal))
+                {
+                    entry.Stamp = stamp;
+                    entry.Moves = moves;
+                }
+                else
+                {
+                    var shifted = new SpellEntry(current, entry.Words, entry.Generation, SpellMarkShift.Apply(entry.Text, current, entry.Marks), entry.Unsupported, provisional: true, stamp, moves);
+                    _cache.Set(paragraph, shifted);
+                    entry = shifted;
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Failures++;
+                return s_none;
+            }
+        }
+
+        return WithoutTheWordAtTheCaret(paragraph, entry.Marks);
+    }
+
+    /// <summary>Stops the work (a save, a modal state): turns that run meanwhile do nothing, and nothing is read. Calls nest.</summary>
+    public void Pause() => _pauses++;
+
+    /// <summary>Ends one <see cref="Pause"/>; the work goes on when the last one is over.</summary>
+    public void Resume()
+    {
+        if (_pauses > 0 && --_pauses == 0)
+        {
+            RequestTurn();
+        }
+    }
+
+    /// <summary>The view changed (scroll, zoom, mode): cheap, adds work only when what the view shows has not been looked at. UI thread.</summary>
+    public void ViewChanged()
+    {
+        if (IsComplete && _noteView == VisibleNow())
+        {
+            return;
+        }
+
+        if (_sweep is not null && VisibleNow() != _sweepView)
+        {
+            // What the view shows is somewhere else: the sweep starts there.
+            _sweep.Dispose();
+            _sweep = null;
+        }
+
+        RequestTurn();
+    }
+
+    /// <summary>The user dictionary or the ignore list changed (or the language of the document): the marks of the older generation go and the visible paragraphs are checked first. UI thread.</summary>
+    public void GenerationChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        RequestTurn();
+        if (_checker.Generation != _seenGeneration)
+        {
+            Changed?.Invoke(StoryRef.Body);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _tab.Disposing -= Dispose;
+        _tab.ModelEdited -= OnModelEdited;
+        try
+        {
+            _tab.Runner.Changed -= OnContentChanged;
+        }
+        catch (ObjectDisposedException)
+        {
+            // The tab is closing.
+        }
+
+        _timer?.Dispose();
+        _timer = null;
+        _sweep?.Dispose();
+        _sweep = null;
+        _results.Clear();
+        _format = null;
+    }
+
+    // ---- what tells the runner of a change: each of these is trivial (a flag, a timer start, a post) ----
+
+    // Every edit, undo and redo of the session (also a field refresh): the sweep is over, nothing is queued, and the one timer starts over. The caret where typing left it is remembered for the word at the caret.
+    private void OnModelEdited()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _sweep?.Dispose();
+        _sweep = null;
+        _completeKey = null;
+        _quiet = true;
+        _typing = _tab.Editor?.Caret is { } caret && caret.Story == StoryRef.Body ? (caret.Paragraph, caret.Offset) : null;
+        Arm(TimerKind.Debounce, Debounce);
+    }
+
+    // The layout moved on (more of the document is laid out, the whole model arrived): a sweep that waited for that goes on.
+    private void OnContentChanged()
+    {
+        if (_layoutWait || _completeKey is null)
+        {
+            RequestTurn();
+        }
+    }
+
+    private void Arm(TimerKind kind, TimeSpan delay)
+    {
+        _timer ??= _timers.CreateTimer(OnTimer);
+        _timerKind = kind;
+        _timer.Restart(delay);
+    }
+
+    private void OnTimer()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_timerKind == TimerKind.Debounce)
+        {
+            _quiet = false;
+        }
+
+        RequestTurn();
+    }
+
+    private void RequestTurn()
+    {
+        if (_disposed || _turnPosted || _quiet || _pauses > 0)
+        {
+            return;
+        }
+
+        _turnPosted = true;
+        _post(Turn);
+    }
+
+    // ---- the turn ----
+
+    private void Turn()
+    {
+        _turnPosted = false;
+        if (_disposed || _quiet || _pauses > 0 || !CanWork())
+        {
+            return;
+        }
+
+        Turns++;
+        try
+        {
+            var started = _milliseconds();
+            if (_checker.Generation != _seenGeneration)
+            {
+                // A new generation: the older marks are not shown (MarksOf), the sweep starts over from the view.
+                _seenGeneration = _checker.Generation;
+                _sweep?.Dispose();
+                _sweep = null;
+                _completeKey = null;
+            }
+
+            if (_results.Count > 0)
+            {
+                ApplyTurn(started);
+            }
+            else if (!_inFlight)
+            {
+                ReadTurn(started);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Spelling must never take the app down: the turn is lost, counted, and the sweep starts over once.
+            Failures++;
+            _sweep?.Dispose();
+            _sweep = null;
+            if (Failures <= 3)
+            {
+                RequestTurn();
+            }
+        }
+    }
+
+    // Whether the model may be read now. A save asks again later by the timer; a prefix, a layout that is not complete enough or a failed session ask again when the layout moves.
+    private bool CanWork()
+    {
+        var runner = _tab.Runner;
+        if (_tab.IsDisposed || _tab.Docx.IsPrefix || !runner.FullModelReady || runner.IsFaulted)
+        {
+            return false;
+        }
+
+        if (_tab.Editor is { } session)
+        {
+            if (session.IsSaving)
+            {
+                Arm(TimerKind.Save, SaveWait);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void ReadTurn(double started)
+    {
+        var model = _tab.Docx.Model;
+        var layout = LayoutSource?.Invoke() ?? _tab.Runner.PageLayout;
+        var key = KeyNow();
+        _sweep ??= StartSweep(model);
+        var ui = WriteStrings.Culture;
+        var stamp = model.Edits.Stamp;
+        var moves = model.Edits.Moves;
+        var generation = _checker.Generation;
+        var paragraphs = new List<Paragraph>();
+        var texts = new List<string>();
+        var wordLists = new List<IReadOnlyList<SpellWord>>();
+        var unsupported = new List<string?>();
+        var read = 0;
+        var finished = true;
+
+        while (_sweep.MoveNext())
+        {
+            var paragraph = _sweep.Current;
+            read++;
+            ParagraphsRead++;
+            try
+            {
+                ReadParagraph(model, layout, paragraph, stamp, moves, generation, ui, paragraphs, texts, wordLists, unsupported);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Failures++;
+                if (_retried.TryGetValue(paragraph, out _))
+                {
+                    // The second failure: the paragraph is left unmarked until its text changes.
+                    _cache.Set(paragraph, new SpellEntry(string.Empty, [], generation, s_none, null, provisional: false, stamp, moves));
+                }
+                else
+                {
+                    _retried.Add(paragraph, new object());
+                    _retryNeeded = true;
+                }
+            }
+
+            if (paragraphs.Count >= MaxBatchParagraphs || _milliseconds() - started >= TurnBudgetMs)
+            {
+                finished = false;
+                break;
+            }
+        }
+
+        LastTurnParagraphs = read;
+        if (finished)
+        {
+            _sweep.Dispose();
+            _sweep = null;
+            if (_layoutWait || _retryNeeded)
+            {
+                // Paragraphs the layout has not reached were left (they are read when it moves on), or a read failed once (it is tried again).
+                _completeKey = null;
+            }
+            else
+            {
+                _completeKey = key;
+            }
+        }
+
+        if (paragraphs.Count > 0)
+        {
+            Submit(new Batch([.. paragraphs], [.. texts], [.. wordLists], [.. unsupported], generation, ui, 0));
+        }
+
+        if (finished || paragraphs.Count == 0)
+        {
+            RefreshNote();
+        }
+
+        if ((!finished && !_inFlight) || (finished && _retryNeeded && !_layoutWait))
+        {
+            RequestTurn();
+        }
+    }
+
+    // Reads one paragraph: fresh, or equal to its entry (the stamp is brought up to date), or empty of words (an entry at once), or handed to the batch.
+    private void ReadParagraph(
+        WordDocument model,
+        DocumentLayout layout,
+        Paragraph paragraph,
+        EditStamp stamp,
+        long moves,
+        int generation,
+        CultureInfo ui,
+        List<Paragraph> paragraphs,
+        List<string> texts,
+        List<IReadOnlyList<SpellWord>> wordLists,
+        List<string?> unsupported)
+    {
+        var known = _cache.TryGet(paragraph, out var entry);
+        if (known && !entry!.Provisional && entry.Generation == generation && entry.Stamp == stamp && entry.Moves == moves)
+        {
+            return;
+        }
+
+        var host = layout.ProjectionHost(StoryRef.Body, paragraph);
+        if (ReferenceEquals(host, ProjectionHost.Plain) && !layout.IsComplete)
+        {
+            // The layout has not reached this paragraph: its hidden text, fields and notes are not known yet, so its text and offsets would not be the page's.
+            _layoutWait = true;
+            return;
+        }
+
+        var projection = ParagraphProjection.Build(paragraph, host);
+        var runs = FormatFor(model, stamp).RunsOf(StoryRef.Body, paragraph);
+        var words = WordTokenizer.Words(projection, run => runs(run).Language, IsNoProof);
+        if (known && !entry!.Provisional && entry.Generation == generation && string.Equals(entry.Text, projection.Text, StringComparison.Ordinal) && SameWords(entry.Words, words))
+        {
+            entry.Stamp = stamp;
+            entry.Moves = moves;
+            return;
+        }
+
+        var missing = UnsupportedTag(words, ui);
+        if (words.Count == 0)
+        {
+            _cache.Set(paragraph, new SpellEntry(projection.Text, words, generation, s_none, missing, provisional: false, stamp, moves));
+            return;
+        }
+
+        paragraphs.Add(paragraph);
+        texts.Add(projection.Text);
+        wordLists.Add(words);
+        unsupported.Add(missing);
+    }
+
+    private IEnumerator<Paragraph> StartSweep(WordDocument model)
+    {
+        _layoutWait = false;
+        _retryNeeded = false;
+        var caret = _tab.Editor?.Caret is { } position && position.Story == StoryRef.Body ? position.Paragraph : null;
+        _sweepView = VisibleNow();
+        return Sweep(model, _sweepView, caret).GetEnumerator();
+    }
+
+    // The paragraph at the caret, then the blocks of the view, then outward from it, one more block after the view and one more before it in turn.
+    private static IEnumerable<Paragraph> Sweep(WordDocument model, (int First, int Last)? view, Paragraph? caret)
+    {
+        if (caret is not null)
+        {
+            yield return caret;
+        }
+
+        var blocks = model.Body.Blocks;
+        var count = blocks.Count;
+        if (count == 0)
+        {
+            yield break;
+        }
+
+        var first = view is { } v ? Math.Clamp(v.First, 0, count - 1) : 0;
+        var last = view is { } w ? Math.Clamp(w.Last, first, count - 1) : count - 1;
+        foreach (var index in BlockOrder(count, first, last))
+        {
+            if (index >= blocks.Count)
+            {
+                yield break;
+            }
+
+            foreach (var paragraph in ParagraphsOf(blocks[index], 0))
+            {
+                yield return paragraph;
+            }
+        }
+    }
+
+    private static IEnumerable<int> BlockOrder(int count, int first, int last)
+    {
+        for (var i = first; i <= last; i++)
+        {
+            yield return i;
+        }
+
+        for (var step = 1; first - step >= 0 || last + step < count; step++)
+        {
+            if (last + step < count)
+            {
+                yield return last + step;
+            }
+
+            if (first - step >= 0)
+            {
+                yield return first - step;
+            }
+        }
+    }
+
+    private static IEnumerable<Paragraph> ParagraphsOf(Block block, int depth)
+    {
+        switch (block)
+        {
+            case Paragraph paragraph:
+                yield return paragraph;
+                break;
+            case Table table when depth < MaxDepth:
+                for (var r = 0; r < table.Rows.Count; r++)
+                {
+                    foreach (var inner in ParagraphsOfRow(table.Rows[r], depth + 1))
+                    {
+                        yield return inner;
+                    }
+                }
+
+                break;
+            case ContentControlBlock control when depth < MaxDepth:
+                for (var i = 0; i < control.Content.Count; i++)
+                {
+                    foreach (var inner in ParagraphsOf(control.Content[i], depth + 1))
+                    {
+                        yield return inner;
+                    }
+                }
+
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static IEnumerable<Paragraph> ParagraphsOfRow(RowItem item, int depth)
+    {
+        switch (item)
+        {
+            case TableRow row when depth < MaxDepth:
+                for (var i = 0; i < row.Items.Count; i++)
+                {
+                    foreach (var inner in ParagraphsOfRow(row.Items[i], depth + 1))
+                    {
+                        yield return inner;
+                    }
+                }
+
+                break;
+            case TableCell cell when depth < MaxDepth:
+                for (var i = 0; i < cell.Blocks.Count; i++)
+                {
+                    foreach (var inner in ParagraphsOf(cell.Blocks[i], depth + 1))
+                    {
+                        yield return inner;
+                    }
+                }
+
+                break;
+            default:
+                break;
+        }
+    }
+
+    // ---- the pool and back ----
+
+    private sealed record Batch(Paragraph[] Paragraphs, string[] Texts, IReadOnlyList<SpellWord>[] Words, string?[] Unsupported, int Generation, CultureInfo Ui, int Attempt);
+
+    private sealed class Result(Batch batch, SpellMark[][]? marks)
+    {
+        public Batch Batch { get; } = batch;
+
+        public SpellMark[][]? Marks { get; } = marks;
+
+        public int Next { get; set; }
+    }
+
+    private void Submit(Batch batch)
+    {
+        _inFlight = true;
+        _flight = batch;
+        Batches++;
+
+        // The pool gets the word lists, the checker and the culture, never a paragraph or the model; the marks come back through the dispatcher, and the batch itself never leaves the UI thread.
+        var words = batch.Words;
+        var checker = _checker;
+        var ui = batch.Ui;
+        var post = _post;
+        Action<SpellMark[][]?> arrive = Arrive;
+        _pool(() =>
+        {
+            var marks = Lookup(words, checker, ui);
+            post(() => arrive(marks));
+        });
+    }
+
+    private static SpellMark[][]? Lookup(IReadOnlyList<SpellWord>[] words, SpellChecker checker, CultureInfo ui)
+    {
+        try
+        {
+            var marks = new SpellMark[words.Length][];
+            for (var i = 0; i < words.Length; i++)
+            {
+                marks[i] = [.. ParagraphSpelling.Marks(words[i], checker, ui)];
+            }
+
+            return marks;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    // On the UI thread; only queues: the application of a result is a turn of its own.
+    private void Arrive(SpellMark[][]? marks)
+    {
+        var batch = _flight;
+        _flight = null;
+        _inFlight = false;
+        if (_disposed || batch is null)
+        {
+            return;
+        }
+
+        if (marks is null)
+        {
+            Failures++;
+            if (batch.Attempt == 0)
+            {
+                // Retried once, the same words.
+                Submit(batch with { Attempt = 1 });
+                return;
+            }
+
+            // The second failure: the paragraphs are left unmarked until their text changes.
+            _results.Enqueue(new Result(batch, [.. batch.Paragraphs.Select(static _ => s_none)]));
+        }
+        else
+        {
+            _results.Enqueue(new Result(batch, marks));
+        }
+
+        RequestTurn();
+    }
+
+    private void ApplyTurn(double started)
+    {
+        var model = _tab.Docx.Model;
+        var layout = LayoutSource?.Invoke() ?? _tab.Runner.PageLayout;
+        var stamp = model.Edits.Stamp;
+        var moves = model.Edits.Moves;
+        var generation = _checker.Generation;
+        var applied = false;
+        var processed = 0;
+        while (_results.Count > 0)
+        {
+            var result = _results.Peek();
+            var batch = result.Batch;
+            for (; result.Next < batch.Paragraphs.Length; result.Next++)
+            {
+                if (processed > 0 && _milliseconds() - started >= TurnBudgetMs)
+                {
+                    break;
+                }
+
+                processed++;
+
+                var i = result.Next;
+                var paragraph = batch.Paragraphs[i];
+                if (generation != batch.Generation || ProjectedText(paragraph, layout) is not { } text || !string.Equals(text, batch.Texts[i], StringComparison.Ordinal))
+                {
+                    ResultsDropped++;
+                    _sweep?.Dispose();
+                    _sweep = null;
+                    _completeKey = null;
+                    _retried.Remove(paragraph);
+                    continue;
+                }
+
+                _cache.Set(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves));
+                applied = true;
+            }
+
+            if (result.Next < batch.Paragraphs.Length)
+            {
+                break;
+            }
+
+            _results.Dequeue();
+        }
+
+        if (applied)
+        {
+            RefreshNote();
+            Changed?.Invoke(StoryRef.Body);
+        }
+
+        if (_results.Count > 0 || !_inFlight)
+        {
+            RequestTurn();
+        }
+    }
+
+    // ---- reading the text, the language and the note ----
+
+    private static string? ProjectedText(Paragraph paragraph, DocumentLayout layout)
+    {
+        var host = layout.ProjectionHost(StoryRef.Body, paragraph);
+        return ReferenceEquals(host, ProjectionHost.Plain) && !layout.IsComplete ? null : ParagraphProjection.Build(paragraph, host).Text;
+    }
+
+    // The resolver snapshots the styles when it is made: one per state of the document.
+    private LayoutEffectiveFormat FormatFor(WordDocument model, EditStamp stamp)
+    {
+        if (_format is null || _formatKey is not { } key || !ReferenceEquals(key.Model, model) || key.Stamp != stamp)
+        {
+            _format = new LayoutEffectiveFormat(model);
+            _formatKey = (model, stamp);
+        }
+
+        return _format;
+    }
+
+    // Only the direct property of the run: a noProof in a style is not read (the effective format has no such property).
+    private static bool IsNoProof(Run run)
+    {
+        if (run.Properties.Get(W + "noProof") is not { } element)
+        {
+            return false;
+        }
+
+        var value = (string?)element.Attribute(W + "val");
+        return value is null || value is "1" or "true" or "on";
+    }
+
+    private static bool SameWords(IReadOnlyList<SpellWord> a, IReadOnlyList<SpellWord> b)
+    {
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (a[i] != b[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The tag of the first word in a language the dictionaries do not cover (a text with no language says the UI language), never "zxx" (no linguistic content).
+    private static string? UnsupportedTag(IReadOnlyList<SpellWord> words, CultureInfo ui)
+    {
+        foreach (var word in words)
+        {
+            if (SpellLanguages.For(word.Language, ui) is null)
+            {
+                var tag = string.IsNullOrWhiteSpace(word.Language) ? ui.Name : word.Language.Trim();
+                if (tag.Length > 0 && !tag.StartsWith("zxx", StringComparison.OrdinalIgnoreCase))
+                {
+                    return tag;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private (int First, int Last)? VisibleNow() => VisibleBlocks?.Invoke();
+
+    private (WordDocument Model, EditStamp Stamp, long Moves, int Generation) KeyNow()
+    {
+        var model = _tab.Docx.Model;
+        return (model, model.Edits.Stamp, model.Edits.Moves, _checker.Generation);
+    }
+
+    // The languages of the paragraphs in view (the entries know them): bounded by the number of blocks it looks at.
+    private void RefreshNote()
+    {
+        var view = VisibleNow();
+        _noteView = view;
+        string? note = null;
+        if (view is { } range && !_tab.Docx.IsPrefix)
+        {
+            var blocks = _tab.Docx.Model.Body.Blocks;
+            var first = Math.Max(0, range.First);
+            var last = Math.Min(blocks.Count - 1, Math.Min(range.Last, first + MaxNoteBlocks));
+            var tags = new List<string>();
+            for (var i = first; i <= last && tags.Count < 3; i++)
+            {
+                foreach (var paragraph in ParagraphsOf(blocks[i], 0))
+                {
+                    if (_cache.TryGet(paragraph, out var entry) && entry.Unsupported is { } tag && !tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    {
+                        tags.Add(tag);
+                    }
+                }
+            }
+
+            if (tags.Count > 0)
+            {
+                note = string.Join(", ", tags.Select(NameOf));
+            }
+        }
+
+        _note = note;
+    }
+
+    private static string NameOf(string tag)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(tag.Split('-', '_')[0]).EnglishName;
+        }
+        catch (CultureNotFoundException)
+        {
+            return tag;
+        }
+    }
+
+    // The word the caret touches stays unmarked while the caret is where typing left it (the same place in the same paragraph).
+    private SpellMark[] WithoutTheWordAtTheCaret(Paragraph paragraph, SpellMark[] marks)
+    {
+        if (marks.Length == 0 || _typing is not { } typing || !ReferenceEquals(typing.Paragraph, paragraph))
+        {
+            return marks;
+        }
+
+        if (_tab.Editor?.Caret is not { } caret || !ReferenceEquals(caret.Paragraph, paragraph) || caret.Offset != typing.Offset)
+        {
+            return marks;
+        }
+
+        var offset = typing.Offset;
+        return marks.Any(m => m.Start <= offset && offset <= m.End) ? [.. marks.Where(m => !(m.Start <= offset && offset <= m.End))] : marks;
+    }
+
+    private enum TimerKind
+    {
+        Debounce,
+        Save,
+    }
+}

@@ -347,8 +347,8 @@ public sealed class WriteWindowTests
         File.WriteAllText(Path.Combine(fixture.Folder, "write-settings.json"), "{ \"DefaultView\": \"Writing\", \"DefaultZoomMode\": \"FitPage\" }");
         var window = fixture.Show();
 
-        // The window reads no settings file itself (the app hands them over): the defaults are in force until the user confirms the dialog.
-        Assert.Equal(Raffica.Write.Settings.WriteSettings.Default, window.Settings.App);
+        // The window reads no settings file itself (the app hands them over; the fixture hands over the defaults with the spell check off): they are in force until the user confirms the dialog.
+        Assert.Equal(Raffica.Write.Settings.WriteSettings.Default with { Spelling = false }, window.Settings.App);
         window.Settings.Open();
         WindowFixture.Pump();
         Assert.True(window.Host.IsOpen);

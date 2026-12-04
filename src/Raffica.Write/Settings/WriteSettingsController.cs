@@ -83,6 +83,15 @@ internal sealed class WriteSettingsController
         _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
     }
 
+    /// <summary>Remembers whether the spell check is on: in memory at once (the window reads it live) and in the Write file through the same coalescing writer; a file that cannot be written leaves it for this run only.</summary>
+    public void SetSpelling(bool on)
+    {
+        var app = (App with { Spelling = on }).Normalized();
+        App = app;
+        var path = AppFiles.Write.AppSettingsPathFor(_options.SettingsFile);
+        _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
+    }
+
     /// <summary>Completes when the Write file has been written (tests wait for it instead of sleeping).</summary>
     public Task FlushAsync() => _appWriter.FlushAsync();
 
