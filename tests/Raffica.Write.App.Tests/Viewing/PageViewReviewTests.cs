@@ -225,10 +225,12 @@ public sealed class PageViewReviewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void TheFirstPageIsNotSlowerWithMarkup()
+    public async Task TheFirstPageIsNotSlowerWithMarkup()
     {
         // The first page of a long file with a revision on it is made from the prefix alone: the layout has only page 1 and was made once, the whole file is not read and the whole body is not scanned.
+        // The harness never starts the runner, so the rest of the file stays closed by itself; only the first-sharp-page event is asynchronous (the render thread draws page 1, then the event is posted at Background priority), so it is waited for like the siblings do.
         using var h = new ViewHarness(Long("long-early.docx", early: true, late: false));
+        await ViewHarness.WaitAsync(() => h.FirstSharpCount > 0, 30000);
         Assert.True(h.Tab.Docx.IsPrefix);
         Assert.True(h.Tab.Layout.Markup);
         Assert.Equal(1, h.Tab.Layout.LaidOutPages);
