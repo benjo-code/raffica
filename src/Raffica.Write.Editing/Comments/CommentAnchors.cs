@@ -344,7 +344,7 @@ public static class CommentAnchors
     }
 
     // The stories that can hold a range: the body, the headers and footers, the footnotes and the endnotes (the story keys are those of the editor: the relationship id, the note id, "endnote:" and the id).
-    private static IEnumerable<(StoryRef Story, IList<Block> Blocks)> Stories(WordDocument document)
+    internal static IEnumerable<(StoryRef Story, IList<Block> Blocks)> Stories(WordDocument document)
     {
         yield return (StoryRef.Body, document.Body.Blocks);
         foreach (var (key, part) in document.HeadersFooters)
