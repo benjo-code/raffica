@@ -2823,6 +2823,7 @@
   <data name="SpellMenuNoSuggestions" xml:space="preserve"><value>Keine Vorschläge</value></data>
   <data name="NoteSpellNoDictionaryFormat" xml:space="preserve"><value>Kein Wörterbuch für {0}</value></data>
   <data name="NoteSpellNoMarks" xml:space="preserve"><value>Keine falsch geschriebenen Wörter gefunden.</value></data>
+  <data name="NoteSpellChecking" xml:space="preserve"><value>Wird noch geprüft…</value></data>
   <data name="NoteSpellWrapped" xml:space="preserve"><value>Zurück beim ersten falsch geschriebenen Wort.</value></data>
   <data name="NoteSpellStale" xml:space="preserve"><value>Das Wort hat sich geändert. Es wurde nichts ersetzt.</value></data>
   <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>Das Wort kann hier nicht ersetzt werden.</value></data>

@@ -2823,6 +2823,7 @@
   <data name="SpellMenuNoSuggestions" xml:space="preserve"><value>No suggestions</value></data>
   <data name="NoteSpellNoDictionaryFormat" xml:space="preserve"><value>No dictionary for {0}</value></data>
   <data name="NoteSpellNoMarks" xml:space="preserve"><value>No misspelled words found.</value></data>
+  <data name="NoteSpellChecking" xml:space="preserve"><value>Still checking…</value></data>
   <data name="NoteSpellWrapped" xml:space="preserve"><value>Back at the first misspelled word.</value></data>
   <data name="NoteSpellStale" xml:space="preserve"><value>The word has changed. Nothing was replaced.</value></data>
   <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>The word could not be replaced here.</value></data>

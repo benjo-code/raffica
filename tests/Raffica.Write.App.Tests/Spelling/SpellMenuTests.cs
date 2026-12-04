@@ -316,4 +316,100 @@ public sealed class SpellMenuTests
         Assert.Equal(WriteStrings.SpellMenuNoSuggestions, HeaderOf(first));
         menu.Close();
     }
+
+    [AvaloniaFact]
+    public async Task TheKeyAndAContextRequestOfOneAskOpenOneMenuInEitherOrder()
+    {
+        using var v = await SpellView.OpenAsync(s_two);
+        var at = WordAt(v, 0);
+        v.Place(0, at + 2);
+        v.View.Focus();
+
+        // The key handler first, then the platform's own request for the same key (no point).
+        v.H.Window.KeyPressQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        ViewHarness.Pump();
+        var args = new ContextRequestedEventArgs();
+        v.View.RaiseEvent(args);
+        ViewHarness.Pump();
+        Assert.True(args.Handled);
+        Assert.Equal(1, v.View.SpellMenusOpened);
+        var first = v.View.OpenSpellMenuNow;
+        Assert.NotNull(first);
+        Assert.True(first.Flyout.IsOpen);
+        first.Close();
+        ViewHarness.Pump();
+
+        // The request first, then the key.
+        var before = v.View.SpellMenusOpened;
+        v.View.RaiseEvent(new ContextRequestedEventArgs());
+        ViewHarness.Pump();
+        v.H.Window.KeyPressQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        ViewHarness.Pump();
+        Assert.Equal(before + 1, v.View.SpellMenusOpened);
+        Assert.True(v.View.OpenSpellMenuNow!.Flyout.IsOpen);
+        v.View.OpenSpellMenuNow.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task AChoiceMadeWhileASaveRunsChangesNothingAndSaysWhy()
+    {
+        using var v = await SpellView.OpenAsync(s_two);
+        var refused = new List<Raffica.Write.Editing.EditBlockedReason>();
+        v.View.InputRefused += refused.Add;
+        var original = v.TextOf(0);
+        RightClick(v, v.Character(0, WordAt(v, 0) + 2));
+        var menu = v.View.OpenSpellMenuNow!;
+        await ViewHarness.WaitAsync(() => menu.Shown.Count > 0);
+
+        var save = v.H.Tab.EnsureEditor().BeginSave();
+        Click(Items(menu)[0]);
+        ViewHarness.Pump();
+        Assert.Equal(original, v.TextOf(0));
+        Assert.Contains(Raffica.Write.Editing.EditBlockedReason.Saving, refused);
+        menu.Close();
+        save.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task ARightClickWhileASaveRunsOpensNoMenuAndSaysWhy()
+    {
+        using var v = await SpellView.OpenAsync(s_two);
+        var refused = new List<Raffica.Write.Editing.EditBlockedReason>();
+        v.View.InputRefused += refused.Add;
+        v.Place(0, 1);
+        var save = v.H.Tab.EnsureEditor().BeginSave();
+        RightClick(v, v.Character(0, WordAt(v, 0) + 2));
+        Assert.Null(v.View.OpenSpellMenuNow);
+        Assert.Contains(Raffica.Write.Editing.EditBlockedReason.Saving, refused);
+        save.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task IgnoreAllMakesEveryRunnerOfTheCheckerCheckAgain()
+    {
+        using var v = await SpellView.OpenAsync(s_two);
+        using var other = new SpellRunner(v.H.Tab, v.Checker, Avalonia.Threading.Dispatcher.UIThread);
+        var before = (v.Runner.ChangeCount, other.ChangeCount);
+        v.Checker.IgnoreAll("wrold");
+        Assert.True(v.Runner.ChangeCount > before.Item1);
+        Assert.True(other.ChangeCount > before.Item2);
+    }
+
+    [AvaloniaFact]
+    public async Task NextMisspellingSaysItIsStillCheckingWhileTheCheckIsNotDone()
+    {
+        using var v = await SpellView.OpenAsync([SpellView.R("All of this is fine")]);
+        var notes = Notes(v);
+        v.Place(0, 3);
+        var session = v.H.Tab.EnsureEditor();
+        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(v.At(0, 3), v.At(0, 3)), "x"), 0));
+        Assert.False(v.Runner.IsComplete);
+        Assert.True(v.View.GoToNextMisspelling());
+        Assert.Contains(WriteStrings.NoteSpellChecking, notes);
+        Assert.DoesNotContain(WriteStrings.NoteSpellNoMarks, notes);
+
+        await v.WaitCompleteAsync();
+        Assert.True(v.View.GoToNextMisspelling());
+        Assert.Contains(WriteStrings.NoteSpellNoMarks, notes);
+    }
 }

@@ -78,6 +78,10 @@ internal sealed class SpellRunner : IDisposable
     private Batch? _flight;
     private bool _retryNeeded;
     private EditTracker? _tracker;
+    private EditTracker? _recTracker;
+    private EditStamp _recStamp;
+    private long _recMoves;
+    private int _serial;
     private WordDocument? _trackedModel;
     private readonly HashSet<Block> _dirty = new(ReferenceEqualityComparer.Instance);
     private bool _dirtyNested;
@@ -125,6 +129,7 @@ internal sealed class SpellRunner : IDisposable
         tab.ModelEdited += OnModelEdited;
         tab.Runner.Changed += OnContentChanged;
         tab.EditorCreated += OnEditorCreated;
+        checker.GenerationChanged += GenerationChanged;
         if (tab.Editor is { } existing)
         {
             OnEditorCreated(existing);
@@ -189,6 +194,12 @@ internal sealed class SpellRunner : IDisposable
     /// <summary>How many paragraphs had their text and words read from the model in all: the sweeps, the application of results and <see cref="MarksOf"/> (tests: the work of an edit is the paragraphs it changed).</summary>
     internal int ParagraphsProjected { get; private set; }
 
+    /// <summary>Set by the view while it draws the marks: a read of a paragraph then is a bug (a frame reads no model) and is counted in <see cref="ProjectionsInRenderPass"/>.</summary>
+    internal bool InRenderPass { get; set; }
+
+    /// <summary>How many paragraphs were read while <see cref="InRenderPass"/> was set (tests pin 0).</summary>
+    internal int ProjectionsInRenderPass { get; private set; }
+
     /// <summary>The marks of <paramref name="paragraph"/>: empty until it was checked, for a story that is not checked, after a change of the generation and for the word at the caret while typing. UI thread.</summary>
     public IReadOnlyList<SpellMark> MarksOf(StoryRef story, Paragraph paragraph)
     {
@@ -201,27 +212,17 @@ internal sealed class SpellRunner : IDisposable
         var model = _tab.Docx.Model;
         var stamp = model.Edits.Stamp;
         var moves = model.Edits.Moves;
-        if (entry.Stamp != stamp || entry.Moves != moves)
+        if (!IsCurrent(entry, stamp, moves))
         {
             try
             {
-                var current = ProjectedText(paragraph, LayoutSource?.Invoke() ?? _tab.Runner.PageLayout);
-                if (current is null)
+                var brought = BringUpToDate(paragraph, entry, LayoutSource?.Invoke() ?? _tab.Runner.PageLayout, stamp, moves);
+                if (brought is null)
                 {
                     return s_none;
                 }
 
-                if (string.Equals(current, entry.Text, StringComparison.Ordinal))
-                {
-                    entry.Stamp = stamp;
-                    entry.Moves = moves;
-                }
-                else
-                {
-                    var shifted = new SpellEntry(current, entry.Words, entry.Generation, SpellMarkShift.Apply(entry.Text, current, entry.Marks), entry.Unsupported, provisional: true, stamp, moves, entry.Epoch);
-                    _cache.Set(paragraph, shifted);
-                    entry = shifted;
-                }
+                entry = brought;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -231,6 +232,116 @@ internal sealed class SpellRunner : IDisposable
         }
 
         return WithoutTheWordAtTheCaret(paragraph, entry.Marks);
+    }
+
+    /// <summary>
+    /// The marks of <paramref name="paragraph"/> for a frame: the same answer as <see cref="MarksOf"/> for a paragraph whose entry is known to fit its text, and nothing for any other (it never reads the model, so the render pass may call it).
+    /// An entry fits after an edit once <see cref="Reconcile"/> has brought the edited paragraphs up to date; between the edit and that call a frame shows no marks rather than marks at the offsets of the old text. UI thread.
+    /// </summary>
+    public IReadOnlyList<SpellMark> MarksForDraw(StoryRef story, Paragraph paragraph)
+    {
+        ArgumentNullException.ThrowIfNull(paragraph);
+        if (_disposed || story != StoryRef.Body || !_cache.TryGet(paragraph, out var entry) || entry.Generation != _checker.Generation)
+        {
+            return s_none;
+        }
+
+        var edits = _tab.Docx.Model.Edits;
+        return IsCurrent(entry, edits.Stamp, edits.Moves) ? WithoutTheWordAtTheCaret(paragraph, entry.Marks) : s_none;
+    }
+
+    /// <summary>The runner's account of the edits: the state of the document it last reconciled, and the serial that says which entries fit paragraphs no edit since touched.</summary>
+    private bool IsCurrent(SpellEntry entry, EditStamp stamp, long moves) =>
+        (entry.Stamp == stamp && entry.Moves == moves) || (entry.Serial == _serial && _recStamp == stamp && _recMoves == moves);
+
+    // Brings an entry that is behind the document to the text its paragraph has now: equal text is the same entry (stamped), other text gives the shifted entry (provisional until the paragraph is checked again). Null when the text cannot be read yet.
+    private SpellEntry? BringUpToDate(Paragraph paragraph, SpellEntry entry, DocumentLayout layout, EditStamp stamp, long moves)
+    {
+        var current = ProjectedText(paragraph, layout);
+        if (current is null)
+        {
+            return null;
+        }
+
+        if (string.Equals(current, entry.Text, StringComparison.Ordinal))
+        {
+            entry.Stamp = stamp;
+            entry.Moves = moves;
+            entry.Serial = _serial;
+            return entry;
+        }
+
+        var shifted = new SpellEntry(current, entry.Words, entry.Generation, SpellMarkShift.Apply(entry.Text, current, entry.Marks), entry.Unsupported, provisional: true, stamp, moves, entry.Epoch);
+        SetEntry(paragraph, shifted);
+        return shifted;
+    }
+
+    private void SetEntry(Paragraph paragraph, SpellEntry entry)
+    {
+        entry.Serial = _serial;
+        _cache.Set(paragraph, entry);
+    }
+
+    /// <summary>
+    /// Called by the view after an edit (and by the runner when the content changed): reads the paragraphs the edit changed, once, and brings their entries to the new text, so the marks of the others stay valid without a read and a frame
+    /// reads no model. The paragraphs come from a tracker of the runner's own (<see cref="EditTracker"/>); an edit nobody can place raises the serial, and the marks of the paragraphs wait for the next check. UI thread; cheap when nothing changed.
+    /// </summary>
+    public void Reconcile()
+    {
+        var model = _tab.Docx.Model;
+        if (_disposed || _recTracker is null || !ReferenceEquals(_trackedModel, model))
+        {
+            return;
+        }
+
+        var stamp = model.Edits.Stamp;
+        var moves = model.Edits.Moves;
+        if (_recStamp == stamp && _recMoves == moves)
+        {
+            return;
+        }
+
+        var changes = _recTracker.Take();
+        if (!changes.Complete || (changes.Dirty.Count == 0 && changes.NestedDirty.Count == 0 && moves != _recMoves))
+        {
+            _serial++;
+        }
+        else if (changes.Dirty.Count + changes.NestedDirty.Count > 0)
+        {
+            var layout = LayoutSource?.Invoke() ?? _tab.Runner.PageLayout;
+            try
+            {
+                foreach (var block in changes.Dirty.Concat(changes.NestedDirty))
+                {
+                    foreach (var paragraph in ParagraphsOf(block, 0))
+                    {
+                        ReconcileParagraph(paragraph, layout, stamp, moves);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Failures++;
+                _serial++;
+            }
+        }
+
+        _recStamp = stamp;
+        _recMoves = moves;
+    }
+
+    // An entry of a paragraph an edit changed: read once (the edited one), or waiting when the layout has not reached it.
+    private void ReconcileParagraph(Paragraph paragraph, DocumentLayout layout, EditStamp stamp, long moves)
+    {
+        if (!_cache.TryGet(paragraph, out var entry))
+        {
+            return;
+        }
+
+        if (BringUpToDate(paragraph, entry, layout, stamp, moves) is null)
+        {
+            entry.Serial = int.MinValue;
+        }
     }
 
     /// <summary>The mark that holds <paramref name="position"/> (either edge counts as inside), or null; only the body is checked. UI thread.</summary>
@@ -352,6 +463,7 @@ internal sealed class SpellRunner : IDisposable
         _tab.Disposing -= Dispose;
         _tab.ModelEdited -= OnModelEdited;
         _tab.EditorCreated -= OnEditorCreated;
+        _checker.GenerationChanged -= GenerationChanged;
         if (_selectionSource is { } source)
         {
             source.SelectionChanged -= OnSelectionChanged;
@@ -374,6 +486,7 @@ internal sealed class SpellRunner : IDisposable
         _results.Clear();
         _dirty.Clear();
         _tracker = null;
+        _recTracker = null;
         _trackedModel = null;
         _format = null;
     }
@@ -436,6 +549,7 @@ internal sealed class SpellRunner : IDisposable
     // The layout moved on (more of the document is laid out, the whole model arrived): a sweep that waited for that goes on.
     private void OnContentChanged()
     {
+        Reconcile();
         if (_layoutWait || !IsComplete)
         {
             RequestTurn();
@@ -580,7 +694,7 @@ internal sealed class SpellRunner : IDisposable
                 if (_retried.TryGetValue(paragraph, out _))
                 {
                     // The second failure: the paragraph is left unmarked until its text changes.
-                    _cache.Set(paragraph, new SpellEntry(string.Empty, [], generation, s_none, null, provisional: false, stamp, moves, _epoch));
+                    SetEntry(paragraph, new SpellEntry(string.Empty, [], generation, s_none, null, provisional: false, stamp, moves, _epoch));
                     _noteDirty = true;
                 }
                 else
@@ -665,13 +779,14 @@ internal sealed class SpellRunner : IDisposable
             entry.Stamp = stamp;
             entry.Moves = moves;
             entry.Epoch = _epoch;
+            entry.Serial = _serial;
             return;
         }
 
         var missing = UnsupportedTag(words, ui);
         if (words.Count == 0)
         {
-            _cache.Set(paragraph, new SpellEntry(projection.Text, words, generation, s_none, missing, provisional: false, stamp, moves, _epoch));
+            SetEntry(paragraph, new SpellEntry(projection.Text, words, generation, s_none, missing, provisional: false, stamp, moves, _epoch));
             _noteDirty = true;
             return;
         }
@@ -705,6 +820,9 @@ internal sealed class SpellRunner : IDisposable
         {
             // A first look at this model: everything is read, and the tracker sees what changes from now on.
             _tracker = model.Edits.Track(model.Body.Blocks);
+            _recTracker = model.Edits.Track(model.Body.Blocks);
+            _recStamp = model.Edits.Stamp;
+            _recMoves = model.Edits.Moves;
             _trackedModel = model;
             _editPending = false;
             _seenMoves = model.Edits.Moves;
@@ -989,7 +1107,7 @@ internal sealed class SpellRunner : IDisposable
                     continue;
                 }
 
-                _cache.Set(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves, batch.Epoch));
+                SetEntry(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves, batch.Epoch));
                 _noteDirty = true;
                 applied = true;
             }
@@ -1025,6 +1143,11 @@ internal sealed class SpellRunner : IDisposable
         }
 
         ParagraphsProjected++;
+        if (InRenderPass)
+        {
+            ProjectionsInRenderPass++;
+        }
+
         return ParagraphProjection.Build(paragraph, host).Text;
     }
 

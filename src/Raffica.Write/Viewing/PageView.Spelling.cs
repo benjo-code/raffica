@@ -6,6 +6,7 @@ using Raffica.Write.Commands;
 using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
+using Raffica.Write.Proofing;
 using Raffica.Write.Spelling;
 using DocumentLayout = Raffica.Write.Layout.DocumentLayout;
 using TextBox = Raffica.Write.Layout.TextBox;
@@ -28,7 +29,11 @@ internal sealed partial class PageView
     private SpellBoxes? _spellBoxes;
     private SpellMenu? _spellMenu;
     private Pen? _spellPen;
-    private IBrush? _spellPenBrush;
+    private Avalonia.Styling.ThemeVariant? _spellPenTheme;
+    private readonly Dictionary<(double X, double Baseline, double Width), StreamGeometry> _spellWaves = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Paragraph, SpellRanges> _spellRanges = [];
+    private SpellTarget? _spellMenuTarget;
+    private const int MaxCachedWaves = 5000;
 
     /// <summary>The spell check of the document, or null while there is none (the setting is off or no runner was made yet).</summary>
     internal SpellRunner? Spelling => _spell;
@@ -41,6 +46,15 @@ internal sealed partial class PageView
 
     /// <summary>How many times the runner was asked for the marks of a paragraph while the boxes were worked out (tests; a frame and a pointer move add none).</summary>
     internal int SpellMarkLookups { get; private set; }
+
+    /// <summary>Draws the overlay again (tests).</summary>
+    internal void InvalidateOverlayForTest() => _overlay.InvalidateVisual();
+
+    /// <summary>How many wave geometries were made in all (tests; a draw of boxes it has drawn before makes none).</summary>
+    internal int SpellWavesBuilt { get; private set; }
+
+    /// <summary>How many menus were opened in all (tests; one request opens one, whatever the number of routes it came by).</summary>
+    internal int SpellMenusOpened { get; private set; }
 
     /// <summary>How many wavy lines the last draw made (tests).</summary>
     internal int SpellLinesDrawn { get; private set; }
@@ -105,7 +119,7 @@ internal sealed partial class PageView
         }
     }
 
-    // The overlay: only what the layout and the runner's marks already hold. No model, no visual.
+    // The overlay: only what the layout and the runner's marks already hold. No model, no visual: the runner is asked through MarksForDraw, which reads no paragraph (a counter proves it).
     private void DrawSpelling(DrawingContext context)
     {
         SpellLinesDrawn = 0;
@@ -114,6 +128,19 @@ internal sealed partial class PageView
             return;
         }
 
+        runner.InRenderPass = true;
+        try
+        {
+            DrawSpellingMarks(context, runner, scroller, layout);
+        }
+        finally
+        {
+            runner.InRenderPass = false;
+        }
+    }
+
+    private void DrawSpellingMarks(DrawingContext context, SpellRunner runner, PageScroller scroller, DocumentLayout layout)
+    {
         var generation = runner.Generation;
         var changes = runner.ChangeCount;
         var moves = _tab.Docx.Model.Edits.Moves;
@@ -126,11 +153,17 @@ internal sealed partial class PageView
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
         var (first, last) = scroller.Visible(_offsetY, _viewport.Height);
         var left = LeftShift(scroller);
-        var brush = SpellSquiggle.BrushFor(this);
-        if (_spellPen is null || !ReferenceEquals(_spellPenBrush, brush))
+        var theme = ActualThemeVariant;
+        if (_spellPen is null || _spellPenTheme != theme)
         {
+            var brush = SpellSquiggle.BrushFor(this);
             _spellPen = new Pen(brush, SpellSquiggle.Thickness, lineJoin: PenLineJoin.Round, lineCap: PenLineCap.Round);
-            _spellPenBrush = brush;
+            _spellPenTheme = theme;
+        }
+
+        if (_spellWaves.Count > MaxCachedWaves)
+        {
+            _spellWaves.Clear();
         }
 
         for (var index = first; index <= last && index < scroller.Count; index++)
@@ -148,12 +181,20 @@ internal sealed partial class PageView
 
             var page = Snap(scroller.RectOf(index).Translate(new Vector(left, -_offsetY)), scaling);
             using (context.PushClip(page))
+            using (context.PushTransform(Matrix.CreateTranslation(page.X, page.Y)))
             {
                 foreach (var box in boxes)
                 {
-                    var x = page.X + (box.X * scroller.Scale);
-                    var baseline = page.Y + ((box.Y + box.Height) * scroller.Scale) - 1;
-                    context.DrawGeometry(null, _spellPen, SpellSquiggle.Wave(x, baseline, box.Width * scroller.Scale));
+                    // The wave is made once per place and size (page-local, at this zoom) and moved under the page's translation.
+                    var key = (box.X * scroller.Scale, ((box.Y + box.Height) * scroller.Scale) - 1, box.Width * scroller.Scale);
+                    if (!_spellWaves.TryGetValue(key, out var wave))
+                    {
+                        wave = SpellSquiggle.Wave(key.Item1, key.Item2, key.Item3);
+                        _spellWaves[key] = wave;
+                        SpellWavesBuilt++;
+                    }
+
+                    context.DrawGeometry(null, _spellPen, wave);
                     SpellLinesDrawn++;
                 }
             }
@@ -164,26 +205,28 @@ internal sealed partial class PageView
     {
         SpellBoxPasses++;
         var boxes = new List<TextBox>();
-        var ranges = new Dictionary<Paragraph, IReadOnlyList<(int Start, int End)>?>(ReferenceEqualityComparer.Instance);
         layout.AddRangeBoxes(
             index,
             (story, paragraph) =>
             {
-                if (ranges.TryGetValue(paragraph, out var known))
+                // The ranges of a paragraph are made again only when its marks are another list (an edited paragraph, a new result); the others come from the table.
+                var marks = runner.MarksForDraw(story, paragraph);
+                if (_spellRanges.TryGetValue(paragraph, out var known) && ReferenceEquals(known.Marks, marks))
                 {
-                    return known;
+                    return known.Ranges;
                 }
 
                 SpellMarkLookups++;
-                var marks = runner.MarksOf(story, paragraph);
                 IReadOnlyList<(int Start, int End)>? list = marks.Count == 0 ? null : [.. marks.OrderBy(m => m.Start).Select(m => (m.Start, m.End))];
-                ranges[paragraph] = list;
+                _spellRanges.AddOrUpdate(paragraph, new SpellRanges(marks, list));
                 return list;
             },
             boxes,
             MaxMarkBoxes);
         return boxes;
     }
+
+    private sealed record SpellRanges(IReadOnlyList<SpellMark> Marks, IReadOnlyList<(int Start, int End)>? Ranges);
 
     // ---- the word under a position ----
 
@@ -207,9 +250,9 @@ internal sealed partial class PageView
     }
 
     /// <summary>The marked word at the caret (or the word the selection starts in), or null when there is none; for the commands. Reads one paragraph.</summary>
-    internal SpellTarget? SpellTargetAtCaret()
+    internal SpellTarget? SpellTargetAtCaret(bool whileBlocked = false)
     {
-        if (_released || _spell is null || _tab.Editor is not { BlockedReason: null } session || session.Selection is not { } selection || ActiveLayout() is not { } layout)
+        if (_released || _spell is null || _tab.Editor is not { } session || (!whileBlocked && session.BlockedReason is not null) || session.Selection is not { } selection || ActiveLayout() is not { } layout)
         {
             return null;
         }
@@ -221,8 +264,15 @@ internal sealed partial class PageView
 
     private void OnSpellContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (e.Handled || _released || _spell is null || !CanPlaceCaret || _tab.Editor is not { BlockedReason: null } session || ActiveLayout() is not { } layout)
+        if (e.Handled || _released || _spell is null || !CanPlaceCaret || _tab.Editor is not { } session || ActiveLayout() is not { } layout)
         {
+            return;
+        }
+
+        // A request from the keyboard (no point) while the menu is open is the same request as the key that opened it: a platform that raises both opens one menu.
+        if (!e.TryGetPosition(this, out _) && _spellMenu is { Flyout.IsOpen: true })
+        {
+            e.Handled = true;
             return;
         }
 
@@ -263,9 +313,22 @@ internal sealed partial class PageView
     internal SpellMenu? OpenSpellMenu(SpellTarget target, Point? at = null)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (_released || _spell is not { } runner || SessionForCommand() is not { } session || session.BlockedReason is not null || ActiveLayout() is not { } layout)
+        if (_released || _spell is not { } runner || SessionForCommand() is not { } session || ActiveLayout() is not { } layout)
         {
             return null;
+        }
+
+        if (session.BlockedReason is { } blocked)
+        {
+            // A save is running: the menu would offer replacements that cannot be made, so it says why it does not open (the hint of a refused key).
+            InputRefused?.Invoke(blocked);
+            return null;
+        }
+
+        // The same word again while its menu is open (a second route of one request): the menu that is open stays.
+        if (_spellMenu is { Flyout.IsOpen: true } open && _spellMenuTarget is { } openTarget && ReferenceEquals(openTarget.Paragraph, target.Paragraph) && openTarget.Start == target.Start && openTarget.End == target.End)
+        {
+            return open;
         }
 
         CloseSpellMenu();
@@ -280,6 +343,8 @@ internal sealed partial class PageView
             () => AddWordToDictionary(target),
             _dispatcher);
         _spellMenu = menu;
+        _spellMenuTarget = target;
+        SpellMenusOpened++;
         menu.Flyout.Closed += (_, _) =>
         {
             if (ReferenceEquals(_spellMenu, menu))
@@ -327,8 +392,15 @@ internal sealed partial class PageView
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(replacement);
-        if (_released || SessionForCommand() is not { } session || session.BlockedReason is not null || ActiveLayout() is not { } layout)
+        if (_released || SessionForCommand() is not { } session || ActiveLayout() is not { } layout)
         {
+            return false;
+        }
+
+        if (session.BlockedReason is { } blocked)
+        {
+            // A save runs: the choice cannot be made now, and says so instead of doing nothing.
+            InputRefused?.Invoke(blocked);
             return false;
         }
 
@@ -393,7 +465,6 @@ internal sealed partial class PageView
         }
 
         runner.Checker.IgnoreAll(target.Word);
-        runner.GenerationChanged();
     }
 
     private void AddWordToDictionary(SpellTarget target)
@@ -404,7 +475,6 @@ internal sealed partial class PageView
         }
 
         var saved = runner.Checker.AddToUserDictionary(target.Word);
-        runner.GenerationChanged();
         if (!saved && runner.Checker.TryTakeUserDictionaryNote())
         {
             StructureNote?.Invoke(WriteStrings.NoteSpellNotSaved);
@@ -460,7 +530,7 @@ internal sealed partial class PageView
         var caret = session.Selection is { } selection && selection.End.Story == StoryRef.Body ? selection.End : (TextPosition?)null;
         if (runner.FindNext(caret?.Paragraph, caret?.Offset ?? 0) is not { } found)
         {
-            StructureNote?.Invoke(WriteStrings.NoteSpellNoMarks);
+            StructureNote?.Invoke(runner.IsComplete ? WriteStrings.NoteSpellNoMarks : WriteStrings.NoteSpellChecking);
             return true;
         }
 

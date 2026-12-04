@@ -48,10 +48,22 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
     }
 
     /// <summary>Adds <paramref name="word"/> to the user's own words (see <see cref="UserDictionary.Add"/>); false when it was refused or could not be written (the word stays for this session then, <see cref="TryTakeUserDictionaryNote"/> says so once).</summary>
-    public bool AddToUserDictionary(string word) => _user.Add(word);
+    public bool AddToUserDictionary(string word)
+    {
+        var saved = _user.Add(word);
+        GenerationChanged?.Invoke();
+        return saved;
+    }
 
     /// <summary>Marks <paramref name="word"/> as right for the rest of the session (the ignore list is never written).</summary>
-    public void IgnoreAll(string word) => _ignore.Add(word);
+    public void IgnoreAll(string word)
+    {
+        _ignore.Add(word);
+        GenerationChanged?.Invoke();
+    }
+
+    /// <summary>Raised on the calling thread after a word was added or ignored: whoever shows marks of this checker (every tab's spell check) checks again.</summary>
+    public event Action? GenerationChanged;
 
     /// <summary>True once after the user dictionary could not be written.</summary>
     public bool TryTakeUserDictionaryNote() => _user.TryTakeNote();

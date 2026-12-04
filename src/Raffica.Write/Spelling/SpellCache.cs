@@ -30,6 +30,9 @@ internal sealed class SpellEntry(string text, IReadOnlyList<SpellWord> words, in
 
     /// <summary>The runner's epoch the entry was made in: a change nobody could attribute (an incomplete edit record) starts a new epoch and every older entry is read again.</summary>
     public int Epoch { get; set; } = epoch;
+
+    /// <summary>The runner's serial the entry was last known to fit its paragraph in: an entry of the current serial fits the paragraph while only edits the runner reconciled have happened since (see <c>SpellRunner.Reconcile</c>); an edit nobody can place raises the serial and every older entry waits for the next check.</summary>
+    public int Serial { get; set; }
 }
 
 /// <summary>The entries of a tab's paragraphs; weak, so a paragraph that leaves the document takes its entry with it. UI thread only.</summary>

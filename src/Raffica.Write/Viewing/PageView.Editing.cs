@@ -241,6 +241,7 @@ internal sealed partial class PageView
         var stamp = EditPhases.Now(phases);
         EnsureCurrent();
         EditPhases.Lap(phases, EditPhases.ViewCurrent, ref stamp);
+        _spell?.Reconcile();
         ForgetLostComposition();
         UpdateScrollBars();
         EditPhases.Lap(phases, EditPhases.ViewScrollBars, ref stamp);

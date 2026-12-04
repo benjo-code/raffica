@@ -1012,6 +1012,7 @@ internal static class WriteStrings
     public static string SpellMenuNoSuggestions => Table.Get("SpellMenuNoSuggestions");
     public static string NoteSpellNoDictionaryFormat => Table.Get("NoteSpellNoDictionaryFormat");
     public static string NoteSpellNoMarks => Table.Get("NoteSpellNoMarks");
+    public static string NoteSpellChecking => Table.Get("NoteSpellChecking");
     public static string NoteSpellWrapped => Table.Get("NoteSpellWrapped");
     public static string NoteSpellStale => Table.Get("NoteSpellStale");
     public static string NoteSpellReplaceFailed => Table.Get("NoteSpellReplaceFailed");

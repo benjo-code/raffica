@@ -92,6 +92,8 @@ public sealed class EditTrackerTests
         var nested = tracker.Take();
         Assert.True(nested.NestedChanged);
         Assert.Empty(nested.Dirty);
+        Assert.Same(cell[0], Assert.Single(nested.NestedDirty));
+        Assert.Empty(tracker.Take().NestedDirty);
     }
 
     [Fact]

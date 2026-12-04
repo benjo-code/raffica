@@ -15,6 +15,7 @@ public sealed class EditTracker
     private int _raised;
     private int _attributed;
     private bool _nested;
+    private readonly HashSet<Block> _nestedDirty = new(ReferenceEqualityComparer.Instance);
 
     internal EditTracker(IList<Block> body) => _body = body;
 
@@ -22,12 +23,17 @@ public sealed class EditTracker
     /// <param name="Complete">Every raise since the last take was attributed. When false nothing else is to be trusted.</param>
     /// <param name="Dirty">The top-level blocks that stand in a changed range of the body now (a removed block is not in it).</param>
     /// <param name="NestedChanged">A block list inside a top-level block (a table cell, a content control) changed: any top-level block that is not a paragraph may have changed.</param>
-    public sealed record Changes(bool Complete, IReadOnlySet<Block> Dirty, bool NestedChanged);
+    public sealed record Changes(bool Complete, IReadOnlySet<Block> Dirty, bool NestedChanged)
+    {
+        /// <summary>The blocks inside a nested block list of the body (a table cell, a content control) that stand in a changed range now; with <see cref="NestedChanged"/> it says which nested blocks changed.</summary>
+        public IReadOnlySet<Block> NestedDirty { get; init; } = new HashSet<Block>();
+    }
 
     /// <summary>Returns what changed since the last take (or since the tracker was made) and starts over.</summary>
     public Changes Take()
     {
-        var result = new Changes(_raised == _attributed, new HashSet<Block>(_dirty, ReferenceEqualityComparer.Instance), _nested);
+        var result = new Changes(_raised == _attributed, new HashSet<Block>(_dirty, ReferenceEqualityComparer.Instance), _nested) { NestedDirty = new HashSet<Block>(_nestedDirty, ReferenceEqualityComparer.Instance) };
+        _nestedDirty.Clear();
         _dirty.Clear();
         _raised = 0;
         _attributed = 0;
@@ -60,6 +66,11 @@ public sealed class EditTracker
             else if (change.Story.Kind == StoryKind.Body)
             {
                 _nested = true;
+                var nestedEnd = Math.Min(change.First + change.Added, change.Container.Count);
+                for (var i = Math.Max(0, change.First); i < nestedEnd; i++)
+                {
+                    _nestedDirty.Add(change.Container[i]);
+                }
             }
         }
     }

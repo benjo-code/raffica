@@ -111,6 +111,68 @@ public sealed class PageViewSpellingTests
     }
 
     [AvaloniaFact]
+    public async Task TypingReadsOnlyTheEditedParagraphAndTheRenderPassReadsNothing()
+    {
+        var paragraphs = Enumerable.Range(0, 30).Select(i => SpellView.R($"Line {i} has a wrold in it")).ToArray();
+        using var v = await SpellView.OpenAsync(paragraphs, width: 900, height: 2000);
+        _ = v.H.Capture();
+        Assert.True(v.View.SpellLinesDrawn >= 20, $"many marks are in view ({v.View.SpellLinesDrawn})");
+        v.Place(0, v.TextOf(0).Length);
+        v.View.Focus();
+        _ = v.H.Capture();
+        var (projected, lookups, inRender) = (v.Runner.ParagraphsProjected, v.View.SpellMarkLookups, v.Runner.ProjectionsInRenderPass);
+        const int keys = 6;
+        for (var i = 0; i < keys; i++)
+        {
+            v.H.Window.KeyTextInput("x");
+            ViewHarness.Pump();
+            _ = v.H.Capture();
+        }
+
+        Assert.EndsWith("xxxxxx", v.TextOf(0), StringComparison.Ordinal);
+        Assert.InRange(v.Runner.ParagraphsProjected - projected, 0, keys * 2);
+        Assert.InRange(v.View.SpellMarkLookups - lookups, 0, keys * 2);
+        Assert.Equal(inRender, v.Runner.ProjectionsInRenderPass);
+        Assert.Equal(0, v.Runner.ProjectionsInRenderPass);
+
+        // The marks of the other paragraphs stayed through the typing, at their own places.
+        Assert.True(v.View.SpellLinesDrawn >= 20, $"the other marks are still drawn ({v.View.SpellLinesDrawn})");
+    }
+
+    [AvaloniaFact]
+    public async Task AnEditNobodyCanPlaceShowsNoMarksUntilTheCheckIsDone()
+    {
+        using var v = await SpellView.OpenAsync(ThreePages(), pages: true);
+        _ = v.H.Capture();
+        Assert.True(v.View.SpellLinesDrawn >= 1);
+        var session = v.H.Tab.EnsureEditor();
+        var at = v.TextOf(0).IndexOf("Near", StringComparison.Ordinal);
+        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(v.At(0, at), v.At(0, at)), "Z"), 0));
+        _ = v.H.Capture();
+        await v.WaitCompleteAsync();
+        _ = v.H.Capture();
+        Assert.True(v.View.SpellLinesDrawn >= 1);
+        Assert.Equal(0, v.Runner.ProjectionsInRenderPass);
+    }
+
+    [AvaloniaFact]
+    public async Task ADrawOfTheSameBoxesMakesNoNewWaveGeometry()
+    {
+        using var v = await SpellView.OpenAsync(ThreePages(), pages: true);
+        _ = v.H.Capture();
+        var built = v.View.SpellWavesBuilt;
+        Assert.True(built >= 1);
+        for (var i = 0; i < 3; i++)
+        {
+            v.View.InvalidateOverlayForTest();
+            _ = v.H.Capture();
+        }
+
+        Assert.Equal(built, v.View.SpellWavesBuilt);
+        Assert.True(v.View.SpellLinesDrawn >= 1);
+    }
+
+    [AvaloniaFact]
     public async Task AWordThatChangesIsMarkedOrClearedWithoutAFreshPassOverTheWholeDocument()
     {
         using var v = await SpellView.OpenAsync(ThreePages(), pages: true);

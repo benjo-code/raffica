@@ -690,7 +690,7 @@ internal sealed partial class PageView : Control, IDisposable
         }
 
         // The menu key and Shift+F10 ask for the menu of the word at the caret; a platform that raises ContextRequested itself finds the menu already open.
-        if (!e.Handled && (e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)) && SpellTargetAtCaret() is { } spelled && OpenSpellMenu(spelled) is not null)
+        if (!e.Handled && (e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)) && SpellTargetAtCaret(whileBlocked: true) is { } spelled && OpenSpellMenu(spelled) is not null)
         {
             e.Handled = true;
             return;
