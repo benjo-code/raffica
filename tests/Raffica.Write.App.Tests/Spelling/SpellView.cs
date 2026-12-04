@@ -48,6 +48,13 @@ internal sealed class SpellView : IDisposable
         var folder = Directory.CreateTempSubdirectory("raffica-write-spellview-").FullName;
         var inner = pages ? [.. paragraphs.Select((p, i) => i == 0 ? p : "<w:pPr><w:pageBreakBefore/></w:pPr>" + p)] : paragraphs;
         var path = StyledDocx.Write(folder, "doc.docx", StyledDocx.Styles, inner);
+        return await OpenFileAsync(path, folder, width, height, userDictionary);
+    }
+
+    /// <summary>Opens an existing file (the thesis, a corpus file) in the same way; the temporary folder holds the user dictionary and is removed with the view.</summary>
+    public static async Task<SpellView> OpenFileAsync(string path, string? folder = null, double width = 900, double height = 600, string? userDictionary = null)
+    {
+        folder ??= Directory.CreateTempSubdirectory("raffica-write-spellview-").FullName;
         var h = new ViewHarness(path, width, height);
         h.Tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
         await h.LayOutEverythingAsync();
