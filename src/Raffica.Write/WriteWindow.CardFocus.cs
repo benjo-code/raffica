@@ -23,6 +23,13 @@ internal sealed partial class WriteWindow
 
     private void FocusPageFromTheCommands()
     {
+        // A comment composer that opened with the card (or just before it closed) has not had the keyboard yet: it gets it, not the page, or the next keys would be typed into the document.
+        if (!Host.IsOpen && !IsClosing && Workspace.Active is { } active && CommentsOf(active) is { IsWaitingForFocus: true } composing)
+        {
+            composing.RetryComposerFocus();
+            return;
+        }
+
         if (!Host.IsOpen && !IsClosing && ActiveView is { } view && IsOnTheCommands(FocusedElement()))
         {
             view.Focus();

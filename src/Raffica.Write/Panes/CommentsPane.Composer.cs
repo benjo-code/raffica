@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Raffica.Shell.Localization;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
@@ -20,6 +21,7 @@ internal sealed partial class CommentsPane
     private CommentPostKind _postKind;
     private Comment? _postTarget;
     private string _draft = string.Empty;
+    private bool _focusPending;
 
     /// <summary>Whether the composer is open.</summary>
     internal bool IsComposerOpen => _composerBox.IsVisible;
@@ -120,6 +122,7 @@ internal sealed partial class CommentsPane
         };
         AutomationProperties.SetName(_composerText, WriteStrings.CommentsComposerLabel);
         _composerText.TextChanged += (_, _) => OnComposerTextChanged();
+        _composerText.GotFocus += (_, _) => _focusPending = false;
         _composerText.AddHandler(KeyDownEvent, OnComposerKey, RoutingStrategies.Tunnel);
 
         _post = ActionButton("PART_Post", WriteStrings.CommentsPost, PostNow);
@@ -168,9 +171,33 @@ internal sealed partial class CommentsPane
         _composerText.Text = kind == CommentPostKind.Edit && target is not null ? CommentText.PlainText(target) : _draft;
         _composerBox.IsVisible = true;
         UpdateControls();
-        _composerText.Focus(NavigationMethod.Tab);
-        _composerText.CaretIndex = _composerText.Text?.Length ?? 0;
+        _focusPending = true;
+        RetryComposerFocus();
+
+        // A composer opened right after a card, or in a pane that has only just been shown, is not yet where it can take the keyboard (the pane is not laid out, the host of the cards has still to give the focus back to the
+        // opener): the focus is asked for again at the later priorities, and by the window when the card has closed, until the box has it once. A key typed meanwhile must never reach the document.
+        Dispatcher.Post(RetryComposerFocus, DispatcherPriority.Loaded);
+        Dispatcher.Post(RetryComposerFocus, DispatcherPriority.Background);
     }
+
+    /// <summary>
+    /// Gives the composer the keyboard if it is open and has not had it since it opened (nothing else is done once it has: the user may click elsewhere). The window calls it when a card closes.
+    /// </summary>
+    internal void RetryComposerFocus()
+    {
+        if (!_focusPending || IsDisposed || !_composerBox.IsVisible)
+        {
+            return;
+        }
+
+        if (_composerText.Focus(NavigationMethod.Tab) && _composerText.IsFocused)
+        {
+            _composerText.CaretIndex = _composerText.Text?.Length ?? 0;
+        }
+    }
+
+    /// <summary>Whether the composer is open and still waiting for the keyboard.</summary>
+    internal bool IsWaitingForFocus => _focusPending && _composerBox.IsVisible && !IsDisposed;
 
     // Esc and Cancel close the composer; what was typed in a new comment or a reply stays for the next one (an edit starts from its comment again).
     private void CloseComposer()
@@ -180,6 +207,7 @@ internal sealed partial class CommentsPane
             return;
         }
 
+        _focusPending = false;
         _composerBox.IsVisible = false;
         _postTarget = null;
         if (_postKind != CommentPostKind.Edit)
@@ -257,6 +285,7 @@ internal sealed partial class CommentsPane
             _draft = string.Empty;
         }
 
+        _focusPending = false;
         _composerBox.IsVisible = false;
         _postTarget = null;
         ForceRefresh();

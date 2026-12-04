@@ -550,6 +550,138 @@ public sealed class CommentsPaneTests
         Assert.IsType<Raffica.Write.Viewing.PageView>(TopLevel.GetTopLevel(pane)!.FocusManager!.GetFocusedElement());
     }
 
+    // The window's own card and the ribbon as the opener: the host gives the focus back to the button that had it after the card closed, and the composer must still end up with the keyboard.
+    private static async Task FocusAButtonOfTheRibbonAsync(WriteWindow window)
+    {
+        // The ribbon's band is built two frames after the first page: wait for a button to exist.
+        static bool Usable(Button b) => b.Focusable && b.IsEffectivelyVisible && b.IsEffectivelyEnabled;
+        await WindowFixture.WaitAsync(() => window.Ribbon.Band.GetVisualDescendants().OfType<Button>().Any(Usable));
+        var button = window.Ribbon.Band.GetVisualDescendants().OfType<Button>().First(Usable);
+        button.Focus();
+        WindowFixture.Pump();
+        Assert.True(button.IsKeyboardFocusWithin, "the opener has the focus");
+    }
+
+    private static async Task AnswerTheAuthorCardAsync(WriteWindow window, string name)
+    {
+        await WindowFixture.WaitAsync(() => window.Host.ActiveDialog is not null);
+        var dialog = window.Host.ActiveDialog!;
+        dialog.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "PART_Name").Text = name;
+        WindowFixture.Pump();
+        dialog.GetVisualDescendants().Concat(((StackPanel)dialog.Footer!).Children).OfType<Button>().First(b => b.Name == "PART_Ok").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static async Task WaitForTheComposerAsync(WriteWindow window, WriteTab tab)
+    {
+        await WindowFixture.WaitAsync(() => window.CommentsOf(tab)?.IsComposerOpen == true);
+        var pane = window.CommentsOf(tab)!;
+
+        // Let everything the close of the card posted run (the host's focus restore, the window's own focus rule).
+        for (var i = 0; i < 5; i++)
+        {
+            WindowFixture.Pump();
+            await Task.Delay(20);
+        }
+
+        var focused = TopLevel.GetTopLevel(pane)!.FocusManager!.GetFocusedElement();
+        Assert.True(focused is TextBox { Name: "PART_Composer" }, "the composer has the keyboard, not " + focused?.GetType().Name);
+    }
+
+    [AvaloniaFact]
+    public async Task TheComposerHasTheKeyboardAfterTheAuthorCardWithTheRealCardAndTheClosedPane()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        Select(session, tab, 0, 6, 10);
+        Assert.Null(window.CommentsOf(tab));
+        Assert.Null(window.AuthorCardOverride);
+        await FocusAButtonOfTheRibbonAsync(window);
+
+        Assert.True(window.RunCommand(WriteCommandIds.CommentAdd));
+        await AnswerTheAuthorCardAsync(window, "Cy Writer");
+        await WaitForTheComposerAsync(window, tab);
+        Assert.Equal("Cy Writer", window.Settings.App.AuthorName);
+        await window.Settings.FlushAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task TheComposerHasTheKeyboardAfterAReplyAndTheAuthorCardWithTheClosedPane()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 0, 3);
+        Assert.Null(window.CommentsOf(tab));
+        await FocusAButtonOfTheRibbonAsync(window);
+
+        Assert.True(window.RunCommand(WriteCommandIds.CommentReply));
+        await AnswerTheAuthorCardAsync(window, "Cy Writer");
+        await WaitForTheComposerAsync(window, tab);
+        Assert.Equal(CommentPostKind.Reply, window.CommentsOf(tab)!.ComposerKind);
+        await window.Settings.FlushAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task TheComposerHasTheKeyboardWithTheAuthorKnownAndTheClosedPane()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 6, 10);
+        Assert.Null(window.CommentsOf(tab));
+        await FocusAButtonOfTheRibbonAsync(window);
+
+        Assert.True(window.RunCommand(WriteCommandIds.CommentAdd));
+        await WaitForTheComposerAsync(window, tab);
+    }
+
+    [AvaloniaFact]
+    public async Task TypingAfterTheCardGoesIntoTheComposerAndNotTheDocument()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        Select(session, tab, 0, 6, 10);
+        var before = BodyText(tab);
+        await FocusAButtonOfTheRibbonAsync(window);
+
+        Assert.True(window.RunCommand(WriteCommandIds.CommentAdd));
+        await AnswerTheAuthorCardAsync(window, "Cy Writer");
+        await WaitForTheComposerAsync(window, tab);
+
+        window.KeyTextInput("note");
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        Assert.Equal("note", pane.ComposerText);
+        Assert.Equal(before, BodyText(tab));
+        await window.Settings.FlushAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task ControlEnterAfterTheCardPostsTheCommentAndInsertsNoPageBreak()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        Select(session, tab, 0, 6, 10);
+        var before = BodyText(tab);
+        await FocusAButtonOfTheRibbonAsync(window);
+
+        Assert.True(window.RunCommand(WriteCommandIds.CommentAdd));
+        await AnswerTheAuthorCardAsync(window, "Cy Writer");
+        await WaitForTheComposerAsync(window, tab);
+        window.KeyTextInput("note");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Control);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.Control);
+        WindowFixture.Pump();
+
+        var pane = window.CommentsOf(tab)!;
+        Settle(window, pane);
+        Assert.Equal(["note"], Comments(tab).Select(CommentText.PlainText).ToArray());
+        Assert.Equal(before, BodyText(tab));
+        Assert.DoesNotContain(tab.Docx.Model.Body.Blocks.OfType<Paragraph>().SelectMany(p => p.Inlines.OfType<Run>()).SelectMany(r => r.Content), c => c is BreakContent);
+        await window.Settings.FlushAsync();
+    }
+
+    private static string BodyText(WriteTab tab) => string.Join("|", tab.Docx.Model.Body.Blocks.OfType<Paragraph>().Select(p => ParagraphProjection.Build(p, ProjectionHost.Plain).Text.Replace("￼", string.Empty, StringComparison.Ordinal)));
+
     [AvaloniaFact]
     public async Task TheFirstReplyAsksForTheAuthorOnce()
     {
