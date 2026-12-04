@@ -105,6 +105,7 @@ foreach (var lang in languages)
         sw.Stop(); sugg.Add(sw.Elapsed.TotalMilliseconds); if (n > 0) answered++;
     }
     sugg.Sort();
+    if (answered < suggestSet.Length) { Console.WriteLine($"  FAIL {lang.Name}: {suggestSet.Length - answered} of {suggestSet.Length} misspelled words got no suggestion"); failed = true; }
     double P(List<double> l, double q) => l[Math.Min(l.Count - 1, (int)Math.Ceiling(q * l.Count) - 1)];
     Console.WriteLine($"{lang.Name,-12} {set,-10} {loadMs,8:F0} {after,7:F0} {after - before,7:F0} {P(runsMs, .5),9:F2} {P(runsMs, .95),7:F2} {P(rightMs, .5),9:F2} {P(stressMs, .5),10:F2} {P(sugg, .5),9:F2} {P(sugg, .95),9:F2} {sugg[^1],9:F2}  (checks {checkSet.Length}, suggests {suggestSet.Length} answered {answered}, hits {hits % 1000000 >= 0})");
 }
