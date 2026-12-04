@@ -925,5 +925,51 @@ public sealed class CommentEditingTests
         Assert.DoesNotContain(BookmarkOperations.ParagraphsOf(reopened.Model.Body.Blocks).SelectMany(p => p.Inlines), i => i is CommentRangeStart or CommentRangeEnd);
     }
 
+    // A document with the comments of `ids` (each with a paragraph of text) and the given body paragraphs.
+    private static WordDocument WithComments(string body, params int[] ids)
+    {
+        var document = LayoutModel.Document(body, LayoutModel.StylesPart(Normal));
+        var xml = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+            + string.Concat(ids.Select(id => $"<w:comment w:id=\"{id}\" w:author=\"Ann\" w:initials=\"A\" w:date=\"2026-12-04T10:00:00Z\"><w:p><w:r><w:t>c{id}</w:t></w:r></w:p></w:comment>"))
+            + "</w:comments>";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        document.Comments = CommentsXml.Read(stream, null);
+        return document;
+    }
+
+    private static string Markers(int id) => $"<w:commentRangeStart w:id=\"{id}\"/>{R("word")}<w:commentRangeEnd w:id=\"{id}\"/><w:r><w:commentReference w:id=\"{id}\"/></w:r>";
+
+    [Fact]
+    public void TheNextIdIsOneAboveEveryCommentAndEveryMarkerTheDocumentHolds()
+    {
+        Assert.Equal(0, CommentOperations.NextId(Doc("one")));
+        Assert.Equal(0, CommentOperations.NextId(WithComments(P(R("one")))));
+
+        // Comments 1 and 3 and the markers of a comment that is gone (id 7, in another paragraph) and of a lone start marker (id 5): a new comment must not become the old one.
+        var document = WithComments(P(Markers(1)) + P(Markers(3)) + P(Markers(7)) + P("<w:commentRangeStart w:id=\"5\"/>" + R("x")), 1, 3);
+        Assert.Equal(8, CommentOperations.NextId(document));
+        Assert.Equal(4, CommentOperations.NextId(WithComments(P(Markers(1)) + P(Markers(3)), 1, 3)));
+        Assert.Equal(10, CommentOperations.NextId(WithComments(P(R("only comments")), 4, 9)));
+    }
+
+    [Theory]
+    [InlineData("marker")]
+    [InlineData("comment")]
+    public void IdsUsedUpGiveNoIdAndRefuseAddAndReplyWithoutChangingAnything(string where)
+    {
+        var body = P(Markers(1)) + P(R("A second paragraph with words")) + (where == "marker" ? P($"<w:commentRangeStart w:id=\"{int.MaxValue}\"/>" + R("x")) : string.Empty);
+        var document = where == "marker" ? WithComments(body, 1) : WithComments(body, 1, int.MaxValue);
+        Assert.Null(CommentOperations.NextId(document));
+        var editor = Editor(document);
+        var before = Snap(document);
+
+        Assert.Null(editor.AddComment(Range(document, 1, 2, 8), "Text", s_ann));
+        Assert.Equal(CommentRefusal.NoRange, editor.LastCommentRefusal);
+        Assert.Null(editor.ReplyToComment(1, "Reply", s_ann));
+        Assert.Equal(CommentRefusal.NoRange, editor.LastCommentRefusal);
+
+        Assert.Equal(before, Snap(document));
+        Assert.False(editor.History.CanUndo);
+    }
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 }

@@ -93,6 +93,9 @@ public sealed class CommentPartsTests
     [Theory]
     [InlineData("made")]
     [InlineData("read-ignorable-w15-only")]
+    [InlineData("read-no-mc-at-all")]
+    [InlineData("read-w14-on-another-prefix")]
+    [InlineData("read-w14-prefix-taken")]
     public void ThePartWriteMakesListsEveryExtensionPrefixItUsesInIgnorable(string origin)
     {
         var document = Empty();
@@ -104,8 +107,14 @@ public sealed class CommentPartsTests
         }
         else
         {
-            const string xml = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
-                + "xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" mc:Ignorable=\"w15\"><w:comment w:id=\"0\" w:author=\"Ann\" w:date=\"2026-12-04T10:00:00Z\" w:initials=\"A\"><w:p><w:r><w:t>text</w:t></w:r></w:p></w:comment></w:comments>";
+            var declarations = origin switch
+            {
+                "read-no-mc-at-all" => string.Empty,
+                "read-w14-on-another-prefix" => " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:wx=\"http://schemas.microsoft.com/office/word/2010/wordml\" mc:Ignorable=\"wx\"",
+                "read-w14-prefix-taken" => " xmlns:w14=\"urn:other\"",
+                _ => " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" mc:Ignorable=\"w15\"",
+            };
+            var xml = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"" + declarations + "><w:comment w:id=\"0\" w:author=\"Ann\" w:date=\"2026-12-04T10:00:00Z\" w:initials=\"A\"><w:p><w:r><w:t>text</w:t></w:r></w:p></w:comment></w:comments>";
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
             comments = Raffica.Write.Docx.Xml.CommentsXml.Read(stream, null);
         }
@@ -137,6 +146,7 @@ public sealed class CommentPartsTests
             Assert.NotNull(root.GetNamespaceOfPrefix(prefix));
         }
     }
+
     [Fact]
     public void AddAndRemoveKeepTheListConsistent()
     {

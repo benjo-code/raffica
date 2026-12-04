@@ -106,28 +106,43 @@ public sealed class CommentCollection : OrderedElement, IEnumerable<Comment>
         return id;
     }
 
+    // Declares w14 (under the prefix the root already uses for it, else under a free one) and lists that prefix in mc:Ignorable, declaring mc and making the attribute when the root has none: a reader that does
+    // not know the namespace must be told it may skip it.
     private void DeclareW14()
     {
-        var declared = Root.Attributes.Any(a => a.IsNamespaceDeclaration && a.Value == s_w14.NamespaceName);
-        if (!declared)
+        var prefix = Root.Attributes.FirstOrDefault(a => a.IsNamespaceDeclaration && a.Value == s_w14.NamespaceName)?.Name.LocalName;
+        if (prefix is null)
         {
-            if (Root.Attributes.Any(a => a.Name == XNamespace.Xmlns + "w14"))
+            prefix = "w14";
+            for (var n = 2; Root.Attributes.Any(a => a.Name == XNamespace.Xmlns + prefix); n++)
             {
-                return; // the prefix is taken for another namespace; the writer picks its own prefix.
+                prefix = "w14x" + n.ToString(CultureInfo.InvariantCulture); // the prefix is taken for another namespace
             }
 
-            Root.Attributes.Add(new XAttribute(XNamespace.Xmlns + "w14", s_w14.NamespaceName));
+            Root.Attributes.Add(new XAttribute(XNamespace.Xmlns + prefix, s_w14.NamespaceName));
         }
 
         var ignorable = Root.Attributes.FirstOrDefault(a => a.Name == s_mc + "Ignorable");
-        var prefix = Root.Attributes.First(a => a.IsNamespaceDeclaration && a.Value == s_w14.NamespaceName).Name.LocalName;
-        if (ignorable is not null && !ignorable.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(prefix))
+        if (ignorable is null)
+        {
+            if (!Root.Attributes.Any(a => a.IsNamespaceDeclaration && a.Value == s_mc.NamespaceName))
+            {
+                if (Root.Attributes.Any(a => a.Name == XNamespace.Xmlns + "mc"))
+                {
+                    return; // "mc" is bound to something else: nothing to list the prefix with.
+                }
+
+                Root.Attributes.Add(new XAttribute(XNamespace.Xmlns + "mc", s_mc.NamespaceName));
+            }
+
+            Root.Attributes.Add(new XAttribute(s_mc + "Ignorable", prefix));
+        }
+        else if (!ignorable.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(prefix))
         {
             var at = Root.Attributes.IndexOf(ignorable);
             Root.Attributes[at] = new XAttribute(ignorable.Name, ignorable.Value + " " + prefix);
         }
     }
-
     /// <summary>Adds a comment after the last one. Its extended entry (done state, parent) is written from the comment itself, so there is nothing else to register.</summary>
     public void Add(Comment comment)
     {
