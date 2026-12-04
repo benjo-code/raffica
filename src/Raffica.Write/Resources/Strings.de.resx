@@ -2732,4 +2732,10 @@
   <data name="RevSupportUnpairedMove" xml:space="preserve"><value>Die andere Hälfte dieser Verschiebung fehlt. Write löst diese Hälfte allein auf, wie Word es tut.</value></data>
   <data name="RevSupportMarkBeforeTable" xml:space="preserve"><value>Das Annehmen dieser gelöschten Absatzmarke würde Text in die Tabelle verschieben, was Write nicht tut; Word kann es. Das Ablehnen funktioniert.</value></data>
   <data name="RevSupportMarkAtBodyEnd" xml:space="preserve"><value>Dies ist die letzte Absatzmarke des Dokuments und kann nie wirksam werden. Annehmen oder Ablehnen entfernt nur die Marke.</value></data>
+  <data name="AuthorTitle" xml:space="preserve"><value>Ihr Name für Kommentare</value></data>
+  <data name="AuthorMessage" xml:space="preserve"><value>Kommentare, die Sie schreiben, tragen diesen Namen und diese Initialen. Sie werden im Dokument und in den Einstellungen dieser App gespeichert, sonst nirgends.</value></data>
+  <data name="AuthorNameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="AuthorInitialsLabel" xml:space="preserve"><value>Initialen</value></data>
+  <data name="AuthorOk" xml:space="preserve"><value>Weiter</value></data>
+  <data name="AuthorProblemEmpty" xml:space="preserve"><value>Geben Sie einen Namen für Ihre Kommentare ein.</value></data>
 </root>

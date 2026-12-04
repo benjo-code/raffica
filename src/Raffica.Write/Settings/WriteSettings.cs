@@ -21,8 +21,16 @@ internal enum WriteView
 /// </summary>
 /// <param name="DefaultView">The view a new tab starts in.</param>
 /// <param name="DefaultZoomMode">The zoom a new tab starts with: actual size, fit width or fit page (a free zoom is no default and is repaired to fit width).</param>
-internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth)
+/// <param name="AuthorName">The name comments carry; empty means the app asks the first time a comment is added (never taken from the system).</param>
+/// <param name="AuthorInitials">The initials that go with the name; empty means the card offers them from the name.</param>
+internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "")
 {
+    /// <summary>The longest author name a comment carries.</summary>
+    public const int MaxAuthorNameLength = 255;
+
+    /// <summary>The longest set of initials a comment carries (Word shows nine).</summary>
+    public const int MaxAuthorInitialsLength = 9;
+
     public static WriteSettings Default { get; } = new();
 
     /// <summary>The settings with every value inside its range.</summary>
@@ -30,7 +38,20 @@ internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, Zoo
     {
         DefaultView = Enum.IsDefined(DefaultView) ? DefaultView : WriteView.Page,
         DefaultZoomMode = DefaultZoomMode is ZoomMode.ActualSize or ZoomMode.FitWidth or ZoomMode.FitPage ? DefaultZoomMode : ZoomMode.FitWidth,
+        AuthorName = Clean(AuthorName, MaxAuthorNameLength),
+        AuthorInitials = Clean(AuthorInitials, MaxAuthorInitialsLength),
     };
+
+    private static string Clean(string? text, int max)
+    {
+        var trimmed = (text ?? string.Empty).Trim();
+        if (trimmed.Length > max)
+        {
+            trimmed = char.IsHighSurrogate(trimmed[max - 1]) ? trimmed[..(max - 1)] : trimmed[..max];
+        }
+
+        return trimmed.Trim();
+    }
 }
 
 /// <summary>Source-generated JSON metadata for the settings file (no reflection, Native AOT safe).</summary>

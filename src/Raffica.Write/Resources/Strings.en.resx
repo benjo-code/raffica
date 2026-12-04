@@ -2732,4 +2732,10 @@
   <data name="RevSupportUnpairedMove" xml:space="preserve"><value>The other half of this move is missing. Write resolves this half on its own, as Word does.</value></data>
   <data name="RevSupportMarkBeforeTable" xml:space="preserve"><value>Accepting this deleted paragraph mark would move text into the table, which Write does not do; Word can. Rejecting it works.</value></data>
   <data name="RevSupportMarkAtBodyEnd" xml:space="preserve"><value>This is the last paragraph mark of the document and can never take effect. Accepting or rejecting it only removes the mark.</value></data>
+  <data name="AuthorTitle" xml:space="preserve"><value>Your name for comments</value></data>
+  <data name="AuthorMessage" xml:space="preserve"><value>Comments you write carry this name and these initials. They are stored in the document and in this app's settings, and nowhere else.</value></data>
+  <data name="AuthorNameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="AuthorInitialsLabel" xml:space="preserve"><value>Initials</value></data>
+  <data name="AuthorOk" xml:space="preserve"><value>Continue</value></data>
+  <data name="AuthorProblemEmpty" xml:space="preserve"><value>Enter a name for your comments.</value></data>
 </root>

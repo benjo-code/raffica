@@ -920,6 +920,12 @@ internal static class WriteStrings
     public static string RevSupportUnpairedMove => Table.Get("RevSupportUnpairedMove");
     public static string RevSupportMarkBeforeTable => Table.Get("RevSupportMarkBeforeTable");
     public static string RevSupportMarkAtBodyEnd => Table.Get("RevSupportMarkAtBodyEnd");
+    public static string AuthorTitle => Table.Get("AuthorTitle");
+    public static string AuthorMessage => Table.Get("AuthorMessage");
+    public static string AuthorNameLabel => Table.Get("AuthorNameLabel");
+    public static string AuthorInitialsLabel => Table.Get("AuthorInitialsLabel");
+    public static string AuthorOk => Table.Get("AuthorOk");
+    public static string AuthorProblemEmpty => Table.Get("AuthorProblemEmpty");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>
         template.Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal);
