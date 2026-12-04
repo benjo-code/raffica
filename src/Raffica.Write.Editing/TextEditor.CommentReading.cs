@@ -82,4 +82,119 @@ public sealed partial class TextEditor
 
         return best;
     }
+
+    /// <summary>The root of the thread a comment belongs to (the comment itself for a root), or null when the comment is not in the document's threads.</summary>
+    public Comment? RootOfComment(Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        foreach (var thread in ReadComments().Threads)
+        {
+            if (ReferenceEquals(thread.Root, comment) || thread.Replies.Any(reply => ReferenceEquals(reply, comment)))
+            {
+                return thread.Root;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The root of the thread the walk through the comments reaches from <paramref name="from"/>: the thread after the one that holds the position, or the first one that starts after the position when no comment does (the
+    /// previous ones the other way), in document order of the roots' ranges. It goes round: <paramref name="wrapped"/> says it passed the end (or the start). Null when no thread has a place. A position in a story that holds no
+    /// comment (a header, say) and no position at all count as before everything forward and after everything backward, so the walk starts at the first thread forward and at the last backward.
+    /// </summary>
+    public Comment? StepComment(TextPosition? from, bool forward, out bool wrapped)
+    {
+        wrapped = false;
+        var view = ReadComments();
+        var roots = new List<CommentAnchor>();
+        foreach (var thread in view.Threads)
+        {
+            if (view.AnchorOf(thread.Root) is { } anchor && StoryResolver.TryStory(_document, anchor.Story) is not null)
+            {
+                roots.Add(anchor);
+            }
+        }
+
+        if (roots.Count == 0)
+        {
+            return null;
+        }
+
+        var next = forward ? -1 : roots.Count;
+        var started = false;
+        if (from is { } position && roots.Any(a => a.Story == position.Story))
+        {
+            started = true;
+            var here = CommentAt(position) is { } inside ? RootOfComment(inside) : null;
+            var current = here is null ? -1 : roots.FindIndex(a => ReferenceEquals(a.Comment, here));
+            if (current >= 0)
+            {
+                next = current + (forward ? 1 : -1);
+            }
+            else
+            {
+                next = StepFromPosition(roots, position, forward);
+            }
+        }
+
+        // No position in a story with comments: the first thread forward, the last backward (nothing passed).
+        if (!started)
+        {
+            return roots[forward ? 0 : roots.Count - 1].Comment;
+        }
+
+        if (next >= roots.Count)
+        {
+            next = 0;
+            wrapped = true;
+        }
+        else if (next < 0)
+        {
+            next = roots.Count - 1;
+            wrapped = true;
+        }
+
+        return roots[next].Comment;
+    }
+
+    // The index of the first root that starts after the position (forward), or the last that starts before it (backward); roots.Count or -1 when there is none. The roots of the position's story are contiguous.
+    private int StepFromPosition(List<CommentAnchor> roots, TextPosition position, bool forward)
+    {
+        var story = StoryResolver.TryStory(_document, position.Story);
+        var order = new Dictionary<Paragraph, int>(ReferenceEqualityComparer.Instance);
+        if (story is not null)
+        {
+            foreach (var paragraph in BookmarkOperations.ParagraphsOf(story.Blocks))
+            {
+                order[paragraph] = order.Count;
+            }
+        }
+
+        var here = (order.TryGetValue(position.Paragraph, out var at) ? at : -1, position.Offset);
+        var first = roots.FindIndex(a => a.Story == position.Story);
+        var last = roots.FindLastIndex(a => a.Story == position.Story);
+        if (forward)
+        {
+            for (var i = first; i <= last; i++)
+            {
+                if (order.TryGetValue(roots[i].Start.Paragraph, out var p) && (p, roots[i].Start.Offset).CompareTo(here) > 0)
+                {
+                    return i;
+                }
+            }
+
+            return last + 1;
+        }
+
+        for (var i = last; i >= first; i--)
+        {
+            if (order.TryGetValue(roots[i].Start.Paragraph, out var p) && (p, roots[i].Start.Offset).CompareTo(here) < 0)
+            {
+                return i;
+            }
+        }
+
+        return first - 1;
+    }
 }

@@ -156,6 +156,7 @@ internal sealed partial class PageView
         if (_session is { } session)
         {
             session.Changed -= OnEditChanged;
+            session.SelectionChanged -= OnCommentSelectionChanged;
             session.InputDropped -= OnInputDropped;
             session.ObjectSelectionChanged -= OnObjectSelectionChanged;
             session.SaveStarted -= OnSaveStarted;
@@ -192,6 +193,7 @@ internal sealed partial class PageView
         if (_session is not null)
         {
             _session.Changed -= OnEditChanged;
+            _session.SelectionChanged -= OnCommentSelectionChanged;
             _session.InputDropped -= OnInputDropped;
             _session.ObjectSelectionChanged -= OnObjectSelectionChanged;
             _session.SaveStarted -= OnSaveStarted;
@@ -200,6 +202,7 @@ internal sealed partial class PageView
 
         _session = session;
         session.Changed += OnEditChanged;
+        session.SelectionChanged += OnCommentSelectionChanged;
         session.InputDropped += OnInputDropped;
         session.ObjectSelectionChanged += OnObjectSelectionChanged;
         session.SaveStarted += OnSaveStarted;
@@ -1204,6 +1207,7 @@ internal sealed partial class PageView
             RenderCount++;
             _owner.OverlayProbe?.Invoke(-1);
             _owner.DrawFind(context);
+            _owner.DrawComments(context);
             _owner.DrawEditing(context);
             _owner.DrawObjects(context);
             _owner.DrawTableGesture(context);

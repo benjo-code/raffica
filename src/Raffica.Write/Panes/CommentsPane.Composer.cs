@@ -51,6 +51,62 @@ internal sealed partial class CommentsPane
         return true;
     }
 
+    /// <summary>
+    /// Opens the composer for a reply to the thread of <paramref name="comment"/> (the window has asked for the author's name first). A thread that the "Show resolved" filter hides turns the filter on. Refused with a note,
+    /// and nothing opens, while the document is blocked or the comment is not among the rows read now.
+    /// </summary>
+    internal bool BeginReply(Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        if (!IsLive)
+        {
+            return false;
+        }
+
+        if (_actions.BlockedReason() is { } blocked)
+        {
+            _actions.Note?.Invoke(blocked);
+            return false;
+        }
+
+        Refresh.Flush();
+        var at = IndexOfComment(comment);
+        if (at < 0 && _showResolved.IsChecked != true)
+        {
+            _showResolved.IsChecked = true;
+            Refresh.Flush();
+            at = IndexOfComment(comment);
+        }
+
+        if (at < 0 || _view is not { } view)
+        {
+            _actions.Note?.Invoke(WriteStrings.NoteCommentRowStale);
+            ForceRefresh();
+            return false;
+        }
+
+        OpenComposer(CommentPostKind.Reply, comment, view.Rows[at]);
+        return true;
+    }
+
+    private int IndexOfComment(Comment comment)
+    {
+        if (_view is not { } view)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < view.Comments.Count && i < view.Rows.Count; i++)
+        {
+            if (ReferenceEquals(view.Comments[i], comment))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     private Border BuildComposer()
     {
         _composerTitle = Text("comments-line");

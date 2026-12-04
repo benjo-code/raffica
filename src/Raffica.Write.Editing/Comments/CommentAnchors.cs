@@ -98,6 +98,38 @@ public static class CommentAnchors
     /// </summary>
     public static IReadOnlyList<CommentThread> Threads(WordDocument document) => View(document, static (_, _) => s_referencesTakeNoRoom).Threads;
 
+    /// <summary>
+    /// The paragraphs of a range in the order of the text, from the paragraph of <paramref name="start"/> to the paragraph of <paramref name="end"/>, at most <paramref name="limit"/> of them (the paragraphs of a range that runs
+    /// across a table or a content control included); empty when the story or a position is not in the document. For marks that are drawn over a range.
+    /// </summary>
+    public static IReadOnlyList<Paragraph> ParagraphsBetween(WordDocument document, TextPosition start, TextPosition end, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (limit <= 0 || start.Story != end.Story || StoryResolver.TryStory(document, start.Story) is not { } story)
+        {
+            return [];
+        }
+
+        var found = new List<Paragraph>();
+        var inside = false;
+        foreach (var paragraph in BookmarkOperations.ParagraphsOf(story.Blocks))
+        {
+            inside |= ReferenceEquals(paragraph, start.Paragraph);
+            if (!inside)
+            {
+                continue;
+            }
+
+            found.Add(paragraph);
+            if (found.Count >= limit || ReferenceEquals(paragraph, end.Paragraph))
+            {
+                return found;
+            }
+        }
+
+        return [];
+    }
+
     /// <summary>The anchors and the threads from one walk of the document, with the comment of every anchor (see <see cref="CommentView"/>). <paramref name="hosts"/> as for <see cref="Read(WordDocument, Func{StoryRef, Paragraph, IProjectionHost})"/>.</summary>
     public static CommentView View(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost> hosts)
     {

@@ -269,6 +269,15 @@ internal sealed class WriteMacMenu
             reviewMenu.Menu.Items.Add(new NativeMenuItemSeparator());
             reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.NextChange, () => WriteCatalogName(WriteCommandIds.NextChange), null));
             reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.PreviousChange, () => WriteCatalogName(WriteCommandIds.PreviousChange), null));
+
+            // The comments: the pane switch, a new comment, reply, resolve or reopen, delete, the walk and the author's name (no keys).
+            reviewMenu.Menu.Items.Add(new NativeMenuItemSeparator());
+            reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.CommentPane, () => WriteCatalogName(WriteCommandIds.CommentPane), null, check: true));
+            foreach (var id in new[] { WriteCommandIds.CommentAdd, WriteCommandIds.CommentReply, WriteCommandIds.CommentResolve, WriteCommandIds.CommentDelete, WriteCommandIds.CommentNext, WriteCommandIds.CommentPrevious, WriteCommandIds.CommentAuthorName })
+            {
+                reviewMenu.Menu.Items.Add(CommandItem(id, () => WriteCatalogName(id), null));
+            }
+
             Menu.Items.Add(reviewMenu);
             _headers.Add((reviewMenu, () => WriteStrings.MenuReview));
 

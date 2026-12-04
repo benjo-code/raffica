@@ -50,6 +50,8 @@ namespace Raffica.Write.Commands;
  *   bookmark.insert -> bookmark, caption.insert -> captions, xref.insert -> external-link, toc.insert -> table-of-contents, toc.remove -> list-minus
  *   review.showMarkup -> eye, review.revisionsPane -> file-diff, review.accept -> check, review.reject -> circle-x, review.acceptAll -> check-check, review.rejectAll -> file-x
  *   review.acceptAuthor -> user-check, review.rejectAuthor -> user-x, review.next -> skip-forward, review.previous -> skip-back
+ *   comment.add -> message-square-plus, comment.reply -> reply, comment.resolve -> message-square-check, comment.delete -> message-square-x
+ *   comment.next -> square-chevron-right, comment.previous -> square-chevron-left, comment.pane -> message-square-text, comment.authorName -> user-pen
  *   find.open -> text-search, find.replace -> replace, find.next -> chevron-down, find.previous -> chevron-up
  */
 
@@ -399,6 +401,17 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.NextChange, "CmdNextChange", "SkipForward", "19", describe: true)
             .Add(WriteCommandIds.PreviousChange, "CmdPreviousChange", "SkipBack", "1A", describe: true);
 
+        // The group Comments (digit 2): a new comment, a reply, resolve or reopen, delete, the walk through the threads, the comments pane and the author's name.
+        review.Group("GroupComments", "2")
+            .Add(WriteCommandIds.CommentAdd, "CmdCommentAdd", "MessageSquarePlus", "21", size: CommandSize.Large, describe: true)
+            .Add(WriteCommandIds.CommentReply, "CmdCommentReply", "Reply", "22", describe: true)
+            .Add(WriteCommandIds.CommentResolve, "CmdCommentResolve", "MessageSquareCheck", "23", describe: true)
+            .Add(WriteCommandIds.CommentDelete, "CmdCommentDelete", "MessageSquareX", "24", describe: true)
+            .Add(WriteCommandIds.CommentNext, "CmdCommentNext", "SquareChevronRight", "25", describe: true)
+            .Add(WriteCommandIds.CommentPrevious, "CmdCommentPrevious", "SquareChevronLeft", "26", describe: true)
+            .Add(WriteCommandIds.CommentPane, "CmdCommentPane", "MessageSquareText", "27", toggle: true, describe: true)
+            .Add(WriteCommandIds.CommentAuthorName, "CmdCommentAuthorName", "UserPen", "28", describe: true);
+
         Tabs = [home, insert, table, layout, references, review, view];
         Commands = Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToList();
     }
@@ -415,7 +428,7 @@ internal static class WriteCommandCatalog
         var mac = macOs ?? OperatingSystem.IsMacOS();
         foreach (var candidate in Commands)
         {
-            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && !WriteCommandIds.IsReview(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
+            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && !WriteCommandIds.IsReview(candidate.Id) && !WriteCommandIds.IsComment(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
             {
                 return candidate;
             }

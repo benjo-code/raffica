@@ -2774,4 +2774,28 @@
   <data name="ReasonCommentNotPlain" xml:space="preserve"><value>This comment holds more than plain text, so Write does not change its text.</value></data>
   <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>That comment is not in the document any more.</value></data>
   <data name="ReasonCommentEmptyText" xml:space="preserve"><value>A comment needs some text.</value></data>
+  <data name="GroupComments" xml:space="preserve"><value>Comments</value></data>
+  <data name="CmdCommentAdd" xml:space="preserve"><value>New comment</value></data>
+  <data name="DescCommentAdd" xml:space="preserve"><value>Puts a comment on the selected text, or on the word at the caret, and opens the comments pane to write it.</value></data>
+  <data name="CmdCommentReply" xml:space="preserve"><value>Reply</value></data>
+  <data name="DescCommentReply" xml:space="preserve"><value>Writes a reply to the comment at the caret or chosen in the comments pane.</value></data>
+  <data name="CmdCommentResolve" xml:space="preserve"><value>Resolve or reopen</value></data>
+  <data name="DescCommentResolve" xml:space="preserve"><value>Marks the thread of the comment at the caret or chosen in the comments pane as resolved, or reopens it when it is resolved.</value></data>
+  <data name="CmdCommentDelete" xml:space="preserve"><value>Delete comment</value></data>
+  <data name="DescCommentDelete" xml:space="preserve"><value>Deletes the comment at the caret or chosen in the comments pane, with its replies. Undo brings it back.</value></data>
+  <data name="CmdCommentNext" xml:space="preserve"><value>Next comment</value></data>
+  <data name="DescCommentNext" xml:space="preserve"><value>Goes to the next comment in the text.</value></data>
+  <data name="CmdCommentPrevious" xml:space="preserve"><value>Previous comment</value></data>
+  <data name="DescCommentPrevious" xml:space="preserve"><value>Goes to the previous comment in the text.</value></data>
+  <data name="CmdCommentPane" xml:space="preserve"><value>Comments pane</value></data>
+  <data name="DescCommentPane" xml:space="preserve"><value>Lists the comments of the document with their authors and replies.</value></data>
+  <data name="CmdCommentAuthorName" xml:space="preserve"><value>Change my name</value></data>
+  <data name="DescCommentAuthorName" xml:space="preserve"><value>Changes the name and the initials that your comments carry.</value></data>
+  <data name="ReasonCommentNone" xml:space="preserve"><value>This document has no comments.</value></data>
+  <data name="ReasonCommentNoneAtCaret" xml:space="preserve"><value>The caret is not in a comment. Choose one in the comments pane, or go to one with Next comment.</value></data>
+  <data name="NoteCommentResolved" xml:space="preserve"><value>The comment is resolved.</value></data>
+  <data name="NoteCommentReopened" xml:space="preserve"><value>The comment is open again.</value></data>
+  <data name="NoteCommentDeleted" xml:space="preserve"><value>The comment is deleted. Undo brings it back.</value></data>
+  <data name="NoteCommentWrappedForward" xml:space="preserve"><value>Back at the first comment.</value></data>
+  <data name="NoteCommentWrappedBack" xml:space="preserve"><value>Back at the last comment.</value></data>
 </root>

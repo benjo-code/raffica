@@ -962,6 +962,30 @@ internal static class WriteStrings
     public static string ReasonCommentNotPlain => Table.Get("ReasonCommentNotPlain");
     public static string ReasonCommentUnknownComment => Table.Get("ReasonCommentUnknownComment");
     public static string ReasonCommentEmptyText => Table.Get("ReasonCommentEmptyText");
+    public static string GroupComments => Table.Get("GroupComments");
+    public static string CmdCommentAdd => Table.Get("CmdCommentAdd");
+    public static string DescCommentAdd => Table.Get("DescCommentAdd");
+    public static string CmdCommentReply => Table.Get("CmdCommentReply");
+    public static string DescCommentReply => Table.Get("DescCommentReply");
+    public static string CmdCommentResolve => Table.Get("CmdCommentResolve");
+    public static string DescCommentResolve => Table.Get("DescCommentResolve");
+    public static string CmdCommentDelete => Table.Get("CmdCommentDelete");
+    public static string DescCommentDelete => Table.Get("DescCommentDelete");
+    public static string CmdCommentNext => Table.Get("CmdCommentNext");
+    public static string DescCommentNext => Table.Get("DescCommentNext");
+    public static string CmdCommentPrevious => Table.Get("CmdCommentPrevious");
+    public static string DescCommentPrevious => Table.Get("DescCommentPrevious");
+    public static string CmdCommentPane => Table.Get("CmdCommentPane");
+    public static string DescCommentPane => Table.Get("DescCommentPane");
+    public static string CmdCommentAuthorName => Table.Get("CmdCommentAuthorName");
+    public static string DescCommentAuthorName => Table.Get("DescCommentAuthorName");
+    public static string ReasonCommentNone => Table.Get("ReasonCommentNone");
+    public static string ReasonCommentNoneAtCaret => Table.Get("ReasonCommentNoneAtCaret");
+    public static string NoteCommentResolved => Table.Get("NoteCommentResolved");
+    public static string NoteCommentReopened => Table.Get("NoteCommentReopened");
+    public static string NoteCommentDeleted => Table.Get("NoteCommentDeleted");
+    public static string NoteCommentWrappedForward => Table.Get("NoteCommentWrappedForward");
+    public static string NoteCommentWrappedBack => Table.Get("NoteCommentWrappedBack");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>
         template.Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal);

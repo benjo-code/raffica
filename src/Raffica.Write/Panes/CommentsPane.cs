@@ -109,6 +109,48 @@ internal sealed partial class CommentsPane : RightSlotPane
     /// <summary>The index of the selected row, -1 for none.</summary>
     internal int SelectedIndex => _list.SelectedIndex;
 
+    /// <summary>The comment of the row that is selected in the list as the last read holds it, null for none (what the comment commands act on while the pane has a choice; an action checks the identity again).</summary>
+    internal Model.Comment? SelectedComment => IsLive && _list.SelectedItem is CommentRow row ? LiveCommentOf(row) : null;
+
+    /// <summary>Selects the row of a comment in the list without moving the text (the walk through the comments has already gone there); false when the list does not show it.</summary>
+    internal bool SelectComment(Model.Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(comment);
+        if (!IsLive || _view is not { } view)
+        {
+            return false;
+        }
+
+        var at = -1;
+        for (var i = 0; i < view.Comments.Count; i++)
+        {
+            if (ReferenceEquals(view.Comments[i], comment))
+            {
+                at = i;
+                break;
+            }
+        }
+
+        if (at < 0 || at >= _rows.Count)
+        {
+            return false;
+        }
+
+        _syncing = true;
+        try
+        {
+            _list.SelectedIndex = at;
+            _list.ScrollIntoView(at);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+
+        UpdateControls();
+        return true;
+    }
+
     // The pane follows the tab's edits (every edit, undo, redo, refresh of fields asks for the debounced refresh, which is the only read, and the source answers a repeated question from memory), the layout while only the
     // first blocks of the file are open (the full model arriving gives the first read) and, with a session, the caret (one debounced look, nothing per key).
     protected override void Follow()

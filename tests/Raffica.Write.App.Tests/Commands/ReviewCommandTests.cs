@@ -85,9 +85,9 @@ public sealed class ReviewCommandTests
         Assert.Equal("E", WriteRibbon.ReviewLetter);
         Assert.Equal(letters.IndexOf(WriteRibbon.ReferencesLetter) + 1, review);
         Assert.Equal(letters.IndexOf(WriteRibbon.ViewLetter) - 1, review);
-        Assert.Equal(Ids, WriteCommandCatalog.Tabs[review].Groups.Single().Commands.Select(c => c.Id).ToArray());
-        Assert.Equal("GroupChanges", WriteCommandCatalog.Tabs[review].Groups.Single().LabelKey);
-        Assert.Equal("1", WriteCommandCatalog.Tabs[review].Groups.Single().Digit);
+        Assert.Equal(Ids, WriteCommandCatalog.Tabs[review].Groups[0].Commands.Select(c => c.Id).ToArray());
+        Assert.Equal("GroupChanges", WriteCommandCatalog.Tabs[review].Groups[0].LabelKey);
+        Assert.Equal("1", WriteCommandCatalog.Tabs[review].Groups[0].Digit);
         Assert.All(Ids, id =>
         {
             Assert.True(WriteCommandIds.IsReview(id));

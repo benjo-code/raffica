@@ -262,6 +262,9 @@ internal sealed partial class PageView : Control, IDisposable
         _show = null;
         _find = null;
         _chipRefresh?.Dispose();
+        _commentRefresh?.Dispose();
+        _commentMarks = null;
+        _commentBoxes = null;
         _chipLayer?.CloseFlyouts();
         _runner.Changed -= OnRunnerChanged;
         _runner.Faulted -= OnRunnerFaulted;
@@ -941,6 +944,7 @@ internal sealed partial class PageView : Control, IDisposable
                     FirstSharpPage?.Invoke();
                     PrefetchPictures();
                     RefreshSectionChips();
+                    RefreshCommentMarks();
                 },
                 DispatcherPriority.Background);
         }
@@ -1137,6 +1141,7 @@ internal sealed partial class PageView : Control, IDisposable
             NotifyImeCursor();
             PrefetchPictures();
             RefreshSectionChips();
+            RefreshCommentMarks();
         }
         finally
         {

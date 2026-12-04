@@ -130,6 +130,14 @@ internal static class WriteCommandIds
     public const string RejectAuthor = "review.rejectAuthor";
     public const string NextChange = "review.next";
     public const string PreviousChange = "review.previous";
+    public const string CommentAdd = "comment.add";
+    public const string CommentReply = "comment.reply";
+    public const string CommentResolve = "comment.resolve";
+    public const string CommentDelete = "comment.delete";
+    public const string CommentNext = "comment.next";
+    public const string CommentPrevious = "comment.previous";
+    public const string CommentPane = "comment.pane";
+    public const string CommentAuthorName = "comment.authorName";
 
     /// <summary>Whether the command belongs to the text (undo, redo, the clipboard and select all): the page view owns their keys, so the window never matches them itself.</summary>
     public static bool IsEditing(string id) => id.StartsWith("edit.", StringComparison.Ordinal);
@@ -228,4 +236,13 @@ internal static class WriteCommandIds
 
     /// <summary>Whether the command is one of the two switches of the Review tab (the markup and the revisions pane): they change what is shown, never the document.</summary>
     public static bool IsReviewSwitch(string id) => id is ShowMarkup or RevisionsPane;
+
+    /// <summary>
+    /// Whether the command is one of the comment commands (<c>comment.*</c>: the Comments group of the Review tab). They have no keys; the facts that enable the six that act on the document are read through
+    /// <see cref="CommentFactsSource"/>, and the two that do not (the comments pane, the author's name) need a document only.
+    /// </summary>
+    public static bool IsComment(string id) => id.StartsWith("comment.", StringComparison.Ordinal);
+
+    /// <summary>Whether the command is one of the two comment commands that change no document: the comments pane and the author's name.</summary>
+    public static bool IsCommentSwitch(string id) => id is CommentPane or CommentAuthorName;
 }

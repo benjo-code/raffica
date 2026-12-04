@@ -58,6 +58,7 @@ internal sealed partial class PageView
 
     // The range the pane itself selected by choosing a row: while the selection is exactly that, the caret says nothing new (an inner comment that ends where the chosen one ends must not take the choice over).
     private TextRange? _commentSelection;
+    private Comment? _commentChosen;
 
     /// <summary>
     /// Selects the range of a comment and scrolls there. False, with a note, when the comment is no longer in the document or has no place in the text; the range waits for its page like <see cref="ShowRange(TextRange, bool)"/>.
@@ -84,8 +85,40 @@ internal sealed partial class PageView
 
         session.SetObjectSelection(null);
         _commentSelection = range;
+        _commentChosen = comment;
         ShowRange(range, select: true);
         return true;
+    }
+
+    /// <summary>
+    /// Goes to the next or the previous comment thread in the text (<see cref="TextEditor.StepComment"/>): the range of its root is selected and shown like a choice in the pane. A walk that went round says so, a document with no
+    /// comment that has a place says that. Null when it went nowhere (nothing is changed, the note says why where there is one); a walk is no edit and is refused only while a save runs.
+    /// </summary>
+    internal Comment? StepComments(bool forward)
+    {
+        if (_released || IsPrefixDocument && Refuse(CommentRefusal.PrefixDocument) || SessionForCommand() is not { } session || session.BlockedReason is not null)
+        {
+            return null;
+        }
+
+        var comment = session.Editor.StepComment(session.Caret, forward, out var wrapped);
+        if (comment is null)
+        {
+            StructureNote?.Invoke(WriteStrings.ReasonCommentNone);
+            return null;
+        }
+
+        if (!GoToComment(comment))
+        {
+            return null;
+        }
+
+        if (wrapped)
+        {
+            StructureNote?.Invoke(forward ? WriteStrings.NoteCommentWrappedForward : WriteStrings.NoteCommentWrappedBack);
+        }
+
+        return comment;
     }
 
     /// <summary>Resolves, reopens or deletes a comment as one history step; true when it was done (or was already as asked).</summary>

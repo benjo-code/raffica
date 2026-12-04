@@ -1,0 +1,296 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Raffica.Write.Editing;
+using Raffica.Write.Layout;
+using Raffica.Write.Model;
+using Raffica.Write.Viewing;
+using Raffica.WriteApp.Tests.Commands;
+using Xunit;
+
+namespace Raffica.WriteApp.Tests.Viewing;
+
+/// <summary>
+/// The anchor marks of the comments (milestone 4.6b, Task 8): a thread that is not resolved is filled with the colour of its author over the pages in view, stronger for the selected one, resolved threads have no fill, a frame
+/// and a pointer move read no model, and the fill never enters a laid out page (print and export lay out the same pages and see none of it).
+/// </summary>
+public sealed class PageViewCommentTests : IDisposable
+{
+    private static readonly CommentAuthor Ann = new("Ann Test", "AT");
+    private static readonly CommentAuthor Bob = new(new[] { "Bob", "Bea Test", "Carl Test", "Dora Test", "Emil Test", "Fay Test", "Gus Test", "Hal Test", "Ivy Test" }.First(n => AuthorColors.For(n) != AuthorColors.For("Ann Test")), "B");
+    private readonly string _folder = Directory.CreateTempSubdirectory("raffica-write-commentmarks-").FullName;
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException)
+        {
+            // The system cleans the temp folder.
+        }
+    }
+
+    private static string R(string text) => $"<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>";
+
+    // Three paragraphs, each on a page of its own.
+    private ViewHarness Open(int paragraphs = 3)
+    {
+        var inner = Enumerable.Range(0, paragraphs).Select(i => (i > 0 ? "<w:pPr><w:pageBreakBefore/></w:pPr>" : string.Empty) + R($"Paragraph number {i} has some words to mark")).ToArray();
+        var path = StyledDocx.Write(_folder, Guid.NewGuid().ToString("N") + ".docx", StyledDocx.Styles, inner);
+        var h = new ViewHarness(path);
+        h.Tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
+        return h;
+    }
+
+    private static Paragraph P(ViewHarness h, int index) => (Paragraph)h.Tab.Docx.Model.Body.Blocks[index];
+
+    private static TextRange Range(ViewHarness h, int paragraph, int from, int to) => new(new TextPosition(StoryRef.Body, P(h, paragraph), from), new TextPosition(StoryRef.Body, P(h, paragraph), to));
+
+    private static void Comment(ViewHarness h, int paragraph, int from, int to, string text, CommentAuthor? author = null)
+    {
+        var session = h.Tab.EnsureEditor();
+        _ = session.Selection;
+        var range = Range(h, paragraph, from, to);
+        session.SetSelection(range);
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.AddComment(range, text, author ?? Ann)));
+        ViewHarness.Pump();
+    }
+
+    private static void Show(ViewHarness h)
+    {
+        ViewHarness.Pump();
+        h.View.FlushCommentMarks();
+        ViewHarness.Pump();
+    }
+
+    private static uint Blend(uint paper, uint ink, double alpha)
+    {
+        static uint Channel(uint a, uint b, double t) => (uint)Math.Round((a * (1 - t)) + (b * t));
+        return 0xFF000000 | (Channel((paper >> 16) & 0xFF, (ink >> 16) & 0xFF, alpha) << 16) | (Channel((paper >> 8) & 0xFF, (ink >> 8) & 0xFF, alpha) << 8) | Channel(paper & 0xFF, ink & 0xFF, alpha);
+    }
+
+    private static uint Paper(FrameShot shot)
+    {
+        var counts = new Dictionary<uint, int>();
+        for (var y = 0; y < shot.Height; y += 3)
+        {
+            for (var x = 0; x < shot.Width; x += 3)
+            {
+                var c = shot.At(x, y);
+                counts[c] = counts.GetValueOrDefault(c) + 1;
+            }
+        }
+
+        return counts.Where(p => p.Key != ViewHarness.Desk.ToUInt32()).OrderByDescending(p => p.Value).First().Key;
+    }
+
+    private static int Tinted(FrameShot shot, uint color)
+    {
+        var count = 0;
+        for (var y = 0; y < shot.Height; y++)
+        {
+            for (var x = 0; x < shot.Width; x++)
+            {
+                var c = shot.At(x, y);
+                if (Math.Abs((int)((c >> 16) & 0xFF) - (int)((color >> 16) & 0xFF)) <= 2 && Math.Abs((int)((c >> 8) & 0xFF) - (int)((color >> 8) & 0xFF)) <= 2 && Math.Abs((int)(c & 0xFF) - (int)(color & 0xFF)) <= 2)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    [AvaloniaFact]
+    public async Task TheAnchorFillIsDrawnForThePagesInViewOnly()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        var paper = Paper(h.Capture());
+        Comment(h, 0, 10, 20, "near");
+        Comment(h, 2, 10, 20, "far");
+        Show(h);
+        Assert.Equal(2, h.View.MarkedCommentThreads);
+
+        var ink = AuthorColors.For(Ann.Name);
+        var shot = h.Capture();
+        Assert.True(Tinted(shot, Blend(paper, ink, PageView.CommentMarkOpacity)) > 50, "the mark of the first thread is on the page in view");
+
+        // Only the pages in view had their boxes worked out; the far page waits until it is scrolled to.
+        var passes = h.View.CommentBoxPasses;
+        Assert.InRange(passes, 1, 2);
+        Assert.True(passes < 3);
+        h.View.ScrollToPage(2);
+        ViewHarness.Pump();
+        _ = h.Capture();
+        Assert.True(h.View.CommentBoxPasses > passes);
+        Assert.True(h.View.CommentBoxPasses <= 3);
+    }
+
+    [AvaloniaFact]
+    public async Task TheSelectedThreadIsStrongerAndEachAuthorHasItsOwnColour()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        var paper = Paper(h.Capture());
+        Comment(h, 0, 10, 20, "ann", Ann);
+        Comment(h, 0, 25, 35, "bob", Bob);
+        var session = h.Tab.EnsureEditor();
+        session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, P(h, 1), 0), new TextPosition(StoryRef.Body, P(h, 1), 0)));
+        Show(h);
+        var annInk = AuthorColors.For(Ann.Name);
+        var bobInk = AuthorColors.For(Bob.Name);
+        Assert.NotEqual(annInk, bobInk);
+        var weak = h.Capture();
+        Assert.True(Tinted(weak, Blend(paper, annInk, PageView.CommentMarkOpacity)) > 20);
+        Assert.True(Tinted(weak, Blend(paper, bobInk, PageView.CommentMarkOpacity)) > 20);
+        Assert.Null(h.View.SelectedCommentMark);
+
+        // The caret in the range of Ann's comment makes that one stronger, with no new read of the model.
+        var builds = h.View.CommentMarkBuilds;
+        var at = new TextPosition(StoryRef.Body, P(h, 0), 15);
+        session.SetSelection(new TextRange(at, at));
+        ViewHarness.Pump();
+        Assert.Equal("ann", CommentText.PlainText(h.View.SelectedCommentMark!));
+        var strong = h.Capture();
+        Assert.True(Tinted(strong, Blend(paper, annInk, PageView.CommentSelectedMarkOpacity)) > 20);
+        Assert.Equal(0, Tinted(strong, Blend(paper, annInk, PageView.CommentMarkOpacity)));
+        Assert.True(Tinted(strong, Blend(paper, bobInk, PageView.CommentMarkOpacity)) > 20);
+        Assert.Equal(builds, h.View.CommentMarkBuilds);
+    }
+
+    [AvaloniaFact]
+    public async Task ResolvedThreadsDrawNoFill()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        var paper = Paper(h.Capture());
+        Comment(h, 0, 10, 20, "open");
+        Comment(h, 0, 25, 35, "closed", Bob);
+        var session = h.Tab.EnsureEditor();
+        var closed = h.Tab.Docx.Model.Comments!.Comments.Single(c => CommentText.PlainText(c) == "closed");
+        Assert.True(h.View.RunCommentRow(new Raffica.Write.Panes.CommentRowAction(Raffica.Write.Panes.CommentRowCommand.Resolve, closed)));
+        session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, P(h, 1), 0), new TextPosition(StoryRef.Body, P(h, 1), 0)));
+        Show(h);
+
+        Assert.Equal(1, h.View.MarkedCommentThreads);
+        var shot = h.Capture();
+        Assert.True(Tinted(shot, Blend(paper, AuthorColors.For(Ann.Name), PageView.CommentMarkOpacity)) > 20);
+        Assert.Equal(0, Tinted(shot, Blend(paper, AuthorColors.For(Bob.Name), PageView.CommentMarkOpacity)));
+        Assert.Equal(0, Tinted(shot, Blend(paper, AuthorColors.For(Bob.Name), PageView.CommentSelectedMarkOpacity)));
+    }
+
+    [AvaloniaFact]
+    public async Task APointerMoveReadsNoModel()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        Comment(h, 0, 10, 20, "near");
+        Show(h);
+        _ = h.Capture();
+        var (builds, passes, moves) = (h.View.CommentMarkBuilds, h.View.CommentBoxPasses, h.Tab.Docx.Model.Edits.Moves);
+        var rendered = h.View.OverlayRenderCount;
+
+        for (var i = 0; i < 20; i++)
+        {
+            h.Window.MouseMove(new Point(100 + (i * 7), 150 + (i * 3)));
+            ViewHarness.Pump();
+        }
+
+        _ = h.Capture();
+        _ = h.Capture();
+        Assert.Equal(builds, h.View.CommentMarkBuilds);
+        Assert.Equal(passes, h.View.CommentBoxPasses);
+        Assert.Equal(moves, h.Tab.Docx.Model.Edits.Moves);
+        Assert.True(h.View.OverlayRenderCount >= rendered);
+    }
+
+    [AvaloniaFact]
+    public async Task TheBoxesAreKeptForALayoutRevisionAndTheMarksAreReadAgainOnlyAfterAnEdit()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        Comment(h, 0, 10, 20, "near");
+        Show(h);
+        _ = h.Capture();
+        var (builds, passes) = (h.View.CommentMarkBuilds, h.View.CommentBoxPasses);
+        for (var i = 0; i < 3; i++)
+        {
+            h.View.InvalidateVisual();
+            _ = h.Capture();
+        }
+
+        Assert.Equal(passes, h.View.CommentBoxPasses);
+        Assert.Equal(builds, h.View.CommentMarkBuilds);
+
+        // A typed character is an edit: nothing is drawn from the older state, and one read after the pause draws again.
+        var session = h.Tab.EnsureEditor();
+        var at = new TextPosition(StoryRef.Body, P(h, 1), 3);
+        session.SetSelection(new TextRange(at, at));
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(new TextRange(at, at), "x")));
+        ViewHarness.Pump();
+        Assert.Equal(0, h.View.MarkedCommentThreads);
+        h.View.FlushCommentMarks();
+        ViewHarness.Pump();
+        Assert.Equal(1, h.View.MarkedCommentThreads);
+        Assert.Equal(builds + 1, h.View.CommentMarkBuilds);
+    }
+
+    [AvaloniaFact]
+    public async Task PrintAndExportSeeNoFill()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        Comment(h, 0, 10, 20, "near");
+        Show(h);
+        _ = h.Capture();
+        Assert.True(h.View.CommentBoxPasses > 0);
+
+        // The laid out pages are what print and export draw: none holds a fill in the colour of the author (a highlight is a FillItem too, and this document has none).
+        var layout = h.Tab.Runner.PageLayout;
+        for (var i = 0; i < layout.LaidOutPages; i++)
+        {
+            Assert.True(layout.TryGetPage(i, out var page));
+            Assert.DoesNotContain(page!.Items.OfType<FillItem>(), f => (f.Color & 0x00FFFFFF) == (AuthorColors.For(Ann.Name) & 0x00FFFFFF));
+        }
+
+        Assert.Empty(layout.Page(0).Items.OfType<FillItem>());
+    }
+
+    [AvaloniaFact]
+    public async Task ANestedAndAnOverlappingCommentBothDraw()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        var paper = Paper(h.Capture());
+        Comment(h, 0, 10, 30, "outer", Ann);
+        Comment(h, 0, 15, 25, "inner", Bob);
+        Comment(h, 0, 28, 38, "overlap", Ann);
+        var session = h.Tab.EnsureEditor();
+        session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, P(h, 1), 0), new TextPosition(StoryRef.Body, P(h, 1), 0)));
+        Show(h);
+
+        Assert.Equal(3, h.View.MarkedCommentThreads);
+        var shot = h.Capture();
+        Assert.True(Tinted(shot, Blend(paper, AuthorColors.For(Ann.Name), PageView.CommentMarkOpacity)) > 20);
+        var (a, b) = (AuthorColors.For(Ann.Name), AuthorColors.For(Bob.Name));
+        var both = Tinted(shot, Blend(Blend(paper, a, PageView.CommentMarkOpacity), b, PageView.CommentMarkOpacity)) + Tinted(shot, Blend(Blend(paper, b, PageView.CommentMarkOpacity), a, PageView.CommentMarkOpacity));
+        Assert.True(both > 5, "the nested comment shows over the outer one");
+    }
+
+    [AvaloniaFact]
+    public async Task ADocumentWithoutCommentsMakesNothingOfIt()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        _ = h.Capture();
+        Show(h);
+        Assert.Equal(0, h.View.CommentMarkBuilds);
+        Assert.Equal(0, h.View.CommentBoxPasses);
+        Assert.Equal(0, h.View.MarkedCommentThreads);
+    }
+}
