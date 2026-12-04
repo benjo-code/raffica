@@ -46,7 +46,38 @@ public static class FormatChanges
             throw new ArgumentException("The value is not a language tag.", nameof(tag));
         }
 
-        return [new PropertyChange(W + "lang", new XElement(W + "lang", new XAttribute(W + "val", tag)))];
+        return [new PropertyChange(W + "lang", new XElement(W + "lang", new XAttribute(W + "val", NormalizeLanguageTag(tag))))];
+    }
+
+    /// <summary>
+    /// The usual case of a language tag: the language lower case, a two-letter region upper case, a four-letter script in title case, anything else lower case (<c>EN-gb</c> is <c>en-GB</c>,
+    /// <c>ZH-hans-cn</c> is <c>zh-Hans-CN</c>, <c>ES-419</c> is <c>es-419</c>).
+    /// </summary>
+    /// <exception cref="ArgumentException">The tag is not one <see cref="IsLanguageTag"/> accepts.</exception>
+    public static string NormalizeLanguageTag(string tag)
+    {
+        if (!IsLanguageTag(tag))
+        {
+            throw new ArgumentException("The value is not a language tag.", nameof(tag));
+        }
+
+        var parts = tag.Split('-');
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i].ToLowerInvariant();
+            if (i > 0 && part.Length == 2 && part.All(char.IsAsciiLetter))
+            {
+                part = part.ToUpperInvariant();
+            }
+            else if (i > 0 && part.Length == 4 && part.All(char.IsAsciiLetter))
+            {
+                part = char.ToUpperInvariant(part[0]) + part[1..];
+            }
+
+            parts[i] = part;
+        }
+
+        return string.Join('-', parts);
     }
 
     /// <summary>

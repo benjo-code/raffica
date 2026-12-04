@@ -112,7 +112,8 @@ public sealed partial class TextEditor
             return (null, false);
         }
 
-        var covered = ReadCovered(selection);
+        // A caret reads the word the language command would set (its unit, so the display and the command agree); a caret that touches no word reads the character before it, the language typed text takes.
+        var covered = ReadCovered(CaretWord(selection).Word ?? selection);
         if (covered.Truncated)
         {
             return (null, false);

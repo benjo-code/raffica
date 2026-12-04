@@ -673,7 +673,7 @@ Word 16.0 build 16.0.20625, German UI, probed 2026-12-04 on the Windows PC (UTC+
 
 ## Language (milestone 4.6c)
 
-One question for what 4.6c writes into a run: **does Word read back the language Write set?** `TextEditor.SetLanguage` writes `w:lang w:val` only (an existing `w:lang` keeps its `w:eastAsia` and `w:bidi`); CI proves the element, the one undo step, the layout against a full layout (`LanguageFormattingTests`, the language kind of `FormattingSteps`) and the recovery copy against a save (`SnapshotCacheOracleTests`). Word is the rule for what the value means.
+One question for what 4.6c writes into a run: **does Word read back the language Write set?** `TextEditor.SetLanguage` writes `w:lang w:val` only (an existing `w:lang` keeps its `w:eastAsia` and `w:bidi`); CI proves the element, the one undo step, the layout against a full layout (`LanguageFormattingTests`, the language kind of `FormattingSteps`) and the recovery copy against a save (`SnapshotCacheOracleTests`). Word is the rule for what the value means. The tag is written in its usual case (`EN-gb` becomes `en-GB`); setting a language a run already has still writes the element and records a step (the 4.3b limit of every character command).
 
 `LanguagesOfARangeAndOfAWordAtACaretAreSavedForWord` (`WordCheckFilesTests`, with `RAFFICA_WORD_CHECK_DIR`) writes `language.docx` (a range set to en-GB, the word at a caret set to de-DE, a whole paragraph en-US, and a paragraph set to fr-FR with another language over its middle, so the runs split) and `language.languages.txt` (the id Word must report and the text of each range). `pwsh tools/word-languages.ps1 language.docx` reads `Range.LanguageID` of each range through Word's automation; a wrong expectation prints the difference and exits 1.
 
@@ -681,7 +681,7 @@ One question for what 4.6c writes into a run: **does Word read back the language
 | --- | --- | --- | --- | --- |
 | 2026-12-04 | Word 16.0 (German UI), Windows 11, by script | `language.docx` | `word-open-check.ps1`: opens without repair (4 paragraphs, 1 page). `word-languages.ps1`: six ranges. | Word reports 2057 (en-GB), 1031 (de-DE, set at a caret on a word), 1033 (en-US), 1036 (fr-FR) and, over the middle of the fr-FR paragraph, 1031 and then 1036 again: **every id equals what Write wrote, exit 0**. A deliberately wrong expectation (1031 for the en-GB range) prints the difference and exits 1. |
 
-Not probed: what Word's user interface shows for a caret in a word with no direct language (the status bar), Word's own "set language" on a caret that touches no word, `w:eastAsia` and `w:bidi` on a file Word wrote, a language Word has no proofing tools for.
+Not probed: **what Word's own set-language takes as the word at a caret**: Write's unit is `CommentRules.IsWordCharacter` (letters, digits, underscore, combining marks), borrowed from the comments probe, so a word with an apostrophe or a hyphen ("don't", "well-known") is two words for it, which Word may not do; what Word's user interface shows for a caret in a word with no direct language (the status bar), Word's own "set language" on a caret that touches no word, `w:eastAsia` and `w:bidi` on a file Word wrote, a language Word has no proofing tools for.
 
 ## Checking a file from a script
 

@@ -154,7 +154,7 @@ internal sealed class FormattingSteps
                 await UpdateStyleAsync(random, label);
                 break;
             case 5:
-                // The language changes the hyphenation (a hyphenation dictionary per language), so the page can differ: the oracle compares it with a full layout like every other step.
+                // The language selects the hyphenation patterns, so the page can differ only when the document turns automatic hyphenation on (this step does not make it so; whether a corpus file does is not checked, LanguageFormattingTests proves the change of lines on a document of its own): the oracle compares every step with a full layout.
                 await CheckAsync(Editor.SetLanguage(RandomRange(random), s_languages[random.Next(s_languages.Length)]), label + " language");
                 break;
             default:

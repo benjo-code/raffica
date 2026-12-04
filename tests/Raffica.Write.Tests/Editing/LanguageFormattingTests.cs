@@ -129,40 +129,116 @@ public sealed class LanguageFormattingTests
         Assert.False(one.LanguageMixed);
         Assert.Equal("en-GB", one.Language);
 
-        // A caret reads the character before it; a case difference of the same tag is no mixture.
-        Assert.Equal("de-DE", editor.ReadFormatFacts(Sel(P(doc), 3, 3)).Language);
+        // A caret reads the word it touches ("abcdef" is one word of three languages here, so it is mixed); a case difference of the same tag is no mixture.
+        Assert.True(editor.ReadFormatFacts(Sel(P(doc), 3, 3)).LanguageMixed);
         var (doc2, editor2, _) = Setup("<w:p>" + Run("ab", "<w:lang w:val=\"en-gb\"/>") + Run("cd", "<w:lang w:val=\"en-GB\"/>") + "</w:p>");
         Assert.False(editor2.ReadFormatFacts(Sel(P(doc2), 0, 4)).LanguageMixed);
     }
 
+    [Theory]
+    [InlineData("EN-gb", "en-GB")]
+    [InlineData("DE-de", "de-DE")]
+    [InlineData("zh-hans-cn", "zh-Hans-CN")]
+    [InlineData("ES-419", "es-419")]
+    [InlineData("FR", "fr")]
+    public void ATagIsWrittenInItsUsualCase(string tag, string written)
+    {
+        var (doc, editor, _) = Setup("<w:p>" + Run("abcd") + "</w:p>");
+        Assert.NotNull(editor.SetLanguage(Sel(P(doc), 0, 4), tag));
+        Assert.Equal(written, (string?)Lang((Run)P(doc).Inlines[0]).Attribute(W + "val"));
+        Assert.Equal(written, FormatChanges.NormalizeLanguageTag(tag));
+    }
+
+    [Fact]
+    public void SettingTheLanguageARunAlreadyHasStillWritesAnElementAndRecordsAStep()
+    {
+        // The limit of every character command (4.3b): a value equal to the effective one is written and counted as an edit.
+        var (doc, editor, _) = Setup("<w:p>" + Run("abcd", "<w:lang w:val=\"en-GB\"/>") + "</w:p>");
+        var revision = doc.Edits.Revision;
+        Assert.NotNull(editor.SetLanguage(Sel(P(doc), 0, 4), "en-GB"));
+        Assert.Equal("en-GB", (string?)Lang((Run)P(doc).Inlines[0]).Attribute(W + "val"));
+        Assert.NotEqual(revision, doc.Edits.Revision);
+        Assert.True(editor.History.CanUndo);
+    }
+
+    [Fact]
+    public void TheFactsOfACaretReadTheWordTheCommandWouldSet()
+    {
+        // "ab" is en-GB, the space is neutral (no own language, the default is en-US), "cd" is de-DE: ab[0,2) space[2,3) cd[3,5).
+        var (doc, editor, _) = Setup(
+            "<w:p>" + Run("ab", "<w:lang w:val=\"en-GB\"/>") + Run(" ", "<w:lang w:val=\"fr-FR\"/>") + Run("cd", "<w:lang w:val=\"de-DE\"/>") + "</w:p>");
+        string? At(int offset) => editor.ReadFormatFacts(Sel(P(doc), offset, offset)).Language;
+        Assert.Equal("en-GB", At(0));
+        Assert.Equal("en-GB", At(1));
+        Assert.Equal("en-GB", At(2));
+
+        // At the start of "cd" the command sets "cd" (it is the word the caret touches), not the blank before it: the facts say de-DE, the language of the word, never fr-FR of the blank.
+        Assert.Equal("de-DE", At(3));
+        Assert.Equal("de-DE", At(4));
+        Assert.Equal("de-DE", At(5));
+
+        // The command and the facts agree: after the command the facts read what was set.
+        Assert.NotNull(editor.SetLanguage(Sel(P(doc), 3, 3), "es-ES"));
+        Assert.Equal("es-ES", At(3));
+        Assert.Equal("en-GB", At(2));
+
+        // A caret in a blank between words touches no word: the command does nothing and the facts read the character before the caret.
+        var (doc2, editor2, _) = Setup("<w:p>" + Run("ab", "<w:lang w:val=\"en-GB\"/>") + Run("  ", "<w:lang w:val=\"fr-FR\"/>") + Run("cd", "<w:lang w:val=\"de-DE\"/>") + "</w:p>");
+        Assert.Equal("fr-FR", editor2.ReadFormatFacts(Sel(P(doc2), 3, 3)).Language);
+    }
+
+    private static string AllText(DocumentLayout layout) =>
+        string.Join("\n--page--\n", Enumerable.Range(0, layout.LaidOutPages).Select(i => layout.Page(i).Text));
+
     [Fact]
     public async Task SetLanguageIsOneUndoStepAndTheLayoutEqualsAFullOne()
     {
-        var text = string.Join(' ', Enumerable.Repeat("internationalization characteristically uncomplicated hyphenation possibilities", 40));
-        var (doc, _, _) = Setup("<w:p>" + Run(text) + "</w:p><w:p>" + Run("tail") + "</w:p>");
-        var options = new LayoutOptions(LayoutMode.Pages);
+        // Automatic hyphenation is on and the column is narrow, so the hyphenation patterns of the language decide where a long word breaks: the English and the German
+        // patterns break these words in different places, which makes the lines of the page differ when only the language changes.
+        var text = string.Join(' ', Enumerable.Repeat("Donaudampfschifffahrtsgesellschaft internationalization Informationsverarbeitung characteristically Wasserstoffverbindungen", 12));
+        var doc = LayoutModel.Document("<w:p>" + Run(text, "<w:lang w:val=\"en-US\"/>") + "</w:p><w:p>" + Run("tail") + "</w:p>", LayoutModel.StylesPart(string.Empty));
+        using (var settings = new MemoryStream(System.Text.Encoding.UTF8.GetBytes($"<w:settings xmlns:w=\"{LayoutModel.W}\"><w:autoHyphenation/></w:settings>")))
+        {
+            doc.Settings = Raffica.Write.Docx.Xml.SettingsXml.Read(settings);
+        }
+
+        var options = new LayoutOptions(LayoutMode.Flow, 120f);
         var layout = DocumentLayout.Create(doc, PageTestKit.Fonts, options);
         await layout.LayOutRestAsync(null, CancellationToken.None);
         var editor = new TextEditor(doc, (s, p) => layout.ProjectionHost(s, p), format: new FormattingSteps.RefreshableFormat(doc));
         var before = Dump(P(doc));
-        var range = Sel(P(doc), 100, 900);
+        var pagesBefore = AllText(layout);
+        LayoutOracle.AssertEqualToFull(layout, doc, options, "before");
 
-        var result = editor.SetLanguage(range, "de-DE");
-        Assert.NotNull(result);
-        Assert.Single(result.Changes);
-        foreach (var change in result.Changes)
+        async Task Apply(EditResult? result, string label)
         {
-            layout.ApplyEdit(change, 2);
+            Assert.NotNull(result);
+            foreach (var change in result.Changes)
+            {
+                layout.ApplyEdit(change, 2);
+            }
+
+            await layout.LayOutRestAsync(null, CancellationToken.None);
+            LayoutOracle.AssertEqualToFull(layout, doc, options, label);
         }
 
-        await layout.LayOutRestAsync(null, CancellationToken.None);
-        LayoutOracle.AssertEqualToFull(layout, doc, options, "set language");
+        var result = editor.SetLanguage(Sel(P(doc), 0, text.Length), "de-DE");
+        Assert.NotNull(result);
+        Assert.Single(result.Changes);
+        await Apply(result, "set language");
+        var pagesAfter = AllText(layout);
         Assert.NotEqual(before, Dump(P(doc)));
 
-        // One undo brings the paragraph back as it was.
-        var undone = editor.History.Undo();
-        Assert.NotNull(undone);
+        // The language really changed the layout: the same text breaks into other lines.
+        Assert.NotEqual(pagesBefore, pagesAfter);
+        Assert.Equal(pagesBefore.Replace("\n", string.Empty, StringComparison.Ordinal).Replace(" ", string.Empty, StringComparison.Ordinal), pagesAfter.Replace("\n", string.Empty, StringComparison.Ordinal).Replace(" ", string.Empty, StringComparison.Ordinal));
+
+        // One undo brings the paragraph and the lines back as they were; the redo brings the German lines back.
+        await Apply(editor.History.Undo(), "undo");
         Assert.Equal(before, Dump(P(doc)));
+        Assert.Equal(pagesBefore, AllText(layout));
         Assert.False(editor.History.CanUndo);
+        await Apply(editor.History.Redo(), "redo");
+        Assert.Equal(pagesAfter, AllText(layout));
     }
 }
