@@ -18,6 +18,9 @@ public sealed class CommentPartsTests
 
     private static WordDocument Empty() => new(new Story(new OoxmlRoot(W + "document", [])));
 
+    // The next free id of a test collection: one above the highest (the editor's own gatherer, CommentOperations.NextId, also reads the markers of the body).
+    private static int NextId(CommentCollection comments) => comments.Comments.Count == 0 ? 0 : comments.Comments.Max(c => c.Id) + 1;
+
     private static Comment Made(int id, string text)
     {
         var story = new Story(new OoxmlRoot(W + "comment", [new XAttribute(XNamespace.Xmlns + "w", XmlSnippets.W)]));
@@ -86,27 +89,54 @@ public sealed class CommentPartsTests
         Assert.Contains("w14", ignorable);
     }
 
-    [Fact]
-    public void NextIdAvoidsEveryIdInUse()
+    // Word rejects a comments part that uses an extension namespace (w14 paragraph ids, w15) its mc:Ignorable does not list, so what Write writes must list every prefix it declares and uses.
+    [Theory]
+    [InlineData("made")]
+    [InlineData("read-ignorable-w15-only")]
+    public void ThePartWriteMakesListsEveryExtensionPrefixItUsesInIgnorable(string origin)
     {
-        var comments = CommentParts.Ensure(Empty());
-        Assert.Equal(0, comments.NextId());
-        Assert.Equal(0, comments.NextId([]));
+        var document = Empty();
+        CommentCollection comments;
+        if (origin == "made")
+        {
+            comments = CommentParts.Ensure(document);
+            comments.Add(Made(0, "text"));
+        }
+        else
+        {
+            const string xml = "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
+                + "xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" mc:Ignorable=\"w15\"><w:comment w:id=\"0\" w:author=\"Ann\" w:date=\"2026-12-04T10:00:00Z\" w:initials=\"A\"><w:p><w:r><w:t>text</w:t></w:r></w:p></w:comment></w:comments>";
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+            comments = Raffica.Write.Docx.Xml.CommentsXml.Read(stream, null);
+        }
 
-        comments.Add(Made(3, "a"));
-        comments.Add(Made(1, "b"));
-        Assert.Equal(4, comments.NextId());
-        Assert.Equal(4, comments.NextId([0, 2]));
-        Assert.Equal(10, comments.NextId([9, 2]));
-        Assert.Equal(7, comments.NextId([6]));
-        Assert.Equal(4, comments.NextId([-5]));
+        var comment = comments.Comments[0];
+        comments.EnsureParaId(comment);
+        comment.Done = true;
+        using var written = new MemoryStream();
+        using var extended = new MemoryStream();
+        Assert.True(Raffica.Write.Docx.Xml.CommentsXml.Write(comments, written, extended));
 
-        var lone = new CommentCollection(new OoxmlRoot(W + "comments", []));
-        Assert.Equal(0, lone.NextId([-4, -1]));
-        Assert.Throws<InvalidOperationException>(() => lone.NextId([int.MaxValue]));
-        Assert.Throws<ArgumentNullException>(() => lone.NextId(null!));
+        var root = XDocument.Parse(System.Text.Encoding.UTF8.GetString(written.ToArray())).Root!;
+        XNamespace mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        var ignorable = ((string?)root.Attribute(mc + "Ignorable") ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var used = root.DescendantsAndSelf().SelectMany(e => e.Attributes().Where(a => !a.IsNamespaceDeclaration).Select(a => a.Name.Namespace).Append(e.Name.Namespace))
+            .Where(n => n != W && n != mc && n != XNamespace.None && n != XNamespace.Xml)
+            .Distinct()
+            .ToList();
+        Assert.Contains(W14, used);
+        foreach (var ns in used)
+        {
+            var prefix = root.GetPrefixOfNamespace(ns);
+            Assert.True(prefix is not null && ignorable.Contains(prefix), $"the namespace {ns} is used but its prefix '{prefix}' is not in mc:Ignorable ({string.Join(' ', ignorable)})");
+        }
+
+        // Every prefix the root declares and lists is declared (an ignorable prefix with no declaration is an error to Word).
+        foreach (var prefix in ignorable)
+        {
+            Assert.NotNull(root.GetNamespaceOfPrefix(prefix));
+        }
     }
-
     [Fact]
     public void AddAndRemoveKeepTheListConsistent()
     {
@@ -134,7 +164,7 @@ public sealed class CommentPartsTests
         using (var file = DocxFile.Open(BlankDocument.Create(PaperSize.A4)))
         {
             var comments = CommentParts.Ensure(file.Model);
-            comments.Add(Made(comments.NextId(), "Please check"));
+            comments.Add(Made(NextId(comments), "Please check"));
             await file.SaveAsync(first, Cancel);
         }
 
@@ -166,7 +196,7 @@ public sealed class CommentPartsTests
         var copy = folder.File("copy.docx");
         using var file = DocxFile.Open(BlankDocument.Create(PaperSize.A4));
         var comments = CommentParts.Ensure(file.Model);
-        var comment = Made(comments.NextId(), "Copy");
+        var comment = Made(NextId(comments), "Copy");
         comments.Add(comment);
         comments.EnsureParaId(comment);
         comment.Done = true;
@@ -188,11 +218,11 @@ public sealed class CommentPartsTests
         using (var file = DocxFile.Open(BlankDocument.Create(PaperSize.A4)))
         {
             var comments = CommentParts.Ensure(file.Model);
-            var done = Made(comments.NextId(), "done one");
+            var done = Made(NextId(comments), "done one");
             comments.Add(done);
             comments.EnsureParaId(done);
             done.Done = true;
-            var plain = Made(comments.NextId(), "plain one");
+            var plain = Made(NextId(comments), "plain one");
             comments.Add(plain);
             await file.SaveAsync(first, Cancel);
         }

@@ -293,7 +293,7 @@ public sealed partial class TextEditor
 
     /// <summary>
     /// Deletes a comment as one history step: the comment, its range markers and its reference run (a comment never stays without its reference run: Word refuses a file with one); the root of a thread takes its replies with it, as Word's
-    /// <c>DeleteRecursively</c> does, and a reply goes alone. The text stays. When the last comment goes the comments part stays, empty (see the decision of 4.6b). Null, with the reason, for an unknown comment.
+    /// <c>DeleteRecursively</c> does, and a reply goes alone. The text stays. When the last comment goes the comments part stays, empty: Word writes none then, but opens a file with an empty part without repair and finds no comment in it (<c>Docs/write-word-check.md</c>, row "Deleting the last comment, saved with an empty part"). Null, with the reason, for an unknown comment.
     /// </summary>
     public EditResult? DeleteComment(int id, bool prefixDocument = false)
     {
