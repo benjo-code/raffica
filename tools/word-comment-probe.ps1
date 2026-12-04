@@ -8,11 +8,14 @@
   and for each step saves a copy and records, as one <step> element: what Word's automation reports (count, author, initials, date, Done, ancestor, scope
   text), the clock at the time, the comment related package parts and relationships, the comment related styles, and the XML of word/comments.xml,
   word/commentsExtended.xml, word/commentsIds.xml, word/commentsExtensible.xml (whichever exist) and of the body of the main part.
-  Everything goes into <OutDir>/<case>.xml (the fixtures of tests/Raffica.Write.Tests/TestData/Word46b). Revision session ids and the cached page break marks are
-  removed, paragraph ids are renamed in order of appearance (the same value gets the same new one in every part of one step) so that a rerun gives the same
-  shapes; dates are kept as Word wrote them. The author is set to "Probe Author" (initials "PA") for the run and the user's own name and options are restored
-  afterwards. The script starts a Word instance of its own, closes the documents it made and quits that instance; it never ends a process.
-  The exit code is the number of cases that failed, 2 on bad input.
+  Everything goes into <OutDir>/<case>.xml (the fixtures of tests/Raffica.Write.Tests/TestData/Word46b). Revision session ids (rsid attributes and elements), the
+  cached page break marks and text ids (w14:textId, all set to 77777777) are removed or normalized, paragraph ids and durable ids are renamed in order of
+  appearance (the same value gets the same new one in every part of one step), and namespace declarations nothing uses (or that repeat one of an ancestor)
+  are removed, so that a rerun gives the same shapes. **What differs between runs on purpose:** the clock element, every date (w:date, w16cex:dateUtc,
+  w16du:dateUtc) and the automation dates; they are kept as Word wrote them. The author is set to "Probe Author" (initials "PA") for the run and the user's own
+  name and options are restored afterwards. The script starts a Word instance of its own, closes the documents it made and quits that instance; it never ends a
+  process. It prints one line per case and the number of cases. The exit code is the number of cases that failed; 2 when no case ran (a pattern of -Only that
+  matches nothing, an empty -Only) or Word could not be started.
 
 .EXAMPLE
   pwsh tools/word-comment-probe.ps1 -OutDir C:\temp\probe46b
@@ -48,12 +51,14 @@ function Read-PartXml($zip, [string]$name) {
 
 # Removes rsid attributes and cached page breaks; renames paragraph and durable ids in order of appearance (one map per step).
 function Normalize-Tree($root, $paraMap, $durableMap) {
+    foreach ($e in @($root.Descendants($wNs + 'rsid'))) { $e.Remove() }   # the w:rsid element of a style
     foreach ($e in $root.DescendantsAndSelf()) {
         $drop = @($e.Attributes() | Where-Object { $_.Name.LocalName -like 'rsid*' })
         foreach ($a in $drop) { $a.Remove() }
         foreach ($a in @($e.Attributes())) {
             $local = $a.Name.LocalName
-            if ($local -eq 'paraId' -or $local -eq 'paraIdParent') {
+            if ($local -eq 'textId') { $a.Value = '77777777' }
+            elseif ($local -eq 'paraId' -or $local -eq 'paraIdParent') {
                 if (-not $paraMap.ContainsKey($a.Value)) { $paraMap[$a.Value] = ('{0:X8}' -f (0x10000000 + $paraMap.Count + 1)) }
                 $a.Value = $paraMap[$a.Value]
             }
@@ -111,6 +116,16 @@ function Get-StepXml($doc, [string]$name) {
             [System.Xml.Linq.XAttribute]::new('utc', $now.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ss') + 'Z'),
             [System.Xml.Linq.XAttribute]::new('timeZone', [TimeZoneInfo]::Local.Id)))
     $step.Add((Get-Automation $doc))
+    if ($doc.Revisions.Count -gt 0) {
+        $revs = [System.Xml.Linq.XElement]::new('revisions', [System.Xml.Linq.XAttribute]::new('count', $doc.Revisions.Count))
+        foreach ($rev in $doc.Revisions) {
+            $revs.Add([System.Xml.Linq.XElement]::new('revision',
+                    [System.Xml.Linq.XAttribute]::new('type', [string]$rev.Type),
+                    [System.Xml.Linq.XAttribute]::new('author', [string]$rev.Author),
+                    [System.Xml.Linq.XAttribute]::new('date', $rev.Date.ToString('yyyy-MM-ddTHH:mm:ss'))))
+        }
+        $step.Add($revs)
+    }
     $out = Join-Path $work ([guid]::NewGuid().ToString('N') + '.docx')
     $doc.SaveAs2($out, 12)
     # Word keeps the saved file open, so it is read through a stream that shares it.
@@ -152,6 +167,7 @@ function Get-StepXml($doc, [string]$name) {
         foreach ($s in $sdoc.Root.Elements($wNs + 'style')) {
             if ($linked -contains $s.Attribute($wNs + 'styleId').Value) { $styles.Add([System.Xml.Linq.XElement]::new($s)) }
         }
+        Normalize-Tree $styles $paraMap $durableMap
         $step.Add($styles)
         foreach ($pair in @(@('word/comments.xml', 'comments'), @('word/commentsExtended.xml', 'commentsExtended'), @('word/commentsIds.xml', 'commentsIds'), @('word/commentsExtensible.xml', 'commentsExtensible'))) {
             $pd = Read-PartXml $zip $pair[0]
@@ -352,7 +368,7 @@ $cases['delete-parent'] = {
     $doc.Comments.Item(1).Replies.Add($doc.Comments.Item(1).Scope, 'Second reply') | Out-Null
     $doc.Comments.Add((Find-Range $doc 'five'), 'Another plain comment') | Out-Null
     Snapshot 'before'
-    # Word's automation refuses Delete on a comment that has replies (the message names DeleteRecursively); the user interface deletes the thread.
+    # Word's automation refuses Delete on a comment that has replies (the message names DeleteRecursively). The user interface is not probed.
     Try-Step 'delete-refused' { $doc.Comments.Item(1).Delete() }
     $doc.Comments.Item(1).DeleteRecursively()
     Snapshot 'after-delete-recursively'
@@ -398,6 +414,38 @@ $cases['delete-commented-text-wider'] = {
     Snapshot 'before'
     (Find-Range $doc 'Alpha one two three').Delete() | Out-Null
     Snapshot 'scope-inside-deleted-text'
+}
+$cases['delete-commented-text-tracked'] = {
+    $doc = New-Doc $text3
+    $c = $doc.Comments.Add((Find-Range $doc 'one two three'), 'Comment on three words')
+    $c.Replies.Add($c.Scope, 'A reply') | Out-Null
+    $doc.Comments.Add((Find-Range $doc 'five'), 'Comment on five') | Out-Null
+    Snapshot 'before'
+    $doc.TrackRevisions = $true
+    (Find-Range $doc 'one two three').Delete() | Out-Null
+    Snapshot 'whole-scope-deleted-tracked'
+    (Find-Range $doc 'five').Delete() | Out-Null
+    Snapshot 'plus-second-comment-deleted-tracked'
+    $doc.Revisions.Item(1).Reject()
+    Snapshot 'first-revision-rejected'
+}
+$cases['delete-commented-text-partial-tracked'] = {
+    $doc = New-Doc $text3
+    $doc.Comments.Add((Find-Range $doc 'one two three'), 'Comment on three words') | Out-Null
+    Snapshot 'before'
+    $doc.TrackRevisions = $true
+    (Find-Range $doc 'two').Delete() | Out-Null
+    Snapshot 'middle-word-deleted-tracked'
+    (Find-Range $doc 'three').Delete() | Out-Null
+    Snapshot 'end-word-deleted-tracked'
+}
+$cases['tracked-changes-dates'] = {
+    # what w:date Word writes for a tracked insertion and a tracked deletion, to compare with the clock (local or UTC digits)
+    $doc = New-Doc $text3
+    $doc.TrackRevisions = $true
+    (Find-Range $doc 'two').InsertAfter(' inserted')
+    (Find-Range $doc 'five').Delete() | Out-Null
+    Snapshot 'insert-and-delete'
 }
 $cases['delete-paragraph-with-comment'] = {
     $doc = New-Doc $text3
@@ -550,7 +598,7 @@ $orphanBase = { $doc = New-Doc $text3; $doc.Comments.Add((Find-Range $doc 'two')
 $cases['crafted-orphan-comment-without-markers'] = {
     $path = New-Base $orphanBase
     Edit-Part $path 'word/comments.xml' { param($t)
-        $t.Replace('</w:comments>', '<w:comment w:id="5" w:author="Probe Author" w:date="2026-12-04T03:32:00Z" w:initials="PA"><w:p><w:r><w:t>No markers in the body</w:t></w:r></w:p></w:comment></w:comments>') }
+        $t.Replace('</w:comments>', '<w:comment w:id="5" w:author="Probe Author" w:date="2026-01-15T12:00:00Z" w:initials="PA"><w:p><w:r><w:t>No markers in the body</w:t></w:r></w:p></w:comment></w:comments>') }
     Open-CraftedSnapshot $path 'comment-without-markers'
 }
 $cases['crafted-orphan-markers-without-comment'] = {
@@ -565,6 +613,11 @@ $cases['crafted-orphan-reference-without-comment'] = {
         $t.Replace('Gamma seven</w:t></w:r>', 'Gamma seven</w:t></w:r><w:r><w:commentReference w:id="8"/></w:r>') }
     # Word refuses this file (it calls it damaged), which is the answer: recorded as an error step, not a failure of the probe.
     Try-Step 'reference-without-comment' { Open-CraftedSnapshot $path 'reference-without-comment' }
+}
+$cases['crafted-orphan-reference-without-markers'] = {
+    $path = New-Base $orphanBase
+    Edit-Part $path 'word/document.xml' { param($t) $t.Replace('<w:commentRangeStart w:id="0"/>', '').Replace('<w:commentRangeEnd w:id="0"/>', '') }
+    Open-CraftedSnapshot $path 'reference-run-without-range-markers'
 }
 $cases['crafted-orphan-markers-without-reference'] = {
     $path = New-Base $orphanBase
@@ -616,21 +669,67 @@ $cases['crafted-no-author-initials-date'] = {
 
 # ---------------------------------------------------------------- run
 
-$script:word = New-Object -ComObject Word.Application
-$word = $script:word
-$word.Visible = $true
-$word.DisplayAlerts = 0
-$oldName = $word.UserName
-$oldInitials = $word.UserInitials
-$oldLocal = $word.Options.UseLocalUserInfo
+$mcNs = [System.Xml.Linq.XNamespace]'http://schemas.openxmlformats.org/markup-compatibility/2006'
+
+function Test-NamespaceUsed($element, [string]$uri) {
+    foreach ($d in $element.DescendantsAndSelf()) {
+        if ($d.Name.NamespaceName -eq $uri) { return $true }
+        foreach ($a in $d.Attributes()) { if (-not $a.IsNamespaceDeclaration -and $a.Name.NamespaceName -eq $uri) { return $true } }
+    }
+    return $false
+}
+
+# Removes the namespace declarations nothing uses and those that repeat one of an ancestor (the declarations of the root stay), and
+# trims mc:Ignorable to the prefixes that are still used, so that a fixture shows the shape and not Word's thirty declarations per part.
+function Optimize-Namespaces($root) {
+    foreach ($e in @($root.DescendantsAndSelf())) {
+        $ignorable = $e.Attribute($mcNs + 'Ignorable')
+        if ($null -eq $ignorable) { continue }
+        $keep = @($ignorable.Value -split '\s+' | Where-Object { $_ } | Where-Object {
+                $ns = $e.GetNamespaceOfPrefix($_)
+                $null -ne $ns -and (Test-NamespaceUsed $e $ns.NamespaceName) })
+        if ($keep.Count -eq 0) { $ignorable.Remove() } else { $ignorable.Value = $keep -join ' ' }
+    }
+    foreach ($e in @($root.DescendantsAndSelf())) {
+        if ([object]::ReferenceEquals($e, $root)) { continue }
+        foreach ($a in @($e.Attributes() | Where-Object { $_.IsNamespaceDeclaration -and $_.Name.NamespaceName -ne '' })) {
+            $prefix = $a.Name.LocalName
+            $inherited = $e.Parent.GetNamespaceOfPrefix($prefix)
+            if (($null -ne $inherited -and $inherited.NamespaceName -eq $a.Value) -or -not (Test-NamespaceUsed $e $a.Value)) { $a.Remove() }
+        }
+    }
+}
+
+$script:word = $null
+$word = $null
+$oldName = $null
+$oldInitials = $null
+$oldLocal = $null
 $failed = 0
+$ran = 0
+$setupFailed = $false
 try {
-    $word.Options.UseLocalUserInfo = $true
-    $word.UserName = 'Probe Author'
-    $word.UserInitials = 'PA'
-    $version = $word.Version + ' build ' + $word.Build
+    try {
+        $script:word = New-Object -ComObject Word.Application
+        $word = $script:word
+        $word.Visible = $true
+        $word.DisplayAlerts = 0
+        $oldName = $word.UserName
+        $oldInitials = $word.UserInitials
+        $oldLocal = $word.Options.UseLocalUserInfo
+        $word.Options.UseLocalUserInfo = $true
+        $word.UserName = 'Probe Author'
+        $word.UserInitials = 'PA'
+        $version = $word.Version + ' build ' + $word.Build
+    }
+    catch {
+        $setupFailed = $true
+        Write-Host ('Word could not be started or set up: ' + $_.Exception.Message.Trim())
+    }
     foreach ($name in $cases.Keys) {
+        if ($setupFailed) { break }
         if (-not (@($Only | Where-Object { $name -like $_ }))) { continue }
+        $ran++
         $root = [System.Xml.Linq.XElement]::new('word-case', [System.Xml.Linq.XAttribute]::new('name', $name), [System.Xml.Linq.XAttribute]::new('word', $version))
         $root.Add([System.Xml.Linq.XAttribute]::new([System.Xml.Linq.XNamespace]::Xmlns + 'w', $wNs.NamespaceName))
         $root.Add([System.Xml.Linq.XAttribute]::new([System.Xml.Linq.XNamespace]::Xmlns + 'w14', 'http://schemas.microsoft.com/office/word/2010/wordml'))
@@ -648,10 +747,11 @@ try {
         }
         finally {
             try { if ($null -ne $script:doc) { $script:doc.Close(0) } } catch { }
-            $word.UserName = 'Probe Author'
-            $word.UserInitials = 'PA'
+            try { $word.UserName = 'Probe Author' } catch { }
+            try { $word.UserInitials = 'PA' } catch { }
         }
         foreach ($s in $script:steps) { $root.Add($s) }
+        Optimize-Namespaces $root
         $settings = [System.Xml.XmlWriterSettings]::new()
         $settings.Indent = $true
         $settings.NewLineChars = "`n"
@@ -663,10 +763,18 @@ try {
     }
 }
 finally {
-    $word.UserName = $oldName
-    $word.UserInitials = $oldInitials
-    $word.Options.UseLocalUserInfo = $oldLocal
-    $word.Quit(0)
+    if ($null -ne $word) {
+        # each restore on its own, so that a failing one never keeps Word from quitting (Word is never ended as a process)
+        try { if ($null -ne $oldName) { $word.UserName = $oldName } } catch { }
+        try { if ($null -ne $oldInitials) { $word.UserInitials = $oldInitials } } catch { }
+        try { if ($null -ne $oldLocal) { $word.Options.UseLocalUserInfo = $oldLocal } } catch { }
+        try { $word.Quit(0) } catch { }
+    }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
+if ($setupFailed -or $ran -eq 0) {
+    Write-Host ('No case ran (0 cases for -Only ''' + ($Only -join ',') + ''' or Word did not start).')
+    exit 2
+}
+'{0} cases, {1} failed' -f $ran, $failed
 exit $failed

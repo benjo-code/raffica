@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <word-case name="crafted-orphan-markers-without-reference" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:w16cex="http://schemas.microsoft.com/office/word/2018/wordml/cex">
   <step name="range-markers-without-reference-run">
-    <clock local="2026-12-04T03:42:47+01:00" utc="2026-12-04T02:42:47Z" timeZone="W. Europe Standard Time" />
+    <clock local="2026-12-04T03:55:58+01:00" utc="2026-12-04T02:55:58Z" timeZone="W. Europe Standard Time" />
     <automation count="0" />
     <package />
     <styles>
@@ -11,7 +11,6 @@
         <w:uiPriority w:val="99" />
         <w:semiHidden />
         <w:unhideWhenUsed />
-        <w:rsid w:val="008A7C81" />
         <w:rPr>
           <w:sz w:val="16" />
           <w:szCs w:val="16" />
@@ -24,7 +23,6 @@
         <w:uiPriority w:val="99" />
         <w:semiHidden />
         <w:unhideWhenUsed />
-        <w:rsid w:val="008A7C81" />
         <w:pPr>
           <w:spacing w:line="240" w:lineRule="auto" />
         </w:pPr>
@@ -41,7 +39,6 @@
         <w:uiPriority w:val="99" />
         <w:semiHidden />
         <w:unhideWhenUsed />
-        <w:rsid w:val="008A7C81" />
         <w:rPr>
           <w:b />
           <w:bCs />
@@ -53,7 +50,6 @@
         <w:link w:val="Kommentartext" />
         <w:uiPriority w:val="99" />
         <w:semiHidden />
-        <w:rsid w:val="008A7C81" />
         <w:rPr>
           <w:sz w:val="20" />
           <w:szCs w:val="20" />
@@ -65,7 +61,6 @@
         <w:link w:val="Kommentarthema" />
         <w:uiPriority w:val="99" />
         <w:semiHidden />
-        <w:rsid w:val="008A7C81" />
         <w:rPr>
           <w:b />
           <w:bCs />

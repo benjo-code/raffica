@@ -1315,6 +1315,10 @@
   ],
   "backlog": [
     {
+      "title": "Write: dates of Word's revisions and comments are local time with a Z",
+      "text": "Probed on 2026-12-04 (`tools/word-comment-probe.ps1`, fixtures `Word46b/tracked-changes-dates.xml` and `comment-on-word.xml`, `Docs/write-word-check.md`, \"Comments (milestone 4.6b)\"): Word writes `w:date` of a tracked change and of a comment as the local wall-clock time to the minute with a `Z` and keeps the true UTC beside it (`w16du:dateUtc`, `w16cex:dateUtc`). `RevisionInfo.Parse` reads `Z` as UTC and `RevisionsSource` shows `ToLocalTime()`, so a Word file's revision is shown off by the zone offset (04:55 for a change made at 03:55 in UTC+1). Decide the reading rule (the digits as they stand, or `dateUtc` when present) for revisions, fix 4.6a's display and let the comments pane of 4.6b use the same rule; a date Write writes itself must follow Word (local time with `Z`)."
+    },
+    {
       "title": "Write: the markup switch and accept all / reject all at the 100 ms aim (4.6a)",
       "text": "On the thesis with 200 tracked changes the switch to Final or back (`toggle-markup`) takes 236.48 ms in the app on the Windows PC against the 100 ms aim (the metric `review` has a fixed 300 ms guard), because `LayoutRunner.SetMarkup` starts a fresh `DocumentLayout` and lays it out from page 1 through the page in view; the engine alone takes 0.8 ms through page 2. Accept all and reject all have little headroom too. The remedy is the same as for the section commands: an incremental restart that keeps the pages before the first change. Fold it into \"Write: incremental Resection (the 100 ms aim of 4.4b)\" or do it with it, prove it with `LayoutOracle.AssertEqualToFull`, then cut `ReviewBudget` to the aim in a new decisions entry."
     },

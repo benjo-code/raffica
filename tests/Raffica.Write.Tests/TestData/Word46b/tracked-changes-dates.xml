@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="tracked-changes-dates" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:w16cex="http://schemas.microsoft.com/office/word/2018/wordml/cex">
+  <step name="insert-and-delete">
+    <clock local="2026-12-04T03:55:44+01:00" utc="2026-12-04T02:55:44Z" timeZone="W. Europe Standard Time" />
+    <automation count="0" />
+    <revisions count="2">
+      <revision type="1" author="Probe Author" date="2026-12-04T03:55:00" />
+      <revision type="2" author="Probe Author" date="2026-12-04T03:55:00" />
+    </revisions>
+    <package />
+    <styles />
+    <comments absent="true" />
+    <commentsExtended absent="true" />
+    <commentsIds absent="true" />
+    <commentsExtensible absent="true" />
+    <w:body>
+      <w:p w14:paraId="10000001" w14:textId="77777777">
+        <w:r>
+          <w:t>Alpha one two</w:t>
+        </w:r>
+        <w:ins w:id="0" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" p11:dateUtc="2026-12-04T02:55:00Z" xmlns:p11="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+          <w:r>
+            <w:t xml:space="preserve"> inserted</w:t>
+          </w:r>
+        </w:ins>
+        <w:r>
+          <w:t xml:space="preserve"> three</w:t>
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000002" w14:textId="77777777">
+        <w:r>
+          <w:t xml:space="preserve">Beta four </w:t>
+        </w:r>
+        <w:del w:id="1" w:author="Probe Author" w:date="2026-12-04T03:55:00Z" p11:dateUtc="2026-12-04T02:55:00Z" xmlns:p11="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+          <w:r>
+            <w:delText xml:space="preserve">five </w:delText>
+          </w:r>
+        </w:del>
+        <w:r>
+          <w:t>six</w:t>
+        </w:r>
+      </w:p>
+      <w:p w14:paraId="10000003" w14:textId="77777777">
+        <w:r>
+          <w:t>Gamma seven</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+</word-case>
