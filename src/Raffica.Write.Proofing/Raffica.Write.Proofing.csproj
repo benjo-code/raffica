@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageReference Include="WeCantSpell.Hunspell" />
     <ProjectReference Include="..\Raffica.Write.Model\Raffica.Write.Model.csproj" />
+    <ProjectReference Include="..\Raffica.Core\Raffica.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The dictionaries are the unchanged upstream files (third-party/dictionaries/README.md); the .NET resource name is the file name. -->

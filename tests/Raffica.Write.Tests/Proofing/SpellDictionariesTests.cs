@@ -14,6 +14,7 @@ namespace Raffica.Write.Tests.Proofing;
 public sealed partial class SpellDictionariesTests
 {
     private static readonly SpellDictionaryId[] s_all = [SpellDictionaryId.EnglishUs, SpellDictionaryId.EnglishGb, SpellDictionaryId.German];
+    private static readonly string[] s_allowedReferences = ["Raffica.Write.Model", "Raffica.Core"];
 
     private static string StemOf(SpellDictionaryId id) => id switch
     {
@@ -85,17 +86,17 @@ public sealed partial class SpellDictionariesTests
     }
 
     [Fact]
-    public void TheProofingProjectReferencesOnlyModel()
+    public void TheProofingProjectReferencesOnlyModelAndCore()
     {
         var assembly = typeof(SpellDictionaries).Assembly;
         var refs = assembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
-        Assert.All(refs.Where(n => n.StartsWith("Raffica.", StringComparison.Ordinal)), n => Assert.Equal("Raffica.Write.Model", n));
+        Assert.All(refs.Where(n => n.StartsWith("Raffica.", StringComparison.Ordinal)), n => Assert.Contains(n, s_allowedReferences));
         Assert.DoesNotContain(refs, n => n.StartsWith("Avalonia", StringComparison.Ordinal));
 
         // The compiler drops a reference that nothing uses, so the project file is the guard that holds from the first day.
         var project = File.ReadAllText(Path.Combine(TestData.Root, "src", "Raffica.Write.Proofing", "Raffica.Write.Proofing.csproj"));
         var projectRefs = ProjectReference().Matches(project).Select(m => Path.GetFileNameWithoutExtension(m.Groups["path"].Value.Replace('\\', '/'))).ToArray();
-        Assert.All(projectRefs, n => Assert.Equal("Raffica.Write.Model", n));
+        Assert.All(projectRefs, n => Assert.Contains(n, s_allowedReferences));
         Assert.Contains("WeCantSpell.Hunspell", project, StringComparison.Ordinal);
     }
 
