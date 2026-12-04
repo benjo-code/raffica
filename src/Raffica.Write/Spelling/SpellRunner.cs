@@ -82,6 +82,9 @@ internal sealed class SpellRunner : IDisposable
     private EditStamp _recStamp;
     private long _recMoves;
     private int _serial;
+    private bool _serialDirty;
+    private (int Footnotes, int Endnotes) _recNotes;
+    private (int Footnotes, int Endnotes) _sweepNotes;
     private WordDocument? _trackedModel;
     private readonly HashSet<Block> _dirty = new(ReferenceEqualityComparer.Instance);
     private bool _dirtyNested;
@@ -302,9 +305,10 @@ internal sealed class SpellRunner : IDisposable
         }
 
         var changes = _recTracker.Take();
-        if (!changes.Complete || (changes.Dirty.Count == 0 && changes.NestedDirty.Count == 0 && moves != _recMoves))
+        if (UnplaceableChange(model, changes, moves, _recMoves, ref _recNotes))
         {
             _serial++;
+            _serialDirty = true;
         }
         else if (changes.Dirty.Count + changes.NestedDirty.Count > 0)
         {
@@ -323,12 +327,26 @@ internal sealed class SpellRunner : IDisposable
             {
                 Failures++;
                 _serial++;
+                _serialDirty = true;
             }
         }
 
         _recStamp = stamp;
         _recMoves = moves;
     }
+
+    // The one rule of an edit the runner cannot place: the edit record is incomplete, the notes were added or removed (every later note reference is renumbered, and the mark text of a reference is part of the text of its paragraph,
+    // which no tracker lists as changed), or the revision moved with nothing in the body to show for it (a style change, an undo that put other paragraphs in). An edit of another story (a note, a header, a comment) places itself:
+    // no text of the body changed. Page numbers: the result of a PAGE or NUMPAGES field is the layout's and changes with the pagination, not with an edit of its paragraph; that is not covered (see the known limits).
+    private static bool UnplaceableChange(WordDocument model, EditTracker.Changes changes, long moves, long previousMoves, ref (int Footnotes, int Endnotes) notes)
+    {
+        var now = NoteCounts(model);
+        var notesChanged = now != notes;
+        notes = now;
+        return notesChanged || !changes.Complete || (changes.Dirty.Count == 0 && !changes.NestedChanged && !changes.OtherStoryChanged && moves != previousMoves);
+    }
+
+    private static (int Footnotes, int Endnotes) NoteCounts(WordDocument model) => (model.Footnotes?.Notes.Count ?? 0, model.Endnotes?.Notes.Count ?? 0);
 
     // An entry of a paragraph an edit changed: read once (the edited one), or waiting when the layout has not reached it.
     private void ReconcileParagraph(Paragraph paragraph, DocumentLayout layout, EditStamp stamp, long moves)
@@ -341,6 +359,7 @@ internal sealed class SpellRunner : IDisposable
         if (BringUpToDate(paragraph, entry, layout, stamp, moves) is null)
         {
             entry.Serial = int.MinValue;
+            _serialDirty = true;
         }
     }
 
@@ -723,6 +742,12 @@ internal sealed class SpellRunner : IDisposable
                 _fullDone |= _sweepFull;
                 _dirty.Clear();
                 _dirtyNested = false;
+                if (_serialDirty)
+                {
+                    // Entries the check found equal to their paragraphs after an edit nobody could place were not drawn meanwhile: they are now, and no result of a batch need follow.
+                    _serialDirty = false;
+                    RaiseChanged();
+                }
             }
         }
 
@@ -823,6 +848,8 @@ internal sealed class SpellRunner : IDisposable
             _recTracker = model.Edits.Track(model.Body.Blocks);
             _recStamp = model.Edits.Stamp;
             _recMoves = model.Edits.Moves;
+            _recNotes = NoteCounts(model);
+            _sweepNotes = _recNotes;
             _trackedModel = model;
             _editPending = false;
             _seenMoves = model.Edits.Moves;
@@ -838,7 +865,7 @@ internal sealed class SpellRunner : IDisposable
         _editPending = false;
         var changes = _tracker.Take();
         var moves = model.Edits.Moves;
-        if (!changes.Complete || (changes.Dirty.Count == 0 && !changes.NestedChanged && moves != _seenMoves))
+        if (UnplaceableChange(model, changes, moves, _seenMoves, ref _sweepNotes))
         {
             StartOver();
         }

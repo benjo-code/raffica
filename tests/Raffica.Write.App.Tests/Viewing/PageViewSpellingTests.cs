@@ -1,6 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using Raffica.Write.Spelling;
@@ -139,20 +140,148 @@ public sealed class PageViewSpellingTests
         Assert.True(v.View.SpellLinesDrawn >= 20, $"the other marks are still drawn ({v.View.SpellLinesDrawn})");
     }
 
+    // Paragraph i is "Alpha. wrold": a note is inserted behind the period of paragraphs 1 to count, so the word that is marked stands after the number of its note.
+    private static async Task<SpellView> NotedAsync(int count)
+    {
+        var v = await SpellView.OpenAsync([.. Enumerable.Range(0, count + 1).Select(_ => SpellView.R("Alpha. wrold"))]);
+        await v.H.LayOutEverythingAsync();
+        var session = v.H.Tab.EnsureEditor();
+        for (var i = 1; i <= count; i++)
+        {
+            var at = v.At(i, 6);
+            Assert.NotNull(session.Apply(e => e.InsertNote(at, NoteType.Footnote), 0));
+        }
+
+        await v.WaitCompleteAsync();
+        return v;
+    }
+
+    // Every mark that is shown stands on the word it was found for; with all = true each paragraph shows its one.
+    private static void AssertMarksOnTheirWords(SpellView v, bool all)
+    {
+        var count = v.H.Tab.Docx.Model.Body.Blocks.Count;
+        for (var i = 0; i < count; i++)
+        {
+            var text = v.TextOf(i);
+            var marks = v.Runner.MarksForDraw(StoryRef.Body, v.P(i));
+            Assert.All(marks, m => Assert.Equal("wrold", text[m.Start..m.End]));
+            if (all)
+            {
+                Assert.Single(marks);
+            }
+        }
+    }
+
     [AvaloniaFact]
-    public async Task AnEditNobodyCanPlaceShowsNoMarksUntilTheCheckIsDone()
+    public async Task AFootnoteInsertedBeforeNoteNineMakesItNoteTenAndTheMarksFollow()
+    {
+        using var v = await NotedAsync(9);
+        AssertMarksOnTheirWords(v, all: true);
+        Assert.Equal("Alpha.9 wrold", v.TextOf(9));
+
+        var session = v.H.Tab.EnsureEditor();
+        Assert.NotNull(session.Apply(e => e.InsertNote(v.At(0, 6), NoteType.Footnote), 0));
+        _ = v.H.Capture();
+        Assert.Equal("Alpha.10 wrold", v.TextOf(9));
+        AssertMarksOnTheirWords(v, all: false);
+
+        await v.WaitCompleteAsync();
+        _ = v.H.Capture();
+        AssertMarksOnTheirWords(v, all: true);
+
+        // Undo and redo renumber again; the marks are never at the old offsets and come back.
+        Assert.NotNull(v.View.ApplyOperation(e => e.History.Undo()));
+        Assert.Equal("Alpha.9 wrold", v.TextOf(9));
+        AssertMarksOnTheirWords(v, all: false);
+        await v.WaitCompleteAsync();
+        AssertMarksOnTheirWords(v, all: true);
+        Assert.NotNull(v.View.ApplyOperation(e => e.History.Redo()));
+        Assert.Equal("Alpha.10 wrold", v.TextOf(9));
+        AssertMarksOnTheirWords(v, all: false);
+        await v.WaitCompleteAsync();
+        AssertMarksOnTheirWords(v, all: true);
+    }
+
+    [AvaloniaFact]
+    public async Task ANoteNinetyNineBecomesOneHundredAndTheMarksFollow()
+    {
+        using var v = await NotedAsync(99);
+        AssertMarksOnTheirWords(v, all: true);
+        Assert.Equal("Alpha.99 wrold", v.TextOf(99));
+
+        var session = v.H.Tab.EnsureEditor();
+        Assert.NotNull(session.Apply(e => e.InsertNote(v.At(0, 6), NoteType.Footnote), 0));
+        await v.H.LayOutEverythingAsync();
+        Assert.Equal("Alpha.100 wrold", v.TextOf(99));
+        AssertMarksOnTheirWords(v, all: false);
+        await v.WaitCompleteAsync();
+        AssertMarksOnTheirWords(v, all: true);
+    }
+
+    [AvaloniaFact]
+    public async Task DeletingANoteRenumbersTheLaterOnesAndTheMarksFollow()
+    {
+        using var v = await NotedAsync(10);
+        Assert.Equal("Alpha.10 wrold", v.TextOf(10));
+        AssertMarksOnTheirWords(v, all: true);
+
+        // The first reference goes with its note: the tenth becomes the ninth.
+        var session = v.H.Tab.EnsureEditor();
+        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(v.At(1, 6), v.At(1, 7)), string.Empty), 0));
+        Assert.Equal("Alpha.9 wrold", v.TextOf(10));
+        AssertMarksOnTheirWords(v, all: false);
+        await v.WaitCompleteAsync();
+        AssertMarksOnTheirWords(v, all: true);
+
+        Assert.NotNull(v.View.ApplyOperation(e => e.History.Undo()));
+        Assert.Equal("Alpha.10 wrold", v.TextOf(10));
+        AssertMarksOnTheirWords(v, all: false);
+        await v.WaitCompleteAsync();
+        AssertMarksOnTheirWords(v, all: true);
+        Assert.NotNull(v.View.ApplyOperation(e => e.History.Redo()));
+        Assert.Equal("Alpha.9 wrold", v.TextOf(10));
+        AssertMarksOnTheirWords(v, all: false);
+        await v.WaitCompleteAsync();
+        AssertMarksOnTheirWords(v, all: true);
+    }
+
+    [AvaloniaFact]
+    public async Task AnEditNobodyCanPlaceHidesTheMarksAndTheCheckBringsThemBack()
     {
         using var v = await SpellView.OpenAsync(ThreePages(), pages: true);
         _ = v.H.Capture();
         Assert.True(v.View.SpellLinesDrawn >= 1);
+        Assert.Single(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
+
+        // A note added in the first paragraph renumbers notes everywhere: the runner cannot place the edit, so no mark is drawn until the check has been through the document.
         var session = v.H.Tab.EnsureEditor();
-        var at = v.TextOf(0).IndexOf("Near", StringComparison.Ordinal);
-        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(v.At(0, at), v.At(0, at)), "Z"), 0));
+        Assert.NotNull(session.Apply(e => e.InsertNote(v.At(0, 3), NoteType.Footnote), 0));
         _ = v.H.Capture();
+        Assert.Empty(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
+        Assert.Equal(0, v.View.SpellLinesDrawn);
+
         await v.WaitCompleteAsync();
         _ = v.H.Capture();
+        Assert.Single(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
         Assert.True(v.View.SpellLinesDrawn >= 1);
         Assert.Equal(0, v.Runner.ProjectionsInRenderPass);
+    }
+
+    [AvaloniaFact]
+    public async Task AnEditOfANoteTextHidesNoMarkOfTheBody()
+    {
+        using var v = await NotedAsync(2);
+        var session = v.H.Tab.EnsureEditor();
+        _ = v.H.Capture();
+        var before = v.View.SpellLinesDrawn;
+        Assert.True(before >= 2);
+
+        var note = v.H.Tab.Docx.Model.Footnotes!.Notes.Last(n => n.Content.Blocks.OfType<Paragraph>().Any());
+        var paragraph = note.Content.Blocks.OfType<Paragraph>().First();
+        var caret = new TextPosition(new StoryRef(StoryKind.Note, note.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)), paragraph, 0);
+        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(caret, caret), "Q"), 0));
+        _ = v.H.Capture();
+        Assert.Equal(before, v.View.SpellLinesDrawn);
     }
 
     [AvaloniaFact]

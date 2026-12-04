@@ -15,6 +15,7 @@ public sealed class EditTracker
     private int _raised;
     private int _attributed;
     private bool _nested;
+    private bool _otherStory;
     private readonly HashSet<Block> _nestedDirty = new(ReferenceEqualityComparer.Instance);
 
     internal EditTracker(IList<Block> body) => _body = body;
@@ -27,13 +28,17 @@ public sealed class EditTracker
     {
         /// <summary>The blocks inside a nested block list of the body (a table cell, a content control) that stand in a changed range now; with <see cref="NestedChanged"/> it says which nested blocks changed.</summary>
         public IReadOnlySet<Block> NestedDirty { get; init; } = new HashSet<Block>();
+
+        /// <summary>A block list of another story (a note, a header, a footer, a comment) changed: no text of the body changed with it (a note added or removed is told by the notes themselves).</summary>
+        public bool OtherStoryChanged { get; init; }
     }
 
     /// <summary>Returns what changed since the last take (or since the tracker was made) and starts over.</summary>
     public Changes Take()
     {
-        var result = new Changes(_raised == _attributed, new HashSet<Block>(_dirty, ReferenceEqualityComparer.Instance), _nested) { NestedDirty = new HashSet<Block>(_nestedDirty, ReferenceEqualityComparer.Instance) };
+        var result = new Changes(_raised == _attributed, new HashSet<Block>(_dirty, ReferenceEqualityComparer.Instance), _nested) { NestedDirty = new HashSet<Block>(_nestedDirty, ReferenceEqualityComparer.Instance), OtherStoryChanged = _otherStory };
         _nestedDirty.Clear();
+        _otherStory = false;
         _dirty.Clear();
         _raised = 0;
         _attributed = 0;
@@ -71,6 +76,10 @@ public sealed class EditTracker
                 {
                     _nestedDirty.Add(change.Container[i]);
                 }
+            }
+            else
+            {
+                _otherStory = true;
             }
         }
     }
