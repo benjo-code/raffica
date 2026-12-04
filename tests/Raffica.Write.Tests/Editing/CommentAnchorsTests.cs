@@ -54,7 +54,23 @@ public sealed class CommentAnchorsTests
 
     private static Paragraph Para(WordDocument document, int index) => (Paragraph)document.Body.Blocks[index];
 
-    private static TextEditor EditorOf(WordDocument document) => new(document, (_, _) => ProjectionHost.Plain, format: new LayoutEffectiveFormat(document));
+    // The host of the editor and of the reader in these tests: a comment reference takes no room (as the layout's host says), a PAGE field shows "123", a footnote reference "[1]".
+    private sealed class Host : IProjectionHost
+    {
+        public string? FieldValue(string instruction) => instruction.Contains("PAGE", StringComparison.Ordinal) ? "123" : null;
+
+        public string? NoteMarkText(RunContent reference) => reference is FootnoteReference ? "[1]" : null;
+
+        public bool IsHidden(Run run) => run.Properties.Children.Any(c => c.Name.LocalName == "vanish");
+
+        public bool HasText(RunContent content) => content is not CommentReference;
+    }
+
+    private static readonly Host s_host = new();
+
+    private static IProjectionHost HostOf(StoryRef story, Paragraph paragraph) => s_host;
+
+    private static TextEditor EditorOf(WordDocument document) => new(document, HostOf, format: new LayoutEffectiveFormat(document));
 
     private static (WordDocument Document, string Name) FromWord(string file, string step)
     {
@@ -257,6 +273,134 @@ public sealed class CommentAnchorsTests
     }
 
     [Fact]
+    public void OddCommentsAreListedWithAReasonMarkersButNoReferenceRun()
+    {
+        // Word drops such a comment on save (it is not found without its reference run), so the pane says why.
+        var document = Doc(P(R("Alpha ") + Start(0) + R("beta") + End(0) + R(" gamma")), CommentXml(0, "x"));
+
+        var anchor = Assert.Single(CommentAnchors.Read(document));
+
+        Assert.Equal(CommentProblem.NoReferenceRun, anchor.Problem);
+        Assert.Equal((6, 10), (anchor.Start.Offset, anchor.End.Offset));
+    }
+
+    [Fact]
+    public void EachAnchorIsPairedWithItsOwnCommentAlsoWithADuplicateId()
+    {
+        var document = Doc(P(R("one ") + Start(0) + R("first") + Closed(0) + R(" two ") + Start(0) + R("second") + Closed(0) + Start(5) + Closed(5)), CommentXml(0, "A") + CommentXml(0, "B") + CommentXml(7, "no place"));
+        var comments = document.Comments!.Comments;
+
+        var view = CommentAnchors.View(document, HostOf);
+
+        Assert.Equal(3, view.Anchors.Count);
+        Assert.Same(comments[0], view.Anchors[0].Comment);
+        Assert.Same(comments[1], view.Anchors[1].Comment);
+        Assert.Null(view.Anchors[2].Comment);
+        Assert.Equal(CommentProblem.MarkersWithoutComment, view.Anchors[2].Problem);
+        Assert.Same(view.Anchors[0], view.AnchorOf(comments[0]));
+        Assert.Same(view.Anchors[1], view.AnchorOf(comments[1]));
+        Assert.Equal((4, 9), (view.AnchorOf(comments[0])!.Start.Offset, view.AnchorOf(comments[0])!.End.Offset));
+        Assert.Equal((14, 20), (view.AnchorOf(comments[1])!.Start.Offset, view.AnchorOf(comments[1])!.End.Offset));
+        Assert.Null(view.AnchorOf(comments[2]));
+    }
+
+    [Fact]
+    public void TheViewGivesEveryThreadItsAnchorsInOnePass()
+    {
+        var document = Doc(
+            P(Start(1) + R("b") + Closed(1) + Start(3) + Closed(3)) + P(Start(0) + R("a") + Closed(0)),
+            CommentXml(0, "A", "10000000") + CommentXml(1, "B", "10000001") + CommentXml(3, "reply to B", "10000003") + CommentXml(5, "C", "10000005"),
+            "<w15:commentEx w15:paraId=\"10000003\" w15:paraIdParent=\"10000001\" w15:done=\"0\"/>");
+
+        var view = CommentAnchors.View(document, HostOf);
+
+        Assert.Equal(["B", "A", "C"], view.Threads.Select(t => CommentText.PlainText(t.Root)));
+        var first = view.Threads[0];
+        Assert.Equal(1, view.AnchorOf(first.Root)!.Id);
+        Assert.Equal(3, view.AnchorOf(Assert.Single(first.Replies))!.Id);
+        Assert.All(view.Threads.Take(2), t => Assert.NotNull(view.AnchorOf(t.Root)));
+
+        // A thread with no place keeps its comment and has no anchor.
+        var noPlace = view.Threads[2];
+        Assert.Equal("C", CommentText.PlainText(noPlace.Root));
+        Assert.Null(view.AnchorOf(noPlace.Root));
+        Assert.Equal(CommentAnchors.Threads(document).Select(t => t.Root), view.Threads.Select(t => t.Root));
+    }
+
+    [Fact]
+    public void TheOffsetsAreThoseOfTheProjectionOfTheHostGiven()
+    {
+        // A field with a value, a footnote mark and hidden text before the range: the offsets count what the host shows.
+        var field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" + R("1") + "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        var document = Doc(
+            P(R("A ") + field + R(" B") + "<w:r><w:footnoteReference w:id=\"1\"/></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:t>hidden</w:t></w:r>" + Start(0) + R("text") + Closed(0) + R(" after")),
+            CommentXml(0, "x"));
+        var paragraph = Para(document, 0);
+        var projection = ParagraphProjection.Build(paragraph, s_host);
+        var textPiece = projection.Pieces.Single(p => p.Content is TextContent { Text: "text" });
+
+        var anchor = Assert.Single(CommentAnchors.Read(document, HostOf));
+
+        Assert.Equal(textPiece.Start, anchor.Start.Offset);
+        Assert.Equal(textPiece.End, anchor.End.Offset);
+        Assert.Equal("text", projection.Text[anchor.Start.Offset..anchor.End.Offset]);
+        Assert.Equal("A 123 B[1]text after", projection.Text);
+
+        // The same paragraph read with the host of another view (nothing shown but the model) gives other offsets: the host decides.
+        var plain = Assert.Single(CommentAnchors.Read(document, (_, _) => ProjectionHost.Plain));
+        Assert.NotEqual(anchor.Start.Offset, plain.Start.Offset);
+    }
+
+    [Fact]
+    public void AReferenceRunInsideATrackedInsertionOrDeletionIsInPlace()
+    {
+        var document = Doc(
+            P(R("Alpha ") + Start(0) + R("beta") + End(0) + "<w:ins w:id=\"1\" w:author=\"A\">" + Reference(0) + "</w:ins>" + R(" gamma")) + P(R("One ") + Start(1) + R("two") + "<w:del w:id=\"2\" w:author=\"A\"><w:r><w:delText>gone</w:delText></w:r>" + End(1) + Reference(1) + "</w:del>" + R(" three")),
+            CommentXml(0, "x") + CommentXml(1, "y"));
+
+        var anchors = CommentAnchors.Read(document, HostOf);
+
+        Assert.Equal(2, anchors.Count);
+        Assert.All(anchors, a => Assert.Equal(CommentProblem.None, a.Problem));
+        Assert.Equal((6, 10), (anchors[0].Start.Offset, anchors[0].End.Offset));
+        Assert.Equal((4, 7), (anchors[1].Start.Offset, anchors[1].End.Offset));
+        Assert.Equal(["x", "y"], CommentAnchors.Threads(document).Select(t => CommentText.PlainText(t.Root)));
+    }
+
+    [Fact]
+    public void ACommentInAFootnoteAndAnEndnoteHasTheStoryKeyOfTheNote()
+    {
+        var document = Doc(P(R("Body")), CommentXml(0, "a") + CommentXml(1, "b"));
+
+        static Story NoteStory(string name, int id)
+        {
+            var story = new Story(new OoxmlRoot(W + name, [new XAttribute(XNamespace.Xmlns + "w", XmlSnippets.W)]));
+            var paragraph = new Paragraph();
+            paragraph.Inlines.Add(new CommentRangeStart(id));
+            var run = new Run();
+            run.Content.Add(new TextContent("Note text"));
+            paragraph.Inlines.Add(run);
+            paragraph.Inlines.Add(new CommentRangeEnd(id));
+            var reference = new Run();
+            reference.Content.Add(new CommentReference(id));
+            paragraph.Inlines.Add(reference);
+            story.Blocks.Add(paragraph);
+            return story;
+        }
+
+        NotesParts.Ensure(document, NoteType.Footnote).Notes.Add(new Note(4, NoteKind.Normal, NoteStory("footnote", 0)));
+        NotesParts.Ensure(document, NoteType.Endnote).Notes.Add(new Note(4, NoteKind.Normal, NoteStory("endnote", 1)));
+
+        var anchors = CommentAnchors.Read(document, HostOf);
+
+        Assert.Equal([0, 1], anchors.Select(a => a.Id));
+        Assert.Equal(new StoryRef(StoryKind.Note, "4"), anchors[0].Story);
+        Assert.Equal(new StoryRef(StoryKind.Note, "endnote:4"), anchors[1].Story);
+        Assert.All(anchors, a => Assert.Equal(CommentProblem.None, a.Problem));
+        Assert.All(anchors, a => Assert.Equal((0, 9), (a.Start.Offset, a.End.Offset)));
+    }
+
+    [Fact]
     public void ADocumentWithoutCommentsHasNoAnchorsAndNoThreads()
     {
         var document = LayoutModel.Document(P(R("Alpha")), LayoutModel.StylesPart(string.Empty));
@@ -280,7 +424,7 @@ public sealed class CommentAnchorsTests
 
         void AssertFound(WordDocument document, string step)
         {
-            var anchor = Assert.Single(CommentAnchors.Read(document));
+            var anchor = Assert.Single(CommentAnchors.Read(document, HostOf));
             Assert.True(CommentProblem.None == anchor.Problem, step + ": " + anchor.Problem);
             Assert.Same(Para(document, 0), anchor.Start.Paragraph);
             Assert.Same(Para(document, 0), anchor.End.Paragraph);
@@ -290,7 +434,7 @@ public sealed class CommentAnchorsTests
         }
 
         _ = Fresh(out var untouched);
-        var original = Describe(untouched, CommentAnchors.Read(untouched));
+        var original = Describe(untouched, CommentAnchors.Read(untouched, HostOf));
         Assert.Equal("0:None:0@10-0@13", original);
 
         // Typing inside the range.
@@ -298,10 +442,22 @@ public sealed class CommentAnchorsTests
             var editor = Fresh(out var document);
             Assert.NotNull(editor.InsertText(Range(document, 11, 11), "X"));
             AssertFound(document, "type");
-            Assert.Equal("0:None:0@10-0@14", Describe(document, CommentAnchors.Read(document)));
+            Assert.Equal("0:None:0@10-0@14", Describe(document, CommentAnchors.Read(document, HostOf)));
             editor.History.Undo();
             AssertFound(document, "type, undo");
-            Assert.Equal(original, Describe(document, CommentAnchors.Read(document)));
+            Assert.Equal(original, Describe(document, CommentAnchors.Read(document, HostOf)));
+        }
+
+        // Text typed after the range and its reference run stays out of it. At the two edges the typed text joins the run in front of the caret: at the end of the range it lands INSIDE the range (the end marker moves behind it),
+        // at the start of the range it lands OUTSIDE (the start marker keeps its place in front of the next run and the offsets move on). The reference run takes no room, so offset 13 is both the end of the range and the start of the text behind it.
+        foreach (var (at, expected) in new[] { (13, "0:None:0@10-0@14"), (14, "0:None:0@10-0@13"), (23, "0:None:0@10-0@13"), (10, "0:None:0@11-0@14"), (9, "0:None:0@11-0@14") })
+        {
+            var editor = Fresh(out var document);
+            Assert.NotNull(editor.InsertText(Range(document, at, at), "X"));
+            AssertFound(document, $"typed at {at}");
+            Assert.Equal(expected, Describe(document, CommentAnchors.Read(document, HostOf)));
+            editor.History.Undo();
+            Assert.Equal(original, Describe(document, CommentAnchors.Read(document, HostOf)));
         }
 
         // A delete over the whole commented text, and wider.
@@ -310,11 +466,11 @@ public sealed class CommentAnchorsTests
             var editor = Fresh(out var document);
             Assert.NotNull(editor.Delete(Range(document, start, end)));
             AssertFound(document, $"delete {start}-{end}");
-            var anchor = Assert.Single(CommentAnchors.Read(document));
+            var anchor = Assert.Single(CommentAnchors.Read(document, HostOf));
             Assert.Equal(anchor.Start.Offset, anchor.End.Offset);
             editor.History.Undo();
             AssertFound(document, "delete, undo");
-            Assert.Equal(original, Describe(document, CommentAnchors.Read(document)));
+            Assert.Equal(original, Describe(document, CommentAnchors.Read(document, HostOf)));
             editor.History.Redo();
             AssertFound(document, "delete, redo");
         }
@@ -326,7 +482,7 @@ public sealed class CommentAnchorsTests
             AssertFound(document, "paste");
             editor.History.Undo();
             AssertFound(document, "paste, undo");
-            Assert.Equal(original, Describe(document, CommentAnchors.Read(document)));
+            Assert.Equal(original, Describe(document, CommentAnchors.Read(document, HostOf)));
         }
 
         // Replace all over the commented text.
@@ -343,7 +499,7 @@ public sealed class CommentAnchorsTests
             AssertFound(document, "replace all");
             editor.History.Undo();
             AssertFound(document, "replace all, undo");
-            Assert.Equal(original, Describe(document, CommentAnchors.Read(document)));
+            Assert.Equal(original, Describe(document, CommentAnchors.Read(document, HostOf)));
         }
     }
 
@@ -410,15 +566,20 @@ public sealed class CommentAnchorsTests
         {
             Pa(Tx("Plain")),
             Pa(Ru("<w:annotationRef/>", "<w:rStyle w:val=\"CommentReference\"/>") + Tx("After the reference")),
-            Pa(Tx("a") + Ru("<w:tab/>") + Tx("b") + Ru("<w:br/>") + Tx("c")),
+            Pa(Tx("a") + Ru("<w:tab/>") + Tx("b")),
             Pa(Tx("One")) + Pa(Tx("Two")),
-            Pa(Tx("Explicitly off", "<w:b w:val=\"false\"/><w:i w:val=\"0\"/><w:u w:val=\"none\"/><w:lang w:val=\"de-AT\"/><w:rFonts w:ascii=\"Liberation Serif\"/><w:sz w:val=\"20\"/>")),
+            Pa(Tx("Explicitly off", "<w:b w:val=\"false\"/><w:i w:val=\"0\"/><w:u w:val=\"none\"/><w:kern w:val=\"2\"/><w:rFonts w:ascii=\"Liberation Serif\"/><w:sz w:val=\"20\"/>")),
             Pa(Tx("Styled paragraph"), "<w:pStyle w:val=\"CommentText\"/>"),
             Pa(string.Empty),
         };
         var readOnly = new Dictionary<string, string>
         {
             ["bold"] = Pa(Tx("a") + Tx("bold", "<w:b/>")),
+            ["noProof"] = Pa(Tx("text", "<w:noProof/>")),
+            ["language"] = Pa(Tx("text", "<w:lang w:val=\"de-AT\"/>")),
+            ["line break"] = Pa(Tx("a") + Ru("<w:br/>") + Tx("c")),
+            ["line break with clear"] = Pa(Tx("a") + Ru("<w:br w:clear=\"all\"/>") + Tx("c")),
+            ["column break"] = Pa(Ru("<w:br w:type=\"column\"/>")),
             ["italic"] = Pa(Tx("italic", "<w:i w:val=\"true\"/>")),
             ["colour"] = Pa(Tx("red", "<w:color w:val=\"FF0000\"/>")),
             ["highlight"] = Pa(Tx("marked", "<w:highlight w:val=\"yellow\"/>")),
@@ -457,7 +618,22 @@ public sealed class CommentAnchorsTests
 
         Assert.Equal(["First\ttab", "Second\nline", string.Empty], CommentText.Paragraphs(comment));
         Assert.Equal("First\ttab\nSecond\nline\n", CommentText.PlainText(comment));
-        Assert.True(CommentText.IsPlain(comment));
+
+        // The line break shows as a newline, but a rewrite would make it a paragraph break and change the paragraph the thread is keyed by: read-only.
+        Assert.False(CommentText.IsPlain(comment));
+    }
+
+    [Theory]
+    [InlineData("comment-on-word", "saved", true)]
+    [InlineData("reply", "two-replies", true)]
+    [InlineData("comment-text-paragraphs-and-format", "two-paragraphs", true)]
+    [InlineData("comment-text-paragraphs-and-format", "bold-word", false)]
+    public void ACommentWordWroteIsPlainUnlessItIsFormatted(string file, string step, bool plain)
+    {
+        var (document, _) = FromWord(file, step);
+
+        Assert.NotEmpty(document.Comments!.Comments);
+        Assert.All(document.Comments.Comments, c => Assert.Equal(plain, CommentText.IsPlain(c)));
     }
 
     [Fact]

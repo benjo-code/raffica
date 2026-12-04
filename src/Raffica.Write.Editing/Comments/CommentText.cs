@@ -5,15 +5,17 @@ namespace Raffica.Write.Editing;
 
 /// <summary>
 /// The text of a comment, as the comments pane shows and edits it. Nothing here changes the comment. A comment is <em>plain</em> when Write's own text edit (a new text, one paragraph for each line) loses nothing the
-/// comment holds: only paragraphs of text, tabs and line breaks, with no formatting a reader can see. Anything else (a link, a field, a picture, a table, a tracked change, a bookmark, bold, a colour, a paragraph
+/// comment holds: only paragraphs of text and tabs, with no formatting a reader can see (a line break is not plain: a rewrite would make it a paragraph break and change the last paragraph, which is the key of the thread). Anything else (a link, a field, a picture, a table, a tracked change, a bookmark, bold, a colour, a paragraph
 /// property) makes the comment read-only: it is shown but never rewritten.
 /// </summary>
 public static class CommentText
 {
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-    // Run properties that change nothing a reader can see when they are at their default or off, or that only choose the face and size of the comment text (the pane shows its own, and Word's comment styles decide the rest).
-    private static readonly HashSet<string> s_typography = new(StringComparer.Ordinal) { "rFonts", "sz", "szCs", "lang", "kern", "noProof" };
+    // Run properties that only choose the face and size of the comment text (the pane shows its own, and Word's comment styles decide the rest). They are neutral ON ONE CONDITION: a rewrite of the text (the comment
+    // operations of Task 4, SetCommentText) must give every new run the run properties of the FIRST text run it replaces, so a LibreOffice comment keeps its font and size. A language (w:lang) and w:noProof change what
+    // a reader or the proofing sees, so they are not neutral: a comment that holds one is read-only.
+    private static readonly HashSet<string> s_typography = new(StringComparer.Ordinal) { "rFonts", "sz", "szCs", "kern" };
 
     private static readonly HashSet<string> s_switches = new(StringComparer.Ordinal)
     {
@@ -100,7 +102,6 @@ public static class CommentText
             var allowed = run.Content[i] switch
             {
                 TextContent or TabContent => true,
-                BreakContent { Kind: BreakKind.TextWrapping } => true,
                 UnknownRunContent { Content.Element.Name.LocalName: "annotationRef" } => reference && i == 0,
                 _ => false,
             };
