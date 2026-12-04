@@ -6,6 +6,12 @@ public sealed partial class TextEditor
 {
     private (WordDocument Model, long Moves, CommentView View)? _commentView;
 
+    /// <summary>How many times <see cref="ReadComments"/> walked the document instead of answering from memory (tests: a frame, a pointer move and a caret move must add none).</summary>
+    public int CommentWalks { get; private set; }
+
+    /// <summary>How many times <see cref="CommentAt"/> looked a position up (tests: the marks and the page view must not ask per key or frame).</summary>
+    public int CommentLookups { get; private set; }
+
     /// <summary>
     /// The anchors and the threads of the document with this editor's projection hosts (the offsets are the caret's and the layout's), remembered for the model and its edit moves: the same question asks nothing again, and an edit,
     /// an undo or a redo (which raise <see cref="DocumentEdits.Moves"/>) asks anew. Reads only; the comments pane and the commands use it.
@@ -18,6 +24,7 @@ public sealed partial class TextEditor
             return known.View;
         }
 
+        CommentWalks++;
         var view = CommentAnchors.View(_document, _hosts);
         _commentView = (_document, moves, view);
         return view;
@@ -35,6 +42,7 @@ public sealed partial class TextEditor
     /// </summary>
     public Comment? CommentAt(TextPosition position)
     {
+        CommentLookups++;
         if (_document.Comments is not { Comments.Count: > 0 })
         {
             return null;
@@ -87,15 +95,7 @@ public sealed partial class TextEditor
     public Comment? RootOfComment(Comment comment)
     {
         ArgumentNullException.ThrowIfNull(comment);
-        foreach (var thread in ReadComments().Threads)
-        {
-            if (ReferenceEquals(thread.Root, comment) || thread.Replies.Any(reply => ReferenceEquals(reply, comment)))
-            {
-                return thread.Root;
-            }
-        }
-
-        return null;
+        return FindThread(ReadComments(), comment)?.Root;
     }
 
     /// <summary>

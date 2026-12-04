@@ -74,13 +74,38 @@ internal sealed partial class WriteWindow
         return CommentsOf(tab)?.BeginReply(target) ?? false;
     }
 
+    // The comment a Resolve or a Delete acts on. A tab that was never edited has no session yet, and the facts need one (the caret): it is made here, as every command that edits makes it, so the command never does nothing
+    // without a word; when no comment is chosen or at the caret the note says so. Null (with the note) when there is nothing to act on.
+    private (WriteTab Tab, Viewing.PageView View, Comment Target)? TargetForCommand(bool root)
+    {
+        if (Workspace.Active is not { } tab || ViewOf(tab) is not { } view)
+        {
+            return null;
+        }
+
+        if (tab.Editor is null && !tab.Docx.IsPrefix)
+        {
+            _ = tab.EnsureEditor();
+        }
+
+        if ((_commentFacts ??= new CommentFactsSource()).TargetOf(tab, ChosenComment(tab), root) is not { } target)
+        {
+            ShowStructureNote(view, WriteStrings.ReasonCommentNoneAtCaret);
+            return null;
+        }
+
+        return (tab, view, target);
+    }
+
     // Resolve acts on the root of the thread and turns into Reopen for a thread that is resolved; the note says which it was.
     private void ResolveComment()
     {
-        if (Workspace.Active is not { } tab || ViewOf(tab) is not { } view || (_commentFacts ??= new CommentFactsSource()).TargetOf(tab, ChosenComment(tab), root: true) is not { } root)
+        if (TargetForCommand(root: true) is not { } found)
         {
             return;
         }
+
+        var (tab, view, root) = found;
 
         var reopen = root.Done;
         if (view.RunCommentRow(new CommentRowAction(reopen ? CommentRowCommand.Reopen : CommentRowCommand.Resolve, root)))
@@ -93,10 +118,12 @@ internal sealed partial class WriteWindow
     // Delete takes the comment that is chosen in the pane, or the thread the caret is in (a root takes its replies with it); no question is asked: the note says that undo brings it back.
     private void DeleteComment()
     {
-        if (Workspace.Active is not { } tab || ViewOf(tab) is not { } view || (_commentFacts ??= new CommentFactsSource()).TargetOf(tab, ChosenComment(tab), root: false) is not { } target)
+        if (TargetForCommand(root: false) is not { } found)
         {
             return;
         }
+
+        var (tab, view, target) = found;
 
         if (view.RunCommentRow(new CommentRowAction(CommentRowCommand.Delete, target)))
         {

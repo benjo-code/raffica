@@ -192,7 +192,9 @@ public sealed class PageViewCommentTests : IDisposable
         Comment(h, 0, 10, 20, "near");
         Show(h);
         _ = h.Capture();
+        var editor = h.Tab.EnsureEditor().Editor;
         var (builds, passes, moves) = (h.View.CommentMarkBuilds, h.View.CommentBoxPasses, h.Tab.Docx.Model.Edits.Moves);
+        var (walks, lookups) = (editor.CommentWalks, editor.CommentLookups);
         var rendered = h.View.OverlayRenderCount;
 
         for (var i = 0; i < 20; i++)
@@ -206,7 +208,90 @@ public sealed class PageViewCommentTests : IDisposable
         Assert.Equal(builds, h.View.CommentMarkBuilds);
         Assert.Equal(passes, h.View.CommentBoxPasses);
         Assert.Equal(moves, h.Tab.Docx.Model.Edits.Moves);
+        Assert.Equal(walks, editor.CommentWalks);
+        Assert.Equal(lookups, editor.CommentLookups);
         Assert.True(h.View.OverlayRenderCount >= rendered);
+    }
+
+    [AvaloniaFact]
+    public async Task CaretMovesAndScrollsWithCurrentMarksAskTheEditorNothing()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        Comment(h, 0, 10, 20, "near");
+        Show(h);
+        var session = h.Tab.EnsureEditor();
+        var editor = session.Editor;
+        _ = h.Capture();
+        var (walks, lookups, builds) = (editor.CommentWalks, editor.CommentLookups, h.View.CommentMarkBuilds);
+
+        // Caret moves in and out of the comment, scrolls and a zoom change: the stronger thread follows the caret and the editor is not asked.
+        for (var i = 0; i < 30; i++)
+        {
+            var at = new TextPosition(StoryRef.Body, P(h, i % 3), 5 + (i % 20));
+            session.SetSelection(new TextRange(at, at));
+            ViewHarness.Pump();
+        }
+
+        var inside = new TextPosition(StoryRef.Body, P(h, 0), 15);
+        session.SetSelection(new TextRange(inside, inside));
+        ViewHarness.Pump();
+        Assert.Equal("near", CommentText.PlainText(h.View.SelectedCommentMark!));
+        var outside = new TextPosition(StoryRef.Body, P(h, 1), 3);
+        session.SetSelection(new TextRange(outside, outside));
+        ViewHarness.Pump();
+        Assert.Null(h.View.SelectedCommentMark);
+        h.View.ScrollToPage(1);
+        ViewHarness.Pump();
+        h.View.ScrollToPage(2);
+        ViewHarness.Pump();
+        h.View.ScrollToPage(0);
+        ViewHarness.Pump();
+        _ = h.Capture();
+        Assert.Equal(walks, editor.CommentWalks);
+        Assert.Equal(lookups, editor.CommentLookups);
+        Assert.Equal(builds, h.View.CommentMarkBuilds);
+
+        // After an edit the marks are read once on the pause, and with one walk of the document (the editor's), not two.
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(new TextRange(outside, outside), "x")));
+        ViewHarness.Pump();
+        var walksBefore = editor.CommentWalks;
+        h.View.FlushCommentMarks();
+        ViewHarness.Pump();
+        Assert.Equal(builds + 1, h.View.CommentMarkBuilds);
+        Assert.True(editor.CommentWalks - walksBefore <= 1, "one walk of the comments per pause");
+    }
+
+    [AvaloniaFact]
+    public async Task ExtendingTheSelectionInALongDocumentDoesNotLookTheCaretUpPerKey()
+    {
+        var inner = Enumerable.Range(0, 400).Select(i => R($"Paragraph number {i} has some words to mark")).ToArray();
+        var path = StyledDocx.Write(_folder, Guid.NewGuid().ToString("N") + ".docx", StyledDocx.Styles, inner);
+        using var h = new ViewHarness(path);
+        h.Tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
+        await h.LayOutEverythingAsync();
+        Comment(h, 350, 10, 20, "far away");
+        Show(h);
+        var session = h.Tab.EnsureEditor();
+        var editor = session.Editor;
+        var start = new TextPosition(StoryRef.Body, P(h, 2), 0);
+        session.SetSelection(new TextRange(start, start));
+        ViewHarness.Pump();
+        _ = h.Capture();
+        var (walks, lookups) = (editor.CommentWalks, editor.CommentLookups);
+
+        // Shift and the arrow keys, as typed: each key changes the selection and no key asks the editor for the comment at the caret.
+        h.View.Focus();
+        for (var i = 0; i < 60; i++)
+        {
+            h.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+            ViewHarness.Pump();
+        }
+
+        Assert.NotNull(session.Selection);
+        Assert.False(session.Selection!.Value.IsEmpty);
+        Assert.Equal(walks, editor.CommentWalks);
+        Assert.Equal(lookups, editor.CommentLookups);
     }
 
     [AvaloniaFact]

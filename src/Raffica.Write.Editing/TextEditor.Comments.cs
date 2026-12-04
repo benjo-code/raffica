@@ -372,8 +372,12 @@ public sealed partial class TextEditor
         return null;
     }
 
+    // The one definition of "the thread of a comment" (by object, since two comments can share a number): null when the comment is in no thread.
+    private static CommentThread? FindThread(CommentView view, Comment comment) =>
+        view.Threads.FirstOrDefault(thread => ReferenceEquals(thread.Root, comment) || thread.Replies.Any(reply => ReferenceEquals(reply, comment)));
+
     private static CommentThread ThreadOf(CommentView view, Comment comment) =>
-        view.Threads.First(thread => ReferenceEquals(thread.Root, comment) || thread.Replies.Any(reply => ReferenceEquals(reply, comment)));
+        FindThread(view, comment) ?? throw new InvalidOperationException("The comment is in no thread.");
 
     private static CommentOperations.Site? Later(CommentOperations.Site? current, CommentOperations.Site? other) =>
         other is not null && (current is null || other.Sequence > current.Sequence) ? other : current;

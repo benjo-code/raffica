@@ -388,6 +388,37 @@ public sealed class CommentCommandTests
         Assert.Equal(3, Comments(tab).Count);
     }
 
+
+    [AvaloniaFact]
+    public async Task ResolveAndDeleteBeforeAnyEditingSessionExistsNeverDoNothingSilently()
+    {
+        using var fixture = new WindowFixture();
+        var path = Panes.CommentsPaneTests.WriteWithComments(fixture.Folder, "doc.docx", [Panes.CommentsPaneTests.CommentXml(1, "on the first word")], Panes.CommentsPaneTests.Marked(1, string.Empty, "alpha", " beta"), T("gamma delta"));
+        var window = fixture.Show();
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
+        tab.Runner.Start();
+        await WindowFixture.WaitAsync(() => tab.Runner.FullModelReady || tab.Runner.IsFaulted);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsLayoutComplete: true });
+        window.ActiveView!.Focus();
+
+        // Nothing has been edited, so no session exists; the command makes it and acts on the comment at the start (where the caret begins).
+        Assert.Null(tab.Editor);
+        Assert.True(window.RunCommand(WriteCommandIds.CommentResolve));
+        WindowFixture.Pump();
+        Assert.NotNull(tab.Editor);
+        Assert.True(Comments(tab).Single().Done);
+        Assert.Equal(WriteStrings.NoteCommentResolved, window.Status.Hint);
+
+        // With the caret elsewhere the rules disable the command with its reason (a disabled button says why; nothing runs).
+        Caret(tab.Editor!, tab, 1, 2);
+        Settle(window);
+        Assert.False(window.RunCommand(WriteCommandIds.CommentDelete));
+        WindowFixture.Pump();
+        Assert.Single(Comments(tab));
+        Assert.Equal(WriteStrings.ReasonCommentNoneAtCaret, Command(window, WriteCommandIds.CommentDelete).CurrentDisabledReason);
+    }
+
     [AvaloniaFact]
     public async Task TheCommentChosenInThePaneIsWhatTheCommandsActOn()
     {

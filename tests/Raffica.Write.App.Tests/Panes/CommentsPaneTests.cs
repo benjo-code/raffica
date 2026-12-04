@@ -32,14 +32,14 @@ public sealed class CommentsPaneTests
 
     private static readonly CommentAuthor Ann = new("Ann Test", "AT");
 
-    private static string Marked(int id, string before, string word, string after = "") =>
+    internal static string Marked(int id, string before, string word, string after = "") =>
         $"<w:r><w:t xml:space=\"preserve\">{before}</w:t></w:r><w:commentRangeStart w:id=\"{id}\"/><w:r><w:t>{word}</w:t></w:r><w:commentRangeEnd w:id=\"{id}\"/><w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r><w:r><w:t xml:space=\"preserve\">{after}</w:t></w:r>";
 
-    private static string CommentXml(int id, string text, string author = "Ann", string date = "2026-03-05T14:32:00Z") =>
+    internal static string CommentXml(int id, string text, string author = "Ann", string date = "2026-03-05T14:32:00Z") =>
         $"<w:comment w:id=\"{id}\" w:author=\"{author}\" w:initials=\"A\" w:date=\"{date}\"><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:comment>";
 
     // A document that has comments: the plain test document with a comments part added to the package.
-    private static string WriteWithComments(string folder, string name, string[] comments, params string[] paragraphs)
+    internal static string WriteWithComments(string folder, string name, string[] comments, params string[] paragraphs)
     {
         var path = StyledDocx.Write(folder, name, StyledDocx.Styles, paragraphs);
         using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))

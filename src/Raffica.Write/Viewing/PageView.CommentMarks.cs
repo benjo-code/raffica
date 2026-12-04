@@ -104,7 +104,7 @@ internal sealed partial class PageView
         if (CurrentCommentMarks is { } set)
         {
             // The content is as it was read: only the selected thread can differ, and that is a look-up in what the editor has read already.
-            var selected = SelectedThread(set.Threads);
+            var selected = SelectedThread(set);
             if (!ReferenceEquals(selected, set.Selected))
             {
                 _commentMarks = set.WithSelected(selected);
@@ -130,10 +130,11 @@ internal sealed partial class PageView
         (_commentRefresh ??= new FormatDisplayRefresh(ReadCommentMarks, _commentRefreshDelay)).Request();
     }
 
-    // The selection moved (it fires per typed character, so this stays a look-up): the thread that is stronger can change, and only that.
+    // The selection moved (it fires per typed character, so this stays trivial): with marks that are current the stronger thread is looked up in the marks themselves (no editor read, no allocation), after an edit
+    // the marks are stale and nothing is done until the debounced read.
     private void OnCommentSelectionChanged()
     {
-        if (!_released && CurrentCommentMarks is { } set && !ReferenceEquals(SelectedThread(set.Threads), set.Selected))
+        if (!_released && CurrentCommentMarks is not null)
         {
             RefreshCommentMarks();
         }
@@ -148,8 +149,12 @@ internal sealed partial class PageView
         }
 
         CommentMarkBuilds++;
-        var view = CommentAnchors.View(model, layout.ProjectionHost);
+
+        // One walk: the editor has read the comments of this state with the hosts of the active layout (when that is the layout drawn) and remembers them for its edit moves; without a session the view reads them itself.
+        var view = _tab.Editor is { BlockedReason: null } session && ReferenceEquals(session.ActiveLayout, layout) ? session.Editor.ReadComments() : CommentAnchors.View(model, layout.ProjectionHost);
         var threads = new List<CommentThreadMark>();
+        var byParagraph = new Dictionary<Paragraph, List<(CommentThreadMark Thread, CommentSpan Span)>>(ReferenceEqualityComparer.Instance);
+        var rootOf = new Dictionary<Comment, Comment>(ReferenceEqualityComparer.Instance);
         foreach (var thread in view.Threads)
         {
             if (threads.Count >= MaxMarkedThreads)
@@ -176,31 +181,69 @@ internal sealed partial class PageView
                 }
             }
 
-            threads.Add(new CommentThreadMark(thread.Root, AuthorColors.For(thread.Root.Author), spans));
+            var mark = new CommentThreadMark(thread.Root, AuthorColors.For(thread.Root.Author), spans);
+            threads.Add(mark);
+            rootOf[thread.Root] = thread.Root;
+            foreach (var reply in thread.Replies)
+            {
+                rootOf[reply] = thread.Root;
+            }
+
+            foreach (var span in spans)
+            {
+                if (!byParagraph.TryGetValue(span.Paragraph, out var list))
+                {
+                    byParagraph[span.Paragraph] = list = [];
+                }
+
+                list.Add((mark, span));
+            }
         }
 
-        _commentMarks = new CommentMarkSet(model, model.Edits.Moves, threads, null).WithSelected(SelectedThread(threads));
+        var seed = new CommentMarkSet(model, model.Edits.Moves, threads, null) { ByParagraph = byParagraph, RootOf = rootOf };
+        _commentMarks = seed.WithSelected(SelectedThread(seed));
         _commentBoxes = null;
         _overlay.InvalidateVisual();
     }
 
-    // The thread that is selected: the one the pane or the walk chose while the selection is still that choice, else the one that holds the caret (the editor has read the comments of this state already).
-    private Comment? SelectedThread(IReadOnlyList<CommentThreadMark> threads)
+    // The thread that is selected: the one the pane or the walk chose while the selection is still that choice, else the one that holds the caret. Both come from the marks (the spans of each thread by paragraph),
+    // never from the editor: the lookup is the caret's paragraph and nothing proportional to the document. A caret at either edge counts as inside; the innermost (latest start) wins.
+    private Comment? SelectedThread(CommentMarkSet set)
     {
-        if (threads.Count == 0 || _tab.Editor is not { BlockedReason: null } session)
+        if (set.Threads.Count == 0 || _tab.Editor is not { BlockedReason: null } session)
         {
             return null;
         }
 
-        try
+        if (session.Selection == _commentSelection && _commentChosen is { } chosen)
         {
-            var comment = session.Selection == _commentSelection && _commentChosen is not null ? _commentChosen : session.Caret is { } caret ? session.Editor.CommentAt(caret) : null;
-            return comment is null || session.Editor.RootOfComment(comment) is not { } root ? null : threads.Any(t => ReferenceEquals(t.Root, root)) ? root : null;
+            return set.RootOf.TryGetValue(chosen, out var chosenRoot) ? chosenRoot : null;
         }
-        catch (StalePositionException)
+
+        if (session.Caret is not { } caret || !set.ByParagraph.TryGetValue(caret.Paragraph, out var entries))
         {
             return null;
         }
+
+        Comment? best = null;
+        var bestStart = int.MinValue;
+        foreach (var (thread, span) in entries)
+        {
+            if (span.Story != caret.Story || caret.Offset < span.Start || caret.Offset > span.End)
+            {
+                continue;
+            }
+
+            // A thread that began in an earlier paragraph started before any that begins here.
+            var start = ReferenceEquals(thread.Spans[0].Paragraph, caret.Paragraph) ? span.Start : -1;
+            if (start >= bestStart)
+            {
+                best = thread.Root;
+                bestStart = start;
+            }
+        }
+
+        return best;
     }
 
     // The overlay: only what the layout and the marks already hold. No model, no visual.
@@ -284,6 +327,12 @@ internal sealed partial class PageView
 
         public Comment? Selected { get; } = selected;
 
+        /// <summary>The spans of the marked threads by paragraph: what the caret is looked up in.</summary>
+        public Dictionary<Paragraph, List<(CommentThreadMark Thread, CommentSpan Span)>> ByParagraph { get; init; } = [];
+
+        /// <summary>The root of each comment of the marked threads (a reply names its root).</summary>
+        public Dictionary<Comment, Comment> RootOf { get; init; } = [];
+
         public IReadOnlyList<MarkGroup> Groups { get; private init; } = [];
 
         // The same state with another selected thread: the groups are made again from the threads (no model read).
@@ -319,7 +368,7 @@ internal sealed partial class PageView
                 }
             }
 
-            return new CommentMarkSet(Model, Moves, Threads, selected) { Groups = [.. groups.Values] };
+            return new CommentMarkSet(Model, Moves, Threads, selected) { Groups = [.. groups.Values], ByParagraph = ByParagraph, RootOf = RootOf };
         }
 
         // Sorted by start, overlapping and touching ranges joined: the layout wants them in order and apart.
