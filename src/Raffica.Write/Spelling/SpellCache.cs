@@ -9,7 +9,7 @@ namespace Raffica.Write.Spelling;
 /// valid for and the marks. <see cref="Stamp"/> and <see cref="Moves"/> say for which state of the document the entry was last found equal to the paragraph's text (a read of the text is skipped while they are the document's).
 /// A <see cref="Provisional"/> entry is an older entry brought to the paragraph's new text by <see cref="SpellMarkShift"/>; the sweep checks the paragraph again.
 /// </summary>
-internal sealed class SpellEntry(string text, IReadOnlyList<SpellWord> words, int generation, SpellMark[] marks, string? unsupported, bool provisional, EditStamp stamp, long moves)
+internal sealed class SpellEntry(string text, IReadOnlyList<SpellWord> words, int generation, SpellMark[] marks, string? unsupported, bool provisional, EditStamp stamp, long moves, int epoch = 0)
 {
     public string Text { get; } = text;
 
@@ -27,6 +27,9 @@ internal sealed class SpellEntry(string text, IReadOnlyList<SpellWord> words, in
     public EditStamp Stamp { get; set; } = stamp;
 
     public long Moves { get; set; } = moves;
+
+    /// <summary>The runner's epoch the entry was made in: a change nobody could attribute (an incomplete edit record) starts a new epoch and every older entry is read again.</summary>
+    public int Epoch { get; set; } = epoch;
 }
 
 /// <summary>The entries of a tab's paragraphs; weak, so a paragraph that leaves the document takes its entry with it. UI thread only.</summary>

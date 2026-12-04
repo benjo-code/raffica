@@ -33,7 +33,7 @@ internal sealed class SpellRunnerSeams
 /// <para>Everything runs in dispatcher turns on the UI thread below the input. A turn takes at most <see cref="TurnBudgetMs"/> and does one kind of work: it reads paragraphs (the projection and the word list, the view first and then outward
 /// both ways, the paragraph at the caret before them), or it applies a result. The words of the paragraphs it read go to the pool as plain strings and records; the pool looks them up and posts the marks back through the
 /// dispatcher captured when the runner was made. A result is used only when the paragraph's text is the text that was checked and the checker's generation is the one it was checked in; any other result is dropped.</para>
-/// <para>Typing adds nothing to a queue. A change of the document only starts the one timer over (<see cref="Debounce"/>); when it fires the document is swept again, and every paragraph whose text or words are not those of its entry is
+/// <para>Typing adds nothing to a queue. A change of the document only starts the one timer over (<see cref="Debounce"/>); when it fires the sweep asks the model's edit tracker which top-level blocks the edits changed and reads only those (a change nobody can place, like a style change, or a new model makes the sweep a full one), and every paragraph whose text or words are not those of its entry is
 /// checked. Until then <see cref="MarksOf"/> brings an entry to the text a paragraph has now (<see cref="SpellMarkShift"/>), so the other marks of a paragraph stay while a word is typed. The word at the caret is not marked while the
 /// caret stays where typing left it.</para>
 /// <para>The model is read only in turns and in <see cref="MarksOf"/> (UI thread). Nothing is read while the work is paused, while a save runs, for a document that is open only as a prefix, or for a session that failed. A failure in a read or in the
@@ -77,7 +77,16 @@ internal sealed class SpellRunner : IDisposable
     private (int First, int Last)? _sweepView;
     private Batch? _flight;
     private bool _retryNeeded;
-    private (WordDocument Model, EditStamp Stamp, long Moves, int Generation)? _completeKey;
+    private EditTracker? _tracker;
+    private WordDocument? _trackedModel;
+    private readonly HashSet<Block> _dirty = new(ReferenceEqualityComparer.Instance);
+    private bool _dirtyNested;
+    private bool _fullDone;
+    private bool _editPending;
+    private bool _sweepFull;
+    private bool _noteDirty = true;
+    private int _epoch;
+    private long _seenMoves;
     private (int First, int Last)? _noteView;
     private LayoutEffectiveFormat? _format;
     private (WordDocument Model, EditStamp Stamp)? _formatKey;
@@ -90,6 +99,7 @@ internal sealed class SpellRunner : IDisposable
     private bool _layoutWait;
     private bool _disposed;
     private string? _note;
+    private EditSession? _selectionSource;
 
     public SpellRunner(WriteTab tab, SpellChecker checker, Dispatcher dispatcher)
         : this(tab, checker, dispatcher, null)
@@ -114,6 +124,12 @@ internal sealed class SpellRunner : IDisposable
         tab.Disposing += Dispose;
         tab.ModelEdited += OnModelEdited;
         tab.Runner.Changed += OnContentChanged;
+        tab.EditorCreated += OnEditorCreated;
+        if (tab.Editor is { } existing)
+        {
+            OnEditorCreated(existing);
+        }
+
         RequestTurn();
     }
 
@@ -153,7 +169,10 @@ internal sealed class SpellRunner : IDisposable
     internal int Batches { get; private set; }
 
     /// <summary>Whether the sweep has been through the whole body for the document as it is (tests).</summary>
-    internal bool IsComplete => _completeKey is { } key && key == KeyNow();
+    internal bool IsComplete => _fullDone && !_editPending && _sweep is null && _dirty.Count == 0 && !_dirtyNested && _checker.Generation == _seenGeneration && ReferenceEquals(_trackedModel, _tab.Docx.Model);
+
+    /// <summary>How many paragraphs had their text and words read from the model in all: the sweeps, the application of results and <see cref="MarksOf"/> (tests: the work of an edit is the paragraphs it changed).</summary>
+    internal int ParagraphsProjected { get; private set; }
 
     /// <summary>The marks of <paramref name="paragraph"/>: empty until it was checked, for a story that is not checked, after a change of the generation and for the word at the caret while typing. UI thread.</summary>
     public IReadOnlyList<SpellMark> MarksOf(StoryRef story, Paragraph paragraph)
@@ -184,7 +203,7 @@ internal sealed class SpellRunner : IDisposable
                 }
                 else
                 {
-                    var shifted = new SpellEntry(current, entry.Words, entry.Generation, SpellMarkShift.Apply(entry.Text, current, entry.Marks), entry.Unsupported, provisional: true, stamp, moves);
+                    var shifted = new SpellEntry(current, entry.Words, entry.Generation, SpellMarkShift.Apply(entry.Text, current, entry.Marks), entry.Unsupported, provisional: true, stamp, moves, entry.Epoch);
                     _cache.Set(paragraph, shifted);
                     entry = shifted;
                 }
@@ -214,6 +233,11 @@ internal sealed class SpellRunner : IDisposable
     /// <summary>The view changed (scroll, zoom, mode): cheap, adds work only when what the view shows has not been looked at. UI thread.</summary>
     public void ViewChanged()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         if (IsComplete && _noteView == VisibleNow())
         {
             return;
@@ -254,6 +278,13 @@ internal sealed class SpellRunner : IDisposable
         _disposed = true;
         _tab.Disposing -= Dispose;
         _tab.ModelEdited -= OnModelEdited;
+        _tab.EditorCreated -= OnEditorCreated;
+        if (_selectionSource is { } source)
+        {
+            source.SelectionChanged -= OnSelectionChanged;
+            _selectionSource = null;
+        }
+
         try
         {
             _tab.Runner.Changed -= OnContentChanged;
@@ -268,6 +299,9 @@ internal sealed class SpellRunner : IDisposable
         _sweep?.Dispose();
         _sweep = null;
         _results.Clear();
+        _dirty.Clear();
+        _tracker = null;
+        _trackedModel = null;
         _format = null;
     }
 
@@ -281,18 +315,55 @@ internal sealed class SpellRunner : IDisposable
             return;
         }
 
+        // What changed is asked of the edit tracker when the next sweep starts (never per key): here only the flag, the quiet time and the caret.
         _sweep?.Dispose();
         _sweep = null;
-        _completeKey = null;
+        _editPending = true;
         _quiet = true;
         _typing = _tab.Editor?.Caret is { } caret && caret.Story == StoryRef.Body ? (caret.Paragraph, caret.Offset) : null;
         Arm(TimerKind.Debounce, Debounce);
     }
 
+    private void OnEditorCreated(EditSession session)
+    {
+        if (_disposed || ReferenceEquals(_selectionSource, session))
+        {
+            return;
+        }
+
+        if (_selectionSource is { } old)
+        {
+            old.SelectionChanged -= OnSelectionChanged;
+        }
+
+        _selectionSource = session;
+        session.SelectionChanged += OnSelectionChanged;
+    }
+
+    // Fires for every typed character, so it stays a comparison: once the caret is anywhere but where typing left it, the word it touched is marked again.
+    private void OnSelectionChanged()
+    {
+        if (_typing is not { } typing)
+        {
+            return;
+        }
+
+        if (_tab.Editor?.Caret is { } caret && ReferenceEquals(caret.Paragraph, typing.Paragraph) && caret.Offset == typing.Offset)
+        {
+            return;
+        }
+
+        _typing = null;
+        if (!_disposed)
+        {
+            Changed?.Invoke(StoryRef.Body);
+        }
+    }
+
     // The layout moved on (more of the document is laid out, the whole model arrived): a sweep that waited for that goes on.
     private void OnContentChanged()
     {
-        if (_layoutWait || _completeKey is null)
+        if (_layoutWait || !IsComplete)
         {
             RequestTurn();
         }
@@ -351,7 +422,7 @@ internal sealed class SpellRunner : IDisposable
                 _seenGeneration = _checker.Generation;
                 _sweep?.Dispose();
                 _sweep = null;
-                _completeKey = null;
+                _fullDone = false;
             }
 
             if (_results.Count > 0)
@@ -401,7 +472,14 @@ internal sealed class SpellRunner : IDisposable
     {
         var model = _tab.Docx.Model;
         var layout = LayoutSource?.Invoke() ?? _tab.Runner.PageLayout;
-        var key = KeyNow();
+        TakeChanges(model);
+        if (_sweep is null && _fullDone && _dirty.Count == 0 && !_dirtyNested)
+        {
+            // Nothing changed since the last sweep ended (a scroll, a layout step): only the note about languages may follow the view.
+            RefreshNote();
+            return;
+        }
+
         _sweep ??= StartSweep(model);
         var ui = WriteStrings.Culture;
         var stamp = model.Edits.Stamp;
@@ -429,7 +507,8 @@ internal sealed class SpellRunner : IDisposable
                 if (_retried.TryGetValue(paragraph, out _))
                 {
                     // The second failure: the paragraph is left unmarked until its text changes.
-                    _cache.Set(paragraph, new SpellEntry(string.Empty, [], generation, s_none, null, provisional: false, stamp, moves));
+                    _cache.Set(paragraph, new SpellEntry(string.Empty, [], generation, s_none, null, provisional: false, stamp, moves, _epoch));
+                    _noteDirty = true;
                 }
                 else
                 {
@@ -450,20 +529,19 @@ internal sealed class SpellRunner : IDisposable
         {
             _sweep.Dispose();
             _sweep = null;
-            if (_layoutWait || _retryNeeded)
+
+            // Paragraphs the layout has not reached were left (they are read when it moves on), or a read failed once (it is tried again): then the sweep counts as not done and the changed blocks stay.
+            if (!_layoutWait && !_retryNeeded)
             {
-                // Paragraphs the layout has not reached were left (they are read when it moves on), or a read failed once (it is tried again).
-                _completeKey = null;
-            }
-            else
-            {
-                _completeKey = key;
+                _fullDone |= _sweepFull;
+                _dirty.Clear();
+                _dirtyNested = false;
             }
         }
 
         if (paragraphs.Count > 0)
         {
-            Submit(new Batch([.. paragraphs], [.. texts], [.. wordLists], [.. unsupported], generation, ui, 0));
+            Submit(new Batch([.. paragraphs], [.. texts], [.. wordLists], [.. unsupported], generation, ui, 0, moves, _epoch));
         }
 
         if (finished || paragraphs.Count == 0)
@@ -492,7 +570,7 @@ internal sealed class SpellRunner : IDisposable
         List<string?> unsupported)
     {
         var known = _cache.TryGet(paragraph, out var entry);
-        if (known && !entry!.Provisional && entry.Generation == generation && entry.Stamp == stamp && entry.Moves == moves)
+        if (known && !entry!.Provisional && entry.Generation == generation && entry.Epoch == _epoch && entry.Stamp == stamp && entry.Moves == moves)
         {
             return;
         }
@@ -505,6 +583,7 @@ internal sealed class SpellRunner : IDisposable
             return;
         }
 
+        ParagraphsProjected++;
         var projection = ParagraphProjection.Build(paragraph, host);
         var runs = FormatFor(model, stamp).RunsOf(StoryRef.Body, paragraph);
         var words = WordTokenizer.Words(projection, run => runs(run).Language, IsNoProof);
@@ -512,13 +591,15 @@ internal sealed class SpellRunner : IDisposable
         {
             entry.Stamp = stamp;
             entry.Moves = moves;
+            entry.Epoch = _epoch;
             return;
         }
 
         var missing = UnsupportedTag(words, ui);
         if (words.Count == 0)
         {
-            _cache.Set(paragraph, new SpellEntry(projection.Text, words, generation, s_none, missing, provisional: false, stamp, moves));
+            _cache.Set(paragraph, new SpellEntry(projection.Text, words, generation, s_none, missing, provisional: false, stamp, moves, _epoch));
+            _noteDirty = true;
             return;
         }
 
@@ -532,13 +613,66 @@ internal sealed class SpellRunner : IDisposable
     {
         _layoutWait = false;
         _retryNeeded = false;
+        _sweepFull = !_fullDone;
         var caret = _tab.Editor?.Caret is { } position && position.Story == StoryRef.Body ? position.Paragraph : null;
+        if (!_sweepFull && (caret is null || !_dirty.Contains(caret)))
+        {
+            // A sweep of the changed blocks reads the caret's paragraph first only when it is one of them.
+            caret = null;
+        }
+
         _sweepView = VisibleNow();
-        return Sweep(model, _sweepView, caret).GetEnumerator();
+        return Sweep(model, _sweepView, caret, _sweepFull ? null : _dirty, _dirtyNested).GetEnumerator();
     }
 
-    // The paragraph at the caret, then the blocks of the view, then outward from it, one more block after the view and one more before it in turn.
-    private static IEnumerable<Paragraph> Sweep(WordDocument model, (int First, int Last)? view, Paragraph? caret)
+    // What the edits since the last sweep changed, from the tracker the model keeps (asked once per sweep, never per key). A change nobody can place (a raise that was not attributed, or one that touches no block, like a style) makes the next sweep a full one.
+    private void TakeChanges(WordDocument model)
+    {
+        if (_tracker is null || !ReferenceEquals(_trackedModel, model))
+        {
+            // A first look at this model: everything is read, and the tracker sees what changes from now on.
+            _tracker = model.Edits.Track(model.Body.Blocks);
+            _trackedModel = model;
+            _editPending = false;
+            _seenMoves = model.Edits.Moves;
+            StartOver();
+            return;
+        }
+
+        if (!_editPending)
+        {
+            return;
+        }
+
+        _editPending = false;
+        var changes = _tracker.Take();
+        var moves = model.Edits.Moves;
+        if (!changes.Complete || (changes.Dirty.Count == 0 && !changes.NestedChanged && moves != _seenMoves))
+        {
+            StartOver();
+        }
+        else
+        {
+            _dirty.UnionWith(changes.Dirty);
+            _dirtyNested |= changes.NestedChanged;
+        }
+
+        _seenMoves = moves;
+    }
+
+    // Every paragraph is read again, whatever its entry says.
+    private void StartOver()
+    {
+        _fullDone = false;
+        _epoch++;
+        _dirty.Clear();
+        _dirtyNested = false;
+        _sweep?.Dispose();
+        _sweep = null;
+    }
+
+    // The paragraph at the caret, then the blocks of the view, then outward from it, one more block after the view and one more before it in turn. With a set of changed blocks only those blocks (and, when a nested list changed, every block that is not a paragraph) are read.
+    private static IEnumerable<Paragraph> Sweep(WordDocument model, (int First, int Last)? view, Paragraph? caret, HashSet<Block>? only, bool nested)
     {
         if (caret is not null)
         {
@@ -561,9 +695,18 @@ internal sealed class SpellRunner : IDisposable
                 yield break;
             }
 
-            foreach (var paragraph in ParagraphsOf(blocks[index], 0))
+            var block = blocks[index];
+            if (only is not null && !only.Contains(block) && !(nested && block is not Paragraph))
             {
-                yield return paragraph;
+                continue;
+            }
+
+            foreach (var paragraph in ParagraphsOf(block, 0))
+            {
+                if (!ReferenceEquals(paragraph, caret))
+                {
+                    yield return paragraph;
+                }
             }
         }
     }
@@ -652,7 +795,7 @@ internal sealed class SpellRunner : IDisposable
 
     // ---- the pool and back ----
 
-    private sealed record Batch(Paragraph[] Paragraphs, string[] Texts, IReadOnlyList<SpellWord>[] Words, string?[] Unsupported, int Generation, CultureInfo Ui, int Attempt);
+    private sealed record Batch(Paragraph[] Paragraphs, string[] Texts, IReadOnlyList<SpellWord>[] Words, string?[] Unsupported, int Generation, CultureInfo Ui, int Attempt, long Moves, int Epoch);
 
     private sealed class Result(Batch batch, SpellMark[][]? marks)
     {
@@ -756,17 +899,25 @@ internal sealed class SpellRunner : IDisposable
 
                 var i = result.Next;
                 var paragraph = batch.Paragraphs[i];
-                if (generation != batch.Generation || ProjectedText(paragraph, layout) is not { } text || !string.Equals(text, batch.Texts[i], StringComparison.Ordinal))
+                var text = generation == batch.Generation ? ProjectedText(paragraph, layout) : null;
+                if (text is null || !string.Equals(text, batch.Texts[i], StringComparison.Ordinal))
                 {
                     ResultsDropped++;
-                    _sweep?.Dispose();
-                    _sweep = null;
-                    _completeKey = null;
                     _retried.Remove(paragraph);
+                    if (generation != batch.Generation || text is null || moves == batch.Moves)
+                    {
+                        // Not an edit's doing (an edit is in the tracker and reads the paragraph again): the sweep starts over.
+                        _fullDone = false;
+                        _epoch++;
+                        _sweep?.Dispose();
+                        _sweep = null;
+                    }
+
                     continue;
                 }
 
-                _cache.Set(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves));
+                _cache.Set(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves, batch.Epoch));
+                _noteDirty = true;
                 applied = true;
             }
 
@@ -792,10 +943,16 @@ internal sealed class SpellRunner : IDisposable
 
     // ---- reading the text, the language and the note ----
 
-    private static string? ProjectedText(Paragraph paragraph, DocumentLayout layout)
+    private string? ProjectedText(Paragraph paragraph, DocumentLayout layout)
     {
         var host = layout.ProjectionHost(StoryRef.Body, paragraph);
-        return ReferenceEquals(host, ProjectionHost.Plain) && !layout.IsComplete ? null : ParagraphProjection.Build(paragraph, host).Text;
+        if (ReferenceEquals(host, ProjectionHost.Plain) && !layout.IsComplete)
+        {
+            return null;
+        }
+
+        ParagraphsProjected++;
+        return ParagraphProjection.Build(paragraph, host).Text;
     }
 
     // The resolver snapshots the styles when it is made: one per state of the document.
@@ -860,16 +1017,16 @@ internal sealed class SpellRunner : IDisposable
 
     private (int First, int Last)? VisibleNow() => VisibleBlocks?.Invoke();
 
-    private (WordDocument Model, EditStamp Stamp, long Moves, int Generation) KeyNow()
-    {
-        var model = _tab.Docx.Model;
-        return (model, model.Edits.Stamp, model.Edits.Moves, _checker.Generation);
-    }
-
     // The languages of the paragraphs in view (the entries know them): bounded by the number of blocks it looks at.
     private void RefreshNote()
     {
         var view = VisibleNow();
+        if (!_noteDirty && view == _noteView)
+        {
+            return;
+        }
+
+        _noteDirty = false;
         _noteView = view;
         string? note = null;
         if (view is { } range && !_tab.Docx.IsPrefix)

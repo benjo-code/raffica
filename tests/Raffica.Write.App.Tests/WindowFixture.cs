@@ -24,6 +24,9 @@ internal sealed class WindowFixture : IDisposable
     /// <summary>Whether the next windows offer the Alt key tips (null: as the app does on this system).</summary>
     public bool? KeyTips { get; set; }
 
+    /// <summary>A measurement switch the next windows are made with (null: a normal run); a measurement run needs a file argument.</summary>
+    public string? MeasureSwitch { get; set; }
+
     public string SettingsFile => Path.Combine(Folder, "settings.json");
 
     public WriteWindow Window => _windows[^1];
@@ -40,7 +43,7 @@ internal sealed class WindowFixture : IDisposable
     /// <summary>Like the other overload; <paramref name="deferRibbon"/> true is the app's start (the ribbon band follows the first page).</summary>
     public WriteWindow ShowWith(Raffica.Write.Settings.WriteSettings? app, OpenWork? work, bool deferRibbon, params string[] files)
     {
-        var options = WriteOptions.Parse(["--settings-file", SettingsFile, .. files]);
+        var options = WriteOptions.Parse(["--settings-file", SettingsFile, .. MeasureSwitch is null ? (string[])[] : [MeasureSwitch], .. files]);
         // The spell check is off in a fixture window unless a test asks for it: it would sweep every document the tests open.
         var window = new WriteWindow(options, new SettingsStore(SettingsFile).Load(), app ?? Raffica.Write.Settings.WriteSettings.Default with { Spelling = false }, work, deferRibbon, KeyTips);
         _windows.Add(window);

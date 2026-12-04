@@ -13,7 +13,7 @@ namespace Raffica.Write;
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    private readonly Dictionary<WriteTab, (SpellRunner Runner, PageView View)> _spellRunners = [];
+    private readonly Dictionary<WriteTab, (SpellRunner Runner, Action Detach)> _spellRunners = [];
     private SpellChecker? _spellChecker;
 
     /// <summary>Replaces the checker the runners are made with (tests; set before the first sharp page).</summary>
@@ -57,9 +57,18 @@ internal sealed partial class WriteWindow
                 VisibleBlocks = view.VisibleBlocks,
                 LayoutSource = () => tab.Runner.LayoutFor(view.Mode == Raffica.Write.Settings.WriteView.Writing ? LayoutMode.Flow : LayoutMode.Pages),
             };
-            _spellRunners[tab] = (runner, view);
+
+            // Everything the window hooked for the runner is undone together: when the tab ends and when the setting goes off.
+            Action detach = null!;
+            detach = () =>
+            {
+                view.ViewChanged -= runner.ViewChanged;
+                tab.Disposing -= detach;
+                _spellRunners.Remove(tab);
+            };
+            _spellRunners[tab] = (runner, detach);
             view.ViewChanged += runner.ViewChanged;
-            tab.Disposing += () => _spellRunners.Remove(tab);
+            tab.Disposing += detach;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -79,9 +88,9 @@ internal sealed partial class WriteWindow
 
         if (!Settings.App.Spelling)
         {
-            foreach (var (runner, view) in _spellRunners.Values.ToArray())
+            foreach (var (runner, detach) in _spellRunners.Values.ToArray())
             {
-                view.ViewChanged -= runner.ViewChanged;
+                detach();
                 runner.Dispose();
             }
 

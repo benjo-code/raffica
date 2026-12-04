@@ -335,4 +335,183 @@ public sealed class SpellRunnerTests
         Assert.Empty(h.MarksOf(0));
         h.Dispose();
     }
+
+    private static string[] Thousands() => [.. Enumerable.Range(0, 2000).Select(i => SpellHarness.R($"line wrold {i}"))];
+
+    [AvaloniaFact]
+    public async Task AnEditReadsOnlyTheParagraphItChanged()
+    {
+        using var h = await SpellHarness.OpenAsync(Thousands());
+        h.Drain();
+        Assert.True(h.Runner.IsComplete);
+        Assert.True(h.Runner.ParagraphsProjected >= 2000);
+        var projected = h.Runner.ParagraphsProjected;
+        var batches = h.Runner.Batches;
+
+        // One key in the middle of 2,000 paragraphs: after the pause the sweep reads that paragraph (and applies its result), not the document.
+        h.Replace(1000, 0, 0, "x");
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+
+        Assert.True(h.Runner.IsComplete);
+        Assert.InRange(h.Runner.ParagraphsProjected - projected, 1, 4);
+        Assert.Equal(batches + 1, h.Runner.Batches);
+        Assert.Single(h.MarksOf(1000));
+
+        // The same for a second key, and for a key that changes nothing the checker would see.
+        projected = h.Runner.ParagraphsProjected;
+        h.Replace(1500, 0, 0, "y");
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+        Assert.InRange(h.Runner.ParagraphsProjected - projected, 1, 4);
+        Assert.Equal(0, h.Runner.Failures);
+    }
+
+    [AvaloniaFact]
+    public async Task AnEditInACellReadsTheTablesAndNotTheParagraphsAround()
+    {
+        const string Cell = "</w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w=\"4000\" w:type=\"dxa\"/></w:tcPr><w:p>";
+        const string Close = "</w:p></w:tc></w:tr></w:tbl><w:p>";
+        string[] paragraphs = [.. Enumerable.Range(0, 600).Select(i => SpellHarness.R($"line wrold {i}")), Cell + SpellHarness.R("blorp") + Close, .. Enumerable.Range(0, 600).Select(i => SpellHarness.R($"more wrold {i}"))];
+        using var h = await SpellHarness.OpenAsync(paragraphs);
+        h.Drain();
+        Assert.True(h.Runner.IsComplete);
+        var projected = h.Runner.ParagraphsProjected;
+
+        var table = Assert.IsType<Table>(h.Tab.Docx.Model.Body.Blocks[601]);
+        var cell = Assert.IsType<TableCell>(Assert.IsType<TableRow>(table.Rows[0]).Items[0]);
+        var paragraph = Assert.IsType<Paragraph>(cell.Blocks[0]);
+        var position = new TextPosition(StoryRef.Body, paragraph, 0);
+        Assert.NotNull(h.Session.Apply(e => e.InsertText(new TextRange(position, position), "q"), 0));
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+
+        Assert.True(h.Runner.IsComplete);
+        Assert.InRange(h.Runner.ParagraphsProjected - projected, 1, 6);
+    }
+
+    [AvaloniaFact]
+    public async Task AnUndoAndAnEnterSplitAreCheckedToo()
+    {
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("hello world"), .. Many(30, "fine words")]);
+        h.Drain();
+        Assert.Empty(h.MarksOf(0));
+
+        // A typo, then its undo and redo: the marks follow each step.
+        h.Replace(0, 6, 11, "wrold");
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+        h.Select(0, 0);
+        Assert.Single(h.MarksOf(0));
+
+        var projected = h.Runner.ParagraphsProjected;
+        Assert.NotNull(h.Session.Apply(e => e.History.Undo(), 0));
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+        Assert.Empty(h.MarksOf(0));
+        Assert.InRange(h.Runner.ParagraphsProjected - projected, 1, 6);
+
+        Assert.NotNull(h.Session.Apply(e => e.History.Redo(), 0));
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+        h.Select(0, 0);
+        Assert.Single(h.MarksOf(0));
+
+        // Enter in the middle of the paragraph: two paragraphs, each with its own mark, found by the sweep of the changed blocks.
+        h.Select(0, 0);
+        var split = new TextRange(h.At(0, 5), h.At(0, 5));
+        Assert.NotNull(h.Session.Apply(e => e.SplitParagraph(split), 0));
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+        h.Select(2, 0);
+        Assert.Empty(h.MarksOf(0));
+        Assert.Single(h.MarksOf(1));
+        Assert.True(h.Runner.IsComplete);
+        Assert.Equal(0, h.Runner.Failures);
+    }
+
+    [AvaloniaFact]
+    public async Task AnEditFarFromTheViewIsCheckedInTheEnd()
+    {
+        using var h = await SpellHarness.OpenAsync([.. Many(80, "fine words")], step: 1, view: (0, 2));
+        h.Drain();
+        Assert.True(h.Runner.IsComplete);
+
+        h.Replace(70, 0, 0, "wrold ");
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+
+        h.Select(0, 0);
+        Assert.Single(h.MarksOf(70));
+        Assert.True(h.Runner.IsComplete);
+    }
+
+    [AvaloniaFact]
+    public async Task AChangeNobodyCanPlaceIsReadEverywhere()
+    {
+        // A raise nobody attributed to a block range (what a style change looks like to the tracker) cannot be placed, so the sweep after it reads every paragraph.
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("wrold"), .. Many(20)]);
+        h.Drain();
+        var projected = h.Runner.ParagraphsProjected;
+
+        h.Tab.Docx.Model.Edits.Raise();
+        h.Tab.NotifyFieldsRefreshed();
+        h.Clock.Fire();
+        h.Drain();
+
+        Assert.True(h.Runner.ParagraphsProjected - projected >= 20);
+        Assert.True(h.Runner.IsComplete);
+    }
+
+    [AvaloniaFact]
+    public async Task TheCaretLeavingAndComingBackMarksTheWordAgain()
+    {
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("hello wrold foo")]);
+        h.Drain();
+
+        h.Select(0, 11);
+        h.Replace(0, 11, 11, "x");
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+        Assert.Empty(h.MarksOf(0));
+
+        // The caret leaves the word: the mark is back, and it stays when the caret returns to the very place typing left.
+        h.Select(0, 0);
+        Assert.Single(h.MarksOf(0));
+        h.Select(0, 12);
+        Assert.Single(h.MarksOf(0));
+    }
+
+    [AvaloniaFact]
+    public async Task AWordMarkedNoProofByItsRunIsNeverMarked()
+    {
+        const string NoProof = "<w:r><w:rPr><w:noProof/></w:rPr><w:t xml:space=\"preserve\">wrold </w:t></w:r>";
+        using var h = await SpellHarness.OpenAsync([NoProof + SpellHarness.R("blorp")]);
+
+        h.Drain();
+
+        // Only the run's own noProof is read: the word of the other run is marked and "wrold" is not.
+        Assert.Equal([(6, 11)], h.MarksOf(0).Select(m => (m.Start, m.End)).ToArray());
+    }
+
+    [AvaloniaFact]
+    public async Task AViewChangeOfADisposedRunnerQueuesNothing()
+    {
+        using var h = await SpellHarness.OpenAsync(Many(5));
+        h.Drain();
+        h.Runner.Dispose();
+
+        h.Runner.ViewChanged();
+
+        Assert.Equal(0, h.Queued);
+    }
 }
