@@ -22,8 +22,6 @@ public sealed class CorpusSpellingTests(Xunit.ITestOutputHelper output) : IDispo
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "raffica-spell-corpus-" + Guid.NewGuid().ToString("N"));
 
-    private static readonly System.Xml.Linq.XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-
     private static string Root => Path.Combine(TestData.Root, "testdata", "write-corpus");
 
     public void Dispose()
@@ -84,7 +82,7 @@ public sealed class CorpusSpellingTests(Xunit.ITestOutputHelper output) : IDispo
             var host = layout.ProjectionHost(StoryRef.Body, paragraph);
             var projection = ParagraphProjection.Build(paragraph, host);
             var runs = format.RunsOf(StoryRef.Body, paragraph);
-            var words = WordTokenizer.Words(projection, run => runs(run).Language, run => run.Properties.Get(W + "noProof") is not null);
+            var words = WordTokenizer.Words(projection, run => runs(run).Language, WordTokenizer.IsNoProof);
             var marks = ParagraphSpelling.Marks(words, checker, ui);
             census.Paragraphs++;
             census.Words += words.Count;

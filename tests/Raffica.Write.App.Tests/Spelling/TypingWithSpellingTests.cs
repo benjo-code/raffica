@@ -9,6 +9,7 @@ using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using Raffica.Write.Proofing;
 using Raffica.Write.Spelling;
+using Raffica.Write.Tests.Layout;
 using Raffica.WriteApp.Tests.Commands;
 using Raffica.WriteApp.Tests.Documents;
 using Raffica.WriteApp.Tests.Viewing;
@@ -94,10 +95,10 @@ public sealed class TypingWithSpellingTests
         return pages;
     }
 
-    private static async Task<(WriteWindow Window, WriteTab Tab)> OpenAsync(WindowFixture fixture, bool spelling, string source)
+    private static async Task<(WriteWindow Window, WriteTab Tab)> OpenAsync(WindowFixture fixture, bool spelling, string source, OpenWork? work = null)
     {
         fixture.BeforeShow = w => w.SpellCheckerFactory = () => new SpellChecker(new UserDictionary(Path.Combine(fixture.Folder, "user.txt")), new IgnoreList());
-        var window = fixture.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = spelling });
+        var window = fixture.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = spelling }, work);
         var path = fixture.Copy(source, "doc.docx");
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         WindowFixture.Pump();
@@ -121,7 +122,8 @@ public sealed class TypingWithSpellingTests
     private static async Task<string[]> PagesAfterAsync(bool spelling, int edits)
     {
         using var fixture = new WindowFixture();
-        var (window, tab) = await OpenAsync(fixture, spelling, Corpus("poi-60329"));
+        var work = new OpenWork();
+        var (window, tab) = await OpenAsync(fixture, spelling, Corpus("poi-60329"), work);
         var view = window.ViewOf(tab)!;
         _ = window.CaptureRenderedFrame();
         if (spelling)
@@ -138,6 +140,12 @@ public sealed class TypingWithSpellingTests
                 await ViewHarness.WaitAsync(() => window.SpellOf(tab) is { IsComplete: true }, 60000);
                 _ = window.CaptureRenderedFrame();
             }
+        }
+
+        if (spelling)
+        {
+            // The oracle: a layout made from scratch over the same model (with the fonts of the window) equals the live layout of the window that checks spelling, item by item.
+            LayoutOracle.AssertEqualToFull(tab.Runner.PageLayout, tab.Docx.Model, new Raffica.Write.Layout.LayoutOptions(Raffica.Write.Layout.LayoutMode.Pages), $"spelling on, {edits} edits", work.Fonts());
         }
 
         return Signatures(tab.Runner.PageLayout);
@@ -218,40 +226,55 @@ public sealed class TypingWithSpellingTests
 
         const int warmup = 20;
         const int keys = 200;
+        const int attempts = 3;
         var (projected, read, lookups, inRender) = (v.Runner.ParagraphsProjected, v.Runner.ParagraphsRead, view.SpellMarkLookups, v.Runner.ProjectionsInRenderPass);
-        var samples = new List<double>();
-        double first = 0;
-        for (var i = 0; i < warmup + keys; i++)
+
+        // Flake policy (ruling of the controller): the bound is exactly p95 < 16.0 ms and stays. A PC under load, a GC pause or a slower hosted runner can push the p95 of one run of 200 keys over it
+        // (single keys reach 20 to 32 ms), so the test passes when ANY of up to three complete runs passes (each with its own warm-up, on the same document, with the caret put back at the end of the
+        // paragraph); it stops at the first pass, and when all three fail the message holds all three values. The gate that counts is the AOT measurement of the typing cases (Task 9), not this headless JIT test.
+        var p95s = new List<double>();
+        var passed = false;
+        for (var attempt = 0; attempt < attempts && !passed; attempt++)
         {
-            renderTicks = 0;
-            drawTicks = 0;
-            var text = i % 6 == 5 ? " " : ((char)('a' + (i * 7 % 26))).ToString();
-            var at = Stopwatch.GetTimestamp();
-            view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text, Source = view });
-            var handler = Stopwatch.GetElapsedTime(at).TotalMilliseconds;
-            _ = v.H.Capture();
-            var cost = handler + Stopwatch.GetElapsedTime(0, renderTicks).TotalMilliseconds + Stopwatch.GetElapsedTime(0, drawTicks).TotalMilliseconds;
-            if (i == 0)
+            v.Place(paragraph, v.TextOf(paragraph).Length);
+            view.Focus();
+            var samples = new List<double>();
+            double first = 0;
+            for (var i = 0; i < warmup + keys; i++)
             {
-                first = cost;
+                renderTicks = 0;
+                drawTicks = 0;
+                var text = i % 6 == 5 ? " " : ((char)('a' + (i * 7 % 26))).ToString();
+                var at = Stopwatch.GetTimestamp();
+                view.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text, Source = view });
+                var handler = Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+                _ = v.H.Capture();
+                var cost = handler + Stopwatch.GetElapsedTime(0, renderTicks).TotalMilliseconds + Stopwatch.GetElapsedTime(0, drawTicks).TotalMilliseconds;
+                if (i == 0)
+                {
+                    first = cost;
+                }
+
+                if (i >= warmup)
+                {
+                    samples.Add(cost);
+                }
             }
 
-            if (i >= warmup)
-            {
-                samples.Add(cost);
-            }
+            var p95 = Percentile95(samples);
+            p95s.Add(p95);
+            passed = p95 < 16.0;
+            var median = samples.Order().ElementAt(samples.Count / 2);
+            TestContext.Current.SendDiagnosticMessage($"thesis with spelling, run {attempt + 1}: opened and first sweep {opened.TotalSeconds:0.0} s, first key {first:0.00} ms, {keys} keys median {median:0.00} ms, p95 {p95:0.00} ms, max {samples.Max():0.00} ms, projections {v.Runner.ParagraphsProjected - projected}, reads {v.Runner.ParagraphsRead - read}, lookups {view.SpellMarkLookups - lookups}");
         }
 
         view.RenderProbe = null;
         view.OverlayProbe = null;
         view.DrawProbe = null;
-        var p95 = Percentile95(samples);
-        var median = samples.Order().ElementAt(samples.Count / 2);
-        var total = keys + warmup;
-        TestContext.Current.SendDiagnosticMessage($"thesis with spelling: opened and first sweep {opened.TotalSeconds:0.0} s, first key {first:0.00} ms, {keys} keys median {median:0.00} ms, p95 {p95:0.00} ms, max {samples.Max():0.00} ms, projections {v.Runner.ParagraphsProjected - projected}, reads {v.Runner.ParagraphsRead - read}, lookups {view.SpellMarkLookups - lookups}");
 
         // The cost of a key is the key handler plus the render passes of the page and of the overlay plus the page draws (the definition of the typing run of the measurement).
-        Assert.True(p95 < 16.0, $"the p95 of {keys} keys is {p95:0.00} ms");
+        Assert.True(passed, $"the p95 of {keys} keys stayed at or over 16.0 ms in all {p95s.Count} runs: " + string.Join(", ", p95s.Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " ms")));
+        var total = p95s.Count * (keys + warmup);
 
         // Bounded work per key: the edited paragraph is read, never the document (3,271 paragraphs).
         Assert.InRange(v.Runner.ParagraphsProjected - projected, 0, total * 3);
@@ -335,7 +358,6 @@ public sealed class TypingWithSpellingTests
         await ViewHarness.WaitAsync(() => window.SpellOf(tab) is not null, 60000);
         var runner = window.SpellOf(tab)!;
         SaveHarness.Edit(tab, "Savetext ");
-
 
         // The sweep has just begun: the thesis has 3,271 paragraphs and the runner works in turns of 4 ms.
         var inFlight = !runner.IsComplete;

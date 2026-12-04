@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Xml.Linq;
 using Avalonia.Threading;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
@@ -52,7 +51,6 @@ internal sealed class SpellRunner : IDisposable
 
     private const int MaxDepth = 64;
 
-    private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private static readonly SpellMark[] s_none = [];
 
     /// <summary>How long typing and editing must pause before the document is swept again.</summary>
@@ -798,7 +796,7 @@ internal sealed class SpellRunner : IDisposable
         ParagraphsProjected++;
         var projection = ParagraphProjection.Build(paragraph, host);
         var runs = FormatFor(model, stamp).RunsOf(StoryRef.Body, paragraph);
-        var words = WordTokenizer.Words(projection, run => runs(run).Language, IsNoProof);
+        var words = WordTokenizer.Words(projection, run => runs(run).Language, WordTokenizer.IsNoProof);
         if (known && !entry!.Provisional && entry.Generation == generation && string.Equals(entry.Text, projection.Text, StringComparison.Ordinal) && SameWords(entry.Words, words))
         {
             entry.Stamp = stamp;
@@ -1188,18 +1186,6 @@ internal sealed class SpellRunner : IDisposable
         }
 
         return _format;
-    }
-
-    // Only the direct property of the run: a noProof in a style is not read (the effective format has no such property).
-    private static bool IsNoProof(Run run)
-    {
-        if (run.Properties.Get(W + "noProof") is not { } element)
-        {
-            return false;
-        }
-
-        var value = (string?)element.Attribute(W + "val");
-        return value is null || value is "1" or "true" or "on";
     }
 
     private static bool SameWords(IReadOnlyList<SpellWord> a, IReadOnlyList<SpellWord> b)

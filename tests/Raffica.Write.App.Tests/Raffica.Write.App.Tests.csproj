@@ -20,5 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+    <Compile Include="..\Raffica.Write.Tests\Layout\LayoutOracle.cs" Link="Shared\LayoutOracle.cs" />
   </ItemGroup>
 </Project>

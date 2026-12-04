@@ -25,6 +25,21 @@ internal static class WordTokenizer
     private const char TypographicApostrophe = (char)0x2019;
     private const int ModifierApostrophe = 0x02BC;
 
+    private static readonly System.Xml.Linq.XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    /// <summary>The rule of the app's runner for <c>noProof</c>: the direct property of the run only (a style's is not read), and <c>w:val="0"</c> or <c>false</c> or <c>off</c> means not set.</summary>
+    internal static bool IsNoProof(Run run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.Properties.Get(W + "noProof") is not { } element)
+        {
+            return false;
+        }
+
+        var value = (string?)element.Attribute(W + "val");
+        return value is null || value is "1" or "true" or "on";
+    }
+
     public static IReadOnlyList<SpellWord> Words(ParagraphProjection projection, Func<Run, string?> languageOf, Func<Run, bool> noProof)
     {
         ArgumentNullException.ThrowIfNull(projection);
