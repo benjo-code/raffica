@@ -44,6 +44,9 @@ internal sealed partial class PageView
     /// <summary>How many times the boxes of a page were worked out for the marks (tests; a draw that finds them kept adds none).</summary>
     internal int SpellBoxPasses { get; private set; }
 
+    /// <summary>Whether the boxes of the page are worked out and kept now (tests: which pages a draw touched, whatever number of draws it took to get there).</summary>
+    internal bool SpellBoxesKnownFor(int page) => _spellBoxes?.Pages.ContainsKey(page) == true;
+
     /// <summary>How many times the runner was asked for the marks of a paragraph while the boxes were worked out (tests; a frame and a pointer move add none).</summary>
     internal int SpellMarkLookups { get; private set; }
 

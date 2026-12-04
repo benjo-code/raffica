@@ -50,15 +50,22 @@ public sealed class PageViewSpellingTests
         var shot = v.H.Capture();
         Assert.True(Reddish(shot) > 8, "the first page shows a wavy line under its word");
 
-        // Only the pages in view had their boxes worked out; the far page waits until it is scrolled to.
-        var passes = v.View.SpellBoxPasses;
-        Assert.InRange(passes, 1, 2);
+        // Only the pages in view had their boxes worked out; the far page waits until it is scrolled to. The pages the draws touched count, not how many draws it took: every result the sweep applied while the
+        // window was drawn made the boxes stale once (a cold process draws more often than a warm one, so a cumulative count of passes depends on the machine's speed).
+        Assert.True(v.View.SpellBoxesKnownFor(0), "the page in view has its boxes");
+        Assert.False(v.View.SpellBoxesKnownFor(2), "the far page waits");
         Assert.True(v.View.SpellLinesDrawn >= 1);
+
+        // The check is complete, so another draw finds the boxes kept and works nothing out.
+        var passes = v.View.SpellBoxPasses;
+        _ = v.H.Capture();
+        Assert.Equal(passes, v.View.SpellBoxPasses);
+
         v.View.ScrollToPage(2);
         ViewHarness.Pump();
         _ = v.H.Capture();
+        Assert.True(v.View.SpellBoxesKnownFor(2), "scrolled to, the far page has its boxes");
         Assert.True(v.View.SpellBoxPasses > passes);
-        Assert.True(v.View.SpellBoxPasses <= 3);
         Assert.True(v.View.SpellLinesDrawn >= 1);
     }
 
@@ -259,7 +266,6 @@ public sealed class PageViewSpellingTests
         _ = v.H.Capture();
         Assert.Empty(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
         Assert.Equal(0, v.View.SpellLinesDrawn);
-
         await v.WaitCompleteAsync();
         _ = v.H.Capture();
         Assert.Single(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));

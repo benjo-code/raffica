@@ -117,18 +117,29 @@ public sealed class PageViewCommentTests : IDisposable
         Assert.Equal(2, h.View.MarkedCommentThreads);
 
         var ink = AuthorColors.For(Ann.Name);
-        var shot = h.Capture();
-        Assert.True(Tinted(shot, Blend(paper, ink, PageView.CommentMarkOpacity)) > 50, "the mark of the first thread is on the page in view");
 
-        // Only the pages in view had their boxes worked out; the far page waits until it is scrolled to.
+        // The marks are drawn in the first frame after the read, or in the next one when a dispatcher job of the page view comes between (a slow machine): wait for the frame that shows them.
+        var tint = Blend(paper, ink, PageView.CommentMarkOpacity);
+        var shot = h.Capture();
+        for (var waited = 0; waited < 30000 && Tinted(shot, tint) <= 50; waited += 10)
+        {
+            await Task.Delay(10);
+            shot = h.Capture();
+        }
+
+        Assert.True(Tinted(shot, tint) > 50, "the mark of the first thread is on the page in view");
+
+        // Only the pages in view had their boxes worked out; the far page waits until it is scrolled to. The pages the draws touched count, not how many draws it took to get there.
+        Assert.True(h.View.CommentBoxesKnownFor(0), "the page in view has its boxes");
+        Assert.False(h.View.CommentBoxesKnownFor(2), "the far page waits");
         var passes = h.View.CommentBoxPasses;
-        Assert.InRange(passes, 1, 2);
-        Assert.True(passes < 3);
+        _ = h.Capture();
+        Assert.Equal(passes, h.View.CommentBoxPasses);
         h.View.ScrollToPage(2);
         ViewHarness.Pump();
         _ = h.Capture();
+        Assert.True(h.View.CommentBoxesKnownFor(2), "scrolled to, the far page has its boxes");
         Assert.True(h.View.CommentBoxPasses > passes);
-        Assert.True(h.View.CommentBoxPasses <= 3);
     }
 
     [AvaloniaFact]

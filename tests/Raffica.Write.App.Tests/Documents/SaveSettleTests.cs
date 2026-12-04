@@ -13,13 +13,16 @@ namespace Raffica.WriteApp.Tests.Documents;
 /// <summary>A save refreshes the field results first: what is written is what the screen shows, and the refresh itself changes no revision (milestone 4.5b, task 6).</summary>
 public sealed class SaveSettleTests
 {
-    private static async Task<(WindowFixture Fixture, WriteWindow Window, WriteTab Tab, string Path)> OpenAsync(byte[] bytes)
+    private static async Task<(WindowFixture Fixture, WriteWindow Window, WriteTab Tab, string Path)> OpenAsync(byte[] bytes, Func<WordDocument, bool>? scan = null)
     {
         var fixture = new WindowFixture();
         var window = fixture.Show();
         var path = fixture.Write("fields.docx", bytes);
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         tab.FieldClock = new ManualFieldClock();
+
+        // Set before anything is pumped: the window's first look at the fields (after the first sharp page and a complete layout) makes the refresh runner, and it asks this scan.
+        tab.FieldScan = scan;
         WindowFixture.Pump();
         await WindowFixture.WaitAsync(() => window.ViewOf(tab) is not null);
         tab.Runner.Start();
@@ -137,10 +140,14 @@ public sealed class SaveSettleTests
     [AvaloniaFact]
     public async Task AThrowingScanBeforeTheSettleStillLetsTheSaveWrite()
     {
-        var (fixture, window, tab, _) = await OpenAsync(FieldTestDocument.Bytes());
+        var (fixture, window, tab, _) = await OpenAsync(FieldTestDocument.Bytes(), _ => throw new InvalidOperationException("test"));
         using (fixture)
         {
-            tab.FieldScan = _ => throw new InvalidOperationException("test");
+            // The settle asks the scan only when the tab has no refresh runner yet, and the window's own first look (after the layout is complete) makes one if the document has a field. That look
+            // is the first to meet the throwing scan (it counts the failure and makes none); wait for it, so that the failure counted below is the settle's.
+            await WindowFixture.WaitAsync(() => tab.FieldWiringFailures > 0);
+            Assert.Null(tab.Fields);
+            var before = tab.FieldWiringFailures;
             var target = Path.Combine(fixture.Folder, "saved.docx");
             window.SavePicker = _ => Task.FromResult<SavePick?>(new SavePick(target, Existed: false));
 
@@ -148,7 +155,7 @@ public sealed class SaveSettleTests
 
             Assert.Equal(new SavedAs(target), outcome);
             Assert.True(File.Exists(target));
-            Assert.True(tab.FieldWiringFailures > 0);
+            Assert.True(tab.FieldWiringFailures > before);
         }
     }
 
