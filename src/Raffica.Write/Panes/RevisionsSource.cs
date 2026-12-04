@@ -212,11 +212,32 @@ internal static class RevisionRowWording
         };
     }
 
-    /// <summary>The author as shown ("Unknown author" for none).</summary>
+    /// <summary>The most characters of an author's name the pane shows; the filter and the colour still use the full name.</summary>
+    public const int MaxShownAuthor = 80;
+
+    /// <summary>A name as the pane shows it: at most <see cref="MaxShownAuthor"/> characters, a longer one cut (never inside a surrogate pair) and ended with an ellipsis. Display only.</summary>
+    public static string Shown(string author)
+    {
+        ArgumentNullException.ThrowIfNull(author);
+        if (author.Length <= MaxShownAuthor)
+        {
+            return author;
+        }
+
+        var keep = MaxShownAuthor - 1;
+        if (char.IsHighSurrogate(author[keep - 1]))
+        {
+            keep--;
+        }
+
+        return string.Concat(author.AsSpan(0, keep), "\u2026");
+    }
+
+    /// <summary>The author as shown ("Unknown author" for none, a long name shortened).</summary>
     public static string Author(RevisionRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Author.Length == 0 ? WriteStrings.RevisionsUnknownAuthor : row.Author;
+        return row.Author.Length == 0 ? WriteStrings.RevisionsUnknownAuthor : Shown(row.Author);
     }
 
     /// <summary>The first line of a row: what happened and by whom.</summary>
@@ -230,10 +251,6 @@ internal static class RevisionRowWording
     }
 
     /// <summary>
-    /// What the scan says about a revision Write cannot (or cannot fully) resolve, null for a supported one. It is the tooltip of the row and the note an Accept or Reject on it shows when the editor left it: the scan's
-    /// value is what was found in the file, never a decision (<see cref="RevisionSupport"/>), so the buttons ask the editor and read its outcome.
-    /// </summary>
-    /// <summary>
     /// The note for a revision the editor LEFT when <paramref name="action"/> ran on it (<c>RevisionOutcome.Left</c> above 0), or null when the scan's value does not explain it: the shapes Write never resolves are named, the half of a move
     /// with no partner and the last mark of the body are resolved on their own, and the mark before a table is left by Accept only, so a "left" for those has another cause and gets the plain note.
     /// </summary>
@@ -244,6 +261,10 @@ internal static class RevisionRowWording
         _ => null,
     };
 
+    /// <summary>
+    /// What the scan says about a revision Write cannot (or cannot fully) resolve, null for a supported one. It is the tooltip of the row and the note an Accept or Reject on it shows when the editor left it: the scan's
+    /// value is what was found in the file, never a decision (<see cref="RevisionSupport"/>), so the buttons ask the editor and read its outcome.
+    /// </summary>
     public static string? SupportReason(RevisionSupport support) => support switch
     {
         RevisionSupport.Supported => null,

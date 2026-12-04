@@ -78,6 +78,19 @@ public sealed class MarkupLayoutTests
         Assert.Equal(5, (int)(GeneratedRevisions.Fnv1a("Cleo Author") % 8));
     }
 
+    [Fact]
+    public void AuthorColorsHashAtMostTheFirstTwoHundredFiftySixCharacters()
+    {
+        // A name of at most 256 characters keeps the colour of its whole hash; a longer one has the colour of its first 256 characters, so a hostile name of 100,000 characters costs no more than any other.
+        var exact = new string('q', 256);
+        Assert.Equal(AuthorColors.Palette[(int)(GeneratedRevisions.Fnv1a(exact) % 8)], AuthorColors.For(exact));
+
+        var huge = exact + new string('z', 100_000);
+        Assert.Equal(AuthorColors.For(exact), AuthorColors.For(huge));
+        Assert.Equal(AuthorColors.For(huge), AuthorColors.For(huge));
+        Assert.Contains(AuthorColors.For(huge), AuthorColors.Palette);
+    }
+
     private static string GoldenLine(DocumentLayout layout)
     {
         var lines = new List<string> { layout.LaidOutPages.ToString(System.Globalization.CultureInfo.InvariantCulture) };

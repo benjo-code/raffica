@@ -131,4 +131,41 @@ public sealed class RevisionScaleTests
         // Measured on the Windows PC: 7.4, 6.9 and 12.3 s before (a walk over the rows for every anchored row), 1.3, 1.0 and 0.6 s after. The 3 s bound is 2.3 times the slowest time after and 2.3 times below the fastest time before: it separates the two on this machine only, a machine twice as slow would need a larger bound.
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), message);
     }
+
+    [Theory]
+    [InlineData(RevisionAction.Accept)]
+    [InlineData(RevisionAction.Reject)]
+    public void FiftyThousandRevisionsInOneParagraphAreResolvedInLinearTimeAndUndoneExactly(RevisionAction action)
+    {
+        // Every revision stands in one paragraph: the touch of that paragraph collects the units of all of them (a membership scan of the list was quadratic: 20,000 revisions 0.8 s, 40,000 2.9 s, 80,000 18 s).
+        const int Pairs = 25_000;
+        var inner = new StringBuilder(Run("start"));
+        for (var k = 0; k < Pairs; k++)
+        {
+            inner.Append(Stamped("ins", Run("i"), (k * 2) + 1)).Append(Stamped("del", DelRun("d"), (k * 2) + 2));
+        }
+
+        var document = LayoutModel.Document(Para(inner.ToString()) + Para(Run("tail")));
+        var total = RevisionScanner.Scan(document).Items.Count;
+        Assert.Equal(Pairs * 2, total);
+        var before = Dump(document);
+        var editor = Editor(document);
+
+        var watch = Stopwatch.StartNew();
+        var result = editor.ResolveRevisions(action, new RevisionSelector.All());
+        watch.Stop();
+
+        Assert.NotNull(result);
+        Assert.Equal(new RevisionOutcome(total, 0), editor.LastRevisionOutcome);
+        var paragraphs = Paragraphs(document);
+        var expected = "start" + new string(action == RevisionAction.Accept ? 'i' : 'd', Pairs);
+        Assert.Equal(expected, TextOf(paragraphs[0]));
+        Assert.Equal("tail", TextOf(paragraphs[1]));
+        var message = FormattableString.Invariant($"{action}: {total} revisions in {watch.ElapsedMilliseconds} ms");
+        // Generous: the linear code needs a fraction of it, the quadratic one about 5 s for this many.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2.5), message);
+
+        Assert.NotNull(editor.History.Undo());
+        Assert.Equal(before, Dump(document));
+    }
 }

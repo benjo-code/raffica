@@ -339,7 +339,7 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
     // The author choices: every author of the document, and "Unknown author" for changes that name none; replaced only when they differ, and the chosen author stays chosen.
     private void SyncAuthors(RevisionsView view)
     {
-        List<(string Text, string? Author)> choices = [(WriteStrings.RevisionsAllAuthors, null), .. view.Authors.Select(a => (a, (string?)a))];
+        List<(string Text, string? Author)> choices = [(WriteStrings.RevisionsAllAuthors, null), .. view.Authors.Select(a => (RevisionRowWording.Shown(a), (string?)a))];
         if (view.HasUnknownAuthor)
         {
             choices.Add((WriteStrings.RevisionsUnknownAuthor, string.Empty));

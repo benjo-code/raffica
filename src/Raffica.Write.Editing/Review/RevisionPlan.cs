@@ -130,7 +130,7 @@ internal sealed class RevisionPlan
         /// <summary>Set for the touch of a table block: the table's own work (its folded paragraphs are in <see cref="TableWork.Inner"/>).</summary>
         public TableWork? Work { get; internal set; }
 
-        internal List<Unit> Units { get; } = [];
+        internal HashSet<Unit> Units { get; } = new(ReferenceEqualityComparer.Instance);
     }
 
     internal enum UnitKind
@@ -355,10 +355,7 @@ internal sealed class RevisionPlan
                 touches[paragraph] = touch = new Touch(place.Story, place.Container, place.Index, place.Order, paragraph, null);
             }
 
-            if (!touch.Units.Contains(unit))
-            {
-                touch.Units.Add(unit);
-            }
+            touch.Units.Add(unit);
 
             return touch;
         }
@@ -726,10 +723,7 @@ internal sealed class RevisionPlan
                 }
 
                 touch.RangeMarkers.Add(marker.Inline!);
-                if (!touch.Units.Contains(unit))
-                {
-                    touch.Units.Add(unit);
-                }
+                touch.Units.Add(unit);
             }
             else
             {

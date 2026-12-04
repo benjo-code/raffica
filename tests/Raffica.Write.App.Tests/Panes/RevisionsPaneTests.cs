@@ -221,6 +221,43 @@ public sealed class RevisionsPaneTests
     }
 
     [AvaloniaFact]
+    public async Task ALongAuthorNameIsShortenedOnlyWhereItIsShownAndTheFilterStillMatchesTheFullName()
+    {
+        var longName = new string('A', 200);
+        using var fixture = new WindowFixture();
+        var (window, tab, _) = await OpenAsync(fixture, Text("one ") + Ins(1, longName, "x"), Ins(2, "Bob", "y"));
+        var pane = Open(window, tab);
+        var shown = RevisionRowWording.Shown(longName);
+        Assert.Equal(80, shown.Length);
+        Assert.EndsWith("\u2026", shown, StringComparison.Ordinal);
+        Assert.StartsWith(new string('A', 79), shown, StringComparison.Ordinal);
+        Assert.Equal("Bob", RevisionRowWording.Shown("Bob"));
+
+        var items = ((ComboBox)pane.ControlOf("PART_Author")!).Items.Cast<object>().Select(i => i.ToString()!).ToArray();
+        Assert.Contains(shown, items);
+        Assert.DoesNotContain(longName, items);
+
+        var row = pane.Rows.Single(r => r.Excerpt == "x");
+        Assert.Equal(longName, row.Author);
+        Assert.Equal(shown, RevisionRowWording.Author(row));
+        Assert.Contains(shown, RevisionRowWording.Title(row), StringComparison.Ordinal);
+
+        Choose(pane, "PART_Author", shown);
+        Assert.Equal(["x"], pane.Rows.Select(r => r.Excerpt).ToArray());
+        Assert.All(pane.Rows, r => Assert.Equal(longName, r.Author));
+    }
+
+    [Fact]
+    public void TheShortenedAuthorNeverCutsASurrogatePair()
+    {
+        var name = new string('A', 78) + "\U0001F600" + new string('B', 50);
+        var shown = RevisionRowWording.Shown(name);
+        Assert.True(shown.Length <= 80);
+        Assert.EndsWith("\u2026", shown, StringComparison.Ordinal);
+        Assert.False(char.IsHighSurrogate(shown[^2]));
+    }
+
+    [AvaloniaFact]
     public async Task SelectingARowMovesTheCaretAndScrolls()
     {
         using var fixture = new WindowFixture();
