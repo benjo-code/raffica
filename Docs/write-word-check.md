@@ -671,6 +671,18 @@ Word 16.0 build 16.0.20625, German UI, probed 2026-12-04 on the Windows PC (UTC+
 | `measure.yml` target `write`, cases `comments` and `typing-comments`, on the Linux laptop (mains) and the Intel Mac | `gh workflow run measure.yml --ref dev -f platform=<linux\|macos> -f target=write -f note="<machine>"` after the merge to `dev` | **Open (owner).** |
 | IME in the comment composer | `Docs/write-ime-check.md` | **Open, never run on any system.** |
 
+## Language (milestone 4.6c)
+
+One question for what 4.6c writes into a run: **does Word read back the language Write set?** `TextEditor.SetLanguage` writes `w:lang w:val` only (an existing `w:lang` keeps its `w:eastAsia` and `w:bidi`); CI proves the element, the one undo step, the layout against a full layout (`LanguageFormattingTests`, the language kind of `FormattingSteps`) and the recovery copy against a save (`SnapshotCacheOracleTests`). Word is the rule for what the value means.
+
+`LanguagesOfARangeAndOfAWordAtACaretAreSavedForWord` (`WordCheckFilesTests`, with `RAFFICA_WORD_CHECK_DIR`) writes `language.docx` (a range set to en-GB, the word at a caret set to de-DE, a whole paragraph en-US, and a paragraph set to fr-FR with another language over its middle, so the runs split) and `language.languages.txt` (the id Word must report and the text of each range). `pwsh tools/word-languages.ps1 language.docx` reads `Range.LanguageID` of each range through Word's automation; a wrong expectation prints the difference and exits 1.
+
+| Date | Word version and system | File | Checks | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-04 | Word 16.0 (German UI), Windows 11, by script | `language.docx` | `word-open-check.ps1`: opens without repair (4 paragraphs, 1 page). `word-languages.ps1`: six ranges. | Word reports 2057 (en-GB), 1031 (de-DE, set at a caret on a word), 1033 (en-US), 1036 (fr-FR) and, over the middle of the fr-FR paragraph, 1031 and then 1036 again: **every id equals what Write wrote, exit 0**. A deliberately wrong expectation (1031 for the en-GB range) prints the difference and exits 1. |
+
+Not probed: what Word's user interface shows for a caret in a word with no direct language (the status bar), Word's own "set language" on a caret that touches no word, `w:eastAsia` and `w:bidi` on a file Word wrote, a language Word has no proofing tools for.
+
 ## Checking a file from a script
 
 On a Windows machine with Word, `pwsh tools/word-open-check.ps1 <files>` opens each file through Word's COM automation (read-only, repair off, on a temporary copy) and prints whether Word accepted it; the exit code is the number of files Word refused. It answers the repair-prompt question for any number of files at once and is how the cause of the first finding was bisected (`Docs/DECISIONS.md`, "one paragraph in a text, combo box, drop-down list or date control"). It does not look at the result, so the "looks as in Write" columns stay the owner's. `pwsh tools/word-object-counts.ps1 <file>` (4.5a) goes one step further for the files that have a `.facts.txt`: it compares the tables, notes and pictures Word reports with the model's (see the section above); `tools/word-page-numbers.ps1` does it for page numbers (4.4b), `tools/word-field-results.ps1` for field results (4.5b) and `tools/word-links.ps1` for links, paragraph texts with their breaks, header and footer texts and page counts (4.5c).
