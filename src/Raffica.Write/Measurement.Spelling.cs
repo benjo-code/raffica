@@ -21,7 +21,9 @@ namespace Raffica.Write;
 /// <item><c>first-pass</c>: the time from the moment the runner is made to the moment every paragraph of the blocks in view has an entry (<see cref="SpellRunner.IsViewChecked"/>: its marks, or the fact that it has none, are
 /// known), taken at the end of the turn that applied the last result (the runner's <c>Changed</c> event) or, for a paragraph with no words, at the next animation frame. <b>The first sample of a launch is the cold one</b> (a new
 /// process: the dictionary of the document's language loads inside it, the runner is made as soon as the whole model is there, the layout of the rest still running, as the window's runner is at the first sharp page); it is
-/// the one row the metric <c>spell</c> judges. The later samples (the dictionaries are loaded, the layout is complete) are recorded as <c>first-pass-warm</c>.</item>
+/// the one row the metric <c>spell</c> judges, and it judges the <b>English</b> path only: the thesis is en-US, so the cold first pass is the English dictionary load plus the paragraphs in view, and <c>load-german</c> and the
+/// German warm cost are recorded, not judged (a German first page would exceed the 100 ms aim). It starts when the runner is made (once <c>FullModelReady</c>) and so excludes the wait for the full model and the time to the
+/// first drawn marks. The later samples (the dictionaries are loaded, the layout is complete) are recorded as <c>first-pass-warm</c>.</item>
 /// <item><c>full-pass</c>: a new runner, the time to <see cref="SpellRunner.IsComplete"/> (the whole body checked), dictionaries loaded and layout complete. Recorded.</item>
 /// <item><c>suggest</c>: the time of one call of <see cref="SpellChecker.Suggest"/> (eight suggestions) for a fixed list of misspelled words (<see cref="SpellWords"/>, English and German), loaded dictionaries; also
 /// <c>suggest-german</c> and <c>suggest-english</c>. Recorded.</item>
