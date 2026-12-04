@@ -51,10 +51,10 @@ internal sealed class SpellHarness : IDisposable
     public static string R(string text, string language = "en-US") =>
         $"<w:r><w:rPr><w:lang w:val=\"{language}\"/></w:rPr><w:t xml:space=\"preserve\">{text}</w:t></w:r>";
 
-    public static async Task<SpellHarness> OpenAsync(string[] paragraphs, double step = 0, (int First, int Last)? view = null, bool start = true)
+    public static async Task<SpellHarness> OpenAsync(string[] paragraphs, double step = 0, (int First, int Last)? view = null, bool start = true, string? styles = null)
     {
         var folder = Directory.CreateTempSubdirectory("raffica-write-spell-").FullName;
-        var path = StyledDocx.Write(folder, "spell.docx", null, paragraphs);
+        var path = StyledDocx.Write(folder, "spell.docx", styles, paragraphs);
         var attempt = DocumentOpener.Open(path, new OpenWork(), DocumentOpener.DefaultMaxFileLength, CancellationToken.None);
         Assert.NotNull(attempt.Document);
         var tab = new WriteTab(path, attempt.Document!);

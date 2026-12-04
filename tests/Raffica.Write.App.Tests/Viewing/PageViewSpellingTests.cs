@@ -328,7 +328,11 @@ public sealed class PageViewSpellingTests
         var haus = text.IndexOf("Haus", StringComparison.Ordinal);
         v.Place(0, haus, haus + 4);
         Assert.True(v.View.SetSpellLanguage("de-DE"));
-        await ViewHarness.WaitAsync(() => v.Runner.MarksOf(StoryRef.Body, v.P(0)).Count == 1);
+
+        // The caret leaves the word, so the answer is the runner's and not the hiding of the word at the caret.
+        v.Place(0, 0);
+        await v.WaitCompleteAsync();
+        Assert.Single(v.Runner.MarksOf(StoryRef.Body, v.P(0)));
         var after = v.Runner.MarksOf(StoryRef.Body, v.P(0));
         Assert.Single(after);
         Assert.True(after[0].Start < haus);

@@ -81,6 +81,7 @@ internal sealed class SpellRunner : IDisposable
     private long _recMoves;
     private int _serial;
     private bool _serialDirty;
+    private bool _serialForcesFull;
     private (int Footnotes, int Endnotes) _recNotes;
     private (int Footnotes, int Endnotes) _sweepNotes;
     private WordDocument? _trackedModel;
@@ -190,7 +191,7 @@ internal sealed class SpellRunner : IDisposable
     internal int Batches { get; private set; }
 
     /// <summary>Whether the sweep has been through the whole body for the document as it is (tests).</summary>
-    internal bool IsComplete => _fullDone && !_inFlight && !_editPending && _sweep is null && _dirty.Count == 0 && !_dirtyNested && _checker.Generation == _seenGeneration && ReferenceEquals(_trackedModel, _tab.Docx.Model);
+    internal bool IsComplete => _fullDone && !_serialForcesFull && !_inFlight && !_editPending && _sweep is null && _dirty.Count == 0 && !_dirtyNested && _checker.Generation == _seenGeneration && ReferenceEquals(_trackedModel, _tab.Docx.Model);
 
     /// <summary>
     /// Whether every paragraph of the top-level blocks in view (<see cref="VisibleBlocks"/>; tables included) has an entry of the checker's generation that is not provisional: its marks, or the fact that it has none, are known.
@@ -294,9 +295,11 @@ internal sealed class SpellRunner : IDisposable
 
         if (string.Equals(current, entry.Text, StringComparison.Ordinal))
         {
+            // Equal text is not equal words: a language or noProof change edits a run and leaves the text alone, so the sweep compares the words before it trusts this entry.
             entry.Stamp = stamp;
             entry.Moves = moves;
             entry.Serial = _serial;
+            entry.WordsUnverified = true;
             return entry;
         }
 
@@ -335,6 +338,7 @@ internal sealed class SpellRunner : IDisposable
         {
             _serial++;
             _serialDirty = true;
+            _serialForcesFull = true;
         }
         else if (changes.Dirty.Count + changes.NestedDirty.Count > 0)
         {
@@ -354,6 +358,7 @@ internal sealed class SpellRunner : IDisposable
                 Failures++;
                 _serial++;
                 _serialDirty = true;
+                _serialForcesFull = true;
             }
         }
 
@@ -779,7 +784,7 @@ internal sealed class SpellRunner : IDisposable
 
         if (paragraphs.Count > 0)
         {
-            Submit(new Batch([.. paragraphs], [.. texts], [.. wordLists], [.. unsupported], generation, ui, 0, moves, _epoch));
+            Submit(new Batch([.. paragraphs], [.. texts], [.. wordLists], [.. unsupported], generation, ui, 0, moves, _epoch, stamp));
         }
 
         if (finished || paragraphs.Count == 0)
@@ -808,7 +813,7 @@ internal sealed class SpellRunner : IDisposable
         List<string?> unsupported)
     {
         var known = _cache.TryGet(paragraph, out var entry);
-        if (known && !entry!.Provisional && entry.Generation == generation && entry.Epoch == _epoch && entry.Stamp == stamp && entry.Moves == moves)
+        if (known && !entry!.Provisional && entry.Generation == generation && entry.Epoch == _epoch && entry.Stamp == stamp && entry.Moves == moves && !entry.WordsUnverified)
         {
             return;
         }
@@ -831,6 +836,7 @@ internal sealed class SpellRunner : IDisposable
             entry.Moves = moves;
             entry.Epoch = _epoch;
             entry.Serial = _serial;
+            entry.WordsUnverified = false;
             return;
         }
 
@@ -879,11 +885,12 @@ internal sealed class SpellRunner : IDisposable
             _trackedModel = model;
             _editPending = false;
             _seenMoves = model.Edits.Moves;
+            _serialForcesFull = false;
             StartOver();
             return;
         }
 
-        if (!_editPending)
+        if (!_editPending && !_serialForcesFull)
         {
             return;
         }
@@ -891,8 +898,12 @@ internal sealed class SpellRunner : IDisposable
         _editPending = false;
         var changes = _tracker.Take();
         var moves = model.Edits.Moves;
-        if (UnplaceableChange(model, changes, moves, _seenMoves, ref _sweepNotes))
+        var unplaceable = UnplaceableChange(model, changes, moves, _seenMoves, ref _sweepNotes);
+
+        // The edits of one burst are taken together here: an edit the reconciling could not place (a style step beside a typed key) raised the serial and hid every entry that no read since has made current, so the whole body is read, not only the blocks the key changed.
+        if (unplaceable || _serialForcesFull)
         {
+            _serialForcesFull = false;
             StartOver();
         }
         else
@@ -1039,7 +1050,7 @@ internal sealed class SpellRunner : IDisposable
 
     // ---- the pool and back ----
 
-    private sealed record Batch(Paragraph[] Paragraphs, string[] Texts, IReadOnlyList<SpellWord>[] Words, string?[] Unsupported, int Generation, CultureInfo Ui, int Attempt, long Moves, int Epoch);
+    private sealed record Batch(Paragraph[] Paragraphs, string[] Texts, IReadOnlyList<SpellWord>[] Words, string?[] Unsupported, int Generation, CultureInfo Ui, int Attempt, long Moves, int Epoch, EditStamp Stamp);
 
     private sealed class Result(Batch batch, SpellMark[][]? marks)
     {
@@ -1160,7 +1171,8 @@ internal sealed class SpellRunner : IDisposable
                     continue;
                 }
 
-                SetEntry(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves, batch.Epoch));
+                // The words were read before an edit that may have changed only a run (a language): the entry is current by text alone until the sweep has compared the words.
+                SetEntry(paragraph, new SpellEntry(batch.Texts[i], batch.Words[i], batch.Generation, result.Marks![i], batch.Unsupported[i], provisional: false, stamp, moves, batch.Epoch) { WordsUnverified = batch.Stamp != stamp || batch.Moves != moves });
                 _noteDirty = true;
                 applied = true;
             }

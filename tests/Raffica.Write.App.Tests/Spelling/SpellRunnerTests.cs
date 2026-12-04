@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Raffica.Write.Editing;
 using Raffica.Write.Model;
 using Xunit;
 
@@ -522,6 +523,65 @@ public sealed class SpellRunnerTests
 
         // Only the run's own noProof is read: the word of the other run is marked and "wrold" is not.
         Assert.Equal([(6, 11)], h.MarksOf(0).Select(m => (m.Start, m.End)).ToArray());
+    }
+
+    [AvaloniaFact]
+    public async Task ALanguageSetOnAWordClearsItsMarkAfterTheEditWasReconciled()
+    {
+        // "Haus" is German: with its language set it is a word. The text of the paragraph is the same, so only a comparison of the words notices.
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("A wrold with Haus in it")]);
+        h.Drain();
+        Assert.Equal(2, h.MarksOf(0).Count);
+
+        Assert.NotNull(h.Session.Apply(e => e.SetLanguage(new TextRange(h.At(0, 13), h.At(0, 17)), "de-DE"), 0));
+        h.Runner.Reconcile();
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+
+        Assert.True(h.Runner.IsComplete);
+        Assert.Equal([(2, 7)], h.MarksOf(0).Select(m => (m.Start, m.End)).ToArray());
+    }
+
+    [AvaloniaFact]
+    public async Task ALanguageSetWhileABatchIsInFlightClearsTheMarkToo()
+    {
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("A wrold with Haus in it")], start: false);
+        h.Start();
+
+        // The first turn reads the paragraph and hands its words to the pool (the result waits in the queue); the language is set before it arrives.
+        Assert.True(h.RunOne());
+        Assert.Equal(1, h.Runner.Batches);
+        Assert.NotNull(h.Session.Apply(e => e.SetLanguage(new TextRange(h.At(0, 13), h.At(0, 17)), "de-DE"), 0));
+        h.Runner.Reconcile();
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+
+        Assert.True(h.Runner.IsComplete);
+        Assert.Equal([(2, 7)], h.MarksOf(0).Select(m => (m.Start, m.End)).ToArray());
+    }
+
+    [AvaloniaFact]
+    public async Task AStyleEditInTheBurstOfATypedKeyLeavesTheMarksOfTheOtherParagraphsDrawn()
+    {
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("one wrold"), SpellHarness.R("two blorp"), SpellHarness.R("three wrold")], styles: Commands.StyledDocx.StylesWithHeading2);
+        h.Drain();
+        Assert.Single(h.Runner.MarksForDraw(StoryRef.Body, h.P(1)));
+
+        // A key in the first paragraph, then a style step (it changes no block), both before the pause is over, each reconciled as the view does.
+        h.Replace(0, 0, 0, "x");
+        h.Runner.Reconcile();
+        Assert.NotNull(h.Session.Apply(e => e.SetHeadingNumbering(true, h.At(0, 1)), 0));
+        h.Runner.Reconcile();
+        await h.WaitLayoutAsync();
+        h.Clock.Fire();
+        h.Drain();
+
+        Assert.True(h.Runner.IsComplete);
+        Assert.Single(h.Runner.MarksForDraw(StoryRef.Body, h.P(1)));
+        Assert.Single(h.Runner.MarksForDraw(StoryRef.Body, h.P(2)));
+        Assert.Single(h.Runner.MarksForDraw(StoryRef.Body, h.P(0)));
     }
 
     [AvaloniaFact]
