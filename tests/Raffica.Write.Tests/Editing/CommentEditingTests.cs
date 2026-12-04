@@ -80,8 +80,9 @@ public sealed class CommentEditingTests
         return (document, found);
     }
 
-    // What the model writes, every part, without the style sheet (a first comment adds styles that an undo leaves, as for a first note) and without namespace declarations (the first key written into a comments
-    // part that does not declare w14 declares it on the root, which an undo leaves: it changes no meaning).
+    // What the model writes, every part, without the style sheet (a first comment adds styles that an undo leaves, as for a first note) and without namespace declarations. The second is deliberate: the first key
+    // written into a comments part that does not declare w14 declares it on the root and an undo does not take that declaration away again. It is harmless: the part is written from the model on every save, the declaration
+    // changes no meaning, and mc:Ignorable already lists the prefix (CommentPartsTests pins that), so the comparison leaves declarations out instead of weakening anything else.
     private static string Snap(WordDocument document)
     {
         var snapshot = ModelSnapshot.Of(document);

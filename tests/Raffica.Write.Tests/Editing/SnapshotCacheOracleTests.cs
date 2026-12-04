@@ -55,6 +55,7 @@ public sealed class SnapshotCacheOracleTests
         var reused = 0;
         var snapshots = 0;
         var shifted = 0;
+        var commentsMade = 0;
 
         void Check(string label)
         {
@@ -97,10 +98,35 @@ public sealed class SnapshotCacheOracleTests
             var pick = random.Next(10) < 8 && body.Count > 0 ? body[random.Next(body.Count)] : all[random.Next(all.Count)];
             int Len(StoryRef story, Paragraph paragraph) => ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text.Length;
             var at = new TextPosition(pick.Story, pick.Paragraph, random.Next(Len(pick.Story, pick.Paragraph) + 1));
-            var kind = random.Next(23);
+            var kind = random.Next(28);
             if (id == "thesis" && step is 5 or 31)
             {
                 kind = 17;
+            }
+
+            if (id == "thesis" && step is 3 or 4 or 9 or 14 or 41)
+            {
+                kind = 23;
+            }
+
+            if (id == "thesis" && step is 15 or 42)
+            {
+                kind = 24;
+            }
+
+            if (id == "thesis" && step is 16 or 43)
+            {
+                kind = 26;
+            }
+
+            if (id == "thesis" && step is 17 or 44)
+            {
+                kind = 25;
+            }
+
+            if (id == "thesis" && step is 50)
+            {
+                kind = 27;
             }
 
             if (kind is 3 or 5 && pick.Story.Kind != StoryKind.Body)
@@ -273,6 +299,30 @@ public sealed class SnapshotCacheOracleTests
                         break;
                     }
 
+                case 23:
+                    {
+                        what = "comment-add";
+                        var range = new TextRange(at, at with { Offset = random.Next(2) == 0 ? at.Offset : Len(pick.Story, pick.Paragraph) });
+                        result = editor.AddComment(range, "comment " + step, new CommentAuthor("Ann", "A"));
+                        break;
+                    }
+
+                case 24:
+                    what = "comment-reply";
+                    result = CommentIds(model) is { Count: > 0 } replyTo ? editor.ReplyToComment(replyTo[random.Next(replyTo.Count)], "reply " + step, new CommentAuthor("Ben", "B")) : null;
+                    break;
+                case 25:
+                    what = "comment-resolve";
+                    result = CommentIds(model) is { Count: > 0 } resolve ? editor.SetCommentResolved(resolve[random.Next(resolve.Count)], random.Next(2) == 0) : null;
+                    break;
+                case 26:
+                    what = "comment-edit";
+                    result = CommentIds(model) is { Count: > 0 } edit ? editor.SetCommentText(edit[random.Next(edit.Count)], "edited " + step) : null;
+                    break;
+                case 27:
+                    what = "comment-delete";
+                    result = CommentIds(model) is { Count: > 0 } delete ? editor.DeleteComment(delete[random.Next(delete.Count)]) : null;
+                    break;
                 default:
                     what = "redo";
                     result = editor.History.Redo();
@@ -280,7 +330,12 @@ public sealed class SnapshotCacheOracleTests
             }
 
             log.Add(what);
-            if (result is null || result.Changes.Count == 0)
+            if (kind >= 23)
+            {
+                commentsMade += result is null ? 0 : 1;
+            }
+
+            if (result is null || (result.Changes.Count == 0 && result.Objects is null))
             {
                 continue;
             }
@@ -296,7 +351,10 @@ public sealed class SnapshotCacheOracleTests
         Check($"{id} seed {seed} last");
         Assert.True(reused > 0, $"{id}: the cache never reused a block in {snapshots} snapshots");
         Assert.True(id != "thesis" || shifted > 0, "no outline shift ran in the sequence");
+        Assert.True(commentsMade > 0, $"{id}: no comment operation ran in the sequence");
     }
+
+    private static List<int> CommentIds(WordDocument model) => [.. (model.Comments?.Comments ?? []).Select(c => c.Id)];
 
     [Fact]
     public void AnOutlineShiftAndItsUndoAndRedoGiveTheBytesOfAFullWrite()
@@ -632,7 +690,7 @@ public sealed class SnapshotCacheOracleTests
 
     // An operation on a warm cache, then its undo and its redo. After each one the cached main part is the full write's, and the pass reused blocks: after a raise that nobody attributed the cache writes the whole body again, which
     // gives the same bytes, so the byte comparison alone would not see a missing attribution.
-    private static void AssertTheWarmCacheFollows(DocxFile file, TextEditor editor, Func<EditResult?> run)
+    private static void AssertTheWarmCacheFollows(DocxFile file, TextEditor editor, Func<EditResult?> run, bool changesBlocks = true)
     {
         file.SerialiseMainForTest(cached: true);
         file.SerialiseMainForTest(cached: true);
@@ -647,7 +705,11 @@ public sealed class SnapshotCacheOracleTests
 
         var result = run();
         Assert.NotNull(result);
-        Assert.NotEmpty(result.Changes);
+        if (changesBlocks)
+        {
+            Assert.NotEmpty(result.Changes);
+        }
+
         Check("operation");
         Assert.NotNull(editor.History.Undo());
         Check("undo");
@@ -839,6 +901,30 @@ public sealed class SnapshotCacheOracleTests
         var control = file.Model.Body.Blocks.OfType<ContentControlBlock>().Single().Content.OfType<Paragraph>().First();
         var inside = new TextPosition(StoryRef.Body, control, 0);
         AssertTheWarmCacheFollows(file, editor, () => editor.InsertLink(new TextRange(inside, inside), "in", target));
+    }
+
+    [Fact]
+    public void CommentOperationsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        var inner = TocEdgeTests.P(TocEdgeTests.Run("Above the line.")) + TocEdgeTests.P(TocEdgeTests.Run("Below it."));
+        using var file = TocEdgeTests.File(TocEdgeTests.P(TocEdgeTests.Run("The first paragraph has words.")) + inner + TocEdgeTests.Control(inner) + TocEdgeTests.P(TocEdgeTests.Run("The end.")));
+        var editor = new TextEditor(file.Model, (_, _) => ProjectionHost.Plain);
+        var author = new CommentAuthor("Ann", "A");
+        TextPosition At(int block, int offset) => new(StoryRef.Body, (Paragraph)file.Model.Body.Blocks[block], offset);
+        int Id(int index) => file.Model.Comments!.Comments[index].Id;
+
+        // Markers in one paragraph, then across two (the batch of block changes), then inside a content control.
+        AssertTheWarmCacheFollows(file, editor, () => editor.AddComment(new TextRange(At(0, 4), At(0, 9)), "Root", author));
+        AssertTheWarmCacheFollows(file, editor, () => editor.AddComment(new TextRange(At(1, 2), At(2, 3)), "Across", author));
+        var inside = file.Model.Body.Blocks.OfType<ContentControlBlock>().Single().Content.OfType<Paragraph>().First();
+        AssertTheWarmCacheFollows(file, editor, () => editor.AddComment(new TextRange(new TextPosition(StoryRef.Body, inside, 0), new TextPosition(StoryRef.Body, inside, 5)), "In a control", author));
+        AssertTheWarmCacheFollows(file, editor, () => editor.ReplyToComment(Id(0), "Reply", author));
+        AssertTheWarmCacheFollows(file, editor, () => editor.ReplyToComment(Id(1), "Across reply", author));
+        AssertTheWarmCacheFollows(file, editor, () => editor.SetCommentResolved(Id(0), true), changesBlocks: false);
+        AssertTheWarmCacheFollows(file, editor, () => editor.SetCommentResolved(Id(0), false), changesBlocks: false);
+        AssertTheWarmCacheFollows(file, editor, () => editor.SetCommentText(Id(2), "Edited"), changesBlocks: false);
+        AssertTheWarmCacheFollows(file, editor, () => editor.DeleteComment(file.Model.Comments!.Comments.Single(c => c.ParentParaId is not null && CommentText.PlainText(c) == "Reply").Id));
+        AssertTheWarmCacheFollows(file, editor, () => editor.DeleteComment(Id(1)));
     }
 
     [Fact]

@@ -297,6 +297,19 @@ $cases['reply-to-reply'] = {
         Snapshot 'after'
     }
 }
+$cases['edit-text'] = {
+    # What an edit of a comment's text does to its author and date (the automation: Range.Text, as the closest to a person typing): one minute later, as another user.
+    $doc = New-Doc $text3
+    $c = $doc.Comments.Add((Find-Range $doc 'two'), 'Original text')
+    Snapshot 'created'
+    Start-Sleep -Seconds 70
+    $script:word.UserName = 'Other Editor'
+    $script:word.UserInitials = 'OE'
+    $doc.Comments.Item(1).Range.Text = 'Edited text'
+    Snapshot 'edited'
+    $script:word.UserName = 'Probe Author'
+    $script:word.UserInitials = 'PA'
+}
 $cases['comment-empty-range-edges'] = {
     $doc = New-Doc "Alpha  two`rBeta`r`r"
     $doc.Comments.Add($doc.Range(0, 0), 'Caret at the start of a word') | Out-Null
