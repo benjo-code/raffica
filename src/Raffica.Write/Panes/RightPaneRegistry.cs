@@ -12,8 +12,7 @@ internal sealed class RightPaneRegistry
     private readonly Dictionary<RightPane, Slot> _slots = [];
 
     /// <summary>Registers a pane: its title (read when asked, so a language change shows) and how to make it for a tab. A kind is registered once.</summary>
-    internal void Register<TPane>(RightPane kind, Func<string> title, Func<WriteTab, TPane> make)
-        where TPane : class, IRightSlotPane
+    internal void Register(RightPane kind, Func<string> title, Func<WriteTab, IRightSlotPane> make)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(make);
@@ -22,7 +21,7 @@ internal sealed class RightPaneRegistry
             throw new ArgumentException("The closed slot has no pane.", nameof(kind));
         }
 
-        _slots.Add(kind, new Slot(title, tab => make(tab)));
+        _slots.Add(kind, new Slot(title, make));
     }
 
     /// <summary>Whether the choice can be made: the closed slot always, a pane only when it is registered.</summary>

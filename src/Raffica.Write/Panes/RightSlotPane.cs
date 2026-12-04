@@ -16,11 +16,13 @@ namespace Raffica.Write.Panes;
 internal abstract class RightSlotPane : UserControl, IRightSlotPane
 {
     private readonly FormatDisplayRefresh _refresh;
+    private readonly bool _followsNewEditors;
+    private bool _started;
     private bool _active = true;
     private bool _disposed;
 
-    /// <summary>Makes the base of a pane of <paramref name="tab"/>; nothing is read before <see cref="Start"/>.</summary>
-    /// <param name="tab">The tab the pane belongs to; the pane is disposed when the tab is.</param>
+    /// <summary>Makes the base of a pane of <paramref name="tab"/>; nothing is read and nothing is hooked on the tab before <see cref="Start"/>, so a derived constructor that fails before it leaves nothing behind.</summary>
+    /// <param name="tab">The tab the pane belongs to; once started, the pane is disposed when the tab is.</param>
     /// <param name="refreshDelay">How long the edits must pause before the pane reads again.</param>
     /// <param name="followsNewEditors">Whether the pane follows the editing session of the tab once it is made (<see cref="WriteTab.EditorCreated"/>); a pane that follows the tab's edits another way says no.</param>
     protected RightSlotPane(WriteTab tab, TimeSpan refreshDelay, bool followsNewEditors)
@@ -28,12 +30,7 @@ internal abstract class RightSlotPane : UserControl, IRightSlotPane
         ArgumentNullException.ThrowIfNull(tab);
         Tab = tab;
         _refresh = new FormatDisplayRefresh(RefreshNow, refreshDelay);
-        if (followsNewEditors)
-        {
-            tab.EditorCreated += OnEditorCreated;
-        }
-
-        tab.Disposing += Dispose;
+        _followsNewEditors = followsNewEditors;
     }
 
     /// <summary>The refresh that waits for the pause (tests run it now with <see cref="FormatDisplayRefresh.Flush"/>).</summary>
@@ -114,17 +111,48 @@ internal abstract class RightSlotPane : UserControl, IRightSlotPane
         }
 
         _disposed = true;
-        Tab.EditorCreated -= OnEditorCreated;
-        Tab.Disposing -= Dispose;
+        if (_started)
+        {
+            if (_followsNewEditors)
+            {
+                Tab.EditorCreated -= OnEditorCreated;
+            }
+
+            Tab.Disposing -= Dispose;
+        }
+
         Unfollow();
         _refresh.Dispose();
     }
 
-    /// <summary>Starts following and shows the first state; the last line of the derived constructor, once its controls exist.</summary>
+    /// <summary>
+    /// Hooks the pane on its tab, starts following and shows the first state; the last line of the derived constructor, once its controls exist (a constructor that fails earlier hooks nothing). Once only. If the
+    /// first follow or read fails, the pane lets go of everything again before the exception goes on.
+    /// </summary>
     protected void Start()
     {
-        Follow();
-        RefreshNow();
+        if (_started || _disposed)
+        {
+            return;
+        }
+
+        _started = true;
+        if (_followsNewEditors)
+        {
+            Tab.EditorCreated += OnEditorCreated;
+        }
+
+        Tab.Disposing += Dispose;
+        try
+        {
+            Follow();
+            RefreshNow();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>Follows the tab (its session, its edits, its layout, whatever asks the pane for a refresh); lets go of what it followed before first, so it may be called again.</summary>

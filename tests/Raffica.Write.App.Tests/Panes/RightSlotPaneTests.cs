@@ -281,6 +281,85 @@ public sealed class RightSlotPaneTests
         Assert.Equal(1, pane.Follows);
     }
 
+    // A pane whose constructor fails before Start (a missing string, say) must leave nothing hooked on the tab.
+    private sealed class FailingPane : RightSlotPane
+    {
+        public FailingPane(WriteTab tab, int[] calls)
+            : base(tab, TimeSpan.FromMilliseconds(30), followsNewEditors: true)
+        {
+            Calls = calls;
+            throw new InvalidOperationException("the content could not be built");
+        }
+
+        private int[] Calls { get; }
+
+        protected override void Follow() => Calls[0]++;
+
+        protected override void Unfollow() => Calls[1]++;
+
+        protected override void ShowNow() => Calls[2]++;
+
+        protected override void UpdateControls() => Calls[3]++;
+    }
+
+    // A pane whose first read fails inside Start must not stay hooked either.
+    private sealed class FailingFirstReadPane : RightSlotPane
+    {
+        private readonly int[] _calls;
+
+        public FailingFirstReadPane(WriteTab tab, int[] calls)
+            : base(tab, TimeSpan.FromMilliseconds(30), followsNewEditors: true)
+        {
+            _calls = calls;
+            Start();
+        }
+
+        protected override void Follow() => _calls[0]++;
+
+        protected override void Unfollow() => _calls[1]++;
+
+        protected override void ShowNow() => throw new InvalidOperationException("the first read failed");
+
+        protected override void UpdateControls() => _calls[3]++;
+    }
+
+    [AvaloniaFact]
+    public async Task APaneWhoseFirstReadFailsInStartLeavesNothingHookedOnTheTab()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, "doc.docx");
+        _ = await OpenAsync(fixture, "second.docx", window);
+        var calls = new int[4];
+
+        Assert.Throws<InvalidOperationException>(() => new FailingFirstReadPane(tab, calls));
+        var followed = calls[0];
+        var unfollowed = calls[1];
+
+        _ = tab.EnsureEditor();
+        window.Workspace.Close(tab);
+        WindowFixture.Pump();
+
+        Assert.Equal(followed, calls[0]);
+        Assert.Equal(unfollowed, calls[1]);
+    }
+
+    [AvaloniaFact]
+    public async Task APaneThatFailsBeforeStartLeavesNothingOnTheTab()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, "doc.docx");
+        _ = await OpenAsync(fixture, "second.docx", window);
+        var calls = new int[4];
+
+        Assert.Throws<InvalidOperationException>(() => new FailingPane(tab, calls));
+
+        _ = tab.EnsureEditor();
+        window.Workspace.Close(tab);
+        WindowFixture.Pump();
+
+        Assert.Equal([0, 0, 0, 0], calls);
+    }
+
     [AvaloniaFact]
     public async Task ThePaneGoesWithItsTab()
     {
@@ -354,6 +433,28 @@ public sealed class RightSlotPaneTests
         Assert.Same(pane, registry.Find(RightPane.Sections, first));
         Assert.NotSame(pane, registry.PaneOf(RightPane.Sections, second));
         Assert.Equal([first, second], made);
+    }
+
+    [AvaloniaFact]
+    public async Task AFactoryThatThrowsLeavesNoPaneAndTheNextAskMakesAgain()
+    {
+        using var fixture = new WindowFixture();
+        var (_, tab) = await OpenAsync(fixture, "doc.docx");
+        var made = 0;
+        var registry = new RightPaneRegistry();
+        registry.Register(RightPane.Sections, () => "Sections", _ =>
+        {
+            made++;
+            return made == 1 ? throw new InvalidOperationException("no pane yet") : new FakePane();
+        });
+
+        Assert.Throws<InvalidOperationException>(() => registry.PaneOf(RightPane.Sections, tab));
+        Assert.Null(registry.Find(RightPane.Sections, tab));
+        Assert.True(registry.Exists(RightPane.Sections));
+
+        var pane = registry.PaneOf(RightPane.Sections, tab);
+        Assert.Equal(2, made);
+        Assert.Same(pane, registry.Find(RightPane.Sections, tab));
     }
 
     [AvaloniaFact]
