@@ -13,6 +13,11 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
     /// <summary>A longer word is not a word (a URL, a pasted run); it counts as correct and is never given to the engine.</summary>
     public const int MaxWordLength = 100;
 
+    /// <summary>The most suggestions one call returns, whatever the caller asks for.</summary>
+    public const int MaxSuggestions = 100;
+
+    private const char TypographicApostrophe = (char)0x2019;
+
     /// <summary>The time one suggestion call may take.</summary>
     public static readonly TimeSpan DefaultSuggestionTimeout = TimeSpan.FromMilliseconds(250);
 
@@ -22,6 +27,7 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
     private readonly WordList?[] _lists = new WordList?[3];
     private readonly bool[] _loadAttempted = new bool[3];
     private readonly TimeSpan _suggestionTimeout = DefaultSuggestionTimeout;
+    private readonly Func<WordList, string, QueryOptions, CancellationToken, IEnumerable<string>> _engineSuggest = static (list, word, options, token) => list.Suggest(word, options, token);
     private int _engineFailures;
     private int _loads;
 
@@ -33,6 +39,13 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
 
     /// <summary>Rises when the user dictionary or the ignore list changes: a mark computed earlier may be stale.</summary>
     public int Generation => _user.Generation + _ignore.Generation;
+
+    /// <summary>Test seam: replaces the engine's suggestion call (list, normalized word, options, token).</summary>
+    internal SpellChecker(UserDictionary user, IgnoreList ignore, TimeSpan suggestionTimeout, Func<WordList, string, QueryOptions, CancellationToken, IEnumerable<string>> engineSuggest)
+        : this(user, ignore, suggestionTimeout)
+    {
+        _engineSuggest = engineSuggest;
+    }
 
     /// <summary>How many times the engine failed on a word or a dictionary could not be loaded (a probe for the tests).</summary>
     internal int EngineFailures => Volatile.Read(ref _engineFailures);
@@ -70,7 +83,14 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
         }
     }
 
-    /// <summary>At most <paramref name="max"/> suggestions for a word that is wrong in <paramref name="id"/>; empty when the word is right, unknown to the engine, or <paramref name="token"/> is cancelled. The engine stops looking after the timeout and gives what it found.</summary>
+    /// <summary>
+    /// The engine's alternatives for <paramref name="word"/>, at most <paramref name="max"/> (and never more than <see cref="MaxSuggestions"/>; zero or less gives none).
+    /// The method does not judge the word: for a correct word the engine still returns alternatives (case variants, similar words), so the caller asks
+    /// <see cref="IsCorrect"/> first. The result is empty for a blank or over-long word, an unknown dictionary file, a cancelled <paramref name="token"/> and an engine failure.
+    /// The engine stops looking after the timeout (250 ms) and gives what it found by then. A call that does not stop by itself is ended by a hard stop at twice
+    /// the timeout plus 50 ms and then returns <b>nothing</b>, not the partial result (the engine yields its list only when it is done). When the word holds a
+    /// typographic apostrophe (U+2019) the suggestions spell theirs the same way, so accepting one keeps the typing as the user made it.
+    /// </summary>
     public IReadOnlyList<string> Suggest(string word, SpellDictionaryId id, int max, CancellationToken token)
     {
         if (max <= 0 || string.IsNullOrWhiteSpace(word) || word.Length > MaxWordLength || token.IsCancellationRequested)
@@ -78,24 +98,31 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
             return [];
         }
 
+        max = Math.Min(max, MaxSuggestions);
         var list = ListFor(id);
         if (list is null)
         {
             return [];
         }
 
-        // The engine's own time limit returns what it has found; the hard stop (the token) is only a backstop for a call that does not look at the clock.
         using var hard = CancellationTokenSource.CreateLinkedTokenSource(token);
         hard.CancelAfter(_suggestionTimeout + _suggestionTimeout + TimeSpan.FromMilliseconds(50));
         try
         {
             var options = new QueryOptions { TimeLimitSuggestGlobal = _suggestionTimeout };
-            var found = new List<string>(max);
-            foreach (var s in list.Suggest(Normalize(word), options, hard.Token))
+            var typographic = word.Contains(TypographicApostrophe, StringComparison.Ordinal);
+            var found = new List<string>(Math.Min(max, 16));
+            foreach (var s in _engineSuggest(list, Normalize(word), options, hard.Token))
             {
-                if (!string.IsNullOrEmpty(s) && !found.Contains(s, StringComparer.Ordinal))
+                if (string.IsNullOrEmpty(s))
                 {
-                    found.Add(s);
+                    continue;
+                }
+
+                var shown = typographic ? s.Replace('\'', TypographicApostrophe) : s;
+                if (!found.Contains(shown, StringComparer.Ordinal))
+                {
+                    found.Add(shown);
                     if (found.Count == max)
                     {
                         break;
@@ -116,15 +143,22 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
         }
     }
 
-    /// <summary>The engine reads the typographic apostrophe as a letter that is not in its words; the dictionaries spell the apostrophe as U+0027.</summary>
-    private static string Normalize(string word) => word.Contains('’', StringComparison.Ordinal) ? word.Replace('’', '\'') : word;
+    /// <summary>The dictionaries spell the apostrophe as U+0027; the engine happens to accept U+2019 for English (checked), but the one spelling is what the word lists hold, so the German and any later dictionary need no case of their own.</summary>
+    private static string Normalize(string word) => word.Contains(TypographicApostrophe, StringComparison.Ordinal) ? word.Replace(TypographicApostrophe, '\'') : word;
 
+    /// <summary>The loaded list or null. A loaded list is read without a lock; the load runs once under the gate and a failed load is remembered (counted in <see cref="EngineFailures"/>, never retried: the dictionaries are embedded, a second try would fail the same way).</summary>
     private WordList? ListFor(SpellDictionaryId id)
     {
         var index = (int)id;
         if ((uint)index >= (uint)_lists.Length)
         {
             throw new ArgumentOutOfRangeException(nameof(id));
+        }
+
+        var loaded = Volatile.Read(ref _lists[index]);
+        if (loaded is not null)
+        {
+            return loaded;
         }
 
         lock (_loadGate)
@@ -139,7 +173,7 @@ internal sealed class SpellChecker(UserDictionary user, IgnoreList ignore)
             {
                 using var dic = SpellDictionaries.OpenDic(id);
                 using var aff = SpellDictionaries.OpenAff(id);
-                _lists[index] = WordList.CreateFromStreams(dic, aff);
+                Volatile.Write(ref _lists[index], WordList.CreateFromStreams(dic, aff));
                 Interlocked.Increment(ref _loads);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

@@ -30,6 +30,11 @@ internal static class SpellLanguages
             case "en":
                 for (var i = 1; i < parts.Length; i++)
                 {
+                    if (parts[i].Length == 1)
+                    {
+                        break; // a singleton (x, u, t ...) starts an extension or private use: nothing after it is a region
+                    }
+
                     if (parts[i].Length == 2 && Array.Exists(s_british, r => string.Equals(r, parts[i], StringComparison.OrdinalIgnoreCase)))
                     {
                         return SpellDictionaryId.EnglishGb;

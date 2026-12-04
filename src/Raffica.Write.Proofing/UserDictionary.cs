@@ -5,9 +5,9 @@ namespace Raffica.Write.Proofing;
 
 /// <summary>
 /// The user's own words: a UTF-8 file with one word per line. The file is untrusted input: it is read once, on first use, at most
-/// <see cref="MaxFileBytes"/> bytes of it; a line over <see cref="MaxWordLength"/> characters, with an invalid sequence or with a control
+/// <see cref="MaxFileBytes"/> bytes of it; a line over <see cref="MaxWordLength"/> characters, with an invalid sequence, with whitespace inside it or with a control
 /// character is skipped, at most <see cref="MaxWords"/> words are kept, and nothing here throws or puts a word or a path into a message.
-/// A lower-case entry also matches a capitalized word. A word is added to the file by an atomic replace.
+/// A lower-case entry also matches a capitalized word. A word is added to the file by an atomic replace. The file I/O of <see cref="Add"/> runs under the gate (a caller on the UI thread waits for the write), and every write rewrites the whole list from memory: what a hand-edited file held beyond the caps or in lines that were skipped is dropped by the next <see cref="Add"/>. A word with whitespace inside is refused (a user dictionary holds single words), which is not a write failure and gives no note.
 /// </summary>
 internal sealed class UserDictionary(string path)
 {
@@ -21,6 +21,8 @@ internal sealed class UserDictionary(string path)
     public const int MaxFileBytes = 4 * 1024 * 1024;
 
     private static readonly UTF8Encoding s_strict = new(false, true);
+    private static readonly byte[] s_bom = [0xEF, 0xBB, 0xBF];
+    private const char ByteOrderMark = (char)0xFEFF; // U+FEFF
 
     private readonly Lock _gate = new();
     private readonly string _path = path;
@@ -59,7 +61,7 @@ internal sealed class UserDictionary(string path)
         }
     }
 
-    /// <summary>Adds a word. False when the word is not acceptable (empty, too long, a control character, a broken surrogate pair), the list is full, or the file could not be written (then the word stays in memory for this session and <see cref="TryTakeNote"/> answers true once).</summary>
+    /// <summary>Adds a word. False when the word is not acceptable (empty, too long, whitespace or a control character inside, a broken surrogate pair; no note then, it is a refusal of the word and nothing is written), the list is full, or the file could not be written (then the word stays in memory for this session and <see cref="TryTakeNote"/> answers true once).</summary>
     public bool Add(string word)
     {
         word = word?.Trim() ?? string.Empty;
@@ -115,7 +117,7 @@ internal sealed class UserDictionary(string path)
         for (var i = 0; i < word.Length; i++)
         {
             var c = word[i];
-            if (char.IsControl(c))
+            if (char.IsControl(c) || char.IsWhiteSpace(c) || c == ByteOrderMark)
             {
                 return false;
             }
@@ -172,7 +174,7 @@ internal sealed class UserDictionary(string path)
 
     private void Parse(ReadOnlySpan<byte> bytes, bool dropLastLine)
     {
-        if (bytes.StartsWith("﻿"u8.ToArray()))
+        if (bytes.StartsWith(s_bom))
         {
             bytes = bytes[3..];
         }

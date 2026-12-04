@@ -49,7 +49,7 @@ public sealed class UserDictionaryTests : IDisposable
         Assert.False(again.Contains("zürich")); // a capitalized entry does not match a lower-case word
         Assert.False(again.Contains("other"));
         Assert.Equal(["raffica", "Zürich"], File.ReadAllLines(File1));
-        Assert.False(File.ReadAllBytes(File1).AsSpan().StartsWith("﻿"u8));
+        Assert.False(File.ReadAllBytes(File1).AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }));
         Assert.Equal([File1], Directory.GetFiles(_folder));
     }
 
@@ -75,9 +75,15 @@ public sealed class UserDictionaryTests : IDisposable
         Assert.False(user.Add("a\nb"));
         Assert.False(user.Add("a\uD800"));
         Assert.False(user.Add("\uDC00a"));
+        Assert.False(user.Add("a b"));
+        Assert.False(user.Add("a\tb"));
+        Assert.False(user.Add("a\u00A0b"));
+        Assert.False(user.Add("a\uFEFFb"));
+        Assert.False(user.Add("a\u2028b"));
+        Assert.False(File.Exists(File1)); // a refused word writes nothing
         Assert.False(user.TryTakeNote());
         Assert.Equal(0, user.Generation);
-        Assert.True(user.Add("😀ok"));
+        Assert.True(user.Add("\U0001F600ok"));
         Assert.True(user.Add(new string('a', UserDictionary.MaxWordLength)));
     }
 
@@ -86,7 +92,8 @@ public sealed class UserDictionaryTests : IDisposable
     {
         // Invalid UTF-8, a lone surrogate encoded the way CESU does, an over-long line, and good lines around them.
         var bytes = new List<byte>();
-        bytes.AddRange("﻿good\n"u8.ToArray());
+        bytes.AddRange([0xEF, 0xBB, 0xBF]);
+        bytes.AddRange("good\n"u8.ToArray());
         bytes.AddRange([0xFF, 0xFE, 0x41, (byte)'\n']);
         bytes.AddRange([0xED, 0xA0, 0x80, (byte)'\n']);
         bytes.AddRange(new string('x', 500).Select(c => (byte)c));

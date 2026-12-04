@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Raffica.Write.Proofing;
 using Raffica.Write.Tests.Editing;
+using WeCantSpell.Hunspell;
 using Xunit;
 
 namespace Raffica.Write.Tests.Proofing;
@@ -105,6 +106,75 @@ public sealed class SpellCheckerTests : IDisposable
         Assert.True(c.IsCorrect(new string('a', 101), SpellDictionaryId.EnglishUs));
         Assert.True(c.IsCorrect(string.Empty, SpellDictionaryId.EnglishUs));
         Assert.True(c.IsCorrect("   ", SpellDictionaryId.EnglishUs));
+    }
+
+    [Fact]
+    public void AHugeOrNegativeMaxIsClampedAndNeverThrows()
+    {
+        var c = Make();
+        var huge = c.Suggest("recieve", SpellDictionaryId.EnglishUs, int.MaxValue, CancellationToken.None);
+        Assert.InRange(huge.Count, 1, SpellChecker.MaxSuggestions);
+        Assert.Empty(c.Suggest("recieve", SpellDictionaryId.EnglishUs, 0, CancellationToken.None));
+        Assert.Empty(c.Suggest("recieve", SpellDictionaryId.EnglishUs, -1, CancellationToken.None));
+        Assert.Empty(c.Suggest("recieve", SpellDictionaryId.EnglishUs, int.MinValue, CancellationToken.None));
+        Assert.Equal(0, c.EngineFailures);
+    }
+
+    [Fact]
+    public void SuggestionsKeepTheTypographicApostropheOfTheInput()
+    {
+        var c = Make();
+        var typographic = c.Suggest("dont’", SpellDictionaryId.EnglishUs, 10, CancellationToken.None);
+        var straight = c.Suggest("don'tt", SpellDictionaryId.EnglishUs, 10, CancellationToken.None);
+        var curly = c.Suggest("don’tt", SpellDictionaryId.EnglishUs, 10, CancellationToken.None);
+        Assert.Contains(straight, s => s.Contains('\'', StringComparison.Ordinal));
+        Assert.Contains(curly, s => s.Contains('’', StringComparison.Ordinal));
+        Assert.DoesNotContain(curly, s => s.Contains('\'', StringComparison.Ordinal));
+        Assert.DoesNotContain(typographic, s => s.Contains('\'', StringComparison.Ordinal));
+        // A word without the typographic mark gets the engine's words unchanged.
+        Assert.DoesNotContain(straight, s => s.Contains('’', StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnEngineThatDoesNotLookAtTheClockIsStoppedAndGivesNothing()
+    {
+        QueryOptions? seen = null;
+        var c = new SpellChecker(new UserDictionary(Path.Combine(_folder, "user.dic")), new IgnoreList(), TimeSpan.FromMilliseconds(20),
+            (_, _, options, token) =>
+            {
+                seen = options;
+                token.WaitHandle.WaitOne();
+                token.ThrowIfCancellationRequested();
+                return [];
+            });
+        var watch = Stopwatch.StartNew();
+        var result = c.Suggest("recieve", SpellDictionaryId.EnglishUs, 5, CancellationToken.None);
+        watch.Stop();
+        Assert.Empty(result);
+        Assert.NotNull(seen);
+        Assert.Equal(TimeSpan.FromMilliseconds(20), seen.TimeLimitSuggestGlobal);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "the hard stop did not end the call: " + watch.Elapsed);
+        Assert.Equal(0, c.EngineFailures); // a stop is not a failure
+
+        // The caller's token ends it too.
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(30));
+        var slow = new SpellChecker(new UserDictionary(Path.Combine(_folder, "user.dic")), new IgnoreList(), TimeSpan.FromMinutes(5),
+            (_, _, _, token) =>
+            {
+                token.WaitHandle.WaitOne();
+                token.ThrowIfCancellationRequested();
+                return [];
+            });
+        Assert.Empty(slow.Suggest("recieve", SpellDictionaryId.EnglishUs, 5, cts.Token));
+    }
+
+    [Fact]
+    public void AnEngineThatFailsMidwayGivesNothingAndCountsTheFailure()
+    {
+        var c = new SpellChecker(new UserDictionary(Path.Combine(_folder, "user.dic")), new IgnoreList(), SpellChecker.DefaultSuggestionTimeout,
+            (_, _, _, _) => throw new InvalidOperationException());
+        Assert.Empty(c.Suggest("recieve", SpellDictionaryId.EnglishUs, 5, CancellationToken.None));
+        Assert.Equal(1, c.EngineFailures);
     }
 
     [Fact]

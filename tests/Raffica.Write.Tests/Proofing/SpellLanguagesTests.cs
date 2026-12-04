@@ -37,6 +37,9 @@ public sealed class SpellLanguagesTests
         ("  ", "en", SpellDictionaryId.EnglishUs),
         (null, "fr", null),
         (string.Empty, "", null),
+        ("en-x-in", "de", SpellDictionaryId.EnglishUs),
+        ("en-Latn-GB", "de", SpellDictionaryId.EnglishGb),
+        ("en-Latn-x-gb", "de", SpellDictionaryId.EnglishUs),
     ];
 
     [Fact]
