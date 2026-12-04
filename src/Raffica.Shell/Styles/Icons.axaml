@@ -176,4 +176,11 @@
   <StreamGeometry x:Key="Raffica.Icon.Link2">M9 17H7A5 5 0 0 1 7 7h2 M15 7h2a5 5 0 1 1 0 10h-2 M8 12L16 12</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.MousePointerClick">M14 4.1 12 6 M5.1 8 l -2.9-.8 M6 12 l -1.9 2 M7.2 2.2 8 5.1 M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Unlink">M18.84 12.25 l 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71 M5.17 11.75 l -1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71 M8 2L8 5 M2 8L5 8 M16 19L16 22 M19 16L22 16</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.Eye">M2.062 12.348a1 1 0 0 1 0 -.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1 -19.876 0 M15 12a3 3 0 1 0 -6 0a3 3 0 1 0 6 0</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.FileDiff">M15 2H6a2 2 0 0 0 -2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2V7z M14 2v4a2 2 0 0 0 2 2h4 M12 10v6 M9 13h6 M9 18h6</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.CheckCheck">M18 6 7 17l-5 -5 M22 10l-7.5 7.5L13 16</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.UserCheck">M16 21v-2a4 4 0 0 0 -4 -4H6a4 4 0 0 0 -4 4v2 M13 7a4 4 0 1 0 -8 0a4 4 0 1 0 8 0 M16 11l2 2l4 -4</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.UserX">M16 21v-2a4 4 0 0 0 -4 -4H6a4 4 0 0 0 -4 4v2 M13 7a4 4 0 1 0 -8 0a4 4 0 1 0 8 0 M17 8l5 5 M22 8l-5 5</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.SkipForward">M5 4l10 8l-10 8z M19 5L19 19</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.SkipBack">M19 20L9 12l10 -8z M5 19L5 5</StreamGeometry>
 </ResourceDictionary>

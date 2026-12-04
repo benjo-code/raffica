@@ -744,7 +744,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
         DocumentPane.Content = DocumentContentOf(area);
         FollowActiveFind();
-        SyncFieldsBar();
+        SyncNotices();
     }
 
     /// <summary>The start view while no tab is open (no status bar), else the document view with the frame parts that exist.</summary>

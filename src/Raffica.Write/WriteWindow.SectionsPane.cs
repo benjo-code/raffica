@@ -14,27 +14,15 @@ namespace Raffica.Write;
 internal sealed partial class WriteWindow
 {
     private readonly Dictionary<WriteTab, SectionsPane> _sectionsPanes = [];
-    private bool _sectionsWanted;
 
     /// <summary>Whether the Sections pane is on (the user asked for it and a document is open).</summary>
-    internal bool IsSectionsOpen => _sectionsWanted && _formattingHost is { IsOpen: true };
+    internal bool IsSectionsOpen => _rightPane == RightPane.Sections && _formattingHost is { IsOpen: true };
 
     /// <summary>The Sections pane of a tab, or null while none was made (tests).</summary>
     internal SectionsPane? SectionsOf(WriteTab tab) => _sectionsPanes.GetValueOrDefault(tab);
 
     // The command of the pane: a switch. Opening it puts the focus in the pane (and closes the formatting pane, which has the slot); closing it gives the focus back to the document.
-    private void ToggleSections()
-    {
-        _sectionsWanted = !_sectionsWanted;
-        if (_sectionsWanted)
-        {
-            _formattingWanted = false;
-        }
-
-        PlaceFormatting();
-        FocusSlotOrView(_sectionsWanted);
-        RefreshCommandStates();
-    }
+    private void ToggleSections() => ToggleRightPane(RightPane.Sections);
 
     private SectionsPane SectionsPaneOf(WriteTab tab)
     {

@@ -31,7 +31,8 @@ namespace Raffica.Write.Commands;
 /// <param name="linkFacts">Why a link command is refused at the selection, by command id (see <see cref="LinkFactsSource"/>); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="tableFacts">The facts a table command needs at the caret or on the selected cells, by command id (a prefix document, the writing view for the width commands, the cell the caret is in, the refusal of the editor); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="pictureFacts">The facts a picture command of the Insert tab needs at the caret or on the selected picture, by command id (a prefix document, whether a picture is selected, the refusal of the editor); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
-internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoom, Func<bool>? outlineAvailable = null, Func<EditCommandState>? editState = null, Func<SaveCommandState>? saveState = null, Func<FormatFacts>? formatFacts = null, Func<bool>? isClosing = null, Func<string, StructureFacts>? structureFacts = null, Func<string, SectionCommandFacts>? sectionFacts = null, Func<string, ObjectCommandFacts>? objectFacts = null, Func<string, TableCommandFacts>? tableFacts = null, Func<string, PictureCommandFacts>? pictureFacts = null, Func<BreakRefusal?>? breakFacts = null, Func<string, LinkBlock>? linkFacts = null)
+/// <param name="reviewFacts">Why a Review command that acts on revisions cannot run at the caret, by command id (see <see cref="ReviewFactsSource"/>); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
+internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoom, Func<bool>? outlineAvailable = null, Func<EditCommandState>? editState = null, Func<SaveCommandState>? saveState = null, Func<FormatFacts>? formatFacts = null, Func<bool>? isClosing = null, Func<string, StructureFacts>? structureFacts = null, Func<string, SectionCommandFacts>? sectionFacts = null, Func<string, ObjectCommandFacts>? objectFacts = null, Func<string, TableCommandFacts>? tableFacts = null, Func<string, PictureCommandFacts>? pictureFacts = null, Func<BreakRefusal?>? breakFacts = null, Func<string, LinkBlock>? linkFacts = null, Func<string, ReviewRefusal?>? reviewFacts = null)
 {
     private const double Tolerance = 1e-9;
 
@@ -74,6 +75,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         _ when WriteCommandIds.IsCrossReference(id) => hasDocument() && CrossReferenceReason(id) is null,
         _ when WriteCommandIds.IsToc(id) => hasDocument() && TocReason(id) is null,
         _ when WriteCommandIds.IsFind(id) => hasDocument() && FindReason(id) is null,
+        _ when WriteCommandIds.IsReview(id) => hasDocument() && ReviewReason(id) is null,
         _ when WriteCommandIds.IsTable(id) => hasDocument() && TableReason(id) is null,
         _ when WriteCommandIds.IsPicture(id) => hasDocument() && PictureReason(id) is null,
         _ => hasDocument(),
@@ -153,6 +155,11 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         if (WriteCommandIds.IsFind(id))
         {
             return FindReason(id);
+        }
+
+        if (WriteCommandIds.IsReview(id))
+        {
+            return ReviewReason(id);
         }
 
         if (WriteCommandIds.IsTable(id))
@@ -360,6 +367,30 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         EditBlockedReason.Saving when id != WriteCommandIds.FindOpen => WriteStrings.ReasonEditSaving,
         _ => null,
     };
+
+    // The reason a Review command is disabled, or null when it may run. The two switches (the markup and the pane) change what is shown and need a document only. The commands that resolve changes or walk through them
+    // read the model as it is now: the block comes first, a save included, then what the caret and the document say (a prefix document, no change in the document, no change at the caret); the facts are read only while editing is not blocked.
+    private string? ReviewReason(string id)
+    {
+        if (id is WriteCommandIds.ShowMarkup or WriteCommandIds.RevisionsPane)
+        {
+            return null;
+        }
+
+        switch (State.Blocked)
+        {
+            case EditBlockedReason.StillOpening:
+                return WriteStrings.ReasonEditOpening;
+            case EditBlockedReason.Faulted:
+                return WriteStrings.EditUnavailable;
+            case EditBlockedReason.Saving:
+                return WriteStrings.ReasonEditSaving;
+            default:
+                break;
+        }
+
+        return reviewFacts?.Invoke(id) is { } refusal ? ReviewWording.ReasonText(refusal) : null;
+    }
 
     // The reason a table command (the grid of the Insert tab and the Table tab) is disabled, or null when it may run. The block comes first, a save included (the commands read the cells from the model as it is
     // now), then what the place says (a prefix document, the writing view for the width commands, a caret outside a table, the editor's refusal); the facts are read only while editing is not blocked.

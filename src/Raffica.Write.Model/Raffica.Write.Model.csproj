@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Write.App.Tests" />
+    <!-- The editor reads the scan handle of a revision (RevisionItem.Handle, the identity of its element) and copies attributes of model content when it resolves revisions; neither belongs in the public model API. -->
+    <InternalsVisibleTo Include="Raffica.Write.Editing" />
     <InternalsVisibleTo Include="Raffica.Write.Tests" />
   </ItemGroup>
 </Project>

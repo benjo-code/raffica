@@ -289,7 +289,7 @@ internal sealed partial class WriteWindow
                 return;
             }
 
-            entry = (bar, bar.Build(SyncFieldsBar));
+            entry = (bar, bar.Build(SyncNotices));
             _fieldBars[tab] = entry;
         }
         else if (entry.Bar.Offer(count) is null)
@@ -297,32 +297,100 @@ internal sealed partial class WriteWindow
             return;
         }
 
-        SyncFieldsBar();
+        Notices.Offer(tab, NoticeKind.Fields, entry.Control);
+        SyncNotices();
     }
 
     /// <summary>The bar of the active tab's document session while it is shown (tests); null otherwise.</summary>
     internal FieldsBar? ShownFieldsBar => Workspace.Active is { } tab && _fieldBars.TryGetValue(tab, out var entry) && entry.Bar.IsShown && ReferenceEquals(Frame.Notification, entry.Control) ? entry.Bar : null;
 
-    // The notification row shows the bar of the active tab, or nothing of ours.
-    private void SyncFieldsBar()
+    // ---- the notification row: the bars of the active tab share it, the fields bar first (made on the first offer, never at start) ----
+
+    private NoticeSlot? _notices;
+
+    private NoticeSlot Notices => _notices ??= new NoticeSlot(() => Frame.Notification, control => Frame.Notification = control);
+
+    /// <summary>Whether the notification slot was made (tests: nothing of it exists before the first bar is offered).</summary>
+    internal bool NoticeSlotExists => _notices is not null;
+
+    // The notification row shows the bar of the active tab with the highest priority, or nothing of ours. A bar that was dismissed (by its button or the model) leaves the slot first.
+    private void SyncNotices()
     {
-        if (Workspace.Active is { } tab && _fieldBars.TryGetValue(tab, out var entry) && entry.Bar.IsShown)
+        if (_notices is null)
         {
-            Frame.Notification = entry.Control;
             return;
         }
 
-        if (Frame.Notification is { } shown && _fieldBars.Values.Any(e => ReferenceEquals(e.Control, shown)))
+        foreach (var (tab, entry) in _fieldBars)
         {
-            Frame.Notification = null;
+            if (!entry.Bar.IsShown)
+            {
+                _notices.Clear(tab, NoticeKind.Fields);
+            }
         }
+
+        foreach (var (tab, entry) in _trackingBars)
+        {
+            if (!entry.Bar.IsShown)
+            {
+                _notices.Clear(tab, NoticeKind.Tracking);
+            }
+        }
+
+        _notices.Sync(Workspace.Active);
     }
 
     private void ForgetFields(WriteTab tab)
     {
         _fieldWatch.Remove(tab);
         _fieldBars.Remove(tab);
-        SyncFieldsBar();
+        _trackingBars.Remove(tab);
+        _trackingChecked.Remove(tab);
+        _notices?.Forget(tab);
+        SyncNotices();
+    }
+
+    /// <summary>The control of the fields bar made for a tab (tests); null when none was made.</summary>
+    internal Control? FieldsBarControl(WriteTab tab) => _fieldBars.TryGetValue(tab, out var entry) ? entry.Control : null;
+
+    // ---- the "edits are not tracked" bar: offered once per document after its first sharp page, when the file has Track Changes on ----
+
+    private readonly Dictionary<WriteTab, (TrackingBar Bar, Control Control)> _trackingBars = [];
+    private readonly HashSet<WriteTab> _trackingChecked = [];
+
+    /// <summary>How many documents had their Track Changes setting read (tests: zero before the first sharp page, one per document after).</summary>
+    internal int TrackingBarReads { get; private set; }
+
+    /// <summary>The tracking bar of the active tab's document session while it is shown (tests); null otherwise.</summary>
+    internal TrackingBar? ShownTrackingBar => Workspace.Active is { } tab && _trackingBars.TryGetValue(tab, out var entry) && entry.Bar.IsShown && ReferenceEquals(Frame.Notification, entry.Control) ? entry.Bar : null;
+
+    /// <summary>The control of the tracking bar made for a tab (tests); null when none was made.</summary>
+    internal Control? TrackingBarControl(WriteTab tab) => _trackingBars.TryGetValue(tab, out var entry) ? entry.Control : null;
+
+    // Called at the tab's first sharp page, never before: the setting is read once per document session (a prefix open reads the settings part too), a document without it makes nothing, and a measurement run offers nothing (the row would move the page).
+    internal void OfferTrackingBar(WriteTab tab)
+    {
+        if (_options.IsMeasuring || tab.IsDisposed || !_trackingChecked.Add(tab))
+        {
+            return;
+        }
+
+        TrackingBarReads++;
+        if (tab.Docx.Model.Settings?.TrackRevisions != true)
+        {
+            return;
+        }
+
+        var bar = new TrackingBar();
+        if (!bar.Offer(trackRevisionsOn: true))
+        {
+            return;
+        }
+
+        var control = bar.Build(SyncNotices);
+        _trackingBars[tab] = (bar, control);
+        Notices.Offer(tab, NoticeKind.Tracking, control);
+        SyncNotices();
     }
 
     // The status cell: "not updated" while the selection touches a field Write does not update (a field result is atomic, so a caret touches the field at either edge); nothing before the first caret.

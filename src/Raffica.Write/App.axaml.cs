@@ -103,6 +103,12 @@ internal sealed partial class App : Application
     private WriteWindow CreateWindow(IReadOnlyList<string>? files)
     {
         var options = files is null ? _options : _options.WithFiles(files);
+        if (options.MeasuresReview)
+        {
+            // The review runs measure a copy of the file with tracked changes in it (made once, before the window opens it; only a measurement run gets here).
+            options = options.WithFiles([ReviewSeed.Prepare(options.Files[0], options.SettingsFile)]);
+        }
+
         _settingsSource ??= new WindowSettingsSource<WriteSettings>(AppFiles.Write, _options.SettingsFile, _settings, _appSettings, file => new WriteSettingsStore(AppFiles.Write.AppSettingsPathFor(file)).Load());
         var (settings, appSettings) = _settingsSource.Next();
         var window = new WriteWindow(options, settings, appSettings, _work, deferRibbon: true) { RecoveryOffer = _recovery };

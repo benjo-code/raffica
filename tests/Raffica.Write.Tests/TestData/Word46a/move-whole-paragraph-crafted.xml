@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="move-whole-paragraph-crafted" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <step name="tracked" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="4">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:moveFromRangeStart w:id="1" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" w:name="move2" />
+        <w:moveFrom w:id="2" w:author="Probe Author" w:date="2026-01-01T00:00:00Z">
+          <w:r>
+            <w:t>Whole paragraph</w:t>
+          </w:r>
+        </w:moveFrom>
+        <w:moveFromRangeEnd w:id="1" />
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:ins w:id="3" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:moveToRangeStart w:id="4" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" w:name="move2" />
+        <w:moveTo w:id="5" w:author="Probe Author" w:date="2026-01-01T00:00:00Z">
+          <w:r>
+            <w:t>Whole paragraph</w:t>
+          </w:r>
+        </w:moveTo>
+        <w:moveToRangeEnd w:id="4" />
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-all" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:ins w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Whole paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-all" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Whole paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:ins w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-first" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="2">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:ins w:id="1" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Whole paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-first" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="2">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Whole paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:ins w:id="1" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-last" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="3">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:moveFromRangeStart w:id="1" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" w:name="move2" />
+        <w:moveFrom w:id="2" w:author="Probe Author" w:date="2026-01-01T00:00:00Z">
+          <w:r>
+            <w:t>Whole paragraph</w:t>
+          </w:r>
+        </w:moveFrom>
+        <w:moveFromRangeEnd w:id="1" />
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:moveToRangeStart w:id="3" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" w:name="move2" />
+        <w:moveTo w:id="4" w:author="Probe Author" w:date="2026-01-01T00:00:00Z">
+          <w:r>
+            <w:t>Whole paragraph</w:t>
+          </w:r>
+        </w:moveTo>
+        <w:moveToRangeEnd w:id="3" />
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-last" revisionsBefore="4" revisionTypes="14,2,15,1" revisionsAfter="3">
+    <w:body>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" />
+          </w:rPr>
+        </w:pPr>
+        <w:moveFromRangeStart w:id="1" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" w:name="move2" />
+        <w:moveFrom w:id="2" w:author="Probe Author" w:date="2026-01-01T00:00:00Z">
+          <w:r>
+            <w:t>Whole paragraph</w:t>
+          </w:r>
+        </w:moveFrom>
+        <w:moveFromRangeEnd w:id="1" />
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Middle paragraph</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:moveToRangeStart w:id="3" w:author="Probe Author" w:date="2026-01-01T00:00:00Z" w:name="move2" />
+        <w:moveTo w:id="4" w:author="Probe Author" w:date="2026-01-01T00:00:00Z">
+          <w:r>
+            <w:t>Whole paragraph</w:t>
+          </w:r>
+          <w:moveToRangeEnd w:id="3" />
+        </w:moveTo>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+</word-case>

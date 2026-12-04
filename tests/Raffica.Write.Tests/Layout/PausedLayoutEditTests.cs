@@ -269,6 +269,7 @@ public sealed class PausedLayoutEditTests
         ("poi-60316", LayoutMode.Pages), ("poi-60329", LayoutMode.Pages), ("poi-60329", LayoutMode.Flow), ("poi-bug54849", LayoutMode.Pages), ("poi-bug54849", LayoutMode.Flow),
         ("poi-complex-numbered-lists", LayoutMode.Pages), ("poi-endnotes", LayoutMode.Pages), ("poi-page-specific-head-foot", LayoutMode.Pages), ("poi-table-columns", LayoutMode.Pages),
         ("thesis", LayoutMode.Pages), ("thesis", LayoutMode.Flow),
+        ("generated-revisions", LayoutMode.Pages), ("generated-revisions", LayoutMode.Flow), ("poi-58067", LayoutMode.Pages),
     ];
 
     // Over the compatibility corpus: a layout stopped after its first page, then edits in place in up to some forty paragraphs spread over the body (table cells and content controls included).

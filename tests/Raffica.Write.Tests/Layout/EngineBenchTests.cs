@@ -224,6 +224,41 @@ public sealed class EngineBenchTests
     }
 
     [Fact]
+    public void ReviewCasesExistInTheBenchAndRun()
+    {
+        // The app keeps a near copy (ReviewPlaces in the Write app; measure.cs WriteRun.ReviewNames has the same six): change them together.
+        string[] names = ["accept-one", "reject-one", "accept-all", "reject-all", "toggle-markup", "next-change"];
+        Assert.Equal(names, ReviewCases.Names);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        var rows = EditCommand.MeasureReview(Thesis, 2, error);
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal(ReviewCases.Names, rows.Select(r => r.Case));
+        Assert.All(rows, r =>
+        {
+            Assert.Equal("page", r.View);
+            Assert.Equal(2, r.Millis.Length);
+            Assert.All(r.Millis, ms => Assert.True(ms >= 0 && double.IsFinite(ms)));
+        });
+
+        var csv = EditCommand.Csv(rows);
+        Assert.All(ReviewCases.Names, n => Assert.Contains("\n" + n + ",page,", csv, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheReviewSeedOfTheBenchMakesTheDocumentOfTheApp()
+    {
+        // The app's ReviewSeed (Write app, MeasurementTests pins the same text) is a near copy of this one: both must put the same 200 changes into the thesis.
+        using var docx = Raffica.Write.Docx.DocxFile.Open(Thesis);
+        Assert.Equal(ReviewSeed.Count, ReviewSeed.Add(docx.Model, ReviewSeed.Count));
+        var scan = Raffica.Write.Model.RevisionScanner.Scan(docx.Model);
+        var blocks = docx.Model.Body.Blocks;
+        var text = string.Join(';', scan.Items.Select(i => string.Create(CultureInfo.InvariantCulture, $"{i.Kind}|{i.Author}|{i.Id}|{blocks.ToList().FindIndex(b => ReferenceEquals(b, i.Position.Paragraph))}|{i.Position.Offset}")));
+        Assert.Equal(200, scan.Count);
+        Assert.Equal("50B9DE28FA6BA0B2", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16]);
+    }
+
+    [Fact]
     public void SelectAllBoldIsMeasuredOnTheThesisAndUndone()
     {
         var result = EditCommand.MeasureSelectAll(Thesis);

@@ -16,6 +16,7 @@ internal static class Program
           write-layout-bench phases --file <docx> [--runs 5]
           write-layout-bench run --file <docx> [--runs 10] [--warmup 2] [--csv <path>]
           write-layout-bench edit [--file <docx>] [--runs <keystrokes per case, 200>] [--csv <path>] [--phases] [--background] [--snapshot]
+          write-layout-bench markup [--file <docx>] [--revisions 200] [--runs 7]
           write-layout-bench render <page> <out.png> [--file <docx>] [--root <dir>]
         """;
 
@@ -41,6 +42,7 @@ internal static class Program
                 "phases" => Phases.Run(options, output, error),
                 "run" => RunCommand.Run(options, output, error),
                 "edit" => EditCommand.Run(options, output, error),
+                "markup" => MarkupCommand.Run(options, output, error),
                 "render" => Render.Run(options, output, error),
                 _ => Fail(error, $"unknown command '{args[0]}'"),
             };

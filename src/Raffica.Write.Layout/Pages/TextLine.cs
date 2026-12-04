@@ -136,6 +136,9 @@ internal sealed class OffsetMap
             Add(projectionOffset, 0, layoutLength);
         }
 
+        /// <summary>Adds the layout characters of a ghost of the markup (deleted text shown in the layout) that stands at projection offset <paramref name="projectionOffset"/>: they take room and have no projection text, like the preedit, but no range of them is kept.</summary>
+        public void AddGhost(int projectionOffset, int layoutLength) => Add(projectionOffset, 0, layoutLength);
+
         /// <summary>Adds the next piece: <paramref name="projectionLength"/> characters of the projection from <paramref name="projectionStart"/> that took <paramref name="layoutLength"/> characters of layout text.</summary>
         public void Add(int projectionStart, int projectionLength, int layoutLength)
         {

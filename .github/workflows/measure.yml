@@ -976,6 +976,20 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-find --out ${{ env.OUT }}/typing-find.csv
 
+      # Review commands (milestone 4.6a): accept and reject the change at the caret, accept and reject all, the switch to Final and Next change on the thesis with 200 tracked changes that the run puts into a copy of it
+      # (--measure-review); rows review/<case>-median and -p95, review-split/... (handler, render and draw time) and review-refresh/... (the debounced refresh of the ribbon after a case). The metric review is the
+      # worst median of the six rows, judged against a fixed regression limit on every platform (decisions entry "Raffica Write: the review limit (M4.6a)"): the check fails above it. The other rows are recorded
+      # and never judged. Three launches.
+      - name: Review commands on the thesis with 200 tracked changes (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case review --out ${{ env.OUT }}/review.csv
+
+      # Typing with the revisions pane open and the markup shown on the same document (--measure-typing-review): the places of the typing run in both views; the typing rows are
+      # typing/review-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the revisions pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-review --out ${{ env.OUT }}/typing-review.csv
+
       # Typing while the layout of the rest of the document still runs (the wait for the edit lease is in the time): recorded for the owner, never judged.
       - name: Typing during the background layout (write)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}

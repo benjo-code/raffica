@@ -2283,6 +2283,12 @@
   <data name="FieldsBarDismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
+  <data name="TrackingBarText" xml:space="preserve">
+    <value>Track changes is on in this document. Edits you make in Write are not tracked.</value>
+  </data>
+  <data name="TrackingBarDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="StatusFieldNotUpdated" xml:space="preserve">
     <value>Field not updated by Write</value>
   </data>
@@ -2651,4 +2657,79 @@
   <data name="FindReplaceNotShown" xml:space="preserve"><value>Nothing was replaced, because the result was not on screen. Choose "Replace" again once it is shown.</value></data>
   <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nothing was replaced, because something changed during the search. Choose "Replace all" again.</value></data>
   <data name="ReasonFindEmpty" xml:space="preserve"><value>Enter a text to find.</value></data>
+  <data name="TabReview" xml:space="preserve"><value>Review</value></data>
+  <data name="MenuReview" xml:space="preserve"><value>Review</value></data>
+  <data name="GroupChanges" xml:space="preserve"><value>Changes</value></data>
+  <data name="CmdShowMarkup" xml:space="preserve"><value>Show markup</value></data>
+  <data name="DescShowMarkup" xml:space="preserve"><value>Shows the tracked changes with their marks on the pages, or only the text as it reads with every change accepted.</value></data>
+  <data name="CmdRevisionsPane" xml:space="preserve"><value>Changes pane</value></data>
+  <data name="DescRevisionsPane" xml:space="preserve"><value>Lists every tracked change of the document with its author and date.</value></data>
+  <data name="CmdAcceptChange" xml:space="preserve"><value>Accept</value></data>
+  <data name="DescAcceptChange" xml:space="preserve"><value>Accepts the tracked change at the caret.</value></data>
+  <data name="CmdRejectChange" xml:space="preserve"><value>Reject</value></data>
+  <data name="DescRejectChange" xml:space="preserve"><value>Rejects the tracked change at the caret and puts the text back as it was.</value></data>
+  <data name="CmdAcceptAll" xml:space="preserve"><value>Accept all</value></data>
+  <data name="DescAcceptAll" xml:space="preserve"><value>Accepts every tracked change of the document in one step that can be undone.</value></data>
+  <data name="CmdRejectAll" xml:space="preserve"><value>Reject all</value></data>
+  <data name="DescRejectAll" xml:space="preserve"><value>Rejects every tracked change of the document in one step that can be undone.</value></data>
+  <data name="CmdAcceptAuthor" xml:space="preserve"><value>Accept by author</value></data>
+  <data name="DescAcceptAuthor" xml:space="preserve"><value>Accepts every tracked change by the author of the change at the caret.</value></data>
+  <data name="CmdRejectAuthor" xml:space="preserve"><value>Reject by author</value></data>
+  <data name="DescRejectAuthor" xml:space="preserve"><value>Rejects every tracked change by the author of the change at the caret.</value></data>
+  <data name="CmdNextChange" xml:space="preserve"><value>Next change</value></data>
+  <data name="DescNextChange" xml:space="preserve"><value>Goes to the next tracked change in the text and in the footnotes and endnotes.</value></data>
+  <data name="CmdPreviousChange" xml:space="preserve"><value>Previous change</value></data>
+  <data name="DescPreviousChange" xml:space="preserve"><value>Goes to the previous tracked change in the text and in the footnotes and endnotes.</value></data>
+  <data name="ReasonReviewPrefix" xml:space="preserve"><value>Only the first part of this large file is open. Wait until it is complete.</value></data>
+  <data name="ReasonReviewNone" xml:space="preserve"><value>This document has no tracked changes.</value></data>
+  <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>The caret is not in a tracked change. Go to one with Next change.</value></data>
+  <data name="NoteReviewLeftOne" xml:space="preserve"><value>One change was left as it was: Write cannot accept or reject it here.</value></data>
+  <data name="NoteReviewLeftMany" xml:space="preserve"><value>{0} changes were left as they were: Write cannot accept or reject them here.</value></data>
+  <data name="RevisionsTitle" xml:space="preserve"><value>Changes</value></data>
+  <data name="RevisionsHint" xml:space="preserve"><value>One row for each tracked change. Select a row to go to the change.</value></data>
+  <data name="RevisionsNoneListed" xml:space="preserve"><value>No changes match the filters.</value></data>
+  <data name="RevisionsTooMany" xml:space="preserve"><value>{0} changes match the filters. Only the first {1} are listed; narrow the list by author or kind.</value></data>
+  <data name="RevisionsFormattingHiddenOne" xml:space="preserve"><value>1 formatting change hidden</value></data>
+  <data name="RevisionsFormattingHiddenMany" xml:space="preserve"><value>{0} formatting changes hidden</value></data>
+  <data name="RevisionsAuthorLabel" xml:space="preserve"><value>Author</value></data>
+  <data name="RevisionsAllAuthors" xml:space="preserve"><value>All authors</value></data>
+  <data name="RevisionsUnknownAuthor" xml:space="preserve"><value>Unknown author</value></data>
+  <data name="RevisionsKindLabel" xml:space="preserve"><value>Kind</value></data>
+  <data name="RevisionsKindChanges" xml:space="preserve"><value>All except formatting</value></data>
+  <data name="RevisionsKindInsertions" xml:space="preserve"><value>Insertions</value></data>
+  <data name="RevisionsKindDeletions" xml:space="preserve"><value>Deletions</value></data>
+  <data name="RevisionsKindMoves" xml:space="preserve"><value>Moves</value></data>
+  <data name="RevisionsKindFormatting" xml:space="preserve"><value>Formatting changes</value></data>
+  <data name="RevisionsKindAll" xml:space="preserve"><value>All changes</value></data>
+  <data name="RevisionsSelectRow" xml:space="preserve"><value>Select a change in the list first.</value></data>
+  <data name="RevisionsRowTitle" xml:space="preserve"><value>{0} by {1}</value></data>
+  <data name="NoteRevisionRowStale" xml:space="preserve"><value>The list had changed. Select the change again.</value></data>
+  <data name="NoteRevisionNotShown" xml:space="preserve"><value>This view cannot go to this change: it is in a header, a footer, a comment or a note that is not shown here.</value></data>
+  <data name="RevKindInsert" xml:space="preserve"><value>Inserted text</value></data>
+  <data name="RevKindDelete" xml:space="preserve"><value>Deleted text</value></data>
+  <data name="RevKindMoveFrom" xml:space="preserve"><value>Text moved away</value></data>
+  <data name="RevKindMoveTo" xml:space="preserve"><value>Text moved here</value></data>
+  <data name="RevKindMarkInsert" xml:space="preserve"><value>Paragraph mark inserted</value></data>
+  <data name="RevKindMarkDelete" xml:space="preserve"><value>Paragraph mark deleted</value></data>
+  <data name="RevKindMarkMoveFrom" xml:space="preserve"><value>Paragraph mark moved away</value></data>
+  <data name="RevKindMarkMoveTo" xml:space="preserve"><value>Paragraph mark moved here</value></data>
+  <data name="RevKindRowInsert" xml:space="preserve"><value>Table row inserted</value></data>
+  <data name="RevKindRowDelete" xml:space="preserve"><value>Table row deleted</value></data>
+  <data name="RevKindCell" xml:space="preserve"><value>Table cell inserted, deleted or merged</value></data>
+  <data name="RevKindRowItem" xml:space="preserve"><value>Change around table rows or cells</value></data>
+  <data name="RevKindParagraphFormat" xml:space="preserve"><value>Paragraph formatting changed</value></data>
+  <data name="RevKindTextFormat" xml:space="preserve"><value>Text formatting changed</value></data>
+  <data name="RevKindTableFormat" xml:space="preserve"><value>Table formatting changed</value></data>
+  <data name="RevKindTableGrid" xml:space="preserve"><value>Table columns changed</value></data>
+  <data name="RevKindRowFormat" xml:space="preserve"><value>Row formatting changed</value></data>
+  <data name="RevKindCellFormat" xml:space="preserve"><value>Cell formatting changed</value></data>
+  <data name="RevKindSectionFormat" xml:space="preserve"><value>Section formatting changed</value></data>
+  <data name="RevKindNumbering" xml:space="preserve"><value>List numbering changed</value></data>
+  <data name="RevSupportRowOrCell" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It stands around table rows or cells.</value></data>
+  <data name="RevSupportCellChange" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It inserts, deletes or merges a table cell.</value></data>
+  <data name="RevSupportNumbering" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It changes list numbering.</value></data>
+  <data name="RevSupportInComment" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It stands in a comment.</value></data>
+  <data name="RevSupportUnpairedMove" xml:space="preserve"><value>The other half of this move is missing. Write resolves this half on its own, as Word does.</value></data>
+  <data name="RevSupportMarkBeforeTable" xml:space="preserve"><value>Accepting this deleted paragraph mark would move text into the table, which Write does not do; Word can. Rejecting it works.</value></data>
+  <data name="RevSupportMarkAtBodyEnd" xml:space="preserve"><value>This is the last paragraph mark of the document and can never take effect. Accepting or rejecting it only removes the mark.</value></data>
 </root>

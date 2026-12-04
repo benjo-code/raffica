@@ -120,6 +120,16 @@ internal static class WriteCommandIds
     public const string FindReplace = "find.replace";
     public const string FindNext = "find.next";
     public const string FindPrevious = "find.previous";
+    public const string ShowMarkup = "review.showMarkup";
+    public const string RevisionsPane = "review.revisionsPane";
+    public const string AcceptChange = "review.accept";
+    public const string RejectChange = "review.reject";
+    public const string AcceptAll = "review.acceptAll";
+    public const string RejectAll = "review.rejectAll";
+    public const string AcceptAuthor = "review.acceptAuthor";
+    public const string RejectAuthor = "review.rejectAuthor";
+    public const string NextChange = "review.next";
+    public const string PreviousChange = "review.previous";
 
     /// <summary>Whether the command belongs to the text (undo, redo, the clipboard and select all): the page view owns their keys, so the window never matches them itself.</summary>
     public static bool IsEditing(string id) => id.StartsWith("edit.", StringComparison.Ordinal);
@@ -209,4 +219,13 @@ internal static class WriteCommandIds
     /// find bar; they need no facts of the selection.
     /// </summary>
     public static bool IsFind(string id) => id.StartsWith("find.", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the command is one of the Review commands (<c>review.*</c>: the Changes group of the Review tab). They have no keys; the facts that enable the eight that act on revisions are read through
+    /// <see cref="ReviewFactsSource"/>, and the two switches (show markup, the revisions pane) need a document only (the pane also its own readiness).
+    /// </summary>
+    public static bool IsReview(string id) => id.StartsWith("review.", StringComparison.Ordinal);
+
+    /// <summary>Whether the command is one of the two switches of the Review tab (the markup and the revisions pane): they change what is shown, never the document.</summary>
+    public static bool IsReviewSwitch(string id) => id is ShowMarkup or RevisionsPane;
 }

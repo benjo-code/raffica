@@ -1,0 +1,741 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="row-delete" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:trPr>
+            <w:del w:id="0" w:author="Probe Author" w:date="2026-12-03T14:01:00Z" p8:dateUtc="2026-12-03T13:01:00Z" xmlns:p8="http://schemas.microsoft.com/office/word/2023/wordml/word16du" />
+          </w:trPr>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:pPr>
+                <w:rPr>
+                  <w:del w:id="1" w:author="Probe Author" w:date="2026-12-03T14:01:00Z" p11:dateUtc="2026-12-03T13:01:00Z" xmlns:p11="http://schemas.microsoft.com/office/word/2023/wordml/word16du" />
+                </w:rPr>
+              </w:pPr>
+              <w:del w:id="2" w:author="Probe Author" w:date="2026-12-03T14:01:00Z" p9:dateUtc="2026-12-03T13:01:00Z" xmlns:p9="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+                <w:r>
+                  <w:delText>a2</w:delText>
+                </w:r>
+              </w:del>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:pPr>
+                <w:rPr>
+                  <w:del w:id="3" w:author="Probe Author" w:date="2026-12-03T14:01:00Z" p11:dateUtc="2026-12-03T13:01:00Z" xmlns:p11="http://schemas.microsoft.com/office/word/2023/wordml/word16du" />
+                </w:rPr>
+              </w:pPr>
+              <w:del w:id="4" w:author="Probe Author" w:date="2026-12-03T14:01:00Z" p9:dateUtc="2026-12-03T13:01:00Z" xmlns:p9="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+                <w:r>
+                  <w:delText>b2</w:delText>
+                </w:r>
+              </w:del>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a2</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b2</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a2</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b2</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Intro text</w:t>
+        </w:r>
+      </w:p>
+      <w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="0" w:type="auto" />
+          <w:tblLayout w:type="fixed" />
+          <w:tblCellMar>
+            <w:left w:w="70" w:type="dxa" />
+            <w:right w:w="70" w:type="dxa" />
+          </w:tblCellMar>
+          <w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0" />
+        </w:tblPr>
+        <w:tblGrid>
+          <w:gridCol w:w="4536" />
+          <w:gridCol w:w="4536" />
+        </w:tblGrid>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b1</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a2</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b2</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tblPrEx>
+            <w:tblCellMar>
+              <w:top w:w="0" w:type="dxa" />
+              <w:bottom w:w="0" w:type="dxa" />
+            </w:tblCellMar>
+          </w:tblPrEx>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>a3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+          <w:tc>
+            <w:tcPr>
+              <w:tcW w:w="4536" w:type="dxa" />
+            </w:tcPr>
+            <w:p>
+              <w:r>
+                <w:t>b3</w:t>
+              </w:r>
+            </w:p>
+          </w:tc>
+        </w:tr>
+      </w:tbl>
+      <w:p />
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+</word-case>

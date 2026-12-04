@@ -55,6 +55,11 @@ internal sealed class LayoutRunner : IDisposable
     private bool _pageStale;
     private int _flowGeneration;
 
+    // The markup (under _gate): the window's switch for this tab, and whether the document holds anything the markup draws (known from the prefix when that holds a revision, else only when the whole file is open).
+    private bool _markupWanted;
+    private bool _holdsMarkup;
+    private int _markupScans;
+
     /// <param name="tab">The tab; made on the UI thread (the runner keeps that thread's dispatcher).</param>
     public LayoutRunner(WriteTab tab)
     {
@@ -63,6 +68,15 @@ internal sealed class LayoutRunner : IDisposable
         _ui = Dispatcher.UIThread;
         _page = tab.Layout;
         _fullReady = !tab.Docx.IsPrefix;
+
+        // The opener laid page 1 out with markup when what it read holds a revision (a whole file: the whole file). A window that shows Final follows at once: page 1 is laid out again without it, nothing else exists yet.
+        _markupWanted = tab.MarkupWanted;
+        _holdsMarkup = tab.Layout.Markup;
+        if (_holdsMarkup && !_markupWanted)
+        {
+            tab.Layout.SetMarkup(false);
+        }
+
         if (_fullReady)
         {
             _fullModel.TrySetResult();
@@ -218,7 +232,22 @@ internal sealed class LayoutRunner : IDisposable
             TaskScheduler.Default);
     }
 
-    private LayoutOptions Options(LayoutMode mode) => new(mode, FlowTextWidth, _tab.Images.Read);
+    private LayoutOptions Options(LayoutMode mode) => new(mode, FlowTextWidth, _tab.Images.Read, Markup: MarkupShown);
+
+    /// <summary>Whether the layouts made from now on draw markup: the window shows it for this tab and the document holds a revision.</summary>
+    internal bool MarkupShown
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _markupWanted && _holdsMarkup;
+            }
+        }
+    }
+
+    /// <summary>How many times the whole model was walked for a revision after the file was open (tests: 0 for a file whose first read held one or that was opened whole; at most 1 otherwise).</summary>
+    internal int MarkupScans => Volatile.Read(ref _markupScans);
 
     private async Task RunPagesAsync()
     {
@@ -235,6 +264,24 @@ internal sealed class LayoutRunner : IDisposable
                 // The tab owns the whole file from here on (and lets go of it if it was closed meanwhile).
                 _tab.CompleteOpen(full);
                 token.ThrowIfCancellationRequested();
+
+                // A revision after the first read is found here, on this pool thread, once, while nothing can edit the model yet (the first page never waits for it).
+                bool known;
+                lock (_gate)
+                {
+                    known = _holdsMarkup;
+                }
+
+                if (!known)
+                {
+                    Interlocked.Increment(ref _markupScans);
+                    var holds = MarkupPresence.Holds(full.Model);
+                    lock (_gate)
+                    {
+                        _holdsMarkup = holds;
+                    }
+                }
+
                 try
                 {
                     BeforeReplaceModel?.Invoke();
@@ -251,11 +298,37 @@ internal sealed class LayoutRunner : IDisposable
                     PostChanged();
                 }
 
+                // Page 1 follows what the window wants and the document holds (a switch made while the file was opening, a revision found just now); the ready mark is set only when nothing more is owed, so a switch made meanwhile is either seen here or applied by its own call.
                 bool startFlow;
-                lock (_gate)
+                var restyled = false;
+                while (true)
                 {
-                    _fullReady = true;
-                    startFlow = _flowRequested;
+                    bool shown;
+                    lock (_gate)
+                    {
+                        shown = _markupWanted && _holdsMarkup;
+                    }
+
+                    if (layout.Markup != shown)
+                    {
+                        layout.SetMarkup(shown);
+                        restyled = true;
+                    }
+
+                    lock (_gate)
+                    {
+                        if (shown == (_markupWanted && _holdsMarkup))
+                        {
+                            _fullReady = true;
+                            startFlow = _flowRequested;
+                            break;
+                        }
+                    }
+                }
+
+                if (restyled)
+                {
+                    PostChanged();
                 }
 
                 _fullModel.TrySetResult();
@@ -576,6 +649,57 @@ internal sealed class LayoutRunner : IDisposable
 
         PostChanged();
         return true;
+    }
+
+    /// <summary>
+    /// Takes the window's choice between All markup and Final for this tab. A document with no revision shows no difference, so nothing is laid out again for it; before the whole file is open only the choice is recorded (the
+    /// step that opens the file applies it to page 1). Otherwise the layouts that exist start over on the same model with the markup on or off, like a restyle (the pages through the last page in view are right when this returns,
+    /// the rest follows in the background; <see cref="DocumentLayout.Revision"/> rises, so a view re-reads its pages), and a pages layout that is stale or a strips layout that is made later takes it from <see cref="Options"/>.
+    /// UI thread; takes the edit lease itself. Returns whether a layout was changed.
+    /// </summary>
+    internal bool SetMarkup(bool wanted)
+    {
+        lock (_gate)
+        {
+            if (_markupWanted == wanted)
+            {
+                return false;
+            }
+
+            _markupWanted = wanted;
+            if (!_fullReady || !_holdsMarkup || IsDisposed || _fault is not null)
+            {
+                return false;
+            }
+        }
+
+        using var lease = PauseForEdit();
+        var changed = false;
+        try
+        {
+            if (!_pageStale && PageLayout.SetMarkup(wanted, _tab.PageInView?.Invoke(LayoutMode.Pages) ?? 0))
+            {
+                changed = true;
+            }
+
+            if (FlowLayout is { } flow && flow.SetMarkup(wanted, _tab.PageInView?.Invoke(LayoutMode.Flow) ?? 0))
+            {
+                changed = true;
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A layout that cannot start over is faulted for good (its fault is remembered by the layout); the runner says so like for an edit.
+            FailEdit(ex);
+            return false;
+        }
+
+        if (changed)
+        {
+            PostChanged();
+        }
+
+        return changed;
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 using Raffica.Write.Tests.Layout;
+using Raffica.Write.Tests.Support;
 using Xunit;
 
 namespace Raffica.Write.Tests.Editing;
@@ -688,6 +689,127 @@ public sealed class SnapshotCacheOracleTests
 
         AssertTheWarmCacheFollows(file, editor, () => editor.ReplaceAll(Hits("ab"), "changed").Result);
         AssertTheWarmCacheFollows(file, editor, () => editor.Replace(Hits("changed")[2], string.Empty));
+    }
+
+    [Fact]
+    public void ResolvingRevisionsAndItsUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        using var file = DocxFile.Open(GeneratedRevisions.Build());
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(RevisionAction.Accept, new RevisionSelector.All()));
+    }
+
+    [Theory]
+    [InlineData("format-run-change")]
+    [InlineData("format-paragraph-change")]
+    [InlineData("table-cell-revisions")]
+    [InlineData("row-delete")]
+    [InlineData("row-insert")]
+    [InlineData("row-property-change")]
+    public void ResolvingPropertyAndRowRevisionsAndTheirUndoAndRedoGiveTheBytesOfAFullWrite(string fixture)
+    {
+        var xml = System.Xml.Linq.XDocument.Load(Path.Combine(Raffica.TestSupport.TestData.Root, "tests", "Raffica.Write.Tests", "TestData", "Word46a", fixture + ".xml"));
+        XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        var step = xml.Descendants("step").First(s => (string?)s.Attribute("name") == "tracked");
+        var untouched = "<w:p><w:r><w:t>Untouched one.</w:t></w:r></w:p><w:p><w:r><w:t>Untouched two.</w:t></w:r></w:p>";
+        var body = untouched + string.Concat(step.Element(w + "body")!.Nodes().Select(n => n.ToString())) + untouched;
+        foreach (var action in new[] { RevisionAction.Accept, RevisionAction.Reject })
+        {
+            using var folder = new Raffica.Write.Tests.Support.TempFolder();
+            var path = folder.File("revisions.docx");
+            Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, body);
+            using var file = DocxFile.Open(path);
+            var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+
+            AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(action, new RevisionSelector.All()));
+        }
+    }
+
+    [Theory]
+    [InlineData("generated-revisions", "accept")]
+    [InlineData("generated-revisions", "reject")]
+    [InlineData("tables", "accept")]
+    [InlineData("tables", "reject")]
+    [InlineData("inline", "accept")]
+    [InlineData("inline", "reject")]
+    public void ResolvingOneRevisionAndThoseOfOneAuthorAndTheirUndoAndRedoGiveTheBytesOfAFullWrite(string source, string which)
+    {
+        var action = which == "accept" ? RevisionAction.Accept : RevisionAction.Reject;
+        using var folder = new Raffica.Write.Tests.Support.TempFolder();
+        var path = folder.File("revisions.docx");
+        switch (source)
+        {
+            case "generated-revisions":
+                File.WriteAllBytes(path, GeneratedRevisions.Build());
+                break;
+            case "tables":
+                Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, Raffica.Write.Tests.Support.RevisionDocuments.Tables());
+                break;
+            default:
+                Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, Raffica.Write.Tests.Support.RevisionDocuments.Inline());
+                break;
+        }
+
+        // One revision (the first from a place that resolves), one author's, then all: each starts from the state the one before left, and each is undone and redone.
+        using var file = DocxFile.Open(path);
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+        var steps = 0;
+        for (var round = 0; round < 3; round++)
+        {
+            var scan = RevisionScanner.Scan(file.Model!);
+            if (scan.Count == 0)
+            {
+                break;
+            }
+
+            var start = (round + 1) * 5 % scan.Count;
+            var author = scan.Authors[round % Math.Max(1, scan.Authors.Count)];
+            AssertTheWarmCacheFollows(file, editor, () =>
+            {
+                if (round == 0)
+                {
+                    for (var k = 0; k < scan.Count; k++)
+                    {
+                        if (editor.ResolveRevisions(action, new RevisionSelector.One(scan.Items[(start + k) % scan.Count])) is { } one)
+                        {
+                            return one;
+                        }
+                    }
+
+                    return null;
+                }
+
+                return editor.ResolveRevisions(action, round == 1 ? new RevisionSelector.ByAuthor(author) : new RevisionSelector.All());
+            });
+            steps++;
+        }
+        Assert.True(steps > 0, "no step resolved anything");
+    }
+    [Theory]
+    [InlineData("accept")]
+    [InlineData("reject")]
+    public void ResolvingAJoinInACellAndRowWorkTogetherGivesTheBytesOfAFullWrite(string which)
+    {
+        // A merging paragraph mark in a cell (its paragraph joins the next), a deleted row with a comment end and a bookmark, an inserted row and a property change: one batch step over one table.
+        const string Date = "2026-01-01T00:00:00Z";
+        string Mark(string tag, int id) => $"<w:{tag} w:id=\"{id}\" w:author=\"Ann\" w:date=\"{Date}\"/>";
+        var cell = "<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/><w:tcPrChange w:id=\"70\" w:author=\"Ann\" w:date=\"" + Date + "\"><w:tcPr/></w:tcPrChange></w:tcPr>"
+            + "<w:p><w:pPr><w:rPr>" + Mark("del", 71) + "</w:rPr></w:pPr><w:r><w:t>one </w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p></w:tc>";
+        var deleted = "<w:tr><w:trPr>" + Mark("del", 72) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:rPr>" + Mark("del", 73) + "</w:rPr></w:pPr>"
+            + $"<w:del w:id=\"74\" w:author=\"Ann\" w:date=\"{Date}\"><w:r><w:delText>gone</w:delText></w:r></w:del><w:commentRangeEnd w:id=\"9\"/><w:r><w:commentReference w:id=\"9\"/></w:r><w:bookmarkStart w:id=\"8\" w:name=\"b8\"/><w:bookmarkEnd w:id=\"8\"/></w:p></w:tc></w:tr>";
+        var inserted = "<w:tr><w:trPr>" + Mark("ins", 75) + "</w:trPr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:rPr>" + Mark("ins", 76) + "</w:rPr></w:pPr>"
+            + $"<w:ins w:id=\"77\" w:author=\"Ann\" w:date=\"{Date}\"><w:r><w:t>new</w:t></w:r></w:ins></w:p></w:tc></w:tr>";
+        var body = "<w:p><w:r><w:t>Untouched one.</w:t></w:r></w:p><w:p><w:commentRangeStart w:id=\"9\"/><w:r><w:t>Untouched two.</w:t></w:r></w:p>"
+            + "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>" + cell + "</w:tr>" + deleted + inserted + "</w:tbl>"
+            + "<w:p><w:r><w:t>Untouched three.</w:t></w:r></w:p><w:p><w:r><w:t>Untouched four.</w:t></w:r></w:p>";
+        using var folder = new Raffica.Write.Tests.Support.TempFolder();
+        var path = folder.File("rowjoin.docx");
+        Raffica.Write.Tests.Support.DocxBuilder.WithBody(path, body);
+        using var file = DocxFile.Open(path);
+        var editor = new TextEditor(file.Model!, (_, _) => ProjectionHost.Plain);
+
+        AssertTheWarmCacheFollows(file, editor, () => editor.ResolveRevisions(which == "accept" ? RevisionAction.Accept : RevisionAction.Reject, new RevisionSelector.All()));
     }
 
     [Fact]

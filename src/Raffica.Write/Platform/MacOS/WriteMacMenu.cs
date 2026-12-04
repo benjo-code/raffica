@@ -255,6 +255,23 @@ internal sealed class WriteMacMenu
             Menu.Items.Add(referencesMenu);
             _headers.Add((referencesMenu, () => WriteStrings.MenuReferences));
 
+            // Review: the switches for the markup and the changes pane, accept and reject (one change, all, one author's) and the walk through the changes (no keys).
+            var reviewMenu = new NativeMenuItem(WriteStrings.MenuReview) { Menu = new NativeMenu() };
+            reviewMenu.Menu!.NeedsUpdate += _onNeedsUpdate;
+            reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.ShowMarkup, () => WriteCatalogName(WriteCommandIds.ShowMarkup), null, check: true));
+            reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.RevisionsPane, () => WriteCatalogName(WriteCommandIds.RevisionsPane), null, check: true));
+            reviewMenu.Menu.Items.Add(new NativeMenuItemSeparator());
+            foreach (var id in new[] { WriteCommandIds.AcceptChange, WriteCommandIds.RejectChange, WriteCommandIds.AcceptAll, WriteCommandIds.RejectAll, WriteCommandIds.AcceptAuthor, WriteCommandIds.RejectAuthor })
+            {
+                reviewMenu.Menu.Items.Add(CommandItem(id, () => WriteCatalogName(id), null));
+            }
+
+            reviewMenu.Menu.Items.Add(new NativeMenuItemSeparator());
+            reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.NextChange, () => WriteCatalogName(WriteCommandIds.NextChange), null));
+            reviewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.PreviousChange, () => WriteCatalogName(WriteCommandIds.PreviousChange), null));
+            Menu.Items.Add(reviewMenu);
+            _headers.Add((reviewMenu, () => WriteStrings.MenuReview));
+
             var viewMenu = new NativeMenuItem(WriteStrings.TabView) { Menu = new NativeMenu() };
             viewMenu.Menu!.NeedsUpdate += _onNeedsUpdate;
             viewMenu.Menu.Items.Add(CommandItem(WriteCommandIds.PageView, () => WriteStrings.CmdPageView, null, radio: true));

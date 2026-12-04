@@ -402,14 +402,21 @@ internal sealed class ParagraphFlow : IBlockFlow, IFloatAware
         {
             var line = _layout.Lines[i];
             var lineTop = y + (line.Top - _top);
-            LineItems.Emit(page, line, x, lineTop);
+            LineItems.Emit(page, line, x, lineTop, _plan.Input.Source?.Cell is not null);
             if (_plan.Input is { Source: { } source, Projection: { } projection } input)
             {
                 page.AddTextLine(new TextLine(source.Story, source.Paragraph, projection, RunsOf(line), StartOf(input, line, i), EndOf(input, line, i), x, lineTop, lineTop + line.Baseline, line.Height, input.ProjectionMap ?? OffsetMap.Identity, source.Cell, line.X, line.X + line.Width, input.Host));
             }
 
             var text = _layout.TextOf(line);
-            page.AddLine(i == 0 && IsFirstPiece && _plan.Input.Label is { } label ? label.Text + " " + text : text);
+            var labelled = i == 0 && IsFirstPiece && _plan.Input.Label is not null;
+            if (!labelled && text.Length == 0 && GhostOnly(line) && (i > 0 || _layout.Lines.Any(l => !GhostOnly(l))))
+            {
+                // A line of ghost text only is no line of the text of the page (the accepted text has none there), unless the whole paragraph is ghost text: then it stands for the empty paragraph.
+                continue;
+            }
+
+            page.AddLine(labelled ? _plan.Input.Label!.Text + " " + text : text);
         }
 
         if (_boxes is not null)
@@ -420,6 +427,28 @@ internal sealed class ParagraphFlow : IBlockFlow, IFloatAware
                 box.Emit(page);
             }
         }
+    }
+
+    // A line whose runs are all ghost text of the markup (a label does not count) and that holds no box.
+    private static bool GhostOnly(LineBox line)
+    {
+        var ghost = false;
+        foreach (var run in line.Runs)
+        {
+            if (run.IsLabel)
+            {
+                continue;
+            }
+
+            if (!run.IsGhost)
+            {
+                return false;
+            }
+
+            ghost = true;
+        }
+
+        return ghost && line.Boxes.Count == 0;
     }
 
     private static GlyphRun[] RunsOf(LineBox line) => line.Runs as GlyphRun[] ?? [.. line.Runs];

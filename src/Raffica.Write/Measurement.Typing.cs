@@ -468,7 +468,16 @@ internal sealed partial class Measurement
 
             _awaiting = false;
             _keyInJob++;
-            if (_structureRun || _objectsRun)
+            if (_reviewRun)
+            {
+                RestoreReview(view);
+
+                if (_finished)
+                {
+                    return;
+                }
+            }
+            else if (_structureRun || _objectsRun)
             {
                 RestoreStructure(view);
 
@@ -525,7 +534,7 @@ internal sealed partial class Measurement
                 Write(_background ? TypingBackgroundLine(_samples, _leaseSamples, _incompleteSamples)
                     : _job.FirstWhen is { } when ? TypingFirstLine(when, ViewName(_job.View), _samples[0])
                     : _job.Case == LinkFirst ? string.Create(CultureInfo.InvariantCulture, $"find-link-first view={ViewName(_job.View)} n=1 ms={_samples[0]:0.00} handler-ms={_handlerSamples[0]:0.00}")
-                    : TypingLine(_job.Case, ViewName(_job.View), _samples, _handlerSamples, _frameSamples, _formatRun ? "format" : _structureRun ? "structure" : _sectionsRun ? "sections" : _objectsRun ? "objects" : _gestureRun ? "gesture" : _fieldsRun ? "fields" : _findRun ? "find" : "typing", _renderSamples, _drawSamples, _phaseSamples, _allocSamples, _gc0, _gc1, _gc2, _gcPauseMs));
+                    : TypingLine(_job.Case, ViewName(_job.View), _samples, _handlerSamples, _frameSamples, _formatRun ? "format" : _structureRun ? "structure" : _sectionsRun ? "sections" : _objectsRun ? "objects" : _gestureRun ? "gesture" : _fieldsRun ? "fields" : _findRun ? "find" : _reviewRun ? "review" : "typing", _renderSamples, _drawSamples, _phaseSamples, _allocSamples, _gc0, _gc1, _gc2, _gcPauseMs));
             }
 
             if (_job is not null && (_findRun || _typingFindRun))
@@ -551,6 +560,11 @@ internal sealed partial class Measurement
             if (_job is not null && _objectsRun)
             {
                 WriteObjectsRefresh();
+            }
+
+            if (_job is not null && _reviewRun)
+            {
+                WriteReviewRefresh();
             }
 
             if (_job is not null && _sectionsRun)
@@ -671,6 +685,10 @@ internal sealed partial class Measurement
             {
                 SendFind(view, formatKind["find-".Length..]);
             }
+            else if (_reviewRun)
+            {
+                SendReview(view, formatKind["review-".Length..]);
+            }
             else
             {
                 SendFormat(view, formatKind);
@@ -734,6 +752,7 @@ internal sealed partial class Measurement
         view.Tab.EnsureEditor();
         _window.FormattingOf(view.Tab)?.Refresh.Flush();
         _window.SectionsOf(view.Tab)?.Refresh.Flush();
+        _window.RevisionsOf(view.Tab)?.Refresh.Flush();
         var end = Stopwatch.GetTimestamp();
         Write(string.Create(
             CultureInfo.InvariantCulture,
@@ -848,6 +867,11 @@ internal sealed partial class Measurement
             return PlanFind(view);
         }
 
+        if (_reviewRun)
+        {
+            return PlanReview(view);
+        }
+
         if (_typingFindRun)
         {
             return PlanTypingFind(view);
@@ -858,8 +882,8 @@ internal sealed partial class Measurement
         var jobs = new List<Job>();
         if (_paneRun)
         {
-            // The formatting pane (or, in the sections-pane run, the Sections pane) is open while the keys go in: the display refresh of the Home pickers and the pane's own refresh hear of every selection change, as they do for a user.
-            _window.RunCommand(_sectionsPaneRun ? WriteCommandIds.SectionsPane : WriteCommandIds.FormattingPane);
+            // The formatting pane (or, in the sections-pane run, the Sections pane, in the typing-review run the revisions pane) is open while the keys go in: the display refresh of the Home pickers and the pane's own refresh hear of every selection change, as they do for a user.
+            _window.RunCommand(_sectionsPaneRun ? WriteCommandIds.SectionsPane : _typingReviewRun ? WriteCommandIds.RevisionsPane : WriteCommandIds.FormattingPane);
         }
 
         if (_formatRun)

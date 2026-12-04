@@ -757,7 +757,7 @@ internal sealed partial class EditSession
     // so no index of a change is read: after a redo the records of a refresh may have moved the blocks.
     private static bool IsCheaperStartedOver(IReadOnlyList<BlockChange> changes) =>
         changes.Count > BatchRestartThreshold
-        || changes.Count(change => change.Story.Kind != StoryKind.Body || change.OldBlocks[0] is Paragraph { SectionBreak: not null }) > 1;
+        || changes.Count(change => change.Story.Kind != StoryKind.Body || (change.OldBlocks.Count > 0 && change.OldBlocks[0] is Paragraph { SectionBreak: not null })) > 1;
 
     // A list command on a document that had no numbering part makes one inside the edit; the editor's resolver was built with none and would not see any list (a toggle of the same list would add
     // one again). The resolver is made again whenever the numbering part is another object than the one it was built for (a part that appears, never one that goes: definitions are never removed).

@@ -197,9 +197,15 @@ internal sealed partial class ObjectSteps
 
     private int TextLength(Paragraph paragraph) => ParagraphProjection.Build(paragraph, _layout.ProjectionHost(StoryRef.Body, paragraph)).Text.Length;
 
+    private HashSet<Paragraph> InTrackedDeletedRows() =>
+        [.. _model.Body.Blocks.OfType<Table>().SelectMany(t => t.Rows.OfType<TableRow>()).Where(r => r.Properties.Get(W + "del") is not null)
+            .SelectMany(r => r.Items.OfType<TableCell>()).SelectMany(c => ModelWalk.Blocks(c.Blocks).OfType<Paragraph>())];
+
     private async Task<bool> InsertAsync(NoteType type, Random random, string label)
     {
-        var candidates = Paragraphs().Where(p => Editor.RefusalForNote(new TextPosition(StoryRef.Body, p, 0)) is null).ToList();
+        // A paragraph of a tracked-deleted row is left out: the layout shows the accepted state, so a note placed there has no place on any page (the editor still allows it; milestone 4.6a).
+        var deleted = InTrackedDeletedRows();
+        var candidates = Paragraphs().Where(p => !deleted.Contains(p) && Editor.RefusalForNote(new TextPosition(StoryRef.Body, p, 0)) is null).ToList();
         if (candidates.Count == 0)
         {
             return Refuse();

@@ -38,9 +38,24 @@ public sealed class CorpusIncrementalTests
 
     private static readonly string s_long = string.Concat(Enumerable.Repeat("a longer insert that wraps ", 14));
 
-    private static async Task<DocumentLayout> LaidAsync(WordDocument model, LayoutMode mode)
+    // The files whose tracked changes the markup shows as ghost text.
+    public static TheoryData<string, LayoutMode> MarkupCases()
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions(mode));
+        var data = new TheoryData<string, LayoutMode>();
+        foreach (var id in new[] { "generated-revisions", "poi-tika-792", "poi-58067" })
+        {
+            data.Add(id, LayoutMode.Pages);
+            data.Add(id, LayoutMode.Flow);
+        }
+
+        return data;
+    }
+
+    private static Task<DocumentLayout> LaidAsync(WordDocument model, LayoutMode mode) => LaidAsync(model, new LayoutOptions(mode));
+
+    private static async Task<DocumentLayout> LaidAsync(WordDocument model, LayoutOptions options)
+    {
+        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;
@@ -99,11 +114,19 @@ public sealed class CorpusIncrementalTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task EveryCorpusFileStaysEqualToFullLayout(string id, LayoutMode mode)
+    public Task EveryCorpusFileStaysEqualToFullLayout(string id, LayoutMode mode) => RunCorpusAsync(id, mode, markup: false);
+
+    // The same series with the markup on: ghost text changes the width of lines, so an edit next to one must still give what a full layout gives.
+    [Theory]
+    [MemberData(nameof(MarkupCases))]
+    public Task EveryFileWithRevisionsStaysEqualToFullLayoutWithMarkup(string id, LayoutMode mode) => RunCorpusAsync(id, mode, markup: true);
+
+    private static async Task RunCorpusAsync(string id, LayoutMode mode, bool markup)
     {
         using var file = DocxFile.Open(Corpus(id));
         var model = file.Model;
-        var layout = await LaidAsync(model, mode);
+        var options = new LayoutOptions(mode, Markup: markup);
+        var layout = await LaidAsync(model, options);
         var seed = unchecked((int)(Fnv1a(id) * 7919u) + (int)mode);
         var random = new Random(seed);
         var others = OtherStories(model);
@@ -189,7 +212,7 @@ public sealed class CorpusIncrementalTests
             var refill = layout.ApplyEdit(change, through);
             Assert.True(refill.FirstPage >= 0, label);
             await layout.LayOutRestAsync(null, CancellationToken.None);
-            LayoutOracle.AssertEqualToFull(layout, model, new LayoutOptions(mode), label);
+            LayoutOracle.AssertEqualToFull(layout, model, options, label);
         }
 
         Assert.Equal(EditsPerFile, layout.Stats.Edits);
@@ -199,7 +222,7 @@ public sealed class CorpusIncrementalTests
         Assert.True(!hasSectionBreak || ran["section"] > 0, "no section-break paragraph edit ran: " + mix);
 
         // Formatting: a fixed set of steps (one of each kind, not a multiplier of the edits) by the real editor on the same model, each compared with a full layout.
-        var formatting = new FormattingSteps(model, layout, new LayoutOptions(mode));
+        var formatting = new FormattingSteps(model, layout, options);
         await formatting.RunAllAsync(seed, $"{id} {mode} seed {seed}");
         formatting.AssertEveryKindRan($"{id} {mode} seed {seed}");
 

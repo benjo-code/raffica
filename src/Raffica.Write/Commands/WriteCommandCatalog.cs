@@ -48,6 +48,8 @@ namespace Raffica.Write.Commands;
  *   table.rowUp -> move-up, table.rowDown -> move-down, table.selectRow -> grip-horizontal, table.selectColumn -> grip-vertical, table.selectTable -> grid-2x2
  *   picture.insert -> image-plus, picture.properties -> sliders-horizontal, picture.wrap -> text-wrap, picture.reset -> image-upscale, picture.delete -> image-off
  *   bookmark.insert -> bookmark, caption.insert -> captions, xref.insert -> external-link, toc.insert -> table-of-contents, toc.remove -> list-minus
+ *   review.showMarkup -> eye, review.revisionsPane -> file-diff, review.accept -> check, review.reject -> circle-x, review.acceptAll -> check-check, review.rejectAll -> file-x
+ *   review.acceptAuthor -> user-check, review.rejectAuthor -> user-x, review.next -> skip-forward, review.previous -> skip-back
  *   find.open -> text-search, find.replace -> replace, find.next -> chevron-down, find.previous -> chevron-up
  */
 
@@ -383,7 +385,21 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.BookmarkInsert, "CmdBookmark", "Bookmark", "31", size: CommandSize.Large, describe: true)
             .Add(WriteCommandIds.CrossReferenceInsert, "CmdCrossReference", "ExternalLink", "32", size: CommandSize.Large, describe: true);
 
-        Tabs = [home, insert, table, layout, references, view];
+        // The Review tab (key tip E, before View): the group Changes (digit 1) holds the two switches, accept and reject (one change, all, one author's) and the walk through the changes.
+        var review = new CatalogTab("TabReview", WriteRibbon.ReviewLetter);
+        review.Group("GroupChanges", "1")
+            .Add(WriteCommandIds.ShowMarkup, "CmdShowMarkup", "Eye", "11", toggle: true, describe: true)
+            .Add(WriteCommandIds.RevisionsPane, "CmdRevisionsPane", "FileDiff", "12", toggle: true, describe: true)
+            .Add(WriteCommandIds.AcceptChange, "CmdAcceptChange", "Check", "13", describe: true)
+            .Add(WriteCommandIds.RejectChange, "CmdRejectChange", "CircleX", "14", describe: true)
+            .Add(WriteCommandIds.AcceptAll, "CmdAcceptAll", "CheckCheck", "15", describe: true)
+            .Add(WriteCommandIds.RejectAll, "CmdRejectAll", "FileX", "16", describe: true)
+            .Add(WriteCommandIds.AcceptAuthor, "CmdAcceptAuthor", "UserCheck", "17", describe: true)
+            .Add(WriteCommandIds.RejectAuthor, "CmdRejectAuthor", "UserX", "18", describe: true)
+            .Add(WriteCommandIds.NextChange, "CmdNextChange", "SkipForward", "19", describe: true)
+            .Add(WriteCommandIds.PreviousChange, "CmdPreviousChange", "SkipBack", "1A", describe: true);
+
+        Tabs = [home, insert, table, layout, references, review, view];
         Commands = Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToList();
     }
 
@@ -399,7 +415,7 @@ internal static class WriteCommandCatalog
         var mac = macOs ?? OperatingSystem.IsMacOS();
         foreach (var candidate in Commands)
         {
-            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
+            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && !WriteCommandIds.IsReview(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
             {
                 return candidate;
             }
