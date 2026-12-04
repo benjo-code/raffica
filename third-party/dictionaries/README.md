@@ -37,6 +37,6 @@ The licence files in this folder are upstream files too, unchanged:
 ## Compatibility with GPL-3.0-or-later
 
 - **en_US:** permissive (SCOWL permission notice, Ispell BSD text, WordNet notice), compatible. The README must ship with the data, so it does.
-- **en_GB:** LGPL 2.1 section 3 lets a copy be used under the terms of the GNU GPL, and the dictionary is data that the program reads, not code linked into it; compatible with GPL-3.0-or-later. The README and the LGPL 2.1 text ship with it. **Open point for the owner (not decided here):** the upstream statements name no single LGPL version (the affix file says 2.1, the README only "LGPL").
+- **en_GB:** the dictionary is data that the program reads, not code linked into it, and Raffica uses it as data under its LGPL statement. The version is not stated as "or later" (the affix file says 2.1), and section 3 of LGPL 2.1 converts a copy to GPL version 2 only, so the conclusion does not rest on that section. The README and the LGPL 2.1 text ship with it. **Open point for the owner (not decided here):** the upstream statements name no single LGPL version (the affix file says 2.1, the README only "LGPL").
 - **de_DE_frami:** the README offers GPL 2 or 3; Raffica takes **GPL version 3**, the version of the project's own licence, and ships `COPYING_GPLv3`.
 - The dictionaries are used unmodified and are not linked into the program as code. A user may add dictionaries of his own in a later milestone; none are shipped beyond these three.

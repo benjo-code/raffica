@@ -19,7 +19,7 @@ internal static class SpellDictionaries
     private static readonly Assembly s_assembly = typeof(SpellDictionaries).Assembly;
     private static int s_streamsOpened;
 
-    /// <summary>How many streams were opened in this process (a probe for the tests: naming a dictionary reads nothing).</summary>
+    /// <summary>How many streams were opened in this process: a process-wide probe for the tests (naming a dictionary reads nothing). A test that asserts on it must not run beside a class that opens dictionaries.</summary>
     internal static int StreamsOpened => Volatile.Read(ref s_streamsOpened);
 
     /// <summary>The word list (<c>.dic</c>) of a dictionary; the caller disposes the stream.</summary>

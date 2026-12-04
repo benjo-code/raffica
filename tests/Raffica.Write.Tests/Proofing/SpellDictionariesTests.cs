@@ -4,10 +4,13 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Raffica.TestSupport;
 using Raffica.Write.Proofing;
+using Raffica.Write.Tests.Editing;
 using Xunit;
 
 namespace Raffica.Write.Tests.Proofing;
 
+/// <summary>Runs alone: the opened-streams probe is process-wide, so no other test class may open a dictionary at the same time (<see cref="WallClockGroup"/>).</summary>
+[Collection(WallClockGroup.Name)]
 public sealed partial class SpellDictionariesTests
 {
     private static readonly SpellDictionaryId[] s_all = [SpellDictionaryId.EnglishUs, SpellDictionaryId.EnglishGb, SpellDictionaryId.German];
