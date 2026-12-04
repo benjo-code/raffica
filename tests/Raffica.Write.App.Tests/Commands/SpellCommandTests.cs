@@ -158,6 +158,20 @@ public sealed class SpellCommandTests
     }
 
     [Fact]
+    public void ThePickerShowsAForeignLanguageCleanedAndCutAndNeverTheRawTagOfAFile()
+    {
+        var huge = "xy" + new string('z', 10_000) + "\u200B";
+        var facts = new FormatFacts(true, true, false, false, false, huge);
+        var picker = new SpellPickers(() => facts, (_, _) => true).For(WriteCommandIds.SpellLanguage)!;
+
+        var shown = picker.SelectedLabel!()!;
+
+        Assert.True(shown.Length <= LanguageNames.MaxShown + 1, shown.Length.ToString(CultureInfo.InvariantCulture));
+        Assert.EndsWith("\u2026", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u200B', shown);
+    }
+
+    [Fact]
     public void AnInvalidLanguageTagIsNotAChoice()
     {
         Assert.True(SpellLanguageChoices.IsValid("en-GB"));

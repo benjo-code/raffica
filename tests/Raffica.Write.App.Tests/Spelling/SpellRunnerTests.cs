@@ -585,6 +585,45 @@ public sealed class SpellRunnerTests
     }
 
     [AvaloniaFact]
+    public async Task TheNoteNamesTheLanguageInTheUiLanguage()
+    {
+        var saved = WriteStrings.Culture;
+        try
+        {
+            WriteStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo("de");
+            using var h = await SpellHarness.OpenAsync([SpellHarness.R("bonjour tout le monde", "fr-FR"), SpellHarness.R("wrold")], view: (0, 1));
+
+            h.Drain();
+
+            Assert.Equal("Französisch", h.Runner.UnsupportedLanguageNote);
+        }
+        finally
+        {
+            WriteStrings.Culture = saved;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AMalformedLanguageTagIsCleanedAndCutBeforeItIsShown()
+    {
+        var huge = "q\t\u200B" + new string('x', 10_000);
+        using var h = await SpellHarness.OpenAsync([SpellHarness.R("bonjour tout le monde", huge), SpellHarness.R("wrold")], view: (0, 1));
+
+        h.Drain();
+
+        var note = h.Runner.UnsupportedLanguageNote;
+        Assert.NotNull(note);
+        Assert.True(note.Length <= LanguageNamesLimit + 1, note.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.EndsWith("\u2026", note, StringComparison.Ordinal);
+        Assert.DoesNotContain('\t', note);
+        Assert.DoesNotContain('\u200B', note);
+        // The attribute reading turns the tab into a space, the zero-width space is dropped, the rest is cut at the limit.
+        Assert.Equal("q " + new string('x', LanguageNamesLimit - 2) + "\u2026", note);
+    }
+
+    private const int LanguageNamesLimit = Raffica.Write.Spelling.LanguageNames.MaxShown;
+
+    [AvaloniaFact]
     public async Task AViewChangeOfADisposedRunnerQueuesNothing()
     {
         using var h = await SpellHarness.OpenAsync(Many(5));

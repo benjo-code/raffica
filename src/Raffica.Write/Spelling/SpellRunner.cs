@@ -156,7 +156,7 @@ internal sealed class SpellRunner : IDisposable
     public int Generation => _checker.Generation;
 
     /// <summary>
-    /// The English names of the languages of the text in the view that has no dictionary, joined with a comma (never text of the document); null when there is none. The words are not marked and the status may say so.
+    /// The names, in the UI language, of the languages of the text in the view that has no dictionary, joined with a comma (never text of the document); null when there is none. The words are not marked and the status may say so.
     /// </summary>
     public string? UnsupportedLanguageNote => _note;
 
@@ -1253,7 +1253,7 @@ internal sealed class SpellRunner : IDisposable
         {
             if (SpellLanguages.For(word.Language, ui) is null)
             {
-                var tag = string.IsNullOrWhiteSpace(word.Language) ? ui.Name : word.Language.Trim();
+                var tag = string.IsNullOrWhiteSpace(word.Language) ? ui.Name : LanguageNames.Clean(word.Language);
                 if (tag.Length > 0 && !tag.StartsWith("zxx", StringComparison.OrdinalIgnoreCase))
                 {
                     return tag;
@@ -1297,7 +1297,7 @@ internal sealed class SpellRunner : IDisposable
 
             if (tags.Count > 0)
             {
-                note = string.Join(", ", tags.Select(NameOf));
+                note = string.Join(", ", tags.Select(t => LanguageNames.Name(t, WriteStrings.Culture)));
             }
         }
 
@@ -1306,18 +1306,6 @@ internal sealed class SpellRunner : IDisposable
         if (changed)
         {
             NoteChanged?.Invoke();
-        }
-    }
-
-    private static string NameOf(string tag)
-    {
-        try
-        {
-            return CultureInfo.GetCultureInfo(tag.Split('-', '_')[0]).EnglishName;
-        }
-        catch (CultureNotFoundException)
-        {
-            return tag;
         }
     }
 

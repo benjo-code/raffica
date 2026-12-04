@@ -66,7 +66,7 @@ internal sealed class SpellPickers(Func<FormatFacts> facts, Func<string, object?
             id => run(WriteCommandIds.SpellLanguage, id),
             () => facts() is { LanguageMixed: false } f ? SpellLanguageChoices.TagOf(f.Language) : null,
             () => facts().LanguageMixed,
-            () => facts() is { LanguageMixed: false, Language: { Length: > 0 } language } ? SpellLanguageChoices.TagOf(language) is { } tag ? SpellLanguageChoices.LabelOf(tag) : language : null,
+            () => facts() is { LanguageMixed: false, Language: { Length: > 0 } language } ? SpellLanguageChoices.TagOf(language) is { } tag ? SpellLanguageChoices.LabelOf(tag) : Spelling.LanguageNames.Clean(language) : null,
             Width: 190)
         : null;
 }
