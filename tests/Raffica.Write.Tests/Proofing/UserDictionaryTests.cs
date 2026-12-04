@@ -145,6 +145,60 @@ public sealed class UserDictionaryTests : IDisposable
     }
 
     [Fact]
+    public void AFileThatWasLockedWhenFirstReadIsNeverReplacedByTheWordsInMemory()
+    {
+        File.WriteAllLines(File1, ["alpha", "beta", "gamma"]);
+        var before = File.ReadAllBytes(File1);
+        var user = new UserDictionary(File1);
+        using (var locked = new FileStream(File1, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(user.Contains("alpha"));
+            Assert.False(user.Add("delta")); // kept in memory, not written, the one note
+            Assert.True(user.Contains("delta"));
+            Assert.True(user.TryTakeNote());
+        }
+
+        // Unlocked, the file is still what it was: the failed read made no write.
+        Assert.Equal(before, File.ReadAllBytes(File1));
+
+        // A later Add reads the file again, so the words of the file and the ones added meanwhile are all kept and writing resumes.
+        Assert.True(user.Add("epsilon"));
+        Assert.False(user.TryTakeNote());
+        Assert.Equal(["alpha", "beta", "gamma", "delta", "epsilon"], File.ReadAllLines(File1));
+        Assert.True(user.Contains("alpha"));
+    }
+
+    [Fact]
+    public void AFileInUtf16IsNeverReplacedByTheWordsInMemory()
+    {
+        File.WriteAllText(File1, "alpha\nbeta\n", System.Text.Encoding.Unicode);
+        var before = File.ReadAllBytes(File1);
+        var user = new UserDictionary(File1);
+
+        Assert.False(user.Contains("alpha"));
+        Assert.False(user.Add("delta"));
+        Assert.True(user.Contains("delta"));
+        Assert.True(user.TryTakeNote());
+        Assert.Equal(before, File.ReadAllBytes(File1));
+
+        // The same for a UTF-16 file with the other byte order and with no byte order mark at all.
+        File.WriteAllText(File1, "alpha\nbeta\n", new System.Text.UnicodeEncoding(false, false));
+        before = File.ReadAllBytes(File1);
+        var noMark = new UserDictionary(File1);
+        Assert.False(noMark.Add("delta"));
+        Assert.Equal(before, File.ReadAllBytes(File1));
+    }
+
+    [Fact]
+    public void AFileOfOnlyUnusableLinesStaysTheOldBehaviourAndIsRewritten()
+    {
+        File.WriteAllText(File1, "two words\n" + new string('x', 500) + "\n");
+        var user = new UserDictionary(File1);
+        Assert.True(user.Add("fine"));
+        Assert.Equal(["fine"], File.ReadAllLines(File1));
+    }
+
+    [Fact]
     public void AMissingFolderIsMadeOnTheFirstAdd()
     {
         var path = Path.Combine(_folder, "a", "b", "user.dic");

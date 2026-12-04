@@ -7,7 +7,7 @@ namespace Raffica.Write.Proofing;
 /// The user's own words: a UTF-8 file with one word per line. The file is untrusted input: it is read once, on first use, at most
 /// <see cref="MaxFileBytes"/> bytes of it; a line over <see cref="MaxWordLength"/> characters, with an invalid sequence, with whitespace inside it or with a control
 /// character is skipped, at most <see cref="MaxWords"/> words are kept, and nothing here throws or puts a word or a path into a message.
-/// A lower-case entry also matches a capitalized word. A word is added to the file by an atomic replace. The file I/O of <see cref="Add"/> runs under the gate (a caller on the UI thread waits for the write), and every write rewrites the whole list from memory: what a hand-edited file held beyond the caps or in lines that were skipped is dropped by the next <see cref="Add"/>. A word with whitespace inside is refused (a user dictionary holds single words), which is not a write failure and gives no note.
+/// A lower-case entry also matches a capitalized word. A word is added to the file by an atomic replace. The file I/O of <see cref="Add"/> runs under the gate (a caller on the UI thread waits for the write), and every write rewrites the whole list from memory: what a hand-edited file held beyond the caps or in lines that were skipped is dropped by the next <see cref="Add"/>. A file that cannot be read (locked, a permission, UTF-16 or UTF-32) is never replaced: the word stays in memory for the session, the one note is given, and the next <see cref="Add"/> reads the file again and resumes writing (with the file's words and the added ones) once it can be read. A word with whitespace inside is refused (a user dictionary holds single words), which is not a write failure and gives no note.
 /// </summary>
 internal sealed class UserDictionary(string path)
 {
@@ -30,6 +30,7 @@ internal sealed class UserDictionary(string path)
     private readonly List<string> _order = [];
     private bool _loaded;
     private bool _note;
+    private bool _unreadable;
     private int _generation;
 
     /// <summary>Rises whenever a word is added that was not there.</summary>
@@ -86,7 +87,7 @@ internal sealed class UserDictionary(string path)
             _words.Add(word);
             _order.Add(word);
             Interlocked.Increment(ref _generation);
-            if (TryWrite())
+            if ((!_unreadable || Recover()) && TryWrite())
             {
                 return true;
             }
@@ -148,6 +149,12 @@ internal sealed class UserDictionary(string path)
         }
 
         _loaded = true;
+        _unreadable = ReadFile() == ReadState.Unreadable;
+    }
+
+    // Reads the file into the lists. A file that is not there is no failure (the first Add makes it); any other failure, and a file in an encoding this reader does not understand, leaves the lists as they are and says so, so no write replaces what could not be read.
+    private ReadState ReadFile()
+    {
         try
         {
             using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096, FileOptions.SequentialScan);
@@ -164,12 +171,73 @@ internal sealed class UserDictionary(string path)
                 read += n;
             }
 
+            var bytes = buffer.AsSpan(0, read);
+            if (IsNotUtf8Text(bytes))
+            {
+                return ReadState.Unreadable;
+            }
+
             var cut = stream.Length > read; // the last line may be incomplete
-            Parse(buffer.AsSpan(0, read), cut);
+            Parse(bytes, cut);
+            return ReadState.Read;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return ReadState.Missing;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException or SaveFailureException)
         {
+            return ReadState.Unreadable;
         }
+    }
+
+    // UTF-16 and UTF-32 (a byte order mark, or NUL bytes between the letters) are not what this file is: every line of such a file would be skipped, and the next write would replace it with the words in memory alone.
+    private static bool IsNotUtf8Text(ReadOnlySpan<byte> bytes) =>
+        bytes.StartsWith<byte>([0xFF, 0xFE]) || bytes.StartsWith<byte>([0xFE, 0xFF]) || bytes.Contains((byte)0);
+
+    // After a failed read: reads the file again; when it can be read now, its words and the ones added meanwhile are one list (the file's first) and writing resumes. False while it still cannot be read.
+    private bool Recover()
+    {
+        var added = _order.ToArray();
+        _words.Clear();
+        _order.Clear();
+        var state = ReadFile();
+        if (state == ReadState.Unreadable)
+        {
+            _words.Clear();
+            _order.Clear();
+            foreach (var word in added)
+            {
+                _words.Add(word);
+                _order.Add(word);
+            }
+
+            return false;
+        }
+
+        var fromFile = _order.Count;
+        foreach (var word in added)
+        {
+            if (_words.Count < MaxWords && _words.Add(word))
+            {
+                _order.Add(word);
+            }
+        }
+
+        _unreadable = false;
+        if (fromFile > 0)
+        {
+            Interlocked.Increment(ref _generation);
+        }
+
+        return true;
+    }
+
+    private enum ReadState
+    {
+        Read,
+        Missing,
+        Unreadable,
     }
 
     private void Parse(ReadOnlySpan<byte> bytes, bool dropLastLine)
