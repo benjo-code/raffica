@@ -29,11 +29,9 @@ internal sealed record FormattingPaneActions(Func<string, bool> Allows, Func<str
 /// <see cref="TextEditor.MaxFactBlocks"/> blocks is not listed (the pane says so) and costs one lookup. The words are the app's (<see cref="FormattingRowWording"/>), never the text of the
 /// document. A row's state ("only part of the selection", "different values") is said in words, not by colour alone, and every row and button has a name for assistive technology.
 /// </summary>
-internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
+internal sealed class FormattingPane : RightSlotPane
 {
-    private readonly WriteTab _tab;
     private readonly FormattingPaneActions _actions;
-    private readonly FormatDisplayRefresh _refresh;
     private readonly TextBlock _hint;
     private readonly StackPanel _details;
     private readonly TextBlock _paragraphStyle;
@@ -51,17 +49,13 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
     private EditSession? _session;
     private bool _noteDone;
     private bool _noteVisible;
-    private bool _active = true;
-    private bool _disposed;
 
     /// <summary>Makes the pane of a tab; it follows the tab's session once there is one (the session is made by the first caret or key, never by the pane).</summary>
     public FormattingPane(WriteTab tab, FormattingPaneActions actions)
+        : base(tab, RefreshDelay, followsNewEditors: true)
     {
-        ArgumentNullException.ThrowIfNull(tab);
         ArgumentNullException.ThrowIfNull(actions);
-        _tab = tab;
         _actions = actions;
-        _refresh = new FormatDisplayRefresh(RefreshNow, RefreshDelay);
 
         _hint = Text("fmt-hint");
         _hint.Focusable = true;
@@ -117,24 +111,11 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
         content.Children.Add(buttons);
         Content = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 
-        _tab.EditorCreated += OnEditorCreated;
-        _tab.Disposing += Dispose;
-        if (_tab.Editor is { } existing)
-        {
-            Attach(existing);
-        }
-
-        RefreshNow();
+        Start();
     }
 
     /// <summary>How long typing and selecting must pause before the pane reads the selection again.</summary>
     internal static TimeSpan RefreshDelay => FormatDisplayRefresh.DefaultDelay;
-
-    /// <summary>The refresh that waits for the pause (tests run it now with <see cref="FormatDisplayRefresh.Flush"/>).</summary>
-    internal FormatDisplayRefresh Refresh => _refresh;
-
-    /// <summary>How many times the pane showed a state (the first fill and every refresh that ran).</summary>
-    internal int RefreshCount { get; private set; }
 
     /// <summary>The text of the line that stands in for the details (no selection, too large, opening, unavailable); null while the details are shown.</summary>
     internal string? HintText => _hint.IsVisible ? _hint.Text : null;
@@ -165,102 +146,19 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
     /// <summary>The note that the style is shared, or null when it is not on show.</summary>
     internal string? NoteText => _note.IsVisible ? _note.Text : null;
 
-    internal bool IsDisposed => _disposed;
-
-    /// <summary>Puts the keyboard focus on the first control of the pane that can take it.</summary>
-    public void FocusContent()
+    // The pane follows the session (a selection or an edit asks for the debounced refresh, which is the only read); the session is made by the first caret or key, never by the pane.
+    protected override void Follow()
     {
-        var target = this.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsTabStop && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
-        target?.Focus(NavigationMethod.Tab);
-    }
-
-    /// <summary>The pane left the screen (closed, or another tab's pane took its place): the note of a shared style has been seen and is not shown again in this tab.</summary>
-    public void Hidden()
-    {
-        if (_disposed || !_active)
+        Unfollow();
+        if (Tab.Editor is { } session)
         {
-            return;
-        }
-
-        // Out of the visual tree nothing is read: the session's events are let go and a waiting refresh is dropped; Shown starts again.
-        _active = false;
-        Detach();
-        _refresh.Cancel();
-        if (_noteVisible)
-        {
-            _noteDone = true;
-            _noteVisible = false;
-            _note.IsVisible = false;
+            _session = session;
+            session.SelectionChanged += RequestRefresh;
+            session.Changed += RequestRefresh;
         }
     }
 
-    /// <summary>The pane is on screen again: it follows the session again and shows what the selection says now (one read).</summary>
-    public void Shown()
-    {
-        if (_disposed || _active)
-        {
-            return;
-        }
-
-        _active = true;
-        if (_tab.Editor is { } session)
-        {
-            Attach(session);
-        }
-
-        RefreshNow();
-    }
-
-    /// <summary>Asks for a refresh once typing and selecting pause (the window asks when something else changed the rules, a save ending).</summary>
-    public void RequestRefresh()
-    {
-        if (!_disposed && _active)
-        {
-            _refresh.Request();
-        }
-    }
-
-    /// <summary>Reads the buttons' rules again (cheap: the facts are remembered by the session); the state of the details waits for <see cref="RequestRefresh"/>.</summary>
-    public void RefreshButtons()
-    {
-        if (!_disposed && _active)
-        {
-            UpdateButtons();
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _tab.EditorCreated -= OnEditorCreated;
-        _tab.Disposing -= Dispose;
-        Detach();
-        _refresh.Dispose();
-    }
-
-    private void OnEditorCreated(EditSession session)
-    {
-        if (!_disposed && _active)
-        {
-            Attach(session);
-            RequestRefresh();
-        }
-    }
-
-    private void Attach(EditSession session)
-    {
-        Detach();
-        _session = session;
-        session.SelectionChanged += RequestRefresh;
-        session.Changed += RequestRefresh;
-    }
-
-    private void Detach()
+    protected override void Unfollow()
     {
         if (_session is { } session)
         {
@@ -270,16 +168,21 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
         }
     }
 
-    // The read and the redraw of the pane (UI thread only: the model is edited there).
-    private void RefreshNow()
+    // The note of a shared style has been seen once the pane left the screen (closed, or another tab's pane took its place): it is not shown again in this tab.
+    protected override void OnHidden()
     {
-        if (_disposed || !_active)
+        if (_noteVisible)
         {
-            return;
+            _noteDone = true;
+            _noteVisible = false;
+            _note.IsVisible = false;
         }
+    }
 
-        RefreshCount++;
-        var session = _tab.Editor;
+    // The read and the redraw of the pane (UI thread only: the model is edited there).
+    protected override void ShowNow()
+    {
+        var session = Tab.Editor;
         string? hint = null;
         InspectorView? view = null;
         var atCaret = false;
@@ -290,7 +193,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
                 break;
             case EditBlockedReason.Saving:
                 // The model is not read while a save holds it; what is on show stays until the save ends (the window asks again then).
-                UpdateButtons();
+                UpdateControls();
                 return;
             case EditBlockedReason.StillOpening:
                 hint = WriteStrings.ReasonEditOpening;
@@ -337,7 +240,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
             Show(view!, atCaret);
         }
 
-        UpdateButtons();
+        UpdateControls();
     }
 
     private void Show(InspectorView view, bool atCaret)
@@ -391,7 +294,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
             return false;
         }
 
-        var sheet = _tab.Docx.Model.Styles;
+        var sheet = Tab.Docx.Model.Styles;
         return sheet is not null && (id is not null ? sheet.Find(id) is not null : sheet.Styles.Any(s => s.IsDefault && (s.Type ?? "paragraph") == "paragraph"));
     }
 
@@ -403,7 +306,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
             return WriteStrings.FormattingStyleMixed;
         }
 
-        var sheet = _tab.Docx.Model.Styles;
+        var sheet = Tab.Docx.Model.Styles;
         if (id is null)
         {
             var type = paragraph ? "paragraph" : "character";
@@ -420,7 +323,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
     private static bool SameRows(IReadOnlyList<OverrideRow> a, IReadOnlyList<OverrideRow> b) => a.Count == b.Count && a.Zip(b).All(pair => pair.First == pair.Second);
 
     // The buttons: enabled by the rules, and a disabled one says why right under it (a tooltip alone would hide the reason from the keyboard).
-    private void UpdateButtons()
+    protected override void UpdateControls()
     {
         Rule(_update, _updateReason, WriteCommandIds.UpdateStyle);
         Rule(_clear, _clearReason, WriteCommandIds.ClearDirect);
@@ -429,15 +332,12 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
     private void Rule(Button button, TextBlock reason, string id)
     {
         var allowed = _actions.Allows(id);
-        button.IsEnabled = allowed;
         var why = allowed ? null : _actions.ReasonFor(id);
         reason.Text = why;
         reason.IsVisible = why is not null;
-        ToolTip.SetTip(button, why);
 
-        // A disabled button shows no tooltip unless it is told to; the reason is under the button as well, and now reaches the mouse user over it too.
-        ToolTip.SetShowOnDisabled(button, true);
-        AutomationProperties.SetHelpText(button, why ?? string.Empty);
+        // The reason is under the button as well as in its tooltip, which reaches the mouse user over a disabled button too.
+        DisabledReason.Apply(button, allowed, why);
     }
 
     private Button ActionButton(string label, string id)
@@ -449,7 +349,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
         button.Click += (_, _) =>
         {
             // The state is read again first: a selection that moved a moment ago must not decide what the button does.
-            _refresh.Flush();
+            Refresh.Flush();
             if (id == WriteCommandIds.UpdateStyle)
             {
                 // The note has been seen once the user acts on it.
@@ -459,12 +359,12 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
 
             if (!_actions.Allows(id) || !_actions.Run(id))
             {
-                UpdateButtons();
+                UpdateControls();
                 return;
             }
 
-            _refresh.Request();
-            _refresh.Flush();
+            Refresh.Request();
+            Refresh.Flush();
         };
         return button;
     }
@@ -523,7 +423,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
     {
         // Read before the flush: the flush may rebuild the rows and take the button out of the tree.
         var hadFocus = button.IsFocused || button.IsKeyboardFocusWithin;
-        _refresh.Flush();
+        Refresh.Flush();
         var index = _rows.FindIndex(r => r.Row == item.Row);
         if (index < 0)
         {
@@ -540,8 +440,8 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
             return;
         }
 
-        _refresh.Request();
-        _refresh.Flush();
+        Refresh.Request();
+        Refresh.Flush();
         if (hadFocus)
         {
             FocusAfterRemoval(index);
@@ -553,7 +453,7 @@ internal sealed class FormattingPane : UserControl, IDisposable, IRightSlotPane
         Avalonia.Threading.Dispatcher.UIThread.Post(
             () =>
             {
-                if (_disposed)
+                if (IsDisposed)
                 {
                     return;
                 }

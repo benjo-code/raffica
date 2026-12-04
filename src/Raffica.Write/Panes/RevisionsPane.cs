@@ -23,14 +23,12 @@ namespace Raffica.Write.Panes;
 /// debounced refresh (never a read per key), reads on the UI thread where the model is edited, reads nothing while a save runs, lists at most <see cref="RevisionsSource.MaximumRows"/> rows and lets go of everything
 /// while hidden. The rows are compared by value: a refresh that finds them as they were makes none again, which keeps the selection, the focus and the scroll position.
 /// </summary>
-internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
+internal sealed class RevisionsPane : RightSlotPane
 {
     private static readonly RevisionKindFilter[] s_kinds = [RevisionKindFilter.Changes, RevisionKindFilter.Insertions, RevisionKindFilter.Deletions, RevisionKindFilter.Moves, RevisionKindFilter.Formatting, RevisionKindFilter.All];
 
-    private readonly WriteTab _tab;
     private readonly RevisionsPaneActions _actions;
     private readonly RevisionsSource _source = new();
-    private readonly FormatDisplayRefresh _refresh;
     private readonly TextBlock _hint;
     private readonly TextBlock _notice;
     private readonly TextBlock _hiddenLine;
@@ -47,17 +45,13 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
     private RevisionsView? _view;
     private LayoutRunner? _runner;
     private bool _syncing;
-    private bool _active = true;
-    private bool _disposed;
 
     /// <summary>Makes the pane of a tab; it reads the revisions at once and follows the tab's edits.</summary>
     public RevisionsPane(WriteTab tab, RevisionsPaneActions actions)
+        : base(tab, RefreshDelay, followsNewEditors: false)
     {
-        ArgumentNullException.ThrowIfNull(tab);
         ArgumentNullException.ThrowIfNull(actions);
-        _tab = tab;
         _actions = actions;
-        _refresh = new FormatDisplayRefresh(RefreshNow, RefreshDelay);
 
         _hint = Text("revisions-hint");
         _hint.Text = WriteStrings.RevisionsHint;
@@ -116,22 +110,14 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
         root.Children.Add(buttons);
         Content = root;
 
-        _tab.Disposing += Dispose;
-        Attach();
-        RefreshNow();
+        Start();
     }
 
     /// <summary>How long the edits must pause before the pane reads again.</summary>
     internal static TimeSpan RefreshDelay { get; } = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>The refresh that waits for the pause (tests run it now with <see cref="FormatDisplayRefresh.Flush"/>).</summary>
-    internal FormatDisplayRefresh Refresh => _refresh;
-
     /// <summary>The source the pane reads through (tests count its reads).</summary>
     internal RevisionsSource Source => _source;
-
-    /// <summary>How many times the pane showed a state (the first fill and every refresh that ran).</summary>
-    internal int RefreshCount { get; private set; }
 
     /// <summary>How many rows were made (a row is a few controls; a refresh that finds the rows as they are makes none).</summary>
     internal int RowsBuilt { get; private set; }
@@ -148,88 +134,19 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
     /// <summary>The line "n formatting changes hidden", null while none are hidden.</summary>
     internal string? HiddenText => _hiddenLine.IsVisible ? _hiddenLine.Text : null;
 
-    internal bool IsDisposed => _disposed;
-
-    /// <summary>A control of the pane by its name (<c>PART_List</c>, <c>PART_Accept</c>, <c>PART_Author</c> and so on); null when there is none.</summary>
-    internal Control? ControlOf(string name) => this.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name);
-
-    /// <summary>Puts the keyboard focus on the first control of the pane that can take it.</summary>
-    public void FocusContent()
-    {
-        var target = this.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsTabStop && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
-        target?.Focus(NavigationMethod.Tab);
-    }
-
-    /// <summary>The pane left the screen: nothing is read until it is shown again.</summary>
-    public void Hidden()
-    {
-        if (_disposed || !_active)
-        {
-            return;
-        }
-
-        _active = false;
-        Detach();
-        _refresh.Cancel();
-    }
-
-    /// <summary>The pane is on screen again: it follows the tab again and shows what the document says now (one read).</summary>
-    public void Shown()
-    {
-        if (_disposed || _active)
-        {
-            return;
-        }
-
-        _active = true;
-        Attach();
-        RefreshNow();
-    }
-
-    /// <summary>Asks for a refresh once the edits pause.</summary>
-    public void RequestRefresh()
-    {
-        if (!_disposed && _active)
-        {
-            _refresh.Request();
-        }
-    }
-
-    /// <summary>Reads the rules of the buttons again (cheap); the rows wait for <see cref="RequestRefresh"/>.</summary>
-    public void RefreshButtons()
-    {
-        if (!_disposed && _active)
-        {
-            UpdateControls();
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _tab.Disposing -= Dispose;
-        Detach();
-        _refresh.Dispose();
-    }
-
     // The pane follows the tab's edits (every edit, undo, redo, refresh of fields and change of the selection asks for the debounced refresh, which is the only read, and the source answers a repeated question from memory)
     // and, while only the first blocks of the file are open, the layout (the full model arriving gives the first read).
-    private void Attach()
+    protected override void Follow()
     {
-        Detach();
-        _tab.ModelEdited += RequestRefresh;
-        _runner = _tab.Runner;
+        Unfollow();
+        Tab.ModelEdited += RequestRefresh;
+        _runner = Tab.Runner;
         _runner.Changed += OnRunnerChanged;
     }
 
-    private void Detach()
+    protected override void Unfollow()
     {
-        _tab.ModelEdited -= RequestRefresh;
+        Tab.ModelEdited -= RequestRefresh;
         if (_runner is { } runner)
         {
             runner.Changed -= OnRunnerChanged;
@@ -246,15 +163,9 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
     }
 
     // The read and the redraw of the pane (UI thread only: the model is edited there).
-    private void RefreshNow()
+    protected override void ShowNow()
     {
-        if (_disposed || !_active)
-        {
-            return;
-        }
-
-        RefreshCount++;
-        if (_tab.Docx.IsPrefix)
+        if (Tab.Docx.IsPrefix)
         {
             ShowNotice(WriteStrings.ReasonEditOpening);
             return;
@@ -267,7 +178,7 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
             return;
         }
 
-        var model = _tab.Docx.Model;
+        var model = Tab.Docx.Model;
         var notes = _actions.IncludeNotes();
         var view = _source.Read(model, _filter, notes);
 
@@ -394,7 +305,7 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
 
     private void OnFilterChosen()
     {
-        if (_syncing || _disposed)
+        if (_syncing || IsDisposed)
         {
             return;
         }
@@ -414,7 +325,7 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
     // A selected row moves the caret to its change and scrolls there; a row the view cannot go to says so (the view's note) and the list is read again.
     private void OnRowSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (_syncing || _disposed)
+        if (_syncing || IsDisposed)
         {
             return;
         }
@@ -446,7 +357,7 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
             return;
         }
 
-        _refresh.Flush();
+        Refresh.Flush();
         if (_view is null || !_view.Rows.Contains(row))
         {
             _actions.Note?.Invoke(WriteStrings.NoteRevisionRowStale);
@@ -462,37 +373,27 @@ internal sealed class RevisionsPane : UserControl, IDisposable, IRightSlotPane
 
     private void Step(bool forward)
     {
-        _refresh.Flush();
+        Refresh.Flush();
         _ = _actions.Step(forward);
     }
 
     private void ForceRefresh()
     {
-        _refresh.Cancel();
+        Refresh.Cancel();
         RefreshNow();
     }
 
     // The buttons: enabled by the rules, and a disabled one says why in its tooltip and help text. A block (a save, an opening, a failed session) holds all four; Accept and Reject need a selected row and Next
     // and Previous a change the view can go to (the same filter as the commands).
-    private void UpdateControls()
+    protected override void UpdateControls()
     {
         var blocked = _actions.BlockedReason();
         var needRow = _list.SelectedItem is null ? WriteStrings.RevisionsSelectRow : null;
         var walk = _view is { Navigable: 0 } ? WriteStrings.ReasonReviewNone : null;
-        ApplyRule(_accept, blocked ?? needRow);
-        ApplyRule(_reject, blocked ?? needRow);
-        ApplyRule(_next, blocked ?? walk);
-        ApplyRule(_previous, blocked ?? walk);
-    }
-
-    private static void ApplyRule(Control control, string? why)
-    {
-        control.IsEnabled = why is null;
-        ToolTip.SetTip(control, why);
-
-        // A disabled control shows no tooltip unless it is told to: the reason must reach the mouse user as well as the keyboard and screen reader user.
-        ToolTip.SetShowOnDisabled(control, true);
-        AutomationProperties.SetHelpText(control, why ?? string.Empty);
+        DisabledReason.Apply(_accept, blocked ?? needRow);
+        DisabledReason.Apply(_reject, blocked ?? needRow);
+        DisabledReason.Apply(_next, blocked ?? walk);
+        DisabledReason.Apply(_previous, blocked ?? walk);
     }
 
     private Border CreateRow(RevisionRow row)

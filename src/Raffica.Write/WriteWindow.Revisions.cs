@@ -11,47 +11,30 @@ namespace Raffica.Write;
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    private readonly Dictionary<WriteTab, RevisionsPane> _revisionsPanes = [];
-
     /// <summary>Whether the revisions pane is on (the user asked for it and a document is open).</summary>
     internal bool IsRevisionsOpen => _rightPane == RightPane.Revisions && _formattingHost is { IsOpen: true };
 
     /// <summary>The revisions pane of a tab, or null while none was made (tests).</summary>
-    internal RevisionsPane? RevisionsOf(WriteTab tab) => _revisionsPanes.GetValueOrDefault(tab);
+    internal RevisionsPane? RevisionsOf(WriteTab tab) => _rightPanes?.Find<RevisionsPane>(RightPane.Revisions, tab);
 
     // The command of the pane: a switch. Opening it puts the focus in the pane (and closes the pane that had the slot); closing it gives the focus back to the document.
     private void ToggleRevisions() => ToggleRightPane(RightPane.Revisions);
 
-    private RevisionsPane RevisionsPaneOf(WriteTab tab)
+    private RevisionsPane CreateRevisionsPane(WriteTab tab)
     {
-        if (!_revisionsPanes.TryGetValue(tab, out var pane))
-        {
-            var actions = new RevisionsPaneActions(
-                () => PageView.SectionBlockedReason(tab),
-                action => ViewOf(tab)?.RunRevisionRow(action) ?? false,
-                row => ViewOf(tab)?.GoToRevisionRow(row) ?? false,
-                forward => ViewOf(tab)?.RunReviewStep(forward) ?? false,
-                () => ViewOf(tab)?.Mode != WriteView.Writing,
-                text =>
+        var actions = new RevisionsPaneActions(
+            () => PageView.SectionBlockedReason(tab),
+            action => ViewOf(tab)?.RunRevisionRow(action) ?? false,
+            row => ViewOf(tab)?.GoToRevisionRow(row) ?? false,
+            forward => ViewOf(tab)?.RunReviewStep(forward) ?? false,
+            () => ViewOf(tab)?.Mode != WriteView.Writing,
+            text =>
+            {
+                if (ViewOf(tab) is { } view)
                 {
-                    if (ViewOf(tab) is { } view)
-                    {
-                        ShowStructureNote(view, text);
-                    }
-                });
-            pane = new RevisionsPane(tab, actions);
-            _revisionsPanes[tab] = pane;
-        }
-
-        return pane;
-    }
-
-    // A tab closed: its pane goes with it.
-    private void ForgetRevisions(WriteTab tab)
-    {
-        if (_revisionsPanes.Remove(tab, out var pane))
-        {
-            pane.Dispose();
-        }
+                    ShowStructureNote(view, text);
+                }
+            });
+        return new RevisionsPane(tab, actions);
     }
 }

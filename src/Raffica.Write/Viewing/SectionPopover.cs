@@ -71,7 +71,7 @@ internal static class SectionPopover
     {
         var box = new CheckBox { Name = name, Content = words, IsChecked = on };
         AutomationProperties.SetName(box, SectionsRowWording.ButtonName(words, row));
-        Rule(box, blocked);
+        DisabledReason.Apply(box, blocked);
         box.Click += (_, _) => Act(row, kind, !on, run, close);
         return box;
     }
@@ -82,17 +82,8 @@ internal static class SectionPopover
         button.Classes.Add("boxed");
         button.Classes.Add("wrap");
         AutomationProperties.SetName(button, SectionsRowWording.ButtonName(words, row));
-        Rule(button, disabledBecause);
+        DisabledReason.Apply(button, disabledBecause);
         return button;
-    }
-
-    // A disabled control says why on the mouse and to assistive technology, as in the pane.
-    private static void Rule(Control control, string? why)
-    {
-        control.IsEnabled = why is null;
-        ToolTip.SetTip(control, why);
-        ToolTip.SetShowOnDisabled(control, true);
-        AutomationProperties.SetHelpText(control, why ?? string.Empty);
     }
 
     // The popover closes first (what it shows is about to be out of date), then the request runs; a request that no longer fits the document is refused and says so (the window's note).
