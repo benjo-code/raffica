@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.Input;
 using Avalonia.Threading;
 
 namespace Raffica.Write.Spelling;
@@ -24,6 +25,8 @@ internal sealed class SpellMenu : IDisposable
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _started;
     private bool _disposed;
+    private bool _focusMoved;
+    private int _ignoreFocused;
 
     /// <param name="suggest">Gives the suggestions of the word (runs on a pool thread, must stop when the token is cancelled and never throws).</param>
     /// <param name="replace">Puts a suggestion in place of the word; the owner checks first that the word is still there.</param>
@@ -42,8 +45,14 @@ internal sealed class SpellMenu : IDisposable
         Flyout = new MenuFlyout { Placement = PlacementMode.AnchorAndGravity, PlacementAnchor = PopupAnchor.TopLeft, PlacementGravity = PopupGravity.BottomRight };
         Flyout.Items.Add(_waiting);
         Flyout.Items.Add(new Separator());
-        Flyout.Items.Add(Item(WriteStrings.CmdSpellIgnoreAll, ignoreAll));
-        Flyout.Items.Add(Item(WriteStrings.CmdSpellAdd, add));
+        var ignoreItem = Item(WriteStrings.CmdSpellIgnoreAll, ignoreAll);
+        var addItem = Item(WriteStrings.CmdSpellAdd, add);
+
+        // A menu opened with the keyboard starts with its one enabled item, Ignore all, focused: that is the menu's own first focus. A second focus on it (Up and Down went round) and any focus on Add is the user's (read from IsFocused: a headless and a real popup both set it, GotFocus did not fire for the items).
+        ignoreItem.PropertyChanged += (_, e) => _focusMoved |= e.Property == InputElement.IsFocusedProperty && e.NewValue is true && ++_ignoreFocused > 1;
+        addItem.PropertyChanged += (_, e) => _focusMoved |= e.Property == InputElement.IsFocusedProperty && e.NewValue is true;
+        Flyout.Items.Add(ignoreItem);
+        Flyout.Items.Add(addItem);
         Flyout.Closed += (_, _) => Dispose();
     }
 
@@ -140,6 +149,13 @@ internal sealed class SpellMenu : IDisposable
         }
 
         Shown = shown;
+
+        // Enter on a menu the user has not moved in must take the first suggestion: before the answer came, the only enabled item was Ignore all, and that is not undoable.
+        if (count > 0 && !_focusMoved && Flyout.Items[0] is MenuItem first)
+        {
+            first.Focus(NavigationMethod.Directional);
+        }
+
         _ready.TrySetResult();
     }
 

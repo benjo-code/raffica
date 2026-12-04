@@ -114,6 +114,72 @@ public sealed class SpellMenuTests
     }
 
     [AvaloniaFact]
+    public async Task EnterOnAMenuOpenedWithTheKeyTakesTheFirstSuggestionAndNeverIgnoresTheWord()
+    {
+        using var v = await SpellView.OpenAsync(s_two);
+        var original = v.TextOf(0);
+        var at = WordAt(v, 0);
+        v.Place(0, at + 2);
+        v.View.Focus();
+        v.H.Window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+        ViewHarness.Pump();
+        var menu = v.View.OpenSpellMenuNow!;
+        Assert.NotNull(menu);
+        await ViewHarness.WaitAsync(() => menu.Shown.Count > 0);
+        ViewHarness.Pump();
+        var chosen = menu.Shown[0];
+        var generation = v.Checker.Generation;
+
+        // The user has not moved: Enter is the first suggestion, not the action that happened to be the only enabled item when the menu opened.
+        v.H.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        ViewHarness.Pump();
+
+        Assert.Equal(original.Replace("wrold", chosen, StringComparison.Ordinal), v.TextOf(0));
+        Assert.Equal(generation, v.Checker.Generation);
+        Assert.Single(v.Runner.MarksOf(StoryRef.Body, v.P(1)));
+        menu.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task AUserWhoMovedTheFocusBeforeTheSuggestionsCameKeepsIt()
+    {
+        using var v = await SpellView.OpenAsync(s_two);
+        using var release = new ManualResetEventSlim();
+        var replaced = new List<string>();
+        var ignored = 0;
+        var added = 0;
+        var menu = new SpellMenu(
+            _ =>
+            {
+                release.Wait(CancellationToken.None);
+                return ["one", "two"];
+            },
+            replaced.Add,
+            () => ignored++,
+            () => added++,
+            Avalonia.Threading.Dispatcher.UIThread);
+        v.View.Focus();
+        menu.Show(v.View, new Point(40, 40));
+        ViewHarness.Pump();
+
+        // Down, before the look-up is over, moves from "Ignore all" to "Add to dictionary": the suggestions that come in do not take that focus back.
+        Assert.False(menu.Ready.IsCompleted);
+        Items(menu)[1].Focus(NavigationMethod.Tab); // what a menu opened with the keyboard does: the one enabled item has the focus
+        ViewHarness.Pump();
+        v.H.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        ViewHarness.Pump();
+        release.Set();
+        await ViewHarness.WaitAsync(() => menu.Ready.IsCompleted);
+        ViewHarness.Pump();
+        v.H.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        ViewHarness.Pump();
+
+        Assert.Empty(replaced);
+        Assert.Equal(1, added);
+        Assert.Equal(0, ignored);
+        menu.Close();
+    }
+    [AvaloniaFact]
     public async Task ChoosingASuggestionReplacesTheWordInOneUndoStep()
     {
         using var v = await SpellView.OpenAsync(s_two);
