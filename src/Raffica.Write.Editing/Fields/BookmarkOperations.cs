@@ -456,7 +456,17 @@ public static class BookmarkOperations
     /// The projection offset of every bookmark marker of the paragraph: the start of the next content that follows the marker in the paragraph, or the length of the text when none follows (a marker
     /// is zero-width, so it never changes an offset).
     /// </summary>
-    internal static List<(Inline Marker, int Offset)> OffsetsOfMarkers(Paragraph paragraph, IProjectionHost host)
+    internal static List<(Inline Marker, int Offset)> OffsetsOfMarkers(Paragraph paragraph, IProjectionHost host) =>
+        [.. SitesOf(paragraph, host, static i => i is BookmarkStart or BookmarkEnd, null).Select(s => (s.Inline, s.Offset))];
+
+    /// <summary>A zero-width marker inline of a paragraph, or a content that stands for one (<see cref="Content"/>, inside <see cref="Inline"/>, the run that holds it), with its projection offset.</summary>
+    internal readonly record struct MarkerSite(Inline Inline, RunContent? Content, int Offset);
+
+    /// <summary>
+    /// The sites of the paragraph in document order, with the offsets <see cref="OffsetsOfMarkers(Paragraph, IProjectionHost)"/> gives: every inline <paramref name="isMarker"/> accepts (it takes the offset of the next content), and
+    /// every run content <paramref name="isContent"/> accepts (it takes its own offset; null for none). The paragraph is projected once, however many sites it holds.
+    /// </summary>
+    internal static List<MarkerSite> SitesOf(Paragraph paragraph, IProjectionHost host, Func<Inline, bool> isMarker, Func<RunContent, bool>? isContent)
     {
         var map = ParagraphMap.Build(paragraph, host);
         var text = map.Projection.Text.Length;
@@ -484,33 +494,45 @@ public static class BookmarkOperations
             }
         }
 
-        var result = new List<(Inline, int)>();
+        var result = new List<MarkerSite>();
         var waiting = new List<Inline>();
         foreach (var inline in InlinesOf(paragraph.Inlines))
         {
-            switch (inline)
+            if (isMarker(inline))
             {
-                case BookmarkStart or BookmarkEnd:
-                    waiting.Add(inline);
-                    break;
-                case Run run:
-                    foreach (var content in run.Content)
+                waiting.Add(inline);
+                continue;
+            }
+
+            if (inline is not Run run)
+            {
+                continue;
+            }
+
+            foreach (var content in run.Content)
+            {
+                if ((waiting.Count > 0 || isContent is not null) && map.IndexOf.TryGetValue(content, out var flat))
+                {
+                    var offset = startOfFlat[flat];
+                    foreach (var marker in waiting)
                     {
-                        if (waiting.Count > 0 && map.IndexOf.TryGetValue(content, out var flat))
-                        {
-                            var offset = startOfFlat[flat];
-                            result.AddRange(waiting.Select(w => (w, offset)));
-                            waiting.Clear();
-                        }
+                        result.Add(new MarkerSite(marker, null, offset));
                     }
 
-                    break;
-                default:
-                    break;
+                    waiting.Clear();
+                    if (isContent?.Invoke(content) == true)
+                    {
+                        result.Add(new MarkerSite(run, content, offset));
+                    }
+                }
             }
         }
 
-        result.AddRange(waiting.Select(w => (w, text)));
+        foreach (var marker in waiting)
+        {
+            result.Add(new MarkerSite(marker, null, text));
+        }
+
         return result;
     }
 
