@@ -326,6 +326,47 @@ public sealed class PageViewCommentTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AResolveAndItsUndoAndRedoReadTheMarksAgainOnTheirOwnAfterThePause()
+    {
+        using var h = Open();
+        await h.LayOutEverythingAsync();
+        Comment(h, 0, 10, 20, "near");
+        Show(h);
+        Assert.Equal(1, h.View.MarkedCommentThreads);
+        h.View.CommentRefreshDelay = TimeSpan.FromMilliseconds(1);
+        var root = h.Tab.Docx.Model.Comments!.Comments.Single();
+
+        // Nothing but the state of the comment changes: no key, no caret move, no flush by hand. The session says the document changed, the view asks for a read, and the thread has no fill.
+        var builds = h.View.CommentMarkBuilds;
+        Assert.True(h.View.RunCommentRow(new Raffica.Write.Panes.CommentRowAction(Raffica.Write.Panes.CommentRowCommand.Resolve, root)));
+        await ViewHarness.WaitAsync(() =>
+        {
+            ViewHarness.Pump();
+            return h.View.CommentMarkBuilds > builds;
+        });
+        Assert.True(h.Tab.Docx.Model.Comments!.Comments.Single().Done);
+        Assert.Equal(0, h.View.MarkedCommentThreads);
+
+        builds = h.View.CommentMarkBuilds;
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.History.Undo()));
+        await ViewHarness.WaitAsync(() =>
+        {
+            ViewHarness.Pump();
+            return h.View.MarkedCommentThreads == 1;
+        });
+        Assert.True(h.View.CommentMarkBuilds > builds);
+
+        builds = h.View.CommentMarkBuilds;
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.History.Redo()));
+        await ViewHarness.WaitAsync(() =>
+        {
+            ViewHarness.Pump();
+            return h.View.CommentMarkBuilds > builds;
+        });
+        Assert.Equal(0, h.View.MarkedCommentThreads);
+    }
+
+    [AvaloniaFact]
     public async Task PrintAndExportSeeNoFill()
     {
         using var h = Open();

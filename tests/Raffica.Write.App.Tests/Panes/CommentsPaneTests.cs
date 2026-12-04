@@ -195,6 +195,39 @@ public sealed class CommentsPaneTests
     }
 
     [AvaloniaFact]
+    public async Task TheStateOfAThreadIsShownAfterAResolveAndItsUndoAndRedoWithNoOtherEdit()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        var pane = Open(window, tab);
+        Assert.False(pane.Rows[0].Done);
+        var id = Comments(tab).Single().Id;
+
+        // The operation goes through the session as the view's commands do: nothing asks the pane to read but the session's own word that the document changed.
+        Assert.NotNull(session.Apply(e => e.SetCommentResolved(id, true), 0));
+        Settle(window, pane);
+        Assert.True(pane.Rows[0].Done);
+        Assert.Contains("resolved", BorderOf(pane, "first").Classes);
+
+        Assert.NotNull(session.Apply(e => e.History.Undo(), 0));
+        Settle(window, pane);
+        Assert.False(pane.Rows[0].Done);
+        Assert.DoesNotContain("resolved", BorderOf(pane, "first").Classes);
+
+        // With the filter on open threads only, the resolved one leaves the list and its undo brings it back.
+        ((CheckBox)pane.ControlOf("PART_ShowResolved")!).IsChecked = false;
+        Settle(window, pane);
+        Assert.Single(pane.Rows);
+        Assert.NotNull(session.Apply(e => e.History.Redo(), 0));
+        Settle(window, pane);
+        Assert.Empty(pane.Rows);
+        Assert.NotNull(session.Apply(e => e.History.Undo(), 0));
+        Settle(window, pane);
+        Assert.Single(pane.Rows);
+    }
+
+    [AvaloniaFact]
     public async Task ResolveDimsAndTheFilterHidesIt()
     {
         using var fixture = new WindowFixture();

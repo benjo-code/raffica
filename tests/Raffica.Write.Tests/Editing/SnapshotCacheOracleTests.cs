@@ -703,11 +703,18 @@ public sealed class SnapshotCacheOracleTests
             Assert.True(file.LastSnapshotPass.Reused > 0, label + ": the whole body was written again");
         }
 
+        var moves = file.Model.Edits.Moves;
         var result = run();
         Assert.NotNull(result);
+        Assert.True(file.Model.Edits.Moves > moves, "the operation did not raise the moves the views key on");
         if (changesBlocks)
         {
             Assert.NotEmpty(result.Changes);
+        }
+        else
+        {
+            // A state that changes no block still says what it changed (the session treats that as a change).
+            Assert.False(result.Objects is null && result.Style is null && result.Sections is null);
         }
 
         Check("operation");

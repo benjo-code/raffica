@@ -136,16 +136,13 @@ internal sealed partial class Measurement
             return;
         }
 
-        // Not RestoreStructure: a resolve or a reopen changes no block, and the session answers an operation with no block change with null (and raises no Changed) although the model changed and the history moved, so the
-        // step counts as undone when the history is one step shorter, never by the answer.
+        // A resolve or a reopen changes no block, but the session answers it (and its undo) with a result and raises Changed since the fix of milestone 4.6b, so an undo that gives no result did nothing.
         var steps = _structureUndos;
         _structureUndos = 0;
         var history = view.Tab.EnsureEditor().Editor.History;
         for (; steps > 0; steps--)
         {
-            var before = history.UndoCount;
-            _ = view.ApplyOperation(ed => ed.History.Undo());
-            if (history.UndoCount >= before)
+            if (view.ApplyOperation(ed => ed.History.Undo()) is null)
             {
                 FailTyping($"a measured command could not be undone ({_job?.Case})");
                 return;
