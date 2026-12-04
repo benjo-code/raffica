@@ -241,7 +241,7 @@ internal sealed partial class PageView
         try
         {
             var text = ProjectionOf(layout, position).Text;
-            return mark.End <= text.Length && mark.Start < mark.End ? new SpellTarget(position.Story, position.Paragraph, mark.Start, mark.End, mark.Dictionary, text[mark.Start..mark.End]) : null;
+            return mark.End <= text.Length && mark.Start < mark.End ? new SpellTarget(position.Story, position.Paragraph, mark.Start, mark.End, mark.Dictionary, text[mark.Start..mark.End], mark.Lookup) : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -334,7 +334,7 @@ internal sealed partial class PageView
         CloseSpellMenu();
         Place(session, target.Range, CaretAffinity.Downstream);
         var checker = runner.Checker;
-        var word = target.Word;
+        var word = target.Lookup;
         var dictionary = target.Dictionary;
         var menu = new SpellMenu(
             token => checker.Suggest(word, dictionary, SpellMenu.MaxSuggestions, token),
@@ -464,7 +464,7 @@ internal sealed partial class PageView
             return;
         }
 
-        runner.Checker.IgnoreAll(target.Word);
+        runner.Checker.IgnoreAll(target.Lookup);
     }
 
     private void AddWordToDictionary(SpellTarget target)
@@ -474,7 +474,7 @@ internal sealed partial class PageView
             return;
         }
 
-        var saved = runner.Checker.AddToUserDictionary(target.Word);
+        var saved = runner.Checker.AddToUserDictionary(target.Lookup);
         if (!saved && runner.Checker.TryTakeUserDictionaryNote())
         {
             StructureNote?.Invoke(WriteStrings.NoteSpellNotSaved);

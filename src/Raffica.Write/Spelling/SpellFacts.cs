@@ -39,9 +39,9 @@ internal static class SpellWording
 
 /// <summary>
 /// A word that is marked as misspelled, as the menu and the commands act on it: where it is (the paragraph object and the offsets of the projection the marks were found on), the dictionary that judged it and the word itself.
-/// The word is document text: it goes to the menu and the replacement check and never into a log line or an exception.
+/// <see cref="Word"/> is the projection's slice (it can hold a soft hyphen, a zero-width joiner or another form of the letters) and serves the check that the word is still there; <see cref="Lookup"/> is the text the checker judged and is what Add, Ignore all and Suggest use. Both are document text: they go to the menu and the replacement check and never into a log line or an exception.
 /// </summary>
-internal sealed record SpellTarget(StoryRef Story, Paragraph Paragraph, int Start, int End, SpellDictionaryId Dictionary, string Word)
+internal sealed record SpellTarget(StoryRef Story, Paragraph Paragraph, int Start, int End, SpellDictionaryId Dictionary, string Word, string Lookup)
 {
     /// <summary>The start of the word as a position.</summary>
     public TextPosition StartPosition => new(Story, Paragraph, Start);

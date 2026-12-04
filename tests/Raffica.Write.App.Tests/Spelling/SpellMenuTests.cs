@@ -180,6 +180,33 @@ public sealed class SpellMenuTests
         menu.Close();
     }
     [AvaloniaFact]
+    public async Task AddAndIgnoreAllUseTheTextTheCheckerWasAskedNotTheRawSliceOfTheParagraph()
+    {
+        // "bl<soft hyphen>orp" and "blo<combining diaeresis>rp" (the decomposed form) are two spellings of words the checker looks up as "blorp" and "blörp".
+        using var v = await SpellView.OpenAsync([SpellView.R("one bl\u00ADorp here"), SpellView.R("two blo\u0308rp there"), SpellView.R("three zq\u00ADxkl here")]);
+        Assert.Single(v.Runner.MarksOf(StoryRef.Body, v.P(0)));
+        Assert.Single(v.Runner.MarksOf(StoryRef.Body, v.P(1)));
+        Assert.Single(v.Runner.MarksOf(StoryRef.Body, v.P(2)));
+
+        v.Place(0, 6);
+        Assert.True(v.View.AddToDictionaryAtCaret());
+        await v.WaitCompleteAsync();
+        Assert.Empty(v.Runner.MarksOf(StoryRef.Body, v.P(0)));
+        Assert.True(v.User.Contains("blorp"));
+
+        v.Place(1, 7);
+        Assert.True(v.View.AddToDictionaryAtCaret());
+        await v.WaitCompleteAsync();
+        Assert.Empty(v.Runner.MarksOf(StoryRef.Body, v.P(1)));
+        Assert.True(v.User.Contains("bl\u00F6rp"));
+
+        v.Place(2, 8);
+        Assert.True(v.View.IgnoreAllAtCaret());
+        await v.WaitCompleteAsync();
+        Assert.Empty(v.Runner.MarksOf(StoryRef.Body, v.P(2)));
+    }
+
+    [AvaloniaFact]
     public async Task ChoosingASuggestionReplacesTheWordInOneUndoStep()
     {
         using var v = await SpellView.OpenAsync(s_two);

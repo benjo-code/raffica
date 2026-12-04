@@ -2,8 +2,8 @@ using System.Globalization;
 
 namespace Raffica.Write.Proofing;
 
-/// <summary>A misspelled word: projection offsets (half-open) and the dictionary that judged it.</summary>
-internal sealed record SpellMark(int Start, int End, SpellDictionaryId Dictionary);
+/// <summary>A misspelled word: projection offsets (half-open), the dictionary that judged it and the text the checker was asked (<see cref="SpellWord.Text"/>: normalized, with no soft hyphen or zero-width character), which is what Add, Ignore all and Suggest must use.</summary>
+internal sealed record SpellMark(int Start, int End, SpellDictionaryId Dictionary, string Lookup);
 
 internal static class ParagraphSpelling
 {
@@ -25,7 +25,7 @@ internal static class ParagraphSpelling
                 continue;
             }
 
-            marks.Add(new SpellMark(word.Start, word.End, id));
+            marks.Add(new SpellMark(word.Start, word.End, id, word.Text));
         }
 
         marks.Sort(static (a, b) => a.Start.CompareTo(b.Start));
