@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using Raffica.Write.Model;
 using Raffica.Write.Proofing;
+using Raffica.Write.Tests.Editing;
 using Xunit;
 
 namespace Raffica.Write.Tests.Proofing;
 
+[Collection(WallClockGroup.Name)]
 public sealed class WordTokenizerTests
 {
     private sealed class HidingHost(HashSet<Run> hidden) : IProjectionHost
@@ -185,5 +187,83 @@ public sealed class WordTokenizerTests
         var no = R("lo");
         var words = WordTokenizer.Words(Project(null, R("hel"), no, R(" yes")), _ => null, r => ReferenceEquals(r, no));
         Assert.Equal(["yes"], words.Select(w => w.Text));
+    }
+
+    [Fact]
+    public void AnEmptyRunNeitherCutsNorHidesAWord()
+    {
+        var split = WordTokenizer.Words(Project(null, R("hel"), R(""), R("lo world")), _ => null, _ => false);
+        Assert.Equal(["hello", "world"], split.Select(w => w.Text));
+        Assert.Equal((0, 5), (split[0].Start, split[0].End));
+        Assert.Equal((6, 11), (split[1].Start, split[1].End));
+
+        var edges = WordTokenizer.Words(Project(null, R(""), R("hello"), R("")), _ => null, _ => false);
+        Assert.Equal((0, 5), (Assert.Single(edges).Start, edges[0].End));
+
+        var between = WordTokenizer.Words(Project(null, R("one"), R(""), R(" two"), R(" "), R(""), R("three")), _ => null, _ => false);
+        Assert.Equal(["one", "two", "three"], between.Select(w => w.Text));
+    }
+
+    [Fact]
+    public void TheModifierApostropheIsAnApostrophe()
+    {
+        var word = Assert.Single(Words("don\u02BCt"));
+        Assert.Equal("don't", word.Text);
+        Assert.Equal((0, 5), (word.Start, word.End));
+    }
+
+    [Fact]
+    public void ADecomposedLetterAndAnEmojiKeepTheirOffsets()
+    {
+        var umlaut = Assert.Single(Words("u\u0308ber"));
+        Assert.Equal("\u00FCber", umlaut.Text);
+        Assert.Equal((0, 5), (umlaut.Start, umlaut.End));
+
+        var words = Words("ab\uD83D\uDE00 cd");
+        Assert.Equal((0, 2), (words[0].Start, words[0].End));
+        Assert.Equal((5, 7), (words[1].Start, words[1].End));
+    }
+
+    [Fact]
+    public void AFieldInTheMiddleOfAWordSplitsIt()
+    {
+        var runs = new[]
+        {
+            R("hel"),
+            Of(new FieldChar(FieldCharKind.Begin)),
+            Of(new InstructionText(" AUTHOR ")),
+            Of(new FieldChar(FieldCharKind.Separate)),
+            R("xx"),
+            Of(new FieldChar(FieldCharKind.End)),
+            R("lo"),
+        };
+        var words = WordTokenizer.Words(Project(null, runs), _ => null, _ => false);
+        Assert.Equal(["hel", "lo"], words.Select(w => w.Text));
+        Assert.Equal((0, 3), (words[0].Start, words[0].End));
+        Assert.Equal((5, 7), (words[1].Start, words[1].End));
+    }
+
+    [Fact]
+    public void ANoProofRunBetweenTwoWordsOfOneLanguageSkipsOnlyItself()
+    {
+        var no = R("skip");
+        var words = WordTokenizer.Words(Project(null, R("one "), no, R(" two")), _ => "en-US", r => ReferenceEquals(r, no));
+        Assert.Equal(["one", "two"], words.Select(w => w.Text));
+        Assert.Equal([(0, 3), (9, 12)], words.Select(w => (w.Start, w.End)));
+    }
+
+    [Fact]
+    public void ATrackedDeletionInsideAWordIsNotInTheTextSoTheWordIsWhole()
+    {
+        var paragraph = new Paragraph();
+        paragraph.Inlines.Add(R("hel"));
+        var deleted = new TrackedChange(TrackedChangeKind.Delete, new RevisionInfo(1, "a", null));
+        deleted.Inlines.Add(R("xx"));
+        paragraph.Inlines.Add(deleted);
+        paragraph.Inlines.Add(R("lo"));
+        var projection = ParagraphProjection.Build(paragraph, ProjectionHost.Plain);
+        var word = Assert.Single(WordTokenizer.Words(projection, _ => null, _ => false));
+        Assert.Equal("hello", word.Text);
+        Assert.Equal((0, 5), (word.Start, word.End));
     }
 }

@@ -15,7 +15,7 @@ internal sealed record SpellWord(int Start, int End, string Text, string? Langua
 /// <item>Neighbouring text pieces of the same effective language are one stretch of text, so a word split over runs is one word; a change of language ends it.</item>
 /// <item>A word that overlaps a run with <c>noProof</c> or has a piece with no length (hidden text) strictly inside it is skipped as a whole, never checked in part (hidden text at the edge of a word is not seen: the word is checked as it shows).</item>
 /// <item>Skipped: a word with a digit or an underscore, an all-capital word of two or more letters, a word of one letter, a word longer than <see cref="SpellChecker.MaxWordLength"/>, a word with a letter outside the Latin script (the dictionaries cannot judge it), and every whitespace-separated chunk with <c>://</c>, <c>www.</c> or <c>@</c>.</item>
-/// <item>An apostrophe (U+0027, U+2019) or a hyphen (U+002D, U+2010, U+2011) stays inside a word when a letter stands on both sides; at an edge or doubled it ends the word and is not part of it (<c>'quoted'</c> is <c>quoted</c>, <c>dogs'</c> is <c>dogs</c>). The hyphens of the lookup text are U+002D. <c>rock'n'roll</c> is one word and goes to the engine.</item>
+/// <item>An apostrophe (U+0027, U+2019, U+02BC) or a hyphen (U+002D, U+2010, U+2011) stays inside a word when a letter stands on both sides; at an edge or doubled it ends the word and is not part of it (<c>'quoted'</c> is <c>quoted</c>, <c>dogs'</c> is <c>dogs</c>). The hyphens of the lookup text are U+002D. <c>rock'n'roll</c> is one word and goes to the engine.</item>
 /// <item>A soft hyphen and every other format character (zero-width space, joiners, direction marks) inside a word are in the range and not in the text; a combining mark stays with its letter. A lone surrogate, an emoji, a symbol and punctuation end a word. <c>iPhone</c> and <c>McDonald</c> are words.</item>
 /// </list>
 /// The scan is linear and allocates only for words that may be offered.
@@ -23,6 +23,7 @@ internal sealed record SpellWord(int Start, int End, string Text, string? Langua
 internal static class WordTokenizer
 {
     private const char TypographicApostrophe = (char)0x2019;
+    private const int ModifierApostrophe = 0x02BC;
 
     public static IReadOnlyList<SpellWord> Words(ParagraphProjection projection, Func<Run, string?> languageOf, Func<Run, bool> noProof)
     {
@@ -41,7 +42,12 @@ internal static class WordTokenizer
         {
             if (piece.Length == 0)
             {
-                poison.Add((piece.Start, piece.Start));
+                // An empty text (a run with "") is nothing; hidden text and other pieces with no room cut the word.
+                if (piece is not TextPiece { Content: TextContent { Text.Length: 0 } })
+                {
+                    poison.Add((piece.Start, piece.Start));
+                }
+
                 continue;
             }
 
@@ -140,13 +146,24 @@ internal static class WordTokenizer
         {
             if (Rune.DecodeFromUtf16(text.AsSpan(i, to - i), out var rune, out var length) != OperationStatus.Done)
             {
-                Emit(ref word, text, language, words);
+                Emit(ref word, language, words);
                 i++;
                 continue;
             }
 
             var category = Rune.GetUnicodeCategory(rune);
-            if (Rune.IsLetter(rune))
+            if (IsConnector(rune))
+            {
+                if (word is { Active: true, LastWasLetter: true } && NextIsLetter(text, i + length, to))
+                {
+                    word.Connector(rune, i + length);
+                }
+                else
+                {
+                    Emit(ref word, language, words);
+                }
+            }
+            else if (Rune.IsLetter(rune))
             {
                 word.Begin(i);
                 word.Letter(rune, i + length, IsLatin(rune), Rune.IsUpper(rune));
@@ -167,22 +184,18 @@ internal static class WordTokenizer
             {
                 // Inside a word it is in the range and not in the text; at an edge it is nothing.
             }
-            else if (IsConnector(rune) && word is { Active: true, LastWasLetter: true } && NextIsLetter(text, i + length, to))
-            {
-                word.Connector(rune, i + length);
-            }
             else
             {
-                Emit(ref word, text, language, words);
+                Emit(ref word, language, words);
             }
 
             i += length;
         }
 
-        Emit(ref word, text, language, words);
+        Emit(ref word, language, words);
     }
 
-    private static void Emit(ref Pending word, string text, string? language, List<SpellWord> words)
+    private static void Emit(ref Pending word, string? language, List<SpellWord> words)
     {
         if (word.Accepted && word.Build() is { } built)
         {
@@ -192,7 +205,7 @@ internal static class WordTokenizer
         word = new Pending();
     }
 
-    private static bool IsConnector(Rune rune) => rune.Value is '\'' or TypographicApostrophe or '-' or 0x2010 or 0x2011;
+    private static bool IsConnector(Rune rune) => rune.Value is '\'' or TypographicApostrophe or '-' or 0x2010 or 0x2011 or ModifierApostrophe;
 
     private static bool NextIsLetter(string text, int index, int to)
     {
@@ -268,7 +281,7 @@ internal static class WordTokenizer
         public void Connector(Rune rune, int end)
         {
             LastWasLetter = false;
-            Append(rune.Value is 0x2010 or 0x2011 ? new Rune('-') : rune, end);
+            Append(rune.Value is 0x2010 or 0x2011 ? new Rune('-') : rune.Value == ModifierApostrophe ? new Rune('\'') : rune, end);
         }
 
         // The text is built only while the word can still be offered: a pasted run of a million letters allocates nothing.
