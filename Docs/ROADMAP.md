@@ -53,7 +53,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | 2026-12-05 |
 | 4.6.2 | Comments (4.6b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | 2026-12-05 |
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | 2026-12-05 |
-| 4.7 | Print and PDF | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | – |
+| 4.7 | Print and PDF | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | – |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
 | 4.9 | Release | 5 – Raffica Write | ⬜ open | – | – |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -905,7 +905,7 @@ Goal: Spelling is checked in English (US, UK) and German, offline, with suggesti
 - [x] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: marks, the menu, Ignore all, Add to dictionary, the set-language command (owner) – Done on 2026-12-05 by Claude in the owner's place: Windows PC with real input, English and German (2026-12-04), hosted Ubuntu under xvfb and hosted macOS (Intel) with real input and screenshots (run 47524315111): marks, the menu, Ignore all, Add to dictionary and the set-language command. The Menu key and Shift+F10 open the menu through a real `ContextRequested` on Windows; on Linux and macOS the headless and key paths are proven, a platform's own event is not. Findings: the first five suggestions of a German typo can miss the likely word (known limit, kept). Not verified: IME into a marked word, the owner's laptop and Mac, Apple silicon.
 
 ## Milestone 4.7 – Print and PDF
-**Status:** 🟡 planned · **Plan:** [2026-12-05-milestone-04-7-print-and-pdf.md](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) · **Prerequisites:** M4.6.3
+**Status:** 🔵 in progress · **Plan:** [2026-12-05-milestone-04-7-print-and-pdf.md](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) · **Prerequisites:** M4.6.3
 
 Goal: Write prints itself on each system and exports a PDF with real text.
 
