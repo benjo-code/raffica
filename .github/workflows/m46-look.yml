@@ -1,0 +1,66 @@
+# THROWAWAY (milestones 4.6a to 4.6c app look): drives the published Native AOT Write app with real input on hosted runners and uploads pictures.
+# Lives only on the branch ci/m46-look; the owner deletes the branch afterwards.
+name: m46-look
+on:
+  push:
+    branches: [ci/m46-look]
+permissions:
+  contents: read
+env:
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev xvfb openbox xdotool imagemagick zip
+      - name: Publish
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish src/Raffica.Write -c Release -r linux-x64 -o out/write 2>&1 | tee out/write-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-publish.log; then echo "AOT warnings" >&2; exit 1; fi
+      - name: Drive
+        run: bash .github/m46/drive.sh "$PWD/out/write/RafficaWrite" "$RUNNER_TEMP/shots" "" "$PWD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-linux
+          path: ${{ runner.temp }}/shots
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, rid: osx-x64, name: x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish src/Raffica.Write -c Release -r ${{ matrix.rid }} -o out/write 2>&1 | tee out/write-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-publish.log; then echo "AOT warnings" >&2; exit 1; fi
+      - name: Build the input tool
+        run: swiftc -O .github/m46/ev.swift -o "$RUNNER_TEMP/ev"
+      - name: Drive
+        run: bash .github/m46/drive.sh "$PWD/out/write/RafficaWrite" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/ev" "$PWD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-macos-${{ matrix.name }}
+          path: ${{ runner.temp }}/shots
