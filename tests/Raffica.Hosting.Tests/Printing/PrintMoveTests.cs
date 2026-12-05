@@ -31,7 +31,7 @@ public sealed class PrintMoveTests
         }
 
         Assert.DoesNotContain(Directory.GetFiles(pdf, "Cups*.cs", SearchOption.AllDirectories).Where(NotBuildOutput), _ => true);
-        Assert.Equal(3, Directory.GetFiles(hosting, "Cups*.cs", SearchOption.AllDirectories).Length);
+        Assert.Equal(4, Directory.GetFiles(hosting, "Cups*.cs", SearchOption.AllDirectories).Length);
     }
 
     private static bool NotBuildOutput(string path) =>

@@ -69,8 +69,29 @@ internal static unsafe partial class CupsNative
     [LibraryImport(Library)]
     public static partial void cupsFreeOptions(int count, CupsOption* options);
 
+    /// <summary><c>cupsCreateJob</c>: creates a job; returns its id, or 0.</summary>
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
-    public static partial int cupsPrintFile2(nint http, string printer, string fileName, string title, int count, CupsOption* options);
+    public static partial int cupsCreateJob(nint http, string printer, string title, int count, CupsOption* options);
+
+    /// <summary><c>cupsStartDocument</c>: starts the document of a job; returns an HTTP status (100 is continue).</summary>
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int cupsStartDocument(nint http, string printer, int jobId, string docName, string format, int lastDocument);
+
+    /// <summary><c>cupsWriteRequestData</c>: writes document bytes; returns an HTTP status (100 is continue).</summary>
+    [LibraryImport(Library)]
+    public static partial int cupsWriteRequestData(nint http, byte* buffer, nuint length);
+
+    /// <summary><c>cupsFinishDocument</c>: ends the document; returns an IPP status (0x0300 and above is an error).</summary>
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int cupsFinishDocument(nint http, string printer);
+
+    /// <summary><c>cupsCancelJob2</c>: cancels a job (purge 0); returns an IPP status.</summary>
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int cupsCancelJob2(nint http, string printer, int jobId, int purge);
+
+    /// <summary><c>cupsLastError</c>: the IPP status of the last call of the thread.</summary>
+    [LibraryImport(Library)]
+    public static partial int cupsLastError();
 
     [LibraryImport(Library)]
     public static partial byte* cupsLastErrorString();

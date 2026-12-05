@@ -13,4 +13,7 @@
     <PackageReference Include="Avalonia.Desktop" />
     <ProjectReference Include="..\..\src\Raffica.Hosting\Raffica.Hosting.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+  </ItemGroup>
 </Project>

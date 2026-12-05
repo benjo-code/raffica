@@ -90,8 +90,13 @@ internal sealed class CupsPrintService : IPrintService
             cancellationToken.ThrowIfCancellationRequested();
             progress.Report(new PrintProgress(0, plan.PageCountToPrint, []));
 
-            // The call reads the whole file and sends it before it returns; it cannot be cancelled once it runs.
-            await Task.Run(() => Submit(printer, file, title, options), CancellationToken.None).ConfigureAwait(false);
+            // The job is sent in chunks; a cancel after it was created cancels the job at the print server.
+            var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+            await using (stream.ConfigureAwait(false))
+            {
+                await CupsSubmission.SubmitAsync(printer, title, options, stream, cancellationToken).ConfigureAwait(false);
+            }
+
             progress.Report(new PrintProgress(plan.PageCountToPrint, plan.PageCountToPrint, []));
         }
         finally
@@ -196,30 +201,6 @@ internal sealed class CupsPrintService : IPrintService
         finally
         {
             CupsNative.cupsFreeDests(1, destination);
-        }
-    }
-
-    private static unsafe void Submit(string printer, string file, string title, IReadOnlyList<(string Name, string Value)> options)
-    {
-        CupsOption* native = null;
-        var count = 0;
-        try
-        {
-            foreach (var (name, value) in options)
-            {
-                count = CupsNative.cupsAddOption(name, value, count, &native);
-            }
-
-            var id = CupsNative.cupsPrintFile2(0, printer, file, title, count, native);
-            if (id == 0)
-            {
-                // The text of CUPS is English, may name paths and hosts, and is not shown; the user gets the localized message.
-                throw new PrintException(ShellStrings.PrintErrorStart);
-            }
-        }
-        finally
-        {
-            CupsNative.cupsFreeOptions(count, native);
         }
     }
 }

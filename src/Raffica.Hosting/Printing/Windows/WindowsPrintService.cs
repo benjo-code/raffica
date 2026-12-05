@@ -140,93 +140,36 @@ internal sealed class WindowsPrintService : IPrintService
 
         var settings = ticket.Settings;
         var plan = PrintPlan.Create(document.PageCount, job.CurrentPage, settings);
-        var context = ticket.DeviceContext;
-        var dpiX = Gdi.GetDeviceCaps(context, Gdi.LogicalPixelsX);
-        var dpiY = Gdi.GetDeviceCaps(context, Gdi.LogicalPixelsY);
-        var areaWidth = Gdi.GetDeviceCaps(context, Gdi.HorizontalResolution);
-        var areaHeight = Gdi.GetDeviceCaps(context, Gdi.VerticalResolution);
-        if (dpiX <= 0 || dpiY <= 0 || areaWidth <= 0 || areaHeight <= 0)
-        {
-            throw new PrintException(ShellStrings.PrintErrorStart);
-        }
-
-        var area = new PaperArea(areaWidth * PointsPerInch / dpiX, areaHeight * PointsPerInch / dpiY);
-
-        var started = false;
-        var finished = false;
+        using var gdi = GdiPrintDocument.Start(ticket.DeviceContext, job.DocumentName, ticket.OutputFile);
         var failed = new List<int>();
         var sizes = new Dictionary<int, PdfPageSize>();
-        try
+
+        for (var done = 0; done < plan.Sequence.Count; done++)
         {
-            StartDocument(context, job.DocumentName, ticket.OutputFile);
-            started = true;
-
-            for (var done = 0; done < plan.Sequence.Count; done++)
+            cancellationToken.ThrowIfCancellationRequested();
+            var index = plan.Sequence[done];
+            if (!PrintPage(job, gdi, ticket.DeviceContext, index, settings, sizes, cancellationToken) && !failed.Contains(index))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var index = plan.Sequence[done];
-                if (!PrintPage(job, context, index, settings, area, dpiX, dpiY, sizes, cancellationToken))
-                {
-                    if (!failed.Contains(index))
-                    {
-                        failed.Add(index);
-                    }
-                }
-
-                progress.Report(new PrintProgress(done + 1, plan.Sequence.Count, failed.ToArray()));
+                failed.Add(index);
             }
 
-            if (Gdi.EndDoc(context) <= 0)
-            {
-                throw new PrintException(ShellStrings.PrintErrorPage, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
-            }
-
-            finished = true;
+            progress.Report(new PrintProgress(done + 1, plan.Sequence.Count, failed.ToArray()));
         }
-        finally
-        {
-            if (started && !finished)
-            {
-                Gdi.AbortDoc(context);
-            }
-        }
-    }
 
-    private static unsafe void StartDocument(nint context, string documentName, string? outputFile)
-    {
-        var name = documentName.Length > MaxDocumentNameLength ? documentName[..MaxDocumentNameLength] : documentName;
-        fixed (char* namePointer = name)
-        fixed (char* outputPointer = outputFile)
-        {
-            var info = new DocInfo
-            {
-                Size = sizeof(DocInfo),
-                DocName = namePointer,
-                Output = outputFile is null ? null : outputPointer,
-            };
-            if (Gdi.StartDoc(context, &info) <= 0)
-            {
-                throw new PrintException(ShellStrings.PrintErrorStart, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
-            }
-        }
+        gdi.Finish();
     }
 
     /// <summary>Prints one page; returns <see langword="false"/> when the page itself could not be drawn (it is skipped).</summary>
     private static bool PrintPage(
         PrintJobRequest job,
+        GdiPrintDocument gdi,
         nint context,
         int index,
         PrintSettings settings,
-        PaperArea area,
-        int dpiX,
-        int dpiY,
         Dictionary<int, PdfPageSize> sizes,
         CancellationToken cancellationToken)
     {
-        if (Gdi.StartPage(context) <= 0)
-        {
-            throw new PrintException(ShellStrings.PrintErrorPage, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
-        }
+        gdi.StartPage();
 
         var drawn = true;
         try
@@ -237,7 +180,7 @@ internal sealed class WindowsPrintService : IPrintService
                 sizes[index] = size;
             }
 
-            var placement = PrintPlacement.Plan(size, area, settings.Scaling).ToDevice(dpiX, dpiY);
+            var placement = PrintPlacement.Plan(size, gdi.Area.Points, settings.Scaling).ToDevice(gdi.Area.DpiX, gdi.Area.DpiY);
             // Wait for the task itself, never with WaitAsync(token): a cancellation only stops a request of PDFium that has not
             // started, a running one always finishes, and the task ends after it. Returning earlier would let AbortDoc and
             // DeleteDC run while PDFium still draws on the device context.
@@ -249,10 +192,7 @@ internal sealed class WindowsPrintService : IPrintService
         }
 
         // A page that was started is always ended, so the spooler never gets a half page.
-        if (Gdi.EndPage(context) <= 0)
-        {
-            throw new PrintException(ShellStrings.PrintErrorPage, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
-        }
+        gdi.EndPage();
 
         return drawn;
     }
