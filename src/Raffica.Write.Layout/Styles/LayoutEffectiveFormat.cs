@@ -316,5 +316,6 @@ public sealed class LayoutEffectiveFormat(WordDocument document) : IEffectiveFor
             RunVerticalAlignment.Subscript => VerticalPosition.Subscript,
             _ => VerticalPosition.Baseline,
         },
-        run.Hidden);
+        run.Hidden,
+        run.Language);
 }

@@ -13,6 +13,7 @@
     <Project Path="src/Raffica.Write.Editing/Raffica.Write.Editing.csproj" />
     <Project Path="src/Raffica.Write.Layout/Raffica.Write.Layout.csproj" />
     <Project Path="src/Raffica.Write.Model/Raffica.Write.Model.csproj" />
+    <Project Path="src/Raffica.Write.Proofing/Raffica.Write.Proofing.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Raffica.Core.Tests/Raffica.Core.Tests.csproj" />

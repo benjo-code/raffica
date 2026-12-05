@@ -35,6 +35,20 @@ public sealed class WriteSettingsTests : IDisposable
     }
 
     [Fact]
+    public void SpellingIsOnByDefaultAndTheChoiceIsSaved()
+    {
+        Assert.True(WriteSettings.Default.Spelling);
+        Assert.True(new WriteSettingsStore(FilePath).Load().Spelling);
+        File.WriteAllText(FilePath, "{ \"DefaultView\": \"Writing\" }");
+        Assert.True(new WriteSettingsStore(FilePath).Load().Spelling);
+
+        var store = new WriteSettingsStore(FilePath);
+        Assert.True(store.TrySave(WriteSettings.Default with { Spelling = false }));
+
+        Assert.False(new WriteSettingsStore(FilePath).Load().Spelling);
+    }
+
+    [Fact]
     public void TheNameIsSavedInTheSettings()
     {
         var store = new WriteSettingsStore(FilePath);

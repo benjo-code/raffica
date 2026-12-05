@@ -633,6 +633,8 @@ internal sealed partial class Measurement
             // A case of the fields run places itself for every sample (SendFields): an undo may replace paragraph objects, so it reads them from the body again. So does a case of the find run.
             _placeStage = _fieldsRun || _findRun ? 2 : 0;
             ResetFindCase();
+            _spellReady = false;
+            _spellWaitStarted = 0;
             if (_commentsRun)
             {
                 StartCommentsJob(view);
@@ -727,6 +729,12 @@ internal sealed partial class Measurement
                 SendFormat(view, formatKind);
             }
 
+            return;
+        }
+
+        if (_typingSpellRun && !SpellReadyToType(view))
+        {
+            NextTypingFrame();
             return;
         }
 
@@ -914,6 +922,11 @@ internal sealed partial class Measurement
         if (_typingCommentsRun)
         {
             return PlanTypingComments(view);
+        }
+
+        if (_typingSpellRun)
+        {
+            return PlanTypingSpell(view);
         }
 
         if (_typingFindRun)

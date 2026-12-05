@@ -98,7 +98,7 @@ public sealed class SnapshotCacheOracleTests
             var pick = random.Next(10) < 8 && body.Count > 0 ? body[random.Next(body.Count)] : all[random.Next(all.Count)];
             int Len(StoryRef story, Paragraph paragraph) => ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text.Length;
             var at = new TextPosition(pick.Story, pick.Paragraph, random.Next(Len(pick.Story, pick.Paragraph) + 1));
-            var kind = random.Next(28);
+            var kind = random.Next(29);
             if (id == "thesis" && step is 5 or 31)
             {
                 kind = 17;
@@ -323,6 +323,15 @@ public sealed class SnapshotCacheOracleTests
                     what = "comment-delete";
                     result = CommentIds(model) is { Count: > 0 } delete ? editor.DeleteComment(delete[random.Next(delete.Count)]) : null;
                     break;
+                case 28:
+                    {
+                        what = "language";
+                        string[] tags = ["en-GB", "de-DE", "fr-FR"];
+                        var end = new TextPosition(pick.Story, pick.Paragraph, Len(pick.Story, pick.Paragraph));
+                        result = editor.SetLanguage(new TextRange(at with { Offset = 0 }, end), tags[random.Next(tags.Length)]);
+                        break;
+                    }
+
                 default:
                     what = "redo";
                     result = editor.History.Redo();
@@ -330,7 +339,7 @@ public sealed class SnapshotCacheOracleTests
             }
 
             log.Add(what);
-            if (kind >= 23)
+            if (kind is >= 23 and <= 27)
             {
                 commentsMade += result is null ? 0 : 1;
             }
@@ -393,6 +402,35 @@ public sealed class SnapshotCacheOracleTests
         Assert.NotNull(editor.History.Undo());
         Assert.NotNull(editor.History.Undo());
         Check("undo twice");
+    }
+
+    [Fact]
+    public void ALanguageSetAtACaretAndOnARangeWithItsUndoAndRedoGiveTheBytesOfAFullWrite()
+    {
+        using var file = DocxFile.Open(Path.Combine(Root, "poi-test-document", "poi-test-document.docx"));
+        var model = file.Model;
+        var editor = new TextEditor(model, (_, _) => ProjectionHost.Plain);
+        file.SerialiseMainForTest(cached: true);
+
+        void Check(string label)
+        {
+            var cached = file.SerialiseMainForTest(cached: true);
+            Assert.True(cached.AsSpan().SequenceEqual(file.SerialiseMainForTest(cached: false)), label);
+        }
+
+        var (paragraph, _, _) = TestEdit.Paragraphs(model).First(p => ParagraphProjection.Build(p.Paragraph, ProjectionHost.Plain).Text.Length > 8);
+        var length = ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text.Length;
+        TextPosition Pos(int offset) => new(StoryRef.Body, paragraph, offset);
+        Assert.NotNull(editor.SetLanguage(new TextRange(Pos(0), Pos(length)), "de-DE"));
+        Check("range");
+        Assert.NotNull(editor.SetLanguage(new TextRange(Pos(1), Pos(1)), "fr-FR"));
+        Check("caret");
+        Assert.NotNull(editor.History.Undo());
+        Check("undo");
+        Assert.NotNull(editor.History.Undo());
+        Check("undo twice");
+        Assert.NotNull(editor.History.Redo());
+        Check("redo");
     }
 
     [Fact]

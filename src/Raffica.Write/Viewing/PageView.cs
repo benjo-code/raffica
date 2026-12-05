@@ -94,6 +94,7 @@ internal sealed partial class PageView : Control, IDisposable
         }
 
         _overlay = new EditOverlay(this);
+        ContextRequested += OnSpellContextRequested;
         Focusable = true;
         ClipToBounds = true;
         _vertical.ValueChanged += (_, e) => OnBarMoved(vertical: true, e.NewValue);
@@ -685,6 +686,13 @@ internal sealed partial class PageView : Control, IDisposable
         if (IsComposing)
         {
             HandleKeyWhileComposing(e);
+            return;
+        }
+
+        // The menu key and Shift+F10 ask for the menu of the word at the caret; a platform that raises ContextRequested itself finds the menu already open.
+        if (!e.Handled && (e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)) && SpellTargetAtCaret(whileBlocked: true) is { } spelled && OpenSpellMenu(spelled) is not null)
+        {
+            e.Handled = true;
             return;
         }
 

@@ -988,6 +988,35 @@ internal static class WriteStrings
     public static string NoteCommentDeleted => Table.Get("NoteCommentDeleted");
     public static string NoteCommentWrappedForward => Table.Get("NoteCommentWrappedForward");
     public static string NoteCommentWrappedBack => Table.Get("NoteCommentWrappedBack");
+    public static string GroupProofing => Table.Get("GroupProofing");
+    public static string CmdSpellOn => Table.Get("CmdSpellOn");
+    public static string DescSpellOn => Table.Get("DescSpellOn");
+    public static string CmdSpellLanguage => Table.Get("CmdSpellLanguage");
+    public static string DescSpellLanguage => Table.Get("DescSpellLanguage");
+    public static string CmdSpellNext => Table.Get("CmdSpellNext");
+    public static string DescSpellNext => Table.Get("DescSpellNext");
+    public static string CmdSpellSuggestions => Table.Get("CmdSpellSuggestions");
+    public static string DescSpellSuggestions => Table.Get("DescSpellSuggestions");
+    public static string CmdSpellIgnoreAll => Table.Get("CmdSpellIgnoreAll");
+    public static string DescSpellIgnoreAll => Table.Get("DescSpellIgnoreAll");
+    public static string CmdSpellAdd => Table.Get("CmdSpellAdd");
+    public static string DescSpellAdd => Table.Get("DescSpellAdd");
+    public static string SpellLanguageEnUs => Table.Get("SpellLanguageEnUs");
+    public static string SpellLanguageEnGb => Table.Get("SpellLanguageEnGb");
+    public static string SpellLanguageDe => Table.Get("SpellLanguageDe");
+    public static string ReasonSpellOff => Table.Get("ReasonSpellOff");
+    public static string ReasonSpellPrefix => Table.Get("ReasonSpellPrefix");
+    public static string ReasonSpellNoWord => Table.Get("ReasonSpellNoWord");
+    public static string ReasonSpellNoMark => Table.Get("ReasonSpellNoMark");
+    public static string SpellMenuChecking => Table.Get("SpellMenuChecking");
+    public static string SpellMenuNoSuggestions => Table.Get("SpellMenuNoSuggestions");
+    public static string NoteSpellNoDictionaryFormat => Table.Get("NoteSpellNoDictionaryFormat");
+    public static string NoteSpellNoMarks => Table.Get("NoteSpellNoMarks");
+    public static string NoteSpellChecking => Table.Get("NoteSpellChecking");
+    public static string NoteSpellWrapped => Table.Get("NoteSpellWrapped");
+    public static string NoteSpellStale => Table.Get("NoteSpellStale");
+    public static string NoteSpellReplaceFailed => Table.Get("NoteSpellReplaceFailed");
+    public static string NoteSpellNotSaved => Table.Get("NoteSpellNotSaved");
     ///<summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? first) =>
         template.Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal);

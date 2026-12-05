@@ -23,7 +23,8 @@ internal enum WriteView
 /// <param name="DefaultZoomMode">The zoom a new tab starts with: actual size, fit width or fit page (a free zoom is no default and is repaired to fit width).</param>
 /// <param name="AuthorName">The name comments carry; empty means the app asks the first time a comment is added (never taken from the system).</param>
 /// <param name="AuthorInitials">The initials that go with the name; empty means the card offers them from the name.</param>
-internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "")
+/// <param name="Spelling">Whether the body is checked for misspelled words in the background (on by default; a measurement run keeps it off).</param>
+internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "", bool Spelling = true)
 {
     /// <summary>The longest author name a comment carries.</summary>
     public const int MaxAuthorNameLength = 255;

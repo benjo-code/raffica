@@ -1004,6 +1004,20 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-comments --out ${{ env.OUT }}/typing-comments.csv
 
+      # The spell check (milestone 4.6c): the loads of the German and the English dictionary, the first pass over the paragraphs in view (the cold first pass of a launch is the one the check judges), the full
+      # pass over the thesis, the time of a suggestion and the memory with the dictionary loaded (--measure-spell, the thesis as it is); rows spell/<case>-median and -p95 and spell-memory/... (recorded, never judged).
+      # The metric spell is the median over the three launches of spell/first-pass-median against a fixed limit on every platform (decisions entry "Raffica Write: the spelling limit and the size after the dictionaries (M4.6c)"):
+      # the check fails above it. Three launches, about half a minute each.
+      - name: Spell check on the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case spell --out ${{ env.OUT }}/spell.csv
+
+      # Typing with the spell check on and the marks drawn (--measure-typing-spell): the typing places of a paragraph in the middle of the body and of a table cell in both views, after the check of the whole body
+      # is done; the typing rows are typing/spell-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the spell check on (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-spell --out ${{ env.OUT }}/typing-spell.csv
+
       # Typing while the layout of the rest of the document still runs (the wait for the edit lease is in the time): recorded for the owner, never judged.
       - name: Typing during the background layout (write)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}

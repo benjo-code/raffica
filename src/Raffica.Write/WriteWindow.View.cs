@@ -42,7 +42,7 @@ internal sealed partial class WriteWindow
     // Made once, before the frame shows anything: the commands, the rules that decide when they run and the ribbon built from them.
     private void CreateRibbon()
     {
-        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts, ReadReviewFacts, ReadCommentFacts);
+        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts, ReadReviewFacts, ReadCommentFacts, ReadSpellFacts);
         _actions = CreateActions();
         _pickers = new FormatPickers(() => EditCommandState.FormatOf(Workspace.Active), () => Workspace.Active?.Docx.Model, () => Workspace.Active?.Fonts, (id, value) => RunCommand(id, value));
         AddFormatActions();
@@ -55,12 +55,14 @@ internal sealed partial class WriteWindow
         AddFindActions();
         AddReviewActions();
         AddCommentActions();
+        CreateSpellPickers();
+        AddSpellActions();
         AddFieldActions();
         CreateTablePickers();
         AddTableActions();
         CreatePicturePickers();
         AddPictureActions();
-        var definition = WriteRibbon.Create(_actions, _rules, IsCommandOn, id => _pickers.For(id) ?? _sectionPickers.For(id) ?? _tablePickers.For(id) ?? _picturePickers.For(id));
+        var definition = WriteRibbon.Create(_actions, _rules, IsCommandOn, id => _pickers.For(id) ?? _sectionPickers.For(id) ?? _tablePickers.For(id) ?? _picturePickers.For(id) ?? _spellPickers.For(id));
         Ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs.Single(t => t.Letter == WriteRibbon.HomeLetter) };
         if (_deferRibbon)
         {
@@ -206,6 +208,11 @@ internal sealed partial class WriteWindow
         if (WriteCommandIds.IsComment(id))
         {
             return CommentIsOn(id);
+        }
+
+        if (WriteCommandIds.IsSpell(id))
+        {
+            return SpellIsOn(id);
         }
 
         if (WriteCommandIds.IsReview(id))
@@ -398,6 +405,7 @@ internal sealed partial class WriteWindow
         };
         tab.Runner.Faulted += () => OnLayoutFaulted(tab);
         WatchFields(tab, view);
+        WatchSpelling(tab, view);
 
         // The session is made by the first caret or key; the display of the formatting follows it from then on.
         tab.EditorCreated += session => FollowFormat(tab, session);
@@ -547,6 +555,7 @@ internal sealed partial class WriteWindow
     private void UpdateViewStatus(bool refreshStatesNow = true)
     {
         Status.Count = ActiveView is { } active ? StatusCountText(active) : null;
+        UpdateSpellStatus();
         if (ActiveView is { PageCount: > 0 } view)
         {
             var format = view.IsLayoutComplete ? WriteStrings.StatusPositionFormat : WriteStrings.StatusPositionMoreFormat;

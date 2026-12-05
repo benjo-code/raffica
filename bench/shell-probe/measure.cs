@@ -2,7 +2,7 @@
 //   dotnet run bench/shell-probe/measure.cs -- run --exe <probe> --mode empty|frame --case cold|warm|input|memory --out <csv> [--machine <name>] [--label <name>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target gallery --exe <RafficaGallery> --case cold|warm|input|memory --out <csv> [--machine <name>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target pdf --exe <RafficaPdf> --case cold|warm|thousand|second|scroll|memory --out <csv> [--machine <name>] [--testdata <folder>]
-//   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <RafficaWrite> --case cold|warm|thesis|second|scroll|memory|typing|typing-background|typing-pane|typing-sections-pane|typing-snapshot|typing-objects|typing-fields|typing-find|typing-review|typing-comments|format|structure|sections|objects|gesture|fields|find|review|comments --out <csv> [--machine <name>] [--testdata <folder>]
+//   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <RafficaWrite> --case cold|warm|thesis|second|scroll|memory|typing|typing-background|typing-pane|typing-sections-pane|typing-snapshot|typing-objects|typing-fields|typing-find|typing-review|typing-comments|typing-spell|format|structure|sections|objects|gesture|fields|find|review|comments|spell --out <csv> [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <write-layout-bench> --case engine --out <csv> [--runs <n>] [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- size --publish-dir <dir> --fonts-dir <dir> --out <csv> [--target probe|gallery|pdf|write] [--mode frame] [--machine <name>] [--app <bundle dir>] [--dmg <file>]
 //   dotnet run bench/shell-probe/measure.cs -- size --check <win-x64|linux-x64|osx-x64|osx-arm64> --publish-dir <dir> --fonts-dir <dir> [--target gallery|pdf|write] [--app <bundle dir> --dmg <file>: pdf on macOS]
@@ -25,6 +25,8 @@
 // typing-review (--measure-typing-review: typing with the revisions pane open on the same document, rows typing/review-<case>-<view>-p95: they count into typing),
 // comments (--measure-comments: add, reply, resolve, delete-thread and the first opening of the comments pane on the thesis with 300 comments, rows comments/<case>-median and -p95, comments-split/..., comments-refresh/<case>-ms; the metric comments is the worst median of the five rows, a fixed limit on every platform),
 // typing-comments (--measure-typing-comments: typing outside and inside a comment range and a Right, Left, Shift+Right, Shift+Left sequence with the comments pane open, rows typing/comments-<case>-<view>-p95: they count into typing),
+// spell (--measure-spell: the dictionary loads, the cold and warm first pass over the paragraphs in view, the full pass over the thesis, the time of a suggestion and the memory with the dictionary loaded, rows spell/<case>-median and -p95 and spell-memory/...-bytes; the metric spell is the median over the launches of the cold first pass, a fixed limit on every platform; the rest is recorded),
+// typing-spell (--measure-typing-spell: typing in the middle of the body and in a table cell after the whole body is checked, with the marks drawn, rows typing/spell-<case>-<view>-p95: they count into typing),
 // typing-find (--measure-typing-find: typing with the find bar open while the search recounts, rows typing/find-<case>-<view>-p95: they count into typing; find-typing-turns/... recorded) and engine (the median of
 // write-layout-bench run, one row). check --target write judges only the metrics that have a limit (see s_writeBudgets).
 //
@@ -187,6 +189,21 @@ static class Lines
 
     /// <summary>Reads <c>comments-refresh case=… view=… n=1 ms=…</c> of the Write app (the debounced reads after a case: the marks of the anchors, the pane and the ribbon states, in ms).</summary>
     public static bool TryParseCommentsRefresh(string line, out string name, out double ms) => TryParseRefresh("comments-refresh", line, out name, out ms);
+
+    /// <summary>Reads <c>spell case=… view=… n=… median-ms=… p95-ms=… max-ms=…</c> of the Write app (the case is a name of <c>WriteRun.SpellNames</c> or one of the extra recorded ones; invariant culture).</summary>
+    public static bool TryParseSpell(string line, out string name, out string view, out double median, out double p95, out double max) =>
+        TryParseRow("spell", line, out name, out view, out median, out p95, out max);
+
+    /// <summary>Reads <c>spell-memory before-bytes=… after-bytes=… workingset-after-bytes=…</c> of the Write app (the memory with the dictionary of the document loaded, with the German one loaded too, and the working set after; invariant culture).</summary>
+    public static bool TryParseSpellMemory(string line, out double before, out double after, out double workingSet)
+    {
+        before = after = workingSet = 0;
+        var parts = line.Split(' ');
+        return parts is ["spell-memory", var a, var b, var c]
+            && TryValue(a, "before-bytes=", out before)
+            && TryValue(b, "after-bytes=", out after)
+            && TryValue(c, "workingset-after-bytes=", out workingSet);
+    }
 
     /// <summary>Reads <c>review-refresh case=… view=… n=1 ms=…</c> of the Write app (the debounced refresh of the ribbon states after a case, in ms).</summary>
     public static bool TryParseReviewRefresh(string line, out string name, out double ms) => TryParseRefresh("review-refresh", line, out name, out ms);
@@ -993,7 +1010,7 @@ static class PdfRun
                 if (run > 0)
                 {
                     values.Add(result.Value!.Value);
-                    rows.AddRange(typing!.Select(t => Lines.Csv(machine, target, t.Case, t.Run, t.Value, (t.Case == "snapshot" && !t.Run.EndsWith("ms", StringComparison.Ordinal)) || t.Run.EndsWith("passes", StringComparison.Ordinal) ? "count" : "ms")));
+                    rows.AddRange(typing!.Select(t => Lines.Csv(machine, target, t.Case, t.Run, t.Value, (t.Case == "snapshot" && !t.Run.EndsWith("ms", StringComparison.Ordinal)) || t.Run.EndsWith("passes", StringComparison.Ordinal) ? "count" : t.Case == "spell-memory" ? "bytes" : "ms")));
                 }
             }
             else if (c.Name == "scroll")
@@ -1120,6 +1137,8 @@ static class PdfRun
             : c.Name == WriteRun.ReviewCase ? WriteRun.ParseReview(output!, out parseError)
             : c.Name == WriteRun.CommentsCase ? WriteRun.ParseComments(output!, out parseError)
             : c.Name == WriteRun.TypingCommentsCase ? WriteRun.ParseTyping(output!, out parseError, "comments-", "typing", WriteRun.TypingCommentsPlaces)
+            : c.Name == WriteRun.SpellCase ? WriteRun.ParseSpell(output!, out parseError)
+            : c.Name == WriteRun.TypingSpellCase ? WriteRun.ParseTyping(output!, out parseError, "spell-", "typing", WriteRun.TypingSpellPlaces)
             : WriteRun.ParseTyping(output!, out parseError, c.Name == WriteRun.TypingPaneCase ? "pane-" : c.Name == WriteRun.TypingSectionsPaneCase ? "sections-pane-" : c.Name == WriteRun.TypingReviewCase ? "review-" : string.Empty);
         if (rows is null)
         {
@@ -1347,7 +1366,7 @@ static class WriteRun
     public static readonly string[] TypingFieldsPlaces = ["middle", "numbered-heading", "caption", "table-cell"];
 
     /// <summary>True for a case whose one launch prints rows of its own (typing and the other runs inside the document), as opposed to one value per run.</summary>
-    public static bool IsRowsCase(string name) => name is TypingCase or TypingPaneCase or FormatCase or StructureCase or SectionsCase or ObjectsCase or GestureCase or TypingObjectsCase or TypingSectionsPaneCase or TypingSnapshotCase or FieldsCase or TypingFieldsCase or FindCase or TypingFindCase or ReviewCase or TypingReviewCase or CommentsCase or TypingCommentsCase;
+    public static bool IsRowsCase(string name) => name is TypingCase or TypingPaneCase or FormatCase or StructureCase or SectionsCase or ObjectsCase or GestureCase or TypingObjectsCase or TypingSectionsPaneCase or TypingSnapshotCase or FieldsCase or TypingFieldsCase or FindCase or TypingFindCase or ReviewCase or TypingReviewCase or CommentsCase or TypingCommentsCase or SpellCase or TypingSpellCase;
 
     /// <summary>The review run of the app (<c>--measure-review</c>): accept and reject the change at the caret, accept and reject all, the switch to Final and Next change on the thesis with 200 tracked changes (page view, markup shown). Rows <c>review/&lt;case&gt;-median</c> and <c>-p95</c>; the metric <c>review</c> is the worst median of the six rows against a fixed limit (<see cref="CheckCommand.ReviewBudget"/>).</summary>
     public const string ReviewCase = "review";
@@ -1369,6 +1388,18 @@ static class WriteRun
 
     /// <summary>The places of the typing run with the comments pane (<c>Measurement.Comments.cs</c>, <c>TypingCommentPlaces.Names</c>).</summary>
     public static readonly string[] TypingCommentsPlaces = ["outside", "in-range", "caret-move"];
+
+    /// <summary>The spell run of the app (<c>--measure-spell</c>): the loads of the German and the English dictionary, the first pass of the spell check over the paragraphs in view (the cold sample of the launch is the judged one), the full pass over the thesis and the time of a suggestion, on the thesis as it is (page view). Rows <c>spell/&lt;case&gt;-median</c> and <c>-p95</c> (the extra rows <c>first-pass-warm</c>, <c>suggest-english</c> and <c>suggest-german</c> too) and <c>spell-memory/before-bytes</c>, <c>after-bytes</c> and <c>workingset-after-bytes</c> (recorded, never judged: the owner decides a budget for "dictionary loaded"); the metric <c>spell</c> is the median over the launches of <c>first-pass-median</c> (<see cref="CheckCommand.SpellFirstPassMedian"/>).</summary>
+    public const string SpellCase = "spell";
+
+    /// <summary>The rows of the spell run every launch must print, in the order of the app (<c>Measurement.Spelling.cs</c>, <c>SpellPlaces.Names</c>).</summary>
+    public static readonly string[] SpellNames = ["load-german", "load-english", "first-pass", "full-pass", "suggest"];
+
+    /// <summary>The typing run with the spell check on (<c>--measure-typing-spell</c>) on the thesis: the same rows as typing, recorded as <c>typing/spell-&lt;case&gt;-&lt;view&gt;-p95</c>, so the worst p95 of the metric <c>typing</c> holds them.</summary>
+    public const string TypingSpellCase = "typing-spell";
+
+    /// <summary>The places of the typing run with the spell check (<c>Measurement.Spelling.cs</c>, <c>TypingSpellPlaces.Names</c>).</summary>
+    public static readonly string[] TypingSpellPlaces = ["middle", "table-cell"];
 
     /// <summary>The find run of the app (<c>--measure-find</c>): search, replace and a link on the thesis (page view). Rows <c>find/&lt;case&gt;-median</c> and <c>-p95</c>; each case is a metric of its own against a fixed limit (<see cref="CheckCommand.FindMetrics"/>).</summary>
     public const string FindCase = "find";
@@ -1917,6 +1948,44 @@ static class WriteRun
         return rows;
     }
 
+    /// <summary>
+    /// The rows of a spell run from the output of the app: for every row <c>spell/&lt;case&gt;-median</c> and <c>-p95</c> (the first pass, the warm first pass, the full pass, the dictionary loads and the suggestions, in ms) and the memory line
+    /// as <c>spell-memory/before-bytes</c>, <c>after-bytes</c> and <c>workingset-after-bytes</c>. Every row of <see cref="SpellNames"/> and the memory line must be there, or the run failed (<paramref name="error"/>).
+    /// The metric <c>spell</c> is the median over the launches of <c>first-pass-median</c> (<see cref="CheckCommand.SpellFirstPassMedian"/>).
+    /// </summary>
+    public static List<(string Case, string Run, double Value)>? ParseSpell(string output, out string? error)
+    {
+        var rows = new List<(string, string, double)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var memory = false;
+        foreach (var line in output.Split((char)10).Select(l => l.Trim()))
+        {
+            if (Lines.TryParseSpell(line, out var name, out _, out var median, out var p95, out _))
+            {
+                rows.Add(("spell", $"{name}-median", median));
+                rows.Add(("spell", $"{name}-p95", p95));
+                seen.Add(name);
+            }
+            else if (Lines.TryParseSpellMemory(line, out var before, out var after, out var workingSet))
+            {
+                rows.Add(("spell-memory", "before-bytes", before));
+                rows.Add(("spell-memory", "after-bytes", after));
+                rows.Add(("spell-memory", "workingset-after-bytes", workingSet));
+                memory = true;
+            }
+        }
+
+        var missing = SpellNames.Where(n => !seen.Contains(n)).ToList();
+        if (missing.Count > 0 || !memory)
+        {
+            error = missing.Count > 0 ? $"the spell run printed no row for {string.Join(", ", missing)}" : "the spell run printed no memory line";
+            return null;
+        }
+
+        error = null;
+        return rows;
+    }
+
     public static readonly PdfRun.Case[] Cases =
     [
         new("cold", 10, 0, 5000, "--measure-startup", SmallFile, "first-page"),
@@ -1944,6 +2013,8 @@ static class WriteRun
         new(TypingReviewCase, 3, 0, 500, "--measure-typing-review", ThesisFile, "first-page"),
         new(CommentsCase, 3, 0, 500, "--measure-comments", ThesisFile, "first-page"),
         new(TypingCommentsCase, 3, 0, 500, "--measure-typing-comments", ThesisFile, "first-page"),
+        new(SpellCase, 3, 0, 500, "--measure-spell", ThesisFile, "first-page"),
+        new(TypingSpellCase, 3, 0, 500, "--measure-typing-spell", ThesisFile, "first-page"),
         new(EngineCase, 10, 2, 0, string.Empty, ThesisFile, "median first page:"),
     ];
 
@@ -2478,6 +2549,7 @@ static class CheckCommand
         ("find-link", "link inserted, median (ms)"),
         ("review", "review, worst command median (ms)"),
         ("comments", "comments, worst command median (ms)"),
+        ("spell", "spell, cold first pass over the view (ms)"),
     ];
 
     // THE limit table of the Write app (target write), the only place for these numbers. The app rows (cold, warm, thesis, second, scroll, memory,
@@ -2489,9 +2561,9 @@ static class CheckCommand
     // format at 16 ms on every platform. A miss is a finding for the owner, never a loosened number; a change is a new decisions entry.
     private static readonly Dictionary<string, Dictionary<string, double>> s_writeBudgets = new()
     {
-        ["windows"] = new() { ["cold"] = 270, ["warm"] = 270, ["thesis"] = 280, ["second"] = 20, ["scroll"] = 20, ["memory"] = 115, ["size"] = 73, ["zip"] = 28, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget },
-        ["linux"] = new() { ["cold"] = 280, ["warm"] = 270, ["thesis"] = 300, ["second"] = 50, ["scroll"] = 20, ["memory"] = 210, ["size"] = 67, ["zip"] = 29, ["engine"] = 80, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget },
-        ["macos"] = new() { ["cold"] = 730, ["warm"] = 800, ["thesis"] = 800, ["second"] = 80, ["scroll"] = 20, ["memory"] = 155, ["size"] = 69, ["zip"] = 30, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget },
+        ["windows"] = new() { ["cold"] = 270, ["warm"] = 270, ["thesis"] = 280, ["second"] = 20, ["scroll"] = 20, ["memory"] = 115, ["size"] = 73, ["zip"] = 28, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
+        ["linux"] = new() { ["cold"] = 280, ["warm"] = 270, ["thesis"] = 300, ["second"] = 50, ["scroll"] = 20, ["memory"] = 210, ["size"] = 67, ["zip"] = 29, ["engine"] = 80, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
+        ["macos"] = new() { ["cold"] = 730, ["warm"] = 800, ["thesis"] = 800, ["second"] = 80, ["scroll"] = 20, ["memory"] = 155, ["size"] = 69, ["zip"] = 30, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
     };
 
     /// <summary>
@@ -2590,6 +2662,13 @@ static class CheckCommand
     /// </summary>
     public const double CommentsBudget = 20;
 
+    /// <summary>
+    /// The budget of <c>spell</c> in the table: a FIXED limit, entered for every platform, the first measurement times 1.25 as the milestone 4.6c plan says (the median over three launches of the cold first pass of the spell check over the paragraphs in view,
+    /// from the making of the runner to the moment every paragraph in view has its entry, the dictionary of the document loading inside it, on the Windows PC; the warm pass, the full pass, the loads, the suggestions and the memory are recorded and never judged;
+    /// Docs/DECISIONS.md, "Raffica Write: the spelling limit and the size after the dictionaries (M4.6c)"). The first measurement was 79.84 ms (87.88, 79.84 and 64.73 ms), rounded up to the next 10 ms (the M4.2 rule for time budgets) as the budget of 80 ms, so the limit is 100 ms, which is the aim: the aim is met, with a margin of 20 ms over the median. Never loosened to make a run pass; a change is a new decisions entry.
+    /// </summary>
+    public const double SpellBudget = 80;
+
     /// <summary>The metrics of the find run and the case each one is the median of.</summary>
     public static readonly (string Key, string Case)[] FindMetrics = [("find-first", "first-hit"), ("find-next", "next-far"), ("find-replace-all", "replace-all"), ("find-link", "link-insert")];
 
@@ -2665,7 +2744,7 @@ static class CheckCommand
         return [.. Judge(WriteTable, s_writeMetrics, platform, measured, only, indicativeOnMac: false)
             .Select(r => r.Verdict == "unrecorded" && (IsFixed(r.Key) || !hasAppRow) ? r with { Verdict = "not judged" } : r)];
 
-        static bool IsFixed(string key) => key is "engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields" or "settle" or "review" or "comments" || FindMetrics.Any(m => m.Key == key);
+        static bool IsFixed(string key) => key is "engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields" or "settle" or "review" or "comments" or "spell" || FindMetrics.Any(m => m.Key == key);
     }
 
     private static List<Result> Judge(Dictionary<string, Dictionary<string, double>> budgets, (string Key, string Label)[] metrics, string platform, IReadOnlyDictionary<string, double?> measured, string[] only, bool indicativeOnMac)
@@ -2759,6 +2838,7 @@ static class CheckCommand
             ["settle"] = WorstSettleFlushMedian(rows),
             ["review"] = WorstReviewMedian(rows),
             ["comments"] = WorstCommentsMedian(rows),
+            ["spell"] = SpellFirstPassMedian(rows),
         };
         foreach (var (key, name) in FindMetrics)
         {
@@ -2852,6 +2932,16 @@ static class CheckCommand
             .Select(g => Stats.Median([.. g.Select(r => r.Value)]))
             .ToList();
         return perCase.Count == 0 ? null : perCase.Max();
+    }
+
+    /// <summary>
+    /// The value of the metric <c>spell</c>: the median over the launches of <c>spell/first-pass-median</c>, the cold first pass of a launch (the time from the making of the runner to the moment the paragraphs in view are checked, the
+    /// dictionary of the document loading inside it). The limit is fixed (<see cref="SpellBudget"/>). null without such a row.
+    /// </summary>
+    public static double? SpellFirstPassMedian(IReadOnlyList<BudgetsCommand.Row> rows)
+    {
+        var values = rows.Where(r => r.Mode == "write" && r.Case == "spell" && r.Run == "first-pass-median").Select(r => r.Value).ToList();
+        return values.Count == 0 ? null : Stats.Median(values);
     }
 
     /// <summary>
@@ -3485,14 +3575,14 @@ static class SelfTest
         }
     }
 
-    private static readonly string[] s_writeKeys = ["cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip", "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields", "settle", "find-first", "find-next", "find-replace-all", "find-link", "review", "comments"];
+    private static readonly string[] s_writeKeys = ["cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip", "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields", "settle", "find-first", "find-next", "find-replace-all", "find-link", "review", "comments", "spell"];
 
     // TEST-ONLY numbers to exercise the verdict logic; they are budgets of nothing. The recorded table is s_writeBudgets in CheckCommand.
     private static Dictionary<string, Dictionary<string, double>> WriteTestTable() => new()
     {
-        ["windows"] = new() { ["cold"] = 100, ["warm"] = 80, ["thesis"] = 120, ["second"] = 40, ["scroll"] = 30, ["memory"] = 120, ["size"] = 40, ["zip"] = 16, ["engine"] = 70, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget },
-        ["linux"] = new() { ["cold"] = 120, ["warm"] = 90, ["thesis"] = 140, ["second"] = 50, ["scroll"] = 35, ["memory"] = 110, ["size"] = 36, ["zip"] = 16, ["engine"] = 80, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget },
-        ["macos"] = new() { ["cold"] = 150, ["warm"] = 100, ["thesis"] = 160, ["second"] = 60, ["scroll"] = 40, ["memory"] = 130, ["size"] = 45, ["zip"] = 18, ["engine"] = 90, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget },
+        ["windows"] = new() { ["cold"] = 100, ["warm"] = 80, ["thesis"] = 120, ["second"] = 40, ["scroll"] = 30, ["memory"] = 120, ["size"] = 40, ["zip"] = 16, ["engine"] = 70, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
+        ["linux"] = new() { ["cold"] = 120, ["warm"] = 90, ["thesis"] = 140, ["second"] = 50, ["scroll"] = 35, ["memory"] = 110, ["size"] = 36, ["zip"] = 16, ["engine"] = 80, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
+        ["macos"] = new() { ["cold"] = 150, ["warm"] = 100, ["thesis"] = 160, ["second"] = 60, ["scroll"] = 40, ["memory"] = 130, ["size"] = 45, ["zip"] = 18, ["engine"] = 90, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
     };
 
     /// <summary>Rows of the Write app with every metric at <c>limit + delta</c> of the platform in the table in force; <paramref name="only"/> restricts the delta to one metric, <paramref name="without"/> leaves a metric out.</summary>
@@ -3556,6 +3646,10 @@ static class SelfTest
             // The comments rows (same reduction as review): the worst command row's median over the launches is At("comments"); the p95 rows and the other families (comments-split, comments-refresh) are never judged.
             new("pc", "write", "comments", "open-pane-median", At("comments"), "ms"), new("pc", "write", "comments", "open-pane-median", At("comments") + 5, "ms"), new("pc", "write", "comments", "open-pane-median", At("comments") - 5, "ms"),
             new("pc", "write", "comments", "add-median", 1, "ms"), new("pc", "write", "comments", "open-pane-p95", 9999, "ms"), new("pc", "write", "comments-split", "open-pane-render-median-ms", 9999, "ms"), new("pc", "write", "comments-refresh", "add-ms", 9999, "ms"),
+
+            // The spell rows: the cold first pass over the launches is At("spell") (its median); the warm pass, the full pass, the p95 rows and the memory rows are never judged.
+            new("pc", "write", "spell", "first-pass-median", At("spell"), "ms"), new("pc", "write", "spell", "first-pass-median", At("spell") + 5, "ms"), new("pc", "write", "spell", "first-pass-median", At("spell") - 5, "ms"),
+            new("pc", "write", "spell", "first-pass-warm-median", 1, "ms"), new("pc", "write", "spell", "full-pass-median", 9999, "ms"), new("pc", "write", "spell", "first-pass-p95", 9999, "ms"), new("pc", "write", "spell-memory", "after-bytes", 9999 * MiBd, "bytes"),
         ];
         var findCase = CheckCommand.FindMetrics.FirstOrDefault(m => m.Key == without).Case;
         return without is null ? rows : [.. rows.Where(r => findCase is not null ? !(r.Case == "find" && r.Run == findCase + "-median") : without == "settle" ? !(r.Case == "fields-settle" && r.Run.EndsWith("-flush-median-ms", StringComparison.Ordinal)) : without == "size" ?!(r.Case == "size" && r.Run == "total") : without == "zip" ? !(r.Case == "size" && r.Run == "zip") : r.Case != without)];
@@ -3591,10 +3685,10 @@ static class SelfTest
         Expect("write run: the second launch shares the settings file and opens poi-comment", string.Join(' ', WriteRun.SecondArguments("s.json", td)), $"--settings-file s.json {Path.Combine(td, "poi-comment/poi-comment.docx")}");
         Expect("write run: typing opens the thesis with its switch", string.Join(' ', WriteRun.Arguments("typing", "s.json", td)), $"--measure-typing --settings-file s.json {Path.Combine(td, "thesis/thesis.docx")}");
         Expect("write run: every app run has a settings file of its own", WriteRun.Cases.Where(c => c.Name != "engine").All(c => WriteRun.Arguments(c.Name, "s.json", td).Contains("--settings-file")), true);
-        Expect("write run: the cases", string.Join(',', WriteRun.Cases.Select(c => c.Name)), "cold,warm,thesis,second,scroll,memory,typing,typing-background,typing-pane,typing-sections-pane,typing-snapshot,format,structure,sections,objects,gesture,typing-objects,fields,typing-fields,find,typing-find,review,typing-review,comments,typing-comments,engine");
+        Expect("write run: the cases", string.Join(',', WriteRun.Cases.Select(c => c.Name)), "cold,warm,thesis,second,scroll,memory,typing,typing-background,typing-pane,typing-sections-pane,typing-snapshot,format,structure,sections,objects,gesture,typing-objects,fields,typing-fields,find,typing-find,review,typing-review,comments,typing-comments,spell,typing-spell,engine");
         Expect("write run: the engine runs the benchmark on the thesis", string.Join(' ', WriteRun.EngineArguments(td, 7)), $"run --file {Path.Combine(td, "thesis/thesis.docx")} --runs 7 --warmup 2");
         Expect("write run: CSV mode is write", RunCommand.CsvMode("write", null), "write");
-        Expect("write run: the case list in the message", PdfRun.CaseList(WriteRun.Cases), "cold, warm, thesis, second, scroll, memory, typing, typing-background, typing-pane, typing-sections-pane, typing-snapshot, format, structure, sections, objects, gesture, typing-objects, fields, typing-fields, find, typing-find, review, typing-review, comments, typing-comments or engine");
+        Expect("write run: the case list in the message", PdfRun.CaseList(WriteRun.Cases), "cold, warm, thesis, second, scroll, memory, typing, typing-background, typing-pane, typing-sections-pane, typing-snapshot, format, structure, sections, objects, gesture, typing-objects, fields, typing-fields, find, typing-find, review, typing-review, comments, typing-comments, spell, typing-spell or engine");
         Expect("pdf run: the case list in the message is the old text", PdfRun.CaseList(PdfRun.Cases), "cold, warm, thousand, second, scroll or memory");
 
         TypingTests();
@@ -3643,8 +3737,8 @@ static class SelfTest
 
         // The production table: the app rows of the owner's runs of 2026-11-21, the fixed engine limit of the Linux laptop (100 ms = budget 80 x 1.25) and the fixed typing and format limits.
         Expect("write limits: linux engine is budget 80 x 1.25 = 100 ms", CheckCommand.LimitOf(CheckCommand.WriteTable, "linux", "engine"), 100.0);
-        Expect("write limits: linux holds the app rows, the engine, typing, format, structure, sections, objects, gesture, fields, settle and the four find metrics and review", string.Join(',', CheckCommand.WriteTable["linux"].Keys), "cold,warm,thesis,second,scroll,memory,size,zip,engine,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments");
-        Expect("write limits: windows and macos hold the same without the engine", string.Join('|', CheckCommand.WriteTable["windows"].Keys.Concat(CheckCommand.WriteTable["macos"].Keys)), string.Join('|', Enumerable.Repeat("cold|warm|thesis|second|scroll|memory|size|zip|typing|format|structure|sections|objects|gesture|fields|settle|find-first|find-next|find-replace-all|find-link|review|comments", 2)));
+        Expect("write limits: linux holds the app rows, the engine, typing, format, structure, sections, objects, gesture, fields, settle and the four find metrics and review", string.Join(',', CheckCommand.WriteTable["linux"].Keys), "cold,warm,thesis,second,scroll,memory,size,zip,engine,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments,spell");
+        Expect("write limits: windows and macos hold the same without the engine", string.Join('|', CheckCommand.WriteTable["windows"].Keys.Concat(CheckCommand.WriteTable["macos"].Keys)), string.Join('|', Enumerable.Repeat("cold|warm|thesis|second|scroll|memory|size|zip|typing|format|structure|sections|objects|gesture|fields|settle|find-first|find-next|find-replace-all|find-link|review|comments|spell", 2)));
 Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, limit = budget x 1.25", string.Join(' ', new[] { "windows", "linux", "macos" }.Select(p => string.Join(',', new[] { "cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip" }.Select(k => CheckCommand.LimitOf(CheckCommand.WriteTable, p, k)?.ToString(CultureInfo.InvariantCulture))))), "337.5,337.5,350,25,25,143.75,91.25,35 350,337.5,375,62.5,25,262.5,83.75,36.25 912.5,1000,1000,100,25,193.75,86.25,37.5");
         Expect("write limits: typing is a fixed 16 ms on every platform (budget 12.8 x 1.25)", new[] { "windows", "linux", "macos" }.Select(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "typing")).All(l => l == 16.0), true);
         Expect("write limits: the typing budget constant", CheckCommand.TypingBudget, 12.8);
@@ -3665,7 +3759,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         {
             PdfCsv(csv, WriteRows(platform));
             Expect($"check write {platform} (recorded): the typing row at its limit exits 0", CheckCommand.Execute(Options.Parse(["--target", "write", "--platform", platform, "--in", csv], out _)!), 0);
-            Expect($"check write {platform} (recorded): every row but the engine is judged", string.Join(',', CheckCommand.EvaluateWrite(platform, WriteRows(platform)).Where(r => r.Verdict == "ok").Select(r => r.Key)), "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments");
+            Expect($"check write {platform} (recorded): every row but the engine is judged", string.Join(',', CheckCommand.EvaluateWrite(platform, WriteRows(platform)).Where(r => r.Verdict == "ok").Select(r => r.Key)), "cold,warm,thesis,second,scroll,memory,size,zip,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments,spell");
             PdfCsv(csv, WriteRows(platform, "typing", 0.1));
             Expect($"check write {platform} (recorded): a typing row 0.1 ms above 16 exits 1", CheckCommand.Execute(Options.Parse(["--target", "write", "--platform", platform, "--in", csv], out _)!), 1);
             PdfCsv(csv, WriteRows(platform, without: "typing"));
@@ -3741,7 +3835,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
             Expect("TheFormatCaseIsJudgedAgainst16Ms: a format limit alone judges the format row", CheckCommand.EvaluateWrite("windows", WriteRows("windows")).First(r => r.Key == "format").Verdict, "ok");
             Expect("TheFormatCaseIsJudgedAgainst16Ms: a format limit alone, a format row above it is over", CheckCommand.EvaluateWrite("windows", WriteRows("windows", "format", 0.1)).First(r => r.Key == "format").Verdict, "over");
             CheckCommand.WriteTableForTests = new() { ["windows"] = new() { ["cold"] = 100 }, ["linux"] = [], ["macos"] = [] };
-            Expect("check write: engine and typing without a limit stay not judged next to an app row", string.Join(',', partial.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "engine,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments");
+            Expect("check write: engine and typing without a limit stay not judged next to an app row", string.Join(',', partial.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "engine,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments,spell");
             Expect("check write: a half-filled table exits 1", CheckCommand.ExitCode(partial), 1);
             PdfCsv(csv, WriteRows("windows"));
             Expect("check command write: a half-filled table exits 1", CheckCommand.Execute(Options.Parse(["--target", "write", "--platform", "windows", "--in", csv], out _)!), 1);
@@ -3995,6 +4089,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         FindTests();
         ReviewTests();
         CommentsTests();
+        SpellTests();
     }
 
     // The review run (milestone 4.6a): one line per case, every one required; the metric review is the worst median of the six, judged against a fixed limit (budget 240 x 1.25 = 300 ms). The typing run with the revisions pane open counts into typing.
@@ -4077,6 +4172,47 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("typing-comments: the rows carry the prefix and count into the judged typing metric", string.Join('|', typingRows!.Take(2).Select(r => $"{r.Case}/{r.Run}")), "typing/comments-outside-page-median|typing/comments-outside-page-p95");
         Expect("typing-comments: a run with a place missing is refused", WriteRun.ParseTyping("typing case=outside view=page n=3 median-ms=1.00 p95-ms=2.00 max-ms=3.00\n", out _, "comments-", "typing", WriteRun.TypingCommentsPlaces), null);
         Expect("typing-comments: the worst typing p95 holds them", CheckCommand.WorstTypingP95([.. typingRows!.Select(r => new BudgetsCommand.Row("pc", "write", r.Case, r.Run, r.Case == "typing" && r.Run.StartsWith("comments-caret-move-writing-p95", StringComparison.Ordinal) ? 9 : r.Value, "ms"))]), 9.0);
+    }
+
+    // The spell run (milestone 4.6c): one line per row, every one required, and the memory line; the metric spell is the median over the launches of the cold first pass, judged against a fixed limit. The typing run with the spell check on counts into typing.
+    private static void SpellTests()
+    {
+        var line = "spell case=first-pass view=page n=1 median-ms=12.00 p95-ms=12.00 max-ms=12.00";
+        var output = new StringBuilder();
+        foreach (var n in WriteRun.SpellNames)
+        {
+            output.Append(CultureInfo.InvariantCulture, $"{line.Replace("first-pass", n)}\n");
+        }
+
+        output.Append("spell-memory before-bytes=100000000 after-bytes=120000000 workingset-after-bytes=130000000\n");
+        var rows = WriteRun.ParseSpell(output.ToString(), out var error);
+        Expect("spell rows: a full run parses", error, (string?)null);
+        Expect("spell rows: the row names", string.Join('|', rows!.Take(2).Select(r => $"{r.Case}/{r.Run}")), "spell/load-german-median|spell/load-german-p95");
+        Expect("spell rows: the memory rows are a family of their own", string.Join('|', rows!.Where(r => r.Case == "spell-memory").Select(r => r.Run)), "before-bytes|after-bytes|workingset-after-bytes");
+        Expect("spell rows: a run with a row missing is refused", WriteRun.ParseSpell(string.Join('\n', output.ToString().Split('\n').Where(l => !l.Contains("full-pass", StringComparison.Ordinal))), out var missing), null);
+        Expect("spell rows: the refusal names the row", missing, "the spell run printed no row for full-pass");
+        Expect("spell rows: a run without the memory line is refused", WriteRun.ParseSpell(string.Join('\n', output.ToString().Split('\n').Where(l => !l.StartsWith("spell-memory", StringComparison.Ordinal))), out var noMemory), null);
+        Expect("spell rows: the refusal names the memory", noMemory, "the spell run printed no memory line");
+        Expect("spell rows: the extra rows parse too", WriteRun.ParseSpell(output + "spell case=first-pass-warm view=page n=5 median-ms=3.00 p95-ms=4.00 max-ms=5.00\n", out _)!.Any(r => r.Run == "first-pass-warm-median"), true);
+        Expect("spell: the arguments", string.Join(' ', WriteRun.Arguments("spell", "s.json", "t")), $"--measure-spell --settings-file s.json {Path.Combine("t", "thesis/thesis.docx")}");
+        Expect("spell: the rows in the order of the app (SpellPlaces.Names)", string.Join(',', WriteRun.SpellNames), "load-german,load-english,first-pass,full-pass,suggest");
+        var metricRows = new List<BudgetsCommand.Row> { new("pc", "write", "spell", "first-pass-median", 7, "ms"), new("pc", "write", "spell", "first-pass-median", 9, "ms"), new("pc", "write", "spell", "first-pass-median", 30, "ms"), new("pc", "write", "spell", "first-pass-warm-median", 999, "ms"), new("pc", "write", "spell", "full-pass-median", 999, "ms") };
+        Expect("spell: the median over the launches of the cold first pass", CheckCommand.SpellFirstPassMedian(metricRows), 9.0);
+        Expect("spell: no row, no value", CheckCommand.SpellFirstPassMedian([new("pc", "write", "comments", "add-median", 999, "ms")]), (double?)null);
+        Expect("spell: the limit is a fixed number on every platform", new[] { "windows", "linux", "macos" }.Select(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "spell")).All(l => l == CheckCommand.SpellBudget * 1.25), true);
+        Expect("spell: with its rows the metric is judged ok on every platform", new[] { "windows", "linux", "macos" }.All(p => CheckCommand.EvaluateWrite(p, [.. WriteRows(p, without: "spell"), .. metricRows]).First(r => r.Key == "spell") is { Verdict: "ok", Measured: 9.0 }), true);
+        Expect("spell: a first pass above the limit is over and fails the check", CheckCommand.EvaluateWrite("windows", WriteRows("windows", "spell", 0.1)).First(r => r.Key == "spell").Verdict, "over");
+        Expect("spell: a first pass at the limit is ok, the warm, full pass and memory rows do not count", CheckCommand.EvaluateWrite("windows", WriteRows("windows")).First(r => r.Key == "spell") is { Verdict: "ok" } at && at.Measured == CheckCommand.SpellBudget * 1.25, true);
+        Expect("spell: a huge first pass fails the check (exit 1)", CheckCommand.ExitCode(CheckCommand.EvaluateWrite("windows", WriteRows("windows", "spell", 9999))), 1);
+        Expect("spell: no spell row is missing, not a pass", CheckCommand.EvaluateWrite("windows", WriteRows("windows", without: "spell")).First(r => r.Key == "spell").Verdict, "missing");
+        Expect("spell and typing-spell are rows cases", WriteRun.IsRowsCase("spell") && WriteRun.IsRowsCase("typing-spell"), true);
+        Expect("typing-spell: the arguments", string.Join(' ', WriteRun.Arguments("typing-spell", "s.json", "t")), $"--measure-typing-spell --settings-file s.json {Path.Combine("t", "thesis/thesis.docx")}");
+        Expect("typing-spell: the places in the order of the app (TypingSpellPlaces.Names)", string.Join(',', WriteRun.TypingSpellPlaces), "middle,table-cell");
+        var typingRows = WriteRun.ParseTyping(string.Join((char)10, WriteRun.TypingSpellPlaces.SelectMany(c => WriteRun.TypingViews.Select(v => $"typing case={c} view={v} n=3 median-ms=1.00 p95-ms=2.00 max-ms=3.00"))), out var typingError, "spell-", "typing", WriteRun.TypingSpellPlaces);
+        Expect("typing-spell: a full run parses", typingError, (string?)null);
+        Expect("typing-spell: the rows carry the prefix and count into the judged typing metric", string.Join('|', typingRows!.Take(2).Select(r => $"{r.Case}/{r.Run}")), "typing/spell-middle-page-median|typing/spell-middle-page-p95");
+        Expect("typing-spell: a run with a place missing is refused", WriteRun.ParseTyping("typing case=middle view=page n=3 median-ms=1.00 p95-ms=2.00 max-ms=3.00\n", out _, "spell-", "typing", WriteRun.TypingSpellPlaces), null);
+        Expect("typing-spell: the worst typing p95 holds them", CheckCommand.WorstTypingP95([.. typingRows!.Select(r => new BudgetsCommand.Row("pc", "write", r.Case, r.Run, r.Case == "typing" && r.Run.StartsWith("spell-table-cell-writing-p95", StringComparison.Ordinal) ? 9 : r.Value, "ms"))]), 9.0);
     }
 
     // The find run (milestone 4.5c): one line and one turns line per case and the line of the first link, every one required; each of the four cases is a metric of its own. The typing run with the find bar counts into typing.

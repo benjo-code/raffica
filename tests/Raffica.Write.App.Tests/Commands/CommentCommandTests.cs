@@ -93,7 +93,7 @@ public sealed class CommentCommandTests
     public void TheCommentGroupIsDigitTwoOfTheReviewTabAndHasNoKeys()
     {
         var review = WriteCommandCatalog.Tabs.Single(t => t.Letter == WriteRibbon.ReviewLetter);
-        Assert.Equal(["GroupChanges", "GroupComments"], review.Groups.Select(g => g.LabelKey).ToArray());
+        Assert.Equal(["GroupChanges", "GroupComments", "GroupProofing"], review.Groups.Select(g => g.LabelKey).ToArray());
         var group = review.Groups[1];
         Assert.Equal("2", group.Digit);
         Assert.Equal(Ids, group.Commands.Select(c => c.Id).ToArray());

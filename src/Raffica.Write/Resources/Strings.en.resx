@@ -2799,4 +2799,33 @@
   <data name="NoteCommentDeleted" xml:space="preserve"><value>The comment is deleted. Undo brings it back.</value></data>
   <data name="NoteCommentWrappedForward" xml:space="preserve"><value>Back at the first comment.</value></data>
   <data name="NoteCommentWrappedBack" xml:space="preserve"><value>Back at the last comment.</value></data>
+  <data name="GroupProofing" xml:space="preserve"><value>Proofing</value></data>
+  <data name="CmdSpellOn" xml:space="preserve"><value>Check spelling</value></data>
+  <data name="DescSpellOn" xml:space="preserve"><value>Marks misspelled words with a wavy red line while you type.</value></data>
+  <data name="CmdSpellLanguage" xml:space="preserve"><value>Proofing language</value></data>
+  <data name="DescSpellLanguage" xml:space="preserve"><value>Sets the language of the selected text, or of the word at the caret. The language decides which dictionary checks it.</value></data>
+  <data name="CmdSpellNext" xml:space="preserve"><value>Next misspelling</value></data>
+  <data name="DescSpellNext" xml:space="preserve"><value>Goes to the next word that is marked as misspelled.</value></data>
+  <data name="CmdSpellSuggestions" xml:space="preserve"><value>Suggestions</value></data>
+  <data name="DescSpellSuggestions" xml:space="preserve"><value>Opens the suggestions for the misspelled word at the caret.</value></data>
+  <data name="CmdSpellIgnoreAll" xml:space="preserve"><value>Ignore all</value></data>
+  <data name="DescSpellIgnoreAll" xml:space="preserve"><value>Stops marking this word until Write is closed.</value></data>
+  <data name="CmdSpellAdd" xml:space="preserve"><value>Add to dictionary</value></data>
+  <data name="DescSpellAdd" xml:space="preserve"><value>Keeps the word in your own dictionary so that it is not marked again.</value></data>
+  <data name="SpellLanguageEnUs" xml:space="preserve"><value>English (United States)</value></data>
+  <data name="SpellLanguageEnGb" xml:space="preserve"><value>English (United Kingdom)</value></data>
+  <data name="SpellLanguageDe" xml:space="preserve"><value>German</value></data>
+  <data name="ReasonSpellOff" xml:space="preserve"><value>Turn on Check spelling first.</value></data>
+  <data name="ReasonSpellPrefix" xml:space="preserve"><value>Only the start of the document is open, so spelling is not available yet.</value></data>
+  <data name="ReasonSpellNoWord" xml:space="preserve"><value>Put the caret in a word or select some text first.</value></data>
+  <data name="ReasonSpellNoMark" xml:space="preserve"><value>The caret is not in a misspelled word.</value></data>
+  <data name="SpellMenuChecking" xml:space="preserve"><value>Looking for suggestions…</value></data>
+  <data name="SpellMenuNoSuggestions" xml:space="preserve"><value>No suggestions</value></data>
+  <data name="NoteSpellNoDictionaryFormat" xml:space="preserve"><value>No dictionary for {0}</value></data>
+  <data name="NoteSpellNoMarks" xml:space="preserve"><value>No misspelled words found.</value></data>
+  <data name="NoteSpellChecking" xml:space="preserve"><value>Still checking…</value></data>
+  <data name="NoteSpellWrapped" xml:space="preserve"><value>Back at the first misspelled word.</value></data>
+  <data name="NoteSpellStale" xml:space="preserve"><value>The word has changed. Nothing was replaced.</value></data>
+  <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>The word could not be replaced here.</value></data>
+  <data name="NoteSpellNotSaved" xml:space="preserve"><value>The word could not be saved to your dictionary. It is kept until Write is closed.</value></data>
 </root>

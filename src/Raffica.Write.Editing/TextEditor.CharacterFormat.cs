@@ -42,6 +42,9 @@ public sealed partial class TextEditor
         [XName.Get("rFonts", WordNamespace)] = new() { ["ascii"] = ["asciiTheme"], ["hAnsi"] = ["hAnsiTheme"], ["eastAsia"] = ["eastAsiaTheme"], ["cs"] = ["cstheme"] },
         [XName.Get("color", WordNamespace)] = new() { ["val"] = ["themeColor", "themeShade", "themeTint"] },
 
+        // A new language is merged into the element: eastAsia and bidi (the languages of other scripts) stay as they are.
+        [XName.Get("lang", WordNamespace)] = new(),
+
         // Paragraph attributes: a new value replaces the older spelling of the same thing, and first line and hanging exclude each other.
         [XName.Get("ind", WordNamespace)] = new() { ["left"] = ["start", "leftChars"], ["right"] = ["end", "rightChars"], ["firstLine"] = ["hanging", "firstLineChars", "hangingChars"], ["hanging"] = ["firstLine", "firstLineChars", "hangingChars"] },
         [XName.Get("spacing", WordNamespace)] = new() { ["before"] = ["beforeLines", "beforeAutospacing"], ["after"] = ["afterLines", "afterAutospacing"] },
@@ -63,6 +66,70 @@ public sealed partial class TextEditor
                 ApplyChange(target.Bag, change);
             }
         });
+    }
+
+    /// <summary>
+    /// Sets the language of the selected text: <c>w:lang w:val</c> only (an existing <c>w:lang</c> keeps its <c>w:eastAsia</c> and <c>w:bidi</c>; the element is merged, not replaced; the tag is written
+    /// in its usual case, see <see cref="FormatChanges.NormalizeLanguageTag"/>). A caret means the word it touches (at its start, inside it or at its end; the unit is <see cref="CommentRules.IsWordCharacter"/>,
+    /// borrowed from the comments, not probed for Word's own set-language); a caret that touches no word changes nothing. Everything else is <see cref="ApplyCharacterChanges"/>: one history step, runs split
+    /// and merged again, a paragraph without text gets it on its mark. Setting the language a run already has still writes the element and records a step (as every character command does, see the
+    /// limits of 4.3b). Returns null, and changes nothing, for a tag that <see cref="FormatChanges.IsLanguageTag"/> refuses.
+    /// </summary>
+    public EditResult? SetLanguage(TextRange selection, string tag)
+    {
+        if (!FormatChanges.IsLanguageTag(tag))
+        {
+            return null;
+        }
+
+        var (word, none) = CaretWord(selection);
+        if (none)
+        {
+            return NoChange(selection.Start);
+        }
+
+        return ApplyCharacterChanges(word ?? selection, FormatChanges.Language(tag));
+    }
+
+    /// <summary>Whether <paramref name="selection"/> is a caret in text that touches no word (a blank): <see cref="SetLanguage"/> changes nothing there, so a command layer says why it is off.</summary>
+    public bool CaretTouchesNoWord(TextRange selection) => CaretWord(selection).None;
+
+    // The word a caret touches, the one unit the language command acts on and the language facts read: Word is the word, none is true for a caret in text that touches no word. A selection, a caret
+    // in a paragraph without text and a caret that cannot be resolved give neither (the selection itself is meant).
+    private (TextRange? Word, bool None) CaretWord(TextRange selection)
+    {
+        if (!selection.IsEmpty || Resolve(selection) is not { } span)
+        {
+            return (null, false);
+        }
+
+        var map = Map(span.Story, span.First);
+        var text = map.Projection.Text;
+        if (text.Length == 0)
+        {
+            return (null, false);
+        }
+
+        var offset = Math.Clamp(EditRules.Snap(map, span.FirstOffset), 0, text.Length);
+        bool Word(int i) => i >= 0 && i < text.Length && CommentRules.IsWordCharacter(text[i]);
+        if (!Word(offset) && !Word(offset - 1))
+        {
+            return (null, true);
+        }
+
+        var start = Word(offset) ? offset : offset - 1;
+        var end = start + 1;
+        while (Word(start - 1))
+        {
+            start--;
+        }
+
+        while (Word(end))
+        {
+            end++;
+        }
+
+        return (new TextRange(new TextPosition(span.Story, span.First, start), new TextPosition(span.Story, span.First, end)), false);
     }
 
     /// <summary>

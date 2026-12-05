@@ -52,6 +52,7 @@ namespace Raffica.Write.Commands;
  *   review.acceptAuthor -> user-check, review.rejectAuthor -> user-x, review.next -> skip-forward, review.previous -> skip-back
  *   comment.add -> message-square-plus, comment.reply -> reply, comment.resolve -> message-square-check, comment.delete -> message-square-x
  *   comment.next -> square-chevron-right, comment.previous -> square-chevron-left, comment.pane -> message-square-text, comment.authorName -> user-pen
+ *   spell.on -> spell-check, spell.language -> languages, spell.next -> arrow-down-to-dot, spell.suggestions -> lightbulb, spell.ignoreAll -> eye-off, spell.add -> book-plus
  *   find.open -> text-search, find.replace -> replace, find.next -> chevron-down, find.previous -> chevron-up
  */
 
@@ -412,6 +413,15 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.CommentPane, "CmdCommentPane", "MessageSquareText", "27", toggle: true, describe: true)
             .Add(WriteCommandIds.CommentAuthorName, "CmdCommentAuthorName", "UserPen", "28", describe: true);
 
+        // The group Proofing (digit 3): the spell check switch, the language of the selection, the walk through the marks, the suggestions of the word at the caret, Ignore all and Add to dictionary.
+        review.Group("GroupProofing", "3")
+            .Add(WriteCommandIds.SpellOn, "CmdSpellOn", "SpellCheck", "31", size: CommandSize.Large, toggle: true, describe: true)
+            .Add(WriteCommandIds.SpellLanguage, "CmdSpellLanguage", "Languages", "32", describe: true)
+            .Add(WriteCommandIds.SpellNext, "CmdSpellNext", "ArrowDownToDot", "33", describe: true)
+            .Add(WriteCommandIds.SpellSuggestions, "CmdSpellSuggestions", "Lightbulb", "34", describe: true)
+            .Add(WriteCommandIds.SpellIgnoreAll, "CmdSpellIgnoreAll", "EyeOff", "35", describe: true)
+            .Add(WriteCommandIds.SpellAdd, "CmdSpellAdd", "BookPlus", "36", describe: true);
+
         Tabs = [home, insert, table, layout, references, review, view];
         Commands = Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToList();
     }
@@ -428,7 +438,7 @@ internal static class WriteCommandCatalog
         var mac = macOs ?? OperatingSystem.IsMacOS();
         foreach (var candidate in Commands)
         {
-            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && !WriteCommandIds.IsReview(candidate.Id) && !WriteCommandIds.IsComment(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
+            if (candidate.Id != WriteCommandIds.Search && !WriteCommandIds.IsEditing(candidate.Id) && !WriteCommandIds.IsFormatting(candidate.Id) && !WriteCommandIds.IsStructure(candidate.Id) && !WriteCommandIds.IsTable(candidate.Id) && !WriteCommandIds.IsPicture(candidate.Id) && !WriteCommandIds.IsBreak(candidate.Id) && !WriteCommandIds.IsLink(candidate.Id) && !WriteCommandIds.IsReview(candidate.Id) && !WriteCommandIds.IsComment(candidate.Id) && !WriteCommandIds.IsSpell(candidate.Id) && candidate.ShortcutFor(mac) is { } shortcut && shortcut.Matches(key, modifiers, command))
             {
                 return candidate;
             }

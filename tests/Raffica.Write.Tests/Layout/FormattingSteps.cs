@@ -16,7 +16,9 @@ namespace Raffica.Write.Tests.Layout;
 internal sealed class FormattingSteps
 {
     /// <summary>The kinds <see cref="RunAsync"/> knows.</summary>
-    public const int Kinds = 5;
+    public const int Kinds = 6;
+
+    private static readonly string[] s_languages = ["en-GB", "en-US", "de-DE", "fr-FR", "de-CH"];
 
     private readonly WordDocument _model;
     private readonly DocumentLayout _layout;
@@ -110,6 +112,11 @@ internal sealed class FormattingSteps
         {
             Assert.True(RanPerKind[4] > 0, label + ": no step reached into a table or content control");
         }
+
+        if (TestEdit.Paragraphs(_model).Any(p => Len(p.Paragraph) > 0))
+        {
+            Assert.True(RanPerKind[5] > 0, label + ": no language change changed anything");
+        }
     }
 
     // A paragraph that uses a paragraph style the file defines (or the file's default one).
@@ -119,7 +126,7 @@ internal sealed class FormattingSteps
     private static Style? UsedStyle(StyleSheet sheet, Paragraph paragraph) =>
         paragraph.Properties.StyleId is { } id ? sheet.Find(id) : sheet.Styles.FirstOrDefault(s => s.IsDefault && s.Type == "paragraph");
 
-    /// <summary>Runs one formatting step: 0 toggle, 1 alignment, 2 paragraph style, 3 update style (and undo, redo), 4 formatting that reaches into tables and controls.</summary>
+    /// <summary>Runs one formatting step: 0 toggle, 1 alignment, 2 paragraph style, 3 update style (and undo, redo), 4 formatting that reaches into tables and controls, 5 language.</summary>
     public async Task RunAsync(int kind, Random random, string label)
     {
         if (TestEdit.Paragraphs(_model).Count == 0)
@@ -145,6 +152,10 @@ internal sealed class FormattingSteps
                 break;
             case 3:
                 await UpdateStyleAsync(random, label);
+                break;
+            case 5:
+                // The language selects the hyphenation patterns, so the page can differ only when the document turns automatic hyphenation on (this step does not make it so; whether a corpus file does is not checked, LanguageFormattingTests proves the change of lines on a document of its own): the oracle compares every step with a full layout.
+                await CheckAsync(Editor.SetLanguage(RandomRange(random), s_languages[random.Next(s_languages.Length)]), label + " language");
                 break;
             default:
                 if (ReachingRange(random) is { } range)

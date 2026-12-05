@@ -406,6 +406,40 @@
       "licenseFile": "third-party/hyph-utf8/LICENSE-de-1996.txt"
     },
     {
+      "id": "Hunspell dictionary: American English (en_US)",
+      "kind": "asset",
+      "version": "LibreOffice dictionaries 79195b0",
+      "license": "SCOWL permission notice, Ispell BSD, WordNet notice (no licence name stated)",
+      "licenseFile": "third-party/dictionaries/README_en_US.txt"
+    },
+    {
+      "id": "Hunspell dictionary: British English (en_GB)",
+      "kind": "asset",
+      "version": "LibreOffice dictionaries 79195b0",
+      "license": "LGPL (2.1 per en_GB.aff; no single version stated)",
+      "licenseFile": "third-party/dictionaries/README_en_GB.txt",
+      "licenseFiles": [
+        "third-party/dictionaries/COPYING_LGPL_v2.1.txt"
+      ]
+    },
+    {
+      "id": "Hunspell dictionary: German (de_DE_frami)",
+      "kind": "asset",
+      "version": "LibreOffice dictionaries 79195b0",
+      "license": "GPL 2 or 3 per its README, used under GPL-3.0",
+      "licenseFile": "third-party/dictionaries/README_de_DE_frami.txt",
+      "licenseFiles": [
+        "third-party/dictionaries/COPYING_GPLv3"
+      ]
+    },
+    {
+      "id": "WeCantSpell.Hunspell",
+      "kind": "asset",
+      "version": "7.0.1",
+      "license": "MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later, used under GPL-2.0-or-later",
+      "licenseFile": "third-party/wecantspell-hunspell/LICENSE"
+    },
+    {
       "id": "Lucide",
       "kind": "asset",
       "version": "1.63.0",

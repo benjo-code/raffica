@@ -2799,4 +2799,33 @@
   <data name="NoteCommentDeleted" xml:space="preserve"><value>Der Kommentar ist gelöscht. Mit Rückgängig kommt er zurück.</value></data>
   <data name="NoteCommentWrappedForward" xml:space="preserve"><value>Zurück beim ersten Kommentar.</value></data>
   <data name="NoteCommentWrappedBack" xml:space="preserve"><value>Zurück beim letzten Kommentar.</value></data>
+  <data name="GroupProofing" xml:space="preserve"><value>Rechtschreibung</value></data>
+  <data name="CmdSpellOn" xml:space="preserve"><value>Rechtschreibung prüfen</value></data>
+  <data name="DescSpellOn" xml:space="preserve"><value>Markiert falsch geschriebene Wörter beim Schreiben mit einer roten Wellenlinie.</value></data>
+  <data name="CmdSpellLanguage" xml:space="preserve"><value>Prüfsprache</value></data>
+  <data name="DescSpellLanguage" xml:space="preserve"><value>Legt die Sprache des markierten Textes oder des Wortes an der Schreibmarke fest. Die Sprache bestimmt, welches Wörterbuch prüft.</value></data>
+  <data name="CmdSpellNext" xml:space="preserve"><value>Nächster Fehler</value></data>
+  <data name="DescSpellNext" xml:space="preserve"><value>Springt zum nächsten Wort, das als falsch geschrieben markiert ist.</value></data>
+  <data name="CmdSpellSuggestions" xml:space="preserve"><value>Vorschläge</value></data>
+  <data name="DescSpellSuggestions" xml:space="preserve"><value>Öffnet die Vorschläge für das falsch geschriebene Wort an der Schreibmarke.</value></data>
+  <data name="CmdSpellIgnoreAll" xml:space="preserve"><value>Alle ignorieren</value></data>
+  <data name="DescSpellIgnoreAll" xml:space="preserve"><value>Hört auf, dieses Wort zu markieren, bis Write beendet wird.</value></data>
+  <data name="CmdSpellAdd" xml:space="preserve"><value>Zum Wörterbuch hinzufügen</value></data>
+  <data name="DescSpellAdd" xml:space="preserve"><value>Behält das Wort in Ihrem eigenen Wörterbuch, damit es nicht mehr markiert wird.</value></data>
+  <data name="SpellLanguageEnUs" xml:space="preserve"><value>Englisch (USA)</value></data>
+  <data name="SpellLanguageEnGb" xml:space="preserve"><value>Englisch (Vereinigtes Königreich)</value></data>
+  <data name="SpellLanguageDe" xml:space="preserve"><value>Deutsch</value></data>
+  <data name="ReasonSpellOff" xml:space="preserve"><value>Schalten Sie zuerst „Rechtschreibung prüfen“ ein.</value></data>
+  <data name="ReasonSpellPrefix" xml:space="preserve"><value>Nur der Anfang des Dokuments ist geöffnet, die Rechtschreibung steht noch nicht zur Verfügung.</value></data>
+  <data name="ReasonSpellNoWord" xml:space="preserve"><value>Setzen Sie die Schreibmarke in ein Wort oder markieren Sie Text.</value></data>
+  <data name="ReasonSpellNoMark" xml:space="preserve"><value>Die Schreibmarke steht nicht in einem falsch geschriebenen Wort.</value></data>
+  <data name="SpellMenuChecking" xml:space="preserve"><value>Suche nach Vorschlägen…</value></data>
+  <data name="SpellMenuNoSuggestions" xml:space="preserve"><value>Keine Vorschläge</value></data>
+  <data name="NoteSpellNoDictionaryFormat" xml:space="preserve"><value>Kein Wörterbuch für {0}</value></data>
+  <data name="NoteSpellNoMarks" xml:space="preserve"><value>Keine falsch geschriebenen Wörter gefunden.</value></data>
+  <data name="NoteSpellChecking" xml:space="preserve"><value>Wird noch geprüft…</value></data>
+  <data name="NoteSpellWrapped" xml:space="preserve"><value>Zurück beim ersten falsch geschriebenen Wort.</value></data>
+  <data name="NoteSpellStale" xml:space="preserve"><value>Das Wort hat sich geändert. Es wurde nichts ersetzt.</value></data>
+  <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>Das Wort kann hier nicht ersetzt werden.</value></data>
+  <data name="NoteSpellNotSaved" xml:space="preserve"><value>Das Wort konnte nicht in Ihrem Wörterbuch gespeichert werden. Es bleibt bis zum Beenden von Write erhalten.</value></data>
 </root>

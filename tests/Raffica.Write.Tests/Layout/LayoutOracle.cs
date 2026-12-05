@@ -13,7 +13,7 @@ namespace Raffica.Write.Tests.Layout;
 /// </summary>
 internal static class LayoutOracle
 {
-    public static void AssertEqualToFull(DocumentLayout incremental, WordDocument model, LayoutOptions? options = null, string label = "")
+    public static void AssertEqualToFull(DocumentLayout incremental, WordDocument model, LayoutOptions? options = null, string label = "", FontCatalog? fonts = null)
     {
         if (!incremental.IsSettled)
         {
@@ -22,7 +22,7 @@ internal static class LayoutOracle
 
         Assert.True(incremental.IsComplete, label + ": the incremental layout is not complete");
         Assert.False(incremental.ChromeRefreshPending, label + ": a header or footer refresh is still pending");
-        var full = DocumentLayout.Create(model, PageTestKit.Fonts, options ?? new LayoutOptions());
+        var full = DocumentLayout.Create(model, fonts ?? PageTestKit.Fonts, options ?? new LayoutOptions());
         full.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         Assert.True(full.IsComplete, label + ": the full layout is not complete");
 

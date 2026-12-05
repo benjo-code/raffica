@@ -119,6 +119,41 @@ public sealed class WordCheckFilesTests
         await file.SaveAsync(Path.Combine(folder, "lists.docx"), token);
     }
 
+    /// <summary>
+    /// Milestone 4.6c: the language of a range and of the word at a caret. Writes <c>language.docx</c> and <c>language.languages.txt</c> (one line per check: the language id Word must report,
+    /// a tab, the text of the range); <c>pwsh tools/word-languages.ps1 language.docx</c> reads each range's <c>LanguageID</c> back through Word.
+    /// </summary>
+    [Fact]
+    public async Task LanguagesOfARangeAndOfAWordAtACaretAreSavedForWord()
+    {
+        var folder = Folder();
+
+        var token = TestContext.Current.CancellationToken;
+        using var file = DocxFile.Open(BlankDocument.Create(PaperSize.A4));
+        var editor = EditorOf(file);
+        Type(file, editor, ["The colour of the harbour", "Das Haus am Hafen", "Hello wide world", "Split sentence over two languages"], []);
+
+        var british = Find(file.Model, "The colour of the harbour");
+        Assert.NotNull(editor.SetLanguage(new TextRange(At(british, 4), At(british, 10)), "en-GB"));
+
+        // A caret in the word "Haus" (offset 5) sets that word.
+        Assert.NotNull(editor.SetLanguage(Caret(Find(file.Model, "Das Haus am Hafen"), 5), "de-DE"));
+
+        var american = Find(file.Model, "Hello wide world");
+        Assert.NotNull(editor.SetLanguage(new TextRange(At(american, 0), At(american, 16)), "en-US"));
+
+        // Set a language on a whole paragraph, then another one over its middle: the runs split and the outer parts keep the first.
+        var split = Find(file.Model, "Split sentence over two languages");
+        Assert.NotNull(editor.SetLanguage(new TextRange(At(split, 0), At(split, 33)), "fr-FR"));
+        Assert.NotNull(editor.SetLanguage(new TextRange(At(split, 6), At(split, 14)), "de-DE"));
+
+        await file.SaveAsync(Path.Combine(folder, "language.docx"), token);
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "language.languages.txt"),
+            "2057\tcolour\n1031\tHaus\n1033\tHello wide world\n1036\tSplit\n1031\tsentence\n1036\tlanguages\n",
+            token);
+    }
+
     [Fact]
     public async Task NumberedHeadingsOfTheThesisAreSavedForWord()
     {

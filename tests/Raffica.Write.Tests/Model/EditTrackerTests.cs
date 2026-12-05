@@ -85,6 +85,7 @@ public sealed class EditTrackerTests
         var other = tracker.Take();
         Assert.True(other.Complete);
         Assert.False(other.NestedChanged);
+        Assert.True(other.OtherStoryChanged);
         Assert.Empty(other.Dirty);
 
         edits.Raise();
@@ -92,6 +93,9 @@ public sealed class EditTrackerTests
         var nested = tracker.Take();
         Assert.True(nested.NestedChanged);
         Assert.Empty(nested.Dirty);
+        Assert.Same(cell[0], Assert.Single(nested.NestedDirty));
+        Assert.False(nested.OtherStoryChanged);
+        Assert.Empty(tracker.Take().NestedDirty);
     }
 
     [Fact]

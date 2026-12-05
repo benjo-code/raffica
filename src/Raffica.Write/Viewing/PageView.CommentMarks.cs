@@ -39,6 +39,9 @@ internal sealed partial class PageView
     /// <summary>How many times the threads were read from the model for the marks (tests; 0 before a document with comments was first shown).</summary>
     internal int CommentMarkBuilds { get; private set; }
 
+    /// <summary>Whether the boxes of the page are worked out and kept now (tests: which pages a draw touched, whatever number of draws it took to get there).</summary>
+    internal bool CommentBoxesKnownFor(int page) => _commentBoxes?.Pages.ContainsKey(page) == true;
+
     /// <summary>How many times the boxes of a page were worked out from the layout for the marks (tests); a draw that finds them kept adds none.</summary>
     internal int CommentBoxPasses { get; private set; }
 

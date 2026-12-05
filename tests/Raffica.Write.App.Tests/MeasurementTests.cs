@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
 using Raffica.Hosting;
 using Raffica.Write.Docx;
@@ -12,7 +13,7 @@ public sealed class MeasurementTests
 {
     private static readonly string[] s_viewNames = ["page", "writing"];
 
-    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review", "--measure-comments", "--measure-typing-comments"];
+    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review", "--measure-comments", "--measure-typing-comments", "--measure-spell", "--measure-typing-spell"];
 
     /// <summary>Collects the lines and the exit codes of a <see cref="Measurement"/>.</summary>
     private sealed class Probe
@@ -1313,5 +1314,123 @@ public sealed class MeasurementTests
         Assert.Equal(expected, rows.Select(r => r.Split(' ')[1]["case=".Length..] + "/" + r.Split(' ')[2]["view=".Length..]));
         Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
         Assert.Equal(6, probe.Lines.Count(l => l.StartsWith("typing-refresh case=", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void OnlyTheTypingSpellSwitchLetsTheWindowMakeASpellRunner()
+    {
+        foreach (var name in s_switches)
+        {
+            // The spell run (--measure-spell) makes and times its own runner: the window of every run but the typing one makes none.
+            var options = WriteOptions.Parse([name, "--settings-file", "s.json", WindowFixture.Thesis]);
+            Assert.Equal(name == "--measure-typing-spell", options.RunsSpelling);
+        }
+
+        Assert.False(WriteOptions.Parse(["a.docx"]).RunsSpelling);
+    }
+
+    [Fact]
+    public void TheSpellCasesAreTheOnesMeasureCsHas()
+    {
+        // measure.cs lists the same names (WriteRun.SpellNames and TypingSpellPlaces): change the three together.
+        Assert.Equal(["load-german", "load-english", "first-pass", "full-pass", "suggest"], SpellPlaces.Names);
+        Assert.Equal(["middle", "table-cell"], TypingSpellPlaces.Names);
+        Assert.All(TypingSpellPlaces.Names, n => Assert.Contains(n, TypingPlaces.Names));
+    }
+
+    [Fact]
+    public void TheUserDictionaryOfAMeasurementRunLivesInTheFolderOfItsSettingsFile()
+    {
+        var folder = Directory.CreateTempSubdirectory("raffica-write-measure-spell-dictionary-").FullName;
+        try
+        {
+            var checker = Raffica.Write.Spelling.SpellServices.CheckerFor(Path.Combine(folder, "m.json"));
+            Assert.True(checker.AddToUserDictionary("zzmeasureword"));
+            Assert.True(File.Exists(Path.Combine(folder, Raffica.Write.Spelling.SpellServices.UserDictionaryName)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SpellMeasurementWritesOneRowPerCaseAndTheMemoryLineAndMakesNoWindowRunner()
+    {
+        using var f = new WindowFixture { MeasureSwitch = "--measure-spell" };
+        var probe = new Probe();
+        var error = new StringWriter();
+        var options = WriteOptions.Parse(["--measure-spell", "--settings-file", f.SettingsFile, WindowFixture.Thesis]);
+        Measurement? measurement = null;
+
+        // The window opens the file given on its command line as soon as it is shown and draws its first sharp page within the pumps of the fixture: the run must be listening before that, as App.CreateWindow
+        // makes it before the window shows (a run made after the show missed the event whenever the page was drawn quickly, which it is in a process that has already warmed up).
+        f.BeforeShow = w =>
+        {
+            measurement = new Measurement(options, w, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 2);
+            measurement.Start();
+        };
+        var window = f.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
+        using var run = measurement;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            if (window.Workspace.Active is { } active)
+            {
+                active.RefreshesFields = false;
+            }
+
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.True(error.ToString().Length == 0, error.ToString());
+        Assert.Equal([0], probe.Exits);
+        Assert.Null(window.SpellOf(window.Workspace.Active!));
+        var rows = probe.Lines.Where(l => l.StartsWith("spell case=", StringComparison.Ordinal)).ToArray();
+        string[] expected = ["first-pass", "first-pass-warm", "full-pass", "load-german", "load-english", "suggest", "suggest-english", "suggest-german"];
+        Assert.Equal(expected, rows.Select(r => r.Split(' ')[1]["case=".Length..]));
+        Assert.All(SpellPlaces.Names, n => Assert.Contains(n, expected));
+        Assert.All(rows, r => Assert.Matches(@"^spell case=[a-z-]+ view=page n=\d+ median-ms=\d+\.\d\d p95-ms=\d+\.\d\d max-ms=\d+\.\d\d$", r));
+        Assert.Matches(@"^spell case=first-pass view=page n=1 ", rows[0]);
+        Assert.Single(probe.Lines, l => Regex.IsMatch(l, @"^spell-memory before-bytes=\d+ after-bytes=\d+ workingset-after-bytes=\d+$"));
+    }
+
+    [AvaloniaFact]
+    public async Task TypingWithTheSpellCheckOnIsMeasuredAtTheTwoPlacesInBothViewsWithTheMarksDrawn()
+    {
+        using var f = new WindowFixture { MeasureSwitch = "--measure-typing-spell" };
+        var probe = new Probe();
+        var error = new StringWriter();
+        var options = WriteOptions.Parse(["--measure-typing-spell", "--settings-file", f.SettingsFile, WindowFixture.Thesis]);
+        Measurement? measurement = null;
+
+        // The window opens the file given on its command line as soon as it is shown and draws its first sharp page within the pumps of the fixture: the run must be listening before that, as App.CreateWindow
+        // makes it before the window shows (a run made after the show missed the event whenever the page was drawn quickly, which it is in a process that has already warmed up).
+        f.BeforeShow = w =>
+        {
+            measurement = new Measurement(options, w, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error, typingKeys: 3);
+            measurement.Start();
+        };
+        var window = f.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true }, null, deferRibbon: false, WindowFixture.Thesis);
+        using var run = measurement;
+        for (var i = 0; i < 9600 && probe.Exits.Count == 0; i++)
+        {
+            if (window.Workspace.Active is { } active)
+            {
+                active.RefreshesFields = false;
+            }
+
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal(string.Empty, error.ToString());
+        Assert.Equal([0], probe.Exits);
+        var runner = window.SpellOf(window.Workspace.Active!);
+        Assert.NotNull(runner);
+        var rows = probe.Lines.Where(l => l.StartsWith("typing case=", StringComparison.Ordinal)).ToArray();
+        string[] expected = [.. s_viewNames.SelectMany(v => TypingSpellPlaces.Names.Select(c => $"{c}/{v}"))];
+        Assert.Equal(expected, rows.Select(r => r.Split(' ')[1]["case=".Length..] + "/" + r.Split(' ')[2]["view=".Length..]));
+        Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
     }
 }
