@@ -76,8 +76,8 @@ internal sealed record CommentsPaneActions(
 
 /// <summary>
 /// Reads the comments of a document for the comments pane, the way the revisions pane reads revisions: on the UI thread where the model is edited, remembered for the model and its edit moves (an undo restores an old stamp
-/// with other objects, a move count that never falls does not), bounded (<see cref="MaximumRows"/>), and nothing exists and nothing is read before the first ask. The place of a comment is read with the plain projection (the order
-/// of the markers and the problems do not depend on the layout's offsets); going to a comment asks the editor.
+/// with other objects, a move count that never falls does not), bounded (<see cref="MaximumRows"/>), and nothing exists and nothing is read before the first ask. The place of a comment is read without any offset (the order
+/// of the markers and the problems do not depend on the layout's offsets, and projecting every paragraph that holds a marker was most of the cost of opening the pane); going to a comment asks the editor.
 /// </summary>
 internal sealed class CommentsSource
 {
@@ -87,8 +87,8 @@ internal sealed class CommentsSource
     /// <summary>The most characters of a comment's text a row holds (the display only; editing reads the whole text from the comment).</summary>
     internal const int MaxShownText = 2000;
 
-    private ((WordDocument Model, long Moves) Key, CommentView View)? _read;
-    private (CommentView View, bool ShowResolved, CommentsView Result)? _result;
+    private ((WordDocument Model, long Moves) Key, CommentListing View)? _read;
+    private (CommentListing View, bool ShowResolved, CommentsView Result)? _result;
 
     /// <summary>How many times the document was read (tests; 0 before the first ask).</summary>
     public int Reads { get; private set; }
@@ -134,7 +134,7 @@ internal sealed class CommentsSource
         return result;
     }
 
-    private static void Add(List<CommentRow> rows, List<Comment> comments, CommentView view, Comment comment, bool reply)
+    private static void Add(List<CommentRow> rows, List<Comment> comments, CommentListing view, Comment comment, bool reply)
     {
         var text = CommentText.PlainText(comment);
         if (text.Length > MaxShownText)
@@ -143,11 +143,11 @@ internal sealed class CommentsSource
             text = string.Concat(text.AsSpan(0, keep), "…");
         }
 
-        rows.Add(new CommentRow(comment.Id, comment.Author ?? string.Empty, comment.Date, text, reply, comment.Done, view.AnchorOf(comment)?.Problem ?? CommentProblem.NoMarkers, CommentText.IsPlain(comment)));
+        rows.Add(new CommentRow(comment.Id, comment.Author ?? string.Empty, comment.Date, text, reply, comment.Done, view.ProblemOf(comment), CommentText.IsPlain(comment)));
         comments.Add(comment);
     }
 
-    private CommentView Viewed(WordDocument model)
+    private CommentListing Viewed(WordDocument model)
     {
         var key = (model, model.Edits.Moves);
         if (_read is { } known && known.Key == key)
@@ -156,7 +156,7 @@ internal sealed class CommentsSource
         }
 
         Reads++;
-        var view = CommentAnchors.View(model, static (_, _) => ProjectionHost.Plain);
+        var view = CommentAnchors.Listing(model);
         _read = (key, view);
         _result = null;
         return view;

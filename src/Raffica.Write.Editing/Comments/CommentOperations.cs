@@ -304,7 +304,11 @@ internal static class CommentOperations
 
         public Dictionary<int, List<Site>> References { get; } = [];
 
-        public static Sites Read(WordDocument document)
+        /// <summary>
+        /// The sites of the comments whose ids are in <paramref name="ids"/> (every id when null): a command that acts on one thread has no use for the sites of the others, and a site is an object each. The sequence numbers
+        /// are those of a read of every id, so the sites of one read are in the order of the document either way.
+        /// </summary>
+        public static Sites Read(WordDocument document, IReadOnlySet<int>? ids = null)
         {
             var sites = new Sites(document.Comments?.Comments ?? []);
             var sequence = 0;
@@ -317,17 +321,32 @@ internal static class CommentOperations
                         switch (inline)
                         {
                             case CommentRangeStart start:
-                                Add(sites.Starts, start.Id, new Site(story, paragraph, inline, sequence++));
+                                if (ids is null || ids.Contains(start.Id))
+                                {
+                                    Add(sites.Starts, start.Id, new Site(story, paragraph, inline, sequence));
+                                }
+
+                                sequence++;
                                 break;
                             case CommentRangeEnd end:
-                                Add(sites.Ends, end.Id, new Site(story, paragraph, inline, sequence++));
+                                if (ids is null || ids.Contains(end.Id))
+                                {
+                                    Add(sites.Ends, end.Id, new Site(story, paragraph, inline, sequence));
+                                }
+
+                                sequence++;
                                 break;
                             case Run run:
                                 foreach (var content in run.Content)
                                 {
                                     if (content is CommentReference reference)
                                     {
-                                        Add(sites.References, reference.Id, new Site(story, paragraph, inline, sequence++, reference));
+                                        if (ids is null || ids.Contains(reference.Id))
+                                        {
+                                            Add(sites.References, reference.Id, new Site(story, paragraph, inline, sequence, reference));
+                                        }
+
+                                        sequence++;
                                     }
                                 }
 
@@ -340,6 +359,20 @@ internal static class CommentOperations
             }
 
             return sites;
+        }
+
+        /// <summary>True when no other comment of the part has the id of <paramref name="comment"/> (the k-th comment of an id belongs to the k-th set of markers, so a shared id makes the answer depend on the others).</summary>
+        public bool HasUniqueId(Comment comment)
+        {
+            foreach (var other in _comments)
+            {
+                if (!ReferenceEquals(other, comment) && other.Id == comment.Id)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static void Add(Dictionary<int, List<Site>> into, int id, Site site)

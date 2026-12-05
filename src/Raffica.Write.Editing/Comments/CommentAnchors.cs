@@ -68,6 +68,25 @@ public sealed class CommentView
 }
 
 /// <summary>
+/// The threads of a document and what is odd about the place of each comment, read without the offsets of any range (see <see cref="CommentAnchors.Listing"/>): what a list of comments shows, which never needs a position in a paragraph.
+/// </summary>
+public sealed class CommentListing
+{
+    private readonly CommentView _view;
+
+    internal CommentListing(CommentView view)
+    {
+        _view = view;
+    }
+
+    /// <summary>The threads in document order of the root's place, the ones with no place last (as <see cref="CommentView.Threads"/>).</summary>
+    public IReadOnlyList<CommentThread> Threads => _view.Threads;
+
+    /// <summary>What is odd about the place of the comment; <see cref="CommentProblem.NoMarkers"/> for a comment that has no place at all (as the absence of an anchor in <see cref="CommentView"/>).</summary>
+    public CommentProblem ProblemOf(Comment comment) => _view.AnchorOf(comment)?.Problem ?? CommentProblem.NoMarkers;
+}
+
+/// <summary>
 /// The reading side of comments: where each range lies and which comments make a thread. The stories are walked once each, in document order: the body (through tables and content controls), the headers and footers, the
 /// footnotes and the endnotes; the comments' own stories are not read. A paragraph that holds no marker is not projected. Nothing here changes the document.
 /// <para>
@@ -135,6 +154,12 @@ public static class CommentAnchors
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(hosts);
+        return ViewOf(document, hosts);
+    }
+
+    // hosts is null for a read that needs no offsets: the sites are found in the same order and every offset is 0 (the view is never handed out, see Listing).
+    private static CommentView ViewOf(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost>? hosts)
+    {
         var entries = Analyze(document, hosts);
         var anchors = new List<CommentAnchor>(entries.Count);
         var sequence = new Dictionary<Comment, int>(ReferenceEqualityComparer.Instance);
@@ -153,6 +178,83 @@ public static class CommentAnchors
 
         return new CommentView(anchors, ThreadsOf(document.Comments?.Comments ?? [], sequence));
     }
+
+    /// <summary>
+    /// The threads and the problem of every comment, in the order and with the shapes <see cref="View"/> gives them, without the projection of a single paragraph: the order of the markers decides both, and the offsets of the
+    /// ranges (which cost a projection of every paragraph that holds a marker) are what a list of comments does not show. The anchors of this read have no offsets and are not handed out.
+    /// </summary>
+    public static CommentListing Listing(WordDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return new CommentListing(ViewOf(document, null));
+    }
+
+    /// <summary>
+    /// The thread that holds <paramref name="comment"/> (by object), the one <see cref="View"/> lists, from the comments part alone: no marker is read and no paragraph is projected, which is what a command that only acts on
+    /// a thread needs and what a read of every anchor costs hundreds of paragraphs for. Null when the comment is not in the part.
+    /// </summary>
+    internal static CommentThread? ThreadOf(WordDocument document, Comment comment)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(comment);
+        var comments = document.Comments?.Comments ?? [];
+        if (comments.Count == 0)
+        {
+            return null;
+        }
+
+        // A root is a comment that is its own root, so the root of any comment is one too, and the replies of a root are the other comments that reach it.
+        var byParaId = ByParaId(comments);
+        var root = RootOf(comment, byParaId);
+        var found = false;
+        var replies = new List<Comment>();
+        foreach (var other in comments)
+        {
+            found |= ReferenceEquals(other, comment);
+            if (!ReferenceEquals(other, root) && ReferenceEquals(RootOf(other, byParaId), root))
+            {
+                replies.Add(other);
+            }
+        }
+
+        return found ? new CommentThread(root, replies) : null;
+    }
+
+    /// <summary>
+    /// The story and the start of the anchor of <paramref name="comment"/>, as <see cref="View"/> gives them, from the sites of its markers (<paramref name="sites"/> must have been read for the comment's id): only the paragraph of the
+    /// site the anchor starts at is projected, never every paragraph that holds a marker. Null when the comment has no place. A comment whose id another comment shares, and a site the projection does not show, go through
+    /// <see cref="View"/> itself, so the answer is the same in every shape.
+    /// </summary>
+    internal static (StoryRef Story, TextPosition Start)? StartOf(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost> hosts, Comment comment, CommentOperations.Sites sites)
+    {
+        var (start, end, reference) = sites.Of(comment);
+        var chosen = start is not null && end is not null
+            ? (start.Story != end.Story ? start : end.Sequence < start.Sequence ? end : start)
+            : start ?? end ?? reference;
+        if (chosen is null)
+        {
+            return null;
+        }
+
+        if (!sites.HasUniqueId(comment))
+        {
+            return Through(document, hosts, comment);
+        }
+
+        var host = hosts(chosen.Story, chosen.Paragraph);
+        foreach (var site in BookmarkOperations.SitesOf(chosen.Paragraph, host, static i => i is CommentRangeStart or CommentRangeEnd, static c => c is CommentReference))
+        {
+            if (ReferenceEquals(site.Inline, chosen.Inline) && (chosen.Reference is null || ReferenceEquals(site.Content, chosen.Reference)))
+            {
+                return (chosen.Story, new TextPosition(chosen.Story, chosen.Paragraph, site.Offset));
+            }
+        }
+
+        return Through(document, hosts, comment);
+    }
+
+    private static (StoryRef Story, TextPosition Start)? Through(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost> hosts, Comment comment) =>
+        View(document, hosts).AnchorOf(comment) is { } anchor ? (anchor.Story, anchor.Start) : null;
 
     private static List<CommentThread> ThreadsOf(IList<Comment> comments, Dictionary<Comment, int> sequence)
     {
@@ -250,7 +352,7 @@ public static class CommentAnchors
     /// <summary>A comment (null for markers no comment has) with its anchor (null when it has no place), and where in the document the anchor is.</summary>
     private sealed record Entry(Comment? Comment, CommentAnchor? Anchor, int Sequence);
 
-    private static List<Entry> Analyze(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost> hosts)
+    private static List<Entry> Analyze(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost>? hosts)
     {
         var groups = new Dictionary<int, SiteGroup>();
         foreach (var site in Scan(document, hosts))
@@ -347,7 +449,7 @@ public static class CommentAnchors
     }
 
     // Every range marker and reference run of the document in document order, each with its projection offset. One walk over the stories, one projection of each paragraph that has a site.
-    private static List<Site> Scan(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost> hosts)
+    private static List<Site> Scan(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost>? hosts)
     {
         var sites = new List<Site>();
         var sequence = 0;
@@ -360,7 +462,7 @@ public static class CommentAnchors
                     continue;
                 }
 
-                foreach (var site in BookmarkOperations.SitesOf(paragraph, hosts(story, paragraph), static i => i is CommentRangeStart or CommentRangeEnd, static c => c is CommentReference))
+                foreach (var site in hosts is null ? SitesWithoutOffsets(paragraph) : BookmarkOperations.SitesOf(paragraph, hosts(story, paragraph), static i => i is CommentRangeStart or CommentRangeEnd, static c => c is CommentReference))
                 {
                     sites.Add(site.Inline switch
                     {
@@ -368,6 +470,32 @@ public static class CommentAnchors
                         CommentRangeEnd end => new Site(SiteKind.End, end.Id, story, paragraph, site.Offset, sequence++),
                         _ => new Site(SiteKind.Reference, ((CommentReference)site.Content!).Id, story, paragraph, site.Offset, sequence++),
                     });
+                }
+            }
+        }
+
+        return sites;
+    }
+
+    // The sites of a paragraph in document order with every offset 0: the markers and the reference contents that BookmarkOperations.SitesOf finds (every content of a run within the depth it walks has a place in the paragraph's map,
+    // so none is left out), without the paragraph's projection.
+    private static List<BookmarkOperations.MarkerSite> SitesWithoutOffsets(Paragraph paragraph)
+    {
+        var sites = new List<BookmarkOperations.MarkerSite>();
+        foreach (var inline in BookmarkOperations.InlinesOf(paragraph.Inlines))
+        {
+            if (inline is CommentRangeStart or CommentRangeEnd)
+            {
+                sites.Add(new BookmarkOperations.MarkerSite(inline, null, 0));
+            }
+            else if (inline is Run run)
+            {
+                foreach (var content in run.Content)
+                {
+                    if (content is CommentReference)
+                    {
+                        sites.Add(new BookmarkOperations.MarkerSite(run, content, 0));
+                    }
                 }
             }
         }

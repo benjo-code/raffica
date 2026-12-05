@@ -31,7 +31,8 @@ public sealed partial class TextEditor
             refusal = CommentRefusal.EmptyText;
         }
 
-        if (refusal == CommentRefusal.None && CommentOperations.NextId(_document) is null)
+        int? next = null;
+        if (refusal == CommentRefusal.None && (next = NextCommentId()) is null)
         {
             refusal = CommentRefusal.NoRange;
         }
@@ -42,7 +43,7 @@ public sealed partial class TextEditor
         }
 
         var span = planned!;
-        var id = CommentOperations.NextId(_document)!.Value;
+        var id = next!.Value;
         var revision = History.BeginOperation();
         var old = CloneBlocks(span);
         var (styles, ids) = CommentOperations.EnsureStyles(_document);
@@ -97,12 +98,11 @@ public sealed partial class TextEditor
             return RefuseComment(CommentRefusal.EmptyText);
         }
 
-        var view = CommentAnchors.View(_document, _hosts);
-        var thread = ThreadOf(view, parent);
+        var thread = ThreadOf(parent);
         var root = thread.Root;
         var members = new List<Comment> { root };
         members.AddRange(thread.Replies);
-        var sites = CommentOperations.Sites.Read(_document);
+        var sites = CommentOperations.Sites.Read(_document, IdsOf(members));
         CommentOperations.Site? lastStart = null;
         CommentOperations.Site? lastReference = null;
         CommentOperations.Site? lastEnd = null;
@@ -128,7 +128,7 @@ public sealed partial class TextEditor
             }
         }
 
-        if (CommentOperations.NextId(_document) is not { } id)
+        if (NextCommentId() is not { } id)
         {
             return RefuseComment(CommentRefusal.NoRange);
         }
@@ -140,7 +140,7 @@ public sealed partial class TextEditor
         }
 
         var revision = History.BeginOperation();
-        var caret = CaretOfComment(view, root);
+        var caret = CaretOfComment(root, sites);
         var (styles, ids) = groups.Count <= 1 ? CommentOperations.EnsureStyles(_document) : (null, CommentOperations.FindStyles(_document));
         var collection = _document.Comments!;
         var removed = new List<CommentSnapshot>();
@@ -214,8 +214,7 @@ public sealed partial class TextEditor
             return RefuseComment(CommentRefusal.UnknownComment);
         }
 
-        var view = CommentAnchors.View(_document, _hosts);
-        var thread = ThreadOf(view, comment);
+        var thread = ThreadOf(comment);
         var changed = new List<Comment>();
         if (thread.Root.Done != done)
         {
@@ -230,7 +229,7 @@ public sealed partial class TextEditor
         }
 
         var revision = History.BeginOperation();
-        var caret = CaretOfComment(view, thread.Root);
+        var caret = CaretOfComment(thread.Root);
         var collection = _document.Comments;
         var (removed, added) = Replace(collection, changed, copy =>
         {
@@ -282,9 +281,8 @@ public sealed partial class TextEditor
             return null;
         }
 
-        var view = CommentAnchors.View(_document, _hosts);
         var revision = History.BeginOperation();
-        var caret = CaretOfComment(view, comment);
+        var caret = CaretOfComment(comment);
         var collection = _document.Comments;
         var first = comment.Content.Blocks.OfType<Paragraph>().FirstOrDefault();
         var annotation = first?.Inlines.OfType<Run>().FirstOrDefault(r => r.Content.Count > 0 && r.Content[0] is UnknownRunContent { Content.Element.Name.LocalName: "annotationRef" })?.Clone();
@@ -327,10 +325,9 @@ public sealed partial class TextEditor
             return RefuseComment(CommentRefusal.UnknownComment);
         }
 
-        var view = CommentAnchors.View(_document, _hosts);
-        var thread = ThreadOf(view, comment);
+        var thread = ThreadOf(comment);
         var members = ReferenceEquals(thread.Root, comment) ? [comment, .. thread.Replies] : new List<Comment> { comment };
-        var sites = CommentOperations.Sites.Read(_document);
+        var sites = CommentOperations.Sites.Read(_document, IdsOf(members));
         var touched = new List<(StoryRef Story, Paragraph Paragraph)>();
         var found = new List<(Comment Member, CommentOperations.Site? Start, CommentOperations.Site? End, CommentOperations.Site? Reference)>();
         foreach (var member in members)
@@ -353,7 +350,7 @@ public sealed partial class TextEditor
         }
 
         var revision = History.BeginOperation();
-        var caret = CaretOfComment(view, comment);
+        var caret = CaretOfComment(comment, sites);
         var collection = _document.Comments;
         foreach (var (_, start, end, reference) in found)
         {
@@ -386,6 +383,15 @@ public sealed partial class TextEditor
         return CommitComments(groups, new ObjectChange([], [], [], []) { CommentsRemoved = removed }, null, caret, revision);
     }
 
+    /// <summary>How many times an operation walked the whole document for the id of a new comment (tests: one walk for each new comment, whatever else the operation reads).</summary>
+    internal int CommentIdWalks { get; private set; }
+
+    private int? NextCommentId()
+    {
+        CommentIdWalks++;
+        return CommentOperations.NextId(_document);
+    }
+
     private EditResult? RefuseComment(CommentRefusal refusal)
     {
         LastCommentRefusal = refusal;
@@ -396,8 +402,20 @@ public sealed partial class TextEditor
     private static CommentThread? FindThread(CommentView view, Comment comment) =>
         view.Threads.FirstOrDefault(thread => ReferenceEquals(thread.Root, comment) || thread.Replies.Any(reply => ReferenceEquals(reply, comment)));
 
-    private static CommentThread ThreadOf(CommentView view, Comment comment) =>
-        FindThread(view, comment) ?? throw new InvalidOperationException("The comment is in no thread.");
+    // The thread of a comment for a command, from the comments part alone (the anchors of every comment are not needed to act on one thread).
+    private CommentThread ThreadOf(Comment comment) =>
+        CommentAnchors.ThreadOf(_document, comment) ?? throw new InvalidOperationException("The comment is in no thread.");
+
+    private static HashSet<int> IdsOf(IEnumerable<Comment> comments)
+    {
+        var ids = new HashSet<int>();
+        foreach (var comment in comments)
+        {
+            ids.Add(comment.Id);
+        }
+
+        return ids;
+    }
 
     private static CommentOperations.Site? Later(CommentOperations.Site? current, CommentOperations.Site? other) =>
         other is not null && (current is null || other.Sequence > current.Sequence) ? other : current;
@@ -445,9 +463,10 @@ public sealed partial class TextEditor
     }
 
     // Where the caret of a result that changes a comment stands: the start of the comment's anchor, else the start of the body.
-    private TextPosition CaretOfComment(CommentView view, Comment comment)
+    private TextPosition CaretOfComment(Comment comment, CommentOperations.Sites? sites = null)
     {
-        if (view.AnchorOf(comment) is { } anchor && StoryResolver.TryStory(_document, anchor.Story) is not null)
+        sites ??= CommentOperations.Sites.Read(_document, IdsOf([comment]));
+        if (CommentAnchors.StartOf(_document, _hosts, comment, sites) is { } anchor && StoryResolver.TryStory(_document, anchor.Story) is not null)
         {
             return anchor.Start;
         }
