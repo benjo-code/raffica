@@ -1,31 +1,39 @@
 # Sourced by drive.sh. Throwaway.
+# Linux: window at 0,0 (content from 9,9). macOS: set by START.
+L() { if [ "$lang" = en ]; then echo "$1"; else echo "$2"; fi; }
+REVTAB() { # click the Review tab (the key tip route is tried apart)
+    if [ "$OS" = Linux ]; then if [ "$lang" = en ]; then CLICK 408 60; else CLICK 435 60; fi
+    else if [ "$lang" = en ]; then CLICK "$MACREV_EN" "$MACTAB_Y"; else CLICK "$MACREV_DE" "$MACTAB_Y"; fi; fi
+    sleep 0.8
+}
 session_revisions() { # <lang> <file>
-    local lang=$1 f=$DOCS/$2 p=rev-$1
+    lang=$1; local f=$DOCS/$2 p=rev-$1
     START "$p" "$lang" "$f"
     SHOT "$p-01-open"
-    REVIEWTAB; SHOT "$p-02-review-tab"
-    if [ "$lang" = en ]; then CMD "Changes pane"; else CMD "Änderungsbereich"; fi
+    REVTAB; SHOT "$p-02-review-tab"
+    MENU "$(L Review Überprüfen)"; SHOT "$p-02b-review-menu"; K escape
+    CMD "$(L 'Changes pane' 'Änderungsbereich')"
     SHOT "$p-03-pane"
-    if [ "$lang" = en ]; then CMD "Next change"; else CMD "Nächste Änderung"; fi
+    CMD "$(L 'Next change' 'Nächste Änderung')"
     SHOT "$p-04-next"
-    if [ "$lang" = en ]; then CMD "Accept"; else CMD "Annehmen"; fi
+    CMD "$(L 'Accept' 'Annehmen')"
     SHOT "$p-05-accept"
-    if [ "$lang" = en ]; then CMD "Next change"; CMD "Reject"; else CMD "Nächste Änderung"; CMD "Ablehnen"; fi
+    CMD "$(L 'Next change' 'Nächste Änderung')"; CMD "$(L 'Reject' 'Ablehnen')"
     SHOT "$p-06-reject"
-    if [ "$lang" = en ]; then CMD "Show markup"; else CMD "Markierungen anzeigen"; fi
+    CMD "$(L 'Show markup' 'Markierungen anzeigen')"
     SHOT "$p-07-markup-off"
-    if [ "$lang" = en ]; then CMD "Show markup"; else CMD "Markierungen anzeigen"; fi
+    CMD "$(L 'Show markup' 'Markierungen anzeigen')"
     SHOT "$p-08-markup-on"
-    if [ "$lang" = en ]; then CMD "Accept all"; else CMD "Alle annehmen"; fi
+    CMD "$(L 'Accept all' 'Alle annehmen')"
     SHOT "$p-09-accept-all"
     K z M; sleep 1
     SHOT "$p-10-undo"
-    if [ "$lang" = en ]; then CMD "Reject all"; else CMD "Alle ablehnen"; fi
+    CMD "$(L 'Reject all' 'Alle ablehnen')"
     SHOT "$p-11-reject-all"
     STOP "$p"
 }
 session_revisions2() { # <lang> <file>
-    local lang=$1 f=$DOCS/$2 p=rev2-$1
+    lang=$1; local f=$DOCS/$2 p=rev2-$1
     START "$p" "$lang" "$f"
     SHOT "$p-01-open"
     CMD "Changes pane"
@@ -33,57 +41,83 @@ session_revisions2() { # <lang> <file>
     STOP "$p"
 }
 session_proof() { # <lang>
-    local lang=$1 p=proof-$1
+    lang=$1; local p=proof-$1
     START "$p" "$lang" "$DOCS/proof-$lang.docx"
     sleep 2
     SHOT "$p-01-open"
-    REVIEWTAB; SHOT "$p-02-review-tab"
-    # the right click on the first word of the page (fixed place, refined after the first run)
-    CLICK 330 300 right; sleep 1.2
+    REVTAB; SHOT "$p-02-review-tab"
+    if [ "$lang" = en ]; then
+        # the key tip route: Alt alone, then the letter
+        if [ "$OS" = Linux ]; then
+            xdotool key alt; sleep 1; SHOT "$p-02b-alt-tap"
+            xdotool key e; sleep 1; SHOT "$p-02c-alt-then-e"
+            K escape
+        fi
+    fi
+    CLICK "$TEH_X" "$TEH_Y" right; sleep 1.5
+    SHOT "$p-02d-rightclick-line2"
+    K escape
+    CLICK "$RC_X" "$RC_Y" right; sleep 1.2
     SHOT "$p-03-rightclick"
     K escape
-    # the keyboard routes: the caret inside the second word
-    K home M; K right M; K right; K right
+    # the keyboard routes, caret inside the seventh word (recieve / Hous)
+    DOCSTART
+    local n=6; for i in $(seq 1 $n); do WR; done
+    K right; K right
     K menu; sleep 1.5
     SHOT "$p-04-menukey"
     K escape; sleep 0.5
     K f10 S; sleep 1.5
     SHOT "$p-05-shiftf10"
-    K return; sleep 1
-    SHOT "$p-06-chosen"
-    # comments: a word, then a new comment
-    K home M; K right M S
-    if [ "$lang" = en ]; then CMD "New comment"; else CMD "Neuer Kommentar"; fi
+    K down; K down; K return; sleep 1     # Ignore all (the third item)
+    SHOT "$p-06-ignore-all"
+    # comments: select the first word, then a new comment
+    DOCSTART; SELWORD
+    CMD "$(L 'New comment' 'Neuer Kommentar')"
     SHOT "$p-07-new-comment"
-    K return; sleep 1.2
-    SHOT "$p-08-after-card"
+    T "Alex Tester"; K tab; T "AT"; sleep 0.5
+    SHOT "$p-08-card-filled"
+    K return; sleep 1.5
+    SHOT "$p-09-after-card"
     T "Please check this word."; sleep 0.5
-    SHOT "$p-09-composer"
-    K return M; sleep 1.2
+    K return M; sleep 1.5
     SHOT "$p-10-posted"
-    if [ "$lang" = en ]; then CMD "Reply"; else CMD "Antworten"; fi
+    CMD "$(L 'Reply' 'Antworten')"
     SHOT "$p-11-reply-open"
-    T "Done, thanks."; K return M; sleep 1.2
+    T "Done, thanks."; K return M; sleep 1.5
     SHOT "$p-12-replied"
-    if [ "$lang" = en ]; then CMD "Resolve or reopen"; else CMD "Erledigen oder"; fi
+    CMD "$(L 'Resolve or reopen' 'Erledigen oder')"
     SHOT "$p-13-resolved"
-    if [ "$lang" = en ]; then CMD "Resolve or reopen"; else CMD "Erledigen oder"; fi
+    CMD "$(L 'Resolve or reopen' 'Erledigen oder')"
     SHOT "$p-14-reopened"
-    if [ "$lang" = en ]; then CMD "Delete comment"; else CMD "Kommentar löschen"; fi
+    CMD "$(L 'Delete comment' 'Kommentar löschen')"
     SHOT "$p-15-deleted"
-    # spelling: language, ignore all, add, switch
-    K home M; K right M; K right; K right
-    if [ "$lang" = en ]; then CMD "Ignore all"; else CMD "Alle ignorieren"; fi
-    SHOT "$p-16-ignore-all"
-    K right M; K right M; K right M; K right
-    if [ "$lang" = en ]; then CMD "Add to dictionary"; else CMD "Zum Wörterbuch"; fi
-    SHOT "$p-17-add"
-    if [ "$lang" = en ]; then CMD "Proofing language"; else CMD "Prüfsprache"; fi
-    SHOT "$p-18-language-picker"
-    K escape
-    if [ "$lang" = en ]; then CMD "Check spelling"; else CMD "Rechtschreibung prüfen"; fi
-    SHOT "$p-19-spell-off"
-    if [ "$lang" = en ]; then CMD "Check spelling"; else CMD "Rechtschreibung prüfen"; fi
-    SHOT "$p-20-spell-on"
+    K z M; sleep 1
+    SHOT "$p-16-undo-delete"
+    # spelling: right click menu, choose a suggestion with the keyboard
+    CLICK "$RC_X" "$RC_Y" right; sleep 1.5
+    SHOT "$p-17-rightclick-again"
+    K return; sleep 1
+    SHOT "$p-18-suggestion-chosen"
+    DOCSTART; local m=$(( lang_words )); for i in $(seq 1 $m); do WR; done; K right; K right
+    CMD "$(L 'Add to dictionary' 'Zum Wörterbuch')"
+    SHOT "$p-19-add"
+    CMD "$(L 'Proofing language' 'Prüfsprache')"
+    SHOT "$p-20-language-picker"
+    K down; sleep 0.5; SHOT "$p-21-language-picker-down"
+    K return; sleep 1.5
+    SHOT "$p-22-language-set"
+    CMD "$(L 'Check spelling' 'Rechtschreibung prüfen')"
+    SHOT "$p-23-spell-off"
+    CMD "$(L 'Check spelling' 'Rechtschreibung prüfen')"
+    SHOT "$p-24-spell-on"
     STOP "$p"
+}
+DOCSTART() { if [ "$OS" = Linux ]; then K home M; else K up M; fi; }
+WR() { if [ "$OS" = Linux ]; then K right M; else K right A; fi; }
+SELWORD() { if [ "$OS" = Linux ]; then K right M,S; else K right A,S; fi; }
+MENU() { # MENU <title> (macOS only): opens a menu of the menu bar for a picture
+    [ "$OS" = Darwin ] || return 0
+    ( osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to click menu bar item \"$1\" of menu bar 1" > /dev/null 2>&1 & )
+    sleep 1.8
 }
