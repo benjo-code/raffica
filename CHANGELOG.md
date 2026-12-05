@@ -30,6 +30,8 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ### Fixed
 
+- **Raffica Write on a Mac: ⌘↩ posts a comment** instead of inserting a page break and leaving the text in the comment box. While a text box has the keyboard, the menu items with the keys of the document (page break, link, formatting) step aside, so the key reaches the box.
+- **Raffica Write: the "Kind" list of the Changes pane fits in German**, and the Alt key tips of the Insert, Table and Layout tabs no longer cover the first letters of the picker next to a button.
 - **Raffica Write: the date of a change or a comment from a Word file is shown as Word shows it.** Word stores the local time with a Z; Write read the Z as UTC and showed the changes of the Changes pane one hour late in a zone such as UTC+1.
 - **Mac shortcuts are written in the Mac order** (Raffica PDF and Write): tooltips, the command search and the help show for example ⇧⌘D instead of ⌘⇧D.
 - **Raffica Write: no extra blank page or empty line behind a page break.** A paragraph that ends in a page break no longer leaves an empty line, or a blank page before a new section, on the next page, and a document that ends in a break has no empty last page, as in Word. Files you already have with such breaks can therefore show fewer pages than before.

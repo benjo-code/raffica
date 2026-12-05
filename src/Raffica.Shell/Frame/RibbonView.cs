@@ -602,12 +602,17 @@ public class RibbonView : TemplatedControl
 
         foreach (var button in _groups.GetVisualDescendants().OfType<RibbonButton>())
         {
-            Add(button, button.Definition.FieldCode, button.Kind == RibbonButtonKind.Tile ? BadgePlacement.TileCorner : BadgePlacement.BesideRight);
+            Add(button, button.Definition.FieldCode, button.Kind switch
+            {
+                RibbonButtonKind.Tile => BadgePlacement.TileCorner,
+                RibbonButtonKind.IconOnly => BadgePlacement.BesideIcon,
+                _ => PickerFollows(button) ? BadgePlacement.OverIcon : BadgePlacement.BesideRight,
+            });
         }
 
         foreach (var picker in _groups.GetVisualDescendants().OfType<RibbonPicker>())
         {
-            Add(picker, picker.Command.FieldCode, BadgePlacement.BesideRight);
+            Add(picker, picker.Command.FieldCode, BadgePlacement.OverPicker);
         }
 
         void Add(Control target, string text, BadgePlacement placement = BadgePlacement.BottomRight)
@@ -619,6 +624,30 @@ public class RibbonView : TemplatedControl
         }
     }
 
+    // Whether a picker stands right of the button (next in its row): a picker starts its text 8 px in, 2 px from the button, so a badge beside the button (up to 16 px beyond its edge) would cover it. The structure
+    // of the band says it (a column of at most two small commands, in a row of columns), so nothing is measured while the tab is still being built.
+    private static bool PickerFollows(RibbonButton button)
+    {
+        if (button.Parent is not StackPanel parent)
+        {
+            return false;
+        }
+
+        if (parent.Orientation == Orientation.Horizontal)
+        {
+            var at = parent.Children.IndexOf(button);
+            return at >= 0 && at + 1 < parent.Children.Count && parent.Children[at + 1] is RibbonPicker;
+        }
+
+        if (parent.Parent is not StackPanel { Orientation: Orientation.Horizontal } row)
+        {
+            return false;
+        }
+
+        var column = row.Children.IndexOf(parent);
+        var line = parent.Children.IndexOf(button);
+        return column >= 0 && column + 1 < row.Children.Count && row.Children[column + 1] is StackPanel next && line < next.Children.Count && next.Children[line] is RibbonPicker;
+    }
     private StackPanel BuildGroup(RibbonGroupDefinition group, List<(Control Target, string Digit)>? anchors)
     {
         // As high as a tile whatever the group holds, so the labels of all groups sit on one row.
