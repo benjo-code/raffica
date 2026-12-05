@@ -87,6 +87,34 @@ public sealed class PageViewCommentTests : IDisposable
         return counts.Where(p => p.Key != ViewHarness.Desk.ToUInt32()).OrderByDescending(p => p.Value).First().Key;
     }
 
+    // What a failed tint check needs to be understood from a CI log alone: the numbers of the frame and of the view, never a word of the document (the test's own text is invented).
+    private static string Diagnosis(ViewHarness h, FrameShot shot, uint paper, uint tint)
+    {
+        var counts = new Dictionary<uint, int>();
+        var nearest = int.MaxValue;
+        for (var y = 0; y < shot.Height; y++)
+        {
+            for (var x = 0; x < shot.Width; x++)
+            {
+                var c = shot.At(x, y);
+                counts[c] = counts.GetValueOrDefault(c) + 1;
+                var distance = Math.Max(Math.Abs((int)((c >> 16) & 0xFF) - (int)((tint >> 16) & 0xFF)), Math.Max(Math.Abs((int)((c >> 8) & 0xFF) - (int)((tint >> 8) & 0xFF)), Math.Abs((int)(c & 0xFF) - (int)(tint & 0xFF))));
+                nearest = Math.Min(nearest, distance);
+            }
+        }
+
+        var top = string.Join(" ", counts.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key:X8}x{p.Value}"));
+        var key = h.View.VisiblePagesKey();
+        var within = (int tolerance) => counts.Where(p => Math.Max(Math.Abs((int)((p.Key >> 16) & 0xFF) - (int)((tint >> 16) & 0xFF)), Math.Max(Math.Abs((int)((p.Key >> 8) & 0xFF) - (int)((tint >> 8) & 0xFF)), Math.Abs((int)(p.Key & 0xFF) - (int)(tint & 0xFF)))) <= tolerance).Sum(p => p.Value);
+        return string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"tint {tint:X8} paper {paper:X8} ink {AuthorColors.For(Ann.Name):X8}; pixels within 2/6/12 of the tint {within(2)}/{within(6)}/{within(12)}, nearest colour distance {nearest}, most common colours {top}; "
+            + $"frame {shot.Width}x{shot.Height} rgba={shot.IsRgba}; view {h.View.Bounds.Width:0.#}x{h.View.Bounds.Height:0.#} zoom {h.View.Zoom:0.###} mode {h.View.ZoomMode} offsetY {h.View.OffsetY:0.#} contentHeight {h.View.ContentHeight:0.#}; pages in view {key.First}-{key.Last}; "
+            + $"marked threads {h.View.MarkedCommentThreads} builds {h.View.CommentMarkBuilds} box passes {h.View.CommentBoxPasses} boxes known for pages 0/1/2 {h.View.CommentBoxesKnownFor(0)}/{h.View.CommentBoxesKnownFor(1)}/{h.View.CommentBoxesKnownFor(2)}; scale {RenderScaling(h):0.##}");
+    }
+
+    private static double RenderScaling(ViewHarness h) => Avalonia.Controls.TopLevel.GetTopLevel(h.View)?.RenderScaling ?? 1.0;
+
     private static int Tinted(FrameShot shot, uint color)
     {
         var count = 0;
@@ -113,7 +141,12 @@ public sealed class PageViewCommentTests : IDisposable
         var paper = Paper(h.Capture());
         Comment(h, 0, 10, 20, "near");
         Comment(h, 2, 10, 20, "far");
+
+        // The edit of the second comment puts the caret on page 2 and the view follows it there when the layout shows the caret already (it does or does not, depending on timing: the view stood at the last page
+        // on macOS and on some runs elsewhere, with page 0 and its mark out of the frame). The test is about a view at the top, so it puts it there.
+        h.View.ScrollToPage(0);
         Show(h);
+        Assert.Equal(0, h.View.OffsetY);
         Assert.Equal(2, h.View.MarkedCommentThreads);
 
         var ink = AuthorColors.For(Ann.Name);
@@ -121,13 +154,13 @@ public sealed class PageViewCommentTests : IDisposable
         // The marks are drawn in the first frame after the read, or in the next one when a dispatcher job of the page view comes between (a slow machine): wait for the frame that shows them.
         var tint = Blend(paper, ink, PageView.CommentMarkOpacity);
         var shot = h.Capture();
-        for (var waited = 0; waited < 30000 && Tinted(shot, tint) <= 50; waited += 10)
+        for (var waited = 0; waited < 10000 && Tinted(shot, tint) <= 50; waited += 10)
         {
             await Task.Delay(10);
             shot = h.Capture();
         }
 
-        Assert.True(Tinted(shot, tint) > 50, "the mark of the first thread is on the page in view");
+        Assert.True(Tinted(shot, tint) > 50, "the mark of the first thread is on the page in view: " + Diagnosis(h, shot, paper, tint));
 
         // Only the pages in view had their boxes worked out; the far page waits until it is scrolled to. The pages the draws touched count, not how many draws it took to get there.
         Assert.True(h.View.CommentBoxesKnownFor(0), "the page in view has its boxes");

@@ -21,11 +21,14 @@ internal sealed class FrameShot(int width, int height, byte[] bytes, bool rgba =
 
     public int Height { get; } = height;
 
+    /// <summary>Whether the bytes are in the order red, green, blue, alpha (otherwise blue, green, red, alpha).</summary>
+    public bool IsRgba { get; } = rgba;
+
     /// <summary>The colour at a pixel as 0xAARRGGBB.</summary>
     public uint At(int x, int y)
     {
         var i = ((y * Width) + x) * 4;
-        var (r, b) = rgba ? (bytes[i], bytes[i + 2]) : (bytes[i + 2], bytes[i]);
+        var (r, b) = IsRgba ? (bytes[i], bytes[i + 2]) : (bytes[i + 2], bytes[i]);
         return (uint)(bytes[i + 3] << 24 | r << 16 | bytes[i + 1] << 8 | b);
     }
 
