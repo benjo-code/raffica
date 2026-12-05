@@ -16,6 +16,9 @@ public class FieldCodeBadge : TemplatedControl
     // How far a badge beside a small button reaches over the button's right edge (its padding is 6 px, so the text is not touched).
     private const double BesideOverlap = 4;
 
+    // How far a badge beside a button without text reaches beyond its right edge: a picker may follow, 2 px away, with its text 8 px in.
+    private const double IconBeyond = 8;
+
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<FieldCodeBadge, string?>(nameof(Text));
 
     /// <summary>The field code a control shows while the Alt mode is on (for example "Q" on the search field); null for none.</summary>
@@ -41,6 +44,9 @@ public class FieldCodeBadge : TemplatedControl
 
         var (vertical, margin) = placement switch
         {
+            // Over the icon of a small button, at its left edge: for a button that a picker follows closely (the picker's text would be under a badge beside the button; the icon is no text, the label starts after it).
+            BadgePlacement.OverIcon => (VerticalAlignment.Center, new Thickness(2, 0, 0, 0)),
+
             // Inside the right edge, vertically centred (the items of a menu, whose popup would clip a badge that hangs over the edge; a group label).
             BadgePlacement.InsideRight => (VerticalAlignment.Center, new Thickness(0, 0, 6, 0)),
 
@@ -53,12 +59,18 @@ public class FieldCodeBadge : TemplatedControl
             // Beside a small button: vertically centred on it, 4 px over its right edge and the rest beyond it (over the padding and the icon
             // of the next button, not its text); the margin follows the width of the badge, which a long code widens.
             BadgePlacement.BesideRight => (VerticalAlignment.Center, new Thickness(0, 0, -14, 0)),
+
+            // Beside a button that has no text of its own: 8 px beyond its right edge, the rest over its icon. The next control may be a picker, which stands 2 px away and starts its text 8 px in.
+            BadgePlacement.BesideIcon => (VerticalAlignment.Center, new Thickness(0, 0, -IconBeyond, 0)),
+
+            // Over the drop-down arrow of a picker, inside its right edge: pickers stand 2 px apart and the text of the next one starts 8 px in, so a badge beside one would cover it; the arrow is no text.
+            BadgePlacement.OverPicker => (VerticalAlignment.Center, new Thickness(0, 0, 2, 0)),
             _ => (VerticalAlignment.Bottom, new Thickness(0, 0, -4, -6)),
         };
         var badge = new FieldCodeBadge
         {
             Text = text,
-            HorizontalAlignment = HorizontalAlignment.Right,
+            HorizontalAlignment = placement == BadgePlacement.OverIcon ? HorizontalAlignment.Left : HorizontalAlignment.Right,
             VerticalAlignment = vertical,
             Margin = margin,
         };
@@ -102,4 +114,13 @@ internal enum BadgePlacement
 
     /// <summary>Beside a small button, vertically centred, 14 px beyond its right edge.</summary>
     BesideRight,
+
+    /// <summary>Over the icon of a small button, at its left edge, vertically centred (a picker follows the button too closely for a badge beside it).</summary>
+    OverIcon,
+
+    /// <summary>Beside a button without a label, vertically centred, 8 px beyond its right edge (the rest over its icon).</summary>
+    BesideIcon,
+
+    /// <summary>Inside the right edge of a picker, over its arrow, vertically centred.</summary>
+    OverPicker,
 }

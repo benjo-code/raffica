@@ -86,9 +86,10 @@ internal sealed class RevisionsPane : RightSlotPane
         _next = ActionButton("PART_Next", WriteStrings.CmdNextChange, () => Step(forward: true));
         _previous = ActionButton("PART_Previous", WriteStrings.CmdPreviousChange, () => Step(forward: false));
 
-        var filters = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 8, RowSpacing = 4 };
-        AddFilter(filters, 0, WriteStrings.RevisionsAuthorLabel, _author);
-        AddFilter(filters, 1, WriteStrings.RevisionsKindLabel, _kind);
+        // The label stands above its box, not beside it: a 256 px pane leaves a box beside a label too narrow for "Alle außer Formatierung" and "Formatierungsänderungen" in German.
+        var filters = new StackPanel { Spacing = 6 };
+        filters.Children.Add(Filter(WriteStrings.RevisionsAuthorLabel, _author));
+        filters.Children.Add(Filter(WriteStrings.RevisionsKindLabel, _kind));
 
         var top = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 6) };
         top.Children.Add(_hint);
@@ -438,21 +439,25 @@ internal sealed class RevisionsPane : RightSlotPane
 
     private static ComboBox Combo(string name, string label)
     {
-        var box = new ComboBox { Name = name, HorizontalAlignment = HorizontalAlignment.Stretch };
+        // A choice that is longer than the box (an author name can be any length) ends in an ellipsis instead of being cut.
+        var box = new ComboBox
+        {
+            Name = name,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemTemplate = new FuncDataTemplate<string>((choice, _) => new TextBlock { Text = choice, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis }),
+        };
         AutomationProperties.SetName(box, label);
         return box;
     }
 
-    private static void AddFilter(Grid grid, int row, string label, Control box)
+    private static StackPanel Filter(string label, Control box)
     {
         var text = Text("revisions-line");
         text.Text = label;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetRow(text, row);
-        Grid.SetColumn(box, 1);
-        Grid.SetRow(box, row);
-        grid.Children.Add(text);
-        grid.Children.Add(box);
+        var pair = new StackPanel { Spacing = 2 };
+        pair.Children.Add(text);
+        pair.Children.Add(box);
+        return pair;
     }
 
     private static void Place(Grid grid, Control control, int row, int column)
