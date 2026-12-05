@@ -204,6 +204,25 @@ public sealed class WriteMacMenuTests
     }
 
     [AvaloniaFact]
+    public void ThePageBreakItemOwnsCmdReturnAndStepsAsideWhenTheWindowSaysSo()
+    {
+        // Cmd+Return is a native key equivalent: it is handled before the key handlers of the app (the comments composer posts on it), so the item's enabled state is the only guard.
+        var window = new FakeWindow { HasTab = true };
+        window.Allowed.UnionWith([WriteCommandIds.PageBreak, WriteCommandIds.Bold, WriteCommandIds.LinkInsert]);
+        var menu = new WriteMacMenu(() => window, () => Task.CompletedTask, WriteMenuPart.Window);
+        menu.Refresh();
+        var insert = Item(menu.Menu, "Insert").Menu!;
+        var pageBreak = Item(insert, "Page break");
+        Assert.Equal(Avalonia.Input.KeyGesture.Parse("Meta+Enter"), pageBreak.Gesture);
+        Assert.True(Enabled(pageBreak));
+
+        window.Allowed.Clear();
+        window.Raise();
+        Assert.False(Enabled(pageBreak));
+        Assert.False(Enabled(Item(insert, "Insert or edit link")));
+    }
+
+    [AvaloniaFact]
     public void AMenuBinderLetsGoOfAClosedWindow()
     {
         var first = new FakeWindow();

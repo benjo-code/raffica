@@ -877,11 +877,16 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         }
     }
 
-    // The edit keys of the menu (Cmd+C and the others) are key equivalents of the whole window: while a text box (the command search) has the focus they are its own, so the items step aside; in the find bar the
-    // formatting keys, the page break and the link do as well, so nothing typed there changes the document.
+    // The edit keys of the menu (Cmd+C and the others) are key equivalents of the whole window: while a text box has the focus (the command search, the comments composer, a pane's box) they are its own, so the items
+    // step aside. The same holds for the formatting keys, the page break and the link (Cmd+Return posts a comment and must not break the page), and in the find bar, which also has buttons and check boxes, for the
+    // keys of the document while any of its controls has the focus, so nothing typed there changes the document. A disabled key equivalent goes on to the focused control.
     bool IWriteMenuWindow.CanRun(string commandId) =>
         _rules.Allows(commandId) && (_actions.ContainsKey(commandId) || _payloadActions.ContainsKey(commandId)) && (!WriteCommandIds.IsEditing(commandId) || FocusedElement() is not TextBox)
-        && (!InFindBar(FocusedElement()) || !(WriteCommandIds.IsFormatting(commandId) || WriteCommandIds.IsBreak(commandId) || WriteCommandIds.IsLink(commandId)));
+        && !TextBoxKeepsTheKeyOf(commandId, FocusedElement());
+
+    // The keys of the document itself that a focused text box (or the find bar) keeps for itself.
+    private bool TextBoxKeepsTheKeyOf(string commandId, IInputElement? focused) =>
+        (WriteCommandIds.IsFormatting(commandId) || WriteCommandIds.IsBreak(commandId) || WriteCommandIds.IsLink(commandId)) && (focused is TextBox || InFindBar(focused));
 
     void IWriteMenuWindow.RunCommand(string commandId) => RunCommand(commandId);
 

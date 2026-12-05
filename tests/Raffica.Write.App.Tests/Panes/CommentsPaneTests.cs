@@ -334,6 +334,49 @@ public sealed class CommentsPaneTests
     }
 
     [AvaloniaFact]
+    public async Task TheMenuLeavesTheKeysOfTheDocumentToTheComposerSoCmdReturnPostsAndNeverBreaksThePage()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        window.Settings.SetAuthor("Ann Test", "AT");
+        Select(session, tab, 0, 0, 5);
+        var menu = (Raffica.Write.Platform.MacOS.IWriteMenuWindow)window;
+        window.Ribbon.RefreshCommandStates();
+        Assert.True(menu.CanRun(WriteCommandIds.PageBreak), "the page view has the keyboard: the key equivalent of the menu item runs");
+        Assert.True(menu.CanRun(WriteCommandIds.Bold));
+
+        Assert.True(await window.BeginAddCommentAsync());
+        WindowFixture.Pump();
+        var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Focus();
+        WindowFixture.Pump();
+        Assert.True(box.IsFocused, "the composer has the keyboard");
+
+        // A native key equivalent is handled before the app's key handlers, so the items that own a chord the box needs (Cmd+Return is the page break and the post chord) must be off while the box has the keyboard.
+        Assert.False(menu.CanRun(WriteCommandIds.PageBreak));
+        Assert.False(menu.CanRun(WriteCommandIds.Bold));
+        Assert.False(menu.CanRun(WriteCommandIds.LinkInsert));
+        Assert.False(menu.CanRun(WriteCommandIds.Paste));
+        Assert.True(menu.CanRun(WriteCommandIds.ZoomIn));
+
+        // With the item off the key reaches the box: the comment is posted and the document has no page break.
+        var blocks = tab.Docx.Model.Body.Blocks.Count;
+        box.Text = "post me";
+        WindowFixture.Pump();
+        KeyDown(box, Key.Enter, KeyModifiers.Meta);
+        Settle(window, pane);
+        Assert.Equal(["post me"], Comments(tab).Select(CommentText.PlainText).ToArray());
+        Assert.Equal(blocks, tab.Docx.Model.Body.Blocks.Count);
+        Assert.Equal(["alpha beta", "gamma delta", "epsilon zeta"], BodyText(tab).Split('|'));
+
+        // Back on the page the items run again.
+        window.ActiveView!.Focus();
+        WindowFixture.Pump();
+        Assert.True(menu.CanRun(WriteCommandIds.PageBreak));
+    }
+
+    [AvaloniaFact]
     public async Task EscCancelsTheComposerAndKeepsTheText()
     {
         using var fixture = new WindowFixture();
