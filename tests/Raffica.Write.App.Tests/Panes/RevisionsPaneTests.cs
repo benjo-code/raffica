@@ -604,6 +604,54 @@ public sealed class RevisionsPaneTests
     }
 
     [AvaloniaFact]
+    public async Task EveryChoiceOfTheFilterBoxesFitsTheBoxInEnglishAndGerman()
+    {
+        var previous = WriteStrings.Culture;
+        try
+        {
+            foreach (var language in new[] { "en", "de" })
+            {
+                using var fixture = new WindowFixture();
+                // The pane is made at its first opening, so the words of the language are the ones the box is built with.
+                WriteStrings.Culture = CultureInfo.GetCultureInfo(language);
+                var (window, tab, _) = await OpenAsync(fixture, Text("one ") + Ins(1, "Ann", "new") + Format(2, "Cy", "bold"));
+                var pane = Open(window, tab);
+                Assert.True(pane.Bounds.Width <= 256.5, $"{language}: the pane is {pane.Bounds.Width} wide");
+
+                var kinds = new[] { WriteStrings.RevisionsKindChanges, WriteStrings.RevisionsKindInsertions, WriteStrings.RevisionsKindDeletions, WriteStrings.RevisionsKindMoves, WriteStrings.RevisionsKindFormatting, WriteStrings.RevisionsKindAll };
+                var kind = (ComboBox)pane.ControlOf("PART_Kind")!;
+                var author = (ComboBox)pane.ControlOf("PART_Author")!;
+                for (var i = 0; i < kinds.Length; i++)
+                {
+                    kind.SelectedIndex = i;
+                    Settle(window, pane);
+                    AssertTheChoiceFits(kind, kinds[i], language);
+                }
+
+                for (var i = 0; i < author.ItemCount; i++)
+                {
+                    author.SelectedIndex = i;
+                    Settle(window, pane);
+                    AssertTheChoiceFits(author, (string)author.SelectedItem!, language);
+                }
+            }
+        }
+        finally
+        {
+            WriteStrings.Culture = previous;
+        }
+    }
+
+    // The text of the chosen item, measured without a limit, must be no wider than the box that shows it (a box that is too small clips it or, with an ellipsis, shortens it).
+    private static void AssertTheChoiceFits(ComboBox box, string text, string language)
+    {
+        var shown = box.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text && t.IsEffectivelyVisible);
+        var natural = new TextBlock { Text = text, FontFamily = shown.FontFamily, FontSize = shown.FontSize, FontWeight = shown.FontWeight, FontStyle = shown.FontStyle };
+        natural.Measure(Size.Infinity);
+        Assert.True(natural.DesiredSize.Width <= shown.Bounds.Width + 0.5, $"{language}: \"{text}\" needs {natural.DesiredSize.Width:0.0} and the box shows it in {shown.Bounds.Width:0.0}");
+    }
+
+    [AvaloniaFact]
     public async Task AnUndoInsideTheDebounceDoesNotLeaveAStaleScanBehindAFilterChange()
     {
         using var fixture = new WindowFixture();
