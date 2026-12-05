@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Raffica.Core.Printing;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Printing;
+namespace Raffica.Hosting.Printing;
 
 /// <summary>
 /// The card of a running print job: the document, "Page 2 of 4", a thin progress bar and Cancel. It does not block the window (it sits in the
@@ -21,11 +21,11 @@ internal sealed class PrintJobCard : Border
     private readonly Action _cancelRequested;
     private double _fraction;
 
-    /// <param name="documentName">The name of the document being printed.</param>
+    /// <param name="title">The first line, already formatted by the caller (see <see cref="TitleFor"/>).</param>
     /// <param name="cancel">Called once when the user cancels; the card then says that it is cancelling.</param>
-    public PrintJobCard(string documentName, Action cancel)
+    public PrintJobCard(string title, Action cancel)
     {
-        ArgumentNullException.ThrowIfNull(documentName);
+        ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(cancel);
         _cancelRequested = cancel;
         Name = "PART_PrintJob";
@@ -34,8 +34,8 @@ internal sealed class PrintJobCard : Border
         Bind(BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Band"));
         Bind(BorderBrushProperty, this.GetResourceObservable("Raffica.Brush.Rule"));
 
-        _title = new TextBlock { Name = "PART_Title", Text = PdfStrings.Fill(PdfStrings.PrintJobTitleFormat, documentName), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        _status = new TextBlock { Name = "PART_Status", Text = PdfStrings.PrintJobPreparing, FontSize = 12 };
+        _title = new TextBlock { Name = "PART_Title", Text = title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        _status = new TextBlock { Name = "PART_Status", Text = ShellStrings.PrintJobPreparing, FontSize = 12 };
         _status.Bind(TextBlock.ForegroundProperty, _status.GetResourceObservable("Raffica.Brush.Text.Secondary"));
 
         var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), ClipToBounds = true, Margin = new Thickness(0, 6, 0, 0) };
@@ -60,6 +60,14 @@ internal sealed class PrintJobCard : Border
         AutomationProperties.SetName(this, _title.Text);
     }
 
+    /// <summary>The first line of the card for a document: "Printing plan.pdf".</summary>
+    /// <param name="documentName">The name of the document being printed.</param>
+    public static string TitleFor(string documentName)
+    {
+        ArgumentNullException.ThrowIfNull(documentName);
+        return ShellStrings.Fill(ShellStrings.PrintJobTitleFormat, documentName);
+    }
+
     /// <summary>The first line: "Printing plan.pdf".</summary>
     public string Title => _title.Text ?? string.Empty;
 
@@ -82,7 +90,7 @@ internal sealed class PrintJobCard : Border
         _fraction = progress.Total > 0 ? Math.Clamp((double)progress.Done / progress.Total, 0, 1) : 0;
         _bar.ColumnDefinitions[0].Width = new GridLength(_fraction, GridUnitType.Star);
         _bar.ColumnDefinitions[1].Width = new GridLength(1 - _fraction, GridUnitType.Star);
-        _status.Text = PdfStrings.Fill(PdfStrings.PrintJobProgressFormat, Math.Min(progress.Done, progress.Total), progress.Total);
+        _status.Text = ShellStrings.Fill(ShellStrings.PrintJobProgressFormat, Math.Min(progress.Done, progress.Total), progress.Total);
         AutomationProperties.SetName(_bar, _status.Text);
     }
 
@@ -94,7 +102,7 @@ internal sealed class PrintJobCard : Border
         }
 
         _cancel.IsEnabled = false;
-        _status.Text = PdfStrings.PrintJobCancelling;
+        _status.Text = ShellStrings.PrintJobCancelling;
         _cancelRequested();
     }
 }

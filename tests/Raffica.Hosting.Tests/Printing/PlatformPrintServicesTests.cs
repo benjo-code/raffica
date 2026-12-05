@@ -1,9 +1,9 @@
 using System.Runtime.Versioning;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Linux;
+using Raffica.Hosting.Printing;
+using Raffica.Hosting.Printing.Cups;
 using Xunit;
 
-namespace Raffica.Pdf.Tests.Platform;
+namespace Raffica.Hosting.Tests.Printing;
 
 public sealed class PlatformPrintServicesTests
 {

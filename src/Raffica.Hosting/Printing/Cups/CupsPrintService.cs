@@ -1,8 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Raffica.Core.Printing;
+using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Platform.Linux;
+namespace Raffica.Hosting.Printing.Cups;
 
 /// <summary>
 /// Prints on Linux through CUPS (libcups): the file goes to the printer as it is, with the choices as job options, and
@@ -58,7 +59,7 @@ internal sealed class CupsPrintService : IPrintService
         var info = await document.GetPrintInfoAsync(cancellationToken).ConfigureAwait(false);
         if (!info.PrintAllowed)
         {
-            throw new PrintException(PdfStrings.PrintLockedReason);
+            throw new PrintException(ShellStrings.PrintLockedReason);
         }
 
         var settings = job.Ticket.Settings;
@@ -67,7 +68,7 @@ internal sealed class CupsPrintService : IPrintService
         var printer = settings.Printer.Length > 0 ? settings.Printer : await DefaultPrinterAsync(cancellationToken).ConfigureAwait(false);
         if (!CupsOptions.IsValidPrinterName(printer))
         {
-            throw new PrintException(PdfStrings.PrintErrorStart);
+            throw new PrintException(ShellStrings.PrintErrorStart);
         }
 
         var title = CupsOptions.SanitizeTitle(job.DocumentName);
@@ -113,7 +114,7 @@ internal sealed class CupsPrintService : IPrintService
     {
         if (!CupsNative.IsAvailable)
         {
-            throw new PrintException(PdfStrings.PrintNoService);
+            throw new PrintException(ShellStrings.PrintNoService);
         }
     }
 
@@ -121,7 +122,7 @@ internal sealed class CupsPrintService : IPrintService
     {
         var printers = await new CupsPrintService().GetPrintersAsync(cancellationToken).ConfigureAwait(false);
         return (printers.FirstOrDefault(printer => printer.IsDefault) ?? (printers.Count > 0 ? printers[0] : null))?.Name
-            ?? throw new PrintException(PdfStrings.PrintNoPrinter);
+            ?? throw new PrintException(ShellStrings.PrintNoPrinter);
     }
 
     private static unsafe List<PrinterInfo> ListPrinters()
@@ -213,7 +214,7 @@ internal sealed class CupsPrintService : IPrintService
             if (id == 0)
             {
                 // The text of CUPS is English, may name paths and hosts, and is not shown; the user gets the localized message.
-                throw new PrintException(PdfStrings.PrintErrorStart);
+                throw new PrintException(ShellStrings.PrintErrorStart);
             }
         }
         finally

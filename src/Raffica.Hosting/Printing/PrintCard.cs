@@ -7,11 +7,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Core.Pdf;
 using Raffica.Core.Printing;
-using Raffica.Pdf.Dialogs;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Printing;
+namespace Raffica.Hosting.Printing;
 
 /// <summary>What the print dialog of the app needs.</summary>
 /// <param name="PageCount">The pages of the document.</param>
@@ -57,57 +56,57 @@ internal static class PrintCard
             SelectedIndex = InitialPrinter(input.Printers, defaults.Printer),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        AutomationProperties.SetName(printer, PdfStrings.PrintCardPrinter);
+        AutomationProperties.SetName(printer, ShellStrings.PrintCardPrinter);
 
         var pages = new SegmentedControl
         {
             Name = "PART_Pages",
-            ItemsSource = new[] { PdfStrings.PrintPagesAll, PdfStrings.PrintPagesCurrent, PdfStrings.PrintPagesRange },
+            ItemsSource = new[] { ShellStrings.PrintPagesAll, ShellStrings.PrintPagesCurrent, ShellStrings.PrintPagesRange },
             SelectedIndex = Math.Max(0, Array.IndexOf(Choices, defaults.Pages)),
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        AutomationProperties.SetName(pages, PdfStrings.PrintCardPages);
+        AutomationProperties.SetName(pages, ShellStrings.PrintCardPages);
         var range = new TextBox { Name = "PART_Range", Text = defaults.Range, MinWidth = 160, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(range, PdfStrings.PrintRangeLabel);
+        AutomationProperties.SetName(range, ShellStrings.PrintRangeLabel);
         range.IsEnabled = pages.SelectedIndex == RangeIndex;
         pages.SelectionChanged += (_, _) => range.IsEnabled = pages.SelectedIndex == RangeIndex;
 
         var copies = new TextBox { Name = "PART_Copies", Text = defaults.Copies.ToString(CultureInfo.InvariantCulture), MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(copies, PdfStrings.PrintCardCopies);
-        var collate = new CheckBox { Name = "PART_Collate", Content = PdfStrings.PrintCardCollate, IsChecked = defaults.Collate };
-        AutomationProperties.SetName(collate, PdfStrings.PrintCardCollate);
+        AutomationProperties.SetName(copies, ShellStrings.PrintCardCopies);
+        var collate = new CheckBox { Name = "PART_Collate", Content = ShellStrings.PrintCardCollate, IsChecked = defaults.Collate };
+        AutomationProperties.SetName(collate, ShellStrings.PrintCardCollate);
 
         var scaling = new SegmentedControl
         {
             Name = "PART_Scaling",
-            ItemsSource = new[] { PdfStrings.PrintScalingFit, PdfStrings.PrintScalingActual },
+            ItemsSource = new[] { ShellStrings.PrintScalingFit, ShellStrings.PrintScalingActual },
             SelectedIndex = defaults.Scaling == PrintScaling.ActualSize ? 1 : 0,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        AutomationProperties.SetName(scaling, PdfStrings.PrintCardScaling);
+        AutomationProperties.SetName(scaling, ShellStrings.PrintCardScaling);
 
         var duplex = new SelectBox
         {
             Name = "PART_Duplex",
-            ItemsSource = new[] { PdfStrings.PrintDuplexDefault, PdfStrings.PrintDuplexOff, PdfStrings.PrintDuplexLong, PdfStrings.PrintDuplexShort },
+            ItemsSource = new[] { ShellStrings.PrintDuplexDefault, ShellStrings.PrintDuplexOff, ShellStrings.PrintDuplexLong, ShellStrings.PrintDuplexShort },
             SelectedIndex = Math.Max(0, Array.IndexOf(Duplexes, defaults.Duplex)),
             HorizontalAlignment = HorizontalAlignment.Left,
             MinWidth = 240,
         };
-        AutomationProperties.SetName(duplex, PdfStrings.PrintCardDuplex);
-        var duplexRow = Row(PdfStrings.PrintCardDuplex, duplex);
+        AutomationProperties.SetName(duplex, ShellStrings.PrintCardDuplex);
+        var duplexRow = Row(ShellStrings.PrintCardDuplex, duplex);
         duplexRow.Name = "PART_DuplexRow";
         duplexRow.IsVisible = false;
 
         var orientation = new SelectBox
         {
             Name = "PART_Orientation",
-            ItemsSource = new[] { PdfStrings.PrintOrientationDefault, PdfStrings.PrintOrientationPortrait, PdfStrings.PrintOrientationLandscape },
+            ItemsSource = new[] { ShellStrings.PrintOrientationDefault, ShellStrings.PrintOrientationPortrait, ShellStrings.PrintOrientationLandscape },
             SelectedIndex = Math.Max(0, Array.IndexOf(Orientations, defaults.Orientation)),
             HorizontalAlignment = HorizontalAlignment.Left,
             MinWidth = 240,
         };
-        AutomationProperties.SetName(orientation, PdfStrings.PrintCardOrientation);
+        AutomationProperties.SetName(orientation, ShellStrings.PrintCardOrientation);
 
         var hint = new TextBlock { Name = "PART_Hint", IsVisible = false, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
         ValidationHint.Mark(hint);
@@ -120,25 +119,25 @@ internal static class PrintCard
             Children =
             {
                 name,
-                Row(PdfStrings.PrintCardPrinter, printer),
-                Row(PdfStrings.PrintCardPages, new StackPanel { Spacing = 6, Children = { pages, range } }),
-                Row(PdfStrings.PrintCardCopies, new StackPanel { Spacing = 6, Children = { copies, collate } }),
-                Row(PdfStrings.PrintCardScaling, scaling),
+                Row(ShellStrings.PrintCardPrinter, printer),
+                Row(ShellStrings.PrintCardPages, new StackPanel { Spacing = 6, Children = { pages, range } }),
+                Row(ShellStrings.PrintCardCopies, new StackPanel { Spacing = 6, Children = { copies, collate } }),
+                Row(ShellStrings.PrintCardScaling, scaling),
                 duplexRow,
-                Row(PdfStrings.PrintCardOrientation, orientation),
+                Row(ShellStrings.PrintCardOrientation, orientation),
                 hint,
             },
         };
 
-        var print = new Button { Name = "PART_Print", Content = PdfStrings.CmdPrint };
+        var print = new Button { Name = "PART_Print", Content = ShellStrings.PrintCardConfirm };
         print.Classes.Add("primary");
-        AutomationProperties.SetName(print, PdfStrings.CmdPrint);
+        AutomationProperties.SetName(print, ShellStrings.PrintCardConfirm);
         var cancel = new Button { Name = "PART_Cancel", Content = ShellStrings.Cancel };
         cancel.Classes.Add("boxed");
         AutomationProperties.SetName(cancel, ShellStrings.Cancel);
         var dialog = new Dialog
         {
-            Title = PdfStrings.PrintCardTitle,
+            Title = ShellStrings.PrintCardTitle,
             Content = body,
             Footer = CardFooter.Build(print, null, cancel),
         };
@@ -176,13 +175,13 @@ internal static class PrintCard
             var rangeText = (range.Text ?? string.Empty).Trim();
             if (choice == PrintPageChoice.Range && !IsValidRange(rangeText, input.PageCount))
             {
-                Show(hint, PdfStrings.Fill(PdfStrings.PrintRangeInvalidFormat, input.PageCount), range);
+                Show(hint, ShellStrings.Fill(ShellStrings.PrintRangeInvalidFormat, input.PageCount), range);
                 return;
             }
 
             if (!int.TryParse(copies.Text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count < PrintSettings.MinCopies || count > PrintSettings.MaxCopies)
             {
-                Show(hint, PdfStrings.PrintCopiesInvalid, copies);
+                Show(hint, ShellStrings.PrintCopiesInvalid, copies);
                 return;
             }
 

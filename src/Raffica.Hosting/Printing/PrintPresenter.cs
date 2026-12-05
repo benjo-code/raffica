@@ -1,9 +1,7 @@
 using Avalonia.Controls;
 using Raffica.Core.Printing;
-using Raffica.Hosting;
-using Raffica.Pdf.Dialogs;
 
-namespace Raffica.Pdf.Printing;
+namespace Raffica.Hosting.Printing;
 
 /// <summary>
 /// Where the printing UI appears: the Linux dialog and the messages in the dialog queue of the window (one card at a time), the job card in
@@ -17,10 +15,10 @@ internal sealed class PrintPresenter(DialogQueue dialogs, Action<Control?> setJo
     public Task<PrintSettings?> ChooseAsync(PrintCardInput input) =>
         dialogs.ShowAsync<PrintSettings?>(done => PrintCard.Create(input, done));
 
-    /// <summary>Shows the card of a running job.</summary>
-    public PrintJobCard ShowJob(string documentName, Action cancel)
+    /// <summary>Shows the card of a running job; the caller formats the title (<see cref="PrintJobCard.TitleFor"/>).</summary>
+    public PrintJobCard ShowJob(string title, Action cancel)
     {
-        var card = new PrintJobCard(documentName, cancel);
+        var card = new PrintJobCard(title, cancel);
         _current = card;
         setJobSlot(card);
         return card;

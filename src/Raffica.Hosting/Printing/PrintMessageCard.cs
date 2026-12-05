@@ -3,7 +3,7 @@ using Avalonia.Layout;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Printing;
+namespace Raffica.Hosting.Printing;
 
 /// <summary>A short statement about printing (a refusal, an error, the pages that failed) with one OK button; Enter and Esc close it.</summary>
 internal static class PrintMessageCard
@@ -18,7 +18,7 @@ internal static class PrintMessageCard
         ok.Classes.Add("primary");
         var dialog = new Dialog
         {
-            Title = PdfStrings.PrintCardTitle,
+            Title = ShellStrings.PrintCardTitle,
             Content = message,
             Footer = CardFooter.Only(ok),
         };

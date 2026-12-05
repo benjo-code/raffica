@@ -2,7 +2,9 @@ using Avalonia.Threading;
 using Raffica.Core.Pdf;
 using Raffica.Core.Printing;
 using Raffica.Core.Settings;
+using Raffica.Hosting.Printing;
 using Raffica.Pdf.Documents;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Pdf.Printing;
 
@@ -130,34 +132,14 @@ internal sealed class PrintCommand
     }
 
     /// <summary>The text for the user: our own messages as they are, everything else (it may name paths) as the general one.</summary>
-    internal static string ErrorText(Exception exception)
-    {
-        if (exception is PrintException)
-        {
-            string[] known =
-            [
-                PdfStrings.PrintLockedReason,
-                PdfStrings.PrintErrorStart,
-                PdfStrings.PrintErrorPage,
-                PdfStrings.PrintErrorDialog,
-                PdfStrings.PrintNoService,
-                PdfStrings.PrintNoPrinter,
-            ];
-            if (Array.IndexOf(known, exception.Message) >= 0)
-            {
-                return exception.Message;
-            }
-        }
-
-        return PdfStrings.PrintErrorStart;
-    }
+    internal static string ErrorText(Exception exception) => PrintErrors.Text(exception);
 
     private async Task PrintAsync(PdfTab tab, PdfDocument document)
     {
         var service = _service();
         if (!service.IsAvailable)
         {
-            _presenter.Message(PdfStrings.PrintNoPrinter);
+            _presenter.Message(ShellStrings.PrintNoPrinter);
             return;
         }
 
@@ -172,7 +154,7 @@ internal sealed class PrintCommand
         var info = await document.GetPrintInfoAsync();
         if (!info.PrintAllowed)
         {
-            _presenter.Message(PdfStrings.PrintLockedReason);
+            _presenter.Message(ShellStrings.PrintLockedReason);
             return;
         }
 
@@ -218,7 +200,7 @@ internal sealed class PrintCommand
         var printers = await service.GetPrintersAsync(CancellationToken.None);
         if (printers.Count == 0)
         {
-            _presenter.Message(PdfStrings.PrintNoPrinter);
+            _presenter.Message(ShellStrings.PrintNoPrinter);
             return null;
         }
 
@@ -236,7 +218,7 @@ internal sealed class PrintCommand
     {
         using var cancellation = new CancellationTokenSource();
         _running = cancellation;
-        var card = _presenter.ShowJob(tab.Title, () =>
+        var card = _presenter.ShowJob(PrintJobCard.TitleFor(tab.Title), () =>
         {
             try
             {

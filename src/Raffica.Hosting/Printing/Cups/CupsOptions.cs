@@ -1,6 +1,6 @@
 using Raffica.Core.Printing;
 
-namespace Raffica.Pdf.Platform.Linux;
+namespace Raffica.Hosting.Printing.Cups;
 
 /// <summary>Maps the choices of the print dialog to CUPS job options (IPP attribute names and values).</summary>
 internal static class CupsOptions

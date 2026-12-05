@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using Raffica.Core.Printing;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Hosting.Printing.Windows;
 
 /// <summary>Reads the parts of <c>DEVMODEW</c> and <c>DEVNAMES</c> that Raffica records from the print dialog.</summary>
 internal static class DevMode

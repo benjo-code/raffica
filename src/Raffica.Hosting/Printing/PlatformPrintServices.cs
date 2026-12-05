@@ -1,8 +1,8 @@
 using Raffica.Core.Printing;
-using Raffica.Pdf.Platform.Linux;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Hosting.Printing.Cups;
+using Raffica.Hosting.Printing.Windows;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Hosting.Printing;
 
 /// <summary>Chooses the print service of the operating system; made on the first print, never at startup.</summary>
 internal static class PlatformPrintServices

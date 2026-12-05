@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Hosting.Printing.Windows;
 
 /// <summary><c>DOCINFOW</c> from <c>wingdi.h</c>.</summary>
 [StructLayout(LayoutKind.Sequential)]

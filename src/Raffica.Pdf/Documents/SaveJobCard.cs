@@ -83,7 +83,7 @@ internal sealed class SaveJobCard : Border
         }
 
         _cancel.IsEnabled = false;
-        _title.Text = PdfStrings.PrintJobCancelling;
+        _title.Text = ShellStrings.PrintJobCancelling;
         _cancelRequested();
     }
 }

@@ -368,24 +368,6 @@
   <data name="CmdHelp" xml:space="preserve">
     <value>Tastenkürzel</value>
   </data>
-  <data name="PrintLockedReason" xml:space="preserve">
-    <value>Dieses Dokument erlaubt kein Drucken.</value>
-  </data>
-  <data name="PrintErrorStart" xml:space="preserve">
-    <value>Der Drucker konnte den Druckauftrag nicht starten.</value>
-  </data>
-  <data name="PrintErrorPage" xml:space="preserve">
-    <value>Der Drucker hat beim Drucken einen Fehler gemeldet.</value>
-  </data>
-  <data name="PrintErrorDialog" xml:space="preserve">
-    <value>Der Druckdialog konnte nicht angezeigt werden.</value>
-  </data>
-  <data name="PrintNoService" xml:space="preserve">
-    <value>Auf diesem System ist kein Druckdienst verfügbar.</value>
-  </data>
-  <data name="PrintNoPrinter" xml:space="preserve">
-    <value>Es wurde kein Drucker gefunden.</value>
-  </data>
   <data name="HelpGroupNavigation" xml:space="preserve">
     <value>Navigation</value>
   </data>
@@ -469,87 +451,6 @@
   </data>
   <data name="SettingsAuthorName" xml:space="preserve">
     <value>Autorenname</value>
-  </data>
-  <data name="PrintCardTitle" xml:space="preserve">
-    <value>Drucken</value>
-  </data>
-  <data name="PrintCardPrinter" xml:space="preserve">
-    <value>Drucker</value>
-  </data>
-  <data name="PrintCardPages" xml:space="preserve">
-    <value>Seiten</value>
-  </data>
-  <data name="PrintPagesAll" xml:space="preserve">
-    <value>Alle Seiten</value>
-  </data>
-  <data name="PrintPagesCurrent" xml:space="preserve">
-    <value>Aktuelle Seite</value>
-  </data>
-  <data name="PrintPagesRange" xml:space="preserve">
-    <value>Bereich</value>
-  </data>
-  <data name="PrintRangeLabel" xml:space="preserve">
-    <value>Seitenbereich</value>
-  </data>
-  <data name="PrintCardCopies" xml:space="preserve">
-    <value>Exemplare</value>
-  </data>
-  <data name="PrintCardCollate" xml:space="preserve">
-    <value>Sortieren</value>
-  </data>
-  <data name="PrintCardScaling" xml:space="preserve">
-    <value>Skalierung</value>
-  </data>
-  <data name="PrintScalingFit" xml:space="preserve">
-    <value>An Papier anpassen</value>
-  </data>
-  <data name="PrintScalingActual" xml:space="preserve">
-    <value>Originalgröße</value>
-  </data>
-  <data name="PrintCardDuplex" xml:space="preserve">
-    <value>Beidseitig</value>
-  </data>
-  <data name="PrintDuplexDefault" xml:space="preserve">
-    <value>Druckereinstellung</value>
-  </data>
-  <data name="PrintDuplexOff" xml:space="preserve">
-    <value>Aus</value>
-  </data>
-  <data name="PrintDuplexLong" xml:space="preserve">
-    <value>An der langen Kante wenden</value>
-  </data>
-  <data name="PrintDuplexShort" xml:space="preserve">
-    <value>An der kurzen Kante wenden</value>
-  </data>
-  <data name="PrintCardOrientation" xml:space="preserve">
-    <value>Ausrichtung</value>
-  </data>
-  <data name="PrintOrientationDefault" xml:space="preserve">
-    <value>Druckereinstellung</value>
-  </data>
-  <data name="PrintOrientationPortrait" xml:space="preserve">
-    <value>Hochformat</value>
-  </data>
-  <data name="PrintOrientationLandscape" xml:space="preserve">
-    <value>Querformat</value>
-  </data>
-  <data name="PrintRangeInvalidFormat" xml:space="preserve">
-    <value>Geben Sie Seiten von 1 bis {0} ein, zum Beispiel 1-3, 5.</value>
-  </data>
-  <data name="PrintCopiesInvalid" xml:space="preserve">
-    <value>Geben Sie eine Anzahl von 1 bis 999 Exemplaren ein.</value>
-  </data>
-  <data name="PrintJobTitleFormat" xml:space="preserve">
-    <value>{0} wird gedruckt</value>
-  </data>
-  <data name="PrintJobPreparing" xml:space="preserve">
-    <value>Auftrag wird vorbereitet</value>
-  </data>
-  <data name="PrintJobProgressFormat" xml:space="preserve">
-    <value>Seite {0} von {1}</value>
-  </data>
-  <data name="PrintJobCancelling" xml:space="preserve">
-    <value>Wird abgebrochen</value>
   </data>
   <data name="PrintBusy" xml:space="preserve">
     <value>Es läuft bereits ein Druckauftrag.</value>

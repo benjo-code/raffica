@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using Raffica.Core.Printing;
-using Raffica.Pdf.Platform.Linux;
+using Raffica.Hosting.Printing.Cups;
 using Xunit;
 
-namespace Raffica.Pdf.Tests.Platform;
+namespace Raffica.Hosting.Tests.Printing;
 
 public sealed partial class CupsOptionsTests
 {

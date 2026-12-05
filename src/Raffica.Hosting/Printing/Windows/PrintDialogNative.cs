@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using Raffica.Core.Printing;
+using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Hosting.Printing.Windows;
 
 /// <summary><c>PRINTPAGERANGE</c> from <c>commdlg.h</c>.</summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -131,7 +132,7 @@ internal static unsafe partial class PrintDialogNative
         ArgumentNullException.ThrowIfNull(defaults);
         if (owner == 0)
         {
-            throw new PrintException(PdfStrings.PrintErrorDialog);
+            throw new PrintException(ShellStrings.PrintErrorDialog);
         }
 
         var ranges = (PrintPageRange*)NativeMemory.AllocZeroed((nuint)(MaxRanges * sizeof(PrintPageRange)));
@@ -155,7 +156,7 @@ internal static unsafe partial class PrintDialogNative
             var result = PrintDlgExW(&dialog);
             if (result != 0)
             {
-                throw new PrintException(PdfStrings.PrintErrorDialog, Marshal.GetExceptionForHR(result) ?? new InvalidOperationException("PrintDlgEx failed."));
+                throw new PrintException(ShellStrings.PrintErrorDialog, Marshal.GetExceptionForHR(result) ?? new InvalidOperationException("PrintDlgEx failed."));
             }
 
             if (dialog.ResultAction != ResultPrint || dialog.DeviceContext == 0)

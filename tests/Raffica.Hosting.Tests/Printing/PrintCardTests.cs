@@ -6,11 +6,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Core.Printing;
-using Raffica.Pdf.Printing;
+using Raffica.Hosting.Printing;
 using Raffica.Shell.Controls;
 using Xunit;
 
-namespace Raffica.Pdf.Tests.Printing;
+namespace Raffica.Hosting.Tests.Printing;
 
 public sealed class PrintCardTests
 {
@@ -23,12 +23,12 @@ public sealed class PrintCardTests
     private static PrintCardInput Input(Func<string, Task<bool>>? duplex = null, PrintSettings? defaults = null) =>
         new(PageCount: 10, CurrentPage: 3, DocumentName: "plan.pdf", Printers: Two, Defaults: defaults ?? new PrintSettings(), SupportsDuplex: duplex ?? (_ => Task.FromResult(false)));
 
-    private static (PrintHost Host, Dialog Dialog) Show(PrintCardInput input, List<PrintSettings?> results)
+    private static (PrintCardHost Host, Dialog Dialog) Show(PrintCardInput input, List<PrintSettings?> results)
     {
-        var host = new PrintHost();
+        var host = new PrintCardHost();
         var dialog = PrintCard.Create(input, results.Add);
         host.Host.Show(dialog);
-        PrintHost.Pump();
+        PrintCardHost.Pump();
         return (host, dialog);
     }
 
@@ -41,16 +41,16 @@ public sealed class PrintCardTests
         var results = new List<PrintSettings?>();
         var (host, dialog) = Show(Input(), results);
         using var _ = host;
-        var pages = PrintHost.Find<SegmentedControl>(dialog, "PART_Pages");
-        var range = PrintHost.Find<TextBox>(dialog, "PART_Range");
-        var copies = PrintHost.Find<TextBox>(dialog, "PART_Copies");
-        var hint = PrintHost.Find<TextBlock>(dialog, "PART_Hint");
+        var pages = PrintCardHost.Find<SegmentedControl>(dialog, "PART_Pages");
+        var range = PrintCardHost.Find<TextBox>(dialog, "PART_Range");
+        var copies = PrintCardHost.Find<TextBox>(dialog, "PART_Copies");
+        var hint = PrintCardHost.Find<TextBlock>(dialog, "PART_Hint");
 
         // The range counts only when the choice is "Range"; the field is off otherwise.
         Assert.False(range.IsEnabled);
         Assert.False(hint.IsVisible);
         pages.SelectedIndex = 2;
-        PrintHost.Pump();
+        PrintCardHost.Pump();
         Assert.True(range.IsEnabled);
 
         foreach (var wrong in new[] { "", "  ", "0", "11", "5-3", "abc", "1-", "1,,2", "99999999999" })
@@ -88,14 +88,14 @@ public sealed class PrintCardTests
         var results = new List<PrintSettings?>();
         var (host, dialog) = Show(Input(duplex: _ => Task.FromResult(true), defaults: new PrintSettings { Printer = "Office", Scaling = PrintScaling.ActualSize }), results);
         using var _ = host;
-        var printer = PrintHost.Find<SelectBox>(dialog, "PART_Printer");
+        var printer = PrintCardHost.Find<SelectBox>(dialog, "PART_Printer");
         Assert.Equal(0, printer.SelectedIndex);
 
-        PrintHost.Find<SegmentedControl>(dialog, "PART_Pages").SelectedIndex = 1;
-        PrintHost.Find<CheckBox>(dialog, "PART_Collate").IsChecked = false;
-        PrintHost.Find<SelectBox>(dialog, "PART_Orientation").SelectedIndex = 2;
-        PrintHost.Pump();
-        PrintHost.Find<SelectBox>(dialog, "PART_Duplex").SelectedIndex = 2;
+        PrintCardHost.Find<SegmentedControl>(dialog, "PART_Pages").SelectedIndex = 1;
+        PrintCardHost.Find<CheckBox>(dialog, "PART_Collate").IsChecked = false;
+        PrintCardHost.Find<SelectBox>(dialog, "PART_Orientation").SelectedIndex = 2;
+        PrintCardHost.Pump();
+        PrintCardHost.Find<SelectBox>(dialog, "PART_Duplex").SelectedIndex = 2;
         Click(dialog, "PART_Print");
 
         var settings = Assert.Single(results)!;
@@ -124,27 +124,27 @@ public sealed class PrintCardTests
             return supported[name].Task;
         }), results);
         using var _ = host;
-        var row = PrintHost.Find<Control>(dialog, "PART_DuplexRow");
-        var printer = PrintHost.Find<SelectBox>(dialog, "PART_Printer");
+        var row = PrintCardHost.Find<Control>(dialog, "PART_DuplexRow");
+        var printer = PrintCardHost.Find<SelectBox>(dialog, "PART_Printer");
 
         // The default printer is asked; until the answer is in (and when it is no), the row is not there.
         Assert.Equal(["CUPS-PDF"], asked);
         Assert.False(row.IsVisible);
         supported["CUPS-PDF"].SetResult(false);
-        await PrintHost.UntilAsync(() => !row.IsVisible);
+        await PrintCardHost.UntilAsync(() => !row.IsVisible);
         Assert.False(row.IsVisible);
 
         // Another printer that can do it shows the row; going back hides it and forgets the choice.
         printer.SelectedIndex = 0;
         supported["Office"].SetResult(true);
-        await PrintHost.UntilAsync(() => row.IsVisible);
-        PrintHost.Find<SelectBox>(dialog, "PART_Duplex").SelectedIndex = 3;
+        await PrintCardHost.UntilAsync(() => row.IsVisible);
+        PrintCardHost.Find<SelectBox>(dialog, "PART_Duplex").SelectedIndex = 3;
         printer.SelectedIndex = 1;
-        await PrintHost.UntilAsync(() => !row.IsVisible);
+        await PrintCardHost.UntilAsync(() => !row.IsVisible);
         Click(dialog, "PART_Print");
 
         Assert.Equal(PrintDuplex.Default, Assert.Single(results)!.Duplex);
-        Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(PrintHost.Find<SelectBox>(dialog, "PART_Duplex"))));
+        Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(PrintCardHost.Find<SelectBox>(dialog, "PART_Duplex"))));
         host.Host.Close();
     }
 
@@ -154,7 +154,7 @@ public sealed class PrintCardTests
         var results = new List<PrintSettings?>();
         var (host, dialog) = Show(Input(), results);
         using var _ = host;
-        var copies = PrintHost.Find<TextBox>(dialog, "PART_Copies");
+        var copies = PrintCardHost.Find<TextBox>(dialog, "PART_Copies");
 
         // Enter in a field prints with what the card shows.
         copies.Focus();
@@ -169,7 +169,7 @@ public sealed class PrintCardTests
         host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         host.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Assert.Single(results);
-        Assert.True(PrintHost.Find<TextBlock>(dialog, "PART_Hint").IsVisible);
+        Assert.True(PrintCardHost.Find<TextBlock>(dialog, "PART_Hint").IsVisible);
 
         // Esc and the Cancel button answer with null.
         host.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);

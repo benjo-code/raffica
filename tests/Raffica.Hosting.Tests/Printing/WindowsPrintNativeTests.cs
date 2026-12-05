@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Raffica.Core.Printing;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Hosting.Printing.Windows;
 using Xunit;
 
-namespace Raffica.Pdf.Tests.Platform;
+namespace Raffica.Hosting.Tests.Printing;
 
 public sealed class WindowsPrintNativeTests
 {
