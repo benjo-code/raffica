@@ -101,11 +101,11 @@ MAKEDOC "$DOCS/proof-de.docx" de-DE "Die Hauptstat ist Berlin und das Hous ist g
 cp "$REPO/testdata/write-corpus/generated-revisions/generated-revisions.docx" "$DOCS/rev1.docx"
 cp "$REPO/testdata/write-corpus/poi-58067/poi-58067.docx" "$DOCS/rev2.docx"
 
+MACREV_EN=409; MACREV_DE=436; MACTAB_Y=91
 . "$(dirname "$0")/session.sh"
 session_revisions en rev1.docx
 session_revisions de rev1.docx
 session_revisions2 en rev2.docx
-MACREV_EN=409; MACREV_DE=436; MACTAB_Y=91
 if [ "$OS" = Linux ]; then RC_X=283; RC_Y=323; TEH_X=215; TEH_Y=351; else RC_X=240; RC_Y=331; TEH_X=196; TEH_Y=355; fi
 lang_words=8
 session_proof en
