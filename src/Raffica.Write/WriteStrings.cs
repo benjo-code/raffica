@@ -111,6 +111,7 @@ internal static class WriteStrings
     public static string DescSelectAll => Table.Get("DescSelectAll");
     public static string ReasonEditOpening => Table.Get("ReasonEditOpening");
     public static string ReasonEditSaving => Table.Get("ReasonEditSaving");
+    public static string ReasonEditPrinting => Table.Get("ReasonEditPrinting");
     public static string ReasonNoSelection => Table.Get("ReasonNoSelection");
     public static string MenuFormat => Table.Get("MenuFormat");
     public static string ReasonNothingToUndo => Table.Get("ReasonNothingToUndo");

@@ -2,7 +2,7 @@ namespace Raffica.Write.Recovery;
 
 /// <summary>
 /// The autosave of one window: every <see cref="Interval"/> after the first dirty tab, and on <see cref="TickNow"/> (the window was deactivated), it writes a recovery copy
-/// of each tracked tab whose revision is not the one last written, one snapshot at a time. A tab that cannot be copied now (closed, only a prefix, faulted, saving) is skipped
+/// of each tracked tab whose revision is not the one last written, one snapshot at a time. A tab that cannot be copied now (closed, only a prefix, faulted, saving or printing) is skipped
 /// without a trace; a failed copy is counted in <see cref="FailureCount"/> and tried again at the next tick, never shown. A tab that is clean again (saved, or undone to the saved
 /// revision) has its copy deleted, but never while a snapshot of the same file is running. Nothing exists before <see cref="Track"/>: no clock, no folder.
 /// </summary>

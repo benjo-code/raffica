@@ -191,7 +191,7 @@ internal sealed class FormattingPane : RightSlotPane
             case null when session is null:
                 hint = WriteStrings.FormattingNoSelection;
                 break;
-            case EditBlockedReason.Saving:
+            case EditBlockedReason.Saving or EditBlockedReason.Printing:
                 // The model is not read while a save holds it; what is on show stays until the save ends (the window asks again then).
                 UpdateControls();
                 return;

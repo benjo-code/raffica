@@ -202,6 +202,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
     {
         SaveRefusal.StillOpening => WriteStrings.ReasonEditOpening,
         SaveRefusal.Running => WriteStrings.ReasonEditSaving,
+        SaveRefusal.Printing => WriteStrings.ReasonEditPrinting,
         SaveRefusal.NothingToSave => WriteStrings.ReasonNothingToSave,
         SaveRefusal.Unavailable => saveAs ? WriteStrings.ReasonSaveAsFaulted : WriteStrings.ReasonSaveFaulted,
         _ => null,
@@ -243,6 +244,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -275,6 +278,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -294,6 +299,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -314,6 +321,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -333,6 +342,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -352,6 +363,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -379,6 +392,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         EditBlockedReason.Faulted => WriteStrings.EditUnavailable,
         EditBlockedReason.StillOpening when id == WriteCommandIds.FindReplace => WriteStrings.ReasonEditOpening,
         EditBlockedReason.Saving when id != WriteCommandIds.FindOpen => WriteStrings.ReasonEditSaving,
+        EditBlockedReason.Printing when id != WriteCommandIds.FindOpen => WriteStrings.ReasonEditPrinting,
         _ => null,
     };
 
@@ -399,6 +413,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -423,6 +439,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -447,6 +465,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -466,6 +486,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -485,6 +507,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }
@@ -504,6 +528,8 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
                 return WriteStrings.EditUnavailable;
             case EditBlockedReason.Saving when !queued:
                 return WriteStrings.ReasonEditSaving;
+            case EditBlockedReason.Printing when !queued:
+                return WriteStrings.ReasonEditPrinting;
             default:
                 break;
         }

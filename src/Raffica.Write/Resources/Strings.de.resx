@@ -294,6 +294,9 @@
   <data name="ReasonEditSaving" xml:space="preserve">
     <value>Das Speichern läuft gerade.</value>
   </data>
+  <data name="ReasonEditPrinting" xml:space="preserve">
+    <value>Write liest das Dokument für den Druck. Bitte versuchen Sie es gleich noch einmal.</value>
+  </data>
   <data name="ReasonNoSelection" xml:space="preserve">
     <value>Es ist nichts ausgewählt.</value>
   </data>

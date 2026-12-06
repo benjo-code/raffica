@@ -716,6 +716,20 @@ internal sealed class LayoutRunner : IDisposable
         return DocumentLayout.Create(_tab.Docx.Model, _tab.Fonts, Options(LayoutMode.Pages));
     }
 
+    /// <summary>
+    /// A pages layout of the current model for a print or a PDF export: like <see cref="CreateDetachedPageLayout"/> (the caller's own, nothing laid out yet, needs the lease of the calling thread), but always with the markup off,
+    /// whatever the window shows (print and export never draw tracked changes as markup).
+    /// </summary>
+    internal DocumentLayout CreateDetachedPrintLayout()
+    {
+        lock (_gate)
+        {
+            RequireLease();
+        }
+
+        return DocumentLayout.Create(_tab.Docx.Model, _tab.Fonts, Options(LayoutMode.Pages) with { Markup = false });
+    }
+
     private void RequireLease()
     {
         if (!_leased || _leaseOwner != Environment.CurrentManagedThreadId)

@@ -206,7 +206,7 @@ internal sealed partial class PageView
     // failed they type nothing and must keep moving the focus, or the page view would trap the keyboard.
     private bool EditByKey(EditAction action)
     {
-        var blocked = BlockReason() is { } reason and not EditBlockedReason.Saving ? reason : (EditBlockedReason?)null;
+        var blocked = BlockReason() is { } reason and not (EditBlockedReason.Saving or EditBlockedReason.Printing) ? reason : (EditBlockedReason?)null;
         if (action.Kind is EditActionKind.Nothing or EditActionKind.Tab && blocked is not null)
         {
             return false;
@@ -339,7 +339,7 @@ internal sealed partial class PageView
     /// </summary>
     private void ApplyKey(Func<EditSession, Func<TextEditor, EditResult?>> operation, bool typing = false)
     {
-        if (BlockReason() is { } reason and not EditBlockedReason.Saving)
+        if (BlockReason() is { } reason and not (EditBlockedReason.Saving or EditBlockedReason.Printing))
         {
             InputRefused?.Invoke(reason);
             return;
@@ -443,7 +443,7 @@ internal sealed partial class PageView
             return false;
         }
 
-        if (BlockReason() == EditBlockedReason.Saving)
+        if (BlockReason() is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return true;
         }
@@ -488,7 +488,7 @@ internal sealed partial class PageView
             return false;
         }
 
-        if (session.BlockedReason == EditBlockedReason.Saving)
+        if (session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return true;
         }

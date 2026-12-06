@@ -45,7 +45,7 @@ internal sealed partial class PageView
     // The registered deleter: the same path as a key (the session is made on first use, a save queues the operation, a stale id is refused by the editor), one history step.
     private bool DeleteSelectedPicture(PictureSelection selection)
     {
-        if (BlockReason() is { } reason and not EditBlockedReason.Saving)
+        if (BlockReason() is { } reason and not (EditBlockedReason.Saving or EditBlockedReason.Printing))
         {
             InputRefused?.Invoke(reason);
             return false;
@@ -203,7 +203,7 @@ internal sealed partial class PageView
     private bool BeginObjectDrag(EditSession session, ObjectDragKind kind, Point point, DocumentLayout layout, int count, bool rightButton)
     {
         // A gesture on a table or a picture has its own commit (the view's); the callback of ObjectDragCommit, when set, takes the picture kinds instead. A prefix document and a save make no gesture.
-        if (rightButton || count != 1 || session.IsSaving || (kind is TableDragKind or PictureMove or PictureResize && IsPrefixDocument))
+        if (rightButton || count != 1 || session.IsReadingModel || (kind is TableDragKind or PictureMove or PictureResize && IsPrefixDocument))
         {
             return false;
         }

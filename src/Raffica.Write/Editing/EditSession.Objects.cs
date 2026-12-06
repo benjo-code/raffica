@@ -39,7 +39,7 @@ internal sealed partial class EditSession
     /// <summary>Raised on the UI thread when <see cref="ObjectSelection"/> became another selection or none.</summary>
     public event Action? ObjectSelectionChanged;
 
-    /// <summary>Raised on the UI thread when the first save handle was opened: a gesture of the view in progress ends (a document that is being written is not a place to drag in).</summary>
+    /// <summary>Raised on the UI thread when the first save or print handle was opened while none was (<see cref="IsReadingModel"/> became true): a gesture of the view in progress ends (a document that is being read for a save or a print is not a place to drag in).</summary>
     public event Action? SaveStarted;
 
     /// <summary>

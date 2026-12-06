@@ -24,7 +24,7 @@ internal sealed partial class PageView
             return true;
         }
 
-        if (SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return true;
         }

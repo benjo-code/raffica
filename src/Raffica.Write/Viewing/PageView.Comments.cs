@@ -66,7 +66,7 @@ internal sealed partial class PageView
     internal bool GoToComment(Comment comment)
     {
         ArgumentNullException.ThrowIfNull(comment);
-        if (_released || SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (_released || SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return false;
         }
@@ -126,7 +126,7 @@ internal sealed partial class PageView
     {
         ArgumentNullException.ThrowIfNull(action);
         var comment = action.Comment;
-        if (_released || IsPrefixDocument && Refuse(CommentRefusal.PrefixDocument) || SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (_released || IsPrefixDocument && Refuse(CommentRefusal.PrefixDocument) || SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return false;
         }
@@ -161,7 +161,7 @@ internal sealed partial class PageView
     internal bool PostComment(CommentPost post, CommentAuthor? author)
     {
         ArgumentNullException.ThrowIfNull(post);
-        if (_released || IsPrefixDocument && Refuse(CommentRefusal.PrefixDocument) || SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (_released || IsPrefixDocument && Refuse(CommentRefusal.PrefixDocument) || SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return false;
         }

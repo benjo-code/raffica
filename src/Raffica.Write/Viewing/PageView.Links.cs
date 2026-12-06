@@ -155,9 +155,9 @@ internal sealed partial class PageView
             return null;
         }
 
-        if (session.BlockedReason == EditBlockedReason.Saving)
+        if (session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
-            StructureNote?.Invoke(WriteStrings.ReasonEditSaving);
+            StructureNote?.Invoke(session.BlockedReason == EditBlockedReason.Printing ? WriteStrings.ReasonEditPrinting : WriteStrings.ReasonEditSaving);
             return null;
         }
 

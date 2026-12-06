@@ -123,6 +123,7 @@ internal sealed partial class PageView
         {
             EditBlockedReason.StillOpening => WriteStrings.ReasonEditOpening,
             EditBlockedReason.Saving => WriteStrings.ReasonEditSaving,
+            EditBlockedReason.Printing => WriteStrings.ReasonEditPrinting,
             EditBlockedReason.Faulted => WriteStrings.EditUnavailable,
             _ => null,
         };
