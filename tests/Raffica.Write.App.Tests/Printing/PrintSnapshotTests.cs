@@ -1,6 +1,8 @@
 using System.Reflection;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -95,6 +97,84 @@ public sealed class PrintSnapshotTests
         }
 
         Assert.False(tab.Runner.IsLeased);
+    }
+
+    /// <summary>A composition the way a platform starts one: the caret at the start of the first body paragraph, the view focused, its input method client asked for, then the preedit set.</summary>
+    internal static void Compose(WriteWindow window, WriteTab tab, string text)
+    {
+        var view = window.ViewOf(tab)!;
+        var session = tab.EnsureEditor();
+        _ = session.Selection;
+        var paragraph = tab.Docx.Model.Body.Blocks.OfType<Paragraph>().First();
+        var at = new TextPosition(StoryRef.Body, paragraph, 0);
+        session.SetSelection(new TextRange(at, at));
+        view.Focus();
+        WindowFixture.Pump();
+        var args = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        view.RaiseEvent(args);
+        var client = args.Client ?? throw new InvalidOperationException("the view gave no client");
+        client.SetPreeditText(text);
+        WindowFixture.Pump();
+    }
+
+    /// <summary>Whether any page holds <paramref name="text"/>, in its text or in the text of one of its glyph runs.</summary>
+    internal static bool AnyPageHolds(IEnumerable<LaidOutPage> pages, string text) =>
+        pages.Any(page => page.Text.Contains(text, StringComparison.Ordinal)
+            || page.Items.OfType<GlyphRunItem>().Any(run => run.Text.Span.IndexOf(text.AsSpan(), StringComparison.Ordinal) >= 0));
+
+    [AvaloniaFact]
+    public async Task APreeditOfTheViewIsNeverInTheSnapshot()
+    {
+        const string Preedit = "Qzxjvw";
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var path = fixture.Copy(WindowFixture.Thesis, "thesis.docx");
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        tab.RefreshesFields = false;
+        WindowFixture.Pump();
+        tab.Runner.Start();
+        await WindowFixture.WaitAsync(() => tab.Runner.FullModelReady);
+        await WindowFixture.WaitAsync(() => tab.Runner.PageLayout.IsSettled);
+
+        // The input method's preedit is laid out into the view's pages layout, which is otherwise one the snapshot reuses.
+        Compose(window, tab, Preedit);
+        Assert.True(window.ViewOf(tab)!.IsComposing);
+        var view = tab.Runner.PageLayout;
+        Assert.Equal(Preedit, view.PreeditText);
+        Assert.True(AnyPageHolds(Enumerable.Range(0, view.LaidOutPages).Select(view.Page), Preedit), "the view shows the preedit");
+        var detached = PrintSnapshot.DetachedLayouts;
+
+        var pages = await SaveHarness.AwaitAsync(PrintSnapshot.TakeAsync(tab, CancellationToken.None), 120_000);
+
+        Assert.NotNull(pages);
+        Assert.True(PrintSnapshot.DetachedLayouts > detached, "a layout that shows a preedit is not reused: a layout of its own is made");
+        Assert.False(AnyPageHolds(pages.Pages, Preedit), "no printed page holds the uncommitted preedit");
+        Assert.False(tab.Runner.IsLeased);
+    }
+
+    [AvaloniaFact]
+    public async Task APageTheLayoutRefusesFailsTheWholeSnapshot()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var (tab, _) = await SaveHarness.OpenCopyAsync(fixture, window, "revisions.docx", Revisions);
+        await WindowFixture.WaitAsync(() => tab.Runner.PageLayout.IsSettled);
+        var taken = PrintSnapshot.Taken;
+        PrintSnapshot.RefusesPage = (t, page) => ReferenceEquals(t, tab) && page == 0;
+        try
+        {
+            // A truncated document is never printed: no snapshot with a page left out.
+            var pages = await SaveHarness.AwaitAsync(PrintSnapshot.TakeAsync(tab, CancellationToken.None));
+
+            Assert.Null(pages);
+            Assert.Equal(taken, PrintSnapshot.Taken);
+            Assert.False(tab.Runner.IsLeased);
+            Assert.False(tab.Editor!.IsReadingModel);
+        }
+        finally
+        {
+            PrintSnapshot.RefusesPage = null;
+        }
     }
 
     [AvaloniaFact]

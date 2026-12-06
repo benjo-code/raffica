@@ -64,6 +64,7 @@ internal sealed partial class WriteWindow : IExportInteraction
             return;
         }
 
+        EndComposition(tab);
         _printTab = tab;
         try
         {
@@ -133,15 +134,20 @@ internal sealed partial class WriteWindow : IExportInteraction
     /// <summary>Exports the active tab as a PDF (the command Export as PDF); the outcome is for the tests, everything the user needs was shown.</summary>
     internal async Task<ExportOutcome> ExportActiveAsync()
     {
-        if (Workspace.Active is not { } tab)
+        if (Workspace.Active is not { } tab || PrintJobRunning)
         {
             return ExportCancelled.Instance;
         }
 
+        EndComposition(tab);
         var outcome = await ExportFlow.RunAsync(tab);
         FocusActiveView();
         return outcome;
     }
+
+    // Print and Export start by ending an input method composition of the tab's view without writing (as a lost focus does): the preedit lives in the view's pages layout and in
+    // no model, so it must not reach paper or the PDF, and the field results are settled only when no composition runs. The platform is asked to end its own as well.
+    private void EndComposition(WriteTab tab) => ViewOf(tab)?.CancelComposition(requestReset: true);
 
     private ExportCommandState ReadExportState() =>
         ExportCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active), PrintJobRunning);

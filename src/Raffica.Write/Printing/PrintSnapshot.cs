@@ -35,6 +35,9 @@ internal static class PrintSnapshot
     /// <summary>Test seam: runs on the pool thread that holds the lease right before it gives it back (the thread that took it).</summary>
     internal static Action<WriteTab>? BeforeLeaseReleased { get; set; }
 
+    /// <summary>Test seam: a page of a tab for which this answers true is read as one the layout refuses (<see cref="DocumentLayout.TryGetPage"/> false).</summary>
+    internal static Func<WriteTab, int, bool>? RefusesPage { get; set; }
+
     /// <summary>
     /// The pages of <paramref name="tab"/> for a print or an export; null for a closed tab, a cancelled <paramref name="token"/>, a failed open or layout of the tab. A failure of the layout of its own other than a
     /// cancellation or a closed tab propagates.
@@ -97,18 +100,20 @@ internal static class PrintSnapshot
     private static bool Usable(WriteTab tab, CancellationToken token) =>
         !tab.IsDisposed && !token.IsCancellationRequested && !tab.Runner.IsFaulted && tab.Runner.FullModelReady && !tab.Docx.IsPrefix;
 
-    // The fast path: the view's pages, when they are complete, current and without markup. UI thread, under a short lease (no layout step runs while the pages are read).
+    // The fast path: the view's pages, when they are complete, current, without markup and without an input method's preedit (it is laid out into the view's pages and is in no
+    // model; Print and Export end a composition first, this is the second line of defence). UI thread, under a short lease (no layout step runs while the pages are read). Null
+    // sends the snapshot to the slow path.
     private static PrintPages? Reuse(WriteTab tab)
     {
         var runner = tab.Runner;
-        if (runner.PageLayoutIsStale || runner.MarkupShown || runner.PageLayout is not { IsSettled: true, Markup: false })
+        if (runner.PageLayoutIsStale || runner.MarkupShown || runner.PageLayout is not { IsSettled: true, Markup: false, PreeditText: null })
         {
             return null;
         }
 
         using var lease = runner.PauseForEdit();
         var layout = runner.PageLayout;
-        if (runner.PageLayoutIsStale || layout is not { IsSettled: true, Markup: false })
+        if (runner.PageLayoutIsStale || layout is not { IsSettled: true, Markup: false, PreeditText: null })
         {
             return null;
         }
@@ -193,17 +198,20 @@ internal static class PrintSnapshot
         }
     }
 
-    // Every page of a settled layout, and the page of the caret's block.
-    private static PrintPages Read(WriteTab tab, DocumentLayout layout, int caretBlock)
+    // Every page of a settled layout, and the page of the caret's block; null when the layout refuses a page (a truncation came in between), so a document with a page missing
+    // is never printed or exported: the fast path then takes the slow one, the slow path fails the snapshot.
+    private static PrintPages? Read(WriteTab tab, DocumentLayout layout, int caretBlock)
     {
         var count = layout.LaidOutPages;
         var pages = new List<LaidOutPage>(count);
         for (var i = 0; i < count; i++)
         {
-            if (layout.TryGetPage(i, out var page) && page is not null)
+            if (RefusesPage?.Invoke(tab, i) == true || !layout.TryGetPage(i, out var page) || page is null)
             {
-                pages.Add(page);
+                return null;
             }
+
+            pages.Add(page);
         }
 
         var current = caretBlock >= 0 ? layout.Locate(caretBlock)?.Page ?? 0 : 0;
