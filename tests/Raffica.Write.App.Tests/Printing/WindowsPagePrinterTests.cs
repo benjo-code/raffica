@@ -170,6 +170,16 @@ public sealed class WindowsPagePrinterTests : IClassFixture<PrintedThesis>, IDis
         AssertPrintedTextIs(await TextsAsync(path), [2, 2, 3, 3]);
     }
 
+    // The modern Windows 11 print dialog offers no copies for "Microsoft Print to PDF", so the check of the app could not ask for them:
+    // this is the collated half of the copies, through the same GDI job.
+    [Fact]
+    public async Task CollatedCopiesPrintTheWholeRangeTwiceInOrder()
+    {
+        var (path, _, _) = await PrintAsync(_thesis.Print, Range("2-3") with { Copies = 2, Collate = true });
+
+        AssertPrintedTextIs(await TextsAsync(path), [2, 3, 2, 3]);
+    }
+
     [Fact]
     public async Task ANoBreakSpaceComesBackAsASpace()
     {
