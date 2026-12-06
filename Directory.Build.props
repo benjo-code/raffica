@@ -9,6 +9,10 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Deterministic>true</Deterministic>
     <Version>0.0.0</Version>
+    <!-- Vulnerable packages: every advisory counts (transitive packages too, any severity); a restore warns (NU1901 to NU1904) and the warning fails the build with TreatWarningsAsErrors. The CI step "Vulnerable packages" reports them by name. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
   </PropertyGroup>
   <!--
     Test build of the updater (-p:RafficaUpdateTestBuild=true, see Raffica.Core.csproj and packaging/README.md, section

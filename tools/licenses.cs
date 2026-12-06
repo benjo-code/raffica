@@ -190,7 +190,8 @@ sealed record Inputs(Paths Paths, List<Package> Packages, string NuGetCache, Lis
 
 static class PackageList
 {
-    private static readonly string[] Projects = ["src/Raffica.Pdf/Raffica.Pdf.csproj", "src/Raffica.Cli/Raffica.Cli.csproj"];
+    // The projects whose packages the manifest has to explain: the PDF app, the CLI and Raffica Write (a package of Write counts as much as one of the PDF app).
+    public static readonly string[] Projects = ["src/Raffica.Pdf/Raffica.Pdf.csproj", "src/Raffica.Cli/Raffica.Cli.csproj", "src/Raffica.Write/Raffica.Write.csproj"];
 
     public static List<Package> FromDotnet(Paths paths, List<string> errors)
     {
@@ -309,7 +310,9 @@ static partial class Inventory
         name.Equals("raffica", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("raffica.exe", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("RafficaPdf", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("RafficaPdf.exe", StringComparison.OrdinalIgnoreCase);
+        name.Equals("RafficaPdf.exe", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("RafficaWrite", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("RafficaWrite.exe", StringComparison.OrdinalIgnoreCase);
 
     public static List<Entry>? LoadManifest(Paths paths, List<string> errors)
     {
@@ -434,7 +437,7 @@ static partial class Inventory
         // 2. Licence files exist and are not empty (also done by Render, which has to read them).
         var text = Render(paths, manifest, errors);
 
-        // 1. Every package of App and CLI is in the manifest with the same version and the SPDX of its nuspec.
+        // 1. Every package of the apps and the CLI is in the manifest with the same version and the SPDX of its nuspec.
         var nuget = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in manifest.Where(e => e.Kind == "nuget"))
         {
@@ -844,6 +847,7 @@ static class SelfTest
             "unknown kind \"magic\"");
 
         RepositoryManifest();
+        WriteIsCovered();
         Rendering();
         PackageJson();
         EndToEnd();
@@ -894,6 +898,38 @@ static class SelfTest
             Expect($"macOS: {dylib} has exactly one owner", owners.Count, 1);
             Expect($"macOS: the owner of {dylib} is shipped (its licence is in the notices)", owners.Count == 1 && owners[0].Shipped, true);
         }
+    }
+
+    // Raffica Write is shipped like the PDF app: its packages must be in the manifest too, so the tool has to ask for them.
+    // The real manifest is read from the repository root (the tool runs from there).
+    private static void WriteIsCovered()
+    {
+        Expect("the packages of Raffica Write are asked for", PackageList.Projects.Contains("src/Raffica.Write/Raffica.Write.csproj"), true);
+        var paths = new Paths(".");
+        if (!File.Exists(paths.Manifest))
+        {
+            return;
+        }
+
+        var manifest = Inventory.LoadManifest(paths, []) ?? [];
+        foreach (var id in new[] { "DocumentFormat.OpenXml", "DocumentFormat.OpenXml.Framework", "System.IO.Packaging", "WeCantSpell.Hunspell" })
+        {
+            Expect($"Write: {id} is a nuget entry of the manifest", manifest.Count(e => e.Kind == "nuget" && string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase)), 1);
+        }
+
+        var shippedAsset = manifest.Where(e => e.Id.StartsWith("Hunspell dictionary", StringComparison.Ordinal)).ToList();
+        Expect("Write: the three dictionaries stay asset entries", shippedAsset.Count(e => e.Kind == "asset"), 3);
+
+        // A Write package that the manifest does not know is an error of check, as for the PDF app.
+        using var f = new Fixture();
+        f.Packages.Add(new Package("DocumentFormat.OpenXml", "3.5.1"));
+        Expect("a Write package missing in the manifest fails", f.Check().Any(e => e.Contains("package DocumentFormat.OpenXml 3.5.1 is missing in the manifest", StringComparison.Ordinal)), true);
+
+        // The executable of Write is the own program, as RafficaPdf is.
+        using var g = new Fixture();
+        g.Write("publish/RafficaWrite.exe", "exe");
+        g.Write("publish/RafficaWrite", "exe");
+        Expect("the own executables of Write need no owner", string.Join(" | ", g.Check()), string.Empty);
     }
 
     private static void Rendering()

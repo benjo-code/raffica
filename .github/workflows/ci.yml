@@ -165,6 +165,20 @@ jobs:
       - name: Restore
         run: dotnet restore Raffica.slnx
 
+      # Packages with a known advisory (NuGetAudit in Directory.Build.props: transitive packages and every severity count). One job is enough, the
+      # package set does not depend on the operating system; the build already fails on a warning, this step names the packages. An advisory is never
+      # suppressed: upgrade the package (Directory.Packages.props) or the owner decides (Docs/DECISIONS.md). The English text is forced so the search holds on any runner.
+      - name: Vulnerable packages
+        if: runner.os == 'Linux'
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet list Raffica.slnx package --vulnerable --include-transitive 2>&1 | tee out/vulnerable-packages.log
+          if grep -q 'has the following vulnerable packages' out/vulnerable-packages.log; then echo 'the solution has packages with a known advisory (see above)' >&2; exit 1; fi
+          grep -q 'has no vulnerable packages' out/vulnerable-packages.log || { echo 'no verdict of the advisory check in the output (could the advisory data be read?)' >&2; exit 1; }
+
       - name: Build
         run: dotnet build Raffica.slnx -c Release --no-restore
 
@@ -417,7 +431,7 @@ jobs:
           Write-Host 'the published PDF app prints German and English strings'
 
       # The Write app (milestone 4.2): the same proofs as for the PDF app. The publish is the Native AOT proof of the app with Skia and HarfBuzz (any
-      # IL2xxx or IL3xxx in the log fails the step). Write is not packaged before milestone 4.9, so there is no licence or notice step for it.
+      # IL2xxx or IL3xxx in the log fails the step). Write is not packaged before milestone 4.9, so the notices file of Write is not made yet; its licence inventory is checked below (milestone 4.8).
       - name: Publish the Write app (Native AOT, Linux)
         if: runner.os == 'Linux'
         run: |
@@ -444,6 +458,14 @@ jobs:
           TMP: ${{ runner.temp }}
           TMPDIR: ${{ runner.temp }}
         run: dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --publish-dir out/write --fonts-dir src/Raffica.Shell/Assets/Fonts --out ${{ runner.temp }}/write-size.csv
+
+      # Milestone 4.8: Raffica Write is covered by the licence inventory (third-party/licenses.json): every package of its project has an entry and
+      # every file of the publish folder belongs to an entry. The self-test of the tool runs first (it holds the cases for the Write packages).
+      - name: Self-test of the licence tool
+        run: dotnet run tools/licenses.cs -- selftest
+
+      - name: Licence inventory of the Write app
+        run: dotnet run tools/licenses.cs -- check --publish-dir out/write
 
       - name: Smoke test of the Write app binary (Linux)
         if: runner.os == 'Linux'

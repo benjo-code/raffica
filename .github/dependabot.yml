@@ -12,6 +12,10 @@ updates:
       pdfium:
         patterns:
           - "bblanchon.PDFium*"
+      # The Open XML SDK and its framework package are released together and must stay on one version.
+      openxml:
+        patterns:
+          - "DocumentFormat.OpenXml*"
       testing:
         patterns:
           - "xunit*"
