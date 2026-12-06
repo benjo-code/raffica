@@ -37,6 +37,19 @@ internal static class FuzzCommand
             return 2;
         }
 
+        if (seconds is <= 0 || iterations is <= 0)
+        {
+            error.WriteLine("write-corpus: --seconds and --iterations must be more than 0");
+            return 2;
+        }
+
+        if (!FuzzVerdict.StackTracesNameOurFrames())
+        {
+            // The rule that tells a bug of ours from a bad file reads stack frames; without them it would judge nothing.
+            error.WriteLine("write-corpus: this build gives no stack frames of Raffica code, so the fuzzer cannot tell our bugs from bad files; it does not run");
+            return 2;
+        }
+
         if (!File.Exists(CorpusManifest.PathIn(root)))
         {
             error.WriteLine($"write-corpus: {CorpusManifest.FileName} is missing in the root");
@@ -151,7 +164,7 @@ internal static class FuzzCommand
         }
 
         var rate = index / Math.Max(clock.Elapsed.TotalSeconds, 0.001);
-        var summary = string.Create(CultureInfo.InvariantCulture, $"fuzz: {index} cases in {clock.Elapsed.TotalSeconds:0.0} s ({rate:0.0} per second): {runner.Ran} ran through, {runner.Refused} refused with a typed exception, {findings.Count} findings");
+        var summary = string.Create(CultureInfo.InvariantCulture, $"fuzz: {index} cases in {clock.Elapsed.TotalSeconds:0.0} s ({rate:0.0} per second): {runner.Ran} ran through, {runner.RefusedAtOpen} refused at open and {runner.RefusedAtSave} at save with a typed exception, {findings.Count} findings");
         journal.Write(summary);
         output.WriteLine(summary);
         output.WriteLine("fuzz: applied " + string.Join(", ", Enum.GetValues<MutationKind>().Select(k => $"{k}={stats.Applied(k)}")));
@@ -186,8 +199,38 @@ internal static class FuzzCommand
             File.WriteAllBytes(Path.Combine(outFolder, "current.docx"), mutant.Bytes);
         }
 
-        var finding = runner.RunCase(index, mutant, m => FuzzCase.Run(m.Bytes, m.Seed, scratch, CancellationToken.None));
-        return finding;
+        return runner.RunCase(index, mutant, m => FuzzCase.Run(m.Bytes, m.Seed, scratch, CancellationToken.None), () => Leftovers(scratch));
+    }
+
+    /// <summary>What a case left in the scratch folder (it is emptied again so the run goes on); null when there is nothing.</summary>
+    private static string? Leftovers(string scratch)
+    {
+        var left = Directory.GetFileSystemEntries(scratch);
+        if (left.Length == 0)
+        {
+            return null;
+        }
+
+        foreach (var entry in left)
+        {
+            try
+            {
+                if (Directory.Exists(entry))
+                {
+                    Directory.Delete(entry, recursive: true);
+                }
+                else
+                {
+                    File.Delete(entry);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Still locked: the next case reports it again.
+            }
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{left.Length} file(s) left in the scratch folder");
     }
 
     private static void Report(FuzzFinding finding, Journal journal, TextWriter output, Mutant mutant, string? outFolder)

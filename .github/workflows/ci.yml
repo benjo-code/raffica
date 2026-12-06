@@ -357,19 +357,19 @@ jobs:
           & ./out/write-corpus/write-corpus.exe table --root testdata/write-corpus --out "$env:RUNNER_TEMP/write-corpus.md"
           if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
 
-      # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. 60 seconds a pull request;
+      # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. A fixed seed and 1000 cases a pull request (the same cases every time, about a minute), so the gate is stable and a failure reproduces with `--replay`;
       # the nightly and the 60 minute runs are fuzz.yml. A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
       - name: Fuzz smoke of the published tool (Linux)
         if: runner.os == 'Linux'
         run: |
           mkdir -p out/fuzz-findings
-          ./out/write-corpus/write-corpus fuzz --root testdata/write-corpus --seconds 60 --journal out/fuzz-journal.txt --out out/fuzz-findings
+          ./out/write-corpus/write-corpus fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --journal out/fuzz-journal.txt --out out/fuzz-findings
 
       - name: Fuzz smoke of the published tool (Windows)
         if: runner.os == 'Windows'
         run: |
           New-Item -ItemType Directory -Force out/fuzz-findings | Out-Null
-          & ./out/write-corpus/write-corpus.exe fuzz --root testdata/write-corpus --seconds 60 --journal out/fuzz-journal.txt --out out/fuzz-findings
+          & ./out/write-corpus/write-corpus.exe fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --journal out/fuzz-journal.txt --out out/fuzz-findings
           if ($LASTEXITCODE -ne 0) { throw "fuzz exited with $LASTEXITCODE" }
 
       - name: Upload the fuzz journal and findings

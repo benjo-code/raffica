@@ -36,17 +36,19 @@ internal sealed class FuzzRunner : IDisposable
         _watchdog.Start();
     }
 
-    /// <summary>Cases that ran through, and cases refused with a typed exception.</summary>
+    /// <summary>Cases that ran through, and cases refused with a typed exception while opening and while saving.</summary>
     public long Ran { get; private set; }
 
-    public long Refused { get; private set; }
+    public long RefusedAtOpen { get; private set; }
+
+    public long RefusedAtSave { get; private set; }
 
     public TimeSpan CaseBound { get; }
 
     public long HeapBound { get; }
 
     /// <summary>Runs <paramref name="body"/> on the mutant, judges how it ended and returns the finding (null: fine).</summary>
-    public FuzzFinding? RunCase(long index, Mutant mutant, Func<Mutant, bool> body)
+    public FuzzFinding? RunCase(long index, Mutant mutant, Func<Mutant, bool> body, Func<string?>? leftovers = null)
     {
         _journal.BeforeCase(index, mutant);
         lock (_gate)
@@ -61,20 +63,30 @@ internal sealed class FuzzRunner : IDisposable
         FuzzVerdict verdict;
         try
         {
-            verdict = body(mutant) ? FuzzVerdict.Ok : FuzzVerdict.Refused;
+            verdict = body(mutant) ? FuzzVerdict.Ok : FuzzVerdict.RefusedAtOpen;
         }
         catch (Exception ex)
         {
-            verdict = FuzzVerdict.Judge(ex);
+            verdict = FuzzVerdict.Judge(ex, mutant.Kinds);
+        }
+
+        // A refusal changes nothing: whatever the case left in its scratch folder (a temporary or target file) is a finding of its own.
+        if (leftovers?.Invoke() is { } left && !verdict.IsFinding)
+        {
+            verdict = new FuzzVerdict(true, "leak", left);
         }
 
         if (verdict.Kind == "ok")
         {
             Ran++;
         }
-        else if (verdict.Kind == "refused")
+        else if (verdict.Kind == "refused-open")
         {
-            Refused++;
+            RefusedAtOpen++;
+        }
+        else if (verdict.Kind == "refused-save")
+        {
+            RefusedAtSave++;
         }
 
         FuzzFinding? stuck;

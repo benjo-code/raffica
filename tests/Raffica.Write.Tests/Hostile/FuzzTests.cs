@@ -34,6 +34,9 @@ public sealed class FuzzTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowOurMalformedSignal() => throw new XmlException("a malformed part");
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void OurBugInsideTheBaseLibrary() => _ = Array.Empty<int>().First();
+
     private static Exception Caught(Action throwing)
     {
         try
@@ -254,6 +257,140 @@ public sealed class FuzzTests
         Assert.True(code == 0, output + error.ToString());
         Assert.Contains("200 cases", output.ToString(), StringComparison.Ordinal);
         Assert.DoesNotMatch("(?m)^finding ", output.ToString());
+    }
+
+    [Fact]
+    public void ABugOfOursThatThrowsInsideTheBaseLibraryIsFlagged()
+    {
+        // The top frames are System.Linq; the first frame that is not the framework is ours.
+        var bug = Caught(OurBugInsideTheBaseLibrary);
+        Assert.StartsWith("System.", bug.StackTrace!.TrimStart().Substring(3), StringComparison.Ordinal);
+        Assert.True(FuzzVerdict.IsOurs(bug));
+
+        var verdict = FuzzVerdict.Judge(new DocxFormatException("bad", bug));
+        Assert.True(verdict.IsFinding);
+        Assert.Equal("relabelled", verdict.Kind);
+    }
+
+    [Fact]
+    public void AnExceptionInsideTheOpenXmlSdkIsNotFlaggedEvenWhenOurCodeCalledIt()
+    {
+        // A package whose related part is missing: the SDK says so from its own frames when it is closed; our test frame is further down the stack.
+        var package = ZipMutations.Write([.. ZipMutations.Read(File.ReadAllBytes(Path.Combine(TestData.Root, "testdata", "write-corpus", "poi-bug54849", "poi-bug54849.docx")))!.Where(i => i.Name != "customXml/itemProps1.xml")]);
+        var sdk = Caught(() =>
+        {
+            using var opened = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(package), true, new DocumentFormat.OpenXml.Packaging.OpenSettings { AutoSave = false });
+        });
+        Assert.False(sdk is XmlException or InvalidDataException or FormatException, "the case needs a type the rule does not exempt: " + sdk.GetType().Name);
+        Assert.Contains("Raffica.Write.Tests", sdk.StackTrace!, StringComparison.Ordinal);
+
+        Assert.False(FuzzVerdict.IsOurs(sdk));
+        Assert.False(FuzzVerdict.Judge(new DocxFormatException("bad", sdk)).IsFinding);
+    }
+
+    [Fact]
+    public void TheStartCheckSeesFramesOfOurCode()
+    {
+        Assert.True(FuzzVerdict.StackTracesNameOurFrames());
+        Assert.False(FuzzVerdict.IsOurs(new InvalidOperationException("never thrown, no stack")));
+    }
+
+    [Fact]
+    public void ASaveCheckRefusalAfterOnlyXmlChangesIsAFinding()
+    {
+        var refusal = new DocxSaveException(DocxSaveReason.PartsChanged, "/word/styles.xml");
+        MutationKind[] xml = [MutationKind.XmlDeleteElement, MutationKind.XmlWrapSubtree];
+        MutationKind[] mixed = [MutationKind.XmlDeleteElement, MutationKind.ZipFloodEntries];
+
+        Assert.True(FuzzVerdict.Judge(refusal, xml).IsFinding);
+        Assert.Equal("save-refused", FuzzVerdict.Judge(refusal, xml).Kind);
+        Assert.Equal("refused-save", FuzzVerdict.Judge(refusal, mixed).Kind);
+        Assert.Equal("refused-save", FuzzVerdict.Judge(refusal, [MutationKind.ByteFlip]).Kind);
+        Assert.Equal("refused-save", FuzzVerdict.Judge(refusal).Kind);
+        Assert.Equal("refused-save", FuzzVerdict.Judge(refusal, []).Kind);
+
+        // The write failure of the package layer stays a typed refusal for any mutant, and an open refusal is counted as one.
+        Assert.Equal("refused-save", FuzzVerdict.Judge(new SaveFailureException("x"), xml).Kind);
+        Assert.Equal("refused-open", FuzzVerdict.Judge(new DocxFormatException("x"), xml).Kind);
+        Assert.Equal("refused-open", FuzzVerdict.Judge(new DocxLimitException(DocxLimitKind.Entries, "x"), xml).Kind);
+    }
+
+    [Fact]
+    public void RefusalsAtOpenAndAtSaveAreCountedApart()
+    {
+        using var folder = new TempFolder();
+        using var journal = new Journal(folder.File("journal.txt"));
+        using var runner = new FuzzRunner(journal, TimeSpan.FromSeconds(30), long.MaxValue, _ => { });
+        var mutant = new Mutant("simple", 1, [], [MutationKind.ByteFlip]);
+
+        Assert.Null(runner.RunCase(0, mutant, _ => false));
+        Assert.Null(runner.RunCase(1, mutant, _ => throw new SaveFailureException("write failed")));
+        Assert.Null(runner.RunCase(2, mutant, _ => throw new DocxSaveException(DocxSaveReason.PartsChanged, "/x")));
+        Assert.Null(runner.RunCase(3, mutant, _ => true));
+
+        Assert.Equal(1, runner.RefusedAtOpen);
+        Assert.Equal(2, runner.RefusedAtSave);
+        Assert.Equal(1, runner.Ran);
+    }
+
+    [Fact]
+    public void AFileLeftInTheScratchFolderIsAFindingWithTheSeed()
+    {
+        using var folder = new TempFolder();
+        using var journal = new Journal(folder.File("journal.txt"));
+        using var runner = new FuzzRunner(journal, TimeSpan.FromSeconds(30), long.MaxValue, _ => { });
+        var mutant = new Mutant("simple", 0xBEEF, [], [MutationKind.ZipDropEntry]);
+        var scratch = Directory.CreateDirectory(folder.File("scratch")).FullName;
+
+        var finding = runner.RunCase(0, mutant, _ =>
+        {
+            File.WriteAllText(Path.Combine(scratch, ".pw-1.tmp"), "x");
+            throw new SaveFailureException("write failed");
+        }, () => Directory.GetFileSystemEntries(scratch).Length == 0 ? null : "left");
+
+        Assert.NotNull(finding);
+        Assert.Equal("leak", finding.Kind);
+        Assert.Equal(0xBEEFUL, finding.Seed);
+        Assert.Null(runner.RunCase(1, mutant, _ => true, () => null));
+    }
+
+    [Fact]
+    public void ACaseThatFailsItsSaveLeavesNothingInItsScratchFolder()
+    {
+        using var folder = new TempFolder();
+        var bytes = ZipMutations.Write([.. ZipMutations.Read(File.ReadAllBytes(Path.Combine(TestData.Root, "testdata", "write-corpus", "poi-bug54849", "poi-bug54849.docx")))!.Where(i => i.Name != "customXml/itemProps1.xml")]);
+
+        var thrown = Assert.ThrowsAny<Exception>(() => FuzzCase.Run(bytes, 1, folder.Path, CancellationToken.None));
+
+        Assert.False(FuzzVerdict.Judge(thrown).IsFinding, thrown.GetType().Name);
+        Assert.Empty(folder.Names());
+    }
+
+    [Theory]
+    [InlineData("--seconds", "0")]
+    [InlineData("--iterations", "0")]
+    [InlineData("--seconds", "-5")]
+    public void ANonPositiveRunLengthExitsWithCodeTwo(string option, string value)
+    {
+        var output = new StringWriter(CultureInfo.InvariantCulture);
+        var error = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(2, FuzzCommand.Run(["--root", Path.Combine(TestData.Root, "testdata", "write-corpus"), option, value], output, error));
+        Assert.Contains("write-corpus:", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSmokeStepsOfTheCiWorkflowHaveAFixedSeedAndAFixedNumberOfCases()
+    {
+        var lines = File.ReadAllLines(Path.Combine(TestData.Root, ".github", "workflows", "ci.yml")).Where(l => l.Contains("write-corpus", StringComparison.Ordinal) && l.Contains(" fuzz ", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(2, lines.Count);
+        Assert.All(lines, l =>
+        {
+            Assert.Contains(" --seed ", l, StringComparison.Ordinal);
+            Assert.Contains(" --iterations ", l, StringComparison.Ordinal);
+            Assert.DoesNotContain("--seconds", l, StringComparison.Ordinal);
+        });
     }
 
     [Fact]
