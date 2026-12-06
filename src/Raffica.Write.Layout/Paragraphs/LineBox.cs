@@ -85,10 +85,12 @@ public sealed class GlyphRun
         _stops = null;
     }
 
-    // The cluster of each glyph (paragraph text offsets) and the paragraph text, for the caret stops; null for runs that draw no own text.
+    // The characters the run shows and the cluster of each glyph as an index into them (non-decreasing), for the caret stops and the page item. For text of the
+    // paragraph (ghosts and preedit included) Text is the slice [TextStart, TextEnd) of the paragraph text; for a label the slice of the label (or its space) the
+    // run shows; for a leader its one character (every cluster 0). Empty and null for the hyphen. Slices of existing strings: nothing is copied per run.
     internal int[]? Clusters { get; init; }
 
-    internal string? Text { get; init; }
+    internal ReadOnlyMemory<char> Text { get; init; }
 
     /// <summary>The paragraph text offsets at which a caret may stand inside this run (grapheme boundaries, both edges included); empty for a hyphen, a label and a leader.</summary>
     public IReadOnlyList<int> CaretStops => Map().Offsets;
@@ -132,16 +134,17 @@ public sealed class GlyphRun
             var text = run.Text;
             var start = run.TextStart;
             var end = run.TextEnd;
-            if (run.IsHyphen || clusters is null || clusters.Length == 0 || text is null || end <= start || end > text.Length)
+            if (run.IsHyphen || clusters is null || clusters.Length == 0 || end <= start || text.Length != end - start)
             {
                 return new CaretMap([], []);
             }
 
+            var span = text.Span;
             var boundaries = new List<int>(end - start + 1) { start };
-            for (var at = start; at < end;)
+            for (var at = 0; at < span.Length;)
             {
-                at += Math.Max(1, System.Globalization.StringInfo.GetNextTextElementLength(text.AsSpan(at, end - at)));
-                boundaries.Add(Math.Min(at, end));
+                at += Math.Max(1, System.Globalization.StringInfo.GetNextTextElementLength(span[at..]));
+                boundaries.Add(start + Math.Min(at, span.Length));
             }
 
             var offsets = boundaries.ToArray();
@@ -165,7 +168,7 @@ public sealed class GlyphRun
                     break;
                 }
 
-                starts.Add((clusters[g], g == 0 ? 0f : glyphXs[g]));
+                starts.Add((start + clusters[g], g == 0 ? 0f : glyphXs[g]));
             }
 
             if (!ascending || starts[0].Cluster != start)

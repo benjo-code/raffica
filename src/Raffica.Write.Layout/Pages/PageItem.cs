@@ -11,8 +11,12 @@ public abstract class PageItem
 /// <summary>Glyphs of one face on one baseline. <see cref="Xs"/> are offsets from <see cref="X"/>; the arrays are shared with the layout and must not be changed.</summary>
 public sealed class GlyphRunItem : PageItem
 {
-    internal GlyphRunItem(FontFace face, float size, uint color, ReadOnlyMemory<ushort> glyphs, ReadOnlyMemory<float> xs, float x, float baseline)
+    internal GlyphRunItem(
+        FontFace face, float size, uint color, ReadOnlyMemory<ushort> glyphs, ReadOnlyMemory<float> xs, float x, float baseline,
+        ReadOnlyMemory<char> text = default, ReadOnlyMemory<int> clusters = default)
     {
+        Text = text;
+        Clusters = clusters;
         Face = face;
         Size = size;
         Color = color;
@@ -32,6 +36,19 @@ public sealed class GlyphRunItem : PageItem
     public ReadOnlyMemory<ushort> Glyphs { get; }
 
     public ReadOnlyMemory<float> Xs { get; }
+
+    /// <summary>
+    /// The characters the run shows, shared with the layout (a slice of the paragraph's text, no copy): for a list label the label's text, for a tab leader its
+    /// one character, for ghost text of the markup the deleted characters and for an input method preedit the preedit's text. Empty for the hyphen that automatic
+    /// hyphenation adds at a line end: it shows no character of the paragraph.
+    /// </summary>
+    public ReadOnlyMemory<char> Text { get; }
+
+    /// <summary>
+    /// For each glyph the index into <see cref="Text"/> of the first character of its cluster; never decreasing, below <see cref="Text"/>'s length, as many as
+    /// <see cref="Glyphs"/>. Glyphs of one ligature or of one character share a value. Empty when <see cref="Text"/> is empty.
+    /// </summary>
+    public ReadOnlyMemory<int> Clusters { get; }
 
     public float X { get; }
 

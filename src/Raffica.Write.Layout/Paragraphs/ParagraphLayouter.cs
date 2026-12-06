@@ -57,6 +57,8 @@ internal sealed class ParagraphSession : IDisposable
     private const float Epsilon = 0.01f;
     private const int MaxLeaderGlyphs = 4000;
     private const int MaxWrapSkips = 200;
+    // The space after a list label: the text of its glyph run is a slice of this literal, so no string is made per label.
+    private const string LabelSpace = " ";
     private const float ScriptScale = 0.65f;
     private const float SuperRaise = 0.35f;
     private const float SubLower = 0.14f;
@@ -533,7 +535,7 @@ internal sealed class ParagraphSession : IDisposable
         switch (piece.Kind)
         {
             case PieceKind.Text:
-                PlaceText(piece, false);
+                PlaceText(piece, false, _text);
                 break;
             case PieceKind.Box:
                 PlaceBox(piece);
@@ -571,7 +573,8 @@ internal sealed class ParagraphSession : IDisposable
         _hasMetrics = true;
     }
 
-    private void PlaceText(Piece piece, bool label)
+    // The source is the string the piece's text range counts in: the paragraph text, or the label (or its space) for a label piece.
+    private void PlaceText(Piece piece, bool label, string source)
     {
         if (piece.Glyphs.Length == 0)
         {
@@ -586,8 +589,8 @@ internal sealed class ParagraphSession : IDisposable
             IsHyphen = piece.IsHyphen,
             Spaces = piece.Spaces,
             TrailStart = piece.TrailStart,
-            Clusters = label || piece.IsHyphen ? null : piece.Clusters,
-            Text = _text,
+            Clusters = piece.IsHyphen ? null : piece.Clusters,
+            Text = piece.IsHyphen ? ReadOnlyMemory<char>.Empty : source.AsMemory(piece.TextStart, piece.TextEnd - piece.TextStart),
         };
         _runs.Add(run);
         _lastText = label ? null : run;
@@ -719,15 +722,16 @@ internal sealed class ParagraphSession : IDisposable
             return;
         }
 
+        // A literal: the leader run's text is this string, so a leader makes no string of its own.
         var c = leader switch
         {
-            TabLeader.Hyphen => '-',
-            TabLeader.Underscore or TabLeader.Heavy => '_',
-            TabLeader.MiddleDot => '·',
-            _ => '.',
+            TabLeader.Hyphen => "-",
+            TabLeader.Underscore or TabLeader.Heavy => "_",
+            TabLeader.MiddleDot => "·",
+            _ => ".",
         };
         _scratch.Clear();
-        _shaper.AddText(_scratch, tab.Run!, tab.Size, 0f, [c], tab.TextStart, false);
+        _shaper.AddText(_scratch, tab.Run!, tab.Size, 0f, c, tab.TextStart, false);
         if (_scratch.Count == 0 || _scratch[0].Glyphs.Length == 0 || !(_scratch[0].Width > 0f))
         {
             return;
@@ -748,9 +752,12 @@ internal sealed class ParagraphSession : IDisposable
             xs[i] = i * glyph.Width;
         }
 
+        // Every glyph shows the one leader character, so every cluster is 0.
         _runs.Add(new GlyphRun(glyph.Face!, tab.Run!, tab.Size, 0f, glyphs, xs, to - (count * glyph.Width), count * glyph.Width, tab.TextStart, tab.TextStart)
         {
             IsLeader = true,
+            Clusters = new int[count],
+            Text = c.AsMemory(),
         });
     }
 
@@ -827,7 +834,7 @@ internal sealed class ParagraphSession : IDisposable
         var pieces = _scratch.ToArray();
         foreach (var piece in pieces)
         {
-            PlaceText(piece, true);
+            PlaceText(piece, true, label.Text);
         }
 
         switch (label.Suffix)
@@ -837,10 +844,10 @@ internal sealed class ParagraphSession : IDisposable
                 break;
             case NumberSuffix.Space:
                 _scratch.Clear();
-                _shaper.AddText(_scratch, label.Run, size, raise, " ", 0, false);
+                _shaper.AddText(_scratch, label.Run, size, raise, LabelSpace, 0, false);
                 foreach (var piece in _scratch.ToArray())
                 {
-                    PlaceText(piece, true);
+                    PlaceText(piece, true, LabelSpace);
                 }
 
                 break;
@@ -925,7 +932,7 @@ internal sealed class ParagraphSession : IDisposable
 
         _lines.Add(new LineBox(
             _lineTop, height, asc, desc, baseline, _lineLeft + shift, width, _lineStartOffset, Math.Max(end, _lineStartOffset),
-            MergeRuns(_runs), [.. _boxes], _para.LineRule == LineSpacingRule.Auto && float.IsFinite(height) ? Math.Max(0f, height - natural) : 0f));
+            MergeRuns(_runs, _text), [.. _boxes], _para.LineRule == LineSpacingRule.Auto && float.IsFinite(height) ? Math.Max(0f, height - natural) : 0f));
         _y = _lineTop + height;
         _first = false;
         _lineOpen = false;
@@ -934,7 +941,9 @@ internal sealed class ParagraphSession : IDisposable
     }
 
     // One glyph run per source run and line: neighbours with the same run, face, size and raise that touch each other become one.
-    private static GlyphRun[] MergeRuns(List<GlyphRun> runs)
+    // Only runs of the paragraph text merge (no label, leader or hyphen), so the merged text is a slice of the paragraph text and each part's clusters move by
+    // the distance of its start from the first part's.
+    private static GlyphRun[] MergeRuns(List<GlyphRun> runs, string text)
     {
         var result = new List<GlyphRun>(Math.Min(runs.Count, 8));
         var i = 0;
@@ -965,7 +974,13 @@ internal sealed class ParagraphSession : IDisposable
                 {
                     var part = runs[k];
                     part.Glyphs.CopyTo(ids.AsSpan(at));
-                    part.Clusters?.CopyTo(clusters, at);
+                    var shift = part.TextStart - first.TextStart;
+                    var partClusters = part.Clusters ?? [];
+                    for (var g = 0; g < partClusters.Length; g++)
+                    {
+                        clusters[at + g] = partClusters[g] + shift;
+                    }
+
                     var partXs = part.Xs;
                     for (var g = 0; g < partXs.Length; g++)
                     {
@@ -975,7 +990,7 @@ internal sealed class ParagraphSession : IDisposable
                     at += partXs.Length;
                 }
 
-                result.Add(new GlyphRun(first.Face, first.Run, first.Size, first.Raise, ids, xs, first.X, end.X + end.Width - first.X, first.TextStart, end.TextEnd) { Clusters = clusters, Text = first.Text });
+                result.Add(new GlyphRun(first.Face, first.Run, first.Size, first.Raise, ids, xs, first.X, end.X + end.Width - first.X, first.TextStart, end.TextEnd) { Clusters = clusters, Text = text.AsMemory(first.TextStart, end.TextEnd - first.TextStart) });
             }
 
             i = j;

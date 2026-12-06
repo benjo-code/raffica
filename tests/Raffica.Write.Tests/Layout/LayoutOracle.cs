@@ -156,7 +156,8 @@ internal static class LayoutOracle
         switch (a)
         {
             case GlyphRunItem x when b is GlyphRunItem y:
-                return ReferenceEquals(x.Face, y.Face) && x.Size == y.Size && x.Color == y.Color && x.X == y.X && x.Baseline == y.Baseline && x.Glyphs.Span.SequenceEqual(y.Glyphs.Span) && x.Xs.Span.SequenceEqual(y.Xs.Span);
+                return ReferenceEquals(x.Face, y.Face) && x.Size == y.Size && x.Color == y.Color && x.X == y.X && x.Baseline == y.Baseline && x.Glyphs.Span.SequenceEqual(y.Glyphs.Span) && x.Xs.Span.SequenceEqual(y.Xs.Span)
+                    && x.Text.Span.SequenceEqual(y.Text.Span) && x.Clusters.Span.SequenceEqual(y.Clusters.Span);
             case RuleItem x when b is RuleItem y:
                 return x.X == y.X && x.Y == y.Y && x.Width == y.Width && x.Height == y.Height && x.Color == y.Color;
             case FillItem x when b is FillItem y:
