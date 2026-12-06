@@ -149,6 +149,25 @@ public sealed class PrintCardTests
     }
 
     [AvaloniaFact]
+    public void EnterOnThePagesChoicePrints()
+    {
+        // Found with real keys on a Mac (milestone 4.7): Tab to the pages, Home for all pages, Enter, and the card stayed open.
+        var results = new List<PrintSettings?>();
+        var (host, dialog) = Show(Input(), results);
+        using var _ = host;
+        PrintCardHost.Find<SelectBox>(dialog, "PART_Printer").Focus();
+        host.Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        host.Window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        host.Window.KeyPress(Key.Home, RawInputModifiers.None, PhysicalKey.Home, null);
+        host.Window.KeyRelease(Key.Home, RawInputModifiers.None, PhysicalKey.Home, null);
+
+        host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        host.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+
+        Assert.Equal(PrintPageChoice.All, Assert.Single(results)!.Pages);
+    }
+
+    [AvaloniaFact]
     public void EnterPrintsEscCancels()
     {
         var results = new List<PrintSettings?>();

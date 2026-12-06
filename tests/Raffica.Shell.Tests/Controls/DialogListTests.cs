@@ -160,6 +160,30 @@ public sealed class DialogListTests
     }
 
     [AvaloniaFact]
+    public void EnterOnASegmentedChoicePressesTheDefaultButtonAndKeepsTheChoice()
+    {
+        // A segmented choice is a row of radio buttons drawn as a list: the list would take Enter for itself, and the card stayed open
+        // (found on the print card of Write on a Mac, milestone 4.7).
+        var choice = new SegmentedControl { ItemsSource = new[] { "All", "Current", "Range" }, SelectedIndex = 2 };
+        var clicks = 0;
+        var ok = new Button { Content = "OK", IsDefault = true };
+        ok.Click += (_, _) => clicks++;
+        var dialog = new Dialog { Title = "Choice", Content = choice, Footer = new StackPanel { Orientation = Orientation.Horizontal, Children = { ok } } };
+        var host = new DialogHost { Content = new Button { Content = "Behind" } };
+        var window = ControlHarness.Show(host, ThemeMode.Light);
+        host.Show(dialog);
+        ControlHarness.Settle(window);
+        Press(window, PhysicalKey.Home);
+        Assert.Equal(0, choice.SelectedIndex);
+        Assert.IsType<SegmentedControlItem>(Focused(window));
+
+        Press(window, PhysicalKey.Enter);
+
+        Assert.Equal(1, clicks);
+        Assert.Equal(0, choice.SelectedIndex);
+    }
+
+    [AvaloniaFact]
     public void SpaceStillTogglesACheckBoxAndADisabledDefaultButtonIsNotPressed()
     {
         var tick = new CheckBox { Content = "Tick", IsChecked = false };

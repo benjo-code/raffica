@@ -15,6 +15,31 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-06 – Raffica Write: the printer check with virtual printers (M4.7)
+
+**Context.** The last acceptance criterion of 4.7 asked for real printers on the three machines. The owner asked Claude to check what it can itself, "maybe with a PDF printer".
+
+**Decision.** The criterion is closed with virtual printers, driven with real key and mouse events in the Native AOT app, and paper is a backlog item ("Write: print the thesis on paper on each machine"):
+
+- **Windows PC:** Microsoft Print to PDF through the modern Windows 11 print dialog (UI Automation, `SendKeys`, mouse clicks), read back with PDFium.
+- **Linux:** a `cups-pdf` queue on a hosted Ubuntu 24.04 runner (CUPS 2.4.7, `xvfb`, `openbox`, `xdotool`), read back with poppler.
+- **macOS:** a raw AppSocket queue (`socket://127.0.0.1:9100`, `-m raw`) with a small listener on hosted `macos-15` (arm64) and `macos-15-intel` (x64) runners, keys by `CGEvent`, read back with PDFKit.
+- **The job attributes** of each CUPS job were read with `ipptool -tv` (Get-Job-Attributes), so the options Write sends are checked even where a queue ignores them.
+- The workflow lived on the throwaway branch `chore/printcheck-47-throwaway` (final run 47673169769); results in `Docs/write-print-check.md`, "Results".
+
+**Findings.**
+
+- **Ranges and page numbers agree on all three systems:** `1-6` gives 6 A4 pages with "1" on page 3, `302-309` gives 8 pages "A-1" to "A-8"; the export has text on all 309 pages in PDFium, poppler and PDFKit.
+- **A bug, fixed:** Enter on the pages choice of the print card (Linux, macOS) left the card open, because `SegmentedControl` is a `ListBox` and took Enter for itself. `Dialog` now treats Enter on a `SegmentedControl` or `SegmentedControlItem` like Enter on a check box or radio button: it presses the default button (`DialogListTests.EnterOnASegmentedChoicePressesTheDefaultButtonAndKeepsTheChoice`, `PrintCardTests.EnterOnThePagesChoicePrints`). This applies to every card with a segmented choice, in both apps.
+- **The modern Windows 11 dialog offers no copies for Microsoft Print to PDF.** Switching to the legacy dialog needs a user registry change, which was not made. The GDI job's copies are proven by `WindowsPagePrinterTests` through the real driver instead (`UncollatedCopiesPrintEachPageTwiceInARow`, and the new `CollatedCopiesPrintTheWholeRangeTwiceInOrder`).
+- **`cups-pdf` makes collated copies but leaves uncollated copies to the printer's hardware**, so one copy comes out; an `lp` job with the same options behaves the same. A raw queue applies no option at all: its backend sends the file once per copy and does not turn landscape pages. Both are queue limits; the attributes show that Write sent `copies`, `multiple-document-handling` and `orientation-requested` as chosen.
+- **Ghostscript in `cups-pdf` drops the text of a ligature** ("fiafia" reads "aa" in the printed file's text layer; the drawn page is right, and Write's own export reads "fiafia").
+- **Cancel:** on Windows and Linux a Cancel on the job card left no output and no error card. On the hosted Mac the 309 pages reached the queue before the click landed, so the Mac cancel was not shown; the cancel between two chunks of a real queue is proven on Linux by `CupsLiveTests.ACancelBetweenTwoChunksCancelsTheJobOfARealQueue`.
+
+**Rationale.** A virtual printer checks everything Write decides: the pages, their order, numbers, size, rotation and text, and the options handed to the spooler. What it cannot check is the printer's side: toner on paper, a driver's duplex and copies, the time a slow printer gives for a cancel. Those are the owner's and need no change to Write unless they fail.
+
+**Rejected alternatives.** Leaving 4.7 open until the owner prints (the owner asked for the checks to be done now). Setting `PreferLegacyPrintDialog` in the user's registry to reach the copies field (a system change the session must not make; the GDI test covers the same path).
+
 ## 2026-12-06 – Raffica Write: printing and PDF export (M4.7)
 
 **Context.** Milestone 4.7 makes Write print itself on Windows, Linux and macOS (copies, range, duplex, orientation) and export a PDF with real text and embedded font subsets (spec `Docs/superpowers/specs/2026-11-13-raffica-write-design.md`, goal 13 and section "Printing and PDF"; plan `Docs/superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md`). The routes were decided by the spike entry "Raffica Write: printing per operating system (M4)": GDI with glyph indices on Windows (route a), a PDF in memory streamed to CUPS on Linux and macOS. The plan named seven calls to confirm with the owner before Task 1. **The owner chose to execute the plan as written on 2026-12-06 ("Subagent-driven"); that answer is taken as acceptance of all seven calls.** The owner did not discuss the calls one by one.
