@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Write opens hostile files safely, is fuzzed, has checked dependencies, handles crashes, speaks to a screen reader, has been looked at live on all three systems, is measured against its budgets with a control run, and passes a release dry run.
+**Goal:** Write opens hostile files safely, is fuzzed, has checked dependencies, handles crashes, opens German Word files as well as English ones, speaks to a screen reader, has been looked at live on all three systems, is measured against its budgets with a control run, and passes a release dry run.
 
 **Architecture:** One set of package and XML limits (`DocxLimits`, enforced by a central-directory scan plus one depth- and size-limited XML reader factory) makes every reader safe at once; numeric and quadratic hazards are fixed where they live. A deterministic mutation fuzzer is a command of the existing Native AOT `write-corpus` tool, so one binary serves a per-PR smoke run and a nightly long run. The PDF app's crash guard moves into `Raffica.Hosting` and both apps use it. A hidden live region announces the caret's text. A scripted live pass (UI Automation on Windows, hosted runners elsewhere) feeds a findings table.
 
@@ -19,10 +19,10 @@
 - The Write publish still has no `pdfium.dll`; `Raffica.Hosting` still references only Core and Shell (`HostingReferencesOnlyCoreAndShell`); `Raffica.Write.Proofing` references only Model and Core.
 - Every new command or card follows the 4.3b to 4.7 rules (own Lucide icon, a reason in every disabled state, both languages, a `WriteMacMenu` line, `CardFooter`, `CardFooterTests.Entries` **and** the expected list of `CloseGuardTests.CardsAreBuiltByCardFooter`). This plan adds a card string set but no command.
 - Nothing of the new work exists before first use: no crash log, no announcer text, no sweep, no fuzz code in the app (`StartupCreatesNoHardeningWork`: the sweep and the announcer are created after the first sharp page, the crash guard creates no file before its first exception).
-- Out of scope: Write in the installers and the update path (4.9), the incremental `Resection`, localized built-in style ids (backlog), a text pattern for the page view (Avalonia 12.1.6 has no public API for it), IME, hardware-only checks (paper, a real Mac cancel).
+- Out of scope: Write in the installers and the update path (4.9), the incremental `Resection`, a text pattern for the page view (Avalonia 12.1.6 has no public API for it), IME, hardware-only checks (paper, a real Mac cancel).
 - Set milestone 4.8 to `in-progress` in Task 1 and tick the roadmap as tasks finish (`dotnet run tools/roadmap.cs -- generate`). Commit per task, Conventional Commits, no attribution lines. One test class: `dotnet test tests/<project> -c Release --filter-class "*Name"`; check the count.
 
-## Calls this plan makes (confirm with the owner before Task 1)
+## Calls this plan makes (all nine confirmed by the owner on 2026-12-06)
 
 1. **Limits (`DocxLimits.Default`):** at most 10,000 package entries; 256 MiB inflated per entry; 1 GiB inflated in all; compression ratio 1000:1 judged only for entries over 1 MiB inflated; XML depth 256; 256 Mi characters per XML part. The compressed file cap stays 512 MiB (`DocumentOpener.DefaultMaxFileLength`). Task 1 checks them against the corpus and a generated 3000-page file before they are final.
 2. **A file over a limit is refused whole**, never truncated (truncation would lose content on the next save). New `DocxLimitException` and new `OpenError.NotSafe` with its own wording ("... larger or more deeply nested than Raffica Write opens safely").
@@ -32,7 +32,7 @@
 6. **Crash handling and the recovery sweep** move into 4.8 (the 4.3c decision said 4.9, the roadmap puts "crash handling" in 4.8).
 7. **Release dry run:** Write is not in `release.yml` today and packaging is 4.9. 4.8 adds a "Write app: publish, licence, binary and smoke check" step set to the three existing release jobs (no packaging, no upload) and the dry run must be green with it.
 8. **Control run:** a `measure.yml` Write run and a `target=reference` (Pagewing) run on the same machine on the same day, recorded side by side; a time miss is judged against the control's drift, and is recorded, never loosened.
-9. **Recommended, not in this plan:** localized built-in style ids (backlog "built-in styles by name outside the fields": on a German Word file the numbering switch is unavailable and the outline commands refuse). Owner: before 4.9, or a task here?
+9. **Localized built-in style ids are in this plan as Task 13** (owner, 2026-12-06): a late, separable task so a surprise in its size cannot delay the security gate; if it grows it moves to its own PR before 4.9.
 
 ## Review Focus
 
@@ -59,6 +59,7 @@
 | `src/Raffica.Write/Recovery/RecoveryStore.cs`, `Viewing/PageDrawOperation.cs`, `App.axaml.cs` | sweep, render guard, wiring |
 | `src/Raffica.Write/Viewing/CaretAnnouncer.cs`, `PageView.Announce.cs` (new), `Rtl/RtlNote.cs` (new) | screen reader, right-to-left note |
 | `tools/live/*` (new), `.github/workflows/live-pass.yml` (new), `Docs/write-live-pass.md` (new) | the live pass |
+| `src/Raffica.Write.Editing/HeadingNumbering.cs`, `Notes/NoteOperations.cs`, `Tables/TableOperations.cs`, `src/Raffica.Write.Docx/Blank/BlankStyleSet.cs`, `Fields/FieldStyles.cs` | built-in styles by name |
 | `bench/shell-probe/measure.cs`, `src/Raffica.Write/Measurement*.cs`, `.github/workflows/measure.yml`, `release.yml` | speed, dry run |
 | `Docs/DECISIONS.md`, `Docs/roadmap.json`, `CLAUDE.md` | record |
 
@@ -199,11 +200,23 @@
 - [ ] **Step 2: Run the dry run** after the merge to `dev`: `gh workflow run release.yml --ref dev -f tag=v0.1.0 -f ref=<40-hex commit on dev> -f upload=false`; expected: `release-preflight`, `release-windows`, `release-linux`, `release-macos` green, `release-manifest` skipped by design. Record the run id.
 - [ ] **Step 3: Commit** `ci: the release dry run publishes, checks and smoke-tests Write (M4.8)`.
 
-### Task 13: Record and close
+### Task 13: Built-in styles by name outside the fields
+
+**Files:** Modify `src/Raffica.Write.Editing/HeadingNumbering.cs`, `TextEditor.Outline.cs` (`ShiftOutlineLevels`, `ReadOutlineShift`), `Lists/ListCatalog.cs`, `Notes/NoteOperations.cs`, `Tables/TableOperations.cs`, `Fields/FieldStyles.cs`; Test `tests/Raffica.Write.Tests/Editing/LocalizedStyleTests.cs`, a German fixture built by `DocxBuilder` (style ids `berschrift1`, `Verzeichnis1`, `Funotenzeichen`, `Funotentext`, `Tabellenraster`, with the canonical names `heading 1`, `toc 1`, `footnote reference`, `footnote text`, `Table Grid`).
+
+**Interfaces:**
+- Consumes: `FieldStyles` (the one definition that finds built-in styles by name, never by id; "custom styles do not count").
+- Produces: `FieldStyles.HeadingStyleId(StyleSheet, int level) : string?`, `FieldStyles.NoteStyleIds(StyleSheet, NoteType) : (string Text, string Reference)?`, `FieldStyles.TableGridId(StyleSheet) : string?` (each answers the id of the style whose canonical name matches, ignoring the id's spelling and the document language); every caller that compares an id with `Heading1`.. `Heading9`, `FootnoteText`, `FootnoteReference`, `EndnoteText`, `EndnoteReference` or `TableGrid` uses them.
+
+- [ ] **Step 1: Failing tests** over a German-id document: `TheNumberingSwitchIsAvailableOnAGermanWordFile`, `PromoteAndDemoteWorkOnGermanHeadingStyles`, `OutlineMovesFindGermanHeadings`, `AFootnoteInAGermanFileUsesItsOwnNoteStyles` (no second English-id style is added), `InsertTableUsesTheFilesTableGridStyle`, and `AnEnglishAndAGermanFileGiveTheSameResults` (same operations on both, same visible result). A grep-style guard `NoEditorCodeComparesABuiltInStyleId` (single-line regex over `src/Raffica.Write.Editing`, allow list: the blank document's own style set).
+- [ ] **Step 2: Implement** the helpers and replace the id comparisons. A style the file lacks is still made with the English id and its canonical name, as today (`BlankStyleSet` stays). A custom style never counts.
+- [ ] **Step 3: Run** `--filter-class "*LocalizedStyleTests"`, then the structure and notes oracle classes (`StructureOracleTests`, `ObjectOracleTests`) and `SnapshotCacheOracleTests`, which must not move. Re-run the German live scenes of Task 10 on a German-id file. Close the backlog items "built-in styles by name outside the fields" and "Heading styles with localized ids". Commit `fix(write): built-in styles are found by name, so German Word files work (M4.8)`.
+
+### Task 14: Record and close
 
 **Files:** Modify `Docs/DECISIONS.md`, `Docs/roadmap.json` and `Docs/ROADMAP.md`, `CLAUDE.md`, `Docs/write-live-pass.md`, the backlog.
 
 - [ ] **Step 1: Decisions** (one entry each): "Raffica Write: hostile-file limits (M4.8)" (the values, the rule table with the test of every rule, the Step 1 spike result, startup cost), "Raffica Write: the fuzzer (M4.8)" (mutations, contract, run times and counts per system, findings and fixes), "Raffica Write: crash handling and the sweep (M4.8)", "Raffica Write: screen reader and the right-to-left note (M4.8)", "Raffica Write: speed at release readiness (M4.8)", "Raffica Write: the release dry run (M4.8)".
-- [ ] **Step 2: Roadmap** ticks with evidence (test names, run ids, numbers) for every task and criterion; open owner items marked open with their commands (Narrator, NVDA, Orca, VoiceOver, the owner's laptop and Mac); backlog items: localized style ids, anything the live pass left. `CLAUDE.md`: a "Write release readiness (M4.8)" section (where, rules to remember, pitfalls, known limits) in the style of the earlier ones; update the entries it supersedes (crash guard in Hosting, the sweep, hostile-file limits, the right-to-left note).
+- [ ] **Step 2: Roadmap** ticks with evidence (test names, run ids, numbers) for every task and criterion; open owner items marked open with their commands (Narrator, NVDA, Orca, VoiceOver, the owner's laptop and Mac); backlog items: anything the live pass left. `CLAUDE.md`: a "Write release readiness (M4.8)" section (where, rules to remember, pitfalls, known limits) in the style of the earlier ones; update the entries it supersedes (crash guard in Hosting, the sweep, hostile-file limits, the right-to-left note).
 - [ ] **Step 3: Verify** (`verification-before-completion`): `dotnet build Raffica.slnx -c Release`; `dotnet test Raffica.slnx -c Release --no-build --max-parallel-test-modules 1` with `RAFFICA_REQUIRE_OCR=1`; `dotnet format Raffica.slnx --verify-no-changes`; `dotnet run tools/roadmap.cs -- check`; `dotnet run tools/licenses.cs -- selftest`; the Native AOT publish of the app, the bench and the corpus tool with the `IL[23][0-9]{3}` log search. Name each command and its result in the PR.
 - [ ] **Step 4: PR to `dev`** (squash allowed once CI is green, including `build-macos`); after it the speed runs and the dry run of Tasks 11 and 12, then a second small PR "docs: close milestone 4.8" with `status: done`, `completedOn` and the evidence, as for 4.7.

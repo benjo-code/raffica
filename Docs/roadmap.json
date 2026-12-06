@@ -423,6 +423,11 @@
       "date": "2026-12-06",
       "context": "Milestone 4.7",
       "text": "The printer criterion of 4.7 (\"Real printers on Windows, Linux and the Intel Mac print the test document's ranges with the right page numbers (owner, recorded)\") was checked by Claude on the owner's instruction (\"test what you can yourself, maybe with a PDF printer\") with virtual printers instead of real ones and no paper: Microsoft Print to PDF on the Windows PC, a `cups-pdf` queue on a hosted Ubuntu runner and a raw AppSocket queue on hosted macOS runners (Apple silicon and Intel), not on the owner's Linux laptop and Intel Mac. The ranges and page numbers are proven on all three systems (`Docs/write-print-check.md`, \"Results\"); sharp text on paper, a real driver's duplex, copies and orientation, and a Mac cancel against a slower printer move to the backlog item \"Write: print the thesis on paper on each machine\"."
+    },
+    {
+      "date": "2026-12-06",
+      "context": "Milestone 4.8",
+      "text": "Built-in styles are found by name outside the fields (the backlog items \"built-in styles by name outside the fields\" and \"Heading styles with localized ids\") joins 4.8 as a late, separable task: on a German Word file the numbering switch is unavailable and the outline commands refuse, which a German-first first release cannot ship (owner, 2026-12-06). The crash guard and the recovery sweep, which the 4.3c entry sent to 4.9, are part of 4.8's crash handling."
     }
   ],
   "subprojects": [
@@ -1266,7 +1271,8 @@
             { "text": "Dependency licence and vulnerability check", "done": false },
             { "text": "Readiness: live UI pass on the Native AOT build on all three systems, German wording, crash handling, screen reader names the caret's text", "done": false },
             { "text": "Speed: the app budgets with a control run of the same day, typing with the outline pane open and with tracked changes in the file", "done": false },
-            { "text": "Release dry run", "done": false }
+            { "text": "Release dry run", "done": false },
+            { "text": "Built-in styles are found by name, so German Word files get the numbering switch, the outline commands, notes and tables", "done": false }
           ],
           "acceptance": [
             { "text": "Fuzzing finds no crash in its run time, and every security rule has a test", "done": false },
