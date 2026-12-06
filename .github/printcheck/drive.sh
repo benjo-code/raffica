@@ -84,8 +84,8 @@ WAITPDF() { # WAITPDF <name>: waits for a new, finished file in the spool folder
 JOBATTRS() { # JOBATTRS <name>: what CUPS holds for the newest job of the queue (copies, collation, orientation, pages)
     local id
     id=$(lpstat -W completed -o "$QUEUE" | awk '{print $1}' | sed 's/.*-//' | sort -n | tail -1)
-    ipptool -d job_id="$id" -v "ipp://localhost/printers/$QUEUE" .github/printcheck/getjob.test 2>&1 |
-        grep -E "^ +(copies|orientation-requested|multiple-document-handling|page-ranges|sides|document-format|job-state|job-impressions-completed|job-media-sheets-completed) " | sed "s/^ */  $1 job $id: /"
+    ipptool -tv -d job_id="$id" "ipp://localhost/printers/$QUEUE" .github/printcheck/getjob.test > "$OUT/$1-job.txt" 2>&1
+    grep -E "^[[:space:]]+(copies|orientation-requested|multiple-document-handling|page-ranges|sides|document-format|job-state|job-impressions-completed|job-media-sheets-completed) " "$OUT/$1-job.txt" | sed -E "s/^[[:space:]]*/  $1 job $id: /"
 }
 
 PRINT() { # PRINT <name> <range> <copies> <collate: keep|off> <orientation: keep|landscape>
@@ -136,10 +136,10 @@ K p M; sleep 5
 SHOT f-cancel-1-card
 K tab; K home; sleep 0.3   # pages: All
 K return
-sleep 0.5
+sleep 0.05
 SHOT f-cancel-2-job
 CANCELCLICK
-sleep 0.4
+sleep 0.2
 SHOT f-cancel-3-after-click
 sleep 15
 SHOT f-cancel-4-later
