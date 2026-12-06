@@ -21,7 +21,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Install
-        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev xvfb openbox xdotool imagemagick poppler-utils cups cups-pdf
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev xvfb openbox xdotool imagemagick poppler-utils cups cups-pdf cups-ipp-utils
       - name: Virtual CUPS queue
         run: |
           sudo systemctl start cups || sudo service cups start

@@ -1,0 +1,13 @@
+# THROWAWAY (milestone 4.7 print check): the attributes CUPS holds for one job (ipptool -d job_id=<n> -v <printer uri> getjob.test).
+{
+	NAME "Get the job attributes"
+	OPERATION Get-Job-Attributes
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR integer job-id $job_id
+	ATTR name requesting-user-name $user
+	ATTR keyword requested-attributes all
+	STATUS successful-ok
+}

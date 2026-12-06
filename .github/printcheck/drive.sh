@@ -72,13 +72,20 @@ WAITPDF() { # WAITPDF <name>: waits for a new, finished file in the spool folder
         if [ -n "$f" ]; then
             size=$(wc -c < "$f")
             if [ "$size" -gt 0 ] && [ "$size" = "$last" ] && [ -z "$(lpstat -o "$QUEUE" 2>/dev/null)" ]; then
-                cp "$f" "$OUT/$name.pdf"; echo "$name: $f ($size bytes)"; return 0
+                cp "$f" "$OUT/$name.pdf"; echo "$name: $f ($size bytes)"; JOBATTRS "$name"; return 0
             fi
             last=$size
         fi
         sleep 1
     done
     echo "$name: no output"; lpstat -W completed -o "$QUEUE" | tail -3; return 1
+}
+
+JOBATTRS() { # JOBATTRS <name>: what CUPS holds for the newest job of the queue (copies, collation, orientation, pages)
+    local id
+    id=$(lpstat -W completed -o "$QUEUE" | awk '{print $1}' | sed 's/.*-//' | sort -n | tail -1)
+    ipptool -d job_id="$id" -v "ipp://localhost/printers/$QUEUE" .github/printcheck/getjob.test 2>&1 |
+        grep -E "^ +(copies|orientation-requested|multiple-document-handling|page-ranges|sides|document-format|job-state|job-impressions-completed|job-media-sheets-completed) " | sed "s/^ */  $1 job $id: /"
 }
 
 PRINT() { # PRINT <name> <range> <copies> <collate: keep|off> <orientation: keep|landscape>
