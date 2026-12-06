@@ -56,6 +56,17 @@ public sealed class EngineBenchTests
     }
 
     [Fact]
+    public void PdfRefusesAJitBuild()
+    {
+        var target = Path.Combine(Path.GetTempPath(), "raffica-bench-pdf-" + Guid.NewGuid().ToString("N") + ".pdf");
+        var (code, output, error) = Run("pdf", "--file", Thesis, "--out", target, "--runs", "1", "--warmup", "0");
+        Assert.Equal(2, code);
+        Assert.Contains("Native AOT", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("median", output, StringComparison.Ordinal);
+        Assert.False(File.Exists(target));
+    }
+
+    [Fact]
     public void PhasesRefusesAJitBuild()
     {
         var (code, output, error) = Run("phases", "--file", Thesis, "--runs", "1");

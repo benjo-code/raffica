@@ -2,6 +2,16 @@ using SkiaSharp;
 
 namespace Raffica.Write.Layout;
 
+/// <summary>What a page is drawn for.</summary>
+public enum DrawTarget
+{
+    /// <summary>Pixels on a screen: a hairline is widened to one device pixel and snapped, glyphs are drawn without their text.</summary>
+    Screen,
+
+    /// <summary>A document (a PDF, a printer): every rule keeps its width, and a glyph run with text carries that text and its clusters.</summary>
+    Document,
+}
+
 /// <summary>
 /// Draws one <see cref="LaidOutPage"/> onto a Skia canvas. It draws the page content only: the paper and its shadow belong to the
 /// app. The items are drawn in <see cref="LaidOutPage.Items"/> order, which is the painting order the layout made (behind-text
@@ -9,7 +19,7 @@ namespace Raffica.Write.Layout;
 /// <see cref="RuleItem"/>s and <see cref="FillItem"/>s, so nothing is re-sorted or recomputed here. The page is never changed.
 /// </summary>
 /// <remarks>
-/// Threading: <see cref="Draw"/> may run on any thread, one call at a time per canvas. The font, builder and paint caches are
+/// Threading: <see cref="Draw(SKCanvas, LaidOutPage, float, ImageCache)"/> may run on any thread, one call at a time per canvas. The font, builder and paint caches are
 /// thread-static (bounded, 32 fonts per thread), so two documents drawing concurrently on two threads share nothing. Pictures come
 /// from the <see cref="ImageCache"/>: an <see cref="SKImage"/> it hands out is used only inside the call and never stored; the
 /// caller must not <see cref="ImageCache.Clear"/> or dispose the cache while a draw of that cache runs. Content never makes this
@@ -25,6 +35,7 @@ public static class PageRenderer
     [ThreadStatic]
     private static SKPaint? t_paint;
 
+    /// <summary>Draws the page for a screen.</summary>
     /// <param name="canvas">The canvas to draw on; its matrix is restored.</param>
     /// <param name="page">The page to draw.</param>
     /// <param name="scale">Device pixels per point (for example 96/72 times the zoom).</param>
@@ -34,6 +45,18 @@ public static class PageRenderer
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(images);
+        Draw(canvas, page, scale, images.Get, DrawTarget.Screen);
+    }
+
+    /// <summary>
+    /// Draws the page for <paramref name="target"/>. <paramref name="image"/> gives the picture of an image reference (null draws the marked box); it owns what it
+    /// returns, which is used only inside the call.
+    /// </summary>
+    internal static void Draw(SKCanvas canvas, LaidOutPage page, float scale, Func<ImageRef, SKImage?> image, DrawTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(canvas);
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(image);
         if (!(scale > 0f) || !float.IsFinite(scale) || !float.IsFinite(page.Width) || !float.IsFinite(page.Height))
         {
             return;
@@ -54,13 +77,14 @@ public static class PageRenderer
                         Rectangle(canvas, paint, fill.X, fill.Y, fill.Width, fill.Height, fill.Color);
                         break;
                     case GlyphRunItem run:
-                        GlyphDrawing.Draw(canvas, run, paint);
+                        GlyphDrawing.Draw(canvas, run, paint, target);
                         break;
                     case RuleItem rule:
-                        Hairline(canvas, paint, rule, scale);
+                        var (x, y, width, height) = RuleRect(rule, scale, target);
+                        Rectangle(canvas, paint, x, y, width, height, rule.Color);
                         break;
                     case ImageItem picture:
-                        Picture(canvas, paint, picture, images);
+                        Picture(canvas, paint, picture, image);
                         break;
                     case PlaceholderItem box:
                         Placeholder(canvas, paint, box.X, box.Y, box.Width, box.Height);
@@ -72,6 +96,34 @@ public static class PageRenderer
         {
             canvas.RestoreToCount(restore);
         }
+    }
+
+    /// <summary>
+    /// Where a rule is drawn, in points. On a screen a rule thinner than one device pixel is widened to one pixel about its centre, and the centre is put on the
+    /// middle of a pixel row (or column), so a 0.5 pt border is a crisp line at every zoom instead of a faint smear over two rows. In a document the rule is
+    /// returned unchanged: the device (a printer, a PDF viewer) draws a 0.5 pt line as 0.5 pt.
+    /// </summary>
+    internal static (float X, float Y, float Width, float Height) RuleRect(RuleItem rule, float scale, DrawTarget target)
+    {
+        var x = rule.X;
+        var y = rule.Y;
+        var width = rule.Width;
+        var height = rule.Height;
+        if (target == DrawTarget.Screen && Sane(x, y, width, height))
+        {
+            if (width >= height && height * scale < 1f)
+            {
+                y = Snap(y + (height / 2f), scale) - (0.5f / scale);
+                height = 1f / scale;
+            }
+            else if (width < height && width * scale < 1f)
+            {
+                x = Snap(x + (width / 2f), scale) - (0.5f / scale);
+                width = 1f / scale;
+            }
+        }
+
+        return (x, y, width, height);
     }
 
     private static bool Sane(float x, float y, float width, float height) =>
@@ -91,42 +143,17 @@ public static class PageRenderer
         canvas.DrawRect(x, y, width, height, paint);
     }
 
-    // A rule thinner than one device pixel is widened to one pixel about its centre, and the centre is put on the middle of a pixel
-    // row (or column), so a 0.5 pt border is a crisp line at every zoom instead of a faint smear over two rows.
-    private static void Hairline(SKCanvas canvas, SKPaint paint, RuleItem rule, float scale)
-    {
-        var x = rule.X;
-        var y = rule.Y;
-        var width = rule.Width;
-        var height = rule.Height;
-        if (Sane(x, y, width, height))
-        {
-            if (width >= height && height * scale < 1f)
-            {
-                y = Snap(y + (height / 2f), scale) - (0.5f / scale);
-                height = 1f / scale;
-            }
-            else if (width < height && width * scale < 1f)
-            {
-                x = Snap(x + (width / 2f), scale) - (0.5f / scale);
-                width = 1f / scale;
-            }
-        }
-
-        Rectangle(canvas, paint, x, y, width, height, rule.Color);
-    }
-
     // The centre moved to the middle of the device pixel it lies in (in points).
     private static float Snap(float center, float scale) => (MathF.Floor(center * scale) + 0.5f) / scale;
 
-    private static void Picture(SKCanvas canvas, SKPaint paint, ImageItem item, ImageCache images)
+    private static void Picture(SKCanvas canvas, SKPaint paint, ImageItem item, Func<ImageRef, SKImage?> images)
     {
         if (!Sane(item.X, item.Y, item.Width, item.Height))
         {
             return;
         }
 
-        var image = images.Get(item.Image);
+        var image = images(item.Image);
         if (image is null)
         {
             Placeholder(canvas, paint, item.X, item.Y, item.Width, item.Height);
