@@ -119,6 +119,8 @@ internal sealed partial class WriteWindow : IExportInteraction
 
     string IExportInteraction.Author => Settings.App.AuthorName;
 
+    IReadOnlyList<string> IExportInteraction.OpenDocumentPaths() => [.. Workspace.Tabs.Select(t => t.Path).OfType<string>()];
+
     // ---- the print scopes of the sessions: a save or a print disables commands while it reads the model, and its end enables them again with no other input ----
 
     private void WatchReading(WriteTab tab)

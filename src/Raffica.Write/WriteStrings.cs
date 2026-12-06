@@ -123,6 +123,8 @@ internal static class WriteStrings
     public static string ExportProblemTargetNotWritable => Table.Get("ExportProblemTargetNotWritable");
     public static string ExportProblemDiskFull => Table.Get("ExportProblemDiskFull");
     public static string ExportProblemUnknown => Table.Get("ExportProblemUnknown");
+    public static string ExportProblemTargetIsOpenDocument => Table.Get("ExportProblemTargetIsOpenDocument");
+    public static string ExportProblemNotAPdf => Table.Get("ExportProblemNotAPdf");
     public static string ReasonPrintBusy => Table.Get("ReasonPrintBusy");
     public static string ReasonExportFaulted => Table.Get("ReasonExportFaulted");
     public static string ReasonNoSelection => Table.Get("ReasonNoSelection");

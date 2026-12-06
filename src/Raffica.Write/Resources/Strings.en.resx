@@ -330,6 +330,12 @@
   <data name="ExportProblemUnknown" xml:space="preserve">
     <value>The PDF could not be written. Try again, or choose another place.</value>
   </data>
+  <data name="ExportProblemTargetIsOpenDocument" xml:space="preserve">
+    <value>This file is a document that is open in Write. Choose another name for the PDF.</value>
+  </data>
+  <data name="ExportProblemNotAPdf" xml:space="preserve">
+    <value>The name of the PDF must end in .pdf, so that no file of another kind is replaced. Choose a name that ends in .pdf.</value>
+  </data>
   <data name="ReasonPrintBusy" xml:space="preserve">
     <value>A print or an export is running.</value>
   </data>

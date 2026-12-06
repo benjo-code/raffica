@@ -33,6 +33,12 @@ internal enum ExportProblem
 
     /// <summary>Anything else: the document could not be laid out, a write failed for another reason.</summary>
     Unknown,
+
+    /// <summary>The target is a document that is open in a tab of the window (the same path, or another name of the same file): a PDF never replaces it.</summary>
+    TargetIsOpenDocument,
+
+    /// <summary>The target's name does not end in <c>.pdf</c>: a PDF never replaces a file of another kind.</summary>
+    NotAPdf,
 }
 
 /// <summary>What the export flow needs of the window.</summary>
@@ -58,12 +64,15 @@ internal interface IExportInteraction
 
     /// <summary>The author written into the PDF (the name of the Write settings; empty when none was given, never the system user name).</summary>
     string Author { get; }
+
+    /// <summary>The paths of the documents open in the tabs of the window (untitled tabs have none). UI thread.</summary>
+    IReadOnlyList<string> OpenDocumentPaths();
 }
 
 /// <summary>
 /// Export as PDF: asks for the target, takes the print snapshot (<see cref="PrintSnapshot.TakeAsync"/>: the whole document, the fields settled, the markup off), writes the PDF on a pool thread into a
 /// temporary file next to the target (<see cref="AtomicFile.NewTemporaryPath"/>) and moves it into place (<see cref="AtomicFile.MoveIntoPlace"/>, links resolved); a read-only target is refused before
-/// anything is written, and an existing target stays as it was on every failure and every cancellation. The job shows as a <see cref="PrintJobCard"/> with Cancel; closing the tab cancels it too (the tab's
+/// anything is written, so are a name that does not end in <c>.pdf</c> and the document of any open tab of the window (<see cref="IsOpenDocument"/>), and an existing target stays as it was on every failure and every cancellation. The job shows as a <see cref="PrintJobCard"/> with Cancel; closing the tab cancels it too (the tab's
 /// token is linked in), and the temporary file is deleted. One job at a time per window.
 /// </summary>
 /// <remarks><b>Threading.</b> <see cref="RunAsync"/> is called and continues on the UI thread; the write runs on one pool thread, its progress is posted to the dispatcher the window gives at construction (captured on the UI thread, never read on the pool).</remarks>
@@ -103,6 +112,11 @@ internal sealed class PdfExportFlow(IExportInteraction ui, Dispatcher dispatcher
 
             var target = Path.GetFullPath(picked);
             fileName = Path.GetFileName(target);
+            if (!IsPdfName(target))
+            {
+                return Fail(tab, fileName, ExportProblem.NotAPdf);
+            }
+
             cancel = CancellationTokenSource.CreateLinkedTokenSource(tab.Token);
             token = cancel.Token;
             var source = cancel;
@@ -128,6 +142,15 @@ internal sealed class PdfExportFlow(IExportInteraction ui, Dispatcher dispatcher
 
             var info = new PdfExportInfo(Path.GetFileNameWithoutExtension(pages.DocumentName), ui.Author);
             var progress = new DispatcherProgress(dispatcher, card, pages.Pages.Count);
+
+            // Right before the write: the target is no document of an open tab (the tabs are read now, on the UI thread; the file system is asked on the pool).
+            var open = ui.OpenDocumentPaths();
+            if (await Task.Run(() => IsOpenDocument(target, open, FileIdentity.AreSameFile, NullMeansSame), CancellationToken.None))
+            {
+                return Fail(tab, fileName, ExportProblem.TargetIsOpenDocument);
+            }
+
+            token.ThrowIfCancellationRequested();
             await Task.Run(() => Write(tab, target, pages, info, progress, token), CancellationToken.None);
             ui.Note(WriteStrings.Fill(WriteStrings.ExportDoneNoteFormat, fileName));
             return new ExportDone(target);
@@ -173,6 +196,31 @@ internal sealed class PdfExportFlow(IExportInteraction ui, Dispatcher dispatcher
             _ => ExportProblem.Unknown,
         };
     }
+
+    /// <summary>Whether a target's name ends in <c>.pdf</c> (any case).</summary>
+    internal static bool IsPdfName(string target) => string.Equals(Path.GetExtension(target), ".pdf", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="target"/> is one of the <paramref name="open"/> documents: the spelling first (<see cref="PathRules.AreEqual(string?, string?)"/> of the full paths), then the file system
+    /// (<paramref name="sameFile"/>, <see cref="FileIdentity.AreSameFile"/> in the app) for links, hard links and short names. A null answer ("cannot tell") counts as the same file when
+    /// <paramref name="nullMeansSame"/> (Windows, Linux and macOS, where it is a real failure: a refused export costs a click, a replaced document costs data), as the PDF app's <c>OpenTargetGuard</c> does.
+    /// Asks the file system, so it runs on a pool thread.
+    /// </summary>
+    internal static bool IsOpenDocument(string target, IReadOnlyList<string> open, Func<string, string, bool?> sameFile, bool nullMeansSame)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(sameFile);
+        var full = Path.GetFullPath(target);
+        if (open.Any(path => PathRules.AreEqual(full, Path.GetFullPath(path))))
+        {
+            return true;
+        }
+
+        return open.Any(path => sameFile(full, path) ?? nullMeansSame);
+    }
+
+    // FileIdentity answers null for every pair on a system without an identity call: there only the spelling decides.
+    private static bool NullMeansSame => OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
 
     private ExportFailed Fail(WriteTab tab, string fileName, ExportProblem problem)
     {

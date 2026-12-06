@@ -214,6 +214,131 @@ public sealed class PdfExportFlowTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task ExportingOntoTheOpenDocumentIsRefusedAndItsBytesAreUnchanged()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var (tab, path) = await SaveHarness.OpenCopyAsync(fixture, window);
+        var before = File.ReadAllBytes(path);
+        var other = fixture.Copy(WindowFixture.Poi, "other.pdf");
+        var otherTab = Assert.IsType<Opened>(await window.Flow.OpenAsync(other)).Tab;
+        otherTab.Runner.Start();
+        await WindowFixture.WaitAsync(() => otherTab.Runner.FullModelReady);
+        var otherBefore = File.ReadAllBytes(other);
+        window.ExportPicker = _ => Task.FromResult<string?>(other);
+
+        // A document whose own name ends in .pdf, exported onto itself, then the same file from another tab: both refused before anything is written.
+        foreach (var exporting in new[] { otherTab, tab })
+        {
+            window.Workspace.Select(exporting);
+            WindowFixture.Pump();
+            var refused = await SaveHarness.AwaitAsync(window.ExportActiveAsync());
+            Assert.Equal(ExportProblem.TargetIsOpenDocument, Assert.IsType<ExportFailed>(refused).Problem);
+            await SaveHarness.WaitForCardAsync(window);
+            Assert.Contains(ExportErrorCard.Text(ExportProblem.TargetIsOpenDocument), WindowFixture.CardTexts(window));
+            SaveHarness.Click(window, "PART_Ok");
+            Assert.Equal(otherBefore, File.ReadAllBytes(other));
+            Assert.False(otherTab.IsDisposed);
+        }
+
+        window.Workspace.Select(tab);
+        WindowFixture.Pump();
+        ExportOutcome outcome;
+
+        // The tab's own document (here under a .docx name, which the name rule refuses first; a .pdf document of the tab is refused as an open document above).
+        window.ExportPicker = _ => Task.FromResult<string?>(path);
+        outcome = await SaveHarness.AwaitAsync(window.ExportActiveAsync());
+        Assert.IsType<ExportFailed>(outcome);
+        await SaveHarness.WaitForCardAsync(window);
+        SaveHarness.Click(window, "PART_Ok");
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.False(HasTemporary(fixture.Folder));
+    }
+
+    [AvaloniaFact]
+    public async Task ATargetThatIsNotAPdfIsRefused()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var (tab, path) = await SaveHarness.OpenCopyAsync(fixture, window);
+        var before = File.ReadAllBytes(path);
+        var stranger = fixture.Write("notes.docx", [7, 7, 7]);
+        var taken = PrintSnapshot.Taken;
+
+        foreach (var target in new[] { path, stranger, Path.Combine(fixture.Folder, "new.docx"), Path.Combine(fixture.Folder, "noextension") })
+        {
+            window.ExportPicker = _ => Task.FromResult<string?>(target);
+            var outcome = await SaveHarness.AwaitAsync(window.ExportActiveAsync());
+            Assert.Equal(ExportProblem.NotAPdf, Assert.IsType<ExportFailed>(outcome).Problem);
+            await SaveHarness.WaitForCardAsync(window);
+            Assert.Contains(ExportErrorCard.Text(ExportProblem.NotAPdf), WindowFixture.CardTexts(window));
+            SaveHarness.Click(window, "PART_Ok");
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal([7, 7, 7], File.ReadAllBytes(stranger));
+        Assert.False(File.Exists(Path.Combine(fixture.Folder, "new.docx")));
+        Assert.False(File.Exists(Path.Combine(fixture.Folder, "noextension")));
+        Assert.Equal(taken, PrintSnapshot.Taken);
+
+        // Any case of the extension is a PDF name.
+        Assert.True(PdfExportFlow.IsPdfName(Path.Combine(fixture.Folder, "Report.PDF")));
+        Assert.False(PdfExportFlow.IsPdfName(Path.Combine(fixture.Folder, "Report.pdf.docx")));
+    }
+
+    [Fact]
+    public void AnOpenDocumentIsFoundByItsSpellingThenByTheFileSystemAndCannotTellCountsAsTheSame()
+    {
+        var folder = Path.GetTempPath();
+        var open = new[] { Path.Combine(folder, "a", "report.pdf") };
+        Func<string, string, bool?> never = (_, _) => false;
+
+        // The spelling (a relative segment resolves to the same full path) decides without the file system.
+        Assert.True(PdfExportFlow.IsOpenDocument(Path.Combine(folder, "a", ".", "report.pdf"), open, (_, _) => throw new InvalidOperationException("not asked"), nullMeansSame: true));
+        Assert.False(PdfExportFlow.IsOpenDocument(Path.Combine(folder, "b.pdf"), open, never, nullMeansSame: true));
+
+        // Another name of the same file (a link, a hard link, a short name), and "cannot tell".
+        Assert.True(PdfExportFlow.IsOpenDocument(Path.Combine(folder, "b.pdf"), open, (_, _) => true, nullMeansSame: true));
+        Assert.True(PdfExportFlow.IsOpenDocument(Path.Combine(folder, "b.pdf"), open, (_, _) => null, nullMeansSame: true));
+        Assert.False(PdfExportFlow.IsOpenDocument(Path.Combine(folder, "b.pdf"), open, (_, _) => null, nullMeansSame: false));
+        Assert.False(PdfExportFlow.IsOpenDocument(Path.Combine(folder, "b.pdf"), [], (_, _) => null, nullMeansSame: true));
+    }
+
+    [AvaloniaFact]
+    public async Task TheJobCardComesBeforeTheFieldsBarAndTheBarComesBackAfterTheJob()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var path = fixture.Write("fields.docx", Raffica.WriteApp.Tests.Editing.FieldTestDocument.Bytes());
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        var clock = new Raffica.WriteApp.Tests.Editing.ManualFieldClock();
+        tab.FieldClock = clock;
+        WindowFixture.Pump();
+        await WindowFixture.WaitAsync(() => window.ViewOf(tab) is not null);
+        tab.Runner.Start();
+        await WindowFixture.WaitAsync(() => tab.Fields is not null);
+        clock.Fire();
+        WindowFixture.Pump();
+        Assert.NotNull(window.ShownFieldsBar);
+        var fieldsBar = window.FieldsBarControl(tab);
+        Assert.Same(fieldsBar, window.Frame.Notification);
+        window.ExportPicker = _ => Task.FromResult<string?>(Path.Combine(fixture.Folder, "fields.pdf"));
+        using var hold = new HoldAfterTemporary(tab);
+
+        var export = window.ExportActiveAsync();
+        await WindowFixture.WaitAsync(() => hold.Reached);
+
+        // The job, its progress and its Cancel take the row while the job runs.
+        Assert.IsType<PrintJobCard>(window.Frame.Notification);
+
+        hold.Release();
+        Assert.IsType<ExportDone>(await SaveHarness.AwaitAsync(export));
+        WindowFixture.Pump();
+        Assert.Same(fieldsBar, window.Frame.Notification);
+        Assert.NotNull(window.ShownFieldsBar);
+    }
+
     [Fact]
     public void FailuresAreToldApartWithoutTheirMessages()
     {

@@ -41,6 +41,8 @@ internal static class ExportErrorCard
     {
         ExportProblem.TargetNotWritable => nameof(WriteStrings.ExportProblemTargetNotWritable),
         ExportProblem.DiskFull => nameof(WriteStrings.ExportProblemDiskFull),
+        ExportProblem.TargetIsOpenDocument => nameof(WriteStrings.ExportProblemTargetIsOpenDocument),
+        ExportProblem.NotAPdf => nameof(WriteStrings.ExportProblemNotAPdf),
         _ => nameof(WriteStrings.ExportProblemUnknown),
     };
 }
