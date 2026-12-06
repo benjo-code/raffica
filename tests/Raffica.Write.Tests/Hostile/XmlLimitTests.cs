@@ -11,7 +11,7 @@ namespace Raffica.Write.Tests.Hostile;
 /// <summary>
 /// The XML limits of <see cref="DocxLimits"/>: one reader (depth, characters, no DTD) serves every part, so a deeply nested file is refused with a
 /// <see cref="DocxLimitException"/> before any recursive walker of the model sees it, and a file at the limit still works on a small stack.
-/// A walker that overflows the stack on a regression ends the test process (nothing can catch it): that is the failure signal of the three nesting tests.
+/// The tests whose failure would be a stack overflow (nothing can catch it) are in <see cref="StackOverflowNestingTests"/>, so a crashed run names its class.
 /// </summary>
 public sealed class XmlLimitTests
 {
@@ -19,7 +19,7 @@ public sealed class XmlLimitTests
         "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" " +
         "xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:x=\"urn:raffica:test\"";
 
-    private static byte[] Package(string bodyXml, params (string Name, string Xml)[] extra)
+    internal static byte[] Package(string bodyXml, params (string Name, string Xml)[] extra)
     {
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
@@ -43,7 +43,7 @@ public sealed class XmlLimitTests
         }
     }
 
-    private static string Nested(string open, string close, int depth, string core)
+    internal static string Nested(string open, string close, int depth, string core)
     {
         var builder = new StringBuilder(depth * (open.Length + close.Length) + core.Length);
         for (var i = 0; i < depth; i++)
@@ -60,13 +60,13 @@ public sealed class XmlLimitTests
         return builder.ToString();
     }
 
-    private const string Leaf = "<w:p><w:r><w:t>leaf</w:t></w:r></w:p>";
+    internal const string Leaf = "<w:p><w:r><w:t>leaf</w:t></w:r></w:p>";
 
-    private static string Tables(int depth) => Nested("<w:tbl><w:tr><w:tc>", "</w:tc></w:tr></w:tbl><w:p/>", depth, Leaf);
+    internal static string Tables(int depth) => Nested("<w:tbl><w:tr><w:tc>", "</w:tc></w:tr></w:tbl><w:p/>", depth, Leaf);
 
-    private static string Controls(int depth) => Nested("<w:sdt><w:sdtContent>", "</w:sdtContent></w:sdt>", depth, Leaf);
+    internal static string Controls(int depth) => Nested("<w:sdt><w:sdtContent>", "</w:sdtContent></w:sdt>", depth, Leaf);
 
-    private static DocxLimitException Refused(byte[] package, DocxLimitKind kind)
+    internal static DocxLimitException Refused(byte[] package, DocxLimitKind kind)
     {
         var ex = Assert.Throws<DocxLimitException>(() => DocxFile.Open(package).Dispose());
         Assert.Equal(kind, ex.Kind);
@@ -189,37 +189,46 @@ public sealed class XmlLimitTests
     }
 
     [Fact]
-    public void TwoThousandNestedTablesAreRefusedNotAStackOverflow() => Refused(Package(Tables(2000)), DocxLimitKind.Depth);
-
-    [Fact]
-    public void TwoThousandNestedContentControlsAreRefused() => Refused(Package(Controls(2000)), DocxLimitKind.Depth);
-
-    [Fact]
-    public void HundredThousandNestedRawElementsAreRefused()
+    public void AnOpenAtTheDepthLimitIsAllowedAndOneLevelDeeperIsRefused()
     {
-        var package = Package(Nested("<x:e>", "</x:e>", 100_000, string.Empty) + Leaf);
-        Refused(package, DocxLimitKind.Depth);
-        var prefix = Assert.Throws<DocxLimitException>(() => DocxFile.OpenPrefix(package, 4).Dispose());
-        Assert.Equal(DocxLimitKind.Depth, prefix.Kind);
-    }
+        // The root has depth 0, w:body 1; n nested raw elements reach depth n + 1, and Depth <= MaxXmlDepth is allowed.
+        var limits = DocxLimits.Default with { MaxXmlDepth = 20 };
+        using (var file = DocxFile.Open(Package(Nested("<x:e>", "</x:e>", 19, string.Empty) + Leaf), limits: limits))
+        {
+            Assert.NotEmpty(file.Model.Body.Blocks);
+        }
 
-    [Fact]
-    public void ARefusalNamesNoDocumentText()
-    {
-        var ex = Refused(Package(Controls(2000).Replace("leaf", "secret-words", StringComparison.Ordinal)), DocxLimitKind.Depth);
-        Assert.DoesNotContain("secret", ex.Message, StringComparison.Ordinal);
+        var ex = Assert.Throws<DocxLimitException>(() => DocxFile.Open(Package(Nested("<x:e>", "</x:e>", 20, string.Empty) + Leaf), limits: limits).Dispose());
+        Assert.Equal(DocxLimitKind.Depth, ex.Kind);
     }
 
     [Fact]
     public void NoModelReaderUsesTheUnlimitedSettings()
     {
-        // A model read goes through XmlKit.CreateReader (limits); the plain settings are for the reader factory itself only.
-        var root = Path.Combine(Raffica.TestSupport.TestData.Root, "src", "Raffica.Write.Docx");
-        var offenders = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !f.EndsWith("XmlKit.cs", StringComparison.Ordinal))
-            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"XmlReader\.Create\(|ReaderSettings\(\)"))
-            .Select(Path.GetFileName)
-            .ToList();
+        // A model read goes through XmlKit.CreateReader (limits), never through a reader or tree loader of its own. One line at a time, like NoSourceFileChoosesPathCaseByWindowsCheck.
+        var banned = new Regex(@"XmlReader\.Create\(|new XmlReaderSettings|ReaderSettings\(\)|XmlTextReader|XmlDocument|\b(XDocument|XElement)\.Parse\(|\b(XDocument|XElement)\.Load\((?!\w*[rR]eader\))");
+        var allowed = new (string File, string LineContains)[]
+        {
+            ("XmlKit.cs", string.Empty),
+            ("PackageImageSource.cs", "MaxCharactersInDocument = MaxPartLength"),
+        };
+        var offenders = new List<string>();
+        foreach (var dir in Directory.EnumerateDirectories(Path.Combine(Raffica.TestSupport.TestData.Root, "src"), "Raffica.Write*"))
+        {
+            foreach (var path in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories).Where(p => !p.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+            {
+                var name = Path.GetFileName(path);
+                var lines = File.ReadAllLines(path);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    if (banned.IsMatch(lines[i]) && !allowed.Any(a => a.File == name && lines[i].Contains(a.LineContains, StringComparison.Ordinal)))
+                    {
+                        offenders.Add(name + ":" + (i + 1));
+                    }
+                }
+            }
+        }
+
         Assert.Empty(offenders);
     }
 

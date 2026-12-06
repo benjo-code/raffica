@@ -11,7 +11,7 @@ internal static class XmlKit
     /// The settings for reading bytes this program wrote itself (a fragment of its own part, a relationships part it checked). A model read of a file goes through
     /// <see cref="CreateReader(Stream, DocxLimits?, string)"/>, never through these (<c>NoModelReaderUsesTheUnlimitedSettings</c> pins that).
     /// </summary>
-    public static XmlReaderSettings ReaderSettings() => new()
+    private static XmlReaderSettings ReaderSettings() => new()
     {
         DtdProcessing = DtdProcessing.Prohibit,
         XmlResolver = null,

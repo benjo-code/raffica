@@ -661,9 +661,9 @@ public sealed class DocxFile : IDisposable
             // A full disk, a file in use and no access are told apart as for a PDF.
             throw AtomicFile.FailureOf(ex, "The file could not be written.");
         }
-        catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException)
+        catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException or XmlException)
         {
-            // The package layer failed on the temporary copy (not a model problem, not a difference the check found): a failed
+            // The package layer failed on the temporary copy (it also refuses a structural part that is not flat, as an XmlException; not a model problem, not a difference the check found): a failed
             // write. The temporary file is removed below and the target is untouched.
             throw new SaveFailureException(SaveFailureReason.WriteFailed, "The package could not be written.", ex);
         }
@@ -1241,7 +1241,7 @@ public sealed class DocxFile : IDisposable
     /// The external relationships, as <see cref="Describe"/> puts them, of the headers and footers the main part relates to: what a copy of one repeats. No other entry of the package is
     /// read (one that merely ends in <c>.rels</c> is not a relationships part anything is copied from), and one that cannot be read adds nothing.
     /// </summary>
-    private static HashSet<string> ExternalRelationshipsOfHeadersAndFooters(ZipArchive package, string mainName)
+    private HashSet<string> ExternalRelationshipsOfHeadersAndFooters(ZipArchive package, string mainName)
     {
         var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
         var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1262,11 +1262,11 @@ public sealed class DocxFile : IDisposable
             .Select(Describe)
             .ToHashSet(StringComparer.Ordinal);
 
-        static IEnumerable<XElement> ElementsOf(ZipArchiveEntry? entry)
+        IEnumerable<XElement> ElementsOf(ZipArchiveEntry? entry)
         {
             try
             {
-                return entry is null ? [] : Load(entry).Elements();
+                return entry is null ? [] : LoadStructural(entry, Limits).Elements();
             }
             catch (Exception ex) when (ex is XmlException or InvalidDataException)
             {
@@ -1279,7 +1279,7 @@ public sealed class DocxFile : IDisposable
     /// The content types and the relationship parts may gain entries that belong to the parts the save created, a relationship
     /// part the new links of its part too, and nothing else: every entry the file had must still be there, unchanged. Identical bytes pass at once.
     /// </summary>
-    private static bool StructureKept(ZipArchiveEntry original, ZipArchiveEntry saved, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
+    private bool StructureKept(ZipArchiveEntry original, ZipArchiveEntry saved, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
     {
         if (SameContent(original, saved))
         {
@@ -1288,8 +1288,8 @@ public sealed class DocxFile : IDisposable
 
         try
         {
-            var before = Load(original);
-            var after = Load(saved);
+            var before = LoadStructural(original, Limits);
+            var after = LoadStructural(saved, Limits);
             if (before.Name != after.Name || RepeatsAnId(after))
             {
                 return false;
@@ -1321,12 +1321,12 @@ public sealed class DocxFile : IDisposable
     /// The relationships of a part the save created: its new links, external relationships the file already had (a copied header repeats those of its source), or parts the file
     /// already had (it shares the pictures of its source); never another external target and never a part that is not in the file.
     /// </summary>
-    private static bool RelationshipsOfCreatedPartAreKnown(ZipArchiveEntry entry, string partName, ZipArchive original, IReadOnlyDictionary<string, string> links, Lazy<HashSet<string>> copyable)
+    private bool RelationshipsOfCreatedPartAreKnown(ZipArchiveEntry entry, string partName, ZipArchive original, IReadOnlyDictionary<string, string> links, Lazy<HashSet<string>> copyable)
     {
         try
         {
             var baseUri = new Uri("http://parts" + partName[..(partName.LastIndexOf('/') + 1)], UriKind.Absolute);
-            var relationships = Load(entry);
+            var relationships = LoadStructural(entry, Limits);
             if (RepeatsAnId(relationships))
             {
                 return false;
@@ -1364,11 +1364,11 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static bool AddsOnlyRelationshipsTo(ZipArchiveEntry entry, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
+    private bool AddsOnlyRelationshipsTo(ZipArchiveEntry entry, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
     {
         try
         {
-            var relationships = Load(entry);
+            var relationships = LoadStructural(entry, Limits);
             return !RepeatsAnId(relationships) && relationships.Elements().All(e => IsRelationshipToCreated(e, mainName, created) || IsWrittenLink(e, links));
         }
         catch (XmlException)
@@ -1400,7 +1400,7 @@ public sealed class DocxFile : IDisposable
     /// What the save said about each new picture is what the saved package says: the content type of the part (its Override, else the Default of its extension), and exactly one relationship
     /// of the main part with the intended id, of the image type, that points at the part.
     /// </summary>
-    private static void CheckMedia(ZipArchive saved, string mainName, List<Written> written)
+    private void CheckMedia(ZipArchive saved, string mainName, List<Written> written)
     {
         var media = written.Where(w => w.Kind == WrittenKind.Media).ToList();
         if (media.Count == 0)
@@ -1409,9 +1409,9 @@ public sealed class DocxFile : IDisposable
         }
 
         const string imageType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
-        var types = Load(saved.GetEntry("[Content_Types].xml") ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/[Content_Types].xml"));
+        var types = LoadChecked(saved.GetEntry("[Content_Types].xml") ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/[Content_Types].xml"));
         var relsName = MediaPartWriter.RelationshipsPartOf(mainName).TrimStart('/');
-        var rels = Load(saved.GetEntry(relsName) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + relsName));
+        var rels = LoadChecked(saved.GetEntry(relsName) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + relsName));
         var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
         foreach (var part in media)
         {
@@ -1438,12 +1438,12 @@ public sealed class DocxFile : IDisposable
     /// What the save said about each new link is what the saved package says: exactly one relationship of its part with the intended id, an external hyperlink with that address,
     /// and an address the gate for external links accepts. The failure names the relationships part, never the address.
     /// </summary>
-    private static void CheckLinks(ZipArchive saved, Dictionary<string, IReadOnlyDictionary<string, string>> links)
+    private void CheckLinks(ZipArchive saved, Dictionary<string, IReadOnlyDictionary<string, string>> links)
     {
         foreach (var (name, expected) in links)
         {
             var entry = saved.Entries.FirstOrDefault(e => string.Equals(e.FullName, name, StringComparison.OrdinalIgnoreCase)) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + name);
-            var relationships = Load(entry).Elements().ToLookup(e => (string?)e.Attribute("Id") ?? string.Empty, StringComparer.Ordinal);
+            var relationships = LoadChecked(entry).Elements().ToLookup(e => (string?)e.Attribute("Id") ?? string.Empty, StringComparer.Ordinal);
             foreach (var (id, target) in expected)
             {
                 var own = relationships[id].ToList();
@@ -1483,11 +1483,35 @@ public sealed class DocxFile : IDisposable
         return Uri.TryCreate(baseUri, target, out var resolved) && created.Contains(Uri.UnescapeDataString(resolved.AbsolutePath), StringComparer.OrdinalIgnoreCase);
     }
 
-    private static XElement Load(ZipArchiveEntry entry)
+    /// <summary>
+    /// Reads a structural part (the content types, a relationships part) through the limited reader. A part nested deeper than the limit is not well-formed for this purpose and says so as an
+    /// <see cref="XmlException"/>, which every caller of the guard already answers (the comparison fails, the part adds nothing); never a raw <see cref="DocxLimitException"/>.
+    /// </summary>
+    internal static XElement LoadStructural(ZipArchiveEntry entry, DocxLimits limits)
     {
-        using var stream = entry.Open();
-        using var reader = XmlKit.CreateReader(stream);
-        return XElement.Load(reader);
+        try
+        {
+            using var stream = entry.Open();
+            using var reader = XmlKit.CreateReader(stream, limits, "/" + entry.FullName);
+            return XElement.Load(reader);
+        }
+        catch (DocxLimitException)
+        {
+            throw new XmlException("A structural part is nested or large beyond the limits.");
+        }
+    }
+
+    // The same for a check that has no answer of its own: a part that cannot be read is a change the save did not mean.
+    private XElement LoadChecked(ZipArchiveEntry entry)
+    {
+        try
+        {
+            return LoadStructural(entry, Limits);
+        }
+        catch (XmlException)
+        {
+            throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
+        }
     }
 
     private static string Describe(XElement element) =>

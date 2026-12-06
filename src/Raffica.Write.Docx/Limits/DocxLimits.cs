@@ -9,7 +9,7 @@ namespace Raffica.Write.Docx;
 /// <param name="MaxTotalBytes">The most bytes all entries together may inflate to.</param>
 /// <param name="MaxRatio">The largest inflated-to-compressed ratio (judged only for an entry over <paramref name="RatioFloorBytes"/>).</param>
 /// <param name="RatioFloorBytes">An entry of this many inflated bytes or fewer is never judged by its ratio (a small repetitive part is legitimate).</param>
-/// <param name="MaxXmlDepth">The deepest element nesting an XML part may have.</param>
+/// <param name="MaxXmlDepth">The deepest element nesting an XML part may have: the root element has depth 0 and an element is refused when its depth is more than this (an element at depth <c>MaxXmlDepth</c> is allowed, one more level is not).</param>
 /// <param name="MaxPartCharacters">The most characters one XML part may have.</param>
 public sealed record DocxLimits(int MaxEntries, long MaxPartBytes, long MaxTotalBytes, int MaxRatio, long RatioFloorBytes, int MaxXmlDepth, long MaxPartCharacters)
 {
