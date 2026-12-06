@@ -54,7 +54,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.6.2 | Comments (4.6b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | 2026-12-05 |
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | 2026-12-05 |
 | 4.7 | Print and PDF | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | 2026-12-06 |
-| 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
+| 4.8 | Release readiness and security check | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) | – |
 | 4.9 | Release | 5 – Raffica Write | ⬜ open | – | – |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ⬜ open | – | – |
 | 6 | Create spec for Raffica Slides | 7 – Raffica Slides | ⬜ open | – | – |
@@ -920,7 +920,7 @@ Goal: Write prints itself on each system and exports a PDF with real text.
 - [x] The exported PDF has text on every page (PDFium test) – `PdfExportTests.EveryPageOfTheExportedThesisHasText` (PDFium reads text on every one of the 309 pages); `dotnet test tests/Raffica.Write.Tests -c Release --no-build --filter-class "*PdfExportTests"`: 13 total, 0 failed (Task 4, fix round at 5c5e31af); ran and passed in CI run 47607167048 of pull request 157 on Linux (12,470 tests, 0 failed).
 
 ## Milestone 4.8 – Release readiness and security check
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4.7
+**Status:** 🟡 planned · **Plan:** [2026-12-06-milestone-04-8-release-readiness.md](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) · **Prerequisites:** M4.7
 
 Goal: Write is checked for hostile files, dependencies, wording, crashes and speed before it is released.
 
