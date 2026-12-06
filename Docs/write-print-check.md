@@ -1,6 +1,6 @@
 # Raffica Write: printer check
 
-The owner's checklist for printing in Raffica Write (milestone 4.7). CI and the Windows PC prove the print paths without paper: on Windows the GDI path prints to "Microsoft Print to PDF" and PDFium reads the text of every printed page back (`WindowsPagePrinterTests`), on Linux the CUPS path prints to a virtual `cups-pdf` queue (`CupsPrintLiveTests` in the `build-linux` job). What only a real printer answers (sharp text on paper, margins, duplex, the printer's own handling of copies and orientation) is listed here. **Nothing in this file has been checked yet**: the result tables are empty on purpose, and the roadmap ticks the acceptance "Real printers on Windows, Linux and the Intel Mac print the test document's ranges with the right page numbers" only after every table below is filled in.
+The owner's checklist for printing in Raffica Write (milestone 4.7). CI and the Windows PC prove the print paths without paper: on Windows the GDI path prints to "Microsoft Print to PDF" and PDFium reads the text of every printed page back (`WindowsPagePrinterTests`), on Linux the CUPS path prints to a virtual `cups-pdf` queue (`CupsPrintLiveTests` in the `build-linux` job). What only a real printer answers (sharp text on paper, margins, duplex, the printer's own handling of copies and orientation) is listed here. **Checked on 2026-12-06 by Claude, on the owner's instruction, with virtual printers and no paper:** "Microsoft Print to PDF" on the Windows PC, a `cups-pdf` queue on a hosted Ubuntu runner and a raw AppSocket queue on hosted macOS runners (Apple silicon and Intel), all driven with real key and mouse events in the Native AOT app (see "Results"). These were not the owner's Linux laptop or Intel Mac, and no sheet of paper came out: sharp text on paper, a real driver's duplex and a real driver's handling of copies and orientation are still open (backlog item "Write: print the thesis on paper on each machine").
 
 ## What Write does (so that you know what to expect)
 
@@ -42,46 +42,48 @@ The owner's checklist for printing in Raffica Write (milestone 4.7). CI and the 
 
 ## Results
 
-Fill in one row per check and machine: ok, or what was wrong (with the page and a photo name if useful). A row that is not ok is a finding for Claude to fix or record.
+Checked on 2026-12-06 by Claude in the Native AOT app, with real key and mouse events, the thesis at 309 pages. The printed files were read back with PDFium on Windows, poppler (`pdfinfo`, `pdftotext`) on Linux and Apple's PDFKit on macOS. Virtual printers only: a row that says "ok" means the file the printer made is right, not that a sheet of paper is.
 
 ### Windows PC
 
-System, printer, driver, connection:
+System, printer, driver, connection: Windows 11 Pro 10.0.26300, "Microsoft Print to PDF" (Microsoft's driver, port `PORTPROMPT:`, local), the modern Windows 11 print dialog in German.
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| 1. Range 1-6: "1" on page 3, sharp text, margins, tables | | |
-| 2. Appendix range: "A-1" on the first sheet, pictures | | |
-| 3. Copies 2, collated and uncollated | | |
-| 4. Duplex | | |
-| 5. Landscape | | |
-| 6. Cancel | | |
-| 7. Export as PDF in another viewer | | |
+| 1. Range 1-6: "1" on page 3, sharp text, margins, tables | ok | 6 A4 pages, "1" in the footer of page 3 and "2" on page 4, margins as in Write's layout, headers and footers present, text on every page; the tables of page 141 (printed alone) with rules, shading and a footnote. The whole document also printed: 309 A4 pages, all with text. |
+| 2. Appendix range: "A-1" on the first sheet, pictures | ok | 8 pages, "A-1" to "A-8"; the picture of page 212 (printed alone) equal to Write's own render. |
+| 3. Copies 2, collated and uncollated | not offered | The modern dialog offers no copies for "Microsoft Print to PDF". The GDI job is proven by `WindowsPagePrinterTests` through the real driver: `UncollatedCopiesPrintEachPageTwiceInARow` (2, 2, 3, 3) and `CollatedCopiesPrintTheWholeRangeTwiceInOrder` (2, 3, 2, 3). |
+| 4. Duplex | not offered | The driver has no duplex. |
+| 5. Landscape | ok | Pages 3-4 came out as 842 x 595 pt pages, the portrait page turned onto the landscape sheet at actual size, nothing cut. |
+| 6. Cancel | ok | The whole document, Cancel on the job card: the card was gone within 0.1 s, no error card, the spooler queue empty, the driver left a 0-byte file. |
+| 7. Export as PDF in another viewer | ok | 309 pages in 1.5 s, text on every page (PDFium); poppler and PDFKit read the export of the same document on Linux and macOS (below). |
 
 ### Linux laptop
 
-System, printer, driver, connection, CUPS version (`lpstat -r`, `cups-config --version`):
+System, printer, driver, connection, CUPS version: **not the owner's laptop**: a GitHub-hosted Ubuntu 24.04 runner under `xvfb` and `openbox`, CUPS 2.4.7, a `cups-pdf` queue (`cups-pdf:/`, local). The queue has no duplex option.
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| 1. Range 1-6: "1" on page 3, sharp text, margins, tables | | |
-| 2. Appendix range: "A-1" on the first sheet, pictures | | |
-| 3. Copies 2, collated and uncollated | | |
-| 4. Duplex | | |
-| 5. Landscape | | |
-| 6. Cancel | | |
-| 7. Export as PDF in another viewer | | |
+| 1. Range 1-6: "1" on page 3, sharp text, margins, tables | ok | 6 A4 pages, "1" on page 3 to "4" on page 6. |
+| 2. Appendix range: "A-1" on the first sheet, pictures | ok | 8 pages, "A-1" to "A-8". |
+| 3. Copies 2, collated and uncollated | ok (Write), queue limit | CUPS got `copies=2` with `multiple-document-handling` collated or uncollated as chosen (`ipptool` Get-Job-Attributes). Collated came out as 4 pages (1, 2, 1, 2); uncollated as 2 pages, because `cups-pdf` leaves uncollated copies to the printer's hardware. An `lp` job with the same options gives the same 4 and 2 pages. |
+| 4. Duplex | not offered | The queue has no duplex; the card hides the row, as it should. |
+| 5. Landscape | ok | CUPS got `orientation-requested=landscape`; the two pages came out turned (rotation 90). |
+| 6. Cancel | ok | The whole document, Cancel on the job card while it showed "Page 0 of 309": no file from the queue, the job never completed and was not active afterwards, no error card. The cancel between two chunks of a real queue is also proven by `CupsLiveTests.ACancelBetweenTwoChunksCancelsTheJobOfARealQueue` in `build-linux`. |
+| 7. Export as PDF in another viewer | ok | 309 pages, text on every page in poppler, "1" on page 3, "A-1" to "A-8" on pages 302 to 309, the title's ligature word reads "fiafia". In the printed `cups-pdf` files the same word reads "aa" in the text layer: Ghostscript in `cups-pdf` drops the text of a ligature; the drawn page is right. |
 
 ### Intel Mac
 
-System, printer, driver, connection:
+System, printer, driver, connection: **not the owner's Intel Mac**: GitHub-hosted `macos-15-intel` (x64 build) and `macos-15` (Apple silicon, arm64 build) runners, a raw AppSocket queue (`socket://127.0.0.1:9100`, `-m raw`) feeding a small listener that stores each job; both runners gave the same results.
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| 1. Range 1-6: "1" on page 3, sharp text, margins, tables | | |
-| 2. Appendix range: "A-1" on the first sheet, pictures | | |
-| 3. Copies 2, collated and uncollated | | |
-| 4. Duplex | | |
-| 5. Landscape | | |
-| 6. Cancel | | |
-| 7. Export as PDF in another viewer | | |
+| 1. Range 1-6: "1" on page 3, sharp text, margins, tables | ok | 6 A4 pages, "1" on page 3 to "4" on page 6 (PDFKit). |
+| 2. Appendix range: "A-1" on the first sheet, pictures | ok | 8 pages, "A-1" to "A-8". |
+| 3. Copies 2, collated and uncollated | ok (Write), queue limit | CUPS got `copies=2` with collated or uncollated as chosen. A raw queue applies no option: its backend sent the 2-page file once per copy in both cases, so collation cannot be seen on it. |
+| 4. Duplex | not offered | The raw queue has no duplex. |
+| 5. Landscape | ok (Write), queue limit | CUPS got `orientation-requested=landscape`; a raw queue does not turn pages, so they came out portrait. |
+| 6. Cancel | not shown | The job card showed "Page 0 of 309" and Cancel was pressed, no error card followed and the job did not complete, but the whole document (2.56 MB) had already reached the listener: the 309 pages went to CUPS faster than the click. A cancel on a Mac with a real, slower printer is open. |
+| 7. Export as PDF in another viewer | ok | 309 pages, text on every page in PDFKit, the same page numbers. |
+
+The keys found a bug on the way: on the print card of Linux and macOS, Enter on the pages choice ("All pages", "Current page", "Range") left the card open, because the segmented choice took Enter for itself. Fixed in `Dialog` (Enter on a segmented choice presses the default button, as on a check box), tests `PrintCardTests.EnterOnThePagesChoicePrints` and `DialogListTests.EnterOnASegmentedChoicePressesTheDefaultButtonAndKeepsTheChoice`; confirmed on a hosted Mac.

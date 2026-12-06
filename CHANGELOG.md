@@ -32,6 +32,7 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ### Fixed
 
+- **Enter on a choice of a card answers it.** On the print card of Raffica Write and Raffica PDF on Linux and macOS, Enter on the pages choice (for example "All pages") left the card open instead of printing; Enter on such a choice now presses the card's main button in every card, as it does on a check box.
 - **Raffica PDF on Linux and macOS: Cancel stops a print.** Pressing Cancel while a document was being sent to the printer used to print it anyway. The job now goes to the printer in parts, and Cancel stops it and removes it from the print queue.
 - **Raffica Write on a Mac: ⌘↩ posts a comment** instead of inserting a page break and leaving the text in the comment box. While a text box has the keyboard, the menu items with the keys of the document (page break, link, formatting) step aside, so the key reaches the box.
 - **Raffica Write: the "Kind" list of the Changes pane fits in German**, and the Alt key tips of the Insert, Table and Layout tabs no longer cover the first letters of the picker next to a button.

@@ -133,9 +133,10 @@ public class Dialog : ContentControl
             e.Handled = true;
             RaiseCancelRequested();
         }
-        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is CheckBox or RadioButton)
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is CheckBox or RadioButton or SegmentedControl or SegmentedControlItem)
         {
-            // Space ticks a box; Enter answers the card, as it does everywhere else in it.
+            // Space ticks a box; Enter answers the card, as it does everywhere else in it. A segmented choice is a row of radio buttons
+            // (its list would take Enter for itself and leave the card open).
             e.Handled = true;
             if (FocusableControls().OfType<Button>().FirstOrDefault(b => b.IsDefault) is { } answer)
             {
