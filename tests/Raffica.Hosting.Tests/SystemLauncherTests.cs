@@ -35,4 +35,34 @@ public sealed class SystemLauncherTests
         Assert.NotNull(tricky);
         Assert.Contains("$(id)", tricky!.UseShellExecute ? tricky.FileName : tricky.ArgumentList.Single(), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("file:///C:/Windows/System32/calc.exe")]
+    [InlineData("file://host/share/x.docx")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData(@"\host\share\x.exe")]
+    [InlineData("ms-msdt:/id PCWDiagnostic /skip force /param \"IT_RebrowseForFile=?\"")]
+    [InlineData("ms-msdt:-id")]
+    [InlineData("search-ms:query=x")]
+    [InlineData("data:text/html,x")]
+    public void AnAddressOfAnotherSchemeStartsNothing(string address)
+    {
+        // Only the gate is checked (the start info is what Open would start): null means nothing is started.
+        Uri.TryCreate(address, UriKind.RelativeOrAbsolute, out var uri);
+        if (uri is not null)
+        {
+            Assert.Null(SystemLauncher.CreateStartInfo(uri));
+        }
+
+        Assert.False(Raffica.Core.Text.ExternalLink.TryParse(address, out _));
+    }
+
+    [Theory]
+    [InlineData("http://example.org/a")]
+    [InlineData("https://example.org/a")]
+    [InlineData("mailto:someone@example.org")]
+    public void OnlyHttpHttpsAndMailtoReachTheOpener(string address)
+    {
+        Assert.NotNull(SystemLauncher.CreateStartInfo(new Uri(address)));
+    }
 }
