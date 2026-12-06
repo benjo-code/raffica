@@ -357,6 +357,30 @@ jobs:
           & ./out/write-corpus/write-corpus.exe table --root testdata/write-corpus --out "$env:RUNNER_TEMP/write-corpus.md"
           if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
 
+      # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. 60 seconds a pull request;
+      # the nightly and the 60 minute runs are fuzz.yml. A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
+      - name: Fuzz smoke of the published tool (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p out/fuzz-findings
+          ./out/write-corpus/write-corpus fuzz --root testdata/write-corpus --seconds 60 --journal out/fuzz-journal.txt --out out/fuzz-findings
+
+      - name: Fuzz smoke of the published tool (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out/fuzz-findings | Out-Null
+          & ./out/write-corpus/write-corpus.exe fuzz --root testdata/write-corpus --seconds 60 --journal out/fuzz-journal.txt --out out/fuzz-findings
+          if ($LASTEXITCODE -ne 0) { throw "fuzz exited with $LASTEXITCODE" }
+
+      - name: Upload the fuzz journal and findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.name }}
+          path: out/fuzz-*
+          if-no-files-found: ignore
+          retention-days: 3
+
       # The published size of the PDF app and its zip against the limits (budget x 1.25) recorded from the owner's measurement runs
       # (Docs/DECISIONS.md, "Raffica PDF speed budgets (M2.1)"; the single copy of the table is CheckCommand in measure.cs): exit 1 above a
       # limit, no CSV. A miss is a finding for the owner, never a loosened limit. --no-cache for the reason given at the gallery step.
