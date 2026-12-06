@@ -88,8 +88,9 @@ internal static class WindowsPagePrinter
         try
         {
             var placement = PrintPlacement.Plan(new PdfPageSize(page.Width, page.Height), area.Points, scaling).ToDevice(area.DpiX, area.DpiY);
-            drawer.Draw(page, placement);
-            return true;
+
+            // A page the drawer could not place is a failed page, not a blank one on paper.
+            return drawer.Draw(page, placement);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

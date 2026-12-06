@@ -52,13 +52,16 @@ internal sealed unsafe class GdiPageDrawer
         _fonts = fonts;
     }
 
-    /// <summary>Draws <paramref name="page"/> into the device context at <paramref name="placement"/> (device pixels of the printable area). The state of the device context is restored.</summary>
-    public void Draw(LaidOutPage page, DevicePlacement placement)
+    /// <summary>
+    /// Draws <paramref name="page"/> into the device context at <paramref name="placement"/> (device pixels of the printable area). The state of the device context is restored.
+    /// False when the page could not be drawn at all (a page size or a placement that makes no world transform): the caller reports the page as failed instead of a blank one.
+    /// </summary>
+    public bool Draw(LaidOutPage page, DevicePlacement placement)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (!(page.Width > 0f) || !(page.Height > 0f) || page.Width > MaxCoordinate || page.Height > MaxCoordinate)
         {
-            return;
+            return false;
         }
 
         var saved = GdiNative.SaveDC(_context);
@@ -66,7 +69,7 @@ internal sealed unsafe class GdiPageDrawer
         {
             if (!Place(page, placement))
             {
-                return;
+                return false;
             }
 
             _ = GdiNative.IntersectClipRect(_context, 0, 0, Units(page.Width), Units(page.Height));
@@ -96,6 +99,8 @@ internal sealed unsafe class GdiPageDrawer
                         break;
                 }
             }
+
+            return true;
         }
         finally
         {

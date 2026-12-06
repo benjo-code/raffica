@@ -84,6 +84,41 @@ public sealed class GdiHelpersTests
         Assert.Equal(0f, Assert.Single(positions));
     }
 
+    [Theory]
+    [InlineData("لا")] // Arabic lam and alef: the lam-alef ligature
+    [InlineData("가")] // Hangul jamo ga: one syllable glyph
+    [InlineData("क्ष")] // Devanagari ksha: a conjunct (a virama between)
+    public void ALigatureOutsideLatinGreekAndCyrillicIsNotSplit(string text)
+    {
+        // The letters of another script are not placed one after the other without their shaping: the shaped glyph stays (the right shape on paper).
+        int[] clusters = [0];
+        ushort[] glyphs = [77];
+        float[] xs = [0f];
+        var run = new GlyphRunItem(Carlito, 11f, 0xFF000000, glyphs, xs, 0f, 0f, text.AsMemory(), clusters);
+
+        Assert.False(GdiGlyphs.HasLigature(run));
+        var (printed, positions) = GdiGlyphs.SplitLigatures(text, clusters, glyphs, xs, _ => 5, _ => 3f);
+        Assert.Equal(new ushort[] { 77 }, printed);
+        Assert.Equal(0f, Assert.Single(positions));
+    }
+
+    [Theory]
+    [InlineData("fi")]
+    [InlineData("φι")] // Greek phi iota
+    [InlineData("ти")] // Cyrillic te i
+    [InlineData("æœ")] // Latin-1 and Latin Extended-A letters
+    public void ALigatureOfLatinGreekOrCyrillicLettersIsSplit(string text)
+    {
+        int[] clusters = [0];
+        ushort[] glyphs = [77];
+        float[] xs = [0f];
+        var run = new GlyphRunItem(Carlito, 11f, 0xFF000000, glyphs, xs, 0f, 0f, text.AsMemory(), clusters);
+
+        Assert.True(GdiGlyphs.HasLigature(run));
+        var (printed, _) = GdiGlyphs.SplitLigatures(text, clusters, glyphs, xs, _ => 5, _ => 3f);
+        Assert.Equal(new ushort[] { 5, 5 }, printed);
+    }
+
     [Fact]
     public void ACharacterDrawnWithTwoGlyphsIsNoLigature()
     {

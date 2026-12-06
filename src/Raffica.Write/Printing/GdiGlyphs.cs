@@ -38,7 +38,7 @@ internal static class GdiGlyphs
     }
 
     /// <summary>
-    /// Whether a glyph of the run is a ligature: the only glyph of a cluster of two or more letters (a "ti" or "fi"). The driver finds no character for a ligature glyph in
+    /// Whether a glyph of the run is a ligature: the only glyph of a cluster of two or more Latin, Greek or Cyrillic letters (a "ti" or "fi"). The driver finds no character for a ligature glyph in
     /// the font's character map, so the printed text would lose those letters; <see cref="SplitLigatures"/> prints such a glyph as the glyphs of its letters instead.
     /// </summary>
     public static bool HasLigature(GlyphRunItem run)
@@ -138,7 +138,7 @@ internal static class GdiGlyphs
 
         foreach (var c in text.Slice(start, length))
         {
-            if (!char.IsLetter(c) || char.IsSurrogate(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark)
+            if (!char.IsLetter(c) || char.IsSurrogate(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark || !IsLatinGreekOrCyrillic(c))
             {
                 return 0;
             }
@@ -146,6 +146,25 @@ internal static class GdiGlyphs
 
         return length;
     }
+
+    // Whether a letter is of the Latin, Greek or Cyrillic script, whose letters stand for themselves one after the other: only their ligatures (fi, ti, ffl) are split. The letters
+    // of other scripts (Arabic joining forms, Hangul syllables from jamo, Indic conjuncts) need their shaping, so such a glyph stays the shaped one: the right shape on paper.
+    private static bool IsLatinGreekOrCyrillic(char c) => c switch
+    {
+        <= 'ɏ' => true, // Basic Latin, Latin-1 Supplement, Latin Extended-A and -B
+        >= 'ɐ' and <= 'ʯ' => true, // IPA Extensions
+        >= 'Ͱ' and <= 'ԯ' => true, // Greek and Coptic, Cyrillic, Cyrillic Supplement
+        >= 'ᲀ' and <= '᲏' => true, // Cyrillic Extended-C
+        >= 'ᴀ' and <= 'ᶿ' => true, // Phonetic Extensions (and their supplement)
+        >= 'Ḁ' and <= '῿' => true, // Latin Extended Additional, Greek Extended
+        >= 'Ⱡ' and <= 'Ɀ' => true, // Latin Extended-C
+        >= 'ⷠ' and <= 'ⷿ' => true, // Cyrillic Extended-A
+        >= 'Ꙁ' and <= 'ꚟ' => true, // Cyrillic Extended-B
+        >= '꜠' and <= 'ꟿ' => true, // Latin Extended-D
+        >= 'ꬰ' and <= '꭯' => true, // Latin Extended-E
+        >= 'ﬀ' and <= 'ﬆ' => true, // the Latin ligature characters
+        _ => false,
+    };
 
     private static bool Letters(ReadOnlySpan<char> letters, Func<char, ushort> glyphOf, Span<ushort> glyphs)
     {

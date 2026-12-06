@@ -127,6 +127,19 @@ public sealed class WindowsPagePrinterTests : IClassFixture<PrintedThesis>, IDis
     }
 
     [Fact]
+    public void APageThatCannotBePlacedIsAFailureNotABlankPage()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "GDI needs Windows.");
+
+        // An empty placement makes no world transform: the drawer says so, and the printer then counts the page among the failed ones (it would print blank).
+        using var images = new ImageCache(_thesis.Print.ImageBytes, ImageCacheLimits.Default, decodeOnGet: true);
+        using var fonts = new GdiFonts(0);
+        var drawer = new GdiPageDrawer(0, images, fonts);
+
+        Assert.False(drawer.Draw(_thesis.Pages[0], new DevicePlacement(0, 0, 0, 0, 0)));
+    }
+
+    [Fact]
     public async Task PrintedPagesCarryTheTextOfTheLaidOutPages()
     {
         var (path, reports, time) = await PrintAsync(_thesis.Print, Range("1-6"));
