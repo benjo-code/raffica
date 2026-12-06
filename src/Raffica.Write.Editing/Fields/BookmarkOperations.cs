@@ -446,8 +446,32 @@ public static class BookmarkOperations
             }
         }
 
+        // One pass: an end takes the oldest start of its id that is still open (the first start takes the first end after it, the next start the first end after that), which is what a forward search from every start finds,
+        // without the search: a document of tens of thousands of unclosed starts costs one pass. An end with no open start of its id is unmatched.
+        var endOf = new int[markers.Count];
+        var open = new Dictionary<int, Queue<int>>();
+        for (var i = 0; i < markers.Count; i++)
+        {
+            endOf[i] = -1;
+            switch (markers[i].Marker)
+            {
+                case BookmarkStart opening:
+                    if (!open.TryGetValue(opening.Id, out var waiting))
+                    {
+                        open[opening.Id] = waiting = new Queue<int>();
+                    }
+
+                    waiting.Enqueue(i);
+                    break;
+                case BookmarkEnd closing when open.TryGetValue(closing.Id, out var queue) && queue.Count > 0:
+                    endOf[queue.Dequeue()] = i;
+                    break;
+                default:
+                    break;
+            }
+        }
+
         var found = new List<Found>();
-        var taken = new HashSet<int>();
         for (var i = 0; i < markers.Count; i++)
         {
             if (markers[i].Marker is not BookmarkStart start)
@@ -455,18 +479,9 @@ public static class BookmarkOperations
                 continue;
             }
 
-            var endAt = -1;
-            for (var j = i + 1; j < markers.Count && endAt < 0; j++)
-            {
-                if (markers[j].Marker is BookmarkEnd end && end.Id == start.Id && !taken.Contains(j))
-                {
-                    endAt = j;
-                }
-            }
-
+            var endAt = endOf[i];
             if (endAt >= 0)
             {
-                taken.Add(endAt);
                 found.Add(new Found(start.Name, start.Id, start, markers[i].Paragraph, markers[i].Offset, (BookmarkEnd)markers[endAt].Marker, markers[endAt].Paragraph, markers[endAt].Offset));
             }
             else

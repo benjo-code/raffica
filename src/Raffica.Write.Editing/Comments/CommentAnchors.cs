@@ -149,6 +149,62 @@ public static class CommentAnchors
         return [];
     }
 
+    /// <summary>The paragraphs of one story in document order and the place of each, made once by <see cref="IndexParagraphs"/> for the many ranges of a view (a thread each).</summary>
+    public sealed class ParagraphIndex
+    {
+        private readonly List<Paragraph> _paragraphs;
+        private readonly Dictionary<Paragraph, int> _placeOf = new(ReferenceEqualityComparer.Instance);
+
+        internal ParagraphIndex(StoryRef story, IEnumerable<Paragraph> paragraphs)
+        {
+            Story = story;
+            _paragraphs = [.. paragraphs];
+            for (var i = 0; i < _paragraphs.Count; i++)
+            {
+                _placeOf.TryAdd(_paragraphs[i], i);
+            }
+        }
+
+        /// <summary>The story the index was made for.</summary>
+        public StoryRef Story { get; }
+
+        internal int Count => _paragraphs.Count;
+
+        internal Paragraph this[int place] => _paragraphs[place];
+
+        internal int PlaceOf(Paragraph paragraph) => _placeOf.GetValueOrDefault(paragraph, -1);
+    }
+
+    /// <summary>The paragraphs of the story in document order (through tables and block content controls), for <see cref="ParagraphsBetween(ParagraphIndex, TextPosition, TextPosition, int)"/>; null when the story is not in the document. It is one walk of the story.</summary>
+    public static ParagraphIndex? IndexParagraphs(WordDocument document, StoryRef story)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return StoryResolver.TryStory(document, story) is { } found ? new ParagraphIndex(story, BookmarkOperations.ParagraphsOf(found.Blocks)) : null;
+    }
+
+    /// <summary>As <see cref="ParagraphsBetween(WordDocument, TextPosition, TextPosition, int)"/> over an index made once: the cost is the number of paragraphs returned, not the length of the story before them.</summary>
+    public static IReadOnlyList<Paragraph> ParagraphsBetween(ParagraphIndex index, TextPosition start, TextPosition end, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        if (limit <= 0 || start.Story != end.Story || start.Story != index.Story || index.PlaceOf(start.Paragraph) is not (>= 0 and var first))
+        {
+            return [];
+        }
+
+        var found = new List<Paragraph>();
+        for (var place = first; place < index.Count; place++)
+        {
+            var paragraph = index[place];
+            found.Add(paragraph);
+            if (found.Count >= limit || ReferenceEquals(paragraph, end.Paragraph))
+            {
+                return found;
+            }
+        }
+
+        return [];
+    }
+
     /// <summary>The anchors and the threads from one walk of the document, with the comment of every anchor (see <see cref="CommentView"/>). <paramref name="hosts"/> as for <see cref="Read(WordDocument, Func{StoryRef, Paragraph, IProjectionHost})"/>.</summary>
     public static CommentView View(WordDocument document, Func<StoryRef, Paragraph, IProjectionHost> hosts)
     {
