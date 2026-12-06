@@ -123,7 +123,7 @@ internal sealed class CupsPrintService : IPrintService
         }
     }
 
-    private static async Task<string> DefaultPrinterAsync(CancellationToken cancellationToken)
+    internal static async Task<string> DefaultPrinterAsync(CancellationToken cancellationToken)
     {
         var printers = await new CupsPrintService().GetPrintersAsync(cancellationToken).ConfigureAwait(false);
         return (printers.FirstOrDefault(printer => printer.IsDefault) ?? (printers.Count > 0 ? printers[0] : null))?.Name

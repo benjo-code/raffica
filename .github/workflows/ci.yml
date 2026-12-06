@@ -149,6 +149,19 @@ jobs:
           command -v clang >/dev/null || { echo 'clang not found: install the clang package' >&2; exit 1; }
           test -f /usr/include/zlib.h || { echo 'zlib.h not found: install zlib1g-dev' >&2; exit 1; }
 
+      # A virtual queue, so CupsLiveTests, CupsPrintLiveTests and the PDF app's CupsPrintServiceTests run for real instead of skipping.
+      # cups-pdf writes each job as a PDF into $HOME/PDF of the submitting user (here the runner user).
+      - name: Virtual CUPS queue (Linux, hosted runner)
+        if: runner.os == 'Linux' && needs.changes.outputs.hosted == 'true'
+        run: |
+          sudo apt-get install -y cups cups-pdf
+          sudo systemctl start cups || sudo service cups start
+          lpstat -p PDF >/dev/null 2>&1 || sudo lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+          lpstat -p PDF
+          mkdir -p "$HOME/PDF"
+          echo "RAFFICA_TEST_CUPS_PRINTER=PDF" >> "$GITHUB_ENV"
+          echo "RAFFICA_TEST_CUPS_OUTPUT=$HOME/PDF" >> "$GITHUB_ENV"
+
       - name: Restore
         run: dotnet restore Raffica.slnx
 

@@ -8,8 +8,9 @@ internal static class CupsOptions
     /// <summary>
     /// Builds the options. Every value comes from a number, an enumeration or the normalized page ranges of the
     /// <see cref="PrintPlan"/>, never from text the user typed.
+    /// With <paramref name="rangesInDocument"/> the document holds only the chosen pages, so no <c>page-ranges</c> is sent.
     /// </summary>
-    public static IReadOnlyList<(string Name, string Value)> Build(PrintSettings settings, PrintPlan plan)
+    public static IReadOnlyList<(string Name, string Value)> Build(PrintSettings settings, PrintPlan plan, bool rangesInDocument = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(plan);
@@ -22,7 +23,7 @@ internal static class CupsOptions
             ("print-scaling", settings.Scaling == PrintScaling.ActualSize ? "none" : "fit"),
         };
 
-        if (!plan.IsWholeDocument)
+        if (!rangesInDocument && !plan.IsWholeDocument)
         {
             options.Add(("page-ranges", plan.CupsPageRanges));
         }

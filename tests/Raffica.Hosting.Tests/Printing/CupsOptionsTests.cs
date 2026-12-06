@@ -23,6 +23,17 @@ public sealed partial class CupsOptionsTests
     }
 
     [Fact]
+    public void RangesInTheDocumentLeaveOutPageRanges()
+    {
+        var settings = new PrintSettings { Pages = PrintPageChoice.Range, Range = "2-3" };
+
+        var options = CupsOptions.Build(settings, PrintPlan.Create(10, 0, settings), rangesInDocument: true);
+
+        Assert.DoesNotContain(options, option => option.Name == "page-ranges");
+        Assert.Equal("1", Value(options, "copies"));
+    }
+
+    [Fact]
     public void RangeIsNormalized()
     {
         var options = Build(new PrintSettings { Pages = PrintPageChoice.Range, Range = "3,1-2,7" });
