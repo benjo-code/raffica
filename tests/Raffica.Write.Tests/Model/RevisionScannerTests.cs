@@ -155,15 +155,15 @@ public sealed class RevisionScannerTests
         var moves = LayoutModel.Document("<w:p>" + Stamped("moveFrom", Run("a"), 1) + Stamped("moveTo", Run("b"), 2) + "</w:p><w:p/>");
         Assert.All(RevisionScanner.Scan(moves).Items, i => Assert.Equal(RevisionSupport.UnpairedMove, i.Support));
 
-        // Nesting far beyond the depth limit neither throws nor overflows the stack, and reports no text of the document.
+        // Nesting far beyond the scanner's depth limit (the reader refuses more than 256 levels, so a model like this cannot come from a file) neither throws nor overflows the stack, and reports no text of the document.
         var deep = new StringBuilder("<w:p>");
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < 120; i++)
         {
             deep.Append("<w:sdt><w:sdtContent>");
         }
 
         deep.Append(Stamped("ins", Run("deep")));
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < 120; i++)
         {
             deep.Append("</w:sdtContent></w:sdt>");
         }

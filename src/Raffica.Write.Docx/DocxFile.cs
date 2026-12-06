@@ -282,14 +282,14 @@ public sealed class DocxFile : IDisposable
             if (maxBlocks is not null && !truncated && !parts.HasFlag(DocxParts.Comments))
             {
                 // The body fitted: this is the whole file, so its comments belong to the model, but they are read when first asked (the first page is on a time limit and does not show them).
-                model.CommentsLoader = () => ReadCommentsLater(snapshot, model);
+                model.CommentsLoader = () => ReadCommentsLater(snapshot, model, limits);
             }
 
             var mainName = main.Uri.OriginalString;
-            model.MainRelationshipIds = () => MediaPartWriter.RelationshipIds(snapshot, mainName);
-            var mainRelationships = new Lazy<List<(string Id, string Type, string Target)>>(() => LinkPartWriter.Read(snapshot, mainName));
+            model.MainRelationshipIds = () => MediaPartWriter.RelationshipIds(snapshot, mainName, limits);
+            var mainRelationships = new Lazy<List<(string Id, string Type, string Target)>>(() => LinkPartWriter.Read(snapshot, mainName, limits));
             model.Links.Existing = story => HyperlinksOf(snapshot, PartNameOf(mainRelationships.Value, mainName, map, story));
-            model.Links.ExistingIds = story => PartNameOf(mainRelationships.Value, mainName, map, story) is { } part ? MediaPartWriter.RelationshipIds(snapshot, part) : [];
+            model.Links.ExistingIds = story => PartNameOf(mainRelationships.Value, mainName, map, story) is { } part ? MediaPartWriter.RelationshipIds(snapshot, part, limits) : [];
             var contentType = main.ContentType;
             var kind = contentType is MacroMainType or MacroTemplateMainType ? DocxKind.Docm : DocxKind.Docx;
             return new DocxFile(snapshot, model, kind, map, originPath, originStamp, truncated, limits);
@@ -357,7 +357,7 @@ public sealed class DocxFile : IDisposable
         return found;
     }
 
-    private static CommentCollection? ReadComments(MainDocumentPart main, PartMap map)
+    private static CommentCollection? ReadComments(MainDocumentPart main, PartMap map, DocxLimits limits)
     {
         if (Find(main, map.Comments) is not { } comments)
         {
@@ -367,23 +367,23 @@ public sealed class DocxFile : IDisposable
         var extended = ExtendedPart(main, map, comments);
         using var commentsStream = comments.GetStream(FileMode.Open, FileAccess.Read);
         using var extendedStream = extended?.GetStream(FileMode.Open, FileAccess.Read);
-        return CommentsXml.Read(commentsStream, extendedStream);
+        return CommentsXml.Read(commentsStream, extendedStream, limits);
     }
 
     /// <summary>
     /// Reads the comments of a package that was opened without them. A part that cannot be read leaves the model without comments and marks it (<see cref="WordDocument.CommentsUnreadable"/>): a getter must not throw, and the file opened
     /// and showed its text without them.
     /// </summary>
-    private static CommentCollection? ReadCommentsLater(byte[] snapshot, WordDocument model)
+    private static CommentCollection? ReadCommentsLater(byte[] snapshot, WordDocument model, DocxLimits limits)
     {
         try
         {
             using var memory = new MemoryStream(snapshot, writable: false);
             using var package = WordprocessingDocument.Open(memory, false, new OpenSettings { AutoSave = false });
             var main = package.MainDocumentPart;
-            return main is null ? null : ReadComments(main, PartMap.Locate(main));
+            return main is null ? null : ReadComments(main, PartMap.Locate(main), limits);
         }
-        catch (Exception ex) when (ex is XmlException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
+        catch (Exception ex) when (ex is XmlException or DocxLimitException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
         {
             // Not "no comments": the model says the part is there and unreadable, so no comment is made over it and a save refuses (a full open refuses such a file).
             model.CommentsUnreadable = true;
@@ -403,35 +403,35 @@ public sealed class DocxFile : IDisposable
         var model = new WordDocument(body);
         if (parts.HasFlag(DocxParts.Styles) && Find(main, map.Styles) is { } styles)
         {
-            model.Styles = Read(styles, StylesXml.Read);
+            model.Styles = Read(styles, s => StylesXml.Read(s, limits));
         }
 
         if (parts.HasFlag(DocxParts.Numbering) && Find(main, map.Numbering) is { } numbering)
         {
-            model.Numbering = Read(numbering, NumberingXml.Read);
+            model.Numbering = Read(numbering, s => NumberingXml.Read(s, limits));
         }
 
         if (parts.HasFlag(DocxParts.Settings) && Find(main, map.Settings) is { } settings)
         {
-            model.Settings = Read(settings, SettingsXml.Read);
+            model.Settings = Read(settings, s => SettingsXml.Read(s, limits));
         }
 
         if (parts.HasFlag(DocxParts.Notes))
         {
             if (Find(main, map.Footnotes) is { } footnotes)
             {
-                model.Footnotes = Read(footnotes, s => NotesXml.Read(s, "footnotes"));
+                model.Footnotes = Read(footnotes, s => NotesXml.Read(s, "footnotes", limits));
             }
 
             if (Find(main, map.Endnotes) is { } endnotes)
             {
-                model.Endnotes = Read(endnotes, s => NotesXml.Read(s, "endnotes"));
+                model.Endnotes = Read(endnotes, s => NotesXml.Read(s, "endnotes", limits));
             }
         }
 
         if (parts.HasFlag(DocxParts.Comments))
         {
-            model.Comments = ReadComments(main, map);
+            model.Comments = ReadComments(main, map, limits);
         }
 
         if (parts.HasFlag(DocxParts.HeadersFooters))
@@ -449,7 +449,7 @@ public sealed class DocxFile : IDisposable
                 var uri = part.Uri.OriginalString;
                 if (!byPart.TryGetValue(uri, out var loaded))
                 {
-                    loaded = Read(part, StoryXml.ReadPart);
+                    loaded = Read(part, s => StoryXml.ReadPart(s, limits));
                     byPart[uri] = loaded;
                 }
 
@@ -490,18 +490,18 @@ public sealed class DocxFile : IDisposable
         if (maxBlocks is not { } limit)
         {
             using var whole = main.GetStream(FileMode.Open, FileAccess.Read);
-            return DocumentXml.Read(whole);
+            return DocumentXml.Read(whole, limits);
         }
 
         var bytes = (main.Uri.OriginalString == UsualMainPartName ? early?.GetAwaiter().GetResult() : null) ?? ReadPartBytes(main, limits);
-        if (DocumentXml.ReadPrefix(bytes, limit, out truncated) is { } prefix)
+        if (DocumentXml.ReadPrefix(bytes, limit, out truncated, limits) is { } prefix)
         {
             return prefix;
         }
 
         truncated = false;
         using var all = new MemoryStream(bytes, writable: false);
-        return DocumentXml.Read(all);
+        return DocumentXml.Read(all, limits);
     }
 
     private static byte[] ReadPartBytes(MainDocumentPart main, DocxLimits limits)
@@ -1060,11 +1060,11 @@ public sealed class DocxFile : IDisposable
 
                 if (part.Kind == WrittenKind.Document)
                 {
-                    ReadBackWellFormed(part);
+                    ReadBackWellFormed(part, Limits);
                     continue;
                 }
 
-                ReadBack(part, written);
+                ReadBack(part, written, Limits);
                 continue;
             }
 
@@ -1081,7 +1081,7 @@ public sealed class DocxFile : IDisposable
                 throw new DocxSaveException(DocxSaveReason.ModelNotReadable, part.Name);
             }
 
-            ReadBack(part, written);
+            ReadBack(part, written, Limits);
         }
     }
 
@@ -1109,14 +1109,14 @@ public sealed class DocxFile : IDisposable
     }
 
     // The light read-back of a recovery copy's main part: well-formed XML under a w:document root, no model built.
-    private static void ReadBackWellFormed(Written part) => ReadBackWellFormed(part.Name, part.Bytes);
+    private static void ReadBackWellFormed(Written part, DocxLimits limits) => ReadBackWellFormed(part.Name, part.Bytes, limits);
 
-    internal static void ReadBackWellFormed(string partName, byte[] bytes)
+    internal static void ReadBackWellFormed(string partName, byte[] bytes, DocxLimits? limits = null)
     {
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+            using var reader = XmlKit.CreateReader(stream, limits, partName);
             reader.MoveToContent();
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "document" || reader.NamespaceURI != Names.W.NamespaceName)
             {
@@ -1134,7 +1134,7 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static void ReadBack(Written part, List<Written> all)
+    private static void ReadBack(Written part, List<Written> all, DocxLimits limits)
     {
         try
         {
@@ -1142,48 +1142,52 @@ public sealed class DocxFile : IDisposable
             switch (part.Kind)
             {
                 case WrittenKind.Document:
-                    if (DocumentXml.Read(stream).Root.Name != Names.Document)
+                    if (DocumentXml.Read(stream, limits).Root.Name != Names.Document)
                     {
                         throw new XmlException();
                     }
 
                     break;
                 case WrittenKind.Styles:
-                    _ = StylesXml.Read(stream);
+                    _ = StylesXml.Read(stream, limits);
                     break;
                 case WrittenKind.Numbering:
-                    _ = NumberingXml.Read(stream);
+                    _ = NumberingXml.Read(stream, limits);
                     break;
                 case WrittenKind.Settings:
-                    _ = SettingsXml.Read(stream);
+                    _ = SettingsXml.Read(stream, limits);
                     break;
                 case WrittenKind.Footnotes:
-                    _ = NotesXml.Read(stream, "footnotes");
+                    _ = NotesXml.Read(stream, "footnotes", limits);
                     break;
                 case WrittenKind.Endnotes:
-                    _ = NotesXml.Read(stream, "endnotes");
+                    _ = NotesXml.Read(stream, "endnotes", limits);
                     break;
                 case WrittenKind.Comments:
                     {
                         var extended = all.Find(w => w.Kind == WrittenKind.CommentsExtended);
                         using var extendedStream = extended is null ? null : new MemoryStream(extended.Bytes, writable: false);
-                        _ = CommentsXml.Read(stream, extendedStream);
+                        _ = CommentsXml.Read(stream, extendedStream, limits);
                         break;
                     }
 
                 case WrittenKind.CommentsExtended:
-                    // Read together with the comments part; alone it needs a model to fill.
-                    _ = XDocument.Load(stream);
-                    break;
+                    {
+                        // Read together with the comments part; alone it needs a model to fill.
+                        using var extendedReader = XmlKit.CreateReader(stream, limits, part.Name);
+                        _ = XDocument.Load(extendedReader);
+                        break;
+                    }
+
                 case WrittenKind.Media:
                     // A picture is not read back as a model: the guard compared its bytes with the ones written.
                     break;
                 default:
-                    _ = StoryXml.ReadPart(stream);
+                    _ = StoryXml.ReadPart(stream, limits);
                     break;
             }
         }
-        catch (XmlException)
+        catch (Exception ex) when (ex is XmlException or DocxLimitException)
         {
             throw new DocxSaveException(DocxSaveReason.ModelNotReadable, part.Name);
         }
@@ -1482,7 +1486,7 @@ public sealed class DocxFile : IDisposable
     private static XElement Load(ZipArchiveEntry entry)
     {
         using var stream = entry.Open();
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream);
         return XElement.Load(reader);
     }
 

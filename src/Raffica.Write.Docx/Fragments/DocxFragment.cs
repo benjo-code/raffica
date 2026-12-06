@@ -89,7 +89,7 @@ public static class DocxFragment
         try
         {
             Scan(copy);
-            using var reader = XmlReader.Create(new MemoryStream(copy, writable: false), Settings());
+            using var reader = XmlKit.CreateReader(new MemoryStream(copy, writable: false), s_limits);
             var story = StoryXml.Read(reader);
             var result = new List<Paragraph>();
             foreach (var block in story.Blocks)
@@ -106,26 +106,20 @@ public static class DocxFragment
         {
             throw;
         }
-        catch (Exception ex) when (ex is XmlException or InvalidOperationException or ArgumentException or FormatException or NotSupportedException or InvalidCastException or IOException)
+        catch (Exception ex) when (ex is XmlException or DocxLimitException or InvalidOperationException or ArgumentException or FormatException or NotSupportedException or InvalidCastException or IOException)
         {
             throw new FragmentFormatException("The fragment is not readable.");
         }
     }
 
-    private static XmlReaderSettings Settings()
-    {
-        var settings = XmlKit.ReaderSettings();
-        settings.DtdProcessing = DtdProcessing.Prohibit;
-        settings.XmlResolver = null;
-        settings.MaxCharactersInDocument = MaxCharacters;
-        settings.MaxCharactersFromEntities = 0;
-        return settings;
-    }
+    // The limits of a clipboard fragment: the character cap is its own, the depth is judged by Scan (which says so as a FragmentFormatException); the reader's depth is only the backstop above it.
+    private static readonly DocxLimits s_limits = DocxLimits.Default with { MaxPartCharacters = MaxCharacters, MaxXmlDepth = MaxDepth + 8 };
+
 
     // First pass: well-formedness, root, depth, element and paragraph counts; builds nothing.
     private static void Scan(byte[] bytes)
     {
-        using var reader = XmlReader.Create(new MemoryStream(bytes, writable: false), Settings());
+        using var reader = XmlKit.CreateReader(new MemoryStream(bytes, writable: false), s_limits);
         reader.MoveToContent();
         if (reader.NodeType != XmlNodeType.Element || reader.NamespaceURI != Names.WordUri || reader.LocalName != "document")
         {

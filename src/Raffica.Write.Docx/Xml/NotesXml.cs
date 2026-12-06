@@ -14,7 +14,7 @@ internal static class NotesXml
     private static readonly string[] s_rootOrder = ["footnote", "endnote"];
 
     /// <summary>Reads a part whose root is <c>footnotes</c> or <c>endnotes</c> (any other root is an <see cref="XmlException"/>).</summary>
-    public static NoteCollection Read(Stream stream, string rootLocalName)
+    public static NoteCollection Read(Stream stream, string rootLocalName, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(rootLocalName);
         var itemName = ItemName(rootLocalName);
@@ -39,7 +39,7 @@ internal static class NotesXml
                 {
                     PartXml.Keep(model, XmlKit.ReadKept(reader), index);
                 }
-            });
+            }, limits);
     }
 
     private static string ItemName(string rootLocalName) => rootLocalName switch

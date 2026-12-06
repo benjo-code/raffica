@@ -8,10 +8,10 @@ namespace Raffica.Write.Docx.Xml;
 /// <summary>The main document part (<c>word/document.xml</c>): a stream in, a <see cref="Story"/> out, and back.</summary>
 internal static class DocumentXml
 {
-    public static Story Read(Stream stream)
+    public static Story Read(Stream stream, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream, limits);
         return StoryXml.Read(reader);
     }
 
@@ -23,15 +23,15 @@ internal static class DocumentXml
     /// page the layout finishes inside the prefix has the section it has in the whole document. Null when the bytes cannot be cut
     /// with certainty (the caller then reads everything). <paramref name="truncated"/> is false when the whole body is in the model.
     /// </summary>
-    public static Story? ReadPrefix(byte[] bytes, int maxBlocks, out bool truncated)
+    public static Story? ReadPrefix(byte[] bytes, int maxBlocks, out bool truncated, DocxLimits? limits = null)
     {
         truncated = false;
-        if (ReadRoot(bytes) is not { } root || root.Name != Names.Document)
+        if (ReadRoot(bytes, limits) is not { } root || root.Name != Names.Document)
         {
             return null;
         }
 
-        var kind = FinalSectionFinder.Find(bytes, root, out var final, out var bodyEnd, out var contentEnd);
+        var kind = FinalSectionFinder.Find(bytes, root, out var final, out var bodyEnd, out var contentEnd, limits);
         if (kind == FinalSectionKind.Unsupported)
         {
             return null;
@@ -97,7 +97,7 @@ internal static class DocumentXml
             Block? block;
             try
             {
-                block = FinalSectionFinder.ReadFragment(bytes.AsSpan(start, end - start), root, StoryXml.ReadBlockFragment);
+                block = FinalSectionFinder.ReadFragment(bytes.AsSpan(start, end - start), root, StoryXml.ReadBlockFragment, limits);
             }
             catch (XmlException)
             {
@@ -120,10 +120,10 @@ internal static class DocumentXml
         return story;
     }
 
-    private static OoxmlRoot? ReadRoot(byte[] bytes)
+    private static OoxmlRoot? ReadRoot(byte[] bytes, DocxLimits? limits)
     {
         using var stream = new MemoryStream(bytes, writable: false);
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream, limits);
         reader.MoveToContent();
         return reader.NodeType == XmlNodeType.Element ? new OoxmlRoot(XNamespace.Get(reader.NamespaceURI) + reader.LocalName, XmlKit.ReadAttributes(reader)) : null;
     }

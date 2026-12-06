@@ -8,8 +8,8 @@ namespace Raffica.Write.Docx.Xml;
 /// </summary>
 internal static class SettingsXml
 {
-    public static DocumentSettings Read(Stream stream) =>
-        PartXml.Read(stream, root => new DocumentSettings(root), (settings, element, _) => settings.Properties.AddLoaded(element));
+    public static DocumentSettings Read(Stream stream, DocxLimits? limits = null) =>
+        PartXml.Read(stream, root => new DocumentSettings(root), (settings, element, _) => settings.Properties.AddLoaded(element), limits);
 
     /// <summary>Writes UTF-8 without a byte order mark and an XML declaration with <c>standalone="yes"</c>. The stream stays open.</summary>
     public static void Write(DocumentSettings settings, Stream stream)

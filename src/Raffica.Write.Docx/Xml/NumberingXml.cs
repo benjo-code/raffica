@@ -16,7 +16,7 @@ internal static class NumberingXml
     private static readonly string[] s_instanceOrder = ["abstractNumId", "lvlOverride"];
     private static readonly string[] s_overrideOrder = ["startOverride", "lvl"];
 
-    public static NumberingDefinitions Read(Stream stream) => PartXml.Read(stream, root => new NumberingDefinitions(root), ReadChild);
+    public static NumberingDefinitions Read(Stream stream, DocxLimits? limits = null) => PartXml.Read(stream, root => new NumberingDefinitions(root), ReadChild, limits);
 
     private static void ReadChild(NumberingDefinitions model, XElement element, int index)
     {

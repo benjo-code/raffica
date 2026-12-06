@@ -7,11 +7,44 @@ namespace Raffica.Write.Docx.Xml;
 /// <summary>Shared reading and writing helpers of the part readers: attributes, kept elements and the walk over children. Forward-only; no reflection.</summary>
 internal static class XmlKit
 {
+    /// <summary>
+    /// The settings for reading bytes this program wrote itself (a fragment of its own part, a relationships part it checked). A model read of a file goes through
+    /// <see cref="CreateReader(Stream, DocxLimits?, string)"/>, never through these (<c>NoModelReaderUsesTheUnlimitedSettings</c> pins that).
+    /// </summary>
     public static XmlReaderSettings ReaderSettings() => new()
     {
         DtdProcessing = DtdProcessing.Prohibit,
         XmlResolver = null,
     };
+
+    /// <summary>
+    /// The one reader of every part of a file that may be hostile: no DTD, no resolver, no entity expansion, at most <see cref="DocxLimits.MaxPartCharacters"/> characters, and a
+    /// refusal (<see cref="DocxLimitException"/>, kind Depth or Characters) when the elements nest deeper than <see cref="DocxLimits.MaxXmlDepth"/>. The depth is judged on every
+    /// <c>Read</c>, so kept raw elements (<see cref="ReadKept"/> reads through the same reader) are covered too, and no recursive walker sees a deeper tree than the limit.
+    /// </summary>
+    public static XmlReader CreateReader(Stream stream, DocxLimits? limits = null, string partName = "")
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        limits ??= DocxLimits.Default;
+        var counting = new CountingStream(stream);
+        var settings = ReaderSettings();
+        settings.MaxCharactersInDocument = limits.MaxPartCharacters;
+        settings.MaxCharactersFromEntities = 0;
+        return new LimitedReader(XmlReader.Create(counting, settings), counting, limits, partName);
+    }
+
+    /// <summary>As <see cref="CreateReader(Stream, DocxLimits?, string)"/> for a fragment cut out of a part, with the namespace scope of that part.</summary>
+    public static XmlReader CreateFragmentReader(Stream stream, XmlParserContext context, DocxLimits? limits = null, string partName = "")
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        limits ??= DocxLimits.Default;
+        var counting = new CountingStream(stream);
+        var settings = ReaderSettings();
+        settings.ConformanceLevel = ConformanceLevel.Fragment;
+        settings.MaxCharactersInDocument = limits.MaxPartCharacters;
+        settings.MaxCharactersFromEntities = 0;
+        return new LimitedReader(XmlReader.Create(counting, settings, context), counting, limits, partName);
+    }
 
     /// <summary>Reads every attribute of the element the reader is on, namespace declarations included (as <c>xmlns</c> attributes), and leaves the reader on the element.</summary>
     public static List<XAttribute> ReadAttributes(XmlReader reader)
