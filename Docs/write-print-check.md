@@ -8,8 +8,9 @@ The owner's checklist for printing in Raffica Write (milestone 4.7). CI and the 
 - Then the print dialog opens: on **Windows** the system's own dialog (on Windows 11 the modern one), on **Linux and macOS** Raffica's print card with the CUPS printers (the native macOS print panel is not part of 4.7).
 - **Page ranges are physical pages**, counted from 1 on the first page of the file, whatever number is printed on the page (Word's `p1s2` section ranges do not exist in Write).
 - Write prints at **actual size** by default (the card has a scaling row; the PDF app keeps "fit to paper").
+- **Margins on Windows:** actual size is centred on the printable area of the sheet, not placed at the physical offset of the paper. A printer whose unprintable margins differ between left and right (or top and bottom) can therefore shift the page by a millimetre or two against Word; that is expected, more is a finding.
 - On **Windows** a page whose orientation differs from the paper (a landscape section on portrait paper) is **turned onto the paper**; there is no paper change per section. On **Linux and macOS** CUPS gets a PDF of only the chosen pages, each page at its own size, and copies, collation, duplex and orientation go to CUPS as options.
-- On paper a ligature (for example "ti" or "ffi" in Carlito) prints as its separate letters on Windows; Word draws no ligatures by default either.
+- On paper a ligature of Latin, Greek or Cyrillic letters (for example "ti" or "ffi" in Carlito) prints as its separate letters on Windows; Word draws no ligatures by default either. A cluster of another script (Arabic, Hangul, an Indic conjunct) prints as its shaped glyph.
 - Nothing drawn over the page on screen reaches paper: no spelling marks, no comment fill, no section chips, no selection.
 - Cancel on the job card stops the job between pages (Windows) or cancels the CUPS job (Linux, macOS).
 
@@ -26,10 +27,10 @@ The owner's checklist for printing in Raffica Write (milestone 4.7). CI and the 
 ## The checks (on every machine)
 
 1. **Range 1-6.** Ctrl+P (⌘P), choose the printer, pages `1-6`, one copy, one-sided, portrait. On paper:
-   - six sheets; the title page, the contents page, then the first body pages;
+   - six sheets; the title page, the contents page, then the first body pages (in Write's layout of the thesis, page 1 is the title page, page 2 the contents and page 3 the first body page, checked with `write-layout-bench render`);
    - **"1" in the footer of page 3** (the third sheet), "2" on page 4 and so on;
    - sharp text (no blurred or pixelated letters at normal reading distance), letters complete, no stray characters;
-   - margins as on screen (no text cut at an edge, nothing shifted by more than a few millimetres);
+   - margins as on screen (no text cut at an edge, nothing shifted by more than a few millimetres; on Windows a shift of a millimetre or two from asymmetric unprintable margins is expected, see above);
    - the tables of these pages with their rules and shading;
    - headers and footers where the screen shows them.
 2. **Appendix range.** Pages `302-309` (or the appendix pages of step 3 above). On paper: eight sheets, **"A-1" on the first sheet**, "A-8" on the last; the appendix heading; pictures (if any) where the screen shows them, never a blank hole (a picture Write cannot draw is a grey box with diagonals, on screen too).
