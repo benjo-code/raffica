@@ -63,6 +63,12 @@ internal static class PackageScan
                 ReadZip64Sizes(header.Slice(EntryFixedLength + nameLength, extraLength), inflated == uint.MaxValue, compressed == uint.MaxValue, ref inflated, ref compressed);
             }
 
+            // A compressed size larger than the file that holds it is malformed (and its product with the ratio could wrap around).
+            if (compressed > (ulong)snapshot.Length)
+            {
+                throw Malformed();
+            }
+
             if (inflated > (ulong)limits.MaxPartBytes)
             {
                 throw new DocxLimitException(DocxLimitKind.PartSize, shown);
@@ -149,6 +155,11 @@ internal static class PackageScan
 
     private static int DirectoryStart(ReadOnlySpan<byte> data)
     {
+        if (data.Length < 22)
+        {
+            throw Malformed();
+        }
+
         // The last end record within the comment's reach (65,535 bytes) from the end.
         var from = data.Length - 22;
         var floor = Math.Max(0, from - ushort.MaxValue);
@@ -169,7 +180,7 @@ internal static class PackageScan
                 }
 
                 var recordAt = BinaryPrimitives.ReadUInt64LittleEndian(data[(i - 20 + 8)..]);
-                if (recordAt > (ulong)data.Length - 56 || BinaryPrimitives.ReadUInt32LittleEndian(data[(int)recordAt..]) != Zip64EndSignature)
+                if (recordAt > (ulong)data.Length || (ulong)data.Length - recordAt < 56 || BinaryPrimitives.ReadUInt32LittleEndian(data[(int)recordAt..]) != Zip64EndSignature)
                 {
                     throw Malformed();
                 }
