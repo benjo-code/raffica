@@ -224,9 +224,9 @@ internal sealed class FindController : IDisposable
             }
 
             // While a save runs no search starts and no key goes to a hit; the line goes with the save.
-            if (Blocked == EditBlockedReason.Saving)
+            if (Blocked is EditBlockedReason.Saving or EditBlockedReason.Printing)
             {
-                return WriteStrings.ReasonEditSaving;
+                return Blocked == EditBlockedReason.Printing ? WriteStrings.ReasonEditPrinting : WriteStrings.ReasonEditSaving;
             }
 
             if (_waiting && Blocked == EditBlockedReason.StillOpening)
@@ -253,6 +253,7 @@ internal sealed class FindController : IDisposable
     {
         EditBlockedReason.StillOpening => WriteStrings.ReasonEditOpening,
         EditBlockedReason.Saving => WriteStrings.ReasonEditSaving,
+        EditBlockedReason.Printing => WriteStrings.ReasonEditPrinting,
         EditBlockedReason.Faulted => WriteStrings.EditUnavailable,
         _ => null,
     };
@@ -261,6 +262,7 @@ internal sealed class FindController : IDisposable
     public string? StepReason => Query.Length == 0 ? WriteStrings.ReasonFindEmpty : Blocked switch
     {
         EditBlockedReason.Saving => WriteStrings.ReasonEditSaving,
+        EditBlockedReason.Printing => WriteStrings.ReasonEditPrinting,
         EditBlockedReason.Faulted => WriteStrings.EditUnavailable,
         _ => null,
     };
@@ -767,7 +769,7 @@ internal sealed class FindController : IDisposable
             return false;
         }
 
-        _message = Blocked == EditBlockedReason.Saving ? null : reason;
+        _message = Blocked is EditBlockedReason.Saving or EditBlockedReason.Printing ? null : reason;
         Bar.Refresh();
         return true;
     }
@@ -784,7 +786,7 @@ internal sealed class FindController : IDisposable
             case EditBlockedReason.Faulted:
                 Bar.Refresh();
                 return;
-            case EditBlockedReason.Saving:
+            case EditBlockedReason.Saving or EditBlockedReason.Printing:
                 // Going to a hit moves the selection, which waits for the end of the save: the line says so.
                 _message = null;
                 Bar.Refresh();
@@ -976,7 +978,7 @@ internal sealed class FindController : IDisposable
                 _waiting = true;
                 _ = _tab.Runner.FullModelTask.ContinueWith(_ => _dispatcher.Post(Wake), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                 break;
-            case EditBlockedReason.Saving:
+            case EditBlockedReason.Saving or EditBlockedReason.Printing:
                 _waiting = true;
                 Debounce.Request();
                 break;
@@ -1058,7 +1060,7 @@ internal sealed class FindController : IDisposable
     private void Resolve(SearchRun run)
     {
         // Nothing is selected or replaced for a user who has gone elsewhere, or while a save queues what is typed.
-        if (IsAsked && (Blocked == EditBlockedReason.Saving || _view.SelectionMovedSince(_intentSelection)))
+        if (IsAsked && (Blocked is EditBlockedReason.Saving or EditBlockedReason.Printing || _view.SelectionMovedSince(_intentSelection)))
         {
             Abandon();
         }
@@ -1298,7 +1300,7 @@ internal sealed class FindController : IDisposable
 
         if (ReplaceReason is { } reason)
         {
-            _message = Blocked == EditBlockedReason.Saving ? WriteStrings.FindReplaceAllDropped : reason;
+            _message = Blocked is EditBlockedReason.Saving or EditBlockedReason.Printing ? WriteStrings.FindReplaceAllDropped : reason;
             return;
         }
 

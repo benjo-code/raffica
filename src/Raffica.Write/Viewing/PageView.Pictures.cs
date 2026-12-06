@@ -252,7 +252,7 @@ internal sealed partial class PageView
     // The commit of a gesture on a picture, called once on release. True when the document changed.
     private bool CommitPictureDrag(ObjectDragKind kind, ObjectDragEnd end)
     {
-        if (_released || IsPrefixDocument || _tab.Editor is not { IsSaving: false } session || _scroller is null || _pictureBox is not { } box || session.ObjectSelection is not PictureSelection selected)
+        if (_released || IsPrefixDocument || _tab.Editor is not { IsReadingModel: false } session || _scroller is null || _pictureBox is not { } box || session.ObjectSelection is not PictureSelection selected)
         {
             return false;
         }

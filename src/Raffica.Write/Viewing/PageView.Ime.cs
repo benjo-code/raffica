@@ -170,7 +170,7 @@ internal sealed partial class PageView
             return;
         }
 
-        if (BlockReason() is { } reason and not EditBlockedReason.Saving)
+        if (BlockReason() is { } reason and not (EditBlockedReason.Saving or EditBlockedReason.Printing))
         {
             InputRefused?.Invoke(reason);
             return;

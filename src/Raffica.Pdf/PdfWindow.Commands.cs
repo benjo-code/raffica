@@ -13,7 +13,6 @@ using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Forms;
 using Raffica.Pdf.Panes;
-using Raffica.Pdf.Platform;
 using Raffica.Pdf.Printing;
 using Raffica.Pdf.Signing;
 using Raffica.Shell.Frame;

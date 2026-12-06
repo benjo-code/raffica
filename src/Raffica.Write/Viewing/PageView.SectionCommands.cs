@@ -205,7 +205,7 @@ internal sealed partial class PageView
 
         if (BlockReason() is { } reason)
         {
-            note = reason == EditBlockedReason.Saving ? WriteStrings.ReasonEditSaving : reason == EditBlockedReason.StillOpening ? WriteStrings.ReasonEditOpening : WriteStrings.EditUnavailable;
+            note = reason == EditBlockedReason.Saving ? WriteStrings.ReasonEditSaving : reason == EditBlockedReason.Printing ? WriteStrings.ReasonEditPrinting : reason == EditBlockedReason.StillOpening ? WriteStrings.ReasonEditOpening : WriteStrings.EditUnavailable;
             return null;
         }
 

@@ -650,7 +650,7 @@ internal sealed partial class PageView
         range = SnapToTocEdges(session, range, from);
         _affinity = affinity;
         _affinityFor = range.End;
-        if (session.BlockedReason == EditBlockedReason.Saving)
+        if (session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             // Queued in arrival order with the typing; the whole gesture (the press and every move of a drag) is one entry. The positions are those of click time: when it runs,
             // earlier queued edits may have removed the paragraph or shortened it, so the operation checks them against the model as it is then (see ValidQueuedPosition).

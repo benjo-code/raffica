@@ -174,7 +174,7 @@ internal sealed partial class PageView
 
         // The selection is the user's: once it has moved the wait is over, with nothing selected and nothing scrolled. A save ends it too: it queues what is typed, and a range selected now would be selected in front
         // of that text, so the next key would replace it.
-        if (_runner.IsFaulted || _tab.Editor is { IsSaving: true } || SelectionMovedSince(show.Mark))
+        if (_runner.IsFaulted || _tab.Editor is { IsReadingModel: true } || SelectionMovedSince(show.Mark))
         {
             _show = null;
             return;

@@ -39,8 +39,14 @@ internal sealed partial class EditSession
     /// <summary>Raised on the UI thread when <see cref="ObjectSelection"/> became another selection or none.</summary>
     public event Action? ObjectSelectionChanged;
 
-    /// <summary>Raised on the UI thread when the first save handle was opened: a gesture of the view in progress ends (a document that is being written is not a place to drag in).</summary>
+    /// <summary>Raised on the UI thread when the first save or print handle was opened while none was (<see cref="IsReadingModel"/> became true): a gesture of the view in progress ends (a document that is being read for a save or a print is not a place to drag in).</summary>
     public event Action? SaveStarted;
+
+    /// <summary>
+    /// Raised on the UI thread when the last save or print handle was disposed (<see cref="IsReadingModel"/> became false), after what was queued meanwhile was replayed: the commands a save or a print
+    /// disabled may run again, and nothing else would tell the window so.
+    /// </summary>
+    public event Action? ReadingEnded;
 
     /// <summary>
     /// Selects an object (null clears it). A <see cref="PictureSelection"/> whose place holds no picture in the document is refused (false), as is a <see cref="CellSelection"/> of a table that is not there.

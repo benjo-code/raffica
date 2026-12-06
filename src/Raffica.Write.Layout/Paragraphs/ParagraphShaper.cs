@@ -28,7 +28,7 @@ internal sealed class Piece
 
     public int[]? Spaces { get; init; }
 
-    /// <summary>The paragraph text offset of the cluster each glyph belongs to (HarfBuzz's cluster value plus the piece's offset).</summary>
+    /// <summary>The cluster each glyph belongs to, as an index from <see cref="TextStart"/> (HarfBuzz's cluster value: the text is shaped left to right, so the values never decrease).</summary>
     public int[] Clusters { get; init; } = [];
 
     public float Width { get; init; }
@@ -274,7 +274,7 @@ internal sealed class ParagraphShaper : IDisposable
             }
 
             glyphs[i] = (ushort)infos[i].Codepoint;
-            clusters[i] = offset + cluster;
+            clusters[i] = cluster;
             xs[i] = pen + (positions[i].XOffset * factor);
             if ((uint)cluster < (uint)text.Length && text[cluster] == ' ')
             {

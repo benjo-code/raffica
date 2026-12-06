@@ -699,6 +699,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             }
 
             WatchRecovery(tab);
+            WatchReading(tab);
             Tabs.Items.Insert(Math.Min(e.NewStartingIndex, Tabs.Items.Count), tab.Tab);
         }
         else if (e.Action == NotifyCollectionChangedAction.Remove)
@@ -709,6 +710,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             ForgetOutline(tab);
             ForgetRightPanes(tab);
             ForgetRecovery(tab);
+            ForgetReading(tab);
             ForgetFields(tab);
             ForgetFind(tab);
             Tabs.Items.Remove(tab.Tab);
@@ -975,6 +977,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _closeConfirmed = true;
         Workspace.Seal();
         Step(_closing.Cancel);
+        Step(() => _prints?.Cancel());
     }
 
     private bool IsCloseRunning => _closeRuns > 0;

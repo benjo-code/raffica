@@ -4,7 +4,7 @@ namespace WriteLayoutBench;
 
 /// <summary>
 /// <c>write-layout-bench</c>: the headless benchmark of the Write layout engine, no UI. Commands: <c>check</c>, <c>first-page</c>
-/// (the cold child), <c>phases</c>, <c>run</c>, <c>edit</c> and <c>render</c>. Exit codes: 0 ok, 1 findings, 2 bad input or a build that must not
+/// (the cold child), <c>phases</c>, <c>run</c>, <c>edit</c>, <c>markup</c>, <c>render</c> and <c>pdf</c>. Exit codes: 0 ok, 1 findings, 2 bad input or a build that must not
 /// be timed. The output never contains document text.
 /// </summary>
 internal static class Program
@@ -18,6 +18,7 @@ internal static class Program
           write-layout-bench edit [--file <docx>] [--runs <keystrokes per case, 200>] [--csv <path>] [--phases] [--background] [--snapshot]
           write-layout-bench markup [--file <docx>] [--revisions 200] [--runs 7]
           write-layout-bench render <page> <out.png> [--file <docx>] [--root <dir>]
+          write-layout-bench pdf --file <docx> --out <pdf> [--runs 10] [--warmup 2]
         """;
 
     private static readonly DateTime s_mainEntered = DateTime.Now;
@@ -44,6 +45,7 @@ internal static class Program
                 "edit" => EditCommand.Run(options, output, error),
                 "markup" => MarkupCommand.Run(options, output, error),
                 "render" => Render.Run(options, output, error),
+                "pdf" => PdfCommand.Run(options, output, error),
                 _ => Fail(error, $"unknown command '{args[0]}'"),
             };
         }

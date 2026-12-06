@@ -53,7 +53,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.6.1 | Tracked changes (4.6a) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6a-tracked-changes.md) | 2026-12-05 |
 | 4.6.2 | Comments (4.6b) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6b-comments.md) | 2026-12-05 |
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | 2026-12-05 |
-| 4.7 | Print and PDF | 5 – Raffica Write | ⬜ open | – | – |
+| 4.7 | Print and PDF | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | – |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ⬜ open | – | – |
 | 4.9 | Release | 5 – Raffica Write | ⬜ open | – | – |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -905,18 +905,18 @@ Goal: Spelling is checked in English (US, UK) and German, offline, with suggesti
 - [x] A look at the Native AOT app on Windows, the Linux laptop and the Intel Mac: marks, the menu, Ignore all, Add to dictionary, the set-language command (owner) – Done on 2026-12-05 by Claude in the owner's place: Windows PC with real input, English and German (2026-12-04), hosted Ubuntu under xvfb and hosted macOS (Intel) with real input and screenshots (run 47524315111): marks, the menu, Ignore all, Add to dictionary and the set-language command. The Menu key and Shift+F10 open the menu through a real `ContextRequested` on Windows; on Linux and macOS the headless and key paths are proven, a platform's own event is not. Findings: the first five suggestions of a German typo can miss the likely word (known limit, kept). Not verified: IME into a marked word, the owner's laptop and Mac, Apple silicon.
 
 ## Milestone 4.7 – Print and PDF
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4.6.3
+**Status:** 🔵 in progress · **Plan:** [2026-12-05-milestone-04-7-print-and-pdf.md](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) · **Prerequisites:** M4.6.3
 
 Goal: Write prints itself on each system and exports a PDF with real text.
 
 **Tasks**
-- [ ] Move the platform print services out of `Raffica.Pdf` into a shared project; the PDF tests stay green
-- [ ] Windows: GDI printing with glyph indices and the Win32 print dialog; Linux and macOS: a PDF in memory to CUPS with the shared print dialog; copies, range, duplex, orientation
-- [ ] PDF export with real text and embedded font subsets
+- [x] Move the platform print services out of `Raffica.Pdf` into a shared project; the PDF tests stay green
+- [x] Windows: GDI printing with glyph indices and the Win32 print dialog; Linux and macOS: a PDF in memory to CUPS with the shared print dialog; copies, range, duplex, orientation
+- [x] PDF export with real text and embedded font subsets
 
 **Acceptance criteria**
 - [ ] Real printers on Windows, Linux and the Intel Mac print the test document's ranges with the right page numbers (owner, recorded)
-- [ ] The exported PDF has text on every page (PDFium test)
+- [x] The exported PDF has text on every page (PDFium test) – `PdfExportTests.EveryPageOfTheExportedThesisHasText` (PDFium reads text on every one of the 309 pages); `dotnet test tests/Raffica.Write.Tests -c Release --no-build --filter-class "*PdfExportTests"`: 13 total, 0 failed (Task 4, fix round at 5c5e31af); ran and passed in CI run 47607167048 of pull request 157 on Linux (12,470 tests, 0 failed).
 
 ## Milestone 4.8 – Release readiness and security check
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4.7
@@ -1028,7 +1028,9 @@ Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, o
 - **Remove the overlap between Core and Shell settings:** Core's `AppSettings` still has `Theme`, `Language` and `Density`, which the shell settings (`ShellSettings`) own; the PDF app does not read them. Remove the fields or migrate them so that two files cannot disagree.
 - **PDF app: command states and icons:** Toggle commands (dark page, panes) have no checked state; add a shell `CheckedWhen` like `EnabledWhen`. Missing shell icons: printer, gear, up and left chevrons, moon, copy; the ribbon uses the least misleading placeholders. Disabled ribbon buttons are not focusable, so the reason (for example for print) shows on hover only; expose it as help text.
 - **PDF app: pane and print card accessibility:** The outline is a flat list with depth in the automation name, not a tree with levels in the accessibility tree; there is no visible pane switcher (ribbon group and shortcuts switch); the print job card has no live region or real progress element.
-- **Print follow-ups:** Cancelling during the CUPS submit still prints (the submit call, cupsPrintFile2, cannot be cancelled and the app does not call cupsCancelJob2 afterwards: add it and test it on a Linux machine, see DECISIONS, viewer deviations). Failed pages are lost if the job is cancelled afterwards.
+- **Print follow-ups:** Failed pages are lost if the job is cancelled afterwards (Raffica PDF and Write). The first half of the item (Cancel during the CUPS submit still printed) was done in 4.7: both apps stream the job and call cupsCancelJob2 (decision "Raffica Write: printing and PDF export (M4.7)").
+- **Write: print ranges by section page number (`p1s2`):** Write's print and export ranges are physical pages 1 to N (decision "Raffica Write: printing and PDF export (M4.7)", call 2). Word also reads ranges by section and printed page number (`p1s2`, `p3s1-p5s1`). A document that restarts its numbering (the appendix of the thesis prints "A-1" on physical page 302) then needs the user to read the physical page from the screen. Add the Word syntax to the range box of the print card and the Windows dialog's range, mapped through the sections and the laid-out page numbers.
+- **Write: a paper change per section on Windows:** On Windows Write turns a page whose orientation or size differs from the paper onto the paper (`PrintPlacement`, decision "Raffica Write: printing and PDF export (M4.7)", call 4), while Word changes the paper per section (orientation and size through `ResetDC` with a changed `DEVMODE` between pages). Add the per-page `ResetDC` to `WindowsPagePrinter`, with a test on Microsoft Print to PDF and a check on a real printer. CUPS gets every page at its own size already.
 - **Search and selection follow-ups:** The selection highlight is lost when Core's page-text cache (32 pages) evicts a page. An unhandled `TileFailed` leaves a page on its preview.
 - **Speed follow-ups of the viewer:** Read `recent.json` in parallel with the first open so that a command-line file opens at its remembered position (about 2 ms per run). Per-frame allocations in `PageView.Replan` and `DrawPage` (a `Pen` per page, LINQ in the planner) are small on the dev VM; re-check the scroll case on real GPU machines before changing them.
 - **Annotate keys: possible latent routing problem (M2.2):** `AnnotateInteraction` uses a bubble handler gated on `!Handled`, so the arrow keys of a selected mark may be consumed by `PageView`'s class handler first. The redact mode had exactly this bug in M2.5 and uses a tunnel handler now. Check the annotate mode with a routed key test (a real key event through the window) before changing anything.

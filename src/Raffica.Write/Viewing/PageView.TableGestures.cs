@@ -52,7 +52,7 @@ internal sealed partial class PageView
     // A press in a cell of a top-level table: the range starts there, as long as the press is in the cell's own text (a table nested in the cell has no grid and no gesture).
     private void BeginCellRange(DocumentLayout layout, EditSession session, int page, float x, float y, ObjectHit.Cell cell, Point point, int count)
     {
-        if (count != 1 || session.IsSaving || IsPrefixDocument || layout.HitTest(page, x, y) is not { } hit || session.Editor.TableOf(hit.Position) is not { } place)
+        if (count != 1 || session.IsReadingModel || IsPrefixDocument || layout.HitTest(page, x, y) is not { } hit || session.Editor.TableOf(hit.Position) is not { } place)
         {
             return;
         }
@@ -95,7 +95,7 @@ internal sealed partial class PageView
     // The commit of a gesture on a table, called once on release (a gesture that began when no save ran was ended by a save starting, so none runs now). True when the document changed.
     private bool CommitTableDrag(TableDragKind kind, ObjectDragEnd end)
     {
-        if (_released || kind is CellRangeDrag || IsPrefixDocument || _tab.Editor is not { IsSaving: false } session || _scroller is null)
+        if (_released || kind is CellRangeDrag || IsPrefixDocument || _tab.Editor is not { IsReadingModel: false } session || _scroller is null)
         {
             return false;
         }
@@ -222,7 +222,7 @@ internal sealed partial class PageView
     // The cursor a table object under the pointer asks for, or null for the text cursor. Only a page that has a table is hit-tested, and nothing is read from the model.
     private StandardCursorType? ObjectCursorAt(Point point)
     {
-        if (_mode != WriteView.Page || _story is not null || _scroller is not { } scroller || ActiveLayout() is not { } layout || _tab.Editor is { IsSaving: true } || !TryMapPoint(point, out var page, out var x, out var y)
+        if (_mode != WriteView.Page || _story is not null || _scroller is not { } scroller || ActiveLayout() is not { } layout || _tab.Editor is { IsReadingModel: true } || !TryMapPoint(point, out var page, out var x, out var y)
             || !layout.TryGetPage(page, out var laid) || laid is null || IsPrefixDocument)
         {
             return null;

@@ -14,7 +14,7 @@ internal enum SnapshotSkip
     /// <summary>The editing session is faulted, so the model may not be what the user sees.</summary>
     Faulted,
 
-    /// <summary>A save runs.</summary>
+    /// <summary>A save runs, or a print snapshot reads the model (<see cref="Editing.EditSession.IsReadingModel"/>).</summary>
     Saving,
 
     /// <summary>A snapshot of the same file is already running.</summary>

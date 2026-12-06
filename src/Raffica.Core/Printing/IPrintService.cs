@@ -58,8 +58,8 @@ public class PrintTicket : IDisposable
 /// <param name="Ticket">What the user confirmed.</param>
 public sealed record PrintJobRequest(PdfDocument Document, string? Path, string DocumentName, int CurrentPage, PrintTicket Ticket);
 
-/// <summary>Prints on the printers of the system. Windows and Linux have their own implementation in the app.</summary>
-public interface IPrintService
+/// <summary>The part of printing that picks a destination: the system dialog or the list of printers.</summary>
+public interface IPrintDestinations
 {
     /// <summary>Gets whether printing works on this system (on Linux: CUPS is installed).</summary>
     bool IsAvailable { get; }
@@ -82,7 +82,11 @@ public interface IPrintService
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns><see langword="false"/> also when it cannot be found out.</returns>
     Task<bool> SupportsDuplexAsync(string printerName, CancellationToken cancellationToken);
+}
 
+/// <summary>Prints PDF documents on the printers of the system. Windows and Linux have their own implementation in the hosting project.</summary>
+public interface IPrintService : IPrintDestinations
+{
     /// <summary>Prints the job; reports after each page. Cancelling stops between two pages.</summary>
     /// <exception cref="PrintException">The job failed as a whole.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>

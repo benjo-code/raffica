@@ -54,7 +54,7 @@ internal static class LineItems
 
             if (run.Glyphs.Length > 0)
             {
-                page.Add(new GlyphRunItem(run.Face, run.Size, color, run.GlyphArray, run.XArray, left, runBaseline));
+                page.Add(new GlyphRunItem(run.Face, run.Size, color, run.GlyphArray, run.XArray, left, runBaseline, run.Text, run.Clusters));
             }
 
             if (!decorated || run.Width <= 0f)

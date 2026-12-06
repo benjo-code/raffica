@@ -189,7 +189,7 @@ internal sealed class SectionsPane : RightSlotPane
             return;
         }
 
-        if (Tab.Editor?.BlockedReason == EditBlockedReason.Saving)
+        if (Tab.Editor?.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             // The model is not read while a save holds it; what is on show stays until the save ends (the window asks again then).
             UpdateControls();

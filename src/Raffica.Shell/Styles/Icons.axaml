@@ -120,6 +120,7 @@
   <StreamGeometry x:Key="Raffica.Icon.Link">M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Pin">M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.FileUp">M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z M14 2v5a1 1 0 0 0 1 1h5 M12 12v6 M15 15l-3-3-3 3</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.FileDown">M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z M14 2v5a1 1 0 0 0 1 1h5 M12 18v-6 M9 15l3 3 3-3</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ListEnd">M16 5H3 M16 12H3 M9 19H3 M16 16l-3 3 3 3 M21 5v12a2 2 0 0 1-2 2h-6</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Pilcrow">M13 4v16 M17 4v16 M19 4H9.5a4.5 4.5 0 0 0 0 9H13</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Baseline">M4 20h16 M6 16l6-12 6 12 M8 12h8</StreamGeometry>

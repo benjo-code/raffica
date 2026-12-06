@@ -62,7 +62,7 @@ internal sealed partial class PageView
             return true;
         }
 
-        if (SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return true;
         }
@@ -125,7 +125,7 @@ internal sealed partial class PageView
             return false;
         }
 
-        if (SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return false;
         }
@@ -180,7 +180,7 @@ internal sealed partial class PageView
     internal bool GoToRevisionRow(RevisionRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (_released || SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (_released || SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return false;
         }
@@ -242,7 +242,7 @@ internal sealed partial class PageView
             return false;
         }
 
-        if (SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             return true;
         }

@@ -94,4 +94,47 @@ public static class ShellStrings
 
     /// <summary>"More commands in {0}": the name of the overflow button of a compact ribbon group.</summary>
     public static string RibbonGroupMore(string group) => string.Format(Culture, Table.Get("RibbonGroupMore"), group);
+
+    public static string PrintCardTitle => Table.Get("PrintCardTitle");
+    public static string PrintCardPrinter => Table.Get("PrintCardPrinter");
+    public static string PrintCardPages => Table.Get("PrintCardPages");
+    public static string PrintCardCopies => Table.Get("PrintCardCopies");
+    public static string PrintCardCollate => Table.Get("PrintCardCollate");
+    public static string PrintCardScaling => Table.Get("PrintCardScaling");
+    public static string PrintCardDuplex => Table.Get("PrintCardDuplex");
+    public static string PrintCardOrientation => Table.Get("PrintCardOrientation");
+    public static string PrintCopiesInvalid => Table.Get("PrintCopiesInvalid");
+    public static string PrintDuplexDefault => Table.Get("PrintDuplexDefault");
+    public static string PrintDuplexLong => Table.Get("PrintDuplexLong");
+    public static string PrintDuplexOff => Table.Get("PrintDuplexOff");
+    public static string PrintDuplexShort => Table.Get("PrintDuplexShort");
+    public static string PrintErrorDialog => Table.Get("PrintErrorDialog");
+    public static string PrintErrorPage => Table.Get("PrintErrorPage");
+    public static string PrintErrorStart => Table.Get("PrintErrorStart");
+    public static string PrintJobCancelling => Table.Get("PrintJobCancelling");
+    public static string PrintJobPreparing => Table.Get("PrintJobPreparing");
+    public static string PrintJobProgressFormat => Table.Get("PrintJobProgressFormat");
+    public static string PrintJobTitleFormat => Table.Get("PrintJobTitleFormat");
+    public static string PrintLockedReason => Table.Get("PrintLockedReason");
+    public static string PrintNoPrinter => Table.Get("PrintNoPrinter");
+    public static string PrintNoService => Table.Get("PrintNoService");
+    public static string PrintOrientationDefault => Table.Get("PrintOrientationDefault");
+    public static string PrintOrientationLandscape => Table.Get("PrintOrientationLandscape");
+    public static string PrintOrientationPortrait => Table.Get("PrintOrientationPortrait");
+    public static string PrintPagesAll => Table.Get("PrintPagesAll");
+    public static string PrintPagesCurrent => Table.Get("PrintPagesCurrent");
+    public static string PrintPagesRange => Table.Get("PrintPagesRange");
+    public static string PrintRangeInvalidFormat => Table.Get("PrintRangeInvalidFormat");
+    public static string PrintRangeLabel => Table.Get("PrintRangeLabel");
+    public static string PrintScalingActual => Table.Get("PrintScalingActual");
+    public static string PrintScalingFit => Table.Get("PrintScalingFit");
+    public static string PrintCardConfirm => Table.Get("PrintCardConfirm");
+    public static string PrintFailedPagesFormat => Table.Get("PrintFailedPagesFormat");
+    public static string PrintFailedMoreFormat => Table.Get("PrintFailedMoreFormat");
+
+    /// <summary>Puts the values into the places {0} and {1} of a text of the table; numbers follow the UI language.</summary>
+    public static string Fill(string template, object? first, object? second = null) =>
+        template
+            .Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal)
+            .Replace("{1}", Convert.ToString(second, Culture), StringComparison.Ordinal);
 }

@@ -17,6 +17,9 @@ internal enum EditBlockedReason
     /// <summary>A save runs (<see cref="EditSession.BeginSave"/>): input is queued and replayed after it.</summary>
     Saving,
 
+    /// <summary>Write reads the document for a print or a PDF export (<see cref="EditSession.BeginPrint"/>): input is queued and replayed after it, as during a save.</summary>
+    Printing,
+
     /// <summary>The open or the layout ended with an error, or the tab is closed: nothing will become editable.</summary>
     Faulted,
 }
@@ -79,6 +82,8 @@ internal sealed partial class EditSession
     private TextRange? _selection;
     private LayoutMode _activeMode = LayoutMode.Pages;
     private int _saving;
+    private int _printing;
+    private TaskCompletionSource? _idle;
     private int _dropped;
 
     /// <param name="tab">The tab; made on the UI thread (the session keeps that thread's dispatcher).</param>
@@ -131,7 +136,7 @@ internal sealed partial class EditSession
     /// </summary>
     internal static bool MustFault(Exception exception) => exception is not StalePositionException;
 
-    /// <summary>Why editing is not possible now; null when it is. Faulted wins over StillOpening, which wins over Saving.</summary>
+    /// <summary>Why editing is not possible now; null when it is. Faulted wins over StillOpening, which wins over Saving, which wins over Printing.</summary>
     public EditBlockedReason? BlockedReason
     {
         get
@@ -146,14 +151,23 @@ internal sealed partial class EditSession
                 return EditBlockedReason.StillOpening;
             }
 
-            return _saving > 0 ? EditBlockedReason.Saving : null;
+            return _saving > 0 ? EditBlockedReason.Saving : _printing > 0 ? EditBlockedReason.Printing : null;
         }
     }
 
-    /// <summary>True from <see cref="BeginSave"/> until the last handle is disposed (the replay of what was queued runs at that moment, on the UI thread).</summary>
+    /// <summary>True from <see cref="BeginSave"/> until the last save handle is disposed: a save runs (what was queued is replayed when the last scope of either kind ends, on the UI thread).</summary>
     public bool IsSaving => Volatile.Read(ref _saving) > 0;
 
-    /// <summary>True when the whole model is loaded, nothing failed and no save runs.</summary>
+    /// <summary>True from <see cref="BeginPrint"/> until the last print handle is disposed: the document is read for a print or a PDF export.</summary>
+    public bool IsPrinting => Volatile.Read(ref _printing) > 0;
+
+    /// <summary>
+    /// True while a save or a print scope is open (<see cref="BeginSave"/>, <see cref="BeginPrint"/>): a pool thread may read the model, so nothing may change it or start work that would (input is queued).
+    /// A volatile read of two counters, safe from any thread.
+    /// </summary>
+    public bool IsReadingModel => Volatile.Read(ref _saving) + Volatile.Read(ref _printing) > 0;
+
+    /// <summary>True when the whole model is loaded, nothing failed and no save or print scope is open.</summary>
     public bool CanEdit => BlockedReason is null;
 
     /// <summary>The caret: the moving end of the selection; null before the first operation or for a document without a paragraph at the top level.</summary>
@@ -400,7 +414,7 @@ internal sealed partial class EditSession
         {
             case null:
                 break;
-            case EditBlockedReason.Saving:
+            case EditBlockedReason.Saving or EditBlockedReason.Printing:
                 if (coalesceKey is not null && _queue.Count > 0 && ReferenceEquals(_queue[^1].Key, coalesceKey))
                 {
                     // The same gesture again (a drag): the latest operation replaces the one before it, which nothing has followed.
@@ -557,18 +571,87 @@ internal sealed partial class EditSession
     public IDisposable BeginSave()
     {
         VerifyAccess();
-        if (_saving++ == 0)
+        var first = !IsReadingModel;
+        _saving++;
+        if (first)
         {
             SaveStarted?.Invoke();
         }
 
-        return new SaveScope(this);
+        return new SaveScope(this, print: false);
+    }
+
+    /// <summary>
+    /// Starts a print scope: the queue of <see cref="BeginSave"/> (input is queued and replayed in arrival order when the last scope of either kind ends), with the reason <see cref="EditBlockedReason.Printing"/>
+    /// while no save scope is open (<see cref="EditBlockedReason.Saving"/> otherwise). For the print snapshot (<see cref="Printing.PrintSnapshot"/>), which reads the model on a pool thread under the lease; nests.
+    /// A UI-thread call; the handle may be disposed on any thread (twice is safe), as the save handle.
+    /// </summary>
+    public IDisposable BeginPrint()
+    {
+        VerifyAccess();
+        var first = !IsReadingModel;
+        _printing++;
+        if (first)
+        {
+            SaveStarted?.Invoke();
+        }
+
+        return new SaveScope(this, print: true);
+    }
+
+    /// <summary>Completes when no save or print scope is open any more (at once when none is); the continuation runs after the replay of what was queued. UI thread.</summary>
+    internal Task WhenNotReadingModelAsync()
+    {
+        VerifyAccess();
+        if (!IsReadingModel)
+        {
+            return Task.CompletedTask;
+        }
+
+        _idle ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _idle.Task;
     }
 
     // On the UI thread (SaveScope marshals).
-    private void EndSave()
+    private void EndSave() => EndScope(print: false);
+
+    private void EndPrint() => EndScope(print: true);
+
+    private void EndScope(bool print)
     {
-        if (--_saving > 0 || _queue.Count == 0)
+        if (print)
+        {
+            _printing--;
+        }
+        else
+        {
+            _saving--;
+        }
+
+        if (!IsReadingModel && _idle is { } idle)
+        {
+            // The waiters run later (asynchronous continuations), after the replay below.
+            _idle = null;
+            idle.TrySetResult();
+        }
+
+        try
+        {
+            ReplayQueue();
+        }
+        finally
+        {
+            if (!IsReadingModel)
+            {
+                ReadingEnded?.Invoke();
+            }
+        }
+    }
+
+    // What was queued while a save or a print read the model, once the last scope has ended. On the UI thread.
+    private void ReplayQueue()
+    {
+        if (IsReadingModel || _queue.Count == 0)
         {
             return;
         }
@@ -1014,7 +1097,8 @@ internal sealed partial class EditSession
         private LayoutEffectiveFormat Inner() => _inner ??= new LayoutEffectiveFormat(_model ?? throw new InvalidOperationException("No document."));
     }
 
-    private sealed class SaveScope(EditSession owner) : IDisposable
+    // The handle of a save or a print scope.
+    private sealed class SaveScope(EditSession owner, bool print) : IDisposable
     {
         private EditSession? _owner = owner;
 
@@ -1025,13 +1109,14 @@ internal sealed partial class EditSession
                 return;
             }
 
+            Action end = print ? session.EndPrint : session.EndSave;
             if (session._ui.CheckAccess())
             {
-                session.EndSave();
+                end();
             }
             else
             {
-                session._ui.Post(session.EndSave, DispatcherPriority.Normal);
+                session._ui.Post(end, DispatcherPriority.Normal);
             }
         }
     }

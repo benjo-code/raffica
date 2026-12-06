@@ -695,7 +695,7 @@ internal sealed class SpellRunner : IDisposable
 
         if (_tab.Editor is { } session)
         {
-            if (session.IsSaving)
+            if (session.IsReadingModel)
             {
                 Arm(TimerKind.Save, SaveWait);
                 return false;

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Raffica.Core.Printing;
 using Raffica.Core.Settings;
 using Raffica.Core.Viewing;
 
@@ -24,7 +25,9 @@ internal enum WriteView
 /// <param name="AuthorName">The name comments carry; empty means the app asks the first time a comment is added (never taken from the system).</param>
 /// <param name="AuthorInitials">The initials that go with the name; empty means the card offers them from the name.</param>
 /// <param name="Spelling">Whether the body is checked for misspelled words in the background (on by default; a measurement run keeps it off).</param>
-internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "", bool Spelling = true)
+/// <param name="LastPrinter">The printer the last print job went to (empty: the printer of the system); the print dialog starts with it.</param>
+/// <param name="PrintScaling">How a page is fitted onto the paper when printing: actual size by default (Write's own default; the PDF app fits to the paper).</param>
+internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "", bool Spelling = true, string LastPrinter = "", PrintScaling PrintScaling = PrintScaling.ActualSize)
 {
     /// <summary>The longest author name a comment carries.</summary>
     public const int MaxAuthorNameLength = 255;
@@ -41,6 +44,8 @@ internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, Zoo
         DefaultZoomMode = DefaultZoomMode is ZoomMode.ActualSize or ZoomMode.FitWidth or ZoomMode.FitPage ? DefaultZoomMode : ZoomMode.FitWidth,
         AuthorName = CleanAuthorText(AuthorName, MaxAuthorNameLength),
         AuthorInitials = CleanAuthorText(AuthorInitials, MaxAuthorInitialsLength),
+        LastPrinter = LastPrinter ?? string.Empty,
+        PrintScaling = Enum.IsDefined(PrintScaling) ? PrintScaling : PrintScaling.ActualSize,
     };
 
     /// <summary>

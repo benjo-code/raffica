@@ -10,6 +10,10 @@
     -->
     <PackageReference Include="xunit.v3" VersionOverride="3.2.2" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
+    <PackageReference Include="Avalonia.Desktop" />
     <ProjectReference Include="..\..\src\Raffica.Hosting\Raffica.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
   </ItemGroup>
 </Project>

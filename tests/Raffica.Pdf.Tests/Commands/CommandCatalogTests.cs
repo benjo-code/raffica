@@ -209,7 +209,7 @@ public sealed class CommandCatalogTests
     [Fact]
     public void ThePrintReasonIsGerman()
     {
-        Assert.Equal("Dieses Dokument erlaubt kein Drucken.", PdfStrings.GetIn("PrintLockedReason", German));
+        Assert.Equal("Dieses Dokument erlaubt kein Drucken.", ShellStrings.GetIn("PrintLockedReason", German));
     }
 
     [Fact]

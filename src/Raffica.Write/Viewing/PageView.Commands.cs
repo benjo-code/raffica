@@ -99,7 +99,7 @@ internal sealed partial class PageView
     // The session for a command: made on first use, and null (with the hint) while the whole model is not there or editing failed. A save is no refusal, the callers decide.
     private EditSession? SessionForCommand()
     {
-        if (BlockReason() is { } reason and not EditBlockedReason.Saving)
+        if (BlockReason() is { } reason and not (EditBlockedReason.Saving or EditBlockedReason.Printing))
         {
             InputRefused?.Invoke(reason);
             return null;
@@ -126,7 +126,7 @@ internal sealed partial class PageView
 
     private async Task<bool> CopyOrCutAsync(bool cut)
     {
-        if (SessionForCommand() is not { } session || session.BlockedReason == EditBlockedReason.Saving)
+        if (SessionForCommand() is not { } session || session.BlockedReason is EditBlockedReason.Saving or EditBlockedReason.Printing)
         {
             // A save queues undo, redo and paste, but cut and copy would have to tell the clipboard later what they took: the rules disable them, and a key does nothing.
             return true;

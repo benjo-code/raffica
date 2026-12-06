@@ -1,4 +1,5 @@
 using Raffica.Core.Pdf;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Pdf.Commands;
 
@@ -296,7 +297,7 @@ internal sealed class PdfCommandRules(
             return null;
         }
 
-        return PrintForbidden() ? PdfStrings.PrintLockedReason : NoPrinter() ? PdfStrings.PrintNoPrinter : null;
+        return PrintForbidden() ? ShellStrings.PrintLockedReason : NoPrinter() ? ShellStrings.PrintNoPrinter : null;
     }
 
     // The mode is on: the plan is open, identity or not (leaving an identity plan is one command, so the locks do not wait for the first change).

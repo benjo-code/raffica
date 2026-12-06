@@ -53,7 +53,7 @@ public sealed class RibbonStartupTests
             WriteStrings.Culture = culture;
             using var fixture = new WindowFixture();
             var window = fixture.Show();
-            window.Width = 4500;
+            window.Width = 5000;
             _ = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Thesis)).Tab;
             WindowFixture.Pump();
             window.UpdateLayout();

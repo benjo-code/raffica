@@ -259,7 +259,7 @@ internal sealed class FieldRefreshRunner : IDisposable
 
         // A session that cannot edit now (a save runs, the model is still opening) holds the refresh, so a structural result never goes to a history that is not the session's while one exists. The bare editor made by EditorFor is still
         // used when the tab has no session at all; that is safe because its history is empty, so an attach there ends as NothingToProtect and the change stands.
-        if (_tab.Docx.IsPrefix || !_tab.Runner.FullModelReady || _tab.Editor?.IsSaving == true || _tab.Editor is { CanEdit: false })
+        if (_tab.Docx.IsPrefix || !_tab.Runner.FullModelReady || _tab.Editor?.IsReadingModel == true || _tab.Editor is { CanEdit: false })
         {
             return Hold.Later;
         }
