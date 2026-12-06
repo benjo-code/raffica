@@ -1,0 +1,92 @@
+# THROWAWAY (milestone 4.7 print check): drives the published Native AOT Write app with real input, prints the thesis to a
+# virtual CUPS queue (cups-pdf on Linux, a raw AppSocket queue on macOS) and reads the PDFs back with poppler and PDFKit.
+# Lives only on the branch chore/printcheck-47-throwaway; the branch is deleted after the check.
+name: printcheck-tmp
+on:
+  push:
+    branches: [chore/printcheck-47-throwaway]
+permissions:
+  contents: read
+env:
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev xvfb openbox xdotool imagemagick poppler-utils cups cups-pdf
+      - name: Virtual CUPS queue
+        run: |
+          sudo systemctl start cups || sudo service cups start
+          lpstat -p PDF >/dev/null 2>&1 || sudo lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+          lpstat -p PDF -l; lpoptions -p PDF -l; cups-config --version
+          mkdir -p "$HOME/PDF"
+      - name: Publish
+        run: |
+          dotnet publish src/Raffica.Write -c Release -r linux-x64 -o out/write
+          dotnet publish bench/write-layout -c Release -r linux-x64 -o out/bench
+      - name: Drive
+        run: bash .github/printcheck/drive.sh "$PWD/out/write/RafficaWrite" "$RUNNER_TEMP/out" PDF "$HOME/PDF"
+      - name: Export
+        if: always()
+        run: out/bench/write-layout-bench pdf --file testdata/write-corpus/thesis/thesis.docx --out "$RUNNER_TEMP/out/g-export.pdf"
+      - name: Report
+        if: always()
+        run: bash .github/printcheck/report.sh "$RUNNER_TEMP/out" | tee "$RUNNER_TEMP/out/report.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: printcheck-linux
+          path: ${{ runner.temp }}/out
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, rid: osx-arm64, name: arm64 }
+          - { runner: macos-15-intel, rid: osx-x64, name: x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Virtual CUPS queue
+        run: |
+          mkdir -p "$RUNNER_TEMP/spool"
+          nohup python3 .github/printcheck/sockprinter.py "$RUNNER_TEMP/spool" > "$RUNNER_TEMP/sock.log" 2>&1 &
+          sleep 2
+          sudo lpadmin -p RafficaSocket -E -v socket://127.0.0.1:9100 -m raw || sudo lpadmin -p RafficaSocket -E -v socket://127.0.0.1:9100
+          lpstat -p RafficaSocket -l; lpstat -v; cups-config --version || true
+      - name: Publish
+        run: |
+          dotnet publish src/Raffica.Write -c Release -r ${{ matrix.rid }} -o out/write
+          dotnet publish bench/write-layout -c Release -r ${{ matrix.rid }} -o out/bench
+      - name: Build the input tool
+        run: swiftc -O .github/printcheck/ev.swift -o "$RUNNER_TEMP/ev"
+      - name: Drive
+        run: bash .github/printcheck/drive.sh "$PWD/out/write/RafficaWrite" "$RUNNER_TEMP/out" RafficaSocket "$RUNNER_TEMP/spool" "$RUNNER_TEMP/ev"
+      - name: Export
+        if: always()
+        run: out/bench/write-layout-bench pdf --file testdata/write-corpus/thesis/thesis.docx --out "$RUNNER_TEMP/out/g-export.pdf"
+      - name: Report
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/out/*.pdf; do "$RUNNER_TEMP/ev" pdfinfo "$f"; done > "$RUNNER_TEMP/out/report.txt"
+          awk '/pages,/ {n = 0} {n++} n <= 13 || / 0 words / || /A-[18]$/ || /^  p30[29]:/' "$RUNNER_TEMP/out/report.txt"
+          cat "$RUNNER_TEMP/sock.log" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: printcheck-macos-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
