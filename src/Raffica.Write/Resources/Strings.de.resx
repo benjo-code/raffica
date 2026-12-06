@@ -297,6 +297,45 @@
   <data name="ReasonEditPrinting" xml:space="preserve">
     <value>Write liest das Dokument für den Druck. Bitte versuchen Sie es gleich noch einmal.</value>
   </data>
+  <data name="CmdExportPdf" xml:space="preserve">
+    <value>Als PDF exportieren</value>
+  </data>
+  <data name="DescExportPdf" xml:space="preserve">
+    <value>Das Dokument als PDF-Datei speichern, mit den Seiten, wie Write sie setzt.</value>
+  </data>
+  <data name="ExportDialogTitle" xml:space="preserve">
+    <value>Als PDF exportieren</value>
+  </data>
+  <data name="ExportFilterPdf" xml:space="preserve">
+    <value>PDF-Dokument</value>
+  </data>
+  <data name="ExportJobTitleFormat" xml:space="preserve">
+    <value>{0} wird als PDF exportiert</value>
+  </data>
+  <data name="ExportDoneNoteFormat" xml:space="preserve">
+    <value>Als {0} exportiert.</value>
+  </data>
+  <data name="ExportErrorTitle" xml:space="preserve">
+    <value>Das PDF wurde nicht exportiert</value>
+  </data>
+  <data name="ExportErrorKept" xml:space="preserve">
+    <value>Das Dokument ist weiterhin geöffnet. Eine Datei, die an dieser Stelle schon stand, wurde nicht ersetzt.</value>
+  </data>
+  <data name="ExportProblemTargetNotWritable" xml:space="preserve">
+    <value>Die Datei oder ihr Ordner kann nicht beschrieben werden. Vielleicht ist die Datei schreibgeschützt, oder Ihnen fehlt die Berechtigung. Wählen Sie einen anderen Ort oder Namen.</value>
+  </data>
+  <data name="ExportProblemDiskFull" xml:space="preserve">
+    <value>Der Datenträger ist voll. Geben Sie Speicherplatz frei oder wählen Sie ein anderes Laufwerk.</value>
+  </data>
+  <data name="ExportProblemUnknown" xml:space="preserve">
+    <value>Das PDF konnte nicht geschrieben werden. Versuchen Sie es noch einmal, oder wählen Sie einen anderen Ort.</value>
+  </data>
+  <data name="ReasonPrintBusy" xml:space="preserve">
+    <value>Ein Druck oder Export läuft.</value>
+  </data>
+  <data name="ReasonExportFaulted" xml:space="preserve">
+    <value>Dieses Dokument kann wegen eines Fehlers nicht exportiert werden.</value>
+  </data>
   <data name="ReasonNoSelection" xml:space="preserve">
     <value>Es ist nichts ausgewählt.</value>
   </data>

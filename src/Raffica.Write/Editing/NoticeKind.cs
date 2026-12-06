@@ -8,4 +8,7 @@ internal enum NoticeKind
 
     /// <summary>The note that Track Changes is on in the document and Write's edits are not tracked.</summary>
     Tracking = 1,
+
+    /// <summary>The card of a running print or PDF export of the tab, with its Cancel.</summary>
+    Job = 2,
 }

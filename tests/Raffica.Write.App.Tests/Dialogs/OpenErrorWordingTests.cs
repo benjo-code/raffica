@@ -70,7 +70,7 @@ public sealed class OpenErrorWordingTests
     {
         var listed = Entries().Concat(CardFooterTests.Entries()).Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
         var factories = typeof(OpenErrorCard).Assembly.GetTypes()
-            .Where(t => t.Namespace == "Raffica.Write.Dialogs" && t.IsAbstract && t.IsSealed)
+            .Where(t => t.Namespace is "Raffica.Write.Dialogs" or "Raffica.Write.Printing" && t.IsAbstract && t.IsSealed)
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
                 .Where(m => m.ReturnType == typeof(Dialog))
                 .Select(m => $"{t.Name}.{m.Name}"))

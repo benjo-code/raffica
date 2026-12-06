@@ -635,6 +635,22 @@ internal sealed partial class EditSession
             idle.TrySetResult();
         }
 
+        try
+        {
+            ReplayQueue();
+        }
+        finally
+        {
+            if (!IsReadingModel)
+            {
+                ReadingEnded?.Invoke();
+            }
+        }
+    }
+
+    // What was queued while a save or a print read the model, once the last scope has ended. On the UI thread.
+    private void ReplayQueue()
+    {
         if (IsReadingModel || _queue.Count == 0)
         {
             return;

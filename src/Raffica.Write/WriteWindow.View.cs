@@ -42,7 +42,7 @@ internal sealed partial class WriteWindow
     // Made once, before the frame shows anything: the commands, the rules that decide when they run and the ribbon built from them.
     private void CreateRibbon()
     {
-        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts, ReadReviewFacts, ReadCommentFacts, ReadSpellFacts);
+        _rules = new WriteCommandRules(() => Workspace.Active is not null, () => ActiveView?.Zoom ?? ZoomSteps.Default, () => true, () => EditCommandState.Of(Workspace.Active), () => SaveCommandState.Of(Workspace.Active, Workspace.Active is { } active && _saves.IsRunning(active)), () => EditCommandState.FactsOf(Workspace.Active), () => IsClosing, ReadStructureFacts, ReadSectionFacts, ReadObjectFacts, ReadTableFacts, ReadPictureFacts, ReadBreakFacts, ReadLinkFacts, ReadReviewFacts, ReadCommentFacts, ReadSpellFacts, exportState: ReadExportState);
         _actions = CreateActions();
         _pickers = new FormatPickers(() => EditCommandState.FormatOf(Workspace.Active), () => Workspace.Active?.Docx.Model, () => Workspace.Active?.Fonts, (id, value) => RunCommand(id, value));
         AddFormatActions();
@@ -121,6 +121,7 @@ internal sealed partial class WriteWindow
         [WriteCommandIds.Open] = () => _ = GuardAsync(OpenFromDialogAsync),
         [WriteCommandIds.Save] = () => _ = GuardAsync(() => SaveActiveAsync()),
         [WriteCommandIds.SaveAs] = () => _ = GuardAsync(() => SaveAsActiveAsync()),
+        [WriteCommandIds.ExportPdf] = () => _ = GuardAsync(() => ExportActiveAsync()),
         [WriteCommandIds.CloseTab] = CloseActiveTab,
         [WriteCommandIds.Settings] = () => Settings.Open(),
         [WriteCommandIds.Search] = TitleSearch.FocusAndSelect,

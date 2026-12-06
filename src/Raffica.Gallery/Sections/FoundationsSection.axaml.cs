@@ -25,7 +25,7 @@ internal sealed partial class FoundationsSection : UserControl
         "Scissors", "Settings", "Signature", "Slash", "Square", "SquareDashed", "SquarePen", "SquareX",
         "Strikethrough", "TextSelect", "Trash2", "Type", "Undo2", "ZoomIn", "ZoomOut",
         "ALargeSmall", "AArrowUp", "AArrowDown", "Superscript", "Subscript", "CaseSensitive", "CaseUpper", "RemoveFormatting", "Palette", "AlignJustify", "ListIndentIncrease",
-        "ListIndentDecrease", "ListChevronsUpDown", "ArrowUpToLine", "ArrowDownToLine", "Link", "Pin", "FileUp", "ListEnd", "Pilcrow", "Baseline",
+        "ListIndentDecrease", "ListChevronsUpDown", "ArrowUpToLine", "ArrowDownToLine", "Link", "Pin", "FileUp", "FileDown", "ListEnd", "Pilcrow", "Baseline",
         "Heading", "List", "ListOrdered", "ListRestart", "ListStart", "ChevronsUp", "ChevronsDown", "ArrowLeftToLine", "ArrowRightToLine",
     ];
 

@@ -43,6 +43,12 @@ internal sealed partial class EditSession
     public event Action? SaveStarted;
 
     /// <summary>
+    /// Raised on the UI thread when the last save or print handle was disposed (<see cref="IsReadingModel"/> became false), after what was queued meanwhile was replayed: the commands a save or a print
+    /// disabled may run again, and nothing else would tell the window so.
+    /// </summary>
+    public event Action? ReadingEnded;
+
+    /// <summary>
     /// Selects an object (null clears it). A <see cref="PictureSelection"/> whose place holds no picture in the document is refused (false), as is a <see cref="CellSelection"/> of a table that is not there.
     /// A text selection that is a range becomes a caret at its end. Returns true when the selection is as asked (also when it was so already).
     /// </summary>
