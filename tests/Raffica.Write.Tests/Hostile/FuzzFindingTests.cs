@@ -54,6 +54,26 @@ public sealed class FuzzFindingTests
     }
 
     [Fact]
+    public void ARelationshipWithATargetModeNumberTooBigForTheEnumIsABadFileNotAnOverflow()
+    {
+        // Found by the fuzzer (poi-test-document, XmlAttributeValue): the SDK parses TargetMode as an enum and throws an OverflowException for 4294967296, from the first read of the relationships.
+        using var folder = new TempFolder();
+        DocxBuilder.Simple(folder.File("simple.docx"));
+        var items = ZipMutations.Read(File.ReadAllBytes(folder.File("simple.docx")))!;
+        var index = items.FindIndex(i => i.Name == "word/_rels/document.xml.rels");
+        Assert.True(index >= 0);
+        var rels = System.Text.Encoding.UTF8.GetString(items[index].Data).Replace("<Relationship ", "<Relationship TargetMode=\"4294967296\" ", StringComparison.Ordinal);
+        items[index] = items[index] with { Data = System.Text.Encoding.UTF8.GetBytes(rels) };
+        var bytes = ZipMutations.Write(items);
+
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(bytes));
+        Assert.Throws<DocxFormatException>(() => DocxFile.OpenPrefix(bytes, 64));
+    }
+
+    [Fact]
+    public void TheFuzzerFindingOfAnOverflowingRelationshipIsFixed() => AssertNoFinding("poi-test-document", 0xbebb7fae4f8507b4, "XmlAttributeValue,XmlDeleteElement");
+
+    [Fact]
     public void TheFuzzerFindingOfAMissingRelatedPartIsFixed() => AssertNoFinding("poi-bug54849", 0xfb198377389a6c6f, "ZipDropEntry");
 
     [Fact]

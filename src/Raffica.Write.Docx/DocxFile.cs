@@ -298,7 +298,7 @@ public sealed class DocxFile : IDisposable
         {
             throw new DocxFormatException("A part of the file is not well-formed or has an unexpected structure.", ex);
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OpenXmlPackageException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
         {
             throw new DocxFormatException("The file is not a usable DOCX package.", ex);
         }

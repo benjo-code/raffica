@@ -15,7 +15,7 @@ internal readonly record struct FuzzVerdict(bool IsFinding, string Kind, string 
     /// <summary>
     /// The verdict of the exception a case ended with (null: it opened and every later step passed). A <see cref="DocxFormatException"/> and a <see cref="DocxLimitException"/> are the file's typed refusals, and so is a
     /// <see cref="SaveFailureException"/> (a save that cannot write the package) and a <see cref="DocxSaveException"/> (the save stopped at its own check, nothing was written): the app shows both as a failed save. Any other exception is a finding. So is a typed refusal that wraps an exception thrown in a <c>Raffica.</c>
-    /// namespace: the broad catch of the package layer relabelled a bug of ours as a bad file. An <see cref="XmlException"/> or a format, overflow or invalid-data exception counts as the file's own fault even from
+    /// namespace: the broad catch of the package layer relabelled a bug of ours as a bad file. An <see cref="XmlException"/> or a format or invalid-data exception counts as the file's own fault even from
     /// our code (the readers throw them on purpose for malformed content, and an inlined framework frame cannot be told from ours).
     /// </summary>
     public static FuzzVerdict Judge(Exception? exception)
@@ -28,7 +28,7 @@ internal readonly record struct FuzzVerdict(bool IsFinding, string Kind, string 
                 return Refused;
             case FuzzStepException { InnerException: { } cause }:
                 return new FuzzVerdict(true, "reopen", Describe(cause));
-            case DocxFormatException or SaveFailureException or DocxSaveException when exception.InnerException is { } inner && inner is not (DocxFormatException or XmlException or InvalidDataException or FormatException or OverflowException) && IsOurs(inner):
+            case DocxFormatException or SaveFailureException or DocxSaveException when exception.InnerException is { } inner && inner is not (DocxFormatException or XmlException or InvalidDataException or FormatException) && IsOurs(inner):
                 return new FuzzVerdict(true, "relabelled", Describe(inner));
             case DocxFormatException or SaveFailureException or DocxSaveException:
                 return Refused;
