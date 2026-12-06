@@ -73,6 +73,24 @@ public sealed class FuzzFindingTests
     [Fact]
     public void TheFuzzerFindingOfAnOverflowingRelationshipIsFixed() => AssertNoFinding("poi-test-document", 0xbebb7fae4f8507b4, "XmlAttributeValue,XmlDeleteElement");
 
+    [Theory]
+    [InlineData("<w:document xmlns:w=\"urn:w\"><w:body><w:p/></w:body</w:document>")]
+    [InlineData("<w:document xmlns:w=\"urn:w\"><w:body><w:p/></w:body></w:document")]
+    [InlineData("<w:document xmlns:w=\"urn:w\"><w:body><w:sectPr></w:sectPr></w:body</w:document>")]
+    [InlineData("</w:document>")]
+    [InlineData("</w:body></w:document>")]
+    public void AMainPartWhoseEndTagsAreCutOffIsUnsupportedNotAnIndexError(string xml)
+    {
+        // Found by the fuzzer (poi-60316, ByteFlip): the backwards scan for the final section cut the range from the bracket of the next tag, past the end, and the ArgumentOutOfRangeException was told as a bad file.
+        var root = new Raffica.Write.Model.OoxmlRoot(System.Xml.Linq.XName.Get("document", "urn:w"), []);
+        var kind = Raffica.Write.Docx.Xml.FinalSectionFinder.Find(System.Text.Encoding.UTF8.GetBytes(xml), root, out _, out _, out _);
+
+        Assert.Equal(Raffica.Write.Docx.Xml.FinalSectionKind.Unsupported, kind);
+    }
+
+    [Fact]
+    public void TheFuzzerFindingOfACutOffMainPartEndIsFixed() => AssertNoFinding("poi-60316", 0x0b0d6fad8ff0e36c, "ByteFlip");
+
     [Fact]
     public void TheFuzzerFindingOfAMissingRelatedPartIsFixed() => AssertNoFinding("poi-bug54849", 0xfb198377389a6c6f, "ZipDropEntry");
 

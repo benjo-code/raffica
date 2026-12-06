@@ -71,13 +71,13 @@ internal static class FinalSectionFinder
 
         // The last tag is the end of w:document, the one before it the end of w:body, with nothing but white space between.
         var documentEnd = xml.LastIndexOf("</"u8);
-        if (documentEnd < 0 || !IsEndTagOf(xml, documentEnd, "document"u8) || !OnlySpace(xml[(TagEnd(xml, documentEnd) + 1)..]))
+        if (documentEnd < 0 || !IsEndTagOf(xml, documentEnd, "document"u8) || !OnlySpaceAfterTag(xml, documentEnd, xml.Length))
         {
             return FinalSectionKind.Unsupported;
         }
 
         bodyEnd = xml[..documentEnd].LastIndexOf("</"u8);
-        if (bodyEnd < 0 || !IsEndTagOf(xml, bodyEnd, "body"u8) || !OnlySpace(xml[(TagEnd(xml, bodyEnd) + 1)..documentEnd]))
+        if (bodyEnd < 0 || !IsEndTagOf(xml, bodyEnd, "body"u8) || !OnlySpaceAfterTag(xml, bodyEnd, documentEnd))
         {
             return FinalSectionKind.Unsupported;
         }
@@ -183,6 +183,13 @@ internal static class FinalSectionFinder
         }
 
         return xml[(colon < 0 ? from : colon + 1)..i];
+    }
+
+    /// <summary>True when only white space stands between the end of the tag that starts at <paramref name="tag"/> and <paramref name="limit"/>; a tag that has no closing bracket before the limit is no proof, so false.</summary>
+    private static bool OnlySpaceAfterTag(ReadOnlySpan<byte> xml, int tag, int limit)
+    {
+        var after = TagEnd(xml, tag) + 1;
+        return after <= limit && OnlySpace(xml[after..limit]);
     }
 
     private static bool OnlySpace(ReadOnlySpan<byte> bytes)
