@@ -18,6 +18,9 @@ public enum OpenError
     /// <summary>The file is larger than the app opens.</summary>
     TooLarge,
 
+    /// <summary>The file is over a limit of the package (too many or too large parts, a bomb-like compression ratio, odd part names) and is refused whole, never cut.</summary>
+    NotSafe,
+
     /// <summary>Anything else (an invalid path, a failure while laying out the first page).</summary>
     Other,
 }

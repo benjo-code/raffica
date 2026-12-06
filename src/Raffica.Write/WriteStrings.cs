@@ -594,6 +594,7 @@ internal static class WriteStrings
         OpenError.NotADocx => "OpenErrorNotADocx",
         OpenError.Corrupt => "OpenErrorCorrupt",
         OpenError.TooLarge => "OpenErrorTooLarge",
+        OpenError.NotSafe => "OpenErrorNotSafe",
         OpenError.Other => "OpenErrorOther",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, "This open error has no text."),
     };

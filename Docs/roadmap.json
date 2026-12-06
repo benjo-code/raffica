@@ -1262,7 +1262,7 @@
         {
           "id": "4.8",
           "title": "Release readiness and security check",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md",
           "prerequisites": ["4.7"],
           "goal": "Write is checked for hostile files, dependencies, wording, crashes and speed before it is released.",

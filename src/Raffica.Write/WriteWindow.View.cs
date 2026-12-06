@@ -496,7 +496,7 @@ internal sealed partial class WriteWindow
             return;
         }
 
-        ShowOpenError(path, tab.Runner.Fault is DocxFormatException or InvalidDataException ? OpenError.Corrupt : OpenError.Other);
+        ShowOpenError(path, tab.Runner.Fault switch { DocxFormatException or InvalidDataException => OpenError.Corrupt, DocxLimitException => OpenError.NotSafe, _ => OpenError.Other });
         if (ReferenceEquals(Workspace.Active, tab))
         {
             UpdateViewStatus();

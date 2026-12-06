@@ -50,8 +50,9 @@ public sealed class DocxFile : IDisposable
     private FileStamp? _originStamp;
     private bool _disposed;
 
-    private DocxFile(byte[] snapshot, WordDocument model, DocxKind kind, PartMap map, string? originPath, FileStamp? originStamp, bool isPrefix)
+    private DocxFile(byte[] snapshot, WordDocument model, DocxKind kind, PartMap map, string? originPath, FileStamp? originStamp, bool isPrefix, DocxLimits limits)
     {
+        Limits = limits;
         IsPrefix = isPrefix;
         _originPath = originPath;
         _originStamp = originStamp;
@@ -60,6 +61,9 @@ public sealed class DocxFile : IDisposable
         Kind = kind;
         _map = map;
     }
+
+    /// <summary>The limits this file was opened with.</summary>
+    public DocxLimits Limits { get; }
 
     /// <summary>The loaded parts. Parts that were not asked for, or that the file does not have, are <see langword="null"/>.</summary>
     public WordDocument Model { get; }
@@ -113,7 +117,7 @@ public sealed class DocxFile : IDisposable
 
     /// <summary>Reads the whole file into memory and loads the asked-for parts.</summary>
     /// <exception cref="DocxFormatException">The file is not a usable DOCX package.</exception>
-    public static DocxFile Open(string path, DocxParts parts = DocxParts.All)
+    public static DocxFile Open(string path, DocxParts parts = DocxParts.All, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var full = Path.GetFullPath(path);
@@ -121,7 +125,7 @@ public sealed class DocxFile : IDisposable
         // The stamp is taken before the bytes are read (as for a PDF): a file replaced during the read then makes a later save
         // to the same path warn instead of overwriting the newer file.
         var stamp = FileStamp.Of(AtomicFile.ResolveLink(full));
-        return Load(ReadAll(full), parts, full, stamp);
+        return Load(ReadAll(full), parts, full, stamp, limits: limits);
     }
 
     /// <summary>The parts <see cref="OpenPrefix(string, int)"/> loads: everything a first page can need (comments are not shown; a body that fitted whole reads them when first asked).</summary>
@@ -137,21 +141,21 @@ public sealed class DocxFile : IDisposable
     /// <param name="path">The file.</param>
     /// <param name="maxBlocks">How many top-level body blocks to keep, at least 1.</param>
     /// <exception cref="DocxFormatException">The file is not a usable DOCX package.</exception>
-    public static DocxFile OpenPrefix(string path, int maxBlocks)
+    public static DocxFile OpenPrefix(string path, int maxBlocks, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxBlocks, 1);
         var full = Path.GetFullPath(path);
         var stamp = FileStamp.Of(AtomicFile.ResolveLink(full));
-        return Load(ReadAll(full), PrefixParts, full, stamp, maxBlocks);
+        return Load(ReadAll(full), PrefixParts, full, stamp, maxBlocks, limits);
     }
 
     /// <summary>Copies <paramref name="bytes"/> and opens its start as <see cref="OpenPrefix(string, int)"/> does.</summary>
     /// <exception cref="DocxFormatException">The data is not a usable DOCX package.</exception>
-    public static DocxFile OpenPrefix(ReadOnlyMemory<byte> bytes, int maxBlocks)
+    public static DocxFile OpenPrefix(ReadOnlyMemory<byte> bytes, int maxBlocks, DocxLimits? limits = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxBlocks, 1);
-        return Load(bytes.ToArray(), PrefixParts, null, null, maxBlocks);
+        return Load(bytes.ToArray(), PrefixParts, null, null, maxBlocks, limits);
     }
 
     /// <summary>Reads a file whole; it may be open for writing by another program (the share allows readers, writers and deletion).</summary>
@@ -165,7 +169,7 @@ public sealed class DocxFile : IDisposable
 
     /// <summary>Copies <paramref name="bytes"/> and loads the asked-for parts.</summary>
     /// <exception cref="DocxFormatException">The data is not a usable DOCX package.</exception>
-    public static DocxFile Open(ReadOnlyMemory<byte> bytes, DocxParts parts = DocxParts.All) => Load(bytes.ToArray(), parts, null, null);
+    public static DocxFile Open(ReadOnlyMemory<byte> bytes, DocxParts parts = DocxParts.All, DocxLimits? limits = null) => Load(bytes.ToArray(), parts, null, null, limits: limits);
 
     /// <summary>
     /// Saves to <paramref name="targetPath"/> (which may be the opened file): a temporary file next to the file a symbolic link
@@ -261,18 +265,20 @@ public sealed class DocxFile : IDisposable
 
     // Opening.
 
-    private static DocxFile Load(byte[] snapshot, DocxParts parts, string? originPath, FileStamp? originStamp, int? maxBlocks = null)
+    private static DocxFile Load(byte[] snapshot, DocxParts parts, string? originPath, FileStamp? originStamp, int? maxBlocks = null, DocxLimits? limits = null)
     {
+        limits ??= DocxLimits.Default;
         try
         {
+            PackageScan.Check(snapshot, limits);
             // The usual place of the main part is inflated on the pool while the package layer starts up (that start is the biggest
             // single cost of a prefix open); the bytes are used only when the package says the main part is that one.
-            var early = maxBlocks is not null ? Task.Run(() => InflateMain(snapshot)) : null;
+            var early = maxBlocks is not null ? Task.Run(() => InflateMain(snapshot, limits)) : null;
             using var memory = new MemoryStream(snapshot, writable: false);
             using var package = WordprocessingDocument.Open(memory, false, new OpenSettings { AutoSave = false });
             var main = package.MainDocumentPart ?? throw new DocxFormatException("The file has no main document part.");
             var map = PartMap.Locate(main);
-            var model = ReadModel(main, map, parts, maxBlocks, early, out var truncated);
+            var model = ReadModel(main, map, parts, maxBlocks, early, limits, out var truncated);
             if (maxBlocks is not null && !truncated && !parts.HasFlag(DocxParts.Comments))
             {
                 // The body fitted: this is the whole file, so its comments belong to the model, but they are read when first asked (the first page is on a time limit and does not show them).
@@ -286,7 +292,7 @@ public sealed class DocxFile : IDisposable
             model.Links.ExistingIds = story => PartNameOf(mainRelationships.Value, mainName, map, story) is { } part ? MediaPartWriter.RelationshipIds(snapshot, part) : [];
             var contentType = main.ContentType;
             var kind = contentType is MacroMainType or MacroTemplateMainType ? DocxKind.Docm : DocxKind.Docx;
-            return new DocxFile(snapshot, model, kind, map, originPath, originStamp, truncated);
+            return new DocxFile(snapshot, model, kind, map, originPath, originStamp, truncated, limits);
         }
         catch (XmlException ex)
         {
@@ -385,9 +391,9 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static WordDocument ReadModel(MainDocumentPart main, PartMap map, DocxParts parts, int? maxBlocks, Task<byte[]?>? early, out bool truncated)
+    private static WordDocument ReadModel(MainDocumentPart main, PartMap map, DocxParts parts, int? maxBlocks, Task<byte[]?>? early, DocxLimits limits, out bool truncated)
     {
-        var body = ReadBody(main, maxBlocks, early, out truncated);
+        var body = ReadBody(main, maxBlocks, early, limits, out truncated);
 
         if (body.Root.Name != Names.Document)
         {
@@ -457,21 +463,19 @@ public sealed class DocxFile : IDisposable
     private const string UsualMainPartName = "/word/document.xml";
 
     /// <summary>Inflates the usual main part without the package layer, or returns null when the package has none there or cannot be read that way.</summary>
-    private static byte[]? InflateMain(byte[] snapshot)
+    private static byte[]? InflateMain(byte[] snapshot, DocxLimits limits)
     {
         try
         {
             using var memory = new MemoryStream(snapshot, writable: false);
             using var zip = new ZipArchive(memory, ZipArchiveMode.Read);
-            if (zip.GetEntry(UsualMainPartName[1..]) is not { } entry || entry.Length > Array.MaxLength)
+            if (zip.GetEntry(UsualMainPartName[1..]) is not { } entry || entry.Length > limits.MaxPartBytes)
             {
                 return null;
             }
 
-            var bytes = new byte[(int)entry.Length];
             using var stream = entry.Open();
-            stream.ReadExactly(bytes);
-            return bytes;
+            return ReadDeclared(stream, entry.Length, UsualMainPartName);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException or NotSupportedException)
         {
@@ -480,7 +484,7 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static Story ReadBody(MainDocumentPart main, int? maxBlocks, Task<byte[]?>? early, out bool truncated)
+    private static Story ReadBody(MainDocumentPart main, int? maxBlocks, Task<byte[]?>? early, DocxLimits limits, out bool truncated)
     {
         truncated = false;
         if (maxBlocks is not { } limit)
@@ -489,7 +493,7 @@ public sealed class DocxFile : IDisposable
             return DocumentXml.Read(whole);
         }
 
-        var bytes = (main.Uri.OriginalString == UsualMainPartName ? early?.GetAwaiter().GetResult() : null) ?? ReadPartBytes(main);
+        var bytes = (main.Uri.OriginalString == UsualMainPartName ? early?.GetAwaiter().GetResult() : null) ?? ReadPartBytes(main, limits);
         if (DocumentXml.ReadPrefix(bytes, limit, out truncated) is { } prefix)
         {
             return prefix;
@@ -500,25 +504,59 @@ public sealed class DocxFile : IDisposable
         return DocumentXml.Read(all);
     }
 
-    private static byte[] ReadPartBytes(MainDocumentPart main)
+    private static byte[] ReadPartBytes(MainDocumentPart main, DocxLimits limits)
     {
+        var name = main.Uri.OriginalString;
         using var stream = main.GetStream(FileMode.Open, FileAccess.Read);
-        byte[] bytes;
-        if (stream.CanSeek && stream.Length <= Array.MaxLength)
+        if (stream.CanSeek)
         {
-            bytes = new byte[(int)stream.Length];
-            stream.ReadExactly(bytes);
+            return stream.Length > limits.MaxPartBytes ? throw new DocxLimitException(DocxLimitKind.PartSize, name) : ReadDeclared(stream, stream.Length, name);
         }
-        else
+
+        // No length is declared: read on up to the cap and refuse a part that goes past it.
+        using var memory = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
-            using var memory = new MemoryStream();
-            stream.CopyTo(memory);
-            bytes = memory.ToArray();
+            if (memory.Length + read > limits.MaxPartBytes)
+            {
+                throw new DocxLimitException(DocxLimitKind.PartSize, name);
+            }
+
+            memory.Write(buffer, 0, read);
+        }
+
+        return memory.ToArray();
+    }
+
+    /// <summary>
+    /// Reads exactly the <paramref name="declared"/> bytes a zip entry says it has into an array allocated from that size (which the caller checked against the limit). An entry that ends
+    /// before its declared size is a lying size. .NET 10 stops an entry's stream at the declared size even when more would inflate (see <c>PackageLimitTests</c>), so an entry
+    /// cannot yield more than it declares; one that yields less is refused.
+    /// </summary>
+    internal static byte[] ReadDeclared(Stream stream, long declared, string partName)
+    {
+        if (declared > Array.MaxLength)
+        {
+            throw new DocxLimitException(DocxLimitKind.PartSize, partName);
+        }
+
+        var bytes = new byte[(int)declared];
+        var filled = 0;
+        while (filled < bytes.Length)
+        {
+            var read = stream.Read(bytes, filled, bytes.Length - filled);
+            if (read == 0)
+            {
+                throw new DocxLimitException(DocxLimitKind.LyingSize, partName);
+            }
+
+            filled += read;
         }
 
         return bytes;
     }
-
     private static T Read<T>(OpenXmlPart part, Func<Stream, T> read)
     {
         using var stream = part.GetStream(FileMode.Open, FileAccess.Read);

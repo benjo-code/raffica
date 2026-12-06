@@ -45,6 +45,9 @@
   <data name="OpenErrorTooLarge" xml:space="preserve">
     <value>The file is too large to open.</value>
   </data>
+  <data name="OpenErrorNotSafe" xml:space="preserve">
+    <value>The file is larger or more deeply nested than Raffica Write opens safely.</value>
+  </data>
   <data name="OpenErrorOther" xml:space="preserve">
     <value>The file could not be read.</value>
   </data>
