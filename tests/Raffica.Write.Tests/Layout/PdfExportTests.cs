@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 using Raffica.Core.Pdf;
 using Raffica.TestSupport;
 using Raffica.Write.Docx;
-using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using SkiaSharp;
@@ -116,42 +115,56 @@ public sealed partial class PdfExportTests
     {
         // Calibri is drawn with the shipped Carlito, which has the ff, ffi, ffl and ti ligatures (the unstyled default, Caladea, has none). PDFium finds the
         // letters of an ff or ffi glyph by its glyph name even without the run's text; those of "ti" it finds only in the text Skia writes for the run (an
-        // ActualText span), so "action" proves the text path.
+        // ActualText span), and only in order when the span covers the whole word (see GlyphDrawing.JoinLigatureWords).
         static string Calibri(string text) => $"<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\"/></w:rPr><w:t>{text}</w:t></w:r></w:p>";
-        var pages = Pages(Complete(Calibri("office affluent") + Calibri("action") + Sect()));
+        var pages = Pages(Complete(Calibri("office affluent") + Calibri("action") + Calibri("an action list of notifications") + Sect()));
         var runs = Runs(pages[0]);
-        Assert.Equal(2, runs.Select(r => r.Baseline).Distinct().Count());
+        Assert.Equal(3, runs.Select(r => r.Baseline).Distinct().Count());
         Assert.All(runs.GroupBy(r => r.Baseline), line => Assert.True(line.Sum(r => r.Glyphs.Length) < line.Sum(r => r.Text.Length), "a line has no ligature"));
 
         var text = Assert.Single(TextsOf(Export(pages)));
         var lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        Assert.Equal(2, lines.Length);
-        Assert.Equal("office affluent", lines[0]);
-
-        // PDFium (FPDFText_GetText) gives the two letters of a ti span in the wrong order ("aciton"); Poppler's pdftotext reads the same file as "action".
-        // The letters are compared, not their order: without the run's text the ligature reads as U+FFFE.
-        Assert.Equal(LettersAndDigits("action"), LettersAndDigits(lines[1]));
-        Assert.Equal(6, lines[1].Length);
+        Assert.Equal(["office affluent", "action", "an action list of notifications"], lines);
     }
 
     [Fact]
-    public void ANoBreakSpaceAfterAHeadingNumberIsNoReplacementCharacter()
+    public void OnlyAWordWithALigatureBecomesOneCluster()
     {
+        // "an action list": glyphs a n _ a c (ti) o n _ l i s t; the ti glyph covers two characters.
+        const string Text = "an action list";
+        int[] clusters = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13];
+        var offsets = new int[Text.Length];
+        GlyphDrawing.Utf8Offsets(Text, offsets);
+        Assert.True(GlyphDrawing.JoinLigatureWords(Text, clusters, offsets));
+        Assert.Equal([0, 1, 2, 3, 3, 3, 3, 3, 3, 9, 10, 11, 12, 13], offsets);
+
+        // No ligature: nothing changes; a surrogate pair drawn as one glyph is no ligature.
+        var plain = new int[4];
+        GlyphDrawing.Utf8Offsets("ab\uD83D\uDE00", plain);
+        Assert.False(GlyphDrawing.JoinLigatureWords("ab\uD83D\uDE00", [0, 1, 2], plain));
+        Assert.Equal([0, 1, 2, 2], plain);
+    }
+
+    [Fact]
+    public void ANoBreakSpaceIsNoReplacementCharacter()
+    {
+        // A heading whose own text holds a no-break space after its number, as a hand-numbered heading often does.
+        const char NoBreakSpace = '\u00A0';
         var styles = LayoutModel.StylesPart(
             "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>" +
             "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style>");
-        var body = "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Introduction one</w:t></w:r></w:p>" +
+        var body = $"<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t xml:space=\"preserve\">1{NoBreakSpace}Introduction</w:t></w:r></w:p>" +
             P("Body text") + Sect();
-        var document = LayoutModel.Document(body, styles);
-        Assert.NotNull(new TextEditor(document, (_, _) => ProjectionHost.Plain).SetHeadingNumbering(true));
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(Markup: false)));
+        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body, styles), Fonts, new LayoutOptions(Markup: false)));
         var page = layout.Page(0);
-        Assert.StartsWith("1", page.Text, StringComparison.Ordinal);
+        Assert.Contains(NoBreakSpace, page.Text);
 
         var text = Assert.Single(TextsOf(Export([page])));
-        Assert.DoesNotContain('�', text);
-        Assert.Contains("1", text, StringComparison.Ordinal);
-        Assert.Contains("Introduction", text, StringComparison.Ordinal);
+        Assert.DoesNotContain('\uFFFD', text);
+        var at = text.IndexOf("Introduction", StringComparison.Ordinal);
+        Assert.True(at >= 2, "the PDF has no \"Introduction\" after the number");
+        Assert.True(text[at - 1] is ' ' or NoBreakSpace, $"U+{(int)text[at - 1]:X4} stands between the number and the title");
+        Assert.Equal('1', text[at - 2]);
     }
 
     [Fact]
@@ -195,6 +208,35 @@ public sealed partial class PdfExportTests
         Assert.Contains("/DCTDecode", Latin1(pdf), StringComparison.Ordinal);
         Assert.True(pdf.Length < jpeg.Length + (200 * 1024), $"the PDF has {pdf.Length} bytes for a JPEG of {jpeg.Length}");
     }
+
+    [Fact]
+    public void APngPictureIsExportedAsAnImage()
+    {
+        using var bitmap = new SKBitmap(40, 20);
+        bitmap.Erase(SKColors.Red);
+        using var source = SKImage.FromBitmap(bitmap);
+        using var encoded = source.Encode(SKEncodedImageFormat.Png, 100);
+        var png = encoded.ToArray();
+        var body = $"<w:p>{FloatLayoutTests.InlinePicture(80f, 40f)}</w:p>" + Sect();
+        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body), Fonts, new LayoutOptions(ImageBytes: _ => png)));
+        var page = layout.Page(0);
+        Assert.Single(page.Items.OfType<ImageItem>());
+
+        using (var images = new PdfImages(_ => png))
+        {
+            var image = images.Get(new ImageRef("document#rId1"));
+            Assert.NotNull(image);
+            Assert.True(image.IsLazyGenerated, "the export keeps the encoded picture, not a decoded raster");
+            Assert.Same(image, images.Get(new ImageRef("document#rId1")));
+        }
+
+        var pdf = Latin1(Export([page], _ => png));
+        Assert.Matches(ImageXObject(), pdf);
+        Assert.DoesNotContain("/DCTDecode", pdf, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"/Subtype\s*/Image")]
+    private static partial Regex ImageXObject();
 
     private static byte[] HugePngHeader()
     {
@@ -272,7 +314,7 @@ public sealed partial class PdfExportTests
     [Fact]
     public void ClustersAreUtf8ByteOffsetsAndALowSurrogateTakesThePairsStart()
     {
-        var text = "aé€😀b\uD800c";
+        var text = "a\u00E9\u20AC\uD83D\uDE00b\uD800c";
         var offsets = new int[text.Length];
         var bytes = GlyphDrawing.Utf8Offsets(text, offsets);
         Assert.Equal(Encoding.UTF8.GetByteCount(text), bytes);

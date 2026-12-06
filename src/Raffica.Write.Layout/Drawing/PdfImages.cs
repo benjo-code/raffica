@@ -5,8 +5,8 @@ namespace Raffica.Write.Layout;
 
 /// <summary>
 /// The pictures of one PDF export: each image id is read and judged once, kept for the export and disposed with it. The header is probed before anything is
-/// decoded (<see cref="ImageHeaderProbe"/>): only a PNG, JPEG, GIF or BMP within the pixel cap is a picture. A JPEG is kept encoded, so Skia embeds its bytes as they
-/// are (<c>DCTDecode</c>); the other three are decoded. Everything else (EMF, WMF, TIFF, bytes with no known header, a picture over the cap, a read or decode that
+/// made (<see cref="ImageHeaderProbe"/>): only a PNG, JPEG, GIF or BMP within the pixel cap is a picture. A JPEG stays encoded, so Skia embeds its bytes as they
+/// are (<c>DCTDecode</c>); every accepted picture is a lazy image of its encoded bytes (no raster is kept). Everything else (EMF, WMF, TIFF, bytes with no known header, a picture over the cap, a read or decode that
 /// fails) is null, which the renderer draws as the marked box. Never throws (but for out of memory); one thread at a time.
 /// </summary>
 internal sealed class PdfImages : IDisposable
@@ -72,18 +72,10 @@ internal sealed class PdfImages : IDisposable
                 return null;
             }
 
+            // Lazy: the image holds the encoded bytes and no pixels. A JPEG is embedded as it is; the PDF backend decodes any other picture while it writes
+            // that picture and keeps no raster, so an export holds the encoded bytes of its pictures and never all of their pixels at once.
             using var data = SKData.CreateCopy(bytes.Span);
-            if (header.ContentType == "image/jpeg")
-            {
-                // Kept encoded: the PDF embeds the JPEG's own bytes.
-                image = SKImage.FromEncodedData(data);
-            }
-            else
-            {
-                using var encoded = SKImage.FromEncodedData(data);
-                image = encoded?.ToRasterImage(true);
-            }
-
+            image = SKImage.FromEncodedData(data);
             if (image is null || TooLarge(image.Width, image.Height))
             {
                 // The codec's size can differ from the header's: refuse like any other oversized picture.

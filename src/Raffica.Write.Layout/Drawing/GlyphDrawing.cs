@@ -108,7 +108,8 @@ internal static class GlyphDrawing
         }
     }
 
-    // The run with its text: the characters as UTF-8 and each glyph's cluster as the UTF-8 byte offset of its first character.
+    // The run with its text: the characters as UTF-8 and each glyph's cluster as the UTF-8 byte offset of its first character (of its word, for a word with a
+    // ligature: see JoinLigatureWords).
     private static void AddTextRun(SKTextBlobBuilder builder, SKFont font, GlyphRunItem run, int count)
     {
         var text = run.Text.Span;
@@ -116,6 +117,7 @@ internal static class GlyphDrawing
         try
         {
             var bytes = Utf8Offsets(text, offsets);
+            JoinLigatureWords(text, run.Clusters.Span[..count], offsets);
             var buffer = builder.AllocateHorizontalTextRun(font, count, run.Baseline, bytes);
             var glyphs = run.Glyphs.Span;
             var xs = run.Xs.Span;
@@ -139,6 +141,54 @@ internal static class GlyphDrawing
         }
     }
 
+
+    /// <summary>
+    /// Gives every character of a word that holds a ligature (one glyph for two or more characters) the byte offset of the word's first character, so the word is
+    /// one cluster and Skia writes one ActualText span over all of its glyphs. A span over the single glyph of a ligature is read backwards by PDFium
+    /// (<c>FPDFText_GetText</c> gives "aciton" for "action" with a "ti" ligature); a span over the word is read in order. A word is a stretch of characters without
+    /// white space; a surrogate pair is one character here. Returns whether a word was joined.
+    /// </summary>
+    internal static bool JoinLigatureWords(ReadOnlySpan<char> text, ReadOnlySpan<int> clusters, Span<int> offsets)
+    {
+        var joined = false;
+        for (var g = 0; g < clusters.Length; g++)
+        {
+            var start = clusters[g];
+            if ((g > 0 && clusters[g - 1] == start) || (g + 1 < clusters.Length && clusters[g + 1] == start) || start < 0 || start >= text.Length)
+            {
+                // Not the only glyph of its cluster (a character drawn with several glyphs), or a cluster outside the text.
+                continue;
+            }
+
+            var end = g + 1 < clusters.Length ? Math.Clamp(clusters[g + 1], start, text.Length) : text.Length;
+            var length = end - start;
+            if (length < 2 || (length == 2 && char.IsSurrogatePair(text[start], text[start + 1])))
+            {
+                continue;
+            }
+
+            var wordStart = start;
+            while (wordStart > 0 && !char.IsWhiteSpace(text[wordStart - 1]))
+            {
+                wordStart--;
+            }
+
+            var wordEnd = end;
+            while (wordEnd < text.Length && !char.IsWhiteSpace(text[wordEnd]))
+            {
+                wordEnd++;
+            }
+
+            for (var i = wordStart + 1; i < wordEnd; i++)
+            {
+                offsets[i] = offsets[wordStart];
+            }
+
+            joined = true;
+        }
+
+        return joined;
+    }
     /// <summary>
     /// Fills <paramref name="offsets"/> with the UTF-8 byte offset of each character of <paramref name="text"/> and returns the byte count, counted the way
     /// <see cref="Encoding.UTF8"/> encodes: a surrogate pair is four bytes and its low half has the offset of the pair; a lone surrogate is the three bytes of U+FFFD.
