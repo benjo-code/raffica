@@ -1239,13 +1239,13 @@
           "prerequisites": ["4.6.3"],
           "goal": "Write prints itself on each system and exports a PDF with real text.",
           "tasks": [
-            { "text": "Move the platform print services out of `Raffica.Pdf` into a shared project; the PDF tests stay green", "done": false },
-            { "text": "Windows: GDI printing with glyph indices and the Win32 print dialog; Linux and macOS: a PDF in memory to CUPS with the shared print dialog; copies, range, duplex, orientation", "done": false },
-            { "text": "PDF export with real text and embedded font subsets", "done": false }
+            { "text": "Move the platform print services out of `Raffica.Pdf` into a shared project; the PDF tests stay green", "done": true },
+            { "text": "Windows: GDI printing with glyph indices and the Win32 print dialog; Linux and macOS: a PDF in memory to CUPS with the shared print dialog; copies, range, duplex, orientation", "done": true },
+            { "text": "PDF export with real text and embedded font subsets", "done": true }
           ],
           "acceptance": [
             { "text": "Real printers on Windows, Linux and the Intel Mac print the test document's ranges with the right page numbers (owner, recorded)", "done": false },
-            { "text": "The exported PDF has text on every page (PDFium test)", "done": false }
+            { "text": "The exported PDF has text on every page (PDFium test)", "done": true, "evidence": "`PdfExportTests.EveryPageOfTheExportedThesisHasText` (PDFium reads text on every one of the 309 pages); `dotnet test tests/Raffica.Write.Tests -c Release --no-build --filter-class \"*PdfExportTests\"`: 13 total, 0 failed (Task 4, fix round at 5c5e31af); ran and passed in CI run 47607167048 of pull request 157 on Linux (12,470 tests, 0 failed)." }
           ]
         },
         {
@@ -1491,7 +1491,15 @@
     },
     {
       "title": "Print follow-ups",
-      "text": "Cancelling during the CUPS submit still prints (the submit call, cupsPrintFile2, cannot be cancelled and the app does not call cupsCancelJob2 afterwards: add it and test it on a Linux machine, see DECISIONS, viewer deviations). Failed pages are lost if the job is cancelled afterwards."
+      "text": "Failed pages are lost if the job is cancelled afterwards (Raffica PDF and Write). The first half of the item (Cancel during the CUPS submit still printed) was done in 4.7: both apps stream the job and call cupsCancelJob2 (decision \"Raffica Write: printing and PDF export (M4.7)\")."
+    },
+    {
+      "title": "Write: print ranges by section page number (`p1s2`)",
+      "text": "Write's print and export ranges are physical pages 1 to N (decision \"Raffica Write: printing and PDF export (M4.7)\", call 2). Word also reads ranges by section and printed page number (`p1s2`, `p3s1-p5s1`). A document that restarts its numbering (the appendix of the thesis prints \"A-1\" on physical page 302) then needs the user to read the physical page from the screen. Add the Word syntax to the range box of the print card and the Windows dialog's range, mapped through the sections and the laid-out page numbers."
+    },
+    {
+      "title": "Write: a paper change per section on Windows",
+      "text": "On Windows Write turns a page whose orientation or size differs from the paper onto the paper (`PrintPlacement`, decision \"Raffica Write: printing and PDF export (M4.7)\", call 4), while Word changes the paper per section (orientation and size through `ResetDC` with a changed `DEVMODE` between pages). Add the per-page `ResetDC` to `WindowsPagePrinter`, with a test on Microsoft Print to PDF and a check on a real printer. CUPS gets every page at its own size already."
     },
     {
       "title": "Search and selection follow-ups",
