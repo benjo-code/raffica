@@ -333,4 +333,10 @@
   <data name="PrintCardConfirm" xml:space="preserve">
     <value>Print</value>
   </data>
+  <data name="PrintFailedPagesFormat" xml:space="preserve">
+    <value>These pages could not be printed: {0}.</value>
+  </data>
+  <data name="PrintFailedMoreFormat" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
 </root>

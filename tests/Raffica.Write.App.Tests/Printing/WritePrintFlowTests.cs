@@ -175,6 +175,50 @@ public sealed class WritePrintFlowTests
     }
 
     [AvaloniaFact]
+    public async Task PrintAndExportEndTheCompositionFirst()
+    {
+        const string Preedit = "Qzxjvw";
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var tab = await OpenThesisAsync(fixture, window);
+        await WindowFixture.WaitAsync(() => tab.Runner.PageLayout.IsSettled);
+        var view = window.ViewOf(tab)!;
+        var destinations = new FakeDestinations { HasSystemDialog = true, Dialog = request => new PrintTicket(request.Defaults) };
+        window.PrintServiceFactory = () => destinations;
+        PrintPages? printed = null;
+        window.PrintFlow.Job = (_, pages, _, _) =>
+        {
+            printed = pages;
+            return Task.CompletedTask;
+        };
+
+        // Ctrl+P during a composition is not claimed by the view and reaches Print: the composition ends without writing, then the snapshot is taken.
+        PrintSnapshotTests.Compose(window, tab, Preedit);
+        Assert.True(view.IsComposing);
+        await SaveHarness.AwaitAsync(window.PrintActiveAsync(), 120_000);
+
+        Assert.False(view.IsComposing);
+        Assert.Null(tab.Runner.PageLayout.PreeditText);
+        Assert.NotNull(printed);
+        Assert.False(PrintSnapshotTests.AnyPageHolds(printed.Pages, Preedit), "no printed page holds the uncommitted preedit");
+        Assert.False(tab.Docx.Model.Edits.IsDirty, "the cancelled composition wrote nothing");
+
+        // Export as PDF does the same before its picker.
+        PrintSnapshotTests.Compose(window, tab, Preedit);
+        Assert.True(view.IsComposing);
+        bool? composingAtPick = null;
+        window.ExportPicker = _ =>
+        {
+            composingAtPick = view.IsComposing;
+            return Task.FromResult<string?>(null);
+        };
+        await SaveHarness.AwaitAsync(window.ExportActiveAsync());
+
+        Assert.False(composingAtPick);
+        Assert.Null(tab.Runner.PageLayout.PreeditText);
+    }
+
+    [AvaloniaFact]
     public async Task CancellingTheCardRunsNoJob()
     {
         using var fixture = new WindowFixture();
@@ -326,7 +370,7 @@ public sealed class WritePrintFlowTests
         };
         await SaveHarness.AwaitAsync(window.PrintActiveAsync());
         await SaveHarness.WaitForCardAsync(window);
-        Assert.Contains(WriteStrings.Fill(WriteStrings.PrintFailedPagesFormat, "1"), WindowFixture.CardTexts(window));
+        Assert.Contains(ShellStrings.Fill(ShellStrings.PrintFailedPagesFormat, "1"), WindowFixture.CardTexts(window));
         SaveHarness.Click(window, "PART_Ok");
 
         Assert.Equal(3, tickets.Count);
@@ -337,9 +381,33 @@ public sealed class WritePrintFlowTests
     [Fact]
     public void TheFailedPagesAreListedAscendingAndCutAfterTen()
     {
-        Assert.Equal("1, 3", WritePrintFlow.FailedPagesText([2, 0, 2]));
-        var many = WritePrintFlow.FailedPagesText([.. Enumerable.Range(0, 13)]);
-        Assert.Equal(WriteStrings.Fill(WriteStrings.PrintFailedMoreFormat, "1, 2, 3, 4, 5, 6, 7, 8, 9, 10", 3), many);
+        Assert.Equal("1, 3", PrintFailures.PageList([2, 0, 2]));
+        var many = PrintFailures.PageList([.. Enumerable.Range(0, 13)]);
+        Assert.Equal(ShellStrings.Fill(ShellStrings.PrintFailedMoreFormat, "1, 2, 3, 4, 5, 6, 7, 8, 9, 10", 3), many);
+        Assert.Equal(ShellStrings.Fill(ShellStrings.PrintFailedPagesFormat, "1, 3"), PrintFailures.Message([2, 0]));
+    }
+
+    [AvaloniaFact]
+    public async Task AHandlerOfRunningChangedThatThrowsDoesNotLeaveTheFlowRunning()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        _ = await SaveHarness.OpenCopyAsync(fixture, window);
+        window.PrintServiceFactory = () => new FakeDestinations { HasSystemDialog = true };
+        var raised = 0;
+        window.PrintFlow.RunningChanged += () =>
+        {
+            if (++raised == 1)
+            {
+                throw new InvalidOperationException("a handler failed");
+            }
+        };
+
+        await SaveHarness.AwaitAsync(window.PrintActiveAsync());
+
+        Assert.False(window.PrintFlow.IsRunning, "the run ended although its first RunningChanged threw");
+        Assert.False(window.PrintJobRunning);
+        Assert.Equal(2, raised);
     }
 
     [Fact]
@@ -431,6 +499,17 @@ public sealed class WritePrintFlowTests
             Assert.False(window.RunCommand(id));
         }
 
+        // The entry point of the export checks the running job itself, as the print's does (a menu or a test can reach it past the command rules).
+        var picked = 0;
+        window.ExportPicker = _ =>
+        {
+            picked++;
+            return Task.FromResult<string?>(null);
+        };
+        Assert.IsType<ExportCancelled>(await SaveHarness.AwaitAsync(window.ExportActiveAsync()));
+        Assert.Equal(0, picked);
+        Assert.Null(window.ExportFlowIfCreated);
+
         release.SetResult();
         await SaveHarness.AwaitAsync(run);
         WindowFixture.Pump();
@@ -480,7 +559,7 @@ public sealed class WritePrintFlowTests
         foreach (var language in new[] { "en", "de" })
         {
             var culture = CultureInfo.GetCultureInfo(language);
-            foreach (var key in new[] { Catalog.NameKey, Catalog.DescriptionKey!, "ReasonPrintUnavailable", "ReasonPrintFaulted", "PrintFailedPagesFormat", "PrintFailedMoreFormat" })
+            foreach (var key in new[] { Catalog.NameKey, Catalog.DescriptionKey!, "ReasonPrintUnavailable", "ReasonPrintFaulted" })
             {
                 Assert.False(string.IsNullOrWhiteSpace(WriteStrings.GetIn(key, culture)), key);
             }

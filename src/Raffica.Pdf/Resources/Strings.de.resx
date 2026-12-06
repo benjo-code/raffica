@@ -467,12 +467,6 @@
   <data name="SaveDialogTitle" xml:space="preserve">
     <value>Speichern unter</value>
   </data>
-  <data name="PrintFailedPagesFormat" xml:space="preserve">
-    <value>Diese Seiten konnten nicht gedruckt werden: {0}.</value>
-  </data>
-  <data name="PrintFailedMoreFormat" xml:space="preserve">
-    <value>{0} und {1} weitere</value>
-  </data>
   <data name="TabAnnotate" xml:space="preserve">
     <value>Anmerken</value>
   </data>

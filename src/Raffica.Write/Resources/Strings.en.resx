@@ -348,12 +348,6 @@
   <data name="ReasonPrintFaulted" xml:space="preserve">
     <value>This document cannot be printed because of an error.</value>
   </data>
-  <data name="PrintFailedPagesFormat" xml:space="preserve">
-    <value>These pages could not be printed: {0}.</value>
-  </data>
-  <data name="PrintFailedMoreFormat" xml:space="preserve">
-    <value>{0} and {1} more</value>
-  </data>
   <data name="ReasonPrintBusy" xml:space="preserve">
     <value>A print or an export is running.</value>
   </data>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Threading;
 using Raffica.Core.Printing;
 using Raffica.Hosting.Printing;
@@ -19,8 +18,6 @@ namespace Raffica.Write.Printing;
 /// <remarks><b>Threading.</b> Made, called and continued on the UI thread (the Windows dialog needs the thread of the caller); the job runs on its own thread and its progress is posted to the dispatcher captured at construction.</remarks>
 internal sealed class WritePrintFlow
 {
-    private const int MaxListedPages = 10;
-
     private readonly Func<IPrintDestinations> _destinations;
     private readonly PrintPresenter _presenter;
     private readonly Func<WriteSettings> _settings;
@@ -71,16 +68,6 @@ internal sealed class WritePrintFlow
         }
     }
 
-    /// <summary>The text for a page list: the pages counted from 1, ascending, the first ten, then "and 40 more".</summary>
-    /// <param name="failedPages">The pages that failed, from 0.</param>
-    internal static string FailedPagesText(IReadOnlyList<int> failedPages)
-    {
-        ArgumentNullException.ThrowIfNull(failedPages);
-        var pages = failedPages.Distinct().Order().ToList();
-        var listed = string.Join(", ", pages.Take(MaxListedPages).Select(p => (p + 1).ToString(CultureInfo.InvariantCulture)));
-        return pages.Count > MaxListedPages ? WriteStrings.Fill(WriteStrings.PrintFailedMoreFormat, listed, pages.Count - MaxListedPages) : listed;
-    }
-
     /// <summary>Prints <paramref name="tab"/>; see the class. Returns when the job has ended or nothing was printed; never throws for a failed print (it is told).</summary>
     public async Task RunAsync(WriteTab tab)
     {
@@ -96,9 +83,10 @@ internal sealed class WritePrintFlow
         var token = cancel.Token;
         PrintJobCard? card = null;
         PrintTicket? ticket = null;
-        RunningChanged?.Invoke();
         try
         {
+            // Inside the try: a handler that throws still leaves the finally to end the run (IsRunning false again).
+            RunningChanged?.Invoke();
             var destinations = _destinations();
             if (!destinations.IsAvailable)
             {
@@ -122,7 +110,11 @@ internal sealed class WritePrintFlow
                 return;
             }
 
-            ticket = await AskAsync(destinations, tab, pages);
+            // Called here, on the UI thread: the Windows dialog needs the thread of the caller.
+            var app = _settings();
+            var current = Math.Clamp(pages.CurrentPage, 0, pages.Pages.Count - 1);
+            var defaults = new PrintSettings { Printer = app.LastPrinter, Scaling = app.PrintScaling };
+            ticket = await _presenter.AskAsync(destinations, new PrintRequest(pages.Pages.Count, current, tab.Title, _owner(), defaults));
             if (ticket is null || token.IsCancellationRequested || tab.IsDisposed)
             {
                 return;
@@ -134,11 +126,11 @@ internal sealed class WritePrintFlow
             }
 
             card = ShowJob(tab, cancel);
-            var progress = new JobProgress(_dispatcher, card);
+            var progress = new PrintJobProgress(_dispatcher, card);
             await Job(ticket, pages, progress, token);
             if (progress.FailedPages.Count > 0 && !token.IsCancellationRequested)
             {
-                _presenter.Message(WriteStrings.Fill(WriteStrings.PrintFailedPagesFormat, FailedPagesText(progress.FailedPages)));
+                _presenter.Message(PrintFailures.Message(progress.FailedPages));
             }
         }
         catch (OperationCanceledException)
@@ -192,46 +184,4 @@ internal sealed class WritePrintFlow
                 // The run ended while the click was on its way.
             }
         });
-
-    private async Task<PrintTicket?> AskAsync(IPrintDestinations destinations, WriteTab tab, PrintPages pages)
-    {
-        var app = _settings();
-        var current = Math.Clamp(pages.CurrentPage, 0, pages.Pages.Count - 1);
-        var defaults = new PrintSettings { Printer = app.LastPrinter, Scaling = app.PrintScaling };
-        if (destinations.HasSystemDialog)
-        {
-            // Called here, on the UI thread: the Windows dialog needs the thread of the caller.
-            return await destinations.ShowDialogAsync(new PrintRequest(pages.Pages.Count, current, tab.Title, _owner(), defaults), CancellationToken.None);
-        }
-
-        var printers = await destinations.GetPrintersAsync(CancellationToken.None);
-        if (printers.Count == 0)
-        {
-            _presenter.Message(ShellStrings.PrintNoPrinter);
-            return null;
-        }
-
-        var chosen = await _presenter.ChooseAsync(new PrintCardInput(
-            pages.Pages.Count,
-            current,
-            tab.Title,
-            printers,
-            defaults,
-            name => destinations.SupportsDuplexAsync(name, CancellationToken.None)));
-        return chosen is null ? null : new PrintTicket(chosen);
-    }
-
-    // Takes the progress from the thread of the job: the failed pages are kept at once (the report is complete when the job returns), the card is updated on the UI thread.
-    private sealed class JobProgress(Dispatcher dispatcher, PrintJobCard card) : IProgress<PrintProgress>
-    {
-        private IReadOnlyList<int> _failed = [];
-
-        public IReadOnlyList<int> FailedPages => Volatile.Read(ref _failed);
-
-        public void Report(PrintProgress value)
-        {
-            Volatile.Write(ref _failed, value.FailedPages);
-            dispatcher.Post(() => card.Report(value));
-        }
-    }
 }

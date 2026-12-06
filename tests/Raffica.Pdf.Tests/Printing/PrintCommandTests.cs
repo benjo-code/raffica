@@ -130,7 +130,7 @@ public sealed class PrintCommandTests
         await command.RunAsync();
         PrintHost.Pump();
         Assert.Equal([0, 1, 3], service.Printed[0]);
-        Assert.Equal(PdfStrings.Fill(PdfStrings.PrintFailedPagesFormat, "3"), host.MessageText);
+        Assert.Equal(ShellStrings.Fill(ShellStrings.PrintFailedPagesFormat, "3"), host.MessageText);
         Click(host.Host.ActiveDialog!, "PART_Ok");
         PrintHost.Pump();
         Assert.False(host.Host.IsOpen);
@@ -156,9 +156,9 @@ public sealed class PrintCommandTests
     [Fact]
     public void ALongListOfFailedPagesIsShortened()
     {
-        Assert.Equal("1, 2, 4", PrintCommand.FailedPagesText([0, 1, 3]));
+        Assert.Equal("1, 2, 4", PrintFailures.PageList([0, 1, 3]));
 
-        var text = PrintCommand.FailedPagesText(Enumerable.Range(0, 50).ToArray());
+        var text = PrintFailures.PageList(Enumerable.Range(0, 50).ToArray());
         Assert.StartsWith("1, 2, 3, 4, 5, 6, 7, 8, 9, 10", text, StringComparison.Ordinal);
         Assert.EndsWith("40 more", text, StringComparison.Ordinal);
         Assert.DoesNotContain("11,", text, StringComparison.Ordinal);

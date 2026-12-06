@@ -129,6 +129,8 @@ public static class ShellStrings
     public static string PrintScalingActual => Table.Get("PrintScalingActual");
     public static string PrintScalingFit => Table.Get("PrintScalingFit");
     public static string PrintCardConfirm => Table.Get("PrintCardConfirm");
+    public static string PrintFailedPagesFormat => Table.Get("PrintFailedPagesFormat");
+    public static string PrintFailedMoreFormat => Table.Get("PrintFailedMoreFormat");
 
     /// <summary>Puts the values into the places {0} and {1} of a text of the table; numbers follow the UI language.</summary>
     public static string Fill(string template, object? first, object? second = null) =>

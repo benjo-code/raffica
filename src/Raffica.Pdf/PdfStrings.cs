@@ -280,8 +280,6 @@ internal static class PdfStrings
     public static string SaveLeftoverFormat => Table.Get("SaveLeftoverFormat");
     public static string SaveJobTitleFormat => Table.Get("SaveJobTitleFormat");
     public static string SaveDialogTitle => Table.Get("SaveDialogTitle");
-    public static string PrintFailedPagesFormat => Table.Get("PrintFailedPagesFormat");
-    public static string PrintFailedMoreFormat => Table.Get("PrintFailedMoreFormat");
     public static string HelpTitle => Table.Get("HelpTitle");
     public static string HelpListName => Table.Get("HelpListName");
     public static string OrganizeListName => Table.Get("OrganizeListName");

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Raffica.Core.Printing;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Hosting.Printing;
 
@@ -14,6 +15,39 @@ internal sealed class PrintPresenter(DialogQueue dialogs, Action<Control?> setJo
     /// <summary>Shows the print dialog of the app (where the system has none) and returns what the user chose, or null when they cancelled.</summary>
     public Task<PrintSettings?> ChooseAsync(PrintCardInput input) =>
         dialogs.ShowAsync<PrintSettings?>(done => PrintCard.Create(input, done));
+
+    /// <summary>
+    /// Asks for the choices of a job: the dialog of the system where there is one, else the print card with the printers of the system (none: the message
+    /// <see cref="ShellStrings.PrintNoPrinter"/>). Returns the ticket, or null when the user cancelled or there is no printer. Call it on the UI thread: the Windows dialog needs the
+    /// thread of the caller.
+    /// </summary>
+    /// <param name="destinations">The print system.</param>
+    /// <param name="request">The pages, the page looked at, the document's name, the owner window and the defaults.</param>
+    public async Task<PrintTicket?> AskAsync(IPrintDestinations destinations, PrintRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(destinations);
+        ArgumentNullException.ThrowIfNull(request);
+        if (destinations.HasSystemDialog)
+        {
+            return await destinations.ShowDialogAsync(request, CancellationToken.None);
+        }
+
+        var printers = await destinations.GetPrintersAsync(CancellationToken.None);
+        if (printers.Count == 0)
+        {
+            Message(ShellStrings.PrintNoPrinter);
+            return null;
+        }
+
+        var chosen = await ChooseAsync(new PrintCardInput(
+            request.PageCount,
+            request.CurrentPage,
+            request.DocumentName,
+            printers,
+            request.Defaults,
+            name => destinations.SupportsDuplexAsync(name, CancellationToken.None)));
+        return chosen is null ? null : new PrintTicket(chosen);
+    }
 
     /// <summary>Shows the card of a running job; the caller formats the title (<see cref="PrintJobCard.TitleFor"/>).</summary>
     public PrintJobCard ShowJob(string title, Action cancel)

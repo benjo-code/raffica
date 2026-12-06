@@ -17,8 +17,6 @@ namespace Raffica.Pdf.Printing;
 /// </summary>
 internal sealed class PrintCommand
 {
-    private const int MaxListedPages = 10;
-
     private readonly Func<IPrintService> _service;
     private readonly Func<PdfTab?> _active;
     private readonly PrintPresenter _presenter;
@@ -80,17 +78,6 @@ internal sealed class PrintCommand
 
     /// <summary>Gets whether the system can print at all (on Linux: CUPS is installed); this is what the command rules ask.</summary>
     public bool IsAvailable => _service().IsAvailable;
-
-    /// <summary>
-    /// The text for a page list: the pages counted from 1, ascending, the first ten, then "and 40 more".
-    /// </summary>
-    /// <param name="failedPages">The pages that failed, 0-based.</param>
-    internal static string FailedPagesText(IReadOnlyList<int> failedPages)
-    {
-        var pages = failedPages.Distinct().Order().ToList();
-        var listed = string.Join(", ", pages.Take(MaxListedPages).Select(p => (p + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        return pages.Count > MaxListedPages ? PdfStrings.Fill(PdfStrings.PrintFailedMoreFormat, listed, pages.Count - MaxListedPages) : listed;
-    }
 
     /// <summary>
     /// Prints the active tab. Returns when the job has ended (or when there was nothing to print); the UI stays free meanwhile, and the
@@ -164,7 +151,8 @@ internal sealed class PrintCommand
         PrintTicket? ticket;
         try
         {
-            ticket = await AskAsync(service, tab, document, current, defaults);
+            // Called here, on the UI thread: the Windows dialog needs the thread of the caller and an STA.
+            ticket = await _presenter.AskAsync(service, new PrintRequest(document.PageCount, current, tab.Title, _owner?.Invoke() ?? 0, defaults));
         }
         catch (PrintException ex)
         {
@@ -189,31 +177,6 @@ internal sealed class PrintCommand
         }
     }
 
-    private async Task<PrintTicket?> AskAsync(IPrintService service, PdfTab tab, PdfDocument document, int current, PrintSettings defaults)
-    {
-        if (service.HasSystemDialog)
-        {
-            // Called here, on the UI thread: the Windows dialog needs the thread of the caller and an STA.
-            return await service.ShowDialogAsync(new PrintRequest(document.PageCount, current, tab.Title, _owner?.Invoke() ?? 0, defaults), CancellationToken.None);
-        }
-
-        var printers = await service.GetPrintersAsync(CancellationToken.None);
-        if (printers.Count == 0)
-        {
-            _presenter.Message(ShellStrings.PrintNoPrinter);
-            return null;
-        }
-
-        var chosen = await _presenter.ChooseAsync(new PrintCardInput(
-            document.PageCount,
-            current,
-            tab.Title,
-            printers,
-            defaults,
-            name => service.SupportsDuplexAsync(name, CancellationToken.None)));
-        return chosen is null ? null : new PrintTicket(chosen);
-    }
-
     private async Task RunJobAsync(IPrintService service, PdfTab tab, PdfDocument document, int current, PrintTicket ticket)
     {
         using var cancellation = new CancellationTokenSource();
@@ -229,7 +192,8 @@ internal sealed class PrintCommand
                 // The job ended while the click was on its way.
             }
         });
-        var progress = new JobProgress(card);
+        // Reports arrive on the thread of the service: they are posted to the dispatcher of this (UI) thread, not to the static one.
+        var progress = new PrintJobProgress(Dispatcher.UIThread, card);
 
         // The tab that is closing takes its session with it: the job is cancelled before the session goes, and what the next page then
         // throws is no error to report.
@@ -255,7 +219,7 @@ internal sealed class PrintCommand
             await service.PrintAsync(new PrintJobRequest(document, path, tab.Title, current, ticket), progress, cancellation.Token);
             if (progress.FailedPages.Count > 0)
             {
-                _presenter.Message(PdfStrings.Fill(PdfStrings.PrintFailedPagesFormat, FailedPagesText(progress.FailedPages)));
+                _presenter.Message(PrintFailures.Message(progress.FailedPages));
             }
         }
         catch (OperationCanceledException)
@@ -275,26 +239,6 @@ internal sealed class PrintCommand
             tab.Disposing -= OnTabDisposing;
             _running = null;
             _presenter.HideJob(card);
-        }
-    }
-
-    /// <summary>
-    /// Takes the progress from the thread of the service: the failed pages are kept at once (so the report is complete when the job returns),
-    /// the card is updated on the UI thread.
-    /// </summary>
-    private sealed class JobProgress(PrintJobCard card) : IProgress<PrintProgress>
-    {
-        // Reports arrive on the thread of the work: post to the dispatcher this was made on, not to the static one.
-        private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
-
-        private IReadOnlyList<int> _failed = [];
-
-        public IReadOnlyList<int> FailedPages => Volatile.Read(ref _failed);
-
-        public void Report(PrintProgress value)
-        {
-            Volatile.Write(ref _failed, value.FailedPages);
-            _dispatcher.Post(() => card.Report(value));
         }
     }
 }
