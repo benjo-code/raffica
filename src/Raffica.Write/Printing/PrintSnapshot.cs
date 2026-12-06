@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
 using Raffica.Write.Layout;
@@ -30,6 +31,9 @@ internal static class PrintSnapshot
 
     /// <summary>Test seam: runs on the pool thread right after it took the lease, before the layout of its own is made.</summary>
     internal static Action<WriteTab>? AfterLeaseTaken { get; set; }
+
+    /// <summary>Test seam: runs on the pool thread that holds the lease right before it gives it back (the thread that took it).</summary>
+    internal static Action<WriteTab>? BeforeLeaseReleased { get; set; }
 
     /// <summary>
     /// The pages of <paramref name="tab"/> for a print or an export; null for a closed tab, a cancelled <paramref name="token"/>, a failed open or layout of the tab. A failure of the layout of its own other than a
@@ -121,7 +125,7 @@ internal static class PrintSnapshot
         {
             // The scope keeps every edit out from here on, so the caret's block is the one the pool thread lays out.
             var caretBlock = CaretBlock(tab);
-            return await Task.Run(() => LayOutOwnOnPoolAsync(tab, caretBlock, token), CancellationToken.None);
+            return await Task.Run(() => LayOutOwnOnPool(tab, caretBlock, token), CancellationToken.None);
         }
         catch (OperationCanceledException)
         {
@@ -145,7 +149,9 @@ internal static class PrintSnapshot
         }
     }
 
-    private static async Task<PrintPages?> LayOutOwnOnPoolAsync(WriteTab tab, int caretBlock, CancellationToken token)
+    // On one pool thread from the take of the lease to its release: the runner knows the lease by the thread that holds it, so no await may hand the work to another thread in between (a thread given back
+    // to the pool while it is still named the owner would make a later lease request that runs on it throw instead of wait). The layout runs here, page by page, the token checked before each page.
+    private static PrintPages? LayOutOwnOnPool(WriteTab tab, int caretBlock, CancellationToken token)
     {
         var lease = tab.Runner.PauseForEdit();
         try
@@ -158,16 +164,32 @@ internal static class PrintSnapshot
 
             var layout = tab.Runner.CreateDetachedPrintLayout();
             Interlocked.Increment(ref s_detached);
-            while (!layout.IsSettled)
+            while (!layout.IsComplete)
             {
-                await layout.LayOutRestAsync(null, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                if (tab.IsDisposed)
+                {
+                    return null;
+                }
+
+                layout.LayOutThrough(layout.LaidOutPages);
             }
+
+            // A fresh layout has no header or footer refresh pending (only an edit of a part leaves one), so it is settled once it is complete.
+            Debug.Assert(layout.IsSettled, "a fresh layout is settled when it is complete");
 
             return Read(tab, layout, caretBlock);
         }
         finally
         {
-            lease.Dispose();
+            try
+            {
+                BeforeLeaseReleased?.Invoke(tab);
+            }
+            finally
+            {
+                lease.Dispose();
+            }
         }
     }
 

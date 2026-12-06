@@ -159,6 +159,65 @@ public sealed class PrintSnapshotTests
         }
     }
 
+    // The lease stays on the pool thread that took it until it is given back (the snapshot lays out on that thread and awaits nothing in between): lease requests of other pool threads (a save's read of the model, a recovery copy) queued while the snapshot lays out wait and then
+    // get it, and none of them runs on a thread the runner still names as the owner (it would throw "this thread holds the edit lease already" instead of waiting).
+    [AvaloniaFact]
+    public async Task LeaseRequestsOfOtherPoolThreadsDuringTheSnapshotWaitAndSucceed()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var (tab, _) = await SaveHarness.OpenCopyAsync(fixture, window, "revisions.docx", Revisions);
+        tab.Runner.LeaseWaitTimeout = Gate;
+        var requests = new List<Task>();
+        var leaseThread = 0;
+        var releaseThread = 0;
+        PrintSnapshot.BeforeLeaseReleased = t =>
+        {
+            if (ReferenceEquals(t, tab))
+            {
+                releaseThread = Environment.CurrentManagedThreadId;
+            }
+        };
+        PrintSnapshot.AfterLeaseTaken = t =>
+        {
+            if (ReferenceEquals(t, tab))
+            {
+                leaseThread = Environment.CurrentManagedThreadId;
+                for (var i = 0; i < 32; i++)
+                {
+                    requests.Add(Task.Run(() =>
+                    {
+                        using var lease = tab.Runner.PauseForEdit();
+                    }));
+                }
+            }
+        };
+        try
+        {
+            var pages = await SaveHarness.AwaitAsync(PrintSnapshot.TakeAsync(tab, CancellationToken.None));
+            Assert.NotNull(pages);
+            await SaveHarness.AwaitAsync(Task.WhenAll(requests));
+        }
+        finally
+        {
+            PrintSnapshot.AfterLeaseTaken = null;
+            PrintSnapshot.BeforeLeaseReleased = null;
+        }
+
+        Assert.Equal(32, requests.Count);
+        Assert.All(requests, r => Assert.True(r.IsCompletedSuccessfully));
+        Assert.NotEqual(0, leaseThread);
+        Assert.Equal(leaseThread, releaseThread);
+
+        // The work under the lease is synchronous: an await there could give the owning thread back to the pool (with the work-stealing queue it usually runs the awaited layout itself, so the thread check above
+        // alone does not see the risk).
+        var underLease = typeof(PrintSnapshot).GetMethod("LayOutOwnOnPool", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(underLease);
+        Assert.Equal(typeof(PrintPages), underLease.ReturnType);
+        Assert.False(tab.Runner.IsLeased);
+        Assert.True(tab.Editor!.CanEdit);
+    }
+
     [AvaloniaFact]
     public async Task APrefixTabWaitsForTheWholeDocument()
     {
