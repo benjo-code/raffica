@@ -33,7 +33,8 @@ internal interface ICupsJobApi
 internal sealed unsafe class NativeCupsJobApi : ICupsJobApi
 {
     private const int HttpContinue = 100;
-    private const int HttpError = 0x0300;
+    // IPP_STATUS_OK_EVENTS_COMPLETE: the last of the successful IPP statuses (0x0000 to 0x0007); everything above it is a failure of the job.
+    private const int IppOkEventsComplete = 0x0007;
 
     /// <inheritdoc/>
     public int CreateJob(string printer, string title, IReadOnlyList<(string Name, string Value)> options)
@@ -69,7 +70,7 @@ internal sealed unsafe class NativeCupsJobApi : ICupsJobApi
     }
 
     /// <inheritdoc/>
-    public bool Finish(string printer) => CupsNative.cupsFinishDocument(0, printer) < HttpError;
+    public bool Finish(string printer) => CupsNative.cupsFinishDocument(0, printer) is >= 0 and <= IppOkEventsComplete;
 
     /// <inheritdoc/>
     public void Cancel(string printer, int job)

@@ -46,9 +46,6 @@ internal sealed class WindowsPrintTicket : PrintTicket
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsPrintService : IPrintService
 {
-    private const int MaxDocumentNameLength = 255;
-    private const double PointsPerInch = 72;
-
     /// <inheritdoc/>
     public bool IsAvailable => true;
 
