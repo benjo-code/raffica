@@ -147,6 +147,13 @@ echo "cancel: files newer than the mark:"; find "$SPOOL" -maxdepth 1 -type f -ne
 echo "cancel: completed jobs:"; lpstat -W completed -o "$QUEUE" | tail -5
 echo "cancel: active jobs:"; lpstat -o "$QUEUE"
 
+# Control: the same PDF sent with lp and the same options, to tell what the queue does with copies from what Write sends.
+for mdh in separate-documents-collated-copies separate-documents-uncollated-copies; do
+    touch "$MARK"; sleep 1.2
+    lp -d "$QUEUE" -n 2 -o multiple-document-handling=$mdh "$OUT/a-range-1-6.pdf" -P 1-2 > /dev/null
+    WAITPDF "h-control-lp-$mdh"
+done
+
 kill "$PID" 2> /dev/null
 sleep 2
 cp "$OUT/app.log" "$OUT/app-log.txt" 2> /dev/null || true
