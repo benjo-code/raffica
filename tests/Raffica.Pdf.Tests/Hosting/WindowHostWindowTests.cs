@@ -4,7 +4,6 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Raffica.Hosting;
 using Raffica.Pdf.Documents;
-using Raffica.Pdf.Hosting;
 using Raffica.Pdf.Tests.Annotating;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell.Controls;

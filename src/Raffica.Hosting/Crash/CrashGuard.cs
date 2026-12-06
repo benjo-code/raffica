@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Raffica.Pdf.Hosting;
+namespace Raffica.Hosting.Crash;
 
 /// <summary>
 /// The last net of the app: an exception nobody caught is written to <c>crash.log</c> (time, type, message and stack, never a path or the text of a

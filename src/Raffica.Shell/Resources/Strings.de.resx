@@ -339,4 +339,13 @@
   <data name="PrintFailedMoreFormat" xml:space="preserve">
     <value>{0} und {1} weitere</value>
   </data>
+  <data name="CrashTitle" xml:space="preserve">
+    <value>Etwas ist schiefgelaufen</value>
+  </data>
+  <data name="CrashMessage" xml:space="preserve">
+    <value>Speichern Sie Ihre Arbeit unter einem neuen Namen und starten Sie {0} neu. Details stehen in crash.log.</value>
+  </data>
+  <data name="CrashOpenFolder" xml:space="preserve">
+    <value>Ordner öffnen</value>
+  </data>
 </root>

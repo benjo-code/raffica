@@ -100,14 +100,13 @@ public sealed class ProjectGuardTests
         }
     }
 
-    // The files that may start a process: the one system launcher (a click on a link, after the card), and the folder launcher (opens the folder of a log; it is still in Raffica.Pdf and moves to Raffica.Hosting
-    // in Task 7 of milestone 4.8, so both places are listed). Nothing else of the Write projects or Hosting may build a network or process type: a document can then never make Write fetch or run anything.
+    // The files that may start a process: the one system launcher (a click on a link, after the card), and the folder launcher (opens the folder of the crash log; it lives in Raffica.Hosting since milestone 4.8).
+    // Nothing else of the Write projects or Hosting may build a network or process type: a document can then never make Write fetch or run anything.
     // The CUPS and print services reach their destination through native calls and the GDI API and use none of these types, so they need no entry (the scan proves it). Raffica.Core (update code) is not scanned.
     private static readonly string[] s_launcherFiles =
     [
         Path.Combine("src", "Raffica.Hosting", "SystemLauncher.cs"),
-        Path.Combine("src", "Raffica.Hosting", "FolderLauncher.cs"),
-        Path.Combine("src", "Raffica.Pdf", "Hosting", "FolderLauncher.cs"),
+        Path.Combine("src", "Raffica.Hosting", "Crash", "FolderLauncher.cs"),
     ];
 
     private static readonly System.Text.RegularExpressions.Regex s_networkOrProcess = new(@"\b(HttpClient|HttpClientHandler|WebRequest|HttpWebRequest|WebClient|TcpClient|TcpListener|UdpClient|Socket|ProcessStartInfo)\b|\bProcess\s*\.\s*Start\b", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -147,8 +146,12 @@ public sealed class ProjectGuardTests
         var root = Raffica.TestSupport.TestData.Root;
         Assert.Empty(NetworkOrProcessUses(root, s_launcherFiles.Select(f => Path.Combine(root, f))));
 
-        // The allow list is alive: the launcher the scan exempts really uses the types (else the exemption would be stale).
-        Assert.Contains(s_launcherFiles, f => File.Exists(Path.Combine(root, f)) && s_networkOrProcess.IsMatch(File.ReadAllText(Path.Combine(root, f))));
+        // The allow list is alive: every launcher the scan exempts exists and really uses the types (else the exemption would be stale).
+        Assert.All(s_launcherFiles, f =>
+        {
+            Assert.True(File.Exists(Path.Combine(root, f)), f + " is listed but does not exist");
+            Assert.Matches(s_networkOrProcess, File.ReadAllText(Path.Combine(root, f)));
+        });
     }
 
     [Fact]

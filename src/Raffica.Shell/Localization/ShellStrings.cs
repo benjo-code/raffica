@@ -132,6 +132,13 @@ public static class ShellStrings
     public static string PrintFailedPagesFormat => Table.Get("PrintFailedPagesFormat");
     public static string PrintFailedMoreFormat => Table.Get("PrintFailedMoreFormat");
 
+    public static string CrashTitle => Table.Get("CrashTitle");
+
+    /// <summary>"Save your work under a new name and restart {0}": the card of the crash guard, with the name of the app.</summary>
+    public static string CrashMessage(string productName) => string.Format(Culture, Table.Get("CrashMessage"), productName);
+
+    public static string CrashOpenFolder => Table.Get("CrashOpenFolder");
+
     /// <summary>Puts the values into the places {0} and {1} of a text of the table; numbers follow the UI language.</summary>
     public static string Fill(string template, object? first, object? second = null) =>
         template

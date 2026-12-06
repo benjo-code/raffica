@@ -68,7 +68,7 @@ public sealed class CardFooterTests : IDisposable
         yield return ("ApplyCard.Create(only save as)", () => ApplyCard.Create("a.pdf", summary, noLoss, _ => null, ApplyTarget.SaveAs, _ => { }));
         yield return ("ApplyCard.Create(refused)", () => ApplyCard.Create("a.pdf", summary, refused, _ => "other.pdf", ApplyTarget.Choose, _ => { }));
         yield return ("ChangedOriginalCard.Create", () => ChangedOriginalCard.Create("a.pdf", _ => { }));
-        yield return ("CrashCard.Create", () => CrashCard.Create(() => { }, () => { }));
+        yield return ("CrashCard.Create", () => Raffica.Hosting.Crash.CrashCard.Create("Raffica PDF", () => { }, () => { }));
         yield return ("DefaultAppCard.Create", () => DefaultAppCard.Create(_ => { }));
         yield return ("DocumentInfoCard.Create", () => DocumentInfoCard.Create(info, () => { }));
         yield return ("ErrorCard.Create", () => ErrorCard.Create("a.pdf", PdfOpenError.NotAPdf, () => { }));

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Raffica.Pdf.Hosting;
+namespace Raffica.Hosting.Crash;
 
 /// <summary>
 /// Opens a folder in the file manager of the system. Only an existing directory is handed over, as one argument of the opener in the argument

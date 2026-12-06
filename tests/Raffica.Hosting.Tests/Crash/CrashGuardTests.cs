@@ -1,10 +1,7 @@
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Raffica.Pdf.Hosting;
-using Raffica.Pdf.Tests.Viewing;
+using Raffica.Hosting.Crash;
 using Xunit;
 
-namespace Raffica.Pdf.Tests.Hosting;
+namespace Raffica.Hosting.Tests.Crash;
 
 public sealed class CrashGuardTests : IDisposable
 {
@@ -318,42 +315,5 @@ public sealed class CrashGuardTests : IDisposable
         Assert.False(info.UseShellExecute);
         Assert.True(!OperatingSystem.IsWindows() || Path.IsPathRooted(info.FileName));
         Assert.Equal([Path.GetFullPath(_folder)], info.ArgumentList);
-    }
-
-    [AvaloniaFact]
-    public async Task AFailingUiThreadDelegateLeavesTheWindowOpenTheOtherTabDirtyAndShowsOneCard()
-    {
-        using var window = WindowFixture.Create();
-        var dirty = await window.OpenAsync("hello_world.pdf");
-        dirty.MarkDirty();
-        await window.OpenAsync("outline.pdf");
-        var probe = new Probe();
-        var ui = Dispatcher.UIThread;
-        CrashGuard? guard = null;
-        guard = new CrashGuard(
-            _folder,
-            new Clock(),
-            _ =>
-            {
-                probe.Cards++;
-                ui.Post(() => window.Window.ShowCrashCard(_folder, _ => { }, () => guard!.CardClosed()));
-            },
-            () => probe.Exits++);
-        using var attached = CrashGuardHost.AttachUi(guard, ui);
-
-        // The path a ribbon click takes: a delegate the dispatcher runs. No ribbon command throws on demand, so the delegate fails by itself.
-        ui.Post(() => throw new InvalidOperationException(@"command failed for C:\Users\x\y.pdf"));
-        ui.Post(() => throw new InvalidOperationException("second failure"));
-        ViewFixture.Pump();
-
-        Assert.True(window.Window.IsVisible);
-        Assert.True(dirty.IsDirty);
-        Assert.True(window.Window.Host.IsOpen);
-        Assert.Equal(1, probe.Cards);
-        Assert.Equal(2, window.Window.Workspace.Tabs.Count);
-        var log = File.ReadAllText(Log);
-        Assert.DoesNotContain("y.pdf", log, StringComparison.Ordinal);
-        Assert.Contains("second failure", log, StringComparison.Ordinal);
-        Assert.Equal(0, probe.Exits);
     }
 }

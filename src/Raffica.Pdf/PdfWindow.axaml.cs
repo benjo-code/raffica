@@ -21,7 +21,6 @@ using Raffica.Pdf.Commands;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Forms;
-using Raffica.Pdf.Hosting;
 using Raffica.Pdf.Panes;
 using Raffica.Pdf.Printing;
 using Raffica.Pdf.Redacting;
@@ -620,28 +619,10 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
     /// <summary>The card of the crash guard (an unexpected error was logged): what to do, and a button for the folder of the log. Call it on the UI thread.</summary>
     /// <param name="logDirectory">The folder of <c>crash.log</c>; the button hands over only this directory.</param>
-    /// <param name="openFolder">Opens a folder; null takes <see cref="FolderLauncher.Open"/>.</param>
+    /// <param name="openFolder">Opens a folder; null takes <see cref="Raffica.Hosting.Crash.FolderLauncher.Open"/>.</param>
     /// <param name="closed">Called (on any thread) when the card is gone (dismissed, or it could not be shown): the crash guard shows the next card only then.</param>
-    internal void ShowCrashCard(string logDirectory, Action<string>? openFolder = null, Action? closed = null)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(logDirectory);
-        var open = openFolder ?? FolderLauncher.Open;
-        var shown = Dialogs.ShowAsync<bool>(done => CrashCard.Create(() => open(logDirectory), () => done(true)));
-
-        // The callback runs once: when the card is gone, or when the window closes first (the card is then shown or queued behind another one and never finishes),
-        // so the crash guard never waits for a card that cannot come back.
-        var called = 0;
-        void Done()
-        {
-            if (closed is not null && Interlocked.Exchange(ref called, 1) == 0)
-            {
-                closed();
-            }
-        }
-
-        Closed += (_, _) => Done();
-        _ = shown.ContinueWith(_ => Done(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-    }
+    internal void ShowCrashCard(string logDirectory, Action<string>? openFolder = null, Action? closed = null) =>
+        Raffica.Hosting.Crash.CrashReporting.ShowCard(Dialogs, this, "Raffica PDF", logDirectory, openFolder, closed);
 
     /// <summary>Runs an open that nobody awaits (argument, drop, dialog): whatever goes wrong must not take the app down.</summary>
     internal static async Task GuardAsync(Func<Task> open)
