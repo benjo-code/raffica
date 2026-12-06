@@ -977,6 +977,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _closeConfirmed = true;
         Workspace.Seal();
         Step(_closing.Cancel);
+        Step(() => _prints?.Cancel());
     }
 
     private bool IsCloseRunning => _closeRuns > 0;

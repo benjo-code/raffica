@@ -34,8 +34,9 @@ namespace Raffica.Write.Commands;
 /// <param name="reviewFacts">Why a Review command that acts on revisions cannot run at the caret, by command id (see <see cref="ReviewFactsSource"/>); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="commentFacts">What stands in the way of a comment command that acts on the document, by command id (see <see cref="CommentFactsSource"/>); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
 /// <param name="spellFacts">Why a spelling command cannot run at the caret, by command id (see <see cref="SpellFactsSource"/>); asked only when one of those commands is (and only while editing is not blocked); null reads as a document where every one of them is offered.</param>
-/// <param name="exportState">What Export as PDF needs to know: a fault of the tab, a running save, a running print or export of the window; null reads as a document that can be exported.</param>
-internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoom, Func<bool>? outlineAvailable = null, Func<EditCommandState>? editState = null, Func<SaveCommandState>? saveState = null, Func<FormatFacts>? formatFacts = null, Func<bool>? isClosing = null, Func<string, StructureFacts>? structureFacts = null, Func<string, SectionCommandFacts>? sectionFacts = null, Func<string, ObjectCommandFacts>? objectFacts = null, Func<string, TableCommandFacts>? tableFacts = null, Func<string, PictureCommandFacts>? pictureFacts = null, Func<BreakRefusal?>? breakFacts = null, Func<string, LinkBlock>? linkFacts = null, Func<string, ReviewRefusal?>? reviewFacts = null, Func<string, CommentAsk>? commentFacts = null, Func<string, Spelling.SpellRefusal>? spellFacts = null, Func<ExportCommandState>? exportState = null)
+/// <param name="exportState">What Export as PDF and Print need to know: a fault of the tab, a running save, a running print or export of the window; null reads as a document that can be exported and printed.</param>
+/// <param name="printAvailable">Whether the system can print (false: CUPS is missing); null reads as a system that can.</param>
+internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoom, Func<bool>? outlineAvailable = null, Func<EditCommandState>? editState = null, Func<SaveCommandState>? saveState = null, Func<FormatFacts>? formatFacts = null, Func<bool>? isClosing = null, Func<string, StructureFacts>? structureFacts = null, Func<string, SectionCommandFacts>? sectionFacts = null, Func<string, ObjectCommandFacts>? objectFacts = null, Func<string, TableCommandFacts>? tableFacts = null, Func<string, PictureCommandFacts>? pictureFacts = null, Func<BreakRefusal?>? breakFacts = null, Func<string, LinkBlock>? linkFacts = null, Func<string, ReviewRefusal?>? reviewFacts = null, Func<string, CommentAsk>? commentFacts = null, Func<string, Spelling.SpellRefusal>? spellFacts = null, Func<ExportCommandState>? exportState = null, Func<bool>? printAvailable = null)
 {
     private const double Tolerance = 1e-9;
 
@@ -69,6 +70,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
         WriteCommandIds.Save => SaveState.Refusal(saveAs: false) is null,
         WriteCommandIds.SaveAs => SaveState.Refusal(saveAs: true) is null,
         WriteCommandIds.ExportPdf => hasDocument() && ExportState.Reason() is null,
+        WriteCommandIds.Print => hasDocument() && ExportState.PrintReason(printAvailable?.Invoke() ?? true) is null,
         _ when WriteCommandIds.IsEditing(id) => hasDocument() && EditReason(id, State) is null,
         _ when WriteCommandIds.IsFormatting(id) => hasDocument() && FormatReason(id, FormatState(id)) is null,
         _ when WriteCommandIds.IsStructure(id) => hasDocument() && StructureReason(id) is null,
@@ -195,6 +197,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
             WriteCommandIds.Save => SaveReason(SaveState.Refusal(saveAs: false), saveAs: false),
             WriteCommandIds.SaveAs => SaveReason(SaveState.Refusal(saveAs: true), saveAs: true),
             WriteCommandIds.ExportPdf => ExportState.Reason(),
+            WriteCommandIds.Print => ExportState.PrintReason(printAvailable?.Invoke() ?? true),
             WriteCommandIds.ZoomIn => WriteStrings.ReasonZoomMax,
             WriteCommandIds.ZoomOut => WriteStrings.ReasonZoomMin,
             WriteCommandIds.Outline => WriteStrings.ReasonOutlineSoon,

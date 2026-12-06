@@ -336,6 +336,24 @@
   <data name="ExportProblemNotAPdf" xml:space="preserve">
     <value>The name of the PDF must end in .pdf, so that no file of another kind is replaced. Choose a name that ends in .pdf.</value>
   </data>
+  <data name="CmdPrint" xml:space="preserve">
+    <value>Print</value>
+  </data>
+  <data name="DescPrint" xml:space="preserve">
+    <value>Print the document on a printer, with its pages as Write lays them out.</value>
+  </data>
+  <data name="ReasonPrintUnavailable" xml:space="preserve">
+    <value>Printing is not available on this system (CUPS is missing).</value>
+  </data>
+  <data name="ReasonPrintFaulted" xml:space="preserve">
+    <value>This document cannot be printed because of an error.</value>
+  </data>
+  <data name="PrintFailedPagesFormat" xml:space="preserve">
+    <value>These pages could not be printed: {0}.</value>
+  </data>
+  <data name="PrintFailedMoreFormat" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
   <data name="ReasonPrintBusy" xml:space="preserve">
     <value>A print or an export is running.</value>
   </data>

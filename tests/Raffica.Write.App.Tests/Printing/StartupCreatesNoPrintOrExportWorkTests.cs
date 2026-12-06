@@ -24,5 +24,7 @@ public sealed class StartupCreatesNoPrintOrExportWorkTests
         Assert.Equal(taken, PrintSnapshot.Taken);
         Assert.Equal(detached, PrintSnapshot.DetachedLayouts);
         Assert.Null(window.ExportFlowIfCreated);
+        Assert.Null(window.PrintFlowIfCreated);
+        Assert.False(window.PrintServiceCreated);
     }
 }

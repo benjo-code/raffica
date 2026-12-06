@@ -111,6 +111,29 @@ public sealed class WriteSettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheDefaultScalingIsActualSize()
+    {
+        // Write prints at actual size by default (the PDF app keeps fit to paper), with no printer remembered.
+        Assert.Equal(Raffica.Core.Printing.PrintScaling.ActualSize, WriteSettings.Default.PrintScaling);
+        Assert.Equal(string.Empty, WriteSettings.Default.LastPrinter);
+        Assert.Equal(Raffica.Core.Printing.PrintScaling.ActualSize, new WriteSettingsStore(FilePath).Load().PrintScaling);
+
+        // An unknown value (a number no member has) and a missing printer name are repaired to the defaults.
+        File.WriteAllText(FilePath, "{ \"PrintScaling\": 42, \"LastPrinter\": null }");
+        var loaded = new WriteSettingsStore(FilePath).Load();
+        Assert.Equal(Raffica.Core.Printing.PrintScaling.ActualSize, loaded.PrintScaling);
+        Assert.Equal(string.Empty, loaded.LastPrinter);
+        Assert.Equal(Raffica.Core.Printing.PrintScaling.ActualSize, (WriteSettings.Default with { PrintScaling = (Raffica.Core.Printing.PrintScaling)99 }).Normalized().PrintScaling);
+
+        // A chosen scaling and printer come back as they were.
+        var store = new WriteSettingsStore(FilePath);
+        Assert.True(store.TrySave(WriteSettings.Default with { PrintScaling = Raffica.Core.Printing.PrintScaling.FitToPaper, LastPrinter = "Office" }));
+        loaded = new WriteSettingsStore(FilePath).Load();
+        Assert.Equal(Raffica.Core.Printing.PrintScaling.FitToPaper, loaded.PrintScaling);
+        Assert.Equal("Office", loaded.LastPrinter);
+    }
+
+    [Fact]
     public void AnOversizedFileIsNotReadAndTheFolderIsMadeOnSave()
     {
         File.WriteAllText(FilePath, new string(' ', 2 * 1024 * 1024));

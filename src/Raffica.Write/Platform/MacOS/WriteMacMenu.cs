@@ -112,6 +112,7 @@ internal sealed class WriteMacMenu
             file.Menu.Items.Add(CommandItem(WriteCommandIds.Save, () => WriteStrings.CmdSave, MacGesture(WriteCommandIds.Save)));
             file.Menu.Items.Add(CommandItem(WriteCommandIds.SaveAs, () => WriteStrings.CmdSaveAs, MacGesture(WriteCommandIds.SaveAs)));
             file.Menu.Items.Add(CommandItem(WriteCommandIds.ExportPdf, () => WriteStrings.CmdExportPdf, MacGestureOrNull(WriteCommandIds.ExportPdf)));
+            file.Menu.Items.Add(CommandItem(WriteCommandIds.Print, () => WriteStrings.CmdPrint, MacGesture(WriteCommandIds.Print)));
             Menu.Items.Add(file);
 
             var editMenu = new NativeMenuItem(WriteStrings.MenuEdit) { Menu = new NativeMenu() };

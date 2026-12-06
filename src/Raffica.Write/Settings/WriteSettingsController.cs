@@ -92,6 +92,20 @@ internal sealed class WriteSettingsController
         _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
     }
 
+    /// <summary>Remembers the printer a job went to: in memory at once (the next print dialog starts with it) and in the Write file through the same coalescing writer; nothing is written when it is the one already stored.</summary>
+    public void SetLastPrinter(string printer)
+    {
+        var app = (App with { LastPrinter = printer }).Normalized();
+        if (app == App)
+        {
+            return;
+        }
+
+        App = app;
+        var path = AppFiles.Write.AppSettingsPathFor(_options.SettingsFile);
+        _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
+    }
+
     /// <summary>Completes when the Write file has been written (tests wait for it instead of sleeping).</summary>
     public Task FlushAsync() => _appWriter.FlushAsync();
 

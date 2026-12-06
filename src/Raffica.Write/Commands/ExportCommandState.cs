@@ -35,4 +35,33 @@ internal readonly record struct ExportCommandState(bool HasDocument, bool Faulte
 
         return Saving ? WriteStrings.ReasonEditSaving : null;
     }
+
+    /// <summary>
+    /// Why the print cannot start now, in the UI language, or null when it can: the same states as the export (one running job at a time for both), worded for printing, and first of all a system that cannot print
+    /// (<paramref name="printAvailable"/> false: CUPS is missing).
+    /// </summary>
+    public string? PrintReason(bool printAvailable)
+    {
+        if (!HasDocument)
+        {
+            return null;
+        }
+
+        if (!printAvailable)
+        {
+            return WriteStrings.ReasonPrintUnavailable;
+        }
+
+        if (Faulted)
+        {
+            return WriteStrings.ReasonPrintFaulted;
+        }
+
+        if (JobRunning)
+        {
+            return WriteStrings.ReasonPrintBusy;
+        }
+
+        return Saving ? WriteStrings.ReasonEditSaving : null;
+    }
 }

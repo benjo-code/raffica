@@ -114,6 +114,12 @@ internal static class WriteStrings
     public static string ReasonEditPrinting => Table.Get("ReasonEditPrinting");
     public static string CmdExportPdf => Table.Get("CmdExportPdf");
     public static string DescExportPdf => Table.Get("DescExportPdf");
+    public static string CmdPrint => Table.Get("CmdPrint");
+    public static string DescPrint => Table.Get("DescPrint");
+    public static string ReasonPrintUnavailable => Table.Get("ReasonPrintUnavailable");
+    public static string ReasonPrintFaulted => Table.Get("ReasonPrintFaulted");
+    public static string PrintFailedPagesFormat => Table.Get("PrintFailedPagesFormat");
+    public static string PrintFailedMoreFormat => Table.Get("PrintFailedMoreFormat");
     public static string ExportDialogTitle => Table.Get("ExportDialogTitle");
     public static string ExportFilterPdf => Table.Get("ExportFilterPdf");
     public static string ExportJobTitleFormat => Table.Get("ExportJobTitleFormat");
