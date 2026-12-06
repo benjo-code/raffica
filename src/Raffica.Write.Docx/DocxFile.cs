@@ -661,9 +661,9 @@ public sealed class DocxFile : IDisposable
             // A full disk, a file in use and no access are told apart as for a PDF.
             throw AtomicFile.FailureOf(ex, "The file could not be written.");
         }
-        catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException or XmlException)
+        catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException or XmlException or System.IO.FileFormatException || IsPackageLayerFault(ex))
         {
-            // The package layer failed on the temporary copy (it also refuses a structural part that is not flat, as an XmlException; not a model problem, not a difference the check found): a failed
+            // The package layer failed on the temporary copy (it also refuses a structural part that is not flat, as an XmlException; a part of the opened file that is damaged or missing is found only now, as the SDK's InvalidOperationException or a FileFormatException; not a model problem, not a difference the check found): a failed
             // write. The temporary file is removed below and the target is untouched.
             throw new SaveFailureException(SaveFailureReason.WriteFailed, "The package could not be written.", ex);
         }
@@ -672,6 +672,10 @@ public sealed class DocxFile : IDisposable
             DeleteQuietly(temporary);
         }
     }
+
+    /// <summary>An <see cref="InvalidOperationException"/> thrown inside the Open XML SDK (it reads the parts of a package lazily and says so this way when a related part is missing); one of ours is not.</summary>
+    private static bool IsPackageLayerFault(Exception exception) =>
+        exception is InvalidOperationException && (exception.StackTrace ?? string.Empty).TrimStart().StartsWith("at DocumentFormat.OpenXml.", StringComparison.Ordinal);
 
     private void CopySnapshot(string temporary, AtomicFile.TargetMetadata metadata)
     {
@@ -798,7 +802,9 @@ public sealed class DocxFile : IDisposable
         var links = new List<LinkPartWriter.NewRelationship>();
         var writtenUris = new HashSet<string>(StringComparer.Ordinal);
         string mainName;
-        using (var package = WordprocessingDocument.Open(temporary, true, new OpenSettings { AutoSave = false }))
+        // The file stream is ours, so a package that cannot be closed (the SDK reads every part on dispose and throws for a damaged or missing one) still lets go of the file.
+        using (var temporaryStream = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (var package = WordprocessingDocument.Open(temporaryStream, true, new OpenSettings { AutoSave = false }))
         {
             var main = package.MainDocumentPart ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/word/document.xml");
             mainName = main.Uri.OriginalString;
