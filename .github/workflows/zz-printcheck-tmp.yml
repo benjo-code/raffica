@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo systemctl start cups || sudo service cups start
           lpstat -p PDF >/dev/null 2>&1 || sudo lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
-          lpstat -p PDF -l; lpoptions -p PDF -l; cups-config --version
+          lpstat -p PDF -l; lpoptions -p PDF -l; dpkg-query -W cups cups-pdf
           mkdir -p "$HOME/PDF"
       - name: Publish
         run: |
@@ -46,6 +46,7 @@ jobs:
           name: printcheck-linux
           path: ${{ runner.temp }}/out
   macos:
+    if: ${{ !contains(github.event.head_commit.message, '[linux-only]') }}
     strategy:
       fail-fast: false
       matrix:
