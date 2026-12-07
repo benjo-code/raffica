@@ -56,7 +56,8 @@ internal sealed partial class PageView
     /// <summary>How long the caret is on and off.</summary>
     internal static readonly TimeSpan BlinkInterval = TimeSpan.FromMilliseconds(530);
 
-    private const double SelectionOpacity = 0.35;
+    /// <inheritdoc cref="MarkOpacity"/>
+    internal const double SelectionOpacity = 0.35;
     private const double RevealMargin = 24;
 
     private readonly EditOverlay _overlay;
