@@ -70,33 +70,124 @@ public sealed class FuzzFindingTests
         Assert.Throws<DocxFormatException>(() => DocxFile.OpenPrefix(bytes, 64));
     }
 
-    [Theory]
-    [InlineData("4294967296")]
-    [InlineData("-99999999999999999999")]
-    [InlineData("7")]
-    [InlineData("&#x2603;")]
-    public async Task ARelationshipValueOfAPartTheOpenNeverReadsFailsTheSaveAsASaveFailureNotAnOverflow(string targetMode)
+    private static byte[] WithSettingsRelationships(Func<string, string> change)
     {
-        // Found by the fuzzer (poi-60316, XmlAttributeValue, run seed of run 47755449186): the open reads the relationships of the main part only, so a bad TargetMode in the relationships of the settings part opens fine; the save lets the
-        // package layer read every part and its OverflowException (or, for a number that is no member, its own refusal) escaped the save.
         var items = ZipMutations.Read(CorpusFile("poi-60316"))!;
         var index = items.FindIndex(i => i.Name == "word/_rels/settings.xml.rels");
         Assert.True(index >= 0);
         var original = System.Text.Encoding.UTF8.GetString(items[index].Data);
         Assert.Contains("TargetMode=\"External\"", original, StringComparison.Ordinal);
-        var rels = original.Replace("TargetMode=\"External\"", $"TargetMode=\"{targetMode}\"", StringComparison.Ordinal);
-        items[index] = items[index] with { Data = System.Text.Encoding.UTF8.GetBytes(rels) };
-        using var folder = new TempFolder();
-        using var file = DocxFile.Open(ZipMutations.Write(items));
+        var changed = change(original);
+        Assert.NotEqual(original, changed);
+        items[index] = items[index] with { Data = System.Text.Encoding.UTF8.GetBytes(changed) };
+        return ZipMutations.Write(items);
+    }
 
-        var failure = await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(folder.File("out.docx"), TestContext.Current.CancellationToken));
+    [Theory]
+    [InlineData("4294967296")]
+    [InlineData("-99999999999999999999")]
+    [InlineData("7")]
+    [InlineData("external")]
+    [InlineData("&#x2603;")]
+    public void ARelationshipValueOfAPartTheOpenNeverReadsIsRefusedAtOpenNotAtEverySave(string targetMode)
+    {
+        // Found by the fuzzer (poi-60316, XmlAttributeValue, run 47755449186): the TargetMode of a relationship in the settings part. The SDK reads the relationships of a part when it first needs them, so the open never saw it and the
+        // save (which reads every part, also for Save as: it copies the same package) threw the framework's OverflowException; the file could be edited and never saved. The open now refuses it.
+        var bytes = WithSettingsRelationships(rels => rels.Replace("TargetMode=\"External\"", $"TargetMode=\"{targetMode}\"", StringComparison.Ordinal));
 
-        Assert.Equal(SaveFailureReason.WriteFailed, failure.Reason);
-        Assert.Empty(folder.Names());
+        var whole = Assert.Throws<DocxFormatException>(() => DocxFile.Open(bytes));
+        var prefix = Assert.Throws<DocxFormatException>(() => DocxFile.OpenPrefix(bytes, 64));
+        foreach (var refusal in new[] { whole, prefix })
+        {
+            Assert.Null(refusal.InnerException);
+            Assert.DoesNotContain(targetMode, refusal.Message, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
-    public void TheFuzzerFindingOfAnUnreadRelationshipPartIsFixed() => AssertNoFinding("poi-60316", 0x0c6003593f554e4d, "XmlAttributeValue");
+    public async Task AValidTargetModeStillOpensAndSaves()
+    {
+        // Word writes External for every address (kept, with a harmless space); Internal needs a relative target.
+        using var folder = new TempFolder();
+        var external = WithSettingsRelationships(rels => rels.Replace("TargetMode=\"External\"", "TargetMode=\"External\" ", StringComparison.Ordinal));
+        var internalRelative = WithSettingsRelationships(rels => System.Text.RegularExpressions.Regex.Replace(rels.Replace("TargetMode=\"External\"", "TargetMode=\"Internal\"", StringComparison.Ordinal), " Target=\"[^\"]*\"", " Target=\"document.xml\"", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)));
+
+        // The relative internal target names no part of the package, so only the open is asked of it; the External file also saves.
+        using (DocxFile.Open(internalRelative))
+        using (DocxFile.OpenPrefix(internalRelative, 64))
+        {
+        }
+
+        using var file = DocxFile.Open(external);
+        using var prefix = DocxFile.OpenPrefix(external, 64);
+        await file.SaveAsync(folder.File("out.docx"), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void AnAbsoluteAddressInAnInternalRelationshipIsRefusedAtOpen()
+    {
+        // The package layer throws an ArgumentException for it when it adds the relationship (found by the first test of the valid modes): no TargetMode and TargetMode="Internal" both mean internal.
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(WithSettingsRelationships(rels => rels.Replace("TargetMode=\"External\"", "TargetMode=\"Internal\"", StringComparison.Ordinal))));
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(WithSettingsRelationships(rels => rels.Replace(" TargetMode=\"External\"", string.Empty, StringComparison.Ordinal))));
+    }
+
+    [Theory]
+    [InlineData("Target=\"", "Targe=\"")]
+    [InlineData("Type=\"", "Typ=\"")]
+    [InlineData("Id=\"", "Ide=\"")]
+    public void ARelationshipThatLacksAnAttributeThePackageLayerNeedsIsRefusedAtOpen(string from, string to)
+    {
+        var bytes = WithSettingsRelationships(rels => rels.Replace(from, to, StringComparison.Ordinal).Replace("TargetMode=\"External\"", "TargetMode=\"External\" ", StringComparison.Ordinal));
+
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(bytes));
+    }
+
+    [Fact]
+    public void ARelationshipIdThatIsNoXmlNameOrIsUsedTwiceIsRefusedAtOpen()
+    {
+        var bad = WithSettingsRelationships(rels => System.Text.RegularExpressions.Regex.Replace(rels, "Id=\"[^\"]*\"", "Id=\"1 2\"", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(bad));
+
+        var twice = WithSettingsRelationships(rels =>
+        {
+            var start = rels.IndexOf("<Relationship ", StringComparison.Ordinal);
+            var end = rels.IndexOf("/>", start, StringComparison.Ordinal) + 2;
+            return rels.Insert(end, rels[start..end]);
+        });
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(twice));
+    }
+
+    [Fact]
+    public void ThePackageLayerFaultOfAnUnreadRelationshipPartIsStillToldAsOneAtSave()
+    {
+        // Defence in depth: the open now refuses the value, but the save keeps its own classification of the framework's exception, so a value the open check does not know cannot escape a save. The exception is made by the SDK itself,
+        // the way a save reads every part (a package opened for writing, then closed).
+        var bytes = ZipMutations.Read(CorpusFile("poi-60316"))!;
+        var index = bytes.FindIndex(i => i.Name == "word/_rels/settings.xml.rels");
+        bytes[index] = bytes[index] with { Data = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(bytes[index].Data).Replace("TargetMode=\"External\"", "TargetMode=\"4294967296\"", StringComparison.Ordinal)) };
+        var package = ZipMutations.Write(bytes);
+
+        var thrown = Assert.ThrowsAny<Exception>(() =>
+        {
+            using var opened = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(package), true, new DocumentFormat.OpenXml.Packaging.OpenSettings { AutoSave = false });
+        });
+
+        Assert.IsType<OverflowException>(thrown);
+        Assert.True(DocxFile.IsPackageLayerFault(thrown));
+    }
+
+    [Fact]
+    public void TheFuzzerFindingOfAnUnreadRelationshipPartIsRefusedAtOpen()
+    {
+        var mutant = Mutator.Make("poi-60316", CorpusFile("poi-60316"), 0x0c6003593f554e4d);
+        Assert.Equal("XmlAttributeValue", mutant.KindList);
+        using var folder = new TempFolder();
+
+        Assert.Throws<DocxFormatException>(() => DocxFile.Open(mutant.Bytes));
+        Assert.False(FuzzCase.Run(mutant.Bytes, mutant.Seed, folder.Path, CancellationToken.None));
+        Assert.Equal("refused-open", FuzzVerdict.Judge(new DocxFormatException("x")).Kind);
+        AssertNoFinding("poi-60316", 0x0c6003593f554e4d, "XmlAttributeValue");
+    }
 
     [Fact]
     public void AnOverflowOfOurOwnCodeInsideASaveIsNotToldAsAPackageFault()

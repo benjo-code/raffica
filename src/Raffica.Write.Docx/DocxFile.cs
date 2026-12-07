@@ -271,6 +271,7 @@ public sealed class DocxFile : IDisposable
         try
         {
             PackageScan.Check(snapshot, limits);
+            RelationshipScan.Check(snapshot, limits);
             // The usual place of the main part is inflated on the pool while the package layer starts up (that start is the biggest
             // single cost of a prefix open); the bytes are used only when the package says the main part is that one.
             var early = maxBlocks is not null ? Task.Run(() => InflateMain(snapshot, limits)) : null;
