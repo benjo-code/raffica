@@ -30,12 +30,15 @@ internal static class WriteListDefinitions
             var indent = 432 + (level * 144);
             var item = Level(level, "decimal", text.ToString(), indent, indent);
             item.KeptChildren.Add(new KeptChild(OrderedElement.NewPosition, new UnknownContent(
-                new XElement(W + "pStyle", new XAttribute(W + "val", "Heading" + I(level + 1))))));
+                new XElement(W + "pStyle", new XAttribute(W + "val", HeadingStyleId(level))))));
             definition.Levels.Add(item);
         }
 
         return definition;
     }
+
+    /// <summary>The id of the heading style the heading definition links at a zero-based level: the English id of Word's built-in style, as the blank document has it. A file's own ids are taken from its styles by name.</summary>
+    public static string HeadingStyleId(int level) => "Heading" + I(level + 1);
 
     /// <summary>Bullets: Symbol, Courier New and Wingdings in turn; each level steps 360 twips in from 720.</summary>
     public static AbstractNumbering Bullet(int abstractNumId)

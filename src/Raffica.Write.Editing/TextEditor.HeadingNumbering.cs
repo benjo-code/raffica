@@ -13,7 +13,7 @@ public sealed partial class TextEditor
     internal ListCatalog Lists => _lists ??= new ListCatalog(_document);
 
     /// <summary>
-    /// Numbers the headings (<paramref name="on"/>) or stops numbering them: the heading styles the file defines among Heading1 to Heading9 (Heading1 is required; many files define only Heading1 to Heading3) gain <c>w:numPr</c> of the heading
+    /// Numbers the headings (<paramref name="on"/>) or stops numbering them: the heading styles the file defines among Heading 1 to Heading 9 (found by name; Heading 1 is required; many files define only Heading1 to Heading3) gain <c>w:numPr</c> of the heading
     /// list (<c>ilvl</c> from level 2 on) or lose it, in one history step. Switching on takes the list from <see cref="ListCatalog.HeadingList"/> and gives
     /// the levels of those styles the <c>w:pStyle</c> links when they lack them (never a link to a style the file lacks); the definition and its <c>w:num</c> stay when the step is undone
     /// (a definition is never removed), so a redo and a later switch on find them. A style that already carries a list (or any <c>numPr</c> while
@@ -40,10 +40,10 @@ public sealed partial class TextEditor
         var numId = 0;
         if (on)
         {
-            numId = Lists.HeadingList([.. styles.Select(s => s.Level)]);
+            numId = Lists.HeadingList([.. styles.Select(s => (s.Level, s.Style.Id))]);
             if (_document.Numbering?.FindInstance(numId)?.AbstractNumId is { } abstractId && _document.Numbering.FindAbstract(abstractId) is { } definition)
             {
-                HeadingNumbering.LinkLevels(definition, styles.Select(s => s.Level));
+                HeadingNumbering.LinkLevels(definition, styles);
             }
         }
 

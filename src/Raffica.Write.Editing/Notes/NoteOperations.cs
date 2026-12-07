@@ -9,9 +9,9 @@ internal static class NoteOperations
 {
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-    /// <summary>The ids of the styles of a notes part: the reference character style and the text paragraph style.</summary>
-    public static (string Reference, string Text) StyleIds(NoteType type) =>
-        type == NoteType.Footnote ? ("FootnoteReference", "FootnoteText") : ("EndnoteReference", "EndnoteText");
+    // The ids Write gives the note styles it makes when the file has no built-in style of that name (the canonical English ids; a file's own styles are found by name, see FieldStyles).
+    private static readonly (string Reference, string Text) s_footnoteIds = ("FootnoteReference", "FootnoteText");
+    private static readonly (string Reference, string Text) s_endnoteIds = ("EndnoteReference", "EndnoteText");
 
     /// <summary>
     /// Adds the styles a note needs to the style sheet when the document has none of them: the superscript character style of the reference and the small paragraph style of the note text. A style that exists is left as
@@ -25,26 +25,28 @@ internal static class NoteOperations
             return null;
         }
 
-        var (referenceId, textId) = StyleIds(type);
+        var (fallbackReference, fallbackText) = type == NoteType.Footnote ? s_footnoteIds : s_endnoteIds;
         var word = type == NoteType.Footnote ? "footnote" : "endnote";
+        var existing = FieldStyles.NoteStyleIds(sheet, type);
+        var styles = new FieldStyles(document);
         var made = new List<StyleChange>();
-        if (sheet.Find(referenceId) is null)
+        if (existing.Reference is null)
         {
-            var style = new Style { Id = referenceId, Type = "character", Name = word + " reference", BasedOn = sheet.Find("DefaultParagraphFont") is null ? null : "DefaultParagraphFont" };
+            var style = new Style { Id = styles.FreeId(fallbackReference), Type = "character", Name = word + " reference", BasedOn = FieldStyles.BaseIdFor(sheet, "Default Paragraph Font", "character") };
             style.RunProperties.Set(W + "vertAlign", new XElement(W + "vertAlign", new XAttribute(W + "val", "superscript")));
             Priority(style);
-            sheet.Styles.Add(style);
+            styles.Add(style);
             made.Add(new StyleChange(style.Clone(), style.Clone()));
         }
 
-        if (sheet.Find(textId) is null)
+        if (existing.Text is null)
         {
-            var style = new Style { Id = textId, Type = "paragraph", Name = word + " text", BasedOn = sheet.Find("Normal") is null ? null : "Normal" };
+            var style = new Style { Id = styles.FreeId(fallbackText), Type = "paragraph", Name = word + " text", BasedOn = styles.BaseStyleId };
             style.ParagraphProperties.Set(W + "spacing", new XElement(W + "spacing", new XAttribute(W + "after", "0"), new XAttribute(W + "line", "240"), new XAttribute(W + "lineRule", "auto")));
             style.RunProperties.Set(W + "sz", new XElement(W + "sz", new XAttribute(W + "val", "20")));
             style.RunProperties.Set(W + "szCs", new XElement(W + "szCs", new XAttribute(W + "val", "20")));
             Priority(style);
-            sheet.Styles.Add(style);
+            styles.Add(style);
             made.Add(new StyleChange(style.Clone(), style.Clone()));
         }
 
@@ -87,9 +89,9 @@ internal static class NoteOperations
         var item = type == NoteType.Footnote ? "footnote" : "endnote";
         var note = new Note(id, NoteKind.Normal, new Story(new OoxmlRoot(W + item, [])));
         var paragraph = new Paragraph();
-        if (document.Styles?.Find(StyleIds(type).Text) is not null)
+        if (FieldStyles.NoteStyleIds(document.Styles, type).Text is { } textId)
         {
-            paragraph.Properties.StyleId = StyleIds(type).Text;
+            paragraph.Properties.StyleId = textId;
         }
 
         var mark = new Run();
@@ -105,9 +107,9 @@ internal static class NoteOperations
 
     private static void MarkStyle(WordDocument document, NoteType type, Run run)
     {
-        if (document.Styles?.Find(StyleIds(type).Reference) is not null)
+        if (FieldStyles.NoteStyleIds(document.Styles, type).Reference is { } referenceId)
         {
-            run.Properties.StyleId = StyleIds(type).Reference;
+            run.Properties.StyleId = referenceId;
         }
         else
         {

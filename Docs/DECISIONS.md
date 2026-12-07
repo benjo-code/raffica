@@ -15,6 +15,18 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-07 – Raffica Write editing: built-in styles by name (M4.8)
+
+**Context.** The fields found Word's built-in styles by name since 4.5b (`FieldStyles`), but the heading numbering switch, promote and demote, the list catalog's heading links, the note styles and the table style still went by the English ids (`Heading1` to `Heading9`, `FootnoteText`, `FootnoteReference`, `EndnoteText`, `EndnoteReference`, `TableGrid`). A German Word file has ids such as `berschrift1`, `Funotentext` and `Tabellenraster` (the names are Word's English ones), so on it the switch was unavailable, promote and demote refused, and Write added its own note and table styles beside the file's.
+
+**Decision.** `FieldStyles` has static finders, the one definition for the whole editor: `BuiltInStyle(sheet, name, type)` (the first style of that canonical name and type, a custom style never counts, the id's spelling does not matter), `HeadingStyleId`, `NoteStyleIds` (the ids of the file's note text and reference styles, each null when the file lacks it), `TableGridId` and `BaseIdFor`. Every caller uses them: `HeadingNumbering.HeadingStyles` (so the `w:pStyle` links written into a heading list carry the file's ids), `ListCatalog.HeadingList` (takes the level and id of each heading style the file has; with no argument it takes the ids of Write's own definition), `TextEditor.Outline` (the level of a heading style by name, and the style a promote or demote moves to), `NoteOperations` and `TableOperations`. A style the file lacks is still made with the English id and the canonical name (a free id when another style already has the English one, so a custom style with that id stays untouched); a made style is based on the built-in Normal style or the default style, so a German file gets `Standard`. The guard `NoEditorCodeComparesABuiltInStyleId` scans `src/Raffica.Write.Editing` line by line for the English ids; its allow list holds only the ids of styles Write makes and Write's own heading definition (the same ids as `BlankStyleSet`, which stays).
+
+**Rationale.** One definition of "which style is Heading 1" cannot disagree between the fields and the editing commands, and a German file needs no second set of styles. The layout and the app compare no style id (the outline reads outline levels), so nothing there changed.
+
+**Rejected alternatives.** Matching the id first with the name as a fallback (a custom style that borrows an English id would count); renaming the file's styles (it would change a file the user did not ask to change).
+
+**Known limit.** The base style of a made table style falls back to the default table style (`w:default`) when no style is named "Normal Table". The measurement code of the app (`Measurement.Fields`) still picks headings by the English ids; it runs on the English thesis only.
+
 ## 2026-12-07 – Raffica Write: the German wording pass (M4.8)
 
 **Context.** Milestone 4.8 asks for a read of the whole German text of Write (1103 keys) against the English: English leftovers, inconsistent terms, du-forms, spelling slips and labels that may be cut. The words had grown over eight milestones, and the PDF app's `GermanRegisterTests` and `WordingStyleTests` had no sibling that pins one word per thing.

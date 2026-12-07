@@ -1272,7 +1272,7 @@
             { "text": "Readiness: live UI pass on the Native AOT build on all three systems, German wording, crash handling, screen reader names the caret's text", "done": false },
             { "text": "Speed: the app budgets with a control run of the same day, typing with the outline pane open and with tracked changes in the file", "done": false },
             { "text": "Release dry run", "done": false },
-            { "text": "Built-in styles are found by name, so German Word files get the numbering switch, the outline commands, notes and tables", "done": false }
+            { "text": "Built-in styles are found by name, so German Word files get the numbering switch, the outline commands, notes and tables", "done": true }
           ],
           "acceptance": [
             { "text": "Fuzzing finds no crash in its run time, and every security rule has a test", "done": false },
@@ -1385,10 +1385,6 @@
     {
       "title": "Write: say when a link cannot be opened",
       "text": "When the system has no program for an address, or opening it fails, nothing happens and nothing is said (4.5c). Show a note after the confirmation card's \"Open\" that the link could not be opened, in both languages and without the address, which a note must never hold."
-    },
-    {
-      "title": "Write: built-in styles by name outside the fields",
-      "text": "The fields find Word's built-in styles by name (4.5b, `FieldStyles`); the heading numbering switch, promote and demote (`HeadingNumbering`, `TextEditor.Outline`, `ListCatalog`), the footnote and endnote styles and `TableGrid` still go by the English style ids, so in a file of a German Word the switch is unavailable, the outline commands refuse and Write adds its own note and table styles beside the file's."
     },
     {
       "title": "Write: cheaper refusal checks on a large table (4.5a follow-up)",
@@ -1605,10 +1601,6 @@
     {
       "title": "View follows the moved heading after an outline move",
       "text": "After a move whose destination is below the view, the view does not scroll to the moved heading: the caret sits on a page that is not laid out, the view stays, and the view jumps to the caret only on the first key after the background layout has reached its page (under 1 s on the thesis, longer on a very long document); keys typed meanwhile go into a place the user cannot see. This is the same in the code before and after the far-caret fix (`EnsureCaretVisible` scrolls only to a caret on a laid-out page). Idea: a one-shot \"reveal caret\" flag set after an outline move that calls `EnsureCaretVisible` once the layout reaches the heading's page (cleared by any scroll or click). For a drag in the outline pane decide first whether the view should jump at all (the user may be looking elsewhere on purpose). See `Docs/DECISIONS.md`, \"Raffica Write: headings, lists and the outline (M4.4a)\", the far-caret known limit."
-    },
-    {
-      "title": "Heading styles with localized ids",
-      "text": "Documents from a localized Word (German: an id such as `Überschrift1` with the name \"heading 1\") make the numbering switch report \"unavailable\" and make promote and demote refuse. `HeadingNumbering.HeadingStyles` matches the id `HeadingN` and the name, `TextEditor.Outline` (`HeadingLevelOf`, `PlanOutlineShift`) uses the id only, and the `w:pStyle` links and the promote and demote targets are written as `Heading<N>`. Fix: match by the canonical name `heading N` first with the id as the fallback, and use the real style id in the links and the targets. Medium size, touches several places."
     },
     {
       "title": "Write: w:ins and w:del without w:id",
