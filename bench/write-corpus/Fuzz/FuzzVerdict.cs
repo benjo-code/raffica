@@ -96,14 +96,20 @@ internal readonly record struct FuzzVerdict(bool IsFinding, string Kind, string 
     }
 
     /// <summary>The exception type and the names of its first stack frames: never the message, which can hold values of the file.</summary>
-    public static string Describe(Exception exception)
+    public static string Describe(Exception exception) => Describe(exception, null);
+
+    /// <summary>The frames that name code of the tool or of Raffica: what a failure of the mutators is described by (the first frame of all is kept too, the framework method that threw).</summary>
+    public static bool ToolFrames(string frame) => frame.StartsWith("WriteCorpus.", StringComparison.Ordinal) || frame.StartsWith("Raffica.", StringComparison.Ordinal);
+
+    /// <summary>As <see cref="Describe(Exception)"/>, keeping only the frames <paramref name="keep"/> accepts (and always the first frame); null keeps all.</summary>
+    public static string Describe(Exception exception, Func<string, bool>? keep)
     {
         var text = new StringBuilder(exception.GetType().Name);
         var frames = 0;
         foreach (var line in (exception.StackTrace ?? string.Empty).Split('\n'))
         {
             var frame = FrameName(line);
-            if (frame is null)
+            if (frame is null || (keep is not null && frames > 0 && !keep(frame)))
             {
                 continue;
             }

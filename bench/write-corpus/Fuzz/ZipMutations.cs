@@ -33,6 +33,12 @@ internal static class ZipMutations
                     return null;
                 }
 
+                if (!CanBeWritten(entry.FullName))
+                {
+                    // A mutant (a spliced name length) can hold an entry the framework reads and cannot create again: this file does not fit an entry-level change.
+                    return null;
+                }
+
                 using var data = entry.Open();
                 using var buffer = new MemoryStream();
                 data.CopyTo(buffer);
@@ -46,6 +52,11 @@ internal static class ZipMutations
             return null;
         }
     }
+
+    /// <summary>
+    /// Whether <see cref="ZipArchive"/> can create an entry of this name: not empty and at most 65,000 UTF-8 bytes (the limit is 65,535; the renames of <see cref="NewName"/> add a few characters, so there is room left).
+    /// </summary>
+    internal static bool CanBeWritten(string name) => name.Length > 0 && System.Text.Encoding.UTF8.GetByteCount(name) <= 65000;
 
     /// <summary>A package with these entries, in this order; the same entries always give the same bytes.</summary>
     public static byte[] Write(IReadOnlyList<ZipItem> items)

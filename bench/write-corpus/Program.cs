@@ -60,8 +60,8 @@ internal static partial class Program
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The exception type only: its message can contain absolute paths or values of the files read.
-            error.WriteLine($"write-corpus: failed ({ex.GetType().Name})");
+            // The exception type and the names of the first frames of our code: its message can contain absolute paths or values of the files read.
+            error.WriteLine($"write-corpus: failed ({WriteCorpus.Fuzz.FuzzVerdict.Describe(ex, WriteCorpus.Fuzz.FuzzVerdict.ToolFrames)})");
             return 1;
         }
     }

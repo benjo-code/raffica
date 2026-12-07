@@ -20,7 +20,12 @@ internal static class FuzzCommand
 
     private const int MaxFindings = 50;
 
-    public static int Run(string[] args, TextWriter output, TextWriter error)
+    /// <summary>Makes a mutant; <see cref="Mutator.Make"/> in the tool, a throwing one in the test of the `mutator-failed` finding.</summary>
+    internal delegate Mutant MutantMaker(string corpusId, ReadOnlyMemory<byte> original, ulong seed, MutationStats? stats);
+
+    public static int Run(string[] args, TextWriter output, TextWriter error) => Run(args, output, error, Mutator.Make);
+
+    internal static int Run(string[] args, TextWriter output, TextWriter error, MutantMaker make)
     {
         if (!Options.TryParse(args, ["--root", "--seconds", "--iterations", "--seed", "--journal", "--out", "--replay", "--id"], [], 0, out var options, out var problem)
             || options.Value("--root") is not { } root)
@@ -86,8 +91,8 @@ internal static class FuzzCommand
             try
             {
                 return replay is { } one
-                    ? Replay(corpus, (ulong)one, journal, scratch, outFolder, output)
-                    : Fuzz(corpus, seconds, iterations, seed is { } s ? (ulong)s : (ulong)Random.Shared.NextInt64(), journal, scratch, outFolder, output);
+                    ? Replay(corpus, (ulong)one, journal, scratch, outFolder, output, make)
+                    : Fuzz(corpus, seconds, iterations, seed is { } s ? (ulong)s : (ulong)Random.Shared.NextInt64(), journal, scratch, outFolder, output, make);
             }
             finally
             {
@@ -133,7 +138,7 @@ internal static class FuzzCommand
         }
     }
 
-    private static int Fuzz(List<(string Id, byte[] Bytes)> corpus, long? seconds, long? iterations, ulong runSeed, Journal journal, string scratch, string? outFolder, TextWriter output)
+    private static int Fuzz(List<(string Id, byte[] Bytes)> corpus, long? seconds, long? iterations, ulong runSeed, Journal journal, string scratch, string? outFolder, TextWriter output, MutantMaker make)
     {
         var limit = seconds is null && iterations is null ? TimeSpan.FromSeconds(60) : seconds is { } sec ? TimeSpan.FromSeconds(sec) : TimeSpan.MaxValue;
         var stats = new MutationStats();
@@ -147,12 +152,23 @@ internal static class FuzzCommand
         while (clock.Elapsed < limit && (iterations is null || index < iterations) && findings.Count < MaxFindings)
         {
             var (id, bytes) = corpus[(int)(index % corpus.Count)];
-            var mutant = Mutator.Make(id, bytes, CaseSeed.Of(id, runSeed, index), stats);
-            var finding = RunOne(runner, index, mutant, scratch, outFolder);
-            if (finding is not null)
+            var seed = CaseSeed.Of(id, runSeed, index);
+            var mutant = TryMake(make, id, bytes, seed, stats, out var failure);
+            if (mutant is null)
             {
-                findings.Add(finding);
-                Report(finding, journal, output, mutant, outFolder);
+                // The change itself failed (a bug of the tool): the case never ran and there is no file, but the run goes on and ends red.
+                journal.Write(string.Create(CultureInfo.InvariantCulture, $"case {index} {id} {Journal.Hex(seed)} no mutant"));
+                findings.Add(failure!);
+                Report(failure!, journal, output, null, outFolder);
+            }
+            else
+            {
+                var finding = RunOne(runner, index, mutant, scratch, outFolder);
+                if (finding is not null)
+                {
+                    findings.Add(finding);
+                    Report(finding, journal, output, mutant, outFolder);
+                }
             }
 
             index++;
@@ -171,16 +187,17 @@ internal static class FuzzCommand
         return findings.Count == 0 ? 0 : 1;
     }
 
-    private static int Replay(List<(string Id, byte[] Bytes)> corpus, ulong seed, Journal journal, string scratch, string? outFolder, TextWriter output)
+    private static int Replay(List<(string Id, byte[] Bytes)> corpus, ulong seed, Journal journal, string scratch, string? outFolder, TextWriter output, MutantMaker make)
     {
         var failed = false;
         long index = 0;
         using var runner = new FuzzRunner(journal, CaseBound, HeapBound, finding => EndRun(finding, journal, output, outFolder));
         foreach (var (id, bytes) in corpus)
         {
-            var mutant = Mutator.Make(id, bytes, seed);
-            var finding = RunOne(runner, index++, mutant, scratch, outFolder);
-            output.WriteLine($"replay {id} {Journal.Hex(seed)} {mutant.KindList}: " + (finding is null ? "ok" : finding.Line));
+            var mutant = TryMake(make, id, bytes, seed, null, out var failure);
+            var finding = mutant is null ? failure : RunOne(runner, index, mutant, scratch, outFolder);
+            index++;
+            output.WriteLine($"replay {id} {Journal.Hex(seed)} {mutant?.KindList ?? "no mutant"}: " + (finding is null ? "ok" : finding.Line));
             if (finding is not null)
             {
                 failed = true;
@@ -189,6 +206,23 @@ internal static class FuzzCommand
         }
 
         return failed ? 1 : 0;
+    }
+
+    /// <summary>
+    /// The mutant of the seed, or null with the finding `mutator-failed`: the exception type and the first frames of the tool and the framework (never its message, which can hold a value of the file).
+    /// </summary>
+    private static Mutant? TryMake(MutantMaker make, string id, byte[] bytes, ulong seed, MutationStats? stats, out FuzzFinding? failure)
+    {
+        try
+        {
+            failure = null;
+            return make(id, bytes, seed, stats);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            failure = new FuzzFinding("mutator-failed", id, seed, "none", FuzzVerdict.Describe(ex, FuzzVerdict.ToolFrames));
+            return null;
+        }
     }
 
     private static FuzzFinding? RunOne(FuzzRunner runner, long index, Mutant mutant, string scratch, string? outFolder)
@@ -233,11 +267,11 @@ internal static class FuzzCommand
         return string.Create(CultureInfo.InvariantCulture, $"{left.Length} file(s) left in the scratch folder");
     }
 
-    private static void Report(FuzzFinding finding, Journal journal, TextWriter output, Mutant mutant, string? outFolder)
+    private static void Report(FuzzFinding finding, Journal journal, TextWriter output, Mutant? mutant, string? outFolder)
     {
         journal.Write(finding.Line);
         output.WriteLine(finding.Line);
-        if (outFolder is not null)
+        if (outFolder is not null && mutant is not null)
         {
             File.WriteAllBytes(Path.Combine(outFolder, $"{finding.CorpusId}-{Journal.Hex(finding.Seed)}.docx"), mutant.Bytes);
         }

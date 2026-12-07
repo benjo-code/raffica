@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Xml;
 using Raffica.Core.Saving;
 using Raffica.TestSupport;
@@ -403,4 +404,87 @@ public sealed class FuzzTests
         Assert.Equal(2, FuzzCommand.Run(["--root", folder.Path], output, error));
         Assert.Equal(2, FuzzCommand.Run(["--root", Path.Combine(TestData.Root, "testdata", "write-corpus"), "--seconds", "abc"], output, error));
     }
+
+    [Theory]
+    [InlineData(0x488790ef0d5c0465UL, 55662L)]
+    [InlineData(0x1d4740e17cffd1fcUL, 80276L)]
+    [InlineData(0x16d3623cf88694ddUL, 71814L)]
+    public void TheCasesThatKilledTheFirstHostedRunsMakeAMutant(ulong runSeed, long index)
+    {
+        // Run 47755449186 ended on these cases with an ArgumentException from the mutators: a byte splice left a package whose entry has an empty name, which ZipArchive reads and cannot write again.
+        var root = Path.Combine(TestData.Root, "testdata", "write-corpus");
+        var files = CorpusManifest.Load(root).Files;
+        Assert.Equal(18, files.Count);
+        var entry = files[(int)(index % files.Count)];
+        var bytes = File.ReadAllBytes(CorpusCheck.Resolve(root, entry.Path)!);
+
+        var mutant = Mutator.Make(entry.Id, bytes, CaseSeed.Of(entry.Id, runSeed, index));
+
+        Assert.NotEmpty(mutant.Bytes);
+    }
+
+    [Fact]
+    public void AnEntryThatCannotBeWrittenAgainIsNotAChangeAnEntryLevelKindCanMake()
+    {
+        Assert.False(ZipMutations.CanBeWritten(string.Empty));
+        Assert.False(ZipMutations.CanBeWritten(new string('a', 66000)));
+        Assert.True(ZipMutations.CanBeWritten("word/document.xml"));
+
+        // A package whose entry name is cut to nothing (the name length of its central record is 0, the name bytes stay behind as extra data): the framework reads it with an empty name, so Read says "does not fit".
+        using var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var data = zip.CreateEntry("a", System.IO.Compression.CompressionLevel.NoCompression).Open();
+            data.Write("x"u8);
+        }
+
+        var package = stream.ToArray();
+        Assert.NotNull(ZipMutations.Read(package));
+        var central = package.AsSpan().IndexOf(new byte[] { 0x50, 0x4b, 0x01, 0x02 });
+        Assert.True(central > 0);
+        package[central + 28] = 0;
+        package[central + 30] = 1;
+        var items = ZipMutations.Read(package);
+        Assert.True(items is null, "the entry with an empty name is not handed to a mutation");
+    }
+
+    [Fact]
+    public void AMutatorThatThrowsIsAFindingOfItsOwnKindAndTheRunGoesOn()
+    {
+        using var folder = new TempFolder();
+        var root = folder.File("corpus");
+        Directory.CreateDirectory(root);
+        var source = Path.Combine(TestData.Root, "testdata", "write-corpus");
+        var manifest = new CorpusManifest();
+        foreach (var id in new[] { "poi-comment", "poi-fld-simple" })
+        {
+            var relative = id + "/" + id + ".docx";
+            Directory.CreateDirectory(Path.Combine(root, id));
+            File.Copy(Path.Combine(source, id, id + ".docx"), Path.Combine(root, relative));
+            manifest.Files.Add(new CorpusEntry { Id = id, Path = relative });
+        }
+
+        manifest.Save(root);
+        var made = 0;
+        var output = new StringWriter(CultureInfo.InvariantCulture);
+        var error = new StringWriter(CultureInfo.InvariantCulture);
+
+        var code = FuzzCommand.Run(["--root", root, "--iterations", "6", "--seed", "7", "--journal", folder.File("j.txt")], output, error, (id, original, seed, stats) =>
+            ++made % 3 == 0 ? ThrowFromTheMutator("SECRETTEXT") : Mutator.Make(id, original, seed, stats));
+
+        var text = output + error.ToString();
+        Assert.Equal(1, code);
+        Assert.Equal(6, made);
+        Assert.Equal(2, Regex.Count(text, "(?m)^finding mutator-failed "));
+        Assert.Contains("6 cases", text, StringComparison.Ordinal);
+        Assert.Contains("2 findings", text, StringComparison.Ordinal);
+        Assert.Contains("ThrowFromTheMutator", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRETTEXT", text, StringComparison.Ordinal);
+        var journal = File.ReadAllText(folder.File("j.txt"));
+        Assert.Contains("finding mutator-failed ", journal, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRETTEXT", journal, StringComparison.Ordinal);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Mutant ThrowFromTheMutator(string message) => throw new ArgumentException(message);
 }
