@@ -183,6 +183,8 @@ public class SearchField : TemplatedControl
         _active = 0;
         SetActive(0);
         _results.MinWidth = Math.Max(Bounds.Width, 200);
+        // The longest description would make the list wider than the window (the popup is a window of its own and sticks out of it): the list is right-aligned to the field and at most as wide as the window.
+        _results.MaxWidth = TopLevel.GetTopLevel(this) is { } top ? Math.Max(_results.MinWidth, top.ClientSize.Width - 16) : double.PositiveInfinity;
         _popup.IsOpen = true;
     }
 
@@ -312,11 +314,12 @@ internal sealed class SearchResultRow : Border
         AutomationProperties.SetName(this, name);
 
         var label = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(12, 0) };
+        // The name takes what it needs and the right column the rest (a long description is trimmed, the name never is), right-aligned.
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(12, 0) };
         grid.Children.Add(label);
         if (!string.IsNullOrEmpty(right))
         {
-            var second = new TextBlock { Text = right, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var second = new TextBlock { Text = right, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
             second.Classes.Add(rightClass);
             Grid.SetColumn(second, 1);
             grid.Children.Add(second);

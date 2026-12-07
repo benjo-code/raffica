@@ -465,4 +465,31 @@ public sealed class SearchFieldTests
         Assert.DoesNotContain("Undo the last change", texts[0]);
         Assert.Contains("Undo the last page change", texts[1]);
     }
+
+    [AvaloniaFact]
+    public void AVeryLongDescriptionNeverMakesTheListWiderThanTheWindowAndNeverCutsTheName()
+    {
+        // Found by the live pass: the list is a popup of its own and its width followed the longest description, so in a 1024 px window it was 1400 px wide and stuck out of the window.
+        var description = string.Join(' ', Enumerable.Repeat("Sets the paper size of this section, or of the whole document when it has one section.", 6));
+        var tab = new RibbonTabDefinition("T", "T",
+        [
+            new RibbonGroupDefinition("G", "1",
+            [
+                new CommandDefinition("a.page", "Page size", "Raffica.Icon.Undo", "11", Description: description),
+            ]),
+        ]);
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var window = ControlHarness.Show(search, ThemeMode.Light);
+        Type(window, search, "page");
+
+        var results = ControlHarness.Descendants(search).OfType<Border>().Single(b => b.Name == "PART_Results");
+        Assert.True(results.Bounds.Width <= window.ClientSize.Width + 0.5, $"the list is {results.Bounds.Width} px wide in a window of {window.ClientSize.Width} px");
+
+        // The name has the room it needs; the description is the part that is trimmed.
+        var row = Assert.Single(Rows(search));
+        var name = ControlHarness.Descendants(row).OfType<TextBlock>().First(t => t.Text == "Page size");
+        var probe = new TextBlock { Text = name.Text, FontFamily = name.FontFamily, FontSize = name.FontSize, FontWeight = name.FontWeight };
+        probe.Measure(Size.Infinity);
+        Assert.True(name.Bounds.Width + 0.5 >= probe.DesiredSize.Width, $"the name is cut: {name.Bounds.Width} px for {probe.DesiredSize.Width} px of text");
+    }
 }

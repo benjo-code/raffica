@@ -3,7 +3,7 @@
         xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
     The search field of the title bar (section 6 of the design spec): the text field of the shell theme at 28 px with a magnifier,
-    3 px radius, no keycap. The results are a popup of the page fill with a 1 px control edge, 3 px radius and no shadow; a row is
+    3 px radius, no keycap. The results are a popup of the page fill with a 1 px control edge, 3 px radius and no shadow, right-aligned to the field and never wider than the window; a row is
     32 px high, the active row takes the hover fill, the shortcut is text.secondary.
   -->
   <Styles.Resources>
@@ -13,7 +13,7 @@
         <ControlTemplate>
           <Panel>
             <TextBox x:Name="PART_Input" Height="{DynamicResource Raffica.Size.SearchField}" MinHeight="{DynamicResource Raffica.Size.SearchField}" Padding="6,0,8,0" />
-            <Popup x:Name="PART_Popup" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="False" WindowManagerAddShadowHint="False" />
+            <Popup x:Name="PART_Popup" Placement="BottomEdgeAlignedRight" IsLightDismissEnabled="False" WindowManagerAddShadowHint="False" />
           </Panel>
         </ControlTemplate>
       </Setter>
