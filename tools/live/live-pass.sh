@@ -10,6 +10,8 @@
 # A picture is the bounding box of the visible windows of the app's own process, and what lies in that box outside the windows of the app is painted grey, so nothing
 # of the desktop is ever in a picture. Each run has its own scratch settings folder (never the settings of the user, never a shared recovery folder), the documents are
 # scratch copies of the corpus files, and the pictures go to <out>/<theme>-<lang>-<width>x<height>/<scene>.png (the log is <out>/live-pass.log).
+# Exit codes: 0 every scene was photographed; 1 no picture was made or a scene logged FAIL or NO WINDOW (the log and the pictures stay); 2 a bad argument (the values of
+# --themes, --langs and --sizes are checked, --only must be a valid regular expression).
 set -uo pipefail
 
 EXE=""
@@ -32,6 +34,15 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -x "$EXE" ] || { echo "--exe must name the Write binary" >&2; exit 2; }
+# The values reach the app's command line and (a size) AppleScript: refuse anything but the known shapes before any of it is used.
+for value in ${THEMES//,/ }; do [[ "$value" =~ ^(light|dark)$ ]] || { echo "--themes takes light and dark, not '$value'" >&2; exit 2; }; done
+for value in ${LANGS//,/ }; do [[ "$value" =~ ^(en|de)$ ]] || { echo "--langs takes en and de, not '$value'" >&2; exit 2; }; done
+for value in ${SIZES//,/ }; do [[ "$value" =~ ^[0-9]+x[0-9]+$ ]] || { echo "--sizes takes WIDTHxHEIGHT, not '$value'" >&2; exit 2; }; done
+if [ -n "$ONLY" ]; then
+  # In [[ =~ ]] a malformed regular expression is status 2 (no match is 1), which the scene filter below would read as "no match" and select nothing.
+  { [[ "" =~ $ONLY ]]; } 2> /dev/null
+  if [ $? -eq 2 ]; then echo "--only is not a valid regular expression: '$ONLY'" >&2; exit 2; fi
+fi
 EXE="$(cd "$(dirname "$EXE")" && pwd)/$(basename "$EXE")"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -40,7 +51,15 @@ OUT="$(cd "$OUT" && pwd)"
 LOG="$OUT/live-pass.log"
 SYSTEM="$(uname -s)"
 
-log() { local line; line="$(date +%H:%M:%S) $*"; echo "$line" >> "$LOG"; echo "$line"; }
+FAILURES=0
+# A line that starts with FAIL, or says NO WINDOW, counts: the script exits 1 at the end when one was logged or no picture was made.
+log() {
+  local line
+  line="$(date +%H:%M:%S) $*"
+  echo "$line" >> "$LOG"
+  echo "$line"
+  case "$*" in FAIL*|*"NO WINDOW"*) FAILURES=$((FAILURES + 1)) ;; esac
+}
 
 # ---- the platform layer ---------------------------------------------------------------------------------------------------------------------------------------
 PID=""
@@ -73,7 +92,7 @@ if [ "$SYSTEM" = "Linux" ]; then
     done
   }
   p_main_window() { xdotool search --onlyvisible --pid "$PID" 2> /dev/null | head -n 1; }
-  p_resize() { xdotool windowsize "$WID" "$1" "$2" windowmove "$WID" 20 20; }
+  p_resize() { xdotool windowsize "$WID" "$1" "$2" windowmove "$WID" 20 20 2>&1; }
   p_focus() { xdotool windowfocus "$WID" 2> /dev/null; xdotool windowactivate "$WID" 2> /dev/null; return 0; }
   p_key() { # a key spec of scenes.txt
     case "$1" in
@@ -98,7 +117,10 @@ else
   p_windows() { "$HELPER" windows "$PID"; }
   p_main_window() { "$HELPER" windows "$PID" | head -n 1 | tr ' ' ','; }
   p_resize() { # width height: the first window of the process through System Events (the keys never go through AppleScript)
-    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to tell window 1 to set {position, size} to {{20, 40}, {$1, $2}}" > /dev/null 2>&1 || true
+    # $PID is a process id of ours and the size was checked against ^[0-9]+x[0-9]+$ at the start; nothing else reaches the script text. The output (an error text of
+    # System Events, for example a missing Accessibility right) is printed so that the caller logs it.
+    [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ && "$PID" =~ ^[0-9]+$ ]] || { echo "refused: not a number"; return 2; }
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to tell window 1 to set {position, size} to {{20, 40}, {$1, $2}}" 2>&1
   }
   p_focus() { "$HELPER" activate "$PID"; sleep 0.3; }
   p_key() {
@@ -236,7 +258,8 @@ run_scene() { # <index> <theme> <lang> <size>
     sleep 0.5; waited=$((waited + 1))
   done
   if [ -z "$WID" ]; then log "FAIL $tag: no window"; stop_app; rm -rf "$RUN"; return; fi
-  p_resize "$width" "$height"
+  local resized
+  resized="$(p_resize "$width" "$height")" || log "FAIL $tag: the window could not be resized ($(echo "$resized" | tr '\n' ' ' | cut -c 1-200))"
   if [ -n "$doc" ]; then sleep 3; else sleep 2; fi
   p_focus
 
@@ -263,7 +286,7 @@ run_scene() { # <index> <theme> <lang> <size>
           for _ in $(seq 1 "$down"); do p_key Down; sleep 0.15; done
           p_key Return; sleep 1.1
         fi ;;
-      shot) shoot "$picdir/$name-$arg.png" || true ;;
+      shot) shoot "$picdir/$name-$arg.png" || log "FAIL $tag: no picture '$arg' (NO WINDOW)" ;;
       *) log "FAIL $tag: unknown step '$step'"; ok=0; break ;;
     esac
   done
@@ -275,7 +298,11 @@ run_scene() { # <index> <theme> <lang> <size>
       *,card,*)
         if [ $ESC -eq 1 ] && kill -0 "$PID" 2> /dev/null; then
           p_focus; p_key Escape; sleep 0.9
-          kill -0 "$PID" 2> /dev/null && shoot "$picdir/$name-esc.png" && log "shot $name-esc $theme-$lang-$size"
+          if kill -0 "$PID" 2> /dev/null; then
+            if shoot "$picdir/$name-esc.png"; then log "shot $name-esc $theme-$lang-$size"; else log "shot $name-esc $theme-$lang-$size: NO WINDOW"; fi
+          else
+            log "FAIL $tag: the app exited on Esc"
+          fi
         fi ;;
     esac
   fi
@@ -298,4 +325,9 @@ for theme in "${theme_list[@]}"; do
     done
   done
 done
-log "live pass done"
+PICTURES="$(find "$OUT" -name '*.png' | wc -l | tr -d ' ')"
+log "live pass done: $PICTURES pictures, $FAILURES failures"
+# Fail loudly (the workflow still uploads the pictures and this log): nothing was photographed, or a scene logged FAIL or NO WINDOW.
+if [ "$PICTURES" -eq 0 ]; then log "FAIL: no picture was made"; exit 1; fi
+if [ "$FAILURES" -gt 0 ]; then exit 1; fi
+exit 0
