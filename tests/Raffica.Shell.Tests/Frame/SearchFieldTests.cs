@@ -492,4 +492,26 @@ public sealed class SearchFieldTests
         probe.Measure(Size.Infinity);
         Assert.True(name.Bounds.Width + 0.5 >= probe.DesiredSize.Width, $"the name is cut: {name.Bounds.Width} px for {probe.DesiredSize.Width} px of text");
     }
+
+    [AvaloniaFact]
+    public void TheListIsNeverWiderThanTheDistanceFromTheWindowsLeftEdgeToTheFieldsRightEdge()
+    {
+        // Found by the hosted live pass on Linux: at 1024 px the list was as wide as the window and right-aligned to a field that lies far from the window's left edge, so it would have started
+        // left of the window; the platform flipped it to the field's left edge and it stuck out of the window by 500 px.
+        var description = string.Join(' ', Enumerable.Repeat("Sets the paper size of this section, or of the whole document when it has one section.", 6));
+        var tab = new RibbonTabDefinition("T", "T",
+        [
+            new RibbonGroupDefinition("G", "1",
+            [
+                new CommandDefinition("a.page", "Page size", "Raffica.Icon.Undo", "11", Description: description),
+            ]),
+        ]);
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var window = ControlHarness.Show(search, ThemeMode.Light);
+        Type(window, search, "page");
+
+        var results = ControlHarness.Descendants(search).OfType<Border>().Single(b => b.Name == "PART_Results");
+        var fieldRight = search.TranslatePoint(new Point(search.Bounds.Width, 0), window)!.Value.X;
+        Assert.True(results.MaxWidth <= fieldRight + 0.5, $"the list may be {results.MaxWidth} px wide, the field's right edge is {fieldRight} px from the window's left edge");
+    }
 }

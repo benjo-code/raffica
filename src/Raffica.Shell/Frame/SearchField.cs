@@ -183,8 +183,11 @@ public class SearchField : TemplatedControl
         _active = 0;
         SetActive(0);
         _results.MinWidth = Math.Max(Bounds.Width, 200);
-        // The longest description would make the list wider than the window (the popup is a window of its own and sticks out of it): the list is right-aligned to the field and at most as wide as the window.
-        _results.MaxWidth = TopLevel.GetTopLevel(this) is { } top ? Math.Max(_results.MinWidth, top.ClientSize.Width - 16) : double.PositiveInfinity;
+        // The longest description would make the list wider than the window (the popup is a window of its own and sticks out of it): the list is right-aligned to the field, at most as wide as the window
+        // and at most as wide as the distance from the window's left edge to the field's right edge, so its left edge never lies left of the window (a popup that would does not stay right-aligned: the platform flips it).
+        _results.MaxWidth = TopLevel.GetTopLevel(this) is { } top
+            ? Math.Max(_results.MinWidth, Math.Min(top.ClientSize.Width - 16, this.TranslatePoint(new Point(Bounds.Width, 0), top)?.X ?? double.PositiveInfinity))
+            : double.PositiveInfinity;
         _popup.IsOpen = true;
     }
 
