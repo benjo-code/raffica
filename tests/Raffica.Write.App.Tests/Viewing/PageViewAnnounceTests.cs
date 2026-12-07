@@ -264,6 +264,32 @@ public sealed class PageViewAnnounceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AnOrderThatCannotBeToldIsAGrowAndNeverUnselected()
+    {
+        using var h = await OpenAsync();
+        var shift = RawInputModifiers.Shift;
+
+        // The layout shows no caret box for a position of another paragraph, so the order of the anchor (second paragraph) and the caret (first) is unknown.
+        h.View.CaretBoxSource = (_, _) => null;
+
+        // Selected backwards from the second paragraph: Shift+Left grows the selection, the caret goes from 17 to 16. A guess that the anchor lies before it said "unselected".
+        Select(h, 1, 3, 0, 17);
+        Stroke(h, PhysicalKey.ArrowLeft, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceSelectedFormat, "d"), h.View.LastAnnouncement);
+
+        // Shift+Right in the same state would shrink it, but nothing proves that, so it is not said to.
+        Select(h, 1, 3, 0, 16);
+        Stroke(h, PhysicalKey.ArrowRight, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceSelectedFormat, "d"), h.View.LastAnnouncement);
+
+        // With the boxes known again, the same shrink is told as one.
+        h.View.CaretBoxSource = null;
+        Select(h, 1, 3, 0, 16);
+        Stroke(h, PhysicalKey.ArrowRight, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceUnselectedFormat, "d"), h.View.LastAnnouncement);
+    }
+
+    [AvaloniaFact]
     public async Task CrossingTheAnchorIsANewSelectionAndNeverUnselected()
     {
         using var h = await OpenAsync();

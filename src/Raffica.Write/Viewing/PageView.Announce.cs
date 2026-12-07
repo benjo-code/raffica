@@ -56,12 +56,11 @@ internal sealed partial class PageView
         }
 
         // A selection move is judged by where the caret was and is against the anchor, in document order (never by offsets alone: the paragraphs may differ).
+        // When that order cannot be told (the layout has no caret box for a position), it is a grow: "selected" is the safe wording, "unselected" is never said by guess.
         var unselecting = false;
         var origin = from;
-        if (extend)
+        if (extend && Side(layout, from, anchor) is { } sideBefore && Side(layout, to, anchor) is { } sideAfter)
         {
-            var sideBefore = Side(layout, from, anchor);
-            var sideAfter = Side(layout, to, anchor);
             if (sideAfter == 0)
             {
                 // Back at the anchor: the whole selection is taken out.
@@ -95,8 +94,11 @@ internal sealed partial class PageView
         }
     }
 
-    // Which side of the anchor a position is on: -1 before it, 0 at it, 1 after it. A position whose order is unknown counts as after (a grow, never a false "unselected").
-    private int Side(DocumentLayout layout, TextPosition position, TextPosition anchor) => ReferenceEquals(position.Paragraph, anchor.Paragraph) ? Math.Sign(position.Offset.CompareTo(anchor.Offset)) : Order(layout, position, anchor) is { } order ? Math.Sign(order) : 1;
+    // Which side of the anchor a position is on: -1 before it, 0 at it, 1 after it; null when the order cannot be told.
+    private int? Side(DocumentLayout layout, TextPosition position, TextPosition anchor) => Order(layout, position, anchor) is { } order ? Math.Sign(order) : null;
+
+    /// <summary>The caret box of a position; tests replace it to make an order unknown.</summary>
+    internal Func<DocumentLayout, TextPosition, CaretBox?>? CaretBoxSource { get; set; }
 
     // Document order of two positions of one story: negative when a is before b; null when it cannot be told (a place the layout cannot show).
     private int? Order(DocumentLayout layout, TextPosition a, TextPosition b)
@@ -106,7 +108,8 @@ internal sealed partial class PageView
             return a.Offset.CompareTo(b.Offset);
         }
 
-        if (layout.Caret(a, PageHint) is not { } boxA || layout.Caret(b, PageHint) is not { } boxB)
+        var source = CaretBoxSource ?? ((l, p) => l.Caret(p, PageHint));
+        if (source(layout, a) is not { } boxA || source(layout, b) is not { } boxB)
         {
             return null;
         }
