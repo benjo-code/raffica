@@ -9,7 +9,7 @@ namespace Raffica.Distribution.Platform.Windows;
 /// <param name="App">The app that is updated.</param>
 /// <param name="ProgramDirectory">The folder of the running program, which is copied for the helper.</param>
 /// <param name="UpdaterDirectory">Where the copies go (<c>%LOCALAPPDATA%\Raffica\&lt;updater folder of the app&gt;</c>, a temporary folder in tests).</param>
-/// <param name="ConfigDirectory">The config folder of the user: the <c>updates</c> folder of the staging and the session the window wrote.</param>
+/// <param name="UpdateDirectory">The folder of the app's update files (<see cref="SuiteApp.UpdateDirectory"/>): the <c>updates</c> folder of the staging and the session the window wrote.</param>
 /// <param name="Keys">The keys the manifest must be signed with (<see cref="UpdateTrust.Keys"/>; test keys only in tests).</param>
 /// <param name="Running">The running version: the manifest must be newer.</param>
 /// <param name="ProcessId">The process of the app, which the helper waits for.</param>
@@ -20,7 +20,7 @@ internal sealed record WindowsUpdateInstallerSetup(
     SuiteApp App,
     string ProgramDirectory,
     string UpdaterDirectory,
-    string ConfigDirectory,
+    string UpdateDirectory,
     IReadOnlyList<UpdateKey> Keys,
     UpdateVersion Running,
     int ProcessId,
@@ -64,11 +64,11 @@ internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) 
 
         // The file lay on the disk since the download: it must still be the one the signed manifest names before anything is changed.
         using (var verified = await UpdateApplierSupport.VerifyAsync(
-            setup.App, staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, PackageForm.WindowsInstaller, staged.Version, holdFile: false, ct).ConfigureAwait(true))
+            setup.App, staged.Directory, setup.UpdateDirectory, setup.Keys, setup.Running, PackageForm.WindowsInstaller, staged.Version, holdFile: false, ct).ConfigureAwait(true))
         {
             if (verified.Problem is { } problem)
             {
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.Fail(setup.App, problem);
             }
         }
@@ -83,13 +83,13 @@ internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) 
             ct).ConfigureAwait(true);
         if (copy is null)
         {
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             return failure ?? UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
         }
 
         if (!setup.Starter.Start(Path.Combine(copy, ExeNameOf(setup.App)), HelperArguments(staged.Directory, setup.ProcessId)))
         {
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             UpdateApplierSupport.TryDeleteDirectory(copy);
             return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
         }

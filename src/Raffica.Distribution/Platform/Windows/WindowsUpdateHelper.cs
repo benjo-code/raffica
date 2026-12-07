@@ -10,8 +10,8 @@ namespace Raffica.Distribution.Platform.Windows;
 
 /// <summary>What the helper of the Windows updater needs (<c>--finish-update</c>).</summary>
 /// <param name="App">The app that is updated.</param>
-/// <param name="StagingDirectory">The folder of the command line; only a folder directly below <c>&lt;config&gt;\updates</c> is accepted.</param>
-/// <param name="ConfigDirectory">The config folder of the user (a temporary folder in tests).</param>
+/// <param name="StagingDirectory">The folder of the command line; only a folder directly below <c>&lt;update folder&gt;\updates</c> is accepted.</param>
+/// <param name="UpdateDirectory">The folder of the app's update files (<see cref="SuiteApp.UpdateDirectory"/>; a temporary folder in tests).</param>
 /// <param name="Keys">The keys the manifest must be signed with (<see cref="UpdateTrust.Keys"/>; test keys only in tests).</param>
 /// <param name="Running">The version of the helper, which is the installed one: the manifest must be newer.</param>
 /// <param name="Starter">Starts the app again and waits for the app that started the helper.</param>
@@ -20,7 +20,7 @@ namespace Raffica.Distribution.Platform.Windows;
 internal sealed record WindowsUpdateHelperSetup(
     SuiteApp App,
     string StagingDirectory,
-    string ConfigDirectory,
+    string UpdateDirectory,
     IReadOnlyList<UpdateKey> Keys,
     UpdateVersion Running,
     IUpdateProcessStarter Starter,
@@ -48,6 +48,9 @@ internal sealed record WindowsUpdateHelperSetup(
     /// </summary>
     public Func<string, string?> ProductVersionOf { get; init; } = ReadProductVersion;
 
+    /// <summary>Gets what says whether the other app of the suite runs from the given folder; tests pass a fake.</summary>
+    public Func<SuiteApp, string, bool> OtherAppRunning { get; init; } = (app, folder) => SiblingApp.IsRunning(folder, SiblingApp.Of(app));
+
     private static string? ReadProductVersion(string path)
     {
         try
@@ -63,13 +66,14 @@ internal sealed record WindowsUpdateHelperSetup(
 
 /// <summary>
 /// The helper of the Windows updater: a copy of the app started with <c>--finish-update &lt;staging folder&gt;</c> after the app downloaded and verified an update
-/// and ended (<see cref="WindowsUpdateInstaller"/>). It takes nothing but the <c>request.json</c> of a folder directly below <c>&lt;config&gt;\updates</c>, waits until
+/// and ended (<see cref="WindowsUpdateInstaller"/>). It takes nothing but the <c>request.json</c> of a folder directly below <c>&lt;update folder&gt;\updates</c>, waits until
 /// the app has ended, verifies the signature of the saved manifest with the keys of the program and the SHA-256 of the setup program again (the files lay on the disk
 /// in between) and keeps the setup program open against writing until it ended, then runs it silently (<see cref="InnoArguments"/>; Inno Setup keeps the install mode
 /// and folder of the installation through its fixed <c>AppId</c>). Exit code 0 and the program in the folder reports the requested version: the app starts again from
 /// the installed folder, with <c>--restore-session</c> when the app wrote the session, and the helper ends. Anything else (the permission prompt declined, a failing
 /// setup program, another version in the folder after exit code 0): the installed version starts again and the window shows the error with "Try again" (the setup
-/// program once more) and "Close". A file that does not pass the check never runs: the installed version starts again, nothing is retried. The staging folder is deleted
+/// program once more) and "Close". While the other app of the suite runs from that folder (<see cref="SiblingApp"/>) the setup program does not start: the same, with the note
+/// to close it. A file that does not pass the check never runs: the installed version starts again, nothing is retried. The staging folder is deleted
 /// only after success or "Close". The window follows <see cref="State"/> through <see cref="Changed"/>; used on the UI thread.
 /// </summary>
 internal sealed class WindowsUpdateHelper : IDisposable
@@ -89,7 +93,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
     {
         ArgumentNullException.ThrowIfNull(setup);
         _setup = setup;
-        _staging = UpdateApplierSupport.AcceptedStaging(setup.StagingDirectory, setup.ConfigDirectory);
+        _staging = UpdateApplierSupport.AcceptedStaging(setup.StagingDirectory, setup.UpdateDirectory);
         var request = _staging is null ? null : UpdateRequest.Load(Path.Combine(_staging, UpdateStaging.RequestFileName));
         if (request is not null && Usable(setup.App, request, _staging!) is { } version)
         {
@@ -131,7 +135,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
 
     private string InstalledExe => Path.Combine(Request!.TargetDirectory!, WindowsUpdateInstaller.ExeNameOf(_setup.App));
 
-    private string SessionPath => UpdateApplierSupport.SessionPath(_setup.ConfigDirectory);
+    private string SessionPath => UpdateApplierSupport.SessionPath(_setup.UpdateDirectory);
 
     /// <summary>Waits for the app, then verifies and installs (see the class). Once: a second call gets the running one. Never throws.</summary>
     public Task RunAsync() => _running ??= GuardedAsync(RunCoreAsync);
@@ -243,7 +247,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
         {
             // Held open against writing from before the check until the setup program ended: what runs is what was checked.
             using var verified = await Task.Run(
-                () => UpdateApplierSupport.VerifyAsync(_setup.App, _staging!, _setup.ConfigDirectory, _setup.Keys, _setup.Running, PackageForm.WindowsInstaller, _version, holdFile: true, ct),
+                () => UpdateApplierSupport.VerifyAsync(_setup.App, _staging!, _setup.UpdateDirectory, _setup.Keys, _setup.Running, PackageForm.WindowsInstaller, _version, holdFile: true, ct),
                 ct).ConfigureAwait(true);
             if (ct.IsCancellationRequested)
             {
@@ -257,6 +261,17 @@ internal sealed class WindowsUpdateHelper : IDisposable
             {
                 StartInstalled();
                 Fail(problem == UpdateApplyProblem.Checksum ? UpdateFailure.Checksum : UpdateFailure.Rejected, retryable: false);
+                return;
+            }
+
+            // The setup program closes whatever holds its files: it never starts while the other app runs from this folder (asked right before it).
+            if (_setup.OtherAppRunning(_setup.App, Request!.TargetDirectory!))
+            {
+                StartInstalled();
+                Fail(
+                    UpdateFailure.InstallFailed,
+                    retryable: true,
+                    message: DistributionStrings.Fill(DistributionStrings.UpdateCloseOtherAppFormat, SiblingApp.Of(_setup.App).ProductName));
                 return;
             }
 

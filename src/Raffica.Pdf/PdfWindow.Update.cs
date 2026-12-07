@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using Raffica.Core.Distribution;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform.Windows;
 using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
@@ -76,6 +77,14 @@ internal sealed partial class PdfWindow : IUpdateHost
     /// </summary>
     internal Func<bool>? UpdateBusy { get; set; }
 
+    /// <summary>
+    /// Whether Raffica Write runs from this program's folder (asked for the Windows installer form only). Tests replace it; null asks the processes.
+    /// </summary>
+    internal Func<bool>? UpdateOtherAppRunning { get; set; }
+
+    /// <summary>The check the update cards were given (for tests).</summary>
+    internal Func<bool>? UpdateCardsOtherAppCheck => _updateCards?.OtherAppRunning;
+
     private bool FileJobRunning() => UpdateBusy?.Invoke() ?? (BusyWithFileJob() || OcrBusy);
 
     private CancellationToken UpdateToken => (_updateCancel ??= new CancellationTokenSource()).Token;
@@ -138,7 +147,7 @@ internal sealed partial class PdfWindow : IUpdateHost
             return;
         }
 
-        _updateCards ??= new UpdateWindowFlow(this, flow, UpdateDirectory(), time: _time);
+        _updateCards ??= new UpdateWindowFlow(this, flow, UpdateDirectory(), UpdateOtherAppRunning ?? SiblingApp.CheckFor(SuiteApp.Pdf, Environment.ProcessPath), _time);
         await _updateCards.CheckAndOfferAsync(UpdateToken);
     }
 

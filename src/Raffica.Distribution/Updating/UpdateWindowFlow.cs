@@ -3,6 +3,7 @@ using Raffica.Core;
 using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Windows;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
 
@@ -40,7 +41,7 @@ internal interface IUpdateHost
 /// <param name="host">The window.</param>
 /// <param name="flow">The check and installation behind the cards.</param>
 /// <param name="updateDirectory">The folder of the update files (<see cref="SuiteApp.UpdateDirectory"/>), which takes the session.</param>
-/// <param name="otherAppRunning">Whether another app of the suite runs; kept for the window, not asked yet.</param>
+/// <param name="otherAppRunning">Whether the other app of the suite runs from the same folder; asked for <see cref="PackageForm.WindowsInstaller"/> only.</param>
 /// <param name="time">The clock of the cards' arming; tests drive it.</param>
 internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string updateDirectory, Func<bool>? otherAppRunning = null, TimeProvider? time = null)
 {
@@ -49,7 +50,7 @@ internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string
     /// <summary>Gets whether the cards of a check or installation are running (a second command is ignored meanwhile).</summary>
     public bool IsBusy { get; private set; }
 
-    /// <summary>Gets what says whether another app of the suite runs, or <see langword="null"/>.</summary>
+    /// <summary>Gets what says whether the other app of the suite runs, or <see langword="null"/>.</summary>
     internal Func<bool>? OtherAppRunning { get; } = otherAppRunning;
 
     /// <summary>
@@ -120,10 +121,10 @@ internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string
     // again, checked again).
     private async Task InstallAsync()
     {
-        // A running save, print or other file job is not cut off by the restart: nothing is downloaded or asked while one runs.
-        if (host.FileJobRunning())
+        // A running save, print or other file job is not cut off by the restart, and the setup program would close the other app: nothing is downloaded or asked meanwhile.
+        if (Obstacle() is { } before)
         {
-            await ShowNoteAsync(DistributionStrings.UpdateBusyNote);
+            await ShowNoteAsync(before);
             return;
         }
 
@@ -151,10 +152,10 @@ internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string
                 return;
             }
 
-            // A job may have started during the download: asked again before anything is written.
-            if (host.FileJobRunning())
+            // A job or the other app may have started during the download: asked again before anything is written.
+            if (Obstacle() is { } afterDownload)
             {
-                await ShowNoteAsync(DistributionStrings.UpdateBusyNote);
+                await ShowNoteAsync(afterDownload);
                 return;
             }
 
@@ -164,11 +165,11 @@ internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string
                 return;
             }
 
-            // And once more right before the installer (a job may have started while the questions were open or the saves ran): the session is taken back, the staged file stays.
-            if (host.FileJobRunning())
+            // And once more right before the installer (one may have started while the questions were open or the saves ran): the session is taken back, the staged file stays.
+            if (Obstacle() is { } beforeInstall)
             {
                 DeleteSession();
-                await ShowNoteAsync(DistributionStrings.UpdateBusyNote);
+                await ShowNoteAsync(beforeInstall);
                 return;
             }
 
@@ -191,6 +192,20 @@ internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string
 
             return;
         }
+    }
+
+    // The note that says why the installation cannot go on now, or null.
+    private string? Obstacle()
+    {
+        if (host.FileJobRunning())
+        {
+            return DistributionStrings.UpdateBusyNote;
+        }
+
+        // Windows only: one installer replaces both apps' files, and it closes what holds them.
+        return flow.Form == PackageForm.WindowsInstaller && OtherAppRunning?.Invoke() == true
+            ? DistributionStrings.Fill(DistributionStrings.UpdateCloseOtherAppFormat, SiblingApp.Of(host.App).ProductName)
+            : null;
     }
 
     // The progress card in the queue of cards. Closing it is asked through the returned callback at any time: when the flow ends while the card still waits behind
@@ -288,10 +303,9 @@ internal sealed class UpdateWindowFlow(IUpdateHost host, UpdateFlow flow, string
     // The session of the restart. Written only after the last answer of the question about unsaved documents.
     private void WriteSession()
     {
-        var session = host.CaptureSession();
-
-        // Replaced or removed, never left from an earlier attempt: if this write fails, an old file must not be restored by mistake.
+        // Replaced or removed, never left from an earlier attempt: if the capture or the write fails, an old file must not be restored by mistake.
         DeleteSession();
+        var session = host.CaptureSession();
         if (session.Windows.Count > 0)
         {
             _ = new SessionStore(UpdateApplierSupport.SessionPath(updateDirectory)).TrySave(session);

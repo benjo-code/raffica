@@ -41,7 +41,7 @@ internal sealed class UpdateFlow : IDisposable
     private readonly IUpdateApplier? _applier;
     private readonly Func<bool> _enabled;
     private readonly TimeProvider _clock;
-    private readonly string _configDirectory;
+    private readonly string _updateDirectory;
     private readonly CancellationTokenSource _lifetime = new();
     private Task<UpdateCheckOutcome>? _checking;
     private Task? _staging;
@@ -58,15 +58,15 @@ internal sealed class UpdateFlow : IDisposable
     /// <param name="form">How the running program was installed.</param>
     /// <param name="enabled">Whether the background check is switched on (the setting of the app).</param>
     /// <param name="clock">The clock of the time limits; tests drive it.</param>
-    /// <param name="configDirectory">The config folder whose <c>updates</c> folder takes the download.</param>
-    public UpdateFlow(SuiteApp app, UpdateChecker checker, IUpdateSource source, IUpdateApplier? applier, PackageForm form, Func<bool> enabled, TimeProvider clock, string configDirectory)
+    /// <param name="updateDirectory">The folder of the app's update files (<see cref="SuiteApp.UpdateDirectory"/>), whose <c>updates</c> folder takes the download.</param>
+    public UpdateFlow(SuiteApp app, UpdateChecker checker, IUpdateSource source, IUpdateApplier? applier, PackageForm form, Func<bool> enabled, TimeProvider clock, string updateDirectory)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(checker);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(enabled);
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentException.ThrowIfNullOrEmpty(configDirectory);
+        ArgumentException.ThrowIfNullOrEmpty(updateDirectory);
         _app = app;
         _checker = checker;
         _source = source;
@@ -74,7 +74,7 @@ internal sealed class UpdateFlow : IDisposable
         Form = form;
         _enabled = enabled;
         _clock = clock;
-        _configDirectory = configDirectory;
+        _updateDirectory = updateDirectory;
     }
 
     /// <summary>Raised on the thread that drives the flow (the UI thread) when <see cref="State"/> changed.</summary>
@@ -119,7 +119,7 @@ internal sealed class UpdateFlow : IDisposable
     /// <summary>Gets or sets where the progress window lies (position in physical pixels, size in device-independent pixels), for the request of the installer.</summary>
     internal Func<(int Left, int Top, double Width, double Height)?>? ProgressWindowBounds { get; set; }
 
-    /// <summary>Gets a task that completes once nothing of the flow runs any more (tests wait for it before they delete the config folder). Never faults.</summary>
+    /// <summary>Gets a task that completes once nothing of the flow runs any more (tests wait for it before they delete the update folder). Never faults.</summary>
     internal Task WhenIdle =>
         Task.WhenAll(new[] { (Task?)_checking, _staging }.OfType<Task>()).ContinueWith(static _ => { }, TaskScheduler.Default);
 
@@ -301,7 +301,7 @@ internal sealed class UpdateFlow : IDisposable
     {
         try
         {
-            UpdateStaging.DeleteOld(_configDirectory, _checker.Current, _clock.GetUtcNow());
+            UpdateStaging.DeleteOld(_updateDirectory, _checker.Current, _clock.GetUtcNow());
             return await _checker.CheckDetailedAsync(force, ct).ConfigureAwait(false);
         }
         catch (Exception)
@@ -355,7 +355,7 @@ internal sealed class UpdateFlow : IDisposable
     private async Task StageAsync(UpdateVersion offered, int attempt, CancellationTokenSource cancel, bool reuse)
     {
         var ct = cancel.Token;
-        var directory = UpdateStaging.DirectoryFor(_configDirectory, offered);
+        var directory = UpdateStaging.DirectoryFor(_updateDirectory, offered);
         var stage = UpdateStage.Downloading;
         try
         {
@@ -415,7 +415,7 @@ internal sealed class UpdateFlow : IDisposable
             await Task.Run(
                 async () =>
                 {
-                    UpdateStaging.DeleteOld(_configDirectory, _checker.Current, _clock.GetUtcNow());
+                    UpdateStaging.DeleteOld(_updateDirectory, _checker.Current, _clock.GetUtcNow());
                     await ReleaseBeforeDeleteAsync(directory).ConfigureAwait(false);
                     PrepareStaging(directory);
                 },

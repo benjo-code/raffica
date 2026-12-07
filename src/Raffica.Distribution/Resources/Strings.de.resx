@@ -156,6 +156,9 @@
   <data name="UpdateBusyNote" xml:space="preserve">
     <value>Eine Datei wird gerade gespeichert, gedruckt oder verarbeitet. Warten Sie, bis das beendet ist, und wählen Sie dann erneut „Installieren“. Es wurde nichts geändert.</value>
   </data>
+  <data name="UpdateCloseOtherAppFormat" xml:space="preserve">
+    <value>Schließen Sie {0} und installieren Sie dann erneut.</value>
+  </data>
   <data name="UpdateFailureFolderWriteProtectedFormat" xml:space="preserve">
     <value>Der Ordner {0} ist schreibgeschützt, daher kann sich Raffica dort nicht ersetzen. Es wurde nichts geändert. Laden Sie die neue Version von der Download-Seite herunter.</value>
   </data>

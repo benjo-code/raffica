@@ -118,11 +118,18 @@ internal sealed class UpdateKit : IDisposable
         new(SuiteApp.Pdf, Checker(), Source, Applier, form, enabled, Clock, Directory);
 
     /// <summary>Announces a correctly signed release of <paramref name="version"/> whose Windows installer is <paramref name="payload"/> (default 2000 bytes), and prepares the download.</summary>
-    public void Release(string version, byte[]? payload = null, byte[]? download = null)
+    public void Release(string version, byte[]? payload = null, byte[]? download = null, PackageForm form = PackageForm.WindowsInstaller)
     {
         Payload = payload ?? RandomNumberGenerator.GetBytes(2000);
-        var json = "{\"format\":1,\"version\":\"" + version + "\",\"files\":[{\"kind\":\"win-x64-setup\",\"name\":\"RafficaPdf-" + version
-            + "-win-x64-setup.exe\",\"size\":" + Payload.Length + ",\"sha256\":\"" + Convert.ToHexString(SHA256.HashData(Payload)).ToLowerInvariant() + "\"}]}";
+        var (kind, suffix) = form switch
+        {
+            PackageForm.AppImage => (SuiteApp.Pdf.AppImageKind, "-linux-x86_64.AppImage"),
+            PackageForm.MacAppArm64 => (SuiteApp.Pdf.MacArm64Kind, "-macos-arm64.dmg"),
+            PackageForm.MacAppX64 => (SuiteApp.Pdf.MacX64Kind, "-macos-x64.dmg"),
+            _ => (UpdateFileKinds.WindowsSetup, "-win-x64-setup.exe"),
+        };
+        var json = "{\"format\":1,\"version\":\"" + version + "\",\"files\":[{\"kind\":\"" + kind + "\",\"name\":\"RafficaPdf-" + version
+            + suffix + "\",\"size\":" + Payload.Length + ",\"sha256\":\"" + Convert.ToHexString(SHA256.HashData(Payload)).ToLowerInvariant() + "\"}]}";
         Source.Documents = Source.Sign(Encoding.UTF8.GetBytes(json));
         Source.DownloadBytes = download ?? Payload;
     }

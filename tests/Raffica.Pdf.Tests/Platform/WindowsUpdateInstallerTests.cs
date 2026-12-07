@@ -179,6 +179,11 @@ public sealed class WindowsUpdateInstallerTests : IDisposable
             {
                 AfterProcess = 777,
                 ProductVersionOf = _ => ProductVersionThrows is { } exception ? throw exception : ProductVersion,
+                OtherAppRunning = (app, folder) =>
+                {
+                    Asked.Add((app, folder));
+                    return OtherAppRuns;
+                },
             });
         }
 
@@ -200,9 +205,40 @@ public sealed class WindowsUpdateInstallerTests : IDisposable
 
         public int Ended { get; private set; }
 
+        public bool OtherAppRuns { get; set; }
+
+        public List<(SuiteApp App, string Folder)> Asked { get; } = [];
+
         public string Installed => InstalledExe(Program);
 
         public void Dispose() => Helper.Dispose();
+    }
+
+    [Fact]
+    public async Task TheHelperNeverStartsTheSetupProgramWhileTheOtherAppRuns()
+    {
+        DistributionStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo("en");
+        using var rig = new HelperRig(_kit, withSession: true) { OtherAppRuns = true };
+
+        await rig.Helper.RunAsync();
+
+        // Asked for this app in the folder of the installation; the installed version comes back and the update stays for "Try again".
+        Assert.Equal([(SuiteApp.Pdf, rig.Program)], rig.Asked);
+        Assert.Empty(rig.Runner.Runs);
+        Assert.Equal(UpdateStage.Failed, rig.Helper.State.Stage);
+        Assert.True(rig.Helper.CanRetry);
+        Assert.Equal("Close Raffica Write, then install again.", rig.Helper.FailureMessage);
+        var restart = Assert.Single(rig.Starter.Starts);
+        Assert.Equal(rig.Installed, restart.File);
+        Assert.Equal(["--restore-session"], restart.Arguments);
+        Assert.True(Directory.Exists(rig.Staged.Directory));
+        Assert.Equal(0, rig.Ended);
+
+        rig.OtherAppRuns = false;
+        await rig.Helper.RetryAsync();
+
+        Assert.Single(rig.Runner.Runs);
+        Assert.Equal(1, rig.Ended);
     }
 
     [Fact]

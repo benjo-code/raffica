@@ -156,6 +156,9 @@
   <data name="UpdateBusyNote" xml:space="preserve">
     <value>A file is being saved, printed or processed. Wait until it has finished, then choose "Install" again. Nothing was changed.</value>
   </data>
+  <data name="UpdateCloseOtherAppFormat" xml:space="preserve">
+    <value>Close {0}, then install again.</value>
+  </data>
   <data name="UpdateFailureFolderWriteProtectedFormat" xml:space="preserve">
     <value>The folder {0} is write-protected, so Raffica cannot replace itself there. Nothing was changed. Get the new version from the download page.</value>
   </data>

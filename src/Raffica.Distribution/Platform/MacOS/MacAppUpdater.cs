@@ -10,7 +10,7 @@ namespace Raffica.Distribution.Platform.MacOS;
 /// <param name="App">The app that is updated.</param>
 /// <param name="BundlePath">The running <c>.app</c> folder (<see cref="MacBundle.PathOf"/>).</param>
 /// <param name="Form">The form of the running program: <see cref="PackageForm.MacAppArm64"/> or <see cref="PackageForm.MacAppX64"/>.</param>
-/// <param name="ConfigDirectory">The config folder of the user: the <c>updates</c> folder of the staging and the session the window wrote.</param>
+/// <param name="UpdateDirectory">The folder of the app's update files (<see cref="SuiteApp.UpdateDirectory"/>): the <c>updates</c> folder of the staging and the session the window wrote.</param>
 /// <param name="Keys">The keys the manifest must be signed with (<see cref="UpdateTrust.Keys"/>; test keys only in tests).</param>
 /// <param name="Running">The running version: the manifest must be newer.</param>
 /// <param name="ProcessId">The process of the app, which the swap script waits for.</param>
@@ -23,7 +23,7 @@ internal sealed record MacAppUpdaterSetup(
     SuiteApp App,
     string BundlePath,
     PackageForm Form,
-    string ConfigDirectory,
+    string UpdateDirectory,
     IReadOnlyList<UpdateKey> Keys,
     UpdateVersion Running,
     int ProcessId,
@@ -74,7 +74,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
             || Path.GetDirectoryName(setup.BundlePath) is not { Length: > 0 })
         {
             // From a disk image or a copy macOS moved aside the bundle cannot be replaced: nothing is touched.
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.RunsFromDownload, offersDownloadPage: true);
         }
 
@@ -99,10 +99,10 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
     private async Task<ApplyResult> InstallAsync(StagedUpdate staged, CancellationToken ct)
     {
         using var verified = await UpdateApplierSupport.VerifyAsync(
-            setup.App, staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, setup.Form, staged.Version, holdFile: false, ct).ConfigureAwait(false);
+            setup.App, staged.Directory, setup.UpdateDirectory, setup.Keys, setup.Running, setup.Form, staged.Version, holdFile: false, ct).ConfigureAwait(false);
         if (verified.Problem is { } problem)
         {
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             return UpdateApplierSupport.Fail(setup.App, problem);
         }
 
@@ -119,14 +119,14 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
                 return result;
             }
 
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             DeleteEntry(newBundle);
             return result;
         }
         catch (OperationCanceledException)
         {
             // Cancelled before the script started: the staged bundle goes, the flow removes the staging folder.
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             DeleteEntry(newBundle);
             throw;
         }
@@ -188,7 +188,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
 
         // From here the update is taken: nothing below observes the cancellation token.
         var arguments = MacSwapScript.Arguments(
-            setup.ProcessId, setup.BundlePath, newBundle, backup, Opener, Codesign, UpdateApplierSupport.HasSession(setup.ConfigDirectory));
+            setup.ProcessId, setup.BundlePath, newBundle, backup, Opener, Codesign, UpdateApplierSupport.HasSession(setup.UpdateDirectory));
         return setup.Starter.Start(Shell, arguments)
             ? ApplyResult.Restarting
             : UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);

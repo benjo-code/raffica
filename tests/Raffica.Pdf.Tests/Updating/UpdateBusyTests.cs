@@ -2,9 +2,12 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Raffica.Core.Distribution;
 using Raffica.Core.Ocr;
 using Raffica.Core.Updates;
 using Raffica.Distribution;
+using Raffica.Distribution.Updating;
+using Raffica.Hosting;
 using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Tests.Ocr;
@@ -30,10 +33,14 @@ public sealed class UpdateBusyTests
         Click(Find(window, "PART_Install"));
     }
 
-    private static async Task AssertBusyNoteAsync(PdfWindow window)
+    private static string OtherAppNote => DistributionStrings.Fill(DistributionStrings.UpdateCloseOtherAppFormat, SuiteApp.Write.ProductName);
+
+    private static Task AssertBusyNoteAsync(PdfWindow window) => AssertNoteAsync(window, DistributionStrings.UpdateBusyNote);
+
+    private static async Task AssertNoteAsync(PdfWindow window, string note)
     {
         await ViewFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == DistributionStrings.UpdateCheckTitle);
-        Assert.Contains(DistributionStrings.UpdateBusyNote, window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        Assert.Contains(note, window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
         Click(Find(window, "PART_Ok"));
         await ViewFixture.WaitAsync(() => !window.Host.IsOpen);
     }
@@ -100,6 +107,149 @@ public sealed class UpdateBusyTests
         Assert.Equal(0, kit.Applier.Calls);
         Assert.False(File.Exists(Path.Combine(f.Folder, SessionStore.FileName)));
         Assert.True(Directory.Exists(kit.StagingOf("0.2.0")));
+    }
+
+    [AvaloniaFact]
+    public async Task TheOtherAppRunningStopsTheInstallBeforeAnythingIsDownloaded()
+    {
+        using var kit = new UpdateKit();
+        kit.Release("0.2.0");
+        using var f = WindowFixture.Create();
+        f.Window.UpdateFlows = _ => kit.Flow();
+        f.Window.UpdateOtherAppRunning = () => true;
+        var tab = await f.OpenAsync("pages-marked.pdf");
+        tab.MarkDirty();
+
+        await ChooseInstallAsync(f.Window);
+
+        await AssertNoteAsync(f.Window, OtherAppNote);
+        Assert.Equal(0, kit.Source.DownloadCalls);
+        Assert.Equal(0, kit.Applier.Calls);
+        Assert.True(tab.IsDirty);
+    }
+
+    [AvaloniaFact]
+    public async Task TheOtherAppStartedDuringTheDownloadStopsTheInstallBeforeTheQuestion()
+    {
+        using var kit = new UpdateKit();
+        kit.Release("0.2.0");
+        using var f = WindowFixture.Create();
+        f.Window.UpdateFlows = _ => kit.Flow();
+        f.Window.UpdateOtherAppRunning = () => kit.Source.DownloadCalls > 0;
+        var tab = await f.OpenAsync("pages-marked.pdf");
+        tab.MarkDirty();
+
+        await ChooseInstallAsync(f.Window);
+
+        await AssertNoteAsync(f.Window, OtherAppNote);
+        Assert.Equal(0, kit.Applier.Calls);
+        Assert.True(tab.IsDirty);
+        Assert.False(File.Exists(Path.Combine(f.Folder, SessionStore.FileName)));
+        Assert.True(Directory.Exists(kit.StagingOf("0.2.0")));
+    }
+
+    [AvaloniaFact]
+    public async Task TheOtherAppStartedWhileTheQuestionIsOpenStopsTheInstallAndTakesTheSessionBack()
+    {
+        using var kit = new UpdateKit();
+        kit.Release("0.2.0");
+        using var f = WindowFixture.Create();
+        f.Window.UpdateFlows = _ => kit.Flow();
+        var running = false;
+        f.Window.UpdateOtherAppRunning = () => running;
+        var tab = await f.OpenAsync("pages-marked.pdf");
+        tab.MarkDirty();
+
+        await ChooseInstallAsync(f.Window);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UnsavedTitle);
+        running = true;
+        await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
+        ViewFixture.Pump();
+        Click(Find(f.Window, "PART_DontSave"));
+
+        await AssertNoteAsync(f.Window, OtherAppNote);
+        Assert.Equal(0, kit.Applier.Calls);
+        Assert.False(File.Exists(Path.Combine(f.Folder, SessionStore.FileName)));
+        Assert.True(Directory.Exists(kit.StagingOf("0.2.0")));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("AppImage")]
+    [InlineData("MacAppArm64")]
+    [InlineData("MacAppX64")]
+    public async Task OnlyTheWindowsInstallerAsksForTheOtherApp(string name)
+    {
+        var form = Enum.Parse<PackageForm>(name);
+        using var kit = new UpdateKit();
+        kit.Release("0.2.0", form: form);
+        using var f = WindowFixture.Create();
+        f.Window.UpdateFlows = _ => kit.Flow(form);
+        var asked = 0;
+        f.Window.UpdateOtherAppRunning = () =>
+        {
+            asked++;
+            return true;
+        };
+
+        await ChooseInstallAsync(f.Window);
+
+        await ViewFixture.WaitAsync(() => kit.Applier.Calls == 1);
+        Assert.Equal(0, asked);
+    }
+
+    [AvaloniaFact]
+    public async Task TheWindowGivesTheCardsACheckForTheOtherApp()
+    {
+        using var kit = new UpdateKit();
+        using var f = WindowFixture.Create();
+        f.Window.UpdateFlows = _ => kit.Flow();
+
+        f.Window.CheckForUpdates();
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
+
+        Assert.NotNull(f.Window.UpdateCardsOtherAppCheck);
+        Click(Find(f.Window, "PART_Ok"));
+    }
+
+    [AvaloniaFact]
+    public async Task ASessionThatCannotBeCapturedLeavesNoOlderSessionBehind()
+    {
+        using var kit = new UpdateKit();
+        kit.Release("0.2.0");
+        using var f = WindowFixture.Create();
+        var session = Path.Combine(kit.Directory, SessionStore.FileName);
+        await File.WriteAllTextAsync(session, "{\"windows\":[]}", TestContext.Current.CancellationToken);
+        var cards = new UpdateWindowFlow(new ThrowingCaptureHost(f.Window), kit.Flow(), kit.Directory);
+
+        var run = cards.CheckAndOfferAsync(TestContext.Current.CancellationToken);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
+        await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
+        ViewFixture.Pump();
+        Click(Find(f.Window, "PART_Install"));
+        await ViewFixture.WaitAsync(() => run.IsCompleted);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+        Assert.False(File.Exists(session));
+        Assert.Equal(0, kit.Applier.Calls);
+    }
+
+    private sealed class ThrowingCaptureHost(PdfWindow window) : IUpdateHost
+    {
+        public SuiteApp App => SuiteApp.Pdf;
+
+        public DialogQueue Cards => window.Dialogs;
+
+        public bool FileJobRunning() => false;
+
+        public Task<bool> AskAllDocumentsAsync(Action afterLastAnswer)
+        {
+            afterLastAnswer();
+            return Task.FromResult(true);
+        }
+
+        public SessionSnapshot CaptureSession() => throw new InvalidOperationException("no session");
+
+        public Task OpenDownloadPageAsync() => Task.CompletedTask;
     }
 
     [AvaloniaFact]

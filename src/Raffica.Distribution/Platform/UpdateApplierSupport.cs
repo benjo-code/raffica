@@ -81,14 +81,14 @@ internal static class UpdateApplierSupport
         exception is UnauthorizedAccessException or IOException { HResult: WriteProtectHResult or ReadOnlyFileSystemErrno };
 
     /// <summary>
-    /// Gets <paramref name="staging"/> as a full path when it is a folder directly below <c>&lt;config&gt;/updates</c> named by a version (no link), else <see langword="null"/>.
+    /// Gets <paramref name="staging"/> as a full path when it is a folder directly below <c>&lt;update folder&gt;/updates</c> named by a version (no link), else <see langword="null"/>.
     /// </summary>
-    public static string? AcceptedStaging(string staging, string configDirectory)
+    public static string? AcceptedStaging(string staging, string updateDirectory)
     {
         try
         {
             var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(staging));
-            var updates = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(configDirectory, UpdateStaging.DirectoryName)));
+            var updates = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(updateDirectory, UpdateStaging.DirectoryName)));
             if (!PathRules.AreEqual(Path.GetDirectoryName(full), updates) || !UpdateVersion.TryParse(Path.GetFileName(full), out _))
             {
                 return null;
@@ -127,7 +127,7 @@ internal static class UpdateApplierSupport
     /// </summary>
     /// <param name="app">The app that is updated; decides the file of the release.</param>
     /// <param name="stagingDirectory">The staging folder of the update.</param>
-    /// <param name="configDirectory">The config folder whose <c>updates</c> folder the staging folder must be in.</param>
+    /// <param name="updateDirectory">The folder of the app's update files, whose <c>updates</c> folder the staging folder must be in.</param>
     /// <param name="keys">The keys the manifest must be signed with.</param>
     /// <param name="running">The running version: the manifest must be newer.</param>
     /// <param name="form">The installation form, which decides the file.</param>
@@ -137,7 +137,7 @@ internal static class UpdateApplierSupport
     public static async Task<VerifiedUpdate> VerifyAsync(
         SuiteApp app,
         string stagingDirectory,
-        string configDirectory,
+        string updateDirectory,
         IReadOnlyList<UpdateKey> keys,
         UpdateVersion running,
         PackageForm form,
@@ -145,7 +145,7 @@ internal static class UpdateApplierSupport
         bool holdFile,
         CancellationToken cancellationToken)
     {
-        if (AcceptedStaging(stagingDirectory, configDirectory) is not { } staging)
+        if (AcceptedStaging(stagingDirectory, updateDirectory) is not { } staging)
         {
             return VerifiedUpdate.Refused(UpdateApplyProblem.Rejected);
         }
@@ -197,14 +197,14 @@ internal static class UpdateApplierSupport
     }
 
     /// <summary>Deletes the session file (the update did not happen; the file must not outlive the attempt). Never throws.</summary>
-    public static void DeleteSession(string configDirectory) =>
-        new SessionStore(SessionPath(configDirectory)).Delete();
+    public static void DeleteSession(string updateDirectory) =>
+        new SessionStore(SessionPath(updateDirectory)).Delete();
 
     /// <summary>The path of the session file the window wrote before it handed over to the installer.</summary>
-    public static string SessionPath(string configDirectory) => Path.Combine(configDirectory, SessionStore.FileName);
+    public static string SessionPath(string updateDirectory) => Path.Combine(updateDirectory, SessionStore.FileName);
 
     /// <summary>Whether the window wrote a session for the new version to restore.</summary>
-    public static bool HasSession(string configDirectory) => File.Exists(SessionPath(configDirectory));
+    public static bool HasSession(string updateDirectory) => File.Exists(SessionPath(updateDirectory));
 
     /// <summary>Deletes a folder (and what is in it) if it can be; what cannot be deleted now is left for the next run.</summary>
     public static void TryDeleteDirectory(string path)

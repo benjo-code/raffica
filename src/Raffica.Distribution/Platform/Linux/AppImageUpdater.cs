@@ -80,7 +80,7 @@ internal sealed class PhysicalAppImageFileSystem : IAppImageFileSystem
 /// <param name="TargetPath">The running AppImage: the path in the <c>APPIMAGE</c> variable.</param>
 /// <param name="ProcessPath">The path of the running program; it must lie inside <paramref name="AppDirectory"/>.</param>
 /// <param name="AppDirectory">The <c>APPDIR</c> of the running AppImage. Both variables are inherited by every child of an AppImage, so only a program that runs from inside this folder is that AppImage.</param>
-/// <param name="ConfigDirectory">The config folder of the user: the <c>updates</c> folder of the staging and the session the window wrote.</param>
+/// <param name="UpdateDirectory">The folder of the app's update files (<see cref="SuiteApp.UpdateDirectory"/>): the <c>updates</c> folder of the staging and the session the window wrote.</param>
 /// <param name="Keys">The keys the manifest must be signed with (<see cref="UpdateTrust.Keys"/>; test keys only in tests).</param>
 /// <param name="Running">The running version: the manifest must be newer.</param>
 /// <param name="ProcessId">The process of the app, which the new program waits for (<c>--after-process</c>).</param>
@@ -92,7 +92,7 @@ internal sealed record AppImageUpdaterSetup(
     string TargetPath,
     string? ProcessPath,
     string? AppDirectory,
-    string ConfigDirectory,
+    string UpdateDirectory,
     IReadOnlyList<UpdateKey> Keys,
     UpdateVersion Running,
     int ProcessId,
@@ -163,11 +163,11 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
     private async Task<ApplyResult> SwapAsync(StagedUpdate staged, CancellationToken ct)
     {
         using (var verified = await UpdateApplierSupport.VerifyAsync(
-            setup.App, staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, PackageForm.AppImage, staged.Version, holdFile: false, ct).ConfigureAwait(false))
+            setup.App, staged.Directory, setup.UpdateDirectory, setup.Keys, setup.Running, PackageForm.AppImage, staged.Version, holdFile: false, ct).ConfigureAwait(false))
         {
             if (verified.Problem is { } problem)
             {
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.Fail(setup.App, problem);
             }
 
@@ -182,7 +182,7 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
         if (!Path.IsPathFullyQualified(target) || Path.GetDirectoryName(target) is not { Length: > 0 } folder || !files.Exists(target))
         {
             // Not an AppImage we can replace (the variable points nowhere): only the download page helps.
-            UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+            UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
             return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
         }
 
@@ -205,7 +205,7 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // Nothing could be created: a write-protected folder (or a read-only mount), which the user solves by hand.
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.WriteFailure(setup.App, exception, folder);
             }
 
@@ -226,14 +226,14 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // A full disk (the .part file goes below) or a staged file that is gone.
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.WriteFailure(setup.App, exception, folder);
             }
 
             // The copy is what runs next, so the copy is what is checked (the staged file may have changed since).
             if (!await CopyMatchesAsync(part, file, ct).ConfigureAwait(false))
             {
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.Checksum);
             }
 
@@ -247,14 +247,14 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
             }
 
-            if (!setup.Starter.Start(target, NewProgramArguments(setup.ProcessId, UpdateApplierSupport.HasSession(setup.ConfigDirectory))))
+            if (!setup.Starter.Start(target, NewProgramArguments(setup.ProcessId, UpdateApplierSupport.HasSession(setup.UpdateDirectory))))
             {
                 // The file is replaced (the next start is the new version) but nothing waits for the session; the sentence says that, not that the version stays.
-                UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
+                UpdateApplierSupport.DeleteSession(setup.UpdateDirectory);
                 return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.NotStarted);
             }
 
