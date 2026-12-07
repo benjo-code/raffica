@@ -4,6 +4,7 @@ using Raffica.Core.Settings;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
 using Raffica.Hosting;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Settings;
 using Raffica.Pdf.Updating;

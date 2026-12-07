@@ -3,7 +3,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Hosting.Cards;
 
 /// <summary>
 /// The 400 ms lock of the dangerous choices of a card (Don't save, Save anyway, Overwrite, Close and discard changes): the buttons start

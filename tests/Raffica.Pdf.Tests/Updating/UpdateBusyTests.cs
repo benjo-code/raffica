@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Core.Ocr;
 using Raffica.Core.Updates;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Tests.Ocr;
 using Raffica.Pdf.Tests.Viewing;

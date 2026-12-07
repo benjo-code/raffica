@@ -18,6 +18,7 @@ using Raffica.Core.Signatures;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
 using Raffica.Hosting;
+using Raffica.Hosting.Cards;
 using Raffica.Hosting.Printing;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;

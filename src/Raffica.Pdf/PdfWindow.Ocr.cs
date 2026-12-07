@@ -2,6 +2,7 @@ using Avalonia.Platform.Storage;
 using Raffica.Core.Ocr;
 using Raffica.Core.Pdf;
 using Raffica.Core.Saving;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;

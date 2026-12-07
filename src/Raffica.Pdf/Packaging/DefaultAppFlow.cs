@@ -1,6 +1,7 @@
 using Raffica.Core.Distribution;
 using Raffica.Core.Settings;
 using Raffica.Hosting;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 
 namespace Raffica.Pdf.Packaging;

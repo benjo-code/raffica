@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Avalonia.Headless.XUnit;
 using Raffica.Core.Text;
+using Raffica.Hosting.Cards;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Redacting;
@@ -43,7 +44,7 @@ public sealed class RedactMeasurementTests
         var run = rig.Flow.RunAsync(rig.Tab);
         var card = await CardAsync(rig, "PART_SaveAs");
         var analyzed = watch.Elapsed.TotalMilliseconds;
-        rig.Time.Advance(Raffica.Pdf.Dialogs.ArmingLock.DelayMilliseconds + 100);
+        rig.Time.Advance(ArmingLock.DelayMilliseconds + 100);
         watch.Restart();
         RedactApplyRig.Click(card, "PART_SaveAs");
         var result = await CardAsync(rig, "PART_Checked");

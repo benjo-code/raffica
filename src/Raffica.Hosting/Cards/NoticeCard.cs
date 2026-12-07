@@ -3,7 +3,7 @@ using Avalonia.Layout;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Hosting.Cards;
 
 /// <summary>A short message with one OK button: a title and a reason (an annotate refusal, a markup that could not be made).</summary>
 internal static class NoticeCard
