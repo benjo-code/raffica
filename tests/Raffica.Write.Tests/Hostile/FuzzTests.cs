@@ -163,22 +163,66 @@ public sealed class FuzzTests
         using var folder = new TempFolder();
         using var journal = new Journal(folder.File("journal.txt"));
         var stuck = new List<FuzzFinding>();
-        using var runner = new FuzzRunner(journal, TimeSpan.FromSeconds(30), 64L * 1024 * 1024, stuck.Add);
+        using var runner = new FuzzRunner(journal, TimeSpan.FromSeconds(30), 64L * 1024 * 1024, Report(stuck));
         var mutant = new Mutant("simple", 9, [], []);
-        byte[]? held = null;
 
-        var finding = runner.RunCase(0, mutant, _ =>
-        {
-            held = new byte[256 * 1024 * 1024];
-            held[^1] = 1;
-            Thread.Sleep(400);
-            return true;
-        });
+        var finding = runner.RunCase(0, mutant, _ => GrowAndWaitForTheReport(stuck, 256L * 1024 * 1024));
 
-        GC.KeepAlive(held);
         Assert.NotNull(finding);
         Assert.Equal("memory", finding.Kind);
         Assert.Single(stuck);
+    }
+
+    [Fact]
+    public void GarbageOfAnEarlierCaseDoesNotHideAGrowthOfTheNextOne()
+    {
+        using var folder = new TempFolder();
+        using var journal = new Journal(folder.File("journal.txt"));
+        var stuck = new List<FuzzFinding>();
+        using var runner = new FuzzRunner(journal, TimeSpan.FromSeconds(30), 64L * 1024 * 1024, Report(stuck));
+        var mutant = new Mutant("simple", 10, [], []);
+
+        // What an earlier case left behind and nobody collected: the heap is far above what is alive when the next case starts, and a baseline of "what is allocated" counted all of it.
+        Garbage(768L * 1024 * 1024);
+        var finding = runner.RunCase(0, mutant, _ => GrowAndWaitForTheReport(stuck, 256L * 1024 * 1024));
+
+        Assert.NotNull(finding);
+        Assert.Equal("memory", finding.Kind);
+        Assert.Single(stuck);
+    }
+
+    private static Action<FuzzFinding> Report(List<FuzzFinding> reported) => finding =>
+    {
+        lock (reported)
+        {
+            reported.Add(finding);
+        }
+    };
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Garbage(long bytes) => GC.KeepAlive(new byte[bytes]);
+
+    // Holds the memory until the watchdog has said so (or a generous bound has passed): the verdict must not depend on how long the case happens to run on a busy machine.
+    private static bool GrowAndWaitForTheReport(List<FuzzFinding> reported, long bytes)
+    {
+        var held = new byte[bytes];
+        held[^1] = 1;
+        var until = Stopwatch.GetTimestamp() + (20 * Stopwatch.Frequency);
+        while (Stopwatch.GetTimestamp() < until)
+        {
+            lock (reported)
+            {
+                if (reported.Count > 0)
+                {
+                    break;
+                }
+            }
+
+            Thread.Sleep(10);
+        }
+
+        GC.KeepAlive(held);
+        return true;
     }
 
     [Fact]

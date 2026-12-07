@@ -51,9 +51,13 @@ internal sealed class FuzzRunner : IDisposable
     public FuzzFinding? RunCase(long index, Mutant mutant, Func<Mutant, bool> body, Func<string?>? leftovers = null)
     {
         _journal.BeforeCase(index, mutant);
+
+        // The baseline is what is alive, not what is allocated: the garbage of the case before (not collected yet) would otherwise be counted into it and hide that much of a real growth, because the
+        // watchdog compares it with the heap after a collection. The collection runs before the case starts, so it costs the case's time bound nothing.
+        var baseline = GC.GetTotalMemory(true);
         lock (_gate)
         {
-            _baseline = GC.GetTotalMemory(false);
+            _baseline = baseline;
             _startTicks = Stopwatch.GetTimestamp();
             _reported = false;
             _reportedFinding = null;
