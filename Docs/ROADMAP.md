@@ -960,7 +960,7 @@ Goal: Write is checked for hostile files, dependencies, wording, crashes and spe
 
 **Owner calls:** L7 (where the focus goes after a command from the command search, both apps), L11 (Abbildung in a German interface).
 
-**Speed:** `typing-outline` and every Write case on the three machines with the control run, after the merge to `dev` (criterion 3). **Startup:** the Native AOT `--measure-startup` before and after the milestone is recorded in the closing PR; if it was not run there, run `dotnet run bench/shell-probe/measure.cs -- ... --target write` cases cold, warm and thesis on the publish of the commit before the milestone (`60cd43ab`) against the head, 3 interleaved rounds of 10 runs.
+**Speed:** `typing-outline` and every Write case on the three machines with the control run, after the merge to `dev` (criterion 3). **Startup:** measured on the Windows PC on 2026-12-07 (Native AOT publish of `60cd43ab` against `04ec6858`, `measure.cs --target write` cases cold, warm and thesis, 3 interleaved rounds of 10 runs, 30 samples each): cold 228.9 to 217.9 ms, warm 243.4 to 234.7 ms, thesis 246.0 to 252.6 ms (+2.7 percent, within what the rounds vary); open: the same on the Linux laptop and the Intel Mac (after the merge, with the speed runs).
 
 **The second hosted fuzz run** (run 47781828023, criterion 1) and **the dry run** (criterion 4).
 
