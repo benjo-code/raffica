@@ -1,0 +1,72 @@
+# The scenes of the live pass (milestone 4.8, tools/live/live-pass.ps1 on Windows, tools/live/live-pass.sh on Linux and macOS).
+#
+# One line per scene:  <name> | <needs> | <steps>
+#
+# <needs> is a comma separated list:
+#   none                nothing: the app starts with no document (the start view)
+#   doc:thesis          opens a scratch copy of testdata/write-corpus/thesis/thesis.docx
+#   doc:revisions       opens a scratch copy of testdata/write-corpus/generated-revisions (tracked changes)
+#   doc:comments        opens a scratch copy of testdata/write-corpus/poi-comment (comments)
+#   doc:rtl             opens a scratch copy of testdata/write-corpus/generated-rtl (right-to-left text, the note)
+#   doc:unsafe          opens a small package that Write refuses as not safe (an entry name with "..", made by the script)
+#   recovery            the settings folder holds a recovery copy of a dead process: the recovery card is offered at the start
+#   keytips             needs the Alt key tips (Windows and Linux; macOS has none, so the scene is skipped there)
+#   windows-only        runs on the Windows pass only (the scene says why)
+#   crash               runs a Debug (JIT) build with --simulate-crash; the switch is compiled only into a Debug build, so this is the Windows pass only
+#   card                the scene is a card or a flyout: the script also presses Esc and takes a second picture "<name>-esc" that must show the card closed
+#
+# <steps> are separated by ";". Every scene ends with one picture of the app's windows (named like the scene), after the steps:
+#   wait <ms>                       waits
+#   key <spec>                      one key: alt (a bare tap), Escape, Return, Tab, F6, a single letter, or mod+<letter> (Ctrl, Cmd on macOS)
+#   type <text>                     types text
+#   search <query> [#n]             opens the command search (Alt+Q, Shift+Cmd+K on macOS), types the query, goes down n rows (default 0) and presses Return
+#   searchtype <query>              opens the command search and types the query, nothing more (the result list is the picture)
+#   shot <suffix>                   an extra picture named "<name>-<suffix>" in the middle of the steps
+# A text with a different wording per language is written "<English>=<German>" (also in a search; the "#n" goes after each side).
+# The command search matches every word of the query as the start of a word of the command name, and the results follow the ribbon order, so "Formatting #1"
+# is the second hit (the first is "Clear direct formatting" on the Home tab).
+#
+# The typed texts are ASCII except the one German umlaut of "Änderungsbereich" (the file is UTF-8): a command whose German name starts with an umlaut cannot be found by an
+# ASCII spelling, because the search compares letters, not spellings. A machine whose keyboard layout cannot type it does not get the German picture of that scene right (the
+# picture shows the search with no result, which is what the owner of such a machine would see too).
+
+start | none | wait 400
+thesis | doc:thesis | wait 1200
+
+# The ribbon tabs by their key tips: a bare Alt shows the letters of the tabs, the letter shows the tab and the codes of its commands.
+tab-home | doc:thesis,keytips | key alt; key h
+tab-insert | doc:thesis,keytips | key alt; key i
+tab-table | doc:thesis,keytips | key alt; key t
+tab-layout | doc:thesis,keytips | key alt; key p
+tab-references | doc:thesis,keytips | key alt; key r
+tab-review | doc:thesis,keytips | key alt; key e
+tab-view | doc:thesis,keytips | key alt; key v
+
+# The panes and the bars.
+pane-outline | doc:thesis | search Outline=Gliederung
+pane-formatting | doc:thesis | search Formatting #1=Formatierung #1
+pane-sections | doc:thesis | search Sections=Abschnitte
+pane-comments | doc:comments | search Comments pane=Kommentarbereich
+pane-revisions | doc:revisions | search Changes pane=Änderungsbereich
+find-bar | doc:thesis | key mod+f; type Piodiopret; wait 600
+command-search | doc:thesis | searchtype Page=Seite
+
+# The cards.
+card-page-setup | doc:thesis,card | search Page setup=Seite einrichten
+card-insert-table | doc:thesis,card | search Table=Tabelle
+card-insert-link | doc:thesis,card | search Insert link=Link einf
+card-caption | doc:thesis,card | search Caption=Beschriftung
+card-cross-reference | doc:thesis,card | search Cross-reference=Querverweis
+card-toc | doc:thesis,card | search Table of contents=Inhaltsverzeichnis
+card-number-pages | doc:thesis,card | search Number pages=Seiten ab
+card-author-name | doc:thesis,card | search Change my name=Meinen Namen
+card-settings | doc:thesis,card | search Settings=Einstellungen
+card-recovery | recovery,card | wait 1500
+card-print | doc:thesis,card | search Print=Drucken; wait 1500
+card-export | doc:thesis,card | search Export=Als PDF exportieren; wait 1500
+card-open-error-not-safe | doc:unsafe,card | wait 1500
+card-crash | doc:thesis,crash,windows-only,card | wait 2000
+
+# Typing a paragraph into a new document (the last word is misspelled on purpose: the spelling mark), and the note of a right-to-left file.
+typing | none | key mod+n; wait 1200; type This is a short paragraph for the live pass, with one misspelled wrrod.=Dies ist ein kurzer Absatz fuer den Live-Durchlauf mit einem falsch geschriebenen Wrot.; wait 1500
+rtl-note | doc:rtl | wait 1500

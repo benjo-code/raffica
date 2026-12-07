@@ -24,6 +24,11 @@ internal sealed class WriteOptions
     /// <summary>Prints the value of this string key and exits before any window exists (the CI smoke test).</summary>
     public string? PrintString { get; private init; }
 
+#if DEBUG
+    /// <summary>A Debug build only (the live pass of milestone 4.8): <c>--simulate-crash</c> makes the app throw an unhandled exception on the UI thread after the first sharp page, so that the crash card shows. A Release build has no such switch (it is an unknown switch there).</summary>
+    public bool SimulateCrash { get; private init; }
+#endif
+
     /// <summary>
     /// The measurement switch of the run (at most one): <c>--measure-startup</c> (the line <c>first-page</c>), <c>--measure-second</c>
     /// (also <c>second-page</c> for a file handed over by a second launch), <c>--measure-scroll</c> (also <c>scroll ...</c>) or
@@ -60,6 +65,9 @@ internal sealed class WriteOptions
             HighContrast = HighContrast,
             SettingsFile = SettingsFile,
             PrintString = PrintString,
+#if DEBUG
+            SimulateCrash = SimulateCrash,
+#endif
         };
     }
 
@@ -74,6 +82,9 @@ internal sealed class WriteOptions
         var highContrast = false;
         string? settingsFile = null;
         string? printString = null;
+#if DEBUG
+        var simulateCrash = false;
+#endif
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -106,6 +117,11 @@ internal sealed class WriteOptions
                 case "--print-string":
                     printString = Value(args, ref i);
                     break;
+#if DEBUG
+                case "--simulate-crash":
+                    simulateCrash = true;
+                    break;
+#endif
                 case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory" or "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-comments" or "--measure-typing-comments" or "--measure-spell" or "--measure-typing-spell":
                     if (measure is not null)
                     {
@@ -149,6 +165,9 @@ internal sealed class WriteOptions
             HighContrast = highContrast,
             SettingsFile = settingsFile,
             PrintString = printString,
+#if DEBUG
+            SimulateCrash = simulateCrash,
+#endif
         };
     }
 

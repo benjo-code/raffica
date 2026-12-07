@@ -95,6 +95,14 @@ internal sealed partial class App : Application
             // The last net, as in the PDF app: attached here on the UI thread (the dispatcher is captured now), never in a measurement run. Only subscriptions are made; the log and the card exist after the first exception.
             _crashSubscriptions = WriteCrashReporting.Attach(_options, Dispatcher.UIThread, _host is null ? () => window : () => _host.Current as WriteWindow, () => desktop.Shutdown(1), out var crashGuard);
             _crashGuard = crashGuard;
+#if DEBUG
+            if (_options.SimulateCrash)
+            {
+                // The live pass of milestone 4.8 (a Debug build only): an unhandled exception on the UI thread after the first sharp page shows the real crash card.
+                window.FirstSharpPageDrawn += _ => Dispatcher.UIThread.Post(() => throw new InvalidOperationException("Simulated crash for the live pass."), DispatcherPriority.Background);
+            }
+#endif
+
             if (_options.IsMeasuring)
             {
                 // Held by the watchdog timer and the window events until the run is over; a normal run never makes one.
