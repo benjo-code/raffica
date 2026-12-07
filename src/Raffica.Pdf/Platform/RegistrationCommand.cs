@@ -24,11 +24,11 @@ internal static class RegistrationCommand
         {
             if (options.RegisterFileTypes is { } register)
             {
-                writer.Write(register, FileTypeRegistration.Entries(exePath));
+                writer.Write(register, FileTypeRegistration.Entries(SuiteApp.Pdf, exePath));
             }
             else if (options.UnregisterFileTypes is { } unregister)
             {
-                writer.Remove(unregister, FileTypeRegistration.Removals());
+                writer.Remove(unregister, FileTypeRegistration.Removals(SuiteApp.Pdf));
             }
 
             return 0;

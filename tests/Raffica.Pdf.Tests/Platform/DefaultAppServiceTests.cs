@@ -274,7 +274,7 @@ public sealed class DefaultAppServiceTests : IDisposable
                 opened.Add(uri);
                 return Task.CompletedTask;
             }, () => notified++, machine);
-            new WindowsFileTypeRegistry(machine).Write(RegistrationScope.Machine, FileTypeRegistration.Entries(exe));
+            new WindowsFileTypeRegistry(machine).Write(RegistrationScope.Machine, FileTypeRegistration.Entries(SuiteApp.Pdf, exe));
             using (var key = user.CreateSubKey(userChoice))
             {
                 key.SetValue("ProgId", "Raffica.PDF");
@@ -344,6 +344,63 @@ public sealed class DefaultAppServiceTests : IDisposable
         {
             Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
         }
+    }
+
+    // The key Software\Raffica is shared by both apps: removing one registration must leave the other's, and the last one takes the key along.
+    [Fact]
+    public void WindowsRemovingOneAppLeavesTheOthersRegistration()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The registry is Windows only.");
+            return;
+        }
+
+        RunWindowsRemoveBoth();
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void RunWindowsRemoveBoth()
+    {
+        var name = @"Software\RafficaTests\" + Guid.NewGuid().ToString("N");
+        using var root = Registry.CurrentUser.CreateSubKey(name);
+        try
+        {
+            var registry = new WindowsFileTypeRegistry(root);
+            registry.Write(RegistrationScope.User, FileTypeRegistration.Entries(SuiteApp.Pdf, @"C:\Raffica\RafficaPdf.exe"));
+            registry.Write(RegistrationScope.User, FileTypeRegistration.Entries(SuiteApp.Write, @"C:\Raffica\RafficaWrite.exe"));
+
+            registry.Remove(RegistrationScope.User, FileTypeRegistration.Removals(SuiteApp.Pdf));
+
+            Assert.False(Exists(root, @"Software\Raffica\Capabilities"));
+            Assert.True(Exists(root, @"Software\Raffica\Write\Capabilities"));
+            Assert.True(Exists(root, @"Software\Classes\Raffica.DOCX\shell\open\command"));
+
+            registry.Remove(RegistrationScope.User, FileTypeRegistration.Removals(SuiteApp.Write));
+
+            Assert.False(Exists(root, @"Software\Raffica"));
+
+            // A value somebody else keeps in the shared key holds it too (the default value included).
+            using (var shared = root.CreateSubKey(@"Software\Raffica"))
+            {
+                shared.SetValue(null, "kept");
+            }
+
+            registry.Remove(RegistrationScope.User, FileTypeRegistration.Removals(SuiteApp.Pdf));
+
+            Assert.True(Exists(root, @"Software\Raffica"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool Exists(RegistryKey root, string path)
+    {
+        using var key = root.OpenSubKey(path);
+        return key is not null;
     }
 
     [Fact]

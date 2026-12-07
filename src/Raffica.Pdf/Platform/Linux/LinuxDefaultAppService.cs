@@ -62,7 +62,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
     {
         try
         {
-            return File.Exists(file) && ExecLine(File.ReadAllText(file)) == ExecLine(DesktopEntry.Render(appImage, IconName));
+            return File.Exists(file) && ExecLine(File.ReadAllText(file)) == ExecLine(DesktopEntry.Render(SuiteApp.Pdf, appImage, IconName));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -189,7 +189,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
         try
         {
             Directory.CreateDirectory(applications);
-            File.WriteAllText(Path.Combine(applications, DesktopFileName), DesktopEntry.Render(appImage, IconName));
+            File.WriteAllText(Path.Combine(applications, DesktopFileName), DesktopEntry.Render(SuiteApp.Pdf, appImage, IconName));
 
             var appDir = _environment("APPDIR");
             if (string.IsNullOrEmpty(appDir))

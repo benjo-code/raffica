@@ -22,7 +22,7 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
 
     private const string UserChoiceKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice";
     private const string UserChoiceLatestKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoiceLatest\ProgId";
-    private const string OpenCommandKey = @"Software\Classes\" + FileTypeRegistration.ProgId + @"\shell\open\command";
+    private static readonly string OpenCommandKey = @"Software\Classes\" + SuiteApp.Pdf.ProgId + @"\shell\open\command";
 
     private readonly RegistryKey _root;
     private readonly RegistryKey? _machineRoot;
@@ -79,7 +79,7 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     {
         try
         {
-            if (ReadChosenProgId() != FileTypeRegistration.ProgId)
+            if (ReadChosenProgId() != SuiteApp.Pdf.ProgId)
             {
                 return DefaultAppStatus.NotDefault;
             }
@@ -111,7 +111,7 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     // the merged view of HKCR); an installation for all users has none of its own below HKCU and must not get a copy.
     private bool IsRegisteredForThisProgram()
     {
-        var expected = FileTypeRegistration.Entries(_exePath).First(e => e.KeyPath == OpenCommandKey).Value;
+        var expected = FileTypeRegistration.Entries(SuiteApp.Pdf, _exePath).First(e => e.KeyPath == OpenCommandKey).Value;
         return (OpenCommand(_root) ?? OpenCommand(_machineRoot)) == expected;
     }
 
@@ -129,7 +129,7 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
             var machine = false;
             if (!IsRegisteredForThisProgram())
             {
-                new WindowsFileTypeRegistry(_root).Write(RegistrationScope.User, FileTypeRegistration.Entries(_exePath));
+                new WindowsFileTypeRegistry(_root).Write(RegistrationScope.User, FileTypeRegistration.Entries(SuiteApp.Pdf, _exePath));
                 _notifyAssociationsChanged();
             }
             else

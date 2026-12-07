@@ -9,7 +9,7 @@ public sealed class DesktopEntryTests
     [Fact]
     public void ExecEscapesSpacesAndPercent()
     {
-        var text = DesktopEntry.Render("/home/a b/Raffica%1.AppImage", "raffica");
+        var text = DesktopEntry.Render(SuiteApp.Pdf, "/home/a b/Raffica%1.AppImage", "raffica");
 
         Assert.Contains("Exec=\"/home/a b/Raffica%%1.AppImage\" %F", text.Split('\n'));
     }
@@ -35,7 +35,7 @@ public sealed class DesktopEntryTests
     {
         // A line break inside Exec= would end the line and let the rest of the name become another key of the entry.
         Assert.Throws<ArgumentException>(() => DesktopEntry.EscapeExec(path));
-        Assert.Throws<ArgumentException>(() => DesktopEntry.Render(path, "raffica"));
+        Assert.Throws<ArgumentException>(() => DesktopEntry.Render(SuiteApp.Pdf, path, "raffica"));
     }
 
     [Theory]
@@ -43,32 +43,32 @@ public sealed class DesktopEntryTests
     [InlineData("raffica\r")]
     public void IconNameRefusesAControlCharacter(string icon)
     {
-        Assert.Throws<ArgumentException>(() => DesktopEntry.Render("/opt/Raffica", icon));
+        Assert.Throws<ArgumentException>(() => DesktopEntry.Render(SuiteApp.Pdf, "/opt/Raffica", icon));
     }
 
     [Fact]
     public void RenderHasMimeTypeIconAndWmClass()
     {
-        var lines = DesktopEntry.Render("/opt/Raffica", "raffica").Split('\n');
+        var lines = DesktopEntry.Render(SuiteApp.Pdf, "/opt/Raffica", "raffica").Split('\n');
 
         Assert.Contains("[Desktop Entry]", lines);
         Assert.Contains("MimeType=application/pdf;", lines);
         Assert.Contains("StartupWMClass=RafficaPdf", lines);
         Assert.Contains("Icon=raffica", lines);
         Assert.Contains("Exec=/opt/Raffica %F", lines);
-        Assert.EndsWith("\n", DesktopEntry.Render("/opt/Raffica", "raffica"), StringComparison.Ordinal);
+        Assert.EndsWith("\n", DesktopEntry.Render(SuiteApp.Pdf, "/opt/Raffica", "raffica"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void WindowClassIsTheOneAvaloniaSetsOnX11()
     {
         // Open item: the class is checked with xprop WM_CLASS on a Linux desktop (M2.6 Task 6); RafficaPdf is the assembly name.
-        Assert.Contains("StartupWMClass=RafficaPdf", DesktopEntry.Render("/opt/Raffica", "raffica").Split('\n'));
+        Assert.Contains("StartupWMClass=RafficaPdf", DesktopEntry.Render(SuiteApp.Pdf, "/opt/Raffica", "raffica").Split('\n'));
     }
 
     [Fact]
     public void NameIsRafficaPdf()
     {
-        Assert.Contains("Name=Raffica PDF", DesktopEntry.Render("/opt/RafficaPdf", "raffica-pdf").Split('\n'));
+        Assert.Contains("Name=Raffica PDF", DesktopEntry.Render(SuiteApp.Pdf, "/opt/RafficaPdf", "raffica-pdf").Split('\n'));
     }
 }

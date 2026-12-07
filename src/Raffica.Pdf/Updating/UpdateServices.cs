@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Platform.MacOS;
@@ -39,6 +40,7 @@ internal static class UpdateServices
         var checker = new UpdateChecker(source, new UpdateStatusStore(Path.Combine(config, UpdateStatusStore.FileName)), TimeProvider.System, running, UpdateTrust.Keys);
         // The process architecture, never the machine's: an Intel build under Rosetta must pick the x64 image.
         var form = PackageFormDetector.Detect(
+            SuiteApp.Pdf,
             OperatingSystem.IsWindows(),
             Environment.ProcessPath,
             File.Exists,

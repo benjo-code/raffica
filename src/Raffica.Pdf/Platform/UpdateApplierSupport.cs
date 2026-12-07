@@ -1,5 +1,6 @@
 using System.Text;
 using Raffica.Core;
+using Raffica.Core.Distribution;
 using Raffica.Core.Saving;
 using Raffica.Core.Updates;
 using Raffica.Pdf.Updating;
@@ -158,7 +159,7 @@ internal static class UpdateApplierSupport
             || !UpdateVersion.TryParse(manifest.Version, out var version)
             || (expected is { } wanted && version != wanted)
             || !UpdateVersion.TryParse(Path.GetFileName(staging), out var folderVersion) || folderVersion != version
-            || UpdateChecker.Pick(manifest, form) is not { } file
+            || UpdateChecker.Pick(SuiteApp.Pdf, manifest, form) is not { } file
             || file.Name != Path.GetFileName(file.Name))
         {
             return VerifiedUpdate.Refused(UpdateApplyProblem.Rejected);

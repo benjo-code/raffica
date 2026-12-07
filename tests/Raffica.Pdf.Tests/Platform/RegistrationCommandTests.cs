@@ -47,7 +47,7 @@ public sealed class RegistrationCommandTests
         Assert.Equal(0, code);
         var write = Assert.Single(writer.Writes);
         Assert.Equal(RegistrationScope.Machine, write.Scope);
-        Assert.Equal(FileTypeRegistration.Entries(Exe), write.Entries);
+        Assert.Equal(FileTypeRegistration.Entries(SuiteApp.Pdf, Exe), write.Entries);
         Assert.Empty(writer.Removes);
         Assert.DoesNotContain(write.Entries, e => e.KeyPath.Contains("UserChoice", StringComparison.OrdinalIgnoreCase)
             || e.KeyPath.Contains("FileExts", StringComparison.OrdinalIgnoreCase));
@@ -63,7 +63,7 @@ public sealed class RegistrationCommandTests
         Assert.Equal(0, code);
         var remove = Assert.Single(writer.Removes);
         Assert.Equal(RegistrationScope.User, remove.Scope);
-        Assert.Equal(FileTypeRegistration.Removals(), remove.Removals);
+        Assert.Equal(FileTypeRegistration.Removals(SuiteApp.Pdf), remove.Removals);
         Assert.Empty(writer.Writes);
     }
 

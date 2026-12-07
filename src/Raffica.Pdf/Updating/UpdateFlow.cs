@@ -1,4 +1,5 @@
 using System.Text;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 
 namespace Raffica.Pdf.Updating;
@@ -398,7 +399,7 @@ internal sealed class UpdateFlow : IDisposable
             }
 
             // (2) The file of this installation form; a release without one has nothing for this program.
-            if (UpdateChecker.Pick(manifest, Form) is not { } file)
+            if (UpdateChecker.Pick(SuiteApp.Pdf, manifest, Form) is not { } file)
             {
                 Fail(UpdateFailure.Withdrawn, stage, directory, UpdateState.None, retryable: false);
                 return;

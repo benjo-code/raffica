@@ -45,6 +45,12 @@ internal sealed class WindowsFileTypeRegistry : IRegistryWriter
         var root = RootFor(scope);
         foreach (var removal in removals)
         {
+            if (removal.OnlyIfEmpty)
+            {
+                DeleteIfEmpty(root, removal.KeyPath);
+                continue;
+            }
+
             if (removal.ValueName is null)
             {
                 root.DeleteSubKeyTree(removal.KeyPath, throwOnMissingSubKey: false);
@@ -56,6 +62,19 @@ internal sealed class WindowsFileTypeRegistry : IRegistryWriter
         }
 
         Notify();
+    }
+
+    private static void DeleteIfEmpty(RegistryKey root, string path)
+    {
+        using (var key = root.OpenSubKey(path))
+        {
+            if (key is null || key.SubKeyCount != 0 || key.ValueCount != 0)
+            {
+                return;
+            }
+        }
+
+        root.DeleteSubKey(path, throwOnMissingSubKey: false);
     }
 
     private RegistryKey RootFor(RegistrationScope scope) =>

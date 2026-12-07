@@ -1,3 +1,4 @@
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 using Xunit;
 
@@ -11,6 +12,7 @@ public sealed class PackageFormTests
 
     private static PackageForm Windows(bool uninstallerExists) =>
         PackageFormDetector.Detect(
+            SuiteApp.Pdf,
             isWindows: true,
             ExePath,
             path => uninstallerExists && path == Path.Combine(InstallDirectory, "unins000.exe"),
@@ -18,6 +20,7 @@ public sealed class PackageFormTests
 
     private static PackageForm Linux(string? processPath, string? appImage, string? appDir = null) =>
         PackageFormDetector.Detect(
+            SuiteApp.Pdf,
             isWindows: false,
             processPath,
             _ => false,
@@ -35,7 +38,7 @@ public sealed class PackageFormTests
     public void WindowsWithoutAProcessPathIsPortable() =>
         Assert.Equal(
             PackageForm.WindowsPortable,
-            PackageFormDetector.Detect(isWindows: true, processPath: null, _ => true, _ => null));
+            PackageFormDetector.Detect(SuiteApp.Pdf, isWindows: true, processPath: null, _ => true, _ => null));
 
     [Theory]
     [InlineData("/tmp/.mount_x/usr/lib/raffica-pdf/RafficaPdf", "/home/u/Raffica.AppImage", "/tmp/.mount_x", PackageForm.AppImage)]
@@ -67,7 +70,7 @@ public sealed class PackageFormTests
 
     [Fact]
     public void DebDirectoryIsTheRafficaPdfFolder() =>
-        Assert.Equal("/usr/lib/raffica-pdf/", PackageFormDetector.DebDirectory);
+        Assert.Equal("/usr/lib/raffica-pdf/", SuiteApp.Pdf.DebDirectory);
 
     // The old folder of the predecessor layout is no deb install any more.
     [Fact]
@@ -92,25 +95,25 @@ public sealed class PackageFormTests
     [InlineData(PackageForm.WindowsInstaller, UpdateFileKinds.WindowsSetup)]
     [InlineData(PackageForm.AppImage, UpdateFileKinds.LinuxAppImage)]
     public void PickChoosesTheFileOfTheForm(PackageForm form, string kind) =>
-        Assert.Equal(kind, UpdateChecker.Pick(ManifestWithAllKinds(), form)?.Kind);
+        Assert.Equal(kind, UpdateChecker.Pick(SuiteApp.Pdf, ManifestWithAllKinds(), form)?.Kind);
 
     [Theory]
     [InlineData(PackageForm.WindowsPortable)]
     [InlineData(PackageForm.Deb)]
     [InlineData(PackageForm.Unknown)]
     public void PickGivesNothingForFormsThatDoNotUpdateThemselves(PackageForm form) =>
-        Assert.Null(UpdateChecker.Pick(ManifestWithAllKinds(), form));
+        Assert.Null(UpdateChecker.Pick(SuiteApp.Pdf, ManifestWithAllKinds(), form));
 
     [Fact]
     public void PickGivesNothingWhenTheManifestLacksTheFile()
     {
         var manifest = new UpdateManifest(1, "0.2.0", [new UpdateFile(UpdateFileKinds.LinuxDeb, "x.deb", 10, new string('a', 64))]);
 
-        Assert.Null(UpdateChecker.Pick(manifest, PackageForm.WindowsInstaller));
+        Assert.Null(UpdateChecker.Pick(SuiteApp.Pdf, manifest, PackageForm.WindowsInstaller));
     }
 
     private static PackageForm Mac(string? processPath, bool isArm64) =>
-        PackageFormDetector.Detect(isWindows: false, processPath, _ => false, _ => null, isMacOS: true, isArm64: isArm64);
+        PackageFormDetector.Detect(SuiteApp.Pdf, isWindows: false, processPath, _ => false, _ => null, isMacOS: true, isArm64: isArm64);
 
     [Theory]
     [InlineData("/Applications/Raffica PDF.app/Contents/MacOS/RafficaPdf", true, PackageForm.MacAppArm64)]
@@ -136,7 +139,7 @@ public sealed class PackageFormTests
     [InlineData(PackageForm.MacAppArm64, UpdateFileKinds.MacOsArm64Dmg)]
     [InlineData(PackageForm.MacAppX64, UpdateFileKinds.MacOsX64Dmg)]
     public void PickChoosesTheDmgOfTheArchitecture(PackageForm form, string kind) =>
-        Assert.Equal(kind, UpdateChecker.Pick(ManifestWithAllKinds(), form)?.Kind);
+        Assert.Equal(kind, UpdateChecker.Pick(SuiteApp.Pdf, ManifestWithAllKinds(), form)?.Kind);
 
     [Theory]
     [InlineData(PackageForm.MacAppArm64, UpdateFileKinds.MacOsX64Dmg)]
@@ -145,7 +148,7 @@ public sealed class PackageFormTests
     {
         var manifest = new UpdateManifest(1, "0.2.0", [new UpdateFile(otherKind, "x.dmg", 10, new string('a', 64))]);
 
-        Assert.Null(UpdateChecker.Pick(manifest, form));
+        Assert.Null(UpdateChecker.Pick(SuiteApp.Pdf, manifest, form));
     }
 
     [Theory]
@@ -161,6 +164,6 @@ public sealed class PackageFormTests
                 new UpdateFile(UpdateFileKinds.LinuxAppImage, "a.AppImage", 10, new string('a', 64)),
             ]);
 
-        Assert.Null(UpdateChecker.Pick(manifest, form));
+        Assert.Null(UpdateChecker.Pick(SuiteApp.Pdf, manifest, form));
     }
 }
