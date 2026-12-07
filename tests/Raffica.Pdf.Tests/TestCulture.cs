@@ -26,6 +26,7 @@ internal static class TestCulture
         var english = CultureInfo.GetCultureInfo("en");
         ShellStrings.Culture = english;
         PdfStrings.Culture = english;
+        Raffica.Distribution.DistributionStrings.Culture = english;
     }
 }
 
