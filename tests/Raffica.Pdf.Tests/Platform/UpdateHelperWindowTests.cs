@@ -34,7 +34,7 @@ public sealed class UpdateHelperWindowTests : IDisposable
         where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
     private WindowsUpdateHelper Helper(StagedUpdate staged, int? afterProcess = null) =>
-        new(new WindowsUpdateHelperSetup(SuiteApp.Pdf, staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, _runner, () => { }) { AfterProcess = afterProcess, ProductVersionOf = _ => "0.2.0" });
+        new(new WindowsUpdateHelperSetup(SuiteApp.Pdf, staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, _runner, () => { }) { AfterProcess = afterProcess, ProductVersionOf = _ => "0.2.0", ProcessesByName = _ => [] });
 
     private StagedUpdate Stage()
     {
@@ -100,7 +100,7 @@ public sealed class UpdateHelperWindowTests : IDisposable
         var staged = Stage();
         var release = new TaskCompletionSource();
         var entered = new TaskCompletionSource();
-        using var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(SuiteApp.Pdf, staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, new BlockingRunner(release.Task, entered), () => { }));
+        using var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(SuiteApp.Pdf, staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, new BlockingRunner(release.Task, entered), () => { }) { ProcessesByName = _ => [] });
         var window = new UpdateHelperWindow(SuiteApp.Pdf, helper);
         window.Show();
         Pump();

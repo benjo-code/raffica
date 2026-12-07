@@ -26,7 +26,7 @@ internal static class SiblingApp
     /// Windows), or one whose program cannot be read (another user's or an elevated one): what cannot be ruled out counts as running.
     /// </summary>
     /// <param name="programDirectory">The folder the update replaces.</param>
-    /// <param name="other">The app looked for.</param>
+    /// <param name="other">The app looked for (the other one; the update helper also asks for the updated app itself).</param>
     /// <param name="processesByName">The running processes of a name; tests pass a fake.</param>
     public static bool IsRunning(string programDirectory, SuiteApp other, Func<string, IReadOnlyList<ProcessFacts>>? processesByName = null)
     {

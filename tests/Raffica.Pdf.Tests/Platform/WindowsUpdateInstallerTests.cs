@@ -179,11 +179,7 @@ public sealed class WindowsUpdateInstallerTests : IDisposable
             {
                 AfterProcess = 777,
                 ProductVersionOf = _ => ProductVersionThrows is { } exception ? throw exception : ProductVersion,
-                OtherAppRunning = (app, folder) =>
-                {
-                    Asked.Add((app, folder));
-                    return OtherAppRuns;
-                },
+                ProcessesByName = name => [.. Running.Where(process => process.Name == name).Select(process => new ProcessFacts(process.Path))],
             });
         }
 
@@ -205,39 +201,119 @@ public sealed class WindowsUpdateInstallerTests : IDisposable
 
         public int Ended { get; private set; }
 
-        public bool OtherAppRuns { get; set; }
+        /// <summary>Gets the processes the helper finds: the name of the program and its path (null: unreadable).</summary>
+        public List<(string Name, string? Path)> Running { get; } = [];
 
-        public List<(SuiteApp App, string Folder)> Asked { get; } = [];
+        public void Open(SuiteApp app) => Running.Add((app.ExecutableName, System.IO.Path.Combine(Program, app.ExecutableName + ".exe")));
+
+        public void Close(SuiteApp app) => Running.RemoveAll(process => process.Name == app.ExecutableName);
 
         public string Installed => InstalledExe(Program);
 
         public void Dispose() => Helper.Dispose();
     }
 
-    [Fact]
-    public async Task TheHelperNeverStartsTheSetupProgramWhileTheOtherAppRuns()
+    private const string CloseWrite = "Close Raffica Write, then install again.";
+    private const string ClosePdf = "Close Raffica PDF, then install again.";
+
+    // Nothing was started but the installed version, once; the update and the helper stay for "Try again" or "Close".
+    private static void AssertRefused(HelperRig rig, string note)
     {
-        DistributionStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo("en");
-        using var rig = new HelperRig(_kit, withSession: true) { OtherAppRuns = true };
-
-        await rig.Helper.RunAsync();
-
-        // Asked for this app in the folder of the installation; the installed version comes back and the update stays for "Try again".
-        Assert.Equal([(SuiteApp.Pdf, rig.Program)], rig.Asked);
         Assert.Empty(rig.Runner.Runs);
         Assert.Equal(UpdateStage.Failed, rig.Helper.State.Stage);
         Assert.True(rig.Helper.CanRetry);
-        Assert.Equal("Close Raffica Write, then install again.", rig.Helper.FailureMessage);
+        Assert.Equal(note, rig.Helper.FailureMessage);
         var restart = Assert.Single(rig.Starter.Starts);
         Assert.Equal(rig.Installed, restart.File);
         Assert.Equal(["--restore-session"], restart.Arguments);
         Assert.True(Directory.Exists(rig.Staged.Directory));
         Assert.Equal(0, rig.Ended);
+    }
 
-        rig.OtherAppRuns = false;
+    [Theory]
+    [InlineData("other", CloseWrite)]
+    [InlineData("own", ClosePdf)]
+    [InlineData("own-unreadable", ClosePdf)]
+    [InlineData("both", CloseWrite)]
+    public async Task TheHelperNeverStartsTheSetupProgramWhileAnAppOfTheSuiteRuns(string running, string note)
+    {
+        DistributionStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo("en");
+        using var rig = new HelperRig(_kit, withSession: true);
+        if (running is "own" or "both")
+        {
+            rig.Open(SuiteApp.Pdf);
+        }
+
+        if (running is "other" or "both")
+        {
+            rig.Open(SuiteApp.Write);
+        }
+
+        if (running == "own-unreadable")
+        {
+            rig.Running.Add((SuiteApp.Pdf.ExecutableName, null));
+        }
+
+        await rig.Helper.RunAsync();
+
+        AssertRefused(rig, note);
+    }
+
+    [Fact]
+    public async Task TheHelpersOwnCopyDoesNotCountAsTheRunningApp()
+    {
+        // The normal hand-over: the old app has ended, and what runs under its name is the helper itself, a copy in the updater folder.
+        using var rig = new HelperRig(_kit, withSession: true);
+        rig.Running.Add((SuiteApp.Pdf.ExecutableName, Path.Combine(_kit.UpdaterDirectory, Guid.NewGuid().ToString("N"), "RafficaPdf.exe")));
+
+        await rig.Helper.RunAsync();
+
+        Assert.Single(rig.Runner.Runs);
+        Assert.Equal(1, rig.Ended);
+    }
+
+    [Fact]
+    public async Task TryAgainInstallsOnceBothAppsAreClosedAndStartsTheAppWithTheSession()
+    {
+        DistributionStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo("en");
+        using var rig = new HelperRig(_kit, withSession: true);
+        var session = await File.ReadAllTextAsync(_kit.SessionPath, TestContext.Current.CancellationToken);
+        rig.Open(SuiteApp.Write);
+        await rig.Helper.RunAsync();
+        AssertRefused(rig, CloseWrite);
+
+        // The reopened app took the session; the user closes Write only and tries again: the reopened app is not closed by force, and not started twice.
+        rig.Open(SuiteApp.Pdf);
+        File.Delete(_kit.SessionPath);
+        rig.Close(SuiteApp.Write);
+        await rig.Helper.RetryAsync();
+        AssertRefused(rig, ClosePdf);
+
+        rig.Close(SuiteApp.Pdf);
         await rig.Helper.RetryAsync();
 
         Assert.Single(rig.Runner.Runs);
+        Assert.Equal(2, rig.Starter.Starts.Count);
+        Assert.Equal(rig.Installed, rig.Starter.Starts[1].File);
+        Assert.Equal(["--restore-session"], rig.Starter.Starts[1].Arguments);
+        Assert.Equal(session, await File.ReadAllTextAsync(_kit.SessionPath, TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(rig.Staged.Directory));
+        Assert.Equal(1, rig.Ended);
+    }
+
+    [Fact]
+    public async Task CloseAfterARefusalDeletesTheUpdateAndStartsNothingMore()
+    {
+        using var rig = new HelperRig(_kit, withSession: true);
+        rig.Open(SuiteApp.Write);
+        await rig.Helper.RunAsync();
+
+        rig.Helper.Dismiss();
+
+        Assert.Empty(rig.Runner.Runs);
+        Assert.Single(rig.Starter.Starts);
+        Assert.False(Directory.Exists(rig.Staged.Directory));
+        Assert.Equal(UpdateStage.None, rig.Helper.State.Stage);
         Assert.Equal(1, rig.Ended);
     }
 
@@ -402,7 +478,7 @@ public sealed class WindowsUpdateInstallerTests : IDisposable
 
         var starter = new FakeStarter();
         var runner = new FakeRunner();
-        using var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(SuiteApp.Pdf, elsewhere, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, starter, runner, () => { }));
+        using var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(SuiteApp.Pdf, elsewhere, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, starter, runner, () => { }) { ProcessesByName = _ => [] });
         await helper.RunAsync();
 
         Assert.Equal(UpdateStage.Failed, helper.State.Stage);

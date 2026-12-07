@@ -27,7 +27,7 @@ internal sealed record WindowsUpdateHelperSetup(
     IProcessRunner Runner,
     Action End)
 {
-    /// <summary>How long the helper waits for the app that started it to end before it installs anyway.</summary>
+    /// <summary>How long the helper waits for the app that started it to end before it goes on (and refuses to install while the app still runs).</summary>
     public static readonly TimeSpan DefaultExitTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>How long the setup program may run before the helper stops it and counts the installation as failed.</summary>
@@ -48,8 +48,8 @@ internal sealed record WindowsUpdateHelperSetup(
     /// </summary>
     public Func<string, string?> ProductVersionOf { get; init; } = ReadProductVersion;
 
-    /// <summary>Gets what says whether the other app of the suite runs from the given folder; tests pass a fake.</summary>
-    public Func<SuiteApp, string, bool> OtherAppRunning { get; init; } = (app, folder) => SiblingApp.IsRunning(folder, SiblingApp.Of(app));
+    /// <summary>Gets what lists the running processes of a name (<see cref="SiblingApp.IsRunning"/>), or <see langword="null"/> for the real list; tests pass a fake.</summary>
+    public Func<string, IReadOnlyList<ProcessFacts>>? ProcessesByName { get; init; }
 
     private static string? ReadProductVersion(string path)
     {
@@ -72,7 +72,7 @@ internal sealed record WindowsUpdateHelperSetup(
 /// and folder of the installation through its fixed <c>AppId</c>). Exit code 0 and the program in the folder reports the requested version: the app starts again from
 /// the installed folder, with <c>--restore-session</c> when the app wrote the session, and the helper ends. Anything else (the permission prompt declined, a failing
 /// setup program, another version in the folder after exit code 0): the installed version starts again and the window shows the error with "Try again" (the setup
-/// program once more) and "Close". While the other app of the suite runs from that folder (<see cref="SiblingApp"/>) the setup program does not start: the same, with the note
+/// program once more) and "Close". While an app of the suite runs from that folder, the updated one included (<see cref="SiblingApp"/>), the setup program does not start: the same, with the note
 /// to close it. A file that does not pass the check never runs: the installed version starts again, nothing is retried. The staging folder is deleted
 /// only after success or "Close". The window follows <see cref="State"/> through <see cref="Changed"/>; used on the UI thread.
 /// </summary>
@@ -264,14 +264,15 @@ internal sealed class WindowsUpdateHelper : IDisposable
                 return;
             }
 
-            // The setup program closes whatever holds its files: it never starts while the other app runs from this folder (asked right before it).
-            if (_setup.OtherAppRunning(_setup.App, Request!.TargetDirectory!))
+            // The setup program closes whatever holds its files, unsaved work and all: it never starts while an app of the suite runs from this folder (asked right
+            // before it, at every attempt).
+            if (RunningApp() is { } running)
             {
                 StartInstalled();
                 Fail(
                     UpdateFailure.InstallFailed,
                     retryable: true,
-                    message: DistributionStrings.Fill(DistributionStrings.UpdateCloseOtherAppFormat, SiblingApp.Of(_setup.App).ProductName));
+                    message: DistributionStrings.Fill(DistributionStrings.UpdateCloseOtherAppFormat, running.ProductName));
                 return;
             }
 
@@ -305,6 +306,23 @@ internal sealed class WindowsUpdateHelper : IDisposable
             UpdateFailure.InstallFailed,
             retryable: true,
             message: UpdateWording.ForApplier(_setup.App, exitCode == 0 ? UpdateApplyProblem.VersionMismatch : UpdateApplyProblem.HelperInstallFailed, DistributionStrings.Culture));
+    }
+
+    /// <summary>
+    /// The app of the suite that runs from the folder of the request: the other one, else the updated one itself (the version the helper reopened after a failure,
+    /// or one that never ended), else <see langword="null"/>. The helper does not count: it runs from its copy, not from that folder.
+    /// </summary>
+    private SuiteApp? RunningApp()
+    {
+        foreach (var app in new[] { SiblingApp.Of(_setup.App), _setup.App })
+        {
+            if (SiblingApp.IsRunning(Request!.TargetDirectory!, app, _setup.ProcessesByName))
+            {
+                return app;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
