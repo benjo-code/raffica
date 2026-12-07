@@ -31,7 +31,7 @@ internal sealed partial class OutlinePane
     internal Button ButtonOf(string id) => _buttons[id];
 
     /// <summary>
-    /// Sets each button from the rules for the selected row: enabled, or disabled with the reason as its tooltip and its name for assistive technology. The same command, the same words as the ribbon.
+    /// Sets each button from the rules for the selected row: enabled, or disabled with the reason as its tooltip and after its label in its name for assistive technology. The same command, the same words as the ribbon.
     /// The facts behind the rules are remembered per model revision and row, so this is cheap to ask on every selection change and after every read of the list.
     /// </summary>
     internal void RefreshButtons()
@@ -63,7 +63,9 @@ internal sealed partial class OutlinePane
             button.IsEnabled = allowed;
             var text = reason ?? label;
             ToolTip.SetTip(button, text);
-            AutomationProperties.SetName(button, text);
+            // A reader says the name of the button first and then why it is off; with the reason alone the four icon buttons would all be called "Choose a heading in the list first".
+            AutomationProperties.SetName(button, reason is null ? label : $"{label}. {reason}");
+            AutomationProperties.SetHelpText(button, reason ?? string.Empty);
         }
     }
 
