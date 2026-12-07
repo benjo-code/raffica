@@ -221,8 +221,8 @@ public sealed class SectionsSourceTests
             Assert.Equal("Section 2 takes over the header of section 1.", SectionsRowWording.RemoveTip(one[1], one[0]));
             Assert.Equal("Merges section 2 into section 1.", SectionsRowWording.RemoveTip(none[1], none[0]));
             WriteStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo("de");
-            Assert.Equal("Abschnitt 2 übernimmt den Seitenaufbau, die Einstellung für die erste Seite und die Kopfzeile von Abschnitt 1.", SectionsRowWording.RemoveTip(three[1], three[0]));
-            Assert.Equal("Abschnitt 2 übernimmt den Seitenaufbau und die Kopfzeile von Abschnitt 1.", SectionsRowWording.RemoveTip(two[1], two[0]));
+            Assert.Equal("Abschnitt 2 übernimmt die Seiteneinrichtung, die Einstellung für die erste Seite und die Kopfzeile von Abschnitt 1.", SectionsRowWording.RemoveTip(three[1], three[0]));
+            Assert.Equal("Abschnitt 2 übernimmt die Seiteneinrichtung und die Kopfzeile von Abschnitt 1.", SectionsRowWording.RemoveTip(two[1], two[0]));
             Assert.Equal("Abschnitt 2 übernimmt die Kopfzeile von Abschnitt 1.", SectionsRowWording.RemoveTip(one[1], one[0]));
             Assert.Equal("Fügt Abschnitt 2 mit Abschnitt 1 zusammen.", SectionsRowWording.RemoveTip(none[1], none[0]));
         }

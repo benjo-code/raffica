@@ -20,8 +20,8 @@ internal readonly record struct TableMutation(TableRefusal? Refusal, Paragraph? 
 /// </summary>
 internal static class TableOperations
 {
-    /// <summary>The id of the table style a new table gets.</summary>
-    public const string GridStyleId = "TableGrid";
+    // The id Write gives the Table Grid style it makes when the file has no built-in style of that name (the canonical English id; a file's own style is found by name, see FieldStyles).
+    private const string DefaultGridStyleId = "TableGrid";
 
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -31,22 +31,24 @@ internal static class TableOperations
     // ---- new table, style ------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Adds the table style <c>TableGrid</c> (single 0.5 pt borders, no paragraph spacing, as Word's own) to the style sheet when the document has none of that id, based on <c>TableNormal</c> when the document has it.
+    /// Adds the table style Table Grid (single 0.5 pt borders, no paragraph spacing, as Word's own; id <c>TableGrid</c>, or a free id when another style has it) to the style sheet when the document has no built-in style of that name,
+    /// whatever the id of that style is (a German file has <c>Tabellenraster</c>), based on the built-in Normal Table or else the default table style when the document has one.
     /// Returns the change a step records (old and new are equal clones: the style is made in place), or null when the style exists or the document has no style sheet.
     /// </summary>
     public static StyleChange? EnsureGridStyle(WordDocument document)
     {
         var sheet = document.Styles;
-        if (sheet is null || sheet.Find(GridStyleId) is not null)
+        if (sheet is null || FieldStyles.TableGridId(sheet) is not null)
         {
             return null;
         }
 
-        var style = new Style { Id = GridStyleId, Type = "table", Name = "Table Grid", BasedOn = sheet.Find("TableNormal") is null ? null : "TableNormal" };
+        var styles = new FieldStyles(document);
+        var style = new Style { Id = styles.FreeId(DefaultGridStyleId), Type = "table", Name = "Table Grid", BasedOn = FieldStyles.BaseIdFor(sheet, "Normal Table", "table") };
         style.ParagraphProperties.Set(W + "spacing", new XElement(W + "spacing", new XAttribute(W + "after", "0"), new XAttribute(W + "line", "240"), new XAttribute(W + "lineRule", "auto")));
         style.TableProperties.Set(W + "tblBorders", Borders());
         NoteOperations.Priority(style);
-        sheet.Styles.Add(style);
+        styles.Add(style);
         return new StyleChange(style.Clone(), style.Clone());
     }
 
@@ -63,15 +65,15 @@ internal static class TableOperations
 
     /// <summary>
     /// A new table of <paramref name="columns"/> by <paramref name="rows"/> cells, <paramref name="width"/> twips wide in total (the columns equal, the remainder spread over the first ones so the grid adds up exactly), fixed layout,
-    /// one empty paragraph in each cell. It has the style <c>TableGrid</c> when <paramref name="styled"/>, otherwise the same borders directly.
+    /// one empty paragraph in each cell. It has the table style <paramref name="gridStyleId"/> when that is given, otherwise the same borders directly.
     /// </summary>
-    public static Table NewTable(int columns, int rows, int width, bool styled)
+    public static Table NewTable(int columns, int rows, int width, string? gridStyleId)
     {
         var table = new Table();
         var widths = EqualWidths(columns, width);
-        if (styled)
+        if (gridStyleId is not null)
         {
-            table.Properties.StyleId = GridStyleId;
+            table.Properties.StyleId = gridStyleId;
         }
         else
         {

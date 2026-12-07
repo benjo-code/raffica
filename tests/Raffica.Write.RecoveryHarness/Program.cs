@@ -164,6 +164,8 @@ internal static class Program
 
         public Action? AfterTick { get; set; }
 
+        public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+
         public IDisposable Every(TimeSpan requested, Action tick)
         {
             // The scheduler asks for its 30 s; the harness beats at its own, short interval.

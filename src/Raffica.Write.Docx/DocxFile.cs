@@ -50,8 +50,9 @@ public sealed class DocxFile : IDisposable
     private FileStamp? _originStamp;
     private bool _disposed;
 
-    private DocxFile(byte[] snapshot, WordDocument model, DocxKind kind, PartMap map, string? originPath, FileStamp? originStamp, bool isPrefix)
+    private DocxFile(byte[] snapshot, WordDocument model, DocxKind kind, PartMap map, string? originPath, FileStamp? originStamp, bool isPrefix, DocxLimits limits)
     {
+        Limits = limits;
         IsPrefix = isPrefix;
         _originPath = originPath;
         _originStamp = originStamp;
@@ -60,6 +61,9 @@ public sealed class DocxFile : IDisposable
         Kind = kind;
         _map = map;
     }
+
+    /// <summary>The limits this file was opened with.</summary>
+    public DocxLimits Limits { get; }
 
     /// <summary>The loaded parts. Parts that were not asked for, or that the file does not have, are <see langword="null"/>.</summary>
     public WordDocument Model { get; }
@@ -113,7 +117,7 @@ public sealed class DocxFile : IDisposable
 
     /// <summary>Reads the whole file into memory and loads the asked-for parts.</summary>
     /// <exception cref="DocxFormatException">The file is not a usable DOCX package.</exception>
-    public static DocxFile Open(string path, DocxParts parts = DocxParts.All)
+    public static DocxFile Open(string path, DocxParts parts = DocxParts.All, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var full = Path.GetFullPath(path);
@@ -121,7 +125,7 @@ public sealed class DocxFile : IDisposable
         // The stamp is taken before the bytes are read (as for a PDF): a file replaced during the read then makes a later save
         // to the same path warn instead of overwriting the newer file.
         var stamp = FileStamp.Of(AtomicFile.ResolveLink(full));
-        return Load(ReadAll(full), parts, full, stamp);
+        return Load(ReadAll(full), parts, full, stamp, limits: limits);
     }
 
     /// <summary>The parts <see cref="OpenPrefix(string, int)"/> loads: everything a first page can need (comments are not shown; a body that fitted whole reads them when first asked).</summary>
@@ -137,21 +141,21 @@ public sealed class DocxFile : IDisposable
     /// <param name="path">The file.</param>
     /// <param name="maxBlocks">How many top-level body blocks to keep, at least 1.</param>
     /// <exception cref="DocxFormatException">The file is not a usable DOCX package.</exception>
-    public static DocxFile OpenPrefix(string path, int maxBlocks)
+    public static DocxFile OpenPrefix(string path, int maxBlocks, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxBlocks, 1);
         var full = Path.GetFullPath(path);
         var stamp = FileStamp.Of(AtomicFile.ResolveLink(full));
-        return Load(ReadAll(full), PrefixParts, full, stamp, maxBlocks);
+        return Load(ReadAll(full), PrefixParts, full, stamp, maxBlocks, limits);
     }
 
     /// <summary>Copies <paramref name="bytes"/> and opens its start as <see cref="OpenPrefix(string, int)"/> does.</summary>
     /// <exception cref="DocxFormatException">The data is not a usable DOCX package.</exception>
-    public static DocxFile OpenPrefix(ReadOnlyMemory<byte> bytes, int maxBlocks)
+    public static DocxFile OpenPrefix(ReadOnlyMemory<byte> bytes, int maxBlocks, DocxLimits? limits = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxBlocks, 1);
-        return Load(bytes.ToArray(), PrefixParts, null, null, maxBlocks);
+        return Load(bytes.ToArray(), PrefixParts, null, null, maxBlocks, limits);
     }
 
     /// <summary>Reads a file whole; it may be open for writing by another program (the share allows readers, writers and deletion).</summary>
@@ -165,7 +169,7 @@ public sealed class DocxFile : IDisposable
 
     /// <summary>Copies <paramref name="bytes"/> and loads the asked-for parts.</summary>
     /// <exception cref="DocxFormatException">The data is not a usable DOCX package.</exception>
-    public static DocxFile Open(ReadOnlyMemory<byte> bytes, DocxParts parts = DocxParts.All) => Load(bytes.ToArray(), parts, null, null);
+    public static DocxFile Open(ReadOnlyMemory<byte> bytes, DocxParts parts = DocxParts.All, DocxLimits? limits = null) => Load(bytes.ToArray(), parts, null, null, limits: limits);
 
     /// <summary>
     /// Saves to <paramref name="targetPath"/> (which may be the opened file): a temporary file next to the file a symbolic link
@@ -261,38 +265,41 @@ public sealed class DocxFile : IDisposable
 
     // Opening.
 
-    private static DocxFile Load(byte[] snapshot, DocxParts parts, string? originPath, FileStamp? originStamp, int? maxBlocks = null)
+    private static DocxFile Load(byte[] snapshot, DocxParts parts, string? originPath, FileStamp? originStamp, int? maxBlocks = null, DocxLimits? limits = null)
     {
+        limits ??= DocxLimits.Default;
         try
         {
+            PackageScan.Check(snapshot, limits);
+            RelationshipScan.Check(snapshot, limits);
             // The usual place of the main part is inflated on the pool while the package layer starts up (that start is the biggest
             // single cost of a prefix open); the bytes are used only when the package says the main part is that one.
-            var early = maxBlocks is not null ? Task.Run(() => InflateMain(snapshot)) : null;
+            var early = maxBlocks is not null ? Task.Run(() => InflateMain(snapshot, limits)) : null;
             using var memory = new MemoryStream(snapshot, writable: false);
             using var package = WordprocessingDocument.Open(memory, false, new OpenSettings { AutoSave = false });
             var main = package.MainDocumentPart ?? throw new DocxFormatException("The file has no main document part.");
             var map = PartMap.Locate(main);
-            var model = ReadModel(main, map, parts, maxBlocks, early, out var truncated);
+            var model = ReadModel(main, map, parts, maxBlocks, early, limits, out var truncated);
             if (maxBlocks is not null && !truncated && !parts.HasFlag(DocxParts.Comments))
             {
                 // The body fitted: this is the whole file, so its comments belong to the model, but they are read when first asked (the first page is on a time limit and does not show them).
-                model.CommentsLoader = () => ReadCommentsLater(snapshot, model);
+                model.CommentsLoader = () => ReadCommentsLater(snapshot, model, limits);
             }
 
             var mainName = main.Uri.OriginalString;
-            model.MainRelationshipIds = () => MediaPartWriter.RelationshipIds(snapshot, mainName);
-            var mainRelationships = new Lazy<List<(string Id, string Type, string Target)>>(() => LinkPartWriter.Read(snapshot, mainName));
+            model.MainRelationshipIds = () => MediaPartWriter.RelationshipIds(snapshot, mainName, limits);
+            var mainRelationships = new Lazy<List<(string Id, string Type, string Target)>>(() => LinkPartWriter.Read(snapshot, mainName, limits));
             model.Links.Existing = story => HyperlinksOf(snapshot, PartNameOf(mainRelationships.Value, mainName, map, story));
-            model.Links.ExistingIds = story => PartNameOf(mainRelationships.Value, mainName, map, story) is { } part ? MediaPartWriter.RelationshipIds(snapshot, part) : [];
+            model.Links.ExistingIds = story => PartNameOf(mainRelationships.Value, mainName, map, story) is { } part ? MediaPartWriter.RelationshipIds(snapshot, part, limits) : [];
             var contentType = main.ContentType;
             var kind = contentType is MacroMainType or MacroTemplateMainType ? DocxKind.Docm : DocxKind.Docx;
-            return new DocxFile(snapshot, model, kind, map, originPath, originStamp, truncated);
+            return new DocxFile(snapshot, model, kind, map, originPath, originStamp, truncated, limits);
         }
         catch (XmlException ex)
         {
             throw new DocxFormatException("A part of the file is not well-formed or has an unexpected structure.", ex);
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OpenXmlPackageException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
         {
             throw new DocxFormatException("The file is not a usable DOCX package.", ex);
         }
@@ -351,7 +358,7 @@ public sealed class DocxFile : IDisposable
         return found;
     }
 
-    private static CommentCollection? ReadComments(MainDocumentPart main, PartMap map)
+    private static CommentCollection? ReadComments(MainDocumentPart main, PartMap map, DocxLimits limits)
     {
         if (Find(main, map.Comments) is not { } comments)
         {
@@ -361,23 +368,23 @@ public sealed class DocxFile : IDisposable
         var extended = ExtendedPart(main, map, comments);
         using var commentsStream = comments.GetStream(FileMode.Open, FileAccess.Read);
         using var extendedStream = extended?.GetStream(FileMode.Open, FileAccess.Read);
-        return CommentsXml.Read(commentsStream, extendedStream);
+        return CommentsXml.Read(commentsStream, extendedStream, limits);
     }
 
     /// <summary>
     /// Reads the comments of a package that was opened without them. A part that cannot be read leaves the model without comments and marks it (<see cref="WordDocument.CommentsUnreadable"/>): a getter must not throw, and the file opened
     /// and showed its text without them.
     /// </summary>
-    private static CommentCollection? ReadCommentsLater(byte[] snapshot, WordDocument model)
+    private static CommentCollection? ReadCommentsLater(byte[] snapshot, WordDocument model, DocxLimits limits)
     {
         try
         {
             using var memory = new MemoryStream(snapshot, writable: false);
             using var package = WordprocessingDocument.Open(memory, false, new OpenSettings { AutoSave = false });
             var main = package.MainDocumentPart;
-            return main is null ? null : ReadComments(main, PartMap.Locate(main));
+            return main is null ? null : ReadComments(main, PartMap.Locate(main), limits);
         }
-        catch (Exception ex) when (ex is XmlException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
+        catch (Exception ex) when (ex is XmlException or DocxLimitException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or UriFormatException or KeyNotFoundException or FormatException or OverflowException or OpenXmlPackageException)
         {
             // Not "no comments": the model says the part is there and unreadable, so no comment is made over it and a save refuses (a full open refuses such a file).
             model.CommentsUnreadable = true;
@@ -385,9 +392,9 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static WordDocument ReadModel(MainDocumentPart main, PartMap map, DocxParts parts, int? maxBlocks, Task<byte[]?>? early, out bool truncated)
+    private static WordDocument ReadModel(MainDocumentPart main, PartMap map, DocxParts parts, int? maxBlocks, Task<byte[]?>? early, DocxLimits limits, out bool truncated)
     {
-        var body = ReadBody(main, maxBlocks, early, out truncated);
+        var body = ReadBody(main, maxBlocks, early, limits, out truncated);
 
         if (body.Root.Name != Names.Document)
         {
@@ -397,35 +404,35 @@ public sealed class DocxFile : IDisposable
         var model = new WordDocument(body);
         if (parts.HasFlag(DocxParts.Styles) && Find(main, map.Styles) is { } styles)
         {
-            model.Styles = Read(styles, StylesXml.Read);
+            model.Styles = Read(styles, s => StylesXml.Read(s, limits));
         }
 
         if (parts.HasFlag(DocxParts.Numbering) && Find(main, map.Numbering) is { } numbering)
         {
-            model.Numbering = Read(numbering, NumberingXml.Read);
+            model.Numbering = Read(numbering, s => NumberingXml.Read(s, limits));
         }
 
         if (parts.HasFlag(DocxParts.Settings) && Find(main, map.Settings) is { } settings)
         {
-            model.Settings = Read(settings, SettingsXml.Read);
+            model.Settings = Read(settings, s => SettingsXml.Read(s, limits));
         }
 
         if (parts.HasFlag(DocxParts.Notes))
         {
             if (Find(main, map.Footnotes) is { } footnotes)
             {
-                model.Footnotes = Read(footnotes, s => NotesXml.Read(s, "footnotes"));
+                model.Footnotes = Read(footnotes, s => NotesXml.Read(s, "footnotes", limits));
             }
 
             if (Find(main, map.Endnotes) is { } endnotes)
             {
-                model.Endnotes = Read(endnotes, s => NotesXml.Read(s, "endnotes"));
+                model.Endnotes = Read(endnotes, s => NotesXml.Read(s, "endnotes", limits));
             }
         }
 
         if (parts.HasFlag(DocxParts.Comments))
         {
-            model.Comments = ReadComments(main, map);
+            model.Comments = ReadComments(main, map, limits);
         }
 
         if (parts.HasFlag(DocxParts.HeadersFooters))
@@ -443,7 +450,7 @@ public sealed class DocxFile : IDisposable
                 var uri = part.Uri.OriginalString;
                 if (!byPart.TryGetValue(uri, out var loaded))
                 {
-                    loaded = Read(part, StoryXml.ReadPart);
+                    loaded = Read(part, s => StoryXml.ReadPart(s, limits));
                     byPart[uri] = loaded;
                 }
 
@@ -457,21 +464,19 @@ public sealed class DocxFile : IDisposable
     private const string UsualMainPartName = "/word/document.xml";
 
     /// <summary>Inflates the usual main part without the package layer, or returns null when the package has none there or cannot be read that way.</summary>
-    private static byte[]? InflateMain(byte[] snapshot)
+    private static byte[]? InflateMain(byte[] snapshot, DocxLimits limits)
     {
         try
         {
             using var memory = new MemoryStream(snapshot, writable: false);
             using var zip = new ZipArchive(memory, ZipArchiveMode.Read);
-            if (zip.GetEntry(UsualMainPartName[1..]) is not { } entry || entry.Length > Array.MaxLength)
+            if (zip.GetEntry(UsualMainPartName[1..]) is not { } entry || entry.Length > limits.MaxPartBytes)
             {
                 return null;
             }
 
-            var bytes = new byte[(int)entry.Length];
             using var stream = entry.Open();
-            stream.ReadExactly(bytes);
-            return bytes;
+            return ReadDeclared(stream, entry.Length, UsualMainPartName);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException or NotSupportedException)
         {
@@ -480,45 +485,79 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static Story ReadBody(MainDocumentPart main, int? maxBlocks, Task<byte[]?>? early, out bool truncated)
+    private static Story ReadBody(MainDocumentPart main, int? maxBlocks, Task<byte[]?>? early, DocxLimits limits, out bool truncated)
     {
         truncated = false;
         if (maxBlocks is not { } limit)
         {
             using var whole = main.GetStream(FileMode.Open, FileAccess.Read);
-            return DocumentXml.Read(whole);
+            return DocumentXml.Read(whole, limits);
         }
 
-        var bytes = (main.Uri.OriginalString == UsualMainPartName ? early?.GetAwaiter().GetResult() : null) ?? ReadPartBytes(main);
-        if (DocumentXml.ReadPrefix(bytes, limit, out truncated) is { } prefix)
+        var bytes = (main.Uri.OriginalString == UsualMainPartName ? early?.GetAwaiter().GetResult() : null) ?? ReadPartBytes(main, limits);
+        if (DocumentXml.ReadPrefix(bytes, limit, out truncated, limits) is { } prefix)
         {
             return prefix;
         }
 
         truncated = false;
         using var all = new MemoryStream(bytes, writable: false);
-        return DocumentXml.Read(all);
+        return DocumentXml.Read(all, limits);
     }
 
-    private static byte[] ReadPartBytes(MainDocumentPart main)
+    private static byte[] ReadPartBytes(MainDocumentPart main, DocxLimits limits)
     {
+        var name = main.Uri.OriginalString;
         using var stream = main.GetStream(FileMode.Open, FileAccess.Read);
-        byte[] bytes;
-        if (stream.CanSeek && stream.Length <= Array.MaxLength)
+        if (stream.CanSeek)
         {
-            bytes = new byte[(int)stream.Length];
-            stream.ReadExactly(bytes);
+            return stream.Length > limits.MaxPartBytes ? throw new DocxLimitException(DocxLimitKind.PartSize, name) : ReadDeclared(stream, stream.Length, name);
         }
-        else
+
+        // No length is declared: read on up to the cap and refuse a part that goes past it.
+        using var memory = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
-            using var memory = new MemoryStream();
-            stream.CopyTo(memory);
-            bytes = memory.ToArray();
+            if (memory.Length + read > limits.MaxPartBytes)
+            {
+                throw new DocxLimitException(DocxLimitKind.PartSize, name);
+            }
+
+            memory.Write(buffer, 0, read);
+        }
+
+        return memory.ToArray();
+    }
+
+    /// <summary>
+    /// Reads exactly the <paramref name="declared"/> bytes a zip entry says it has into an array allocated from that size (which the caller checked against the limit). An entry that ends
+    /// before its declared size is a lying size. .NET 10 stops an entry's stream at the declared size even when more would inflate (see <c>PackageLimitTests</c>), so an entry
+    /// cannot yield more than it declares; one that yields less is refused.
+    /// </summary>
+    internal static byte[] ReadDeclared(Stream stream, long declared, string partName)
+    {
+        if (declared > Array.MaxLength)
+        {
+            throw new DocxLimitException(DocxLimitKind.PartSize, partName);
+        }
+
+        var bytes = new byte[(int)declared];
+        var filled = 0;
+        while (filled < bytes.Length)
+        {
+            var read = stream.Read(bytes, filled, bytes.Length - filled);
+            if (read == 0)
+            {
+                throw new DocxLimitException(DocxLimitKind.LyingSize, partName);
+            }
+
+            filled += read;
         }
 
         return bytes;
     }
-
     private static T Read<T>(OpenXmlPart part, Func<Stream, T> read)
     {
         using var stream = part.GetStream(FileMode.Open, FileAccess.Read);
@@ -623,9 +662,9 @@ public sealed class DocxFile : IDisposable
             // A full disk, a file in use and no access are told apart as for a PDF.
             throw AtomicFile.FailureOf(ex, "The file could not be written.");
         }
-        catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException)
+        catch (Exception ex) when (ex is OpenXmlPackageException or InvalidDataException or XmlException or System.IO.FileFormatException || IsPackageLayerFault(ex))
         {
-            // The package layer failed on the temporary copy (not a model problem, not a difference the check found): a failed
+            // The package layer failed on the temporary copy (it also refuses a structural part that is not flat, as an XmlException; a part of the opened file that is damaged or missing is found only now, as the SDK's InvalidOperationException or a FileFormatException; not a model problem, not a difference the check found): a failed
             // write. The temporary file is removed below and the target is untouched.
             throw new SaveFailureException(SaveFailureReason.WriteFailed, "The package could not be written.", ex);
         }
@@ -633,6 +672,41 @@ public sealed class DocxFile : IDisposable
         {
             DeleteQuietly(temporary);
         }
+    }
+
+    /// <summary>
+    /// An exception the package layer threw on the content of the file: the Open XML SDK reads the parts of a package lazily, so a part the open never touched (a missing related part, a relationship part with a value the framework
+    /// cannot parse) fails only when the save lets it read every part. The type alone says nothing (an <see cref="OverflowException"/> or <see cref="InvalidOperationException"/> can be ours): it counts only when the first frame that
+    /// is neither the framework nor ours (a frame of <c>System.</c> or <c>Microsoft.</c> is skipped) belongs to the SDK or to <c>System.IO.Packaging</c>, and a <c>Raffica.</c> frame first makes it ours.
+    /// </summary>
+    internal static bool IsPackageLayerFault(Exception exception)
+    {
+        if (exception is not (InvalidOperationException or OverflowException or FormatException or ArgumentException or NotSupportedException or UriFormatException or KeyNotFoundException))
+        {
+            return false;
+        }
+
+        foreach (var line in (exception.StackTrace ?? string.Empty).Split('\n'))
+        {
+            var frame = line.Trim();
+            if (!frame.StartsWith("at ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            frame = frame[3..];
+            if (frame.StartsWith("DocumentFormat.OpenXml.", StringComparison.Ordinal) || frame.StartsWith("System.IO.Packaging.", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (frame.StartsWith("Raffica.", StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private void CopySnapshot(string temporary, AtomicFile.TargetMetadata metadata)
@@ -760,7 +834,9 @@ public sealed class DocxFile : IDisposable
         var links = new List<LinkPartWriter.NewRelationship>();
         var writtenUris = new HashSet<string>(StringComparer.Ordinal);
         string mainName;
-        using (var package = WordprocessingDocument.Open(temporary, true, new OpenSettings { AutoSave = false }))
+        // The file stream is ours, so a package that cannot be closed (the SDK reads every part on dispose and throws for a damaged or missing one) still lets go of the file.
+        using (var temporaryStream = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (var package = WordprocessingDocument.Open(temporaryStream, true, new OpenSettings { AutoSave = false }))
         {
             var main = package.MainDocumentPart ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/word/document.xml");
             mainName = main.Uri.OriginalString;
@@ -1022,11 +1098,11 @@ public sealed class DocxFile : IDisposable
 
                 if (part.Kind == WrittenKind.Document)
                 {
-                    ReadBackWellFormed(part);
+                    ReadBackWellFormed(part, Limits);
                     continue;
                 }
 
-                ReadBack(part, written);
+                ReadBack(part, written, Limits);
                 continue;
             }
 
@@ -1043,7 +1119,7 @@ public sealed class DocxFile : IDisposable
                 throw new DocxSaveException(DocxSaveReason.ModelNotReadable, part.Name);
             }
 
-            ReadBack(part, written);
+            ReadBack(part, written, Limits);
         }
     }
 
@@ -1071,14 +1147,14 @@ public sealed class DocxFile : IDisposable
     }
 
     // The light read-back of a recovery copy's main part: well-formed XML under a w:document root, no model built.
-    private static void ReadBackWellFormed(Written part) => ReadBackWellFormed(part.Name, part.Bytes);
+    private static void ReadBackWellFormed(Written part, DocxLimits limits) => ReadBackWellFormed(part.Name, part.Bytes, limits);
 
-    internal static void ReadBackWellFormed(string partName, byte[] bytes)
+    internal static void ReadBackWellFormed(string partName, byte[] bytes, DocxLimits? limits = null)
     {
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+            using var reader = XmlKit.CreateReader(stream, limits, partName);
             reader.MoveToContent();
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "document" || reader.NamespaceURI != Names.W.NamespaceName)
             {
@@ -1096,7 +1172,7 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static void ReadBack(Written part, List<Written> all)
+    private static void ReadBack(Written part, List<Written> all, DocxLimits limits)
     {
         try
         {
@@ -1104,48 +1180,52 @@ public sealed class DocxFile : IDisposable
             switch (part.Kind)
             {
                 case WrittenKind.Document:
-                    if (DocumentXml.Read(stream).Root.Name != Names.Document)
+                    if (DocumentXml.Read(stream, limits).Root.Name != Names.Document)
                     {
                         throw new XmlException();
                     }
 
                     break;
                 case WrittenKind.Styles:
-                    _ = StylesXml.Read(stream);
+                    _ = StylesXml.Read(stream, limits);
                     break;
                 case WrittenKind.Numbering:
-                    _ = NumberingXml.Read(stream);
+                    _ = NumberingXml.Read(stream, limits);
                     break;
                 case WrittenKind.Settings:
-                    _ = SettingsXml.Read(stream);
+                    _ = SettingsXml.Read(stream, limits);
                     break;
                 case WrittenKind.Footnotes:
-                    _ = NotesXml.Read(stream, "footnotes");
+                    _ = NotesXml.Read(stream, "footnotes", limits);
                     break;
                 case WrittenKind.Endnotes:
-                    _ = NotesXml.Read(stream, "endnotes");
+                    _ = NotesXml.Read(stream, "endnotes", limits);
                     break;
                 case WrittenKind.Comments:
                     {
                         var extended = all.Find(w => w.Kind == WrittenKind.CommentsExtended);
                         using var extendedStream = extended is null ? null : new MemoryStream(extended.Bytes, writable: false);
-                        _ = CommentsXml.Read(stream, extendedStream);
+                        _ = CommentsXml.Read(stream, extendedStream, limits);
                         break;
                     }
 
                 case WrittenKind.CommentsExtended:
-                    // Read together with the comments part; alone it needs a model to fill.
-                    _ = XDocument.Load(stream);
-                    break;
+                    {
+                        // Read together with the comments part; alone it needs a model to fill.
+                        using var extendedReader = XmlKit.CreateReader(stream, limits, part.Name);
+                        _ = XDocument.Load(extendedReader);
+                        break;
+                    }
+
                 case WrittenKind.Media:
                     // A picture is not read back as a model: the guard compared its bytes with the ones written.
                     break;
                 default:
-                    _ = StoryXml.ReadPart(stream);
+                    _ = StoryXml.ReadPart(stream, limits);
                     break;
             }
         }
-        catch (XmlException)
+        catch (Exception ex) when (ex is XmlException or DocxLimitException)
         {
             throw new DocxSaveException(DocxSaveReason.ModelNotReadable, part.Name);
         }
@@ -1199,7 +1279,7 @@ public sealed class DocxFile : IDisposable
     /// The external relationships, as <see cref="Describe"/> puts them, of the headers and footers the main part relates to: what a copy of one repeats. No other entry of the package is
     /// read (one that merely ends in <c>.rels</c> is not a relationships part anything is copied from), and one that cannot be read adds nothing.
     /// </summary>
-    private static HashSet<string> ExternalRelationshipsOfHeadersAndFooters(ZipArchive package, string mainName)
+    private HashSet<string> ExternalRelationshipsOfHeadersAndFooters(ZipArchive package, string mainName)
     {
         var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
         var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1220,11 +1300,11 @@ public sealed class DocxFile : IDisposable
             .Select(Describe)
             .ToHashSet(StringComparer.Ordinal);
 
-        static IEnumerable<XElement> ElementsOf(ZipArchiveEntry? entry)
+        IEnumerable<XElement> ElementsOf(ZipArchiveEntry? entry)
         {
             try
             {
-                return entry is null ? [] : Load(entry).Elements();
+                return entry is null ? [] : LoadStructural(entry, Limits).Elements();
             }
             catch (Exception ex) when (ex is XmlException or InvalidDataException)
             {
@@ -1237,7 +1317,7 @@ public sealed class DocxFile : IDisposable
     /// The content types and the relationship parts may gain entries that belong to the parts the save created, a relationship
     /// part the new links of its part too, and nothing else: every entry the file had must still be there, unchanged. Identical bytes pass at once.
     /// </summary>
-    private static bool StructureKept(ZipArchiveEntry original, ZipArchiveEntry saved, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
+    private bool StructureKept(ZipArchiveEntry original, ZipArchiveEntry saved, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
     {
         if (SameContent(original, saved))
         {
@@ -1246,8 +1326,8 @@ public sealed class DocxFile : IDisposable
 
         try
         {
-            var before = Load(original);
-            var after = Load(saved);
+            var before = LoadStructural(original, Limits);
+            var after = LoadStructural(saved, Limits);
             if (before.Name != after.Name || RepeatsAnId(after))
             {
                 return false;
@@ -1279,12 +1359,12 @@ public sealed class DocxFile : IDisposable
     /// The relationships of a part the save created: its new links, external relationships the file already had (a copied header repeats those of its source), or parts the file
     /// already had (it shares the pictures of its source); never another external target and never a part that is not in the file.
     /// </summary>
-    private static bool RelationshipsOfCreatedPartAreKnown(ZipArchiveEntry entry, string partName, ZipArchive original, IReadOnlyDictionary<string, string> links, Lazy<HashSet<string>> copyable)
+    private bool RelationshipsOfCreatedPartAreKnown(ZipArchiveEntry entry, string partName, ZipArchive original, IReadOnlyDictionary<string, string> links, Lazy<HashSet<string>> copyable)
     {
         try
         {
             var baseUri = new Uri("http://parts" + partName[..(partName.LastIndexOf('/') + 1)], UriKind.Absolute);
-            var relationships = Load(entry);
+            var relationships = LoadStructural(entry, Limits);
             if (RepeatsAnId(relationships))
             {
                 return false;
@@ -1322,11 +1402,11 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    private static bool AddsOnlyRelationshipsTo(ZipArchiveEntry entry, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
+    private bool AddsOnlyRelationshipsTo(ZipArchiveEntry entry, string mainName, List<string> created, IReadOnlyDictionary<string, string> links)
     {
         try
         {
-            var relationships = Load(entry);
+            var relationships = LoadStructural(entry, Limits);
             return !RepeatsAnId(relationships) && relationships.Elements().All(e => IsRelationshipToCreated(e, mainName, created) || IsWrittenLink(e, links));
         }
         catch (XmlException)
@@ -1358,7 +1438,7 @@ public sealed class DocxFile : IDisposable
     /// What the save said about each new picture is what the saved package says: the content type of the part (its Override, else the Default of its extension), and exactly one relationship
     /// of the main part with the intended id, of the image type, that points at the part.
     /// </summary>
-    private static void CheckMedia(ZipArchive saved, string mainName, List<Written> written)
+    private void CheckMedia(ZipArchive saved, string mainName, List<Written> written)
     {
         var media = written.Where(w => w.Kind == WrittenKind.Media).ToList();
         if (media.Count == 0)
@@ -1367,9 +1447,9 @@ public sealed class DocxFile : IDisposable
         }
 
         const string imageType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
-        var types = Load(saved.GetEntry("[Content_Types].xml") ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/[Content_Types].xml"));
+        var types = LoadChecked(saved.GetEntry("[Content_Types].xml") ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/[Content_Types].xml"));
         var relsName = MediaPartWriter.RelationshipsPartOf(mainName).TrimStart('/');
-        var rels = Load(saved.GetEntry(relsName) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + relsName));
+        var rels = LoadChecked(saved.GetEntry(relsName) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + relsName));
         var baseUri = new Uri("http://parts" + mainName[..(mainName.LastIndexOf('/') + 1)], UriKind.Absolute);
         foreach (var part in media)
         {
@@ -1396,12 +1476,12 @@ public sealed class DocxFile : IDisposable
     /// What the save said about each new link is what the saved package says: exactly one relationship of its part with the intended id, an external hyperlink with that address,
     /// and an address the gate for external links accepts. The failure names the relationships part, never the address.
     /// </summary>
-    private static void CheckLinks(ZipArchive saved, Dictionary<string, IReadOnlyDictionary<string, string>> links)
+    private void CheckLinks(ZipArchive saved, Dictionary<string, IReadOnlyDictionary<string, string>> links)
     {
         foreach (var (name, expected) in links)
         {
             var entry = saved.Entries.FirstOrDefault(e => string.Equals(e.FullName, name, StringComparison.OrdinalIgnoreCase)) ?? throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + name);
-            var relationships = Load(entry).Elements().ToLookup(e => (string?)e.Attribute("Id") ?? string.Empty, StringComparer.Ordinal);
+            var relationships = LoadChecked(entry).Elements().ToLookup(e => (string?)e.Attribute("Id") ?? string.Empty, StringComparer.Ordinal);
             foreach (var (id, target) in expected)
             {
                 var own = relationships[id].ToList();
@@ -1441,11 +1521,35 @@ public sealed class DocxFile : IDisposable
         return Uri.TryCreate(baseUri, target, out var resolved) && created.Contains(Uri.UnescapeDataString(resolved.AbsolutePath), StringComparer.OrdinalIgnoreCase);
     }
 
-    private static XElement Load(ZipArchiveEntry entry)
+    /// <summary>
+    /// Reads a structural part (the content types, a relationships part) through the limited reader. A part nested deeper than the limit is not well-formed for this purpose and says so as an
+    /// <see cref="XmlException"/>, which every caller of the guard already answers (the comparison fails, the part adds nothing); never a raw <see cref="DocxLimitException"/>.
+    /// </summary>
+    internal static XElement LoadStructural(ZipArchiveEntry entry, DocxLimits limits)
     {
-        using var stream = entry.Open();
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
-        return XElement.Load(reader);
+        try
+        {
+            using var stream = entry.Open();
+            using var reader = XmlKit.CreateReader(stream, limits, "/" + entry.FullName);
+            return XElement.Load(reader);
+        }
+        catch (DocxLimitException)
+        {
+            throw new XmlException("A structural part is nested or large beyond the limits.");
+        }
+    }
+
+    // The same for a check that has no answer of its own: a part that cannot be read is a change the save did not mean.
+    private XElement LoadChecked(ZipArchiveEntry entry)
+    {
+        try
+        {
+            return LoadStructural(entry, Limits);
+        }
+        catch (XmlException)
+        {
+            throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
+        }
     }
 
     private static string Describe(XElement element) =>

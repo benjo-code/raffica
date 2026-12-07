@@ -9,6 +9,7 @@ using Raffica.Hosting;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
+using Raffica.Write.Crash;
 using Raffica.Write.Documents;
 using Raffica.Write.Platform.MacOS;
 using Raffica.Write.Recovery;
@@ -30,6 +31,9 @@ internal sealed partial class App : Application
     private readonly RecoveryCoordinator _recovery = new();
     private WindowSettingsSource<WriteSettings>? _settingsSource;
     private WindowHost? _host;
+    private IDisposable[]? _crashSubscriptions;
+    // Written on the UI thread, read on the render thread.
+    private volatile Raffica.Hosting.Crash.CrashGuard? _crashGuard;
 
     // True on macOS outside a measurement run: every window carries its own menus (File, Window) in the menu bar.
     private bool _menusOnWindows;
@@ -88,6 +92,17 @@ internal sealed partial class App : Application
             }
 
             desktop.MainWindow = window;
+            // The last net, as in the PDF app: attached here on the UI thread (the dispatcher is captured now), never in a measurement run. Only subscriptions are made; the log and the card exist after the first exception.
+            _crashSubscriptions = WriteCrashReporting.Attach(_options, Dispatcher.UIThread, _host is null ? () => window : () => _host.Current as WriteWindow, () => desktop.Shutdown(1), out var crashGuard);
+            _crashGuard = crashGuard;
+#if DEBUG
+            if (_options.SimulateCrash)
+            {
+                // The live pass of milestone 4.8 (a Debug build only): an unhandled exception on the UI thread after the first sharp page shows the real crash card.
+                window.FirstSharpPageDrawn += _ => Dispatcher.UIThread.Post(() => throw new InvalidOperationException("Simulated crash for the live pass."), DispatcherPriority.Background);
+            }
+#endif
+
             if (_options.IsMeasuring)
             {
                 // Held by the watchdog timer and the window events until the run is over; a normal run never makes one.
@@ -117,7 +132,7 @@ internal sealed partial class App : Application
 
         _settingsSource ??= new WindowSettingsSource<WriteSettings>(AppFiles.Write, _options.SettingsFile, _settings, _appSettings, file => new WriteSettingsStore(AppFiles.Write.AppSettingsPathFor(file)).Load());
         var (settings, appSettings) = _settingsSource.Next();
-        var window = new WriteWindow(options, settings, appSettings, _work, deferRibbon: true) { RecoveryOffer = _recovery };
+        var window = new WriteWindow(options, settings, appSettings, _work, deferRibbon: true) { RecoveryOffer = _recovery, RenderFailureSink = ReportRenderFailure };
         if (_menusOnWindows)
         {
             WriteMacMenu.Attach(window, window);
@@ -125,6 +140,9 @@ internal sealed partial class App : Application
 
         return window;
     }
+
+    // The render thread reports a page it could not draw to the crash guard (the log only; no card from the render thread). Before the guard exists, or in a measurement run, nothing is reported.
+    private void ReportRenderFailure(Exception ex) => _crashGuard?.OnBackgroundException(ex);
 
     // macOS hands files to the running app through the activation events, not the command line: the bridge subscribes now so nothing is lost before the first
     // window opens, and the pipe of a later launch starts at that window's Opened. Both feed the host, which decides which window gets the files.

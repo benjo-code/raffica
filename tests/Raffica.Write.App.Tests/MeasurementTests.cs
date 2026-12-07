@@ -13,7 +13,7 @@ public sealed class MeasurementTests
 {
     private static readonly string[] s_viewNames = ["page", "writing"];
 
-    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review", "--measure-comments", "--measure-typing-comments", "--measure-spell", "--measure-typing-spell"];
+    private static readonly string[] s_switches = ["--measure-startup", "--measure-second", "--measure-scroll", "--measure-memory", "--measure-typing", "--measure-typing-background", "--measure-typing-pane", "--measure-format", "--measure-structure", "--measure-sections", "--measure-objects", "--measure-gesture", "--measure-typing-objects", "--measure-typing-sections-pane", "--measure-typing-snapshot", "--measure-fields", "--measure-typing-fields", "--measure-find", "--measure-typing-find", "--measure-review", "--measure-typing-review", "--measure-typing-outline", "--measure-comments", "--measure-typing-comments", "--measure-spell", "--measure-typing-spell"];
 
     /// <summary>Collects the lines and the exit codes of a <see cref="Measurement"/>.</summary>
     private sealed class Probe
@@ -565,6 +565,38 @@ public sealed class MeasurementTests
         var rows = probe.Lines.Where(l => l.StartsWith("typing case=", StringComparison.Ordinal)).ToArray();
         Assert.Equal(16, rows.Length);
         Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
+    }
+
+    [AvaloniaFact]
+    public async Task TypingWithTheOutlinePaneOpenIsMeasuredAtTheEightPlacesInBothViews()
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        using var measurement = Create(f, probe, "--measure-typing-outline", typingKeys: 3);
+
+        await f.Window.OpenFilesAsync([WindowFixture.Thesis]);
+
+        // The real measurement run has no field refresh (WriteOptions.IsMeasuring); the window of this test is not made with those options, so it is switched off here before the table of contents of the thesis can be rewritten under the run.
+        f.Window.Workspace.Active!.RefreshesFields = false;
+        for (var i = 0; i < 4800 && probe.Exits.Count == 0; i++)
+        {
+            await Task.Delay(25);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal([0], probe.Exits);
+        Assert.True(f.Window.IsOutlineOpen, "the Outline pane is open during the typing run");
+        Assert.False(f.Window.IsFormattingOpen, "the right slot is not used by this run");
+        var pane = f.Window.OutlineOf(f.Window.Workspace.Active!);
+        Assert.NotNull(pane);
+        Assert.True(pane.RefreshTimerCreated, "the pane heard of the edits and made its refresh timer");
+        Assert.True(pane.ReadCount > 1, "the end of a job ran the read the timer waits for");
+        var rows = probe.Lines.Where(l => l.StartsWith("typing case=", StringComparison.Ordinal)).ToArray();
+        string[] expected = [.. s_viewNames.SelectMany(v => TypingOutlinePlaces.Names.Select(c => $"{c}/{v}"))];
+        Assert.Equal(expected, rows.Select(r => r.Split(' ')[1]["case=".Length..] + "/" + r.Split(' ')[2]["view=".Length..]));
+        Assert.All(rows, r => Assert.Matches(@"^typing case=[a-z-]+ view=(page|writing) n=3 median-ms=", r));
+        Assert.Equal(18, probe.Lines.Count(l => l.StartsWith("typing-refresh case=", StringComparison.Ordinal)));
     }
 
     [AvaloniaFact]

@@ -17,7 +17,7 @@ internal static class FinalSectionFinder
     /// <param name="section">The final section for <see cref="FinalSectionKind.Found"/>.</param>
     /// <param name="bodyEnd">The offset of the end tag of the body (valid unless <see cref="FinalSectionKind.Unsupported"/>).</param>
     /// <param name="contentEnd">The offset where the blocks of the body end: the start of the final section, or <paramref name="bodyEnd"/>.</param>
-    public static FinalSectionKind Find(ReadOnlySpan<byte> xml, OoxmlRoot root, out SectionProperties? section, out int bodyEnd, out int contentEnd)
+    public static FinalSectionKind Find(ReadOnlySpan<byte> xml, OoxmlRoot root, out SectionProperties? section, out int bodyEnd, out int contentEnd, DocxLimits? limits = null)
     {
         section = null;
         var cut = Locate(xml, out var start, out var end, out bodyEnd);
@@ -29,7 +29,7 @@ internal static class FinalSectionFinder
 
         try
         {
-            section = Parse(xml[start..end], root);
+            section = Parse(xml[start..end], root, limits);
             return section is null ? FinalSectionKind.Unsupported : FinalSectionKind.Found;
         }
         catch (XmlException)
@@ -38,14 +38,14 @@ internal static class FinalSectionFinder
         }
     }
 
-    private static SectionProperties? Parse(ReadOnlySpan<byte> fragment, OoxmlRoot root) =>
-        ReadFragment(fragment, root, reader => XmlKit.IsWord(reader, "sectPr") ? StoryXml.ReadFinalSection(reader) : null);
+    private static SectionProperties? Parse(ReadOnlySpan<byte> fragment, OoxmlRoot root, DocxLimits? limits) =>
+        ReadFragment(fragment, root, reader => XmlKit.IsWord(reader, "sectPr") ? StoryXml.ReadFinalSection(reader) : null, limits);
 
     /// <summary>
     /// Reads one element cut out of a part on its own, with the namespace declarations of the part's root in scope (the prefixes the
     /// element uses are declared there). The reader is on the element. An <see cref="XmlException"/> means the cut was not an element.
     /// </summary>
-    public static T? ReadFragment<T>(ReadOnlySpan<byte> fragment, OoxmlRoot root, Func<XmlReader, T?> read)
+    public static T? ReadFragment<T>(ReadOnlySpan<byte> fragment, OoxmlRoot root, Func<XmlReader, T?> read, DocxLimits? limits = null)
     {
         var names = new NameTable();
         var scope = new XmlNamespaceManager(names);
@@ -59,10 +59,8 @@ internal static class FinalSectionFinder
             scope.AddNamespace(attribute.Name.Namespace == XNamespace.Xmlns ? attribute.Name.LocalName : string.Empty, attribute.Value);
         }
 
-        var settings = XmlKit.ReaderSettings();
-        settings.ConformanceLevel = ConformanceLevel.Fragment;
         using var stream = new MemoryStream(fragment.ToArray(), writable: false);
-        using var reader = XmlReader.Create(stream, settings, new XmlParserContext(names, scope, null, XmlSpace.None));
+        using var reader = XmlKit.CreateFragmentReader(stream, new XmlParserContext(names, scope, null, XmlSpace.None), limits);
         reader.MoveToContent();
         return reader.NodeType == XmlNodeType.Element ? read(reader) : default;
     }
@@ -73,13 +71,13 @@ internal static class FinalSectionFinder
 
         // The last tag is the end of w:document, the one before it the end of w:body, with nothing but white space between.
         var documentEnd = xml.LastIndexOf("</"u8);
-        if (documentEnd < 0 || !IsEndTagOf(xml, documentEnd, "document"u8) || !OnlySpace(xml[(TagEnd(xml, documentEnd) + 1)..]))
+        if (documentEnd < 0 || !IsEndTagOf(xml, documentEnd, "document"u8) || !OnlySpaceAfterTag(xml, documentEnd, xml.Length))
         {
             return FinalSectionKind.Unsupported;
         }
 
         bodyEnd = xml[..documentEnd].LastIndexOf("</"u8);
-        if (bodyEnd < 0 || !IsEndTagOf(xml, bodyEnd, "body"u8) || !OnlySpace(xml[(TagEnd(xml, bodyEnd) + 1)..documentEnd]))
+        if (bodyEnd < 0 || !IsEndTagOf(xml, bodyEnd, "body"u8) || !OnlySpaceAfterTag(xml, bodyEnd, documentEnd))
         {
             return FinalSectionKind.Unsupported;
         }
@@ -185,6 +183,13 @@ internal static class FinalSectionFinder
         }
 
         return xml[(colon < 0 ? from : colon + 1)..i];
+    }
+
+    /// <summary>True when only white space stands between the end of the tag that starts at <paramref name="tag"/> and <paramref name="limit"/>; a tag that has no closing bracket before the limit is no proof, so false.</summary>
+    private static bool OnlySpaceAfterTag(ReadOnlySpan<byte> xml, int tag, int limit)
+    {
+        var after = TagEnd(xml, tag) + 1;
+        return after <= limit && OnlySpace(xml[after..limit]);
     }
 
     private static bool OnlySpace(ReadOnlySpan<byte> bytes)

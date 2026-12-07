@@ -162,16 +162,16 @@ public sealed class ListCatalog
     /// The list of the headings: the instance of a definition already linked to Heading1 to Heading9, else of a multilevel numbered
     /// definition with nine levels that is linked to no style, else Write's heading definition with a new <c>w:num</c>.
     /// </summary>
-    /// <param name="styleLevels">
-    /// The zero-based levels whose heading style the file defines (null: all nine). A definition counts as linked when these levels link to Heading1 to
-    /// Heading9, and a definition made here links only these levels: a <c>w:pStyle</c> that names a style the file does not have is never written.
+    /// <param name="styles">
+    /// The zero-based levels whose heading style the file defines, each with the id of that style (null: all nine, with the ids Write's own heading definition links). A definition counts as linked when these levels link
+    /// to those ids, and a definition made here links only these levels, to these ids: a <c>w:pStyle</c> that names a style the file does not have is never written.
     /// </param>
-    public int HeadingList(IReadOnlyCollection<int>? styleLevels = null)
+    public int HeadingList(IReadOnlyCollection<(int Level, string StyleId)>? styles = null)
     {
         var numbering = Required();
         foreach (var instance in InPartOrder(numbering.Instances))
         {
-            if (instance.NumId > 0 && FindAbstract(numbering, instance) is { } linked && IsHeadingLinked(linked, styleLevels))
+            if (instance.NumId > 0 && FindAbstract(numbering, instance) is { } linked && IsHeadingLinked(linked, styles))
             {
                 return instance.NumId;
             }
@@ -192,14 +192,22 @@ public sealed class ListCatalog
 
         var id = NextAbstractId(numbering);
         var added = WriteListDefinitions.Heading(id);
-        if (styleLevels is not null)
+        if (styles is not null)
         {
-            foreach (var level in added.Levels.Where(l => !styleLevels.Contains(l.Level)))
+            foreach (var level in added.Levels)
             {
                 var link = level.KeptChildren.Where(k => k.Content.Element.Name == W + "pStyle").ToList();
+                var own = styles.Where(s => s.Level == level.Level).Select(s => s.StyleId).FirstOrDefault();
                 foreach (var kept in link)
                 {
-                    level.KeptChildren.Remove(kept);
+                    if (own is null)
+                    {
+                        level.KeptChildren.Remove(kept);
+                    }
+                    else
+                    {
+                        kept.Content.Element.SetAttributeValue(W + "val", own);
+                    }
                 }
             }
         }
@@ -247,17 +255,26 @@ public sealed class ListCatalog
     private static bool IsLinkedToStyles(AbstractNumbering abstractNumbering) =>
         abstractNumbering.Levels.Any(l => LevelStyle(l) is not null);
 
-    private static bool IsHeadingLinked(AbstractNumbering abstractNumbering, IReadOnlyCollection<int>? styleLevels)
+    private static bool IsHeadingLinked(AbstractNumbering abstractNumbering, IReadOnlyCollection<(int Level, string StyleId)>? styles)
     {
         for (var level = 0; level < WriteListDefinitions.LevelCount; level++)
         {
-            if (styleLevels is not null && !styleLevels.Contains(level))
+            string expected;
+            if (styles is null)
+            {
+                expected = WriteListDefinitions.HeadingStyleId(level);
+            }
+            else if (styles.Where(s => s.Level == level).Select(s => s.StyleId).FirstOrDefault() is { } id)
+            {
+                expected = id;
+            }
+            else
             {
                 continue;
             }
 
             var item = abstractNumbering.Levels.FirstOrDefault(l => l.Level == level);
-            if (item is null || LevelStyle(item) != "Heading" + (level + 1).ToString(CultureInfo.InvariantCulture))
+            if (item is null || LevelStyle(item) != expected)
             {
                 return false;
             }

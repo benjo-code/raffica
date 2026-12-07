@@ -26,6 +26,8 @@
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
     <!-- The key-tip fit check of the shell tests (internal type), reused for the ribbon of Write. -->
     <Compile Include="..\Raffica.Shell.Tests\Frame\BadgeFit.cs" Link="Shared\BadgeFit.cs" />
+    <!-- The label fit check of the shell tests (internal type), reused for the ribbon labels of Write. -->
+    <Compile Include="..\Raffica.Shell.Tests\Frame\LabelFit.cs" Link="Shared\LabelFit.cs" />
     <Compile Include="..\Raffica.Write.Tests\Layout\LayoutOracle.cs" Link="Shared\LayoutOracle.cs" />
   </ItemGroup>
 </Project>

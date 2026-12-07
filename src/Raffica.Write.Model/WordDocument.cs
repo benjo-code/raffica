@@ -30,22 +30,78 @@ public sealed class WordDocument
 
     private CommentCollection? _comments;
     private Func<CommentCollection?>? _commentsLoader;
+    private TaskCompletionSource? _commentsLoading;
+    private int _commentsLoaderThread = -1;
     private readonly Lock _commentsLock = new();
 
     /// <summary>
     /// The comments of the document, null when it has none. A document opened for its first page may hold the comments part unread (<see cref="CommentsLoader"/>): it is read by the first ask, whoever asks and from whichever
-    /// thread (one at a time), so the first page never pays for it. Setting the value, null included, ends any wait for the loader.
+    /// thread, so the first page never pays for it. The part is read <b>outside</b> the lock (it can be large and hostile): the first asker takes a ticket under the lock, parses, and publishes under the lock; any other asker
+    /// waits for the ticket and gets the same answer, and the lock is held for no longer than a field read. Setting the value, null included, ends any wait for the loader and wins over what it reads.
     /// </summary>
     public CommentCollection? Comments
     {
         get
         {
+            TaskCompletionSource ticket;
+            Func<CommentCollection?>? loader = null;
             lock (_commentsLock)
             {
-                if (_commentsLoader is { } loader)
+                if (_commentsLoading is not null && _commentsLoaderThread == Environment.CurrentManagedThreadId)
+                {
+                    // The loader asked for the comments it is reading: it gets none yet (nothing may wait for itself).
+                    return _comments;
+                }
+
+                if (_commentsLoading is { } running)
+                {
+                    ticket = running;
+                }
+                else if (_commentsLoader is { } taken)
                 {
                     _commentsLoader = null;
-                    _comments = loader();
+                    ticket = _commentsLoading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _commentsLoaderThread = Environment.CurrentManagedThreadId;
+                    loader = taken;
+                }
+                else
+                {
+                    return _comments;
+                }
+            }
+
+            if (loader is null)
+            {
+                ticket.Task.Wait();
+                lock (_commentsLock)
+                {
+                    return _comments;
+                }
+            }
+
+            CommentCollection? loaded;
+            try
+            {
+                loaded = loader();
+            }
+            catch
+            {
+                // No loader any more and no comments: the failure goes to this caller alone, and everyone who waited gets "none".
+                lock (_commentsLock)
+                {
+                    ReleaseTicket(ticket);
+                }
+
+                throw;
+            }
+
+            lock (_commentsLock)
+            {
+                // A value set while the part was being read wins: the setter ended the ticket.
+                if (ReferenceEquals(_commentsLoading, ticket))
+                {
+                    _comments = loaded;
+                    ReleaseTicket(ticket);
                 }
 
                 return _comments;
@@ -58,8 +114,23 @@ public sealed class WordDocument
             {
                 _commentsLoader = null;
                 _comments = value;
+                if (_commentsLoading is { } running)
+                {
+                    ReleaseTicket(running);
+                }
             }
         }
+    }
+
+    // Ends the wait of everyone on the ticket; under the lock.
+    private void ReleaseTicket(TaskCompletionSource ticket)
+    {
+        if (ReferenceEquals(_commentsLoading, ticket))
+        {
+            _commentsLoading = null;
+        }
+
+        ticket.TrySetResult();
     }
 
     private bool _commentsUnreadable;

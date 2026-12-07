@@ -4,7 +4,6 @@ using Avalonia;
 using Raffica.Core.Hosting;
 using Raffica.Core.Updates;
 using Raffica.Hosting;
-using Raffica.Pdf.Hosting;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Settings;
 

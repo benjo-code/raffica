@@ -3,6 +3,8 @@ using Raffica.Write.Documents;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Layout;
+using Raffica.Write.Model;
+using Raffica.Write.Rtl;
 
 namespace Raffica.Write.Viewing;
 
@@ -59,6 +61,10 @@ internal sealed class LayoutRunner : IDisposable
     private bool _markupWanted;
     private bool _holdsMarkup;
     private int _markupScans;
+
+    // The right-to-left scan: once per runner, after the whole model is there (a pool step under the edit gate), the answer is told to the UI thread once.
+    private int _rtlScans;
+    private int _rtlFound;
 
     /// <param name="tab">The tab; made on the UI thread (the runner keeps that thread's dispatcher).</param>
     public LayoutRunner(WriteTab tab)
@@ -150,6 +156,21 @@ internal sealed class LayoutRunner : IDisposable
 
     /// <summary>Test seam: runs just before the prefix layout takes the whole model; a throw makes it a refused one.</summary>
     internal Action? BeforeReplaceModel { get; set; }
+
+    /// <summary>Whether the model is scanned for right-to-left text once the whole model is there; a window turns it off for a measurement run. Set before <see cref="Start"/>.</summary>
+    internal bool ScansRightToLeft { get; set; } = true;
+
+    /// <summary>True once the scan found right-to-left text in the document.</summary>
+    public bool HoldsRightToLeft => Volatile.Read(ref _rtlFound) != 0;
+
+    /// <summary>Raised once on the UI thread when the scan found right-to-left text (never raised for a document that has none; never after the runner was disposed).</summary>
+    public event Action? RightToLeftFound;
+
+    /// <summary>How many times the model was scanned for right-to-left text (tests: 0 before the whole model is there, at most 1 afterwards).</summary>
+    internal int RightToLeftScans => Volatile.Read(ref _rtlScans);
+
+    /// <summary>Test seam: runs on the pool thread just before the scan reads the model, with the model it is about to read.</summary>
+    internal Action<WordDocument>? BeforeRightToLeftScan { get; set; }
 
     /// <summary>Starts the full open and the layout of the remaining pages (once; later calls do nothing).</summary>
     public void Start()
@@ -339,6 +360,11 @@ internal sealed class LayoutRunner : IDisposable
                 }
             }
 
+            if (ScansRightToLeft)
+            {
+                _ = Task.Run(ScanRightToLeftAsync);
+            }
+
             await LoopAsync(flow: false, 0).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException && IsDisposed)
@@ -357,6 +383,48 @@ internal sealed class LayoutRunner : IDisposable
         finally
         {
             PostChanged();
+        }
+    }
+
+    // Reads the whole model once for right-to-left text, as a segment (a lease waits for it, so no edit runs beside it; the lease does not end it, only the end of the runner does). It starts only after the whole model is there: a prefix tab gets here after the full open replaced the prefix. A scan that fails says nothing.
+    private async Task ScanRightToLeftAsync()
+    {
+        try
+        {
+            if (await EnterSegmentAsync().ConfigureAwait(false) is null)
+            {
+                return;
+            }
+
+            bool found;
+            try
+            {
+                var model = _tab.Docx.Model;
+                BeforeRightToLeftScan?.Invoke(model);
+                Interlocked.Increment(ref _rtlScans);
+                found = RtlNote.Scan(model, _cancellation.Token);
+            }
+            finally
+            {
+                ExitSegment();
+            }
+
+            if (found && Interlocked.Exchange(ref _rtlFound, 1) == 0 && !IsDisposed)
+            {
+                _ui.Post(RaiseRightToLeftFound, DispatcherPriority.Normal);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Nothing was found out; the note stays away and the document is not touched.
+        }
+    }
+
+    private void RaiseRightToLeftFound()
+    {
+        if (!IsDisposed)
+        {
+            RightToLeftFound?.Invoke();
         }
     }
 

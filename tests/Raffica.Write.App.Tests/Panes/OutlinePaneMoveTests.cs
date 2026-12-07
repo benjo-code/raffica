@@ -126,6 +126,9 @@ public sealed class OutlinePaneMoveTests
         s.Window.ViewOf(s.Tab)!.MacOsKeys = macOs;
     }
 
+    // What a reader says for a button that is off: its own label, then the reason.
+    private static string DisabledName(string id, string reason) => $"{WriteCommandCatalog.Commands.First(c => c.Id == id).Name}. {reason}";
+
     private static void Settle(Setup s)
     {
         s.Window.FormatRefresh?.Flush();
@@ -362,7 +365,7 @@ public sealed class OutlinePaneMoveTests
         // The row A1 (level 2): promote is offered; demote would need a Heading 3 style the document does not have, and says so.
         Assert.True(s.Pane.ButtonOf(WriteCommandIds.Promote).IsEnabled);
         Assert.False(s.Pane.ButtonOf(WriteCommandIds.Demote).IsEnabled);
-        Assert.Equal(WriteStrings.ReasonShiftNotHeadingStyle, AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.Demote)));
+        Assert.Equal(DisabledName(WriteCommandIds.Demote, WriteStrings.ReasonShiftNotHeadingStyle), AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.Demote)));
 
         ClickButton(s.Pane, WriteCommandIds.Promote);
         WindowFixture.Pump();
@@ -377,7 +380,7 @@ public sealed class OutlinePaneMoveTests
         Settle(s);
         var promote = s.Pane.ButtonOf(WriteCommandIds.Promote);
         Assert.False(promote.IsEnabled);
-        Assert.Equal(WriteStrings.ReasonPromoteOutOfRange, AutomationProperties.GetName(promote));
+        Assert.Equal(DisabledName(WriteCommandIds.Promote, WriteStrings.ReasonPromoteOutOfRange), AutomationProperties.GetName(promote));
         Assert.Equal(WriteStrings.ReasonPromoteOutOfRange, ToolTip.GetTip(promote));
 
         ClickButton(s.Pane, WriteCommandIds.Demote);
@@ -403,7 +406,7 @@ public sealed class OutlinePaneMoveTests
         Assert.False(s.Pane.Engaged);
         Assert.True(s.Pane.ButtonOf(WriteCommandIds.MoveUp).IsEnabled);
         Assert.False(s.Pane.ButtonOf(WriteCommandIds.MoveDown).IsEnabled);
-        Assert.Equal(WriteStrings.ReasonMoveAtEnd, AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.MoveDown)));
+        Assert.Equal(DisabledName(WriteCommandIds.MoveDown, WriteStrings.ReasonMoveAtEnd), AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.MoveDown)));
 
         ClickButton(s.Pane, WriteCommandIds.MoveUp);
         WindowFixture.Pump();
@@ -433,10 +436,12 @@ public sealed class OutlinePaneMoveTests
             var button = s.Pane.ButtonOf(id);
             Assert.False(button.IsEnabled);
             Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(button) as string));
-            Assert.Equal(ToolTip.GetTip(button), AutomationProperties.GetName(button));
+            // The name is the button's own label first and then the reason (the tooltip, also the help text).
+            Assert.Equal(DisabledName(id, (string)ToolTip.GetTip(button)!), AutomationProperties.GetName(button));
+            Assert.Equal(ToolTip.GetTip(button), AutomationProperties.GetHelpText(button));
         }
 
-        Assert.Equal(WriteStrings.ReasonMoveEmptyFinalSection, AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.MoveDown)));
+        Assert.Equal(DisabledName(WriteCommandIds.MoveDown, WriteStrings.ReasonMoveEmptyFinalSection), AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.MoveDown)));
 
         // The drag of that row starts (the chapter can move to places that keep the end of the body), but a drop below B is not offered and changes nothing.
         Press(s, 0);
@@ -482,7 +487,7 @@ public sealed class OutlinePaneMoveTests
         // The buttons are the commands, and a command waits for the save with its reason (the rules of the structure commands); a drop names its rows itself, is planned from the model when it runs, and is queued.
         s.Pane.RefreshButtons();
         Assert.False(s.Pane.ButtonOf(WriteCommandIds.MoveDown).IsEnabled);
-        Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.MoveDown)));
+        Assert.Equal(DisabledName(WriteCommandIds.MoveDown, WriteStrings.ReasonEditSaving), AutomationProperties.GetName(s.Pane.ButtonOf(WriteCommandIds.MoveDown)));
         Press(s, 0);
         Assert.True(s.Pane.IsDragging);
         MoveTo(s, 2, 0.8);

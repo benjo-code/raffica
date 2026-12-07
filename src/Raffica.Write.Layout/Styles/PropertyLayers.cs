@@ -32,6 +32,9 @@ internal static class Ooxml
 /// <summary>The paragraph properties of one layer; null means "not set". Overlaying a layer sets what it names.</summary>
 internal sealed class ParaProps
 {
+    // Word allows 64 tab stops in a paragraph; a hostile file with a hundred thousand must cost a bounded, linear time, so the list keeps the first 256.
+    private const int MaximumTabStops = 256;
+
     public ParagraphAlignment? Alignment;
     public float? Left;
     public float? Right;
@@ -213,6 +216,11 @@ internal sealed class ParaProps
 
     private void ReadTabs(XElement tabs)
     {
+        // Each tab names a place: a later tab at the same place replaces an earlier one and "clear" removes it. The new stops are kept in the order they were last written (a replaced one leaves an empty slot)
+        // and the stops of the layers below are cleaned once at the end, so the cost is linear in the number of tabs.
+        List<TabStop?>? written = null;
+        Dictionary<float, int>? slotOf = null;
+        HashSet<float>? named = null;
         foreach (var tab in tabs.Elements(Ooxml.W + "tab"))
         {
             if (Ooxml.IntAttr(tab, "pos") is not { } pos)
@@ -221,7 +229,15 @@ internal sealed class ParaProps
             }
 
             var position = Ooxml.Points(pos);
-            TabStops.RemoveAll(t => t.Position == position);
+            written ??= [];
+            slotOf ??= [];
+            named ??= [];
+            named.Add(position);
+            if (slotOf.Remove(position, out var earlier))
+            {
+                written[earlier] = null;
+            }
+
             var kind = Ooxml.Val(tab);
             if (kind == "clear")
             {
@@ -245,7 +261,22 @@ internal sealed class ParaProps
                 "middleDot" => TabLeader.MiddleDot,
                 _ => TabLeader.None,
             };
-            TabStops.Add(new TabStop(position, alignment, leader));
+            slotOf[position] = written.Count;
+            written.Add(new TabStop(position, alignment, leader));
+        }
+
+        if (written is null || named is null)
+        {
+            return;
+        }
+
+        TabStops.RemoveAll(t => named.Contains(t.Position));
+        foreach (var stop in written)
+        {
+            if (stop is { } kept && TabStops.Count < MaximumTabStops)
+            {
+                TabStops.Add(kept);
+            }
         }
     }
 }
@@ -253,6 +284,9 @@ internal sealed class ParaProps
 /// <summary>The run properties of one layer; null means "not set". The colours use -1 for an explicit "auto" or "none".</summary>
 internal sealed class RunProps
 {
+    private const float MinimumSize = 1f;
+    private const float MaximumSize = 1638f;
+
     public string? Font;
     public float? Size;
     public bool? Bold;
@@ -287,7 +321,8 @@ internal sealed class RunProps
                 case "sz":
                     if (Ooxml.Int(Ooxml.Val(child)) is { } halfPoints && halfPoints > 0)
                     {
-                        Size = halfPoints / 2f;
+                        // Word's range is 1 to 1638 points; a hostile 30000-point run must not reach the shaper.
+                        Size = Math.Clamp(halfPoints / 2f, MinimumSize, MaximumSize);
                     }
 
                     break;

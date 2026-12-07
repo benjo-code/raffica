@@ -16,7 +16,7 @@ internal static class LinkPartWriter
     /// The relationships of a part (name with the leading slash), read from the package bytes (not through the package layer): id, type and target as written. Empty when the
     /// part has none or its relationships cannot be read.
     /// </summary>
-    public static List<(string Id, string Type, string Target)> Read(byte[] package, string partName)
+    public static List<(string Id, string Type, string Target)> Read(byte[] package, string partName, DocxLimits? limits = null)
     {
         var found = new List<(string Id, string Type, string Target)>();
         try
@@ -29,7 +29,7 @@ internal static class LinkPartWriter
             }
 
             using var stream = entry.Open();
-            using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+            using var reader = XmlKit.CreateReader(stream, limits, partName);
             while (reader.Read())
             {
                 if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship" && reader.GetAttribute("Id") is { } id)
@@ -38,7 +38,7 @@ internal static class LinkPartWriter
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidDataException or XmlException or IOException)
+        catch (Exception ex) when (ex is InvalidDataException or XmlException or IOException or DocxLimitException)
         {
             // An unreadable relationships part names no address; the save refuses a colliding id itself.
         }

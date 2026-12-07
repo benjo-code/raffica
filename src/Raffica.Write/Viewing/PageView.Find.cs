@@ -21,8 +21,11 @@ internal sealed partial class PageView
     /// <summary>The most boxes of marks drawn on one page (a page that holds more is a file made to be slow).</summary>
     internal const int MaxMarkBoxes = 4000;
 
-    private const double MarkOpacity = 0.18;
-    private const double CurrentMarkOpacity = 0.3;
+    /// <summary>The strength of the tint of every hit, of the current hit on top of it, and (in <c>PageView.Editing</c>) of the selection, which Find puts on the current hit: all three lie over the same text, so together they must leave black text 4.5 : 1 (WCAG AA, found by the live pass: 3.99 : 1 with 0.3 for the current hit; <c>FindTintTests</c>).</summary>
+    internal const double MarkOpacity = 0.18;
+
+    /// <inheritdoc cref="MarkOpacity"/>
+    internal const double CurrentMarkOpacity = 0.15;
 
     private FindMarkSet? _find;
     private (Func<TextRange?> Resolve, bool Select, Action<TextRange>? Shown, SelectionMark Mark)? _show;

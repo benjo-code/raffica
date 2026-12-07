@@ -45,6 +45,9 @@
   <data name="OpenErrorTooLarge" xml:space="preserve">
     <value>Die Datei ist zu groß zum Öffnen.</value>
   </data>
+  <data name="OpenErrorNotSafe" xml:space="preserve">
+    <value>Die Datei ist größer oder tiefer verschachtelt, als Raffica Write sie sicher öffnet.</value>
+  </data>
   <data name="OpenErrorOther" xml:space="preserve">
     <value>Die Datei konnte nicht gelesen werden.</value>
   </data>
@@ -283,7 +286,7 @@
     <value>Legt den ausgewählten Text in die Zwischenablage.</value>
   </data>
   <data name="DescPaste" xml:space="preserve">
-    <value>Fügt die Zwischenablage an der Schreibmarke ein und ersetzt die Auswahl.</value>
+    <value>Fügt die Zwischenablage an der Einfügemarke ein und ersetzt die Auswahl.</value>
   </data>
   <data name="DescSelectAll" xml:space="preserve">
     <value>Wählt den gesamten Text des Bereichs aus, in dem Sie sich befinden.</value>
@@ -676,7 +679,7 @@
     <value>Mit nächstem Absatz zusammenhalten</value>
   </data>
   <data name="FmtRowPKeepLines" xml:space="preserve">
-    <value>Absatz nicht trennen</value>
+    <value>Zeilen zusammenhalten</value>
   </data>
   <data name="FmtRowPPageBreakBefore" xml:space="preserve">
     <value>Seitenumbruch davor</value>
@@ -1012,7 +1015,7 @@
     <value>Absatzmarke: {0}</value>
   </data>
   <data name="FormattingNoSelection" xml:space="preserve">
-    <value>Setzen Sie den Cursor in den Text, um seine Formatierung zu sehen.</value>
+    <value>Setzen Sie die Einfügemarke in den Text, um seine Formatierung zu sehen.</value>
   </data>
   <data name="FormattingCaretHint" xml:space="preserve">
     <value>Wählen Sie Text aus, um seine Zeichenformatierung zu sehen.</value>
@@ -1108,37 +1111,37 @@
     <value>Nummerierung neu beginnen</value>
   </data>
   <data name="DescRestartNumbering" xml:space="preserve">
-    <value>Beginnt die Liste ab dem Absatz an der Schreibmarke wieder bei 1.</value>
+    <value>Beginnt die Liste ab dem Absatz an der Einfügemarke wieder bei 1.</value>
   </data>
   <data name="CmdContinueNumbering" xml:space="preserve">
     <value>Nummerierung fortsetzen</value>
   </data>
   <data name="DescContinueNumbering" xml:space="preserve">
-    <value>Setzt die Nummerierung der früheren Liste ab dem Absatz an der Schreibmarke fort.</value>
+    <value>Setzt die Nummerierung der früheren Liste ab dem Absatz an der Einfügemarke fort.</value>
   </data>
   <data name="CmdMoveUp" xml:space="preserve">
     <value>Kapitel nach oben</value>
   </data>
   <data name="DescMoveUp" xml:space="preserve">
-    <value>Verschiebt die Überschrift an der Schreibmarke samt allem darunter über die Überschrift davor.</value>
+    <value>Verschiebt die Überschrift an der Einfügemarke samt allem darunter über die Überschrift davor.</value>
   </data>
   <data name="CmdMoveDown" xml:space="preserve">
     <value>Kapitel nach unten</value>
   </data>
   <data name="DescMoveDown" xml:space="preserve">
-    <value>Verschiebt die Überschrift an der Schreibmarke samt allem darunter unter die Überschrift danach.</value>
+    <value>Verschiebt die Überschrift an der Einfügemarke samt allem darunter unter die Überschrift danach.</value>
   </data>
   <data name="CmdPromote" xml:space="preserve">
     <value>Überschrift höherstufen</value>
   </data>
   <data name="DescPromote" xml:space="preserve">
-    <value>Stuft die Überschrift an der Schreibmarke und die Überschriften darunter um eine Ebene höher.</value>
+    <value>Stuft die Überschrift an der Einfügemarke und die Überschriften darunter um eine Ebene höher.</value>
   </data>
   <data name="CmdDemote" xml:space="preserve">
     <value>Überschrift tieferstufen</value>
   </data>
   <data name="DescDemote" xml:space="preserve">
-    <value>Stuft die Überschrift an der Schreibmarke und die Überschriften darunter um eine Ebene tiefer.</value>
+    <value>Stuft die Überschrift an der Einfügemarke und die Überschriften darunter um eine Ebene tiefer.</value>
   </data>
   <data name="ReasonNotInAList" xml:space="preserve">
     <value>Der Absatz ist nicht in einer Liste.</value>
@@ -1156,7 +1159,7 @@
     <value>Im Dokument gibt es keine Formatvorlage, die als Überschrift 1 erkannt wird.</value>
   </data>
   <data name="ReasonNoHeadingAtCaret" xml:space="preserve">
-    <value>An der Schreibmarke steht keine Überschrift.</value>
+    <value>An der Einfügemarke steht keine Überschrift.</value>
   </data>
   <data name="ReasonMoveEmptyFinalSection" xml:space="preserve">
     <value>Dadurch würde das Dokument mit einem Abschnittswechsel enden.</value>
@@ -1210,19 +1213,19 @@
     <value>Seiten ab hier nummerieren</value>
   </data>
   <data name="DescNumberPagesFrom" xml:space="preserve">
-    <value>Beginnt die Seitennummern auf der Seite mit der Schreibmarke, in einem eigenen Abschnitt. Die Seiten davor bleiben, wie sie sind.</value>
+    <value>Beginnt die Seitenzahlen auf der Seite mit der Einfügemarke, in einem eigenen Abschnitt. Die Seiten davor bleiben, wie sie sind.</value>
   </data>
   <data name="CmdSectionBreak" xml:space="preserve">
     <value>Abschnittswechsel</value>
   </data>
   <data name="DescSectionBreak" xml:space="preserve">
-    <value>Beginnt an der Schreibmarke einen neuen Abschnitt: auf der nächsten Seite, auf derselben Seite oder auf der nächsten geraden oder ungeraden Seite.</value>
+    <value>Beginnt an der Einfügemarke einen neuen Abschnitt: auf der nächsten Seite, auf derselben Seite oder auf der nächsten geraden oder ungeraden Seite.</value>
   </data>
   <data name="CmdRemoveSection" xml:space="preserve">
     <value>Abschnitt entfernen</value>
   </data>
   <data name="DescRemoveSection" xml:space="preserve">
-    <value>Fügt den Abschnitt mit der Schreibmarke in den davor ein. Danach gelten die Seiteneinrichtung, die Nummerierung und die Kopf- und Fußzeilen des früheren Abschnitts.</value>
+    <value>Fügt den Abschnitt mit der Einfügemarke in den davor ein. Danach gelten die Seiteneinrichtung, die Nummerierung und die Kopf- und Fußzeilen des früheren Abschnitts.</value>
   </data>
   <data name="CmdDifferentFirstPage" xml:space="preserve">
     <value>Erste Seite anders</value>
@@ -1273,7 +1276,7 @@
     <value>Fügt eine Seitenzahl in die Kopf- oder Fußzeile ein. Wählen Sie Aussehen und Stelle.</value>
   </data>
   <data name="ReasonSectionNotInBody" xml:space="preserve">
-    <value>Setzen Sie die Schreibmarke zuerst in den Text des Dokuments.</value>
+    <value>Setzen Sie die Einfügemarke zuerst in den Text des Dokuments.</value>
   </data>
   <data name="ReasonSectionPrefix" xml:space="preserve">
     <value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value>
@@ -1285,7 +1288,7 @@
     <value>Das Dokument hat nur einen Abschnitt, daher gibt es nichts zusammenzuführen.</value>
   </data>
   <data name="ReasonSectionFirst" xml:space="preserve">
-    <value>Der erste Abschnitt hat keine Markierung zum Entfernen. Setzen Sie die Schreibmarke in einen späteren Abschnitt.</value>
+    <value>Der erste Abschnitt hat keinen Marker zum Entfernen. Setzen Sie die Einfügemarke in einen späteren Abschnitt.</value>
   </data>
   <data name="NoteSectionNoChange" xml:space="preserve">
     <value>Nichts geändert: Die Einstellungen sind bereits so.</value>
@@ -1621,7 +1624,7 @@
     <value>Die Abschnitte haben sich geändert. Es wurde nichts getan.</value>
   </data>
   <data name="SectionChangePageSetup" xml:space="preserve">
-    <value>den Seitenaufbau</value>
+    <value>die Seiteneinrichtung</value>
   </data>
   <data name="SectionChangeNumbering" xml:space="preserve">
     <value>die Seitennummerierung</value>
@@ -1978,7 +1981,7 @@
     <value>Keine Schattierung</value>
   </data>
   <data name="TableGridName" xml:space="preserve">
-    <value>Tabelle mit {0} Spalten und {1} Zeilen</value>
+    <value>{0} × {1}-Tabelle</value>
   </data>
   <data name="TableGridMore" xml:space="preserve">
     <value>Weitere…</value>
@@ -2212,7 +2215,7 @@
     <value>Bilder und Zeichnungen im eingefügten Inhalt wurden ausgelassen. Fügen Sie ein Bild mit „Bild einfügen“ ein.</value>
   </data>
   <data name="NoteCellsDeleteKey" xml:space="preserve">
-    <value>Löschen Sie Zeilen oder Spalten mit dem Tab Tabelle.</value>
+    <value>Löschen Sie Zeilen oder Spalten auf der Registerkarte „Tabelle“.</value>
   </data>
   <data name="PictureOpenTitle" xml:space="preserve">
     <value>Bild einfügen</value>
@@ -2287,7 +2290,7 @@
     <value>Verweise</value>
   </data>
   <data name="GroupLinks" xml:space="preserve">
-    <value>Verknüpfungen</value>
+    <value>Links</value>
   </data>
   <data name="CmdBookmark" xml:space="preserve">
     <value>Textmarke</value>
@@ -2347,6 +2350,12 @@
     <value>Die Änderungsverfolgung ist in diesem Dokument eingeschaltet. Änderungen, die Sie in Write vornehmen, werden nicht nachverfolgt.</value>
   </data>
   <data name="TrackingBarDismiss" xml:space="preserve">
+    <value>Ausblenden</value>
+  </data>
+  <data name="RtlNoteText" xml:space="preserve">
+    <value>Dieses Dokument enthält Text, der von rechts nach links geschrieben wird. Raffica Write zeigt ihn von links nach rechts an; die Datei behält ihn unverändert.</value>
+  </data>
+  <data name="RtlNoteDismiss" xml:space="preserve">
     <value>Ausblenden</value>
   </data>
   <data name="StatusFieldNotUpdated" xml:space="preserve">
@@ -2563,7 +2572,7 @@
     <value>Seitenumbruch</value>
   </data>
   <data name="DescPageBreak" xml:space="preserve">
-    <value>Beginnt an der Schreibmarke eine neue Seite. Umschalt+Eingabe beginnt eine neue Zeile im selben Absatz.</value>
+    <value>Beginnt an der Einfügemarke eine neue Seite. Umschalt+Eingabe beginnt eine neue Zeile im selben Absatz.</value>
   </data>
   <data name="ReasonBreakNotInBody" xml:space="preserve">
     <value>Ein Seitenumbruch gehört in den Text des Dokuments, nicht in eine Kopfzeile, Fußzeile, Anmerkung oder einen Kommentar.</value>
@@ -2584,7 +2593,7 @@
     <value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value>
   </data>
   <data name="ReasonBreakSelection" xml:space="preserve">
-    <value>Ein Umbruch kann keine Markierung ersetzen, die über einen Abschnittsumbruch oder aus ihrer Tabellenzelle oder ihrem Inhaltssteuerelement hinausreicht.</value>
+    <value>Ein Umbruch kann keine Markierung ersetzen, die über einen Abschnittswechsel oder aus ihrer Tabellenzelle oder ihrem Inhaltssteuerelement hinausreicht.</value>
   </data>
   <data name="CmdLinkInsert" xml:space="preserve">
     <value>Link einfügen oder bearbeiten</value>
@@ -2725,24 +2734,24 @@
   <data name="CmdRevisionsPane" xml:space="preserve"><value>Änderungsbereich</value></data>
   <data name="DescRevisionsPane" xml:space="preserve"><value>Listet jede nachverfolgte Änderung des Dokuments mit Autor und Datum auf.</value></data>
   <data name="CmdAcceptChange" xml:space="preserve"><value>Annehmen</value></data>
-  <data name="DescAcceptChange" xml:space="preserve"><value>Nimmt die nachverfolgte Änderung an der Schreibmarke an.</value></data>
+  <data name="DescAcceptChange" xml:space="preserve"><value>Nimmt die nachverfolgte Änderung an der Einfügemarke an.</value></data>
   <data name="CmdRejectChange" xml:space="preserve"><value>Ablehnen</value></data>
-  <data name="DescRejectChange" xml:space="preserve"><value>Lehnt die nachverfolgte Änderung an der Schreibmarke ab und stellt den Text wieder her.</value></data>
+  <data name="DescRejectChange" xml:space="preserve"><value>Lehnt die nachverfolgte Änderung an der Einfügemarke ab und stellt den Text wieder her.</value></data>
   <data name="CmdAcceptAll" xml:space="preserve"><value>Alle annehmen</value></data>
   <data name="DescAcceptAll" xml:space="preserve"><value>Nimmt jede nachverfolgte Änderung des Dokuments in einem Schritt an, der sich rückgängig machen lässt.</value></data>
   <data name="CmdRejectAll" xml:space="preserve"><value>Alle ablehnen</value></data>
   <data name="DescRejectAll" xml:space="preserve"><value>Lehnt jede nachverfolgte Änderung des Dokuments in einem Schritt ab, der sich rückgängig machen lässt.</value></data>
   <data name="CmdAcceptAuthor" xml:space="preserve"><value>Nach Autor annehmen</value></data>
-  <data name="DescAcceptAuthor" xml:space="preserve"><value>Nimmt jede nachverfolgte Änderung des Autors an, von dem die Änderung an der Schreibmarke stammt.</value></data>
+  <data name="DescAcceptAuthor" xml:space="preserve"><value>Nimmt jede nachverfolgte Änderung des Autors an, von dem die Änderung an der Einfügemarke stammt.</value></data>
   <data name="CmdRejectAuthor" xml:space="preserve"><value>Nach Autor ablehnen</value></data>
-  <data name="DescRejectAuthor" xml:space="preserve"><value>Lehnt jede nachverfolgte Änderung des Autors ab, von dem die Änderung an der Schreibmarke stammt.</value></data>
+  <data name="DescRejectAuthor" xml:space="preserve"><value>Lehnt jede nachverfolgte Änderung des Autors ab, von dem die Änderung an der Einfügemarke stammt.</value></data>
   <data name="CmdNextChange" xml:space="preserve"><value>Nächste Änderung</value></data>
   <data name="DescNextChange" xml:space="preserve"><value>Springt zur nächsten nachverfolgten Änderung im Text und in den Fuß- und Endnoten.</value></data>
   <data name="CmdPreviousChange" xml:space="preserve"><value>Vorherige Änderung</value></data>
   <data name="DescPreviousChange" xml:space="preserve"><value>Springt zur vorherigen nachverfolgten Änderung im Text und in den Fuß- und Endnoten.</value></data>
   <data name="ReasonReviewPrefix" xml:space="preserve"><value>Von dieser großen Datei ist erst der Anfang geöffnet. Warten Sie, bis sie vollständig geladen ist.</value></data>
   <data name="ReasonReviewNone" xml:space="preserve"><value>Dieses Dokument enthält keine nachverfolgten Änderungen.</value></data>
-  <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>Die Schreibmarke steht in keiner nachverfolgten Änderung. Springen Sie mit Nächste Änderung zu einer.</value></data>
+  <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>Die Einfügemarke steht in keiner nachverfolgten Änderung. Springen Sie mit Nächste Änderung zu einer.</value></data>
   <data name="NoteReviewLeftOne" xml:space="preserve"><value>Eine Änderung wurde nicht verändert: Write kann sie hier nicht annehmen oder ablehnen.</value></data>
   <data name="NoteReviewLeftMany" xml:space="preserve"><value>{0} Änderungen wurden nicht verändert: Write kann sie hier nicht annehmen oder ablehnen.</value></data>
   <data name="RevisionsTitle" xml:space="preserve"><value>Änderungen</value></data>
@@ -2863,11 +2872,11 @@
   <data name="CmdSpellOn" xml:space="preserve"><value>Rechtschreibung prüfen</value></data>
   <data name="DescSpellOn" xml:space="preserve"><value>Markiert falsch geschriebene Wörter beim Schreiben mit einer roten Wellenlinie.</value></data>
   <data name="CmdSpellLanguage" xml:space="preserve"><value>Prüfsprache</value></data>
-  <data name="DescSpellLanguage" xml:space="preserve"><value>Legt die Sprache des markierten Textes oder des Wortes an der Schreibmarke fest. Die Sprache bestimmt, welches Wörterbuch prüft.</value></data>
+  <data name="DescSpellLanguage" xml:space="preserve"><value>Legt die Sprache des markierten Textes oder des Wortes an der Einfügemarke fest. Die Sprache bestimmt, welches Wörterbuch prüft.</value></data>
   <data name="CmdSpellNext" xml:space="preserve"><value>Nächster Fehler</value></data>
   <data name="DescSpellNext" xml:space="preserve"><value>Springt zum nächsten Wort, das als falsch geschrieben markiert ist.</value></data>
   <data name="CmdSpellSuggestions" xml:space="preserve"><value>Vorschläge</value></data>
-  <data name="DescSpellSuggestions" xml:space="preserve"><value>Öffnet die Vorschläge für das falsch geschriebene Wort an der Schreibmarke.</value></data>
+  <data name="DescSpellSuggestions" xml:space="preserve"><value>Öffnet die Vorschläge für das falsch geschriebene Wort an der Einfügemarke.</value></data>
   <data name="CmdSpellIgnoreAll" xml:space="preserve"><value>Alle ignorieren</value></data>
   <data name="DescSpellIgnoreAll" xml:space="preserve"><value>Hört auf, dieses Wort zu markieren, bis Write beendet wird.</value></data>
   <data name="CmdSpellAdd" xml:space="preserve"><value>Zum Wörterbuch hinzufügen</value></data>
@@ -2877,8 +2886,8 @@
   <data name="SpellLanguageDe" xml:space="preserve"><value>Deutsch</value></data>
   <data name="ReasonSpellOff" xml:space="preserve"><value>Schalten Sie zuerst „Rechtschreibung prüfen“ ein.</value></data>
   <data name="ReasonSpellPrefix" xml:space="preserve"><value>Nur der Anfang des Dokuments ist geöffnet, die Rechtschreibung steht noch nicht zur Verfügung.</value></data>
-  <data name="ReasonSpellNoWord" xml:space="preserve"><value>Setzen Sie die Schreibmarke in ein Wort oder markieren Sie Text.</value></data>
-  <data name="ReasonSpellNoMark" xml:space="preserve"><value>Die Schreibmarke steht nicht in einem falsch geschriebenen Wort.</value></data>
+  <data name="ReasonSpellNoWord" xml:space="preserve"><value>Setzen Sie die Einfügemarke in ein Wort oder markieren Sie Text.</value></data>
+  <data name="ReasonSpellNoMark" xml:space="preserve"><value>Die Einfügemarke steht nicht in einem falsch geschriebenen Wort.</value></data>
   <data name="SpellMenuChecking" xml:space="preserve"><value>Suche nach Vorschlägen…</value></data>
   <data name="SpellMenuNoSuggestions" xml:space="preserve"><value>Keine Vorschläge</value></data>
   <data name="NoteSpellNoDictionaryFormat" xml:space="preserve"><value>Kein Wörterbuch für {0}</value></data>
@@ -2888,4 +2897,12 @@
   <data name="NoteSpellStale" xml:space="preserve"><value>Das Wort hat sich geändert. Es wurde nichts ersetzt.</value></data>
   <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>Das Wort kann hier nicht ersetzt werden.</value></data>
   <data name="NoteSpellNotSaved" xml:space="preserve"><value>Das Wort konnte nicht in Ihrem Wörterbuch gespeichert werden. Es bleibt bis zum Beenden von Write erhalten.</value></data>
+  <data name="AnnounceSpace" xml:space="preserve"><value>Leerzeichen</value></data>
+  <data name="AnnounceTab" xml:space="preserve"><value>Tabulator</value></data>
+  <data name="AnnounceLineBreak" xml:space="preserve"><value>Zeilenumbruch</value></data>
+  <data name="AnnounceParagraphEnd" xml:space="preserve"><value>Absatzende</value></data>
+  <data name="AnnounceObject" xml:space="preserve"><value>Objekt</value></data>
+  <data name="AnnounceBlank" xml:space="preserve"><value>leer</value></data>
+  <data name="AnnounceSelectedFormat" xml:space="preserve"><value>markiert: {0}</value></data>
+  <data name="AnnounceUnselectedFormat" xml:space="preserve"><value>Markierung aufgehoben: {0}</value></data>
 </root>

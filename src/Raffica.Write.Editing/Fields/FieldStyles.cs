@@ -101,6 +101,46 @@ internal sealed class FieldStyles(WordDocument document)
     /// <summary>The built-in style <c>heading</c> and the level, or null when the document has none.</summary>
     public Style? HeadingStyle(int level) => BuiltIn("heading " + level.ToString(CultureInfo.InvariantCulture)) is { } id ? Find(id) : null;
 
+    // ---- the styles of any part of the editor, by name (no instance needed) ------------------------------------------------------------
+
+    /// <summary>
+    /// The first built-in style of that canonical name and type (<c>paragraph</c>, <c>character</c> or <c>table</c>; a style with no <c>w:type</c> is a paragraph style) in the style sheet, in any case of the name; a custom style never counts and
+    /// the spelling of the id does not matter (a German file has <c>berschrift1</c>). Null when the sheet is null or has none.
+    /// </summary>
+    public static Style? BuiltInStyle(StyleSheet? sheet, string name, string type)
+    {
+        foreach (var style in sheet?.Styles ?? [])
+        {
+            if (style.Id.Length > 0 && IsOfType(style, type) && !IsCustom(style) && string.Equals(style.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return style;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The id of the built-in style <c>heading</c> and the level (1 to 9), whatever its id is, or null when the file has none (or the level is no heading level).</summary>
+    public static string? HeadingStyleId(StyleSheet? sheet, int level) =>
+        level is >= 1 and <= 9 ? BuiltInStyle(sheet, "heading " + level.ToString(CultureInfo.InvariantCulture), "paragraph")?.Id : null;
+
+    /// <summary>The ids of the built-in note styles of a footnotes or endnotes part (<c>footnote text</c> and <c>footnote reference</c>, or the endnote pair) the file has; each is null for a style it lacks.</summary>
+    public static (string? Text, string? Reference) NoteStyleIds(StyleSheet? sheet, NoteType type)
+    {
+        var word = type == NoteType.Footnote ? "footnote" : "endnote";
+        return (BuiltInStyle(sheet, word + " text", "paragraph")?.Id, BuiltInStyle(sheet, word + " reference", "character")?.Id);
+    }
+
+    /// <summary>The id of the built-in table style <c>Table Grid</c>, whatever its id is, or null when the file has none.</summary>
+    public static string? TableGridId(StyleSheet? sheet) => BuiltInStyle(sheet, "Table Grid", "table")?.Id;
+
+    /// <summary>The id of the style a new style of that type is based on: the built-in style of that name, else the default style of the type, else null.</summary>
+    public static string? BaseIdFor(StyleSheet? sheet, string name, string type) =>
+        BuiltInStyle(sheet, name, type)?.Id ?? sheet?.Styles.FirstOrDefault(s => s.Id.Length > 0 && s.IsDefault && IsOfType(s, type))?.Id;
+
+    private static bool IsOfType(Style style, string type) =>
+        type == "paragraph" ? IsParagraphStyle(style) : string.Equals(style.Type, type, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The name of the entry style of that level or of a list of figures.</summary>
     public static string EntryName(int level, bool figureList) => figureList ? "table of figures" : "toc " + level.ToString(CultureInfo.InvariantCulture);
 

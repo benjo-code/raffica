@@ -17,6 +17,7 @@ Only the latest release gets security fixes. Older releases are not patched; upd
 
 - The update check: the signature of the release information, and the size and SHA-256 checks of the downloaded file.
 - Parsing of PDF files (a file that crashes the app, runs code, reads files it should not, or uses unbounded memory or time).
+- Parsing of DOCX files in Raffica Write (a hostile file that crashes the app, reads files or the network it should not, or uses unbounded memory or time; the limits are `DocxLimits` and the XML limits of the DOCX layer). The DOCX fuzzer (`write-corpus fuzz`, run in CI) covers this path: a file it finds that crashes the app or exceeds a limit is in scope, with the command line that reproduces it.
 - Redaction: content that is reported as removed but is still in the saved file.
 - The installers and packages (the Windows installer and ZIP, the `.deb`, the AppImage): files placed outside their
   folder, wrong permissions, or anything that lets one user affect another.

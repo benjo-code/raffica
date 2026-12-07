@@ -1,6 +1,6 @@
 using Avalonia.Threading;
 
-namespace Raffica.Pdf.Hosting;
+namespace Raffica.Hosting.Crash;
 
 /// <summary>Subscribes a <see cref="CrashGuard"/> to the places an uncaught exception comes from. Subscribing does no work and no file access.</summary>
 internal static class CrashGuardHost

@@ -26,6 +26,7 @@ internal static partial class Program
           write-corpus compare --reference <pdf|json> --candidate <pdf|json|docx with --layout> [--layout] [--require-same-page-count]
           write-corpus compare --id <id> [--root <dir>] [--reference <pdf|json>] [--revisions accept|reject] [--require-same-page-count]   (word.pdf of the entry against Write's layout; with --revisions word-accept.pdf or word-reject.pdf against the layout after every tracked change was accepted or rejected)
           write-corpus table --root <dir> --out <md>
+          write-corpus fuzz --root <dir> [--seconds <n> | --iterations <n>] [--seed <n>] [--journal <file>] [--out <dir>] [--replay <seed> [--id <id>]]   (deterministic mutants of the corpus files through open, layout, edit, save; exit 1 on a finding)
         """;
 
     private static int Main(string[] args) => Run(args, Console.Out, Console.Error);
@@ -48,6 +49,7 @@ internal static partial class Program
                 "pdf-facts" => PdfFacts(args[1..], output, error),
                 "compare" => Compare(args[1..], output, error),
                 "table" => Table(args[1..], output, error),
+                "fuzz" => Fuzz.FuzzCommand.Run(args[1..], output, error),
                 _ => Fail(error, $"unknown command '{args[0]}'"),
             };
         }
@@ -58,8 +60,8 @@ internal static partial class Program
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The exception type only: its message can contain absolute paths or values of the files read.
-            error.WriteLine($"write-corpus: failed ({ex.GetType().Name})");
+            // The exception type and the names of the first frames of our code: its message can contain absolute paths or values of the files read.
+            error.WriteLine($"write-corpus: failed ({WriteCorpus.Fuzz.FuzzVerdict.Describe(ex, WriteCorpus.Fuzz.FuzzVerdict.ToolFrames)})");
             return 1;
         }
     }

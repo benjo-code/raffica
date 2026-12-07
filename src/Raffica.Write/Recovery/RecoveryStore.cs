@@ -130,6 +130,80 @@ internal sealed class RecoveryStore(string folder)
         }
     }
 
+    /// <summary>
+    /// Deletes what a crash can leave in the folder and nothing else: a <c>&lt;32 lower-case hex&gt;.docx</c> with no sidecar of the same id (a first copy whose sidecar was never written) and a
+    /// temporary file named <c>.pw-&lt;12 lower-case hex&gt;.tmp</c> (what <see cref="AtomicFile.NewTemporaryPath"/> makes; it holds document text and nothing ever removes it), each only when its last
+    /// write is more than <paramref name="minAge"/> before <see cref="IRecoveryClock.UtcNow"/>. A complete pair is an entry of the offer, whoever owned it (a live owner's copy is never an orphan: its
+    /// sidecar is there), a sidecar of an unreadable entry stays and so does its DOCX (a sidecar means "not an orphan"), and every other name, folder and link is left alone. A file that cannot be
+    /// deleted now stays for the next run. Never throws.
+    /// </summary>
+    /// <returns>How many files were deleted.</returns>
+    public int SweepOrphans(TimeSpan minAge, IRecoveryClock clock)
+    {
+        try
+        {
+            if (minAge < TimeSpan.Zero || !Directory.Exists(Folder))
+            {
+                return 0;
+            }
+
+            var now = clock.UtcNow;
+            var deleted = 0;
+            foreach (var path in Directory.EnumerateFiles(Folder))
+            {
+                try
+                {
+                    if (IsSweepable(path, now, minAge) && TryDelete(path))
+                    {
+                        deleted++;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    // One file that cannot be looked at stays; the others are still swept.
+                }
+            }
+
+            return deleted;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The sweep is housekeeping: whatever goes wrong, nothing is reported and nothing else runs differently.
+            return 0;
+        }
+    }
+
+    private bool IsSweepable(string path, DateTimeOffset now, TimeSpan minAge)
+    {
+        var name = Path.GetFileName(path);
+        var orphanDocx = name.EndsWith(DocxExtension, StringComparison.Ordinal) && IsValidId(name[..^DocxExtension.Length]) && !File.Exists(SidecarPathOf(name[..^DocxExtension.Length]));
+        if (!orphanDocx && !IsTemporaryName(name))
+        {
+            return false;
+        }
+
+        var info = new FileInfo(path);
+        return info.Exists && now - new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero) > minAge;
+    }
+
+    // ".pw-" + 12 lower-case hex digits + ".tmp": the exact shape of AtomicFile.TemporaryName.
+    private static bool IsTemporaryName(string name) =>
+        name.Length == 4 + 12 + 4 && name.StartsWith(".pw-", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal) && IsLowerHex(name.AsSpan(4, 12));
+
+    private static bool IsLowerHex(ReadOnlySpan<char> text)
+    {
+        foreach (var c in text)
+        {
+            if (c is not ((>= '0' and <= '9') or (>= 'a' and <= 'f')))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+
     public static bool IsValidId(string id) =>
         id.Length == 32 && id.All(static c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 

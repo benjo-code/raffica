@@ -53,7 +53,7 @@ internal sealed class SectionPickers(Func<string, SectionCommandFacts> facts, Fu
             id => run(WriteCommandIds.PageSize, id),
             () => SizeId(facts(WriteCommandIds.PageSize).Setup) ?? Unset,
             SelectedLabel: () => SizeId(facts(WriteCommandIds.PageSize).Setup) ?? NameOf(WriteCommandIds.PageSize),
-            Width: 96),
+            Width: 112),
         WriteCommandIds.PageMargins => new PickerDefinition(
             () => [.. SectionPayloads.MarginPresets.Select(m => new PickerItem(m, MarginLabel(m)))],
             id => run(WriteCommandIds.PageMargins, id),
@@ -81,7 +81,7 @@ internal sealed class SectionPickers(Func<string, SectionCommandFacts> facts, Fu
                 new PickerItem("evenPage", WriteStrings.Get("BreakEvenPage")),
                 new PickerItem("oddPage", WriteStrings.Get("BreakOddPage")),
             ],
-            130),
+            150),
         WriteCommandIds.InsertPageNumber => Command(WriteCommandIds.InsertPageNumber, PageNumberItems, 120),
         _ => null,
     };

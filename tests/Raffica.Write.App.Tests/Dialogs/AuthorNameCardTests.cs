@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Raffica.Write;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Settings;
@@ -37,6 +39,21 @@ public sealed class AuthorNameCardTests
         Assert.False(hint.IsVisible);
         card.Click("PART_Ok");
         Assert.Equal([("Ada Lovelace", "AL")], answers.Select(a => a!.Value));
+    }
+
+    [AvaloniaFact]
+    public void TheExplanationStartsAtTheLeftEdgeOfTheFieldsBelowIt()
+    {
+        // Found by the live pass: the message had a maximum width and was centred in the wider body, so its text started 70 px to the right of the name field.
+        var (card, _) = Show();
+        using var _ = card;
+        var message = card.Dialog.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == WriteStrings.AuthorMessage);
+        var name = card.Find<TextBox>("PART_Name");
+
+        var messageLeft = message.TranslatePoint(default, card.Window)!.Value.X;
+        var nameLeft = name.TranslatePoint(default, card.Window)!.Value.X;
+
+        Assert.Equal(nameLeft, messageLeft, 1.0);
     }
 
     [Theory]

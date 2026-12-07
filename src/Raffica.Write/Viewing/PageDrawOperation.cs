@@ -94,12 +94,87 @@ internal sealed class DrawGate
     }
 }
 
+
+/// <summary>How a page is drawn: the real renderer, or (tests) one that fails.</summary>
+internal delegate void PageDrawer(SKCanvas canvas, LaidOutPage page, float scale, ImageCache images);
+
+/// <summary>
+/// The net around one page draw on the render thread. A page that cannot be drawn must not end the process: the draw is caught (an <see cref="OutOfMemoryException"/> is not), the page
+/// is drawn as the marked "could not be drawn" box (the grey box with its two diagonals that a picture or an unsupported object gets), and the failure is reported once per layout, not once
+/// per frame: the report is a line in the log (the crash guard's background path; the render thread shows no card). The next frame draws the page again, so a page that failed
+/// once because of a missing font or a damaged picture is whole as soon as the cause is gone. No text of the document is in the report (an exception of the renderer carries none).
+/// </summary>
+internal sealed class PageDrawGuard(Action<Exception>? sink)
+{
+    private readonly object _lock = new();
+    private WeakReference<object>? _reported;
+
+    /// <summary>The drawer; tests replace it with one that throws.</summary>
+    public PageDrawer Drawer { get; set; } = PageRenderer.Draw;
+
+    /// <summary>How many failures were reported (one per layout).</summary>
+    public int Reports { get; private set; }
+
+    /// <summary>How many page draws failed and were drawn as the box (every frame counts).</summary>
+    public int Failures { get; private set; }
+
+    /// <summary>Draws the page; whatever the drawer throws (but a lack of memory) becomes the marked box and one report per <paramref name="layoutKey"/>.</summary>
+    public void Draw(SKCanvas canvas, LaidOutPage page, float scale, ImageCache images, object layoutKey)
+    {
+        try
+        {
+            Drawer(canvas, page, scale, images);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DrawFailedPage(canvas, page, scale);
+            Report(layoutKey, ex);
+        }
+    }
+
+    private static void DrawFailedPage(SKCanvas canvas, LaidOutPage page, float scale)
+    {
+        try
+        {
+            PageRenderer.DrawFailed(canvas, page, scale);
+        }
+        catch (Exception inner) when (inner is not OutOfMemoryException)
+        {
+            // The box could not be drawn either: the page stays as the paper the view drew under it.
+        }
+    }
+
+    private void Report(object layoutKey, Exception ex)
+    {
+        lock (_lock)
+        {
+            Failures++;
+            if (_reported is not null && _reported.TryGetTarget(out var last) && ReferenceEquals(last, layoutKey))
+            {
+                return;
+            }
+
+            _reported = new WeakReference<object>(layoutKey);
+            Reports++;
+        }
+
+        try
+        {
+            sink?.Invoke(ex);
+        }
+        catch (Exception inner) when (inner is not OutOfMemoryException)
+        {
+            // A report that fails must never become a second crash on the render thread.
+        }
+    }
+}
+
 /// <summary>
 /// Draws one laid-out page into the Skia canvas of the render thread: the page's origin is rounded to a whole device pixel (the hairlines of the renderer snap
 /// to pixels measured from the page origin), the scale is the pixels per point at the current zoom and screen scaling, and everything runs inside the
 /// <see cref="DrawGate"/> so a tab that closes cannot dispose the pictures under the draw. It runs on Avalonia's render thread and allocates no bitmap.
 /// </summary>
-internal sealed class PageDrawOperation(Rect bounds, LaidOutPage page, double dipsPerPoint, ImageCache images, DrawGate gate, Action<int>? drawn, Action<long, long>? timed = null) : ICustomDrawOperation
+internal sealed class PageDrawOperation(Rect bounds, LaidOutPage page, double dipsPerPoint, ImageCache images, DrawGate gate, Action<int>? drawn, Action<long, long>? timed = null, PageDrawGuard? guard = null, object? layoutKey = null) : ICustomDrawOperation
 {
     public Rect Bounds => bounds;
 
@@ -137,7 +212,15 @@ internal sealed class PageDrawOperation(Rect bounds, LaidOutPage page, double di
             try
             {
                 canvas.SetMatrix(SKMatrix.CreateTranslation(MathF.Round(origin.X), MathF.Round(origin.Y)));
-                PageRenderer.Draw(canvas, page, (float)(dipsPerPoint * pixelsPerDip), images);
+                var scale = (float)(dipsPerPoint * pixelsPerDip);
+                if (guard is null)
+                {
+                    PageRenderer.Draw(canvas, page, scale, images);
+                }
+                else
+                {
+                    guard.Draw(canvas, page, scale, images, layoutKey ?? page);
+                }
             }
             finally
             {

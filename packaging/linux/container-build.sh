@@ -43,6 +43,38 @@ dotnet publish src/Raffica.Pdf -c Release -r linux-x64 -p:Version="$VERSION" -o 
 dotnet run tools/smoke-cli.cs -- out/cli/raffica
 dotnet run tools/licenses.cs -- check --publish-dir out/app --publish-dir out/cli
 
+# Milestone 4.8: Raffica Write is published, checked and smoke-tested here like the PDF app (this is the release-linux job's build,
+# against the glibc floor), and nothing of it is packaged or uploaded before milestone 4.9. The publish folders are out/write,
+# out/write-layout and out/write-corpus; every publish log is searched for trim and AOT warnings (IL2xxx, IL3xxx), as in ci.yml.
+mkdir -p out/logs
+dotnet publish src/Raffica.Write -c Release -r linux-x64 -p:Version="$VERSION" -o out/write 2>&1 | tee out/logs/write-publish.log
+if grep -E 'IL[23][0-9]{3}' out/logs/write-publish.log; then echo "the Write app publish has trim or AOT warnings" >&2; exit 1; fi
+dotnet publish bench/write-layout -c Release -r linux-x64 -o out/write-layout 2>&1 | tee out/logs/write-layout-publish.log
+if grep -E 'IL[23][0-9]{3}' out/logs/write-layout-publish.log; then echo "the Write layout benchmark publish has trim or AOT warnings" >&2; exit 1; fi
+dotnet publish bench/write-corpus -c Release -r linux-x64 -o out/write-corpus 2>&1 | tee out/logs/write-corpus-publish.log
+if grep -E 'IL[23][0-9]{3}' out/logs/write-corpus-publish.log; then echo "the Write corpus tool publish has trim or AOT warnings" >&2; exit 1; fi
+
+dotnet run tools/licenses.cs -- check --publish-dir out/write
+
+# The same glibc floor as the PDF app (libSkiaSharp.so needs libfontconfig.so.1 here too), and the one rule of the Write publish: no
+# PDFium library (Raffica.Write.csproj excludes the native PDFium assets).
+if find out/write -type f -name '*pdfium*' | grep -q .; then echo "the Write publish holds a PDFium library" >&2; exit 1; fi
+write_files=$(find out/write -maxdepth 1 -type f \( -name RafficaWrite -o -name '*.so' -o -name '*.so.*' \) | sort)
+echo "$write_files"
+# shellcheck disable=SC2086
+dotnet run tools/check-binary.cs -- $write_files --max-glibc 2.35 --allow-needed libfontconfig.so.1
+
+# --print-string runs before any window exists, so no display is needed.
+de=$(out/write/RafficaWrite --print-string TabView --lang de)
+[ "$de" = "Ansicht" ] || { echo "expected 'Ansicht' with --lang de, got: $de" >&2; exit 1; }
+en=$(out/write/RafficaWrite --print-string TabView --lang en)
+[ "$en" = "View" ] || { echo "expected 'View' with --lang en, got: $en" >&2; exit 1; }
+echo "the published Write app prints German and English strings"
+out/write-layout/write-layout-bench check --root .
+
+# The same 1000 cases of seed 1 as the pull request gate (ci.yml), at most 60 seconds; a finding exits 1.
+out/write-corpus/write-corpus fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --seconds 60
+
 # The OCR library and the language data were fetched on the host (release.yml, SHA-256 pinned in tools/native-fetch.cs); the
 # library is checked against the glibc floor like the rest.
 test -f out/native/libtesseract.so && test -f out/native/tessdata/eng.traineddata || { echo 'out/native is missing: run tools/native-fetch.cs on the host first' >&2; exit 1; }

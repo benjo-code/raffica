@@ -13,7 +13,7 @@ public enum HeadingNumberingState
     /// <summary>The file defines Heading 1 and it carries no list.</summary>
     Off,
 
-    /// <summary>The file has no style sheet or does not define Heading 1 (id Heading1, name "heading 1"); the styles Heading 2 to 9 may be missing.</summary>
+    /// <summary>The file has no style sheet or does not define Heading 1 (the built-in style named "heading 1", whatever its id); the styles Heading 2 to 9 may be missing.</summary>
     Unavailable,
 }
 
@@ -36,8 +36,8 @@ public static class HeadingNumbering
     }
 
     /// <summary>
-    /// The heading styles the file defines among Heading1 to Heading9 (style id <c>HeadingN</c>, name "heading N" in any case), each with its zero-based
-    /// level, in level order; many Word files define only Heading1 to Heading3. Null when the file has no style sheet or no Heading1 (the first entry is
+    /// The heading styles the file defines among the built-in <c>heading 1</c> to <c>heading 9</c> (found by name, whatever the id is: a German file has <c>berschrift1</c>; see <see cref="FieldStyles"/>), each with its zero-based
+    /// level, in level order; many Word files define only Heading 1 to Heading 3. Null when the file has no style sheet or no Heading 1 (the first entry is
     /// then always level 0).
     /// </summary>
     internal static IReadOnlyList<(int Level, Style Style)>? HeadingStyles(WordDocument document)
@@ -50,9 +50,7 @@ public static class HeadingNumbering
         var result = new List<(int, Style)>();
         for (var level = 1; level <= Levels; level++)
         {
-            var number = level.ToString(CultureInfo.InvariantCulture);
-            if (sheet.Find("Heading" + number) is { } style
-                && string.Equals(style.Name, "heading " + number, StringComparison.OrdinalIgnoreCase))
+            if (FieldStyles.BuiltInStyle(sheet, "heading " + level.ToString(CultureInfo.InvariantCulture), "paragraph") is { } style)
             {
                 result.Add((level - 1, style));
             }
@@ -62,12 +60,12 @@ public static class HeadingNumbering
     }
 
     /// <summary>
-    /// Gives each of the given levels of the definition that lacks one the <c>w:pStyle</c> link Heading1 to Heading9 (a level that already links to
+    /// Gives each of the given levels of the definition that lacks one the <c>w:pStyle</c> link to the heading style of that level (a level that already links to
     /// some style is left alone). Levels of styles the file does not define get no link.
     /// </summary>
-    internal static void LinkLevels(AbstractNumbering definition, IEnumerable<int> levels)
+    internal static void LinkLevels(AbstractNumbering definition, IEnumerable<(int Level, Style Style)> styles)
     {
-        foreach (var level in levels)
+        foreach (var (level, style) in styles)
         {
             var item = definition.Levels.FirstOrDefault(l => l.Level == level);
             if (item is null || item.KeptChildren.Any(k => k.Content.Element.Name == W + "pStyle"))
@@ -76,7 +74,7 @@ public static class HeadingNumbering
             }
 
             item.KeptChildren.Add(new KeptChild(OrderedElement.NewPosition, new UnknownContent(
-                new XElement(W + "pStyle", new XAttribute(W + "val", "Heading" + (level + 1).ToString(CultureInfo.InvariantCulture))))));
+                new XElement(W + "pStyle", new XAttribute(W + "val", style.Id)))));
         }
     }
 

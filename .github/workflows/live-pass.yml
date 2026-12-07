@@ -1,0 +1,114 @@
+name: Live pass
+
+# The scripted live pass of Raffica Write (milestone 4.8, Docs/write-live-pass.md): the Native AOT app is published for the hosted system, started once per scene with its
+# own scratch settings folder, driven by real key events through the command search (tools/live/scenes.txt) and photographed (tools/live/live-pass.sh). The pictures are the
+# artifact `live-pass-<runner>` (the windows of the app only, never the desktop); nothing is committed. By hand only, on GitHub-hosted runners, never on the owner's runners:
+#   gh workflow run live-pass.yml --ref <branch>
+# That dispatch works only once this file is on the default branch (main); before the first release merge `gh workflow run` answers 404, and the hosted runs of
+# milestone 4.8 were started from a throwaway branch with a temporary `push` trigger (never merged).
+# Linux runs the app under xvfb with openbox; macOS runs it on the runner's screen (macos-15 is Apple silicon, macos-15-intel is Intel).
+on:
+  workflow_dispatch:
+    inputs:
+      themes:
+        description: Themes, comma separated (light, dark)
+        type: string
+        default: 'light,dark'
+      langs:
+        description: Languages, comma separated (en, de)
+        type: string
+        default: 'en,de'
+      sizes:
+        description: Window sizes, comma separated (WIDTHxHEIGHT)
+        type: string
+        default: '1280x860,1024x600'
+      only:
+        description: Only the scenes whose name matches this regular expression (empty is all)
+        type: string
+        default: ''
+      searchshots:
+        description: Also a picture of the command search list just before Return (a diagnostic, one more picture per search scene)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-pass-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  live-pass:
+    name: live-pass-${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    # One scene takes about 6 seconds; the full matrix is 32 scenes in 2 languages, 2 sizes and 2 themes.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install the Native AOT prerequisites and the display tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev xvfb xauth openbox xdotool x11-utils imagemagick libfontconfig1 libx11-6 libice6 libsm6 libxcursor1 libxrandr2 libxi6
+
+      - name: Publish the Write app (Native AOT)
+        shell: bash
+        run: |
+          set -eo pipefail
+          case "${{ runner.os }}-${{ runner.arch }}" in
+            Linux-X64) rid=linux-x64 ;;
+            macOS-ARM64) rid=osx-arm64 ;;
+            macOS-X64) rid=osx-x64 ;;
+            *) echo "no runtime identifier for ${{ runner.os }}-${{ runner.arch }}" >&2; exit 1 ;;
+          esac
+          mkdir -p out
+          dotnet publish src/Raffica.Write -c Release -r "$rid" -o out/write 2>&1 | tee out/write-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-publish.log; then echo "the Write app publish has trim or AOT warnings" >&2; exit 1; fi
+
+      - name: Live pass (Linux, under xvfb)
+        if: runner.os == 'Linux'
+        env:
+          THEMES: ${{ inputs.themes }}
+          LANGS: ${{ inputs.langs }}
+          SIZES: ${{ inputs.sizes }}
+          ONLY: ${{ inputs.only }}
+          SEARCHSHOTS: ${{ inputs.searchshots }}
+        run: |
+          extra=""; if [ "$SEARCHSHOTS" = "true" ]; then extra="--search-shots"; fi
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/live/live-pass.sh --exe out/write/RafficaWrite --out out/live-pass --themes "$THEMES" --langs "$LANGS" --sizes "$SIZES" --only "$ONLY" $extra
+
+      - name: Live pass (macOS)
+        if: runner.os == 'macOS'
+        env:
+          THEMES: ${{ inputs.themes }}
+          LANGS: ${{ inputs.langs }}
+          SIZES: ${{ inputs.sizes }}
+          ONLY: ${{ inputs.only }}
+          SEARCHSHOTS: ${{ inputs.searchshots }}
+        run: |
+          extra=""; if [ "$SEARCHSHOTS" = "true" ]; then extra="--search-shots"; fi
+          bash tools/live/live-pass.sh --exe out/write/RafficaWrite --out out/live-pass --themes "$THEMES" --langs "$LANGS" --sizes "$SIZES" --only "$ONLY" $extra
+
+      - name: Upload the pictures and the log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-pass-${{ matrix.runner }}
+          path: out/live-pass
+          if-no-files-found: ignore
+          retention-days: 7

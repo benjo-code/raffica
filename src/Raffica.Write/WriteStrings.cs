@@ -392,6 +392,8 @@ internal static class WriteStrings
     public static string FieldsBarDismiss => Table.Get("FieldsBarDismiss");
     public static string TrackingBarText => Table.Get("TrackingBarText");
     public static string TrackingBarDismiss => Table.Get("TrackingBarDismiss");
+    public static string RtlNoteText => Table.Get("RtlNoteText");
+    public static string RtlNoteDismiss => Table.Get("RtlNoteDismiss");
     public static string StatusFieldNotUpdated => Table.Get("StatusFieldNotUpdated");
     public static string NoteSectionBreakNoMarker => Table.Get("NoteSectionBreakNoMarker");
     public static string NoteTocProtected => Table.Get("NoteTocProtected");
@@ -570,6 +572,14 @@ internal static class WriteStrings
     public static string RecoveryEntryFormat => Table.Get("RecoveryEntryFormat");
     public static string PageViewNameFormat => Table.Get("PageViewNameFormat");
     public static string PageViewPageNameFormat => Table.Get("PageViewPageNameFormat");
+    public static string AnnounceSpace => Table.Get("AnnounceSpace");
+    public static string AnnounceTab => Table.Get("AnnounceTab");
+    public static string AnnounceLineBreak => Table.Get("AnnounceLineBreak");
+    public static string AnnounceParagraphEnd => Table.Get("AnnounceParagraphEnd");
+    public static string AnnounceObject => Table.Get("AnnounceObject");
+    public static string AnnounceBlank => Table.Get("AnnounceBlank");
+    public static string AnnounceSelectedFormat => Table.Get("AnnounceSelectedFormat");
+    public static string AnnounceUnselectedFormat => Table.Get("AnnounceUnselectedFormat");
     public static string FormattingNoSelection => Table.Get("FormattingNoSelection");
     public static string FormattingCaretHint => Table.Get("FormattingCaretHint");
     public static string FormattingTooLarge => Table.Get("FormattingTooLarge");
@@ -594,6 +604,7 @@ internal static class WriteStrings
         OpenError.NotADocx => "OpenErrorNotADocx",
         OpenError.Corrupt => "OpenErrorCorrupt",
         OpenError.TooLarge => "OpenErrorTooLarge",
+        OpenError.NotSafe => "OpenErrorNotSafe",
         OpenError.Other => "OpenErrorOther",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, "This open error has no text."),
     };

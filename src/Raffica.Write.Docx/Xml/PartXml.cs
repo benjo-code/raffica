@@ -19,10 +19,10 @@ internal static class PartXml
     // Reading.
 
     /// <summary>Reads the root element and calls <paramref name="onChild"/> with every child element, whole, and its index among the child elements.</summary>
-    public static T Read<T>(Stream stream, Func<OoxmlRoot, T> create, Action<T, XElement, int> onChild)
+    public static T Read<T>(Stream stream, Func<OoxmlRoot, T> create, Action<T, XElement, int> onChild, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream, limits);
         reader.MoveToContent();
         if (reader.NodeType != XmlNodeType.Element)
         {
@@ -56,10 +56,10 @@ internal static class PartXml
     /// As <see cref="Read{T}"/>, but the callback gets the reader on each child element and must move past it (read it
     /// with the story reader or <see cref="XmlKit.ReadKept"/>), so a child with content is never held as a detached tree.
     /// </summary>
-    public static T ReadStreaming<T>(Stream stream, Func<OoxmlRoot, T> create, Action<T, XmlReader, int> onChild)
+    public static T ReadStreaming<T>(Stream stream, Func<OoxmlRoot, T> create, Action<T, XmlReader, int> onChild, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream, limits);
         reader.MoveToContent();
         if (reader.NodeType != XmlNodeType.Element)
         {

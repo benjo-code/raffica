@@ -204,29 +204,13 @@ internal sealed partial class App : Application
     // With no window (macOS after the last one closed) there is no card to show, so the guard is told it is closed at once.
     private void AttachCrashGuard(Func<PdfWindow?> current, IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var ui = Dispatcher.UIThread;
-        var folder = PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile);
-        Hosting.CrashGuard? guard = null;
-        guard = new Hosting.CrashGuard(
-            folder,
-            TimeProvider.System,
-            _ => ui.Post(() =>
-            {
-                if (current() is { } window)
-                {
-                    window.ShowCrashCard(folder, closed: () => guard!.CardClosed());
-                }
-                else
-                {
-                    guard!.CardClosed();
-                }
-            }),
-            () => ui.Post(() => desktop.Shutdown(1)));
-        _crashSubscriptions =
-        [
-            Hosting.CrashGuardHost.AttachUi(guard, ui),
-            Hosting.CrashGuardHost.AttachProcess(guard),
-        ];
+        _crashSubscriptions = Raffica.Hosting.Crash.CrashReporting.Attach(
+            Dispatcher.UIThread,
+            PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile),
+            () => current()?.Dialogs,
+            () => desktop.Shutdown(1),
+            "Raffica PDF",
+            () => current());
     }
 
     private Updating.UpdateHelperWindow CreateUpdateHelperWindow(string staging, IClassicDesktopStyleApplicationLifetime desktop)

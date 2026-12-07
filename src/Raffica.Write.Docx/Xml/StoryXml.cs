@@ -45,10 +45,10 @@ internal static class StoryXml
     }
 
     /// <summary>Reads a header or footer part. The root must be <c>w:hdr</c> or <c>w:ftr</c>; anything else is an <see cref="XmlException"/>.</summary>
-    public static HeaderFooterPart ReadPart(Stream stream)
+    public static HeaderFooterPart ReadPart(Stream stream, DocxLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream, limits);
         var story = Read(reader);
         if (story.Root.Name != Names.W + "hdr" && story.Root.Name != Names.W + "ftr")
         {

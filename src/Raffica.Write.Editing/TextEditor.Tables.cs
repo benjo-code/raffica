@@ -171,7 +171,7 @@ public sealed partial class TextEditor
         var atStart = offset <= 0 || length == 0;
 
         var style = TableOperations.EnsureGridStyle(_document);
-        var table = TableOperations.NewTable(columns, rows, TableWidthTwips(container, index, paragraph, columns, atEnd), _document.Styles is not null);
+        var table = TableOperations.NewTable(columns, rows, TableWidthTwips(container, index, paragraph, columns, atEnd), FieldStyles.TableGridId(_document.Styles));
         var cellParagraph = table.Rows.OfType<TableRow>().First().Items.OfType<TableCell>().First().Blocks.OfType<Paragraph>().First();
 
         var old = new List<Block>();

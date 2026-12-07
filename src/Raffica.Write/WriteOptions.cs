@@ -24,10 +24,15 @@ internal sealed class WriteOptions
     /// <summary>Prints the value of this string key and exits before any window exists (the CI smoke test).</summary>
     public string? PrintString { get; private init; }
 
+#if DEBUG
+    /// <summary>A Debug build only (the live pass of milestone 4.8): <c>--simulate-crash</c> makes the app throw an unhandled exception on the UI thread after the first sharp page, so that the crash card shows. A Release build has no such switch (it is an unknown switch there).</summary>
+    public bool SimulateCrash { get; private init; }
+#endif
+
     /// <summary>
     /// The measurement switch of the run (at most one): <c>--measure-startup</c> (the line <c>first-page</c>), <c>--measure-second</c>
     /// (also <c>second-page</c> for a file handed over by a second launch), <c>--measure-scroll</c> (also <c>scroll ...</c>) or
-    /// <c>--measure-memory</c> (also <c>memory-bytes ...</c>) <c>--measure-typing</c> (also <c>typing ...</c> rows) or <c>--measure-typing-background</c> (also one <c>typing-background ...</c> row), <c>--measure-typing-pane</c> (the typing rows with the formatting pane open) or <c>--measure-format</c> (also <c>format ...</c> rows) or <c>--measure-structure</c> (also <c>structure ...</c> rows) or <c>--measure-sections</c> (also <c>sections ...</c> rows) or <c>--measure-typing-sections-pane</c> (the typing rows with the Sections pane open) or <c>--measure-objects</c> (also <c>objects ...</c> rows) or <c>--measure-gesture</c> (also <c>gesture ...</c> rows) or <c>--measure-typing-objects</c> (the typing rows at a picture and in a cell) or <c>--measure-typing-snapshot</c> (the typing rows while recovery snapshots are written back to back, also one <c>snapshot ...</c> row) or <c>--measure-fields</c> (the field commands and the field refresh, <c>fields ...</c> rows) or <c>--measure-typing-fields</c> (the typing rows in a document with a table of contents, with the field refresh between the keys) or <c>--measure-find</c> (search, replace and a link, <c>find ...</c> rows) or <c>--measure-typing-find</c> (the typing rows with the find bar open while the search works) or <c>--measure-review</c> (the Review commands on the thesis with 200 tracked changes, <c>review ...</c> rows) or <c>--measure-typing-review</c> (the typing rows with the revisions pane open) or <c>--measure-comments</c> and <c>--measure-typing-comments</c> (the comment commands and the typing rows with the comments pane open) or <c>--measure-spell</c> (the spell check: dictionary loads, the first pass over the view, the full pass and suggestions, <c>spell ...</c> rows) or <c>--measure-typing-spell</c> (the typing rows with the spell check on and the marks drawn); null for a normal run. See <see cref="Measurement"/>.
+    /// <c>--measure-memory</c> (also <c>memory-bytes ...</c>) <c>--measure-typing</c> (also <c>typing ...</c> rows) or <c>--measure-typing-background</c> (also one <c>typing-background ...</c> row), <c>--measure-typing-pane</c> (the typing rows with the formatting pane open) or <c>--measure-format</c> (also <c>format ...</c> rows) or <c>--measure-structure</c> (also <c>structure ...</c> rows) or <c>--measure-sections</c> (also <c>sections ...</c> rows) or <c>--measure-typing-sections-pane</c> (the typing rows with the Sections pane open) or <c>--measure-objects</c> (also <c>objects ...</c> rows) or <c>--measure-gesture</c> (also <c>gesture ...</c> rows) or <c>--measure-typing-objects</c> (the typing rows at a picture and in a cell) or <c>--measure-typing-snapshot</c> (the typing rows while recovery snapshots are written back to back, also one <c>snapshot ...</c> row) or <c>--measure-fields</c> (the field commands and the field refresh, <c>fields ...</c> rows) or <c>--measure-typing-fields</c> (the typing rows in a document with a table of contents, with the field refresh between the keys) or <c>--measure-find</c> (search, replace and a link, <c>find ...</c> rows) or <c>--measure-typing-find</c> (the typing rows with the find bar open while the search works) or <c>--measure-review</c> (the Review commands on the thesis with 200 tracked changes, <c>review ...</c> rows) or <c>--measure-typing-review</c> (the typing rows with the revisions pane open) or <c>--measure-typing-outline</c> (the typing rows with the Outline pane open) or <c>--measure-comments</c> and <c>--measure-typing-comments</c> (the comment commands and the typing rows with the comments pane open) or <c>--measure-spell</c> (the spell check: dictionary loads, the first pass over the view, the full pass and suggestions, <c>spell ...</c> rows) or <c>--measure-typing-spell</c> (the typing rows with the spell check on and the marks drawn); null for a normal run. See <see cref="Measurement"/>.
     /// </summary>
     public string? MeasureSwitch { get; private init; }
 
@@ -60,6 +65,9 @@ internal sealed class WriteOptions
             HighContrast = HighContrast,
             SettingsFile = SettingsFile,
             PrintString = PrintString,
+#if DEBUG
+            SimulateCrash = SimulateCrash,
+#endif
         };
     }
 
@@ -74,6 +82,9 @@ internal sealed class WriteOptions
         var highContrast = false;
         string? settingsFile = null;
         string? printString = null;
+#if DEBUG
+        var simulateCrash = false;
+#endif
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -106,7 +117,12 @@ internal sealed class WriteOptions
                 case "--print-string":
                     printString = Value(args, ref i);
                     break;
-                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory" or "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-comments" or "--measure-typing-comments" or "--measure-spell" or "--measure-typing-spell":
+#if DEBUG
+                case "--simulate-crash":
+                    simulateCrash = true;
+                    break;
+#endif
+                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory" or "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-typing-outline" or "--measure-comments" or "--measure-typing-comments" or "--measure-spell" or "--measure-typing-spell":
                     if (measure is not null)
                     {
                         throw new ArgumentException($"'{args[i]}' and '{measure}' cannot be combined (one measurement per run)");
@@ -149,6 +165,9 @@ internal sealed class WriteOptions
             HighContrast = highContrast,
             SettingsFile = settingsFile,
             PrintString = printString,
+#if DEBUG
+            SimulateCrash = simulateCrash,
+#endif
         };
     }
 

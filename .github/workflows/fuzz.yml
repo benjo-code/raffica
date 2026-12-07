@@ -1,0 +1,102 @@
+name: Fuzz
+
+# The long run of the DOCX fuzzer (bench/write-corpus, command `fuzz`; Docs/DECISIONS.md, "Raffica Write: release readiness (M4.8)").
+# Meant to run every night on a hosted Linux runner and by hand for any minutes and any of the hosted systems. Both triggers work only once this file
+# is on the default branch (main): GitHub starts a `schedule` only from the default branch, and `gh workflow run fuzz.yml --ref <branch>` answers 404
+# for a workflow file that is not on main yet. So until the first release merge to main there is no nightly run and no dispatch; the hosted runs
+# before that were started from a throwaway branch with a temporary `push` trigger (never merged). After that merge, the 60 minute run of a system is
+# `gh workflow run fuzz.yml --ref <branch> -f minutes=60 -f runner=macos-15`. The per-PR smoke run (1000 cases with a fixed seed) is a
+# step of ci.yml and runs on the pull request itself. The run publishes the Native AOT tool, so it fuzzes the binary that ships. It opens no issue: a finding fails the run, and
+# the journal (corpus ids, seeds and mutation kinds only, never document text) and the mutant files are the artifact `fuzz-<runner>`.
+# Always on a GitHub-hosted runner, never on the owner's runners.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long the fuzzer runs (minutes)
+        type: string
+        default: '30'
+      runner:
+        description: Hosted runner (macos-15 is Apple silicon, macos-15-intel is Intel)
+        type: choice
+        default: ubuntu-24.04
+        options:
+          - ubuntu-24.04
+          - macos-15
+          - macos-15-intel
+          - windows-2025
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}-${{ inputs.runner || 'ubuntu-24.04' }}
+  cancel-in-progress: false
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  fuzz:
+    name: fuzz-${{ inputs.runner || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
+    # The longest a hosted job may run; the fuzzer ends itself after the minutes of the input, and a case that hangs ends the process (10 seconds).
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      # The Native AOT linker needs vswhere.exe on PATH; it takes effect from the next step on.
+      - name: Put vswhere on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+
+      - name: Install the Native AOT prerequisites (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev
+
+      - name: Publish the Write corpus tool (Native AOT)
+        shell: bash
+        run: |
+          set -eo pipefail
+          case "${{ runner.os }}-${{ runner.arch }}" in
+            Linux-X64) rid=linux-x64 ;;
+            macOS-ARM64) rid=osx-arm64 ;;
+            macOS-X64) rid=osx-x64 ;;
+            Windows-X64) rid=win-x64 ;;
+            *) echo "no runtime identifier for ${{ runner.os }}-${{ runner.arch }}" >&2; exit 1 ;;
+          esac
+          mkdir -p out
+          dotnet publish bench/write-corpus -c Release -r "$rid" -o out/write-corpus 2>&1 | tee out/write-corpus-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-corpus-publish.log; then echo "the Write corpus tool publish has trim or AOT warnings" >&2; exit 1; fi
+
+      - name: Fuzz
+        shell: bash
+        env:
+          MINUTES: ${{ inputs.minutes || '30' }}
+        run: |
+          set -o pipefail
+          [[ "$MINUTES" =~ ^[0-9]+$ ]] || { echo "minutes is not a number" >&2; exit 1; }
+          exe=out/write-corpus/write-corpus
+          [ -x "$exe" ] || exe=out/write-corpus/write-corpus.exe
+          mkdir -p out/fuzz-findings
+          "$exe" fuzz --root testdata/write-corpus --seconds $((10#$MINUTES * 60)) --journal out/fuzz-journal.txt --out out/fuzz-findings
+
+      - name: Upload the journal and the findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ inputs.runner || 'ubuntu-24.04' }}
+          path: out/fuzz-*
+          if-no-files-found: ignore
+          retention-days: 14

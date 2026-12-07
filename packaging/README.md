@@ -144,6 +144,15 @@ release are still open. With `upload=false` the key check is skipped and the job
    A prerelease tag (`v0.2.0-rc.1`) fails `release-macos` on purpose, because the plist of the bundle has only the numeric
    form `X.Y.Z`; Windows and Linux succeed, so a `-rc` dry run ends red. The tag `v0.1.0` is not affected.
 
+   Since milestone 4.8 the three build jobs also publish Raffica Write (Native AOT, the same `IL[23][0-9]{3}` log search as in
+   `ci.yml`), check its licence inventory (`licenses.cs check --publish-dir`), check its binaries and smoke-test it
+   (`RafficaWrite --print-string TabView --lang de`, then `write-layout-bench check --root .` on the published benchmark), and run
+   `write-corpus fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --seconds 60` on the published corpus tool. The binary
+   check is `tools/check-binary.cs` with the glibc floor on Linux (inside the container, `packaging/linux/container-build.sh`) and its
+   Mach-O rules on macOS (both architectures, the Intel build under Rosetta); on Windows it can only assert that the publish folder has
+   its executable and no PDFium library, because the tool reads ELF and Mach-O files. Nothing of Write is bundled, packaged or
+   uploaded before milestone 4.9, and the release has no new secret.
+
 ## Manual check on a Mac (M3.1)
 
 Since milestone 3.3 the CI artifact is a disk image, not a publish folder. The CI build is the `osx-x64` build: on an Apple

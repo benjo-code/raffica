@@ -135,6 +135,10 @@ internal static class DocumentOpener
             {
                 return OpenAttempt.Failure(Classify(fullPath));
             }
+            catch (DocxLimitException)
+            {
+                return OpenAttempt.Failure(OpenError.NotSafe);
+            }
 
             return LayOutFirstPage(first, fonts, work, Math.Max(1, initialBlocks), pictureLimits, token);
         }
@@ -170,6 +174,10 @@ internal static class DocumentOpener
             catch (DocxFormatException)
             {
                 return OpenAttempt.Failure(OpenError.Corrupt);
+            }
+            catch (DocxLimitException)
+            {
+                return OpenAttempt.Failure(OpenError.NotSafe);
             }
 
             return LayOutFirstPage(docx, fonts, work, DefaultPrefixBlocks, null, token);
@@ -235,7 +243,7 @@ internal static class DocumentOpener
         catch (Exception ex) when (ex is not (OutOfMemoryException or OperationCanceledException))
         {
             docx.Dispose();
-            return OpenAttempt.Failure(ex is DocxFormatException ? OpenError.Corrupt : Map(ex));
+            return OpenAttempt.Failure(ex is DocxFormatException ? OpenError.Corrupt : ex is DocxLimitException ? OpenError.NotSafe : Map(ex));
         }
         catch
         {

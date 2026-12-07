@@ -795,6 +795,7 @@ internal sealed partial class Measurement
         _window.SectionsOf(view.Tab)?.Refresh.Flush();
         _window.RevisionsOf(view.Tab)?.Refresh.Flush();
         _window.CommentsOf(view.Tab)?.Refresh.Flush();
+        _window.OutlineOf(view.Tab)?.FlushRefresh();
         var end = Stopwatch.GetTimestamp();
         Write(string.Create(
             CultureInfo.InvariantCulture,
@@ -939,8 +940,15 @@ internal sealed partial class Measurement
         var jobs = new List<Job>();
         if (_paneRun)
         {
-            // The formatting pane (or, in the sections-pane run, the Sections pane, in the typing-review run the revisions pane) is open while the keys go in: the display refresh of the Home pickers and the pane's own refresh hear of every selection change, as they do for a user.
-            _window.RunCommand(_sectionsPaneRun ? WriteCommandIds.SectionsPane : _typingReviewRun ? WriteCommandIds.RevisionsPane : WriteCommandIds.FormattingPane);
+            // The formatting pane (or, in the sections-pane run, the Sections pane, in the typing-review run the revisions pane, in the typing-outline run the Outline pane) is open while the keys go in: the display refresh of the Home pickers and the pane's own refresh hear of every selection change, as they do for a user.
+            if (_typingOutlineRun)
+            {
+                OpenOutlinePane(view);
+            }
+            else
+            {
+                _window.RunCommand(_sectionsPaneRun ? WriteCommandIds.SectionsPane : _typingReviewRun ? WriteCommandIds.RevisionsPane : WriteCommandIds.FormattingPane);
+            }
         }
 
         if (_formatRun)

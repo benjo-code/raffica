@@ -240,6 +240,16 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
         _refresh.Start();
     }
 
+    /// <summary>Runs the read that the refresh timer waits to do, now (the typing measurement does it where keys never let the edits pause); nothing happens when no read is due.</summary>
+    internal void FlushRefresh()
+    {
+        if (_refresh is { IsEnabled: true } && !_disposed)
+        {
+            _refresh.Stop();
+            Reload();
+        }
+    }
+
     private void Reload()
     {
         IReadOnlyList<OutlineHeading> headings;

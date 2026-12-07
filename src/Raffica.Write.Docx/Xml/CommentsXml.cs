@@ -12,7 +12,7 @@ internal static class CommentsXml
 {
     private static readonly string[] s_rootOrder = ["comment"];
 
-    public static CommentCollection Read(Stream comments, Stream? commentsExtended)
+    public static CommentCollection Read(Stream comments, Stream? commentsExtended, DocxLimits? limits = null)
     {
         var model = PartXml.ReadStreaming(
             comments,
@@ -35,11 +35,11 @@ internal static class CommentsXml
                 {
                     PartXml.Keep(collection, XmlKit.ReadKept(reader), index);
                 }
-            });
+            }, limits);
 
         if (commentsExtended is not null)
         {
-            CommentsExtendedXml.Read(commentsExtended, model);
+            CommentsExtendedXml.Read(commentsExtended, model, limits);
         }
 
         return model;

@@ -99,4 +99,73 @@ public sealed class ProjectGuardTests
             Assert.Contains(assembly.GetCustomAttributes<AssemblyMetadataAttribute>(), a => a.Key == "IsTrimmable" && a.Value == "True");
         }
     }
+
+    // The files that may start a process: the one system launcher (a click on a link, after the card), and the folder launcher (opens the folder of the crash log; it lives in Raffica.Hosting since milestone 4.8).
+    // Nothing else of the Write projects or Hosting may build a network or process type: a document can then never make Write fetch or run anything.
+    // The CUPS and print services reach their destination through native calls and the GDI API and use none of these types, so they need no entry (the scan proves it). Raffica.Core (update code) is not scanned.
+    private static readonly string[] s_launcherFiles =
+    [
+        Path.Combine("src", "Raffica.Hosting", "SystemLauncher.cs"),
+        Path.Combine("src", "Raffica.Hosting", "Crash", "FolderLauncher.cs"),
+    ];
+
+    private static readonly System.Text.RegularExpressions.Regex s_networkOrProcess = new(@"\b(HttpClient|HttpClientHandler|WebRequest|HttpWebRequest|WebClient|TcpClient|TcpListener|UdpClient|Socket|ProcessStartInfo)\b|\bProcess\s*\.\s*Start\b", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    internal static IReadOnlyList<string> NetworkOrProcessUses(string root, IEnumerable<string> allowed)
+    {
+        var allow = allowed.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var found = new List<string>();
+        var folders = Directory.GetDirectories(Path.Combine(root, "src"), "Raffica.Write*").Append(Path.Combine(root, "src", "Raffica.Hosting"));
+        foreach (var folder in folders)
+        {
+            foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+            {
+                var parts = file[folder.Length..].Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (parts.Contains("obj") || parts.Contains("bin") || allow.Contains(Path.GetFullPath(file)))
+                {
+                    continue;
+                }
+
+                var lines = File.ReadAllLines(file);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    if (!lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal) && s_networkOrProcess.IsMatch(lines[i]))
+                    {
+                        found.Add(Path.GetRelativePath(root, file) + ":" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+        }
+
+        return found;
+    }
+
+    [Fact]
+    public void NoWriteProjectCreatesNetworkOrProcessTypes()
+    {
+        var root = Raffica.TestSupport.TestData.Root;
+        Assert.Empty(NetworkOrProcessUses(root, s_launcherFiles.Select(f => Path.Combine(root, f))));
+
+        // The allow list is alive: every launcher the scan exempts exists and really uses the types (else the exemption would be stale).
+        Assert.All(s_launcherFiles, f =>
+        {
+            Assert.True(File.Exists(Path.Combine(root, f)), f + " is listed but does not exist");
+            Assert.Matches(s_networkOrProcess, File.ReadAllText(Path.Combine(root, f)));
+        });
+    }
+
+    [Fact]
+    public void ThePolicyScanFindsAPlantedNetworkType()
+    {
+        using var folder = new Support.TempFolder();
+        var project = Path.Combine(folder.Path, "src", "Raffica.Write.Planted");
+        Directory.CreateDirectory(project);
+        Directory.CreateDirectory(Path.Combine(folder.Path, "src", "Raffica.Hosting"));
+        File.WriteAllText(Path.Combine(project, "Planted.cs"), "// Process.Start in a comment is no use\nclass P { void M() { using var c = new System.Net.Http.HttpClient(); System.Diagnostics.Process.Start(\"x\"); } }\n");
+        File.WriteAllText(Path.Combine(folder.Path, "src", "Raffica.Hosting", "SystemLauncher.cs"), "class L { void M() { System.Diagnostics.Process.Start(\"x\"); } }\n");
+
+        var hits = NetworkOrProcessUses(folder.Path, [Path.Combine(folder.Path, "src", "Raffica.Hosting", "SystemLauncher.cs")]);
+
+        Assert.Equal([Path.Combine("src", "Raffica.Write.Planted", "Planted.cs") + ":2"], hits);
+    }
 }

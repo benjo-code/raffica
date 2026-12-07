@@ -23,6 +23,9 @@ public sealed class NumberingCounter
 {
     private const int Levels = 9;
 
+    // A hostile start of 2147483647 would make a lettered label of 82 million letters, so a label of more than this many letters is the number itself (as SectionPlan does).
+    private const int MaximumLetters = 64;
+
     private readonly NumberingDefinitions? _numbering;
     private readonly Dictionary<int, ListState> _states = [];
     private readonly HashSet<(int NumId, int Level)> _overridden = [];
@@ -72,14 +75,14 @@ public sealed class NumberingCounter
             {
                 if (over.Level == level && over.StartOverride is { } start)
                 {
-                    state.Counters[level] = start - 1;
+                    state.Counters[level] = start == int.MinValue ? start : start - 1;
                     state.Started[level] = true;
                     ResetDeeper(numId, state, level);
                 }
             }
         }
 
-        var value = state.Started[level] ? state.Counters[level] + 1 : facts.Start;
+        var value = state.Started[level] ? (state.Counters[level] == int.MaxValue ? int.MaxValue : state.Counters[level] + 1) : facts.Start;
         state.Counters[level] = value;
         state.Started[level] = true;
         ResetDeeper(numId, state, level);
@@ -154,8 +157,14 @@ public sealed class NumberingCounter
 
     private static string Letters(int value, bool upper)
     {
+        var count = ((value - 1) / 26) + 1;
+        if (count > MaximumLetters)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
         var letter = (char)((upper ? 'A' : 'a') + ((value - 1) % 26));
-        return new string(letter, ((value - 1) / 26) + 1);
+        return new string(letter, count);
     }
 
     private static string Roman(int value, bool upper)

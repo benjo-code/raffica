@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using Raffica.Write.Docx.Xml;
 
 namespace Raffica.Write.Docx;
 
@@ -70,7 +71,7 @@ internal static class PackageVerifier
     private static XElement Parse(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes, writable: false);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        using var reader = XmlKit.CreateReader(stream);
         return XElement.Load(reader);
     }
 

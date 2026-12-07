@@ -41,7 +41,7 @@ internal static class MediaPartWriter
     {
         var found = new HashSet<string>(StringComparer.Ordinal);
         using var stream = new MemoryStream(part, writable: false);
-        using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+        using var reader = XmlKit.CreateReader(stream);
         while (found.Count < wanted.Count && reader.Read())
         {
             if (reader.NodeType != XmlNodeType.Element || !reader.HasAttributes)
@@ -64,7 +64,7 @@ internal static class MediaPartWriter
     }
 
     /// <summary>The relationship ids of a part, read from the package bytes (not through the package layer); empty when the part has none or cannot be read, so the save, which refuses a colliding id itself, gets the best seed there is.</summary>
-    public static List<string> RelationshipIds(byte[] package, string partName) => [.. LinkPartWriter.Read(package, partName).Select(r => r.Id)];
+    public static List<string> RelationshipIds(byte[] package, string partName, DocxLimits? limits = null) => [.. LinkPartWriter.Read(package, partName, limits).Select(r => r.Id)];
 
     /// <summary>A new picture to add: its relationship id in the main part, its content type and its bytes.</summary>
     public sealed record NewPicture(string RelationshipId, string ContentType, byte[] Bytes);
@@ -154,15 +154,15 @@ internal static class MediaPartWriter
         return partName[..(slash + 1)] + "_rels/" + partName[(slash + 1)..] + ".rels";
     }
 
-    public static XDocument LoadXml(ZipArchiveEntry entry)
+    public static XDocument LoadXml(ZipArchiveEntry entry, DocxLimits? limits = null)
     {
         try
         {
             using var stream = entry.Open();
-            using var reader = XmlReader.Create(stream, XmlKit.ReaderSettings());
+            using var reader = XmlKit.CreateReader(stream, limits);
             return XDocument.Load(reader);
         }
-        catch (XmlException)
+        catch (Exception ex) when (ex is XmlException or DocxLimitException)
         {
             throw new DocxSaveException(DocxSaveReason.PartsChanged, "/" + entry.FullName);
         }

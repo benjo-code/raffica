@@ -11,4 +11,7 @@ internal enum NoticeKind
 
     /// <summary>The note that Track Changes is on in the document and Write's edits are not tracked.</summary>
     Tracking = 2,
+
+    /// <summary>The note that the document holds right-to-left text, which Write shows left to right: last, it is only information.</summary>
+    RightToLeft = 3,
 }

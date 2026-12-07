@@ -39,7 +39,7 @@ public sealed class OpenErrorWordingTests
     {
         var all = Enum.GetValues<OpenError>().Select(e => WriteStrings.GetIn(WriteStrings.OpenErrorKey(e), English)).ToList();
         Assert.Equal(all.Count, all.Distinct().Count());
-        Assert.Equal(6, all.Count);
+        Assert.Equal(7, all.Count);
         Assert.Throws<ArgumentOutOfRangeException>(() => WriteStrings.OpenErrorKey((OpenError)99));
     }
 

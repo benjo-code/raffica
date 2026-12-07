@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Xml;
+using Raffica.Write.Docx;
 
 namespace Raffica.Write.Documents;
 
@@ -181,7 +182,7 @@ internal sealed class PackageImageSource : IDisposable
         try
         {
             using var stream = entry.Open();
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = MaxPartLength, MaxCharactersFromEntities = 0 });
             while (reader.Read())
             {
                 if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship" && reader.GetAttribute("Id") is { } id && reader.GetAttribute("Target") is { } target)
@@ -237,9 +238,21 @@ internal sealed class PackageImageSource : IDisposable
             throw new InvalidDataException("part too large");
         }
 
+        // The array is allocated from the declared size (checked above); .NET stops an entry's stream at that size, so a part that ends early is a lying size and is refused.
         using var stream = entry.Open();
-        using var copy = new MemoryStream((int)entry.Length);
-        stream.CopyTo(copy);
-        return copy.ToArray();
+        var bytes = new byte[(int)entry.Length];
+        var filled = 0;
+        while (filled < bytes.Length)
+        {
+            var read = stream.Read(bytes, filled, bytes.Length - filled);
+            if (read == 0)
+            {
+                throw new DocxLimitException(DocxLimitKind.LyingSize, "/" + name);
+            }
+
+            filled += read;
+        }
+
+        return bytes;
     }
 }

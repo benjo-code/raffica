@@ -158,6 +158,7 @@ internal sealed partial class PageView
         var threads = new List<CommentThreadMark>();
         var byParagraph = new Dictionary<Paragraph, List<(CommentThreadMark Thread, CommentSpan Span)>>(ReferenceEqualityComparer.Instance);
         var rootOf = new Dictionary<Comment, Comment>(ReferenceEqualityComparer.Instance);
+        var indexes = new Dictionary<StoryRef, CommentAnchors.ParagraphIndex?>();
         foreach (var thread in view.Threads)
         {
             if (threads.Count >= MaxMarkedThreads)
@@ -177,7 +178,13 @@ internal sealed partial class PageView
             }
             else
             {
-                var paragraphs = CommentAnchors.ParagraphsBetween(model, anchor.Start, anchor.End, MaxMarkedParagraphs);
+                // One walk of a story for all its threads, not one per thread (a view of thousands of threads over a long story).
+                if (!indexes.TryGetValue(anchor.Story, out var index))
+                {
+                    indexes[anchor.Story] = index = CommentAnchors.IndexParagraphs(model, anchor.Story);
+                }
+
+                var paragraphs = index is null ? [] : CommentAnchors.ParagraphsBetween(index, anchor.Start, anchor.End, MaxMarkedParagraphs);
                 for (var i = 0; i < paragraphs.Count; i++)
                 {
                     spans.Add(new CommentSpan(anchor.Story, paragraphs[i], i == 0 ? anchor.Start.Offset : 0, i == paragraphs.Count - 1 && ReferenceEquals(paragraphs[i], anchor.End.Paragraph) ? anchor.End.Offset : int.MaxValue));

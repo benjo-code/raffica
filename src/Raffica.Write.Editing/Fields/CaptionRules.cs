@@ -77,8 +77,8 @@ public static class CaptionRules
     }
 
     /// <summary>
-    /// Whether a chapter number can be given: the heading style 1 of the document (the built-in <c>heading 1</c>, found by name, whatever its id) carries a list. This is not the state of the heading numbering switch
-    /// (<see cref="HeadingNumbering.StateOf"/>), which knows the style id <c>Heading1</c> only.
+    /// Whether a chapter number can be given: the heading style 1 of the document (the built-in <c>heading 1</c>, found by name, whatever its id) carries a list. This asks the same style as the state of the heading
+    /// numbering switch (<see cref="HeadingNumbering.StateOf"/>, which also finds it by name); a file with no such style gives false here and "unavailable" there.
     /// </summary>
     public static bool HeadingsAreNumbered(WordDocument document)
     {

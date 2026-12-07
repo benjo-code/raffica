@@ -6,7 +6,7 @@ namespace Raffica.Write.Docx.Xml;
 /// <summary>The styles part (<c>word/styles.xml</c>): a stream in, a <see cref="StyleSheet"/> out, and back. Children and attributes the model does not name are kept in their place.</summary>
 internal static class StylesXml
 {
-    public static StyleSheet Read(Stream stream) => PartXml.Read(stream, root => new StyleSheet(root), ReadChild);
+    public static StyleSheet Read(Stream stream, DocxLimits? limits = null) => PartXml.Read(stream, root => new StyleSheet(root), ReadChild, limits);
 
     private static void ReadChild(StyleSheet sheet, XElement element, int index)
     {

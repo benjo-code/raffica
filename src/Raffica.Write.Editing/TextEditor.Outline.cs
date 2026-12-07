@@ -10,7 +10,7 @@ public enum OutlineShiftReason
     /// <summary>The command is available.</summary>
     None,
 
-    /// <summary>A paragraph has an outline level that comes from neither a <c>HeadingN</c> style nor its own <c>w:outlineLvl</c> (a custom style, say), or the style it would move to is not in the file.</summary>
+    /// <summary>A paragraph has an outline level that comes from neither a heading style nor its own <c>w:outlineLvl</c> (a custom style, say), or the style it would move to is not in the file.</summary>
     NotAHeadingStyle,
 
     /// <summary>A paragraph would leave heading levels 1 to 9.</summary>
@@ -30,7 +30,7 @@ public sealed partial class TextEditor
     /// <summary>
     /// Moves every paragraph of the body blocks <paramref name="firstBlock"/> to <paramref name="lastBlock"/> that has an outline level (tables and block content controls inside them included)
     /// by <paramref name="delta"/> levels (-1 promotes, +1 demotes; any other value throws). The level comes from the paragraph's own <c>w:outlineLvl</c> (which wins when the style has one too, and is rewritten)
-    /// or from a <c>HeadingN</c> style (the style id becomes <c>Heading(N+delta)</c>); any other source of a level, a style the file lacks, or a result outside heading levels 1 to 9 makes the whole call
+    /// or from a heading style (Word's built-in Heading N, found by name; the paragraph gets the style of Heading N+delta); any other source of a level, a style the file lacks, or a result outside heading levels 1 to 9 makes the whole call
     /// return null before anything changes. Paragraphs without a level stay as they are. One <see cref="BlockChange"/>, one history step; this is a paragraph change, never a style change.
     /// </summary>
     public EditResult? ShiftOutlineLevels(int firstBlock, int lastBlock, int delta)
@@ -135,12 +135,13 @@ public sealed partial class TextEditor
             VisitWholeBlock(top[i], paragraphs.Add, 0);
         }
 
+        var styles = new FieldStyles(_document);
         var plan = new Dictionary<Paragraph, Action<Paragraph>>(ReferenceEqualityComparer.Instance);
         var badSource = false;
         var outOfRange = false;
         foreach (var paragraph in paragraphs)
         {
-            var level = OutlineLevelOf(paragraph);
+            var level = OutlineLevelOf(paragraph, styles);
             if (level is null)
             {
                 continue;
@@ -148,7 +149,7 @@ public sealed partial class TextEditor
 
             var target = (int)Math.Clamp((long)level.Value + delta, -1, MaxHeadingLevel + 1);
             var direct = paragraph.Properties.Get(W + "outlineLvl");
-            var styleLevel = HeadingLevelOf(paragraph.Properties.StyleId);
+            var styleLevel = styles.HeadingLevel(paragraph);
             if (direct is null && styleLevel != level.Value + 1)
             {
                 badSource = true;
@@ -173,8 +174,8 @@ public sealed partial class TextEditor
             }
             else
             {
-                var styleId = "Heading" + (target + 1).ToString(CultureInfo.InvariantCulture);
-                if (_document.Styles?.Find(styleId) is null)
+                var styleId = FieldStyles.HeadingStyleId(_document.Styles, target + 1);
+                if (styleId is null)
                 {
                     badSource = true;
                     continue;
@@ -194,8 +195,8 @@ public sealed partial class TextEditor
         return plan;
     }
 
-    // The outline level (0 to 8) of a paragraph after every style layer; without a format resolver only its own w:outlineLvl and a HeadingN style id are known.
-    private int? OutlineLevelOf(Paragraph paragraph)
+    // The outline level (0 to 8) of a paragraph after every style layer; without a format resolver only its own w:outlineLvl and a heading style (found by name) are known.
+    private int? OutlineLevelOf(Paragraph paragraph, FieldStyles styles)
     {
         if (_format is not null)
         {
@@ -208,7 +209,7 @@ public sealed partial class TextEditor
             return direct is >= 0 and <= MaxHeadingLevel ? direct : null;
         }
 
-        return HeadingLevelOf(paragraph.Properties.StyleId) is { } heading ? heading - 1 : null;
+        return styles.HeadingLevel(paragraph) is { } heading ? heading - 1 : null;
     }
 
     private static void ValidateShift(int delta)
@@ -218,8 +219,4 @@ public sealed partial class TextEditor
             throw new ArgumentOutOfRangeException(nameof(delta), delta, "A shift is -1 (promote) or +1 (demote).");
         }
     }
-
-    // 1 to 9 for the style ids Heading1 to Heading9, else null.
-    private static int? HeadingLevelOf(string? styleId) =>
-        styleId is { Length: 8 } && styleId.StartsWith("Heading", StringComparison.Ordinal) && styleId[7] is >= '1' and <= '9' ? styleId[7] - '0' : null;
 }

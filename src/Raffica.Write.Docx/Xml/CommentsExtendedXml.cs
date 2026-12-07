@@ -17,7 +17,7 @@ internal static class CommentsExtendedXml
     private static readonly XName s_done = s_w15 + "done";
 
     /// <summary>Reads the part and gives every matching comment its state. Called by <see cref="CommentsXml.Read"/>.</summary>
-    public static void Read(Stream stream, CommentCollection model)
+    public static void Read(Stream stream, CommentCollection model, DocxLimits? limits = null)
     {
         var byParaId = new Dictionary<string, Comment>(StringComparer.Ordinal);
         foreach (var comment in model.Comments)
@@ -62,7 +62,7 @@ internal static class CommentsExtendedXml
                 {
                     collection.ExtendedKeptChildren.Add(new KeptChild(index, new UnknownContent(element)));
                 }
-            });
+            }, limits);
     }
 
     /// <summary>True when an extended part was read, something of it is kept, or some comment has an entry, done state or a parent (and a paragraph key to write it under).</summary>

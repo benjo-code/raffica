@@ -2,7 +2,7 @@
 //   dotnet run bench/shell-probe/measure.cs -- run --exe <probe> --mode empty|frame --case cold|warm|input|memory --out <csv> [--machine <name>] [--label <name>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target gallery --exe <RafficaGallery> --case cold|warm|input|memory --out <csv> [--machine <name>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target pdf --exe <RafficaPdf> --case cold|warm|thousand|second|scroll|memory --out <csv> [--machine <name>] [--testdata <folder>]
-//   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <RafficaWrite> --case cold|warm|thesis|second|scroll|memory|typing|typing-background|typing-pane|typing-sections-pane|typing-snapshot|typing-objects|typing-fields|typing-find|typing-review|typing-comments|typing-spell|format|structure|sections|objects|gesture|fields|find|review|comments|spell --out <csv> [--machine <name>] [--testdata <folder>]
+//   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <RafficaWrite> --case cold|warm|thesis|second|scroll|memory|typing|typing-background|typing-pane|typing-sections-pane|typing-snapshot|typing-objects|typing-fields|typing-find|typing-review|typing-outline|typing-comments|typing-spell|format|structure|sections|objects|gesture|fields|find|review|comments|spell --out <csv> [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <write-layout-bench> --case engine --out <csv> [--runs <n>] [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- size --publish-dir <dir> --fonts-dir <dir> --out <csv> [--target probe|gallery|pdf|write] [--mode frame] [--machine <name>] [--app <bundle dir>] [--dmg <file>]
 //   dotnet run bench/shell-probe/measure.cs -- size --check <win-x64|linux-x64|osx-x64|osx-arm64> --publish-dir <dir> --fonts-dir <dir> [--target gallery|pdf|write] [--app <bundle dir> --dmg <file>: pdf on macOS]
@@ -23,6 +23,7 @@
 // find (--measure-find: the first hit after the find text changed, Find next to a far page, Replace all of a word with hundreds of hits and a link inserted, rows find/<case>-median and -p95, find-split/..., find-turns/..., find-link-first/...; the metrics find-first, find-next, find-replace-all and find-link are the medians of the four cases, each a fixed limit on every platform),
 // review (--measure-review: accept and reject the change at the caret, accept and reject all, the switch to Final and Next change on the thesis with 200 tracked changes, rows review/<case>-median and -p95, review-split/..., review-refresh/<case>-ms; the metric review is the worst median of the six rows, a fixed limit on every platform),
 // typing-review (--measure-typing-review: typing with the revisions pane open on the same document, rows typing/review-<case>-<view>-p95: they count into typing),
+// typing-outline (--measure-typing-outline: typing with the Outline pane open on the thesis, rows typing/outline-<case>-<view>-p95: they count into typing),
 // comments (--measure-comments: add, reply, resolve, delete-thread and the first opening of the comments pane on the thesis with 300 comments, rows comments/<case>-median and -p95, comments-split/..., comments-refresh/<case>-ms; the metric comments is the worst median of the five rows, a fixed limit on every platform),
 // typing-comments (--measure-typing-comments: typing outside and inside a comment range and a Right, Left, Shift+Right, Shift+Left sequence with the comments pane open, rows typing/comments-<case>-<view>-p95: they count into typing),
 // spell (--measure-spell: the dictionary loads, the cold and warm first pass over the paragraphs in view, the full pass over the thesis, the time of a suggestion and the memory with the dictionary loaded, rows spell/<case>-median and -p95 and spell-memory/...-bytes; the metric spell is the median over the launches of the cold first pass, a fixed limit on every platform; the rest is recorded),
@@ -1137,6 +1138,7 @@ static class PdfRun
             : c.Name == WriteRun.ReviewCase ? WriteRun.ParseReview(output!, out parseError)
             : c.Name == WriteRun.CommentsCase ? WriteRun.ParseComments(output!, out parseError)
             : c.Name == WriteRun.TypingCommentsCase ? WriteRun.ParseTyping(output!, out parseError, "comments-", "typing", WriteRun.TypingCommentsPlaces)
+            : c.Name == WriteRun.TypingOutlineCase ? WriteRun.ParseTyping(output!, out parseError, "outline-", "typing", WriteRun.TypingOutlinePlaces)
             : c.Name == WriteRun.SpellCase ? WriteRun.ParseSpell(output!, out parseError)
             : c.Name == WriteRun.TypingSpellCase ? WriteRun.ParseTyping(output!, out parseError, "spell-", "typing", WriteRun.TypingSpellPlaces)
             : WriteRun.ParseTyping(output!, out parseError, c.Name == WriteRun.TypingPaneCase ? "pane-" : c.Name == WriteRun.TypingSectionsPaneCase ? "sections-pane-" : c.Name == WriteRun.TypingReviewCase ? "review-" : string.Empty);
@@ -1366,7 +1368,7 @@ static class WriteRun
     public static readonly string[] TypingFieldsPlaces = ["middle", "numbered-heading", "caption", "table-cell"];
 
     /// <summary>True for a case whose one launch prints rows of its own (typing and the other runs inside the document), as opposed to one value per run.</summary>
-    public static bool IsRowsCase(string name) => name is TypingCase or TypingPaneCase or FormatCase or StructureCase or SectionsCase or ObjectsCase or GestureCase or TypingObjectsCase or TypingSectionsPaneCase or TypingSnapshotCase or FieldsCase or TypingFieldsCase or FindCase or TypingFindCase or ReviewCase or TypingReviewCase or CommentsCase or TypingCommentsCase or SpellCase or TypingSpellCase;
+    public static bool IsRowsCase(string name) => name is TypingCase or TypingPaneCase or FormatCase or StructureCase or SectionsCase or ObjectsCase or GestureCase or TypingObjectsCase or TypingSectionsPaneCase or TypingSnapshotCase or FieldsCase or TypingFieldsCase or FindCase or TypingFindCase or ReviewCase or TypingReviewCase or TypingOutlineCase or CommentsCase or TypingCommentsCase or SpellCase or TypingSpellCase;
 
     /// <summary>The review run of the app (<c>--measure-review</c>): accept and reject the change at the caret, accept and reject all, the switch to Final and Next change on the thesis with 200 tracked changes (page view, markup shown). Rows <c>review/&lt;case&gt;-median</c> and <c>-p95</c>; the metric <c>review</c> is the worst median of the six rows against a fixed limit (<see cref="CheckCommand.ReviewBudget"/>).</summary>
     public const string ReviewCase = "review";
@@ -1376,6 +1378,12 @@ static class WriteRun
 
     /// <summary>The typing run with the revisions pane open (<c>--measure-typing-review</c>) on the same document: the same rows as typing, recorded as <c>typing/review-&lt;case&gt;-&lt;view&gt;-p95</c>, so the worst p95 of the metric <c>typing</c> holds them.</summary>
     public const string TypingReviewCase = "typing-review";
+
+    /// <summary>The typing run with the Outline pane open (<c>--measure-typing-outline</c>, milestone 4.8) on the thesis: the same rows as typing, recorded as <c>typing/outline-&lt;case&gt;-&lt;view&gt;-p95</c>, so the worst p95 of the metric <c>typing</c> holds them.</summary>
+    public const string TypingOutlineCase = "typing-outline";
+
+    /// <summary>The places of the typing-outline run, in the order of the app (<c>Measurement.Outline.cs</c>, <c>TypingOutlinePlaces.Names</c>, the places of the typing run; <c>TypingOutlineTests</c> reads this list).</summary>
+    public static readonly string[] TypingOutlinePlaces = ["middle", "page-break", "section-break", "chapter-end", "table-cell", "footnote", "header", "footer"];
 
     /// <summary>The comments run of the app (<c>--measure-comments</c>): a new comment, a reply, resolving and deleting a thread and the first opening of the comments pane on the thesis with 300 comments (page view). Rows <c>comments/&lt;case&gt;-median</c> and <c>-p95</c>; the metric <c>comments</c> is the worst median (<see cref="CheckCommand.WorstCommentsMedian"/>).</summary>
     public const string CommentsCase = "comments";
@@ -2011,6 +2019,7 @@ static class WriteRun
         new(TypingFindCase, 3, 0, 500, "--measure-typing-find", ThesisFile, "first-page"),
         new(ReviewCase, 3, 0, 500, "--measure-review", ThesisFile, "first-page"),
         new(TypingReviewCase, 3, 0, 500, "--measure-typing-review", ThesisFile, "first-page"),
+        new(TypingOutlineCase, 3, 0, 500, "--measure-typing-outline", ThesisFile, "first-page"),
         new(CommentsCase, 3, 0, 500, "--measure-comments", ThesisFile, "first-page"),
         new(TypingCommentsCase, 3, 0, 500, "--measure-typing-comments", ThesisFile, "first-page"),
         new(SpellCase, 3, 0, 500, "--measure-spell", ThesisFile, "first-page"),
@@ -3685,10 +3694,10 @@ static class SelfTest
         Expect("write run: the second launch shares the settings file and opens poi-comment", string.Join(' ', WriteRun.SecondArguments("s.json", td)), $"--settings-file s.json {Path.Combine(td, "poi-comment/poi-comment.docx")}");
         Expect("write run: typing opens the thesis with its switch", string.Join(' ', WriteRun.Arguments("typing", "s.json", td)), $"--measure-typing --settings-file s.json {Path.Combine(td, "thesis/thesis.docx")}");
         Expect("write run: every app run has a settings file of its own", WriteRun.Cases.Where(c => c.Name != "engine").All(c => WriteRun.Arguments(c.Name, "s.json", td).Contains("--settings-file")), true);
-        Expect("write run: the cases", string.Join(',', WriteRun.Cases.Select(c => c.Name)), "cold,warm,thesis,second,scroll,memory,typing,typing-background,typing-pane,typing-sections-pane,typing-snapshot,format,structure,sections,objects,gesture,typing-objects,fields,typing-fields,find,typing-find,review,typing-review,comments,typing-comments,spell,typing-spell,engine");
+        Expect("write run: the cases", string.Join(',', WriteRun.Cases.Select(c => c.Name)), "cold,warm,thesis,second,scroll,memory,typing,typing-background,typing-pane,typing-sections-pane,typing-snapshot,format,structure,sections,objects,gesture,typing-objects,fields,typing-fields,find,typing-find,review,typing-review,typing-outline,comments,typing-comments,spell,typing-spell,engine");
         Expect("write run: the engine runs the benchmark on the thesis", string.Join(' ', WriteRun.EngineArguments(td, 7)), $"run --file {Path.Combine(td, "thesis/thesis.docx")} --runs 7 --warmup 2");
         Expect("write run: CSV mode is write", RunCommand.CsvMode("write", null), "write");
-        Expect("write run: the case list in the message", PdfRun.CaseList(WriteRun.Cases), "cold, warm, thesis, second, scroll, memory, typing, typing-background, typing-pane, typing-sections-pane, typing-snapshot, format, structure, sections, objects, gesture, typing-objects, fields, typing-fields, find, typing-find, review, typing-review, comments, typing-comments, spell, typing-spell or engine");
+        Expect("write run: the case list in the message", PdfRun.CaseList(WriteRun.Cases), "cold, warm, thesis, second, scroll, memory, typing, typing-background, typing-pane, typing-sections-pane, typing-snapshot, format, structure, sections, objects, gesture, typing-objects, fields, typing-fields, find, typing-find, review, typing-review, typing-outline, comments, typing-comments, spell, typing-spell or engine");
         Expect("pdf run: the case list in the message is the old text", PdfRun.CaseList(PdfRun.Cases), "cold, warm, thousand, second, scroll or memory");
 
         TypingTests();
@@ -4130,6 +4139,17 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("typing-review: a full run parses", typingError, (string?)null);
         Expect("typing-review: the rows carry the prefix and count into the judged typing metric", string.Join('|', typingRows!.Take(2).Select(r => $"{r.Case}/{r.Run}")), "typing/review-middle-page-median|typing/review-middle-page-p95");
         Expect("typing-review: the worst typing p95 holds them", CheckCommand.WorstTypingP95([.. typingRows!.Select(r => new BudgetsCommand.Row("pc", "write", r.Case, r.Run, r.Case == "typing" && r.Run.StartsWith("review-footer-writing-p95", StringComparison.Ordinal) ? 9 : r.Value, "ms"))]), 9.0);
+
+        // The typing run with the Outline pane open (milestone 4.8): the places of the typing run, the prefix outline-, the judged typing metric.
+        Expect("typing-outline is a rows case", WriteRun.IsRowsCase("typing-outline"), true);
+        Expect("typing-outline: the arguments", string.Join(' ', WriteRun.Arguments("typing-outline", "s.json", "t")), $"--measure-typing-outline --settings-file s.json {Path.Combine("t", "thesis/thesis.docx")}");
+        Expect("typing-outline: the places are the places of the typing run (TypingOutlinePlaces.Names in the app, TypingOutlineTests reads this list)", string.Join(',', WriteRun.TypingOutlinePlaces), string.Join(',', WriteRun.TypingCases));
+        var outlineRows = WriteRun.ParseTyping(string.Join((char)10, WriteRun.TypingOutlinePlaces.SelectMany(c => WriteRun.TypingViews.Select(v => $"typing case={c} view={v} n=3 median-ms=1.00 p95-ms=2.00 max-ms=3.00"))), out var outlineError, "outline-", "typing", WriteRun.TypingOutlinePlaces);
+        Expect("typing-outline: a full run parses", outlineError, (string?)null);
+        Expect("typing-outline: the rows carry the prefix and count into the judged typing metric", string.Join('|', outlineRows!.Take(2).Select(r => $"{r.Case}/{r.Run}")), "typing/outline-middle-page-median|typing/outline-middle-page-p95");
+        Expect("typing-outline: a run with a place missing is refused", WriteRun.ParseTyping("typing case=middle view=page n=3 median-ms=1.00 p95-ms=2.00 max-ms=3.00\n", out _, "outline-", "typing", WriteRun.TypingOutlinePlaces), null);
+        Expect("typing-outline: the worst typing p95 holds them", CheckCommand.WorstTypingP95([.. outlineRows!.Select(r => new BudgetsCommand.Row("pc", "write", r.Case, r.Run, r.Case == "typing" && r.Run.StartsWith("outline-footer-writing-p95", StringComparison.Ordinal) ? 9 : r.Value, "ms"))]), 9.0);
+        Expect("typing-outline: an outline row is a typing row, so the p95 it carries is the worst one the judged metric sees", CheckCommand.WorstTypingP95([new("pc", "write", "typing", "outline-middle-page-p95", 17.5, "ms")]), 17.5);
     }
 
     // The comments run (milestone 4.6b): one line per case, every one required; the metric comments is the worst median of the five, judged against a fixed limit (budget 20 x 1.25 = 25 ms). The typing run with the comments pane open counts into typing.

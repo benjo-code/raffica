@@ -128,33 +128,44 @@ internal static class EditRules
             return null;
         }
 
-        var found = new List<BookmarkInside>();
-        var taken = new HashSet<BookmarkEnd>(ReferenceEqualityComparer.Instance);
+        // One pass, as BookmarkOperations.Scan: an end takes the oldest start of its id that is still open, so the pairs are what a forward search from every start finds, and the content between the markers of a pair is a slice
+        // of one array of every content of the blocks (the number of contents before each event says where it begins and ends), not a list of its own.
+        var contents = new List<RunContent>();
+        var before = new int[events.Count];
+        var endOf = new int[events.Count];
+        var open = new Dictionary<int, Queue<int>>();
         for (var i = 0; i < events.Count; i++)
         {
-            if (events[i] is not BookmarkStart start)
+            before[i] = contents.Count;
+            endOf[i] = -1;
+            switch (events[i])
             {
-                continue;
-            }
-
-            var content = new List<RunContent>();
-            for (var j = i + 1; j < events.Count; j++)
-            {
-                if (events[j] is BookmarkEnd end && end.Id == start.Id && !taken.Contains(end))
-                {
-                    taken.Add(end);
-                    if (content.Count > 0)
+                case BookmarkStart opening:
+                    if (!open.TryGetValue(opening.Id, out var waiting))
                     {
-                        found.Add(new BookmarkInside(start, end, content));
+                        open[opening.Id] = waiting = new Queue<int>();
                     }
 
+                    waiting.Enqueue(i);
                     break;
-                }
+                case BookmarkEnd closing when open.TryGetValue(closing.Id, out var queue) && queue.Count > 0:
+                    endOf[queue.Dequeue()] = i;
+                    break;
+                case RunContent item:
+                    contents.Add(item);
+                    break;
+                default:
+                    break;
+            }
+        }
 
-                if (events[j] is RunContent item)
-                {
-                    content.Add(item);
-                }
+        var all = contents.ToArray();
+        var found = new List<BookmarkInside>();
+        for (var i = 0; i < events.Count; i++)
+        {
+            if (events[i] is BookmarkStart start && endOf[i] is var j and >= 0 && before[j] > before[i])
+            {
+                found.Add(new BookmarkInside(start, (BookmarkEnd)events[j], new ArraySegment<RunContent>(all, before[i], before[j] - before[i])));
             }
         }
 
