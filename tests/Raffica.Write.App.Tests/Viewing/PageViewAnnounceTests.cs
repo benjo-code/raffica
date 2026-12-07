@@ -22,6 +22,8 @@ public sealed class PageViewAnnounceTests : IDisposable
 {
     private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(60);
     private static readonly RawInputModifiers Command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+    // The key that makes words: Ctrl on Windows and Linux, Option on macOS (where the command key moves to the line ends: EditingKeys.For).
+    private static readonly RawInputModifiers WordKey = OperatingSystem.IsMacOS() ? RawInputModifiers.Alt : RawInputModifiers.Control;
     private readonly string _folder = Directory.CreateTempSubdirectory("raffica-write-announce-").FullName;
 
     public void Dispose()
@@ -100,7 +102,7 @@ public sealed class PageViewAnnounceTests : IDisposable
         using var h = await OpenAsync();
         Place(h, 0, 0);
 
-        Stroke(h, PhysicalKey.ArrowRight, Command);
+        Stroke(h, PhysicalKey.ArrowRight, WordKey);
         Assert.Equal("Hello", h.View.LastAnnouncement);
 
         Stroke(h, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
@@ -301,7 +303,7 @@ public sealed class PageViewAnnounceTests : IDisposable
     public async Task CrossingTheAnchorIsANewSelectionAndNeverUnselected()
     {
         using var h = await OpenAsync();
-        var word = RawInputModifiers.Shift | Command;
+        var word = RawInputModifiers.Shift | WordKey;
 
         // "Hello brave world": the anchor at 8, the caret at 11 (3 away); the word move goes to 6 (2 away on the other side): the text from the anchor is selected.
         Select(h, 0, 8, 0, 11);
