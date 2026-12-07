@@ -1,20 +1,24 @@
 using System.Diagnostics;
+using Raffica.Core.Distribution;
 using Raffica.Core.Saving;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
 using Raffica.Distribution.Platform;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Updating;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Distribution.Platform.Windows;
 
 /// <summary>What the helper of the Windows updater needs (<c>--finish-update</c>).</summary>
+/// <param name="App">The app that is updated.</param>
 /// <param name="StagingDirectory">The folder of the command line; only a folder directly below <c>&lt;config&gt;\updates</c> is accepted.</param>
 /// <param name="ConfigDirectory">The config folder of the user (a temporary folder in tests).</param>
 /// <param name="Keys">The keys the manifest must be signed with (<see cref="UpdateTrust.Keys"/>; test keys only in tests).</param>
 /// <param name="Running">The version of the helper, which is the installed one: the manifest must be newer.</param>
-/// <param name="Starter">Starts Raffica PDF again and waits for the app that started the helper.</param>
+/// <param name="Starter">Starts the app again and waits for the app that started the helper.</param>
 /// <param name="Runner">Runs the setup program and waits for it.</param>
 /// <param name="End">Ends the helper.</param>
 internal sealed record WindowsUpdateHelperSetup(
+    SuiteApp App,
     string StagingDirectory,
     string ConfigDirectory,
     IReadOnlyList<UpdateKey> Keys,
@@ -58,11 +62,11 @@ internal sealed record WindowsUpdateHelperSetup(
 }
 
 /// <summary>
-/// The helper of the Windows updater: a copy of Raffica PDF started with <c>--finish-update &lt;staging folder&gt;</c> after the app downloaded and verified an update
+/// The helper of the Windows updater: a copy of the app started with <c>--finish-update &lt;staging folder&gt;</c> after the app downloaded and verified an update
 /// and ended (<see cref="WindowsUpdateInstaller"/>). It takes nothing but the <c>request.json</c> of a folder directly below <c>&lt;config&gt;\updates</c>, waits until
 /// the app has ended, verifies the signature of the saved manifest with the keys of the program and the SHA-256 of the setup program again (the files lay on the disk
 /// in between) and keeps the setup program open against writing until it ended, then runs it silently (<see cref="InnoArguments"/>; Inno Setup keeps the install mode
-/// and folder of the installation through its fixed <c>AppId</c>). Exit code 0 and the program in the folder reports the requested version: Raffica PDF starts again from
+/// and folder of the installation through its fixed <c>AppId</c>). Exit code 0 and the program in the folder reports the requested version: the app starts again from
 /// the installed folder, with <c>--restore-session</c> when the app wrote the session, and the helper ends. Anything else (the permission prompt declined, a failing
 /// setup program, another version in the folder after exit code 0): the installed version starts again and the window shows the error with "Try again" (the setup
 /// program once more) and "Close". A file that does not pass the check never runs: the installed version starts again, nothing is retried. The staging folder is deleted
@@ -87,7 +91,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
         _setup = setup;
         _staging = UpdateApplierSupport.AcceptedStaging(setup.StagingDirectory, setup.ConfigDirectory);
         var request = _staging is null ? null : UpdateRequest.Load(Path.Combine(_staging, UpdateStaging.RequestFileName));
-        if (request is not null && Usable(request, _staging!) is { } version)
+        if (request is not null && Usable(setup.App, request, _staging!) is { } version)
         {
             Request = request;
             _version = version;
@@ -125,7 +129,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
     /// </summary>
     public static IReadOnlyList<string> InnoArguments { get; } = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LOG"];
 
-    private string InstalledExe => Path.Combine(Request!.TargetDirectory!, WindowsUpdateInstaller.ExeName);
+    private string InstalledExe => Path.Combine(Request!.TargetDirectory!, WindowsUpdateInstaller.ExeNameOf(_setup.App));
 
     private string SessionPath => UpdateApplierSupport.SessionPath(_setup.ConfigDirectory);
 
@@ -164,7 +168,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
     /// <summary>Releases the cancellation of the helper (when the process ends).</summary>
     public void Dispose() => _cancel.Dispose();
 
-    private static UpdateVersion? Usable(UpdateRequest request, string staging)
+    private static UpdateVersion? Usable(SuiteApp app, UpdateRequest request, string staging)
     {
         var target = request.TargetDirectory;
         var exe = request.ExePath;
@@ -173,7 +177,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
             && request.Form == PackageForm.WindowsInstaller
             && target is not null && Path.IsPathFullyQualified(target)
             && exe is not null && Path.IsPathFullyQualified(exe)
-            && PathRules.AreEqual(Path.GetFileName(exe), WindowsUpdateInstaller.ExeName)
+            && PathRules.AreEqual(Path.GetFileName(exe), WindowsUpdateInstaller.ExeNameOf(app))
             && PathRules.AreEqual(Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(exe) ?? string.Empty), Path.TrimEndingDirectorySeparator(target));
         return usable ? version : null;
     }
@@ -197,7 +201,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
                 // The old version could not be started either: the window still says what happened.
             }
 
-            Fail(UpdateFailure.InstallFailed, retryable: true, message: UpdateWording.ForApplier(UpdateApplyProblem.HelperInstallFailed, PdfStrings.Culture));
+            Fail(UpdateFailure.InstallFailed, retryable: true, message: UpdateWording.ForApplier(_setup.App, UpdateApplyProblem.HelperInstallFailed, DistributionStrings.Culture));
         }
     }
 
@@ -239,7 +243,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
         {
             // Held open against writing from before the check until the setup program ended: what runs is what was checked.
             using var verified = await Task.Run(
-                () => UpdateApplierSupport.VerifyAsync(_staging!, _setup.ConfigDirectory, _setup.Keys, _setup.Running, PackageForm.WindowsInstaller, _version, holdFile: true, ct),
+                () => UpdateApplierSupport.VerifyAsync(_setup.App, _staging!, _setup.ConfigDirectory, _setup.Keys, _setup.Running, PackageForm.WindowsInstaller, _version, holdFile: true, ct),
                 ct).ConfigureAwait(true);
             if (ct.IsCancellationRequested)
             {
@@ -267,7 +271,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
             return;
         }
 
-        // The setup program closes a Raffica PDF that holds its files (CloseApplications): what was started before may be gone.
+        // The setup program closes a running copy of the app that holds its files (CloseApplications): what was started before may be gone.
         _installedStarted = false;
         if (exitCode == 0 && InstalledIsTheRequestedVersion())
         {
@@ -285,7 +289,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
         Fail(
             UpdateFailure.InstallFailed,
             retryable: true,
-            message: UpdateWording.ForApplier(exitCode == 0 ? UpdateApplyProblem.VersionMismatch : UpdateApplyProblem.HelperInstallFailed, PdfStrings.Culture));
+            message: UpdateWording.ForApplier(_setup.App, exitCode == 0 ? UpdateApplyProblem.VersionMismatch : UpdateApplyProblem.HelperInstallFailed, DistributionStrings.Culture));
     }
 
     /// <summary>
@@ -338,7 +342,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
     }
 
     /// <summary>
-    /// Starts Raffica PDF from the installed folder, with the session of the app when it wrote one; once until the setup program runs again (a second start would only
+    /// Starts the app from the installed folder, with the session of the app when it wrote one; once until the setup program runs again (a second start would only
     /// hand over to the first).
     /// </summary>
     private void StartInstalled()
@@ -394,7 +398,7 @@ internal sealed class WindowsUpdateHelper : IDisposable
     {
         if (_staging is not null)
         {
-            // The next run of Raffica PDF removes what is left (UpdateStaging.DeleteOld).
+            // The next run of the app removes what is left (UpdateStaging.DeleteOld).
             UpdateApplierSupport.TryDeleteDirectory(_staging);
         }
     }

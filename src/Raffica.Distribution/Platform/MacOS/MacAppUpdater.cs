@@ -2,11 +2,12 @@ using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 using Raffica.Distribution.Platform;
 using Raffica.Distribution.Platform.MacOS;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Updating;
 
-namespace Raffica.Pdf.Platform.MacOS;
+namespace Raffica.Distribution.Platform.MacOS;
 
 /// <summary>What the updater of a macOS bundle needs.</summary>
+/// <param name="App">The app that is updated.</param>
 /// <param name="BundlePath">The running <c>.app</c> folder (<see cref="MacBundle.PathOf"/>).</param>
 /// <param name="Form">The form of the running program: <see cref="PackageForm.MacAppArm64"/> or <see cref="PackageForm.MacAppX64"/>.</param>
 /// <param name="ConfigDirectory">The config folder of the user: the <c>updates</c> folder of the staging and the session the window wrote.</param>
@@ -19,6 +20,7 @@ namespace Raffica.Pdf.Platform.MacOS;
 /// <param name="CreateFolder">Makes the folder entry of the staged bundle (a seam: tests make it fail the way a write-protected folder does); <see langword="null"/> is <see cref="Directory.CreateDirectory(string)"/>.</param>
 /// <param name="DeleteEntry">Removes a folder, file or link entry (a seam: tests leave an entry behind the way a protected one stays); <see langword="null"/> is <see cref="MacAppUpdater.DeleteEntryByDefault(string)"/>.</param>
 internal sealed record MacAppUpdaterSetup(
+    SuiteApp App,
     string BundlePath,
     PackageForm Form,
     string ConfigDirectory,
@@ -41,10 +43,10 @@ internal sealed record MacAppUpdaterSetup(
 internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
 {
     /// <summary>The folder entry of the new bundle next to the installed one.</summary>
-    public const string StagedBundleName = ".Raffica PDF update.app";
+    public static string StagedBundleNameOf(SuiteApp app) => $".{app.ProductName} update.app";
 
     /// <summary>The folder entry the old bundle moves to during the swap.</summary>
-    public const string BackupBundleName = ".Raffica PDF previous.app";
+    public static string BackupBundleNameOf(SuiteApp app) => $".{app.ProductName} previous.app";
 
     /// <summary>The mount point inside the staging folder.</summary>
     public const string MountFolderName = "mnt";
@@ -73,7 +75,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
         {
             // From a disk image or a copy macOS moved aside the bundle cannot be replaced: nothing is touched.
             UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.RunsFromDownload, offersDownloadPage: true);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.RunsFromDownload, offersDownloadPage: true);
         }
 
         ct.ThrowIfCancellationRequested();
@@ -97,16 +99,16 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
     private async Task<ApplyResult> InstallAsync(StagedUpdate staged, CancellationToken ct)
     {
         using var verified = await UpdateApplierSupport.VerifyAsync(
-            staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, setup.Form, staged.Version, holdFile: false, ct).ConfigureAwait(false);
+            setup.App, staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, setup.Form, staged.Version, holdFile: false, ct).ConfigureAwait(false);
         if (verified.Problem is { } problem)
         {
             UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-            return UpdateApplierSupport.Fail(problem);
+            return UpdateApplierSupport.Fail(setup.App, problem);
         }
 
         var parent = Path.GetDirectoryName(setup.BundlePath)!;
-        var newBundle = Path.Combine(parent, StagedBundleName);
-        var backup = Path.Combine(parent, BackupBundleName);
+        var newBundle = Path.Combine(parent, StagedBundleNameOf(setup.App));
+        var backup = Path.Combine(parent, BackupBundleNameOf(setup.App));
         var mount = Path.Combine(verified.Directory!, MountFolderName);
         try
         {
@@ -153,7 +155,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return UpdateApplierSupport.WriteFailure(exception, parent);
+            return UpdateApplierSupport.WriteFailure(setup.App, exception, parent);
         }
 
         // A mount a crashed attempt left behind (the result does not matter).
@@ -180,7 +182,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
             var removed = await setup.Runner.RunAsync(Xattr, ["-dr", QuarantineAttribute, newBundle], QuickTimeout, ct).ConfigureAwait(false);
             if (removed is not { ExitCode: 0 })
             {
-                return UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+                return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
             }
         }
 
@@ -189,7 +191,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
             setup.ProcessId, setup.BundlePath, newBundle, backup, Opener, Codesign, UpdateApplierSupport.HasSession(setup.ConfigDirectory));
         return setup.Starter.Start(Shell, arguments)
             ? ApplyResult.Restarting
-            : UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+            : UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
     }
 
     // Mounts the image, copies its one app and detaches again on every path after the attach. Returns a failure, or null.
@@ -208,7 +210,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
                 // real exit code proves that nothing was mounted: after a timeout the image may have been attached just before, so it stays
                 // in the detach below.
                 mounted = attach is null;
-                return UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+                return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
             }
 
             string[] apps;
@@ -223,15 +225,15 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
 
             if (apps.Length != 1)
             {
-                return UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+                return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
             }
 
             var copy = await setup.Runner.RunAsync(Ditto, [apps[0], newBundle], DittoTimeout, ct).ConfigureAwait(false);
-            return copy is { ExitCode: 0 } ? null : UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+            return copy is { ExitCode: 0 } ? null : UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
         }
         finally
         {
@@ -258,15 +260,15 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
         var signature = await setup.Runner.RunAsync(Codesign, ["--verify", "--deep", "--strict", newBundle], CodesignTimeout, ct).ConfigureAwait(false);
         if (signature is not { ExitCode: 0 })
         {
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.Rejected);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.Rejected);
         }
 
         var plist = Path.Combine(newBundle, "Contents", "Info.plist");
         var version = await ReadPlistAsync("CFBundleShortVersionString", plist, ct).ConfigureAwait(false);
         var identifier = await ReadPlistAsync("CFBundleIdentifier", plist, ct).ConfigureAwait(false);
-        return version == staged.Version.ToString() && identifier == SuiteApp.Pdf.BundleId
+        return version == staged.Version.ToString() && identifier == setup.App.BundleId
             ? null
-            : UpdateApplierSupport.Fail(UpdateApplyProblem.VersionMismatch);
+            : UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.VersionMismatch);
     }
 
     private async Task<string?> ReadPlistAsync(string key, string plist, CancellationToken ct)

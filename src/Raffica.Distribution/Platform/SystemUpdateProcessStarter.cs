@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>Starts and waits for real processes: no shell, arguments as a list, no redirection, the working folder is the folder of the program.</summary>
 internal sealed class SystemUpdateProcessStarter : IUpdateProcessStarter

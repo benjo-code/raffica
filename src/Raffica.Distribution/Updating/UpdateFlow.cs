@@ -2,7 +2,7 @@ using System.Text;
 using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 
-namespace Raffica.Pdf.Updating;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>What a check found, for the command "Check for updates" (<see cref="UpdateFlow.CheckNowAsync"/>).</summary>
 internal enum UpdateCheckOutcome
@@ -35,6 +35,7 @@ internal sealed class UpdateFlow : IDisposable
     // Beyond the limit of the check itself: a source that ignores its token must not hold the flow for ever.
     private static readonly TimeSpan OverallLimit = UpdateChecker.CheckTimeout + TimeSpan.FromSeconds(5);
 
+    private readonly SuiteApp _app;
     private readonly UpdateChecker _checker;
     private readonly IUpdateSource _source;
     private readonly IUpdateApplier? _applier;
@@ -50,20 +51,23 @@ internal sealed class UpdateFlow : IDisposable
     private bool _retryable;
     private bool _disposed;
 
+    /// <param name="app">The app that is updated; decides the file of the release.</param>
     /// <param name="checker">The schedule and the checks, made over <paramref name="source"/>.</param>
     /// <param name="source">Where manifest and file come from (the same source the checker asks); the flow owns it and disposes it with itself.</param>
     /// <param name="applier">What installs on this system; <see langword="null"/> where the app has none (the flow then only points to the download page).</param>
     /// <param name="form">How the running program was installed.</param>
-    /// <param name="enabled">Whether the background check is switched on (<see cref="Raffica.Core.Settings.AppSettings.UpdateCheck"/>).</param>
+    /// <param name="enabled">Whether the background check is switched on (the setting of the app).</param>
     /// <param name="clock">The clock of the time limits; tests drive it.</param>
     /// <param name="configDirectory">The config folder whose <c>updates</c> folder takes the download.</param>
-    public UpdateFlow(UpdateChecker checker, IUpdateSource source, IUpdateApplier? applier, PackageForm form, Func<bool> enabled, TimeProvider clock, string configDirectory)
+    public UpdateFlow(SuiteApp app, UpdateChecker checker, IUpdateSource source, IUpdateApplier? applier, PackageForm form, Func<bool> enabled, TimeProvider clock, string configDirectory)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(checker);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(enabled);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentException.ThrowIfNullOrEmpty(configDirectory);
+        _app = app;
         _checker = checker;
         _source = source;
         _applier = applier;
@@ -108,7 +112,7 @@ internal sealed class UpdateFlow : IDisposable
 
     /// <summary>
     /// Gets or sets what runs just before a staging folder is deleted for a new download, with that folder (macOS: detaches a disk image a crashed update left mounted inside it,
-    /// see <see cref="Raffica.Pdf.Platform.MacOS.MacStagingMount"/>). It runs on a pool thread, its failure is ignored, and <see langword="null"/> (Windows, Linux) does nothing.
+    /// see <see cref="Raffica.Distribution.Platform.MacOS.MacStagingMount"/>). It runs on a pool thread, its failure is ignored, and <see langword="null"/> (Windows, Linux) does nothing.
     /// </summary>
     internal Func<string, Task>? BeforeStagingDelete { get; set; }
 
@@ -399,7 +403,7 @@ internal sealed class UpdateFlow : IDisposable
             }
 
             // (2) The file of this installation form; a release without one has nothing for this program.
-            if (UpdateChecker.Pick(SuiteApp.Pdf, manifest, Form) is not { } file)
+            if (UpdateChecker.Pick(_app, manifest, Form) is not { } file)
             {
                 Fail(UpdateFailure.Withdrawn, stage, directory, UpdateState.None, retryable: false);
                 return;

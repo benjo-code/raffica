@@ -2,9 +2,11 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 using Raffica.Pdf.Dialogs;
-using Raffica.Pdf.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Updating;
@@ -14,7 +16,11 @@ public sealed class UpdateProgressCardTests : IDisposable
     private static readonly UpdateVersion Version = new(0, 2, 0);
     private static readonly UpdateFile Setup = new(UpdateFileKinds.WindowsSetup, "RafficaPdf-0.2.0-win-x64-setup.exe", 10 * 1024 * 1024, new string('a', 64));
 
-    public void Dispose() => PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+    public void Dispose()
+    {
+        PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo("en");
+    }
 
     private static UpdateState At(UpdateStage stage, long bytes = 0) => new(stage, Version, Setup, bytes, null);
 
@@ -37,8 +43,9 @@ public sealed class UpdateProgressCardTests : IDisposable
     public void StepsAreNamedInTextAndCancelStopsBeforeInstall(string language, string joinedNames, string done, string current)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(language);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
         var cancels = 0;
-        var card = new UpdateProgressCard(() => cancels++, _ => { });
+        var card = new UpdateProgressCard(SuiteApp.Pdf, () => cancels++, _ => { });
         var window = Show(card);
         try
         {
@@ -80,7 +87,7 @@ public sealed class UpdateProgressCardTests : IDisposable
     [AvaloniaFact]
     public void AFailureShowsRetryOnlyWhereItCanHelpAndNeverTheRawCode()
     {
-        var card = new UpdateProgressCard(() => { }, _ => { });
+        var card = new UpdateProgressCard(SuiteApp.Pdf, () => { }, _ => { });
         var window = Show(card);
         try
         {
@@ -89,7 +96,7 @@ public sealed class UpdateProgressCardTests : IDisposable
             Assert.True(Part<Button>(card, "PART_Retry").IsVisible);
             Assert.False(Part<Button>(card, "PART_Page").IsVisible);
             Assert.False(Part<Button>(card, "PART_Cancel").IsVisible);
-            Assert.Equal(UpdateWording.ForFailure(UpdateFailure.Unreachable, PdfStrings.Culture), Part<TextBlock>(card, "PART_Failure").Text);
+            Assert.Equal(UpdateWording.ForFailure(UpdateFailure.Unreachable, DistributionStrings.Culture), Part<TextBlock>(card, "PART_Failure").Text);
 
             card.Apply(new UpdateState(UpdateStage.Failed, Version, Setup, 0, UpdateFailure.Checksum), null, canRetry: false, offersDownloadPage: true);
             Assert.False(Part<Button>(card, "PART_Retry").IsVisible);

@@ -4,12 +4,13 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
 using Raffica.Core;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 
-namespace Raffica.Pdf.Updating;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>
-/// The release storage of the project on GitHub as the source of updates, and the only code of Raffica PDF that
+/// The release storage of the project on GitHub as the source of updates, and the only code of the apps that
 /// touches the network. Never throws for network trouble (see <see cref="IUpdateSource"/>); cancelling and a failure of
 /// the file system while a download is written throw.
 /// </summary>
@@ -18,7 +19,7 @@ namespace Raffica.Pdf.Updating;
 /// version, never taken from an answer. Redirects are followed by hand and only within GitHub hosts over HTTPS.
 /// The source itself is made by the window when the first check runs (after the first sharp page), and its
 /// <see cref="HttpClient"/> only when the first request goes out (<see cref="ClientsCreated"/> lets tests see that).
-/// Time limits come from the tokens of the caller; the client itself has none. The user agent is <c>RafficaPdf/&lt;version&gt;</c>.
+/// Time limits come from the tokens of the caller; the client itself has none. The user agent is <c>&lt;executable name&gt;/&lt;version&gt;</c> of the app (<c>RafficaPdf/…</c> for Raffica PDF).
 /// </remarks>
 internal sealed class GitHubUpdateSource : IUpdateSource, IDisposable
 {
@@ -32,15 +33,18 @@ internal sealed class GitHubUpdateSource : IUpdateSource, IDisposable
 
     private static int s_clientsCreated;
 
+    private readonly SuiteApp _app;
     private readonly Func<HttpMessageHandler> _handlerFactory;
     private readonly object _gate = new();
     private HttpClient? _created;
     private bool _disposed;
 
-    /// <summary>Creates a source whose client is made from <paramref name="handlerFactory"/> on the first request; the source owns and disposes it.</summary>
-    internal GitHubUpdateSource(Func<HttpMessageHandler> handlerFactory)
+    /// <summary>Creates a source for <paramref name="app"/> whose client is made from <paramref name="handlerFactory"/> on the first request; the source owns and disposes it.</summary>
+    internal GitHubUpdateSource(SuiteApp app, Func<HttpMessageHandler> handlerFactory)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(handlerFactory);
+        _app = app;
         _handlerFactory = handlerFactory;
     }
 
@@ -57,7 +61,7 @@ internal sealed class GitHubUpdateSource : IUpdateSource, IDisposable
                 if (_created is null)
                 {
                     var client = new HttpClient(_handlerFactory(), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
-                    client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(new ProductHeaderValue("RafficaPdf", AppInfo.Version)));
+                    client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(new ProductHeaderValue(_app.ExecutableName, AppInfo.Version)));
                     Interlocked.Increment(ref s_clientsCreated);
                     _created = client;
                 }
@@ -75,7 +79,7 @@ internal sealed class GitHubUpdateSource : IUpdateSource, IDisposable
     /// Creates the source of the shipped program: no cookies, no credentials (also none for a proxy), no automatic
     /// redirects (they are followed by hand, within GitHub only), the standard certificate check. Opens nothing yet.
     /// </summary>
-    public static GitHubUpdateSource Create() => new(static () => new SocketsHttpHandler
+    public static GitHubUpdateSource Create(SuiteApp app) => new(app, static () => new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false,

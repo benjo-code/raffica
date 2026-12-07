@@ -5,10 +5,11 @@ using Avalonia.VisualTree;
 using Raffica.Core.Distribution;
 using Raffica.Core.Settings;
 using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 using Raffica.Pdf.Commands;
+using Raffica.Pdf.Settings;
 using Raffica.Pdf.Tests.Viewing;
-using Raffica.Pdf.Updating;
 using Raffica.Shell;
 using Xunit;
 
@@ -143,7 +144,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         f.Window.UpdateFlows = enabled =>
         {
             factoryCalls++;
-            return UpdateServices.Create(settingsFile, enabled);
+            return UpdateServices.Create(SuiteApp.Pdf, PdfSettingsFiles.ConfigDirectoryFor(settingsFile), enabled);
         };
         var tab = await f.OpenAsync("pages-marked.pdf");
         await ViewFixture.WaitAsync(() => f.Window.ViewOf(tab)!.FirstSharpPageShown);
@@ -154,7 +155,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         Assert.Equal(clients, GitHubUpdateSource.ClientsCreated);
 
         // Even a flow that exists (the user asked once) opens nothing while its check is off, and making it creates no client by itself.
-        var flow = UpdateServices.Create(settingsFile, () => false);
+        var flow = UpdateServices.Create(SuiteApp.Pdf, PdfSettingsFiles.ConfigDirectoryFor(settingsFile), () => false);
         try
         {
             await flow.CheckOnStartAsync(CancellationToken.None);

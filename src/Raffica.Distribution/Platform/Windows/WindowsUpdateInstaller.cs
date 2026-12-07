@@ -1,12 +1,14 @@
 using System.Globalization;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Updating;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Distribution.Platform.Windows;
 
 /// <summary>What the Windows installer of the app needs.</summary>
+/// <param name="App">The app that is updated.</param>
 /// <param name="ProgramDirectory">The folder of the running program, which is copied for the helper.</param>
-/// <param name="UpdaterDirectory">Where the copies go (<c>%LOCALAPPDATA%\Raffica\updater</c>, a temporary folder in tests).</param>
+/// <param name="UpdaterDirectory">Where the copies go (<c>%LOCALAPPDATA%\Raffica\&lt;updater folder of the app&gt;</c>, a temporary folder in tests).</param>
 /// <param name="ConfigDirectory">The config folder of the user: the <c>updates</c> folder of the staging and the session the window wrote.</param>
 /// <param name="Keys">The keys the manifest must be signed with (<see cref="UpdateTrust.Keys"/>; test keys only in tests).</param>
 /// <param name="Running">The running version: the manifest must be newer.</param>
@@ -15,6 +17,7 @@ namespace Raffica.Pdf.Platform.Windows;
 /// <param name="Shutdown">Ends the app once the helper runs (the window has asked about unsaved work already).</param>
 /// <param name="Clock">Decides which old copies are left behind.</param>
 internal sealed record WindowsUpdateInstallerSetup(
+    SuiteApp App,
     string ProgramDirectory,
     string UpdaterDirectory,
     string ConfigDirectory,
@@ -28,21 +31,21 @@ internal sealed record WindowsUpdateInstallerSetup(
 /// <summary>
 /// Installs a verified update on Windows (<see cref="PackageForm.WindowsInstaller"/>). Windows cannot replace the running program, so it hands over to a helper:
 /// first it checks the staged file against the signed manifest again (the staging folder lay on the disk since the download), then it copies the program folder
-/// (with the native libraries next to the program) to <c>%LOCALAPPDATA%\Raffica\updater\&lt;guid&gt;\</c> (copies older than <see cref="CopyLifetime"/> are
+/// (with the native libraries next to the program) to <c>%LOCALAPPDATA%\Raffica\&lt;updater folder&gt;\&lt;guid&gt;\</c> (copies older than <see cref="CopyLifetime"/> are
 /// deleted first), starts the copy with <c>--finish-update &lt;staging folder&gt; --after-process &lt;this process&gt;</c> and ends the app. The window wrote the
 /// session before it called, so no session is captured here; a failure deletes it again. The helper (<see cref="WindowsUpdateHelper"/>) verifies once more,
-/// installs and starts Raffica PDF again. Nothing is changed before the file matched the manifest; once the helper runs the call never throws.
+/// installs and starts the app again. Nothing is changed before the file matched the manifest; once the helper runs the call never throws.
 /// </summary>
 internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) : IUpdateApplier
 {
-    /// <summary>The name of the program in its folder and in the copy.</summary>
-    public const string ExeName = "RafficaPdf.exe";
+    /// <summary>The name of the program of <paramref name="app"/> in its folder and in the copy.</summary>
+    public static string ExeNameOf(SuiteApp app) => app.ExecutableName + ".exe";
 
     /// <summary>How long a copy of the helper may stay before the next installation deletes it.</summary>
     public static readonly TimeSpan CopyLifetime = TimeSpan.FromDays(1);
 
     /// <summary>Gets the folder of the helper copies below <paramref name="localAppData"/>.</summary>
-    public static string UpdaterDirectoryIn(string localAppData) => Path.Combine(localAppData, "Raffica", "updater");
+    public static string UpdaterDirectoryIn(SuiteApp app, string localAppData) => Path.Combine(localAppData, "Raffica", app.UpdaterFolder);
 
     /// <summary>Gets the command line of the helper: one element per argument, so a path with spaces or non-ASCII characters is never split or quoted by hand.</summary>
     public static IReadOnlyList<string> HelperArguments(string staging, int processId) =>
@@ -54,19 +57,19 @@ internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) 
         ArgumentNullException.ThrowIfNull(staged);
         if (staged.Form != PackageForm.WindowsInstaller)
         {
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
         }
 
         ct.ThrowIfCancellationRequested();
 
         // The file lay on the disk since the download: it must still be the one the signed manifest names before anything is changed.
         using (var verified = await UpdateApplierSupport.VerifyAsync(
-            staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, PackageForm.WindowsInstaller, staged.Version, holdFile: false, ct).ConfigureAwait(true))
+            setup.App, staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, PackageForm.WindowsInstaller, staged.Version, holdFile: false, ct).ConfigureAwait(true))
         {
             if (verified.Problem is { } problem)
             {
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.Fail(problem);
+                return UpdateApplierSupport.Fail(setup.App, problem);
             }
         }
 
@@ -75,20 +78,20 @@ internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) 
             () =>
             {
                 DeleteOldCopies(setup.UpdaterDirectory, now);
-                return CopyProgram(setup.ProgramDirectory, setup.UpdaterDirectory);
+                return CopyProgram(setup.App, setup.ProgramDirectory, setup.UpdaterDirectory);
             },
             ct).ConfigureAwait(true);
         if (copy is null)
         {
             UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-            return failure ?? UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+            return failure ?? UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
         }
 
-        if (!setup.Starter.Start(Path.Combine(copy, ExeName), HelperArguments(staged.Directory, setup.ProcessId)))
+        if (!setup.Starter.Start(Path.Combine(copy, ExeNameOf(setup.App)), HelperArguments(staged.Directory, setup.ProcessId)))
         {
             UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
             UpdateApplierSupport.TryDeleteDirectory(copy);
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
         }
 
         // Taken over: from here nothing throws (IUpdateApplier). The helper waits until this process has ended.
@@ -105,7 +108,7 @@ internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) 
     }
 
     /// <summary>Copies the files of the program folder (the program and its native libraries); no copy and the failure on a file system problem.</summary>
-    private static (string? Copy, ApplyResult? Failure) CopyProgram(string programDirectory, string updaterDirectory)
+    private static (string? Copy, ApplyResult? Failure) CopyProgram(SuiteApp app, string programDirectory, string updaterDirectory)
     {
         var copy = Path.Combine(updaterDirectory, Guid.NewGuid().ToString("N"));
         try
@@ -116,18 +119,18 @@ internal sealed class WindowsUpdateInstaller(WindowsUpdateInstallerSetup setup) 
                 File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
             }
 
-            if (File.Exists(Path.Combine(copy, ExeName)))
+            if (File.Exists(Path.Combine(copy, ExeNameOf(app))))
             {
                 return (copy, null);
             }
 
             UpdateApplierSupport.TryDeleteDirectory(copy);
-            return (null, UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed));
+            return (null, UpdateApplierSupport.Fail(app, UpdateApplyProblem.InstallFailed));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             UpdateApplierSupport.TryDeleteDirectory(copy);
-            return (null, UpdateApplierSupport.WriteFailure(exception, updaterDirectory));
+            return (null, UpdateApplierSupport.WriteFailure(app, exception, updaterDirectory));
         }
     }
 

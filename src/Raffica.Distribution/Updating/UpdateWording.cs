@@ -1,7 +1,9 @@
 using System.Globalization;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
 
-namespace Raffica.Pdf.Updating;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>What an applier (the Windows installer and its helper, the AppImage updater) reports when it could not install; <see cref="UpdateWording.ForApplier"/> words each one.</summary>
 internal enum UpdateApplyProblem
@@ -49,7 +51,7 @@ internal static class UpdateWording
     public static string ForFailure(string error, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
-        return PdfStrings.GetIn(KeyOf(error), culture);
+        return DistributionStrings.GetIn(KeyOf(error), culture);
     }
 
     /// <summary>The resource key of the sentence of a failure code.</summary>
@@ -69,34 +71,37 @@ internal static class UpdateWording
 
     /// <summary>
     /// The sentence an applier gives for its failure, in <paramref name="culture"/> (what <see cref="Raffica.Core.Updates.ApplyResult.Message"/> carries; the UI shows it as it is).
-    /// <paramref name="folder"/> names the folder of <see cref="UpdateApplyProblem.FolderWriteProtected"/>.
+    /// <paramref name="folder"/> names the folder of <see cref="UpdateApplyProblem.FolderWriteProtected"/>,
+    /// <paramref name="app"/> the app that <see cref="UpdateApplyProblem.RunsFromDownload"/> asks to move.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The problem has no wording.</exception>
-    public static string ForApplier(UpdateApplyProblem problem, CultureInfo culture, string? folder = null)
+    public static string ForApplier(SuiteApp app, UpdateApplyProblem problem, CultureInfo culture, string? folder = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(culture);
         var text = problem switch
         {
-            UpdateApplyProblem.Rejected => PdfStrings.GetIn("UpdateFailureRejected", culture),
-            UpdateApplyProblem.Checksum => PdfStrings.GetIn("UpdateFailureChecksum", culture),
-            UpdateApplyProblem.Storage => PdfStrings.GetIn("UpdateFailureStorage", culture),
-            UpdateApplyProblem.FolderWriteProtected => PdfStrings.GetIn("UpdateFailureFolderWriteProtectedFormat", culture),
-            UpdateApplyProblem.InstallFailed => PdfStrings.GetIn("UpdateFailureInstallFailed", culture),
-            UpdateApplyProblem.NotStarted => PdfStrings.GetIn("UpdateFailureNotStarted", culture),
-            UpdateApplyProblem.VersionMismatch => PdfStrings.GetIn("UpdateFailureVersionMismatch", culture),
-            UpdateApplyProblem.HelperInstallFailed => PdfStrings.GetIn("UpdateFailureHelperInstallFailed", culture),
-            UpdateApplyProblem.NoInstaller => PdfStrings.GetIn("UpdateFailureNoInstaller", culture),
-            UpdateApplyProblem.RunsFromDownload => PdfStrings.GetIn("UpdateFailureRunsFromDownload", culture),
+            UpdateApplyProblem.Rejected => DistributionStrings.GetIn("UpdateFailureRejected", culture),
+            UpdateApplyProblem.Checksum => DistributionStrings.GetIn("UpdateFailureChecksum", culture),
+            UpdateApplyProblem.Storage => DistributionStrings.GetIn("UpdateFailureStorage", culture),
+            UpdateApplyProblem.FolderWriteProtected => DistributionStrings.GetIn("UpdateFailureFolderWriteProtectedFormat", culture),
+            UpdateApplyProblem.InstallFailed => DistributionStrings.GetIn("UpdateFailureInstallFailed", culture),
+            UpdateApplyProblem.NotStarted => DistributionStrings.GetIn("UpdateFailureNotStarted", culture),
+            UpdateApplyProblem.VersionMismatch => DistributionStrings.GetIn("UpdateFailureVersionMismatch", culture),
+            UpdateApplyProblem.HelperInstallFailed => DistributionStrings.GetIn("UpdateFailureHelperInstallFailed", culture),
+            UpdateApplyProblem.NoInstaller => DistributionStrings.GetIn("UpdateFailureNoInstaller", culture),
+            UpdateApplyProblem.RunsFromDownload => DistributionStrings.GetIn("UpdateFailureRunsFromDownload", culture),
             _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "This applier problem has no text."),
         };
-        return text.Replace("{0}", folder ?? string.Empty, StringComparison.Ordinal);
+        var value = problem == UpdateApplyProblem.RunsFromDownload ? app.ProductName : folder ?? string.Empty;
+        return text.Replace("{0}", value, StringComparison.Ordinal);
     }
 
     /// <summary>The message of a failed update: the text the applier gave for its failure (already in the UI language), else the sentence of the code.</summary>
     public static string ForFailure(UpdateState state, string? applierMessage) =>
-        !string.IsNullOrWhiteSpace(applierMessage) ? applierMessage : ForFailure(state.Error ?? UpdateFailure.InstallFailed, PdfStrings.Culture);
+        !string.IsNullOrWhiteSpace(applierMessage) ? applierMessage : ForFailure(state.Error ?? UpdateFailure.InstallFailed, DistributionStrings.Culture);
 
     /// <summary>A size in megabytes with one decimal ("12.3 MB"), in the UI culture.</summary>
     public static string Megabytes(long bytes) =>
-        (bytes / (1024.0 * 1024.0)).ToString("0.0", PdfStrings.Culture) + " MB";
+        (bytes / (1024.0 * 1024.0)).ToString("0.0", DistributionStrings.Culture) + " MB";
 }

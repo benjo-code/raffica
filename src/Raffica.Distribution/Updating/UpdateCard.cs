@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Raffica.Core.Distribution;
+using Raffica.Distribution;
 using Raffica.Hosting.Cards;
 using Raffica.Shell.Controls;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>What the user chose on the update card.</summary>
 internal enum UpdateChoice
@@ -27,27 +29,28 @@ internal enum UpdateChoice
 /// </summary>
 internal static class UpdateCard
 {
-    public static Dialog Create(string version, string current, bool canInstall, Action<UpdateChoice> chosen, TimeProvider? time = null)
+    public static Dialog Create(SuiteApp app, string version, string current, bool canInstall, Action<UpdateChoice> chosen, TimeProvider? time = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(chosen);
 
         var lines = new StackPanel { Spacing = 8, MaxWidth = 440 };
-        lines.Children.Add(new TextBlock { Name = "PART_Message", Text = PdfStrings.Fill(PdfStrings.UpdateMessageFormat, version, current), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold });
-        lines.Children.Add(new TextBlock { Name = "PART_Note", Text = canInstall ? PdfStrings.UpdateCheckedNote : PdfStrings.UpdateManualMessage, TextWrapping = TextWrapping.Wrap });
+        lines.Children.Add(new TextBlock { Name = "PART_Message", Text = DistributionStrings.Fill(DistributionStrings.UpdateMessageFormat, app.ProductName, version, current), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold });
+        lines.Children.Add(new TextBlock { Name = "PART_Note", Text = canInstall ? DistributionStrings.UpdateCheckedNote : DistributionStrings.UpdateManualMessage, TextWrapping = TextWrapping.Wrap });
         if (canInstall)
         {
-            lines.Children.Add(new TextBlock { Name = "PART_RestartNote", Text = PdfStrings.UpdateRestartNote, TextWrapping = TextWrapping.Wrap });
+            lines.Children.Add(new TextBlock { Name = "PART_RestartNote", Text = DistributionStrings.UpdateRestartNote, TextWrapping = TextWrapping.Wrap });
         }
 
-        var later = CreateButton("PART_Later", PdfStrings.UpdateLater, primary: false);
-        var page = CreateButton("PART_Page", PdfStrings.UpdateOpenPage, primary: !canInstall);
-        var install = CreateButton("PART_Install", PdfStrings.UpdateInstall, primary: true);
+        var later = CreateButton("PART_Later", DistributionStrings.UpdateLater, primary: false);
+        var page = CreateButton("PART_Page", DistributionStrings.UpdateOpenPage, primary: !canInstall);
+        var install = CreateButton("PART_Install", DistributionStrings.UpdateInstall, primary: true);
 
         // Install is the primary where the app can update itself, else the download page is.
         var footer = canInstall ? CardFooter.Build(install, [page], later) : CardFooter.Build(page, null, later);
-        var dialog = new Dialog { Title = PdfStrings.UpdateTitle, Content = lines, Footer = footer };
+        var dialog = new Dialog { Title = DistributionStrings.UpdateTitle, Content = lines, Footer = footer };
         var arming = new ArmingLock(time, dialog, canInstall ? [install] : []);
         var finished = false;
         void Finish(UpdateChoice choice)

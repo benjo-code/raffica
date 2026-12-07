@@ -1,7 +1,6 @@
 using Raffica.Core.Distribution;
+using Raffica.Distribution.Platform;
 using Raffica.Distribution.Platform.MacOS;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.MacOS;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;

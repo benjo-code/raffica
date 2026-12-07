@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Raffica.Pdf.Platform.MacOS;
+namespace Raffica.Distribution.Platform.MacOS;
 
 /// <summary>
 /// The shell script that replaces the running bundle after the app has quit. Every value is a positional parameter of

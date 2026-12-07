@@ -21,7 +21,7 @@ public sealed class WordingStyleTests
             .ToList();
 
     private static string Value(string language, string key) =>
-        Values(language).Single(v => v.Project == "Raffica.Pdf" && v.Name == key).Value;
+        Values(language).Single(v => v.Project is "Raffica.Pdf" or "Raffica.Distribution" && v.Name == key).Value;
 
     private static void AssertNone(IEnumerable<(string Project, string Name, string Value)> hits, string rule)
     {

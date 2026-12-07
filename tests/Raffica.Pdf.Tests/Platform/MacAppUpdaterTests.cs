@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Security.Cryptography;
 using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
 using Raffica.Distribution.Platform;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.MacOS;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Platform.MacOS;
+using Raffica.Distribution.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;
@@ -126,6 +126,7 @@ public sealed class MacAppUpdaterTests : IDisposable
     public void Dispose() => _kit.Dispose();
 
     private MacAppUpdater Updater(string? bundle = null, Action<string>? createFolder = null, PackageForm form = PackageForm.MacAppArm64, Action<string>? deleteEntry = null) => new(new MacAppUpdaterSetup(
+        SuiteApp.Pdf,
         bundle ?? Bundle,
         form,
         _kit.Config,
@@ -201,7 +202,7 @@ public sealed class MacAppUpdaterTests : IDisposable
 
         Assert.False(result.IsRestarting);
         Assert.True(result.OffersDownloadPage);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.RunsFromDownload, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.RunsFromDownload, DistributionStrings.Culture), result.Message);
         Assert.Empty(_runner.Runs);
         Assert.Empty(_starter.Starts);
         Assert.Equal(0, _shutdowns);
@@ -212,8 +213,8 @@ public sealed class MacAppUpdaterTests : IDisposable
     [Fact]
     public void TheRefusalIsWordedInBothLanguages()
     {
-        var english = UpdateWording.ForApplier(UpdateApplyProblem.RunsFromDownload, CultureInfo.GetCultureInfo("en"));
-        var german = UpdateWording.ForApplier(UpdateApplyProblem.RunsFromDownload, CultureInfo.GetCultureInfo("de"));
+        var english = UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.RunsFromDownload, CultureInfo.GetCultureInfo("en"));
+        var german = UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.RunsFromDownload, CultureInfo.GetCultureInfo("de"));
 
         Assert.StartsWith("Raffica is running from the downloaded disk image", english, StringComparison.Ordinal);
         Assert.Contains("Programme", german, StringComparison.Ordinal);
@@ -230,7 +231,7 @@ public sealed class MacAppUpdaterTests : IDisposable
 
         Assert.False(result.IsRestarting);
         Assert.True(result.OffersDownloadPage);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.FolderWriteProtected, PdfStrings.Culture, Parent), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.FolderWriteProtected, DistributionStrings.Culture, Parent), result.Message);
         Assert.Empty(_runner.Runs);
         Assert.Empty(_starter.Starts);
         Assert.False(File.Exists(_kit.SessionPath));
@@ -313,7 +314,7 @@ public sealed class MacAppUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.Checksum, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.Checksum, DistributionStrings.Culture), result.Message);
         Assert.Empty(_runner.Runs);
         Assert.Empty(_starter.Starts);
         Assert.False(Directory.Exists(NewBundle));
@@ -330,7 +331,7 @@ public sealed class MacAppUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.InstallFailed, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.InstallFailed, DistributionStrings.Culture), result.Message);
         Assert.False(File.Exists(_kit.SessionPath));
         Assert.Empty(_starter.Starts);
         Assert.DoesNotContain(_runner.Runs, run => run.File.EndsWith("ditto", StringComparison.Ordinal));
@@ -349,7 +350,7 @@ public sealed class MacAppUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.InstallFailed, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.InstallFailed, DistributionStrings.Culture), result.Message);
         Assert.Contains($"/usr/bin/hdiutil detach {Mount(staged)}", _runner.Lines);
         Assert.DoesNotContain(_runner.Runs, run => run.File.EndsWith("ditto", StringComparison.Ordinal));
         Assert.Empty(_starter.Starts);
@@ -378,7 +379,7 @@ public sealed class MacAppUpdaterTests : IDisposable
 
         Assert.False(result.IsRestarting);
         Assert.True(result.OffersDownloadPage);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.FolderWriteProtected, PdfStrings.Culture, Parent), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.FolderWriteProtected, DistributionStrings.Culture, Parent), result.Message);
         Assert.Empty(_runner.Runs);
         Assert.Empty(_starter.Starts);
         Assert.False(File.Exists(_kit.SessionPath));
@@ -400,7 +401,7 @@ public sealed class MacAppUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.InstallFailed, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.InstallFailed, DistributionStrings.Culture), result.Message);
         Assert.DoesNotContain(_runner.Runs, run => run.File.EndsWith("ditto", StringComparison.Ordinal));
         Assert.Contains($"/usr/bin/hdiutil detach {Mount(staged)}", _runner.Lines);
         Assert.Empty(_starter.Starts);
@@ -453,7 +454,7 @@ public sealed class MacAppUpdaterTests : IDisposable
             var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
             Assert.False(result.IsRestarting);
-            Assert.Equal(UpdateWording.ForApplier(problem, PdfStrings.Culture), result.Message);
+            Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, problem, DistributionStrings.Culture), result.Message);
             Assert.Empty(_starter.Starts);
             Assert.Equal(0, _shutdowns);
             Assert.DoesNotContain(_runner.Lines, line => line.Contains("xattr", StringComparison.Ordinal));
@@ -472,7 +473,7 @@ public sealed class MacAppUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.InstallFailed, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.InstallFailed, DistributionStrings.Culture), result.Message);
         Assert.Equal(0, _shutdowns);
         Assert.False(File.Exists(_kit.SessionPath));
         Assert.False(Directory.Exists(NewBundle));
@@ -529,7 +530,7 @@ public sealed class MacAppUpdaterTests : IDisposable
         var result = await Updater(form: PackageForm.AppImage).ApplyAsync(staged with { Form = PackageForm.AppImage }, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.RunsFromDownload, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.RunsFromDownload, DistributionStrings.Culture), result.Message);
         Assert.Empty(_runner.Runs);
     }
 }

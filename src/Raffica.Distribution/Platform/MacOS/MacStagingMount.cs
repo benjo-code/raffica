@@ -1,6 +1,6 @@
 using Raffica.Distribution.Platform;
 
-namespace Raffica.Pdf.Platform.MacOS;
+namespace Raffica.Distribution.Platform.MacOS;
 
 /// <summary>
 /// Releases what the macOS updater of an earlier run may have left in a staging folder: the disk image it mounted at <c>&lt;staging&gt;/mnt</c> when the app ended

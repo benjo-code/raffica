@@ -21,6 +21,7 @@ using Raffica.Core.Updates;
 using Raffica.Distribution;
 using Raffica.Distribution.About;
 using Raffica.Distribution.DefaultApp;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
 using Raffica.Hosting.Printing;
@@ -49,8 +50,8 @@ public sealed class CardFooterTests : IDisposable
     public void Dispose()
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
-        ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
         DistributionStrings.Culture = CultureInfo.GetCultureInfo("en");
+        ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
     }
 
     private static LanguageList ListOf(params string[] names) =>
@@ -115,9 +116,9 @@ public sealed class CardFooterTests : IDisposable
             yield return ($"UnsavedChangesCard.Create({kind})", () => UnsavedChangesCard.Create("a.pdf", _ => { }, kind));
         }
 
-        yield return ("UpdateCard.Create(install)", () => UpdateCard.Create("0.2.0", "0.1.0", canInstall: true, _ => { }));
-        yield return ("UpdateCard.Create(manual)", () => UpdateCard.Create("0.2.0", "0.1.0", canInstall: false, _ => { }));
-        yield return ("UpdateProgressCard.Dialog", () => new UpdateProgressCard(() => { }, _ => { }).Dialog);
+        yield return ("UpdateCard.Create(install)", () => UpdateCard.Create(SuiteApp.Pdf, "0.2.0", "0.1.0", canInstall: true, _ => { }));
+        yield return ("UpdateCard.Create(manual)", () => UpdateCard.Create(SuiteApp.Pdf, "0.2.0", "0.1.0", canInstall: false, _ => { }));
+        yield return ("UpdateProgressCard.Dialog", () => new UpdateProgressCard(SuiteApp.Pdf, () => { }, _ => { }).Dialog);
         yield return ("NewSignatureCard.Create", () => NewSignatureCard.Create(new SignatureLibrary(Root), () => Task.FromResult<Stream?>(null), _ => { }));
         yield return ("SignaturePickerCard.Create", () => SignaturePickerCard.Create([sig], new SignatureLibrary(Root), _ => { }));
         yield return ("SettingsDialog.Create", () => SettingsDialog.Create(new ShellSettings(), _ => { }, () => { }));
@@ -231,8 +232,8 @@ public sealed class CardFooterTests : IDisposable
     public void EveryCardFooterHasThePrimaryFirstAndTheCancelLast(string language)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(language);
-        ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
         DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
+        ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
         var problems = new List<string>();
         foreach (var (key, make) in Entries())
         {
@@ -258,7 +259,7 @@ public sealed class CardFooterTests : IDisposable
     [AvaloniaFact]
     public void TheUpdateProgressCardKeepsTheOrderInEveryState()
     {
-        var card = new UpdateProgressCard(() => { }, _ => { });
+        var card = new UpdateProgressCard(SuiteApp.Pdf, () => { }, _ => { });
         var problems = new List<string>();
         problems.AddRange(Problems("progress, running", VisibleButtons(card.Dialog), "PART_Cancel"));
         card.Apply(new UpdateState(UpdateStage.Failed, null, null, 0, null), null, canRetry: true, offersDownloadPage: true);

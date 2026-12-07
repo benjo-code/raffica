@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Core.Ocr;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
 using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Tests.Ocr;
@@ -23,7 +24,7 @@ public sealed class UpdateBusyTests
     private static async Task ChooseInstallAsync(PdfWindow window)
     {
         Assert.Single(window.TitleSearch.ExtraResults!("check for updates"), e => e.Name == PdfStrings.CmdCheckForUpdates).Run();
-        await ViewFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+        await ViewFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
         Click(Find(window, "PART_Install"));
@@ -31,8 +32,8 @@ public sealed class UpdateBusyTests
 
     private static async Task AssertBusyNoteAsync(PdfWindow window)
     {
-        await ViewFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == PdfStrings.UpdateCheckTitle);
-        Assert.Contains(PdfStrings.UpdateBusyNote, window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        await ViewFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == DistributionStrings.UpdateCheckTitle);
+        Assert.Contains(DistributionStrings.UpdateBusyNote, window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
         Click(Find(window, "PART_Ok"));
         await ViewFixture.WaitAsync(() => !window.Host.IsOpen);
     }

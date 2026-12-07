@@ -1,9 +1,10 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Updating;
 
-namespace Raffica.Pdf.Platform.Linux;
+namespace Raffica.Distribution.Platform.Linux;
 
 /// <summary>
 /// The file operations of the AppImage updater on the folder of the running AppImage, as a seam: the real one is <see cref="PhysicalAppImageFileSystem"/>, tests drive a
@@ -75,6 +76,7 @@ internal sealed class PhysicalAppImageFileSystem : IAppImageFileSystem
 }
 
 /// <summary>What the installer of an AppImage needs.</summary>
+/// <param name="App">The app that is updated.</param>
 /// <param name="TargetPath">The running AppImage: the path in the <c>APPIMAGE</c> variable.</param>
 /// <param name="ProcessPath">The path of the running program; it must lie inside <paramref name="AppDirectory"/>.</param>
 /// <param name="AppDirectory">The <c>APPDIR</c> of the running AppImage. Both variables are inherited by every child of an AppImage, so only a program that runs from inside this folder is that AppImage.</param>
@@ -86,6 +88,7 @@ internal sealed class PhysicalAppImageFileSystem : IAppImageFileSystem
 /// <param name="Shutdown">Ends the app once the new program runs.</param>
 /// <param name="Files">The file operations in the folder of the AppImage.</param>
 internal sealed record AppImageUpdaterSetup(
+    SuiteApp App,
     string TargetPath,
     string? ProcessPath,
     string? AppDirectory,
@@ -124,7 +127,7 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
         if (staged.Form != PackageForm.AppImage || !PackageFormDetector.IsInsideAppDir(setup.ProcessPath, setup.AppDirectory))
         {
             // Not provably this AppImage (APPIMAGE may be inherited from another one): no file is touched.
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
         }
 
         ct.ThrowIfCancellationRequested();
@@ -160,12 +163,12 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
     private async Task<ApplyResult> SwapAsync(StagedUpdate staged, CancellationToken ct)
     {
         using (var verified = await UpdateApplierSupport.VerifyAsync(
-            staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, PackageForm.AppImage, staged.Version, holdFile: false, ct).ConfigureAwait(false))
+            setup.App, staged.Directory, setup.ConfigDirectory, setup.Keys, setup.Running, PackageForm.AppImage, staged.Version, holdFile: false, ct).ConfigureAwait(false))
         {
             if (verified.Problem is { } problem)
             {
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.Fail(problem);
+                return UpdateApplierSupport.Fail(setup.App, problem);
             }
 
             return await ReplaceAsync(staged, verified, ct).ConfigureAwait(false);
@@ -180,7 +183,7 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
         {
             // Not an AppImage we can replace (the variable points nowhere): only the download page helps.
             UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-            return UpdateApplierSupport.Fail(UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
+            return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.NoInstaller, offersDownloadPage: true);
         }
 
         var part = target + PartSuffix;
@@ -203,7 +206,7 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
             {
                 // Nothing could be created: a write-protected folder (or a read-only mount), which the user solves by hand.
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.WriteFailure(exception, folder);
+                return UpdateApplierSupport.WriteFailure(setup.App, exception, folder);
             }
 
             created = true;
@@ -224,14 +227,14 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
             {
                 // A full disk (the .part file goes below) or a staged file that is gone.
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.WriteFailure(exception, folder);
+                return UpdateApplierSupport.WriteFailure(setup.App, exception, folder);
             }
 
             // The copy is what runs next, so the copy is what is checked (the staged file may have changed since).
             if (!await CopyMatchesAsync(part, file, ct).ConfigureAwait(false))
             {
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.Fail(UpdateApplyProblem.Checksum);
+                return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.Checksum);
             }
 
             // From here the update is taken: nothing below observes the cancellation token. The mode is set before the rename, so the file that replaces the old one
@@ -245,14 +248,14 @@ internal sealed class AppImageUpdater(AppImageUpdaterSetup setup) : IUpdateAppli
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.Fail(UpdateApplyProblem.InstallFailed);
+                return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.InstallFailed);
             }
 
             if (!setup.Starter.Start(target, NewProgramArguments(setup.ProcessId, UpdateApplierSupport.HasSession(setup.ConfigDirectory))))
             {
                 // The file is replaced (the next start is the new version) but nothing waits for the session; the sentence says that, not that the version stays.
                 UpdateApplierSupport.DeleteSession(setup.ConfigDirectory);
-                return UpdateApplierSupport.Fail(UpdateApplyProblem.NotStarted);
+                return UpdateApplierSupport.Fail(setup.App, UpdateApplyProblem.NotStarted);
             }
 
             UpdateApplierSupport.TryDeleteDirectory(verified.Directory!);

@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+using Raffica.Core.Distribution;
 using Raffica.Core.Tests.Updates;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Updating;
 
 namespace Raffica.Pdf.Tests.Updating;
 
@@ -110,11 +111,11 @@ internal sealed class UpdateKit : IDisposable
 
     /// <summary>Makes a flow over <paramref name="source"/> (default: the fake source) in this kit's config folder.</summary>
     public UpdateFlow Flow(PackageForm form = PackageForm.WindowsInstaller, bool enabled = true, bool withApplier = true, IUpdateSource? source = null) =>
-        new(Checker(source), source ?? Source, withApplier ? Applier : null, form, () => enabled, Clock, Directory);
+        new(SuiteApp.Pdf, Checker(source), source ?? Source, withApplier ? Applier : null, form, () => enabled, Clock, Directory);
 
     /// <summary>Makes a flow whose "background check is on" answer is <paramref name="enabled"/>, asked at every check (the window passes the setting in force).</summary>
     public UpdateFlow Flow(Func<bool> enabled, PackageForm form = PackageForm.WindowsInstaller) =>
-        new(Checker(), Source, Applier, form, enabled, Clock, Directory);
+        new(SuiteApp.Pdf, Checker(), Source, Applier, form, enabled, Clock, Directory);
 
     /// <summary>Announces a correctly signed release of <paramref name="version"/> whose Windows installer is <paramref name="payload"/> (default 2000 bytes), and prepares the download.</summary>
     public void Release(string version, byte[]? payload = null, byte[]? download = null)

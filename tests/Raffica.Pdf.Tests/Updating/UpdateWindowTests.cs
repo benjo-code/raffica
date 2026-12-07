@@ -6,10 +6,12 @@ using Avalonia.VisualTree;
 using Raffica.Core.Settings;
 using Raffica.Core.Tests.Updates;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
+using Raffica.Pdf.Settings;
 using Raffica.Pdf.Tests.Viewing;
-using Raffica.Pdf.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Updating;
@@ -50,7 +52,7 @@ public sealed class UpdateWindowTests
         Assert.Equal(PdfStrings.CmdCheckForUpdates, entry.Name);
         entry.Run();
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
-        Assert.Equal(PdfStrings.UpdateTitle, f.Window.Host.ActiveDialog!.Title);
+        Assert.Equal(DistributionStrings.UpdateTitle, f.Window.Host.ActiveDialog!.Title);
         Assert.Equal(1, flows);
         Assert.Equal(1, kit.Source.FetchCalls);
         Assert.DoesNotContain(f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>(), b => b.Name == "PART_Install");
@@ -78,8 +80,8 @@ public sealed class UpdateWindowTests
         // The manual check says it once.
         Assert.Single(f.Window.TitleSearch.ExtraResults!("updates"), e => e.Name == PdfStrings.CmdCheckForUpdates).Run();
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
-        Assert.Equal(PdfStrings.UpdateCheckTitle, f.Window.Host.ActiveDialog!.Title);
-        Assert.Contains(PdfStrings.UpdateCouldNotCheck, f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        Assert.Equal(DistributionStrings.UpdateCheckTitle, f.Window.Host.ActiveDialog!.Title);
+        Assert.Contains(DistributionStrings.UpdateCouldNotCheck, f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
         Assert.Equal(2, kit.Source.FetchCalls);
         Click(Find(f, "PART_Ok"));
         await ViewFixture.WaitAsync(() => !f.Window.Host.IsOpen);
@@ -99,7 +101,7 @@ public sealed class UpdateWindowTests
 
         Assert.Single(f.Window.TitleSearch.ExtraResults!("check for updates"), e => e.Name == PdfStrings.CmdCheckForUpdates).Run();
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
-        Assert.Equal(PdfStrings.UpdateCheckTitle, f.Window.Host.ActiveDialog!.Title);
+        Assert.Equal(DistributionStrings.UpdateCheckTitle, f.Window.Host.ActiveDialog!.Title);
         Click(Find(f, "PART_Ok"));
         await ViewFixture.WaitAsync(() => !f.Window.Host.IsOpen);
 
@@ -109,7 +111,7 @@ public sealed class UpdateWindowTests
         tab.MarkDirty();
         kit.Applier.OnApply = () => Assert.True(File.Exists(Path.Combine(PdfSettingsFilesFolder(f), SessionStore.FileName)));
         Assert.Single(f.Window.TitleSearch.ExtraResults!("check for updates"), e => e.Name == PdfStrings.CmdCheckForUpdates).Run();
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
         Assert.Equal(0, kit.Applier.Calls);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
@@ -140,7 +142,7 @@ public sealed class UpdateWindowTests
         async Task InstallToTheQuestionAsync()
         {
             Assert.Single(f.Window.TitleSearch.ExtraResults!("check for updates"), e => e.Name == PdfStrings.CmdCheckForUpdates).Run();
-            await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+            await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
             await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
             ViewFixture.Pump();
             Click(Find(f, "PART_Install"));
@@ -175,15 +177,15 @@ public sealed class UpdateWindowTests
         f.Window.UpdateFlows = _ => kit.Flow();
 
         Assert.Single(f.Window.TitleSearch.ExtraResults!("check for updates"), e => e.Name == PdfStrings.CmdCheckForUpdates).Run();
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
         Click(Find(f, "PART_Install"));
 
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateProgressTitle
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.Fill(DistributionStrings.UpdateProgressTitle, "Raffica PDF")
             && f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "PART_Failure" && t.IsVisible));
         var failure = f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Failure");
-        Assert.Equal(UpdateWording.ForFailure(UpdateFailure.Checksum, PdfStrings.Culture), failure.Text);
+        Assert.Equal(UpdateWording.ForFailure(UpdateFailure.Checksum, DistributionStrings.Culture), failure.Text);
         Assert.False(Directory.Exists(kit.StagingOf("0.2.0")));
         Assert.Equal(0, kit.Applier.Calls);
         Click(Find(f, "PART_Dismiss"));
@@ -199,7 +201,7 @@ public sealed class UpdateWindowTests
         using var f = WindowFixture.Create(UpdateCheck(false));
         f.Window.UpdateFlows = _ => kit.Flow();
         _ = f.Window.CheckForUpdatesAsync();
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
         Click(Find(f, "PART_Install"));
@@ -230,13 +232,13 @@ public sealed class UpdateWindowTests
         var sawSession = false;
         kit.Applier.OnApply = () => sawSession = File.Exists(session);
         _ = f.Window.CheckForUpdatesAsync();
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
         Click(Find(f, "PART_Install"));
 
         // ... and when the installer fails the app goes on running: no session file stays behind for a later restart to find.
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateProgressTitle
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.Fill(DistributionStrings.UpdateProgressTitle, "Raffica PDF")
             && f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "PART_Failure" && t.IsVisible));
         Assert.Equal(1, kit.Applier.Calls);
         Assert.False(sawSession, "with no tab to restore the old file is removed before the installer runs");
@@ -260,11 +262,11 @@ public sealed class UpdateWindowTests
         kit.Applier.OnApply = () => sawSession = File.Exists(session);
 
         _ = f.Window.CheckForUpdatesAsync();
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
         await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
         Click(Find(f, "PART_Install"));
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.UpdateProgressTitle
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.Fill(DistributionStrings.UpdateProgressTitle, "Raffica PDF")
             && f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "PART_Failure" && t.IsVisible));
 
         // The installer saw the session (it needs it for the restart); after its failure the file is gone.

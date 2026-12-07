@@ -2,26 +2,23 @@ using System.Runtime.InteropServices;
 using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 using Raffica.Distribution.Platform;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.MacOS;
-using Raffica.Pdf.Settings;
+using Raffica.Distribution.Platform.MacOS;
 
-namespace Raffica.Pdf.Updating;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>Composes the update flow of the shipped program from its parts; called on first use (after the first sharp page or by the command), never at startup.</summary>
 internal static class UpdateServices
 {
     /// <summary>
-    /// Whether a measurement run (<see cref="PdfOptions.IsMeasuring"/>) keeps the update flow off. It does in every build that can reach the real release
+    /// Whether a measurement run (<paramref name="isMeasuring"/>) keeps the update flow off. It does in every build that can reach the real release
     /// storage: a measurement must not open a connection. Only a TEST BUILD of the updater (<c>-p:RafficaUpdateTestBuild=true</c>, whose compiled-in addresses are
     /// the loopback server <c>http://127.0.0.1:&lt;port&gt;</c> of <c>tools/update-testserver.cs</c>, see <see cref="UpdateTrust"/>) lets a measurement run
     /// keep it on, so the cost of the check can be measured against a server on this machine. This is derived from the compiled addresses alone: no switch, no
     /// environment variable and no setting is added, and a release build (https GitHub addresses) behaves as before.
     /// </summary>
-    public static bool MeasurementKeepsUpdatesOff(PdfOptions options)
+    public static bool MeasurementKeepsUpdatesOff(bool isMeasuring)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        return options.IsMeasuring && !UpdateTrust.ReleasesLatestUrl.StartsWith("http://127.0.0.1:", StringComparison.Ordinal);
+        return isMeasuring && !UpdateTrust.ReleasesLatestUrl.StartsWith("http://127.0.0.1:", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -29,19 +26,21 @@ internal static class UpdateServices
     /// <see cref="UpdateTrust"/>, the installation form of the running program and the applier for it. Nothing in the environment or the
     /// command line changes an address or a key.
     /// </summary>
-    /// <param name="settingsFile">The <c>--settings-file</c> of the run (the update files lie next to it); null: the config folder of the user.</param>
+    /// <param name="app">The app that is updated.</param>
+    /// <param name="configDirectory">The config folder of the app; the update files lie in <see cref="SuiteApp.UpdateDirectory"/> of it.</param>
     /// <param name="enabled">Whether the background check is switched on.</param>
     /// <param name="shutdown">Ends the app once an installer took over (the app passes the end of its lifetime); without it nothing installs, and the flow only points to the download page.</param>
-    public static UpdateFlow Create(string? settingsFile, Func<bool> enabled, Action? shutdown = null)
+    public static UpdateFlow Create(SuiteApp app, string configDirectory, Func<bool> enabled, Action? shutdown = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(enabled);
-        var config = PdfSettingsFiles.ConfigDirectoryFor(settingsFile);
-        var source = GitHubUpdateSource.Create();
+        var updates = app.UpdateDirectory(configDirectory);
+        var source = GitHubUpdateSource.Create(app);
         var running = UpdateApplierSupport.RunningVersion();
-        var checker = new UpdateChecker(source, new UpdateStatusStore(Path.Combine(config, UpdateStatusStore.FileName)), TimeProvider.System, running, UpdateTrust.Keys);
+        var checker = new UpdateChecker(source, new UpdateStatusStore(Path.Combine(updates, UpdateStatusStore.FileName)), TimeProvider.System, running, UpdateTrust.Keys);
         // The process architecture, never the machine's: an Intel build under Rosetta must pick the x64 image.
         var form = PackageFormDetector.Detect(
-            SuiteApp.Pdf,
+            app,
             OperatingSystem.IsWindows(),
             Environment.ProcessPath,
             File.Exists,
@@ -54,7 +53,7 @@ internal static class UpdateServices
         var appImage = form == PackageForm.AppImage ? Environment.GetEnvironmentVariable("APPIMAGE") : null;
         var bundle = OperatingSystem.IsMacOS() ? PackageFormDetector.BundlePathOf(processPath) : null;
         var target = bundle is not null ? Path.GetDirectoryName(bundle) : string.IsNullOrEmpty(appImage) ? Path.GetDirectoryName(processPath) : Path.GetDirectoryName(appImage);
-        return new UpdateFlow(checker, source, shutdown is null ? null : PlatformUpdateApplier.Create(form, config, shutdown), form, enabled, TimeProvider.System, config)
+        return new UpdateFlow(app, checker, source, shutdown is null ? null : PlatformUpdateApplier.Create(app, form, updates, shutdown), form, enabled, TimeProvider.System, updates)
         {
             ProcessPath = processPath,
             TargetDirectory = target,

@@ -3,9 +3,10 @@ using Raffica.Core;
 using Raffica.Core.Distribution;
 using Raffica.Core.Saving;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>
 /// The staged update after the check of the appliers: <see cref="Problem"/> says why it was refused, else <see cref="File"/>, <see cref="FilePath"/> and
@@ -56,19 +57,19 @@ internal static class UpdateApplierSupport
     public static UpdateVersion RunningVersion() => UpdateVersion.TryParse(AppInfo.Version, out var version) ? version : default;
 
     /// <summary>A failed result with the sentence of <paramref name="problem"/> in the language of the interface; it never throws.</summary>
-    public static ApplyResult Fail(UpdateApplyProblem problem, bool offersDownloadPage = false, string? folder = null) =>
-        ApplyResult.Failed(UpdateWording.ForApplier(problem, PdfStrings.Culture, folder), offersDownloadPage);
+    public static ApplyResult Fail(SuiteApp app, UpdateApplyProblem problem, bool offersDownloadPage = false, string? folder = null) =>
+        ApplyResult.Failed(UpdateWording.ForApplier(app, problem, DistributionStrings.Culture, folder), offersDownloadPage);
 
     /// <summary>
     /// The failure of writing into <paramref name="folder"/>: a write-protected folder or mount says so (with the folder), a full disk or any other file system trouble
     /// says that the update could not be saved. Both are solved by hand, so both offer the download page; the running version is unchanged.
     /// </summary>
-    public static ApplyResult WriteFailure(Exception exception, string folder)
+    public static ApplyResult WriteFailure(SuiteApp app, Exception exception, string folder)
     {
         ArgumentNullException.ThrowIfNull(exception);
         return IsWriteProtected(exception) && !IsDiskFull(exception)
-            ? Fail(UpdateApplyProblem.FolderWriteProtected, offersDownloadPage: true, folder: folder)
-            : Fail(UpdateApplyProblem.Storage, offersDownloadPage: true);
+            ? Fail(app, UpdateApplyProblem.FolderWriteProtected, offersDownloadPage: true, folder: folder)
+            : Fail(app, UpdateApplyProblem.Storage, offersDownloadPage: true);
     }
 
     /// <summary>Whether the exception is the file system's "no space left" (Windows and Unix numbers).</summary>
@@ -124,6 +125,7 @@ internal static class UpdateApplierSupport
     /// than <paramref name="running"/> and the one expected, the file is the one of <paramref name="form"/> (a plain name) and has the size and SHA-256 of the manifest. Nothing
     /// is changed. Only cancelling throws.
     /// </summary>
+    /// <param name="app">The app that is updated; decides the file of the release.</param>
     /// <param name="stagingDirectory">The staging folder of the update.</param>
     /// <param name="configDirectory">The config folder whose <c>updates</c> folder the staging folder must be in.</param>
     /// <param name="keys">The keys the manifest must be signed with.</param>
@@ -133,6 +135,7 @@ internal static class UpdateApplierSupport
     /// <param name="holdFile">Whether to keep the file open against writing until the result is disposed.</param>
     /// <param name="cancellationToken">Cancels the check of the file.</param>
     public static async Task<VerifiedUpdate> VerifyAsync(
+        SuiteApp app,
         string stagingDirectory,
         string configDirectory,
         IReadOnlyList<UpdateKey> keys,
@@ -159,7 +162,7 @@ internal static class UpdateApplierSupport
             || !UpdateVersion.TryParse(manifest.Version, out var version)
             || (expected is { } wanted && version != wanted)
             || !UpdateVersion.TryParse(Path.GetFileName(staging), out var folderVersion) || folderVersion != version
-            || UpdateChecker.Pick(SuiteApp.Pdf, manifest, form) is not { } file
+            || UpdateChecker.Pick(app, manifest, form) is not { } file
             || file.Name != Path.GetFileName(file.Name))
         {
             return VerifiedUpdate.Refused(UpdateApplyProblem.Rejected);

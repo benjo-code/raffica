@@ -2,12 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>What the user chose after a failed update.</summary>
 internal enum UpdateProgressChoice
@@ -43,16 +45,18 @@ internal sealed class UpdateProgressCard
     private readonly Button _close;
     private bool _done;
 
+    /// <param name="app">The app that is updated.</param>
     /// <param name="cancel">Called when the user cancels a download or check (the owner stops it).</param>
     /// <param name="finished">Called once when the user closes a failure message, asks to try again or to open the download page.</param>
-    public UpdateProgressCard(Action cancel, Action<UpdateProgressChoice> finished)
+    public UpdateProgressCard(SuiteApp app, Action cancel, Action<UpdateProgressChoice> finished)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(cancel);
         ArgumentNullException.ThrowIfNull(finished);
         _cancel = cancel;
         _finished = finished;
 
-        string[] steps = [PdfStrings.UpdateStepDownload, PdfStrings.UpdateStepCheck, PdfStrings.UpdateStepInstall, PdfStrings.UpdateStepRestart];
+        string[] steps = [DistributionStrings.UpdateStepDownload, DistributionStrings.UpdateStepCheck, DistributionStrings.UpdateStepInstall, DistributionStrings.UpdateStepRestart];
         var rows = new StackPanel { Name = "PART_Steps", Spacing = 6, MinWidth = 320 };
         _labels = new TextBlock[steps.Length];
         _status = new TextBlock[steps.Length];
@@ -79,9 +83,9 @@ internal sealed class UpdateProgressCard
 
         _cancelButton = new Button { Name = "PART_Cancel", Content = ShellStrings.Cancel };
         _cancelButton.Classes.Add("boxed");
-        _retry = new Button { Name = "PART_Retry", Content = PdfStrings.UpdateTryAgain, IsVisible = false };
+        _retry = new Button { Name = "PART_Retry", Content = DistributionStrings.UpdateTryAgain, IsVisible = false };
         _retry.Classes.Add("primary");
-        _page = new Button { Name = "PART_Page", Content = PdfStrings.UpdateOpenPage, IsVisible = false };
+        _page = new Button { Name = "PART_Page", Content = DistributionStrings.UpdateOpenPage, IsVisible = false };
         _page.Classes.Add("boxed");
         _close = new Button { Name = "PART_Dismiss", Content = ShellStrings.Close, IsVisible = false };
         _close.Classes.Add("boxed");
@@ -91,7 +95,7 @@ internal sealed class UpdateProgressCard
         footer.Children.Add(_close);
         Dialog = new Dialog
         {
-            Title = PdfStrings.UpdateProgressTitle,
+            Title = DistributionStrings.Fill(DistributionStrings.UpdateProgressTitle, app.ProductName),
             Content = new StackPanel { Spacing = 8, Children = { rows, _track, _failure } },
             Footer = footer,
         };
@@ -161,12 +165,12 @@ internal sealed class UpdateProgressCard
             _labels[i].FontWeight = i == step ? FontWeight.SemiBold : FontWeight.Normal;
             _labels[i].Opacity = i <= step ? 1 : 0.6;
             // The state of every step is a word next to it (Done, In progress), so the progress never rests on weight or colour alone.
-            _status[i].Text = i < step ? PdfStrings.UpdateStepDone : i == step ? PdfStrings.UpdateStepCurrent : string.Empty;
+            _status[i].Text = i < step ? DistributionStrings.UpdateStepDone : i == step ? DistributionStrings.UpdateStepCurrent : string.Empty;
         }
 
         if (step == 0 && state.File is { Size: > 0 } file)
         {
-            _status[0].Text = PdfStrings.Fill(PdfStrings.UpdateProgressBytesFormat, UpdateWording.Megabytes(state.BytesReceived), UpdateWording.Megabytes(file.Size));
+            _status[0].Text = DistributionStrings.Fill(DistributionStrings.UpdateProgressBytesFormat, UpdateWording.Megabytes(state.BytesReceived), UpdateWording.Megabytes(file.Size));
             SetFraction((double)state.BytesReceived / file.Size);
         }
         else

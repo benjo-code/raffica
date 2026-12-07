@@ -1,8 +1,9 @@
 using System.Net;
 using System.Text;
 using Raffica.Core;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Updating;
@@ -35,7 +36,7 @@ public sealed class GitHubUpdateSourceTests : IDisposable
         }
     }
 
-    private GitHubUpdateSource Source(Func<HttpRequestMessage, HttpResponseMessage> answer) => new(() => new StubHandler(answer, _requests));
+    private GitHubUpdateSource Source(Func<HttpRequestMessage, HttpResponseMessage> answer) => new(SuiteApp.Pdf, () => new StubHandler(answer, _requests));
 
     private static HttpResponseMessage Text(string text, string mediaType = "application/json") =>
         new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, mediaType) };
@@ -53,7 +54,7 @@ public sealed class GitHubUpdateSourceTests : IDisposable
         Assert.Equal(before, GitHubUpdateSource.ClientsCreated);
 
         // Creating the shipped source opens nothing either.
-        using var shipped = GitHubUpdateSource.Create();
+        using var shipped = GitHubUpdateSource.Create(SuiteApp.Pdf);
         Assert.Equal(before, GitHubUpdateSource.ClientsCreated);
 
         _ = await source.FetchManifestAsync(Ct);

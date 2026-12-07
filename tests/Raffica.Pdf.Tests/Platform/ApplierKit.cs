@@ -3,7 +3,6 @@ using System.Text;
 using Raffica.Core.Tests.Updates;
 using Raffica.Core.Updates;
 using Raffica.Distribution.Platform;
-using Raffica.Pdf.Platform;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;

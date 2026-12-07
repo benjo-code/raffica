@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Core.Settings;
+using Raffica.Distribution.Updating;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell;
 using Xunit;
@@ -74,7 +75,7 @@ public sealed class SettingsUpdateRowTests
             using var kit = new UpdateKit();
             kit.Release("0.2.0");
             using var f = WindowFixture.Create();
-            Raffica.Pdf.Updating.UpdateFlow? made = null;
+            Raffica.Distribution.Updating.UpdateFlow? made = null;
 
             // The factory gets the question "is the background check on" and answers it from the setting in force, as the app's factory does.
             f.Window.UpdateFlows = enabled => made = kit.Flow(enabled);

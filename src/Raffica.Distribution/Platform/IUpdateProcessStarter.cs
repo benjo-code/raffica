@@ -1,4 +1,4 @@
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>
 /// What the appliers need to start the next program and to wait for the old one; never a shell, the arguments are a list (one element per argument, so a path

@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Dialogs;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
 using Raffica.Shell.Controls;
 
-namespace Raffica.Pdf.Updating;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>
 /// The window of the Windows update helper (<c>--finish-update</c>): the progress card of the update in a window of its own, in the language and theme of the app (the shell
@@ -18,15 +20,18 @@ internal sealed class UpdateHelperWindow : Window
     private const double DefaultWidth = 520;
     private const double DefaultHeight = 360;
 
+    private readonly SuiteApp _app;
     private readonly WindowsUpdateHelper _helper;
     private readonly DialogHost _host = new() { Content = new Border() };
     private UpdateProgressCard _card;
 
-    public UpdateHelperWindow(WindowsUpdateHelper helper)
+    public UpdateHelperWindow(SuiteApp app, WindowsUpdateHelper helper)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(helper);
+        _app = app;
         _helper = helper;
-        Title = PdfStrings.UpdateProgressTitle;
+        Title = DistributionStrings.Fill(DistributionStrings.UpdateProgressTitle, app.ProductName);
         CanResize = false;
         Width = helper.Request?.Width is > 0 and var width ? width : DefaultWidth;
         Height = helper.Request?.Height is > 0 and var height ? height : DefaultHeight;
@@ -59,7 +64,7 @@ internal sealed class UpdateHelperWindow : Window
 
     private UpdateProgressCard NewCard()
     {
-        var card = new UpdateProgressCard(_helper.CancelInstall, OnChoice);
+        var card = new UpdateProgressCard(_app, _helper.CancelInstall, OnChoice);
         card.Apply(_helper.State, _helper.FailureMessage, _helper.CanRetry, offersDownloadPage: false);
         _host.Show(card.Dialog);
         return card;

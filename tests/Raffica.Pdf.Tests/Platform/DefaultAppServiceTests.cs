@@ -4,9 +4,6 @@ using Raffica.Core.Distribution;
 using Raffica.Distribution.Platform;
 using Raffica.Distribution.Platform.Linux;
 using Raffica.Distribution.Platform.Windows;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Linux;
-using Raffica.Pdf.Platform.Windows;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;

@@ -3,9 +3,11 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
 
-namespace Raffica.Pdf.Updating;
+namespace Raffica.Distribution.Updating;
 
 /// <summary>
 /// The button of the title bar that says a newer version is on offer ("Update available"), in the trailing slot of the shell's title bar. It is made by the window together
@@ -15,16 +17,20 @@ namespace Raffica.Pdf.Updating;
 /// </summary>
 internal sealed class UpdateButton : Button
 {
+    private readonly SuiteApp _app;
     private readonly Action _open;
 
+    /// <param name="app">The app whose update is offered.</param>
     /// <param name="open">Called on a click (the window shows the offer).</param>
-    public UpdateButton(Action open)
+    public UpdateButton(SuiteApp app, Action open)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(open);
+        _app = app;
         _open = open;
         Name = "PART_UpdateButton";
         Classes.Add("boxed");
-        Content = PdfStrings.UpdateButton;
+        Content = DistributionStrings.UpdateButton;
         Margin = new Thickness(0, 0, 8, 0);
         IsVisible = false;
 
@@ -46,7 +52,7 @@ internal sealed class UpdateButton : Button
             return;
         }
 
-        var name = PdfStrings.Fill(PdfStrings.UpdateButtonNameFormat, version.ToString());
+        var name = DistributionStrings.Fill(DistributionStrings.UpdateButtonNameFormat, _app.ProductName, version.ToString());
         AutomationProperties.SetName(this, name);
         ToolTip.SetTip(this, name);
         IsVisible = true;

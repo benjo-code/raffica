@@ -1,8 +1,10 @@
 using System.Globalization;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Windows;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;
@@ -22,9 +24,10 @@ public sealed class UpdateApplierSupportTests
         // and never a restart.
         var culture = CultureInfo.GetCultureInfo(language);
         PdfStrings.Culture = culture;
+        DistributionStrings.Culture = culture;
 
-        var readOnly = UpdateApplierSupport.WriteFailure(new UnauthorizedAccessException("denied"), Folder);
-        var full = UpdateApplierSupport.WriteFailure(new IOException("No space left on device", unchecked((int)0x80070070)), Folder);
+        var readOnly = UpdateApplierSupport.WriteFailure(SuiteApp.Pdf, new UnauthorizedAccessException("denied"), Folder);
+        var full = UpdateApplierSupport.WriteFailure(SuiteApp.Pdf, new IOException("No space left on device", unchecked((int)0x80070070)), Folder);
 
         foreach (var result in new[] { readOnly, full })
         {
@@ -35,9 +38,9 @@ public sealed class UpdateApplierSupportTests
             Assert.DoesNotContain("No space", result.Message, StringComparison.Ordinal);
         }
 
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.FolderWriteProtected, culture, Folder), readOnly.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.FolderWriteProtected, culture, Folder), readOnly.Message);
         Assert.Contains(Folder, readOnly.Message, StringComparison.Ordinal);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.Storage, culture), full.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.Storage, culture), full.Message);
         Assert.NotEqual(readOnly.Message, full.Message);
     }
 
@@ -63,6 +66,7 @@ public sealed class UpdateApplierSupportTests
         var starter = new FakeStarter();
         var shutdowns = 0;
         var installer = new WindowsUpdateInstaller(new WindowsUpdateInstallerSetup(
+            SuiteApp.Pdf,
             program, Path.Combine(blocker, "updater"), kit.Config, kit.Keys, ApplierKit.RunningVersion, 1, starter, () => shutdowns++, kit.Clock));
         await File.WriteAllTextAsync(kit.SessionPath, "{}", TestContext.Current.CancellationToken);
 
@@ -82,7 +86,7 @@ public sealed class UpdateApplierSupportTests
     {
         foreach (var problem in Enum.GetValues<UpdateApplyProblem>())
         {
-            var texts = Languages.Select(language => UpdateWording.ForApplier(problem, CultureInfo.GetCultureInfo(language), Folder)).ToList();
+            var texts = Languages.Select(language => UpdateWording.ForApplier(SuiteApp.Pdf, problem, CultureInfo.GetCultureInfo(language), Folder)).ToList();
             Assert.All(texts, text => Assert.False(string.IsNullOrWhiteSpace(text), problem.ToString()));
             Assert.All(texts, text => Assert.DoesNotContain("{", text, StringComparison.Ordinal));
             Assert.NotEqual(texts[0], texts[1]);
