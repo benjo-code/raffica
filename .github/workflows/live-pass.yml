@@ -24,6 +24,10 @@ on:
         description: Only the scenes whose name matches this regular expression (empty is all)
         type: string
         default: ''
+      searchshots:
+        description: Also a picture of the command search list just before Return (a diagnostic, one more picture per search scene)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -81,8 +85,10 @@ jobs:
           LANGS: ${{ inputs.langs }}
           SIZES: ${{ inputs.sizes }}
           ONLY: ${{ inputs.only }}
+          SEARCHSHOTS: ${{ inputs.searchshots }}
         run: |
-          xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/live/live-pass.sh --exe out/write/RafficaWrite --out out/live-pass --themes "$THEMES" --langs "$LANGS" --sizes "$SIZES" --only "$ONLY"
+          extra=""; if [ "$SEARCHSHOTS" = "true" ]; then extra="--search-shots"; fi
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/live/live-pass.sh --exe out/write/RafficaWrite --out out/live-pass --themes "$THEMES" --langs "$LANGS" --sizes "$SIZES" --only "$ONLY" $extra
 
       - name: Live pass (macOS)
         if: runner.os == 'macOS'
@@ -91,8 +97,10 @@ jobs:
           LANGS: ${{ inputs.langs }}
           SIZES: ${{ inputs.sizes }}
           ONLY: ${{ inputs.only }}
+          SEARCHSHOTS: ${{ inputs.searchshots }}
         run: |
-          bash tools/live/live-pass.sh --exe out/write/RafficaWrite --out out/live-pass --themes "$THEMES" --langs "$LANGS" --sizes "$SIZES" --only "$ONLY"
+          extra=""; if [ "$SEARCHSHOTS" = "true" ]; then extra="--search-shots"; fi
+          bash tools/live/live-pass.sh --exe out/write/RafficaWrite --out out/live-pass --themes "$THEMES" --langs "$LANGS" --sizes "$SIZES" --only "$ONLY" $extra
 
       - name: Upload the pictures and the log
         if: always()

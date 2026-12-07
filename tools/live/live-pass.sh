@@ -2,7 +2,7 @@
 # The live pass of Raffica Write on Linux and macOS (milestone 4.8): every scene of tools/live/scenes.txt as a picture of the real, Native AOT app, driven by real
 # key events. tools/live/live-pass.ps1 is the Windows twin; both read the same scene list.
 #
-#   tools/live/live-pass.sh --exe <RafficaWrite> [--out <folder>] [--langs en,de] [--themes light,dark] [--sizes 1280x860,1024x600] [--only <regex>] [--no-esc]
+#   tools/live/live-pass.sh --exe <RafficaWrite> [--out <folder>] [--langs en,de] [--themes light,dark] [--sizes 1280x860,1024x600] [--only <regex>] [--no-esc] [--search-shots]
 #
 # Linux: the script needs a display (the workflow runs it under xvfb-run), starts openbox as the window manager, and uses xdotool for the keys, xwininfo for the window
 # rectangles and ImageMagick import for the pictures. macOS: a Swift helper (tools/live/mac-input.swift, compiled here) posts the keys as CGEvents (Command is key code 55;
@@ -21,6 +21,7 @@ THEMES="light,dark"
 SIZES="1280x860,1024x600"
 ONLY=""
 ESC=1
+SEARCH_SHOTS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --exe) EXE="$2"; shift 2 ;;
@@ -30,6 +31,7 @@ while [ $# -gt 0 ]; do
     --sizes) SIZES="$2"; shift 2 ;;
     --only) ONLY="$2"; shift 2 ;;
     --no-esc) ESC=0; shift ;;
+    --search-shots) SEARCH_SHOTS=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -141,6 +143,8 @@ fi
 shoot() { # <png>
   local png="$1" rects left top right bottom x y w h
   rects="$(p_windows)"
+  # What the helper listed (the rectangles only, never text) goes to its own file: a popup that is missing from a picture is missing here too, or it is not.
+  echo "$(date +%H:%M:%S) $(basename "$png"): $(echo "$rects" | tr '\n' ';')" >> "$OUT/windows.log"
   [ -n "$rects" ] || return 1
   left=999999; top=999999; right=0; bottom=0
   while read -r x y w h; do
@@ -284,6 +288,8 @@ run_scene() { # <index> <theme> <lang> <size>
         p_type "$text"; sleep 0.6
         if [ "$verb" = "search" ]; then
           for _ in $(seq 1 "$down"); do p_key Down; sleep 0.15; done
+          # --search-shots: the list as it stands just before Return (which command is first, whether the popup is on screen)
+          if [ $SEARCH_SHOTS -eq 1 ]; then shoot "$picdir/$name-results.png" || log "shot $tag: no picture of the results"; fi
           p_key Return; sleep 1.1
         fi ;;
       shot) shoot "$picdir/$name-$arg.png" || log "FAIL $tag: no picture '$arg' (NO WINDOW)" ;;
