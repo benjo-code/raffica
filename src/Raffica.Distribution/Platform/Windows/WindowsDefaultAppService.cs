@@ -4,25 +4,22 @@ using System.Runtime.Versioning;
 using Microsoft.Win32;
 using Raffica.Core.Distribution;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Distribution.Platform.Windows;
 
 /// <summary>
-/// Default app for PDF files on Windows. Windows keeps that choice to the user, so this only reads <c>UserChoiceLatest</c>
-/// (or <c>UserChoice</c> where the former does not exist), makes sure Raffica is registered as an app for PDF files and opens
+/// Default app for the files of an app of the suite on Windows. Windows keeps that choice to the user, so this only reads <c>UserChoiceLatest</c>
+/// (or <c>UserChoice</c> where the former does not exist), makes sure the app is registered for its files and opens
 /// the system page where the user picks it. Raffica never writes <c>UserChoice</c>.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsDefaultAppService : IDefaultAppService
 {
-    /// <summary>The settings page of the default apps, with Raffica's name as it is registered in <c>RegisteredApplications</c>.</summary>
-    internal const string SettingsUri = "ms-settings:defaultapps?registeredAppUser=Raffica";
+    private const string FileExtensionsKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\";
 
-    /// <summary>The same page for an installation for all users, which registers below <c>HKLM</c> (<c>registeredAppMachine</c>).</summary>
-    internal const string MachineSettingsUri = "ms-settings:defaultapps?registeredAppMachine=Raffica";
-
-    private const string UserChoiceKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice";
-    private const string UserChoiceLatestKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoiceLatest\ProgId";
-    private static readonly string OpenCommandKey = @"Software\Classes\" + SuiteApp.Pdf.ProgId + @"\shell\open\command";
+    private readonly SuiteApp _app;
+    private readonly string _userChoiceKey;
+    private readonly string _userChoiceLatestKey;
+    private readonly string _openCommandKey;
 
     private readonly RegistryKey _root;
     private readonly RegistryKey? _machineRoot;
@@ -30,8 +27,9 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     private readonly Func<string, Task> _openUri;
     private readonly Action _notifyAssociationsChanged;
 
-    public WindowsDefaultAppService()
+    public WindowsDefaultAppService(SuiteApp app)
         : this(
+            app,
             Registry.CurrentUser,
             Environment.ProcessPath ?? throw new InvalidOperationException("The path of the program is unknown."),
             OpenWithShell,
@@ -41,23 +39,35 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     }
 
     /// <summary>Creates the service over a registry root (<c>HKCU</c>, or a sandbox key in tests) with its two outside calls.</summary>
+    /// <param name="app">The app whose files these are.</param>
     /// <param name="root">Where registration and <c>UserChoice</c> live.</param>
     /// <param name="exePath">The program to register.</param>
     /// <param name="openUri">Opens a URI such as the settings page.</param>
     /// <param name="notifyAssociationsChanged">Tells the shell that file types changed.</param>
     /// <param name="machineRoot">Where an installation for all users registers (<c>HKLM</c>, or a sandbox key in tests); null: there is none.</param>
-    public WindowsDefaultAppService(RegistryKey root, string exePath, Func<string, Task> openUri, Action notifyAssociationsChanged, RegistryKey? machineRoot = null)
+    public WindowsDefaultAppService(SuiteApp app, RegistryKey root, string exePath, Func<string, Task> openUri, Action notifyAssociationsChanged, RegistryKey? machineRoot = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(root);
         ArgumentException.ThrowIfNullOrWhiteSpace(exePath);
         ArgumentNullException.ThrowIfNull(openUri);
         ArgumentNullException.ThrowIfNull(notifyAssociationsChanged);
+        _app = app;
+        _userChoiceKey = FileExtensionsKey + app.Extension + @"\UserChoice";
+        _userChoiceLatestKey = FileExtensionsKey + app.Extension + @"\UserChoiceLatest\ProgId";
+        _openCommandKey = @"Software\Classes\" + app.ProgId + @"\shell\open\command";
         _root = root;
         _machineRoot = machineRoot;
         _exePath = exePath;
         _openUri = openUri;
         _notifyAssociationsChanged = notifyAssociationsChanged;
     }
+
+    /// <summary>The settings page of the default apps, with the name the app is registered under in <c>RegisteredApplications</c>.</summary>
+    internal string SettingsUri => "ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(_app.RegisteredName);
+
+    /// <summary>The same page for an installation for all users, which registers below <c>HKLM</c> (<c>registeredAppMachine</c>).</summary>
+    internal string MachineSettingsUri => "ms-settings:defaultapps?registeredAppMachine=" + Uri.EscapeDataString(_app.RegisteredName);
 
     public bool IsSupported => OperatingSystem.IsWindows();
 
@@ -79,7 +89,7 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     {
         try
         {
-            if (ReadChosenProgId() != SuiteApp.Pdf.ProgId)
+            if (ReadChosenProgId() != _app.ProgId)
             {
                 return DefaultAppStatus.NotDefault;
             }
@@ -97,13 +107,13 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     // newer key wins when it exists.
     private string? ReadChosenProgId()
     {
-        using var latest = _root.OpenSubKey(UserChoiceLatestKey);
+        using var latest = _root.OpenSubKey(_userChoiceLatestKey);
         if (latest?.GetValue("ProgId") is string latestProgId)
         {
             return latestProgId;
         }
 
-        using var key = _root.OpenSubKey(UserChoiceKey);
+        using var key = _root.OpenSubKey(_userChoiceKey);
         return key?.GetValue("ProgId") as string;
     }
 
@@ -111,13 +121,13 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
     // the merged view of HKCR); an installation for all users has none of its own below HKCU and must not get a copy.
     private bool IsRegisteredForThisProgram()
     {
-        var expected = FileTypeRegistration.Entries(SuiteApp.Pdf, _exePath).First(e => e.KeyPath == OpenCommandKey).Value;
+        var expected = FileTypeRegistration.Entries(_app, _exePath).First(e => e.KeyPath == _openCommandKey).Value;
         return (OpenCommand(_root) ?? OpenCommand(_machineRoot)) == expected;
     }
 
-    private static string? OpenCommand(RegistryKey? root)
+    private string? OpenCommand(RegistryKey? root)
     {
-        using var key = root?.OpenSubKey(OpenCommandKey);
+        using var key = root?.OpenSubKey(_openCommandKey);
         return key?.GetValue(null) as string;
     }
 
@@ -129,7 +139,7 @@ internal sealed class WindowsDefaultAppService : IDefaultAppService
             var machine = false;
             if (!IsRegisteredForThisProgram())
             {
-                new WindowsFileTypeRegistry(_root).Write(RegistrationScope.User, FileTypeRegistration.Entries(SuiteApp.Pdf, _exePath));
+                new WindowsFileTypeRegistry(_root).Write(RegistrationScope.User, FileTypeRegistration.Entries(_app, _exePath));
                 _notifyAssociationsChanged();
             }
             else

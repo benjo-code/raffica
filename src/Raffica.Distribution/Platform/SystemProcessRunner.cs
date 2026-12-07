@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>Runs real programs: no shell, no window, output read, killed when the time is up.</summary>
 internal sealed class SystemProcessRunner : IProcessRunner

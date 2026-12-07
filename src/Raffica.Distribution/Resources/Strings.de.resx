@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DefaultAppTitle" xml:space="preserve">
+    <value>Standard-App für {1}-Dateien</value>
+  </data>
+  <data name="DefaultAppMessage" xml:space="preserve">
+    <value>Sollen {1}-Dateien standardmäßig mit {0} geöffnet werden? Das lässt sich später in den Systemeinstellungen ändern.</value>
+  </data>
+  <data name="DefaultAppSet" xml:space="preserve">
+    <value>Als Standard festlegen</value>
+  </data>
+  <data name="DefaultAppNotNow" xml:space="preserve">
+    <value>Jetzt nicht</value>
+  </data>
+  <data name="DefaultAppDontAsk" xml:space="preserve">
+    <value>Nicht mehr fragen</value>
+  </data>
+  <data name="DefaultAppResultTitle" xml:space="preserve">
+    <value>Standard-App</value>
+  </data>
+  <data name="DefaultAppDone" xml:space="preserve">
+    <value>{0} öffnet {1}-Dateien jetzt standardmäßig.</value>
+  </data>
+  <data name="DefaultAppOpenedSettings" xml:space="preserve">
+    <value>Die Systemeinstellungen für Standard-Apps sind geöffnet. Wählen Sie dort {0} für {1}-Dateien aus; das System überlässt diese Wahl Ihnen.</value>
+  </data>
+  <data name="DefaultAppNotAvailable" xml:space="preserve">
+    <value>Auf diesem System lässt sich die Standard-App von hier aus nicht festlegen. Es wurde nichts geändert. Sie können sie in den Systemeinstellungen wählen.</value>
+  </data>
+  <data name="DefaultAppFailed" xml:space="preserve">
+    <value>Die Standard-App konnte nicht festgelegt werden. Es wurde nichts geändert. Sie können sie in den Systemeinstellungen wählen.</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>Über {0}</value>
+  </data>
+  <data name="AboutVersionFormat" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="AboutLicenseFormat" xml:space="preserve">
+    <value>Lizenz: {0}</value>
+  </data>
+  <data name="AboutProjectFormat" xml:space="preserve">
+    <value>Projekt: {0}</value>
+  </data>
+  <data name="AboutProjectLabel" xml:space="preserve">
+    <value>Projekt:</value>
+  </data>
+  <data name="AboutNoticeTitleMoreFormat" xml:space="preserve">
+    <value>{0} und {1} weitere - {2}</value>
+  </data>
+  <data name="AboutNoticesHeading" xml:space="preserve">
+    <value>Hinweise zu Drittsoftware</value>
+  </data>
+  <data name="AboutNoticesName" xml:space="preserve">
+    <value>Hinweise zu Drittsoftware, scrollbarer Text</value>
+  </data>
+</root>

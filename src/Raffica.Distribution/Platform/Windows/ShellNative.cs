@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Distribution.Platform.Windows;
 
 /// <summary>The one shell function the file type registration needs (<c>shlobj_core.h</c>). Windows only, never loaded at startup.</summary>
 [SupportedOSPlatform("windows")]

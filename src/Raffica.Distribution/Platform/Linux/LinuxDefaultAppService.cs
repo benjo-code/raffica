@@ -1,22 +1,19 @@
 using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
 
-namespace Raffica.Pdf.Platform.Linux;
+namespace Raffica.Distribution.Platform.Linux;
 
 /// <summary>
-/// Default app for PDF files on Linux through <c>xdg-mime</c>. From an AppImage it first installs the desktop file and the icons
+/// Default app for the files of an app of the suite on Linux through <c>xdg-mime</c>. From an AppImage it first installs the desktop file and the icons
 /// into the user's data folder. Programs start without a shell and with a time limit; a machine without <c>xdg-mime</c> gets
 /// <see cref="DefaultAppStatus.Unknown"/> and <see cref="DefaultAppResult.NotAvailable"/>.
 /// </summary>
 internal sealed class LinuxDefaultAppService : IDefaultAppService
 {
-    /// <summary>The name of the desktop file (the one of the package and of the AppImage).</summary>
-    internal const string DesktopFileName = "raffica-pdf.desktop";
-
-    private const string IconName = "raffica-pdf";
-    private const string MimeType = "application/pdf";
 
     private static readonly int[] IconSizes = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512];
+
+    private readonly SuiteApp _app;
 
     private readonly Func<string, string?> _environment;
     private readonly IProcessRunner _runner;
@@ -24,27 +21,33 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
     private readonly Func<string, string?> _findProgram;
     private readonly string? _processPath;
 
-    public LinuxDefaultAppService()
-        : this(Environment.GetEnvironmentVariable, new SystemProcessRunner(), TimeSpan.FromSeconds(5))
+    public LinuxDefaultAppService(SuiteApp app)
+        : this(app, Environment.GetEnvironmentVariable, new SystemProcessRunner(), TimeSpan.FromSeconds(5))
     {
     }
 
     /// <summary>Creates the service with its own view of the environment (PATH, HOME, XDG_DATA_HOME, APPIMAGE, APPDIR), its process runner and time limit.</summary>
+    /// <param name="app">The app whose files these are.</param>
     /// <param name="environment">Reads an environment variable.</param>
     /// <param name="runner">Starts programs.</param>
     /// <param name="timeout">How long one program may run.</param>
     /// <param name="findProgram">Finds a program by name (tests); null searches <c>PATH</c> for an executable file.</param>
     /// <param name="processPath">The path of this program (tests); null reads <see cref="Environment.ProcessPath"/>.</param>
-    public LinuxDefaultAppService(Func<string, string?> environment, IProcessRunner runner, TimeSpan timeout, Func<string, string?>? findProgram = null, string? processPath = null)
+    public LinuxDefaultAppService(SuiteApp app, Func<string, string?> environment, IProcessRunner runner, TimeSpan timeout, Func<string, string?>? findProgram = null, string? processPath = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(runner);
+        _app = app;
         _environment = environment;
         _runner = runner;
         _timeout = timeout;
         _findProgram = findProgram ?? FindOnPath;
         _processPath = processPath ?? Environment.ProcessPath;
     }
+
+    /// <summary>The name of the desktop file (the one of the package and of the AppImage).</summary>
+    internal string DesktopFileName => _app.LinuxName + ".desktop";
 
     public bool IsSupported => OperatingSystem.IsLinux();
 
@@ -58,11 +61,11 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
     /// Whether the desktop file at <paramref name="file"/> starts <paramref name="appImage"/>. Never throws: what cannot be
     /// read or compared counts as "yes", so a damaged folder does not bring the question back every time.
     /// </summary>
-    internal static bool DesktopFileStartsAppImage(string file, string appImage)
+    internal static bool DesktopFileStartsAppImage(SuiteApp app, string file, string appImage)
     {
         try
         {
-            return File.Exists(file) && ExecLine(File.ReadAllText(file)) == ExecLine(DesktopEntry.Render(SuiteApp.Pdf, appImage, IconName));
+            return File.Exists(file) && ExecLine(File.ReadAllText(file)) == ExecLine(DesktopEntry.Render(app, appImage, app.LinuxName));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -84,7 +87,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
             return DefaultAppStatus.Unknown;
         }
 
-        var run = await _runner.RunAsync(xdgMime, ["query", "default", MimeType], _timeout, cancellationToken).ConfigureAwait(false);
+        var run = await _runner.RunAsync(xdgMime, ["query", "default", _app.MimeType], _timeout, cancellationToken).ConfigureAwait(false);
         if (run is not { ExitCode: 0 })
         {
             return DefaultAppStatus.Unknown;
@@ -100,7 +103,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
         // default again writes the file anew (TryInstallDesktopFile).
         var appImage = OwnAppImage();
         var dataHome = DataHome();
-        return string.IsNullOrEmpty(appImage) || dataHome is null || DesktopFileStartsAppImage(Path.Combine(dataHome, "applications", DesktopFileName), appImage)
+        return string.IsNullOrEmpty(appImage) || dataHome is null || DesktopFileStartsAppImage(_app, Path.Combine(dataHome, "applications", DesktopFileName), appImage)
             ? DefaultAppStatus.IsDefault
             : DefaultAppStatus.NotDefault;
     }
@@ -131,7 +134,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
             return DefaultAppResult.NotAvailable;
         }
 
-        var run = await _runner.RunAsync(xdgMime, ["default", DesktopFileName, MimeType], _timeout, cancellationToken).ConfigureAwait(false);
+        var run = await _runner.RunAsync(xdgMime, ["default", DesktopFileName, _app.MimeType], _timeout, cancellationToken).ConfigureAwait(false);
         if (run is not { ExitCode: 0 })
         {
             return DefaultAppResult.Failed;
@@ -189,7 +192,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
         try
         {
             Directory.CreateDirectory(applications);
-            File.WriteAllText(Path.Combine(applications, DesktopFileName), DesktopEntry.Render(SuiteApp.Pdf, appImage, IconName));
+            File.WriteAllText(Path.Combine(applications, DesktopFileName), DesktopEntry.Render(_app, appImage, _app.LinuxName));
 
             var appDir = _environment("APPDIR");
             if (string.IsNullOrEmpty(appDir))
@@ -199,7 +202,7 @@ internal sealed class LinuxDefaultAppService : IDefaultAppService
 
             foreach (var size in IconSizes)
             {
-                var relative = Path.Combine("icons", "hicolor", $"{size}x{size}", "apps", IconName + ".png");
+                var relative = Path.Combine("icons", "hicolor", $"{size}x{size}", "apps", _app.LinuxName + ".png");
                 var source = Path.Combine(appDir, "usr", "share", relative);
                 if (!File.Exists(source))
                 {

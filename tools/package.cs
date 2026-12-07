@@ -290,7 +290,7 @@ static class Layout
         var repo = p.Named.GetValueOrDefault("--repo", ".");
         var native = NativeLibrary(rid);
         var license = Path.Combine(repo, "LICENSE");
-        var notices = Path.Combine(repo, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt");
+        var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
         var problems = new List<string>();
         foreach (var (label, dir) in new[] { ("App", app), ("CLI", cli) })
         {
@@ -3965,7 +3965,7 @@ static partial class MacApp
     {
         var library = Layout.NativeLibrary(rid);
         var license = Path.Combine(repo, "LICENSE");
-        var notices = Path.Combine(repo, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt");
+        var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
         var icon = Path.Combine(repo, "Docs", "design", "icons", "brand", "pdf.png");
         var versions = Path.Combine(repo, "packaging", "native", "versions.txt");
         var bundle = Path.Combine(output, BundleName);
@@ -4438,9 +4438,9 @@ static class SelfTest
             var repo = Path.Combine(dir, "repo");
             var app = Path.Combine(dir, "app");
             var cli = Path.Combine(dir, "cli");
-            Directory.CreateDirectory(Path.Combine(repo, "src", "Raffica.Pdf", "Resources"));
+            Directory.CreateDirectory(Path.Combine(repo, "src", "Raffica.Distribution", "Resources"));
             File.WriteAllText(Path.Combine(repo, "LICENSE"), "license");
-            File.WriteAllText(Path.Combine(repo, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt"), "notices");
+            File.WriteAllText(Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt"), "notices");
             foreach (var d in new[] { app, Path.Combine(app, "sub"), cli })
             {
                 Directory.CreateDirectory(d);

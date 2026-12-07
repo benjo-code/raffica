@@ -9,9 +9,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Raffica.Core.Distribution;
+using Raffica.Distribution;
+using Raffica.Distribution.About;
 using Raffica.Hosting;
 using Raffica.Pdf.Dialogs;
-using Raffica.Pdf.Packaging;
 using Raffica.Shell.Controls;
 using Xunit;
 
@@ -19,7 +21,11 @@ namespace Raffica.Pdf.Tests.Dialogs;
 
 public sealed class AboutCardTests : IDisposable
 {
-    public void Dispose() => PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+    public void Dispose()
+    {
+        PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo("en");
+    }
 
     private sealed class Shown(Window window, Dialog card) : IDisposable
     {
@@ -51,7 +57,8 @@ public sealed class AboutCardTests : IDisposable
     private static Shown Show(string culture, string version, string? note, string notices, Action done, Action? openProject = null)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(culture);
-        var card = AboutCard.Create(version, note, notices, done, openProject);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(culture);
+        var card = AboutCard.Create(SuiteApp.Pdf, version, note, notices, done, openProject);
         var host = new DialogHost { Content = new Border() };
         var window = new Window { Content = host, Width = 800, Height = 600 };
         window.Show();
@@ -192,10 +199,22 @@ public sealed class AboutCardTests : IDisposable
         Assert.Empty(plain.Sections);
     }
 
+    [AvaloniaTheory]
+    [InlineData("en", "About Raffica Write", "Raffica Write")]
+    [InlineData("de", "Über Raffica Write", "Raffica Write")]
+    public void TheCardNamesTheAppItIsAbout(string culture, string title, string name)
+    {
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(culture);
+        var card = AboutCard.Create(SuiteApp.Write, "1.0", null, "x", () => { });
+
+        Assert.Equal(title, card.Title);
+        Assert.Equal(name, ((StackPanel)card.Content!).Children.OfType<TextBlock>().Single(t => t.Name == "PART_Name").Text);
+    }
+
     [AvaloniaFact]
     public void TheCardIsMadeOfShellTokensOnly()
     {
-        var source = File.ReadAllText(RepoPaths.Combine("src", "Raffica.Pdf", "Dialogs", "AboutCard.cs"));
+        var source = File.ReadAllText(RepoPaths.Combine("src", "Raffica.Distribution", "About", "AboutCard.cs"));
         Assert.DoesNotContain("#", source.Replace("#region", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
@@ -253,6 +272,7 @@ public sealed class AboutCardTests : IDisposable
     public void ASectionTitleNamesTheComponentAndItsLicense(string section, string culture, string expected)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(culture);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(culture);
         Assert.Equal(expected, AboutCard.SectionTitle(section));
     }
 
@@ -278,7 +298,7 @@ public sealed class AboutCardTests : IDisposable
         Assert.DoesNotContain('\uFFFD', text);
 
         // The file is UTF-8 without a BOM, so the umlaut is the two bytes C3 A4 on every platform.
-        var bytes = File.ReadAllBytes(RepoPaths.Combine("src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt"));
+        var bytes = File.ReadAllBytes(RepoPaths.Combine("src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt"));
         Assert.NotEqual(0xEF, bytes[0]);
         Assert.True(bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes("enth\u00E4lt")) >= 0);
     }
@@ -307,11 +327,11 @@ public sealed class AboutCardTests : IDisposable
         using var f = Raffica.Pdf.Tests.Viewing.WindowFixture.Create(launcher: launched.Add, time: time);
         f.Window.NoticesSource = () => "NOTICES";
         _ = f.Window.ShowAboutAsync();
-        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.AboutTitle);
+        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf));
 
         f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ProjectLink")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title != PdfStrings.AboutTitle);
+        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title != DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf));
         Assert.Empty(launched);
         var card = f.Window.Host.ActiveDialog!;
         Assert.Contains(AboutCard.ProjectAddress, card.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
@@ -343,15 +363,15 @@ public sealed class AboutCardTests : IDisposable
         using var f = Raffica.Pdf.Tests.Viewing.WindowFixture.Create(launcher: launched.Add, time: new Raffica.Pdf.Tests.Text.ManualTime());
         f.Window.NoticesSource = () => "NOTICES";
         _ = f.Window.ShowAboutAsync();
-        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.AboutTitle);
+        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf));
 
         f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ProjectLink")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title != PdfStrings.AboutTitle);
+        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title != DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf));
         f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Cancel")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.AboutTitle);
+        await Raffica.Pdf.Tests.Viewing.ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf));
         Assert.Empty(launched);
     }
 }

@@ -2,7 +2,7 @@ using System.Runtime.Versioning;
 using Microsoft.Win32;
 using Raffica.Core.Distribution;
 
-namespace Raffica.Pdf.Platform.Windows;
+namespace Raffica.Distribution.Platform.Windows;
 
 /// <summary>
 /// Writes and removes the file type registration (<see cref="FileTypeRegistration"/>) below <c>HKCU</c> or <c>HKLM</c>, or

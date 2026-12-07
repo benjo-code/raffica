@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Raffica.Cli/Raffica.Cli.csproj" />
     <Project Path="src/Raffica.Core/Raffica.Core.csproj" />
+    <Project Path="src/Raffica.Distribution/Raffica.Distribution.csproj" />
     <Project Path="src/Raffica.Gallery/Raffica.Gallery.csproj" />
     <Project Path="src/Raffica.Hosting/Raffica.Hosting.csproj" />
     <Project Path="src/Raffica.Ocr/Raffica.Ocr.csproj" />

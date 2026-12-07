@@ -1,6 +1,9 @@
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 using Raffica.Core.Distribution;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Linux;
+using Raffica.Distribution.Platform.Windows;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Platform.Linux;
 using Raffica.Pdf.Platform.Windows;
@@ -35,8 +38,9 @@ public sealed class DefaultAppServiceTests : IDisposable
     private const string ProcessOfAppImage = AppDirOfAppImage + "/usr/bin/RafficaPdf";
 
     // appImage given without an explicit appDir/process: this program runs from inside the AppImage (the normal case).
-    private LinuxDefaultAppService Linux(FakeRunner runner, bool hasXdgMime = true, string? appImage = null, string? appDir = null, string? processPath = null) =>
+    private LinuxDefaultAppService Linux(FakeRunner runner, bool hasXdgMime = true, string? appImage = null, string? appDir = null, string? processPath = null, SuiteApp? app = null) =>
         new(
+            app ?? SuiteApp.Pdf,
             name => name switch
             {
                 "XDG_DATA_HOME" => Path.Combine(_folder, "data"),
@@ -50,7 +54,7 @@ public sealed class DefaultAppServiceTests : IDisposable
             program => hasXdgMime && program == "xdg-mime" ? "/usr/bin/xdg-mime" : null,
             processPath ?? (appImage is null ? null : ProcessOfAppImage));
 
-    private string DesktopFile => Path.Combine(_folder, "data", "applications", LinuxDefaultAppService.DesktopFileName);
+    private string DesktopFile => Path.Combine(_folder, "data", "applications", "raffica-pdf.desktop");
 
     private void InstallDesktopFile()
     {
@@ -189,7 +193,7 @@ public sealed class DefaultAppServiceTests : IDisposable
         {
             var opened = new List<string>();
             var notified = 0;
-            var service = new WindowsDefaultAppService(root, exe, uri =>
+            var service = new WindowsDefaultAppService(SuiteApp.Pdf, root, exe, uri =>
             {
                 opened.Add(uri);
                 return Task.CompletedTask;
@@ -233,7 +237,7 @@ public sealed class DefaultAppServiceTests : IDisposable
             root.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoiceLatest");
 
             // ... and the program that moved away is not the default any more (the registered command is stale).
-            var moved = new WindowsDefaultAppService(root, @"D:\Moved\RafficaPdf.exe", _ => Task.CompletedTask, () => { });
+            var moved = new WindowsDefaultAppService(SuiteApp.Pdf, root, @"D:\Moved\RafficaPdf.exe", _ => Task.CompletedTask, () => { });
             Assert.Equal(DefaultAppStatus.NotDefault, await moved.GetStatusAsync(ct));
             Assert.Equal("Raffica.PDF", root.OpenSubKey(userChoice)?.GetValue("ProgId"));
         }
@@ -269,7 +273,7 @@ public sealed class DefaultAppServiceTests : IDisposable
         {
             var notified = 0;
             var opened = new List<string>();
-            var service = new WindowsDefaultAppService(user, exe, uri =>
+            var service = new WindowsDefaultAppService(SuiteApp.Pdf, user, exe, uri =>
             {
                 opened.Add(uri);
                 return Task.CompletedTask;
@@ -293,7 +297,7 @@ public sealed class DefaultAppServiceTests : IDisposable
 
             // An all-users registration of another path does not count: the user's registration is written as before.
             const string otherExe = @"D:\Other\RafficaPdf.exe";
-            var other = new WindowsDefaultAppService(user, otherExe, uri =>
+            var other = new WindowsDefaultAppService(SuiteApp.Pdf, user, otherExe, uri =>
             {
                 opened.Add(uri);
                 return Task.CompletedTask;
@@ -334,6 +338,7 @@ public sealed class DefaultAppServiceTests : IDisposable
         try
         {
             var service = new WindowsDefaultAppService(
+                SuiteApp.Pdf,
                 root,
                 @"C:\Raffica\RafficaPdf.exe",
                 _ => throw new System.ComponentModel.Win32Exception("no handler"),
@@ -403,10 +408,73 @@ public sealed class DefaultAppServiceTests : IDisposable
         return key is not null;
     }
 
+    // The same services serve Raffica Write: its desktop file and MIME type, its extension, ProgId and registered name.
+    [Fact]
+    public async Task LinuxAsksAboutTheFilesOfTheAppItWasMadeFor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var desktopFile = Path.Combine(_folder, "data", "applications", "raffica-write.desktop");
+        const string mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+        var runner = new FakeRunner(new ProcessOutcome(0, "raffica-write.desktop\n"));
+        Assert.Equal(DefaultAppStatus.IsDefault, await Linux(runner, app: SuiteApp.Write).GetStatusAsync(ct));
+        Assert.Equal(["query", "default", mime], Assert.Single(runner.Calls).Args);
+
+        var make = new FakeRunner();
+        Directory.CreateDirectory(Path.GetDirectoryName(desktopFile)!);
+        await File.WriteAllTextAsync(desktopFile, "[Desktop Entry]\n", ct);
+        Assert.Equal(DefaultAppResult.Done, await Linux(make, app: SuiteApp.Write).MakeDefaultAsync(ct));
+        Assert.Equal(["default", "raffica-write.desktop", mime], Assert.Single(make.Calls).Args);
+    }
+
+    [Fact]
+    public async Task WindowsAsksAboutTheFilesOfTheAppItWasMadeFor()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The registry is Windows only.");
+            return;
+        }
+
+        await RunWindowsWriteAsync(TestContext.Current.CancellationToken);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static async Task RunWindowsWriteAsync(CancellationToken ct)
+    {
+        const string exe = @"C:\Program Files\Raffica Write\RafficaWrite.exe";
+        var name = @"Software\RafficaTests\" + Guid.NewGuid().ToString("N");
+        using var root = Registry.CurrentUser.CreateSubKey(name);
+        try
+        {
+            var opened = new List<string>();
+            var service = new WindowsDefaultAppService(SuiteApp.Write, root, exe, uri =>
+            {
+                opened.Add(uri);
+                return Task.CompletedTask;
+            }, () => { });
+
+            Assert.Equal(DefaultAppResult.OpenedSystemSettings, await service.MakeDefaultAsync(ct));
+            Assert.Equal(["ms-settings:defaultapps?registeredAppUser=Raffica%20Write"], opened);
+            Assert.True(Exists(root, @"Software\Classes\Raffica.DOCX\shell\open\command"));
+
+            using (var key = root.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.docx\UserChoice"))
+            {
+                key.SetValue("ProgId", "Raffica.DOCX");
+            }
+
+            Assert.Equal(DefaultAppStatus.IsDefault, await service.GetStatusAsync(ct));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+    }
+
     [Fact]
     public void TheFactoryNeverReturnsNullAndTheStubIsNotSupportedWhereThereIsNoService()
     {
-        var service = PlatformDefaultAppServices.Create();
+        var service = PlatformDefaultAppServices.Create(SuiteApp.Pdf);
 
         // macOS: the test host is no installed bundle, so the service exists but is not supported (MacDefaultAppServiceTests pins the rule).
         Assert.Equal(OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), service.IsSupported);

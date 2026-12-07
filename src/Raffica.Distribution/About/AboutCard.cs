@@ -4,10 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Raffica.Core.Distribution;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Distribution.About;
 
 /// <summary>
 /// The About card: the name, the version (with the note of a test build when there is one), the license, the project address (a link button: the
@@ -25,27 +26,29 @@ internal static class AboutCard
 
     private const double BoxHeight = 260;
 
+    /// <param name="app">The app the card is about: its name is in the title and the first line.</param>
     /// <param name="version">The version of the app.</param>
     /// <param name="testBuildNote">The note after the version of a test build, or null in a release.</param>
     /// <param name="notices">The notices text of the third-party components.</param>
     /// <param name="done">Called once when the card is closed.</param>
     /// <param name="openProject">Called after the card was closed by a click on the project address; the window then shows the confirmation of the address. Null: the link does nothing more than close the card.</param>
-    public static Dialog Create(string version, string? testBuildNote, string notices, Action done, Action? openProject = null)
+    public static Dialog Create(SuiteApp app, string version, string? testBuildNote, string notices, Action done, Action? openProject = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(notices);
         ArgumentNullException.ThrowIfNull(done);
 
-        var name = new TextBlock { Name = "PART_Name", Text = PdfStrings.AboutName };
+        var name = new TextBlock { Name = "PART_Name", Text = app.ProductName };
         name.Classes.Add("heading-dialog");
-        var versionText = PdfStrings.Fill(PdfStrings.AboutVersionFormat, version);
+        var versionText = DistributionStrings.Fill(DistributionStrings.AboutVersionFormat, version);
         var versionLine = new TextBlock
         {
             Name = "PART_Version",
             Text = string.IsNullOrEmpty(testBuildNote) ? versionText : versionText + " " + testBuildNote,
         };
-        var license = new TextBlock { Name = "PART_License", Text = PdfStrings.Fill(PdfStrings.AboutLicenseFormat, License) };
-        var projectLabel = new TextBlock { Text = PdfStrings.AboutProjectLabel, VerticalAlignment = VerticalAlignment.Center };
+        var license = new TextBlock { Name = "PART_License", Text = DistributionStrings.Fill(DistributionStrings.AboutLicenseFormat, License) };
+        var projectLabel = new TextBlock { Text = DistributionStrings.AboutProjectLabel, VerticalAlignment = VerticalAlignment.Center };
         var linkText = new TextBlock { Text = ProjectAddress };
         linkText.Classes.Add("link");
         var projectLink = new Button
@@ -55,9 +58,9 @@ internal static class AboutCard
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         projectLink.Classes.Add("link");
-        AutomationProperties.SetName(projectLink, PdfStrings.Fill(PdfStrings.AboutProjectFormat, ProjectAddress));
+        AutomationProperties.SetName(projectLink, DistributionStrings.Fill(DistributionStrings.AboutProjectFormat, ProjectAddress));
         var project = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { projectLabel, projectLink } };
-        var heading = new TextBlock { Text = PdfStrings.AboutNoticesHeading, Margin = new Thickness(0, 8, 0, 0) };
+        var heading = new TextBlock { Text = DistributionStrings.AboutNoticesHeading, Margin = new Thickness(0, 8, 0, 0) };
         heading.Classes.Add("secondary");
 
         // The notices are about 450 KB: one box with all of it takes the text engine a second or more to lay out, so the card would freeze when it opens. They are cut
@@ -79,13 +82,13 @@ internal static class AboutCard
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content = list,
         };
-        AutomationProperties.SetName(scroll, PdfStrings.AboutNoticesName);
+        AutomationProperties.SetName(scroll, DistributionStrings.AboutNoticesName);
 
         var ok = new Button { Name = "PART_Ok", Content = ShellStrings.Close };
         ok.Classes.Add("primary");
         var dialog = new Dialog
         {
-            Title = PdfStrings.AboutTitle,
+            Title = DistributionStrings.For(DistributionStrings.AboutTitle, app),
             Content = new StackPanel { Spacing = 4, Children = { name, versionLine, license, project, heading, scroll } },
             Footer = CardFooter.Only(ok),
         };
@@ -155,7 +158,7 @@ internal static class AboutCard
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(box, wrap ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(box, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(box, PdfStrings.AboutNoticesName);
+        AutomationProperties.SetName(box, DistributionStrings.AboutNoticesName);
         return box;
     }
 
@@ -169,10 +172,10 @@ internal static class AboutCard
         var head = section.Split('\n').TakeWhile(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToList();
         return head.Count switch
         {
-            0 => PdfStrings.AboutNoticesName,
+            0 => DistributionStrings.AboutNoticesName,
             1 => head[0],
             2 => head[0] + " - " + head[1],
-            _ => PdfStrings.Fill(PdfStrings.AboutNoticeTitleMoreFormat, head[0], head.Count - 2, head[^1]),
+            _ => DistributionStrings.Fill(DistributionStrings.AboutNoticeTitleMoreFormat, head[0], head.Count - 2, head[^1]),
         };
     }
 

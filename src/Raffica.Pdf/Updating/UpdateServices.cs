@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Platform.MacOS;
 using Raffica.Pdf.Settings;

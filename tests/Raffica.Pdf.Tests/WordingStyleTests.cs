@@ -7,7 +7,7 @@ namespace Raffica.Pdf.Tests;
 /// <summary>M2.7 Task 13 step 3: one style for ellipsis, quotes, commas and spelling in the strings of every project (the review findings 07-UI-16 to 07-UI-19 and 08-UI-17).</summary>
 public sealed class WordingStyleTests
 {
-    private static readonly string[] s_projects = ["Raffica.Pdf", "Raffica.Shell", "Raffica.Gallery"];
+    private static readonly string[] s_projects = ["Raffica.Distribution", "Raffica.Pdf", "Raffica.Shell", "Raffica.Gallery"];
 
     private static readonly Regex s_british = new(
         @"\b\w*(colour|centre|behaviour|favour|honour|labour|neighbour|licence|cancell|organis|recognis|metre|grey|catalogue|dialogue|artefact|analyse|judgement|whilst|programme|travell|labell|modell|initialis|customis|minimis|maximis|normalis|synchronis|serialis|summaris|utilis|visualis|finalis|authoris|categoris|optimis|realis|prioritis|sanitis|standardis|localis)\w*\b",

@@ -1,15 +1,16 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Raffica.Core.Distribution;
 using Raffica.Hosting.Cards;
 using Raffica.Shell.Controls;
 
-namespace Raffica.Pdf.Dialogs;
+namespace Raffica.Distribution.DefaultApp;
 
 /// <summary>What the user chose on the default app card.</summary>
 internal enum DefaultAppChoice
 {
-    /// <summary>Set Raffica as the default app (the system may still leave the last step to the user).</summary>
+    /// <summary>Set the app as the default app (the system may still leave the last step to the user).</summary>
     SetDefault,
 
     /// <summary>Not now: the flow keeps the card away for 30 days (<c>DefaultAppFlow.SnoozeDays</c>).</summary>
@@ -26,18 +27,19 @@ internal enum DefaultAppChoice
 /// </summary>
 internal static class DefaultAppCard
 {
-    public static Dialog Create(Action<DefaultAppChoice> chosen, TimeProvider? time = null)
+    public static Dialog Create(SuiteApp app, Action<DefaultAppChoice> chosen, TimeProvider? time = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(chosen);
 
-        var message = new TextBlock { Name = "PART_Message", Text = PdfStrings.DefaultAppMessage, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 };
-        var notNow = CreateButton("PART_NotNow", PdfStrings.DefaultAppNotNow, primary: false);
-        var dontAsk = CreateButton("PART_DontAsk", PdfStrings.DefaultAppDontAsk, primary: false);
-        var set = CreateButton("PART_Set", PdfStrings.DefaultAppSet, primary: true);
+        var message = new TextBlock { Name = "PART_Message", Text = DistributionStrings.For(DistributionStrings.DefaultAppMessage, app), TextWrapping = TextWrapping.Wrap, MaxWidth = 440 };
+        var notNow = CreateButton("PART_NotNow", DistributionStrings.DefaultAppNotNow, primary: false);
+        var dontAsk = CreateButton("PART_DontAsk", DistributionStrings.DefaultAppDontAsk, primary: false);
+        var set = CreateButton("PART_Set", DistributionStrings.DefaultAppSet, primary: true);
 
         var dialog = new Dialog
         {
-            Title = PdfStrings.DefaultAppTitle,
+            Title = DistributionStrings.For(DistributionStrings.DefaultAppTitle, app),
             Content = message,
             Footer = CardFooter.Build(set, [dontAsk], notNow),
         };

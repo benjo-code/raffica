@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Raffica.Core.Saving;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
 using Raffica.Pdf.Updating;
 
 namespace Raffica.Pdf.Platform.Windows;

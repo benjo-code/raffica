@@ -1,6 +1,6 @@
 using Raffica.Core.Distribution;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>
 /// <c>--register-file-types=user|machine</c> and <c>--unregister-file-types=user|machine</c>, run by the installer. Writes only
@@ -11,24 +11,21 @@ internal static class RegistrationCommand
     /// <summary>The exit code of a failed registry write.</summary>
     public const int WriteFailed = 2;
 
-    /// <summary>Gets whether <paramref name="options"/> ask for a registration or removal.</summary>
-    public static bool Applies(PdfOptions options) => options.RegisterFileTypes is not null || options.UnregisterFileTypes is not null;
-
     /// <summary>Runs the requested registration or removal.</summary>
     /// <returns>0 on success (also when no switch was given), 2 if a write failed.</returns>
-    public static int Run(PdfOptions options, IRegistryWriter writer, string exePath)
+    public static int Run(SuiteApp app, RegistrationScope? register, RegistrationScope? unregister, IRegistryWriter writer, string exePath)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(writer);
         try
         {
-            if (options.RegisterFileTypes is { } register)
+            if (register is { } write)
             {
-                writer.Write(register, FileTypeRegistration.Entries(SuiteApp.Pdf, exePath));
+                writer.Write(write, FileTypeRegistration.Entries(app, exePath));
             }
-            else if (options.UnregisterFileTypes is { } unregister)
+            else if (unregister is { } remove)
             {
-                writer.Remove(unregister, FileTypeRegistration.Removals(SuiteApp.Pdf));
+                writer.Remove(remove, FileTypeRegistration.Removals(app));
             }
 
             return 0;

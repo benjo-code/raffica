@@ -1,4 +1,4 @@
-namespace Raffica.Pdf.Platform.MacOS;
+namespace Raffica.Distribution.Platform.MacOS;
 
 /// <summary>The two LaunchServices questions the default-app service asks; the real one is <see cref="LaunchServicesNative"/>, tests use a fake.</summary>
 internal interface ILaunchServices

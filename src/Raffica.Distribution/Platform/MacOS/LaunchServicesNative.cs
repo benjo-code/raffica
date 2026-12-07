@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 
-namespace Raffica.Pdf.Platform.MacOS;
+namespace Raffica.Distribution.Platform.MacOS;
 
 /// <summary>
 /// LaunchServices through its C API (no Objective-C runtime). <c>LSSetDefaultRoleHandlerForContentType</c> is deprecated

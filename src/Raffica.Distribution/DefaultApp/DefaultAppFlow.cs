@@ -2,44 +2,47 @@ using Raffica.Core.Distribution;
 using Raffica.Core.Settings;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
-using Raffica.Pdf.Dialogs;
 
-namespace Raffica.Pdf.Packaging;
+namespace Raffica.Distribution.DefaultApp;
 
 /// <summary>
-/// The offer to make Raffica the default app for PDF files, and the command that does it on request. The window makes the flow on first
+/// The offer to make an app of the suite the default app for its files, and the command that does it on request. The window makes the flow on first
 /// use (after the first sharp page, or when the user asks), so nothing of it exists at startup. The service does its work on the pool; the flow only
 /// shows the cards. Every wait has a time limit and a token. A machine that cannot set the default app (no <c>xdg-mime</c>, a locked registry, no
 /// settings page) ends in one worded note and changes nothing; the offer is made once per run, so no result brings the card back in a loop.
 /// </summary>
 internal sealed class DefaultAppFlow
 {
-    /// <summary>How long the system is given to answer the question whether Raffica is the default.</summary>
+    /// <summary>How long the system is given to answer the question whether the app is the default.</summary>
     public static readonly TimeSpan StatusTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>How long the system is given to set the default (or to open its settings page).</summary>
     public static readonly TimeSpan MakeTimeout = TimeSpan.FromSeconds(30);
 
+    private readonly SuiteApp _app;
     private readonly IDefaultAppService _service;
-    private readonly Func<AppSettings> _read;
+    private readonly Func<DefaultAppSettings> _read;
     private readonly Action<DefaultAppPromptSetting> _write;
     private readonly DialogQueue _cards;
     private readonly TimeProvider? _time;
     private readonly Action<DateOnly>? _snooze;
     private bool _offered;
 
+    /// <param name="app">The app that is offered.</param>
     /// <param name="service">Reads and sets the default app of this system.</param>
-    /// <param name="read">The viewer settings in force.</param>
+    /// <param name="read">The default app settings in force.</param>
     /// <param name="write">Stores the answer to "Don't ask again".</param>
     /// <param name="cards">Where the cards are shown.</param>
     /// <param name="time">The clock of the card's arming delay and of the snooze (tests); null: the system clock.</param>
     /// <param name="snooze">Stores the day until which "Not now" keeps the card away (<see cref="SnoozeDays"/> days from today); null: "Not now" stores nothing.</param>
-    public DefaultAppFlow(IDefaultAppService service, Func<AppSettings> read, Action<DefaultAppPromptSetting> write, DialogQueue cards, TimeProvider? time = null, Action<DateOnly>? snooze = null)
+    public DefaultAppFlow(SuiteApp app, IDefaultAppService service, Func<DefaultAppSettings> read, Action<DefaultAppPromptSetting> write, DialogQueue cards, TimeProvider? time = null, Action<DateOnly>? snooze = null)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(write);
         ArgumentNullException.ThrowIfNull(cards);
+        _app = app;
         _service = service;
         _read = read;
         _write = write;
@@ -55,10 +58,10 @@ internal sealed class DefaultAppFlow
     /// Whether "Not now" still holds on the day of <paramref name="time"/>: the card stays away through the stored day and returns on the first start after it.
     /// A day further away than <see cref="SnoozeDays"/> can only come from a clock that was wrong when it was stored: it counts as expired.
     /// </summary>
-    internal static bool IsSnoozed(AppSettings settings, TimeProvider? time)
+    internal static bool IsSnoozed(DefaultAppSettings settings, TimeProvider? time)
     {
         var today = Today(time);
-        return settings.DefaultAppPromptSnoozedUntil is { } until && today <= until && until <= today.AddDays(SnoozeDays);
+        return settings.SnoozedUntil is { } until && today <= until && until <= today.AddDays(SnoozeDays);
     }
 
     private static DateOnly Today(TimeProvider? time) => DateOnly.FromDateTime((time ?? TimeProvider.System).GetLocalNow().DateTime);
@@ -72,7 +75,7 @@ internal sealed class DefaultAppFlow
     /// </summary>
     public async Task OfferAtStartAsync(CancellationToken cancellationToken)
     {
-        if (_offered || IsBusy || _read().DefaultAppPrompt != DefaultAppPromptSetting.Ask || IsSnoozed(_read(), _time) || !_service.IsSupported)
+        if (_offered || IsBusy || _read().Prompt != DefaultAppPromptSetting.Ask || IsSnoozed(_read(), _time) || !_service.IsSupported)
         {
             return;
         }
@@ -82,12 +85,12 @@ internal sealed class DefaultAppFlow
         IsBusy = true;
         try
         {
-            if (await StatusAsync(cancellationToken) != DefaultAppStatus.NotDefault || _read().DefaultAppPrompt != DefaultAppPromptSetting.Ask)
+            if (await StatusAsync(cancellationToken) != DefaultAppStatus.NotDefault || _read().Prompt != DefaultAppPromptSetting.Ask)
             {
                 return;
             }
 
-            var choice = await _cards.ShowAsync<DefaultAppChoice>(done => DefaultAppCard.Create(done, _time));
+            var choice = await _cards.ShowAsync<DefaultAppChoice>(done => DefaultAppCard.Create(_app, done, _time));
             cancellationToken.ThrowIfCancellationRequested();
             switch (choice)
             {
@@ -112,7 +115,7 @@ internal sealed class DefaultAppFlow
         }
     }
 
-    /// <summary>The command "Make Raffica the default app for PDFs": no question first, the result is worded in a note. It does not touch the setting.</summary>
+    /// <summary>The command "Make the app the default app for its files": no question first, the result is worded in a note. It does not touch the setting.</summary>
     public async Task MakeDefaultFromCommandAsync(CancellationToken cancellationToken)
     {
         if (IsBusy)
@@ -166,17 +169,17 @@ internal sealed class DefaultAppFlow
             }
         }
 
-        var text = NoteFor(result);
-        await _cards.ShowAsync<bool>(done => NoticeCard.Create(PdfStrings.DefaultAppResultTitle, text, () => done(true)));
+        var text = NoteFor(_app, result);
+        await _cards.ShowAsync<bool>(done => NoticeCard.Create(DistributionStrings.DefaultAppResultTitle, text, () => done(true)));
     }
 
     /// <summary>The wording of a result in the current UI language.</summary>
-    internal static string NoteFor(DefaultAppResult result) => result switch
+    internal static string NoteFor(SuiteApp app, DefaultAppResult result) => result switch
     {
-        DefaultAppResult.Done => PdfStrings.DefaultAppDone,
-        DefaultAppResult.OpenedSystemSettings => PdfStrings.DefaultAppOpenedSettings,
-        DefaultAppResult.NotAvailable => PdfStrings.DefaultAppNotAvailable,
-        DefaultAppResult.Failed => PdfStrings.DefaultAppFailed,
+        DefaultAppResult.Done => DistributionStrings.For(DistributionStrings.DefaultAppDone, app),
+        DefaultAppResult.OpenedSystemSettings => DistributionStrings.For(DistributionStrings.DefaultAppOpenedSettings, app),
+        DefaultAppResult.NotAvailable => DistributionStrings.For(DistributionStrings.DefaultAppNotAvailable, app),
+        DefaultAppResult.Failed => DistributionStrings.For(DistributionStrings.DefaultAppFailed, app),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result, "This result has no text."),
     };
 }

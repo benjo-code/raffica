@@ -1,4 +1,7 @@
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.MacOS;
 using Raffica.Pdf.Updating;
 
 namespace Raffica.Pdf.Platform.MacOS;
@@ -261,7 +264,7 @@ internal sealed class MacAppUpdater(MacAppUpdaterSetup setup) : IUpdateApplier
         var plist = Path.Combine(newBundle, "Contents", "Info.plist");
         var version = await ReadPlistAsync("CFBundleShortVersionString", plist, ct).ConfigureAwait(false);
         var identifier = await ReadPlistAsync("CFBundleIdentifier", plist, ct).ConfigureAwait(false);
-        return version == staged.Version.ToString() && identifier == MacBundle.Identifier
+        return version == staged.Version.ToString() && identifier == SuiteApp.Pdf.BundleId
             ? null
             : UpdateApplierSupport.Fail(UpdateApplyProblem.VersionMismatch);
     }

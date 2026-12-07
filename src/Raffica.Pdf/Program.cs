@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
+using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
 using Raffica.Hosting;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Settings;
@@ -40,7 +42,7 @@ internal static class Program
         }
 
         // The installer's registration runs and ends here: no instance lock, no hand-over, no window.
-        if (RegistrationCommand.Applies(options))
+        if (options.RegisterFileTypes is not null || options.UnregisterFileTypes is not null)
         {
             return RunRegistration(options);
         }
@@ -130,7 +132,7 @@ internal static class Program
             return UsageError;
         }
 
-        return RegistrationCommand.Run(options, writer, exe);
+        return RegistrationCommand.Run(SuiteApp.Pdf, options.RegisterFileTypes, options.UnregisterFileTypes, writer, exe);
     }
 
     // Whatever goes wrong with the hand-over, this process starts as an ordinary window instead of failing without one.

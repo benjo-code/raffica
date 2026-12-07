@@ -1,4 +1,4 @@
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>What a finished program left behind.</summary>
 /// <param name="ExitCode">The exit code.</param>

@@ -1,29 +1,31 @@
 using Raffica.Core.Distribution;
-using Raffica.Pdf.Platform.Linux;
-using Raffica.Pdf.Platform.MacOS;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Distribution.Platform.Linux;
+using Raffica.Distribution.Platform.MacOS;
+using Raffica.Distribution.Platform.Windows;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>Chooses the default app service of the operating system; called on first use, never at startup.</summary>
 internal static class PlatformDefaultAppServices
 {
     /// <summary>Creates the service of this system; elsewhere it is a stub that is not supported.</summary>
-    public static IDefaultAppService Create()
+    public static IDefaultAppService Create(SuiteApp app)
     {
+        ArgumentNullException.ThrowIfNull(app);
+
         if (OperatingSystem.IsWindows())
         {
-            return new WindowsDefaultAppService();
+            return new WindowsDefaultAppService(app);
         }
 
         if (OperatingSystem.IsLinux())
         {
-            return new LinuxDefaultAppService();
+            return new LinuxDefaultAppService(app);
         }
 
         if (OperatingSystem.IsMacOS())
         {
-            return new MacDefaultAppService(new LaunchServicesNative(), MacBundle.PathOf(Environment.ProcessPath));
+            return new MacDefaultAppService(app, new LaunchServicesNative(), MacBundle.PathOf(Environment.ProcessPath));
         }
 
         return new UnsupportedDefaultAppService();

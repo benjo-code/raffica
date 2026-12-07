@@ -1,4 +1,6 @@
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.MacOS;
 using Raffica.Pdf.Platform.Linux;
 using Raffica.Pdf.Platform.MacOS;
 using Raffica.Pdf.Platform.Windows;

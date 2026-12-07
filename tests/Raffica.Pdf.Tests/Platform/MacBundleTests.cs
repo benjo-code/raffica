@@ -1,3 +1,4 @@
+using Raffica.Distribution.Platform.MacOS;
 using Raffica.Pdf.Platform.MacOS;
 using Xunit;
 

@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Platform.Windows;
 using Raffica.Pdf.Updating;

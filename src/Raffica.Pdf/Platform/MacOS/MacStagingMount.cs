@@ -1,3 +1,5 @@
+using Raffica.Distribution.Platform;
+
 namespace Raffica.Pdf.Platform.MacOS;
 
 /// <summary>

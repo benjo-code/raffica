@@ -11,7 +11,7 @@ public sealed class GermanRegisterTests
         @"\b(du|dich|dir|dein\w*)\b|\b(wähle|gib|öffne|beende|verwirf|wende|lass|klicke|drücke|schließe|speichere|prüfe|versuche|gehe|starte|markiere|zeige)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    public static TheoryData<string> Projects => new() { "Raffica.Pdf", "Raffica.Shell" };
+    public static TheoryData<string> Projects => new() { "Raffica.Distribution", "Raffica.Pdf", "Raffica.Shell" };
 
     [Theory]
     [MemberData(nameof(Projects))]

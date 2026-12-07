@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
 using Raffica.Pdf.Platform;
 using Raffica.Pdf.Platform.MacOS;
 using Raffica.Pdf.Updating;
@@ -29,7 +31,7 @@ internal sealed class MacRunner : IProcessRunner
 
     public string Version { get; set; } = "0.2.0";
 
-    public string Identifier { get; set; } = MacBundle.Identifier;
+    public string Identifier { get; set; } = SuiteApp.Pdf.BundleId;
 
     public bool Quarantined { get; set; }
 
@@ -253,7 +255,7 @@ public sealed class MacAppUpdaterTests : IDisposable
             _runner.DittoExit = 0;
             _runner.CodesignExit = 0;
             _runner.Version = "0.2.0";
-            _runner.Identifier = MacBundle.Identifier;
+            _runner.Identifier = SuiteApp.Pdf.BundleId;
             setUp(_runner);
             var staged = Stage();
             var mount = Mount(staged);
@@ -443,7 +445,7 @@ public sealed class MacAppUpdaterTests : IDisposable
             _runner.Runs.Clear();
             _runner.CodesignExit = 0;
             _runner.Version = "0.2.0";
-            _runner.Identifier = MacBundle.Identifier;
+            _runner.Identifier = SuiteApp.Pdf.BundleId;
             setUp(_runner);
             var staged = Stage();
             await File.WriteAllTextAsync(_kit.SessionPath, "{}", TestContext.Current.CancellationToken);

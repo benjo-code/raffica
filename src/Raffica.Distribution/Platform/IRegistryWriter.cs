@@ -1,6 +1,6 @@
 using Raffica.Core.Distribution;
 
-namespace Raffica.Pdf.Platform;
+namespace Raffica.Distribution.Platform;
 
 /// <summary>Writes and removes the file type registration; the Windows implementation is <c>WindowsFileTypeRegistry</c>, tests use a fake.</summary>
 internal interface IRegistryWriter
