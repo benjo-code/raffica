@@ -296,7 +296,7 @@ public sealed class DefaultAppFlowTests : IDisposable
             DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
             var run = rig.Flow.MakeDefaultFromCommandAsync(TestContext.Current.CancellationToken);
             await rig.WaitForCardAsync();
-            Assert.Equal(DistributionStrings.For(DistributionStrings.DefaultAppOpenedSettings, SuiteApp.Pdf), rig.AllText);
+            Assert.Equal(DefaultAppFlow.NoteFor(SuiteApp.Pdf, DefaultAppResult.OpenedSystemSettings), rig.AllText);
             Assert.Contains(language == "en" ? "settings" : "Systemeinstellungen", rig.AllText, StringComparison.Ordinal);
             Assert.Contains(".pdf", rig.AllText, StringComparison.Ordinal);
 
@@ -344,6 +344,24 @@ public sealed class DefaultAppFlowTests : IDisposable
         Assert.Equal(pdfDone, DefaultAppFlow.NoteFor(SuiteApp.Pdf, DefaultAppResult.Done));
         Assert.Equal(writeDone, DefaultAppFlow.NoteFor(SuiteApp.Write, DefaultAppResult.Done));
         Assert.Contains(".docx", DefaultAppFlow.NoteFor(SuiteApp.Write, DefaultAppResult.OpenedSystemSettings), StringComparison.Ordinal);
+    }
+
+    // The settings page of Windows lists the app under the name it is registered with (ApplicationName and RegisteredApplications), not under its
+    // product name: Raffica PDF is "Raffica" there. Only Windows ends in OpenedSystemSettings, so this note is the one that names the entry to pick.
+    [AvaloniaTheory]
+    [InlineData("en", "Choose Raffica for .pdf files there", "Choose Raffica Write for .docx files there")]
+    [InlineData("de", "Wählen Sie dort Raffica für .pdf-Dateien aus", "Wählen Sie dort Raffica Write für .docx-Dateien aus")]
+    public void TheSettingsNoteNamesTheEntryAsWindowsListsIt(string language, string pdf, string write)
+    {
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
+
+        Assert.Contains(pdf, DefaultAppFlow.NoteFor(SuiteApp.Pdf, DefaultAppResult.OpenedSystemSettings), StringComparison.Ordinal);
+        Assert.Contains(write, DefaultAppFlow.NoteFor(SuiteApp.Write, DefaultAppResult.OpenedSystemSettings), StringComparison.Ordinal);
+        foreach (var app in new[] { SuiteApp.Pdf, SuiteApp.Write })
+        {
+            var listed = FileTypeRegistration.Entries(app, @"C:\x.exe").Single(e => e.ValueName == "ApplicationName").Value;
+            Assert.Contains(" " + listed + " ", DefaultAppFlow.NoteFor(app, DefaultAppResult.OpenedSystemSettings), StringComparison.Ordinal);
+        }
     }
 
     [AvaloniaFact]

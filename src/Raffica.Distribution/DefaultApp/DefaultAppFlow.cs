@@ -177,7 +177,8 @@ internal sealed class DefaultAppFlow
     internal static string NoteFor(SuiteApp app, DefaultAppResult result) => result switch
     {
         DefaultAppResult.Done => DistributionStrings.For(DistributionStrings.DefaultAppDone, app),
-        DefaultAppResult.OpenedSystemSettings => DistributionStrings.For(DistributionStrings.DefaultAppOpenedSettings, app),
+        // Only Windows ends here, and its settings page lists the app under the name it is registered with ("Raffica" for Raffica PDF).
+        DefaultAppResult.OpenedSystemSettings => DistributionStrings.Fill(DistributionStrings.DefaultAppOpenedSettings, app.RegisteredName, app.Extension),
         DefaultAppResult.NotAvailable => DistributionStrings.For(DistributionStrings.DefaultAppNotAvailable, app),
         DefaultAppResult.Failed => DistributionStrings.For(DistributionStrings.DefaultAppFailed, app),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result, "This result has no text."),

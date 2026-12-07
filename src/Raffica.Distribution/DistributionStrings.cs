@@ -6,7 +6,8 @@ namespace Raffica.Distribution;
 
 /// <summary>
 /// The texts of what every app of the suite shares about itself and the system (the About card, the default app offer), English source and German
-/// translation. {0} is the name of the app and {1} its file extension where a text names them; each app sets <see cref="Culture"/> at startup.
+/// translation. {0} is the name of the app and {1} its file extension where a text names them (the note about the Windows settings page takes the
+/// registered name for {0}); each app sets <see cref="Culture"/> at startup.
 /// </summary>
 internal static class DistributionStrings
 {
