@@ -348,11 +348,15 @@ internal sealed partial class WriteWindow
         }
     }
 
+    /// <summary>Where a page the render thread could not draw is reported (the app sets it to the crash guard; null reports nothing). The report is the log only: the render thread never shows a card.</summary>
+    internal Action<Exception>? RenderFailureSink { get; set; }
+
     // The area of a tab: its page view in the view and zoom the settings give a new tab. The first drawn page starts the rest of the layout.
     private PageView CreateDocumentArea(WriteTab tab)
     {
         tab.SetMarkup(MarkupOn);
         var view = new PageView(tab, Settings.App.DefaultView, Settings.App.DefaultZoomMode);
+        view.RenderFailureSink = ex => RenderFailureSink?.Invoke(ex);
         view.ViewChanged += () =>
         {
             if (ReferenceEquals(ActiveView, view))

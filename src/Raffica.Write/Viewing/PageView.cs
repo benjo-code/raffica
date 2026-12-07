@@ -44,6 +44,7 @@ internal sealed partial class PageView : Control, IDisposable
     private readonly LayoutRunner _runner;
     private readonly ImageCache _images;
     private readonly DrawGate _gate = new();
+    private readonly PageDrawGuard _drawGuard;
     private readonly Dispatcher _dispatcher;
     private readonly ScrollBar _vertical = new() { Orientation = Orientation.Vertical, Visibility = ScrollBarVisibility.Auto, Focusable = false };
     private readonly ScrollBar _horizontal = new() { Orientation = Orientation.Horizontal, Visibility = ScrollBarVisibility.Auto, Focusable = false };
@@ -79,6 +80,7 @@ internal sealed partial class PageView : Control, IDisposable
     public PageView(WriteTab tab, WriteView mode = WriteView.Page, ZoomMode zoomMode = ZoomMode.FitWidth)
     {
         ArgumentNullException.ThrowIfNull(tab);
+        _drawGuard = new PageDrawGuard(ex => RenderFailureSink?.Invoke(ex));
         _tab = tab;
         _runner = tab.Runner;
         _images = tab.Pictures;
@@ -865,6 +867,12 @@ internal sealed partial class PageView : Control, IDisposable
     /// <summary>The typing measurement's hook, called on the render thread after every page draw with the monotonic timestamps of its start and its end (null outside a measurement).</summary>
     internal Action<long, long>? DrawProbe { get; set; }
 
+    /// <summary>Where a page the render thread could not draw is reported, once per layout (the app sets it to the crash guard: the log only, no card from the render thread). Null reports nothing.</summary>
+    internal Action<Exception>? RenderFailureSink { get; set; }
+
+    /// <summary>The guard around every page draw (tests replace its drawer to make a draw fail).</summary>
+    internal PageDrawGuard DrawGuard => _drawGuard;
+
     /// <summary>The gesture measurement's hook for the overlay layer, called on the UI thread at the start of its render pass (with -1) and at its end (with 0): a pointer move that changes only the overlay renders no page, so <see cref="RenderProbe"/> never hears of it. Null outside a measurement.</summary>
     internal Action<int>? OverlayProbe { get; set; }
 
@@ -914,7 +922,7 @@ internal sealed partial class PageView : Control, IDisposable
                     context.DrawRectangle(Paper, null, rect, 0, 0, shadow);
                 }
 
-                context.Custom(new PageDrawOperation(rect, page, scroller.Scale, _images, _gate, OnDrawn, DrawProbe));
+                context.Custom(new PageDrawOperation(rect, page, scroller.Scale, _images, _gate, OnDrawn, DrawProbe, _drawGuard, layout));
                 handed++;
             }
         }

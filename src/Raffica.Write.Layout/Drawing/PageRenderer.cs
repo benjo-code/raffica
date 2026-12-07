@@ -49,6 +49,38 @@ public static class PageRenderer
     }
 
     /// <summary>
+    /// Draws the page as the marked "could not be drawn" box: white paper and the placeholder box (the grey box with its two diagonals that a picture that cannot be shown gets) over the
+    /// whole page. The app uses it when <see cref="Draw(SKCanvas, LaidOutPage, float, ImageCache)"/> throws, so a page that fails is a visible, marked page and not a hole. It throws nothing for a
+    /// page of no size or a scale that is not a number, and restores the matrix of the canvas.
+    /// </summary>
+    /// <param name="canvas">The canvas to draw on.</param>
+    /// <param name="page">The page that could not be drawn (only its size is used).</param>
+    /// <param name="scale">Device pixels per point.</param>
+    public static void DrawFailed(SKCanvas canvas, LaidOutPage page, float scale)
+    {
+        ArgumentNullException.ThrowIfNull(canvas);
+        ArgumentNullException.ThrowIfNull(page);
+        if (!(scale > 0f) || !float.IsFinite(scale) || !float.IsFinite(page.Width) || !float.IsFinite(page.Height))
+        {
+            return;
+        }
+
+        var paint = t_paint ??= new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
+        var restore = canvas.Save();
+        try
+        {
+            canvas.Scale(scale);
+            canvas.ClipRect(new SKRect(0f, 0f, page.Width, page.Height));
+            Rectangle(canvas, paint, 0f, 0f, page.Width, page.Height, 0xFFFFFFFF);
+            Placeholder(canvas, paint, 0f, 0f, page.Width, page.Height);
+        }
+        finally
+        {
+            canvas.RestoreToCount(restore);
+        }
+    }
+
+    /// <summary>
     /// Draws the page for <paramref name="target"/>. <paramref name="image"/> gives the picture of an image reference (null draws the marked box); it owns what it
     /// returns, which is used only inside the call.
     /// </summary>
