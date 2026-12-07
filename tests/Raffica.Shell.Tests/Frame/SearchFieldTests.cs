@@ -493,11 +493,8 @@ public sealed class SearchFieldTests
         Assert.True(name.Bounds.Width + 0.5 >= probe.DesiredSize.Width, $"the name is cut: {name.Bounds.Width} px for {probe.DesiredSize.Width} px of text");
     }
 
-    [AvaloniaFact]
-    public void APointerThatRestsOverTheListDoesNotTakeTheActiveRowButOneThatMovesDoes()
+    private static (SearchField Search, Window Window, IReadOnlyList<SearchResultRow> Rows, Point Centre) ListOverARestingPointer(TimeSpan settle)
     {
-        // Found by the hosted live pass on macOS: the list opened under a pointer that rested in the middle of the screen, the row under it became active, and Enter ran "Remove table of
-        // contents" instead of the first row, "Table of contents". A pointer that rests is reported as entered and moved at one position; only a move to another position counts.
         var tab = new RibbonTabDefinition("T", "T",
         [
             new RibbonGroupDefinition("G", "1",
@@ -506,22 +503,66 @@ public sealed class SearchFieldTests
                 new CommandDefinition("a.setup", "Page setup", "Raffica.Icon.Undo", "12"),
             ]),
         ]);
-        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, PointerSettleTime = settle };
         var window = ControlHarness.Show(search, ThemeMode.Light);
         Type(window, search, "page");
         var rows = Rows(search);
         Assert.Equal(2, rows.Count);
         Assert.True(rows[0].IsActive);
-
         var centre = rows[1].TranslatePoint(new Point(rows[1].Bounds.Width / 2, rows[1].Bounds.Height / 2), window)!.Value;
+        return (search, window, rows, centre);
+    }
+
+    [AvaloniaFact]
+    public void APointerThatRestsOverTheListDoesNotTakeTheActiveRowButOneThatTravelsDoes()
+    {
+        // Found by the hosted live pass on macOS: the list opened under a pointer that rested, the row under it became active, and Enter ran "Remove table of contents" instead of the first row,
+        // "Table of contents". A pointer that rests is reported as entered and moved; only a distance from the rest place counts, a rounding of one or two DIPs between those events does not.
+        var (_, window, rows, centre) = ListOverARestingPointer(TimeSpan.Zero);
+
         window.MouseMove(centre);
         ControlHarness.Settle(window);
         Assert.True(rows[0].IsActive, "the pointer came to lie over the second row without moving there, and the second row took the place");
+
+        window.MouseMove(new Point(centre.X + 1, centre.Y));
+        window.MouseMove(new Point(centre.X + 2, centre.Y - 1));
+        window.MouseMove(new Point(centre.X + 1, centre.Y + 2));
+        ControlHarness.Settle(window);
+        Assert.True(rows[0].IsActive, "a jitter of one or two DIPs took the place of the first row");
         Assert.False(rows[1].IsActive);
 
-        window.MouseMove(new Point(centre.X + 4, centre.Y));
+        window.MouseMove(new Point(centre.X + SearchField.PointerTravel + 1, centre.Y));
         ControlHarness.Settle(window);
-        Assert.True(rows[1].IsActive, "the pointer moved over the second row and it did not take the place");
+        Assert.True(rows[1].IsActive, "the pointer travelled over the second row and it did not take the place");
+    }
+
+    [AvaloniaFact]
+    public void NoPointerMoveInTheSettleTimeAfterTheListWasBuiltTakesTheActiveRow()
+    {
+        var (_, window, rows, centre) = ListOverARestingPointer(TimeSpan.FromMinutes(5));
+
+        window.MouseMove(centre);
+        window.MouseMove(new Point(centre.X + 40, centre.Y));
+        ControlHarness.Settle(window);
+        Assert.True(rows[0].IsActive, "a move inside the settle time took the place of the first row");
+        Assert.False(rows[1].IsActive);
+    }
+
+    [AvaloniaFact]
+    public void TheFirstRowIsActiveAgainWhenTheListIsBuiltAgainAndTheArrowKeysStillMoveIt()
+    {
+        var (search, window, rows, centre) = ListOverARestingPointer(TimeSpan.Zero);
+        window.MouseMove(centre);
+        window.MouseMove(new Point(centre.X + 10, centre.Y));
+        ControlHarness.Settle(window);
+        Assert.True(rows[1].IsActive);
+
+        Type(window, search, "page s");
+        rows = Rows(search);
+        Assert.True(rows[0].IsActive, "a list built again does not start on its first row");
+
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.True(Rows(search)[1].IsActive, "an arrow key does not move the active row");
     }
 
     [AvaloniaFact]
