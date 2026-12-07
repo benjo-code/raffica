@@ -1981,7 +1981,7 @@
     <value>Keine Schattierung</value>
   </data>
   <data name="TableGridName" xml:space="preserve">
-    <value>Tabelle mit {0} Spalten und {1} Zeilen</value>
+    <value>{0} × {1}-Tabelle</value>
   </data>
   <data name="TableGridMore" xml:space="preserve">
     <value>Weitere…</value>

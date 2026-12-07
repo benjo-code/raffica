@@ -147,4 +147,15 @@ public sealed class TranslationTests
             Assert.All(Values(language), v => Assert.Equal(v.Value.Trim(), v.Value));
         }
     }
+
+    [Fact]
+    public void TheSizeOfATableInTheGridNamesNoPluralNounBehindACountThatIsOftenOne()
+    {
+        // Found by the hosted live pass (German, Linux): the table grid said "Tabelle mit 1 Spalten und 1 Zeilen" for the first cell. The text takes the two counts and a plural noun
+        // only where the count cannot be one; the size is a number pair.
+        var german = Values("de").Single(v => v.Name == "TableGridName").Value;
+        Assert.DoesNotMatch(@"\{[01]\}\s+(Spalten|Zeilen)", german);
+        Assert.Contains("{0}", german, StringComparison.Ordinal);
+        Assert.Contains("{1}", german, StringComparison.Ordinal);
+    }
 }
