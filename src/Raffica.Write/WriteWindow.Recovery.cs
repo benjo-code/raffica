@@ -106,6 +106,37 @@ internal sealed partial class WriteWindow
     /// <summary>The task of the offer this window started (null when it started none); tests await it.</summary>
     internal Task? RecoveryOfferTask { get; private set; }
 
+    /// <summary>How old a sweepable orphan must be (the last write) before the sweep deletes it; tests shorten it.</summary>
+    internal TimeSpan RecoverySweepAge { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>The task of the sweep of orphans this window started after the offer (null when it started none); tests await it.</summary>
+    internal Task? RecoverySweepTask { get; private set; }
+
+    /// <summary>How many orphans the sweep deleted (valid when <see cref="RecoverySweepTask"/> has completed).</summary>
+    internal int RecoverySwept { get; private set; }
+
+    // Once per process, because only the window that claimed the offer gets here; after the offer was answered, on the UI thread (the clock is made there), never in a measurement run or for a closing window.
+    // It touches only what no listing offers: an aged orphan DOCX and an aged temporary file. Whatever goes wrong here is silent: the sweep is housekeeping.
+    private void StartRecoverySweep()
+    {
+        if (IsClosing || _options.IsMeasuring)
+        {
+            return;
+        }
+
+        try
+        {
+            var clock = RecoveryClockFactory();
+            var store = new RecoveryStore(RecoveryFolder);
+            var age = RecoverySweepAge;
+            RecoverySweepTask = Task.Run(() => RecoverySwept = store.SweepOrphans(age, clock));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            RecoveryWiringFailures++;
+        }
+    }
+
     /// <summary>
     /// Offers the recovery copies once per process: called after the first sharp page of the first tab, or after <c>Opened</c> when the window has no file. Never in a measurement run
     /// and never for a window that is closing; nothing of the folder is read before this call.
@@ -131,6 +162,8 @@ internal sealed partial class WriteWindow
                 {
                     ui.ReportFailures();
                 }
+
+                StartRecoverySweep();
             });
         });
     }

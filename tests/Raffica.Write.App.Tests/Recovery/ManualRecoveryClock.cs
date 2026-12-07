@@ -16,6 +16,11 @@ internal sealed class ManualRecoveryClock : IRecoveryClock
     /// <summary>Whether the handle was disposed.</summary>
     public bool Stopped { get; private set; }
 
+    /// <summary>The time the sweep sees (the real time until a test sets it).</summary>
+    public DateTimeOffset? Now { get; set; }
+
+    public DateTimeOffset UtcNow => Now ?? DateTimeOffset.UtcNow;
+
     public IDisposable Every(TimeSpan interval, Action tick)
     {
         Started++;

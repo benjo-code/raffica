@@ -7,6 +7,9 @@ internal interface IRecoveryClock
 {
     /// <summary>Starts a repeating tick; the tick runs on the thread that owns the clock (the UI thread). Disposing the result stops it.</summary>
     IDisposable Every(TimeSpan interval, Action tick);
+
+    /// <summary>The time now (UTC): what the sweep of orphans measures the age of a file against (a seam: the tests set it).</summary>
+    DateTimeOffset UtcNow { get; }
 }
 
 /// <summary>
@@ -16,6 +19,8 @@ internal interface IRecoveryClock
 internal sealed class DispatcherRecoveryClock : IRecoveryClock
 {
     private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
+
+    public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 
     public IDisposable Every(TimeSpan interval, Action tick)
     {
