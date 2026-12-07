@@ -36,6 +36,9 @@ public sealed class PageViewAnnounceTests : IDisposable
         }
     }
 
+    // The real first delay is 120 ms; a test that must see the state inside it makes it long, so that CPU load cannot let the timer fire early.
+    private static readonly TimeSpan LongFirstDelay = TimeSpan.FromSeconds(2);
+
     private async Task<ViewHarness> OpenAsync(bool immediate = true)
     {
         var harness = new ViewHarness(Document(["Hello brave world", "Second paragraph here"]), 900, 1000);
@@ -45,10 +48,7 @@ public sealed class PageViewAnnounceTests : IDisposable
         Assert.True(harness.View.Runner.FullModelReady);
         var layout = harness.View.Runner.PageLayout;
         await ViewHarness.WaitAsync(() => layout.IsComplete || layout.LaidOutPages >= 1, 30000);
-        if (immediate)
-        {
-            harness.View.FirstAnnouncementDelay = TimeSpan.Zero;
-        }
+        harness.View.FirstAnnouncementDelay = immediate ? TimeSpan.Zero : LongFirstDelay;
 
         return harness;
     }
@@ -184,6 +184,14 @@ public sealed class PageViewAnnounceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void TheFirstAnnouncementDelayIs120MillisecondsInProduction()
+    {
+        using var untouched = new ViewHarness(Document(["Hello"]), 900, 1000);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(120), untouched.View.FirstAnnouncementDelay);
+    }
+
+    [AvaloniaFact]
     public async Task TheFirstAnnouncementWaitsOnceForAReaderToFindTheLiveRegion()
     {
         using var h = await OpenAsync(immediate: false);
@@ -192,7 +200,7 @@ public sealed class PageViewAnnounceTests : IDisposable
         Stroke(h, PhysicalKey.ArrowRight);
         Assert.Equal("H", h.View.LastAnnouncement);
         Assert.Null(h.View.LiveRegionText);
-        await ViewHarness.WaitAsync(() => h.View.LiveRegionText == "H", 5000);
+        await ViewHarness.WaitAsync(() => h.View.LiveRegionText == "H", 10000);
 
         // Afterwards each announcement is at once.
         Stroke(h, PhysicalKey.ArrowRight);
@@ -216,7 +224,7 @@ public sealed class PageViewAnnounceTests : IDisposable
         Assert.Null(h.View.LiveRegionText);
 
         // After the delay the one firing speaks the newest text, once.
-        await ViewHarness.WaitAsync(() => h.View.LiveRegionText is not null, 5000);
+        await ViewHarness.WaitAsync(() => h.View.LiveRegionText is not null, 10000);
         await Task.Delay(300);
         ViewHarness.Pump();
         Assert.Equal("l", h.View.LiveRegionText);
