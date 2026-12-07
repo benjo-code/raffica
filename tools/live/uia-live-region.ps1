@@ -6,7 +6,7 @@
   Starts the app on a small test document with its own settings folder, finds the page view (the element of type Document), reads which patterns it supports,
   registers a handler for LiveRegionChangedEvent and for Name changes on the whole window, types two letters (nothing may be announced) and then presses Right,
   Ctrl+Right and Down (each is an announcement). Prints every event with the name of the element it came from, then closes the app.
-  Windows only. Run it with Windows PowerShell 5.1 (powershell.exe): the managed UI Automation client is there. The script moves the mouse and sends keys to the app, so leave the PC alone while it runs.
+  Windows only. Run it with Windows PowerShell 5.1 (powershell.exe): the managed UI Automation client is there. The script sends keys to the app window (it focuses the window and types into it), so leave the keyboard alone while it runs.
   The names printed are the screen reader strings of the test document ("Hello brave new world"), nothing else.
 
   -ReadOnStructureChange makes the script behave like a screen reader: when the children of the page view are invalidated it reads them again, which creates the node of the new live region.
@@ -118,7 +118,8 @@ $process = $null
 $collector = New-Object LiveCollector
 
 try {
-    $process = Start-Process -FilePath $exePath -ArgumentList @('--settings-file', (Join-Path $work 's.json'), '--lang', 'en', $docx) -PassThru
+    $quoted = @('--settings-file', (Join-Path $work 's.json'), '--lang', 'en', $docx) | ForEach-Object { '"' + $_ + '"' }
+    $process = Start-Process -FilePath $exePath -ArgumentList $quoted -PassThru
     $deadline = (Get-Date).AddSeconds(30)
     while ($process.MainWindowHandle -eq [IntPtr]::Zero -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200; $process.Refresh() }
     if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw 'The app showed no window.' }

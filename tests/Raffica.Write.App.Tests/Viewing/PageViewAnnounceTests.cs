@@ -198,14 +198,91 @@ public sealed class PageViewAnnounceTests : IDisposable
         Stroke(h, PhysicalKey.ArrowRight);
         Assert.Equal("e", h.View.LiveRegionText);
 
-        // A key within the delay replaces the pending text: the stale one is never spoken.
-        using var second = await OpenAsync(immediate: false);
-        Place(second, 0, 0);
-        Stroke(second, PhysicalKey.ArrowRight);
-        Stroke(second, PhysicalKey.ArrowRight);
-        Assert.Equal("e", second.View.LastAnnouncement);
-        await ViewHarness.WaitAsync(() => second.View.LiveRegionText is not null, 5000);
-        Assert.Equal("e", second.View.LiveRegionText);
+        Assert.Equal(2, h.View.LiveRegionSpeaks);
+    }
+
+    [AvaloniaFact]
+    public async Task AKeyInsideTheFirstDelayOnlyReplacesThePendingText()
+    {
+        using var h = await OpenAsync(immediate: false);
+        Place(h, 0, 0);
+        Stroke(h, PhysicalKey.ArrowRight);
+        Stroke(h, PhysicalKey.ArrowRight);
+        Stroke(h, PhysicalKey.ArrowRight);
+
+        // The reader cannot find the region yet: nothing is spoken at once, the newest text waits.
+        Assert.Equal("l", h.View.LastAnnouncement);
+        Assert.Equal(0, h.View.LiveRegionSpeaks);
+        Assert.Null(h.View.LiveRegionText);
+
+        // After the delay the one firing speaks the newest text, once.
+        await ViewHarness.WaitAsync(() => h.View.LiveRegionText is not null, 5000);
+        await Task.Delay(300);
+        ViewHarness.Pump();
+        Assert.Equal("l", h.View.LiveRegionText);
+        Assert.Equal(1, h.View.LiveRegionSpeaks);
+
+        // Later keys are spoken at once.
+        Stroke(h, PhysicalKey.ArrowRight);
+        Assert.Equal("l", h.View.LastAnnouncement);
+        Assert.Equal(2, h.View.LiveRegionSpeaks);
+    }
+
+    private static void Select(ViewHarness h, int anchorParagraph, int anchorOffset, int caretParagraph, int caretOffset)
+    {
+        var session = h.View.Tab.EnsureEditor();
+        _ = session.Selection;
+        session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, P(h, anchorParagraph), anchorOffset), new TextPosition(StoryRef.Body, P(h, caretParagraph), caretOffset)));
+        h.View.Focus();
+    }
+
+    [AvaloniaFact]
+    public async Task AShrinkingSelectionAcrossParagraphsIsUnselectedAndAGrowingOneIsSelected()
+    {
+        using var h = await OpenAsync();
+        var shift = RawInputModifiers.Shift;
+
+        // Anchor in the first paragraph, caret at the start of the second: Shift+Left gives back the paragraph end.
+        Select(h, 0, 6, 1, 0);
+        Stroke(h, PhysicalKey.ArrowLeft, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceUnselectedFormat, WriteStrings.AnnounceParagraphEnd), h.View.LastAnnouncement);
+
+        // The caret before the anchor (the selection was made backwards across paragraphs): Shift+Right shrinks it too.
+        Select(h, 1, 3, 0, 16);
+        Stroke(h, PhysicalKey.ArrowRight, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceUnselectedFormat, "d"), h.View.LastAnnouncement);
+
+        // Growing: the caret at the end of the first paragraph, anchor before it: Shift+Right passes the paragraph end.
+        Select(h, 0, 10, 0, 17);
+        Stroke(h, PhysicalKey.ArrowRight, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceSelectedFormat, WriteStrings.AnnounceParagraphEnd), h.View.LastAnnouncement);
+
+        // Growing across paragraphs backwards: the anchor in the second paragraph, the caret at its start moves up into the first.
+        Select(h, 1, 5, 1, 0);
+        Stroke(h, PhysicalKey.ArrowLeft, shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceSelectedFormat, WriteStrings.AnnounceParagraphEnd), h.View.LastAnnouncement);
+    }
+
+    [AvaloniaFact]
+    public async Task CrossingTheAnchorIsANewSelectionAndNeverUnselected()
+    {
+        using var h = await OpenAsync();
+        var word = RawInputModifiers.Shift | Command;
+
+        // "Hello brave world": the anchor at 8, the caret at 11 (3 away); the word move goes to 6 (2 away on the other side): the text from the anchor is selected.
+        Select(h, 0, 8, 0, 11);
+        Stroke(h, PhysicalKey.ArrowLeft, word);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceSelectedFormat, "br"), h.View.LastAnnouncement);
+
+        // The same distance on the other side (2 and 2) is no shrink either.
+        Select(h, 0, 8, 0, 10);
+        Stroke(h, PhysicalKey.ArrowLeft, word);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceSelectedFormat, "br"), h.View.LastAnnouncement);
+
+        // Back to the anchor itself takes the whole selection out.
+        Select(h, 0, 8, 0, 9);
+        Stroke(h, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Assert.Equal(WriteStrings.Fill(WriteStrings.AnnounceUnselectedFormat, "a"), h.View.LastAnnouncement);
     }
 
     [AvaloniaFact]

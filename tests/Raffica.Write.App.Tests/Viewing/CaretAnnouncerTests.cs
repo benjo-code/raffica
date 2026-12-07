@@ -192,6 +192,20 @@ public sealed class CaretAnnouncerTests
     }
 
     [Fact]
+    public void AnUnpairedSurrogateIsSpokenAsTheReplacementCharacter()
+    {
+        var text = Projection("ab\uD83Dcd\uDE00ef");
+        var said = CaretAnnouncer.Describe(MoveKind.Paragraph, text, 3, text, 0, selecting: false)!;
+        Assert.Equal("ab�cd�ef", said);
+
+        // A valid pair stays, one lone surrogate on its own is the replacement character.
+        var pair = Projection("a\U0001F600b");
+        Assert.Equal("a\U0001F600b", CaretAnnouncer.Describe(MoveKind.Paragraph, pair, 2, pair, 0, selecting: false));
+        var lone = Projection("x\uD83D");
+        Assert.Equal("�", CaretAnnouncer.Describe(MoveKind.Character, lone, 1, lone, 2, selecting: false));
+    }
+
+    [Fact]
     public void TheStringsExistInBothLanguages()
     {
         var english = CultureInfo.GetCultureInfo("en");

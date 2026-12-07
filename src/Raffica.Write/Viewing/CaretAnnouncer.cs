@@ -185,7 +185,8 @@ internal static class CaretAnnouncer
                 continue;
             }
 
-            var named = c == ParagraphProjection.ObjectChar ? WriteStrings.AnnounceObject : c is '\t' or '\n' ? " " : null;
+            // A surrogate that has no partner would reach the reader's name string as an invalid character.
+            var named = c == ParagraphProjection.ObjectChar ? WriteStrings.AnnounceObject : c is '\t' or '\n' ? " " : char.IsSurrogate(c) ? "�" : null;
             builder.Append(named ?? c.ToString());
             count++;
         }

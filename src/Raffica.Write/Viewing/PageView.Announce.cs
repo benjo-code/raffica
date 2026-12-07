@@ -26,6 +26,8 @@ internal sealed partial class PageView
     private bool _announceToggle;
     private int _announcements;
     private string? _announced;
+    private string? _pendingText;
+    private bool _firstPending;
 
     /// <summary>How long the first announcement of a view waits for a reader to find the new live region; zero in tests that look at the first text at once.</summary>
     internal TimeSpan FirstAnnouncementDelay { get; set; } = TimeSpan.FromMilliseconds(120);
@@ -39,6 +41,9 @@ internal sealed partial class PageView
     /// <summary>The text the live region holds now (tests; the first announcement is delayed).</summary>
     internal string? LiveRegionText => _announcer?.Text?.TrimEnd();
 
+    /// <summary>How many times a text was put into the live region (tests: a second key inside the first delay must not add one).</summary>
+    internal int LiveRegionSpeaks { get; private set; }
+
     /// <summary>Whether the hidden live region exists (tests: it must not before the first navigation key).</summary>
     internal bool HasAnnouncer => _announcer is not null;
 
@@ -50,12 +55,32 @@ internal sealed partial class PageView
             return;
         }
 
-        var before = ProjectionOf(layout, from);
-        var after = ReferenceEquals(from.Paragraph, to.Paragraph) ? before : ProjectionOf(layout, to);
+        // A selection move is judged by where the caret was and is against the anchor, in document order (never by offsets alone: the paragraphs may differ).
+        var unselecting = false;
+        var origin = from;
+        if (extend)
+        {
+            var sideBefore = Side(layout, from, anchor);
+            var sideAfter = Side(layout, to, anchor);
+            if (sideAfter == 0)
+            {
+                // Back at the anchor: the whole selection is taken out.
+                unselecting = sideBefore != 0;
+            }
+            else if (sideBefore == sideAfter)
+            {
+                // The same side: shorter when the caret is nearer to the anchor than it was, which is earlier on the later side and later on the earlier one.
+                unselecting = Order(layout, to, from) is { } order && order * sideAfter < 0;
+            }
+            else if (sideBefore != 0)
+            {
+                // Over the anchor to the other side: the text from the anchor to the caret is newly selected.
+                origin = anchor;
+            }
+        }
 
-        // A move that makes the selection shorter (the caret goes back towards the anchor, in one paragraph) takes text out of it.
-        var unselecting = extend && ReferenceEquals(anchor.Paragraph, from.Paragraph) && ReferenceEquals(anchor.Paragraph, to.Paragraph)
-            && Math.Abs(to.Offset - anchor.Offset) < Math.Abs(from.Offset - anchor.Offset);
+        var before = ProjectionOf(layout, origin);
+        var after = ReferenceEquals(origin.Paragraph, to.Paragraph) ? before : ProjectionOf(layout, to);
         (int Start, int End)? line = null;
         if (!extend && move is CaretMove.Up or CaretMove.Down or CaretMove.PageUp or CaretMove.PageDown or CaretMove.LineStart or CaretMove.LineEnd
             && layout.Move(to, CaretMove.LineStart, null, PageHint) is { } start && layout.Move(to, CaretMove.LineEnd, null, PageHint) is { } end
@@ -64,10 +89,36 @@ internal sealed partial class PageView
             line = (start.Offset, end.Offset);
         }
 
-        if (CaretAnnouncer.Describe(CaretAnnouncer.KindOf(move), before, from.Offset, after, to.Offset, extend && !unselecting, unselecting, line) is { } text)
+        if (CaretAnnouncer.Describe(CaretAnnouncer.KindOf(move), before, origin.Offset, after, to.Offset, extend && !unselecting, unselecting, line) is { } text)
         {
             Say(text);
         }
+    }
+
+    // Which side of the anchor a position is on: -1 before it, 0 at it, 1 after it. A position whose order is unknown counts as after (a grow, never a false "unselected").
+    private int Side(DocumentLayout layout, TextPosition position, TextPosition anchor) => ReferenceEquals(position.Paragraph, anchor.Paragraph) ? Math.Sign(position.Offset.CompareTo(anchor.Offset)) : Order(layout, position, anchor) is { } order ? Math.Sign(order) : 1;
+
+    // Document order of two positions of one story: negative when a is before b; null when it cannot be told (a place the layout cannot show).
+    private int? Order(DocumentLayout layout, TextPosition a, TextPosition b)
+    {
+        if (ReferenceEquals(a.Paragraph, b.Paragraph))
+        {
+            return a.Offset.CompareTo(b.Offset);
+        }
+
+        if (layout.Caret(a, PageHint) is not { } boxA || layout.Caret(b, PageHint) is not { } boxB)
+        {
+            return null;
+        }
+
+        var byPage = boxA.Page.CompareTo(boxB.Page);
+        if (byPage != 0)
+        {
+            return byPage;
+        }
+
+        var byTop = boxA.Top.CompareTo(boxB.Top);
+        return byTop != 0 ? byTop : boxA.X.CompareTo(boxB.X);
     }
 
     // One announcement: the text goes into the live region. The same text twice in a row would not change the region, so every other one gets a trailing space (a reader ignores it).
@@ -75,6 +126,13 @@ internal sealed partial class PageView
     {
         _announced = text;
         _announcements++;
+        if (_firstPending)
+        {
+            // The reader has not found the region yet: only the newest text is kept and the one timer speaks it (a text spoken now could be lost).
+            _pendingText = text;
+            return;
+        }
+
         if (_announcer is null)
         {
             var block = new AnnouncerBlock();
@@ -83,26 +141,38 @@ internal sealed partial class PageView
             _announcer = block;
             InvalidateMeasure();
             (ControlAutomationPeer.FromElement(this) as PageViewAutomationPeer)?.RaiseChildrenChanged();
-            var generation = _announcements;
             if (FirstAnnouncementDelay > TimeSpan.Zero)
             {
-                DispatcherTimer.RunOnce(() => Speak(text, generation), FirstAnnouncementDelay);
+                _firstPending = true;
+                _pendingText = text;
+                DispatcherTimer.RunOnce(SpeakPending, FirstAnnouncementDelay);
                 return;
             }
         }
 
-        Speak(text, _announcements);
+        Speak(text);
     }
 
-    private void Speak(string text, int generation)
+    private void SpeakPending()
     {
-        // A newer announcement was made while this one waited: it has spoken, this one is stale.
-        if (_released || _announcer is not { } block || generation != _announcements)
+        _firstPending = false;
+        var text = _pendingText;
+        _pendingText = null;
+        if (text is not null)
+        {
+            Speak(text);
+        }
+    }
+
+    private void Speak(string text)
+    {
+        if (_released || _announcer is not { } block)
         {
             return;
         }
 
         _announceToggle = string.Equals(block.Text?.TrimEnd(), text, StringComparison.Ordinal) && !_announceToggle;
+        LiveRegionSpeaks++;
         block.Speak(_announceToggle ? text + " " : text);
     }
 
