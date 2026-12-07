@@ -1,9 +1,12 @@
 name: Fuzz
 
 # The long run of the DOCX fuzzer (bench/write-corpus, command `fuzz`; Docs/DECISIONS.md, "Raffica Write: release readiness (M4.8)").
-# Every night on a hosted Linux runner, and by hand for any minutes and any of the hosted systems (the 60 minute run of a system before
-# the milestone closes: `gh workflow run fuzz.yml --ref <branch> -f minutes=60 -f runner=macos-15`). The per-PR smoke run (60 seconds) is a
-# step of ci.yml. The run publishes the Native AOT tool, so it fuzzes the binary that ships. It opens no issue: a finding fails the run, and
+# Meant to run every night on a hosted Linux runner and by hand for any minutes and any of the hosted systems. Both triggers work only once this file
+# is on the default branch (main): GitHub starts a `schedule` only from the default branch, and `gh workflow run fuzz.yml --ref <branch>` answers 404
+# for a workflow file that is not on main yet. So until the first release merge to main there is no nightly run and no dispatch; the hosted runs
+# before that were started from a throwaway branch with a temporary `push` trigger (never merged). After that merge, the 60 minute run of a system is
+# `gh workflow run fuzz.yml --ref <branch> -f minutes=60 -f runner=macos-15`. The per-PR smoke run (1000 cases with a fixed seed) is a
+# step of ci.yml and runs on the pull request itself. The run publishes the Native AOT tool, so it fuzzes the binary that ships. It opens no issue: a finding fails the run, and
 # the journal (corpus ids, seeds and mutation kinds only, never document text) and the mutant files are the artifact `fuzz-<runner>`.
 # Always on a GitHub-hosted runner, never on the owner's runners.
 on:

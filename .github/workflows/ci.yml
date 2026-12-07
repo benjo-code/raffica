@@ -372,7 +372,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
 
       # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. A fixed seed and 1000 cases a pull request (the same cases every time, about a minute), so the gate is stable and a failure reproduces with `--replay`;
-      # the nightly and the 60 minute runs are fuzz.yml. A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
+      # the long runs are fuzz.yml (nightly and by hand, once that file is on main). A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
       - name: Fuzz smoke of the published tool (Linux)
         if: runner.os == 'Linux'
         run: |

@@ -4,6 +4,8 @@ name: Live pass
 # own scratch settings folder, driven by real key events through the command search (tools/live/scenes.txt) and photographed (tools/live/live-pass.sh). The pictures are the
 # artifact `live-pass-<runner>` (the windows of the app only, never the desktop); nothing is committed. By hand only, on GitHub-hosted runners, never on the owner's runners:
 #   gh workflow run live-pass.yml --ref <branch>
+# That dispatch works only once this file is on the default branch (main); before the first release merge `gh workflow run` answers 404, and the hosted runs of
+# milestone 4.8 were started from a throwaway branch with a temporary `push` trigger (never merged).
 # Linux runs the app under xvfb with openbox; macOS runs it on the runner's screen (macos-15 is Apple silicon, macos-15-intel is Intel).
 on:
   workflow_dispatch:
