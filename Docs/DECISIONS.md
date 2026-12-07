@@ -15,6 +15,24 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-07 – Raffica Write: the German wording pass (M4.8)
+
+**Context.** Milestone 4.8 asks for a read of the whole German text of Write (1103 keys) against the English: English leftovers, inconsistent terms, du-forms, spelling slips and labels that may be cut. The words had grown over eight milestones, and the PDF app's `GermanRegisterTests` and `WordingStyleTests` had no sibling that pins one word per thing.
+
+**Decision.** The file was read whole. No English leftover, no du-form and no spelling slip was found; the quote rules of the PDF app (no straight quote, every „ closed by “, no ” ‚ ‘ ’) were ported to `TranslationTests`. What was changed (29 German values, one English value):
+
+- **One word for the caret: Einfügemarke** (Word's own word, already in 35 texts). "Schreibmarke" in 23 texts and "Cursor" in one became Einfügemarke; the English "cursor" of the formatting pane's hint became "caret", as everywhere else.
+- **Seitenzahl** (not Seitennummer) in the page number command text, **Abschnittswechsel** (not Abschnittsumbruch; "keine Markierung zum Entfernen" became "keinen Marker", because Markierung is the selection elsewhere), **Seiteneinrichtung** (not Seitenaufbau) in the section change text, **Links** for the group of the Insert tab (the command and the dialog say "Link"; "Verknüpfungen" is Word's word for linked objects), and "Registerkarte" for a ribbon tab ("Tab" stays only for a document tab).
+- The pane row of "keep lines together" carries the name of its command ("Zeilen zusammenhalten").
+
+`GermanTermsAreUsedConsistently` holds the term table (a word is a row because a text once used the other one) and `ThePaneRowAndTheCommandOfOneThingHaveOneGermanName` pins the pairs of the pane and the ribbon. A new text with a second word for a thing that has one fails the first test.
+
+**Left on purpose.** Words that Word's German UI uses too (Textmarke, Formatvorlage, Änderungsverfolgung, Inhaltssteuerelement, Kopf- und Fußzeile); long ribbon labels (a tile label breaks only at spaces and hyphens and the tile grows, it is never cut, and the compact band is the shell's rule, see "Raffica shell: ribbon overflow (M2.7)"); the sentence style of the reasons (kept as written in each milestone); no new test of label fit in Write (the PDF app has one; Write's Home band is held at start, so a headless width check there would measure the held band).
+
+**Rationale.** Only a real difference of word is changed, because every changed text is one the owner may have read already; the table makes the next drift visible instead of a second read.
+
+**Rejected alternatives.** A glossary file outside the tests (nothing would fail on a drift); "Schreibmarke" as the one word (Word and the rest of Write say Einfügemarke).
+
 ## 2026-12-06 – Raffica Write: the printer check with virtual printers (M4.7)
 
 **Context.** The last acceptance criterion of 4.7 asked for real printers on the three machines. The owner asked Claude to check what it can itself, "maybe with a PDF printer".
