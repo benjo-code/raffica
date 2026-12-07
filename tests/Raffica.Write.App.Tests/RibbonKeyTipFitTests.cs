@@ -14,24 +14,30 @@ namespace Raffica.WriteApp.Tests;
 /// </summary>
 public sealed class RibbonKeyTipFitTests
 {
-    public static TheoryData<string, bool> Cases => new()
+    public static TheoryData<string, bool, int> Cases => new()
     {
-        { "en", false },
-        { "en", true },
-        { "de", false },
-        { "de", true },
+        { "en", false, 1920 },
+        { "en", true, 1920 },
+        { "de", false, 1920 },
+        { "de", true, 1920 },
+
+        // The default and the smallest window (the live pass found the tips of the German Layout tab on the text of two pickers at 1280 and 1024 px).
+        { "en", false, 1280 },
+        { "de", false, 1280 },
+        { "en", false, 1024 },
+        { "de", false, 1024 },
     };
 
     [AvaloniaTheory]
     [MemberData(nameof(Cases))]
-    public async Task NoKeyTipCoversTextOrLeavesTheBand(string language, bool compact)
+    public async Task NoKeyTipCoversTextOrLeavesTheBand(string language, bool compact, int width)
     {
         var culture = CultureInfo.GetCultureInfo(language);
         ShellStrings.Culture = culture;
         WriteStrings.Culture = culture;
         using var fixture = new WindowFixture { KeyTips = true };
         var window = fixture.Show();
-        window.Width = 1920;
+        window.Width = width;
         _ = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Poi)).Tab;
         await WindowFixture.WaitAsync(() => window.ActiveView is { IsLayoutComplete: true });
         window.SetCompact(compact);
@@ -46,7 +52,7 @@ public sealed class RibbonKeyTipFitTests
             offenders.AddRange(BadgeFit.Find(window, window.Ribbon.Band).Select(o => $"{tab.Name}: {o}"));
         }
 
-        Assert.True(offenders.Count == 0, $"[{language} compact {compact}, compact band {window.Ribbon.IsEffectivelyCompact}]{Environment.NewLine}{string.Join(Environment.NewLine, offenders.Distinct())}");
+        Assert.True(offenders.Count == 0, $"[{language} compact {compact}, {width} px, compact band {window.Ribbon.IsEffectivelyCompact}]{Environment.NewLine}{string.Join(Environment.NewLine, offenders.Distinct())}");
     }
 
     private static void Layout(WriteWindow window)
