@@ -2352,6 +2352,12 @@
   <data name="TrackingBarDismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
+  <data name="RtlNoteText" xml:space="preserve">
+    <value>This document contains right-to-left text. Raffica Write shows it left to right; the file keeps it unchanged.</value>
+  </data>
+  <data name="RtlNoteDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
   <data name="StatusFieldNotUpdated" xml:space="preserve">
     <value>Field not updated by Write</value>
   </data>

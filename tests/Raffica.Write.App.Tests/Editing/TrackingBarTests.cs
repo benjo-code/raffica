@@ -23,7 +23,7 @@ public sealed class TrackingBarTests
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de");
 
     // Adds a settings part with <w:trackRevisions/> (or without) to a package made by the field test documents.
-    private static byte[] WithSettings(byte[] docx, bool trackRevisions)
+    internal static byte[] WithSettings(byte[] docx, bool trackRevisions)
     {
         using var stream = new MemoryStream();
         stream.Write(docx);

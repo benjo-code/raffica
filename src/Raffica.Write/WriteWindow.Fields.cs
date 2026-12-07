@@ -308,7 +308,7 @@ internal sealed partial class WriteWindow
 
     private NoticeSlot? _notices;
 
-    private NoticeSlot Notices => _notices ??= new NoticeSlot(() => Frame.Notification, control => Frame.Notification = control);
+    internal NoticeSlot Notices => _notices ??= new NoticeSlot(() => Frame.Notification, control => Frame.Notification = control);
 
     /// <summary>Whether the notification slot was made (tests: nothing of it exists before the first bar is offered).</summary>
     internal bool NoticeSlotExists => _notices is not null;
@@ -337,6 +337,14 @@ internal sealed partial class WriteWindow
             }
         }
 
+        foreach (var (tab, entry) in _rtlNotes)
+        {
+            if (!entry.Note.IsShown)
+            {
+                _notices.Clear(tab, NoticeKind.RightToLeft);
+            }
+        }
+
         _notices.Sync(Workspace.Active);
     }
 
@@ -346,6 +354,7 @@ internal sealed partial class WriteWindow
         _fieldBars.Remove(tab);
         _trackingBars.Remove(tab);
         _trackingChecked.Remove(tab);
+        ForgetRightToLeft(tab);
         _notices?.Forget(tab);
         SyncNotices();
     }

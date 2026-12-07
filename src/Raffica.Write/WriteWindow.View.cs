@@ -410,6 +410,7 @@ internal sealed partial class WriteWindow
             }
         };
         tab.Runner.Faulted += () => OnLayoutFaulted(tab);
+        WatchRightToLeft(tab);
         WatchFields(tab, view);
         WatchSpelling(tab, view);
 
