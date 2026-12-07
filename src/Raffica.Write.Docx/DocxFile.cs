@@ -673,9 +673,40 @@ public sealed class DocxFile : IDisposable
         }
     }
 
-    /// <summary>An <see cref="InvalidOperationException"/> thrown inside the Open XML SDK (it reads the parts of a package lazily and says so this way when a related part is missing); one of ours is not.</summary>
-    private static bool IsPackageLayerFault(Exception exception) =>
-        exception is InvalidOperationException && (exception.StackTrace ?? string.Empty).TrimStart().StartsWith("at DocumentFormat.OpenXml.", StringComparison.Ordinal);
+    /// <summary>
+    /// An exception the package layer threw on the content of the file: the Open XML SDK reads the parts of a package lazily, so a part the open never touched (a missing related part, a relationship part with a value the framework
+    /// cannot parse) fails only when the save lets it read every part. The type alone says nothing (an <see cref="OverflowException"/> or <see cref="InvalidOperationException"/> can be ours): it counts only when the first frame that
+    /// is neither the framework nor ours (a frame of <c>System.</c> or <c>Microsoft.</c> is skipped) belongs to the SDK or to <c>System.IO.Packaging</c>, and a <c>Raffica.</c> frame first makes it ours.
+    /// </summary>
+    internal static bool IsPackageLayerFault(Exception exception)
+    {
+        if (exception is not (InvalidOperationException or OverflowException or FormatException or ArgumentException or NotSupportedException or UriFormatException or KeyNotFoundException))
+        {
+            return false;
+        }
+
+        foreach (var line in (exception.StackTrace ?? string.Empty).Split('\n'))
+        {
+            var frame = line.Trim();
+            if (!frame.StartsWith("at ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            frame = frame[3..];
+            if (frame.StartsWith("DocumentFormat.OpenXml.", StringComparison.Ordinal) || frame.StartsWith("System.IO.Packaging.", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (frame.StartsWith("Raffica.", StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
 
     private void CopySnapshot(string temporary, AtomicFile.TargetMetadata metadata)
     {

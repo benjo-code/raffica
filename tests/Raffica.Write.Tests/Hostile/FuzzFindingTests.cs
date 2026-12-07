@@ -70,6 +70,56 @@ public sealed class FuzzFindingTests
         Assert.Throws<DocxFormatException>(() => DocxFile.OpenPrefix(bytes, 64));
     }
 
+    [Theory]
+    [InlineData("4294967296")]
+    [InlineData("-99999999999999999999")]
+    [InlineData("7")]
+    [InlineData("&#x2603;")]
+    public async Task ARelationshipValueOfAPartTheOpenNeverReadsFailsTheSaveAsASaveFailureNotAnOverflow(string targetMode)
+    {
+        // Found by the fuzzer (poi-60316, XmlAttributeValue, run seed of run 47755449186): the open reads the relationships of the main part only, so a bad TargetMode in the relationships of the settings part opens fine; the save lets the
+        // package layer read every part and its OverflowException (or, for a number that is no member, its own refusal) escaped the save.
+        var items = ZipMutations.Read(CorpusFile("poi-60316"))!;
+        var index = items.FindIndex(i => i.Name == "word/_rels/settings.xml.rels");
+        Assert.True(index >= 0);
+        var original = System.Text.Encoding.UTF8.GetString(items[index].Data);
+        Assert.Contains("TargetMode=\"External\"", original, StringComparison.Ordinal);
+        var rels = original.Replace("TargetMode=\"External\"", $"TargetMode=\"{targetMode}\"", StringComparison.Ordinal);
+        items[index] = items[index] with { Data = System.Text.Encoding.UTF8.GetBytes(rels) };
+        using var folder = new TempFolder();
+        using var file = DocxFile.Open(ZipMutations.Write(items));
+
+        var failure = await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(folder.File("out.docx"), TestContext.Current.CancellationToken));
+
+        Assert.Equal(SaveFailureReason.WriteFailed, failure.Reason);
+        Assert.Empty(folder.Names());
+    }
+
+    [Fact]
+    public void TheFuzzerFindingOfAnUnreadRelationshipPartIsFixed() => AssertNoFinding("poi-60316", 0x0c6003593f554e4d, "XmlAttributeValue");
+
+    [Fact]
+    public void AnOverflowOfOurOwnCodeInsideASaveIsNotToldAsAPackageFault()
+    {
+        // The rule that tells the package layer from us reads the first frame that is neither the framework nor the SDK: an arithmetic bug of ours is not a bad file.
+        Exception ours;
+        try
+        {
+            ThrowOverflowFromOurCode();
+            throw new InvalidOperationException("nothing was thrown");
+        }
+        catch (OverflowException ex)
+        {
+            ours = ex;
+        }
+
+        Assert.True(FuzzVerdict.IsOurs(ours));
+        Assert.False(DocxFile.IsPackageLayerFault(ours));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void ThrowOverflowFromOurCode() => _ = checked((int)(long.MaxValue - new Random(1).Next(0, 1)));
+
     [Fact]
     public void TheFuzzerFindingOfAnOverflowingRelationshipIsFixed() => AssertNoFinding("poi-test-document", 0xbebb7fae4f8507b4, "XmlAttributeValue,XmlDeleteElement");
 
