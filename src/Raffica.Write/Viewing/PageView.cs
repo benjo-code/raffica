@@ -822,6 +822,7 @@ internal sealed partial class PageView : Control, IDisposable
     {
         _overlay.Measure(availableSize);
         _chipLayer?.Measure(availableSize);
+        _announcer?.Measure(new Size(1, 1));
         _vertical.Measure(availableSize);
         _horizontal.Measure(availableSize);
         return new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, double.IsFinite(availableSize.Height) ? availableSize.Height : 0);
@@ -845,6 +846,7 @@ internal sealed partial class PageView : Control, IDisposable
 
             _overlay.Arrange(new Rect(finalSize));
             _chipLayer?.Arrange(new Rect(finalSize));
+            _announcer?.Arrange(new Rect(0, 0, 1, 1));
             var barWidth = _vertical.IsVisible ? _vertical.DesiredSize.Width : 0;
             var barHeight = _horizontal.IsVisible ? _horizontal.DesiredSize.Height : 0;
             _vertical.Arrange(new Rect(Math.Max(0, finalSize.Width - barWidth), 0, barWidth, Math.Max(0, finalSize.Height - barHeight)));
@@ -1204,6 +1206,8 @@ internal sealed partial class PageView : Control, IDisposable
     {
         /// <summary>How many times the name was announced as changed (the platform bridge is not there in a headless run; tests read it).</summary>
         internal int NameChanges { get; private set; }
+
+        internal void RaiseChildrenChanged() => RaiseChildrenChangedEvent();
 
         internal void NameChanged(string? oldName, string? newName)
         {

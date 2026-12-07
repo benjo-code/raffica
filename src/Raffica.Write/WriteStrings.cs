@@ -570,6 +570,14 @@ internal static class WriteStrings
     public static string RecoveryEntryFormat => Table.Get("RecoveryEntryFormat");
     public static string PageViewNameFormat => Table.Get("PageViewNameFormat");
     public static string PageViewPageNameFormat => Table.Get("PageViewPageNameFormat");
+    public static string AnnounceSpace => Table.Get("AnnounceSpace");
+    public static string AnnounceTab => Table.Get("AnnounceTab");
+    public static string AnnounceLineBreak => Table.Get("AnnounceLineBreak");
+    public static string AnnounceParagraphEnd => Table.Get("AnnounceParagraphEnd");
+    public static string AnnounceObject => Table.Get("AnnounceObject");
+    public static string AnnounceBlank => Table.Get("AnnounceBlank");
+    public static string AnnounceSelectedFormat => Table.Get("AnnounceSelectedFormat");
+    public static string AnnounceUnselectedFormat => Table.Get("AnnounceUnselectedFormat");
     public static string FormattingNoSelection => Table.Get("FormattingNoSelection");
     public static string FormattingCaretHint => Table.Get("FormattingCaretHint");
     public static string FormattingTooLarge => Table.Get("FormattingTooLarge");

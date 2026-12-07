@@ -530,7 +530,7 @@ internal sealed partial class PageView
         {
             if (move == CaretMove.LineEnd)
             {
-                return Finish(session, extend, anchor, caret, CaretAffinity.Upstream, vertical: false, goal: null);
+                return Finish(session, move, extend, anchor, caret, caret, CaretAffinity.Upstream, vertical: false, goal: null);
             }
 
             if (move is CaretMove.LineStart || vertical)
@@ -555,15 +555,16 @@ internal sealed partial class PageView
             after = CaretAffinity.Upstream;
         }
 
-        return Finish(session, extend, anchor, moved, after, vertical, goal);
+        return Finish(session, move, extend, anchor, caret, moved, after, vertical, goal);
     }
 
-    private bool Finish(EditSession session, bool extend, TextPosition anchor, TextPosition target, CaretAffinity affinity, bool vertical, float? goal)
+    private bool Finish(EditSession session, CaretMove move, bool extend, TextPosition anchor, TextPosition from, TextPosition target, CaretAffinity affinity, bool vertical, float? goal)
     {
         Place(session, new TextRange(extend ? anchor : target, target), affinity, session.Caret);
         _goalFor = vertical ? target : null;
         _goalX = vertical ? goal : null;
         EnsureCaretVisible();
+        Announce(move, from, anchor, target, extend);
         return true;
     }
 

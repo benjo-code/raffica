@@ -2891,4 +2891,12 @@
   <data name="NoteSpellStale" xml:space="preserve"><value>The word has changed. Nothing was replaced.</value></data>
   <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>The word could not be replaced here.</value></data>
   <data name="NoteSpellNotSaved" xml:space="preserve"><value>The word could not be saved to your dictionary. It is kept until Write is closed.</value></data>
+  <data name="AnnounceSpace" xml:space="preserve"><value>space</value></data>
+  <data name="AnnounceTab" xml:space="preserve"><value>tab</value></data>
+  <data name="AnnounceLineBreak" xml:space="preserve"><value>line break</value></data>
+  <data name="AnnounceParagraphEnd" xml:space="preserve"><value>paragraph end</value></data>
+  <data name="AnnounceObject" xml:space="preserve"><value>object</value></data>
+  <data name="AnnounceBlank" xml:space="preserve"><value>blank</value></data>
+  <data name="AnnounceSelectedFormat" xml:space="preserve"><value>selected {0}</value></data>
+  <data name="AnnounceUnselectedFormat" xml:space="preserve"><value>unselected {0}</value></data>
 </root>
