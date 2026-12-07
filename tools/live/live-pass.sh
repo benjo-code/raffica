@@ -94,6 +94,7 @@ if [ "$SYSTEM" = "Linux" ]; then
     done
   }
   p_main_window() { xdotool search --onlyvisible --pid "$PID" 2> /dev/null | head -n 1; }
+  p_pointer() { xdotool getmouselocation 2> /dev/null | awk '{print $1 " " $2}' | tr -d 'xy:' ; }
   p_resize() { xdotool windowsize "$WID" "$1" "$2" windowmove "$WID" 20 20 2>&1; }
   p_focus() { xdotool windowfocus "$WID" 2> /dev/null; xdotool windowactivate "$WID" 2> /dev/null; return 0; }
   p_key() { # a key spec of scenes.txt
@@ -117,6 +118,7 @@ else
     fi
   }
   p_windows() { "$HELPER" windows "$PID"; }
+  p_pointer() { "$HELPER" pointer; }
   p_main_window() { "$HELPER" windows "$PID" | head -n 1 | tr ' ' ','; }
   p_resize() { # width height: the first window of the process through System Events (the keys never go through AppleScript)
     # $PID is a process id of ours and the size was checked against ^[0-9]+x[0-9]+$ at the start; nothing else reaches the script text. The output (an error text of
@@ -144,7 +146,7 @@ shoot() { # <png>
   local png="$1" rects left top right bottom x y w h
   rects="$(p_windows)"
   # What the helper listed (the rectangles only, never text) goes to its own file: a popup that is missing from a picture is missing here too, or it is not.
-  echo "$(date +%H:%M:%S) $(basename "$png"): $(echo "$rects" | tr '\n' ';')" >> "$OUT/windows.log"
+  echo "$(date +%H:%M:%S) $(basename "$png"): $(echo "$rects" | tr '\n' ';') pointer: $(p_pointer | tr '\n' ' ')" >> "$OUT/windows.log"
   [ -n "$rects" ] || return 1
   left=999999; top=999999; right=0; bottom=0
   while read -r x y w h; do

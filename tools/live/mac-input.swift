@@ -113,6 +113,9 @@ case "key":
     exit(pressKey(arguments[2], modifiers: Array(arguments.dropFirst(3))) ? 0 : 1)
 case "type":
     typeText(arguments.dropFirst(2).joined(separator: " "))
+case "pointer":
+    let at = CGEvent(source: nil)?.location ?? .zero
+    print("\(Int(at.x)) \(Int(at.y))")
 case "activate":
     NSRunningApplication(processIdentifier: pid_t(arguments[2]) ?? 0)?.activate(options: [.activateIgnoringOtherApps])
 default:
