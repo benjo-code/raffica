@@ -34,7 +34,7 @@ internal static class AuthorNameCard
         var hint = CardParts.Hint();
 
         var (ok, cancel) = CardParts.Buttons(WriteStrings.AuthorOk, ShellStrings.Cancel);
-        var message = new TextBlock { Text = WriteStrings.AuthorMessage, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 340 };
+        var message = new TextBlock { Text = WriteStrings.AuthorMessage, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 340, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         message.Classes.Add("secondary");
         var body = new StackPanel { Spacing = 10, MinWidth = 340 };
         body.Children.Add(message);
