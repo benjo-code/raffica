@@ -494,6 +494,37 @@ public sealed class SearchFieldTests
     }
 
     [AvaloniaFact]
+    public void APointerThatRestsOverTheListDoesNotTakeTheActiveRowButOneThatMovesDoes()
+    {
+        // Found by the hosted live pass on macOS: the list opened under a pointer that rested in the middle of the screen, the row under it became active, and Enter ran "Remove table of
+        // contents" instead of the first row, "Table of contents". A pointer that rests is reported as entered and moved at one position; only a move to another position counts.
+        var tab = new RibbonTabDefinition("T", "T",
+        [
+            new RibbonGroupDefinition("G", "1",
+            [
+                new CommandDefinition("a.size", "Page size", "Raffica.Icon.Undo", "11"),
+                new CommandDefinition("a.setup", "Page setup", "Raffica.Icon.Undo", "12"),
+            ]),
+        ]);
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var window = ControlHarness.Show(search, ThemeMode.Light);
+        Type(window, search, "page");
+        var rows = Rows(search);
+        Assert.Equal(2, rows.Count);
+        Assert.True(rows[0].IsActive);
+
+        var centre = rows[1].TranslatePoint(new Point(rows[1].Bounds.Width / 2, rows[1].Bounds.Height / 2), window)!.Value;
+        window.MouseMove(centre);
+        ControlHarness.Settle(window);
+        Assert.True(rows[0].IsActive, "the pointer came to lie over the second row without moving there, and the second row took the place");
+        Assert.False(rows[1].IsActive);
+
+        window.MouseMove(new Point(centre.X + 4, centre.Y));
+        ControlHarness.Settle(window);
+        Assert.True(rows[1].IsActive, "the pointer moved over the second row and it did not take the place");
+    }
+
+    [AvaloniaFact]
     public void TheListIsNeverWiderThanTheDistanceFromTheWindowsLeftEdgeToTheFieldsRightEdge()
     {
         // Found by the hosted live pass on Linux: at 1024 px the list was as wide as the window and right-aligned to a field that lies far from the window's left edge, so it would have started

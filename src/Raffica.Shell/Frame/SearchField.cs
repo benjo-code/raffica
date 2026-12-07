@@ -194,7 +194,17 @@ public class SearchField : TemplatedControl
     private void AddRow(SearchResultRow row)
     {
         var index = _rows.Count;
-        row.PointerEntered += (_, _) => SetActive(index);
+        // A row takes the active place when the pointer MOVES over it, never when it only comes to lie under a pointer that rests (the list opens, or is built again by the next typed letter, under
+        // a pointer that has not moved: Enter would then run the row the pointer happens to rest on and not the first one). A pointer that rests is reported as entered and moved at one position.
+        PixelPoint? enteredAt = null;
+        row.PointerEntered += (_, e) => enteredAt = row.PointToScreen(e.GetPosition(row));
+        row.PointerMoved += (_, e) =>
+        {
+            if (row.PointToScreen(e.GetPosition(row)) != enteredAt)
+            {
+                SetActive(index);
+            }
+        };
         row.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
