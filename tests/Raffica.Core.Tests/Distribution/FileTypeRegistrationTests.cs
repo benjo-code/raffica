@@ -33,12 +33,17 @@ public sealed class FileTypeRegistrationTests
         Assert.Equal("\"C:\\Program Files\\Raffica Test ä&\\Raffica.exe\" \"%1\"", command.Value);
     }
 
-    [Fact]
-    public void EveryEntryHasARemoval()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryEntryHasARemoval(bool write)
     {
-        var removals = FileTypeRegistration.Removals(SuiteApp.Pdf);
+        var app = write ? SuiteApp.Write : SuiteApp.Pdf;
 
-        foreach (var entry in FileTypeRegistration.Entries(SuiteApp.Pdf, Exe))
+        // The removal of the shared key takes nothing while the key has content, so it covers no entry.
+        var removals = FileTypeRegistration.Removals(app).Where(r => !r.OnlyIfEmpty).ToList();
+
+        foreach (var entry in FileTypeRegistration.Entries(app, Exe))
         {
             var covered = removals.Any(r => r.ValueName is null
                 ? entry.KeyPath.Equals(r.KeyPath, StringComparison.OrdinalIgnoreCase)

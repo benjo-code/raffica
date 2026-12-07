@@ -1708,7 +1708,8 @@ static partial class UpdateManifestRules
     public const long MaxFileSize = 1L << 30;
     private const int MaxFiles = 64;
 
-    // UpdateFileKinds.All in their order, with the release file name of a version. The four Windows and Linux kinds are
+    // The six kinds of Raffica PDF only (the first six of UpdateFileKinds.All, in their order; the four of Raffica Write are
+    // not written yet), with the release file name of a version. The four Windows and Linux kinds are
     // required; the two macOS disk images are optional as a pair (both or neither: a release is never half a Mac).
     public static readonly (string Kind, Func<string, string> Name, bool Required)[] Kinds =
     [
