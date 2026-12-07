@@ -74,8 +74,8 @@ internal sealed class RtlNote
     }
 
     /// <summary>
-    /// Whether the document holds right-to-left text: a character of a strong right-to-left range (U+0590 to U+08FF, U+FB1D to U+FDFF, U+FE70 to U+FEFF) or a direct <c>w:bidi</c> or <c>w:rtl</c> that is on, in the body, a table, a content
-    /// control, a hyperlink, a field, a tracked change, a note, a header or a footer. One linear pass that stops at the first hit, reads every string in place (no copy, no allocation per character or paragraph) and follows nesting with an
+    /// Whether the document holds right-to-left text: a character of a strong right-to-left range (U+0590 to U+08FF, U+FB1D to U+FDFF, U+FE70 to U+FEFC: Arabic presentation forms B ends at U+FEFC, because U+FEFF is the byte order mark, a zero width no-break space that Latin text can hold) in the text or the deleted text of a run, or a direct <c>w:bidi</c> on a paragraph or <c>w:rtl</c> on a run that is on, in the body, a table, a content
+    /// control, a hyperlink, a field, a tracked change, a note, a header or a footer. It does not read comments, shapes and text boxes, <c>w:bidiVisual</c> of a table, a <c>w:bidi</c> of a section, a style's markers, or right-to-left letters outside the basic plane (code points above U+FFFF; surrogate pairs are never judged). One linear pass that stops at the first hit, reads every string in place (no copy, no allocation per character or paragraph) and follows nesting with an
     /// explicit stack down to <see cref="MaxDepth"/>. The answer is a bool: no text of the document leaves the pass. It reads the model, so the caller must hold it still (an edit lease or a segment of the layout runner).
     /// </summary>
     /// <exception cref="OperationCanceledException">The token was cancelled; checked at every paragraph.</exception>
@@ -244,7 +244,7 @@ internal sealed class RtlNote
     {
         foreach (var c in text)
         {
-            if (c >= 0x0590 && (c <= 0x08FF || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF)))
+            if (c >= 0x0590 && (c <= 0x08FF || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFC)))
             {
                 return true;
             }

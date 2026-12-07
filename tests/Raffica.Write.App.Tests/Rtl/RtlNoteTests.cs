@@ -71,8 +71,8 @@ public sealed class RtlNoteTests
     [InlineData(0xFB50, "Arabic presentation forms A")]
     [InlineData(0xFDFF, "last of presentation forms A")]
     [InlineData(0xFE70, "Arabic presentation forms B, first")]
-    [InlineData(0xFEFC, "Arabic presentation forms B")]
-    [InlineData(0xFEFF, "last of presentation forms B")]
+    [InlineData(0xFEFB, "Arabic ligature lam with alef, in presentation forms B")]
+    [InlineData(0xFEFC, "last of presentation forms B")]
     public void TheStrongRightToLeftRangesAreFound(int codePoint, string why)
     {
         var document = Document(Paragraph("abc " + (char)codePoint + " def"));
@@ -88,6 +88,8 @@ public sealed class RtlNoteTests
     [InlineData(0xFB1C, "just below the Hebrew presentation forms")]
     [InlineData(0xFE00, "variation selector")]
     [InlineData(0xFE6F, "just below presentation forms B")]
+    [InlineData(0xFEFD, "just above presentation forms B")]
+    [InlineData(0xFEFF, "byte order mark, a zero width no-break space")]
     [InlineData(0xFF21, "fullwidth Latin")]
     [InlineData(0x4E2D, "CJK")]
     public void ALetterOutsideTheRangesIsNoRightToLeftText(int codePoint, string why)
