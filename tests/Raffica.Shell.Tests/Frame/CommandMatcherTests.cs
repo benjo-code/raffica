@@ -69,4 +69,33 @@ public sealed class CommandMatcherTests
     [Fact]
     public void NoMatchGivesNothing() =>
         Assert.Empty(CommandMatcher.Find(SampleRibbon.Create(), "zzzz", English));
+
+    [Theory]
+    [InlineData("cross-reference")]
+    [InlineData("cross reference")]
+    [InlineData("Cross-Ref")]
+    [InlineData("cross-")]
+    [InlineData("-reference")]
+    public void AHyphenInTheQueryCutsItIntoWordsAsItDoesInAName(string query)
+    {
+        // Found by the live pass: "Cross-reference", typed as the name of the command, found nothing, because the whole query had to start one word of the name.
+        var ribbon = new RibbonDefinition(
+        [
+            new RibbonTabDefinition("References", "R",
+            [
+                new RibbonGroupDefinition("Links", "1", [new CommandDefinition("ref.cross", "Cross-reference", "Raffica.Icon.AlignLeft", "11")]),
+            ]),
+        ]);
+
+        Assert.Equal(["ref.cross"], CommandMatcher.Find(ribbon, query, English).Select(c => c.Id));
+    }
+
+    [Fact]
+    public void AQueryOfOnlyHyphensFindsNothing()
+    {
+        var ribbon = SampleRibbon.Create();
+
+        Assert.Empty(CommandMatcher.Find(ribbon, "-", English));
+        Assert.Empty(CommandMatcher.Find(ribbon, " - -- ", English));
+    }
 }
