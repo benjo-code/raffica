@@ -4111,6 +4111,11 @@ static class DmgSmoke
             : null;
     }
 
+    // An Intel image on an Apple silicon host runs under Rosetta; on an Intel host (the CI and release smoke of the Intel images)
+    // the app is started directly.
+    public static bool StartsUnderRosetta(string rid, System.Runtime.InteropServices.Architecture host) =>
+        rid == "osx-x64" && host == System.Runtime.InteropServices.Architecture.Arm64;
+
     public static int Run(string[] args)
     {
         var parsed = Options.Parse(args, "--dmg", "--rid", "--ceiling-seconds", "--app-kind");
@@ -4253,8 +4258,8 @@ static class DmgSmoke
             var program = Path.Combine(macOs, product.Executable);
             if (File.Exists(program))
             {
-                // An Intel image on an Apple silicon host runs under Rosetta; arch picks the Intel slice.
-                var viaArch = rid == "osx-x64" && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+                // Under Rosetta, arch picks the Intel slice.
+                var viaArch = StartsUnderRosetta(rid, System.Runtime.InteropServices.RuntimeInformation.OSArchitecture);
                 foreach (var (lang, text) in new[] { ("de", "Ansicht"), ("en", "View") })
                 {
                     string[] arguments = ["--print-string", "TabView", "--lang", lang];
@@ -4845,6 +4850,7 @@ static class SelfTest
         LinuxContainerParts();
         UpdateReleaseParts();
         ManifestJobParts();
+        MacIntelSmokeParts();
         PublicRepoWorkflowParts();
         UpdateTestBuildGuardParts();
         MacAppParts();
@@ -4891,7 +4897,7 @@ static class SelfTest
 
         Expect("tag: all bash rules are the same (Linux and manifest job)",
             Regex.Matches(yml, @"\[\[ ""\$TAG"" =~ (?<p>\S+) \]\]").Select(m => m.Groups["p"].Value).Distinct(StringComparer.Ordinal).Count(), 1);
-        Expect("tag: the three checkouts of the build jobs also build a branch (inputs.ref)", Regex.Count(yml, @"ref: \$\{\{ inputs\.ref \|\| "), 3);
+        Expect("tag: the checkouts of the three build jobs and of the Intel smoke also build a branch (inputs.ref)", Regex.Count(yml, @"ref: \$\{\{ inputs\.ref \|\| "), 4);
         Expect("tag: all five jobs refuse to upload a branch build", Regex.Count(yml, "name: Refuse to upload a branch build"), 5);
     }
 
@@ -6706,9 +6712,9 @@ static class SelfTest
         Expect("release.yml: nothing reads a release event any more (github.event.release, event_name == 'release')",
             Regex.IsMatch(yml, @"github\.event\.release|event_name == 'release'"), false);
         Expect("release.yml: TAG comes from inputs.tag only in every job", Regex.Count(yml, @"(?m)^      TAG: \$\{\{ inputs\.tag \}\}$"), Regex.Count(yml, @"(?m)^      TAG:"));
-        Expect("release.yml: TAG is set in five jobs", Regex.Count(yml, @"(?m)^      TAG:"), 5);
+        Expect("release.yml: TAG is set in seven jobs", Regex.Count(yml, @"(?m)^      TAG:"), 7);
         Expect("release.yml: UPLOAD comes from inputs.upload only in every job", Regex.Count(yml, @"(?m)^      UPLOAD: \$\{\{ inputs\.upload \}\}$"), Regex.Count(yml, @"(?m)^      UPLOAD:"));
-        Expect("release.yml: UPLOAD is set in four jobs", Regex.Count(yml, @"(?m)^      UPLOAD:"), 4);
+        Expect("release.yml: UPLOAD is set in five jobs", Regex.Count(yml, @"(?m)^      UPLOAD:"), 5);
         Expect("release.yml: concurrency only per inputs.tag", yml.Contains("  group: release-${{ inputs.tag }}\n", StringComparison.Ordinal), true);
 
         string Job(string name) => Regex.Match(yml, @"(?m)^  " + name + @":\n(?<b>(?:    .*\n|\n)*)").Groups["b"].Value;
@@ -6763,13 +6769,13 @@ static class SelfTest
         // fallback of a dry run, where preflight does not resolve it and nothing is uploaded).
         Expect("release.yml: preflight and manifest check out the verified commit id (steps.ontag.outputs.sha)",
             Regex.Count(yml, @"(?m)^          ref: \$\{\{ steps\.ontag\.outputs\.sha \}\}$"), 2);
-        Expect("release.yml: build jobs check out inputs.ref, otherwise the commit id of preflight (tag name only as the fallback of the dry run)",
-            Regex.Count(yml, @"(?m)^          ref: \$\{\{ inputs\.ref \|\| needs\.preflight\.outputs\.tag_sha \|\| format\('refs/tags/\{0\}', inputs\.tag\) \}\}$"), 3);
+        Expect("release.yml: build jobs and the Intel smoke check out inputs.ref, otherwise the commit id of preflight (tag name only as the fallback of the dry run)",
+            Regex.Count(yml, @"(?m)^          ref: \$\{\{ inputs\.ref \|\| needs\.preflight\.outputs\.tag_sha \|\| format\('refs/tags/\{0\}', inputs\.tag\) \}\}$"), 4);
         Expect("release.yml: no checkout by the tag name alone", Regex.IsMatch(yml, @"(?m)^          ref: (refs/tags/)?\$\{\{ inputs\.tag \}\}$"), false);
         Expect("release.yml: preflight outputs the verified commit id (outputs.tag_sha)",
             preflight.Contains("    outputs:\n      tag_sha: ${{ steps.ontag.outputs.sha }}\n", StringComparison.Ordinal), true);
         Expect("release.yml: every checkout of the build jobs comes after 'Require the verified commit' (uploading without a verified commit aborts)",
-            new[] { "windows", "linux", "macos" }.All(j =>
+            new[] { "windows", "linux", "macos", "macos-intel" }.All(j =>
             {
                 var st = StepsOf(Job(j));
                 var guard = st.FindIndex(x => Name(x) == "Require the verified commit");
@@ -6781,7 +6787,7 @@ static class SelfTest
 
         // The ref input is built on runners that also build the release: a job that takes it checks, before its first checkout,
         // that it is a commit of main or dev (compare status identical or behind), so a fork's pull request commit is refused.
-        foreach (var guardedJob in new[] { "preflight", "windows", "linux", "macos" })
+        foreach (var guardedJob in new[] { "preflight", "windows", "linux", "macos", "macos-intel" })
         {
             var st = StepsOf(Job(guardedJob));
             var refGuard = st.FindIndex(x => Name(x) == "Check that the ref is on main or dev");
@@ -6822,7 +6828,7 @@ static class SelfTest
             Expect($"ref rule: '{value}' is rejected", RefInputRule.Accepts(value), false);
         }
 
-        foreach (var refJob in new[] { "preflight", "windows", "linux", "macos", "manifest" })
+        foreach (var refJob in new[] { "preflight", "windows", "linux", "macos", "macos-intel", "manifest" })
         {
             var refSteps = StepsOf(Job(refJob));
             var first = refSteps.Count > 0 ? refSteps[0] : string.Empty;
@@ -6902,14 +6908,15 @@ static class SelfTest
         Expect("release.yml: job macos present, named release-macos", macosJob.Contains("    name: release-macos\n", StringComparison.Ordinal), true);
         Expect("release.yml: job macos on the hosted runner macos-15", macosJob.Contains("    runs-on: macos-15\n", StringComparison.Ordinal) &&
             !IsSelfHosted(Regex.Match(macosJob, @"(?m)^    runs-on:.*$").Value), true);
-        Expect("release.yml: job macos may upload (contents: write)", Regex.IsMatch(macosJob, @"    permissions:\n      contents: write\n"), true);
+        Expect("release.yml: job macos only reads (contents: read), macos-upload attaches its files", Regex.IsMatch(macosJob, @"    permissions:\n      contents: read\n    env:\n"), true);
         Expect("release.yml: job macos has a timeout of 60 minutes", macosJob.Contains("    timeout-minutes: 60\n", StringComparison.Ordinal), true);
         foreach (var word in new[] { "macos-app", "package.cs -- dmg ", "dmg-smoke", "SHA256SUMS-macos.txt", "check-binary.cs", "smoke-cli.cs", "native-fetch.cs", "RafficaPdf-$VERSION-macos-" })
         {
             Expect($"release.yml: job macos contains {word.Trim()}", macosJob.Contains(word, StringComparison.Ordinal), true);
         }
 
-        // The release carries every file of the manifest: each is named in the upload step of the job that builds it.
+        // The release carries every file of the manifest: each is named in the upload step of the job that builds it, the macOS
+        // files in the upload step of macos-upload (see MacIntelSmokeParts).
         string StepOf(string jobName, string stepName) => StepsOf(Job(jobName)).FirstOrDefault(s => Name(s) == stepName) ?? string.Empty;
         foreach (var (kind, nameOf, _) in UpdateManifestRules.Kinds)
         {
@@ -6917,7 +6924,8 @@ static class SelfTest
                 : kind.EndsWith("-dmg", StringComparison.Ordinal) ? ("macos", "$VERSION")
                 : ("linux", kind.EndsWith("-deb", StringComparison.Ordinal) ? "${DEBVERSION}" : "$VERSION");
             var file = "out/release/" + nameOf(version);
-            Expect($"release.yml: {kind}: {file} is uploaded by job {buildJob}", StepOf(buildJob, "Upload to the release").Contains(file, StringComparison.Ordinal), true);
+            var uploadJob = buildJob == "macos" ? "macos-upload" : buildJob;
+            Expect($"release.yml: {kind}: {file} is uploaded by job {uploadJob}", StepOf(uploadJob, "Upload to the release").Contains(file, StringComparison.Ordinal), true);
             if (buildJob != "linux")
             {
                 Expect($"release.yml: {kind}: {file} is in the checksum file of job {buildJob}", StepOf(buildJob, "Checksums").Contains(file, StringComparison.Ordinal), true);
@@ -6944,9 +6952,10 @@ static class SelfTest
 
         var job = Job("manifest");
         Expect("release.yml: job manifest present", job.Length > 0, true);
-        Expect("release.yml: job manifest waits for preflight and the three build jobs", job.Contains("    needs: [preflight, windows, linux, macos]\n", StringComparison.Ordinal), true);
-        Expect("release.yml: job manifest runs only after the three build jobs succeeded and only when uploading", job.Contains(
-            "    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && inputs.upload }}\n",
+        Expect("release.yml: job manifest waits for preflight, the three build jobs, the Intel smoke and the macOS upload",
+            job.Contains("    needs: [preflight, windows, linux, macos, macos-intel, macos-upload]\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job manifest runs only after the build jobs, the Intel smoke and the macOS upload succeeded and only when uploading", job.Contains(
+            "    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && needs['macos-intel'].result == 'success' && needs['macos-upload'].result == 'success' && inputs.upload }}\n",
             StringComparison.Ordinal), true);
         // The only job that sees the signing key runs on a fresh GitHub-hosted runner, behind the environment.
         Expect("release.yml: job manifest on the hosted runner ubuntu-24.04", job.Contains("    runs-on: ubuntu-24.04\n", StringComparison.Ordinal), true);
@@ -6955,12 +6964,16 @@ static class SelfTest
         foreach (var buildJob in new[] { "windows", "linux", "macos" })
         {
             var buildSteps = StepsOf(Job(buildJob));
-            var uploadAt = buildSteps.FindIndex(x => Name(x) == "Upload to the release");
+            // macOS uploads in another job: it reports right after the checksums, and in a dry run too (the Intel smoke checks them).
+            var macos = buildJob == "macos";
+            var afterName = macos ? "Checksums" : "Upload to the release";
+            var afterAt = buildSteps.FindIndex(x => Name(x) == afterName);
             var reportAt = buildSteps.FindIndex(x => Name(x) == "Report the SHA-256 of the checksum file");
             var report = reportAt >= 0 ? buildSteps[reportAt] : string.Empty;
-            Expect($"release.yml: Job {buildJob}: step 'Report the SHA-256' directly after the upload", uploadAt >= 0 && reportAt == uploadAt + 1, true);
-            Expect($"release.yml: Job {buildJob}: report step (id sums, only when uploading, hashes the uploaded file, writes sums_sha256 into GITHUB_OUTPUT)",
-                report.Contains("        id: sums\n", StringComparison.Ordinal) && report.Contains("        if: env.UPLOAD == 'true'\n", StringComparison.Ordinal) &&
+            Expect($"release.yml: Job {buildJob}: step 'Report the SHA-256' directly after '{afterName}'", afterAt >= 0 && reportAt == afterAt + 1, true);
+            Expect($"release.yml: Job {buildJob}: report step (id sums, {(macos ? "always" : "only when uploading")}, hashes the checksum file, writes sums_sha256 into GITHUB_OUTPUT)",
+                report.Contains("        id: sums\n", StringComparison.Ordinal) &&
+                (macos ? !report.Contains("        if:", StringComparison.Ordinal) : report.Contains("        if: env.UPLOAD == 'true'\n", StringComparison.Ordinal)) &&
                 report.Contains($"out/release/SHA256SUMS-{buildJob}.txt", StringComparison.Ordinal) &&
                 report.Contains("sums_sha256=$hash", StringComparison.Ordinal) && report.Contains("GITHUB_OUTPUT", StringComparison.Ordinal) &&
                 report.Contains("[0-9a-f]{64}", StringComparison.Ordinal), true);
@@ -7063,6 +7076,191 @@ static class SelfTest
             Expect($"release.yml: {file} never sets RafficaUpdateTestBuild",
                 Regex.IsMatch(text, "RafficaUpdateTest|RAFFICA_UPDATE_TESTBUILD", RegexOptions.IgnoreCase), false);
         }
+    }
+
+    // The Intel disk images are started on an Intel Mac, in CI and in the release, never under Rosetta on the arm64 runner
+    // (Docs/DECISIONS.md, "Raffica on macOS: the Intel images are smoke-tested on an Intel runner"). The start gates the "ci"
+    // check, and in the release it gates the upload of every macOS file and the manifest.
+    private static void MacIntelSmokeParts()
+    {
+        const string ciPath = ".github/workflows/ci.yml";
+        const string releasePath = ".github/workflows/release.yml";
+        if (!File.Exists(ciPath) || !File.Exists(releasePath))
+        {
+            Expect("Intel smoke: ci.yml and release.yml present", false, true);
+            return;
+        }
+
+        const System.Runtime.InteropServices.Architecture X64 = System.Runtime.InteropServices.Architecture.X64;
+        const System.Runtime.InteropServices.Architecture Arm64 = System.Runtime.InteropServices.Architecture.Arm64;
+        Expect("Intel smoke: dmg-smoke starts the Intel app directly on an Intel host", DmgSmoke.StartsUnderRosetta("osx-x64", X64), false);
+        Expect("Intel smoke: dmg-smoke starts the Intel app under Rosetta on Apple silicon (control)", DmgSmoke.StartsUnderRosetta("osx-x64", Arm64), true);
+        Expect("Intel smoke: dmg-smoke starts the arm64 app directly", DmgSmoke.StartsUnderRosetta("osx-arm64", Arm64), false);
+
+        var ci = File.ReadAllText(ciPath).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var release = File.ReadAllText(releasePath).Replace("\r\n", "\n", StringComparison.Ordinal);
+        static string Job(string yml, string id) => Regex.Match(yml, @"(?m)^  " + id + @":\n(?<b>(?:    .*\n|\n)*)").Groups["b"].Value;
+        static List<string> StepsOf(string job) => [.. Regex.Split(job, @"(?m)^(?=      - )").Skip(1)];
+        static string Name(string step) => Regex.Match(step, @"^      - name: (?<n>.+)$|^        name: (?<n>.+)$", RegexOptions.Multiline).Groups["n"].Value;
+        static string Step(string job, string name) => StepsOf(job).FirstOrDefault(s => Name(s) == name) ?? string.Empty;
+        static bool HasLine(string text, string line) => text.Split('\n').Any(l => l.Trim() == line);
+
+        const string smokeName = "Smoke test of the Intel disk images (native)";
+        foreach (var (file, yml, intelId, buildId, artifact, folder, version) in new[]
+        {
+            ("ci.yml", ci, "smoke-macos-intel", "build-macos", "macos-x64-dmg-smoke", "out/dmg", "0.0.0"),
+            ("release.yml", release, "macos-intel", "macos", "release-macos-files", "out/release", "$VERSION"),
+        })
+        {
+            var intel = Job(yml, intelId);
+            Expect($"{file}: job {intelId} present", intel.Length > 0, true);
+            Expect($"{file}: job {intelId} runs on the hosted Intel runner macos-15-intel", intel.Contains("    runs-on: macos-15-intel\n", StringComparison.Ordinal), true);
+            Expect($"{file}: job {intelId} never uses Rosetta, goes on after an error or sets its own ceiling",
+                Regex.IsMatch(intel, "arch -x86_64|continue-on-error|ceiling-seconds"), false);
+
+            var steps = StepsOf(intel);
+            var hostAt = steps.FindIndex(s => Name(s) == "Require an Intel Mac");
+            var downloadAt = steps.FindIndex(s => s.Contains("actions/download-artifact@", StringComparison.Ordinal));
+            var smokeAt = steps.FindIndex(s => Name(s) == smokeName);
+            Expect($"{file}: job {intelId}: Intel host required, then the download, then the smoke test",
+                hostAt >= 0 && hostAt < downloadAt && downloadAt < smokeAt, true);
+            Expect($"{file}: job {intelId}: the host check refuses Apple silicon (also under Rosetta)",
+                hostAt >= 0 && steps[hostAt].Contains("\"$(uname -m)\" = x86_64", StringComparison.Ordinal) &&
+                steps[hostAt].Contains("hw.optional.arm64", StringComparison.Ordinal) && steps[hostAt].Contains("exit 1", StringComparison.Ordinal), true);
+            Expect($"{file}: job {intelId} downloads the artifact {artifact} into {folder}",
+                downloadAt >= 0 && steps[downloadAt].Contains($"          name: {artifact}\n", StringComparison.Ordinal) &&
+                steps[downloadAt].Contains($"          path: {folder}\n", StringComparison.Ordinal), true);
+
+            var smoke = smokeAt >= 0 ? steps[smokeAt] : string.Empty;
+            var quote = version.Contains('$', StringComparison.Ordinal) ? "\"" : string.Empty;
+            Expect($"{file}: the smoke step of {intelId} has no condition and fails on the first error",
+                !smoke.Contains("        if:", StringComparison.Ordinal) && HasLine(smoke, "set -euo pipefail"), true);
+            foreach (var (app, kind) in new[] { ("RafficaPdf", string.Empty), ("RafficaWrite", "--app-kind write ") })
+            {
+                var command = $"dotnet run tools/package.cs -- dmg-smoke {kind}--dmg {quote}{folder}/{app}-{version}-macos-x64.dmg{quote} --rid osx-x64";
+                Expect($"{file}: job {intelId} smoke-tests the Intel image of {app}", HasLine(smoke, command), true);
+            }
+
+            // Exactly the built files: the build job hands both Intel images on under the same name.
+            var build = Job(yml, buildId);
+            var handOver = StepsOf(build).FirstOrDefault(s => s.Contains("actions/upload-artifact@", StringComparison.Ordinal) &&
+                s.Contains($"          name: {artifact}\n", StringComparison.Ordinal)) ?? string.Empty;
+            var pattern = version.Contains('$', StringComparison.Ordinal) ? "*" : version;
+            Expect($"{file}: job {buildId} hands both Intel images to {intelId} and fails when one is missing",
+                handOver.Contains($"{folder}/RafficaPdf-{pattern}-macos-x64.dmg\n", StringComparison.Ordinal) &&
+                handOver.Contains($"{folder}/RafficaWrite-{pattern}-macos-x64.dmg\n", StringComparison.Ordinal) &&
+                handOver.Contains("          if-no-files-found: error\n", StringComparison.Ordinal), true);
+
+            // The arm64 images keep their smoke test in the build job; the Intel ones are not started there.
+            var smokes = build.Split('\n').Select(l => l.Trim()).Where(l => l.Contains("-- dmg-smoke", StringComparison.Ordinal)).ToList();
+            Expect($"{file}: job {buildId} smoke-tests the arm64 image of both apps and only those",
+                smokes.Count == 2 && smokes.All(l => l.StartsWith("if [ \"$rid\" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke ", StringComparison.Ordinal) &&
+                    l.EndsWith("; fi", StringComparison.Ordinal)) &&
+                smokes.Count(l => l.Contains("--app-kind write", StringComparison.Ordinal)) == 1, true);
+            Expect($"{file}: no job sets its own smoke ceiling", yml.Contains("ceiling-seconds", StringComparison.Ordinal), false);
+        }
+
+        // CI: the job runs whenever build-macos runs, and the required check "ci" fails with it.
+        var ciIntel = Job(ci, "smoke-macos-intel");
+        var ciBuildIf = Regex.Match(Job(ci, "build-macos"), @"(?m)^    if: .+$").Value;
+        Expect("ci.yml: smoke-macos-intel needs changes and build-macos", ciIntel.Contains("    needs: [changes, build-macos]\n", StringComparison.Ordinal), true);
+        Expect("ci.yml: smoke-macos-intel runs under the condition of build-macos",
+            ciBuildIf.Length > 0 && Regex.Match(ciIntel, @"(?m)^    if: .+$").Value == ciBuildIf, true);
+        var aggregate = Job(ci, "ci");
+        Expect("ci.yml: the check ci waits for smoke-macos-intel and always runs",
+            aggregate.Contains("    needs: [changes, build, build-macos, smoke-macos-intel]\n", StringComparison.Ordinal) &&
+            aggregate.Contains("    if: always()\n", StringComparison.Ordinal), true);
+        var gate = Step(aggregate, "All build jobs passed");
+        Expect("ci.yml: the check ci reads the result of the Intel smoke",
+            gate.Contains("          MACOS_INTEL: ${{ needs['smoke-macos-intel'].result }}\n", StringComparison.Ordinal), true);
+
+        // The real script of the check, as GitHub runs it (bash -e).
+        var runAt = gate.IndexOf("\n        run: |\n", StringComparison.Ordinal);
+        var scriptDir = Path.Combine(Path.GetTempPath(), "raffica-cigate-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(scriptDir);
+        try
+        {
+            var script = runAt < 0 ? "exit 99\n" : string.Join('\n', gate[(runAt + "\n        run: |\n".Length)..].Split('\n')
+                .TakeWhile(l => l.Length == 0 || l.StartsWith("          ", StringComparison.Ordinal)).Select(l => l.Length >= 10 ? l[10..] : l)) + "\n";
+            var scriptFile = Path.Combine(scriptDir, "gate.sh").Replace('\\', '/');
+            File.WriteAllText(scriptFile, script, new UTF8Encoding(false));
+            var probeFile = Path.Combine(scriptDir, "probe.sh").Replace('\\', '/');
+            File.WriteAllText(probeFile, "echo raffica-probe\n");
+            // On Windows "bash" is often the WSL launcher, which cannot see these paths: Git for Windows first.
+            var interpreters = OperatingSystem.IsWindows()
+                ? new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "bin", "bash.exe"), "bash" }
+                : ["bash"];
+            var shell = interpreters.FirstOrDefault(c => RunScript(c, [probeFile], []).Output.Contains("raffica-probe", StringComparison.Ordinal));
+            if (shell is null)
+            {
+                Console.WriteLine("selftest: bash is missing, the script of the check ci was not run.");
+                return;
+            }
+
+            foreach (var (wanted, macos, intel, passes) in new[]
+            {
+                ("true", "success", "success", true),
+                ("true", "success", "failure", false),
+                ("true", "success", "cancelled", false),
+                ("true", "success", "skipped", false),
+                ("true", "failure", "skipped", false),
+                ("false", "skipped", "skipped", true),
+            })
+            {
+                var (exit, _) = RunScript(shell, ["-e", scriptFile], new()
+                {
+                    ["CHANGES"] = "success", ["CODE"] = "true", ["BUILD"] = "success",
+                    ["MACOS_WANTED"] = wanted, ["MACOS"] = macos, ["MACOS_INTEL"] = intel,
+                });
+                Expect($"ci.yml: check ci with macOS wanted={wanted}, build {macos}, Intel smoke {intel} {(passes ? "passes" : "fails")}", exit == 0, passes);
+            }
+        }
+        finally
+        {
+            Directory.Delete(scriptDir, true);
+        }
+
+        // Release: the Intel smoke runs in every run (dry run too), only reads, and checks the files of the job macos.
+        var releaseIntel = Job(release, "macos-intel");
+        Expect("release.yml: job macos-intel named release-macos-intel-smoke", releaseIntel.Contains("    name: release-macos-intel-smoke\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-intel waits for preflight and macos", releaseIntel.Contains("    needs: [preflight, macos]\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-intel has no condition (it runs with upload=false too)", Regex.IsMatch(releaseIntel, @"(?m)^    if:"), false);
+        Expect("release.yml: job macos-intel only reads (contents: read)", Regex.IsMatch(releaseIntel, @"    permissions:\n      contents: read\n    env:\n"), true);
+        const string filesCheck = "Check that these are the files of the macOS job";
+        var intelCheck = Step(releaseIntel, filesCheck);
+        var intelSteps = StepsOf(releaseIntel);
+        Expect("release.yml: job macos-intel checks the files against the SHA-256 of the job macos before the smoke test",
+            intelSteps.FindIndex(s => Name(s) == filesCheck) is var checkAt && checkAt >= 0 && checkAt < intelSteps.FindIndex(s => Name(s) == smokeName) &&
+            !intelCheck.Contains("        if:", StringComparison.Ordinal) && HasLine(intelCheck, "set -euo pipefail") &&
+            intelCheck.Contains("          SUMS_SHA256: ${{ needs.macos.outputs.sums_sha256 }}\n", StringComparison.Ordinal) &&
+            HasLine(intelCheck, "dotnet run tools/package.cs -- sums-verify --file out/release/SHA256SUMS-macos.txt --sha256 \"$SUMS_SHA256\"") &&
+            HasLine(intelCheck, "shasum -a 256 -c SHA256SUMS-macos.txt"), true);
+
+        // Release: only macos-upload attaches macOS files, only after the Intel smoke, and it runs no code of the tag.
+        var upload = Job(release, "macos-upload");
+        Expect("release.yml: job macos-upload present, named release-macos-upload", upload.Contains("    name: release-macos-upload\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload waits for preflight, macos and the Intel smoke",
+            upload.Contains("    needs: [preflight, macos, macos-intel]\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload runs only after the build and the Intel smoke succeeded and only when uploading", upload.Contains(
+            "    if: ${{ !cancelled() && needs.macos.result == 'success' && needs['macos-intel'].result == 'success' && inputs.upload }}\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload on the hosted runner ubuntu-24.04", upload.Contains("    runs-on: ubuntu-24.04\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload may upload (contents: write)", Regex.IsMatch(upload, @"    permissions:\n      contents: write\n"), true);
+        Expect("release.yml: job macos-upload checks out nothing, builds nothing and has no environment",
+            Regex.IsMatch(upload, @"actions/checkout@|actions/setup-dotnet@|dotnet |continue-on-error|(?m:^    environment:)"), false);
+        var uploadSteps = StepsOf(upload);
+        var uploadCheck = Step(upload, filesCheck);
+        Expect("release.yml: job macos-upload checks the files against the SHA-256 of the job macos before it attaches them",
+            uploadSteps.FindIndex(s => Name(s) == filesCheck) is var verifyAt && verifyAt >= 0 && verifyAt < uploadSteps.FindIndex(s => Name(s) == "Upload to the release") &&
+            !uploadCheck.Contains("        if:", StringComparison.Ordinal) && HasLine(uploadCheck, "set -euo pipefail") &&
+            uploadCheck.Contains("          SUMS_SHA256: ${{ needs.macos.outputs.sums_sha256 }}\n", StringComparison.Ordinal) &&
+            HasLine(uploadCheck, "echo \"$SUMS_SHA256  out/release/SHA256SUMS-macos.txt\" | sha256sum -c -") &&
+            HasLine(uploadCheck, "sha256sum -c --strict SHA256SUMS-macos.txt"), true);
+        var attaching = Regex.Matches(release, @"(?m)^  (?<id>[a-z][a-z-]*):\n").Select(m => m.Groups["id"].Value)
+            .Where(id => StepsOf(Job(release, id)).Any(s => s.Contains("gh release upload", StringComparison.Ordinal) &&
+                (s.Contains("-macos-", StringComparison.Ordinal) || s.Contains("SHA256SUMS-macos", StringComparison.Ordinal))))
+            .ToList();
+        Expect("release.yml: no job but macos-upload attaches a macOS file", string.Join(',', attaching), "macos-upload");
+        Expect("release.yml: job macos attaches nothing", Job(release, "macos").Contains("gh release upload", StringComparison.Ordinal), false);
     }
 
     // The test build of the updater (packaging/README.md, "Manual update check") may only come from an explicit -p: on the

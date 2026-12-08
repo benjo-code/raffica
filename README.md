@@ -17,7 +17,7 @@ Sheets and Slides do not exist yet. See [Docs/ROADMAP.md](Docs/ROADMAP.md).
 - **Linux:** the packages of both apps were built and smoke-tested in a container (Ubuntu 22.04). They have **not yet been installed or run on a real Linux desktop**.
 - **Updates:** no update of Raffica Write has been installed on any system, not even with a test build, and no update to 0.3.0 has gone through an app's window (on Windows only the updater's helper mode was run, from a test build of 0.2.0).
 - **Printing:** printing from Raffica Write was checked with virtual printers only, never on paper.
-- **macOS:** the disk images of both apps are built and smoke-tested on Apple-silicon CI runners (signature check, start of both images, the Intel one only under Rosetta). An earlier Intel image of Raffica PDF (before release 0.2.0) was also checked by hand on a real Mac with macOS 15. The Apple-silicon images have not been started by hand, and the image of Raffica Write has not been started on a real Mac at all.
+- **macOS:** the disk images of both apps are built on Apple-silicon CI runners and smoke-tested there and on Intel CI runners (signature check and a start without a window; the Apple-silicon images on Apple silicon, the Intel images on Intel). An earlier Intel image of Raffica PDF (before release 0.2.0) was also checked by hand on a real Mac with macOS 15. The Apple-silicon images have not been started by hand, and the image of Raffica Write has not been tried by hand on a real Mac at all.
 
 ## Install
 

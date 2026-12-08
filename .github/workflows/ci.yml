@@ -493,8 +493,9 @@ jobs:
           Write-Host 'the published Write app prints German and English strings'
 
   # macOS (spec 2026-11-09-raffica-macos-design.md, section 7): the build, the tests, the Native AOT publish for both architectures
-  # and the smoke tests, the Intel build through Rosetta. Hosted runner only. It is part of the required check "ci" only when the
-  # "changes" job asked for it.
+  # and the smoke tests, the Intel build through Rosetta. The one exception is the smoke test of the Intel disk images: the job
+  # smoke-macos-intel starts them natively. Hosted runner only. It is part of the required check "ci" only when the "changes"
+  # job asked for it.
   build-macos:
     name: build-macos
     needs: changes
@@ -683,7 +684,8 @@ jobs:
             dotnet run tools/smoke-cli.cs -- "$macos_dir/raffica"
             dmg="out/dmg/RafficaPdf-0.0.0-macos-$short.dmg"
             dotnet run tools/package.cs -- dmg --app "$bundle" --rid "$rid" --version 0.0.0 --out "$dmg"
-            dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"
+            # The Intel image is smoke-tested natively by the job smoke-macos-intel.
+            if [ "$rid" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"; fi
           done
 
       # Raffica Write: its own bundle and image (no CLI, no PDFium, no OCR; macos-app refuses a publish folder that holds one).
@@ -704,7 +706,7 @@ jobs:
             dotnet run tools/check-binary.cs -- "$macos_dir/RafficaWrite" "$macos_dir"/*.dylib --arch "$machine" --max-macos "$macos_min" --bundle "$macos_dir"
             dmg="out/dmg/RafficaWrite-0.0.0-macos-$short.dmg"
             dotnet run tools/package.cs -- dmg --app-kind write --app "$bundle" --rid "$rid" --version 0.0.0 --out "$dmg"
-            dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "$dmg" --rid "$rid"
+            if [ "$rid" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "$dmg" --rid "$rid"; fi
           done
 
       # The published sizes of both architectures against the one `macos` entry of s_pdfBudgets in measure.cs (size, zip, app, dmg; the budgets of
@@ -826,12 +828,59 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      # Exactly the two Intel images built above, for the native smoke test of the next job.
+      - name: Hand the Intel disk images to the smoke test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-x64-dmg-smoke
+          path: |
+            out/dmg/RafficaPdf-0.0.0-macos-x64.dmg
+            out/dmg/RafficaWrite-0.0.0-macos-x64.dmg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  # The Intel disk images, started on an Intel Mac. Under Rosetta on the arm64 runner the first start of a new binary is the
+  # translation and not the app (Docs/DECISIONS.md, "Raffica on macOS: the Intel images are smoke-tested on an Intel runner").
+  # Same command and same ceiling as for the arm64 images. package.cs selftest (MacIntelSmokeParts) keeps it so.
+  smoke-macos-intel:
+    name: smoke-macos-intel
+    needs: [changes, build-macos]
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.macos == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      # hw.optional.arm64 is 1 on Apple silicon, also for a process under Rosetta.
+      - name: Require an Intel Mac
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = x86_64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ] || { echo "this job needs an Intel runner" >&2; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-x64-dmg-smoke
+          path: out/dmg
+
+      - name: Smoke test of the Intel disk images (native)
+        run: |
+          set -euo pipefail
+          dotnet run tools/package.cs -- dmg-smoke --dmg out/dmg/RafficaPdf-0.0.0-macos-x64.dmg --rid osx-x64
+          dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg out/dmg/RafficaWrite-0.0.0-macos-x64.dmg --rid osx-x64
+
   # The required status check: it passes when the build passed, or when there was nothing to build (documentation only,
   # draft), so the matrix can change without touching the branch protection.
   ci:
     name: ci
     if: always()
-    needs: [changes, build, build-macos]
+    needs: [changes, build, build-macos, smoke-macos-intel]
     runs-on: ${{ fromJSON((github.event.repository.private == false || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && '["ubuntu-24.04"]' || '["self-hosted","dotnet-linux"]') }}
     timeout-minutes: 5
     steps:
@@ -842,9 +891,10 @@ jobs:
           BUILD: ${{ needs.build.result }}
           MACOS_WANTED: ${{ needs.changes.outputs.macos }}
           MACOS: ${{ needs['build-macos'].result }}
+          MACOS_INTEL: ${{ needs['smoke-macos-intel'].result }}
         run: |
-          echo "changes: $CHANGES, code: $CODE, build: $BUILD, macos: $MACOS_WANTED/$MACOS"
+          echo "changes: $CHANGES, code: $CODE, build: $BUILD, macos: $MACOS_WANTED/$MACOS, Intel smoke: $MACOS_INTEL"
           test "$CHANGES" = success
           if [ "$CODE" = true ]; then test "$BUILD" = success; else echo "nothing to build"; fi
           # Skipped (not asked for) counts as passed; asked for, it must have succeeded.
-          if [ "$MACOS_WANTED" = true ]; then test "$MACOS" = success; else echo "no macOS build asked for"; fi
+          if [ "$MACOS_WANTED" = true ]; then test "$MACOS" = success; test "$MACOS_INTEL" = success; else echo "no macOS build asked for"; fi

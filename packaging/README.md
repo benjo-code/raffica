@@ -144,12 +144,14 @@ release are still open. With `upload=false` the key check is skipped and the job
    Dispatching with `--ref dev` and a commit SHA as `ref` is verified to work. Since M2.7 the preflight, Windows and
    Linux jobs refuse a `ref` that is neither `main`, `dev` nor a commit on one of them (a commit of a PR branch that is not
    merged yet is refused too), so merge to `dev` first and pass its head.
-3. Watch it: `gh run watch`. Check that the jobs `release-preflight`, `release-windows`, `release-linux` and `release-macos` are green and
-   `release-manifest` is skipped. The Linux job runs the container build (`packaging/linux/container-build.sh`,
+3. Watch it: `gh run watch`. Check that the jobs `release-preflight`, `release-windows`, `release-linux`, `release-macos` and
+   `release-macos-intel-smoke` are green and `release-macos-upload` and `release-manifest` are skipped. The Linux job runs the container build (`packaging/linux/container-build.sh`,
    Ubuntu 22.04) with `deb-smoke` and `appimage-smoke`. The macOS job runs on the hosted `macos-15` runner (Apple silicon) and builds both images there: it
    publishes `osx-arm64` and `osx-x64`, makes the bundles (`macos-app`), the images (`dmg`), checks the Mach-O files and runs
-   `dmg-smoke` (the Intel image under Rosetta), the CLI smoke with a real OCR run, the same bundle, Mach-O check, image and
-   `dmg-smoke` for Raffica Write, and writes `SHA256SUMS-macos.txt`. No release job checks the published sizes. `ci.yml` checks
+   `dmg-smoke` for the Apple-silicon image, the CLI smoke with a real OCR run, the same bundle, Mach-O check, image and
+   `dmg-smoke` for Raffica Write, writes `SHA256SUMS-macos.txt` and hands the files on as a workflow artifact. The job
+   `release-macos-intel-smoke` (hosted `macos-15-intel`) then runs `dmg-smoke` natively for the Intel images of both apps; only
+   after it does `release-macos-upload` attach the macOS files to the release. No release job checks the published sizes. `ci.yml` checks
    them against their limits for Raffica PDF on all three systems and for Raffica Write on macOS; the sizes of Raffica Write on
    Windows and Linux it only records (the limits there are judged by the check step of `measure.yml`).
    A prerelease tag (`v0.3.0-rc.1`) fails `release-macos` on purpose, because the plist of the bundle has only the numeric
@@ -168,7 +170,8 @@ release are still open. With `upload=false` the key check is skipped and the job
    `installer-smoke`, which starts both GUI apps with a document, so its runner must run in a logged-in desktop session (`run.cmd`),
    not as a service. It refuses to run when the machine already has a trace of either app.
 
-**Open:** the release workflow with the packaging of milestone 4.9 has not run yet (no dry run since the Write steps were added).
+**Open:** the release workflow with the packaging of milestone 4.9 has not run yet (no dry run since the Write steps were added,
+nor since the Intel smoke and the macOS upload became jobs of their own).
 
 ## Manual check on a Mac (M3.1)
 
@@ -245,7 +248,8 @@ stays unticked until it is done. Done by the owner on 2026-11-11 (macOS 15.8.2, 
 Milestone 3.3 (bundle, disk image, default app, update; decision "Raffica on macOS: packaging, default app and updates (M3.3)"
 in `Docs/DECISIONS.md`) is checked by CI as far as hosted runners reach: `build-macos` builds both bundles and
 images and checks the signature (`codesign --verify --deep --strict`), the Mach-O files and the 5-second start of `dmg-smoke`
-(green on CI run 42860216762, head e1ca1b3, both architectures). What follows needs a real Mac. Install the app from the Intel image as in "Manual check on a Mac (M3.1)", steps 1 to 3, unless a box says
+(green on CI run 42860216762, head e1ca1b3, both architectures; since milestone 4.9 the Intel images are started by the job
+`smoke-macos-intel` on an Intel runner). What follows needs a real Mac. Install the app from the Intel image as in "Manual check on a Mac (M3.1)", steps 1 to 3, unless a box says
 otherwise. Apple silicon stays "not tested by hand" (the Intel image runs under Rosetta there; the arm64 image has not been run by hand). Every box stays unticked until it is done; write what you see in your own words.
 
 - [x] a. **Open the image.** Open the `.dmg`: it shows `Raffica PDF.app` and the `Applications` link. Drag the app into
@@ -293,7 +297,7 @@ otherwise. Apple silicon stays "not tested by hand" (the Intel image runs under 
 
 Not on this list because CI answered it (CI run 42860216762, green): `codesign --verify --deep --strict` of the bundle with tessdata in `Contents/Resources` and the libraries in
 `Contents/MacOS` (the first run failed with tessdata in `Contents/MacOS`), and the 5-second ceiling of the image smoke under Rosetta (the first
-Intel start took 2.43 s). That is a hosted Apple-silicon runner, not a real Mac: the boxes above stay open.
+Intel start took 2.43 s). That is a hosted Apple-silicon runner, not a real Mac: the boxes above stay open. CI no longer starts an Intel image under Rosetta.
 
 ## Manual check of Raffica Write and the suite (M4.9)
 
@@ -302,8 +306,9 @@ silently by a 0.3.0 setup in a test folder (both apps in the old folder, `.pdf` 
 uninstall), and `update-smoke` passed from a test build of the tag `v0.2.0` to a 0.3.0 test build (helper mode only: no download, no
 window of the update). On Linux the container build in `ubuntu:22.04` was green for both apps (no FUSE) and both `.deb` files install on
 a clean Ubuntu without recommended packages. On macOS the CI job `build-macos` made the bundle and both images of Write and
-`dmg-smoke` passed (the Intel image under Rosetta). The macOS disk image of Write is not uploaded as a CI artifact: build it on the Mac
-(`macos-app --app-kind write`, `dmg --app-kind write`) or take it from a release.
+`dmg-smoke` passed (then with the Intel image under Rosetta; it is now started on an Intel runner). The Intel disk image of Write is in the CI artifact `macos-x64-dmg-smoke` (version
+0.0.0, 3 days, beside the PDF one); otherwise build it on the Mac (`macos-app --app-kind write`, `dmg --app-kind write`) or take
+it from a release.
 
 Every box stays unticked until it is done; write what you see in your own words.
 

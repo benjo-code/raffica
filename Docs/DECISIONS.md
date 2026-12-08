@@ -15,6 +15,13 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-08 – Raffica on macOS: the Intel images are smoke-tested on an Intel runner
+**Context:** `dmg-smoke` started the Intel images under Rosetta on the hosted Apple-silicon runner. The first start there includes the translation of a new binary: the Intel image of Raffica Write took 3.72 s, 4.23 s and then 7.09 s against the 5 s ceiling (pull request 166, run 48027411740, first attempt).
+**Decision:** The Intel images of both apps are smoke-tested on GitHub's hosted Intel runner (`macos-15-intel`): job `smoke-macos-intel` in `ci.yml` (part of the check `ci`) and job `macos-intel` (`release-macos-intel-smoke`) in `release.yml`, with the image files of the build job passed as workflow artifacts. In the release the upload of every macOS file moved to the job `macos-upload` (`release-macos-upload`), which needs that smoke and runs no code of the tag; the build job `release-macos` now only reads, and `release-manifest` needs both new jobs. Unchanged: the command, the 5 s ceiling, the smoke of the arm64 images, and the other checks of the x64 build that run under Rosetta on the arm64 runner (tests, command line, licences, Mach-O). `package.cs selftest` (`MacIntelSmokeParts`) keeps it so.
+**Rationale:** The ceiling is meant to catch an app that does not start, and under Rosetta it measured the translator. A native start is what an Intel Mac does.
+**Consequence:** The start of the Intel images under Rosetta on Apple silicon (Raffica Write: 3.72 to 7.09 s for the first start) is no longer checked anywhere.
+**Rejected alternatives:** A higher ceiling (it would hide a slow start); a warm-up start before the measured one (it would no longer be a first start).
+
 ## 2026-12-08 – Raffica: the suite installer and the first Write release (M4.9)
 **Context.** "Suite structure and order of work" (2026-11-02) says "one installer for the suite" and individually started apps. Until 0.2.0 the release held Raffica PDF only. Milestone 4.9 ships Raffica Write with it: packages, default app, updates and About. Installed copies of 0.1.0 and 0.2.0 read the one signed manifest of `releases/latest` and must keep updating. Spec: `Docs/superpowers/specs/2026-12-07-raffica-write-4-9-release-design.md`.
 
