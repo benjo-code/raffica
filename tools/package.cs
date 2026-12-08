@@ -49,11 +49,11 @@ static class Cli
         "  update-sign --manifest <file> --key-env <variable> --id <id> --out <file.sig> [--source <UpdateTrust.cs>]   signs (the key comes only from the environment) and verifies\n" +
         "  update-verify [--manifest <file> --sig <file>] (--keys-from-source | --source <file>)   checks signature and content like the app (without a manifest only the keys)\n" +
         "  deb --layout <dir> --version <x.y.z> --out <file> [--app write]   builds raffica-pdf_ or raffica-write_<version>_amd64.deb (Linux, dpkg-deb)\n" +
-        "  deb-smoke <file.deb>                                              unpacks, checks launcher and symlink, runs the CLI, lintian/desktop-file-validate when present (Linux)\n" +
+        "  deb-smoke <file.deb> [--app write]                                checks the package name, unpacks, checks launcher and links, runs the CLI (--app write: no CLI, the app prints a string), lintian/desktop-file-validate when present (Linux)\n" +
         "  runtime-fetch [--out <file>]                                      downloads the type2 runtime (pinned version, SHA-256 checked) to ~/.cache/RafficaBuildTools\n" +
         "  runtime-sources --out <dir> [--from <dir>]                        downloads the sources of the AppImage runtime (libfuse, type2-runtime; SHA-256 checked) for the release\n" +
-        "  appimage --layout <dir> --version <x.y.z> --out <file> [--runtime <file>]   builds RafficaPdf- or (--app write) RafficaWrite-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
-        "  appimage-smoke <file.AppImage>                                    checks the runtime, unpacks, runs the CLI, starts the app without FUSE (Linux)\n" +
+        "  appimage --layout <dir> --version <x.y.z> --out <file> [--app write] [--runtime <file>]   builds RafficaPdf- or (--app write) RafficaWrite-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
+        "  appimage-smoke <file.AppImage> [--app write]                      checks the runtime, unpacks, runs the CLI (not with --app write: Write has none), starts the app without FUSE (Linux)\n" +
         "  macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>]   builds \"Raffica PDF.app\" with icon and ad-hoc signature (macOS only)\n" +
         "  dmg --app <dir> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <file>   builds RafficaPdf-<version>-macos-<arm64|x64>.dmg with the app and a link to /Applications (macOS only)\n" +
         "  dmg-smoke --dmg <file> --rid <rid> [--ceiling-seconds 5]          attaches, copies out, checks signature, architectures and a start of the app (macOS only)\n" +
@@ -408,7 +408,7 @@ static class Layout
     private const string LayoutUsage = "Usage: layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   (--write: required on win-x64)\n" +
         "       layout --rid linux-x64 --write <dir> --out <dir>   (Raffica Write alone)";
 
-    // The Linux layout of Raffica Write: its publish folder with LICENSE and the notices. No CLI, no OCR, and never PDFium.
+    // The Linux layout of Raffica Write: its publish folder with LICENSE and the notices. No CLI, and never PDFium or OCR payload.
     private static int RunWrite(string write, string output, string repo)
     {
         var license = Path.Combine(repo, "LICENSE");
@@ -424,6 +424,9 @@ static class Layout
             problems.AddRange(Shipped(write)
                 .Where(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase))
                 .Select(f => $"Write folder holds a PDFium library, which Write does not ship: {f}"));
+            problems.AddRange(Shipped(write)
+                .Where(f => IsOcrPayload(Path.GetRelativePath(write, f)))
+                .Select(f => $"Write folder holds OCR payload, which Write does not ship: {f}"));
         }
 
         problems.AddRange(new[] { license, notices }.Where(f => !File.Exists(f)).Select(f => $"File missing: {f}"));
@@ -444,6 +447,15 @@ static class Layout
         Copy(notices, Path.Combine(output, "THIRD-PARTY-NOTICES.txt"), false);
         Console.WriteLine($"layout: {Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).Count()} files in {output}");
         return 0;
+    }
+
+    // The OCR library, Leptonica or anything in a tessdata folder (path relative to the publish folder).
+    private static bool IsOcrPayload(string relative)
+    {
+        var parts = relative.Split('/', '\\');
+        return parts[..^1].Contains("tessdata", StringComparer.OrdinalIgnoreCase) ||
+            parts[^1].Contains("tesseract", StringComparison.OrdinalIgnoreCase) ||
+            parts[^1].Contains("leptonica", StringComparison.OrdinalIgnoreCase);
     }
 
     private static IEnumerable<string> Shipped(string source) =>
@@ -3076,6 +3088,10 @@ static partial class DebSmoke
     [GeneratedRegex(@"^(?<type>[-dl])\S+\s+(?<owner>\S+)\s+\d+\s+\S+\s+\S+\s+(?<path>.+)$")]
     private static partial Regex ListingLine();
 
+    // A control field of the package must be filled; Package must also be the name of the app under test.
+    public static bool FieldIsRight(string field, string value, LinuxApp app) =>
+        value.Length > 0 && (field != "Package" || value == app.Name);
+
     public static int Run(string[] args)
     {
         var parsed = Options.Parse(args, "--repo", "--app");
@@ -3111,7 +3127,7 @@ static partial class DebSmoke
             Console.Write(info);
             foreach (var field in new[] { "Package", "Version", "Architecture", "Maintainer", "Depends", "Installed-Size" })
             {
-                Check(Tool.Run("dpkg-deb", ["-f", deb, field], out var value) == 0 && value.Trim().Length > 0, $"field {field}: {value.Trim()}");
+                Check(Tool.Run("dpkg-deb", ["-f", deb, field], out var value) == 0 && FieldIsRight(field, value.Trim(), app), $"field {field}: {value.Trim()}");
             }
 
             Check(Tool.Run("dpkg-deb", ["-c", deb], out var listing) == 0, "dpkg-deb -c lists the content");
@@ -4949,7 +4965,9 @@ static class SelfTest
         Expect("deb: Installed-Size", fields.GetValueOrDefault("Installed-Size"), "1234");
         Expect("deb: Section", fields.GetValueOrDefault("Section"), "graphics");
         Expect("deb: Priority", fields.GetValueOrDefault("Priority"), "optional");
-        Expect("deb: Depends", fields.GetValueOrDefault("Depends"), "libc6 (>= 2.35), libfontconfig1, libx11-6, libice6, libsm6, libssl3 | libssl3t64");
+        // ICU is loaded at run time (InvariantGlobalization=false), so no ELF check sees it; without it the app and the CLI abort at start.
+        Expect("deb: Depends", fields.GetValueOrDefault("Depends"),
+            "libc6 (>= 2.35), libfontconfig1, libx11-6, libice6, libsm6, libssl3 | libssl3t64, libicu70 | libicu72 | libicu74 | libicu76 | libicu77 | libicu78");
         Expect("deb: Recommends", fields.GetValueOrDefault("Recommends"), "libcups2, xdg-utils");
         Expect("deb: Homepage", fields.GetValueOrDefault("Homepage"), "https://github.com/benjo-code/raffica");
         Expect("deb: Description (short text)", fields.GetValueOrDefault("Description")?.Length > 0, true);
@@ -5349,6 +5367,22 @@ static class SelfTest
             File.WriteAllText(Path.Combine(write, "sub", "libpdfium.so"), "pdfium");
             Expect("write layout: a PDFium library anywhere aborts", Cli.Run(Args(refused)), 1);
             File.Delete(Path.Combine(write, "sub", "libpdfium.so"));
+            foreach (var payload in new[] { "libtesseract.so", "sub/libleptonica.so.6", "tessdata/eng.traineddata" })
+            {
+                var file = Path.Combine(write, payload);
+                var created = !Directory.Exists(Path.GetDirectoryName(file));
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "ocr");
+                var target = Path.Combine(dir, "ocr-" + Path.GetFileName(payload));
+                Expect($"write layout: OCR payload {payload} aborts", Cli.Run(Args(target)), 1);
+                Expect($"write layout: nothing is created for {payload}", Directory.Exists(target), false);
+                File.Delete(file);
+                if (created)
+                {
+                    Directory.Delete(Path.GetDirectoryName(file)!);
+                }
+            }
+
             File.Delete(Path.Combine(write, "RafficaWrite"));
             Expect("write layout: without RafficaWrite aborts", Cli.Run(Args(refused)), 1);
             File.WriteAllText(Path.Combine(write, "RafficaWrite"), "write");
@@ -5360,6 +5394,14 @@ static class SelfTest
             var debApp = LinuxApp.Write;
             Expect("write deb: file name", Deb.FileName("1.2.3~rc1", debApp), "raffica-write_1.2.3~rc1_amd64.deb");
             Expect("write appimage: file name", AppImage.FileName("1.2.3", debApp), "RafficaWrite-1.2.3-x86_64.AppImage");
+
+            // The smoke test knows which package it was given: a Write .deb built from the PDF control file must fail.
+            Expect("write deb-smoke: Package of Write", DebSmoke.FieldIsRight("Package", "raffica-write", LinuxApp.Write), true);
+            Expect("write deb-smoke: Package of the PDF app fails", DebSmoke.FieldIsRight("Package", "raffica-pdf", LinuxApp.Write), false);
+            Expect("pdf deb-smoke: Package of the PDF app", DebSmoke.FieldIsRight("Package", "raffica-pdf", LinuxApp.Pdf), true);
+            Expect("pdf deb-smoke: Package of Write fails", DebSmoke.FieldIsRight("Package", "raffica-write", LinuxApp.Pdf), false);
+            Expect("deb-smoke: another field only has to be filled", DebSmoke.FieldIsRight("Version", "1.2.3", LinuxApp.Write), true);
+            Expect("deb-smoke: an empty field fails", DebSmoke.FieldIsRight("Version", string.Empty, LinuxApp.Write), false);
 
             // Trees.
             var (planLayout, planRepo) = LinuxFixture(dir, "raffica-write", folder, ["RafficaWrite", "LICENSE", "THIRD-PARTY-NOTICES.txt", "libSkiaSharp.so"]);
@@ -5410,14 +5452,10 @@ static class SelfTest
             var control = Text("control.template");
             var pdfControl = File.ReadAllText(Path.Combine("packaging", "linux", "control.template"));
             Expect("write control: Package", Field(control, "Package"), "Package: raffica-write");
-            foreach (var name in new[] { "Version", "Architecture", "Maintainer", "Installed-Size", "Recommends" })
+            foreach (var name in new[] { "Version", "Architecture", "Maintainer", "Installed-Size", "Depends", "Recommends" })
             {
                 Expect($"write control: {name} as in the PDF package", Field(control, name), Field(pdfControl, name));
             }
-
-            // ICU is loaded at run time (InvariantGlobalization=false), so no ELF check sees it; without it the program aborts at start.
-            Expect("write control: Depends is that of the PDF package plus ICU", Field(control, "Depends"),
-                Field(pdfControl, "Depends") + ", libicu70 | libicu72 | libicu74 | libicu76 | libicu77 | libicu78");
 
             var copyright = Text("copyright.template");
             Expect("write copyright: Format 1.0", copyright.StartsWith("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n", StringComparison.Ordinal), true);
