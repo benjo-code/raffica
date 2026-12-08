@@ -19,50 +19,62 @@ public readonly record struct RegistryEntry(string KeyPath, string? ValueName, s
 /// <summary>A registry key or value to remove. <paramref name="ValueName"/> <see langword="null"/> removes the whole key.</summary>
 /// <param name="KeyPath">The key, relative to the root.</param>
 /// <param name="ValueName">The value to remove, or <see langword="null"/> for the whole key with its subkeys.</param>
-public readonly record struct RegistryRemoval(string KeyPath, string? ValueName);
+/// <param name="OnlyIfEmpty">Removes the key only when it has no subkeys and no values (a key the apps share).</param>
+public readonly record struct RegistryRemoval(string KeyPath, string? ValueName, bool OnlyIfEmpty = false);
 
 /// <summary>
-/// What Raffica registers in the Windows registry to be offered as an app for PDF files. Only the registration is
+/// What an app of the suite registers in the Windows registry to be offered for its file type. Only the registration is
 /// written (ProgId, "Open with", capabilities); the choice of the default app stays with the user, so nothing here
 /// touches <c>UserChoice</c> or <c>FileExts</c>. Pure data, the writer is <c>WindowsFileTypeRegistry</c> in the app.
 /// </summary>
 public static class FileTypeRegistration
 {
-    /// <summary>The ProgId of PDF files opened with Raffica.</summary>
-    public const string ProgId = "Raffica.PDF";
-
-    private const string ProgIdKey = @"Software\Classes\" + ProgId;
-    private const string ApplicationKey = @"Software\Classes\Applications\RafficaPdf.exe";
-    private const string CapabilitiesKey = @"Software\Raffica\Capabilities";
+    private const string SharedKey = @"Software\Raffica";
     private const string RegisteredApplicationsKey = @"Software\RegisteredApplications";
-    private const string OpenWithProgidsKey = @"Software\Classes\.pdf\OpenWithProgids";
 
-    /// <summary>Gets the values to write for the executable <paramref name="exePath"/>.</summary>
-    public static IReadOnlyList<RegistryEntry> Entries(string exePath)
+    /// <summary>Gets the values to write for <paramref name="app"/> with the executable <paramref name="exePath"/>.</summary>
+    public static IReadOnlyList<RegistryEntry> Entries(SuiteApp app, string exePath)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentException.ThrowIfNullOrWhiteSpace(exePath);
         var command = $"\"{exePath}\" \"%1\"";
+        var progIdKey = ProgIdKey(app);
         return
         [
-            new(ProgIdKey, null, "Raffica PDF Document"),
-            new(ProgIdKey + @"\DefaultIcon", null, $"\"{exePath}\",0"),
-            new(ProgIdKey + @"\shell\open\command", null, command),
-            new(OpenWithProgidsKey, ProgId, string.Empty),
-            new(ApplicationKey + @"\shell\open\command", null, command),
-            new(CapabilitiesKey, "ApplicationName", "Raffica"),
-            new(CapabilitiesKey, "ApplicationDescription", "Fast, offline PDF viewer"),
-            new(CapabilitiesKey + @"\FileAssociations", ".pdf", ProgId),
-            new(RegisteredApplicationsKey, "Raffica", CapabilitiesKey),
+            new(progIdKey, null, app.DocumentName),
+            new(progIdKey + @"\DefaultIcon", null, $"\"{exePath}\",0"),
+            new(progIdKey + @"\shell\open\command", null, command),
+            new(OpenWithProgidsKey(app), app.ProgId, string.Empty),
+            new(ApplicationKey(app) + @"\shell\open\command", null, command),
+            new(app.CapabilitiesKey, "ApplicationName", app.RegisteredName),
+            new(app.CapabilitiesKey, "ApplicationDescription", app.Description),
+            new(app.CapabilitiesKey + @"\FileAssociations", app.Extension, app.ProgId),
+            new(RegisteredApplicationsKey, app.RegisteredName, app.CapabilitiesKey),
         ];
     }
 
-    /// <summary>Gets what removes everything <see cref="Entries"/> wrote (and nothing else).</summary>
-    public static IReadOnlyList<RegistryRemoval> Removals() =>
-    [
-        new(ProgIdKey, null),
-        new(ApplicationKey, null),
-        new(@"Software\Raffica", null),
-        new(OpenWithProgidsKey, ProgId),
-        new(RegisteredApplicationsKey, "Raffica"),
-    ];
+    /// <summary>Gets what removes everything <see cref="Entries"/> wrote for <paramref name="app"/> (and nothing else).</summary>
+    public static IReadOnlyList<RegistryRemoval> Removals(SuiteApp app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        // The app's own key below the shared one: the capabilities themselves (PDF) or the folder that holds them (Write).
+        var parent = app.CapabilitiesKey[..app.CapabilitiesKey.LastIndexOf('\\')];
+        var own = parent == SharedKey ? app.CapabilitiesKey : parent;
+        return
+        [
+            new(ProgIdKey(app), null),
+            new(ApplicationKey(app), null),
+            new(own, null),
+            new(OpenWithProgidsKey(app), app.ProgId),
+            new(RegisteredApplicationsKey, app.RegisteredName),
+            new(SharedKey, null, OnlyIfEmpty: true),
+        ];
+    }
+
+    private static string ProgIdKey(SuiteApp app) => @"Software\Classes\" + app.ProgId;
+
+    private static string ApplicationKey(SuiteApp app) => @"Software\Classes\Applications\" + app.ExecutableName + ".exe";
+
+    private static string OpenWithProgidsKey(SuiteApp app) => @"Software\Classes\" + app.Extension + @"\OpenWithProgids";
 }

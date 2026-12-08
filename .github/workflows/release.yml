@@ -2,7 +2,9 @@ name: Release
 
 # Builds the release files on the owner's self-hosted runners and uploads them to the GitHub release.
 # The release itself is created by the owner (gh release create vX.Y.Z --target main ...); this workflow only
-# attaches files to it. Each job uploads its own files directly (no artifact up- or download between the jobs).
+# attaches files to it. The Windows and Linux jobs upload their own files directly. The macOS files go through workflow
+# artifacts: they are built on Apple silicon (job macos), the Intel images are started on an Intel Mac (job macos-intel),
+# and only then does the job macos-upload attach them. No macOS file reaches a release without that start.
 #
 # Started by hand only: the owner runs it after creating the release,
 #   gh workflow run release.yml --ref main -f tag=vX.Y.Z -f upload=true
@@ -310,8 +312,8 @@ jobs:
       - name: Check the licence inventory
         run: dotnet run tools/licenses.cs -- check --publish-dir out/app --publish-dir out/cli
 
-      # Milestone 4.8: Raffica Write is published, checked and smoke-tested in the dry run like the PDF app, and nothing of it is
-      # packaged or uploaded before milestone 4.9. The publish folders are out/write, out/write-layout and out/write-corpus; every
+      # Raffica Write is published, checked and smoke-tested like the PDF app; its publish folder goes into the suite layout below
+      # (one installer and one ZIP with both apps). The publish folders are out/write, out/write-layout and out/write-corpus; every
       # publish log is searched for trim and AOT warnings (IL2xxx, IL3xxx), as in ci.yml.
       - name: 'Write app: publish (Native AOT)'
         run: |
@@ -372,7 +374,7 @@ jobs:
         run: dotnet run tools/native-fetch.cs -- --rid win-x64 --out out/native
 
       - name: Package layout
-        run: dotnet run tools/package.cs -- layout --rid win-x64 --app out/app --cli out/cli --out out/layout --native out/native
+        run: dotnet run tools/package.cs -- layout --rid win-x64 --app out/app --write out/write --cli out/cli --out out/layout --native out/native
 
       # The first smoke test has no OCR library next to the binary and only runs `ocr --dry-run`; the layout has the library and
       # tessdata/ as shipped, so this run does the real `ocr` on ocr-scan.pdf.
@@ -380,19 +382,19 @@ jobs:
         run: dotnet run tools/smoke-cli.cs -- out/layout/cli/raffica.exe
 
       - name: Portable ZIP
-        run: dotnet run tools/package.cs -- zip --layout out/layout --version $env:VERSION --out "out/release/RafficaPdf-$env:VERSION-win-x64-portable.zip"
+        run: dotnet run tools/package.cs -- zip --layout out/layout --version $env:VERSION --out "out/release/Raffica-$env:VERSION-win-x64-portable.zip"
 
       - name: Install Inno Setup
         run: dotnet run tools/package.cs -- inno-install
 
       - name: Installer
-        run: dotnet run tools/package.cs -- installer --layout out/layout --version $env:VERSION --out "out/release/RafficaPdf-$env:VERSION-win-x64-setup.exe"
+        run: dotnet run tools/package.cs -- installer --layout out/layout --version $env:VERSION --out "out/release/Raffica-$env:VERSION-win-x64-setup.exe"
 
       - name: Smoke test of the installer
-        run: dotnet run tools/package.cs -- installer-smoke "out/release/RafficaPdf-$env:VERSION-win-x64-setup.exe"
+        run: dotnet run tools/package.cs -- installer-smoke "out/release/Raffica-$env:VERSION-win-x64-setup.exe"
 
       - name: Checksums
-        run: dotnet run tools/package.cs -- sums "out/release/RafficaPdf-$env:VERSION-win-x64-portable.zip" "out/release/RafficaPdf-$env:VERSION-win-x64-setup.exe" --out out/release/SHA256SUMS-windows.txt
+        run: dotnet run tools/package.cs -- sums "out/release/Raffica-$env:VERSION-win-x64-portable.zip" "out/release/Raffica-$env:VERSION-win-x64-setup.exe" --out out/release/SHA256SUMS-windows.txt
 
       # Only with upload=true; otherwise build and smoke tests only.
       - name: Upload to the release
@@ -402,7 +404,7 @@ jobs:
           # No .git on the runner (checkout zip): name the repository explicitly.
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release upload "$env:TAG" "out/release/RafficaPdf-$env:VERSION-win-x64-portable.zip" "out/release/RafficaPdf-$env:VERSION-win-x64-setup.exe" out/release/SHA256SUMS-windows.txt --clobber
+          gh release upload "$env:TAG" "out/release/Raffica-$env:VERSION-win-x64-portable.zip" "out/release/Raffica-$env:VERSION-win-x64-setup.exe" out/release/SHA256SUMS-windows.txt --clobber
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed (exit code $LASTEXITCODE); does the release $env:TAG exist?" }
 
       - name: Report the SHA-256 of the checksum file
@@ -566,6 +568,8 @@ jobs:
           gh release upload "$TAG" \
             "out/release/raffica-pdf_${DEBVERSION}_amd64.deb" \
             "out/release/RafficaPdf-$VERSION-x86_64.AppImage" \
+            "out/release/raffica-write_${DEBVERSION}_amd64.deb" \
+            "out/release/RafficaWrite-$VERSION-x86_64.AppImage" \
             out/release/fuse-3.15.0.tar.xz \
             out/release/type2-runtime-20251108.tar.gz \
             out/release/SHA256SUMS-linux.txt --clobber
@@ -581,20 +585,21 @@ jobs:
           echo "SHA256SUMS-linux.txt: $hash"
 
   # The macOS disk images: built on a GitHub-hosted Apple Silicon runner (macos-15, no macOS runner of our own). The
-  # Intel build is published for osx-x64 on the same runner and smoked under Rosetta. Ad-hoc signing only, no
-  # notarization and no secret (the bundle step signs with "-"); the files are the two .dmg and SHA256SUMS-macos.txt.
+  # Intel build is published for osx-x64 on the same runner, where its command line, licence and Mach-O checks run through
+  # Rosetta; its disk images are started natively by the job macos-intel. Ad-hoc signing only, no notarization and no secret
+  # (the bundle step signs with "-"); the files are the four .dmg (Raffica PDF and Raffica Write, both architectures) and
+  # SHA256SUMS-macos.txt. This job uploads nothing to the release: it hands the files on as a workflow artifact.
   # Shell steps run in bash 3.2 of macOS: no source <(...), no mapfile, no associative arrays.
   macos:
     name: release-macos
     needs: preflight
     runs-on: macos-15
     timeout-minutes: 60
-    # The SHA-256 of the checksum file that this job uploaded (see the windows job).
+    # The SHA-256 of the checksum file of the files built here: the Intel job, the upload job and the manifest job compare with it.
     outputs:
       sums_sha256: ${{ steps.sums.outputs.sums_sha256 }}
-    # Needed to attach files to the release (gh release upload).
     permissions:
-      contents: write
+      contents: read
     env:
       TAG: ${{ inputs.tag }}
       # inputs.ref reaches the shell only through the environment; the first step of the job rejects foreign refs.
@@ -707,10 +712,9 @@ jobs:
           dotnet run tools/native-fetch.cs -- --rid osx-arm64 --out out/native/osx-arm64
           dotnet run tools/native-fetch.cs -- --rid osx-x64 --out out/native/osx-x64
 
-      # Milestone 4.8: Raffica Write is published, checked and smoke-tested in the dry run like the PDF app (both architectures, the
-      # Intel build through Rosetta), and nothing of it is bundled, packaged or uploaded before milestone 4.9. The publish folders are
-      # out/write-$rid, out/write-layout-$rid and out/write-corpus-$rid; every publish log is searched for trim and AOT warnings
-      # (IL2xxx, IL3xxx), as in ci.yml.
+      # Raffica Write is published, checked and smoke-tested like the PDF app (both architectures, the Intel build through Rosetta);
+      # its bundles and disk images are made further down. The publish folders are out/write-$rid, out/write-layout-$rid and
+      # out/write-corpus-$rid; every publish log is searched for trim and AOT warnings (IL2xxx, IL3xxx), as in ci.yml.
       - name: 'Write app: publish (Native AOT, both architectures)'
         run: |
           set -eo pipefail
@@ -802,28 +806,39 @@ jobs:
             dotnet run tools/smoke-cli.cs -- "$macos_dir/raffica"
             dmg="out/release/RafficaPdf-$VERSION-macos-$short.dmg"
             dotnet run tools/package.cs -- dmg --app "$bundle" --rid "$rid" --version "$VERSION" --out "$dmg"
-            dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"
+            # The Intel image is smoke-tested natively by the job macos-intel.
+            if [ "$rid" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"; fi
+          done
+
+      # Raffica Write: bundle, dependency check, image and smoke test of the image, as in ci.yml (build-macos), from the publish
+      # folders whose licence inventory was checked above (no CLI, no OCR, no PDFium; macos-app refuses a folder that holds one).
+      - name: Bundle, image and smoke tests of Raffica Write (both architectures)
+        run: |
+          set -euo pipefail
+          macos_min="$(grep '^MACOS_DEPLOYMENT_TARGET=' packaging/native/versions.txt | cut -d= -f2)"
+          [[ "$macos_min" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "Unexpected MACOS_DEPLOYMENT_TARGET: '$macos_min'" >&2; exit 1; }
+          mkdir -p out/release
+          for rid in osx-arm64 osx-x64; do
+            case "$rid" in
+              osx-arm64) short=arm64; machine=arm64 ;;
+              osx-x64) short=x64; machine=x86_64 ;;
+            esac
+            echo "=== $rid ==="
+            dotnet run tools/package.cs -- macos-app --app-kind write --rid "$rid" --app "out/write-$rid" --out "out/write-bundle-$rid" --version "$VERSION"
+            bundle="out/write-bundle-$rid/Raffica Write.app"
+            macos_dir="$bundle/Contents/MacOS"
+            dotnet run tools/check-binary.cs -- "$macos_dir/RafficaWrite" "$macos_dir"/*.dylib --arch "$machine" --max-macos "$macos_min" --bundle "$macos_dir"
+            dmg="out/release/RafficaWrite-$VERSION-macos-$short.dmg"
+            dotnet run tools/package.cs -- dmg --app-kind write --app "$bundle" --rid "$rid" --version "$VERSION" --out "$dmg"
+            if [ "$rid" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "$dmg" --rid "$rid"; fi
           done
 
       - name: Checksums
-        run: dotnet run tools/package.cs -- sums "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" "out/release/RafficaPdf-$VERSION-macos-x64.dmg" --out out/release/SHA256SUMS-macos.txt
+        run: dotnet run tools/package.cs -- sums "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" "out/release/RafficaPdf-$VERSION-macos-x64.dmg" "out/release/RafficaWrite-$VERSION-macos-arm64.dmg" "out/release/RafficaWrite-$VERSION-macos-x64.dmg" --out out/release/SHA256SUMS-macos.txt
 
-      # Only with upload=true; otherwise build and smoke tests only.
-      - name: Upload to the release
-        if: env.UPLOAD == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # No .git on the runner (checkout zip): name the repository explicitly.
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release upload "$TAG" \
-            "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" \
-            "out/release/RafficaPdf-$VERSION-macos-x64.dmg" \
-            out/release/SHA256SUMS-macos.txt --clobber
-
+      # Also in a dry run: the Intel job checks the files against this value.
       - name: Report the SHA-256 of the checksum file
         id: sums
-        if: env.UPLOAD == 'true'
         run: |
           set -euo pipefail
           hash="$(shasum -a 256 out/release/SHA256SUMS-macos.txt | cut -d' ' -f1)"
@@ -831,9 +846,189 @@ jobs:
           echo "sums_sha256=$hash" >> "$GITHUB_OUTPUT"
           echo "SHA256SUMS-macos.txt: $hash"
 
+      - name: Hand the files to the Intel smoke test and the upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-files
+          path: |
+            out/release/RafficaPdf-*-macos-arm64.dmg
+            out/release/RafficaPdf-*-macos-x64.dmg
+            out/release/RafficaWrite-*-macos-arm64.dmg
+            out/release/RafficaWrite-*-macos-x64.dmg
+            out/release/SHA256SUMS-macos.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  # The Intel disk images of the job macos, started on an Intel Mac (under Rosetta the first start of a new binary is the
+  # translation and not the app). Same command and same ceiling as for the arm64 images. Runs in a dry run too. It runs tools
+  # of the checkout, so it has the same tag, ref and commit rules as the build jobs, and it may only read.
+  macos-intel:
+    name: release-macos-intel-smoke
+    needs: [preflight, macos]
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+      # inputs.ref reaches the shell only through the environment; the first step of the job rejects foreign refs.
+      REF_INPUT: ${{ inputs.ref }}
+      UPLOAD: ${{ inputs.upload }}
+    steps:
+      - name: Check the tag and derive the version
+        run: |
+          set -euo pipefail
+          # The ref input: empty, a commit id, or a plain branch name (a leading refs/heads/ is fine). Everything else is
+          # refused, above all pull/N/head and refs/pull/N/head, which would run foreign code on this runner.
+          ref_ok=false
+          if [[ -z "$REF_INPUT" || "$REF_INPUT" =~ ^[0-9a-f]{40}$ ]]; then
+            ref_ok=true
+          elif [[ "$REF_INPUT" =~ ^[A-Za-z0-9._/-]+$ && "$REF_INPUT" != pull/* && "$REF_INPUT" != *..* ]]; then
+            if [[ "$REF_INPUT" != refs/* || "$REF_INPUT" == refs/heads/* ]]; then ref_ok=true; fi
+          fi
+          [[ "$ref_ok" == true ]] || { echo "ref '$REF_INPUT' is not allowed: only empty, a commit id or a branch name (no pull/..., no refs/pull/...)" >&2; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Tag '$TAG' is not a SemVer tag vX.Y.Z[-prerelease]" >&2; exit 1; }
+          version="${TAG#v}"
+          # The app bundle has a numeric version only (Info.plist, tools/package.cs macos-app): a pre-release tag gets no
+          # disk image, and this says so instead of letting the bundle step fail.
+          [[ "$version" != *-* ]] || { echo "Tag $TAG is a pre-release: the macOS app bundle has a stable version x.y.z only, so release-macos cannot build it. Use a stable tag." >&2; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Tag $TAG, version $version, upload: $UPLOAD"
+
+      # The ref input is built on a runner that also builds the release, so it must be a commit of main or dev (the same
+      # rule as for the tag above): a plain branch name must be main or dev, a commit id must be the head of main or dev
+      # or an ancestor of it (compare status identical or behind). A commit of a fork, of a pull request or of any other
+      # branch is refused before anything is checked out or run.
+      - name: Check that the ref is on main or dev
+        if: inputs.ref != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          r="${REF_INPUT#refs/heads/}"
+          if [[ "$r" =~ ^[0-9a-f]{40}$ ]]; then
+            sha="$r"
+          elif [[ "$r" == main || "$r" == dev ]]; then
+            sha="$(gh api "repos/$GH_REPO/commits/refs/heads/$r" --jq .sha)" || { echo "Branch '$r' not found" >&2; exit 1; }
+          else
+            echo "ref '$REF_INPUT' is not allowed: a branch name must be main or dev, otherwise a commit id of main or dev" >&2
+            exit 1
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected commit id for ref '$REF_INPUT': '$sha'" >&2; exit 1; }
+          for branch in main dev; do
+            status="$(gh api "repos/$GH_REPO/compare/$branch...$sha" --jq .status || true)"
+            if [[ "$status" == identical || "$status" == behind ]]; then
+              echo "Ref $REF_INPUT ($sha) is on $branch ($status)"
+              exit 0
+            fi
+          done
+          echo "Ref $REF_INPUT ($sha) is on neither main nor dev: only commits of these branches are built on this runner." >&2
+          exit 1
+
+      # With upload=true the commit that preflight verified must be there; the checkout never falls back to the tag name.
+      - name: Require the verified commit
+        if: env.UPLOAD == 'true'
+        env:
+          TAG_SHA: ${{ needs.preflight.outputs.tag_sha }}
+        run: |
+          [[ "$TAG_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Preflight delivered no verified commit: '$TAG_SHA'" >&2; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || needs.preflight.outputs.tag_sha || format('refs/tags/{0}', inputs.tag) }}
+          persist-credentials: false
+
+      # Fresh folders, see the preflight job.
+      - name: Use fresh SDK and package folders (no root on the runner)
+        run: |
+          echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+          echo "NUGET_PACKAGES=$RUNNER_TEMP/nuget" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      # hw.optional.arm64 is 1 on Apple silicon, also for a process under Rosetta.
+      - name: Require an Intel Mac
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = x86_64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ] || { echo "this job needs an Intel runner" >&2; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-macos-files
+          path: out/release
+
+      - name: Check that these are the files of the macOS job
+        env:
+          SUMS_SHA256: ${{ needs.macos.outputs.sums_sha256 }}
+        run: |
+          set -euo pipefail
+          dotnet run tools/package.cs -- sums-verify --file out/release/SHA256SUMS-macos.txt --sha256 "$SUMS_SHA256"
+          cd out/release
+          shasum -a 256 -c SHA256SUMS-macos.txt
+
+      - name: Smoke test of the Intel disk images (native)
+        run: |
+          set -euo pipefail
+          dotnet run tools/package.cs -- dmg-smoke --dmg "out/release/RafficaPdf-$VERSION-macos-x64.dmg" --rid osx-x64
+          dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "out/release/RafficaWrite-$VERSION-macos-x64.dmg" --rid osx-x64
+
+  # The upload of the macOS files, only after both Intel images started. It checks out nothing and runs no code of the tag:
+  # it compares the files with the checksum file of the job macos and attaches them.
+  macos-upload:
+    name: release-macos-upload
+    needs: [preflight, macos, macos-intel]
+    if: ${{ !cancelled() && needs.macos.result == 'success' && needs['macos-intel'].result == 'success' && inputs.upload }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Needed to attach files to the release (gh release upload).
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag and derive the version
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Tag '$TAG' is not a SemVer tag vX.Y.Z[-prerelease]" >&2; exit 1; }
+          version="${TAG#v}"
+          [[ "$version" != *-* ]] || { echo "Tag $TAG is a pre-release: there are no macOS files for it." >&2; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-macos-files
+          path: out/release
+
+      - name: Check that these are the files of the macOS job
+        env:
+          SUMS_SHA256: ${{ needs.macos.outputs.sums_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$SUMS_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "The macOS job delivered no SHA-256: '$SUMS_SHA256'" >&2; exit 1; }
+          echo "$SUMS_SHA256  out/release/SHA256SUMS-macos.txt" | sha256sum -c -
+          cd out/release
+          sha256sum -c --strict SHA256SUMS-macos.txt
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # No .git on the runner (nothing is checked out): name the repository explicitly.
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$TAG" \
+            "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" \
+            "out/release/RafficaPdf-$VERSION-macos-x64.dmg" \
+            "out/release/RafficaWrite-$VERSION-macos-arm64.dmg" \
+            "out/release/RafficaWrite-$VERSION-macos-x64.dmg" \
+            out/release/SHA256SUMS-macos.txt --clobber
+
   # The signed update manifest: built from the checksums and the file sizes of the release, signed with
   # the secret RAFFICA_UPDATE_SIGNING_KEY, verified with the keys compiled into the app, and uploaded. Runs only after
-  # the three build jobs have uploaded their files. This is the only job on a GitHub-hosted, ephemeral runner,
+  # the Windows and Linux jobs and the macOS upload have attached their files. It runs on a GitHub-hosted, ephemeral runner,
   # and it waits for the approval of the environment release-signing (branches main and dev, owner as reviewer); the
   # key is a secret of that environment. It appears in exactly one place, the env of the step "Sign the update
   # manifest", which runs nothing but the signing command of the tool that an earlier step built from the tag's
@@ -842,8 +1037,8 @@ jobs:
   # manifest: the app reads only X.Y.Z versions, and releases/latest never names a pre-release.
   manifest:
     name: release-manifest
-    needs: [preflight, windows, linux, macos]
-    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && inputs.upload }}
+    needs: [preflight, windows, linux, macos, macos-intel, macos-upload]
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && needs['macos-intel'].result == 'success' && needs['macos-upload'].result == 'success' && inputs.upload }}
     runs-on: ubuntu-24.04
     environment: release-signing
     timeout-minutes: 30

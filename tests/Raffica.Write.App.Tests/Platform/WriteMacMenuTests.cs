@@ -46,6 +46,8 @@ public sealed class WriteMacMenuTests
 
         public void OpenSettings() => Calls.Add("settings");
 
+        public void ShowAbout() => Calls.Add("about");
+
         public void Minimize() => Calls.Add("minimize");
 
         public void ToggleWindowZoom() => Calls.Add("zoom");
@@ -201,6 +203,11 @@ public sealed class WriteMacMenuTests
         Assert.True(Enabled(settings));
         settings.Command!.Execute(null);
         Assert.Equal(["settings"], window.Calls);
+
+        // About and the default app are in the application menu too (M4.9).
+        Item(menu.Menu, "About Raffica Write").Command!.Execute(null);
+        Item(menu.Menu, "Set as default app").Command!.Execute(null);
+        Assert.Equal(["settings", "about", "run app.default"], window.Calls);
     }
 
     [AvaloniaFact]

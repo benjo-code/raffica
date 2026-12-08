@@ -4,6 +4,7 @@ using Raffica.Core.Pdf;
 using Raffica.Core.Signatures;
 using Raffica.Core.Text;
 using Raffica.Hosting;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Annotating;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;

@@ -2,8 +2,10 @@ using Raffica.Core;
 using Raffica.Core.Distribution;
 using Raffica.Core.Settings;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Dialogs;
-using Raffica.Pdf.Packaging;
+using Raffica.Distribution;
+using Raffica.Distribution.About;
+using Raffica.Distribution.DefaultApp;
+using Raffica.Distribution.Platform;
 
 namespace Raffica.Pdf;
 
@@ -27,10 +29,12 @@ internal sealed partial class PdfWindow
     internal bool DefaultAppFlowCreated => _defaultAppFlow is not null;
 
     private DefaultAppFlow? DefaultAppFlow => _defaultAppFlow ??= DefaultAppServices is { } make
-        ? new DefaultAppFlow(make(), () => Settings.App, ChooseDefaultAppPrompt, Dialogs, snooze: SnoozeDefaultAppPrompt)
+        ? new DefaultAppFlow(SuiteApp.Pdf, make(), DefaultAppSettingsNow, ChooseDefaultAppPrompt, Dialogs, snooze: SnoozeDefaultAppPrompt)
         : null;
 
     private CancellationToken DefaultAppToken => (_defaultAppCancel ??= new CancellationTokenSource()).Token;
+
+    private DefaultAppSettings DefaultAppSettingsNow() => new(Settings.App.DefaultAppPrompt, Settings.App.DefaultAppPromptSnoozedUntil);
 
     private void ChooseDefaultAppPrompt(DefaultAppPromptSetting prompt) => Settings.Update(Settings.App with { DefaultAppPrompt = prompt });
 
@@ -42,7 +46,7 @@ internal sealed partial class PdfWindow
     /// </summary>
     internal async Task OfferDefaultAppAsync()
     {
-        if (_defaultAppOfferStarted || _options.IsMeasuring || DefaultAppServices is null || Settings.App.DefaultAppPrompt != DefaultAppPromptSetting.Ask || DefaultAppFlow.IsSnoozed(Settings.App, null))
+        if (_defaultAppOfferStarted || _options.IsMeasuring || DefaultAppServices is null || Settings.App.DefaultAppPrompt != DefaultAppPromptSetting.Ask || DefaultAppFlow.IsSnoozed(DefaultAppSettingsNow(), null))
         {
             return;
         }
@@ -65,7 +69,7 @@ internal sealed partial class PdfWindow
     {
         var notices = NoticesSource();
         return Dialogs.ShowAsync<bool>(done => AboutCard.Create(
-            AppInfo.Version, UpdateTrust.TestBuildNote(PdfStrings.Culture), notices, () => done(true),
+            SuiteApp.Pdf, AppInfo.Version, UpdateTrust.TestBuildNote(PdfStrings.Culture), notices, () => done(true),
             // The link closes the card first; the confirmation card then waits in the queue behind it for a moment and shows. Declining it brings the About card back.
             () => _ = GuardAsync(async () =>
             {

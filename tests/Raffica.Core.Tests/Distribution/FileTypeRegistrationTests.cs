@@ -10,7 +10,7 @@ public sealed class FileTypeRegistrationTests
     [Fact]
     public void EntriesHaveTheOpenCommandForTheExe()
     {
-        var entries = FileTypeRegistration.Entries(Exe);
+        var entries = FileTypeRegistration.Entries(SuiteApp.Pdf, Exe);
 
         var progId = Assert.Single(entries, e => e.KeyPath == @"Software\Classes\Raffica.PDF\shell\open\command");
         Assert.Null(progId.ValueName);
@@ -27,18 +27,23 @@ public sealed class FileTypeRegistrationTests
     [Fact]
     public void CommandQuotesAPathWithSpacesAndUmlauts()
     {
-        var entries = FileTypeRegistration.Entries(@"C:\Program Files\Raffica Test ä&\Raffica.exe");
+        var entries = FileTypeRegistration.Entries(SuiteApp.Pdf, @"C:\Program Files\Raffica Test ä&\Raffica.exe");
 
         var command = Assert.Single(entries, e => e.KeyPath == @"Software\Classes\Raffica.PDF\shell\open\command");
         Assert.Equal("\"C:\\Program Files\\Raffica Test ä&\\Raffica.exe\" \"%1\"", command.Value);
     }
 
-    [Fact]
-    public void EveryEntryHasARemoval()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryEntryHasARemoval(bool write)
     {
-        var removals = FileTypeRegistration.Removals();
+        var app = write ? SuiteApp.Write : SuiteApp.Pdf;
 
-        foreach (var entry in FileTypeRegistration.Entries(Exe))
+        // The removal of the shared key takes nothing while the key has content, so it covers no entry.
+        var removals = FileTypeRegistration.Removals(app).Where(r => !r.OnlyIfEmpty).ToList();
+
+        foreach (var entry in FileTypeRegistration.Entries(app, Exe))
         {
             var covered = removals.Any(r => r.ValueName is null
                 ? entry.KeyPath.Equals(r.KeyPath, StringComparison.OrdinalIgnoreCase)
@@ -51,8 +56,8 @@ public sealed class FileTypeRegistrationTests
     [Fact]
     public void NothingTouchesTheUserChoice()
     {
-        var paths = FileTypeRegistration.Entries(Exe).Select(e => e.KeyPath)
-            .Concat(FileTypeRegistration.Removals().Select(r => r.KeyPath));
+        var paths = FileTypeRegistration.Entries(SuiteApp.Pdf, Exe).Select(e => e.KeyPath)
+            .Concat(FileTypeRegistration.Removals(SuiteApp.Pdf).Select(r => r.KeyPath));
 
         Assert.DoesNotContain(paths, p => p.Contains("UserChoice", StringComparison.OrdinalIgnoreCase)
             || p.Contains("FileExts", StringComparison.OrdinalIgnoreCase));
@@ -63,7 +68,7 @@ public sealed class FileTypeRegistrationTests
     {
         const string Path = @"C:\Users\Zoë Müller\AppData\Local\Programs\Raffica PDF\RafficaPdf.exe";
 
-        var command = Assert.Single(FileTypeRegistration.Entries(Path), e => e.KeyPath == @"Software\Classes\Raffica.PDF\shell\open\command");
+        var command = Assert.Single(FileTypeRegistration.Entries(SuiteApp.Pdf, Path), e => e.KeyPath == @"Software\Classes\Raffica.PDF\shell\open\command");
 
         Assert.StartsWith("\"" + Path + "\"", command.Value, StringComparison.Ordinal);
         Assert.EndsWith("\"%1\"", command.Value, StringComparison.Ordinal);
@@ -72,11 +77,11 @@ public sealed class FileTypeRegistrationTests
     [Fact]
     public void ApplicationKeyNamesTheRealExecutable()
     {
-        var entries = FileTypeRegistration.Entries(@"C:\Apps\Raffica PDF\RafficaPdf.exe");
+        var entries = FileTypeRegistration.Entries(SuiteApp.Pdf, @"C:\Apps\Raffica PDF\RafficaPdf.exe");
 
         Assert.Contains(entries, e => e.KeyPath == @"Software\Classes\Applications\RafficaPdf.exe\shell\open\command");
         Assert.DoesNotContain(entries, e => e.KeyPath.Contains(@"Applications\Raffica.exe", StringComparison.Ordinal));
-        Assert.Contains(FileTypeRegistration.Removals(), r => r.KeyPath == @"Software\Classes\Applications\RafficaPdf.exe");
+        Assert.Contains(FileTypeRegistration.Removals(SuiteApp.Pdf), r => r.KeyPath == @"Software\Classes\Applications\RafficaPdf.exe");
         Assert.Contains(entries, e => e.Value == "Raffica PDF Document");
     }
 }

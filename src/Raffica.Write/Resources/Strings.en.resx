@@ -2905,4 +2905,37 @@
   <data name="AnnounceBlank" xml:space="preserve"><value>blank</value></data>
   <data name="AnnounceSelectedFormat" xml:space="preserve"><value>selected {0}</value></data>
   <data name="AnnounceUnselectedFormat" xml:space="preserve"><value>unselected {0}</value></data>
+  <data name="CmdMakeDefaultApp" xml:space="preserve">
+    <value>Set as default app</value>
+  </data>
+  <data name="DescMakeDefaultApp" xml:space="preserve">
+    <value>Make Raffica Write the default app for Word documents (.docx).</value>
+  </data>
+  <data name="CmdAbout" xml:space="preserve">
+    <value>About Raffica Write</value>
+  </data>
+  <data name="DescAbout" xml:space="preserve">
+    <value>Version, license and third-party notices.</value>
+  </data>
+  <data name="SettingsDefaultApp" xml:space="preserve">
+    <value>Default app</value>
+  </data>
+  <data name="SettingsDefaultAppAsk" xml:space="preserve">
+    <value>Offer at start to make Raffica Write the default app</value>
+  </data>
+  <data name="SettingsDefaultAppNow" xml:space="preserve">
+    <value>Make Raffica Write the default app for .docx files when I click OK</value>
+  </data>
+  <data name="CmdCheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="DescCheckForUpdates" xml:space="preserve">
+    <value>Look for a newer version of Raffica and install it</value>
+  </data>
+  <data name="SettingsUpdates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="SettingsUpdateCheck" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
 </root>

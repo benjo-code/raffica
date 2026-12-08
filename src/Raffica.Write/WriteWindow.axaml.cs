@@ -111,7 +111,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         Host = new DialogHost { Content = Frame };
         Content = Host;
         Dialogs = new DialogQueue(Host);
-        Settings = new WriteSettingsController(options, Host, settings, appSettings ?? WriteSettings.Default, SetCompact);
+        Settings = new WriteSettingsController(options, Host, settings, appSettings ?? WriteSettings.Default, SetCompact, MakeDefaultApp);
         Flow = new OpenFlow(Workspace, Work, ShowOpenError, ShowOpenFailures);
         Status.ZoomChanged += (_, percent) => ActiveView?.SetZoom(percent / 100.0);
         Start.NewRequested += OnStartTile;
@@ -423,13 +423,14 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             await GuardAsync(async () =>
             {
                 await OpenFilesAsync(_options.Files);
+                SelectActiveFile();
                 await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
                 await LoadRecentAsync();
 
                 // A file that did not open leaves a window with no tab: it is shown like an idle one, so it offers the copies (once per process).
                 if (Workspace.Tabs.Count == 0)
                 {
-                    RequestRecoveryOffer();
+                    RequestStartOffers();
                 }
             });
             return;
@@ -437,7 +438,16 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
         await GuardAsync(LoadRecentAsync);
-        RequestRecoveryOffer();
+        RequestStartOffers();
+    }
+
+    // The session of an update names the document that was active; it is selected once all of them are open.
+    private void SelectActiveFile()
+    {
+        if (_options.ActiveFile is { } file && Workspace.Find(file) is { } tab)
+        {
+            Workspace.Select(tab);
+        }
     }
 
     /// <summary>Reads the recent files off the UI thread (once; a second call waits for the first). Nothing of it runs before the first file or the first idle moment.</summary>
@@ -900,6 +910,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
     void IWriteMenuWindow.OpenSettings() => Settings.Open();
 
+    void IWriteMenuWindow.ShowAbout() => _ = GuardAsync(ShowAboutAsync);
+
     void IWriteMenuWindow.Minimize() => WindowState = WindowState.Minimized;
 
     void IWriteMenuWindow.ToggleWindowZoom() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
@@ -1058,6 +1070,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
                 Settings.RememberWindow(placement);
             }
         });
+
+        Step(EndUpdates);
 
         // A snapshot in flight ends silently and no copy is deleted here: the close questions did that where they were answered.
         Step(StopRecovery);

@@ -43,6 +43,9 @@ internal interface IWriteMenuWindow
 
     void OpenSettings();
 
+    /// <summary>Shows the About card.</summary>
+    void ShowAbout();
+
     void Minimize();
 
     void ToggleWindowZoom();
@@ -56,7 +59,7 @@ internal interface IWriteMenuWindow
 /// <summary>Which part of the menu bar a <see cref="WriteMacMenu"/> builds: Avalonia takes the menu of the application as the application menu only.</summary>
 internal enum WriteMenuPart
 {
-    /// <summary>The items of the application menu, set on the application (Settings, and Open while no window exists).</summary>
+    /// <summary>The items of the application menu, set on the application (About, Settings, the default app, the update check, and Open while no window exists).</summary>
     App,
 
     /// <summary>File, Edit, View and Window, set on each window.</summary>
@@ -65,8 +68,8 @@ internal enum WriteMenuPart
 
 /// <summary>
 /// The macOS menu bar of Write. It follows the same rule as the PDF app (<c>Docs/DECISIONS.md</c>, "Raffica PDF on macOS: the menus belong to the window"): the
-/// application menu belongs to the application and is only Settings and Open (Open shows while no window exists, so Cmd+O never has two items); File and Window
-/// belong to each window and act on it. Services, Hide, Hide others, Show all and Quit are added by the system; About joins with the packaging milestone. The File menu also has Save and Save as (catalog commands run by id, with their key equivalents). The Format menu (character and paragraph formatting, Clear direct formatting, Update style to match; the value commands are the pickers of the ribbon) runs the commands of the catalog by id. The View menu
+/// application menu belongs to the application and is only About, Settings, the default app, the update check and Open (Open shows while no window exists, so Cmd+O never has two items); File and Window
+/// belong to each window and act on it. Services, Hide, Hide others, Show all and Quit are added by the system. The File menu also has Save and Save as (catalog commands run by id, with their key equivalents). The Format menu (character and paragraph formatting, Clear direct formatting, Update style to match; the value commands are the pickers of the ribbon) runs the commands of the catalog by id. The View menu
 /// (page view, writing view, zoom in and out, actual size, fit width, fit page) and the Edit menu (undo, redo, cut, copy, paste, select all, and the four find commands) run the commands of the catalog by id on the window. The menu is read again when the
 /// system asks, when the window reports new states and when the current window changes (the owner calls <see cref="Refresh"/>).
 /// </summary>
@@ -94,7 +97,10 @@ internal sealed class WriteMacMenu
         Menu = new NativeMenu();
         if (part == WriteMenuPart.App)
         {
+            Menu.Items.Add(Item(() => WriteCatalogName(WriteCommandIds.About), null, window => window?.ShowAbout(), always: false));
             Menu.Items.Add(Item(() => WriteStrings.MenuSettings, "Meta+OemComma", window => window?.OpenSettings(), always: false));
+            Menu.Items.Add(Item(() => WriteCatalogName(WriteCommandIds.MakeDefaultApp), null, window => window?.RunCommand(WriteCommandIds.MakeDefaultApp), always: false));
+            Menu.Items.Add(Item(() => WriteCatalogName(WriteCommandIds.Update), null, window => window?.RunCommand(WriteCommandIds.Update), always: false));
             var open = Item(() => WriteStrings.MenuOpen, "Meta+O", window => window?.Open(), always: true, whenNoWindow: () => _ = _openWithoutWindow());
             _entries[^1] = _entries[^1] with { OnlyWithoutWindow = true };
             Menu.Items.Add(open);

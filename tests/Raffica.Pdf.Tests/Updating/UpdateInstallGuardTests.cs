@@ -1,6 +1,7 @@
 using Raffica.Core.Pdf;
 using Raffica.Core.Updates;
 using Raffica.Core.Viewing;
+using Raffica.Distribution.Updating;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Updating;
 using Xunit;

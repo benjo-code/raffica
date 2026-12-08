@@ -1,10 +1,11 @@
 using Avalonia.Threading;
-using Raffica.Core;
-using Raffica.Core.Settings;
+using Raffica.Core.Distribution;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
-using Raffica.Pdf.Dialogs;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Settings;
 using Raffica.Pdf.Updating;
 using Raffica.Shell.Frame;
@@ -16,13 +17,13 @@ namespace Raffica.Pdf;
 /// by the first request) is made by the first check after the first sharp page, only while the setting allows it and only where the app gave the window a
 /// factory, or by the command "Check for updates". With the setting off nothing is made and no connection is opened, until the user asks.
 /// </summary>
-internal sealed partial class PdfWindow
+internal sealed partial class PdfWindow : IUpdateHost
 {
     private UpdateFlow? _updateFlow;
     private UpdateInstallGuard? _updateGuard;
     private CancellationTokenSource? _updateCancel;
     private bool _updateCheckStarted;
-    private bool _updateBusy;
+    private UpdateWindowFlow? _updateCards;
     private UpdateButton? _updateButton;
 
     /// <summary>
@@ -57,7 +58,7 @@ internal sealed partial class PdfWindow
                 _updateFlow.ProgressWindowBounds = () => WindowState == Avalonia.Controls.WindowState.Normal ? (Position.X, Position.Y, ClientSize.Width, ClientSize.Height) : null;
 
                 // The title bar button follows the flow; it is made now because the flow is, never at startup.
-                _updateButton = new UpdateButton(OpenUpdateOffer);
+                _updateButton = new UpdateButton(SuiteApp.Pdf, OpenUpdateOffer);
                 _updateButton.Apply(_updateFlow.State);
                 _updateFlow.Changed += _updateButton.Apply;
                 if (Frame.TitleBar is TitleBar bar)
@@ -76,6 +77,14 @@ internal sealed partial class PdfWindow
     /// </summary>
     internal Func<bool>? UpdateBusy { get; set; }
 
+    /// <summary>
+    /// Whether Raffica Write runs from this program's folder (asked for the Windows installer form only). Tests replace it; null asks the processes.
+    /// </summary>
+    internal Func<bool>? UpdateOtherAppRunning { get; set; }
+
+    /// <summary>How the processes of a name are read for that question. Tests replace it; null reads the processes of the system.</summary>
+    internal Func<string, IReadOnlyList<ProcessFacts>>? UpdateProcesses { get; set; }
+
     private bool FileJobRunning() => UpdateBusy?.Invoke() ?? (BusyWithFileJob() || OcrBusy);
 
     private CancellationToken UpdateToken => (_updateCancel ??= new CancellationTokenSource()).Token;
@@ -93,7 +102,7 @@ internal sealed partial class PdfWindow
     /// </summary>
     internal async Task CheckForUpdateAtStartAsync()
     {
-        if (_updateCheckStarted || UpdateServices.MeasurementKeepsUpdatesOff(_options) || UpdateFlows is null || !Settings.App.UpdateCheck)
+        if (_updateCheckStarted || UpdateServices.MeasurementKeepsUpdatesOff(_options.IsMeasuring) || UpdateFlows is null || !Settings.App.UpdateCheck)
         {
             return;
         }
@@ -114,7 +123,7 @@ internal sealed partial class PdfWindow
     /// </summary>
     internal void CheckForUpdates()
     {
-        if (UpdateServices.MeasurementKeepsUpdatesOff(_options) || UpdateFlows is null || _updateBusy)
+        if (UpdateServices.MeasurementKeepsUpdatesOff(_options.IsMeasuring) || UpdateFlows is null || _updateCards is { IsBusy: true })
         {
             return;
         }
@@ -133,230 +142,27 @@ internal sealed partial class PdfWindow
 
     internal async Task CheckForUpdatesAsync()
     {
-        if (_updateBusy || UpdateFlow is not { } flow)
+        if (UpdateFlow is not { } flow)
         {
             return;
         }
 
-        _updateBusy = true;
-        try
-        {
-            var outcome = flow.State.Stage is UpdateStage.Available or UpdateStage.Ready
-                ? UpdateCheckOutcome.Available
-                : await flow.CheckNowAsync(UpdateToken);
-            switch (outcome)
-            {
-                case UpdateCheckOutcome.Available:
-                    await ShowUpdateOfferAsync(flow);
-                    break;
-                case UpdateCheckOutcome.UpToDate:
-                    await ShowUpdateNoteAsync(PdfStrings.Fill(PdfStrings.UpdateUpToDateFormat, AppInfo.Version));
-                    break;
-                default:
-                    await ShowUpdateNoteAsync(PdfStrings.UpdateCouldNotCheck);
-                    break;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // The window closes: nothing more to show.
-        }
-        finally
-        {
-            _updateBusy = false;
-        }
+        _updateCards ??= new UpdateWindowFlow(this, flow, UpdateDirectory(), UpdateOtherAppRunning ?? SiblingApp.CheckFor(SuiteApp.Pdf, Environment.ProcessPath, UpdateProcesses), _time);
+        await _updateCards.CheckAndOfferAsync(UpdateToken);
     }
 
-    private Task<bool> ShowUpdateNoteAsync(string text) =>
-        Dialogs.ShowAsync<bool>(done => NoticeCard.Create(PdfStrings.UpdateCheckTitle, text, () => done(true)));
+    SuiteApp IUpdateHost.App => SuiteApp.Pdf;
 
-    private async Task ShowUpdateOfferAsync(UpdateFlow flow)
-    {
-        if (flow.State.Version is not { } version)
-        {
-            return;
-        }
+    DialogQueue IUpdateHost.Cards => Dialogs;
 
-        var choice = await Dialogs.ShowAsync<UpdateChoice>(done => UpdateCard.Create(version.ToString(), AppInfo.Version, flow.CanInstall, done, _time));
-        switch (choice)
-        {
-            case UpdateChoice.Install:
-                await InstallUpdateAsync(flow);
-                break;
-            case UpdateChoice.OpenDownloadPage:
-                await OpenDownloadPageAsync();
-                break;
-        }
-    }
+    bool IUpdateHost.FileJobRunning() => FileJobRunning();
 
-    /// <summary>
-    /// "Install and restart": download and check the file (the progress card), then ask about the unsaved work of every tab, write the session, and only then hand the
-    /// staged update to the installer. A Cancel at the question keeps every tab and the staged file as they were (the next "Install" uses the file again, checked again).
-    /// </summary>
-    private async Task InstallUpdateAsync(UpdateFlow flow)
-    {
-        // A running save, print or other file job is not cut off by the restart: nothing is downloaded or asked while one runs.
-        if (FileJobRunning())
-        {
-            await ShowUpdateNoteAsync(PdfStrings.UpdateBusyNote);
-            return;
-        }
+    Task<bool> IUpdateHost.AskAllDocumentsAsync(Action afterLastAnswer) =>
+        _updateGuard is { } guard ? guard.AskAllTabsAsync(Workspace.Tabs.ToList(), afterLastAnswer) : Task.FromResult(false);
 
-        while (true)
-        {
-            var failedWith = await DownloadWithCardAsync(flow);
-            if (failedWith is { } choice)
-            {
-                flow.Dismiss();
-                if (choice == UpdateProgressChoice.TryAgain)
-                {
-                    continue;
-                }
+    SessionSnapshot IUpdateHost.CaptureSession() => CaptureSession();
 
-                if (choice == UpdateProgressChoice.OpenDownloadPage)
-                {
-                    await OpenDownloadPageAsync();
-                }
-
-                return;
-            }
-
-            if (flow.State.Stage != UpdateStage.Ready || _updateGuard is not { } guard)
-            {
-                return;
-            }
-
-            // A job may have started during the download: asked again before anything is written.
-            if (FileJobRunning())
-            {
-                await ShowUpdateNoteAsync(PdfStrings.UpdateBusyNote);
-                return;
-            }
-
-            // The question, with nothing written before its last answer; the session of the restart is written right after it.
-            if (!await guard.AskAllTabsAsync(Workspace.Tabs.ToList(), WriteSession))
-            {
-                return;
-            }
-
-            // And once more right before the installer (a job may have started while the questions were open or the saves ran): the session is taken back, the staged file stays.
-            if (FileJobRunning())
-            {
-                new SessionStore(SessionPath()).Delete();
-                await ShowUpdateNoteAsync(PdfStrings.UpdateBusyNote);
-                return;
-            }
-
-            var installFailure = await InstallWithCardAsync(flow);
-            if (installFailure is null)
-            {
-                return;
-            }
-
-            flow.Dismiss();
-            if (installFailure == UpdateProgressChoice.TryAgain)
-            {
-                continue;
-            }
-
-            if (installFailure == UpdateProgressChoice.OpenDownloadPage)
-            {
-                await OpenDownloadPageAsync();
-            }
-
-            return;
-        }
-    }
-
-    // The progress card in the queue of cards. Closing it is asked through the returned callback at any time: when the flow ends while the card still waits behind
-    // another card, the request is kept and applied the moment the card is shown, so no card is left on screen with Cancel disabled and no way out.
-    private (UpdateProgressCard Card, Task<UpdateProgressChoice> Shown, Action<UpdateProgressChoice> Close, Action Detach) ShowProgressCard(UpdateFlow flow)
-    {
-        Action<UpdateProgressChoice>? close = null;
-        UpdateProgressChoice? requested = null;
-
-        void RequestClose(UpdateProgressChoice choice)
-        {
-            if (close is { } done)
-            {
-                done(choice);
-            }
-            else
-            {
-                requested ??= choice;
-            }
-        }
-
-        var card = new UpdateProgressCard(flow.Cancel, RequestClose);
-        void Follow(UpdateState state) => card.Apply(state, flow.FailureMessage, flow.CanRetry, flow.FailureOffersDownloadPage);
-        card.Apply(flow.State, flow.FailureMessage, flow.CanRetry, flow.FailureOffersDownloadPage);
-        var shown = Dialogs.ShowAsync<UpdateProgressChoice>(done =>
-        {
-            close = done;
-            if (requested is { } early)
-            {
-                // Shown first, closed right after: the queue shows a card by handing it to the host, so the answer comes in the next turn.
-                Dispatcher.UIThread.Post(() => done(early));
-            }
-
-            return card.Dialog;
-        });
-        flow.Changed += Follow;
-        return (card, shown, RequestClose, () => flow.Changed -= Follow);
-    }
-
-    // The download and its check with the progress card. Returns null when the update is ready (or the user cancelled), else what the user chose after a failure.
-    private async Task<UpdateProgressChoice?> DownloadWithCardAsync(UpdateFlow flow)
-    {
-        var (_, shown, close, detach) = ShowProgressCard(flow);
-        try
-        {
-            await flow.DownloadAndStageAsync(UpdateToken);
-            if (flow.State.Stage != UpdateStage.Failed)
-            {
-                close(UpdateProgressChoice.Close);
-                await shown;
-                return null;
-            }
-
-            // The card shows the failure; the user closes it, tries again or opens the download page.
-            return await shown;
-        }
-        finally
-        {
-            detach();
-        }
-    }
-
-    // The installer's step with the progress card; null when it took over (the app ends) or failed without anything to choose.
-    private async Task<UpdateProgressChoice?> InstallWithCardAsync(UpdateFlow flow)
-    {
-        var (_, shown, close, detach) = ShowProgressCard(flow);
-        try
-        {
-            var result = await flow.InstallAsync(UpdateToken);
-            if (result.IsRestarting)
-            {
-                // The installer took over and ends this process; the card stays until it does.
-                return null;
-            }
-
-            // The app goes on running: the session written for the restart must not stay behind for a later restart to find.
-            new SessionStore(SessionPath()).Delete();
-            if (flow.State.Stage != UpdateStage.Failed)
-            {
-                close(UpdateProgressChoice.Close);
-                await shown;
-                return null;
-            }
-
-            return await shown;
-        }
-        finally
-        {
-            detach();
-        }
-    }
+    Task IUpdateHost.OpenDownloadPageAsync() => OpenDownloadPageAsync();
 
     /// <summary>
     /// Ends the app for an installer that took over (the update flow asked about every unsaved tab before it called the installer): the window will not ask again, and
@@ -369,24 +175,20 @@ internal sealed partial class PdfWindow
         Dispatcher.Post(shutdown);
     }
 
-    private string SessionPath() => Path.Combine(PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile), SessionStore.FileName);
+    private string UpdateDirectory() => SuiteApp.Pdf.UpdateDirectory(PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile));
 
-    // The session of the restart: the open files with their view, the active tab. Written only after the last answer of the question about unsaved tabs.
-    private void WriteSession()
+    // The session of the restart: the open files with their view, the active tab.
+    private SessionSnapshot CaptureSession()
     {
         var tabs = Workspace.Tabs.Where(tab => !string.IsNullOrEmpty(tab.Path)).ToList();
         if (tabs.Count == 0)
         {
-            // Nothing to restore: a session file of an earlier attempt must not come back.
-            new SessionStore(SessionPath()).Delete();
-            return;
+            return SessionSnapshot.Empty;
         }
 
-        // Replaced or removed, never left from an earlier attempt: if this write fails, an old file must not be restored by mistake.
-        new SessionStore(SessionPath()).Delete();
         var entries = tabs.Select(tab => new SessionTab(tab.Path!, ViewOf(tab)?.CaptureRemembered())).ToList();
         var active = Math.Max(0, tabs.IndexOf(Workspace.Active!));
-        _ = new SessionStore(SessionPath()).TrySave(new SessionSnapshot([new SessionWindow(entries, active)]));
+        return new SessionSnapshot([new SessionWindow(entries, active)]);
     }
 
     private async Task OpenDownloadPageAsync() => _ = await OpenAddressAfterConfirmationAsync(UpdateTrust.ReleasesPageUrl);

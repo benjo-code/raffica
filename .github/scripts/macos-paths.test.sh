@@ -17,7 +17,10 @@ check() {
 
 check match src/Raffica.Pdf/Platform/Windows/X.cs
 check match src/Raffica.Core/Hosting/SingleInstance.cs
+check match src/Raffica.Core/Distribution/SuiteApp.cs
+check match src/Raffica.Core/Updates/PackageForm.cs
 check match src/Raffica.Pdf/Hosting/CrashGuard.cs
+check match src/Raffica.Distribution/DefaultApp/DefaultAppFlow.cs
 check match src/Raffica.Hosting/WindowHost.cs
 check match src/Raffica.Hosting/WindowPlacementTracker.cs
 check match src/Raffica.Pdf/App.axaml.cs

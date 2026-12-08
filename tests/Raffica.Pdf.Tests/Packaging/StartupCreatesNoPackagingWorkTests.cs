@@ -2,11 +2,14 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Raffica.Core.Distribution;
 using Raffica.Core.Settings;
+using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 using Raffica.Pdf.Commands;
+using Raffica.Pdf.Settings;
 using Raffica.Pdf.Tests.Viewing;
-using Raffica.Pdf.Updating;
 using Raffica.Shell;
 using Xunit;
 
@@ -141,7 +144,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         f.Window.UpdateFlows = enabled =>
         {
             factoryCalls++;
-            return UpdateServices.Create(settingsFile, enabled);
+            return UpdateServices.Create(SuiteApp.Pdf, PdfSettingsFiles.ConfigDirectoryFor(settingsFile), enabled);
         };
         var tab = await f.OpenAsync("pages-marked.pdf");
         await ViewFixture.WaitAsync(() => f.Window.ViewOf(tab)!.FirstSharpPageShown);
@@ -152,7 +155,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         Assert.Equal(clients, GitHubUpdateSource.ClientsCreated);
 
         // Even a flow that exists (the user asked once) opens nothing while its check is off, and making it creates no client by itself.
-        var flow = UpdateServices.Create(settingsFile, () => false);
+        var flow = UpdateServices.Create(SuiteApp.Pdf, PdfSettingsFiles.ConfigDirectoryFor(settingsFile), () => false);
         try
         {
             await flow.CheckOnStartAsync(CancellationToken.None);
@@ -197,7 +200,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         Assert.Equal(0, reads);
         f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_About")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == PdfStrings.AboutTitle);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf));
         Assert.Equal(1, reads);
         f.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Ok")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -206,7 +209,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         // The palette entry opens it as well.
         entry.Run();
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
-        Assert.Equal(PdfStrings.AboutTitle, f.Window.Host.ActiveDialog!.Title);
+        Assert.Equal(DistributionStrings.For(DistributionStrings.AboutTitle, SuiteApp.Pdf), f.Window.Host.ActiveDialog!.Title);
         Assert.Equal(2, reads);
     }
 
@@ -221,7 +224,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         var tab = await f.OpenAsync("pages-marked.pdf");
         await ViewFixture.WaitAsync(() => f.Window.ViewOf(tab)!.FirstSharpPageShown);
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
-        Assert.Equal(Raffica.Pdf.PdfStrings.DefaultAppTitle, f.Window.Host.ActiveDialog!.Title);
+        Assert.Equal(DistributionStrings.For(DistributionStrings.DefaultAppTitle, SuiteApp.Pdf), f.Window.Host.ActiveDialog!.Title);
         Assert.Equal(1, fake.StatusCalls);
         Assert.Equal(0, fake.MakeCalls);
     }
@@ -243,7 +246,7 @@ public sealed class StartupCreatesNoPackagingWorkTests
         entry.Run();
         await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
         Assert.Equal(1, fake.MakeCalls);
-        Assert.Equal(PdfStrings.DefaultAppResultTitle, f.Window.Host.ActiveDialog!.Title);
+        Assert.Equal(DistributionStrings.DefaultAppResultTitle, f.Window.Host.ActiveDialog!.Title);
     }
 
     // "Not now" is remembered: while it holds, the window does not even make the service or the flow.

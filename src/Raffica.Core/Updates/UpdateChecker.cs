@@ -1,3 +1,5 @@
+using Raffica.Core.Distribution;
+
 namespace Raffica.Core.Updates;
 
 /// <summary>What a check found (<see cref="UpdateChecker.CheckDetailedAsync"/>).</summary>
@@ -119,17 +121,18 @@ public sealed class UpdateChecker(
         return (result, result.Manifest is null ? null : documents);
     }
 
-    /// <summary>The file of the manifest that this installation form installs by itself, or <c>null</c> if it has none.</summary>
-    public static UpdateFile? Pick(UpdateManifest manifest, PackageForm form)
+    /// <summary>The file of the manifest that <paramref name="app"/> in this installation form installs by itself, or <c>null</c> if it has none. The Windows installer is one for the suite.</summary>
+    public static UpdateFile? Pick(SuiteApp app, UpdateManifest manifest, PackageForm form)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(manifest);
 
         return form switch
         {
             PackageForm.WindowsInstaller => manifest.FileOfKind(UpdateFileKinds.WindowsSetup),
-            PackageForm.AppImage => manifest.FileOfKind(UpdateFileKinds.LinuxAppImage),
-            PackageForm.MacAppArm64 => manifest.FileOfKind(UpdateFileKinds.MacOsArm64Dmg),
-            PackageForm.MacAppX64 => manifest.FileOfKind(UpdateFileKinds.MacOsX64Dmg),
+            PackageForm.AppImage => manifest.FileOfKind(app.AppImageKind),
+            PackageForm.MacAppArm64 => manifest.FileOfKind(app.MacArm64Kind),
+            PackageForm.MacAppX64 => manifest.FileOfKind(app.MacX64Kind),
             _ => null,
         };
     }

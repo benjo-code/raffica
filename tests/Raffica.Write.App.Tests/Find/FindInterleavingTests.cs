@@ -46,14 +46,17 @@ public sealed class FindInterleavingTests
         return find;
     }
 
-    // A long document whose last pages were cut by an edit near the start: they come back from the background, which a lease holds up.
-    private static async Task<FindHarness> OpenCutAsync(WindowFixture fixture)
+    // A long document, laid out to its end, with the caret at its start.
+    private static async Task<FindHarness> OpenLongAsync(WindowFixture fixture)
     {
         var h = await OpenAsync(fixture, [.. Enumerable.Range(0, 3000).Select(i => R(i == 2990 ? "the needle" : $"paragraph {i} of a long document"))]);
         h.Select(0, 0);
-        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("shift ", 150)))));
         return h;
     }
+
+    // A long insert at the caret near the start: the later pages are cut and come back from the background (FindHarness.CutAndHold keeps them away).
+    private static void Cut(FindHarness h, string word) =>
+        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat(word, 150)))));
 
     [AvaloniaTheory]
     [InlineData("arrows")]
@@ -104,11 +107,11 @@ public sealed class FindInterleavingTests
     public async Task ACaretMovedWhileAHitWaitsForItsPageStays(string how)
     {
         using var fixture = new WindowFixture();
-        var h = await OpenCutAsync(fixture);
+        var h = await OpenLongAsync(fixture);
         var far = h.P(2990);
         FindController find;
         TextRange left;
-        using (h.Tab.Runner.PauseForEdit())
+        using (h.CutAndHold(() => Cut(h, "shift ")))
         {
             find = h.Search("needle");
             Assert.True(h.View.IsShowPending);
@@ -366,11 +369,11 @@ public sealed class FindInterleavingTests
     public async Task ReplaceBeforeTheHitIsOnScreenSaysSo()
     {
         using var fixture = new WindowFixture();
-        var h = await OpenCutAsync(fixture);
+        var h = await OpenLongAsync(fixture);
 
-        // The lease comes at once, before the background layout can make the cut pages again.
+        // The pages are cut and stay away while the lease is held.
         FindController find;
-        using (h.Tab.Runner.PauseForEdit())
+        using (h.CutAndHold(() => Cut(h, "shift ")))
         {
             // The search itself still waits.
             Assert.True(h.Window.RunCommand(WriteCommandIds.FindReplace));
@@ -433,11 +436,11 @@ public sealed class FindInterleavingTests
     public async Task ASaveThatStartsWhileAHitWaitsForItsPageLeavesTheSelectionToTheUser(bool typedFirst)
     {
         using var fixture = new WindowFixture();
-        var h = await OpenCutAsync(fixture);
+        var h = await OpenLongAsync(fixture);
         FindController find;
         TextRange left;
         IDisposable save;
-        using (h.Tab.Runner.PauseForEdit())
+        using (h.CutAndHold(() => Cut(h, "shift ")))
         {
             find = h.Search("needle");
             Assert.True(h.View.IsShowPending);
@@ -560,17 +563,17 @@ public sealed class FindInterleavingTests
     public async Task ReplaceShowsAHitThatWasNeverShownInsteadOfReplacingIt(string how)
     {
         using var fixture = new WindowFixture();
-        var h = await OpenCutAsync(fixture);
+        var h = await OpenLongAsync(fixture);
+        Cut(h, "shift ");
         var other = Assert.IsType<Opened>(await h.Window.Flow.OpenAsync(StyledDocx.Write(fixture.Folder, "other.docx", StyledDocx.Styles, R("none")))).Tab;
         h.Window.Workspace.Select(h.Tab);
         await WindowFixture.WaitAsync(() => h.Window.ActiveView is { IsLayoutComplete: true });
         h.Select(0, 0);
 
         // Cut the pages again, just before the search.
-        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("again ", 150)))));
         FindController find;
         TextRange left;
-        using (h.Tab.Runner.PauseForEdit())
+        using (h.CutAndHold(() => Cut(h, "again ")))
         {
             if (how == "key")
             {
@@ -648,7 +651,8 @@ public sealed class FindInterleavingTests
     public async Task WhateverHappensWhileASearchIsAtWorkItActsOnNothingThatIsGone(string state, string happens)
     {
         using var fixture = new WindowFixture();
-        var h = await OpenCutAsync(fixture);
+        var h = await OpenLongAsync(fixture);
+        Cut(h, "shift ");
         await WindowFixture.WaitAsync(() => h.Tab.Runner.PageLayout.IsComplete);
         var other = Assert.IsType<Opened>(await h.Window.Flow.OpenAsync(StyledDocx.Write(fixture.Folder, "other.docx", StyledDocx.Styles, R("none")))).Tab;
         h.Window.Workspace.Select(h.Tab);
@@ -656,11 +660,10 @@ public sealed class FindInterleavingTests
         h.Select(0, 0);
 
         // A second long insert, so that the pages are cut again just before the search and undo has a step.
-        Assert.NotNull(h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("again ", 150)))));
         FindController find;
         if (state == "show")
         {
-            using (h.Tab.Runner.PauseForEdit())
+            using (h.CutAndHold(() => Cut(h, "again ")))
             {
                 find = h.Search("needle", replace: true);
                 Assert.True(h.View.IsShowPending);
@@ -668,6 +671,7 @@ public sealed class FindInterleavingTests
         }
         else
         {
+            Cut(h, "again ");
             find = Running(h, "needle");
             if (state == "replaceAll")
             {

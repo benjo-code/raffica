@@ -12,6 +12,8 @@ public sealed class ProjectGuardTests
     private static readonly Assembly s_layout = Assembly.Load("Raffica.Write.Layout");
 
     private static readonly string[] s_expectedDocxReferences = ["Raffica.Core", "Raffica.Write.Model"];
+    private static readonly string[] s_expectedDistributionReferences = ["Raffica.Core", "Raffica.Hosting", "Raffica.Shell"];
+    private static readonly string[] s_projectFolders = ["src", "tests", "bench"];
 
     private static string[] References(Assembly assembly) =>
         assembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
@@ -152,6 +154,34 @@ public sealed class ProjectGuardTests
             Assert.True(File.Exists(Path.Combine(root, f)), f + " is listed but does not exist");
             Assert.Matches(s_networkOrProcess, File.ReadAllText(Path.Combine(root, f)));
         });
+    }
+
+    private static string[] ProjectReferencesOf(string project) =>
+        [.. System.Xml.Linq.XDocument.Load(project).Descendants("ProjectReference")
+            .Select(r => Path.GetFileNameWithoutExtension(((string)r.Attribute("Include")!).Replace('\\', '/')))
+            .Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public void OnlyTheAppsReferenceDistribution()
+    {
+        var root = Raffica.TestSupport.TestData.Root;
+        var allowed = new[] { "Raffica.Pdf", "Raffica.Write", "Raffica.Pdf.Tests", "Raffica.Write.App.Tests" };
+        var referencing = s_projectFolders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.csproj", SearchOption.AllDirectories))
+            .Where(project => ProjectReferencesOf(project).Contains("Raffica.Distribution"))
+            .Select(project => Path.GetFileNameWithoutExtension(project))
+            .ToList();
+
+        // The PDF app does reference it, so a scan that finds nothing is broken, not clean.
+        Assert.Contains("Raffica.Pdf", referencing);
+        Assert.All(referencing, name => Assert.Contains(name, allowed));
+    }
+
+    [Fact]
+    public void DistributionReferencesOnlyCoreShellAndHosting()
+    {
+        var project = Path.Combine(Raffica.TestSupport.TestData.Root, "src", "Raffica.Distribution", "Raffica.Distribution.csproj");
+        Assert.Equal(s_expectedDistributionReferences, ProjectReferencesOf(project));
     }
 
     [Fact]

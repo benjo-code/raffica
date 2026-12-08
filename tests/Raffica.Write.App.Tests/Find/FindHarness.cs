@@ -52,6 +52,26 @@ internal sealed record FindHarness(WriteWindow Window, WriteTab Tab, EditSession
         return new FindHarness(window, tab, session);
     }
 
+    /// <summary>
+    /// Makes <paramref name="edit"/>, which cuts pages, and takes the edit lease, so that they are not there again while the lease is held. The background
+    /// layout is held before its next step meanwhile: otherwise it can lay them out again between the edit and the lease.
+    /// </summary>
+    public EditLease CutAndHold(Action edit)
+    {
+        var held = new TaskCompletionSource();
+        Tab.Runner.BeforeBackgroundStep = () => held.Task.Wait(TimeSpan.FromSeconds(60));
+        try
+        {
+            edit();
+            return Tab.Runner.PauseForEdit();
+        }
+        finally
+        {
+            Tab.Runner.BeforeBackgroundStep = null;
+            held.SetResult();
+        }
+    }
+
     /// <summary>Adds a footnote with the text behind the third character of the first paragraph and puts the caret back at the start of the body.</summary>
     public async Task AddFootnoteAsync(string text)
     {

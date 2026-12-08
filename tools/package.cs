@@ -1,7 +1,8 @@
 #:property PublishAot=false
 
 // Packaging tool of Raffica PDF (grows with Milestone 8; further subcommands are added to Commands).
-//   dotnet run tools/package.cs -- layout --rid <win-x64|linux-x64> --app <dir> --cli <dir> --out <dir> [--repo <root>] [--native <dir>]
+//   dotnet run tools/package.cs -- layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--repo <root>] [--native <dir>]   (--write: win-x64, the suite)
+//   dotnet run tools/package.cs -- layout --rid linux-x64 --write <dir> --out <dir> [--repo <root>]   (Raffica Write alone)
 //   dotnet run tools/package.cs -- zip --layout <dir> --version <x.y.z> --out <file>
 //   dotnet run tools/package.cs -- sums <file>... --out <SHA256SUMS.txt>
 //   dotnet run tools/package.cs -- sums-verify --file <SHA256SUMS.txt> --sha256 <hex>
@@ -13,12 +14,13 @@
 //   dotnet run tools/package.cs -- update-manifest --version <x.y.z> --sums <SHA256SUMS-windows.txt> <SHA256SUMS-linux.txt> [<SHA256SUMS-macos.txt>] --sizes <assets.json> --out <update-manifest.json>
 //   dotnet run tools/package.cs -- update-sign --manifest <file> --key-env RAFFICA_UPDATE_SIGNING_KEY --id <id> --out <file.sig> [--source <UpdateTrust.cs>]
 //   dotnet run tools/package.cs -- update-verify [--manifest <file> --sig <file>] (--keys-from-source | --source <file>)
-//   dotnet run tools/package.cs -- deb --layout <dir> --version <x.y.z> --out <raffica-pdf_x.y.z_amd64.deb> [--repo <root>]   (Linux)
-//   dotnet run tools/package.cs -- deb-smoke <file.deb> [--repo <root>]                  (Linux)
+//   dotnet run tools/package.cs -- deb --layout <dir> --version <x.y.z> --out <raffica-pdf_x.y.z_amd64.deb> [--app <pdf|write>] [--repo <root>]   (Linux)
+//   dotnet run tools/package.cs -- deb-smoke <file.deb> [--app <pdf|write>] [--repo <root>]   (Linux)
 //   dotnet run tools/package.cs -- runtime-fetch [--out <file>]                         (Linux)
-//   dotnet run tools/package.cs -- appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-x.y.z-x86_64.AppImage> [--runtime <file>] [--repo <root>]   (Linux)
-//   dotnet run tools/package.cs -- appimage-smoke <file.AppImage> [--repo <root>]        (Linux)
+//   dotnet run tools/package.cs -- appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-x.y.z-x86_64.AppImage> [--app <pdf|write>] [--runtime <file>] [--repo <root>]   (Linux)
+//   dotnet run tools/package.cs -- appimage-smoke <file.AppImage> [--app <pdf|write>] [--repo <root>]   (Linux)
 //   dotnet run tools/package.cs -- macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <root>]   (macOS)
+//   dotnet run tools/package.cs -- macos-app --app-kind write --rid <rid> --app <Write publish> --out <dir> --version <x.y.z> [--repo <root>]   (macOS; dmg and dmg-smoke take --app-kind write too)
 //   dotnet run tools/package.cs -- selftest
 // Run from the repository root. Only inno-install and runtime-fetch use the network (one download each, with a pinned SHA-256).
 
@@ -35,27 +37,28 @@ static class Cli
 {
     private const string Usage =
         "Usage: dotnet run tools/package.cs -- <command>\n" +
-        "  layout --rid <rid> --app <dir> --cli <dir> --out <dir> [--native <dir>]   lays out the package layout (app, cli/, LICENSE, THIRD-PARTY-NOTICES.txt; with --native the OCR library and tessdata/)\n" +
-        "  zip --layout <dir> --version <x.y.z> --out <file>                 reproducible ZIP file, top-level folder RafficaPdf-<version>/\n" +
+        "  layout --rid <rid> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   lays out the package layout (app, on win-x64 also Write, cli/, LICENSE, THIRD-PARTY-NOTICES.txt; with --native the OCR library and tessdata/)\n" +
+        "  zip --layout <dir> --version <x.y.z> --out <file>                 reproducible ZIP file, top-level folder Raffica-<version>/\n" +
         "  sums <file>... --out <file>                                       SHA-256 sums (<sha256>  <file name>)\n" +
         "  sums-verify --file <file> --sha256 <hex>                          checks a SHA256SUMS file against the sum of the build job (empty or wrong: error)\n" +
         "  inno-install [--dir <dir>]                                        downloads Inno Setup (pinned version, SHA-256 checked) into the user profile (Windows)\n" +
-        "  installer --layout <dir> --version <x.y.z> --out <file> [--iscc <ISCC.exe>]   builds RafficaPdf-<version>-win-x64-setup.exe (Windows)\n" +
+        "  installer --layout <dir> --version <x.y.z> --out <file> [--iscc <ISCC.exe>]   builds Raffica-<version>-win-x64-setup.exe, the suite installer (Windows)\n" +
         "  installer-smoke <setup.exe>                                       installs silently, checks, installs again, uninstalls (Windows)\n" +
         "  update-smoke <setup-old.exe> <setup-new.exe> --key <test-key.txt> [--key-id <id>]   update through the helper mode (Windows, test build)\n" +
         "  update-keygen --id <id> --private-out <file>                      creates the signing key: private half only into the file, public half as an entry for UpdateTrust.Keys\n" +
         "  update-manifest --version <x.y.z> --sums <SHA256SUMS-windows.txt> <SHA256SUMS-linux.txt> [<SHA256SUMS-macos.txt>] --sizes <assets.json> --out <file>   update manifest of the release\n" +
         "  update-sign --manifest <file> --key-env <variable> --id <id> --out <file.sig> [--source <UpdateTrust.cs>]   signs (the key comes only from the environment) and verifies\n" +
         "  update-verify [--manifest <file> --sig <file>] (--keys-from-source | --source <file>)   checks signature and content like the app (without a manifest only the keys)\n" +
-        "  deb --layout <dir> --version <x.y.z> --out <file>                 builds raffica-pdf_<version>_amd64.deb (Linux, dpkg-deb)\n" +
-        "  deb-smoke <file.deb>                                              unpacks, checks launcher and symlink, runs the CLI, lintian/desktop-file-validate when present (Linux)\n" +
+        "  deb --layout <dir> --version <x.y.z> --out <file> [--app write]   builds raffica-pdf_ or raffica-write_<version>_amd64.deb (Linux, dpkg-deb)\n" +
+        "  deb-smoke <file.deb> [--app write]                                checks the package name, unpacks, checks launcher and links, runs the CLI (--app write: no CLI, the app prints a string), lintian/desktop-file-validate when present (Linux)\n" +
         "  runtime-fetch [--out <file>]                                      downloads the type2 runtime (pinned version, SHA-256 checked) to ~/.cache/RafficaBuildTools\n" +
         "  runtime-sources --out <dir> [--from <dir>]                        downloads the sources of the AppImage runtime (libfuse, type2-runtime; SHA-256 checked) for the release\n" +
-        "  appimage --layout <dir> --version <x.y.z> --out <file> [--runtime <file>]   builds RafficaPdf-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
-        "  appimage-smoke <file.AppImage>                                    checks the runtime, unpacks, runs the CLI, starts the app without FUSE (Linux)\n" +
+        "  appimage --layout <dir> --version <x.y.z> --out <file> [--app write] [--runtime <file>]   builds RafficaPdf- or (--app write) RafficaWrite-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
+        "  appimage-smoke <file.AppImage> [--app write]                      checks the runtime, unpacks, runs the CLI (not with --app write: Write has none), starts the app without FUSE (Linux)\n" +
         "  macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>]   builds \"Raffica PDF.app\" with icon and ad-hoc signature (macOS only)\n" +
-        "  dmg --app <dir> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <file>   builds RafficaPdf-<version>-macos-<arm64|x64>.dmg with the app and a link to /Applications (macOS only)\n" +
-        "  dmg-smoke --dmg <file> --rid <rid> [--ceiling-seconds 5]          attaches, copies out, checks signature, architectures and a start of the app (macOS only)\n" +
+        "  macos-app --app-kind write --rid <rid> --app <dir> --out <dir> --version <x.y.z>   builds \"Raffica Write.app\" (no CLI, no PDFium, no OCR; macOS only)\n" +
+        "  dmg --app <dir> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <file> [--app-kind write]   builds RafficaPdf- or RafficaWrite-<version>-macos-<arm64|x64>.dmg with the app and a link to /Applications (macOS only)\n" +
+        "  dmg-smoke --dmg <file> --rid <rid> [--app-kind write] [--ceiling-seconds 5]   attaches, copies out, checks signature, architectures and a start of the app (macOS only)\n" +
         "  selftest                                                          checks the parts of the tool";
 
     // Command name -> handler (receives the arguments after the command name). Add new subcommands here.
@@ -272,12 +275,11 @@ static class Layout
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--rid", "--app", "--cli", "--out", "--repo", "--native");
+        var parsed = Options.Parse(args, "--rid", "--app", "--write", "--cli", "--out", "--repo", "--native");
         if (parsed is not { } p || p.Positional.Count != 0 ||
-            !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--app", out var app) ||
-            !p.Named.TryGetValue("--cli", out var cli) || !p.Named.TryGetValue("--out", out var output))
+            !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--out", out var output))
         {
-            Console.Error.WriteLine("Usage: layout --rid <win-x64|linux-x64> --app <dir> --cli <dir> --out <dir>");
+            Console.Error.WriteLine(LayoutUsage);
             return 2;
         }
 
@@ -287,10 +289,36 @@ static class Layout
             return 2;
         }
 
+        // On Windows the layout is the suite (both apps in one folder). The Linux packages are one per app: --app with --cli is
+        // the PDF layout, --write alone the Write layout.
+        var write = p.Named.GetValueOrDefault("--write");
+        if (rid == "linux-x64" && write is not null)
+        {
+            if (p.Named.ContainsKey("--app") || p.Named.ContainsKey("--cli") || p.Named.ContainsKey("--native"))
+            {
+                Console.Error.WriteLine($"layout: on linux-x64 --write makes the Write layout and takes no --app, --cli or --native\n{LayoutUsage}");
+                return 2;
+            }
+
+            return RunWrite(write, output, p.Named.GetValueOrDefault("--repo", "."));
+        }
+
+        if (!p.Named.TryGetValue("--app", out var app) || !p.Named.TryGetValue("--cli", out var cli))
+        {
+            Console.Error.WriteLine(LayoutUsage);
+            return 2;
+        }
+
+        if (rid == "win-x64" && write is null)
+        {
+            Console.Error.WriteLine($"layout: --write is required for win-x64\n{LayoutUsage}");
+            return 2;
+        }
+
         var repo = p.Named.GetValueOrDefault("--repo", ".");
         var native = NativeLibrary(rid);
         var license = Path.Combine(repo, "LICENSE");
-        var notices = Path.Combine(repo, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt");
+        var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
         var problems = new List<string>();
         foreach (var (label, dir) in new[] { ("App", app), ("CLI", cli) })
         {
@@ -302,6 +330,18 @@ static class Layout
             {
                 problems.Add($"{label} folder does not contain {native}: {dir}");
             }
+        }
+
+        IReadOnlyList<string> writeFiles = [];
+        if (write is not null && !File.Exists(Path.Combine(write, "RafficaWrite.exe")))
+        {
+            problems.Add($"Write folder does not contain RafficaWrite.exe: {write}");
+        }
+        else if (write is not null && Directory.Exists(app))
+        {
+            var merged = Merge(app, write);
+            writeFiles = merged.Files;
+            problems.AddRange(merged.Conflicts.Select(c => $"{c} differs between the app folder and the Write folder; both apps share one folder, so it must be the same file"));
         }
 
         foreach (var file in new[] { license, notices })
@@ -341,6 +381,11 @@ static class Layout
 
         Directory.CreateDirectory(output);
         CopyTree(app, output, rid);
+        foreach (var relative in writeFiles)
+        {
+            Copy(Path.Combine(write!, relative), Path.Combine(output, relative), false);
+        }
+
         CopyTree(cli, Path.Combine(output, "cli"), rid);
         if (nativeDir is not null)
         {
@@ -362,19 +407,94 @@ static class Layout
         return 0;
     }
 
+    private const string LayoutUsage = "Usage: layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   (--write: required on win-x64)\n" +
+        "       layout --rid linux-x64 --write <dir> --out <dir>   (Raffica Write alone)";
+
+    // The Linux layout of Raffica Write: its publish folder with LICENSE and the notices. No CLI, and never PDFium or OCR payload.
+    private static int RunWrite(string write, string output, string repo)
+    {
+        var license = Path.Combine(repo, "LICENSE");
+        var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
+        var problems = new List<string>();
+        if (!File.Exists(Path.Combine(write, LinuxApp.Write.Executable)))
+        {
+            problems.Add($"Write folder does not contain {LinuxApp.Write.Executable}: {write}");
+        }
+        else
+        {
+            // Only what would be shipped counts (a publish folder holds Raffica.Pdfium.pdb, the symbols of the managed binding).
+            problems.AddRange(Shipped(write)
+                .Where(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase))
+                .Select(f => $"Write folder holds a PDFium library, which Write does not ship: {f}"));
+            problems.AddRange(Shipped(write)
+                .Where(f => IsOcrPayload(Path.GetRelativePath(write, f)))
+                .Select(f => $"Write folder holds OCR payload, which Write does not ship: {f}"));
+        }
+
+        problems.AddRange(new[] { license, notices }.Where(f => !File.Exists(f)).Select(f => $"File missing: {f}"));
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+        {
+            problems.Add($"Output folder is not empty: {output}");
+        }
+
+        if (problems.Count > 0)
+        {
+            problems.ForEach(x => Console.Error.WriteLine($"layout: {x}"));
+            return 1;
+        }
+
+        Directory.CreateDirectory(output);
+        CopyTree(write, output, "linux-x64");
+        Copy(license, Path.Combine(output, "LICENSE"), false);
+        Copy(notices, Path.Combine(output, "THIRD-PARTY-NOTICES.txt"), false);
+        Console.WriteLine($"layout: {Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).Count()} files in {output}");
+        return 0;
+    }
+
+    // The OCR library, Leptonica or anything in a tessdata folder (path relative to the publish folder).
+    public static bool IsOcrPayload(string relative)
+    {
+        var parts = relative.Split('/', '\\');
+        return parts[..^1].Contains("tessdata", StringComparer.OrdinalIgnoreCase) ||
+            parts[^1].Contains("tesseract", StringComparison.OrdinalIgnoreCase) ||
+            parts[^1].Contains("leptonica", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> Shipped(string source) =>
+        Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
+            .Where(f => !SkippedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
+
+    // The Write publish folder over the app publish folder (names compare as Windows does): Files are the ones only Write has,
+    // Conflicts (relative paths with '/') the ones both have with different bytes. A file both have with equal bytes is kept once.
+    public static (List<string> Files, List<string> Conflicts) Merge(string app, string write)
+    {
+        var present = Shipped(app).ToDictionary(f => Path.GetRelativePath(app, f), f => f, StringComparer.OrdinalIgnoreCase);
+        var files = new List<string>();
+        var conflicts = new List<string>();
+        foreach (var file in Shipped(write).Order(StringComparer.Ordinal))
+        {
+            var relative = Path.GetRelativePath(write, file);
+            if (!present.TryGetValue(relative, out var other))
+            {
+                files.Add(relative);
+            }
+            else if (new FileInfo(file).Length != new FileInfo(other).Length || !File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(other)))
+            {
+                conflicts.Add(relative.Replace('\\', '/'));
+            }
+        }
+
+        return (files, conflicts);
+    }
+
     private static void CopyTree(string source, string target, string rid)
     {
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (var file in Shipped(source))
         {
-            if (SkippedExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             var relative = Path.GetRelativePath(source, file);
             var name = Path.GetFileName(file);
             var executable = rid == "linux-x64" && string.Equals(Path.GetDirectoryName(relative), string.Empty, StringComparison.Ordinal) &&
-                (name == "RafficaPdf" || name == "raffica");
+                (name == LinuxApp.Pdf.Executable || name == LinuxApp.Write.Executable || name == "raffica");
             Copy(file, Path.Combine(target, relative), executable);
         }
     }
@@ -432,7 +552,7 @@ static class ZipCommand
         {
             foreach (var (path, name) in files)
             {
-                var entry = archive.CreateEntry($"RafficaPdf-{version}/{name}", CompressionLevel.Optimal);
+                var entry = archive.CreateEntry($"Raffica-{version}/{name}", CompressionLevel.Optimal);
                 entry.LastWriteTime = FixedTime;
                 var executable = !OperatingSystem.IsWindows() && (File.GetUnixFileMode(path) & UnixFileMode.UserExecute) != 0;
                 entry.ExternalAttributes = unchecked((int)((executable ? 0x81EDu : 0x81A4u) << 16)); // regular file, 0755 / 0644
@@ -758,19 +878,19 @@ static class ProcessRunner
 static partial class Installer
 {
     // Generated once (2026-10-19), never change: Setup finds earlier installations and the uninstaller by it.
-    // packaging/windows/raffica-pdf.iss has it as AppId={{<guid>} (IssRules checks that both agree).
+    // packaging/windows/raffica.iss has it as AppId={{<guid>} (IssRules checks that both agree).
     public const string AppId = "E2602600-DBDA-4741-8773-A1D1284E2562";
 
     // Inno Setup appends "_is1" to the AppId for the uninstall key (HKCU or HKLM, by install mode).
     public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{" + AppId + "}_is1";
 
     public static readonly string[] RequiredLayoutFiles =
-        ["RafficaPdf.exe", "pdfium.dll", "cli/raffica.exe", "cli/pdfium.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"];
+        ["RafficaPdf.exe", "RafficaWrite.exe", "pdfium.dll", "cli/raffica.exe", "cli/pdfium.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"];
 
     [GeneratedRegex(@"^(?<a>0|[1-9]\d*)\.(?<b>0|[1-9]\d*)\.(?<c>0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")]
     private static partial Regex SemVer();
 
-    public static string SetupFileName(string version) => $"RafficaPdf-{version}-win-x64-setup.exe";
+    public static string SetupFileName(string version) => $"Raffica-{version}-win-x64-setup.exe";
 
     // x.y.z[-pre] -> "x.y.z.0" for the Windows file version (each part at most 65535); null if it is no such version.
     public static string? NumericVersion(string version)
@@ -810,7 +930,7 @@ static partial class Installer
             !p.Named.TryGetValue("--layout", out var layout) || !p.Named.TryGetValue("--version", out var version) ||
             !p.Named.TryGetValue("--out", out var output))
         {
-            Console.Error.WriteLine("Usage: installer --layout <dir> --version <x.y.z> --out <RafficaPdf-<version>-win-x64-setup.exe> [--iscc <ISCC.exe>] [--repo <root>]");
+            Console.Error.WriteLine("Usage: installer --layout <dir> --version <x.y.z> --out <Raffica-<version>-win-x64-setup.exe> [--iscc <ISCC.exe>] [--repo <root>]");
             return 2;
         }
 
@@ -827,7 +947,7 @@ static partial class Installer
         }
 
         var repo = Path.GetFullPath(p.Named.GetValueOrDefault("--repo", "."));
-        var script = Path.Combine(repo, "packaging", "windows", "raffica-pdf.iss");
+        var script = Path.Combine(repo, "packaging", "windows", "raffica.iss");
         var problems = MissingLayoutFiles(layout).Select(f => $"Layout does not contain {f}: {layout}").ToList();
         foreach (var file in new[] { script, Path.Combine(repo, "src", "Raffica.Pdf", "Assets", "raffica-pdf.ico") })
         {
@@ -879,7 +999,7 @@ static partial class Installer
     }
 }
 
-// Checks the rules of packaging/windows/raffica-pdf.iss that the plan fixes (Milestone 8, task 8), without iscc.
+// Checks the rules of packaging/windows/raffica.iss that the plan fixes (Milestone 8, task 8), without iscc.
 static class IssRules
 {
     private sealed record Script(Dictionary<string, string> Setup, Dictionary<string, List<Dictionary<string, string>>> Entries, string Code);
@@ -1005,9 +1125,10 @@ static class IssRules
         }
 
         Require("AppId", "{{" + Installer.AppId + "}");
-        Require("AppName", "Raffica PDF");
+        Require("AppName", "Raffica");
+        Require("UninstallDisplayName", "Raffica");
         Require("PrivilegesRequired", "lowest");
-        Require("DefaultDirName", @"{autopf}\Raffica PDF");
+        Require("DefaultDirName", @"{autopf}\Raffica");
         Require("CloseApplications", "yes");
         Require("ChangesAssociations", "yes");
         Require("ArchitecturesAllowed", "x64compatible");
@@ -1047,46 +1168,76 @@ static class IssRules
             problems.Add(@"[Files] the whole layout ({#LayoutDir}\*, recursesubdirs createallsubdirs) to {app}");
         }
 
-        const string exe = @"{app}\RafficaPdf.exe";
+        // Both apps are always installed (no components): a Start menu entry, the registration and its removal for each.
+        if (s.Entries.ContainsKey("Components"))
+        {
+            problems.Add("[Components] is not allowed: both apps are always installed");
+        }
+
         var run = Section("Run");
-        var register = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe &&
-            e.GetValueOrDefault("Parameters") == "--register-file-types={code:FileTypeScope}");
-        var launch = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe && !e.ContainsKey("Parameters"));
-        if (register < 0)
+        var uninstallRun = Section("UninstallRun");
+        var runOnceIds = new List<string>();
+
+        // The PDF app keeps the RunOnceId of the installers up to 0.2.0: an update replaces their uninstall entry instead of adding one.
+        foreach (var (product, exeName, runOnceId, startedByDefault) in new[]
         {
-            problems.Add("[Run] entry --register-file-types={code:FileTypeScope} is missing");
-        }
-        else
+            ("Raffica PDF", "RafficaPdf.exe", "UnregisterFileTypes", true),
+            ("Raffica Write", "RafficaWrite.exe", "UnregisterWriteFileTypes", false),
+        })
         {
-            var flags = Words(run[register].GetValueOrDefault("Flags"));
-            if (!flags.Contains("runhidden") || flags.Overlaps(["postinstall", "nowait", "skipifsilent"]))
+            var exe = @"{app}\" + exeName;
+            if (!Section("Icons").Any(e => e.GetValueOrDefault("Name") == @"{autoprograms}\" + product && e.GetValueOrDefault("Filename") == exe))
             {
-                problems.Add("[Run] the registration runs hidden (runhidden), always and to the end (no postinstall/nowait/skipifsilent)");
+                problems.Add($"[Icons] the Start menu entry '{product}' is missing");
+            }
+
+            var register = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe &&
+                e.GetValueOrDefault("Parameters") == "--register-file-types={code:FileTypeScope}");
+            var launch = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe && !e.ContainsKey("Parameters"));
+            if (register < 0)
+            {
+                problems.Add($"[Run] {exeName}: entry --register-file-types={{code:FileTypeScope}} is missing");
+            }
+            else
+            {
+                var flags = Words(run[register].GetValueOrDefault("Flags"));
+                if (!flags.Contains("runhidden") || flags.Overlaps(["postinstall", "nowait", "skipifsilent"]))
+                {
+                    problems.Add($"[Run] {exeName}: the registration runs hidden (runhidden), always and to the end (no postinstall/nowait/skipifsilent)");
+                }
+            }
+
+            var launchFlags = launch < 0 ? [] : Words(run[launch].GetValueOrDefault("Flags"));
+            if (!launchFlags.IsSupersetOf(["postinstall", "skipifsilent", "nowait"]) || launchFlags.Contains("unchecked") == startedByDefault)
+            {
+                problems.Add($"[Run] 'Launch {product}' needs postinstall nowait skipifsilent (graphical mode only){(startedByDefault ? string.Empty : " and unchecked")}");
+            }
+            else if (register > launch)
+            {
+                problems.Add($"[Run] {exeName}: the registration must come before the launch");
+            }
+
+            var unregister = uninstallRun.Find(e => e.GetValueOrDefault("Filename") == exe &&
+                e.GetValueOrDefault("Parameters") == "--unregister-file-types={code:FileTypeScope}");
+            if (unregister is null)
+            {
+                problems.Add($"[UninstallRun] {exeName}: entry --unregister-file-types={{code:FileTypeScope}} is missing");
+            }
+            else
+            {
+                var flags = Words(unregister.GetValueOrDefault("Flags"));
+                if (!flags.Contains("runhidden") || flags.Contains("nowait") || unregister.GetValueOrDefault("RunOnceId") != runOnceId)
+                {
+                    problems.Add($"[UninstallRun] {exeName}: the unregistration runs hidden, to the end (no nowait) and with RunOnceId {runOnceId}");
+                }
+
+                runOnceIds.Add(unregister.GetValueOrDefault("RunOnceId") ?? string.Empty);
             }
         }
 
-        if (launch < 0 || !Words(run[launch].GetValueOrDefault("Flags")).IsSupersetOf(["postinstall", "skipifsilent", "nowait"]))
+        if (runOnceIds.Distinct(StringComparer.OrdinalIgnoreCase).Count() != runOnceIds.Count)
         {
-            problems.Add("[Run] 'Launch Raffica PDF' needs postinstall nowait skipifsilent (graphical mode only)");
-        }
-        else if (register > launch)
-        {
-            problems.Add("[Run] the registration must come before the launch");
-        }
-
-        var unregister = Section("UninstallRun").Find(e => e.GetValueOrDefault("Filename") == exe &&
-            e.GetValueOrDefault("Parameters") == "--unregister-file-types={code:FileTypeScope}");
-        if (unregister is null)
-        {
-            problems.Add("[UninstallRun] entry --unregister-file-types={code:FileTypeScope} is missing");
-        }
-        else
-        {
-            var flags = Words(unregister.GetValueOrDefault("Flags"));
-            if (!flags.Contains("runhidden") || flags.Contains("nowait") || string.IsNullOrEmpty(unregister.GetValueOrDefault("RunOnceId")))
-            {
-                problems.Add("[UninstallRun] the unregistration runs hidden, to the end (no nowait) and with RunOnceId");
-            }
+            problems.Add("[UninstallRun] each entry needs its own RunOnceId, or only one of them runs");
         }
 
         if (!s.Code.Contains("function FileTypeScope(Param: String): String;", StringComparison.Ordinal) ||
@@ -1107,10 +1258,154 @@ static class IssRules
     }
 }
 
+// A registry key, or one value of a key, that an installation of the suite leaves behind.
+record InstallTrace(string Key, string? Value = null)
+{
+    public override string ToString() => Value is null ? Key : $"{Key} [{Value}]";
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public bool ExistsIn(Microsoft.Win32.RegistryKey root)
+    {
+        using var key = root.OpenSubKey(Key);
+        return key is not null && (Value is null || key.GetValue(Value) is not null);
+    }
+}
+
+// Everything either app and the installer write (FileTypeRegistration in Raffica.Core; the tool cannot reference it, installer-smoke
+// proves that the apps write what is listed here). The smoke tests uninstall at their end, so they never run over any of it.
+static class InstallTraces
+{
+    public sealed record App(string Product, string Exe, string ProgId, string Extension, string Capabilities, string RegisteredName)
+    {
+        public string ProgIdKey => @"Software\Classes\" + ProgId;
+
+        public IReadOnlyList<InstallTrace> Registration =>
+        [
+            new(ProgIdKey),
+            new(@"Software\Classes\Applications\" + Exe),
+            new(@"Software\Classes\" + Extension + @"\OpenWithProgids", ProgId),
+            new(Capabilities),
+            new(@"Software\RegisteredApplications", RegisteredName),
+        ];
+    }
+
+    public static readonly App Pdf = new("Raffica PDF", "RafficaPdf.exe", "Raffica.PDF", ".pdf", @"Software\Raffica\Capabilities", "Raffica");
+
+    public static readonly App Write = new("Raffica Write", "RafficaWrite.exe", "Raffica.DOCX", ".docx", @"Software\Raffica\Write\Capabilities", "Raffica Write");
+
+    // The folder of Raffica Write below the shared key: its unregistration removes the whole key (FileTypeRegistration.Removals).
+    public const string WriteKey = @"Software\Raffica\Write";
+
+    // The key both apps share. An unregistration removes it only when it is empty (RegistryRemoval.OnlyIfEmpty), so it is no
+    // reason to refuse a test: what it holds without a trace of either app is not ours and stays.
+    public const string SharedKey = @"Software\Raffica";
+
+    public static readonly IReadOnlyList<InstallTrace> All = [.. Pdf.Registration, .. Write.Registration, new(WriteKey), new(Installer.UninstallKey)];
+
+    // The reasons not to run a smoke test here: any trace below HKCU or HKLM.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static List<string> Refusals() =>
+        (from root in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine }
+         from trace in All
+         where trace.ExistsIn(root)
+         select $@"Raffica is already installed or registered ({root.Name}\{trace}); uninstall it first, the test would remove it").ToList();
+
+    // Whether the shared key holds something before the test installs: then the uninstallation has to keep it.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static bool SharedKeyIsInUse()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(SharedKey);
+        return key is not null && (key.ValueCount > 0 || key.SubKeyCount > 0);
+    }
+
+    // What is still there after an uninstallation. The uninstaller hands over to a copy of itself in %TEMP%, whose last steps may
+    // still run after the exit code arrives, so wait for the result.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static List<string> Remaining(string dir, bool sharedKeyWasInUse)
+    {
+        var remaining = new List<string>();
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        do
+        {
+            remaining = All.Where(t => t.ExistsIn(Microsoft.Win32.Registry.CurrentUser)).Select(t => $@"HKCU\{t}").ToList();
+            if (!sharedKeyWasInUse && new InstallTrace(SharedKey).ExistsIn(Microsoft.Win32.Registry.CurrentUser))
+            {
+                remaining.Add($@"HKCU\{SharedKey}");
+            }
+
+            if (Directory.Exists(dir))
+            {
+                remaining.Add($"Folder {dir}");
+            }
+
+            if (remaining.Count > 0)
+            {
+                Thread.Sleep(500);
+            }
+        }
+        while (remaining.Count > 0 && DateTime.UtcNow < deadline);
+
+        return remaining;
+    }
+}
+
+// The uninstallation a smoke test owes once it has installed something: the release runner is a real machine, which must not
+// keep the suite and its file type registrations, whatever ended the test.
+static class SmokeUninstall
+{
+    // Runs the steps of a test that installs. They answer true once the test's own uninstallation succeeded; on every other way
+    // out (false, an exception, a time limit) the uninstaller runs afterwards, if it is there.
+    public static void After(Func<bool> steps, string uninstaller, Func<int> uninstall, Action<string> report)
+    {
+        var uninstalled = false;
+        try
+        {
+            uninstalled = steps();
+        }
+        finally
+        {
+            if (!uninstalled)
+            {
+                Try(uninstaller, uninstall, report);
+            }
+        }
+    }
+
+    // True when the uninstaller was there and ended with 0. It reports why not and does not throw: it runs in finally blocks and
+    // must not replace the exception that ended the test.
+    public static bool Try(string uninstaller, Func<int> uninstall, Action<string> report)
+    {
+        if (!File.Exists(uninstaller))
+        {
+            return false;
+        }
+
+        try
+        {
+            var code = uninstall();
+            if (code != 0)
+            {
+                report($"Uninstallation: exit {code} instead of 0");
+            }
+
+            return code == 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            report($"Uninstallation failed: {e.GetType().Name}: {e.Message}");
+            return false;
+        }
+    }
+}
+
 static class InstallerSmoke
 {
-    private const string ProgIdKey = @"Software\Classes\Raffica.PDF";
-    private const string OpenWithKey = @"Software\Classes\.pdf\OpenWithProgids";
+    // The program of a registered open command "<exe>" "%1", or null for any other form.
+    public static string? ProgramOf(string command)
+    {
+        var end = command.IndexOf("\" \"%1\"", StringComparison.Ordinal);
+        return command.StartsWith('"') && end > 1 && end + 6 == command.Length ? command[1..end] : null;
+    }
 
     public static string TestDir(string temp) => Path.Combine(temp, "Raffica PDF Test ä&");
 
@@ -1146,7 +1441,7 @@ static class InstallerSmoke
         var parsed = Options.Parse(args, "--repo");
         if (parsed is not { } p || p.Positional.Count != 1)
         {
-            Console.Error.WriteLine("Usage: installer-smoke <RafficaPdf-<version>-win-x64-setup.exe> [--repo <root>]");
+            Console.Error.WriteLine("Usage: installer-smoke <Raffica-<version>-win-x64-setup.exe> [--repo <root>]");
             return 2;
         }
 
@@ -1163,14 +1458,30 @@ static class InstallerSmoke
             return 1;
         }
 
-        var pdf = Path.GetFullPath(Path.Combine(p.Named.GetValueOrDefault("--repo", "."), "testdata", "pdfs", "text-basic.pdf"));
-        if (!File.Exists(pdf))
+        var testdata = Path.GetFullPath(Path.Combine(p.Named.GetValueOrDefault("--repo", "."), "testdata"));
+        var pdf = Path.Combine(testdata, "pdfs", "text-basic.pdf");
+        var docx = Path.Combine(testdata, "write-corpus", "generated-revisions", "generated-revisions.docx");
+        foreach (var file in new[] { pdf, docx })
         {
-            Console.Error.WriteLine($"installer-smoke: test PDF missing: {pdf}");
+            if (!File.Exists(file))
+            {
+                Console.Error.WriteLine($"installer-smoke: test document missing: {file}");
+                return 1;
+            }
+        }
+
+        List<string> failures;
+        try
+        {
+            failures = RunOnWindows(setup, pdf, docx);
+        }
+        catch (Exception e)
+        {
+            // The handler is what makes the uninstalling finally blocks run: .NET does not promise them for an unhandled exception.
+            Console.Error.WriteLine($"installer-smoke: {e}");
             return 1;
         }
 
-        var failures = RunOnWindows(setup, pdf);
         if (failures.Count == 0)
         {
             Console.WriteLine("installer-smoke: all steps passed");
@@ -1182,28 +1493,10 @@ static class InstallerSmoke
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static bool KeyExists(Microsoft.Win32.RegistryKey root, string path)
+    private static List<string> RunOnWindows(string setup, string pdf, string docx)
     {
-        using var key = root.OpenSubKey(path);
-        return key is not null;
-    }
-
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static List<string> RunOnWindows(string setup, string pdf)
-    {
-        var hkcu = Microsoft.Win32.Registry.CurrentUser;
-        var hklm = Microsoft.Win32.Registry.LocalMachine;
-        var failures = new List<string>();
-
-        // (0) Never run over a real installation: the test uninstalls at the end and would remove it.
-        foreach (var (root, path) in new[] { (hkcu, ProgIdKey), (hkcu, Installer.UninstallKey), (hklm, Installer.UninstallKey) })
-        {
-            if (KeyExists(root, path))
-            {
-                failures.Add($@"Raffica PDF is already installed or registered ({root.Name}\{path}); uninstall it first, the test would remove it");
-            }
-        }
-
+        // (0) Never run over a real installation or registration of either app: the test uninstalls at the end and would remove it.
+        var failures = InstallTraces.Refusals();
         if (failures.Count > 0)
         {
             return failures;
@@ -1226,36 +1519,45 @@ static class InstallerSmoke
         if (createdAppData)
         {
             Directory.CreateDirectory(appData);
-            File.WriteAllText(marker, "Raffica PDF installer-smoke: must survive the uninstallation\n");
+            File.WriteAllText(marker, "Raffica installer-smoke: must survive the uninstallation\n");
         }
 
         var before = Snapshot(appData);
         var uninstaller = Path.Combine(dir, "unins000.exe");
-        try
+        var sharedKeyWasInUse = InstallTraces.SharedKeyIsInUse();
+
+        // True once the uninstallation of step (d) succeeded; otherwise SmokeUninstall uninstalls to clean up.
+        bool Steps()
         {
             // (a) First silent installation, exactly the documented command line.
             if (!Install(setup, dir, Path.Combine(logs, "install-1.log"), "first installation", failures))
             {
-                return failures;
+                return false;
             }
 
-            // (b) Files, CLI and registration.
+            // (b) Files, CLI and registration, then a document of each kind through its registered command.
             CheckInstalled(dir, pdf, failures);
+            if (failures.Count == 0)
+            {
+                OpenRegistered(InstallTraces.Pdf, pdf, logs, failures);
+                OpenRegistered(InstallTraces.Write, docx, logs, failures);
+            }
+
             if (failures.Count > 0)
             {
-                return failures;
+                return false;
             }
 
             // (c) Second installation over the first.
             if (!Install(setup, dir, Path.Combine(logs, "install-2.log"), "second installation over the first", failures))
             {
-                return failures;
+                return false;
             }
 
             CheckInstalled(dir, pdf, failures);
             if (failures.Count > 0)
             {
-                return failures;
+                return false;
             }
 
             // (d) Silent uninstallation: folder and keys gone. The uninstaller hands over to a copy of itself in %TEMP%,
@@ -1265,54 +1567,31 @@ static class InstallerSmoke
             if (code != 0)
             {
                 failures.Add($"Uninstallation: exit {code} instead of 0 (log: {uninstallLog})");
-                return failures;
+                return false;
             }
 
-            var remaining = new List<string>();
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
-            do
-            {
-                remaining.Clear();
-                if (Directory.Exists(dir))
-                {
-                    remaining.Add($"Folder {dir}");
-                }
-
-                foreach (var path in new[] { ProgIdKey, Installer.UninstallKey })
-                {
-                    if (KeyExists(hkcu, path))
-                    {
-                        remaining.Add($@"HKCU\{path}");
-                    }
-                }
-
-                using (var openWith = hkcu.OpenSubKey(OpenWithKey))
-                {
-                    if (openWith?.GetValue("Raffica.PDF") is not null)
-                    {
-                        remaining.Add($@"HKCU\{OpenWithKey} Wert Raffica.PDF");
-                    }
-                }
-
-                if (remaining.Count > 0)
-                {
-                    Thread.Sleep(500);
-                }
-            }
-            while (remaining.Count > 0 && DateTime.UtcNow < deadline);
+            var remaining = InstallTraces.Remaining(dir, sharedKeyWasInUse);
             failures.AddRange(remaining.Select(r => $"still present after the uninstallation: {r} (log: {uninstallLog})"));
 
             failures.AddRange(Differences(before, Snapshot(appData)).Select(d => $@"%APPDATA%\Raffica changed: {d}"));
+            return true;
+        }
+
+        try
+        {
+            SmokeUninstall.After(
+                Steps,
+                uninstaller,
+                () =>
+                {
+                    Console.Error.WriteLine("installer-smoke: the test stopped before its uninstallation, uninstalling to clean up");
+                    return ProcessRunner.RunInno(uninstaller, SilentUninstallArguments(Path.Combine(logs, "cleanup-uninstall.log")), TimeSpan.FromMinutes(5));
+                },
+                m => Console.Error.WriteLine($"installer-smoke: cleanup: {m}"));
             return failures;
         }
         finally
         {
-            if (failures.Count > 0 && File.Exists(uninstaller))
-            {
-                Console.Error.WriteLine("installer-smoke: failure, uninstalling to clean up");
-                ProcessRunner.RunInno(uninstaller, SilentUninstallArguments(Path.Combine(logs, "cleanup-uninstall.log")), TimeSpan.FromMinutes(5));
-            }
-
             if (createdAppData && File.Exists(marker))
             {
                 File.Delete(marker);
@@ -1338,7 +1617,7 @@ static class InstallerSmoke
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static void CheckInstalled(string dir, string pdf, List<string> failures)
     {
-        foreach (var file in new[] { "RafficaPdf.exe", @"cli\raffica.exe", "unins000.exe" })
+        foreach (var file in new[] { "RafficaPdf.exe", "RafficaWrite.exe", @"cli\raffica.exe", "unins000.exe" })
         {
             if (!File.Exists(Path.Combine(dir, file)))
             {
@@ -1366,27 +1645,84 @@ static class InstallerSmoke
             }
         }
 
-        // The command must point at the installed RafficaPdf.exe ("<exe>" "%1"), path with space, umlaut and '&'.
-        using var command = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ProgIdKey + @"\shell\open\command");
-        var value = command?.GetValue(null) as string;
-        if (value is null)
+        CheckRegistered(InstallTraces.Pdf, dir, failures);
+        CheckRegistered(InstallTraces.Write, dir, failures);
+        if (!new InstallTrace(Installer.UninstallKey).ExistsIn(Microsoft.Win32.Registry.CurrentUser))
         {
-            failures.Add($@"HKCU\{ProgIdKey} is missing (the registration in the [Run] section did not run or failed)");
+            failures.Add($@"HKCU\{Installer.UninstallKey} is missing (no per-user installation?)");
         }
-        else
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static string? RegisteredCommand(InstallTraces.App app)
+    {
+        using var command = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.ProgIdKey + @"\shell\open\command");
+        return command?.GetValue(null) as string;
+    }
+
+    // Everything of the app's registration is there, and its command points at the installed program ("<exe>" "%1"),
+    // whose path has a space, an umlaut and '&'.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static void CheckRegistered(InstallTraces.App app, string dir, List<string> failures)
+    {
+        failures.AddRange(app.Registration.Where(t => !t.ExistsIn(Microsoft.Win32.Registry.CurrentUser))
+            .Select(t => $@"HKCU\{t} is missing (the registration of {app.Product} in the [Run] section did not run or failed)"));
+        var value = RegisteredCommand(app);
+        var registered = value is null ? null : ProgramOf(value);
+        if (registered is null || !File.Exists(registered) || Path.GetFileName(registered) != app.Exe ||
+            Path.GetFileName(Path.GetDirectoryName(registered)) != Path.GetFileName(dir))
         {
-            var end = value.IndexOf("\" \"%1\"", StringComparison.Ordinal);
-            var registered = value.StartsWith('"') && end > 0 ? value[1..end] : null;
-            if (registered is null || !File.Exists(registered) || Path.GetFileName(registered) != "RafficaPdf.exe" ||
-                Path.GetFileName(Path.GetDirectoryName(registered)) != Path.GetFileName(dir))
+            failures.Add($@"HKCU\{app.ProgIdKey}\shell\open\command does not point to {dir}\{app.Exe}: {value ?? "<missing>"}");
+        }
+    }
+
+    // Starts the program of the registered command on a document in a folder with spaces and non-ASCII letters and waits until it
+    // has drawn the first page. --settings-file keeps the run away from the user's own settings and any running instance.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void OpenRegistered(InstallTraces.App app, string document, string logs, List<string> failures)
+    {
+        if (RegisteredCommand(app) is not { } command || ProgramOf(command) is not { } program)
+        {
+            return; // CheckRegistered reports it
+        }
+
+        var folder = Path.Combine(logs, "Documents ä ö " + Guid.NewGuid().ToString("N"));
+        var settings = Path.Combine(folder, "profile", "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+        var copy = Path.Combine(folder, "Prüfung eins" + app.Extension);
+        File.Copy(document, copy);
+        var psi = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] { "--measure-startup", "--settings-file", settings, copy })
+        {
+            psi.ArgumentList.Add(argument);
+        }
+
+        using (var process = Process.Start(psi)!)
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
             {
-                failures.Add($@"HKCU\{ProgIdKey}\shell\open\command does not point to {dir}\RafficaPdf.exe: {value}");
+                process.Kill(entireProcessTree: true);
+                failures.Add($"{app.Product} did not open the {app.Extension} document within 60 s");
+            }
+            else if (process.ExitCode != 0 || !stdout.Result.Contains("first-page", StringComparison.Ordinal))
+            {
+                failures.Add($"{app.Product} did not show the {app.Extension} document: exit {process.ExitCode}, '{stdout.Result.Trim()}' / '{stderr.Result.Trim()}'");
+            }
+            else
+            {
+                Console.WriteLine($"installer-smoke: {app.Product} opened {Path.GetFileName(copy)} through its registered program");
             }
         }
 
-        if (!KeyExists(Microsoft.Win32.Registry.CurrentUser, Installer.UninstallKey))
+        try
         {
-            failures.Add($@"HKCU\{Installer.UninstallKey} is missing (no per-user installation?)");
+            Directory.Delete(folder, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A temp folder; nothing depends on it.
         }
     }
 }
@@ -1395,7 +1731,8 @@ static class InstallerSmoke
 // (like installer-smoke, with the same refusal over a real installation), puts the new setup program with a manifest
 // signed by the test key and request.json into a staging folder below a fake %APPDATA%, starts a copy of the program in
 // the helper mode (--finish-update) with a fake %APPDATA% and %LOCALAPPDATA% and then checks: RafficaPdf.exe reports the new
-// version, the staging folder is gone, settings.json and the real %APPDATA%\Raffica are unchanged. The helper verifies
+// version, RafficaWrite.exe is there in the new version with .docx registered, the .pdf registration is unchanged, the staging
+// folder is gone, settings.json and the real %APPDATA%\Raffica are unchanged. The helper verifies
 // the signature with the keys compiled into the program: both setup programs must come from the test build
 // (-p:RafficaUpdateTestBuild=true -p:RafficaUpdateTestKey=<public half of --key>, packaging/README.md, "Manual update check"),
 // whose one key has the id test-1; otherwise the helper refuses. --key is the private file of update-keygen (PKCS#8 as
@@ -1441,7 +1778,8 @@ static partial class UpdateSmoke
         return null;
     }
 
-    [GeneratedRegex(@"^RafficaPdf-(?<v>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-win-x64-setup\.exe$")]
+    // "Raffica-..." since 0.3.0; "RafficaPdf-..." are the setups up to 0.2.0, the old side of an upgrade check.
+    [GeneratedRegex(@"^Raffica(Pdf)?-(?<v>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-win-x64-setup\.exe$")]
     private static partial Regex SetupName();
 
     public static string TestDir(string temp) => Path.Combine(temp, "Raffica PDF Update Test ä&");
@@ -1477,7 +1815,7 @@ static partial class UpdateSmoke
         var parsed = Options.Parse(args, "--key", "--key-id");
         if (parsed is not { } p || p.Positional.Count != 2 || !p.Named.TryGetValue("--key", out var keyFile))
         {
-            Console.Error.WriteLine("Usage: update-smoke <RafficaPdf-<old>-win-x64-setup.exe> <RafficaPdf-<new>-win-x64-setup.exe> --key <test-key.pem> [--key-id <id>]");
+            Console.Error.WriteLine("Usage: update-smoke <old setup> <Raffica-<new>-win-x64-setup.exe> --key <test-key.pem> [--key-id <id>]");
             return 2;
         }
 
@@ -1485,7 +1823,7 @@ static partial class UpdateSmoke
         var newSetup = Path.GetFullPath(p.Positional[1]);
         if (VersionOf(oldSetup) is not { } oldVersion || VersionOf(newSetup) is not { } newVersion)
         {
-            Console.Error.WriteLine("update-smoke: the setups must be named RafficaPdf-<x.y.z>-win-x64-setup.exe");
+            Console.Error.WriteLine("update-smoke: the setups must be named Raffica-<x.y.z>-win-x64-setup.exe (an old one also RafficaPdf-<x.y.z>-win-x64-setup.exe)");
             return 2;
         }
 
@@ -1511,7 +1849,18 @@ static partial class UpdateSmoke
             return 1;
         }
 
-        var failures = RunOnWindows(oldSetup, oldVersion, newSetup, newVersion, key, p.Named.GetValueOrDefault("--key-id", TestKeyId));
+        List<string> failures;
+        try
+        {
+            failures = RunOnWindows(oldSetup, oldVersion, newSetup, newVersion, key, p.Named.GetValueOrDefault("--key-id", TestKeyId));
+        }
+        catch (Exception e)
+        {
+            // As in installer-smoke: with a handler here the uninstalling finally block is sure to run.
+            Console.Error.WriteLine($"update-smoke: {e}");
+            return 1;
+        }
+
         if (failures.Count == 0)
         {
             Console.WriteLine($"update-smoke: {oldVersion} -> {newVersion} through the helper mode passed");
@@ -1525,19 +1874,8 @@ static partial class UpdateSmoke
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static List<string> RunOnWindows(string oldSetup, string oldVersion, string newSetup, string newVersion, ECDsa key, string keyId)
     {
-        var failures = new List<string>();
-        var hkcu = Microsoft.Win32.Registry.CurrentUser;
-        var hklm = Microsoft.Win32.Registry.LocalMachine;
-
         // (0) Never over a real installation, as installer-smoke: the test uninstalls at the end.
-        foreach (var (root, path) in new[] { (hkcu, @"Software\Classes\Raffica.PDF"), (hkcu, Installer.UninstallKey), (hklm, Installer.UninstallKey) })
-        {
-            using var existing = root.OpenSubKey(path);
-            if (existing is not null)
-            {
-                failures.Add($@"Raffica PDF is already installed or registered ({root.Name}\{path}); uninstall it first, the test would remove it");
-            }
-        }
+        var failures = InstallTraces.Refusals();
 
         if (failures.Count > 0)
         {
@@ -1570,6 +1908,8 @@ static partial class UpdateSmoke
         var realBefore = InstallerSmoke.Snapshot(realAppData);
         var uninstaller = Path.Combine(dir, "unins000.exe");
         var exe = Path.Combine(dir, "RafficaPdf.exe");
+        var sharedKeyWasInUse = InstallTraces.SharedKeyIsInUse();
+        var completed = false;
         try
         {
             // (1) The old version, silently, exactly the documented command line.
@@ -1585,6 +1925,9 @@ static partial class UpdateSmoke
                 failures.Add($"{exe} reports {ProductVersion(exe) ?? "no version"} instead of {oldVersion}");
                 return failures;
             }
+
+            var pdfBefore = RegistrationOf(InstallTraces.Pdf);
+            Console.WriteLine($"update-smoke: installed {oldVersion}, {InstallTraces.Write.Exe} {(File.Exists(Path.Combine(dir, InstallTraces.Write.Exe)) ? "present" : "absent (PDF only)")}");
 
             // (2) The staging folder as the app leaves it: setup program, signed manifest, signature, request.
             var staging = Path.Combine(config, "updates", newVersion);
@@ -1637,6 +1980,23 @@ static partial class UpdateSmoke
             }
 
             failures.AddRange(InstallerSmoke.Differences(settingsBefore, SettingsLine(config)).Select(d => $"settings.json changed: {d}"));
+
+            // (5) The suite arrived: Raffica Write of the new version, registered for .docx; .pdf is still registered, and as it was.
+            var write = Path.Combine(dir, InstallTraces.Write.Exe);
+            if (ProductVersion(write) is not { } writeVersion || !writeVersion.StartsWith(newVersion, StringComparison.Ordinal))
+            {
+                failures.Add($"{write} reports {ProductVersion(write) ?? "no version (missing?)"} after the update instead of {newVersion}");
+            }
+
+            InstallerSmoke.CheckRegistered(InstallTraces.Write, dir, failures);
+            InstallerSmoke.CheckRegistered(InstallTraces.Pdf, dir, failures);
+            var pdfAfter = RegistrationOf(InstallTraces.Pdf);
+            if (!pdfBefore.SequenceEqual(pdfAfter, StringComparer.Ordinal))
+            {
+                failures.Add($"the .pdf registration changed.\nbefore: {string.Join("; ", pdfBefore)}\nafter: {string.Join("; ", pdfAfter)}");
+            }
+
+            completed = true;
             return failures;
         }
         finally
@@ -1661,17 +2021,23 @@ static partial class UpdateSmoke
                 }
             }
 
-            if (File.Exists(uninstaller))
-            {
-                var code = ProcessRunner.RunInno(uninstaller, InstallerSmoke.SilentUninstallArguments(Path.Combine(logs, "uninstall.log")), TimeSpan.FromMinutes(5));
-                if (code != 0)
+            var uninstallLog = Path.Combine(logs, "uninstall.log");
+            var uninstalled = SmokeUninstall.Try(
+                uninstaller,
+                () => ProcessRunner.RunInno(uninstaller, InstallerSmoke.SilentUninstallArguments(uninstallLog), TimeSpan.FromMinutes(5)),
+                m =>
                 {
-                    failures.Add($"Uninstallation: exit {code} (log: {Path.Combine(logs, "uninstall.log")})");
-                }
+                    // Written at once: after an exception of the test the list of failures is never printed.
+                    Console.Error.WriteLine($"update-smoke: {m} (log: {uninstallLog})");
+                    failures.Add($"{m} (log: {uninstallLog})");
+                });
+            if (uninstalled)
+            {
+                failures.AddRange(InstallTraces.Remaining(dir, sharedKeyWasInUse).Select(r => $"still present after the uninstallation: {r}"));
             }
 
             failures.AddRange(InstallerSmoke.Differences(realBefore, InstallerSmoke.Snapshot(realAppData)).Select(d => $@"%APPDATA%\Raffica changed: {d}"));
-            if (failures.Count == 0)
+            if (completed && failures.Count == 0)
             {
                 try
                 {
@@ -1687,6 +2053,41 @@ static partial class UpdateSmoke
                 Console.Error.WriteLine($"update-smoke: logs and test profile are kept for troubleshooting: {work}");
             }
         }
+    }
+
+    // Every value of the app's registration below HKCU, one line each.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static List<string> RegistrationOf(InstallTraces.App app)
+    {
+        var lines = new List<string>();
+        void Read(string path)
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path);
+            if (key is null)
+            {
+                return;
+            }
+
+            lines.AddRange(key.GetValueNames().Order(StringComparer.Ordinal).Select(n => $"{path} [{n}] = {key.GetValue(n)}"));
+            foreach (var sub in key.GetSubKeyNames().Order(StringComparer.Ordinal))
+            {
+                Read(path + @"\" + sub);
+            }
+        }
+
+        foreach (var trace in app.Registration)
+        {
+            if (trace.Value is null)
+            {
+                Read(trace.Key);
+                continue;
+            }
+
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(trace.Key);
+            lines.Add($"{trace} = {key?.GetValue(trace.Value) ?? "<missing>"}");
+        }
+
+        return lines;
     }
 
     // The line of settings.json in a snapshot of the folder (size and time of the last write).
@@ -1708,17 +2109,26 @@ static partial class UpdateManifestRules
     public const long MaxFileSize = 1L << 30;
     private const int MaxFiles = 64;
 
-    // UpdateFileKinds.All in their order, with the release file name of a version. The four Windows and Linux kinds are
-    // required; the two macOS disk images are optional as a pair (both or neither: a release is never half a Mac).
+    // The kinds of UpdateFileKinds.All in their order (ReleaseToolTests compares), with the release file name of a version. The
+    // Windows and Linux kinds are required; the macOS disk images come as pairs (MacPairs).
     public static readonly (string Kind, Func<string, string> Name, bool Required)[] Kinds =
     [
-        ("win-x64-setup", v => $"RafficaPdf-{v}-win-x64-setup.exe", true),
-        ("win-x64-portable", v => $"RafficaPdf-{v}-win-x64-portable.zip", true),
+        ("win-x64-setup", v => $"Raffica-{v}-win-x64-setup.exe", true),
+        ("win-x64-portable", v => $"Raffica-{v}-win-x64-portable.zip", true),
         ("linux-appimage", v => $"RafficaPdf-{v}-x86_64.AppImage", true),
         ("linux-deb", v => $"raffica-pdf_{v}_amd64.deb", true),
         ("macos-arm64-dmg", v => $"RafficaPdf-{v}-macos-arm64.dmg", false),
         ("macos-x64-dmg", v => $"RafficaPdf-{v}-macos-x64.dmg", false),
+        ("linux-write-appimage", v => $"RafficaWrite-{v}-x86_64.AppImage", true),
+        ("linux-write-deb", v => $"raffica-write_{v}_amd64.deb", true),
+        ("macos-write-arm64-dmg", v => $"RafficaWrite-{v}-macos-arm64.dmg", false),
+        ("macos-write-x64-dmg", v => $"RafficaWrite-{v}-macos-x64.dmg", false),
     ];
+
+    // The disk images of one app are both in a release or neither (a release is never half a Mac); those of Raffica Write only
+    // together with those of Raffica PDF.
+    public static readonly string[] PdfMacPair = ["macos-arm64-dmg", "macos-x64-dmg"];
+    public static readonly string[] WriteMacPair = ["macos-write-arm64-dmg", "macos-write-x64-dmg"];
 
     // The endings that make a release file one of the known kinds; a file with such an ending but another version is an
     // error, every other file (source archives, checksums) is not part of the manifest.
@@ -2161,28 +2571,33 @@ static partial class UpdateManifestCommand
             }
         }
 
-        // The optional kinds come as a pair: when one is in the checksums, the other must be too.
-        var optional = UpdateManifestRules.Kinds.Where(k => !k.Required).ToList();
-        var optionalPresent = optional.Where(k => hashes.ContainsKey(k.Name(version))).ToList();
-        var skipOptional = optionalPresent.Count == 0;
-        if (!skipOptional)
+        // The disk images come in pairs: when one is in the checksums, the other must be too.
+        var present = UpdateManifestRules.Kinds.Where(k => hashes.ContainsKey(k.Name(version))).Select(k => k.Kind).ToHashSet(StringComparer.Ordinal);
+        foreach (var pair in new[] { UpdateManifestRules.PdfMacPair, UpdateManifestRules.WriteMacPair })
         {
-            foreach (var (kind, nameOf, _) in optional.Where(k => !optionalPresent.Contains(k)))
+            if (!pair.Any(present.Contains))
+            {
+                continue;
+            }
+
+            foreach (var (kind, nameOf, _) in UpdateManifestRules.Kinds.Where(k => pair.Contains(k.Kind) && !present.Contains(k.Kind)))
             {
                 problems.Add($"{kind}: {nameOf(version)} is missing in the checksums (the macOS images come as a pair: arm64 and x64, or neither)");
             }
+        }
+
+        if (UpdateManifestRules.WriteMacPair.Any(present.Contains) && !UpdateManifestRules.PdfMacPair.Any(present.Contains))
+        {
+            problems.Add("the macOS images of Raffica Write are published only together with the images of Raffica PDF");
         }
 
         var files = new List<(string Kind, string Name, long Size, string Sha256)>();
         foreach (var (kind, nameOf, required) in UpdateManifestRules.Kinds)
         {
             var name = nameOf(version);
-            if (!required)
+            if (!required && !present.Contains(kind))
             {
-                if (skipOptional || !optionalPresent.Any(k => k.Kind == kind))
-                {
-                    continue; // absent (the pair problem is already listed) or not part of this release
-                }
+                continue; // absent (a pair problem is already listed) or not part of this release
             }
 
             if (!hashes.TryGetValue(name, out var hash))
@@ -2425,6 +2840,51 @@ enum DebEntryKind
 // (0755 = 0x1ED, 0644 = 0x1A4). A file comes from Source or, when generated, from Content (UTF-8 without BOM).
 sealed record DebEntry(string Path, DebEntryKind Kind, int Mode, string? Source = null, string? LinkTarget = null, string? Content = null);
 
+// What differs between the Linux packages of the two apps (names as in SuiteApp, src/Raffica.Core/Distribution). Folder
+// holds AppRun, <Name>.desktop, control.template and copyright.template; Cli: the package carries the raffica tool.
+sealed record LinuxApp(string Key, string Name, string Executable, string Folder, bool Cli)
+{
+    public static readonly LinuxApp Pdf = new("pdf", "raffica-pdf", "RafficaPdf", "packaging/linux", true);
+    public static readonly LinuxApp Write = new("write", "raffica-write", "RafficaWrite", "packaging/linux/write", false);
+
+    public static string Usage => "--app is pdf (default) or write";
+
+    // The value of --app; null for an unknown one.
+    public static LinuxApp? From(Dictionary<string, string> named) =>
+        named.GetValueOrDefault("--app", Pdf.Key) switch
+        {
+            "pdf" => Pdf,
+            "write" => Write,
+            _ => null,
+        };
+
+    public string LibDir => "usr/lib/" + Name;
+
+    public bool IsProgram(string relative) => relative == Executable || (Cli && relative == "cli/raffica");
+
+    // The files a layout must hold before a package is built from it.
+    public IEnumerable<string> Required(bool withLicense)
+    {
+        yield return Executable;
+        if (Cli)
+        {
+            yield return "libpdfium.so";
+        }
+
+        if (withLicense)
+        {
+            yield return "LICENSE";
+        }
+
+        yield return "THIRD-PARTY-NOTICES.txt";
+        if (Cli)
+        {
+            yield return "cli/raffica";
+            yield return "cli/libpdfium.so";
+        }
+    }
+}
+
 static class Tree
 {
     // Writes the entries below root with their modes and the fixed time (directories last, children first: they change the
@@ -2501,7 +2961,6 @@ static partial class Deb
     private const int Dir = 0x1ED;   // 0755
     private const int Exec = 0x1ED;  // 0755
     private const int Plain = 0x1A4; // 0644
-    private const string LibDir = "usr/lib/raffica-pdf";
 
     [GeneratedRegex(@"^(?<core>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:-(?<pre>[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$")]
     private static partial Regex VersionPattern();
@@ -2521,7 +2980,7 @@ static partial class Deb
     // Reads one control field with dpkg-deb -f (selftest helper).
     public static string Field(string deb, string name) => Tool.Run("dpkg-deb", ["-f", deb, name], out var text) == 0 ? text.Trim() : "?";
 
-    public static string FileName(string debVersion) => $"raffica-pdf_{debVersion}_amd64.deb";
+    public static string FileName(string debVersion, LinuxApp? app = null) => $"{(app ?? LinuxApp.Pdf).Name}_{debVersion}_amd64.deb";
 
     // Installed-Size is in KiB; every file counts rounded up, like a block-based size would.
     public static long InstalledSizeKiB(IEnumerable<long> fileSizes) => Math.Max(1, fileSizes.Sum(s => (s + 1023) / 1024));
@@ -2531,11 +2990,13 @@ static partial class Deb
             .Replace("@INSTALLED_SIZE@", installedSizeKiB.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("@MAINTAINER@", maintainer, StringComparison.Ordinal);
 
-    // The package tree: layout under /usr/lib/raffica-pdf, launcher link, .desktop, icons, copyright. Throws IOException when an input is missing.
-    public static List<DebEntry> Plan(string layout, string repo)
+    // The package tree: layout under /usr/lib/<name>, launcher link, .desktop, icons, copyright. Throws IOException when an input is missing.
+    public static List<DebEntry> Plan(string layout, string repo, LinuxApp? app = null)
     {
+        app ??= LinuxApp.Pdf;
         var files = new List<DebEntry>();
-        foreach (var required in new[] { "RafficaPdf", "libpdfium.so", "THIRD-PARTY-NOTICES.txt", "cli/raffica", "cli/libpdfium.so" })
+        // Write also requires LICENSE (its layout always holds it); the PDF list stays as it was.
+        foreach (var required in app.Required(withLicense: !app.Cli))
         {
             if (!File.Exists(Path.Combine(layout, required)))
             {
@@ -2548,10 +3009,10 @@ static partial class Deb
             var relative = Path.GetRelativePath(layout, file).Replace('\\', '/');
             if (relative == "LICENSE")
             {
-                continue; // the licence is in /usr/share/doc/raffica-pdf/copyright and THIRD-PARTY-NOTICES.txt
+                continue; // the licence is in /usr/share/doc/<name>/copyright and THIRD-PARTY-NOTICES.txt
             }
 
-            files.Add(new DebEntry($"{LibDir}/{relative}", DebEntryKind.File, relative is "RafficaPdf" or "cli/raffica" ? Exec : Plain, file));
+            files.Add(new DebEntry($"{app.LibDir}/{relative}", DebEntryKind.File, app.IsProgram(relative) ? Exec : Plain, file));
         }
 
         var icons = Path.Combine(repo, "Docs", "design", "icons", "linux", "hicolor");
@@ -2562,10 +3023,10 @@ static partial class Deb
 
         foreach (var icon in Directory.EnumerateDirectories(icons))
         {
-            var png = Path.Combine(icon, "apps", "raffica-pdf.png");
+            var png = Path.Combine(icon, "apps", app.Name + ".png");
             if (File.Exists(png))
             {
-                files.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/raffica-pdf.png", DebEntryKind.File, Plain, png));
+                files.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/{app.Name}.png", DebEntryKind.File, Plain, png));
             }
         }
 
@@ -2574,10 +3035,14 @@ static partial class Deb
             throw new IOException($"No icons in {icons}");
         }
 
-        files.Add(Source(repo, "packaging/linux/raffica-pdf.desktop", "usr/share/applications/raffica-pdf.desktop"));
-        files.Add(Source(repo, "packaging/linux/copyright.template", "usr/share/doc/raffica-pdf/copyright"));
-        files.Add(new DebEntry("usr/bin/raffica", DebEntryKind.Symlink, 0x1FF, null, "../lib/raffica-pdf/cli/raffica"));
-        files.Add(new DebEntry("usr/bin/raffica-pdf", DebEntryKind.Symlink, 0x1FF, null, "../lib/raffica-pdf/RafficaPdf"));
+        files.Add(Source(repo, $"{app.Folder}/{app.Name}.desktop", $"usr/share/applications/{app.Name}.desktop"));
+        files.Add(Source(repo, $"{app.Folder}/copyright.template", $"usr/share/doc/{app.Name}/copyright"));
+        if (app.Cli)
+        {
+            files.Add(new DebEntry("usr/bin/raffica", DebEntryKind.Symlink, 0x1FF, null, $"../lib/{app.Name}/cli/raffica"));
+        }
+
+        files.Add(new DebEntry($"usr/bin/{app.Name}", DebEntryKind.Symlink, 0x1FF, null, $"../lib/{app.Name}/{app.Executable}"));
         return Tree.WithParents(files);
     }
 
@@ -2602,12 +3067,12 @@ static partial class Deb
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--layout", "--version", "--out", "--repo");
+        var parsed = Options.Parse(args, "--layout", "--version", "--out", "--repo", "--app");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--layout", out var layout) || !p.Named.TryGetValue("--version", out var version) ||
-            !p.Named.TryGetValue("--out", out var output))
+            !p.Named.TryGetValue("--out", out var output) || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: deb --layout <dir> --version <x.y.z> --out <file>");
+            Console.Error.WriteLine($"Usage: deb --layout <dir> --version <x.y.z> --out <file> [--app <pdf|write>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -2617,9 +3082,9 @@ static partial class Deb
             return 2;
         }
 
-        if (Path.GetFileName(output) != FileName(debVersion))
+        if (Path.GetFileName(output) != FileName(debVersion, app))
         {
-            Console.Error.WriteLine($"deb: the output file must be named {FileName(debVersion)}: {output}");
+            Console.Error.WriteLine($"deb: the output file must be named {FileName(debVersion, app)}: {output}");
             return 2;
         }
 
@@ -2638,9 +3103,9 @@ static partial class Deb
                 throw new IOException($"Layout folder missing: {layout}");
             }
 
-            var entries = Plan(layout, repo);
+            var entries = Plan(layout, repo, app);
             var size = InstalledSizeKiB(entries.Where(e => e.Kind == DebEntryKind.File).Select(e => new FileInfo(e.Source!).Length));
-            var template = File.ReadAllText(Path.Combine(repo, "packaging", "linux", "control.template"));
+            var template = File.ReadAllText(Path.Combine(repo, app.Folder, "control.template"));
             Stage(entries, Path.Combine(work, "stage"), Control(template, debVersion, size, Maintainer));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
             File.Delete(output);
@@ -2746,12 +3211,16 @@ static partial class DebSmoke
     [GeneratedRegex(@"^(?<type>[-dl])\S+\s+(?<owner>\S+)\s+\d+\s+\S+\s+\S+\s+(?<path>.+)$")]
     private static partial Regex ListingLine();
 
+    // A control field of the package must be filled; Package must also be the name of the app under test.
+    public static bool FieldIsRight(string field, string value, LinuxApp app) =>
+        value.Length > 0 && (field != "Package" || value == app.Name);
+
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--repo");
-        if (parsed is not { } p || p.Positional.Count != 1)
+        var parsed = Options.Parse(args, "--repo", "--app");
+        if (parsed is not { } p || p.Positional.Count != 1 || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: deb-smoke <file.deb> [--repo <dir>]");
+            Console.Error.WriteLine($"Usage: deb-smoke <file.deb> [--app <pdf|write>] [--repo <dir>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -2781,16 +3250,25 @@ static partial class DebSmoke
             Console.Write(info);
             foreach (var field in new[] { "Package", "Version", "Architecture", "Maintainer", "Depends", "Installed-Size" })
             {
-                Check(Tool.Run("dpkg-deb", ["-f", deb, field], out var value) == 0 && value.Trim().Length > 0, $"field {field}: {value.Trim()}");
+                Check(Tool.Run("dpkg-deb", ["-f", deb, field], out var value) == 0 && FieldIsRight(field, value.Trim(), app), $"field {field}: {value.Trim()}");
             }
 
             Check(Tool.Run("dpkg-deb", ["-c", deb], out var listing) == 0, "dpkg-deb -c lists the content");
             Console.Write(listing);
             var lines = listing.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => ListingLine().Match(l)).ToList();
             Check(lines.Count > 0 && lines.All(m => m.Success && m.Groups["owner"].Value == "root/root"), "all entries belong to root:root");
-            Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith("./usr/bin/raffica -> ", StringComparison.Ordinal)), "/usr/bin/raffica is a symlink");
-            Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith("./usr/bin/raffica-pdf -> ", StringComparison.Ordinal)), "/usr/bin/raffica-pdf is a symlink");
-            Check(lines.Any(m => m.Success && m.Groups["path"].Value == "./usr/share/doc/raffica-pdf/copyright"), "copyright present");
+            if (app.Cli)
+            {
+                Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith("./usr/bin/raffica -> ", StringComparison.Ordinal)), "/usr/bin/raffica is a symlink");
+            }
+            else
+            {
+                Check(lines.All(m => m.Success && !m.Groups["path"].Value.StartsWith("./usr/bin/raffica -> ", StringComparison.Ordinal)), "no command-line tool (/usr/bin/raffica belongs to raffica-pdf)");
+                Check(lines.All(m => m.Success && !m.Groups["path"].Value.Contains("pdfium", StringComparison.OrdinalIgnoreCase)), "no PDFium library");
+            }
+
+            Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith($"./usr/bin/{app.Name} -> ", StringComparison.Ordinal)), $"/usr/bin/{app.Name} is a symlink");
+            Check(lines.Any(m => m.Success && m.Groups["path"].Value == $"./usr/share/doc/{app.Name}/copyright"), "copyright present");
 
             var root = Path.Combine(work, "root");
             Check(Tool.Run("dpkg-deb", ["-x", deb, root], out var extract) == 0, "dpkg-deb -x unpacks");
@@ -2800,27 +3278,41 @@ static partial class DebSmoke
                 return Finish(failures);
             }
 
-            var desktop = Path.Combine(root, "usr", "share", "applications", "raffica-pdf.desktop");
+            var desktop = Path.Combine(root, "usr", "share", "applications", app.Name + ".desktop");
             var exec = File.Exists(desktop) ? File.ReadLines(desktop).FirstOrDefault(l => l.StartsWith("Exec=", StringComparison.Ordinal)) : null;
             var target = exec?["Exec=".Length..].Split(' ')[0] ?? string.Empty;
-            var targetFile = Path.Combine(root, target.TrimStart('/'));
-            Check(target.StartsWith('/') && File.Exists(targetFile) && (File.GetUnixFileMode(targetFile) & UnixFileMode.UserExecute) != 0, $"Exec of the .desktop ({target}) is in the package and executable");
-            Check(Directory.GetFiles(Path.Combine(root, "usr", "share", "icons", "hicolor"), "raffica-pdf.png", SearchOption.AllDirectories).Length > 0, "icons present");
+            // Raffica PDF names the program by its path; Raffica Write by its command, which is the link in usr/bin.
+            var targetFile = Path.Combine(root, app.Cli ? target.TrimStart('/') : $"usr/bin/{target}");
+            Check((app.Cli ? target.StartsWith('/') : target == app.Name) && File.Exists(targetFile) && (File.GetUnixFileMode(targetFile) & UnixFileMode.UserExecute) != 0, $"Exec of the .desktop ({target}) is in the package and executable");
+            Check(Directory.GetFiles(Path.Combine(root, "usr", "share", "icons", "hicolor"), app.Name + ".png", SearchOption.AllDirectories).Length > 0, "icons present");
 
             var link = Path.Combine(root, "usr", "bin", "raffica");
-            var linkTarget = new FileInfo(link).LinkTarget;
-            var resolved = linkTarget is null ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(link)!, linkTarget));
-            Check(resolved is not null && resolved.StartsWith(root + "/", StringComparison.Ordinal) && File.Exists(resolved), $"/usr/bin/raffica resolves inside the package ({linkTarget})");
+            if (app.Cli)
+            {
+                var linkTarget = new FileInfo(link).LinkTarget;
+                var resolved = linkTarget is null ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(link)!, linkTarget));
+                Check(resolved is not null && resolved.StartsWith(root + "/", StringComparison.Ordinal) && File.Exists(resolved), $"/usr/bin/raffica resolves inside the package ({linkTarget})");
+            }
 
-            var appLink = Path.Combine(root, "usr", "bin", "raffica-pdf");
+            var appLink = Path.Combine(root, "usr", "bin", app.Name);
             var appLinkTarget = new FileInfo(appLink).LinkTarget;
             var appResolved = appLinkTarget is null ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(appLink)!, appLinkTarget));
             Check(
-                appResolved == Path.Combine(root, "usr", "lib", "raffica-pdf", "RafficaPdf") && File.Exists(appResolved) && (File.GetUnixFileMode(appResolved) & UnixFileMode.UserExecute) != 0,
-                $"/usr/bin/raffica-pdf resolves to the executable program inside /usr/lib/raffica-pdf ({appLinkTarget})");
+                appResolved == Path.Combine(root, "usr", "lib", app.Name, app.Executable) && File.Exists(appResolved) && (File.GetUnixFileMode(appResolved) & UnixFileMode.UserExecute) != 0,
+                $"/usr/bin/{app.Name} resolves to the executable program inside /usr/lib/{app.Name} ({appLinkTarget})");
 
             var pdf = Path.Combine(repo, "testdata", "pdfs", "text-basic.pdf");
-            if (File.Exists(pdf))
+            if (!app.Cli)
+            {
+                // No command-line tool: the program itself runs and prints one of its German strings (no display needed).
+                var code = Tool.Run(appLink, ["--print-string", "TabView", "--lang", "de"], out var printed);
+                Check(code == 0 && printed.Trim() == "Ansicht", $"{app.Name} --print-string TabView --lang de prints Ansicht (Code {code})");
+                if (code != 0)
+                {
+                    Console.Write(printed);
+                }
+            }
+            else if (File.Exists(pdf))
             {
                 var code = Tool.Run(link, ["info", pdf], out var cli);
                 Check(code == 0 && cli.Trim().Length > 0, $"raffica info text-basic.pdf (Code {code})");
@@ -3106,7 +3598,6 @@ static partial class AppImage
 {
     private const int Exec = 0x1ED;  // 0755
     private const int Plain = 0x1A4; // 0644
-    private const string LibDir = "usr/lib/raffica-pdf";
     private const string RootIconSize = "256x256";
 
     // Fixed time of everything in the image (SOURCE_DATE_EPOCH for mksquashfs), the same as ZIP and .deb.
@@ -3116,28 +3607,30 @@ static partial class AppImage
     [GeneratedRegex(@"^\s*exec\s+""\$\{?APPDIR\}?/(?<p>[^""$]+)""", RegexOptions.Multiline)]
     private static partial Regex ExecLine();
 
-    public static string FileName(string version) => $"RafficaPdf-{version}-x86_64.AppImage";
+    public static string FileName(string version, LinuxApp? app = null) => $"{(app ?? LinuxApp.Pdf).Executable}-{version}-x86_64.AppImage";
 
     // The program that AppRun starts, relative to the AppDir; null when AppRun has no exec "$APPDIR/..." line.
     public static string? AppRunTarget(string appRun) => ExecLine().Match(appRun) is { Success: true } m ? m.Groups["p"].Value : null;
 
     // The .desktop template with the one Exec line replaced: inside the image the program is found through AppRun.
-    public static string Desktop(string template)
+    public static string Desktop(string template, LinuxApp? app = null)
     {
+        var executable = (app ?? LinuxApp.Pdf).Executable;
         var lines = template.Split('\n');
         if (lines.Count(l => l.StartsWith("Exec=", StringComparison.Ordinal)) != 1)
         {
             throw new IOException("the .desktop template needs exactly one Exec line");
         }
 
-        return string.Join('\n', lines.Select(l => l.StartsWith("Exec=", StringComparison.Ordinal) ? "Exec=RafficaPdf %F" : l));
+        return string.Join('\n', lines.Select(l => l.StartsWith("Exec=", StringComparison.Ordinal) ? $"Exec={executable} %F" : l));
     }
 
-    // The AppDir: AppRun, raffica-pdf.desktop, raffica-pdf.png and .DirIcon in the root, the layout in usr/lib/raffica-pdf,
+    // The AppDir: AppRun, <name>.desktop, <name>.png and .DirIcon in the root, the layout in usr/lib/<name>,
     // the hicolor icons in usr/share/icons (LinuxDefaultAppService copies them from $APPDIR). Throws IOException when an input is missing.
-    public static List<DebEntry> Plan(string layout, string repo)
+    public static List<DebEntry> Plan(string layout, string repo, LinuxApp? app = null)
     {
-        foreach (var required in new[] { "RafficaPdf", "libpdfium.so", "LICENSE", "THIRD-PARTY-NOTICES.txt", "cli/raffica", "cli/libpdfium.so" })
+        app ??= LinuxApp.Pdf;
+        foreach (var required in app.Required(withLicense: true))
         {
             if (!File.Exists(Path.Combine(layout, required)))
             {
@@ -3149,11 +3642,11 @@ static partial class AppImage
         foreach (var file in Directory.EnumerateFiles(layout, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(layout, file).Replace('\\', '/');
-            entries.Add(new DebEntry($"{LibDir}/{relative}", DebEntryKind.File, relative is "RafficaPdf" or "cli/raffica" ? Exec : Plain, file));
+            entries.Add(new DebEntry($"{app.LibDir}/{relative}", DebEntryKind.File, app.IsProgram(relative) ? Exec : Plain, file));
         }
 
         var icons = Path.Combine(repo, "Docs", "design", "icons", "linux", "hicolor");
-        var rootIcon = Path.Combine(icons, RootIconSize, "apps", "raffica-pdf.png");
+        var rootIcon = Path.Combine(icons, RootIconSize, "apps", app.Name + ".png");
         if (!File.Exists(rootIcon))
         {
             throw new IOException($"Icon missing: {rootIcon}");
@@ -3161,15 +3654,15 @@ static partial class AppImage
 
         foreach (var icon in Directory.EnumerateDirectories(icons))
         {
-            var png = Path.Combine(icon, "apps", "raffica-pdf.png");
+            var png = Path.Combine(icon, "apps", app.Name + ".png");
             if (File.Exists(png))
             {
-                entries.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/raffica-pdf.png", DebEntryKind.File, Plain, png));
+                entries.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/{app.Name}.png", DebEntryKind.File, Plain, png));
             }
         }
 
-        var appRun = Path.Combine(repo, "packaging", "linux", "AppRun");
-        var desktop = Path.Combine(repo, "packaging", "linux", "raffica-pdf.desktop");
+        var appRun = Path.Combine(repo, app.Folder, "AppRun");
+        var desktop = Path.Combine(repo, app.Folder, app.Name + ".desktop");
         foreach (var file in new[] { appRun, desktop })
         {
             if (!File.Exists(file))
@@ -3179,15 +3672,15 @@ static partial class AppImage
         }
 
         entries.Add(new DebEntry("AppRun", DebEntryKind.File, Exec, appRun));
-        entries.Add(new DebEntry("raffica-pdf.desktop", DebEntryKind.File, Plain, null, null, Desktop(File.ReadAllText(desktop))));
-        entries.Add(new DebEntry("raffica-pdf.png", DebEntryKind.File, Plain, rootIcon));
-        entries.Add(new DebEntry(".DirIcon", DebEntryKind.Symlink, 0x1FF, null, "raffica-pdf.png"));
+        entries.Add(new DebEntry(app.Name + ".desktop", DebEntryKind.File, Plain, null, null, Desktop(File.ReadAllText(desktop), app)));
+        entries.Add(new DebEntry(app.Name + ".png", DebEntryKind.File, Plain, rootIcon));
+        entries.Add(new DebEntry(".DirIcon", DebEntryKind.Symlink, 0x1FF, null, app.Name + ".png"));
         return Tree.WithParents(entries);
     }
 
     // Stages the AppDir, builds the SquashFS image and writes runtime + image to output (0755). Returns 0 or 1 (message written).
     // The runtime must match pin before anything is built; on any failure no output file remains.
-    public static int Build(string layout, string repo, string runtime, (long Size, string Sha256) pin, string output)
+    public static int Build(string layout, string repo, string runtime, (long Size, string Sha256) pin, string output, LinuxApp? app = null)
     {
         if (Pinned.VerifyFile(runtime, pin.Size, pin.Sha256, "AppImageRuntime.Sha256") is { } problem)
         {
@@ -3205,7 +3698,7 @@ static partial class AppImage
                 throw new IOException($"Layout folder missing: {layout}");
             }
 
-            var entries = Plan(layout, repo);
+            var entries = Plan(layout, repo, app);
             var appDir = Path.Combine(work, "AppDir");
             Tree.Write(entries, appDir, FixedTime);
             var image = Path.Combine(work, "image.squashfs");
@@ -3260,12 +3753,12 @@ static partial class AppImage
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--layout", "--version", "--runtime", "--out", "--repo");
+        var parsed = Options.Parse(args, "--layout", "--version", "--runtime", "--out", "--repo", "--app");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--layout", out var layout) || !p.Named.TryGetValue("--version", out var version) ||
-            !p.Named.TryGetValue("--out", out var output))
+            !p.Named.TryGetValue("--out", out var output) || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-<version>-x86_64.AppImage> [--runtime <file>] [--repo <root>]");
+            Console.Error.WriteLine($"Usage: appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-<version>-x86_64.AppImage> [--app <pdf|write>] [--runtime <file>] [--repo <root>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -3275,9 +3768,9 @@ static partial class AppImage
             return 2;
         }
 
-        if (Path.GetFileName(output) != FileName(version))
+        if (Path.GetFileName(output) != FileName(version, app))
         {
-            Console.Error.WriteLine($"appimage: the output file must be named {FileName(version)}: {output}");
+            Console.Error.WriteLine($"appimage: the output file must be named {FileName(version, app)}: {output}");
             return 2;
         }
 
@@ -3288,7 +3781,7 @@ static partial class AppImage
         }
 
         var runtime = p.Named.GetValueOrDefault("--runtime") ?? AppImageRuntime.DefaultPath();
-        return Build(layout, Path.GetFullPath(p.Named.GetValueOrDefault("--repo", ".")), runtime, AppImageRuntime.Pin, output);
+        return Build(layout, Path.GetFullPath(p.Named.GetValueOrDefault("--repo", ".")), runtime, AppImageRuntime.Pin, output, app);
     }
 }
 
@@ -3296,10 +3789,10 @@ static partial class AppImageSmoke
 {
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--repo");
-        if (parsed is not { } p || p.Positional.Count != 1)
+        var parsed = Options.Parse(args, "--repo", "--app");
+        if (parsed is not { } p || p.Positional.Count != 1 || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: appimage-smoke <RafficaPdf-<version>-x86_64.AppImage> [--repo <root>]");
+            Console.Error.WriteLine($"Usage: appimage-smoke <RafficaPdf-<version>-x86_64.AppImage> [--app <pdf|write>] [--repo <root>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -3348,7 +3841,7 @@ static partial class AppImageSmoke
         }
 
         // (2) In a folder with a space: --appimage-offset, --appimage-extract and the CLI from the extracted tree.
-        var work = Path.Combine(Path.GetTempPath(), "raffica-appimage-smoke-" + Guid.NewGuid().ToString("N"), "Raffica PDF Test");
+        var work = Path.Combine(Path.GetTempPath(), "raffica-appimage-smoke-" + Guid.NewGuid().ToString("N"), app.Cli ? "Raffica PDF Test" : "Raffica Write Test");
         try
         {
             Directory.CreateDirectory(work);
@@ -3373,19 +3866,29 @@ static partial class AppImageSmoke
             var target = File.Exists(appRun) ? AppImage.AppRunTarget(File.ReadAllText(appRun)) : null;
             Check(target is not null && File.Exists(Path.Combine(root, target)) && (File.GetUnixFileMode(Path.Combine(root, target)) & UnixFileMode.UserExecute) != 0,
                 $"AppRun starts an existing program ({target})");
-            var desktop = Path.Combine(root, "raffica-pdf.desktop");
-            Check(File.Exists(desktop) && File.ReadLines(desktop).Contains("Exec=RafficaPdf %F"), "raffica-pdf.desktop with Exec=RafficaPdf %F");
-            Check(new FileInfo(Path.Combine(root, ".DirIcon")).LinkTarget == "raffica-pdf.png" && File.Exists(Path.Combine(root, "raffica-pdf.png")), ".DirIcon -> raffica-pdf.png");
-            Check(File.Exists(Path.Combine(root, "usr", "share", "icons", "hicolor", "256x256", "apps", "raffica-pdf.png")), "icons under usr/share/icons/hicolor");
-            Check(File.Exists(Path.Combine(root, "usr", "lib", "raffica-pdf", "THIRD-PARTY-NOTICES.txt")), "THIRD-PARTY-NOTICES.txt");
+            var desktop = Path.Combine(root, app.Name + ".desktop");
+            Check(File.Exists(desktop) && File.ReadLines(desktop).Contains($"Exec={app.Executable} %F"), $"{app.Name}.desktop with Exec={app.Executable} %F");
+            Check(new FileInfo(Path.Combine(root, ".DirIcon")).LinkTarget == app.Name + ".png" && File.Exists(Path.Combine(root, app.Name + ".png")), $".DirIcon -> {app.Name}.png");
+            Check(File.Exists(Path.Combine(root, "usr", "share", "icons", "hicolor", "256x256", "apps", app.Name + ".png")), "icons under usr/share/icons/hicolor");
+            Check(File.Exists(Path.Combine(root, "usr", "lib", app.Name, "THIRD-PARTY-NOTICES.txt")), "THIRD-PARTY-NOTICES.txt");
 
-            var pdf = Path.Combine(repo, "testdata", "pdfs", "text-basic.pdf");
-            var cli = Path.Combine(root, "usr", "lib", "raffica-pdf", "cli", "raffica");
-            var cliCode = Tool.Run(cli, ["info", pdf], out var info);
-            Check(cliCode == 0 && info.Contains("Pages: 2", StringComparison.Ordinal), $"usr/lib/raffica-pdf/cli/raffica info text-basic.pdf (Code {cliCode})");
-            if (cliCode != 0)
+            // The file the app opens in the start below.
+            var document = app.Cli
+                ? Path.Combine(repo, "testdata", "pdfs", "text-basic.pdf")
+                : Path.Combine(repo, "testdata", "write-corpus", "thesis", "thesis.docx");
+            if (app.Cli)
             {
-                Console.Write(info);
+                var cli = Path.Combine(root, "usr", "lib", app.Name, "cli", "raffica");
+                var cliCode = Tool.Run(cli, ["info", document], out var info);
+                Check(cliCode == 0 && info.Contains("Pages: 2", StringComparison.Ordinal), $"usr/lib/raffica-pdf/cli/raffica info text-basic.pdf (Code {cliCode})");
+                if (cliCode != 0)
+                {
+                    Console.Write(info);
+                }
+            }
+            else
+            {
+                Check(!Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Any(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase)), "no PDFium library");
             }
 
             Directory.Delete(root, true);
@@ -3404,14 +3907,14 @@ static partial class AppImageSmoke
             {
                 var env = extract ? new Dictionary<string, string> { ["APPIMAGE_EXTRACT_AND_RUN"] = "1" } : new Dictionary<string, string>();
                 var command = display ? appImage : "xvfb-run";
-                var arguments = StartArguments(display, appImage, pdf, Path.Combine(work, "smoke-settings.json"));
+                var arguments = StartArguments(display, appImage, document, Path.Combine(work, "smoke-settings.json"));
                 var code = Tool.Run(command, arguments, out var output, workingDirectory: work, env: env);
                 var fuse = File.Exists("/dev/fuse") && (Tool.Run("fusermount3", ["--version"], out _) != -1 || Tool.Run("fusermount", ["--version"], out _) != -1);
                 var label = extract ? "without FUSE (APPIMAGE_EXTRACT_AND_RUN=1)"
                     : fuse ? "without environment variable (through FUSE)"
                         : "without environment variable (no FUSE on the machine: the runtime says so and does not start)";
                 var ok = extract ? code == 0 && HasFirstPage(output) : SecondRunIsAcceptable(fuse, code, output);
-                Check(ok, $"App starts {label} and draws text-basic.pdf (first-page, code {code})");
+                Check(ok, $"App starts {label} and draws {Path.GetFileName(document)} (first-page, code {code})");
                 if (code != 0)
                 {
                     Console.Write(output);
@@ -3453,15 +3956,38 @@ static partial class AppImageSmoke
 
 // The disk image RafficaPdf-<version>-macos-<arm64|x64>.dmg (Milestone 3.3): the app and a link to /Applications, no background picture.
 // macOS only (hdiutil, ditto); everything runs as an argument list, never through a shell.
+// What differs between the macOS bundles and images of the two apps (names as in SuiteApp, src/Raffica.Core/Distribution).
+// DisplayName is also the volume name of the image; Executable also names the icon file and starts the image's file name.
+// Extension is written into the document type only where it is given: the PDF Info.plist stays byte-identical.
+sealed record MacProduct(string Key, string DisplayName, string BundleId, string Executable, string IconMaster, string DocumentType, string ContentType, string? Extension, bool Cli)
+{
+    public static readonly MacProduct Pdf = new("pdf", "Raffica PDF", MacApp.BundleId, "RafficaPdf", "pdf.png", "PDF Document", "com.adobe.pdf", null, true);
+    public static readonly MacProduct Write = new("write", "Raffica Write", "io.github.benjo-code.raffica.write", "RafficaWrite", "write.png",
+        "Word Document", "org.openxmlformats.wordprocessingml.document", "docx", false);
+
+    public const string Usage = "--app-kind is pdf (default) or write";
+
+    public string BundleName => DisplayName + ".app";
+
+    // The value of --app-kind; null for an unknown one.
+    public static MacProduct? From(Dictionary<string, string> named) =>
+        named.GetValueOrDefault("--app-kind", Pdf.Key) switch
+        {
+            "pdf" => Pdf,
+            "write" => Write,
+            _ => null,
+        };
+}
+
 static class Dmg
 {
-    public const string VolumeName = "Raffica PDF";
-    private const string Usage = "Usage: dmg --app <\"Raffica PDF.app\"> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <RafficaPdf-<version>-macos-<arm64|x64>.dmg>";
+    private const string Usage = "Usage: dmg --app <bundle> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <RafficaPdf|RafficaWrite-<version>-macos-<arm64|x64>.dmg> [--app-kind <pdf|write>]";
 
-    public static string FileName(string version, string rid) => $"RafficaPdf-{version}-macos-{MacApp.Arch(rid)}.dmg";
+    public static string FileName(string version, string rid, MacProduct? product = null) =>
+        $"{(product ?? MacProduct.Pdf).Executable}-{version}-macos-{MacApp.Arch(rid)}.dmg";
 
     // The argument rules (before the macOS check, so they can be tested everywhere): null when the arguments are acceptable.
-    public static string? Problem(string rid, string version, string output)
+    public static string? Problem(string rid, string version, string output, MacProduct? product = null)
     {
         if (rid is not ("osx-arm64" or "osx-x64"))
         {
@@ -3473,14 +3999,14 @@ static class Dmg
             return $"dmg: only a stable version x.y.z is allowed, not: {version}";
         }
 
-        return Path.GetFileName(output) != FileName(version, rid)
-            ? $"dmg: the output file must be named {FileName(version, rid)}: {output}"
+        return Path.GetFileName(output) != FileName(version, rid, product)
+            ? $"dmg: the output file must be named {FileName(version, rid, product)}: {output}"
             : null;
     }
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--app", "--rid", "--version", "--out");
+        var parsed = Options.Parse(args, "--app", "--rid", "--version", "--out", "--app-kind");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--app", out var app) || !p.Named.TryGetValue("--rid", out var rid) ||
             !p.Named.TryGetValue("--version", out var version) || !p.Named.TryGetValue("--out", out var output))
@@ -3489,7 +4015,13 @@ static class Dmg
             return 2;
         }
 
-        if (Problem(rid, version, output) is { } problem)
+        if (MacProduct.From(p.Named) is not { } product)
+        {
+            Console.Error.WriteLine($"dmg: {MacProduct.Usage}");
+            return 2;
+        }
+
+        if (Problem(rid, version, output, product) is { } problem)
         {
             Console.Error.WriteLine(problem);
             return 2;
@@ -3501,10 +4033,10 @@ static class Dmg
             return 2;
         }
 
-        return Build(Path.GetFullPath(app), Path.GetFullPath(output));
+        return Build(product, Path.GetFullPath(app), Path.GetFullPath(output));
     }
 
-    private static int Build(string app, string output)
+    private static int Build(MacProduct product, string app, string output)
     {
         app = app.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (!Directory.Exists(app) || !app.EndsWith(".app", StringComparison.Ordinal))
@@ -3513,12 +4045,19 @@ static class Dmg
             return 1;
         }
 
+        // An installed copy takes whatever single app its image holds, so the bundle of the other app never goes into this image.
+        if (Path.GetFileName(app) != product.BundleName)
+        {
+            Console.Error.WriteLine($"dmg: the app bundle must be {product.BundleName}: {app}");
+            return 1;
+        }
+
         var stage = Path.Combine(Path.GetTempPath(), "raffica-dmg-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(stage);
             // ditto keeps symbolic links, extended attributes and the signature of the bundle intact.
-            if (Tool.Run("ditto", [app, Path.Combine(stage, MacApp.BundleName)], out var dittoLog) != 0)
+            if (Tool.Run("ditto", [app, Path.Combine(stage, product.BundleName)], out var dittoLog) != 0)
             {
                 Console.Error.WriteLine($"dmg: ditto failed: {dittoLog}");
                 return 1;
@@ -3526,7 +4065,7 @@ static class Dmg
 
             File.CreateSymbolicLink(Path.Combine(stage, "Applications"), "/Applications");
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-            if (Tool.Run("hdiutil", ["create", "-volname", VolumeName, "-srcfolder", stage, "-fs", "HFS+", "-format", "UDZO", "-ov", output], out var createLog) != 0)
+            if (Tool.Run("hdiutil", ["create", "-volname", product.DisplayName, "-srcfolder", stage, "-fs", "HFS+", "-format", "UDZO", "-ov", output], out var createLog) != 0)
             {
                 Console.Error.WriteLine($"dmg: hdiutil create failed: {createLog}");
                 return 1;
@@ -3556,7 +4095,7 @@ static class Dmg
 // of the app. The dependency check of the Mach-O files is a workflow step (tools/check-binary.cs), not part of this command.
 static class DmgSmoke
 {
-    private const string Usage = "Usage: dmg-smoke --dmg <file> --rid <osx-arm64|osx-x64> [--ceiling-seconds 5]";
+    private const string Usage = "Usage: dmg-smoke --dmg <file> --rid <osx-arm64|osx-x64> [--app-kind <pdf|write>] [--ceiling-seconds 5]";
 
     // The argument rules (before the macOS check, so they can be tested everywhere): null when the arguments are acceptable.
     public static string? Problem(string rid, string ceilingText, out double ceiling)
@@ -3572,13 +4111,24 @@ static class DmgSmoke
             : null;
     }
 
+    // An Intel image on an Apple silicon host runs under Rosetta; on an Intel host (the CI and release smoke of the Intel images)
+    // the app is started directly.
+    public static bool StartsUnderRosetta(string rid, System.Runtime.InteropServices.Architecture host) =>
+        rid == "osx-x64" && host == System.Runtime.InteropServices.Architecture.Arm64;
+
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--dmg", "--rid", "--ceiling-seconds");
+        var parsed = Options.Parse(args, "--dmg", "--rid", "--ceiling-seconds", "--app-kind");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--dmg", out var dmg) || !p.Named.TryGetValue("--rid", out var rid))
         {
             Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        if (MacProduct.From(p.Named) is not { } product)
+        {
+            Console.Error.WriteLine($"dmg-smoke: {MacProduct.Usage}");
             return 2;
         }
 
@@ -3635,12 +4185,12 @@ static class DmgSmoke
 
                 // Names starting with a dot (.fseventsd, .Trashes, .DS_Store) are the volume's, not content.
                 var names = Directory.EnumerateFileSystemEntries(mount).Select(Path.GetFileName).Where(n => !n!.StartsWith('.')).Order(StringComparer.Ordinal).ToList();
-                Check(string.Join('|', names) == "Applications|" + MacApp.BundleName, $"the image holds exactly {MacApp.BundleName} and Applications ({string.Join(", ", names)})");
+                Check(string.Join('|', names) == "Applications|" + product.BundleName, $"the image holds exactly {product.BundleName} and Applications ({string.Join(", ", names)})");
                 var link = new FileInfo(Path.Combine(mount, "Applications")).LinkTarget;
                 Check(link == "/Applications", $"Applications links to /Applications ({link ?? "no link"})");
 
-                var inImage = Path.Combine(mount, MacApp.BundleName);
-                var dittoCode = Directory.Exists(inImage) ? Tool.Run("ditto", [inImage, Path.Combine(copy, MacApp.BundleName)], out _) : -1;
+                var inImage = Path.Combine(mount, product.BundleName);
+                var dittoCode = Directory.Exists(inImage) ? Tool.Run("ditto", [inImage, Path.Combine(copy, product.BundleName)], out _) : -1;
                 Check(dittoCode == 0, $"app copied out of the image with ditto (code {dittoCode})");
                 return dittoCode == 0;
             }
@@ -3663,7 +4213,7 @@ static class DmgSmoke
                 return Finish(failures);
             }
 
-            var bundle = Path.Combine(copy, MacApp.BundleName);
+            var bundle = Path.Combine(copy, product.BundleName);
             var signCode = Tool.Run("codesign", ["--verify", "--deep", "--strict", bundle], out var signLog);
             Check(signCode == 0, $"codesign --verify --deep --strict on the copy (code {signCode})");
             if (signCode != 0)
@@ -3675,10 +4225,20 @@ static class DmgSmoke
             var expected = MacApp.Arch(rid) == "x64" ? "x86_64" : "arm64";
             var machO = Directory.Exists(macOs)
                 ? Directory.EnumerateFiles(macOs, "*", SearchOption.AllDirectories)
-                    .Where(f => Path.GetFileName(f) is "RafficaPdf" or "raffica" || f.EndsWith(".dylib", StringComparison.Ordinal))
+                    .Where(f => Path.GetFileName(f) == product.Executable || (product.Cli && Path.GetFileName(f) == "raffica") || f.EndsWith(".dylib", StringComparison.Ordinal))
                     .Order(StringComparer.Ordinal).ToList()
                 : [];
-            Check(machO.Any(f => Path.GetFileName(f) == "RafficaPdf") && machO.Any(f => Path.GetFileName(f) == "raffica"), "Contents/MacOS holds RafficaPdf and raffica");
+            if (product.Cli)
+            {
+                Check(machO.Any(f => Path.GetFileName(f) == product.Executable) && machO.Any(f => Path.GetFileName(f) == "raffica"), $"Contents/MacOS holds {product.Executable} and raffica");
+            }
+            else
+            {
+                Check(machO.Any(f => Path.GetFileName(f) == product.Executable), $"Contents/MacOS holds {product.Executable}");
+                var foreign = MacApp.ForeignToWrite(Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(bundle, f))).ToList();
+                Check(foreign.Count == 0, $"no PDFium and no OCR file in the bundle ({string.Join(", ", foreign)})");
+            }
+
             foreach (var file in machO)
             {
                 var name = Path.GetRelativePath(macOs, file);
@@ -3695,11 +4255,11 @@ static class DmgSmoke
                 }
             }
 
-            var program = Path.Combine(macOs, "RafficaPdf");
+            var program = Path.Combine(macOs, product.Executable);
             if (File.Exists(program))
             {
-                // An Intel image on an Apple silicon host runs under Rosetta; arch picks the Intel slice.
-                var viaArch = rid == "osx-x64" && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+                // Under Rosetta, arch picks the Intel slice.
+                var viaArch = StartsUnderRosetta(rid, System.Runtime.InteropServices.RuntimeInformation.OSArchitecture);
                 foreach (var (lang, text) in new[] { ("de", "Ansicht"), ("en", "View") })
                 {
                     string[] arguments = ["--print-string", "TabView", "--lang", lang];
@@ -3708,7 +4268,7 @@ static class DmgSmoke
                     watch.Stop();
                     var seconds = watch.Elapsed.TotalSeconds;
                     Check(code == 0 && printed.Trim() == text && seconds <= ceiling,
-                        $"RafficaPdf --print-string TabView --lang {lang} prints {text} within {ceiling.ToString(CultureInfo.InvariantCulture)} s (code {code}, {seconds.ToString("0.00", CultureInfo.InvariantCulture)} s{(viaArch ? ", under arch -x86_64" : string.Empty)})");
+                        $"{product.Executable} --print-string TabView --lang {lang} prints {text} within {ceiling.ToString(CultureInfo.InvariantCulture)} s (code {code}, {seconds.ToString("0.00", CultureInfo.InvariantCulture)} s{(viaArch ? ", under arch -x86_64" : string.Empty)})");
                     if (printed.Trim() != text)
                     {
                         Console.WriteLine($"       output: {printed.Trim()}");
@@ -3717,7 +4277,7 @@ static class DmgSmoke
             }
             else
             {
-                Check(false, "RafficaPdf is missing in the copy");
+                Check(false, $"{product.Executable} is missing in the copy");
             }
 
             return Finish(failures);
@@ -3785,13 +4345,14 @@ static class RefInputRule
     }
 }
 
-// The macOS app bundle "Raffica PDF.app" (Milestone 3.3): the layout of Contents/, Info.plist, the icon and the ad-hoc signature.
+// The macOS app bundles "Raffica PDF.app" (Milestone 3.3) and "Raffica Write.app" (4.9, see MacProduct): the layout of Contents/, Info.plist, the icon and the ad-hoc signature.
 // macOS only (sips, iconutil, plutil, codesign); the pure parts (InfoPlist, MinSystemVersion, Arch) run everywhere.
 static partial class MacApp
 {
     public const string BundleName = "Raffica PDF.app";
     public const string BundleId = "io.github.benjo-code.raffica.pdf";
-    private const string Usage = "Usage: macos-app --rid <osx-arm64|osx-x64> --app <publish dir> --cli <publish dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <dir>]";
+    private const string Usage = "Usage: macos-app --rid <osx-arm64|osx-x64> --app <publish dir> --cli <publish dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <dir>]\n" +
+        "       macos-app --app-kind write --rid <osx-arm64|osx-x64> --app <publish dir> --out <dir> --version <x.y.z> [--repo <dir>]";
 
     // ASCII digits and \z: `$` also matches before a trailing newline and `\d` matches digits of other scripts.
     [GeneratedRegex(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z")]
@@ -3823,8 +4384,12 @@ static partial class MacApp
     // Only stable versions have a numeric plist form (CFBundleVersion); callers check with IsStable first.
     public static bool IsStable(string version) => StableVersion().IsMatch(version);
 
-    public static string InfoPlist(string version, string minSystemVersion)
+    public static string InfoPlist(string version, string minSystemVersion, MacProduct? product = null)
     {
+        var app = product ?? MacProduct.Pdf;
+        // The lines of the document type's extension, only where the product names one (the PDF text has none).
+        var extensions = app.Extension is null ? string.Empty
+            : $"      <key>CFBundleTypeExtensions</key>\n      <array>\n        <string>{app.Extension}</string>\n      </array>\n";
         var v = System.Security.SecurityElement.Escape(version);
         var m = System.Security.SecurityElement.Escape(minSystemVersion);
         return $"""
@@ -3833,13 +4398,13 @@ static partial class MacApp
             <plist version="1.0">
             <dict>
               <key>CFBundleIdentifier</key>
-              <string>{BundleId}</string>
+              <string>{app.BundleId}</string>
               <key>CFBundleExecutable</key>
-              <string>RafficaPdf</string>
+              <string>{app.Executable}</string>
               <key>CFBundleName</key>
-              <string>Raffica PDF</string>
+              <string>{app.DisplayName}</string>
               <key>CFBundleDisplayName</key>
-              <string>Raffica PDF</string>
+              <string>{app.DisplayName}</string>
               <key>CFBundlePackageType</key>
               <string>APPL</string>
               <key>CFBundleShortVersionString</key>
@@ -3847,7 +4412,7 @@ static partial class MacApp
               <key>CFBundleVersion</key>
               <string>{v}</string>
               <key>CFBundleIconFile</key>
-              <string>RafficaPdf</string>
+              <string>{app.Executable}</string>
               <key>NSHighResolutionCapable</key>
               <true/>
               <key>LSApplicationCategoryType</key>
@@ -3858,16 +4423,16 @@ static partial class MacApp
               <array>
                 <dict>
                   <key>CFBundleTypeName</key>
-                  <string>PDF Document</string>
+                  <string>{app.DocumentType}</string>
                   <key>CFBundleTypeIconFile</key>
-                  <string>RafficaPdf</string>
+                  <string>{app.Executable}</string>
                   <key>CFBundleTypeRole</key>
                   <string>Editor</string>
                   <key>LSHandlerRank</key>
                   <string>Alternate</string>
-                  <key>LSItemContentTypes</key>
+            {extensions}      <key>LSItemContentTypes</key>
                   <array>
-                    <string>com.adobe.pdf</string>
+                    <string>{app.ContentType}</string>
                   </array>
                 </dict>
               </array>
@@ -3877,15 +4442,37 @@ static partial class MacApp
             """;
     }
 
+    // The options a product does not take or needs: null when they fit.
+    public static string? Problem(MacProduct product, string? cli, string? native) =>
+        product.Cli
+            ? cli is null ? "--cli is required" : null
+            : cli is not null || native is not null ? $"{product.DisplayName} has no CLI and no OCR files: --cli and --native are not taken" : null;
+
+    // The files of a Write publish folder or bundle (relative paths) that must not be there: PDFium and the OCR payload.
+    public static IEnumerable<string> ForeignToWrite(IEnumerable<string> files) =>
+        files.Where(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase) || Layout.IsOcrPayload(f));
+
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--rid", "--app", "--cli", "--out", "--version", "--native", "--repo");
+        var parsed = Options.Parse(args, "--rid", "--app", "--cli", "--out", "--version", "--native", "--repo", "--app-kind");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--app", out var app) ||
-            !p.Named.TryGetValue("--cli", out var cli) || !p.Named.TryGetValue("--out", out var output) ||
-            !p.Named.TryGetValue("--version", out var version))
+            !p.Named.TryGetValue("--out", out var output) || !p.Named.TryGetValue("--version", out var version))
         {
             Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        if (MacProduct.From(p.Named) is not { } product)
+        {
+            Console.Error.WriteLine($"macos-app: {MacProduct.Usage}");
+            return 2;
+        }
+
+        var cli = p.Named.GetValueOrDefault("--cli");
+        if (Problem(product, cli, p.Named.GetValueOrDefault("--native")) is { } optionProblem)
+        {
+            Console.Error.WriteLine($"macos-app: {optionProblem}\n{Usage}");
             return 2;
         }
 
@@ -3907,7 +4494,7 @@ static partial class MacApp
             return 2;
         }
 
-        return Build(rid, app, cli, output, version, p.Named.GetValueOrDefault("--native"), p.Named.GetValueOrDefault("--repo", "."));
+        return Build(product, rid, app, cli, output, version, p.Named.GetValueOrDefault("--native"), p.Named.GetValueOrDefault("--repo", "."));
     }
 
     private static readonly string[] SkippedExtensions = [".pdb", ".dbg"];
@@ -3951,7 +4538,7 @@ static partial class MacApp
             yield return dylib;
         }
 
-        foreach (var name in new[] { "raffica", "RafficaPdf" })
+        foreach (var name in new[] { "raffica", MacProduct.Pdf.Executable, MacProduct.Write.Executable })
         {
             foreach (var f in all.Where(f => NameOf(f) == name).Order(StringComparer.Ordinal))
             {
@@ -3960,29 +4547,39 @@ static partial class MacApp
         }
     }
 
-    private static int Build(string rid, string app, string cli, string output, string version, string? nativeDir, string repo)
+    private static int Build(MacProduct product, string rid, string app, string? cli, string output, string version, string? nativeDir, string repo)
     {
         var library = Layout.NativeLibrary(rid);
         var license = Path.Combine(repo, "LICENSE");
-        var notices = Path.Combine(repo, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt");
-        var icon = Path.Combine(repo, "Docs", "design", "icons", "brand", "pdf.png");
+        var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
+        var icon = Path.Combine(repo, "Docs", "design", "icons", "brand", product.IconMaster);
         var versions = Path.Combine(repo, "packaging", "native", "versions.txt");
-        var bundle = Path.Combine(output, BundleName);
+        var bundle = Path.Combine(output, product.BundleName);
         var problems = new List<string>();
-        foreach (var (label, dir, exe) in new[] { ("App", app, "RafficaPdf"), ("CLI", cli, "raffica") })
+        foreach (var (label, dir, exe) in new[] { ("App", app, product.Executable), ("CLI", cli, "raffica") })
         {
+            if (dir is null)
+            {
+                continue;
+            }
+
             if (!Directory.Exists(dir))
             {
                 problems.Add($"{label} folder missing: {dir}");
             }
             else
             {
-                foreach (var need in new[] { exe, library })
+                foreach (var need in product.Cli ? new[] { exe, library } : [exe])
                 {
                     if (!File.Exists(Path.Combine(dir, need)))
                     {
                         problems.Add($"{label} folder does not contain {need}: {dir}");
                     }
+                }
+
+                if (!product.Cli)
+                {
+                    problems.AddRange(ForeignToWrite(Files(dir)).Select(f => $"{product.DisplayName} ships no PDFium and no OCR library, but the {label} folder holds {f}: {dir}"));
                 }
 
                 foreach (var stray in StrayFolders(dir))
@@ -4009,7 +4606,7 @@ static partial class MacApp
                     problems.Add($"Folder --native does not contain {target}: {nativeDir}");
                 }
 
-                if (File.Exists(Path.Combine(app, target)) || File.Exists(Path.Combine(cli, target)))
+                if (File.Exists(Path.Combine(app, target)) || File.Exists(Path.Combine(cli!, target)))
                 {
                     problems.Add($"The app or CLI folder already contains {target}; --native does not overwrite it");
                 }
@@ -4018,7 +4615,7 @@ static partial class MacApp
 
         // The CLI's own files (its native libraries) must be the app's, byte for byte: the bundle holds one copy next to both programs.
         var extraFromCli = new List<string>();
-        if (Directory.Exists(app) && Directory.Exists(cli))
+        if (cli is not null && Directory.Exists(app) && Directory.Exists(cli))
         {
             foreach (var relative in Files(cli).Where(r => r != "raffica"))
             {
@@ -4059,13 +4656,16 @@ static partial class MacApp
             Directory.CreateDirectory(resources);
             foreach (var relative in Files(app))
             {
-                Copy(Path.Combine(app, relative), Destination(relative, macOs, resources), relative == "RafficaPdf");
+                Copy(Path.Combine(app, relative), Destination(relative, macOs, resources), relative == product.Executable);
             }
 
-            Copy(Path.Combine(cli, "raffica"), Path.Combine(macOs, "raffica"), true);
-            foreach (var relative in extraFromCli)
+            if (cli is not null)
             {
-                Copy(Path.Combine(cli, relative), Destination(relative, macOs, resources), false);
+                Copy(Path.Combine(cli, "raffica"), Path.Combine(macOs, "raffica"), true);
+                foreach (var relative in extraFromCli)
+                {
+                    Copy(Path.Combine(cli, relative), Destination(relative, macOs, resources), false);
+                }
             }
 
             if (nativeDir is not null)
@@ -4080,14 +4680,14 @@ static partial class MacApp
             Copy(notices, Path.Combine(resources, "THIRD-PARTY-NOTICES.txt"), false);
 
             var plist = Path.Combine(bundle, "Contents", "Info.plist");
-            File.WriteAllText(plist, InfoPlist(version, MinSystemVersion(File.ReadAllText(versions))), new UTF8Encoding(false));
+            File.WriteAllText(plist, InfoPlist(version, MinSystemVersion(File.ReadAllText(versions)), product), new UTF8Encoding(false));
             if (Step("plutil", ["-lint", plist]) != 0)
             {
                 return 1;
             }
 
             Directory.CreateDirectory(work);
-            if (!MakeIcon(icon, Path.Combine(work, "RafficaPdf.iconset"), Path.Combine(resources, "RafficaPdf.icns")))
+            if (!MakeIcon(icon, Path.Combine(work, product.Executable + ".iconset"), Path.Combine(resources, product.Executable + ".icns")))
             {
                 return 1;
             }
@@ -4241,6 +4841,8 @@ static class SelfTest
         InstallerParts();
         DebParts();
         AppImageParts();
+        LinuxPdfPlanParts();
+        LinuxWriteParts();
         TagRuleParts();
         RuntimeSourceParts();
         BuildTelemetryParts();
@@ -4248,6 +4850,7 @@ static class SelfTest
         LinuxContainerParts();
         UpdateReleaseParts();
         ManifestJobParts();
+        MacIntelSmokeParts();
         PublicRepoWorkflowParts();
         UpdateTestBuildGuardParts();
         MacAppParts();
@@ -4294,7 +4897,7 @@ static class SelfTest
 
         Expect("tag: all bash rules are the same (Linux and manifest job)",
             Regex.Matches(yml, @"\[\[ ""\$TAG"" =~ (?<p>\S+) \]\]").Select(m => m.Groups["p"].Value).Distinct(StringComparer.Ordinal).Count(), 1);
-        Expect("tag: the three checkouts of the build jobs also build a branch (inputs.ref)", Regex.Count(yml, @"ref: \$\{\{ inputs\.ref \|\| "), 3);
+        Expect("tag: the checkouts of the three build jobs and of the Intel smoke also build a branch (inputs.ref)", Regex.Count(yml, @"ref: \$\{\{ inputs\.ref \|\| "), 4);
         Expect("tag: all five jobs refuse to upload a branch build", Regex.Count(yml, "name: Refuse to upload a branch build"), 5);
     }
 
@@ -4437,9 +5040,9 @@ static class SelfTest
             var repo = Path.Combine(dir, "repo");
             var app = Path.Combine(dir, "app");
             var cli = Path.Combine(dir, "cli");
-            Directory.CreateDirectory(Path.Combine(repo, "src", "Raffica.Pdf", "Resources"));
+            Directory.CreateDirectory(Path.Combine(repo, "src", "Raffica.Distribution", "Resources"));
             File.WriteAllText(Path.Combine(repo, "LICENSE"), "license");
-            File.WriteAllText(Path.Combine(repo, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt"), "notices");
+            File.WriteAllText(Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt"), "notices");
             foreach (var d in new[] { app, Path.Combine(app, "sub"), cli })
             {
                 Directory.CreateDirectory(d);
@@ -4479,7 +5082,9 @@ static class SelfTest
             File.WriteAllText(Path.Combine(cli, "libpdfium.so"), "pdfium");
             File.Delete(Path.Combine(app, "libpdfium.so"));
             Expect("layout: without PDFium in the app aborts", Cli.Run(LayoutArgs(Path.Combine(dir, "layout3"))), 1);
-            Expect("layout: win-x64 requires pdfium.dll", Cli.Run(["layout", "--rid", "win-x64", "--app", app, "--cli", cli, "--out", Path.Combine(dir, "layout4"), "--repo", repo]), 1);
+            Expect("layout: win-x64 requires pdfium.dll", Cli.Run(["layout", "--rid", "win-x64", "--app", app, "--write", app, "--cli", cli, "--out", Path.Combine(dir, "layout4"), "--repo", repo]), 1);
+            Expect("layout: linux-x64 refuses --write", Cli.Run([.. LayoutArgs(Path.Combine(dir, "layout5")), "--write", app]), 2);
+            SuiteLayout(dir, repo);
             Expect("layout: unknown RID returns 2", Cli.Run(["layout", "--rid", "mac", "--app", app, "--cli", cli, "--out", dir]), 2);
             Expect("layout: missing option returns 2", Cli.Run(["layout", "--rid", "linux-x64"]), 2);
 
@@ -4510,12 +5115,12 @@ static class SelfTest
             using (var archive = ZipFile.OpenRead(zip1))
             {
                 var names = archive.Entries.Select(e => e.FullName).ToList();
-                Expect("zip: top-level folder RafficaPdf-<version>/", names.All(n => n.StartsWith("RafficaPdf-1.2.3/", StringComparison.Ordinal)), true);
+                Expect("zip: top-level folder Raffica-<version>/", names.All(n => n.StartsWith("Raffica-1.2.3/", StringComparison.Ordinal)), true);
                 Expect("zip: stable order", names.SequenceEqual(names.Order(StringComparer.Ordinal)), true);
                 Expect("zip: fixed timestamps", archive.Entries.All(e => e.LastWriteTime.DateTime == new DateTime(2000, 1, 1)), true);
-                Expect("zip: cli/ included", names.Contains("RafficaPdf-1.2.3/cli/raffica"), true);
-                Expect("zip: program 0755", archive.GetEntry("RafficaPdf-1.2.3/RafficaPdf")!.ExternalAttributes >> 16 & 0xFFFF, OperatingSystem.IsWindows() ? 0x81A4 : 0x81ED);
-                Expect("zip: file 0644", archive.GetEntry("RafficaPdf-1.2.3/LICENSE")!.ExternalAttributes >> 16 & 0xFFFF, 0x81A4);
+                Expect("zip: cli/ included", names.Contains("Raffica-1.2.3/cli/raffica"), true);
+                Expect("zip: program 0755", archive.GetEntry("Raffica-1.2.3/RafficaPdf")!.ExternalAttributes >> 16 & 0xFFFF, OperatingSystem.IsWindows() ? 0x81A4 : 0x81ED);
+                Expect("zip: file 0644", archive.GetEntry("Raffica-1.2.3/LICENSE")!.ExternalAttributes >> 16 & 0xFFFF, 0x81A4);
             }
 
             Expect("zip: missing layout returns 1", Cli.Run(["zip", "--layout", Path.Combine(dir, "nope"), "--version", "1", "--out", zip1]), 1);
@@ -4581,7 +5186,9 @@ static class SelfTest
         Expect("deb: Installed-Size", fields.GetValueOrDefault("Installed-Size"), "1234");
         Expect("deb: Section", fields.GetValueOrDefault("Section"), "graphics");
         Expect("deb: Priority", fields.GetValueOrDefault("Priority"), "optional");
-        Expect("deb: Depends", fields.GetValueOrDefault("Depends"), "libc6 (>= 2.35), libfontconfig1, libx11-6, libice6, libsm6, libssl3 | libssl3t64");
+        // ICU is loaded at run time (InvariantGlobalization=false), so no ELF check sees it; without it the app and the CLI abort at start.
+        Expect("deb: Depends", fields.GetValueOrDefault("Depends"),
+            "libc6 (>= 2.35), libfontconfig1, libx11-6, libice6, libsm6, libssl3 | libssl3t64, libicu70 | libicu72 | libicu74 | libicu76 | libicu77 | libicu78");
         Expect("deb: Recommends", fields.GetValueOrDefault("Recommends"), "libcups2, xdg-utils");
         Expect("deb: Homepage", fields.GetValueOrDefault("Homepage"), "https://github.com/benjo-code/raffica");
         Expect("deb: Description (short text)", fields.GetValueOrDefault("Description")?.Length > 0, true);
@@ -4734,11 +5341,13 @@ static class SelfTest
         Expect("appimage: AppRun starts with #!/bin/sh", appRunText.StartsWith("#!/bin/sh\n", StringComparison.Ordinal), true);
         Expect("appimage: AppRun without CR", appRunText.Contains('\r', StringComparison.Ordinal), false);
         Expect("appimage: AppRun startet usr/lib/raffica-pdf/RafficaPdf", AppImage.AppRunTarget(appRunText), "usr/lib/raffica-pdf/RafficaPdf");
-        // The detector in Core must agree with the layout: DebDirectory is the install folder, the AppRun target the AppImage path.
-        const string detectorFile = "src/Raffica.Core/Updates/PackageForm.cs";
-        var detector = File.Exists(detectorFile) ? File.ReadAllText(detectorFile) : string.Empty;
-        Expect("layout: PackageFormDetector.DebDirectory is /usr/lib/raffica-pdf/", detector.Contains("DebDirectory = \"/usr/lib/raffica-pdf/\"", StringComparison.Ordinal), true);
-        Expect("layout: AppRun target lies below the detector's folder", "/" + AppImage.AppRunTarget(appRunText), "/usr/lib/raffica-pdf/RafficaPdf");
+        // The app description in Core must agree with the layout: its DebDirectory is the install folder, the AppRun target the AppImage path.
+        const string suiteAppFile = "src/Raffica.Core/Distribution/SuiteApp.cs";
+        var suiteApp = File.Exists(suiteAppFile) ? File.ReadAllText(suiteAppFile) : string.Empty;
+        var pdfLinuxName = Regex.Match(suiteApp, @"SuiteApp Pdf \{ get; \} = new\(\)\s*\{[^}]*?\bLinuxName = ""([^""]+)""").Groups[1].Value;
+        Expect("layout: SuiteApp.DebDirectory is /usr/lib/<LinuxName>/", suiteApp.Contains("DebDirectory => \"/usr/lib/\" + LinuxName + \"/\";", StringComparison.Ordinal), true);
+        Expect("layout: the Debian folder of SuiteApp.Pdf", $"/usr/lib/{pdfLinuxName}/", "/usr/lib/raffica-pdf/");
+        Expect("layout: AppRun target lies below the folder of SuiteApp.Pdf", "/" + AppImage.AppRunTarget(appRunText), $"/usr/lib/{pdfLinuxName}/RafficaPdf");
         var desktopLines = File.ReadAllLines(Path.Combine("packaging", "linux", "raffica-pdf.desktop"));
         Expect("desktop: MimeType is application/pdf;", desktopLines.Contains("MimeType=application/pdf;"), true);
         Expect("desktop: Icon is raffica-pdf", desktopLines.Contains("Icon=raffica-pdf"), true);
@@ -4869,6 +5478,250 @@ static class SelfTest
         }
     }
 
+    private static readonly string[] IconSizes = ["16x16", "24x24", "32x32", "48x48", "64x64", "128x128", "256x256", "512x512"];
+
+    // "path kind mode [-> target]" per entry: the whole package tree as one comparable text.
+    private static string PlanText(IEnumerable<DebEntry> entries) => string.Join('\n', entries.Select(e =>
+        $"{e.Path} {e.Kind} {Convert.ToString(e.Mode, 8)}{(e.LinkTarget is null ? string.Empty : $" -> {e.LinkTarget}")}"));
+
+    // A fake repository with the packaging files and icons of one app, copied from the real one, and its layout.
+    private static (string Layout, string Repo) LinuxFixture(string dir, string name, string folder, string[] layoutFiles)
+    {
+        var layout = Path.Combine(dir, name, "layout");
+        var repo = Path.Combine(dir, name, "repo");
+        foreach (var file in layoutFiles)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(layout, file))!);
+            File.WriteAllText(Path.Combine(layout, file), file);
+        }
+
+        foreach (var size in IconSizes)
+        {
+            var icons = Path.Combine(repo, "Docs", "design", "icons", "linux", "hicolor", size, "apps");
+            Directory.CreateDirectory(icons);
+            File.WriteAllText(Path.Combine(icons, name + ".png"), "png" + size);
+        }
+
+        Directory.CreateDirectory(Path.Combine(repo, folder));
+        foreach (var file in new[] { "AppRun", name + ".desktop", "copyright.template", "control.template" })
+        {
+            if (File.Exists(Path.Combine(folder, file)))
+            {
+                File.Copy(Path.Combine(folder, file), Path.Combine(repo, folder, file));
+            }
+        }
+
+        return (layout, repo);
+    }
+
+    private static string IconLines() => string.Join('\n', IconSizes.Order(StringComparer.Ordinal).Select(s =>
+        $"usr/share/icons/hicolor/{s} Directory 755\nusr/share/icons/hicolor/{s}/apps Directory 755\nusr/share/icons/hicolor/{s}/apps/@.png File 644"));
+
+    // The PDF packages stay as they are: the complete trees of the .deb and the AppImage, written down.
+    private static void LinuxPdfPlanParts()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "raffica-pdfplan-selftest-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var (layout, repo) = LinuxFixture(dir, "raffica-pdf", "packaging/linux",
+                ["RafficaPdf", "libpdfium.so", "LICENSE", "THIRD-PARTY-NOTICES.txt", "cli/raffica", "cli/libpdfium.so"]);
+            var icons = IconLines().Replace("@", "raffica-pdf", StringComparison.Ordinal);
+            Expect("pdf: the .deb tree is unchanged", PlanText(Deb.Plan(layout, repo)),
+                "usr Directory 755\nusr/bin Directory 755\nusr/bin/raffica Symlink 777 -> ../lib/raffica-pdf/cli/raffica\n" +
+                "usr/bin/raffica-pdf Symlink 777 -> ../lib/raffica-pdf/RafficaPdf\nusr/lib Directory 755\nusr/lib/raffica-pdf Directory 755\n" +
+                "usr/lib/raffica-pdf/RafficaPdf File 755\nusr/lib/raffica-pdf/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-pdf/cli Directory 755\n" +
+                "usr/lib/raffica-pdf/cli/libpdfium.so File 644\nusr/lib/raffica-pdf/cli/raffica File 755\nusr/lib/raffica-pdf/libpdfium.so File 644\n" +
+                "usr/share Directory 755\nusr/share/applications Directory 755\nusr/share/applications/raffica-pdf.desktop File 644\n" +
+                "usr/share/doc Directory 755\nusr/share/doc/raffica-pdf Directory 755\nusr/share/doc/raffica-pdf/copyright File 644\n" +
+                "usr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+            Expect("pdf: the AppImage tree is unchanged", PlanText(AppImage.Plan(layout, repo)),
+                ".DirIcon Symlink 777 -> raffica-pdf.png\nAppRun File 755\nraffica-pdf.desktop File 644\nraffica-pdf.png File 644\n" +
+                "usr Directory 755\nusr/lib Directory 755\nusr/lib/raffica-pdf Directory 755\nusr/lib/raffica-pdf/LICENSE File 644\n" +
+                "usr/lib/raffica-pdf/RafficaPdf File 755\nusr/lib/raffica-pdf/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-pdf/cli Directory 755\n" +
+                "usr/lib/raffica-pdf/cli/libpdfium.so File 644\nusr/lib/raffica-pdf/cli/raffica File 755\nusr/lib/raffica-pdf/libpdfium.so File 644\n" +
+                "usr/share Directory 755\nusr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    // Raffica Write on Linux: its layout (one app, no CLI, no PDFium), the .deb and AppImage trees, names, launcher
+    // files and icons, and that the container build and the release carry no Write file that no check ran on.
+    private static void LinuxWriteParts()
+    {
+        const string folder = "packaging/linux/write";
+        var dir = Path.Combine(Path.GetTempPath(), "raffica-linuxwrite-selftest-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var repo = Path.Combine(dir, "repo");
+            var write = Path.Combine(dir, "write");
+            var other = Path.Combine(dir, "other");
+            Directory.CreateDirectory(Path.Combine(repo, "src", "Raffica.Distribution", "Resources"));
+            File.WriteAllText(Path.Combine(repo, "LICENSE"), "license");
+            File.WriteAllText(Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt"), "notices");
+            Directory.CreateDirectory(Path.Combine(write, "sub"));
+            Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(write, "RafficaWrite"), "write");
+            File.WriteAllText(Path.Combine(write, "RafficaWrite.dbg"), "symbols");
+            // The symbols of the managed binding, as a real publish folder holds them: not a PDFium library and never shipped.
+            File.WriteAllText(Path.Combine(write, "Raffica.Pdfium.pdb"), "symbols");
+            File.WriteAllText(Path.Combine(write, "libSkiaSharp.so"), "skia");
+
+            string[] Args(string output) => ["layout", "--rid", "linux-x64", "--write", write, "--out", output, "--repo", repo];
+
+            var layout = Path.Combine(dir, "layout");
+            Expect("write layout: success", Cli.Run(Args(layout)), 0);
+            Expect("write layout: exactly program, library, LICENSE and notices",
+                Directory.Exists(layout) ? string.Join(',', Directory.EnumerateFiles(layout, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(layout, f)).Order(StringComparer.Ordinal)) : "(none)",
+                "LICENSE,RafficaWrite,THIRD-PARTY-NOTICES.txt,libSkiaSharp.so");
+            if (!OperatingSystem.IsWindows() && Directory.Exists(layout))
+            {
+                Expect("write layout: program is executable", (File.GetUnixFileMode(Path.Combine(layout, "RafficaWrite")) & UnixFileMode.UserExecute) != 0, true);
+            }
+
+            var refused = Path.Combine(dir, "refused");
+            Expect("write layout: --app together with --write returns 2", Cli.Run([.. Args(refused), "--app", other]), 2);
+            Expect("write layout: --cli together with --write returns 2", Cli.Run([.. Args(refused), "--cli", other]), 2);
+            Expect("write layout: --native returns 2 (Write has no OCR)", Cli.Run([.. Args(refused), "--native", other]), 2);
+            File.WriteAllText(Path.Combine(write, "sub", "libpdfium.so"), "pdfium");
+            Expect("write layout: a PDFium library anywhere aborts", Cli.Run(Args(refused)), 1);
+            File.Delete(Path.Combine(write, "sub", "libpdfium.so"));
+            foreach (var payload in new[] { "libtesseract.so", "sub/libleptonica.so.6", "tessdata/eng.traineddata" })
+            {
+                var file = Path.Combine(write, payload);
+                var created = !Directory.Exists(Path.GetDirectoryName(file));
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "ocr");
+                var target = Path.Combine(dir, "ocr-" + Path.GetFileName(payload));
+                Expect($"write layout: OCR payload {payload} aborts", Cli.Run(Args(target)), 1);
+                Expect($"write layout: nothing is created for {payload}", Directory.Exists(target), false);
+                File.Delete(file);
+                if (created)
+                {
+                    Directory.Delete(Path.GetDirectoryName(file)!);
+                }
+            }
+
+            File.Delete(Path.Combine(write, "RafficaWrite"));
+            Expect("write layout: without RafficaWrite aborts", Cli.Run(Args(refused)), 1);
+            File.WriteAllText(Path.Combine(write, "RafficaWrite"), "write");
+            File.Delete(Path.Combine(repo, "LICENSE"));
+            Expect("write layout: without LICENSE aborts", Cli.Run(Args(refused)), 1);
+            Expect("write layout: nothing is created on abort", Directory.Exists(refused), false);
+
+            // Names.
+            var debApp = LinuxApp.Write;
+            Expect("write deb: file name", Deb.FileName("1.2.3~rc1", debApp), "raffica-write_1.2.3~rc1_amd64.deb");
+            Expect("write appimage: file name", AppImage.FileName("1.2.3", debApp), "RafficaWrite-1.2.3-x86_64.AppImage");
+
+            // The smoke test knows which package it was given: a Write .deb built from the PDF control file must fail.
+            Expect("write deb-smoke: Package of Write", DebSmoke.FieldIsRight("Package", "raffica-write", LinuxApp.Write), true);
+            Expect("write deb-smoke: Package of the PDF app fails", DebSmoke.FieldIsRight("Package", "raffica-pdf", LinuxApp.Write), false);
+            Expect("pdf deb-smoke: Package of the PDF app", DebSmoke.FieldIsRight("Package", "raffica-pdf", LinuxApp.Pdf), true);
+            Expect("pdf deb-smoke: Package of Write fails", DebSmoke.FieldIsRight("Package", "raffica-write", LinuxApp.Pdf), false);
+            Expect("deb-smoke: another field only has to be filled", DebSmoke.FieldIsRight("Version", "1.2.3", LinuxApp.Write), true);
+            Expect("deb-smoke: an empty field fails", DebSmoke.FieldIsRight("Version", string.Empty, LinuxApp.Write), false);
+
+            // Trees.
+            var (planLayout, planRepo) = LinuxFixture(dir, "raffica-write", folder, ["RafficaWrite", "LICENSE", "THIRD-PARTY-NOTICES.txt", "libSkiaSharp.so"]);
+            var icons = IconLines().Replace("@", "raffica-write", StringComparison.Ordinal);
+            Expect("write deb: tree", PlanText(Deb.Plan(planLayout, planRepo, debApp)),
+                "usr Directory 755\nusr/bin Directory 755\nusr/bin/raffica-write Symlink 777 -> ../lib/raffica-write/RafficaWrite\n" +
+                "usr/lib Directory 755\nusr/lib/raffica-write Directory 755\nusr/lib/raffica-write/RafficaWrite File 755\n" +
+                "usr/lib/raffica-write/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-write/libSkiaSharp.so File 644\n" +
+                "usr/share Directory 755\nusr/share/applications Directory 755\nusr/share/applications/raffica-write.desktop File 644\n" +
+                "usr/share/doc Directory 755\nusr/share/doc/raffica-write Directory 755\nusr/share/doc/raffica-write/copyright File 644\n" +
+                "usr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+            var image = AppImage.Plan(planLayout, planRepo, debApp);
+            Expect("write appimage: tree", PlanText(image),
+                ".DirIcon Symlink 777 -> raffica-write.png\nAppRun File 755\nraffica-write.desktop File 644\nraffica-write.png File 644\n" +
+                "usr Directory 755\nusr/lib Directory 755\nusr/lib/raffica-write Directory 755\nusr/lib/raffica-write/LICENSE File 644\n" +
+                "usr/lib/raffica-write/RafficaWrite File 755\nusr/lib/raffica-write/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-write/libSkiaSharp.so File 644\n" +
+                "usr/share Directory 755\nusr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+            Expect("write appimage: .desktop in the image has Exec=RafficaWrite %F",
+                image.FirstOrDefault(e => e.Path == "raffica-write.desktop")?.Content?.Split('\n').Count(l => l == "Exec=RafficaWrite %F") ?? 0, 1);
+            File.Delete(Path.Combine(planLayout, "RafficaWrite"));
+            Expect("write deb: a layout without the program throws", ThrowsIo(() => Deb.Plan(planLayout, planRepo, debApp)), true);
+            Expect("write appimage: a layout without the program throws", ThrowsIo(() => AppImage.Plan(planLayout, planRepo, debApp)), true);
+
+            Expect("write deb: wrong file name returns 2", Cli.Run(["deb", "--app", "write", "--layout", planLayout, "--version", "1.2.3", "--out", Path.Combine(dir, "raffica-pdf_1.2.3_amd64.deb")]), 2);
+            Expect("write appimage: wrong file name returns 2", Cli.Run(["appimage", "--app", "write", "--layout", planLayout, "--version", "1.2.3", "--out", Path.Combine(dir, "RafficaPdf-1.2.3-x86_64.AppImage")]), 2);
+            foreach (var command in new[] { "deb", "appimage" })
+            {
+                Expect($"write {command}: unknown --app returns 2", Cli.Run([command, "--app", "sheets", "--layout", planLayout, "--version", "1.2.3", "--out", "x"]), 2);
+                Expect($"write {command}-smoke: unknown --app returns 2", Cli.Run([command + "-smoke", "--app", "sheets", "x"]), 2);
+            }
+
+            // The packaging files.
+            string Text(string file) => File.Exists(Path.Combine(folder, file)) ? File.ReadAllText(Path.Combine(folder, file)) : string.Empty;
+            foreach (var file in new[] { "AppRun", "raffica-write.desktop", "control.template", "copyright.template" })
+            {
+                Expect($"write: {folder}/{file} present, without CR", Text(file).Length > 0 && !Text(file).Contains('\r', StringComparison.Ordinal), true);
+            }
+
+            Expect("write: AppRun is POSIX sh", Text("AppRun").StartsWith("#!/bin/sh\n", StringComparison.Ordinal), true);
+            Expect("write: AppRun starts the program in the AppDir", AppImage.AppRunTarget(Text("AppRun")), "usr/lib/raffica-write/RafficaWrite");
+            var desktop = Text("raffica-write.desktop").Split('\n');
+            foreach (var line in new[] { "Name=Raffica Write", "Exec=raffica-write %F", "Icon=raffica-write", "MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;", "StartupWMClass=RafficaWrite" })
+            {
+                Expect($"write desktop: {line}", desktop.Contains(line), true);
+            }
+
+            string Field(string text, string name) => text.Split('\n').FirstOrDefault(l => l.StartsWith(name + ":", StringComparison.Ordinal)) ?? "(none)";
+            var control = Text("control.template");
+            var pdfControl = File.ReadAllText(Path.Combine("packaging", "linux", "control.template"));
+            Expect("write control: Package", Field(control, "Package"), "Package: raffica-write");
+            foreach (var name in new[] { "Version", "Architecture", "Maintainer", "Installed-Size", "Depends", "Recommends" })
+            {
+                Expect($"write control: {name} as in the PDF package", Field(control, name), Field(pdfControl, name));
+            }
+
+            var copyright = Text("copyright.template");
+            Expect("write copyright: Format 1.0", copyright.StartsWith("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n", StringComparison.Ordinal), true);
+            Expect("write copyright: refers to its THIRD-PARTY-NOTICES.txt", copyright.Contains("/usr/lib/raffica-write/THIRD-PARTY-NOTICES.txt", StringComparison.Ordinal), true);
+            Expect("write copyright: names nothing of the PDF app", Regex.IsMatch(copyright, "PDFium|Tesseract|raffica-pdf|Raffica PDF"), false);
+            foreach (var component in new[] { "en_US", "en_GB", "de_DE_frami", "WeCantSpell.Hunspell", "Open XML SDK", "Carlito", "Caladea", "hyph-utf8", "Unicode", "Lucide" })
+            {
+                Expect($"write copyright: names {component}", copyright.Contains(component, StringComparison.Ordinal), true);
+            }
+
+            foreach (var size in IconSizes)
+            {
+                var png = Path.Combine("Docs", "design", "icons", "linux", "hicolor", size, "apps", "raffica-write.png");
+                // Width and height of the IHDR chunk, big endian, at offsets 16 and 20.
+                var header = File.Exists(png) ? File.ReadAllBytes(png) : new byte[24];
+                var found = $"{System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(16))}x{System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(20))}";
+                Expect($"write icon: {size}", found, size);
+            }
+
+            // The release carries no file that no check ran on.
+            var script = File.ReadAllText("packaging/linux/container-build.sh").Replace("\\\n", " ", StringComparison.Ordinal);
+            var sums = Regex.Match(script, @"(?m)^dotnet run tools/package\.cs -- sums (?<f>.*) --out out/release/SHA256SUMS-linux\.txt").Groups["f"].Value;
+            var yml = File.ReadAllText(".github/workflows/release.yml").Replace("\r\n", "\n", StringComparison.Ordinal);
+            var upload = Regex.Match(yml, @"gh release upload ""\$TAG"" \\\n(?<f>(?:.*\\\n)*.*SHA256SUMS-linux\.txt)").Groups["f"].Value;
+            foreach (var (file, smoke) in new[]
+            {
+                ("\"out/release/raffica-write_${DEBVERSION}_amd64.deb\"", "deb-smoke --app write"),
+                ("\"out/release/RafficaWrite-$VERSION-x86_64.AppImage\"", "appimage-smoke --app write"),
+            })
+            {
+                Expect($"write release: {file} is in SHA256SUMS-linux.txt", sums.Contains(file, StringComparison.Ordinal), true);
+                Expect($"write release: {file} is uploaded", upload.Contains(file, StringComparison.Ordinal), true);
+                Expect($"write release: {file} is smoke-tested ({smoke})",
+                    Regex.IsMatch(script, $@"(?m)^(xvfb-run -a )?dotnet run tools/package\.cs -- {smoke} {Regex.Escape(file)}$"), true);
+            }
+
+            Expect("write release: the layout is made from the publish folder",
+                script.Contains("package.cs -- layout --rid linux-x64 --write out/write --out out/layout-write", StringComparison.Ordinal), true);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     private static bool ThrowsIo(Action action)
     {
         try
@@ -4913,17 +5766,18 @@ static class SelfTest
         Expect("inno-args: parser like Inno (quote in the middle of a word)", InnoArguments.Split("/DIR=\"C:\\a b\" x").SequenceEqual([@"/DIR=C:\a b", "x"]), true);
 
         // Names and versions of the installer.
-        Expect("installer: file name", Installer.SetupFileName("1.2.3"), "RafficaPdf-1.2.3-win-x64-setup.exe");
+        Expect("installer: file name", Installer.SetupFileName("1.2.3"), "Raffica-1.2.3-win-x64-setup.exe");
+        Expect("installer: the layout needs Raffica Write", Installer.RequiredLayoutFiles.Contains("RafficaWrite.exe"), true);
         Expect("installer: Version 1.2.3 -> 1.2.3.0", Installer.NumericVersion("1.2.3"), "1.2.3.0");
         Expect("installer: prerelease -> numeric part", Installer.NumericVersion("0.1.0-beta.2"), "0.1.0.0");
         Expect("installer: 1.2 is not a version", Installer.NumericVersion("1.2"), null);
         Expect("installer: v1.2.3 is not a version", Installer.NumericVersion("v1.2.3"), null);
         Expect("installer: 70000 does not fit into the file version", Installer.NumericVersion("1.70000.0"), null);
         Expect("installer: space in the version", Installer.NumericVersion("1.2.3 x"), null);
-        var iscc = Installer.IsccArguments(@"C:\r\packaging\windows\raffica-pdf.iss", @"C:\l a", @"C:\r", "1.2.3", @"C:\o u\t");
+        var iscc = Installer.IsccArguments(@"C:\r\packaging\windows\raffica.iss", @"C:\l a", @"C:\r", "1.2.3", @"C:\o u\t");
         Expect("installer: iscc arguments", string.Join("|", iscc),
             @"/DAppVersion=1.2.3|/DNumericVersion=1.2.3.0|/DLayoutDir=C:\l a|/DIconFile=" + Path.Combine(@"C:\r", "src", "Raffica.Pdf", "Assets", "raffica-pdf.ico") +
-            @"|/OC:\o u\t|/FRafficaPdf-1.2.3-win-x64-setup|C:\r\packaging\windows\raffica-pdf.iss");
+            @"|/OC:\o u\t|/FRaffica-1.2.3-win-x64-setup|C:\r\packaging\windows\raffica.iss");
         Expect("installer: warnings of iscc are recognized",
             Installer.Warnings("Compiling\r\nWarning: Constant \"x\" is deprecated.\r\n  Warning: second\r\nSuccessful compile").Count, 2);
         Expect("installer: empty without a warning", Installer.Warnings("Successful compile (1.0 sec).\nNo warnings here: none").Count, 0);
@@ -4942,8 +5796,42 @@ static class SelfTest
         Expect("smoke: a changed file is noticed", InstallerSmoke.Differences(["a 1 2"], ["a 1 3"]).Count, 1);
         Expect("smoke: a deleted file is noticed", InstallerSmoke.Differences(["a 1 2", "b 1 2"], ["a 1 2"]).Count, 1);
 
-        // The script itself (packaging/windows/raffica-pdf.iss, read from the repository root).
-        const string script = "packaging/windows/raffica-pdf.iss";
+        // The traces of an installation: installer-smoke refuses to run over any of them and expects none after uninstalling.
+        string[] Traces() => InstallTraces.All.Select(t => t.ToString()).ToArray();
+        foreach (var trace in new[]
+        {
+            @"Software\Classes\Raffica.PDF", @"Software\Classes\Raffica.DOCX", @"Software\Raffica\Capabilities", @"Software\Raffica\Write\Capabilities",
+            @"Software\Classes\Applications\RafficaPdf.exe", @"Software\Classes\Applications\RafficaWrite.exe",
+            @"Software\Classes\.pdf\OpenWithProgids [Raffica.PDF]", @"Software\Classes\.docx\OpenWithProgids [Raffica.DOCX]",
+            @"Software\RegisteredApplications [Raffica]", @"Software\RegisteredApplications [Raffica Write]", @"Software\Raffica\Write", Installer.UninstallKey,
+        })
+        {
+            Expect($"smoke: guard looks for {trace}", Traces().Contains(trace), true);
+        }
+
+        const string registration = "src/Raffica.Core/Distribution/FileTypeRegistration.cs";
+        Expect("smoke: the shared key is the one the unregistration removes only when empty",
+            File.Exists(registration) && File.ReadAllText(registration).Contains($"private const string SharedKey = @\"{InstallTraces.SharedKey}\";", StringComparison.Ordinal), true);
+
+        // update-check.ps1 holds its own copy of the traces: its guard and its leftover warning must know every one of them.
+        const string updateCheck = "packaging/windows/update-check.ps1";
+        var checkScript = File.Exists(updateCheck) ? File.ReadAllText(updateCheck) : string.Empty;
+        var scriptKeys = Regex.Match(checkScript, @"\$traceKeys = @\((?<list>[^)]*)\)").Groups["list"].Value;
+        foreach (var trace in InstallTraces.All)
+        {
+            var listed = trace.Value is not null ? checkScript.Contains($"@('{trace.Key}', '{trace.Value}')", StringComparison.Ordinal)
+                : trace.Key == Installer.UninstallKey ? scriptKeys.Contains("$uninstallKey", StringComparison.Ordinal)
+                : scriptKeys.Contains($"'{trace.Key}'", StringComparison.Ordinal);
+            Expect($"update-check.ps1: knows {trace}", listed, true);
+        }
+
+        Expect("update-check.ps1: knows the shared key", checkScript.Contains($"$sharedKey = '{InstallTraces.SharedKey}'", StringComparison.Ordinal), true);
+
+        Expect("smoke: program of a registered command", InstallerSmoke.ProgramOf("\"C:\\a b\\RafficaWrite.exe\" \"%1\""), @"C:\a b\RafficaWrite.exe");
+        Expect("smoke: a command without %1 is not accepted", InstallerSmoke.ProgramOf("\"C:\\a b\\RafficaWrite.exe\""), null);
+
+        // The script itself (packaging/windows/raffica.iss, read from the repository root).
+        const string script = "packaging/windows/raffica.iss";
         Expect($"iss: {script} present", File.Exists(script), true);
         if (!File.Exists(script))
         {
@@ -4977,6 +5865,18 @@ static class SelfTest
         Expect("iss: launch in silent mode too is noticed", IssRules.Problems(Mutate("postinstall nowait skipifsilent", "postinstall nowait")).Count > 0, true);
         Expect("iss: visible registration is noticed", IssRules.Problems(Mutate("Parameters: \"--register-file-types={code:FileTypeScope}\"; Flags: runhidden", "Parameters: \"--register-file-types={code:FileTypeScope}\"; Flags: waituntilterminated")).Count > 0, true);
         Expect("iss: uninstallation without RunOnceId is noticed", IssRules.Problems(Mutate("; RunOnceId: \"UnregisterFileTypes\"", "")).Count > 0, true);
+        Expect("iss: another AppName is noticed", IssRules.Problems(Mutate("AppName=Raffica\n", "AppName=Raffica PDF\n")).Count > 0, true);
+        Expect("iss: another UninstallDisplayName is noticed", IssRules.Problems(Mutate("UninstallDisplayName=Raffica\n", "UninstallDisplayName=Raffica PDF\n")).Count > 0, true);
+        foreach (var exe in new[] { "RafficaPdf", "RafficaWrite" })
+        {
+            Expect($"iss: {exe} not registered is noticed", IssRules.Problems(Mutate($"Filename: \"{{app}}\\{exe}.exe\"; Parameters: \"--register-file-types", "Filename: \"{app}\\other.exe\"; Parameters: \"--register-file-types")).Count > 0, true);
+            Expect($"iss: {exe} not unregistered is noticed", IssRules.Problems(Mutate($"Filename: \"{{app}}\\{exe}.exe\"; Parameters: \"--unregister-file-types", "Filename: \"{app}\\other.exe\"; Parameters: \"--unregister-file-types")).Count > 0, true);
+        }
+
+        Expect("iss: one RunOnceId for both unregistrations is noticed", IssRules.Problems(Mutate("RunOnceId: \"UnregisterWriteFileTypes\"", "RunOnceId: \"UnregisterFileTypes\"")).Count > 0, true);
+        Expect("iss: a missing Start menu entry is noticed", IssRules.Problems(Mutate(@"{autoprograms}\Raffica Write", @"{autodesktop}\Raffica Write")).Count > 0, true);
+        Expect("iss: Write started by default is noticed", IssRules.Problems(Mutate("skipifsilent unchecked", "skipifsilent")).Count > 0, true);
+        Expect("iss: [Components] is noticed", IssRules.Problems(text + "\n[Components]\nName: \"write\"; Description: \"Write\"\n").Count > 0, true);
         Expect("iss: touching user data is noticed", IssRules.Problems(text + "\n[UninstallDelete]\nType: filesandordirs; Name: \"{userappdata}\\Raffica\"\n").Count > 0, true);
         Expect("iss: scope without IsAdminInstallMode is noticed", IssRules.Problems(Mutate("if IsAdminInstallMode then", "if True then")).Count > 0, true);
         Expect("iss: UsePreviousPrivileges=no is noticed", IssRules.Problems(Mutate("SolidCompression=yes", "SolidCompression=yes\nUsePreviousPrivileges=no")).Count > 0, true);
@@ -4985,7 +5885,9 @@ static class SelfTest
 
         // update-smoke: what it lays out is what the app writes and the helper reads (no installation here).
         // A path with the separators of the running OS: update-smoke gets real paths, and Path.GetFileName splits only on '/' outside Windows.
-        Expect("update-smoke: version from the setup name", UpdateSmoke.VersionOf(Path.Combine(Path.GetTempPath(), "o u", "RafficaPdf-0.0.2-win-x64-setup.exe")), "0.0.2");
+        Expect("update-smoke: version from the setup name", UpdateSmoke.VersionOf(Path.Combine(Path.GetTempPath(), "o u", "Raffica-0.0.2-win-x64-setup.exe")), "0.0.2");
+        Expect("update-smoke: version from the name of an old setup (up to 0.2.0)", UpdateSmoke.VersionOf("RafficaPdf-0.2.0-win-x64-setup.exe"), "0.2.0");
+        Expect("update-smoke: no other prefix", UpdateSmoke.VersionOf("RafficaWrite-0.2.0-win-x64-setup.exe"), null);
         Expect("update-smoke: another name has no version", UpdateSmoke.VersionOf("setup.exe"), null);
         Expect("update-smoke: a prerelease is not installed", UpdateSmoke.VersionOf("RafficaPdf-0.0.2-rc.1-win-x64-setup.exe"), null);
         var smokeManifest = UpdateSmoke.Manifest("0.0.2", "RafficaPdf-0.0.2-win-x64-setup.exe", 1234, new string('a', 64));
@@ -5063,6 +5965,7 @@ static class SelfTest
             Expect("update-smoke: wrong setup names return 2", Cli.Run(["update-smoke", "a.exe", "b.exe", "--key", "k.pem"]), 2);
             Expect("update-smoke: missing setups return 1", Cli.Run(["update-smoke", Path.Combine(dir, "RafficaPdf-0.0.1-win-x64-setup.exe"),
                 Path.Combine(dir, "RafficaPdf-0.0.2-win-x64-setup.exe"), "--key", Path.Combine(dir, "k.pem")]), 1);
+            SmokeUninstallRuns(dir);
             Expect("inno-install: unknown option returns 2", Cli.Run(["inno-install", "--does-not-exist", "x"]), 2);
             if (!OperatingSystem.IsWindows())
             {
@@ -5074,6 +5977,53 @@ static class SelfTest
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    // The uninstallation a smoke test owes. Nothing is installed here: a file stands in for the uninstaller.
+    private static void SmokeUninstallRuns(string dir)
+    {
+        var uninstaller = Path.Combine(dir, "unins000.exe");
+        File.WriteAllText(uninstaller, "x");
+        var runs = 0;
+        var reports = new List<string>();
+        int Uninstall()
+        {
+            runs++;
+            return 0;
+        }
+
+        // The message of the exception that leaves After, or null.
+        string? Escaped(Func<bool> steps, Func<int> uninstall)
+        {
+            runs = 0;
+            reports.Clear();
+            try
+            {
+                SmokeUninstall.After(steps, uninstaller, uninstall, reports.Add);
+                return null;
+            }
+            catch (Exception e) when (e is TimeoutException or IOException)
+            {
+                return e.Message;
+            }
+        }
+
+        Escaped(() => false, Uninstall);
+        Expect("smoke cleanup: a test that stopped early uninstalls", runs, 1);
+        Escaped(() => true, Uninstall);
+        Expect("smoke cleanup: nothing runs after the test's own uninstallation", runs, 0);
+        var escaped = Escaped(() => throw new TimeoutException("step"), Uninstall);
+        Expect("smoke cleanup: an exception in a step still uninstalls", runs, 1);
+        Expect("smoke cleanup: the exception of the step arrives", escaped, "step");
+        escaped = Escaped(() => throw new TimeoutException("step"), () => throw new IOException("locked"));
+        Expect("smoke cleanup: a failing uninstallation does not replace the exception of the step", escaped, "step");
+        Expect("smoke cleanup: a failing uninstallation is reported", reports.Count == 1 && reports[0].Contains("locked", StringComparison.Ordinal), true);
+        Escaped(() => false, () => 3);
+        Expect("smoke cleanup: a failed exit code is reported", reports.Count == 1 && reports[0].Contains("exit 3", StringComparison.Ordinal), true);
+
+        File.Delete(uninstaller);
+        Escaped(() => false, Uninstall);
+        Expect("smoke cleanup: nothing runs without an uninstaller", runs, 0);
     }
 
     private static bool Throws(Action action)
@@ -5090,14 +6040,27 @@ static class SelfTest
     }
 
     // Builds tiny ELF files with clang in a temp directory and runs the real command on them.
-    // The fixed inputs of the test vector in testdata/updates (version 0.2.0): the four known kinds with made-up sizes;
-    // the SHA-256 of a file is the SHA-256 of its name, so the inputs need no real files.
+    // The fixed inputs of the test vector in testdata/updates (version 0.2.0): the four files of Raffica PDF for Windows and
+    // Linux (not every known kind) with made-up sizes; the SHA-256 of a file is the SHA-256 of its name, so the inputs need
+    // no real files.
     private static readonly (string Kind, string Name, long Size)[] VectorFiles =
     [
         ("win-x64-setup", "RafficaPdf-0.2.0-win-x64-setup.exe", 41_234_567),
         ("win-x64-portable", "RafficaPdf-0.2.0-win-x64-portable.zip", 43_210_987),
         ("linux-appimage", "RafficaPdf-0.2.0-x86_64.AppImage", 52_345_678),
         ("linux-deb", "raffica-pdf_0.2.0_amd64.deb", 38_765_432),
+    ];
+
+    // The same inputs under the names a release carries since 0.3.0 (the two Windows files are the suite's). testdata/updates keeps
+    // the old names: installed copies take the names from the manifest, so it stays a valid vector of the app.
+    private static readonly (string Kind, string Name, long Size)[] ReleaseFiles =
+    [
+        ("win-x64-setup", "Raffica-0.2.0-win-x64-setup.exe", 41_234_567),
+        ("win-x64-portable", "Raffica-0.2.0-win-x64-portable.zip", 43_210_987),
+        VectorFiles[2],
+        VectorFiles[3],
+        ("linux-write-appimage", "RafficaWrite-0.2.0-x86_64.AppImage", 53_456_789),
+        ("linux-write-deb", "raffica-write_0.2.0_amd64.deb", 39_876_543),
     ];
 
     private const string VectorDirectory = "testdata/updates";
@@ -5108,7 +6071,10 @@ static class SelfTest
 
     private static string NameHash(string name) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
 
-    private static string SumsOf(params string[] names) => string.Concat(names.Select(n => $"{NameHash(n)}  {n}\n"));
+    // The SHA-256 a checksum file of the self-test gives a name: that of the name in the test vector.
+    private static string VectorHash(string name) => NameHash(name.Replace("Raffica-0.2.0-win-", "RafficaPdf-0.2.0-win-", StringComparison.Ordinal));
+
+    private static string SumsOf(params string[] names) => string.Concat(names.Select(n => $"{VectorHash(n)}  {n}\n"));
 
     // As "gh release view <tag> --json assets" prints it (more fields than the tool reads).
     private static string AssetsJson(IEnumerable<(string Name, long Size)> assets) =>
@@ -5211,6 +6177,58 @@ static class SelfTest
         return result;
     }
 
+    // The Windows layout: both apps in one flat folder, a file of the same name must be the same file.
+    private static void SuiteLayout(string dir, string repo)
+    {
+        var root = Path.Combine(dir, "suite");
+        var app = Path.Combine(root, "app");
+        var write = Path.Combine(root, "write");
+        var cli = Path.Combine(root, "cli");
+        foreach (var d in new[] { Path.Combine(app, "sub"), Path.Combine(write, "sub"), cli })
+        {
+            Directory.CreateDirectory(d);
+        }
+
+        File.WriteAllText(Path.Combine(app, "RafficaPdf.exe"), "pdf");
+        File.WriteAllText(Path.Combine(app, "pdfium.dll"), "pdfium");
+        File.WriteAllText(Path.Combine(app, "shared.dll"), "same");
+        File.WriteAllText(Path.Combine(app, "sub", "x.txt"), "x");
+        File.WriteAllText(Path.Combine(write, "RafficaWrite.exe"), "write");
+        File.WriteAllText(Path.Combine(write, "RafficaWrite.pdb"), "symbols");
+        File.WriteAllText(Path.Combine(write, "shared.dll"), "same");
+        File.WriteAllText(Path.Combine(write, "sub", "x.txt"), "x");
+        File.WriteAllText(Path.Combine(write, "sub", "w.txt"), "w");
+        File.WriteAllText(Path.Combine(cli, "pdfium.dll"), "pdfium");
+
+        string[] Args(string output) => ["layout", "--rid", "win-x64", "--app", app, "--write", write, "--cli", cli, "--out", output, "--repo", repo];
+
+        var layout = Path.Combine(root, "layout");
+        Expect("suite layout: identical duplicates are accepted", Cli.Run(Args(layout)), 0);
+        Expect("suite layout: both programs at the root", File.Exists(Path.Combine(layout, "RafficaPdf.exe")) && File.Exists(Path.Combine(layout, "RafficaWrite.exe")), true);
+        Expect("suite layout: files of Write in subfolders", File.Exists(Path.Combine(layout, "sub", "w.txt")), true);
+        Expect("suite layout: no symbols of Write", File.Exists(Path.Combine(layout, "RafficaWrite.pdb")), false);
+        Expect("suite layout: without --write returns 2", Cli.Run(["layout", "--rid", "win-x64", "--app", app, "--cli", cli, "--out", Path.Combine(root, "l2"), "--repo", repo]), 2);
+
+        File.WriteAllText(Path.Combine(write, "shared.dll"), "else"); // same length, other bytes
+        File.WriteAllText(Path.Combine(write, "sub", "x.txt"), "longer");
+        var (code, _, err) = Capture(Args(Path.Combine(root, "l3")));
+        Expect("suite layout: differing duplicates are refused", code, 1);
+        Expect("suite layout: both are named", err.Contains("shared.dll", StringComparison.Ordinal) && err.Contains("sub/x.txt", StringComparison.Ordinal), true);
+        Expect("suite layout: nothing is created", Directory.Exists(Path.Combine(root, "l3")), false);
+        Expect("suite layout: names compare as Windows does", Layout.Merge(app, Upper(root)).Conflicts.SequenceEqual(["SHARED.DLL"]), true);
+
+        File.Delete(Path.Combine(write, "RafficaWrite.exe"));
+        Expect("suite layout: a Write folder without its program is refused", Cli.Run(Args(Path.Combine(root, "l4"))), 1);
+
+        static string Upper(string root)
+        {
+            var upper = Path.Combine(root, "upper");
+            Directory.CreateDirectory(upper);
+            File.WriteAllText(Path.Combine(upper, "SHARED.DLL"), "other");
+            return upper;
+        }
+    }
+
     // The release tool for the update manifest (Milestone 8.1). Only throwaway keys, in a temp folder that is deleted at
     // the end and in an environment variable of this process that is removed again; the real signing key never appears.
     private static void UpdateReleaseParts()
@@ -5225,9 +6243,9 @@ static class SelfTest
             var linux = Path.Combine(dir, "SHA256SUMS-linux.txt");
             var sizes = Path.Combine(dir, "assets.json");
             var others = new[] { "fuse-3.15.0.tar.xz", "type2-runtime-20251108.tar.gz" };
-            File.WriteAllText(win, SumsOf(VectorFiles[1].Name, VectorFiles[0].Name));
-            File.WriteAllText(linux, SumsOf(VectorFiles[3].Name, VectorFiles[2].Name, others[0], others[1]));
-            var assets = VectorFiles.Select(f => (f.Name, f.Size)).Concat(others.Select(o => (o, 1000L)))
+            File.WriteAllText(win, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name));
+            File.WriteAllText(linux, SumsOf(ReleaseFiles[3].Name, ReleaseFiles[2].Name, ReleaseFiles[5].Name, ReleaseFiles[4].Name, others[0], others[1]));
+            var assets = ReleaseFiles.Select(f => (f.Name, f.Size)).Concat(others.Select(o => (o, 1000L)))
                 .Concat([("SHA256SUMS-windows.txt", 200L), ("SHA256SUMS-linux.txt", 400L)]).ToList();
             File.WriteAllText(sizes, AssetsJson(assets));
             string[] ManifestArgs(string version, string output, string sizesFile, params string[] sums) =>
@@ -5237,32 +6255,83 @@ static class SelfTest
             Expect("update-manifest: success", Cli.Run(ManifestArgs("0.2.0", manifest, sizes, win, linux)), 0);
             var files = ManifestFiles(manifest);
             Expect("update-manifest: only known files (in a fixed order)", string.Join(",", files.Select(f => f.Kind)),
-                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb");
-            foreach (var (kind, name, size) in VectorFiles)
+                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,linux-write-appimage,linux-write-deb");
+            foreach (var (kind, name, size) in ReleaseFiles)
             {
-                Expect($"update-manifest: size and SHA-256 match ({kind})", files.Contains((kind, name, size, NameHash(name))), true);
+                Expect($"update-manifest: size and SHA-256 match ({kind})", files.Contains((kind, name, size, VectorHash(name))), true);
             }
 
             var vectorManifest = Path.Combine(VectorDirectory, "update-manifest.json");
-            Expect($"update-manifest: writes exactly the bytes of {vectorManifest} (test vector of the app)",
-                File.Exists(manifest) && File.Exists(vectorManifest) && File.ReadAllBytes(manifest).AsSpan().SequenceEqual(File.ReadAllBytes(vectorManifest)), true);
+            var vectorText = File.Exists(vectorManifest) ? File.ReadAllText(vectorManifest) : string.Empty;
+            Expect("update-manifest: the vector has the two old Windows names", vectorText.Split("\"RafficaPdf-0.2.0-win-x64-").Length, 3);
+            // The vector has the four files of Raffica PDF; a release since 0.3.0 appends the two Linux files of Raffica Write.
+            var renamed = vectorText.Replace("\"RafficaPdf-0.2.0-win-x64-", "\"Raffica-0.2.0-win-x64-", StringComparison.Ordinal);
+            Expect("update-manifest: the vector ends with its file list", renamed.EndsWith("]}", StringComparison.Ordinal), true);
+            var releaseBytes = Encoding.UTF8.GetBytes((renamed.Length >= 2 ? renamed[..^2] : string.Empty) + string.Concat(ReleaseFiles.Skip(4).Select(f =>
+                $",{{\"kind\":\"{f.Kind}\",\"name\":\"{f.Name}\",\"size\":{f.Size.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"sha256\":\"{VectorHash(f.Name)}\"}}")) + "]}");
+            Expect($"update-manifest: writes exactly the bytes of {vectorManifest} (test vector of the app) but for the two Windows names and the two appended Write files",
+                File.Exists(manifest) && File.ReadAllBytes(manifest).AsSpan().SequenceEqual(releaseBytes), true);
+            var oldNames = Path.Combine(dir, "SHA256SUMS-windows-old.txt");
+            File.WriteAllText(oldNames, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name, VectorFiles[0].Name));
+            var (oldCode, _, oldErr) = Capture(ManifestArgs("0.2.0", Path.Combine(dir, "old-names.json"), sizes, oldNames, linux));
+            Expect("update-manifest: a Windows file under its old name is refused",
+                oldCode == 1 && oldErr.Contains($"{VectorFiles[0].Name} does not belong to version 0.2.0", StringComparison.Ordinal), true);
 
-            // The two macOS disk images: optional as a pair, listed after the four others in the order of Kinds.
+            // The macOS disk images: those of Raffica PDF are optional as a pair, those of Raffica Write are optional as a pair and
+            // only together with the PDF pair; all are listed in the order of Kinds.
             var macSums = Path.Combine(dir, "SHA256SUMS-macos.txt");
             var macNames = new[] { "RafficaPdf-0.2.0-macos-arm64.dmg", "RafficaPdf-0.2.0-macos-x64.dmg" };
             File.WriteAllText(macSums, SumsOf(macNames[1], macNames[0]));
             var macAssets = assets.Concat(macNames.Select(n => (n, 60_000_000L))).Concat([("SHA256SUMS-macos.txt", 300L)]).ToList();
             var macSizes = Path.Combine(dir, "assets-macos.json");
             File.WriteAllText(macSizes, AssetsJson(macAssets));
-            var sixManifest = Path.Combine(dir, "update-manifest-six.json");
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: success", Cli.Run(ManifestArgs("0.2.0", sixManifest, macSizes, win, linux, macSums)), 0);
-            var sixFiles = ManifestFiles(sixManifest);
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: kinds", string.Join(",", sixFiles.Select(f => f.Kind)),
-                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg");
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: dmg size and SHA-256", sixFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, NameHash(macNames[1]))), true);
+            var pdfPairManifest = Path.Combine(dir, "update-manifest-pdf-pair.json");
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: success", Cli.Run(ManifestArgs("0.2.0", pdfPairManifest, macSizes, win, linux, macSums)), 0);
+            var pdfPairFiles = ManifestFiles(pdfPairManifest);
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: kinds", string.Join(",", pdfPairFiles.Select(f => f.Kind)),
+                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg,linux-write-appimage,linux-write-deb");
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: dmg size and SHA-256", pdfPairFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, VectorHash(macNames[1]))), true);
             Expect("ManifestWithTwoSumsIsByteIdenticalToTheVector: the extra macOS files in the release change nothing",
-                Cli.Run(ManifestArgs("0.2.0", Path.Combine(dir, "four.json"), macSizes, win, linux)) == 0 &&
-                File.ReadAllBytes(Path.Combine(dir, "four.json")).AsSpan().SequenceEqual(File.ReadAllBytes(vectorManifest)), true);
+                Cli.Run(ManifestArgs("0.2.0", Path.Combine(dir, "two-sums.json"), macSizes, win, linux)) == 0 &&
+                File.ReadAllBytes(Path.Combine(dir, "two-sums.json")).AsSpan().SequenceEqual(releaseBytes), true);
+
+            var writeMacNames = new[] { "RafficaWrite-0.2.0-macos-arm64.dmg", "RafficaWrite-0.2.0-macos-x64.dmg" };
+            var allMac = Path.Combine(dir, "SHA256SUMS-macos-all.txt");
+            File.WriteAllText(allMac, SumsOf(writeMacNames[1], macNames[1], writeMacNames[0], macNames[0]));
+            var tenSizes = Path.Combine(dir, "assets-ten.json");
+            File.WriteAllText(tenSizes, AssetsJson(macAssets.Concat(writeMacNames.Select(n => (n, 70_000_000L)))));
+            var tenManifest = Path.Combine(dir, "update-manifest-ten.json");
+            Expect("TenFileReleaseGivesTenKinds: success", Cli.Run(ManifestArgs("0.2.0", tenManifest, tenSizes, win, linux, allMac)), 0);
+            var tenFiles = ManifestFiles(tenManifest);
+            Expect("TenFileReleaseGivesTenKinds: kinds", string.Join(",", tenFiles.Select(f => f.Kind)),
+                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg," +
+                "linux-write-appimage,linux-write-deb,macos-write-arm64-dmg,macos-write-x64-dmg");
+            Expect("TenFileReleaseGivesTenKinds: names", string.Join(",", tenFiles.Select(f => f.Name)),
+                string.Join(",", ReleaseFiles.Take(4).Select(f => f.Name).Concat(macNames).Concat(ReleaseFiles.Skip(4).Select(f => f.Name)).Concat(writeMacNames)));
+            Expect("TenFileReleaseGivesTenKinds: Write dmg size and SHA-256", tenFiles.Contains(("macos-write-x64-dmg", writeMacNames[1], 70_000_000L, VectorHash(writeMacNames[1]))), true);
+
+            // A refused release: exit 1, the message names what is wrong, nothing is written.
+            void ExpectRefused(string name, string message, params string[] sumsFiles)
+            {
+                var target = Path.Combine(dir, name + ".json");
+                var (code, _, error) = Capture(ManifestArgs("0.2.0", target, tenSizes, sumsFiles));
+                Expect($"{name}: returns 1", code, 1);
+                Expect($"{name}: message '{message}'", error.Contains(message, StringComparison.Ordinal), true);
+                Expect($"{name}: no file", File.Exists(target), false);
+            }
+
+            var withoutWriteAppImage = Path.Combine(dir, "SHA256SUMS-linux-no-write.txt");
+            File.WriteAllText(withoutWriteAppImage, SumsOf(ReleaseFiles[3].Name, ReleaseFiles[2].Name, ReleaseFiles[5].Name));
+            ExpectRefused("MissingWriteAppImageFails", "linux-write-appimage: RafficaWrite-0.2.0-x86_64.AppImage is missing in the checksums", win, withoutWriteAppImage, allMac);
+            var halfWrite = Path.Combine(dir, "SHA256SUMS-macos-half-write.txt");
+            File.WriteAllText(halfWrite, SumsOf(macNames[0], macNames[1], writeMacNames[0]));
+            ExpectRefused("HalfAMacPairFails (Write)", "macos-write-x64-dmg", win, linux, halfWrite);
+            var writeOnly = Path.Combine(dir, "SHA256SUMS-macos-write-only.txt");
+            File.WriteAllText(writeOnly, SumsOf(writeMacNames[0], writeMacNames[1]));
+            ExpectRefused("WriteDmgsWithoutPdfDmgsFail", "only together with the images of Raffica PDF", win, linux, writeOnly);
+            var strayWrite = Path.Combine(dir, "SHA256SUMS-macos-stray.txt");
+            File.WriteAllText(strayWrite, SumsOf(macNames[0], macNames[1], "RafficaDraw-0.2.0-macos-x64.dmg"));
+            ExpectRefused("AStrayFileWithAKnownEndingFails", "RafficaDraw-0.2.0-macos-x64.dmg does not belong to version 0.2.0", win, linux, strayWrite);
             var oneMac = Path.Combine(dir, "SHA256SUMS-macos-one.txt");
             File.WriteAllText(oneMac, SumsOf(macNames[0]));
             var oneRefused = Path.Combine(dir, "one-refused.json");
@@ -5282,16 +6351,16 @@ static class SelfTest
             Expect("update-manifest: file names of another version return 1", Cli.Run(ManifestArgs("0.3.0", refused, sizes, win, linux)), 1);
             Expect("update-manifest: without the Linux sums kinds are missing, returns 1", Cli.Run(ManifestArgs("0.2.0", refused, sizes, win)), 1);
             var withoutSize = Path.Combine(dir, "without-size.json");
-            File.WriteAllText(withoutSize, AssetsJson(assets.Where(a => a.Item1 != VectorFiles[2].Name)));
+            File.WriteAllText(withoutSize, AssetsJson(assets.Where(a => a.Item1 != ReleaseFiles[2].Name)));
             Expect("update-manifest: missing size returns 1", Cli.Run(ManifestArgs("0.2.0", refused, withoutSize, win, linux)), 1);
             var zeroSize = Path.Combine(dir, "zero-size.json");
-            File.WriteAllText(zeroSize, AssetsJson(assets.Select(a => a.Item1 == VectorFiles[0].Name ? (a.Item1, 0L) : a)));
+            File.WriteAllText(zeroSize, AssetsJson(assets.Select(a => a.Item1 == ReleaseFiles[0].Name ? (a.Item1, 0L) : a)));
             Expect("update-manifest: size 0 returns 1", Cli.Run(ManifestArgs("0.2.0", refused, zeroSize, win, linux)), 1);
             var broken = Path.Combine(dir, "SHA256SUMS-broken.txt");
-            File.WriteAllText(broken, SumsOf(VectorFiles[1].Name) + "abc  RafficaPdf-0.2.0-win-x64-setup.exe\n");
+            File.WriteAllText(broken, SumsOf(ReleaseFiles[1].Name) + "abc  Raffica-0.2.0-win-x64-setup.exe\n");
             Expect("update-manifest: broken line in SHA256SUMS returns 1", Cli.Run(ManifestArgs("0.2.0", refused, sizes, broken, linux)), 1);
             var twice = Path.Combine(dir, "SHA256SUMS-twice.txt");
-            File.WriteAllText(twice, SumsOf(VectorFiles[1].Name, VectorFiles[0].Name, VectorFiles[0].Name));
+            File.WriteAllText(twice, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name, ReleaseFiles[0].Name));
             Expect("update-manifest: duplicate file returns 1", Cli.Run(ManifestArgs("0.2.0", refused, sizes, twice, linux)), 1);
             var notJson = Path.Combine(dir, "not-json.json");
             File.WriteAllText(notJson, "<html>");
@@ -5643,9 +6712,9 @@ static class SelfTest
         Expect("release.yml: nothing reads a release event any more (github.event.release, event_name == 'release')",
             Regex.IsMatch(yml, @"github\.event\.release|event_name == 'release'"), false);
         Expect("release.yml: TAG comes from inputs.tag only in every job", Regex.Count(yml, @"(?m)^      TAG: \$\{\{ inputs\.tag \}\}$"), Regex.Count(yml, @"(?m)^      TAG:"));
-        Expect("release.yml: TAG is set in five jobs", Regex.Count(yml, @"(?m)^      TAG:"), 5);
+        Expect("release.yml: TAG is set in seven jobs", Regex.Count(yml, @"(?m)^      TAG:"), 7);
         Expect("release.yml: UPLOAD comes from inputs.upload only in every job", Regex.Count(yml, @"(?m)^      UPLOAD: \$\{\{ inputs\.upload \}\}$"), Regex.Count(yml, @"(?m)^      UPLOAD:"));
-        Expect("release.yml: UPLOAD is set in four jobs", Regex.Count(yml, @"(?m)^      UPLOAD:"), 4);
+        Expect("release.yml: UPLOAD is set in five jobs", Regex.Count(yml, @"(?m)^      UPLOAD:"), 5);
         Expect("release.yml: concurrency only per inputs.tag", yml.Contains("  group: release-${{ inputs.tag }}\n", StringComparison.Ordinal), true);
 
         string Job(string name) => Regex.Match(yml, @"(?m)^  " + name + @":\n(?<b>(?:    .*\n|\n)*)").Groups["b"].Value;
@@ -5700,13 +6769,13 @@ static class SelfTest
         // fallback of a dry run, where preflight does not resolve it and nothing is uploaded).
         Expect("release.yml: preflight and manifest check out the verified commit id (steps.ontag.outputs.sha)",
             Regex.Count(yml, @"(?m)^          ref: \$\{\{ steps\.ontag\.outputs\.sha \}\}$"), 2);
-        Expect("release.yml: build jobs check out inputs.ref, otherwise the commit id of preflight (tag name only as the fallback of the dry run)",
-            Regex.Count(yml, @"(?m)^          ref: \$\{\{ inputs\.ref \|\| needs\.preflight\.outputs\.tag_sha \|\| format\('refs/tags/\{0\}', inputs\.tag\) \}\}$"), 3);
+        Expect("release.yml: build jobs and the Intel smoke check out inputs.ref, otherwise the commit id of preflight (tag name only as the fallback of the dry run)",
+            Regex.Count(yml, @"(?m)^          ref: \$\{\{ inputs\.ref \|\| needs\.preflight\.outputs\.tag_sha \|\| format\('refs/tags/\{0\}', inputs\.tag\) \}\}$"), 4);
         Expect("release.yml: no checkout by the tag name alone", Regex.IsMatch(yml, @"(?m)^          ref: (refs/tags/)?\$\{\{ inputs\.tag \}\}$"), false);
         Expect("release.yml: preflight outputs the verified commit id (outputs.tag_sha)",
             preflight.Contains("    outputs:\n      tag_sha: ${{ steps.ontag.outputs.sha }}\n", StringComparison.Ordinal), true);
         Expect("release.yml: every checkout of the build jobs comes after 'Require the verified commit' (uploading without a verified commit aborts)",
-            new[] { "windows", "linux", "macos" }.All(j =>
+            new[] { "windows", "linux", "macos", "macos-intel" }.All(j =>
             {
                 var st = StepsOf(Job(j));
                 var guard = st.FindIndex(x => Name(x) == "Require the verified commit");
@@ -5718,7 +6787,7 @@ static class SelfTest
 
         // The ref input is built on runners that also build the release: a job that takes it checks, before its first checkout,
         // that it is a commit of main or dev (compare status identical or behind), so a fork's pull request commit is refused.
-        foreach (var guardedJob in new[] { "preflight", "windows", "linux", "macos" })
+        foreach (var guardedJob in new[] { "preflight", "windows", "linux", "macos", "macos-intel" })
         {
             var st = StepsOf(Job(guardedJob));
             var refGuard = st.FindIndex(x => Name(x) == "Check that the ref is on main or dev");
@@ -5759,7 +6828,7 @@ static class SelfTest
             Expect($"ref rule: '{value}' is rejected", RefInputRule.Accepts(value), false);
         }
 
-        foreach (var refJob in new[] { "preflight", "windows", "linux", "macos", "manifest" })
+        foreach (var refJob in new[] { "preflight", "windows", "linux", "macos", "macos-intel", "manifest" })
         {
             var refSteps = StepsOf(Job(refJob));
             var first = refSteps.Count > 0 ? refSteps[0] : string.Empty;
@@ -5839,18 +6908,54 @@ static class SelfTest
         Expect("release.yml: job macos present, named release-macos", macosJob.Contains("    name: release-macos\n", StringComparison.Ordinal), true);
         Expect("release.yml: job macos on the hosted runner macos-15", macosJob.Contains("    runs-on: macos-15\n", StringComparison.Ordinal) &&
             !IsSelfHosted(Regex.Match(macosJob, @"(?m)^    runs-on:.*$").Value), true);
-        Expect("release.yml: job macos may upload (contents: write)", Regex.IsMatch(macosJob, @"    permissions:\n      contents: write\n"), true);
+        Expect("release.yml: job macos only reads (contents: read), macos-upload attaches its files", Regex.IsMatch(macosJob, @"    permissions:\n      contents: read\n    env:\n"), true);
         Expect("release.yml: job macos has a timeout of 60 minutes", macosJob.Contains("    timeout-minutes: 60\n", StringComparison.Ordinal), true);
         foreach (var word in new[] { "macos-app", "package.cs -- dmg ", "dmg-smoke", "SHA256SUMS-macos.txt", "check-binary.cs", "smoke-cli.cs", "native-fetch.cs", "RafficaPdf-$VERSION-macos-" })
         {
             Expect($"release.yml: job macos contains {word.Trim()}", macosJob.Contains(word, StringComparison.Ordinal), true);
         }
 
+        // The release carries every file of the manifest: each is named in the upload step of the job that builds it, the macOS
+        // files in the upload step of macos-upload (see MacIntelSmokeParts).
+        string StepOf(string jobName, string stepName) => StepsOf(Job(jobName)).FirstOrDefault(s => Name(s) == stepName) ?? string.Empty;
+        foreach (var (kind, nameOf, _) in UpdateManifestRules.Kinds)
+        {
+            var (buildJob, version) = kind.StartsWith("win-", StringComparison.Ordinal) ? ("windows", "$env:VERSION")
+                : kind.EndsWith("-dmg", StringComparison.Ordinal) ? ("macos", "$VERSION")
+                : ("linux", kind.EndsWith("-deb", StringComparison.Ordinal) ? "${DEBVERSION}" : "$VERSION");
+            var file = "out/release/" + nameOf(version);
+            var uploadJob = buildJob == "macos" ? "macos-upload" : buildJob;
+            Expect($"release.yml: {kind}: {file} is uploaded by job {uploadJob}", StepOf(uploadJob, "Upload to the release").Contains(file, StringComparison.Ordinal), true);
+            if (buildJob != "linux")
+            {
+                Expect($"release.yml: {kind}: {file} is in the checksum file of job {buildJob}", StepOf(buildJob, "Checksums").Contains(file, StringComparison.Ordinal), true);
+            }
+        }
+
+        // The Write images of the macOS job are checked like the PDF ones: licences, Mach-O files, image, smoke test of the image.
+        var writeImages = StepOf("macos", "Bundle, image and smoke tests of Raffica Write (both architectures)");
+        foreach (var word in new[]
+        {
+            "for rid in osx-arm64 osx-x64; do",
+            "package.cs -- macos-app --app-kind write --rid \"$rid\" --app \"out/write-$rid\"",
+            "check-binary.cs -- \"$macos_dir/RafficaWrite\" \"$macos_dir\"/*.dylib --arch \"$machine\" --max-macos \"$macos_min\" --bundle \"$macos_dir\"",
+            "dmg=\"out/release/RafficaWrite-$VERSION-macos-$short.dmg\"",
+            "package.cs -- dmg --app-kind write --app \"$bundle\" --rid \"$rid\" --version \"$VERSION\" --out \"$dmg\"",
+            "package.cs -- dmg-smoke --app-kind write --dmg \"$dmg\" --rid \"$rid\"",
+        })
+        {
+            Expect($"release.yml: job macos, Write images: {word}", writeImages.Contains(word, StringComparison.Ordinal), true);
+        }
+
+        Expect("release.yml: job macos checks the licences of the Write publish folders",
+            macosJob.Contains("licenses.cs -- check --publish-dir \"out/write-$rid\"", StringComparison.Ordinal), true);
+
         var job = Job("manifest");
         Expect("release.yml: job manifest present", job.Length > 0, true);
-        Expect("release.yml: job manifest waits for preflight and the three build jobs", job.Contains("    needs: [preflight, windows, linux, macos]\n", StringComparison.Ordinal), true);
-        Expect("release.yml: job manifest runs only after the three build jobs succeeded and only when uploading", job.Contains(
-            "    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && inputs.upload }}\n",
+        Expect("release.yml: job manifest waits for preflight, the three build jobs, the Intel smoke and the macOS upload",
+            job.Contains("    needs: [preflight, windows, linux, macos, macos-intel, macos-upload]\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job manifest runs only after the build jobs, the Intel smoke and the macOS upload succeeded and only when uploading", job.Contains(
+            "    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && needs['macos-intel'].result == 'success' && needs['macos-upload'].result == 'success' && inputs.upload }}\n",
             StringComparison.Ordinal), true);
         // The only job that sees the signing key runs on a fresh GitHub-hosted runner, behind the environment.
         Expect("release.yml: job manifest on the hosted runner ubuntu-24.04", job.Contains("    runs-on: ubuntu-24.04\n", StringComparison.Ordinal), true);
@@ -5859,12 +6964,16 @@ static class SelfTest
         foreach (var buildJob in new[] { "windows", "linux", "macos" })
         {
             var buildSteps = StepsOf(Job(buildJob));
-            var uploadAt = buildSteps.FindIndex(x => Name(x) == "Upload to the release");
+            // macOS uploads in another job: it reports right after the checksums, and in a dry run too (the Intel smoke checks them).
+            var macos = buildJob == "macos";
+            var afterName = macos ? "Checksums" : "Upload to the release";
+            var afterAt = buildSteps.FindIndex(x => Name(x) == afterName);
             var reportAt = buildSteps.FindIndex(x => Name(x) == "Report the SHA-256 of the checksum file");
             var report = reportAt >= 0 ? buildSteps[reportAt] : string.Empty;
-            Expect($"release.yml: Job {buildJob}: step 'Report the SHA-256' directly after the upload", uploadAt >= 0 && reportAt == uploadAt + 1, true);
-            Expect($"release.yml: Job {buildJob}: report step (id sums, only when uploading, hashes the uploaded file, writes sums_sha256 into GITHUB_OUTPUT)",
-                report.Contains("        id: sums\n", StringComparison.Ordinal) && report.Contains("        if: env.UPLOAD == 'true'\n", StringComparison.Ordinal) &&
+            Expect($"release.yml: Job {buildJob}: step 'Report the SHA-256' directly after '{afterName}'", afterAt >= 0 && reportAt == afterAt + 1, true);
+            Expect($"release.yml: Job {buildJob}: report step (id sums, {(macos ? "always" : "only when uploading")}, hashes the checksum file, writes sums_sha256 into GITHUB_OUTPUT)",
+                report.Contains("        id: sums\n", StringComparison.Ordinal) &&
+                (macos ? !report.Contains("        if:", StringComparison.Ordinal) : report.Contains("        if: env.UPLOAD == 'true'\n", StringComparison.Ordinal)) &&
                 report.Contains($"out/release/SHA256SUMS-{buildJob}.txt", StringComparison.Ordinal) &&
                 report.Contains("sums_sha256=$hash", StringComparison.Ordinal) && report.Contains("GITHUB_OUTPUT", StringComparison.Ordinal) &&
                 report.Contains("[0-9a-f]{64}", StringComparison.Ordinal), true);
@@ -5967,6 +7076,191 @@ static class SelfTest
             Expect($"release.yml: {file} never sets RafficaUpdateTestBuild",
                 Regex.IsMatch(text, "RafficaUpdateTest|RAFFICA_UPDATE_TESTBUILD", RegexOptions.IgnoreCase), false);
         }
+    }
+
+    // The Intel disk images are started on an Intel Mac, in CI and in the release, never under Rosetta on the arm64 runner
+    // (Docs/DECISIONS.md, "Raffica on macOS: the Intel images are smoke-tested on an Intel runner"). The start gates the "ci"
+    // check, and in the release it gates the upload of every macOS file and the manifest.
+    private static void MacIntelSmokeParts()
+    {
+        const string ciPath = ".github/workflows/ci.yml";
+        const string releasePath = ".github/workflows/release.yml";
+        if (!File.Exists(ciPath) || !File.Exists(releasePath))
+        {
+            Expect("Intel smoke: ci.yml and release.yml present", false, true);
+            return;
+        }
+
+        const System.Runtime.InteropServices.Architecture X64 = System.Runtime.InteropServices.Architecture.X64;
+        const System.Runtime.InteropServices.Architecture Arm64 = System.Runtime.InteropServices.Architecture.Arm64;
+        Expect("Intel smoke: dmg-smoke starts the Intel app directly on an Intel host", DmgSmoke.StartsUnderRosetta("osx-x64", X64), false);
+        Expect("Intel smoke: dmg-smoke starts the Intel app under Rosetta on Apple silicon (control)", DmgSmoke.StartsUnderRosetta("osx-x64", Arm64), true);
+        Expect("Intel smoke: dmg-smoke starts the arm64 app directly", DmgSmoke.StartsUnderRosetta("osx-arm64", Arm64), false);
+
+        var ci = File.ReadAllText(ciPath).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var release = File.ReadAllText(releasePath).Replace("\r\n", "\n", StringComparison.Ordinal);
+        static string Job(string yml, string id) => Regex.Match(yml, @"(?m)^  " + id + @":\n(?<b>(?:    .*\n|\n)*)").Groups["b"].Value;
+        static List<string> StepsOf(string job) => [.. Regex.Split(job, @"(?m)^(?=      - )").Skip(1)];
+        static string Name(string step) => Regex.Match(step, @"^      - name: (?<n>.+)$|^        name: (?<n>.+)$", RegexOptions.Multiline).Groups["n"].Value;
+        static string Step(string job, string name) => StepsOf(job).FirstOrDefault(s => Name(s) == name) ?? string.Empty;
+        static bool HasLine(string text, string line) => text.Split('\n').Any(l => l.Trim() == line);
+
+        const string smokeName = "Smoke test of the Intel disk images (native)";
+        foreach (var (file, yml, intelId, buildId, artifact, folder, version) in new[]
+        {
+            ("ci.yml", ci, "smoke-macos-intel", "build-macos", "macos-x64-dmg-smoke", "out/dmg", "0.0.0"),
+            ("release.yml", release, "macos-intel", "macos", "release-macos-files", "out/release", "$VERSION"),
+        })
+        {
+            var intel = Job(yml, intelId);
+            Expect($"{file}: job {intelId} present", intel.Length > 0, true);
+            Expect($"{file}: job {intelId} runs on the hosted Intel runner macos-15-intel", intel.Contains("    runs-on: macos-15-intel\n", StringComparison.Ordinal), true);
+            Expect($"{file}: job {intelId} never uses Rosetta, goes on after an error or sets its own ceiling",
+                Regex.IsMatch(intel, "arch -x86_64|continue-on-error|ceiling-seconds"), false);
+
+            var steps = StepsOf(intel);
+            var hostAt = steps.FindIndex(s => Name(s) == "Require an Intel Mac");
+            var downloadAt = steps.FindIndex(s => s.Contains("actions/download-artifact@", StringComparison.Ordinal));
+            var smokeAt = steps.FindIndex(s => Name(s) == smokeName);
+            Expect($"{file}: job {intelId}: Intel host required, then the download, then the smoke test",
+                hostAt >= 0 && hostAt < downloadAt && downloadAt < smokeAt, true);
+            Expect($"{file}: job {intelId}: the host check refuses Apple silicon (also under Rosetta)",
+                hostAt >= 0 && steps[hostAt].Contains("\"$(uname -m)\" = x86_64", StringComparison.Ordinal) &&
+                steps[hostAt].Contains("hw.optional.arm64", StringComparison.Ordinal) && steps[hostAt].Contains("exit 1", StringComparison.Ordinal), true);
+            Expect($"{file}: job {intelId} downloads the artifact {artifact} into {folder}",
+                downloadAt >= 0 && steps[downloadAt].Contains($"          name: {artifact}\n", StringComparison.Ordinal) &&
+                steps[downloadAt].Contains($"          path: {folder}\n", StringComparison.Ordinal), true);
+
+            var smoke = smokeAt >= 0 ? steps[smokeAt] : string.Empty;
+            var quote = version.Contains('$', StringComparison.Ordinal) ? "\"" : string.Empty;
+            Expect($"{file}: the smoke step of {intelId} has no condition and fails on the first error",
+                !smoke.Contains("        if:", StringComparison.Ordinal) && HasLine(smoke, "set -euo pipefail"), true);
+            foreach (var (app, kind) in new[] { ("RafficaPdf", string.Empty), ("RafficaWrite", "--app-kind write ") })
+            {
+                var command = $"dotnet run tools/package.cs -- dmg-smoke {kind}--dmg {quote}{folder}/{app}-{version}-macos-x64.dmg{quote} --rid osx-x64";
+                Expect($"{file}: job {intelId} smoke-tests the Intel image of {app}", HasLine(smoke, command), true);
+            }
+
+            // Exactly the built files: the build job hands both Intel images on under the same name.
+            var build = Job(yml, buildId);
+            var handOver = StepsOf(build).FirstOrDefault(s => s.Contains("actions/upload-artifact@", StringComparison.Ordinal) &&
+                s.Contains($"          name: {artifact}\n", StringComparison.Ordinal)) ?? string.Empty;
+            var pattern = version.Contains('$', StringComparison.Ordinal) ? "*" : version;
+            Expect($"{file}: job {buildId} hands both Intel images to {intelId} and fails when one is missing",
+                handOver.Contains($"{folder}/RafficaPdf-{pattern}-macos-x64.dmg\n", StringComparison.Ordinal) &&
+                handOver.Contains($"{folder}/RafficaWrite-{pattern}-macos-x64.dmg\n", StringComparison.Ordinal) &&
+                handOver.Contains("          if-no-files-found: error\n", StringComparison.Ordinal), true);
+
+            // The arm64 images keep their smoke test in the build job; the Intel ones are not started there.
+            var smokes = build.Split('\n').Select(l => l.Trim()).Where(l => l.Contains("-- dmg-smoke", StringComparison.Ordinal)).ToList();
+            Expect($"{file}: job {buildId} smoke-tests the arm64 image of both apps and only those",
+                smokes.Count == 2 && smokes.All(l => l.StartsWith("if [ \"$rid\" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke ", StringComparison.Ordinal) &&
+                    l.EndsWith("; fi", StringComparison.Ordinal)) &&
+                smokes.Count(l => l.Contains("--app-kind write", StringComparison.Ordinal)) == 1, true);
+            Expect($"{file}: no job sets its own smoke ceiling", yml.Contains("ceiling-seconds", StringComparison.Ordinal), false);
+        }
+
+        // CI: the job runs whenever build-macos runs, and the required check "ci" fails with it.
+        var ciIntel = Job(ci, "smoke-macos-intel");
+        var ciBuildIf = Regex.Match(Job(ci, "build-macos"), @"(?m)^    if: .+$").Value;
+        Expect("ci.yml: smoke-macos-intel needs changes and build-macos", ciIntel.Contains("    needs: [changes, build-macos]\n", StringComparison.Ordinal), true);
+        Expect("ci.yml: smoke-macos-intel runs under the condition of build-macos",
+            ciBuildIf.Length > 0 && Regex.Match(ciIntel, @"(?m)^    if: .+$").Value == ciBuildIf, true);
+        var aggregate = Job(ci, "ci");
+        Expect("ci.yml: the check ci waits for smoke-macos-intel and always runs",
+            aggregate.Contains("    needs: [changes, build, build-macos, smoke-macos-intel]\n", StringComparison.Ordinal) &&
+            aggregate.Contains("    if: always()\n", StringComparison.Ordinal), true);
+        var gate = Step(aggregate, "All build jobs passed");
+        Expect("ci.yml: the check ci reads the result of the Intel smoke",
+            gate.Contains("          MACOS_INTEL: ${{ needs['smoke-macos-intel'].result }}\n", StringComparison.Ordinal), true);
+
+        // The real script of the check, as GitHub runs it (bash -e).
+        var runAt = gate.IndexOf("\n        run: |\n", StringComparison.Ordinal);
+        var scriptDir = Path.Combine(Path.GetTempPath(), "raffica-cigate-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(scriptDir);
+        try
+        {
+            var script = runAt < 0 ? "exit 99\n" : string.Join('\n', gate[(runAt + "\n        run: |\n".Length)..].Split('\n')
+                .TakeWhile(l => l.Length == 0 || l.StartsWith("          ", StringComparison.Ordinal)).Select(l => l.Length >= 10 ? l[10..] : l)) + "\n";
+            var scriptFile = Path.Combine(scriptDir, "gate.sh").Replace('\\', '/');
+            File.WriteAllText(scriptFile, script, new UTF8Encoding(false));
+            var probeFile = Path.Combine(scriptDir, "probe.sh").Replace('\\', '/');
+            File.WriteAllText(probeFile, "echo raffica-probe\n");
+            // On Windows "bash" is often the WSL launcher, which cannot see these paths: Git for Windows first.
+            var interpreters = OperatingSystem.IsWindows()
+                ? new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "bin", "bash.exe"), "bash" }
+                : ["bash"];
+            var shell = interpreters.FirstOrDefault(c => RunScript(c, [probeFile], []).Output.Contains("raffica-probe", StringComparison.Ordinal));
+            if (shell is null)
+            {
+                Console.WriteLine("selftest: bash is missing, the script of the check ci was not run.");
+                return;
+            }
+
+            foreach (var (wanted, macos, intel, passes) in new[]
+            {
+                ("true", "success", "success", true),
+                ("true", "success", "failure", false),
+                ("true", "success", "cancelled", false),
+                ("true", "success", "skipped", false),
+                ("true", "failure", "skipped", false),
+                ("false", "skipped", "skipped", true),
+            })
+            {
+                var (exit, _) = RunScript(shell, ["-e", scriptFile], new()
+                {
+                    ["CHANGES"] = "success", ["CODE"] = "true", ["BUILD"] = "success",
+                    ["MACOS_WANTED"] = wanted, ["MACOS"] = macos, ["MACOS_INTEL"] = intel,
+                });
+                Expect($"ci.yml: check ci with macOS wanted={wanted}, build {macos}, Intel smoke {intel} {(passes ? "passes" : "fails")}", exit == 0, passes);
+            }
+        }
+        finally
+        {
+            Directory.Delete(scriptDir, true);
+        }
+
+        // Release: the Intel smoke runs in every run (dry run too), only reads, and checks the files of the job macos.
+        var releaseIntel = Job(release, "macos-intel");
+        Expect("release.yml: job macos-intel named release-macos-intel-smoke", releaseIntel.Contains("    name: release-macos-intel-smoke\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-intel waits for preflight and macos", releaseIntel.Contains("    needs: [preflight, macos]\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-intel has no condition (it runs with upload=false too)", Regex.IsMatch(releaseIntel, @"(?m)^    if:"), false);
+        Expect("release.yml: job macos-intel only reads (contents: read)", Regex.IsMatch(releaseIntel, @"    permissions:\n      contents: read\n    env:\n"), true);
+        const string filesCheck = "Check that these are the files of the macOS job";
+        var intelCheck = Step(releaseIntel, filesCheck);
+        var intelSteps = StepsOf(releaseIntel);
+        Expect("release.yml: job macos-intel checks the files against the SHA-256 of the job macos before the smoke test",
+            intelSteps.FindIndex(s => Name(s) == filesCheck) is var checkAt && checkAt >= 0 && checkAt < intelSteps.FindIndex(s => Name(s) == smokeName) &&
+            !intelCheck.Contains("        if:", StringComparison.Ordinal) && HasLine(intelCheck, "set -euo pipefail") &&
+            intelCheck.Contains("          SUMS_SHA256: ${{ needs.macos.outputs.sums_sha256 }}\n", StringComparison.Ordinal) &&
+            HasLine(intelCheck, "dotnet run tools/package.cs -- sums-verify --file out/release/SHA256SUMS-macos.txt --sha256 \"$SUMS_SHA256\"") &&
+            HasLine(intelCheck, "shasum -a 256 -c SHA256SUMS-macos.txt"), true);
+
+        // Release: only macos-upload attaches macOS files, only after the Intel smoke, and it runs no code of the tag.
+        var upload = Job(release, "macos-upload");
+        Expect("release.yml: job macos-upload present, named release-macos-upload", upload.Contains("    name: release-macos-upload\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload waits for preflight, macos and the Intel smoke",
+            upload.Contains("    needs: [preflight, macos, macos-intel]\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload runs only after the build and the Intel smoke succeeded and only when uploading", upload.Contains(
+            "    if: ${{ !cancelled() && needs.macos.result == 'success' && needs['macos-intel'].result == 'success' && inputs.upload }}\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload on the hosted runner ubuntu-24.04", upload.Contains("    runs-on: ubuntu-24.04\n", StringComparison.Ordinal), true);
+        Expect("release.yml: job macos-upload may upload (contents: write)", Regex.IsMatch(upload, @"    permissions:\n      contents: write\n"), true);
+        Expect("release.yml: job macos-upload checks out nothing, builds nothing and has no environment",
+            Regex.IsMatch(upload, @"actions/checkout@|actions/setup-dotnet@|dotnet |continue-on-error|(?m:^    environment:)"), false);
+        var uploadSteps = StepsOf(upload);
+        var uploadCheck = Step(upload, filesCheck);
+        Expect("release.yml: job macos-upload checks the files against the SHA-256 of the job macos before it attaches them",
+            uploadSteps.FindIndex(s => Name(s) == filesCheck) is var verifyAt && verifyAt >= 0 && verifyAt < uploadSteps.FindIndex(s => Name(s) == "Upload to the release") &&
+            !uploadCheck.Contains("        if:", StringComparison.Ordinal) && HasLine(uploadCheck, "set -euo pipefail") &&
+            uploadCheck.Contains("          SUMS_SHA256: ${{ needs.macos.outputs.sums_sha256 }}\n", StringComparison.Ordinal) &&
+            HasLine(uploadCheck, "echo \"$SUMS_SHA256  out/release/SHA256SUMS-macos.txt\" | sha256sum -c -") &&
+            HasLine(uploadCheck, "sha256sum -c --strict SHA256SUMS-macos.txt"), true);
+        var attaching = Regex.Matches(release, @"(?m)^  (?<id>[a-z][a-z-]*):\n").Select(m => m.Groups["id"].Value)
+            .Where(id => StepsOf(Job(release, id)).Any(s => s.Contains("gh release upload", StringComparison.Ordinal) &&
+                (s.Contains("-macos-", StringComparison.Ordinal) || s.Contains("SHA256SUMS-macos", StringComparison.Ordinal))))
+            .ToList();
+        Expect("release.yml: no job but macos-upload attaches a macOS file", string.Join(',', attaching), "macos-upload");
+        Expect("release.yml: job macos attaches nothing", Job(release, "macos").Contains("gh release upload", StringComparison.Ordinal), false);
     }
 
     // The test build of the updater (packaging/README.md, "Manual update check") may only come from an explicit -p: on the
@@ -6176,6 +7470,57 @@ static class SelfTest
             string.Join(',', MacApp.SigningOrder(["x/RafficaPdf", "x/raffica"])), "x/raffica,x/RafficaPdf");
         Expect("macos-app: names that are not Mach-O are dropped", MacApp.SigningOrder(["x/readme.txt", "x/Raffica", "x/rafficapdf", "x/a.dylib.txt"]).Count(), 0);
 
+        // The PDF plist is pinned byte for byte: installed copies and the released images have exactly this one.
+        Expect("macos-app: the PDF Info.plist is byte-identical", MacApp.InfoPlist("0.1.0", "15.0").Replace("\r\n", "\n"), """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+              <key>CFBundleIdentifier</key>
+              <string>io.github.benjo-code.raffica.pdf</string>
+              <key>CFBundleExecutable</key>
+              <string>RafficaPdf</string>
+              <key>CFBundleName</key>
+              <string>Raffica PDF</string>
+              <key>CFBundleDisplayName</key>
+              <string>Raffica PDF</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>0.1.0</string>
+              <key>CFBundleVersion</key>
+              <string>0.1.0</string>
+              <key>CFBundleIconFile</key>
+              <string>RafficaPdf</string>
+              <key>NSHighResolutionCapable</key>
+              <true/>
+              <key>LSApplicationCategoryType</key>
+              <string>public.app-category.productivity</string>
+              <key>LSMinimumSystemVersion</key>
+              <string>15.0</string>
+              <key>CFBundleDocumentTypes</key>
+              <array>
+                <dict>
+                  <key>CFBundleTypeName</key>
+                  <string>PDF Document</string>
+                  <key>CFBundleTypeIconFile</key>
+                  <string>RafficaPdf</string>
+                  <key>CFBundleTypeRole</key>
+                  <string>Editor</string>
+                  <key>LSHandlerRank</key>
+                  <string>Alternate</string>
+                  <key>LSItemContentTypes</key>
+                  <array>
+                    <string>com.adobe.pdf</string>
+                  </array>
+                </dict>
+              </array>
+            </dict>
+            </plist>
+
+            """.Replace("\r\n", "\n"));
+        WriteBundleParts();
+
         Expect("macos-app: layout stays Windows and Linux only", Cli.Run(["layout", "--rid", "osx-x64", "--app", "a", "--cli", "b", "--out", "c"]), 2);
 
         string[] Args(string rid, string version) =>
@@ -6195,6 +7540,62 @@ static class SelfTest
         }
 
         MacOsRealRun();
+    }
+
+    // The bundle of Raffica Write: the pure parts, on every system.
+    private static void WriteBundleParts()
+    {
+        var plist = System.Xml.Linq.XDocument.Parse(MacApp.InfoPlist("0.3.0", "15.0", MacProduct.Write));
+        var children = plist.Root!.Element("dict")!.Elements().ToList();
+        var values = new Dictionary<string, System.Xml.Linq.XElement>(StringComparer.Ordinal);
+        for (var i = 0; i + 1 < children.Count; i += 2)
+        {
+            values[children[i].Value] = children[i + 1];
+        }
+
+        string Text(string key) => values.TryGetValue(key, out var e) ? e.Value : "(missing)";
+        Expect("macos-app write: bundle id", Text("CFBundleIdentifier"), "io.github.benjo-code.raffica.write");
+        Expect("macos-app write: executable", Text("CFBundleExecutable"), "RafficaWrite");
+        Expect("macos-app write: names", Text("CFBundleName") + "|" + Text("CFBundleDisplayName"), "Raffica Write|Raffica Write");
+        Expect("macos-app write: icon file", Text("CFBundleIconFile"), "RafficaWrite");
+        Expect("macos-app write: versions", Text("CFBundleShortVersionString") + "|" + Text("CFBundleVersion"), "0.3.0|0.3.0");
+        Expect("macos-app write: minimum system version", Text("LSMinimumSystemVersion"), "15.0");
+        var types = values.TryGetValue("CFBundleDocumentTypes", out var docs) ? docs.Elements("dict").ToList() : [];
+        Expect("macos-app write: one document type", types.Count, 1);
+        var type = types.Count == 1 ? types[0].Elements().ToList() : [];
+        string Of(string key)
+        {
+            var at = type.FindIndex(e => e.Name.LocalName == "key" && e.Value == key);
+            return at >= 0 && at + 1 < type.Count ? string.Join(',', type[at + 1].DescendantsAndSelf().Where(e => !e.HasElements).Select(e => e.Value)) : "(missing)";
+        }
+
+        Expect("macos-app write: content type", Of("LSItemContentTypes"), "org.openxmlformats.wordprocessingml.document");
+        Expect("macos-app write: extension", Of("CFBundleTypeExtensions"), "docx");
+        Expect("macos-app write: role and rank", Of("CFBundleTypeRole") + "|" + Of("LSHandlerRank"), "Editor|Alternate");
+        Expect("macos-app write: the document type names the app icon file", Of("CFBundleTypeIconFile"), "RafficaWrite");
+
+        Expect("macos-app write: bundle name", MacProduct.Write.BundleName, "Raffica Write.app");
+        Expect("macos-app write: the icon master", MacProduct.Write.IconMaster, "write.png");
+        Expect("macos-app write: signing order is the dylibs, then RafficaWrite",
+            string.Join(',', MacApp.SigningOrder(["m/RafficaWrite", "m/libSkiaSharp.dylib", "m/notes.txt", "m/libAvaloniaNative.dylib"])),
+            "m/libAvaloniaNative.dylib,m/libSkiaSharp.dylib,m/RafficaWrite");
+        Expect("macos-app write: PDFium and OCR files are foreign to Write",
+            string.Join(',', MacApp.ForeignToWrite(["RafficaWrite", "libpdfium.dylib", "libtesseract.dylib", "libleptonica.dylib", "tessdata/eng.traineddata", "libSkiaSharp.dylib"])),
+            "libpdfium.dylib,libtesseract.dylib,libleptonica.dylib,tessdata/eng.traineddata");
+
+        string[] Args(params string[] more) =>
+            ["macos-app", "--rid", "osx-arm64", "--app", "app-does-not-exist", "--out", "out-does-not-exist", "--version", "0.3.0", .. more];
+        Expect("macos-app: --cli with --app-kind write returns 2", MacApp.Problem(MacProduct.Write, cli: "c", native: null) is not null, true);
+        Expect("macos-app: --native with --app-kind write returns 2", MacApp.Problem(MacProduct.Write, cli: null, native: "n") is not null, true);
+        Expect("macos-app: pdf still needs --cli", MacApp.Problem(MacProduct.Pdf, cli: null, native: null) is not null, true);
+        Expect("macos-app: write without --cli is fine", MacApp.Problem(MacProduct.Write, cli: null, native: null) ?? "(none)", "(none)");
+        Expect("macos-app: an unknown --app-kind returns 2", Cli.Run(Args("--app-kind", "sheets", "--cli", "c")), 2);
+
+        Expect("dmg write: file name of osx-arm64", Dmg.FileName("0.3.0", "osx-arm64", MacProduct.Write), "RafficaWrite-0.3.0-macos-arm64.dmg");
+        Expect("dmg write: file name of osx-x64", Dmg.FileName("0.3.0", "osx-x64", MacProduct.Write), "RafficaWrite-0.3.0-macos-x64.dmg");
+        Expect("dmg write: volume name", MacProduct.Write.DisplayName + "|" + MacProduct.Pdf.DisplayName, "Raffica Write|Raffica PDF");
+        Expect("dmg write: its own name is accepted", Dmg.Problem("osx-x64", "0.3.0", "RafficaWrite-0.3.0-macos-x64.dmg", MacProduct.Write) ?? "(none)", "(none)");
+        Expect("dmg write: the PDF name is refused", Dmg.Problem("osx-x64", "0.3.0", "RafficaPdf-0.3.0-macos-x64.dmg", MacProduct.Write) is not null, true);
     }
 
     // The dylibs a real build sees on x64 carry no signature at all (the arm64 ones get an ad-hoc one from the linker), and signing RafficaPdf
@@ -6510,6 +7911,7 @@ static class SelfTest
             Tool.Run("hdiutil", ["info"], out var info);
             Expect("dmg run: the smoke detached the image", info.Contains(Path.GetFileName(image), StringComparison.Ordinal), false);
             Expect("dmg run: a missing image returns 1", Cli.Run(["dmg-smoke", "--dmg", Path.Combine(dir, "nope.dmg"), "--rid", rid]), 1);
+            WriteRealRun(dir, fake, rid);
         }
         finally
         {
@@ -6521,6 +7923,54 @@ static class SelfTest
             {
             }
         }
+    }
+
+    // The Write bundle and image from fake programs: no CLI, no PDFium, no OCR; the smoke fails only its two print checks.
+    private static void WriteRealRun(string dir, string fake, string rid)
+    {
+        var app = Path.Combine(dir, "write");
+        var bundles = Path.Combine(dir, "write bundles");
+        Directory.CreateDirectory(app);
+        File.Copy(fake, Path.Combine(app, "RafficaWrite"));
+        File.Copy(fake, Path.Combine(app, "libSkiaSharp.dylib"));
+        Unsign(Path.Combine(app, "libSkiaSharp.dylib"));
+        string[] build = ["macos-app", "--app-kind", "write", "--rid", rid, "--app", app, "--out", bundles, "--version", "0.1.0"];
+
+        var foreign = Path.Combine(app, "libpdfium.dylib");
+        File.Copy(fake, foreign);
+        Expect("write run: a publish folder with PDFium exits 1", Cli.Run(build), 1);
+        Expect("write run: nothing is left after the refusal", Directory.Exists(Path.Combine(bundles, "Raffica Write.app")), false);
+        File.Delete(foreign);
+
+        Expect("write run: the bundle is built", Cli.Run(build), 0);
+        var bundle = Path.Combine(bundles, "Raffica Write.app");
+        Expect("write run: icns", File.Exists(Path.Combine(bundle, "Contents", "Resources", "RafficaWrite.icns")), true);
+        Expect("write run: RafficaWrite is 0755", File.GetUnixFileMode(Path.Combine(bundle, "Contents", "MacOS", "RafficaWrite")), (UnixFileMode)0x1ED);
+        Expect("write run: codesign --verify --deep --strict", Tool.Run("codesign", ["--verify", "--deep", "--strict", bundle], out _), 0);
+        var image = Path.Combine(dir, Dmg.FileName("0.1.0", rid, MacProduct.Write));
+        Expect("write run: a Write bundle is refused as the PDF image", Cli.Run(["dmg", "--app", bundle, "--rid", rid, "--version", "0.1.0", "--out", Path.Combine(dir, Dmg.FileName("0.1.0", rid))]), 1);
+        Expect("write run: the image is built", Cli.Run(["dmg", "--app-kind", "write", "--app", bundle, "--rid", rid, "--version", "0.1.0", "--out", image]), 0);
+
+        var original = Console.Out;
+        using var captured = new StringWriter();
+        Console.SetOut(captured);
+        int code;
+        try
+        {
+            code = Cli.Run(["dmg-smoke", "--app-kind", "write", "--dmg", image, "--rid", rid]);
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        var failed = captured.ToString().Split('\n').Where(l => l.StartsWith("FAILED", StringComparison.Ordinal)).ToList();
+        if (code != 1 || failed.Count != 2)
+        {
+            Console.Error.WriteLine(captured.ToString());
+        }
+
+        Expect("write run: the smoke fails only the two print checks", code == 1 && failed.Count == 2 && failed.All(l => l.Contains("RafficaWrite --print-string", StringComparison.Ordinal)), true);
     }
 
     private static void Expect<T>(string name, T actual, T expected)

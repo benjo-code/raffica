@@ -1,6 +1,6 @@
 #:property PublishAot=false
 
-// Licence inventory of Raffica PDF (third-party components, their licence texts and the generated notices file).
+// Licence inventory of Raffica (third-party components, their licence texts and the generated notices file).
 //   dotnet run tools/licenses.cs -- generate [--root <dir>]
 //   dotnet run tools/licenses.cs -- check [--publish-dir <dir>]... [--root <dir>]
 //   dotnet run tools/licenses.cs -- selftest
@@ -20,7 +20,7 @@ static class Cli
 {
     private const string Usage =
         "Usage: dotnet run tools/licenses.cs -- <command>\n" +
-        "  generate [--root <dir>]                            writes src/Raffica.Pdf/Resources/ThirdPartyNotices.txt\n" +
+        "  generate [--root <dir>]                            writes src/Raffica.Distribution/Resources/ThirdPartyNotices.txt\n" +
         "  check [--publish-dir <dir>]... [--root <dir>]       checks manifest, licence files, publish folders, PDFium, notices file\n" +
         "  selftest                                           checks the parts of the tool";
 
@@ -162,7 +162,7 @@ sealed class Paths(string root)
 
     public string Manifest => Path.Combine(Root, "third-party", "licenses.json");
 
-    public string Notices => Path.Combine(Root, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt");
+    public string Notices => Path.Combine(Root, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
 
     public string PackageProps => Path.Combine(Root, "Directory.Packages.props");
 
@@ -610,11 +610,11 @@ static partial class Inventory
         var before = errors.Count;
         var sb = new StringBuilder();
         sb.Append("Hinweise zu Drittsoftware / Third-party notices\n\n");
-        sb.Append("Raffica PDF steht unter der GPL-3.0-or-later. Es enthält oder nutzt die folgenden Komponenten unter ihren eigenen Lizenzen.\n");
-        sb.Append("Raffica PDF is licensed under the GPL-3.0-or-later. It includes or uses the following components under their own licences.\n\n");
+        sb.Append("Raffica steht unter der GPL-3.0-or-later. Es enthält oder nutzt die folgenden Komponenten unter ihren eigenen Lizenzen.\n");
+        sb.Append("Raffica is licensed under the GPL-3.0-or-later. It includes or uses the following components under their own licences.\n\n");
 
         sb.Append("====\n");
-        sb.Append("Raffica PDF\nGPL-3.0-or-later\n\n");
+        sb.Append("Raffica\nGPL-3.0-or-later\n\n");
         if (File.Exists(paths.OwnLicense) && new FileInfo(paths.OwnLicense).Length > 0)
         {
             sb.Append(ReadText(paths.OwnLicense));
@@ -805,10 +805,10 @@ static class SelfTest
             "publish/Foo.dSYMx/libnew.dylib: file belongs to no entry");
 
         Case("outdated notices file", f => File.AppendAllText(f.Paths.Notices, "x"),
-            "src/Raffica.Pdf/Resources/ThirdPartyNotices.txt: outdated");
+            "src/Raffica.Distribution/Resources/ThirdPartyNotices.txt: outdated");
 
         Case("missing notices file", f => File.Delete(f.Paths.Notices),
-            "src/Raffica.Pdf/Resources/ThirdPartyNotices.txt: missing");
+            "src/Raffica.Distribution/Resources/ThirdPartyNotices.txt: missing");
 
         Case("notices file with CRLF counts as up to date", f => File.WriteAllText(f.Paths.Notices, File.ReadAllText(f.Paths.Notices).Replace("\n", "\r\n", StringComparison.Ordinal)),
             null);
@@ -937,8 +937,9 @@ static class SelfTest
         using var f = new Fixture();
         var text = File.ReadAllText(f.Paths.Notices);
         var firstSection = text.IndexOf("====\n", StringComparison.Ordinal);
-        Expect("Raffica PDF is the first section", text[firstSection..].StartsWith("====\nRaffica PDF\nGPL-3.0-or-later\n", StringComparison.Ordinal), true);
-        Expect("licence text of Raffica PDF included", text.Contains("GPL TEXT", StringComparison.Ordinal), true);
+        Expect("Raffica is the first section", text[firstSection..].StartsWith("====\nRaffica\nGPL-3.0-or-later\n", StringComparison.Ordinal), true);
+        Expect("the notices name no single app", text.Contains("Raffica PDF", StringComparison.Ordinal) || text.Contains("Raffica Write", StringComparison.Ordinal), false);
+        Expect("licence text of Raffica included", text.Contains("GPL TEXT", StringComparison.Ordinal), true);
         Expect("folder licences (a.txt, b.txt) included", text.Contains("ALPHA", StringComparison.Ordinal) && text.Contains("BETA", StringComparison.Ordinal), true);
         Expect("the same licence appears once (PDFium Linux and Win32)", text.Split("PDFIUM BUILD LICENSE").Length - 1, 1);
         Expect("both PDFium packages are in the section", text.Contains("bblanchon.PDFium.Linux 1.2.3\nbblanchon.PDFium.Win32 1.2.3\nApache-2.0", StringComparison.Ordinal), true);

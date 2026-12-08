@@ -2183,12 +2183,12 @@ static class SizeCommand
             return 2;
         }
 
-        // The macOS bundle and disk image (target pdf; with --check only on a macOS runtime identifier): bytes of every file of the bundle, bytes of the file.
+        // The macOS bundle and disk image (targets pdf and write; with --check only on a macOS runtime identifier): bytes of every file of the bundle, bytes of the file.
         var appDir = o.Get("--app") is { } a ? Path.GetFullPath(a) : null;
         var dmgFile = o.Get("--dmg") is { } d ? Path.GetFullPath(d) : null;
-        if ((appDir is not null || dmgFile is not null) && (target != "pdf" || (platform is not null && platform != "macos")))
+        if ((appDir is not null || dmgFile is not null) && (target is not ("pdf" or "write") || (platform is not null && platform != "macos")))
         {
-            Console.Error.WriteLine("--app and --dmg belong to --target pdf (and, with --check, to osx-x64 or osx-arm64); the macOS bundle of Write is milestone 4.9's.");
+            Console.Error.WriteLine("--app and --dmg belong to --target pdf or write (and, with --check, to osx-x64 or osx-arm64).");
             return 2;
         }
 
@@ -2543,6 +2543,8 @@ static class CheckCommand
         ("memory", "memory (MiB)"),
         ("size", "size (MiB)"),
         ("zip", "zip (MiB)"),
+        ("app", "app bundle (MiB)"),
+        ("dmg", "disk image (MiB)"),
         ("engine", "engine first page (ms)"),
         ("typing", "typing, worst p95 (ms)"),
         ("format", "format, worst p95 (ms)"),
@@ -2568,11 +2570,13 @@ static class CheckCommand
     // and 44864148204). Two entries are FIXED limits, not measured ones: the engine first page of the thesis on the Linux laptop, 100 ms = budget 80 x
     // 1.25 (spec "Raffica Write", section 5, and the layout decision "Raffica Write: the layout engine (M4)"), entered for linux only, and typing and
     // format at 16 ms on every platform. A miss is a finding for the owner, never a loosened number; a change is a new decisions entry.
+    // "app" (bundle bytes) and "dmg" (file bytes) exist for macOS only, one entry for both architectures: the sizes of the larger one (osx-x64) on the
+    // hosted runner, CI run 47990477025, rounded up to 1 MiB (Docs/DECISIONS.md, "Raffica Write on macOS: bundle and image sizes (M4.9)").
     private static readonly Dictionary<string, Dictionary<string, double>> s_writeBudgets = new()
     {
         ["windows"] = new() { ["cold"] = 270, ["warm"] = 270, ["thesis"] = 280, ["second"] = 20, ["scroll"] = 20, ["memory"] = 115, ["size"] = 73, ["zip"] = 28, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
         ["linux"] = new() { ["cold"] = 280, ["warm"] = 270, ["thesis"] = 300, ["second"] = 50, ["scroll"] = 20, ["memory"] = 210, ["size"] = 67, ["zip"] = 29, ["engine"] = 80, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
-        ["macos"] = new() { ["cold"] = 730, ["warm"] = 800, ["thesis"] = 800, ["second"] = 80, ["scroll"] = 20, ["memory"] = 155, ["size"] = 69, ["zip"] = 30, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
+        ["macos"] = new() { ["cold"] = 730, ["warm"] = 800, ["thesis"] = 800, ["second"] = 80, ["scroll"] = 20, ["memory"] = 155, ["size"] = 69, ["zip"] = 30, ["app"] = 83, ["dmg"] = 38, ["typing"] = TypingBudget, ["format"] = FormatBudget, ["structure"] = StructureBudget, ["sections"] = SectionsBudget, ["objects"] = ObjectsBudget, ["gesture"] = GestureBudget, ["fields"] = FieldsBudget, ["settle"] = SettleBudget, ["find-first"] = FindFirstBudget, ["find-next"] = FindNextBudget, ["find-replace-all"] = FindReplaceAllBudget, ["find-link"] = FindLinkBudget, ["review"] = ReviewBudget, ["comments"] = CommentsBudget, ["spell"] = SpellBudget },
     };
 
     /// <summary>
@@ -2750,7 +2754,8 @@ static class CheckCommand
         // "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields", "settle" and the four find metrics are fixed limits (the engine for Linux, the others for every platform), not the owner's 4.2 budgets: none makes a platform one with an app row.
         // "sections" is a fixed regression guard of 600 ms since 2026-11-24 ("Raffica Write: the sections limit (M4.4b)"); a table without it (the selftest's) leaves it "not judged" and never "unrecorded".
         var hasAppRow = s_writeMetrics.Any(m => !IsFixed(m.Key) && LimitOf(WriteTable, platform, m.Key) is not null);
-        return [.. Judge(WriteTable, s_writeMetrics, platform, measured, only, indicativeOnMac: false)
+        // "app" and "dmg" exist for macOS only and are judged only when named, as for the PDF app.
+        return [.. Judge(WriteTable, [.. s_writeMetrics.Where(x => x.Key is not ("app" or "dmg") || (platform == "macos" && only.Contains(x.Key)))], platform, measured, only, indicativeOnMac: false)
             .Select(r => r.Verdict == "unrecorded" && (IsFixed(r.Key) || !hasAppRow) ? r with { Verdict = "not judged" } : r)];
 
         static bool IsFixed(string key) => key is "engine" or "typing" or "format" or "structure" or "sections" or "objects" or "gesture" or "fields" or "settle" or "review" or "comments" or "spell" || FindMetrics.Any(m => m.Key == key);
@@ -2854,7 +2859,18 @@ static class CheckCommand
             measured[key] = FindMedian(rows, name);
         }
 
-        return JudgeWrite(platform, measured, [.. s_writeMetrics.Select(m => m.Key)]);
+        // As for the PDF app, the bundle and the image are judged only when their rows are there.
+        List<string> only = [.. s_writeMetrics.Select(m => m.Key).Where(k => k is not ("app" or "dmg"))];
+        foreach (var key in new[] { "app", "dmg" })
+        {
+            if (Median("size", key) is { } bytes)
+            {
+                measured[key] = bytes;
+                only.Add(key);
+            }
+        }
+
+        return JudgeWrite(platform, measured, [.. only]);
     }
 
     /// <summary>
@@ -3591,7 +3607,7 @@ static class SelfTest
     {
         ["windows"] = new() { ["cold"] = 100, ["warm"] = 80, ["thesis"] = 120, ["second"] = 40, ["scroll"] = 30, ["memory"] = 120, ["size"] = 40, ["zip"] = 16, ["engine"] = 70, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
         ["linux"] = new() { ["cold"] = 120, ["warm"] = 90, ["thesis"] = 140, ["second"] = 50, ["scroll"] = 35, ["memory"] = 110, ["size"] = 36, ["zip"] = 16, ["engine"] = 80, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
-        ["macos"] = new() { ["cold"] = 150, ["warm"] = 100, ["thesis"] = 160, ["second"] = 60, ["scroll"] = 40, ["memory"] = 130, ["size"] = 45, ["zip"] = 18, ["engine"] = 90, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
+        ["macos"] = new() { ["cold"] = 150, ["warm"] = 100, ["thesis"] = 160, ["second"] = 60, ["scroll"] = 40, ["memory"] = 130, ["size"] = 45, ["zip"] = 18, ["app"] = 20, ["dmg"] = 10, ["engine"] = 90, ["typing"] = CheckCommand.TypingBudget, ["format"] = CheckCommand.FormatBudget, ["structure"] = CheckCommand.StructureBudget, ["sections"] = CheckCommand.SectionsBudget, ["objects"] = CheckCommand.ObjectsBudget, ["gesture"] = CheckCommand.GestureBudget, ["fields"] = CheckCommand.FieldsBudget, ["settle"] = CheckCommand.SettleBudget, ["find-first"] = CheckCommand.FindFirstBudget, ["find-next"] = CheckCommand.FindNextBudget, ["find-replace-all"] = CheckCommand.FindReplaceAllBudget, ["find-link"] = CheckCommand.FindLinkBudget, ["review"] = CheckCommand.ReviewBudget, ["comments"] = CheckCommand.CommentsBudget, ["spell"] = CheckCommand.SpellBudget },
     };
 
     /// <summary>Rows of the Write app with every metric at <c>limit + delta</c> of the platform in the table in force; <paramref name="only"/> restricts the delta to one metric, <paramref name="without"/> leaves a metric out.</summary>
@@ -3747,8 +3763,10 @@ static class SelfTest
         // The production table: the app rows of the owner's runs of 2026-11-21, the fixed engine limit of the Linux laptop (100 ms = budget 80 x 1.25) and the fixed typing and format limits.
         Expect("write limits: linux engine is budget 80 x 1.25 = 100 ms", CheckCommand.LimitOf(CheckCommand.WriteTable, "linux", "engine"), 100.0);
         Expect("write limits: linux holds the app rows, the engine, typing, format, structure, sections, objects, gesture, fields, settle and the four find metrics and review", string.Join(',', CheckCommand.WriteTable["linux"].Keys), "cold,warm,thesis,second,scroll,memory,size,zip,engine,typing,format,structure,sections,objects,gesture,fields,settle,find-first,find-next,find-replace-all,find-link,review,comments,spell");
-        Expect("write limits: windows and macos hold the same without the engine", string.Join('|', CheckCommand.WriteTable["windows"].Keys.Concat(CheckCommand.WriteTable["macos"].Keys)), string.Join('|', Enumerable.Repeat("cold|warm|thesis|second|scroll|memory|size|zip|typing|format|structure|sections|objects|gesture|fields|settle|find-first|find-next|find-replace-all|find-link|review|comments|spell", 2)));
+        Expect("write limits: windows and macos hold the same without the engine", string.Join('|', CheckCommand.WriteTable["windows"].Keys.Concat(CheckCommand.WriteTable["macos"].Keys.Where(k => k is not ("app" or "dmg")))), string.Join('|', Enumerable.Repeat("cold|warm|thesis|second|scroll|memory|size|zip|typing|format|structure|sections|objects|gesture|fields|settle|find-first|find-next|find-replace-all|find-link|review|comments|spell", 2)));
 Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, limit = budget x 1.25", string.Join(' ', new[] { "windows", "linux", "macos" }.Select(p => string.Join(',', new[] { "cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip" }.Select(k => CheckCommand.LimitOf(CheckCommand.WriteTable, p, k)?.ToString(CultureInfo.InvariantCulture))))), "337.5,337.5,350,25,25,143.75,91.25,35 350,337.5,375,62.5,25,262.5,83.75,36.25 912.5,1000,1000,100,25,193.75,86.25,37.5");
+        Expect("write limits: the macOS bundle and image budgets are 83 and 38 MiB (limits 103.75 and 47.5)", string.Join(',', new[] { "app", "dmg" }.Select(k => CheckCommand.LimitOf(CheckCommand.WriteTable, "macos", k)?.ToString(CultureInfo.InvariantCulture) ?? "(none)")), "103.75,47.5");
+        Expect("write limits: only macOS has a bundle and an image limit", new[] { "windows", "linux" }.All(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "app") is null && CheckCommand.LimitOf(CheckCommand.WriteTable, p, "dmg") is null), true);
         Expect("write limits: typing is a fixed 16 ms on every platform (budget 12.8 x 1.25)", new[] { "windows", "linux", "macos" }.Select(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "typing")).All(l => l == 16.0), true);
         Expect("write limits: the typing budget constant", CheckCommand.TypingBudget, 12.8);
         Expect("TheFormatCaseIsJudgedAgainst16Ms: format is a fixed 16 ms on every platform (budget 12.8 x 1.25)", new[] { "windows", "linux", "macos" }.Select(p => CheckCommand.LimitOf(CheckCommand.WriteTable, p, "format")).All(l => l == 16.0), true);
@@ -4384,7 +4402,34 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("size --check write (test table): macOS exactly at the limit passes", Check("osx-x64", Mac), 0);
         Expect("size --check write (test table): macOS one byte above fails", Check("osx-x64", Mac + 1), 1);
         Expect("size --check write (test table): the same size passes on arm64 and x64", Check("osx-arm64", Mac), 0);
-        Expect("size --check write: the bundle options belong to the PDF app until 4.9", Check("osx-x64", 10, "--app", root), 2);
+        // The bundle and the image of Write (milestone 4.9): judged on macOS when given, at the limit and one byte above (test table).
+        var bundle = root + "-bundle";
+        var image = root + ".dmg";
+        int CheckBundle(string rid, long app, long dmg)
+        {
+            Directory.CreateDirectory(bundle);
+            using (var file = File.Create(Path.Combine(bundle, "RafficaWrite")))
+            {
+                file.SetLength(app);
+            }
+
+            using (var file = File.Create(image))
+            {
+                file.SetLength(dmg);
+            }
+
+            return Check(rid, 10, "--app", bundle, "--dmg", image);
+        }
+
+        const long BundleLimit = 25 * 1024 * 1024; // 20 MiB x 1.25 (test table)
+        const long ImageLimit = 12 * 1024 * 1024 + 512 * 1024; // 10 MiB x 1.25 (test table)
+        Expect("size --check write --app --dmg: both exactly at their limits pass", CheckBundle("osx-arm64", BundleLimit, ImageLimit), 0);
+        Expect("size --check write --app --dmg: the app one byte above fails", CheckBundle("osx-arm64", BundleLimit + 1, ImageLimit), 1);
+        Expect("size --check write --app --dmg: the dmg one byte above fails", CheckBundle("osx-x64", BundleLimit, ImageLimit + 1), 1);
+        Expect("size --check write: the bundle options are macOS only", CheckBundle("win-x64", 10, 10), 2);
+        var csv = root + ".csv";
+        Expect("size write --app --dmg: the recording form exits 0", SizeCommand.Execute(Options.Parse(["--target", "write", "--publish-dir", root, "--fonts-dir", fonts, "--app", bundle, "--dmg", image, "--out", csv], out _)!), 0);
+        Expect("size write --app --dmg: both rows are recorded", File.ReadAllText(csv).Contains(",write,size,app,", StringComparison.Ordinal) && File.ReadAllText(csv).Contains(",write,size,dmg,", StringComparison.Ordinal), true);
 
         CheckCommand.WriteTableForTests = new() { ["windows"] = [], ["linux"] = [], ["macos"] = [] };
         Expect("size --check write: an empty table exits 2", Check("win-x64", 10), 2);

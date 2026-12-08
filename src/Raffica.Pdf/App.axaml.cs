@@ -3,11 +3,14 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Windows;
 using Raffica.Pdf.Settings;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
@@ -39,6 +42,7 @@ internal sealed partial class App : Application
         var culture = Languages.Resolve(_options.Lang ?? _settings.Language, CultureInfo.CurrentUICulture);
         ShellStrings.Culture = culture;
         PdfStrings.Culture = culture;
+        DistributionStrings.Culture = culture;
 
         AvaloniaXamlLoader.Load(this);
         ShellTheme.Apply(this, _options.ThemeGiven ? _options.Theme : _settings.Theme, AppInk.Pdf, _options.HighContrast ? true : null);
@@ -126,13 +130,13 @@ internal sealed partial class App : Application
         }
 
         // The system's default app service is made on first use (the offer after the first sharp page, the command); a measurement run has none.
-        window.DefaultAppServices = _options.IsMeasuring ? null : Platform.PlatformDefaultAppServices.Create;
+        window.DefaultAppServices = _options.IsMeasuring ? null : () => PlatformDefaultAppServices.Create(SuiteApp.Pdf);
 
         // The update flow is made on first use (the check after the first sharp page, the command); a measurement run has none, so it opens no connection.
         // The installer of the system ends the app through the window (its close question was answered before the installer was called) and the lifetime.
-        window.UpdateFlows = Updating.UpdateServices.MeasurementKeepsUpdatesOff(_options)
+        window.UpdateFlows = UpdateServices.MeasurementKeepsUpdatesOff(_options.IsMeasuring)
             ? null
-            : enabled => Updating.UpdateServices.Create(_options.SettingsFile, enabled, () => window.EndForUpdate(EndAction(_host, () => desktop.Shutdown())));
+            : enabled => UpdateServices.Create(SuiteApp.Pdf, PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile), enabled, () => window.EndForUpdate(EndAction(_host, () => desktop.Shutdown())));
         return window;
     }
 
@@ -213,20 +217,21 @@ internal sealed partial class App : Application
             () => current());
     }
 
-    private Updating.UpdateHelperWindow CreateUpdateHelperWindow(string staging, IClassicDesktopStyleApplicationLifetime desktop)
+    private UpdateHelperWindow CreateUpdateHelperWindow(string staging, IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var config = PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile);
+        var updates = SuiteApp.Pdf.UpdateDirectory(PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile));
         var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(
+            SuiteApp.Pdf,
             staging,
-            config,
+            updates,
             UpdateTrust.Keys,
-            Platform.UpdateApplierSupport.RunningVersion(),
+            UpdateApplierSupport.RunningVersion(),
             new SystemUpdateProcessStarter(),
             new SystemProcessRunner(),
             () => Dispatcher.UIThread.Post(() => desktop.Shutdown()))
         {
             AfterProcess = _options.AfterProcess,
         });
-        return new Updating.UpdateHelperWindow(helper);
+        return new UpdateHelperWindow(SuiteApp.Pdf, helper);
     }
 }

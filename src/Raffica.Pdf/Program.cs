@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
+using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
-using Raffica.Core.Updates;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
-using Raffica.Pdf.Platform;
 using Raffica.Pdf.Settings;
 
 namespace Raffica.Pdf;
@@ -40,7 +41,7 @@ internal static class Program
         }
 
         // The installer's registration runs and ends here: no instance lock, no hand-over, no window.
-        if (RegistrationCommand.Applies(options))
+        if (options.RegisterFileTypes is not null || options.UnregisterFileTypes is not null)
         {
             return RunRegistration(options);
         }
@@ -102,22 +103,12 @@ internal static class Program
         }
     }
 
-    // The tabs of the session the app wrote before the update restarted it, once: the file is read and deleted at once, files that are gone are dropped, and the tabs
-    // open in their order, and the tab that was active is active again (a file given on the command line next to it is the one the user just asked for and stays the
-    // last opened, so it is the active one).
+    // The tabs of the session the app wrote before the update restarted it open again, and the tab that was active is active (see SessionRestore).
     internal static PdfOptions RestoreSession(PdfOptions options)
     {
-        var store = new SessionStore(UpdateApplierSupport.SessionPath(PdfSettingsFiles.ConfigDirectoryFor(options.SettingsFile)));
-        var session = store.Load().KeepFiles(File.Exists);
-        store.Delete();
-        var files = session.Windows.SelectMany(window => window.Tabs.Select(tab => tab.Path)).Concat(options.Files).ToList();
-        if (files.Count == 0)
-        {
-            return options;
-        }
-
-        var active = options.Files.Count == 0 && session.Windows.Count > 0 ? session.Windows[0].Active.Path : null;
-        return options.WithFiles(files, active);
+        var updates = SuiteApp.Pdf.UpdateDirectory(PdfSettingsFiles.ConfigDirectoryFor(options.SettingsFile));
+        var (files, active) = SessionRestore.Take(updates, options.Files);
+        return files.Count == 0 ? options : options.WithFiles(files, active);
     }
 
     private static int RunRegistration(PdfOptions options)
@@ -130,7 +121,7 @@ internal static class Program
             return UsageError;
         }
 
-        return RegistrationCommand.Run(options, writer, exe);
+        return RegistrationCommand.Run(SuiteApp.Pdf, options.RegisterFileTypes, options.UnregisterFileTypes, writer, exe);
     }
 
     // Whatever goes wrong with the hand-over, this process starts as an ordinary window instead of failing without one.

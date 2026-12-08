@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Core.Pages;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Organizing;
 using Raffica.Shell.Controls;
 

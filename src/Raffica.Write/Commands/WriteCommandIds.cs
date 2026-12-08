@@ -14,6 +14,9 @@ internal static class WriteCommandIds
     public const string CloseTab = "file.close";
     public const string Settings = "app.settings";
     public const string Search = "app.search";
+    public const string About = "app.about";
+    public const string MakeDefaultApp = "app.default";
+    public const string Update = "app.update";
     public const string PageView = "view.page";
     public const string WritingView = "view.writing";
     public const string ZoomIn = "view.zoomIn";

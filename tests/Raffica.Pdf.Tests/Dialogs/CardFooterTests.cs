@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Core.Annotations;
+using Raffica.Core.Distribution;
 using Raffica.Core.Ocr;
 using Raffica.Core.Pages;
 using Raffica.Core.Pdf;
@@ -17,7 +18,12 @@ using Raffica.Core.Saving;
 using Raffica.Core.Signatures;
 using Raffica.Core.Text;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
+using Raffica.Distribution.About;
+using Raffica.Distribution.DefaultApp;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
+using Raffica.Hosting.Cards;
 using Raffica.Hosting.Printing;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
@@ -44,6 +50,7 @@ public sealed class CardFooterTests : IDisposable
     public void Dispose()
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo("en");
         ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
     }
 
@@ -63,13 +70,13 @@ public sealed class CardFooterTests : IDisposable
         var info = new DocumentInfo("report.pdf", @"C:\Docs", 12, "1.7", 3_145_728, "Title", "Author", new DateTimeOffset(2024, 3, 5, 10, 0, 0, TimeSpan.Zero));
         var sig = new SavedSignature("a", "Mine", SavedSignatureKind.Image, 2, DrawColor.Black, null);
 
-        yield return ("AboutCard.Create", () => AboutCard.Create("1.0", null, "notices", () => { }, () => { }));
+        yield return ("AboutCard.Create", () => AboutCard.Create(SuiteApp.Pdf, "1.0", null, "notices", () => { }, () => { }));
         yield return ("ApplyCard.Create", () => ApplyCard.Create("a.pdf", summary, noLoss, _ => null, ApplyTarget.Choose, _ => { }));
         yield return ("ApplyCard.Create(only save as)", () => ApplyCard.Create("a.pdf", summary, noLoss, _ => null, ApplyTarget.SaveAs, _ => { }));
         yield return ("ApplyCard.Create(refused)", () => ApplyCard.Create("a.pdf", summary, refused, _ => "other.pdf", ApplyTarget.Choose, _ => { }));
         yield return ("ChangedOriginalCard.Create", () => ChangedOriginalCard.Create("a.pdf", _ => { }));
         yield return ("CrashCard.Create", () => Raffica.Hosting.Crash.CrashCard.Create("Raffica PDF", () => { }, () => { }));
-        yield return ("DefaultAppCard.Create", () => DefaultAppCard.Create(_ => { }));
+        yield return ("DefaultAppCard.Create", () => DefaultAppCard.Create(SuiteApp.Pdf, _ => { }));
         yield return ("DocumentInfoCard.Create", () => DocumentInfoCard.Create(info, () => { }));
         yield return ("ErrorCard.Create", () => ErrorCard.Create("a.pdf", PdfOpenError.NotAPdf, () => { }));
         yield return ("ExportImagesCard.Create", () => ExportImagesCard.Create("a.pdf", [A4, A4], () => Task.FromResult<string?>(null), _ => { }));
@@ -109,9 +116,9 @@ public sealed class CardFooterTests : IDisposable
             yield return ($"UnsavedChangesCard.Create({kind})", () => UnsavedChangesCard.Create("a.pdf", _ => { }, kind));
         }
 
-        yield return ("UpdateCard.Create(install)", () => UpdateCard.Create("0.2.0", "0.1.0", canInstall: true, _ => { }));
-        yield return ("UpdateCard.Create(manual)", () => UpdateCard.Create("0.2.0", "0.1.0", canInstall: false, _ => { }));
-        yield return ("UpdateProgressCard.Dialog", () => new UpdateProgressCard(() => { }, _ => { }).Dialog);
+        yield return ("UpdateCard.Create(install)", () => UpdateCard.Create(SuiteApp.Pdf, "0.2.0", "0.1.0", canInstall: true, _ => { }));
+        yield return ("UpdateCard.Create(manual)", () => UpdateCard.Create(SuiteApp.Pdf, "0.2.0", "0.1.0", canInstall: false, _ => { }));
+        yield return ("UpdateProgressCard.Dialog", () => new UpdateProgressCard(SuiteApp.Pdf, () => { }, _ => { }).Dialog);
         yield return ("NewSignatureCard.Create", () => NewSignatureCard.Create(new SignatureLibrary(Root), () => Task.FromResult<Stream?>(null), _ => { }));
         yield return ("SignaturePickerCard.Create", () => SignaturePickerCard.Create([sig], new SignatureLibrary(Root), _ => { }));
         yield return ("SettingsDialog.Create", () => SettingsDialog.Create(new ShellSettings(), _ => { }, () => { }));
@@ -225,6 +232,7 @@ public sealed class CardFooterTests : IDisposable
     public void EveryCardFooterHasThePrimaryFirstAndTheCancelLast(string language)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(language);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
         ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
         var problems = new List<string>();
         foreach (var (key, make) in Entries())
@@ -251,7 +259,7 @@ public sealed class CardFooterTests : IDisposable
     [AvaloniaFact]
     public void TheUpdateProgressCardKeepsTheOrderInEveryState()
     {
-        var card = new UpdateProgressCard(() => { }, _ => { });
+        var card = new UpdateProgressCard(SuiteApp.Pdf, () => { }, _ => { });
         var problems = new List<string>();
         problems.AddRange(Problems("progress, running", VisibleButtons(card.Dialog), "PART_Cancel"));
         card.Apply(new UpdateState(UpdateStage.Failed, null, null, 0, null), null, canRetry: true, offersDownloadPage: true);
@@ -272,7 +280,7 @@ public sealed class CardFooterTests : IDisposable
     {
         var listed = Entries().Select(e => e.Key.Split('(')[0]).ToHashSet(StringComparer.Ordinal);
         var found = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var assembly in new[] { typeof(HelpCard).Assembly, typeof(LinkCard).Assembly, typeof(SettingsDialog).Assembly })
+        foreach (var assembly in new[] { typeof(HelpCard).Assembly, typeof(LinkCard).Assembly, typeof(SettingsDialog).Assembly, typeof(AboutCard).Assembly })
         {
             foreach (var type in assembly.GetTypes().Where(t => !t.IsNested))
             {

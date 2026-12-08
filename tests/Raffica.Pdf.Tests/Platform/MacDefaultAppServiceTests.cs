@@ -1,6 +1,6 @@
 using Raffica.Core.Distribution;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.MacOS;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.MacOS;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;
@@ -32,7 +32,7 @@ public sealed class MacDefaultAppServiceTests
         }
     }
 
-    private static MacDefaultAppService Make(FakeServices fake, string? path = Installed) => new(fake, path);
+    private static MacDefaultAppService Make(FakeServices fake, string? path = Installed) => new(SuiteApp.Pdf, fake, path);
 
     [Fact]
     public async Task NoHandlerIsNotDefault()
@@ -77,7 +77,7 @@ public sealed class MacDefaultAppServiceTests
     [Fact]
     public async Task ANonZeroStatusIsFailedAndAReadBackThatDiffersIsFailed()
     {
-        var failing = new FakeServices { Status = -54, Handler = () => MacBundle.Identifier };
+        var failing = new FakeServices { Status = -54, Handler = () => SuiteApp.Pdf.BundleId };
         Assert.Equal(DefaultAppResult.Failed, await Make(failing).MakeDefaultAsync(CancellationToken.None));
         Assert.Empty(failing.Reads);
 
@@ -108,7 +108,7 @@ public sealed class MacDefaultAppServiceTests
     [Fact]
     public async Task TheContentTypeAndBundleIdArePassedExactly()
     {
-        var fake = new FakeServices { Status = 0, Handler = () => MacBundle.Identifier };
+        var fake = new FakeServices { Status = 0, Handler = () => SuiteApp.Pdf.BundleId };
         var service = Make(fake);
         await service.GetStatusAsync(CancellationToken.None);
         await service.MakeDefaultAsync(CancellationToken.None);
@@ -123,6 +123,17 @@ public sealed class MacDefaultAppServiceTests
         // A process outside a bundle has no bundle path, so the service is not supported.
         Assert.Null(MacBundle.PathOf("/Users/ada/src/raffica/bin/RafficaPdf"));
         Assert.False(Make(new FakeServices(), null).IsSupported);
+    }
+
+    [Fact]
+    public async Task WriteAsksAboutItsOwnContentTypeAndBundle()
+    {
+        var fake = new FakeServices { Status = 0, Handler = () => "io.github.benjo-code.raffica.write" };
+        var service = new MacDefaultAppService(SuiteApp.Write, fake, "/Applications/Raffica Write.app");
+
+        Assert.Equal(DefaultAppResult.Done, await service.MakeDefaultAsync(CancellationToken.None));
+        Assert.Equal(("org.openxmlformats.wordprocessingml.document", "io.github.benjo-code.raffica.write"), Assert.Single(fake.Sets));
+        Assert.Equal(["org.openxmlformats.wordprocessingml.document"], fake.Reads);
     }
 
     [Fact]

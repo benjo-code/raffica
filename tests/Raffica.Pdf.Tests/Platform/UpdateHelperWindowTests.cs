@@ -4,10 +4,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Windows;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;
@@ -32,7 +34,7 @@ public sealed class UpdateHelperWindowTests : IDisposable
         where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
     private WindowsUpdateHelper Helper(StagedUpdate staged, int? afterProcess = null) =>
-        new(new WindowsUpdateHelperSetup(staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, _runner, () => { }) { AfterProcess = afterProcess, ProductVersionOf = _ => "0.2.0" });
+        new(new WindowsUpdateHelperSetup(SuiteApp.Pdf, staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, _runner, () => { }) { AfterProcess = afterProcess, ProductVersionOf = _ => "0.2.0", ProcessesByName = _ => [] });
 
     private StagedUpdate Stage()
     {
@@ -44,17 +46,18 @@ public sealed class UpdateHelperWindowTests : IDisposable
     public async Task AFailedInstallShowsTheWordedErrorWithTryAgainAndRetriesWithAFreshCard()
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo("de");
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo("de");
         _runner.Outcomes.Enqueue(new ProcessOutcome(1, string.Empty));
         using var helper = Helper(Stage());
-        var window = new UpdateHelperWindow(helper);
+        var window = new UpdateHelperWindow(SuiteApp.Pdf, helper);
         window.Show();
         Pump();
         await helper.RunAsync();
         Pump();
 
         // The error is in the app's words (German here), with Try again and Close; the card is the one of the update flow in the shell theme.
-        Assert.Equal(PdfStrings.UpdateProgressTitle, window.Title);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.HelperInstallFailed, PdfStrings.Culture), Find<TextBlock>(window, "PART_Failure").Text);
+        Assert.Equal(DistributionStrings.Fill(DistributionStrings.UpdateProgressTitle, "Raffica PDF"), window.Title);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.HelperInstallFailed, DistributionStrings.Culture), Find<TextBlock>(window, "PART_Failure").Text);
         Assert.True(Find<Button>(window, "PART_Retry").IsVisible);
         Assert.Equal("Erneut versuchen", Find<Button>(window, "PART_Retry").Content);
         Assert.True(Find<Button>(window, "PART_Dismiss").IsVisible);
@@ -80,11 +83,11 @@ public sealed class UpdateHelperWindowTests : IDisposable
         var staged = Stage();
         File.Delete(Path.Combine(staged.Directory, UpdateStaging.RequestFileName));
         using var helper = Helper(staged);
-        var window = new UpdateHelperWindow(helper);
+        var window = new UpdateHelperWindow(SuiteApp.Pdf, helper);
         window.Show();
         Pump();
 
-        Assert.Equal(UpdateWording.ForFailure(UpdateFailure.Rejected, PdfStrings.Culture), Find<TextBlock>(window, "PART_Failure").Text);
+        Assert.Equal(UpdateWording.ForFailure(UpdateFailure.Rejected, DistributionStrings.Culture), Find<TextBlock>(window, "PART_Failure").Text);
         Assert.False(Find<Button>(window, "PART_Retry").IsVisible);
         Assert.Empty(_runner.Runs);
         Assert.Empty(_starter.Starts);
@@ -97,8 +100,8 @@ public sealed class UpdateHelperWindowTests : IDisposable
         var staged = Stage();
         var release = new TaskCompletionSource();
         var entered = new TaskCompletionSource();
-        using var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, new BlockingRunner(release.Task, entered), () => { }));
-        var window = new UpdateHelperWindow(helper);
+        using var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(SuiteApp.Pdf, staged.Directory, _kit.Config, _kit.Keys, ApplierKit.RunningVersion, _starter, new BlockingRunner(release.Task, entered), () => { }) { ProcessesByName = _ => [] });
+        var window = new UpdateHelperWindow(SuiteApp.Pdf, helper);
         window.Show();
         Pump();
         var running = helper.RunAsync();

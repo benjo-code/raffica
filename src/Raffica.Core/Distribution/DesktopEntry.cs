@@ -3,34 +3,36 @@ using System.Text;
 
 namespace Raffica.Core.Distribution;
 
-/// <summary>The <c>.desktop</c> file of Raffica on Linux (Desktop Entry Specification).</summary>
+/// <summary>The <c>.desktop</c> file of an app of the suite on Linux (Desktop Entry Specification).</summary>
 public static class DesktopEntry
 {
     private static readonly SearchValues<char> ReservedInExec = SearchValues.Create(" \t\n\"'\\><~|&;$*?#()`");
 
-    /// <summary>Renders the file for the executable <paramref name="execPath"/>; the packaging template differs only in <c>Exec</c>.</summary>
+    /// <summary>Renders the file of <paramref name="app"/> for the executable <paramref name="execPath"/>; the packaging template differs only in <c>Exec</c>.</summary>
+    /// <param name="app">The app the file starts.</param>
     /// <param name="execPath">The program to start, such as the AppImage.</param>
     /// <param name="iconName">The icon name without extension.</param>
     /// <returns>The file content with LF line ends.</returns>
-    public static string Render(string execPath, string iconName)
+    public static string Render(SuiteApp app, string execPath, string iconName)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentException.ThrowIfNullOrWhiteSpace(execPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(iconName);
         RejectControlCharacters(iconName, nameof(iconName));
         return new StringBuilder()
             .Append("[Desktop Entry]\n")
             .Append("Type=Application\n")
-            .Append("Name=Raffica PDF\n")
-            .Append("GenericName=PDF Viewer\n")
-            .Append("GenericName[de]=PDF-Betrachter\n")
-            .Append("Comment=Fast, offline PDF viewer\n")
-            .Append("Comment[de]=Schneller PDF-Betrachter ohne Netzwerk\n")
+            .Append("Name=").Append(app.ProductName).Append('\n')
+            .Append("GenericName=").Append(app.GenericName).Append('\n')
+            .Append("GenericName[de]=").Append(app.GenericNameDe).Append('\n')
+            .Append("Comment=").Append(app.Description).Append('\n')
+            .Append("Comment[de]=").Append(app.DescriptionDe).Append('\n')
             .Append("Exec=").Append(EscapeExec(execPath)).Append(" %F\n")
             .Append("Icon=").Append(iconName).Append('\n')
             .Append("Terminal=false\n")
-            .Append("Categories=Office;Viewer;\n")
-            .Append("MimeType=application/pdf;\n")
-            .Append("StartupWMClass=RafficaPdf\n")
+            .Append("Categories=").Append(app.Categories).Append('\n')
+            .Append("MimeType=").Append(app.MimeType).Append(";\n")
+            .Append("StartupWMClass=").Append(app.ExecutableName).Append('\n')
             .ToString();
     }
 

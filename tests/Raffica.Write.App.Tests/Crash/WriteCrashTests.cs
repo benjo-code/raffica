@@ -21,6 +21,16 @@ public sealed class WriteCrashTests
 
     private static void Throw(string message) => Dispatcher.UIThread.Post(() => throw new InvalidOperationException(message));
 
+    // Avalonia keeps the exception of a posted action in a task that nobody observes, whether the dispatcher's handler took it or not, and the finalizer reports it
+    // at some later collection: in whatever test watches TaskScheduler.UnobservedTaskException then. So a test here that throws has its tasks finalized before it ends.
+    private static void FinalizeThrown()
+    {
+        WindowFixture.Pump();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
+
     [AvaloniaFact]
     public async Task AnUnhandledUiExceptionInWriteShowsOneCardAndLogs()
     {
@@ -56,6 +66,8 @@ public sealed class WriteCrashTests
             {
                 subscription.Dispose();
             }
+
+            FinalizeThrown();
         }
     }
 
@@ -101,6 +113,8 @@ public sealed class WriteCrashTests
             {
                 subscription.Dispose();
             }
+
+            FinalizeThrown();
         }
     }
 
@@ -164,6 +178,8 @@ public sealed class WriteCrashTests
             {
                 subscription.Dispose();
             }
+
+            FinalizeThrown();
         }
     }
 }

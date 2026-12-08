@@ -27,7 +27,10 @@ internal enum WriteView
 /// <param name="Spelling">Whether the body is checked for misspelled words in the background (on by default; a measurement run keeps it off).</param>
 /// <param name="LastPrinter">The printer the last print job went to (empty: the printer of the system); the print dialog starts with it.</param>
 /// <param name="PrintScaling">How a page is fitted onto the paper when printing: actual size by default (Write's own default; the PDF app fits to the paper).</param>
-internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "", bool Spelling = true, string LastPrinter = "", PrintScaling PrintScaling = PrintScaling.ActualSize)
+/// <param name="DefaultAppPrompt">Whether the app may ask at start to become the default app for <c>.docx</c>.</param>
+/// <param name="DefaultAppPromptSnoozedUntil">The day through which "Not now" keeps the offer away; null: no pause.</param>
+/// <param name="UpdateCheck">Whether the app asks the release server for updates (on by default; the update flow reads it).</param>
+internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, ZoomMode DefaultZoomMode = ZoomMode.FitWidth, string AuthorName = "", string AuthorInitials = "", bool Spelling = true, string LastPrinter = "", PrintScaling PrintScaling = PrintScaling.ActualSize, DefaultAppPromptSetting DefaultAppPrompt = DefaultAppPromptSetting.Ask, DateOnly? DefaultAppPromptSnoozedUntil = null, bool UpdateCheck = true)
 {
     /// <summary>The longest author name a comment carries.</summary>
     public const int MaxAuthorNameLength = 255;
@@ -46,6 +49,7 @@ internal sealed record WriteSettings(WriteView DefaultView = WriteView.Page, Zoo
         AuthorInitials = CleanAuthorText(AuthorInitials, MaxAuthorInitialsLength),
         LastPrinter = LastPrinter ?? string.Empty,
         PrintScaling = Enum.IsDefined(PrintScaling) ? PrintScaling : PrintScaling.ActualSize,
+        DefaultAppPrompt = Enum.IsDefined(DefaultAppPrompt) ? DefaultAppPrompt : DefaultAppPromptSetting.Ask,
     };
 
     /// <summary>

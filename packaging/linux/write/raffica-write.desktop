@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Raffica Write
+GenericName=Word Processor
+GenericName[de]=Textverarbeitung
+Comment=Fast, offline word processor
+Comment[de]=Schnelle Textverarbeitung
+Exec=raffica-write %F
+Icon=raffica-write
+Terminal=false
+Categories=Office;WordProcessor;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+StartupWMClass=RafficaWrite

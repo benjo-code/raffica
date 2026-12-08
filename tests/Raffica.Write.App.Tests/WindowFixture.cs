@@ -47,6 +47,9 @@ internal sealed class WindowFixture : IDisposable
         // The spell check is off in a fixture window unless a test asks for it: it would sweep every document the tests open.
         var window = new WriteWindow(options, new SettingsStore(SettingsFile).Load(), app ?? Raffica.Write.Settings.WriteSettings.Default with { Spelling = false }, work, deferRibbon, KeyTips);
         _windows.Add(window);
+
+        // An update test never reads the processes of this machine: by default nothing else of the suite runs.
+        window.UpdateProcesses = static _ => [];
         BeforeShow?.Invoke(window);
         window.Show();
         Pump();

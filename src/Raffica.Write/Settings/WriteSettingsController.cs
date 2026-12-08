@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Raffica.Core.Settings;
 using Raffica.Core.Viewing;
 using Raffica.Hosting;
 using Raffica.Shell;
@@ -12,7 +13,7 @@ using ShellSettingsStore = Raffica.Shell.Frame.SettingsStore;
 namespace Raffica.Write.Settings;
 
 /// <summary>
-/// Opens the settings dialog of the shell with the Write additions (the default view and the default zoom, and the recovery-copy row) and applies
+/// Opens the settings dialog of the shell with the Write additions (the default view and the default zoom, the recovery-copy row, the default app and the update check) and applies
 /// what the user confirms. The two settings files are written on OK: the shell file (theme, language, compact bar) and the Write file
 /// (<see cref="WriteSettings"/>). Theme and compact bar apply at once, the view and zoom to tabs opened later (the controller keeps them in memory, so opening a tab
 /// reads no file); a language applies after a restart, which the dialog says. The choices are applied in memory first, then saved; the Write file is written by a
@@ -28,6 +29,7 @@ internal sealed class WriteSettingsController
     private readonly DialogHost _host;
     private readonly Action<bool> _setCompact;
     private readonly CoalescingWriter _appWriter = new();
+    private readonly Action? _makeDefaultApp;
     private ShellSettings _shell;
 
     /// <param name="options">The command line (its <c>--settings-file</c> decides where the files are).</param>
@@ -35,7 +37,8 @@ internal sealed class WriteSettingsController
     /// <param name="shell">The shell settings read at startup.</param>
     /// <param name="app">The Write settings read once at startup.</param>
     /// <param name="setCompact">Applies the compact command bar to the frame.</param>
-    public WriteSettingsController(WriteOptions options, DialogHost host, ShellSettings shell, WriteSettings app, Action<bool> setCompact)
+    /// <param name="makeDefaultApp">Makes Write the default app for <c>.docx</c> (the "Default app" row of the dialog); null: no such row.</param>
+    public WriteSettingsController(WriteOptions options, DialogHost host, ShellSettings shell, WriteSettings app, Action<bool> setCompact, Action? makeDefaultApp = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(host);
@@ -47,6 +50,7 @@ internal sealed class WriteSettingsController
         _shell = shell;
         App = app;
         _setCompact = setCompact;
+        _makeDefaultApp = makeDefaultApp;
     }
 
     /// <summary>The Write settings in force: what the file said at startup, then what the user confirmed. A new tab starts from them.</summary>
@@ -106,6 +110,20 @@ internal sealed class WriteSettingsController
         _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
     }
 
+    /// <summary>Remembers the answer to "Don't ask again" of the default app card.</summary>
+    public void SetDefaultAppPrompt(DefaultAppPromptSetting prompt) => Remember(App with { DefaultAppPrompt = prompt });
+
+    /// <summary>Remembers the day through which "Not now" keeps the default app card away.</summary>
+    public void SnoozeDefaultAppPrompt(DateOnly until) => Remember(App with { DefaultAppPromptSnoozedUntil = until });
+
+    private void Remember(WriteSettings changed)
+    {
+        var app = changed.Normalized();
+        App = app;
+        var path = AppFiles.Write.AppSettingsPathFor(_options.SettingsFile);
+        _appWriter.Post(() => _ = new WriteSettingsStore(path).TrySave(app));
+    }
+
     /// <summary>Completes when the Write file has been written (tests wait for it instead of sleeping).</summary>
     public Task FlushAsync() => _appWriter.FlushAsync();
 
@@ -145,6 +163,22 @@ internal sealed class WriteSettingsController
             new(WriteStrings.SettingsDefaultZoom, zoom),
         ];
 
+        // The "Default app" row, as in Raffica PDF: the offer at start is a state, saved on OK; making Write the default is an action that runs once the
+        // dialog is closed, so its result card is not queued behind the dialog.
+        var askAtStart = new CheckBox { Name = "PART_DefaultAppAsk", Content = WriteStrings.SettingsDefaultAppAsk, IsChecked = App.DefaultAppPrompt == DefaultAppPromptSetting.Ask };
+        var makeNow = new CheckBox { Name = "PART_DefaultAppNow", Content = WriteStrings.SettingsDefaultAppNow, IsChecked = false };
+        if (_makeDefaultApp is not null)
+        {
+            var defaultApp = new StackPanel { Spacing = 6, Children = { askAtStart, makeNow } };
+            AutomationProperties.SetName(defaultApp, WriteStrings.SettingsDefaultApp);
+            rows.Add(new SettingsExtraRow(WriteStrings.SettingsDefaultApp, defaultApp));
+        }
+
+        // The check at start is a state like the others, saved on OK; the command "Check for updates" asks at any time.
+        var updateCheck = new CheckBox { Name = "PART_UpdateCheck", Content = WriteStrings.SettingsUpdateCheck, IsChecked = App.UpdateCheck };
+        AutomationProperties.SetName(updateCheck, WriteStrings.SettingsUpdateCheck);
+        rows.Add(new SettingsExtraRow(WriteStrings.SettingsUpdates, updateCheck));
+
         _host.Show(SettingsDialog.Create(
             _shell,
             shell =>
@@ -154,7 +188,18 @@ internal sealed class WriteSettingsController
                 {
                     DefaultView = Views[Math.Max(0, view.SelectedIndex)],
                     DefaultZoomMode = Zooms[Math.Max(0, zoom.SelectedIndex)],
+                    UpdateCheck = updateCheck.IsChecked == true,
+                    DefaultAppPrompt = _makeDefaultApp is null ? App.DefaultAppPrompt : askAtStart.IsChecked == true ? DefaultAppPromptSetting.Ask : DefaultAppPromptSetting.Never,
+
+                    // Asking for the offer again, or making Write the default now, ends a "Not now" that is still running.
+                    DefaultAppPromptSnoozedUntil = _makeDefaultApp is not null && (makeNow.IsChecked == true || (askAtStart.IsChecked == true && App.DefaultAppPrompt != DefaultAppPromptSetting.Ask))
+                        ? null
+                        : App.DefaultAppPromptSnoozedUntil,
                 });
+                if (makeNow.IsChecked == true)
+                {
+                    _makeDefaultApp?.Invoke();
+                }
             },
             _host.Close,
             new SettingsDialogOptions(ShowAutosave: true, ExtraRows: rows, AutosaveLabel: WriteStrings.SettingsAutosaveLabel)));
