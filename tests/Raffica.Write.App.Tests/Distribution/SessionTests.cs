@@ -36,6 +36,58 @@ public sealed class SessionTests
         Assert.All(only.Tabs, t => Assert.Null(t.View));
     }
 
+    // The questions select the document they ask about; the session still names the one the user was viewing, and a failed install leaves it in front.
+    [AvaloniaFact]
+    public async Task TheViewedDocumentStaysActiveThroughTheQuestions()
+    {
+        using var kit = new WriteUpdateKit();
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        kit.Attach(fixture, window);
+        var (viewed, a) = await SaveHarness.OpenCopyAsync(fixture, window, "a.docx");
+        var (other, _) = await SaveHarness.OpenCopyAsync(fixture, window, "b.docx");
+        SaveHarness.Edit(other);
+        window.Workspace.Select(viewed);
+        var session = Path.Combine(WriteUpdateKit.UpdateDirectoryOf(fixture), SessionStore.FileName);
+        SessionSnapshot? written = null;
+        kit.Applier.OnApply = () => written = new SessionStore(session).Load();
+        kit.Applier.Result = ApplyResult.Failed("The installer could not be started.");
+
+        var run = await WriteUpdateKit.ChooseInstallAsync(window);
+        await WriteUpdateKit.AnswerAsync(window, other.Title, "PART_DontSave");
+        await WindowFixture.WaitAsync(() => written is not null);
+
+        Assert.Equal(a, Assert.Single(written!.Windows).Active.Path);
+        Assert.Same(viewed, window.Workspace.Active);
+        Assert.NotNull(run);
+    }
+
+    // The viewed document has no file after "Don't save": the nearest one to its left with a file is named instead.
+    [AvaloniaFact]
+    public async Task ADiscardedUntitledDocumentGivesItsPlaceToTheOneOnItsLeft()
+    {
+        using var kit = new WriteUpdateKit();
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        kit.Attach(fixture, window);
+        await SaveHarness.OpenCopyAsync(fixture, window, "a.docx");
+        var (_, b) = await SaveHarness.OpenCopyAsync(fixture, window, "b.docx");
+        var untitled = (await window.NewDocumentAsync())!;
+        await WindowFixture.WaitAsync(() => untitled.Runner.FullModelReady);
+        SaveHarness.Edit(untitled);
+        await SaveHarness.OpenCopyAsync(fixture, window, "c.docx");
+        window.Workspace.Select(untitled);
+        var session = Path.Combine(WriteUpdateKit.UpdateDirectoryOf(fixture), SessionStore.FileName);
+        SessionSnapshot? written = null;
+        kit.Applier.OnApply = () => written = new SessionStore(session).Load();
+
+        var run = await WriteUpdateKit.ChooseInstallAsync(window);
+        await WriteUpdateKit.AnswerAsync(window, untitled.Title, "PART_DontSave");
+        await SaveHarness.AwaitAsync(run);
+
+        Assert.Equal(b, Assert.Single(written!.Windows).Active.Path);
+    }
+
     [AvaloniaFact]
     public async Task UpdateStateLiesInWriteUpdate()
     {

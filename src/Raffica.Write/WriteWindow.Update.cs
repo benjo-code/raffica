@@ -158,6 +158,9 @@ internal sealed partial class WriteWindow : IUpdateHost
 
         // Counts as a close that runs: a window close or quit does not stack a second set of questions, and files handed over wait.
         _closeRuns++;
+
+        // Each question and save brings its document to the front; the one the user was viewing comes back afterwards.
+        var viewed = Workspace.Active;
         try
         {
             var tabs = Workspace.Tabs.ToList();
@@ -173,6 +176,8 @@ internal sealed partial class WriteWindow : IUpdateHost
                 return false;
             }
 
+            // Before the session is written: it names the viewed document, which also stays in front while the update installs (and after it failed).
+            Reselect(viewed);
             afterLastAnswer();
             _answeredForUpdate = Workspace.Tabs.ToDictionary(tab => tab, tab => tab.Docx.Model.Edits.Revision);
             return true;
@@ -183,9 +188,18 @@ internal sealed partial class WriteWindow : IUpdateHost
             if (!_closeConfirmed)
             {
                 QuitRequested = false;
+                Reselect(viewed);
             }
 
             DrainHandover();
+        }
+    }
+
+    private void Reselect(WriteTab? tab)
+    {
+        if (tab is not null && Workspace.Tabs.Contains(tab) && !ReferenceEquals(Workspace.Active, tab))
+        {
+            Workspace.Select(tab);
         }
     }
 
@@ -201,7 +215,10 @@ internal sealed partial class WriteWindow : IUpdateHost
             return SessionSnapshot.Empty;
         }
 
-        var active = Math.Max(0, tabs.IndexOf(Workspace.Active!));
+        // The viewed document; one without a file (untitled and not saved) gives its place to the nearest one with a file to its left, else to the first.
+        var all = Workspace.Tabs.ToList();
+        var nearest = all.Take(all.IndexOf(Workspace.Active!) + 1).LastOrDefault(tab => !string.IsNullOrEmpty(tab.Path));
+        var active = Math.Max(0, tabs.IndexOf(nearest!));
         return new SessionSnapshot([new SessionWindow(entries, active)]);
     }
 

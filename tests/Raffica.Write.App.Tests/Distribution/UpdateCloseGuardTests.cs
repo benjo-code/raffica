@@ -61,6 +61,27 @@ public sealed class UpdateCloseGuardTests
         return entry;
     }
 
+    // The Save as dialog that stays open until the test picks a file.
+    private static HeldPicker HoldPicker(WriteWindow window)
+    {
+        var held = new HeldPicker();
+        window.SavePicker = _ =>
+        {
+            held.Asked = true;
+            return held.Answer.Task;
+        };
+        return held;
+    }
+
+    private sealed class HeldPicker
+    {
+        public bool Asked { get; set; }
+
+        public TaskCompletionSource<SavePick?> Answer { get; } = new();
+
+        public void Pick(string path) => Answer.SetResult(new SavePick(path, false));
+    }
+
     [AvaloniaFact]
     public async Task CancelOnTheSecondDocumentSavesNothing()
     {
@@ -165,6 +186,92 @@ public sealed class UpdateCloseGuardTests
         Assert.Equal(0, kit.Applier.Calls);
         Assert.True(untitled.IsDirty);
         Assert.False(window.IsClosing);
+    }
+
+    [AvaloniaFact]
+    public async Task ADontSaveDocumentChangedWhileAnotherIsSavedStopsTheUpdate()
+    {
+        var (fixture, window, kit) = Start();
+        using var _ = fixture;
+        using var __ = kit;
+        var (discarded, _) = await SaveHarness.OpenCopyAsync(fixture, window);
+        SaveHarness.Edit(discarded);
+        var untitled = await UntitledDirtyAsync(window);
+        var picker = HoldPicker(window);
+
+        var run = await WriteUpdateKit.ChooseInstallAsync(window);
+        await WriteUpdateKit.AnswerAsync(window, discarded.Title, "PART_DontSave");
+        await WriteUpdateKit.AnswerAsync(window, untitled.Title, "PART_Save");
+        await WindowFixture.WaitAsync(() => picker.Asked);
+        SaveHarness.Edit(discarded);
+        picker.Pick(Path.Combine(fixture.Folder, "new.docx"));
+        await SaveHarness.AwaitAsync(run);
+
+        Assert.Equal(0, kit.Applier.Calls);
+        Assert.True(discarded.IsDirty);
+        Assert.False(window.IsClosing);
+    }
+
+    [AvaloniaFact]
+    public async Task ADocumentStartedWhileAnotherIsSavedStopsTheUpdate()
+    {
+        var (fixture, window, kit) = Start();
+        using var _ = fixture;
+        using var __ = kit;
+        var untitled = await UntitledDirtyAsync(window);
+        var picker = HoldPicker(window);
+
+        var run = await WriteUpdateKit.ChooseInstallAsync(window);
+        await WriteUpdateKit.AnswerAsync(window, untitled.Title, "PART_Save");
+        await WindowFixture.WaitAsync(() => picker.Asked);
+        var started = await UntitledDirtyAsync(window);
+        picker.Pick(Path.Combine(fixture.Folder, "new.docx"));
+        await SaveHarness.AwaitAsync(run);
+
+        Assert.Equal(0, kit.Applier.Calls);
+        Assert.True(started.IsDirty);
+        Assert.False(window.IsClosing);
+    }
+
+    [AvaloniaFact]
+    public async Task ADocumentChangedAfterItsAnswerKeepsItsRecoveryCopy()
+    {
+        var (fixture, window, kit) = Start();
+        using var _ = fixture;
+        using var __ = kit;
+        var tab = await DirtyWithCopyAsync(fixture, window);
+        var ended = 0;
+        kit.Applier.OnApply = () =>
+        {
+            SaveHarness.Edit(tab, "typed after the answer");
+            window.EndForUpdate(() => ended++);
+        };
+
+        var run = await WriteUpdateKit.ChooseInstallAsync(window);
+        await WriteUpdateKit.AnswerAsync(window, tab.Title, "PART_DontSave");
+        await WindowFixture.WaitAsync(() => ended == 1);
+
+        var copy = Assert.Single(Copies(window));
+        Assert.Contains("typed after the answer", SaveHarness.TextOf(copy), StringComparison.Ordinal);
+        await SaveHarness.AwaitAsync(run);
+    }
+
+    [AvaloniaFact]
+    public async Task ACancelledQuestionPutsTheViewedDocumentBack()
+    {
+        var (fixture, window, kit) = Start();
+        using var _ = fixture;
+        using var __ = kit;
+        var (viewed, _) = await SaveHarness.OpenCopyAsync(fixture, window, "a.docx");
+        var (other, _) = await SaveHarness.OpenCopyAsync(fixture, window, "b.docx");
+        SaveHarness.Edit(other);
+        window.Workspace.Select(viewed);
+
+        var run = await WriteUpdateKit.ChooseInstallAsync(window);
+        await WriteUpdateKit.AnswerAsync(window, other.Title, "PART_Cancel");
+        await SaveHarness.AwaitAsync(run);
+
+        Assert.Same(viewed, window.Workspace.Active);
     }
 
     [AvaloniaFact]
