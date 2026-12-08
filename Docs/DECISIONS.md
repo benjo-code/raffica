@@ -15,6 +15,20 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-08 – Raffica Write on macOS: bundle and image sizes (M4.9)
+**Context.** Milestone 4.9 gives Write a `Raffica Write.app` and a disk image (ad-hoc signed, no CLI, no PDFium, no OCR; `tools/package.cs`, `macos-app --app-kind write`). `s_writeBudgets["macos"]` had the published folder and zip limits only (M4.2). The spec asks for bundle and image limits measured first, as for the PDF app.
+**Measured (bytes), CI run 47990477025** (job `build-macos`, GitHub-hosted `macos-15`, head cf768925, recording form of the step, one run):
+
+| arch | total | zip | app | dmg |
+| --- | ---: | ---: | ---: | ---: |
+| osx-arm64 | 82474256 | 33769221 | 83205369 | 36697050 |
+| osx-x64 | 85167784 | 35770385 | 86410905 | 39401681 |
+
+**Decision.** The rule of "Raffica PDF on macOS: published sizes and the hosted record (M3.3)": the larger architecture (osx-x64) rounded up to the next MiB, limit = budget x 1.25 once, one `macos` entry for both. `app` 82.41 MiB gives a budget of 83 (limit 103.75 MiB), `dmg` 37.58 MiB a budget of 38 (limit 47.5 MiB). The step "Sizes of the published Write app" now runs `measure.cs size --target write --check <rid> --app ... --dmg ...` and fails the job above a limit. The `size` and `zip` budgets of M4.2 are unchanged and hold (x64 81.22 MiB of 86.25, 34.11 MiB of 37.5), with little room for the folder (about 6 percent).
+**Deviation.** M3.3 took the median of three attempts; here there is one recorded run. In M3.3 the folder was identical across attempts and the compressed files moved by up to 15 bytes, far below the MiB rounding.
+**Also seen in that run.** The first start of the Intel Write app under Rosetta took 4.23 s of the 5 s ceiling of `dmg-smoke` (the second start 0.11 s; PDF measured 2.43 s in M3.3). The ceiling is unchanged; a slow hosted runner could exceed it.
+**Consequences.** A larger bundle or image fails `build-macos`; the limits are never raised to make a run pass, a change is a new entry.
+
 ## 2026-12-07 – Raffica Write: the release dry run (M4.8)
 
 **Context.** Write is not packaged before 4.9, so `release.yml` had no Write step. The 4.8 criterion "the release dry run is green" needs Write to be built, checked and smoke-tested by the three release jobs even though nothing of it is packaged or uploaded.

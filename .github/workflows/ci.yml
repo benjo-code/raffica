@@ -747,15 +747,17 @@ jobs:
           done
           exit "$failed"
 
-      # The recording form for the Write app: the sizes of both architectures (published folder, zip, bundle, image) into the log and the step
-      # summary, not judged until the bundle and image limits are recorded from this step.
+      # The Write app the same way, against the `macos` entry of s_writeBudgets (size, zip, app, dmg; Docs/DECISIONS.md, "Raffica Write on macOS:
+      # bundle and image sizes (M4.9)"): -e stays off so that both architectures are checked and shown before the step fails.
       - name: Sizes of the published Write app
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
           TMPDIR: ${{ runner.temp }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          set +e
+          failed=0
           for rid in osx-arm64 osx-x64; do
             echo "=== Write sizes $rid ==="
             case "$rid" in
@@ -763,18 +765,22 @@ jobs:
               osx-x64) short=x64 ;;
             esac
             out="$RUNNER_TEMP/write-sizes-$rid.txt"
-            dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --publish-dir "out/write-$rid" --fonts-dir src/Raffica.Shell/Assets/Fonts --app "out/write-bundle-$rid/Raffica Write.app" --dmg "out/dmg/RafficaWrite-0.0.0-macos-$short.dmg" --out "$RUNNER_TEMP/write-size-$rid.csv" | tee "$out"
+            dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --check "$rid" --publish-dir "out/write-$rid" --fonts-dir src/Raffica.Shell/Assets/Fonts --app "out/write-bundle-$rid/Raffica Write.app" --dmg "out/dmg/RafficaWrite-0.0.0-macos-$short.dmg" | tee "$out"
+            code=${PIPESTATUS[0]}
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
               {
-                echo "### Published sizes of the Write app $rid (bytes, recorded, not judged)"
+                echo "### Published sizes of the Write app $rid (MiB)"
                 echo
-                echo '```'
-                grep ',write,size,' "$out" || true
-                echo '```'
+                grep '^|' "$out" || true
                 echo
               } >> "$GITHUB_STEP_SUMMARY"
             fi
+            if [ "$code" -ne 0 ]; then
+              echo "::error title=Sizes::the published size check of the Write app $rid exited $code"
+              failed=1
+            fi
           done
+          exit "$failed"
 
       # The default macOS volume ignores case: Bericht.pdf and bericht.pdf are one file. The CLI must see that (PathRules) and refuse,
       # not overwrite its own input. This is the path comparison; the file identity is the next step.
