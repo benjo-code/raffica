@@ -2905,4 +2905,25 @@
   <data name="AnnounceBlank" xml:space="preserve"><value>leer</value></data>
   <data name="AnnounceSelectedFormat" xml:space="preserve"><value>markiert: {0}</value></data>
   <data name="AnnounceUnselectedFormat" xml:space="preserve"><value>Markierung aufgehoben: {0}</value></data>
+  <data name="CmdMakeDefaultApp" xml:space="preserve">
+    <value>Als Standard-App festlegen</value>
+  </data>
+  <data name="DescMakeDefaultApp" xml:space="preserve">
+    <value>Raffica Write zur Standard-App für Word-Dokumente (.docx) machen.</value>
+  </data>
+  <data name="CmdAbout" xml:space="preserve">
+    <value>Über Raffica Write</value>
+  </data>
+  <data name="DescAbout" xml:space="preserve">
+    <value>Version, Lizenz und Hinweise zu Drittkomponenten.</value>
+  </data>
+  <data name="SettingsDefaultApp" xml:space="preserve">
+    <value>Standard-App</value>
+  </data>
+  <data name="SettingsDefaultAppAsk" xml:space="preserve">
+    <value>Beim Start anbieten, Raffica Write zur Standard-App zu machen</value>
+  </data>
+  <data name="SettingsDefaultAppNow" xml:space="preserve">
+    <value>Raffica Write nach Klick auf OK zur Standard-App für .docx-Dateien machen</value>
+  </data>
 </root>

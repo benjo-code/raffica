@@ -1,3 +1,4 @@
+using Raffica.Core.Distribution;
 using Raffica.Shell;
 
 namespace Raffica.Write;
@@ -23,6 +24,12 @@ internal sealed class WriteOptions
 
     /// <summary>Prints the value of this string key and exits before any window exists (the CI smoke test).</summary>
     public string? PrintString { get; private init; }
+
+    /// <summary>Registers the app for <c>.docx</c> files in this scope (<c>--register-file-types=user|machine</c>, run by the installer) and exits before any window exists.</summary>
+    public RegistrationScope? RegisterFileTypes { get; private init; }
+
+    /// <summary>Removes that registration (<c>--unregister-file-types=user|machine</c>, run by the uninstaller) and exits before any window exists.</summary>
+    public RegistrationScope? UnregisterFileTypes { get; private init; }
 
 #if DEBUG
     /// <summary>A Debug build only (the live pass of milestone 4.8): <c>--simulate-crash</c> makes the app throw an unhandled exception on the UI thread after the first sharp page, so that the crash card shows. A Release build has no such switch (it is an unknown switch there).</summary>
@@ -65,6 +72,8 @@ internal sealed class WriteOptions
             HighContrast = HighContrast,
             SettingsFile = SettingsFile,
             PrintString = PrintString,
+            RegisterFileTypes = RegisterFileTypes,
+            UnregisterFileTypes = UnregisterFileTypes,
 #if DEBUG
             SimulateCrash = SimulateCrash,
 #endif
@@ -82,6 +91,8 @@ internal sealed class WriteOptions
         var highContrast = false;
         string? settingsFile = null;
         string? printString = null;
+        RegistrationScope? register = null;
+        RegistrationScope? unregister = null;
 #if DEBUG
         var simulateCrash = false;
 #endif
@@ -122,6 +133,12 @@ internal sealed class WriteOptions
                     simulateCrash = true;
                     break;
 #endif
+                case var other when other.StartsWith("--register-file-types", StringComparison.Ordinal):
+                    register = Scope(other, "--register-file-types");
+                    break;
+                case var other when other.StartsWith("--unregister-file-types", StringComparison.Ordinal):
+                    unregister = Scope(other, "--unregister-file-types");
+                    break;
                 case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory" or "--measure-typing" or "--measure-typing-background" or "--measure-typing-pane" or "--measure-format" or "--measure-structure" or "--measure-sections" or "--measure-objects" or "--measure-gesture" or "--measure-typing-objects" or "--measure-typing-sections-pane" or "--measure-typing-snapshot" or "--measure-fields" or "--measure-typing-fields" or "--measure-find" or "--measure-typing-find" or "--measure-review" or "--measure-typing-review" or "--measure-typing-outline" or "--measure-comments" or "--measure-typing-comments" or "--measure-spell" or "--measure-typing-spell":
                     if (measure is not null)
                     {
@@ -139,6 +156,11 @@ internal sealed class WriteOptions
                     files.Add(args[i]);
                     break;
             }
+        }
+
+        if (register is not null && unregister is not null)
+        {
+            throw new ArgumentException("'--register-file-types' and '--unregister-file-types' cannot be combined");
         }
 
         if (measure is not null)
@@ -165,9 +187,22 @@ internal sealed class WriteOptions
             HighContrast = highContrast,
             SettingsFile = settingsFile,
             PrintString = printString,
+            RegisterFileTypes = register,
+            UnregisterFileTypes = unregister,
 #if DEBUG
             SimulateCrash = simulateCrash,
 #endif
+        };
+    }
+
+    private static RegistrationScope Scope(string arg, string name)
+    {
+        var value = arg.StartsWith(name + "=", StringComparison.Ordinal) ? arg[(name.Length + 1)..] : null;
+        return value switch
+        {
+            "user" => RegistrationScope.User,
+            "machine" => RegistrationScope.Machine,
+            _ => throw new ArgumentException($"'{name}' needs =user or =machine"),
         };
     }
 

@@ -4,7 +4,7 @@ using Raffica.Write.Editing;
 namespace Raffica.Write.Commands;
 
 /// <summary>
-/// When a command may run: Open, Settings and the command search always; the others need a document. The zoom commands also have limits (the range of
+/// When a command may run: Open, Settings, the command search, About and the default app always; the others need a document. The zoom commands also have limits (the range of
 /// <see cref="ZoomSteps"/>) and the outline waits for its pane; each disabled command has its reason, so nothing is dimmed silently. The window gives the
 /// questions; the rules themselves know nothing of the UI.
 /// </summary>
@@ -63,7 +63,7 @@ internal sealed class WriteCommandRules(Func<bool> hasDocument, Func<double> zoo
     public bool Allows(string id) => id switch
     {
         WriteCommandIds.New => isClosing?.Invoke() != true,
-        WriteCommandIds.Open or WriteCommandIds.Settings or WriteCommandIds.Search => true,
+        WriteCommandIds.Open or WriteCommandIds.Settings or WriteCommandIds.Search or WriteCommandIds.About or WriteCommandIds.MakeDefaultApp => true,
         WriteCommandIds.ZoomIn => hasDocument() && zoom() < ZoomSteps.Max - Tolerance,
         WriteCommandIds.ZoomOut => hasDocument() && zoom() > ZoomSteps.Min + Tolerance,
         WriteCommandIds.Outline => hasDocument() && outlineAvailable?.Invoke() == true,

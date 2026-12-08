@@ -125,6 +125,8 @@ internal sealed partial class WriteWindow
         [WriteCommandIds.Print] = () => _ = GuardAsync(PrintActiveAsync),
         [WriteCommandIds.CloseTab] = CloseActiveTab,
         [WriteCommandIds.Settings] = () => Settings.Open(),
+        [WriteCommandIds.About] = () => _ = GuardAsync(ShowAboutAsync),
+        [WriteCommandIds.MakeDefaultApp] = MakeDefaultApp,
         [WriteCommandIds.Search] = TitleSearch.FocusAndSelect,
         [WriteCommandIds.ZoomIn] = () => ActiveView?.ZoomIn(),
         [WriteCommandIds.ZoomOut] = () => ActiveView?.ZoomOut(),
@@ -393,7 +395,7 @@ internal sealed partial class WriteWindow
         view.FirstSharpPage += () =>
         {
             FirstSharpPageDrawn?.Invoke(tab);
-            RequestRecoveryOffer();
+            RequestStartOffers();
             ReleaseRibbonAfterTheFirstFrames();
             OfferTrackingBar(tab);
             tab.Runner.Start();

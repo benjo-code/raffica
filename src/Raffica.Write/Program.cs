@@ -1,5 +1,7 @@
 using Avalonia;
+using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
+using Raffica.Distribution.Platform;
 using Raffica.Hosting;
 
 namespace Raffica.Write;
@@ -31,6 +33,12 @@ internal static class Program
             return PrintStringCommand.Run(options, Console.Out, Console.Error);
         }
 
+        // The installer's registration runs and ends here: no instance lock, no hand-over, no window.
+        if (options.RegisterFileTypes is not null || options.UnregisterFileTypes is not null)
+        {
+            return RunRegistration(options);
+        }
+
         // The first instance keeps the lock; a later one hands its files over and ends before any Avalonia start. If the first one
         // does not answer within a second, this process starts as an ordinary window. Write has its own name, so it never meets the PDF app.
         var name = AppFiles.Write.InstanceName(options.SettingsFile);
@@ -50,6 +58,19 @@ internal static class Program
             Console.Error.WriteLine($"error: the window could not be shown: {ex.GetType().Name}: {ex.Message}");
             return UsageError;
         }
+    }
+
+    private static int RunRegistration(WriteOptions options)
+    {
+        var writer = RegistrationCommand.CreateWriter();
+        var exe = Environment.ProcessPath;
+        if (writer is null || string.IsNullOrEmpty(exe))
+        {
+            Console.Error.WriteLine("error: the file type registration is only available on Windows");
+            return UsageError;
+        }
+
+        return RegistrationCommand.Run(SuiteApp.Write, options.RegisterFileTypes, options.UnregisterFileTypes, writer, exe);
     }
 
     // Whatever goes wrong with the hand-over, this process starts as an ordinary window instead of failing without one.

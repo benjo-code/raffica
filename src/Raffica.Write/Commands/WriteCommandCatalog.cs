@@ -11,6 +11,7 @@ namespace Raffica.Write.Commands;
  *   file.close -> x
  *   app.settings -> settings
  *   app.search -> search
+ *   app.default -> file-input, app.about -> info
  *   view.zoomIn -> zoom-in
  *   view.zoomOut -> zoom-out
  *   view.actualSize -> percent
@@ -239,7 +240,9 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.ExportPdf, "CmdExportPdf", "FileDown", "18", describe: true)
             .Add(WriteCommandIds.Print, "CmdPrint", "Printer", "17", Cmd(Key.P, "P"), describe: true)
             .Add(WriteCommandIds.CloseTab, "CmdCloseTab", "X", "12", Cmd(Key.W, "W"))
-            .Add(WriteCommandIds.Settings, "CmdSettings", "Settings", "13", Cmd(Key.OemComma, ","));
+            .Add(WriteCommandIds.Settings, "CmdSettings", "Settings", "13", Cmd(Key.OemComma, ","))
+            .Add(WriteCommandIds.MakeDefaultApp, "CmdMakeDefaultApp", "FileInput", "19", describe: true)
+            .Add(WriteCommandIds.About, "CmdAbout", "Info", "1A", describe: true);
         home.Group("GroupUndo", "3")
             .Add(WriteCommandIds.Undo, "CmdUndo", "Undo2", "31", Cmd(Key.Z, "Z"), describe: true)
             .Add(WriteCommandIds.Redo, "CmdRedo", "Redo2", "32", Cmd(Key.Y, "Y"), macShortcut: new WriteShortcut(Key.Z, "Z", Shift: true), describe: true);

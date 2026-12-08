@@ -4,7 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform;
 using Raffica.Hosting;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
@@ -54,6 +57,7 @@ internal sealed partial class App : Application
         var culture = Languages.Resolve(_options.Lang ?? _settings.Language, CultureInfo.CurrentUICulture);
         ShellStrings.Culture = culture;
         WriteStrings.Culture = culture;
+        DistributionStrings.Culture = culture;
 
         AvaloniaXamlLoader.Load(this);
         ShellTheme.Apply(this, _options.ThemeGiven ? _options.Theme : _settings.Theme, AppInk.Write, _options.HighContrast ? true : null);
@@ -133,6 +137,9 @@ internal sealed partial class App : Application
         _settingsSource ??= new WindowSettingsSource<WriteSettings>(AppFiles.Write, _options.SettingsFile, _settings, _appSettings, file => new WriteSettingsStore(AppFiles.Write.AppSettingsPathFor(file)).Load());
         var (settings, appSettings) = _settingsSource.Next();
         var window = new WriteWindow(options, settings, appSettings, _work, deferRibbon: true) { RecoveryOffer = _recovery, RenderFailureSink = ReportRenderFailure };
+
+        // The default app service is made on first use only; a measurement run gets none.
+        window.DefaultAppServices = _options.IsMeasuring ? null : () => PlatformDefaultAppServices.Create(SuiteApp.Write);
         if (_menusOnWindows)
         {
             WriteMacMenu.Attach(window, window);

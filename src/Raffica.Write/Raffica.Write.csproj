@@ -26,6 +26,7 @@
     <PackageReference Include="bblanchon.PDFium.macOS" ExcludeAssets="native" />
     <PackageReference Include="bblanchon.PDFium.Win32" ExcludeAssets="native" />
     <ProjectReference Include="..\Raffica.Core\Raffica.Core.csproj" />
+    <ProjectReference Include="..\Raffica.Distribution\Raffica.Distribution.csproj" />
     <ProjectReference Include="..\Raffica.Hosting\Raffica.Hosting.csproj" />
     <ProjectReference Include="..\Raffica.Shell\Raffica.Shell.csproj" />
     <ProjectReference Include="..\Raffica.Write.Model\Raffica.Write.Model.csproj" />
