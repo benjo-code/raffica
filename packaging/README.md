@@ -451,16 +451,16 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
    and
    `dotnet run tools/package.cs -- update-verify --manifest update-manifest.json --sig update-manifest.json.sig --keys-from-source`
    accepts the downloaded manifest.
-4. Create the release with `--prerelease` (step 2; the tag stays a plain `vX.Y.Z`), so that `releases/latest` never names a half
-   release, and switch it with `gh release edit vX.Y.Z --prerelease=false --latest` only after all files and the manifest are checked.
+4. Switch the release to latest with `gh release edit vX.Y.Z --prerelease=false --latest` only after all files and the manifest
+   are checked, so that `releases/latest` never names a half release.
 
 ## Release 0.3.0, the first with Raffica Write
 
 Released on 2026-12-08 (tag on `main` at af25d113, run 48112465226); all 17 files and the signed manifest were checked before the
 release was switched from pre-release to latest. Installed copies of 0.1.0 and 0.2.0 that can update themselves are offered it, and
 on Windows it installs Write beside PDF (seen from the published 0.2.0 on a hosted machine, box l of "Manual check of Raffica Write
-and the suite (M4.9)"; from 0.1.0 not tried). These points were open at the release; the owner accepted them by instructing the
-release:
+and the suite (M4.9)"; from 0.1.0 not tried). These points were open at the release; they were listed to the owner, who then
+instructed the release:
 
 - two speed rows of Write on the Windows PC are over their limits (second file, scroll p99; see `Docs/DECISIONS.md`, "Raffica Write:
   speed at release readiness (M4.8)");
@@ -472,4 +472,5 @@ release:
 - the update card starts with the keyboard focus on "Open download page", so Enter does not install (already so in 0.2.0; backlog);
 - the unticked boxes of "Manual check of Raffica Write and the suite (M4.9)".
 
-With this release the nightly fuzz workflow (`fuzz.yml`) reached `main` for the first time.
+The nightly fuzz workflow (`fuzz.yml`) did not wait for this release: the default branch is `dev`, and its scheduled run
+48079681842 succeeded there on 2026-12-08, before it.
