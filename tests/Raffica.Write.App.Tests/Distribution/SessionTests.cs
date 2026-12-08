@@ -58,8 +58,17 @@ public sealed class SessionTests
         await WindowFixture.WaitAsync(() => written is not null);
 
         Assert.Equal(a, Assert.Single(written!.Windows).Active.Path);
+
+        // The failed install shows its card; closing it ends the run, and no session stays behind for a later restart.
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen && WindowFixture.CardTexts(window).Contains("The installer could not be started."));
+        Assert.False(run.IsCompleted);
+        WriteUpdateKit.ClickIn(window, "PART_Dismiss");
+        await SaveHarness.AwaitAsync(run);
+
         Assert.Same(viewed, window.Workspace.Active);
-        Assert.NotNull(run);
+        Assert.Equal(1, kit.Applier.Calls);
+        Assert.False(window.Host.IsOpen);
+        Assert.False(File.Exists(session));
     }
 
     // The viewed document has no file after "Don't save": the nearest one to its left with a file is named instead.
