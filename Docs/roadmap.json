@@ -1707,6 +1707,10 @@
     {
       "title": "The self-hosted Linux release runner lost communication",
       "text": "On 2026-12-08 the job `release-linux` failed twice because the self-hosted runner lost communication (first attempt of dry run 48055683805, and dry run 48094535345). The cause is unknown. The release run 48112465226 of the same day was green."
+    },
+    {
+      "title": "Flaky PDF split test on macOS (4.9)",
+      "text": "`SplitFlowTests.ResultListShowsAtMostTenFilesAndTheCount` failed once on the hosted Apple-silicon runner (2026-12-08, pull request 170, a documents-only change): the result card of a split of the thousand-page file did not appear within the 10 s of `PrintHost.UntilAsync` (the test took 13.8 s). Probably a slow runner, not verified; the bound is unchanged."
     }
   ]
 }
