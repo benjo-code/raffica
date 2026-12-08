@@ -131,7 +131,13 @@ had failed in the Linux part of the packaging selftest and was fixed by PR #37).
 ran every smoke test (installer, `.deb`, AppImage, CLI, licenses) and uploaded nothing (that run predates milestone 3.3). The run of milestone 3.3, 42883424963 (`dev` commit
 79efc9b78135ef6b0d5036b3f55ff8289a476c0e, `upload=false`), is green for `release-preflight`, `release-linux`, `release-macos` and
 `release-windows`; `release-manifest` was skipped as expected, so the manifest with `upload=true`, the real upload and the first
-release are still open. With `upload=false` the key check is skipped and the job `release-manifest` does not run.
+release were still open then. With `upload=false` the key check is skipped and the job `release-manifest` does not run.
+
+With the packaging of milestone 4.9 the run 48055683805 (`dev` commit 6b8fa03f, `upload=false`, 2026-12-08) is green on its second
+attempt for `release-preflight`, `release-windows`, `release-linux`, `release-macos` and `release-macos-intel-smoke`;
+`release-macos-upload` and `release-manifest` were skipped as expected. In the first attempt the self-hosted Linux runner lost
+communication during the container build; the cause is unknown and it did not repeat. The run with `upload=true` (the release
+itself) is open.
 
 1. Push the branch you want to build. The workflow file must exist on `dev` (a workflow can only be dispatched when the
    default branch has it).
@@ -169,9 +175,6 @@ release are still open. With `upload=false` the key check is skipped and the job
 4. Runners: `release-preflight`, `release-windows` and `release-linux` run on the owner's self-hosted runners. `release-windows` runs
    `installer-smoke`, which starts both GUI apps with a document, so its runner must run in a logged-in desktop session (`run.cmd`),
    not as a service. It refuses to run when the machine already has a trace of either app.
-
-**Open:** the release workflow with the packaging of milestone 4.9 has not run yet (no dry run since the Write steps were added,
-nor since the Intel smoke and the macOS upload became jobs of their own).
 
 ## Manual check on a Mac (M3.1)
 
@@ -310,26 +313,46 @@ a clean Ubuntu without recommended packages. On macOS the CI job `build-macos` m
 0.0.0, 3 days, beside the PDF one); otherwise build it on the Mac (`macos-app --app-kind write`, `dmg --app-kind write`) or take
 it from a release.
 
+On 2026-12-08 the updates and the opening of a `.docx` (boxes b, c and e) were checked on GitHub-hosted machines with test builds
+of `6b8fa03f` and of the tag `v0.2.0`: a throw-away key `test-1` and a loopback address served by `tools/update-testserver.cs`
+(throwaway branch `tmp/m49-proofs`, never merged; deleting it needs the owner's yes). Limits: not the release key and not the GitHub
+addresses; no wrong signature or checksum was tried; the Linux packages were built on Ubuntu 24.04, not in the 22.04 container of
+`release.yml`, and ran under xvfb and openbox, not in a desktop session; the macOS bundles were copied from the image without
+quarantine, so no Gatekeeper or App Management prompt was seen; Windows was a Server 2025 with an elevated account and a per-user
+install; German was not tried; nothing ran on the owner's devices.
+
 Every box stays unticked until it is done; write what you see in your own words.
 
-- [ ] a. **Release dry run** on the merge commit (section "Dry run of the release workflow").
-- [ ] b. **Old copies update to 0.3.0** (test builds of the tag `v0.2.0` and of the 0.3.0 candidate, same test address and key):
+- [x] a. **Release dry run** on the merge commit (section "Dry run of the release workflow"): run 48055683805 on 6b8fa03f.
+- [x] b. **Old copies update to 0.3.0** (test builds of the tag `v0.2.0` and of the 0.3.0 candidate, same test address and key):
   Windows installer form, PDF AppImage and PDF on macOS. PDF reports 0.3.0 and starts; on Windows Write is also installed and
-  registered and the PDF registration is unchanged.
-- [ ] c. **0.3.0 updates to a 0.3.1 candidate**, each app, in each form that updates itself. On Windows once with the other app open
+  registered and the PDF registration is unchanged. Hosted: Windows (run 48061977397; the install folder is unchanged and the
+  document reopens), AppImage (48067995725), macOS arm64 and Intel (48061977342).
+- [x] c. **0.3.0 updates to a 0.3.1 candidate**, each app, in each form that updates itself. On Windows once with the other app open
   (refused with a note, nothing installed) and once with an unsaved document cancelled (nothing installed). After the restart the
-  documents are open again.
+  documents are open again. Hosted: Windows (48067995610), AppImage (48067995725), macOS arm64 and Intel (48072580888); the
+  question was also cancelled on Linux and macOS. In the Windows run the scripted check "unsaved question shown" is red; the
+  screenshots show the "Save changes?" card, so the check was at fault.
 - [ ] d. **Windows installer by hand:** the wizard in English and German, both Start menu entries, the two "start" boxes at the end,
   an install for all users, the uninstall.
-- [ ] e. **Open from the file manager** on each system: a `.docx` opens in Write after Write was made the default; a `.pdf` still opens
-  in PDF.
+- [x] e. **Open a `.docx` from the file manager** on each system, by a real double click on hosted machines: Explorer on Windows with
+  no other `.docx` handler (48067995610; "Set as default" opens the system's "Default apps" page, where no choice was made),
+  Nautilus on Ubuntu 24.04 with the `.deb` and the AppImage (48075412246) and Finder on macOS arm64 and Intel (48075412486); on
+  Linux and macOS after "Set as default" in the app's offer.
 - [ ] f. **Cards on a real display:** the default-app card and the About card of Write, the reworded default-app card of PDF, the
-  update button and update card of Write.
-- [ ] g. **Linux desktop:** the `.deb` and the AppImage of Write (FUSE mount), menu entry and icon, `StartupWMClass=RafficaWrite`
-  on X11 and Wayland, the default-app offer, `xdg-mime query default application/vnd.openxmlformats-officedocument.wordprocessingml.document`
-  prints `raffica-write.desktop`.
-- [ ] h. **Intel Mac:** the Write image: first launch ("Open Anyway"), icon, Finder and Open With, default app, update.
+  update button and update card of Write. (The hosted runs have screenshots of some of these; nobody looked at them on a real
+  display.)
+- [ ] g. **Linux desktop** (the owner's laptop): the `.deb` and the AppImage of Write (FUSE mount), menu entry and icon,
+  `StartupWMClass=RafficaWrite` on X11 and Wayland, the default-app offer,
+  `xdg-mime query default application/vnd.openxmlformats-officedocument.wordprocessingml.document` prints `raffica-write.desktop`,
+  and a double click on a `.docx` in the file manager.
+- [ ] h. **Intel Mac:** the Write image: first launch of a downloaded image ("Open Anyway"), icon, Finder (double click on a `.docx`)
+  and Open With, default app, update.
 - [ ] i. **Apple-silicon Mac:** both images started by hand.
+- [ ] j. **Windows PC** (Word is installed there): install the build, choose Raffica Write for `.docx` in Settings, double click a
+  file in Explorer. Until that choice the double click opens Word.
+- [ ] k. **A `.pdf` still opens in Raffica PDF** by a double click after Write was made the default for `.docx` (not tried).
+- [ ] l. **Update with the release key** from the published release (first possible from 0.2.0 to 0.3.0).
 
 ## Native OCR library for macOS (M3.1)
 
@@ -427,7 +450,7 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
 ## Release 0.3.0, the first with Raffica Write
 
 Installed copies of 0.1.0 and 0.2.0 that can update themselves will be offered it, and on Windows it installs Write
-beside PDF (not proven with a published release; see box b of "Manual check of Raffica Write and the suite (M4.9)"). Before the release the owner decides whether these open points may stay open:
+beside PDF (shown with test builds, box b of "Manual check of Raffica Write and the suite (M4.9)"; not proven with a published release). Before the release the owner decides whether these open points may stay open:
 
 - two speed rows of Write on the Windows PC are over their limits (second file, scroll p99; see `Docs/DECISIONS.md`, "Raffica Write:
   speed at release readiness (M4.8)");
@@ -436,6 +459,7 @@ beside PDF (not proven with a published release; see box b of "Manual check of R
 - nothing was printed on paper from Write;
 - the Linux packages were never run on a real desktop;
 - the Apple-silicon images were never run by hand;
+- the update card starts with the keyboard focus on "Open download page", so Enter does not install (already so in 0.2.0; backlog);
 - the unticked boxes of "Manual check of Raffica Write and the suite (M4.9)".
 
 Merging to `main` also starts the nightly fuzz workflow (`fuzz.yml`) for the first time. At release time, update the "Releases" and

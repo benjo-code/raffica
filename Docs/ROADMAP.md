@@ -55,7 +55,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | 2026-12-05 |
 | 4.7 | Print and PDF | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | 2026-12-06 |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) | 2026-12-07 |
-| 4.9 | Release | 5 – Raffica Write | 🟡 planned | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | – |
+| 4.9 | Release | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | – |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ⬜ open | – | – |
 | 6 | Create spec for Raffica Slides | 7 – Raffica Slides | ⬜ open | – | – |
 
@@ -148,6 +148,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-06 (Milestone 4.7):** The printer criterion of 4.7 ("Real printers on Windows, Linux and the Intel Mac print the test document's ranges with the right page numbers (owner, recorded)") was checked by Claude on the owner's instruction ("test what you can yourself, maybe with a PDF printer") with virtual printers instead of real ones and no paper: Microsoft Print to PDF on the Windows PC, a `cups-pdf` queue on a hosted Ubuntu runner and a raw AppSocket queue on hosted macOS runners (Apple silicon and Intel), not on the owner's Linux laptop and Intel Mac. The ranges and page numbers are proven on all three systems (`Docs/write-print-check.md`, "Results"); sharp text on paper, a real driver's duplex, copies and orientation, and a Mac cancel against a slower printer move to the backlog item "Write: print the thesis on paper on each machine".
 - **2026-12-06 (Milestone 4.8):** Built-in styles are found by name outside the fields (the backlog items "built-in styles by name outside the fields" and "Heading styles with localized ids") joins 4.8 as a late, separable task: on a German Word file the numbering switch is unavailable and the outline commands refuse, which a German-first first release cannot ship (owner, 2026-12-06). The crash guard and the recovery sweep, which the 4.3c entry sent to 4.9, are part of 4.8's crash handling.
 - **2026-12-07 (Milestone 4.8):** Three deviations from the plan, recorded here and in the decisions of 4.8. (1) The look at the Native AOT app on all three systems was done as in 4.5c to 4.7: a scripted live pass (real key events, screenshots read by Claude) on the Windows PC and on hosted Ubuntu and macOS runners, not on the owner's laptop and Mac; the screen readers, the owner's machines, IME, scaling and the macOS findings L17 and L18 stay owner items with their commands. (2) The per-pull-request fuzz smoke is a fixed seed and 1000 cases on the published binary (about 42 s) instead of 60 seconds of random cases, so a failure reproduces; the long runs are `fuzz.yml` (nightly, 30 minutes, and 60 minute dispatches). (3) The hosted fuzz and live pass runs came from a throwaway branch `tmp/m48-hosted-passes` (a `workflow_dispatch` needs the workflow file on the default branch); the branch is never merged and is deleted only with the owner's yes. The new case `typing-outline` uses 100 keys per case like every typing case, not 200.
+- **2026-12-08 (Milestone 4.9):** The 4.9 spec (section 6) names the Windows PC for opening a `.docx` from the file manager. It was proven on a GitHub-hosted Windows Server 2025 instead (run 48067995610, no other `.docx` program there), because the check on the PC would install there and take `.docx` from Word. This was Claude's call, not the owner's decision; the check on the PC stays open (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)", box j).
 
 ---
 
@@ -967,18 +968,23 @@ Goal: Write is checked for hostile files, dependencies, wording, crashes and spe
 **Cleanup that needs the owner's yes:** the throwaway branch `tmp/m48-hosted-passes` (never merged) and its runs and artifacts.
 
 ## Milestone 4.9 – Release
-**Status:** 🟡 planned · **Plan:** [2026-12-07-milestone-04-9-release.md](superpowers/plans/2026-12-07-milestone-04-9-release.md) · **Prerequisites:** M4.8
+**Status:** 🔵 in progress · **Plan:** [2026-12-07-milestone-04-9-release.md](superpowers/plans/2026-12-07-milestone-04-9-release.md) · **Prerequisites:** M4.8
 
 Goal: The first release of Raffica Write is published on the owner's instruction.
 
 **Tasks**
-- [ ] Packaging: Write in the installers (one suite installer or its own, decided with the owner), the default-app offer for `.docx`, the update path
-- [ ] Release number decided with the owner; CHANGELOG and README
+- [x] Packaging: Write in the installers (one suite installer or its own, decided with the owner), the default-app offer for `.docx`, the update path
+- [x] Release number decided with the owner; CHANGELOG and README
 - [ ] The release, on the owner's instruction only
 
 **Acceptance criteria**
 - [ ] The release run is green and the published files are the checked ones
-- [ ] An installed build opens a `.docx` from the file manager on each system
+- [x] An installed build opens a `.docx` from the file manager on each system – Real double clicks on GitHub-hosted machines, 2026-12-08, 0.3.0 test builds: Explorer on Windows Server 2025 with no other `.docx` handler (48067995610), Nautilus on Ubuntu 24.04 under xvfb with the `.deb` and the AppImage (48075412246), Finder on macOS arm64 and Intel with the app copied from the image without quarantine (48075412486); on Linux and macOS after "Set as default" in the app's offer. Open for the owner: the Windows PC (Word is installed there, so Write must be chosen in Settings first; deliberately not run), the Linux laptop and the Intel Mac (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)", boxes g, h and j).
+
+**Proof of the ticked tasks**
+**Packaging, default-app offer, update path:** PR 166 (6b8fa03f), decision `Raffica: the suite installer and the first Write release (M4.9)`. Release dry run 48055683805 on 6b8fa03f (`upload=false`) green on its second attempt (in the first the self-hosted Linux runner lost communication, cause unknown). On GitHub-hosted machines with test builds (throw-away key, loopback server): 0.2.0 Raffica PDF to 0.3.0 (Windows 48061977397, AppImage 48067995725, macOS arm64 and Intel 48061977342) and both apps from 0.3.0 to 0.3.1 (Windows 48067995610, AppImage 48067995725, macOS 48072580888). No update from a published release has been tried.
+
+**Release number, CHANGELOG, README:** 0.3.0, decided by the owner on 2026-12-07 (spec `2026-12-07-raffica-write-4-9-release-design.md`). `CHANGELOG.md` and `README.md` describe both apps; the CHANGELOG section stays `[Unreleased]` until the release, which also updates the release status of the README.
 
 ---
 
@@ -1099,3 +1105,4 @@ Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, o
 - **An update can stop without a message (4.9):** "Install" asks about every unsaved document first. When a document changes after its answer, a tab close is pending, or a faulted document has Save disabled, the install stops and nothing says why. Nothing is installed and the documents stay open. Show a note for each of these ends, in both apps.
 - **A UI exception may be written twice to crash.log (4.9):** Seen in a headless test only: Avalonia keeps the exception of a posted action in a task nobody observes, also when `Dispatcher.UnhandledException` handled it, so after a collection `CrashGuardHost.AttachProcess` (both apps) logs it again as an unobserved task exception. Check in a running app; if it happens, do not log an exception object a second time.
 - **Flaky timing test of the table range drag (4.9):** `TableGestureTests.ThePointerMoveDuringADragCostsAtMost16msP95OnTheThesis("range")` failed once on a hosted Linux runner (run 47997275001, first attempt): best p95 19.724 ms of 16.0, medians 13.9 to 14.0 ms, maxima about 175 ms; a later attempt passed. The cause is unknown (the median is close to the bound on that runner). The bound is unchanged; find the cost before touching the test.
+- **Enter on the update and default-app cards does not press the primary button (4.9):** The primary button of both cards is disabled for the first 400 ms (`ArmingLock`, on purpose, so that a held key cannot start an action), so the first enabled button takes the focus: the update card starts on "Open download page", where Enter opens the "Open this link?" card instead of installing, and the default-app card starts on "Not now", where Enter snoozes the offer for 30 days. Already so in 0.2.0, not changed in 4.9; seen on hosted machines. Choose the starting focus on purpose (`Dialog.InitialFocus`, for example on "Later") and keep the held-key protection.

@@ -14,8 +14,8 @@ Sheets and Slides do not exist yet. See [Docs/ROADMAP.md](Docs/ROADMAP.md).
 **What has been tried, and what has not** (the open checks are listed in [packaging/README.md](packaging/README.md)):
 
 - **Windows:** the installer was installed, upgraded from the published 0.2.0 installer and uninstalled on one development machine. The portable ZIP of the suite has no smoke test of its own.
-- **Linux:** the packages of both apps were built and smoke-tested in a container (Ubuntu 22.04). They have **not yet been installed or run on a real Linux desktop**.
-- **Updates:** no update of Raffica Write has been installed on any system, not even with a test build, and no update to 0.3.0 has gone through an app's window (on Windows only the updater's helper mode was run, from a test build of 0.2.0).
+- **Linux:** the packages of both apps were built and smoke-tested in a container (Ubuntu 22.04). They have **not yet been installed or run on a real Linux desktop** (test builds ran on hosted Ubuntu machines under a virtual display).
+- **Updates and opening files:** checked on GitHub-hosted machines with test builds (a test key and a local server, not the release key and GitHub): updates through the apps on Windows (installer), Linux (AppImage) and macOS, and a double click on a `.docx` in Explorer, Nautilus and Finder (Explorer on a Windows with no other `.docx` program; with Word installed, Word opens the file until you choose Write). No update from a published release to 0.3.0 or later has been tried, and none of this was done on a real device.
 - **Printing:** printing from Raffica Write was checked with virtual printers only, never on paper.
 - **macOS:** the disk images of both apps are built on Apple-silicon CI runners and smoke-tested there and on Intel CI runners (signature check and a start without a window; the Apple-silicon images on Apple silicon, the Intel images on Intel). An earlier Intel image of Raffica PDF (before release 0.2.0) was also checked by hand on a real Mac with macOS 15. The Apple-silicon images have not been started by hand, and the image of Raffica Write has not been tried by hand on a real Mac at all.
 
@@ -50,7 +50,7 @@ When another program is the default for its file type (`.pdf` for Raffica PDF, `
 
 - **Windows** does not allow a program to choose for you: the app registers itself and opens the "Default apps" page of the system settings, where you confirm. Raffica PDF is listed there as "Raffica", Raffica Write as "Raffica Write".
 - **Linux:** the app uses `xdg-mime`.
-- **macOS:** the app asks LaunchServices, from an installed copy only (not from the disk image or a translocated copy). This was tried with Raffica PDF on a real Intel Mac with macOS 15 (before release 0.2.0), not yet with Raffica Write.
+- **macOS:** the app asks LaunchServices, from an installed copy only (not from the disk image or a translocated copy). This was tried with Raffica PDF on a real Intel Mac with macOS 15 (before release 0.2.0), not yet with Raffica Write on a real Mac (on hosted Macs it worked with a test build).
 
 **Portable ZIP:** nothing is registered until you accept the question or use the default-app command (also in Settings). After that, entries under `HKCU` point at the unpacked folder, and deleting the folder does not remove them. Run `RafficaPdf.exe --unregister-file-types=user` and `RafficaWrite.exe --unregister-file-types=user` before you delete it.
 
@@ -66,7 +66,7 @@ Each app looks for a new version at most every 24 hours: Raffica PDF once the fi
 - **What is checked:** the signature of the release information, and the size and SHA-256 of the downloaded file. Nothing is installed if one of them does not match.
 - The newest release is offered as an update only when it is newer than the installed version.
 
-**Not tried yet:** no update of Raffica Write has been installed on any system, not even with a test build, and no update to 0.3.0 has gone through an app's window. On Windows the step from 0.2.0 was run only through the updater's helper mode, with test builds.
+**Tried with test builds only:** on GitHub-hosted machines a 0.2.0 Raffica PDF updated itself to 0.3.0, and both apps updated themselves from 0.3.0 to 0.3.1 (Windows installer, AppImage, macOS), with a test key and a local server. **Not tried yet:** an update to 0.3.0 or later from a published release, and an update of either app on a real device with these versions.
 
 ## About
 
