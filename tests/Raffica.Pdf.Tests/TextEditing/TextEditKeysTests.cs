@@ -53,16 +53,31 @@ public sealed class TextEditKeysTests
         // Enter in the field writes the line, the field closes, the page view has the keyboard again, the line keeps its focus.
         var field = await OpenWithEnterAsync(rig, "Quarterly report 2026");
         TextEditRig.Type(field, "Quarterly report 2027");
+
+        // The write drops the lines that were read; they are read again off the UI thread. That read is held here, so what is true before it
+        // ends and what is true after it are checked apart, however fast the machine is.
+        var read = rig.Session.ReadRuns;
+        var held = new TaskCompletionSource();
+        rig.Session.ReadRuns = async (document, page, token) =>
+        {
+            await held.Task;
+            return await read(document, page, token);
+        };
         rig.Press(PhysicalKey.Enter);
         await rig.Interaction.Completion;
         await rig.SettleAsync();
         Assert.Contains("Quarterly report 2027", await rig.PageTextAsync(), StringComparison.Ordinal);
         Assert.Null(rig.Interaction.Field);
         await ViewFixture.WaitAsync(() => rig.View.IsFocused);
+        Assert.False(rig.Session.IsLoaded(0));
+        Assert.True(rig.Session.HasFocus, "the line keeps its focus while the page is read again");
+        held.SetResult();
+        await ViewFixture.WaitAsync(() => rig.Session.IsLoaded(0));
+        rig.Session.ReadRuns = read;
         Assert.NotNull(rig.Session.Focused);
+        Assert.Equal("Quarterly report 2027", rig.Session.Focused.Text.TrimEnd());
 
         // Esc in the field drops the draft: nothing is written, the tab is clean again, and the mode stays on.
-        await ViewFixture.WaitAsync(() => rig.Session.IsLoaded(0));
         field = await OpenWithEnterAsync(rig, "Dear customer, thank you");
         TextEditRig.Type(field, "Dear customer, thanks");
         Assert.True(rig.Tab.Annotations.HasUnresolved);
