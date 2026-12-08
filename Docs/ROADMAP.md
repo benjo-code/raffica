@@ -55,7 +55,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.6.3 | Spelling (4.6c) | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-03-milestone-04-6c-spelling.md) | 2026-12-05 |
 | 4.7 | Print and PDF | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | 2026-12-06 |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) | 2026-12-07 |
-| 4.9 | Release | 5 – Raffica Write | 🔵 in progress | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | – |
+| 4.9 | Release | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | 2026-12-08 |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ⬜ open | – | – |
 | 6 | Create spec for Raffica Slides | 7 – Raffica Slides | ⬜ open | – | – |
 
@@ -968,23 +968,25 @@ Goal: Write is checked for hostile files, dependencies, wording, crashes and spe
 **Cleanup that needs the owner's yes:** the throwaway branch `tmp/m48-hosted-passes` (never merged) and its runs and artifacts.
 
 ## Milestone 4.9 – Release
-**Status:** 🔵 in progress · **Plan:** [2026-12-07-milestone-04-9-release.md](superpowers/plans/2026-12-07-milestone-04-9-release.md) · **Prerequisites:** M4.8
+**Status:** ✅ done (2026-12-08) · **Plan:** [2026-12-07-milestone-04-9-release.md](superpowers/plans/2026-12-07-milestone-04-9-release.md) · **Prerequisites:** M4.8
 
 Goal: The first release of Raffica Write is published on the owner's instruction.
 
 **Tasks**
 - [x] Packaging: Write in the installers (one suite installer or its own, decided with the owner), the default-app offer for `.docx`, the update path
 - [x] Release number decided with the owner; CHANGELOG and README
-- [ ] The release, on the owner's instruction only
+- [x] The release, on the owner's instruction only
 
 **Acceptance criteria**
-- [ ] The release run is green and the published files are the checked ones
+- [x] The release run is green and the published files are the checked ones – Release run 48112465226 green (seven of seven jobs), 2026-12-08. All 17 published files were downloaded: 12 files match the three `SHA256SUMS` files, the three sums files match the hashes the build jobs reported (`package.cs sums-verify`), and the manifest is validly signed (`update-verify --keys-from-source`), says version 0.3.0 and lists ten files, each equal in size and SHA-256 to the download. The release was marked as pre-release until these checks had passed.
 - [x] An installed build opens a `.docx` from the file manager on each system – Real double clicks on GitHub-hosted machines, 2026-12-08, 0.3.0 test builds: Explorer on Windows Server 2025 with no other `.docx` handler (48067995610), Nautilus on Ubuntu 24.04 under xvfb with the `.deb` and the AppImage (48075412246), Finder on macOS arm64 and Intel with the app copied from the image without quarantine (48075412486); on Linux and macOS after "Set as default" in the app's offer. Open for the owner: the Windows PC (Word is installed there, so Write must be chosen in Settings first; deliberately not run), the Linux laptop and the Intel Mac (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)", boxes g, h and j).
 
 **Proof of the ticked tasks**
-**Packaging, default-app offer, update path:** PR 166 (6b8fa03f), decision `Raffica: the suite installer and the first Write release (M4.9)`. Release dry run 48055683805 on 6b8fa03f (`upload=false`) green on its second attempt (in the first the self-hosted Linux runner lost communication, cause unknown). On GitHub-hosted machines with test builds (throw-away key, loopback server): 0.2.0 Raffica PDF to 0.3.0 (Windows 48061977397, AppImage 48067995725, macOS arm64 and Intel 48061977342) and both apps from 0.3.0 to 0.3.1 (Windows 48067995610, AppImage 48067995725, macOS 48072580888). No update from a published release has been tried.
+**Packaging, default-app offer, update path:** PR 166 (6b8fa03f), decision `Raffica: the suite installer and the first Write release (M4.9)`. Release dry run 48055683805 on 6b8fa03f (`upload=false`) green on its second attempt (in the first the self-hosted Linux runner lost communication, cause unknown). On GitHub-hosted machines with test builds (throw-away key, loopback server): 0.2.0 Raffica PDF to 0.3.0 (Windows 48061977397, AppImage 48067995725, macOS arm64 and Intel 48061977342) and both apps from 0.3.0 to 0.3.1 (Windows 48067995610, AppImage 48067995725, macOS 48072580888). After the release, the published 0.2.0 Raffica PDF updated itself to the published 0.3.0 on GitHub-hosted Windows (48117519477), AppImage (48117519543) and macOS Intel and arm64 (48117519714, 48118945883; images downloaded without quarantine), and the published Write packages started and opened a `.docx`. Nothing of this ran on the owner's devices; Write's own update is untried until a later release.
 
-**Release number, CHANGELOG, README:** 0.3.0, decided by the owner on 2026-12-07 (spec `2026-12-07-raffica-write-4-9-release-design.md`). `CHANGELOG.md` and `README.md` describe both apps; the CHANGELOG section stays `[Unreleased]` until the release, which also updates the release status of the README.
+**Release number, CHANGELOG, README:** 0.3.0, decided by the owner on 2026-12-07 (spec `2026-12-07-raffica-write-4-9-release-design.md`). `CHANGELOG.md` and `README.md` describe both apps; the CHANGELOG section is `[0.3.0]` since the release.
+
+**The release:** v0.3.0 (tag on `main` af25d113, PR 168 merged with a merge commit), published 2026-12-08: release run 48112465226 with `upload=true`, all seven jobs green; `release-manifest` signed after the owner approved `release-signing`. PR 169 returned `main` to `dev`.
 
 ---
 
@@ -1106,3 +1108,6 @@ Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, o
 - **A UI exception may be written twice to crash.log (4.9):** Seen in a headless test only: Avalonia keeps the exception of a posted action in a task nobody observes, also when `Dispatcher.UnhandledException` handled it, so after a collection `CrashGuardHost.AttachProcess` (both apps) logs it again as an unobserved task exception. Check in a running app; if it happens, do not log an exception object a second time.
 - **Flaky timing test of the table range drag (4.9):** `TableGestureTests.ThePointerMoveDuringADragCostsAtMost16msP95OnTheThesis("range")` failed once on a hosted Linux runner (run 47997275001, first attempt): best p95 19.724 ms of 16.0, medians 13.9 to 14.0 ms, maxima about 175 ms; a later attempt passed. The cause is unknown (the median is close to the bound on that runner). The bound is unchanged; find the cost before touching the test.
 - **Enter on the update and default-app cards does not press the primary button (4.9):** The primary button of both cards is disabled for the first 400 ms (`ArmingLock`, on purpose, so that a held key cannot start an action), so the first enabled button takes the focus: the update card starts on "Open download page", where Enter opens the "Open this link?" card instead of installing, and the default-app card starts on "Not now", where Enter snoozes the offer for 30 days. Already so in 0.2.0, not changed in 4.9; seen on hosted machines. Choose the starting focus on purpose (`Dialog.InitialFocus`, for example on "Later") and keep the held-key protection.
+- **The update check can run into GitHub's request limit (4.9):** The update check asks `api.github.com` without a token, which GitHub limits to 60 requests an hour per address. On a shared address (company, VPN, hosted runner) the limit can be used up by others, and the app then says "Could not check for updates. Check your connection and try again later.", which points at the wrong cause. Seen once on a hosted Mac on 2026-12-08 (run 48117519714). Word the limit as what it is, or find a way to ask that does not count against it.
+- **CI: build-linux is close to its time limit:** The job `build-linux` of `ci.yml` takes about 37 of its 45 minutes, so a slow Ubuntu mirror makes it time out: on 2026-12-08 the apt install of the virtual CUPS queue took 31 minutes (pull request 168) and 25 minutes (push run of `main`), and both runs were green only on a re-run. Shorten the job or make the install independent of the mirror.
+- **The self-hosted Linux release runner lost communication:** On 2026-12-08 the job `release-linux` failed twice because the self-hosted runner lost communication (first attempt of dry run 48055683805, and dry run 48094535345). The cause is unknown. The release run 48112465226 of the same day was green.

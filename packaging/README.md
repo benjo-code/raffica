@@ -136,8 +136,8 @@ release were still open then. With `upload=false` the key check is skipped and t
 With the packaging of milestone 4.9 the run 48055683805 (`dev` commit 6b8fa03f, `upload=false`, 2026-12-08) is green on its second
 attempt for `release-preflight`, `release-windows`, `release-linux`, `release-macos` and `release-macos-intel-smoke`;
 `release-macos-upload` and `release-manifest` were skipped as expected. In the first attempt the self-hosted Linux runner lost
-communication during the container build; the cause is unknown and it did not repeat. The run with `upload=true` (the release
-itself) is open.
+communication during the container build; the cause is unknown, and it happened again in a later dry run (48094535345). The run
+with `upload=true`, the release itself (48112465226, 2026-12-08), is green for all seven jobs.
 
 1. Push the branch you want to build. The workflow file must exist on `dev` (a workflow can only be dispatched when the
    default branch has it).
@@ -352,7 +352,12 @@ Every box stays unticked until it is done; write what you see in your own words.
 - [ ] j. **Windows PC** (Word is installed there): install the build, choose Raffica Write for `.docx` in Settings, double click a
   file in Explorer. Until that choice the double click opens Word.
 - [ ] k. **A `.pdf` still opens in Raffica PDF** by a double click after Write was made the default for `.docx` (not tried).
-- [ ] l. **Update with the release key** from the published release (first possible from 0.2.0 to 0.3.0).
+- [x] l. **Update with the release key** from the published release, 0.2.0 Raffica PDF to 0.3.0, through the app's window, on
+  GitHub-hosted machines only: Windows installer (48117519477), AppImage (48117519543), macOS Intel (48117519714, again
+  48118945883) and arm64 (48118945883). The published Write packages started and opened a `.docx` in the same runs (Windows
+  installer and ZIP, AppImage and `.deb`, both macOS images). The macOS images were downloaded without quarantine, so no
+  Gatekeeper or App Management prompt was seen; nothing ran on the owner's devices; Write's own update can first be tried with
+  the release after 0.3.0.
 
 ## Native OCR library for macOS (M3.1)
 
@@ -376,7 +381,7 @@ macOS: native libraries, paths and activation (M3.1)", lessons from the Tesserac
 
 ## Open checks on real machines
 
-Each item below was not verified during Milestone 2.6; the command or step says how to check it. The first release with the macOS images, v0.2.0, was published on 2026-11-12 (release run 43238663941, dry run 43232994234). Still open for macOS: the Apple-silicon image on a real Apple-silicon Mac and an update on a Mac from a real release to a later one; Windows and Linux can now try the update from 0.1.0 to 0.2.0. Done and not listed any
+Each item below was not verified during Milestone 2.6; the command or step says how to check it. The first release with the macOS images, v0.2.0, was published on 2026-11-12 (release run 43238663941, dry run 43232994234). Still open for macOS: the Apple-silicon image on a real Apple-silicon Mac and an update on a person's Mac from a real release to a later one (0.2.0 to 0.3.0 ran on hosted Macs without quarantine, box l of "Manual check of Raffica Write and the suite (M4.9)"); Windows and Linux can try the update from 0.1.0 to 0.2.0 or later. Done and not listed any
 more: the release dry run, the container build with `deb-smoke` and `appimage-smoke`, `desktop-file-validate` and
 `StartupWMClass=RafficaPdf` on X11 (see `Docs/DECISIONS.md`, "Raffica PDF: packaging and release (M2.6)", "Dry run and Linux build").
 
@@ -431,7 +436,7 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
 2. Create the release (this is the release procedure of `CLAUDE.md`), then attach the files and the signed manifest:
 
    ```
-   gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes "<CHANGELOG section>"
+   gh release create vX.Y.Z --target main --prerelease --title "vX.Y.Z" --notes "<CHANGELOG section>"
    gh workflow run release.yml --ref main -f tag=vX.Y.Z -f upload=true
    ```
 
@@ -446,11 +451,16 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
    and
    `dotnet run tools/package.cs -- update-verify --manifest update-manifest.json --sig update-manifest.json.sig --keys-from-source`
    accepts the downloaded manifest.
+4. Create the release with `--prerelease` (step 2; the tag stays a plain `vX.Y.Z`), so that `releases/latest` never names a half
+   release, and switch it with `gh release edit vX.Y.Z --prerelease=false --latest` only after all files and the manifest are checked.
 
 ## Release 0.3.0, the first with Raffica Write
 
-Installed copies of 0.1.0 and 0.2.0 that can update themselves will be offered it, and on Windows it installs Write
-beside PDF (shown with test builds, box b of "Manual check of Raffica Write and the suite (M4.9)"; not proven with a published release). Before the release the owner decides whether these open points may stay open:
+Released on 2026-12-08 (tag on `main` at af25d113, run 48112465226); all 17 files and the signed manifest were checked before the
+release was switched from pre-release to latest. Installed copies of 0.1.0 and 0.2.0 that can update themselves are offered it, and
+on Windows it installs Write beside PDF (seen from the published 0.2.0 on a hosted machine, box l of "Manual check of Raffica Write
+and the suite (M4.9)"; from 0.1.0 not tried). These points were open at the release; the owner accepted them by instructing the
+release:
 
 - two speed rows of Write on the Windows PC are over their limits (second file, scroll p99; see `Docs/DECISIONS.md`, "Raffica Write:
   speed at release readiness (M4.8)");
@@ -462,6 +472,4 @@ beside PDF (shown with test builds, box b of "Manual check of Raffica Write and 
 - the update card starts with the keyboard focus on "Open download page", so Enter does not install (already so in 0.2.0; backlog);
 - the unticked boxes of "Manual check of Raffica Write and the suite (M4.9)".
 
-Merging to `main` also starts the nightly fuzz workflow (`fuzz.yml`) for the first time. At release time, update the "Releases" and
-"What has been tried" parts of `README.md` and the "Tested so far" line of the `CHANGELOG.md` section: both describe the state before
-the release.
+With this release the nightly fuzz workflow (`fuzz.yml`) reached `main` for the first time.
