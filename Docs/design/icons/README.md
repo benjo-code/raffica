@@ -17,7 +17,7 @@ The letters are taken from generated artwork that the owner supplied. The canvas
 
 | File | Used by |
 | --- | --- |
-| `src/Raffica.Pdf/Assets/raffica-pdf.ico` | the Windows installer (`SetupIconFile` in `packaging/windows/raffica-pdf.iss`, passed as `/DIconFile` by `tools/package.cs installer`) and `RafficaPdf.exe` itself (`<ApplicationIcon>` in `src/Raffica.Pdf/Raffica.Pdf.csproj`: file icon, taskbar, Start menu, PDF file icon) |
+| `src/Raffica.Pdf/Assets/raffica-pdf.ico` | the Windows installer (`SetupIconFile` in `packaging/windows/raffica.iss`, passed as `/DIconFile` by `tools/package.cs installer`) and `RafficaPdf.exe` itself (`<ApplicationIcon>` in `src/Raffica.Pdf/Raffica.Pdf.csproj`: file icon, taskbar, Start menu, PDF file icon) |
 | `Docs/design/icons/linux/hicolor/<n>x<n>/apps/raffica-pdf.png` | the Debian package (`/usr/share/icons/hicolor`) and the AppImage (the 256x256 file is also the root icon); sizes 16, 24, 32, 48, 64, 128, 256 and 512 |
 | `brand/pdf.png` itself | `dotnet run tools/package.cs -- macos-app` (macOS only) makes `Contents/Resources/RafficaPdf.icns` of the bundle from it on every run; no binary is kept in the repository |
 

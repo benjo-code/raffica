@@ -4,9 +4,9 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\update-check.ps1
 #
 # What it does, in this order (packaging/README.md, section "Manual update check", step 3):
-#   1. Checks the machine: a desktop session, dotnet, the C++ build tools of Native AOT, and that Raffica PDF is not
-#      installed (the test installs and uninstalls it below HKCU, like installer-smoke).
-#   2. Makes a throw-away test key (in a folder of its own below %TEMP%, removed at the end), builds the CLI and the PDF app twice as
+#   1. Checks the machine: a desktop session, dotnet, the C++ build tools of Native AOT, and that nothing of Raffica is
+#      installed or registered (the test installs and uninstalls it below HKCU, like installer-smoke).
+#   2. Makes a throw-away test key (in a folder of its own below %TEMP%, removed at the end), builds the CLI, and the PDF and Write apps twice as
 #      the TEST BUILD of the updater (versions OldVersion and NewVersion, default 0.0.1 and 0.0.2), builds both installers
 #      and starts the test server of tools/update-testserver.cs on 127.0.0.1 with the new installer (signed with the test key).
 #   3. Installs the OLD version silently into a test folder and starts it on the real desktop with a profile of its own
@@ -63,12 +63,23 @@ if (-not (vswhere -latest -products * -requires Microsoft.VisualStudio.Component
 foreach ($name in 'RafficaUpdateTestBuild', 'RafficaUpdateTestPort', 'RafficaUpdateTestKey') {
     if ([Environment]::GetEnvironmentVariable($name)) { Stop-Run "$name is set as an environment variable; the test build takes it only as a -p: property" }
 }
-$uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + (Select-String -Path packaging\windows\raffica-pdf.iss -Pattern '^AppId=\{\{([0-9A-Fa-f-]{36})\}' | Select-Object -First 1).Matches[0].Groups[1].Value + '}_is1'
-foreach ($entry in @(@('HKCU:', 'Software\Classes\Raffica.PDF'), @('HKCU:', $uninstallKey), @('HKLM:', $uninstallKey))) {
-    if (Test-Path (Join-Path $entry[0] $entry[1])) {
-        Stop-Run "Raffica PDF is already installed or registered ($($entry[0])\$($entry[1])); uninstall it first, the test would remove it"
+$uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + (Select-String -Path packaging\windows\raffica.iss -Pattern '^AppId=\{\{([0-9A-Fa-f-]{36})\}' | Select-Object -First 1).Matches[0].Groups[1].Value + '}_is1'
+# Every trace of either app (the list of InstallTraces in tools/package.cs): the test uninstalls at the end.
+$traceKeys = @('Software\Classes\Raffica.PDF', 'Software\Classes\Raffica.DOCX', 'Software\Classes\Applications\RafficaPdf.exe',
+    'Software\Classes\Applications\RafficaWrite.exe', 'Software\Raffica\Capabilities', 'Software\Raffica\Write\Capabilities', $uninstallKey)
+$traceValues = @(@('Software\Classes\.pdf\OpenWithProgids', 'Raffica.PDF'), @('Software\Classes\.docx\OpenWithProgids', 'Raffica.DOCX'),
+    @('Software\RegisteredApplications', 'Raffica'), @('Software\RegisteredApplications', 'Raffica Write'))
+function Get-Traces([string[]]$Roots) {
+    foreach ($root in $Roots) {
+        foreach ($key in $traceKeys) { if (Test-Path (Join-Path $root $key)) { "$root\$key" } }
+        foreach ($value in $traceValues) {
+            $item = Get-Item (Join-Path $root $value[0]) -ErrorAction SilentlyContinue
+            if ($item -and $item.GetValueNames() -contains $value[1]) { "$root\$($value[0]) [$($value[1])]" }
+        }
     }
 }
+$found = @(Get-Traces 'HKCU:', 'HKLM:')
+if ($found.Count -gt 0) { Stop-Run "Raffica is already installed or registered ($($found -join '; ')); uninstall it first, the test would remove it" }
 $repo = (Get-Location).Path
 dotnet --version
 
@@ -133,16 +144,18 @@ try {
     Invoke-Native dotnet (@('publish', 'src/Raffica.Cli', '-c', 'Release', '-r', 'win-x64', "-p:Version=$OldVersion", '-o', "$work\cli"))
     Invoke-Native dotnet (@('publish', 'src/Raffica.Pdf', '-c', 'Release', '-r', 'win-x64') + $testProps + @("-p:Version=$OldVersion", '-o', "$work\app-old"))
     Invoke-Native dotnet (@('publish', 'src/Raffica.Pdf', '-c', 'Release', '-r', 'win-x64') + $testProps + @("-p:Version=$NewVersion", '-o', "$work\app-new"))
+    Invoke-Native dotnet (@('publish', 'src/Raffica.Write', '-c', 'Release', '-r', 'win-x64') + $testProps + @("-p:Version=$OldVersion", '-o', "$work\write-old"))
+    Invoke-Native dotnet (@('publish', 'src/Raffica.Write', '-c', 'Release', '-r', 'win-x64') + $testProps + @("-p:Version=$NewVersion", '-o', "$work\write-new"))
 
     Write-Note 'Installers'
     Invoke-Native dotnet @('run', 'tools/package.cs', '--', 'inno-install')
     New-Item -ItemType Directory -Path "$work\release-old", "$work\release-new" | Out-Null
     foreach ($v in @(@('old', $OldVersion), @('new', $NewVersion))) {
-        Invoke-Native dotnet @('run', 'tools/package.cs', '--', 'layout', '--rid', 'win-x64', '--app', "$work\app-$($v[0])", '--cli', "$work\cli", '--out', "$work\layout-$($v[0])")
-        Invoke-Native dotnet @('run', 'tools/package.cs', '--', 'installer', '--layout', "$work\layout-$($v[0])", '--version', $v[1], '--out', "$work\release-$($v[0])\RafficaPdf-$($v[1])-win-x64-setup.exe")
+        Invoke-Native dotnet @('run', 'tools/package.cs', '--', 'layout', '--rid', 'win-x64', '--app', "$work\app-$($v[0])", '--write', "$work\write-$($v[0])", '--cli', "$work\cli", '--out', "$work\layout-$($v[0])")
+        Invoke-Native dotnet @('run', 'tools/package.cs', '--', 'installer', '--layout', "$work\layout-$($v[0])", '--version', $v[1], '--out', "$work\release-$($v[0])\Raffica-$($v[1])-win-x64-setup.exe")
     }
-    $oldSetup = "$work\release-old\RafficaPdf-$OldVersion-win-x64-setup.exe"
-    $newSetup = "$work\release-new\RafficaPdf-$NewVersion-win-x64-setup.exe"
+    $oldSetup = "$work\release-old\Raffica-$OldVersion-win-x64-setup.exe"
+    $newSetup = "$work\release-new\Raffica-$NewVersion-win-x64-setup.exe"
 
     Write-Note "Test server on 127.0.0.1:$port with version $NewVersion"
     Invoke-Native dotnet @('run', 'tools/update-testserver.cs', '--', 'prepare', '--version', $NewVersion, '--key', $key, '--out', "$work\server", $newSetup)
@@ -244,9 +257,7 @@ try {
             $un = Start-Process $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$work\uninstall.log`"") -Wait -PassThru
             if ($un.ExitCode -ne 0) { Write-Host "::warning title=Windows update check::the uninstaller ended with exit $($un.ExitCode) (log $work\uninstall.log); look at HKCU for leftovers" }
         }
-        foreach ($entry in @(@('HKCU:', 'Software\Classes\Raffica.PDF'), @('HKCU:', $uninstallKey))) {
-            if (Test-Path (Join-Path $entry[0] $entry[1])) { Write-Host "::warning title=Windows update check::leftover after the uninstall: $($entry[0])\$($entry[1])" }
-        }
+        foreach ($trace in @(Get-Traces 'HKCU:')) { Write-Host "::warning title=Windows update check::leftover after the uninstall: $trace" }
     }
     # The throw-away private key goes with the work folder. After a failure the logs would be useful, but the key is not worth keeping.
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

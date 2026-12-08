@@ -1,7 +1,7 @@
 #:property PublishAot=false
 
 // Packaging tool of Raffica PDF (grows with Milestone 8; further subcommands are added to Commands).
-//   dotnet run tools/package.cs -- layout --rid <win-x64|linux-x64> --app <dir> --cli <dir> --out <dir> [--repo <root>] [--native <dir>]
+//   dotnet run tools/package.cs -- layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--repo <root>] [--native <dir>]   (--write: win-x64)
 //   dotnet run tools/package.cs -- zip --layout <dir> --version <x.y.z> --out <file>
 //   dotnet run tools/package.cs -- sums <file>... --out <SHA256SUMS.txt>
 //   dotnet run tools/package.cs -- sums-verify --file <SHA256SUMS.txt> --sha256 <hex>
@@ -35,12 +35,12 @@ static class Cli
 {
     private const string Usage =
         "Usage: dotnet run tools/package.cs -- <command>\n" +
-        "  layout --rid <rid> --app <dir> --cli <dir> --out <dir> [--native <dir>]   lays out the package layout (app, cli/, LICENSE, THIRD-PARTY-NOTICES.txt; with --native the OCR library and tessdata/)\n" +
-        "  zip --layout <dir> --version <x.y.z> --out <file>                 reproducible ZIP file, top-level folder RafficaPdf-<version>/\n" +
+        "  layout --rid <rid> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   lays out the package layout (app, on win-x64 also Write, cli/, LICENSE, THIRD-PARTY-NOTICES.txt; with --native the OCR library and tessdata/)\n" +
+        "  zip --layout <dir> --version <x.y.z> --out <file>                 reproducible ZIP file, top-level folder Raffica-<version>/\n" +
         "  sums <file>... --out <file>                                       SHA-256 sums (<sha256>  <file name>)\n" +
         "  sums-verify --file <file> --sha256 <hex>                          checks a SHA256SUMS file against the sum of the build job (empty or wrong: error)\n" +
         "  inno-install [--dir <dir>]                                        downloads Inno Setup (pinned version, SHA-256 checked) into the user profile (Windows)\n" +
-        "  installer --layout <dir> --version <x.y.z> --out <file> [--iscc <ISCC.exe>]   builds RafficaPdf-<version>-win-x64-setup.exe (Windows)\n" +
+        "  installer --layout <dir> --version <x.y.z> --out <file> [--iscc <ISCC.exe>]   builds Raffica-<version>-win-x64-setup.exe, the suite installer (Windows)\n" +
         "  installer-smoke <setup.exe>                                       installs silently, checks, installs again, uninstalls (Windows)\n" +
         "  update-smoke <setup-old.exe> <setup-new.exe> --key <test-key.txt> [--key-id <id>]   update through the helper mode (Windows, test build)\n" +
         "  update-keygen --id <id> --private-out <file>                      creates the signing key: private half only into the file, public half as an entry for UpdateTrust.Keys\n" +
@@ -272,18 +272,26 @@ static class Layout
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--rid", "--app", "--cli", "--out", "--repo", "--native");
+        var parsed = Options.Parse(args, "--rid", "--app", "--write", "--cli", "--out", "--repo", "--native");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--app", out var app) ||
             !p.Named.TryGetValue("--cli", out var cli) || !p.Named.TryGetValue("--out", out var output))
         {
-            Console.Error.WriteLine("Usage: layout --rid <win-x64|linux-x64> --app <dir> --cli <dir> --out <dir>");
+            Console.Error.WriteLine(LayoutUsage);
             return 2;
         }
 
         if (rid is not ("win-x64" or "linux-x64"))
         {
             Console.Error.WriteLine($"unknown RID: {rid}");
+            return 2;
+        }
+
+        // On Windows the layout is the suite (both apps in one folder); the Linux packages are one per app.
+        var write = p.Named.GetValueOrDefault("--write");
+        if ((rid == "win-x64") != (write is not null))
+        {
+            Console.Error.WriteLine($"layout: --write is required for win-x64 and refused for linux-x64\n{LayoutUsage}");
             return 2;
         }
 
@@ -302,6 +310,18 @@ static class Layout
             {
                 problems.Add($"{label} folder does not contain {native}: {dir}");
             }
+        }
+
+        IReadOnlyList<string> writeFiles = [];
+        if (write is not null && !File.Exists(Path.Combine(write, "RafficaWrite.exe")))
+        {
+            problems.Add($"Write folder does not contain RafficaWrite.exe: {write}");
+        }
+        else if (write is not null && Directory.Exists(app))
+        {
+            var merged = Merge(app, write);
+            writeFiles = merged.Files;
+            problems.AddRange(merged.Conflicts.Select(c => $"{c} differs between the app folder and the Write folder; both apps share one folder, so it must be the same file"));
         }
 
         foreach (var file in new[] { license, notices })
@@ -341,6 +361,11 @@ static class Layout
 
         Directory.CreateDirectory(output);
         CopyTree(app, output, rid);
+        foreach (var relative in writeFiles)
+        {
+            Copy(Path.Combine(write!, relative), Path.Combine(output, relative), false);
+        }
+
         CopyTree(cli, Path.Combine(output, "cli"), rid);
         if (nativeDir is not null)
         {
@@ -362,15 +387,39 @@ static class Layout
         return 0;
     }
 
+    private const string LayoutUsage = "Usage: layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   (--write: win-x64 only, required there)";
+
+    private static IEnumerable<string> Shipped(string source) =>
+        Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
+            .Where(f => !SkippedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
+
+    // The Write publish folder over the app publish folder (names compare as Windows does): Files are the ones only Write has,
+    // Conflicts (relative paths with '/') the ones both have with different bytes. A file both have with equal bytes is kept once.
+    public static (List<string> Files, List<string> Conflicts) Merge(string app, string write)
+    {
+        var present = Shipped(app).ToDictionary(f => Path.GetRelativePath(app, f), f => f, StringComparer.OrdinalIgnoreCase);
+        var files = new List<string>();
+        var conflicts = new List<string>();
+        foreach (var file in Shipped(write).Order(StringComparer.Ordinal))
+        {
+            var relative = Path.GetRelativePath(write, file);
+            if (!present.TryGetValue(relative, out var other))
+            {
+                files.Add(relative);
+            }
+            else if (new FileInfo(file).Length != new FileInfo(other).Length || !File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(other)))
+            {
+                conflicts.Add(relative.Replace('\\', '/'));
+            }
+        }
+
+        return (files, conflicts);
+    }
+
     private static void CopyTree(string source, string target, string rid)
     {
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (var file in Shipped(source))
         {
-            if (SkippedExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             var relative = Path.GetRelativePath(source, file);
             var name = Path.GetFileName(file);
             var executable = rid == "linux-x64" && string.Equals(Path.GetDirectoryName(relative), string.Empty, StringComparison.Ordinal) &&
@@ -432,7 +481,7 @@ static class ZipCommand
         {
             foreach (var (path, name) in files)
             {
-                var entry = archive.CreateEntry($"RafficaPdf-{version}/{name}", CompressionLevel.Optimal);
+                var entry = archive.CreateEntry($"Raffica-{version}/{name}", CompressionLevel.Optimal);
                 entry.LastWriteTime = FixedTime;
                 var executable = !OperatingSystem.IsWindows() && (File.GetUnixFileMode(path) & UnixFileMode.UserExecute) != 0;
                 entry.ExternalAttributes = unchecked((int)((executable ? 0x81EDu : 0x81A4u) << 16)); // regular file, 0755 / 0644
@@ -758,19 +807,19 @@ static class ProcessRunner
 static partial class Installer
 {
     // Generated once (2026-10-19), never change: Setup finds earlier installations and the uninstaller by it.
-    // packaging/windows/raffica-pdf.iss has it as AppId={{<guid>} (IssRules checks that both agree).
+    // packaging/windows/raffica.iss has it as AppId={{<guid>} (IssRules checks that both agree).
     public const string AppId = "E2602600-DBDA-4741-8773-A1D1284E2562";
 
     // Inno Setup appends "_is1" to the AppId for the uninstall key (HKCU or HKLM, by install mode).
     public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{" + AppId + "}_is1";
 
     public static readonly string[] RequiredLayoutFiles =
-        ["RafficaPdf.exe", "pdfium.dll", "cli/raffica.exe", "cli/pdfium.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"];
+        ["RafficaPdf.exe", "RafficaWrite.exe", "pdfium.dll", "cli/raffica.exe", "cli/pdfium.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"];
 
     [GeneratedRegex(@"^(?<a>0|[1-9]\d*)\.(?<b>0|[1-9]\d*)\.(?<c>0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")]
     private static partial Regex SemVer();
 
-    public static string SetupFileName(string version) => $"RafficaPdf-{version}-win-x64-setup.exe";
+    public static string SetupFileName(string version) => $"Raffica-{version}-win-x64-setup.exe";
 
     // x.y.z[-pre] -> "x.y.z.0" for the Windows file version (each part at most 65535); null if it is no such version.
     public static string? NumericVersion(string version)
@@ -810,7 +859,7 @@ static partial class Installer
             !p.Named.TryGetValue("--layout", out var layout) || !p.Named.TryGetValue("--version", out var version) ||
             !p.Named.TryGetValue("--out", out var output))
         {
-            Console.Error.WriteLine("Usage: installer --layout <dir> --version <x.y.z> --out <RafficaPdf-<version>-win-x64-setup.exe> [--iscc <ISCC.exe>] [--repo <root>]");
+            Console.Error.WriteLine("Usage: installer --layout <dir> --version <x.y.z> --out <Raffica-<version>-win-x64-setup.exe> [--iscc <ISCC.exe>] [--repo <root>]");
             return 2;
         }
 
@@ -827,7 +876,7 @@ static partial class Installer
         }
 
         var repo = Path.GetFullPath(p.Named.GetValueOrDefault("--repo", "."));
-        var script = Path.Combine(repo, "packaging", "windows", "raffica-pdf.iss");
+        var script = Path.Combine(repo, "packaging", "windows", "raffica.iss");
         var problems = MissingLayoutFiles(layout).Select(f => $"Layout does not contain {f}: {layout}").ToList();
         foreach (var file in new[] { script, Path.Combine(repo, "src", "Raffica.Pdf", "Assets", "raffica-pdf.ico") })
         {
@@ -879,7 +928,7 @@ static partial class Installer
     }
 }
 
-// Checks the rules of packaging/windows/raffica-pdf.iss that the plan fixes (Milestone 8, task 8), without iscc.
+// Checks the rules of packaging/windows/raffica.iss that the plan fixes (Milestone 8, task 8), without iscc.
 static class IssRules
 {
     private sealed record Script(Dictionary<string, string> Setup, Dictionary<string, List<Dictionary<string, string>>> Entries, string Code);
@@ -1005,9 +1054,10 @@ static class IssRules
         }
 
         Require("AppId", "{{" + Installer.AppId + "}");
-        Require("AppName", "Raffica PDF");
+        Require("AppName", "Raffica");
+        Require("UninstallDisplayName", "Raffica");
         Require("PrivilegesRequired", "lowest");
-        Require("DefaultDirName", @"{autopf}\Raffica PDF");
+        Require("DefaultDirName", @"{autopf}\Raffica");
         Require("CloseApplications", "yes");
         Require("ChangesAssociations", "yes");
         Require("ArchitecturesAllowed", "x64compatible");
@@ -1047,46 +1097,76 @@ static class IssRules
             problems.Add(@"[Files] the whole layout ({#LayoutDir}\*, recursesubdirs createallsubdirs) to {app}");
         }
 
-        const string exe = @"{app}\RafficaPdf.exe";
+        // Both apps are always installed (no components): a Start menu entry, the registration and its removal for each.
+        if (s.Entries.ContainsKey("Components"))
+        {
+            problems.Add("[Components] is not allowed: both apps are always installed");
+        }
+
         var run = Section("Run");
-        var register = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe &&
-            e.GetValueOrDefault("Parameters") == "--register-file-types={code:FileTypeScope}");
-        var launch = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe && !e.ContainsKey("Parameters"));
-        if (register < 0)
+        var uninstallRun = Section("UninstallRun");
+        var runOnceIds = new List<string>();
+
+        // The PDF app keeps the RunOnceId of the installers up to 0.2.0: an update replaces their uninstall entry instead of adding one.
+        foreach (var (product, exeName, runOnceId, startedByDefault) in new[]
         {
-            problems.Add("[Run] entry --register-file-types={code:FileTypeScope} is missing");
-        }
-        else
+            ("Raffica PDF", "RafficaPdf.exe", "UnregisterFileTypes", true),
+            ("Raffica Write", "RafficaWrite.exe", "UnregisterWriteFileTypes", false),
+        })
         {
-            var flags = Words(run[register].GetValueOrDefault("Flags"));
-            if (!flags.Contains("runhidden") || flags.Overlaps(["postinstall", "nowait", "skipifsilent"]))
+            var exe = @"{app}\" + exeName;
+            if (!Section("Icons").Any(e => e.GetValueOrDefault("Name") == @"{autoprograms}\" + product && e.GetValueOrDefault("Filename") == exe))
             {
-                problems.Add("[Run] the registration runs hidden (runhidden), always and to the end (no postinstall/nowait/skipifsilent)");
+                problems.Add($"[Icons] the Start menu entry '{product}' is missing");
+            }
+
+            var register = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe &&
+                e.GetValueOrDefault("Parameters") == "--register-file-types={code:FileTypeScope}");
+            var launch = run.FindIndex(e => e.GetValueOrDefault("Filename") == exe && !e.ContainsKey("Parameters"));
+            if (register < 0)
+            {
+                problems.Add($"[Run] {exeName}: entry --register-file-types={{code:FileTypeScope}} is missing");
+            }
+            else
+            {
+                var flags = Words(run[register].GetValueOrDefault("Flags"));
+                if (!flags.Contains("runhidden") || flags.Overlaps(["postinstall", "nowait", "skipifsilent"]))
+                {
+                    problems.Add($"[Run] {exeName}: the registration runs hidden (runhidden), always and to the end (no postinstall/nowait/skipifsilent)");
+                }
+            }
+
+            var launchFlags = launch < 0 ? [] : Words(run[launch].GetValueOrDefault("Flags"));
+            if (!launchFlags.IsSupersetOf(["postinstall", "skipifsilent", "nowait"]) || launchFlags.Contains("unchecked") == startedByDefault)
+            {
+                problems.Add($"[Run] 'Launch {product}' needs postinstall nowait skipifsilent (graphical mode only){(startedByDefault ? string.Empty : " and unchecked")}");
+            }
+            else if (register > launch)
+            {
+                problems.Add($"[Run] {exeName}: the registration must come before the launch");
+            }
+
+            var unregister = uninstallRun.Find(e => e.GetValueOrDefault("Filename") == exe &&
+                e.GetValueOrDefault("Parameters") == "--unregister-file-types={code:FileTypeScope}");
+            if (unregister is null)
+            {
+                problems.Add($"[UninstallRun] {exeName}: entry --unregister-file-types={{code:FileTypeScope}} is missing");
+            }
+            else
+            {
+                var flags = Words(unregister.GetValueOrDefault("Flags"));
+                if (!flags.Contains("runhidden") || flags.Contains("nowait") || unregister.GetValueOrDefault("RunOnceId") != runOnceId)
+                {
+                    problems.Add($"[UninstallRun] {exeName}: the unregistration runs hidden, to the end (no nowait) and with RunOnceId {runOnceId}");
+                }
+
+                runOnceIds.Add(unregister.GetValueOrDefault("RunOnceId") ?? string.Empty);
             }
         }
 
-        if (launch < 0 || !Words(run[launch].GetValueOrDefault("Flags")).IsSupersetOf(["postinstall", "skipifsilent", "nowait"]))
+        if (runOnceIds.Distinct(StringComparer.OrdinalIgnoreCase).Count() != runOnceIds.Count)
         {
-            problems.Add("[Run] 'Launch Raffica PDF' needs postinstall nowait skipifsilent (graphical mode only)");
-        }
-        else if (register > launch)
-        {
-            problems.Add("[Run] the registration must come before the launch");
-        }
-
-        var unregister = Section("UninstallRun").Find(e => e.GetValueOrDefault("Filename") == exe &&
-            e.GetValueOrDefault("Parameters") == "--unregister-file-types={code:FileTypeScope}");
-        if (unregister is null)
-        {
-            problems.Add("[UninstallRun] entry --unregister-file-types={code:FileTypeScope} is missing");
-        }
-        else
-        {
-            var flags = Words(unregister.GetValueOrDefault("Flags"));
-            if (!flags.Contains("runhidden") || flags.Contains("nowait") || string.IsNullOrEmpty(unregister.GetValueOrDefault("RunOnceId")))
-            {
-                problems.Add("[UninstallRun] the unregistration runs hidden, to the end (no nowait) and with RunOnceId");
-            }
+            problems.Add("[UninstallRun] each entry needs its own RunOnceId, or only one of them runs");
         }
 
         if (!s.Code.Contains("function FileTypeScope(Param: String): String;", StringComparison.Ordinal) ||
@@ -1107,10 +1187,85 @@ static class IssRules
     }
 }
 
+// A registry key, or one value of a key, that an installation of the suite leaves behind.
+record InstallTrace(string Key, string? Value = null)
+{
+    public override string ToString() => Value is null ? Key : $"{Key} [{Value}]";
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public bool ExistsIn(Microsoft.Win32.RegistryKey root)
+    {
+        using var key = root.OpenSubKey(Key);
+        return key is not null && (Value is null || key.GetValue(Value) is not null);
+    }
+}
+
+// Everything either app and the installer write (FileTypeRegistration in Raffica.Core; the tool cannot reference it, installer-smoke
+// proves that the apps write what is listed here). The smoke tests uninstall at their end, so they never run over any of it.
+static class InstallTraces
+{
+    public sealed record App(string Product, string Exe, string ProgId, string Extension, string Capabilities, string RegisteredName)
+    {
+        public string ProgIdKey => @"Software\Classes\" + ProgId;
+
+        public IReadOnlyList<InstallTrace> Registration =>
+        [
+            new(ProgIdKey),
+            new(@"Software\Classes\Applications\" + Exe),
+            new(@"Software\Classes\" + Extension + @"\OpenWithProgids", ProgId),
+            new(Capabilities),
+            new(@"Software\RegisteredApplications", RegisteredName),
+        ];
+    }
+
+    public static readonly App Pdf = new("Raffica PDF", "RafficaPdf.exe", "Raffica.PDF", ".pdf", @"Software\Raffica\Capabilities", "Raffica");
+
+    public static readonly App Write = new("Raffica Write", "RafficaWrite.exe", "Raffica.DOCX", ".docx", @"Software\Raffica\Write\Capabilities", "Raffica Write");
+
+    public static readonly IReadOnlyList<InstallTrace> All = [.. Pdf.Registration, .. Write.Registration, new(Installer.UninstallKey)];
+
+    // The reasons not to run a smoke test here: any trace below HKCU or HKLM.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static List<string> Refusals() =>
+        (from root in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine }
+         from trace in All
+         where trace.ExistsIn(root)
+         select $@"Raffica is already installed or registered ({root.Name}\{trace}); uninstall it first, the test would remove it").ToList();
+
+    // What is still there after an uninstallation. The uninstaller hands over to a copy of itself in %TEMP%, whose last steps may
+    // still run after the exit code arrives, so wait for the result.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static List<string> Remaining(string dir)
+    {
+        var remaining = new List<string>();
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        do
+        {
+            remaining = All.Where(t => t.ExistsIn(Microsoft.Win32.Registry.CurrentUser)).Select(t => $@"HKCU\{t}").ToList();
+            if (Directory.Exists(dir))
+            {
+                remaining.Add($"Folder {dir}");
+            }
+
+            if (remaining.Count > 0)
+            {
+                Thread.Sleep(500);
+            }
+        }
+        while (remaining.Count > 0 && DateTime.UtcNow < deadline);
+
+        return remaining;
+    }
+}
+
 static class InstallerSmoke
 {
-    private const string ProgIdKey = @"Software\Classes\Raffica.PDF";
-    private const string OpenWithKey = @"Software\Classes\.pdf\OpenWithProgids";
+    // The program of a registered open command "<exe>" "%1", or null for any other form.
+    public static string? ProgramOf(string command)
+    {
+        var end = command.IndexOf("\" \"%1\"", StringComparison.Ordinal);
+        return command.StartsWith('"') && end > 1 && end + 6 == command.Length ? command[1..end] : null;
+    }
 
     public static string TestDir(string temp) => Path.Combine(temp, "Raffica PDF Test ä&");
 
@@ -1146,7 +1301,7 @@ static class InstallerSmoke
         var parsed = Options.Parse(args, "--repo");
         if (parsed is not { } p || p.Positional.Count != 1)
         {
-            Console.Error.WriteLine("Usage: installer-smoke <RafficaPdf-<version>-win-x64-setup.exe> [--repo <root>]");
+            Console.Error.WriteLine("Usage: installer-smoke <Raffica-<version>-win-x64-setup.exe> [--repo <root>]");
             return 2;
         }
 
@@ -1163,14 +1318,19 @@ static class InstallerSmoke
             return 1;
         }
 
-        var pdf = Path.GetFullPath(Path.Combine(p.Named.GetValueOrDefault("--repo", "."), "testdata", "pdfs", "text-basic.pdf"));
-        if (!File.Exists(pdf))
+        var testdata = Path.GetFullPath(Path.Combine(p.Named.GetValueOrDefault("--repo", "."), "testdata"));
+        var pdf = Path.Combine(testdata, "pdfs", "text-basic.pdf");
+        var docx = Path.Combine(testdata, "write-corpus", "generated-revisions", "generated-revisions.docx");
+        foreach (var file in new[] { pdf, docx })
         {
-            Console.Error.WriteLine($"installer-smoke: test PDF missing: {pdf}");
-            return 1;
+            if (!File.Exists(file))
+            {
+                Console.Error.WriteLine($"installer-smoke: test document missing: {file}");
+                return 1;
+            }
         }
 
-        var failures = RunOnWindows(setup, pdf);
+        var failures = RunOnWindows(setup, pdf, docx);
         if (failures.Count == 0)
         {
             Console.WriteLine("installer-smoke: all steps passed");
@@ -1182,28 +1342,10 @@ static class InstallerSmoke
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static bool KeyExists(Microsoft.Win32.RegistryKey root, string path)
+    private static List<string> RunOnWindows(string setup, string pdf, string docx)
     {
-        using var key = root.OpenSubKey(path);
-        return key is not null;
-    }
-
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static List<string> RunOnWindows(string setup, string pdf)
-    {
-        var hkcu = Microsoft.Win32.Registry.CurrentUser;
-        var hklm = Microsoft.Win32.Registry.LocalMachine;
-        var failures = new List<string>();
-
-        // (0) Never run over a real installation: the test uninstalls at the end and would remove it.
-        foreach (var (root, path) in new[] { (hkcu, ProgIdKey), (hkcu, Installer.UninstallKey), (hklm, Installer.UninstallKey) })
-        {
-            if (KeyExists(root, path))
-            {
-                failures.Add($@"Raffica PDF is already installed or registered ({root.Name}\{path}); uninstall it first, the test would remove it");
-            }
-        }
-
+        // (0) Never run over a real installation or registration of either app: the test uninstalls at the end and would remove it.
+        var failures = InstallTraces.Refusals();
         if (failures.Count > 0)
         {
             return failures;
@@ -1226,7 +1368,7 @@ static class InstallerSmoke
         if (createdAppData)
         {
             Directory.CreateDirectory(appData);
-            File.WriteAllText(marker, "Raffica PDF installer-smoke: must survive the uninstallation\n");
+            File.WriteAllText(marker, "Raffica installer-smoke: must survive the uninstallation\n");
         }
 
         var before = Snapshot(appData);
@@ -1239,8 +1381,14 @@ static class InstallerSmoke
                 return failures;
             }
 
-            // (b) Files, CLI and registration.
+            // (b) Files, CLI and registration, then a document of each kind through its registered command.
             CheckInstalled(dir, pdf, failures);
+            if (failures.Count == 0)
+            {
+                OpenRegistered(InstallTraces.Pdf, pdf, logs, failures);
+                OpenRegistered(InstallTraces.Write, docx, logs, failures);
+            }
+
             if (failures.Count > 0)
             {
                 return failures;
@@ -1268,38 +1416,7 @@ static class InstallerSmoke
                 return failures;
             }
 
-            var remaining = new List<string>();
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
-            do
-            {
-                remaining.Clear();
-                if (Directory.Exists(dir))
-                {
-                    remaining.Add($"Folder {dir}");
-                }
-
-                foreach (var path in new[] { ProgIdKey, Installer.UninstallKey })
-                {
-                    if (KeyExists(hkcu, path))
-                    {
-                        remaining.Add($@"HKCU\{path}");
-                    }
-                }
-
-                using (var openWith = hkcu.OpenSubKey(OpenWithKey))
-                {
-                    if (openWith?.GetValue("Raffica.PDF") is not null)
-                    {
-                        remaining.Add($@"HKCU\{OpenWithKey} Wert Raffica.PDF");
-                    }
-                }
-
-                if (remaining.Count > 0)
-                {
-                    Thread.Sleep(500);
-                }
-            }
-            while (remaining.Count > 0 && DateTime.UtcNow < deadline);
+            var remaining = InstallTraces.Remaining(dir);
             failures.AddRange(remaining.Select(r => $"still present after the uninstallation: {r} (log: {uninstallLog})"));
 
             failures.AddRange(Differences(before, Snapshot(appData)).Select(d => $@"%APPDATA%\Raffica changed: {d}"));
@@ -1338,7 +1455,7 @@ static class InstallerSmoke
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static void CheckInstalled(string dir, string pdf, List<string> failures)
     {
-        foreach (var file in new[] { "RafficaPdf.exe", @"cli\raffica.exe", "unins000.exe" })
+        foreach (var file in new[] { "RafficaPdf.exe", "RafficaWrite.exe", @"cli\raffica.exe", "unins000.exe" })
         {
             if (!File.Exists(Path.Combine(dir, file)))
             {
@@ -1366,27 +1483,84 @@ static class InstallerSmoke
             }
         }
 
-        // The command must point at the installed RafficaPdf.exe ("<exe>" "%1"), path with space, umlaut and '&'.
-        using var command = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ProgIdKey + @"\shell\open\command");
-        var value = command?.GetValue(null) as string;
-        if (value is null)
+        CheckRegistered(InstallTraces.Pdf, dir, failures);
+        CheckRegistered(InstallTraces.Write, dir, failures);
+        if (!new InstallTrace(Installer.UninstallKey).ExistsIn(Microsoft.Win32.Registry.CurrentUser))
         {
-            failures.Add($@"HKCU\{ProgIdKey} is missing (the registration in the [Run] section did not run or failed)");
+            failures.Add($@"HKCU\{Installer.UninstallKey} is missing (no per-user installation?)");
         }
-        else
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static string? RegisteredCommand(InstallTraces.App app)
+    {
+        using var command = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.ProgIdKey + @"\shell\open\command");
+        return command?.GetValue(null) as string;
+    }
+
+    // Everything of the app's registration is there, and its command points at the installed program ("<exe>" "%1"),
+    // whose path has a space, an umlaut and '&'.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static void CheckRegistered(InstallTraces.App app, string dir, List<string> failures)
+    {
+        failures.AddRange(app.Registration.Where(t => !t.ExistsIn(Microsoft.Win32.Registry.CurrentUser))
+            .Select(t => $@"HKCU\{t} is missing (the registration of {app.Product} in the [Run] section did not run or failed)"));
+        var value = RegisteredCommand(app);
+        var registered = value is null ? null : ProgramOf(value);
+        if (registered is null || !File.Exists(registered) || Path.GetFileName(registered) != app.Exe ||
+            Path.GetFileName(Path.GetDirectoryName(registered)) != Path.GetFileName(dir))
         {
-            var end = value.IndexOf("\" \"%1\"", StringComparison.Ordinal);
-            var registered = value.StartsWith('"') && end > 0 ? value[1..end] : null;
-            if (registered is null || !File.Exists(registered) || Path.GetFileName(registered) != "RafficaPdf.exe" ||
-                Path.GetFileName(Path.GetDirectoryName(registered)) != Path.GetFileName(dir))
+            failures.Add($@"HKCU\{app.ProgIdKey}\shell\open\command does not point to {dir}\{app.Exe}: {value ?? "<missing>"}");
+        }
+    }
+
+    // Starts the program of the registered command on a document in a folder with spaces and non-ASCII letters and waits until it
+    // has drawn the first page. --settings-file keeps the run away from the user's own settings and any running instance.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void OpenRegistered(InstallTraces.App app, string document, string logs, List<string> failures)
+    {
+        if (RegisteredCommand(app) is not { } command || ProgramOf(command) is not { } program)
+        {
+            return; // CheckRegistered reports it
+        }
+
+        var folder = Path.Combine(logs, "Documents ä ö " + Guid.NewGuid().ToString("N"));
+        var settings = Path.Combine(folder, "profile", "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+        var copy = Path.Combine(folder, "Prüfung eins" + app.Extension);
+        File.Copy(document, copy);
+        var psi = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] { "--measure-startup", "--settings-file", settings, copy })
+        {
+            psi.ArgumentList.Add(argument);
+        }
+
+        using (var process = Process.Start(psi)!)
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
             {
-                failures.Add($@"HKCU\{ProgIdKey}\shell\open\command does not point to {dir}\RafficaPdf.exe: {value}");
+                process.Kill(entireProcessTree: true);
+                failures.Add($"{app.Product} did not open the {app.Extension} document within 60 s");
+            }
+            else if (process.ExitCode != 0 || !stdout.Result.Contains("first-page", StringComparison.Ordinal))
+            {
+                failures.Add($"{app.Product} did not show the {app.Extension} document: exit {process.ExitCode}, '{stdout.Result.Trim()}' / '{stderr.Result.Trim()}'");
+            }
+            else
+            {
+                Console.WriteLine($"installer-smoke: {app.Product} opened {Path.GetFileName(copy)} through its registered program");
             }
         }
 
-        if (!KeyExists(Microsoft.Win32.Registry.CurrentUser, Installer.UninstallKey))
+        try
         {
-            failures.Add($@"HKCU\{Installer.UninstallKey} is missing (no per-user installation?)");
+            Directory.Delete(folder, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A temp folder; nothing depends on it.
         }
     }
 }
@@ -1395,7 +1569,8 @@ static class InstallerSmoke
 // (like installer-smoke, with the same refusal over a real installation), puts the new setup program with a manifest
 // signed by the test key and request.json into a staging folder below a fake %APPDATA%, starts a copy of the program in
 // the helper mode (--finish-update) with a fake %APPDATA% and %LOCALAPPDATA% and then checks: RafficaPdf.exe reports the new
-// version, the staging folder is gone, settings.json and the real %APPDATA%\Raffica are unchanged. The helper verifies
+// version, RafficaWrite.exe is there in the new version with .docx registered, the .pdf registration is unchanged, the staging
+// folder is gone, settings.json and the real %APPDATA%\Raffica are unchanged. The helper verifies
 // the signature with the keys compiled into the program: both setup programs must come from the test build
 // (-p:RafficaUpdateTestBuild=true -p:RafficaUpdateTestKey=<public half of --key>, packaging/README.md, "Manual update check"),
 // whose one key has the id test-1; otherwise the helper refuses. --key is the private file of update-keygen (PKCS#8 as
@@ -1441,7 +1616,8 @@ static partial class UpdateSmoke
         return null;
     }
 
-    [GeneratedRegex(@"^RafficaPdf-(?<v>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-win-x64-setup\.exe$")]
+    // "Raffica-..." since 0.3.0; "RafficaPdf-..." are the setups up to 0.2.0, the old side of an upgrade check.
+    [GeneratedRegex(@"^Raffica(Pdf)?-(?<v>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))-win-x64-setup\.exe$")]
     private static partial Regex SetupName();
 
     public static string TestDir(string temp) => Path.Combine(temp, "Raffica PDF Update Test ä&");
@@ -1477,7 +1653,7 @@ static partial class UpdateSmoke
         var parsed = Options.Parse(args, "--key", "--key-id");
         if (parsed is not { } p || p.Positional.Count != 2 || !p.Named.TryGetValue("--key", out var keyFile))
         {
-            Console.Error.WriteLine("Usage: update-smoke <RafficaPdf-<old>-win-x64-setup.exe> <RafficaPdf-<new>-win-x64-setup.exe> --key <test-key.pem> [--key-id <id>]");
+            Console.Error.WriteLine("Usage: update-smoke <old setup> <Raffica-<new>-win-x64-setup.exe> --key <test-key.pem> [--key-id <id>]");
             return 2;
         }
 
@@ -1485,7 +1661,7 @@ static partial class UpdateSmoke
         var newSetup = Path.GetFullPath(p.Positional[1]);
         if (VersionOf(oldSetup) is not { } oldVersion || VersionOf(newSetup) is not { } newVersion)
         {
-            Console.Error.WriteLine("update-smoke: the setups must be named RafficaPdf-<x.y.z>-win-x64-setup.exe");
+            Console.Error.WriteLine("update-smoke: the setups must be named Raffica-<x.y.z>-win-x64-setup.exe (an old one also RafficaPdf-<x.y.z>-win-x64-setup.exe)");
             return 2;
         }
 
@@ -1525,19 +1701,8 @@ static partial class UpdateSmoke
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static List<string> RunOnWindows(string oldSetup, string oldVersion, string newSetup, string newVersion, ECDsa key, string keyId)
     {
-        var failures = new List<string>();
-        var hkcu = Microsoft.Win32.Registry.CurrentUser;
-        var hklm = Microsoft.Win32.Registry.LocalMachine;
-
         // (0) Never over a real installation, as installer-smoke: the test uninstalls at the end.
-        foreach (var (root, path) in new[] { (hkcu, @"Software\Classes\Raffica.PDF"), (hkcu, Installer.UninstallKey), (hklm, Installer.UninstallKey) })
-        {
-            using var existing = root.OpenSubKey(path);
-            if (existing is not null)
-            {
-                failures.Add($@"Raffica PDF is already installed or registered ({root.Name}\{path}); uninstall it first, the test would remove it");
-            }
-        }
+        var failures = InstallTraces.Refusals();
 
         if (failures.Count > 0)
         {
@@ -1585,6 +1750,9 @@ static partial class UpdateSmoke
                 failures.Add($"{exe} reports {ProductVersion(exe) ?? "no version"} instead of {oldVersion}");
                 return failures;
             }
+
+            var pdfBefore = RegistrationOf(InstallTraces.Pdf);
+            Console.WriteLine($"update-smoke: installed {oldVersion}, {InstallTraces.Write.Exe} {(File.Exists(Path.Combine(dir, InstallTraces.Write.Exe)) ? "present" : "absent (PDF only)")}");
 
             // (2) The staging folder as the app leaves it: setup program, signed manifest, signature, request.
             var staging = Path.Combine(config, "updates", newVersion);
@@ -1637,6 +1805,21 @@ static partial class UpdateSmoke
             }
 
             failures.AddRange(InstallerSmoke.Differences(settingsBefore, SettingsLine(config)).Select(d => $"settings.json changed: {d}"));
+
+            // (5) The suite arrived: Raffica Write of the new version, registered for .docx; the .pdf registration is as it was.
+            var write = Path.Combine(dir, InstallTraces.Write.Exe);
+            if (ProductVersion(write) is not { } writeVersion || !writeVersion.StartsWith(newVersion, StringComparison.Ordinal))
+            {
+                failures.Add($"{write} reports {ProductVersion(write) ?? "no version (missing?)"} after the update instead of {newVersion}");
+            }
+
+            InstallerSmoke.CheckRegistered(InstallTraces.Write, dir, failures);
+            var pdfAfter = RegistrationOf(InstallTraces.Pdf);
+            if (!pdfBefore.SequenceEqual(pdfAfter, StringComparer.Ordinal))
+            {
+                failures.Add($"the .pdf registration changed.\nbefore: {string.Join("; ", pdfBefore)}\nafter: {string.Join("; ", pdfAfter)}");
+            }
+
             return failures;
         }
         finally
@@ -1668,6 +1851,10 @@ static partial class UpdateSmoke
                 {
                     failures.Add($"Uninstallation: exit {code} (log: {Path.Combine(logs, "uninstall.log")})");
                 }
+                else
+                {
+                    failures.AddRange(InstallTraces.Remaining(dir).Select(r => $"still present after the uninstallation: {r}"));
+                }
             }
 
             failures.AddRange(InstallerSmoke.Differences(realBefore, InstallerSmoke.Snapshot(realAppData)).Select(d => $@"%APPDATA%\Raffica changed: {d}"));
@@ -1687,6 +1874,41 @@ static partial class UpdateSmoke
                 Console.Error.WriteLine($"update-smoke: logs and test profile are kept for troubleshooting: {work}");
             }
         }
+    }
+
+    // Every value of the app's registration below HKCU, one line each.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static List<string> RegistrationOf(InstallTraces.App app)
+    {
+        var lines = new List<string>();
+        void Read(string path)
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path);
+            if (key is null)
+            {
+                return;
+            }
+
+            lines.AddRange(key.GetValueNames().Order(StringComparer.Ordinal).Select(n => $"{path} [{n}] = {key.GetValue(n)}"));
+            foreach (var sub in key.GetSubKeyNames().Order(StringComparer.Ordinal))
+            {
+                Read(path + @"\" + sub);
+            }
+        }
+
+        foreach (var trace in app.Registration)
+        {
+            if (trace.Value is null)
+            {
+                Read(trace.Key);
+                continue;
+            }
+
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(trace.Key);
+            lines.Add($"{trace} = {key?.GetValue(trace.Value) ?? "<missing>"}");
+        }
+
+        return lines;
     }
 
     // The line of settings.json in a snapshot of the folder (size and time of the last write).
@@ -1713,8 +1935,8 @@ static partial class UpdateManifestRules
     // required; the two macOS disk images are optional as a pair (both or neither: a release is never half a Mac).
     public static readonly (string Kind, Func<string, string> Name, bool Required)[] Kinds =
     [
-        ("win-x64-setup", v => $"RafficaPdf-{v}-win-x64-setup.exe", true),
-        ("win-x64-portable", v => $"RafficaPdf-{v}-win-x64-portable.zip", true),
+        ("win-x64-setup", v => $"Raffica-{v}-win-x64-setup.exe", true),
+        ("win-x64-portable", v => $"Raffica-{v}-win-x64-portable.zip", true),
         ("linux-appimage", v => $"RafficaPdf-{v}-x86_64.AppImage", true),
         ("linux-deb", v => $"raffica-pdf_{v}_amd64.deb", true),
         ("macos-arm64-dmg", v => $"RafficaPdf-{v}-macos-arm64.dmg", false),
@@ -4480,7 +4702,9 @@ static class SelfTest
             File.WriteAllText(Path.Combine(cli, "libpdfium.so"), "pdfium");
             File.Delete(Path.Combine(app, "libpdfium.so"));
             Expect("layout: without PDFium in the app aborts", Cli.Run(LayoutArgs(Path.Combine(dir, "layout3"))), 1);
-            Expect("layout: win-x64 requires pdfium.dll", Cli.Run(["layout", "--rid", "win-x64", "--app", app, "--cli", cli, "--out", Path.Combine(dir, "layout4"), "--repo", repo]), 1);
+            Expect("layout: win-x64 requires pdfium.dll", Cli.Run(["layout", "--rid", "win-x64", "--app", app, "--write", app, "--cli", cli, "--out", Path.Combine(dir, "layout4"), "--repo", repo]), 1);
+            Expect("layout: linux-x64 refuses --write", Cli.Run([.. LayoutArgs(Path.Combine(dir, "layout5")), "--write", app]), 2);
+            SuiteLayout(dir, repo);
             Expect("layout: unknown RID returns 2", Cli.Run(["layout", "--rid", "mac", "--app", app, "--cli", cli, "--out", dir]), 2);
             Expect("layout: missing option returns 2", Cli.Run(["layout", "--rid", "linux-x64"]), 2);
 
@@ -4511,12 +4735,12 @@ static class SelfTest
             using (var archive = ZipFile.OpenRead(zip1))
             {
                 var names = archive.Entries.Select(e => e.FullName).ToList();
-                Expect("zip: top-level folder RafficaPdf-<version>/", names.All(n => n.StartsWith("RafficaPdf-1.2.3/", StringComparison.Ordinal)), true);
+                Expect("zip: top-level folder Raffica-<version>/", names.All(n => n.StartsWith("Raffica-1.2.3/", StringComparison.Ordinal)), true);
                 Expect("zip: stable order", names.SequenceEqual(names.Order(StringComparer.Ordinal)), true);
                 Expect("zip: fixed timestamps", archive.Entries.All(e => e.LastWriteTime.DateTime == new DateTime(2000, 1, 1)), true);
-                Expect("zip: cli/ included", names.Contains("RafficaPdf-1.2.3/cli/raffica"), true);
-                Expect("zip: program 0755", archive.GetEntry("RafficaPdf-1.2.3/RafficaPdf")!.ExternalAttributes >> 16 & 0xFFFF, OperatingSystem.IsWindows() ? 0x81A4 : 0x81ED);
-                Expect("zip: file 0644", archive.GetEntry("RafficaPdf-1.2.3/LICENSE")!.ExternalAttributes >> 16 & 0xFFFF, 0x81A4);
+                Expect("zip: cli/ included", names.Contains("Raffica-1.2.3/cli/raffica"), true);
+                Expect("zip: program 0755", archive.GetEntry("Raffica-1.2.3/RafficaPdf")!.ExternalAttributes >> 16 & 0xFFFF, OperatingSystem.IsWindows() ? 0x81A4 : 0x81ED);
+                Expect("zip: file 0644", archive.GetEntry("Raffica-1.2.3/LICENSE")!.ExternalAttributes >> 16 & 0xFFFF, 0x81A4);
             }
 
             Expect("zip: missing layout returns 1", Cli.Run(["zip", "--layout", Path.Combine(dir, "nope"), "--version", "1", "--out", zip1]), 1);
@@ -4916,17 +5140,18 @@ static class SelfTest
         Expect("inno-args: parser like Inno (quote in the middle of a word)", InnoArguments.Split("/DIR=\"C:\\a b\" x").SequenceEqual([@"/DIR=C:\a b", "x"]), true);
 
         // Names and versions of the installer.
-        Expect("installer: file name", Installer.SetupFileName("1.2.3"), "RafficaPdf-1.2.3-win-x64-setup.exe");
+        Expect("installer: file name", Installer.SetupFileName("1.2.3"), "Raffica-1.2.3-win-x64-setup.exe");
+        Expect("installer: the layout needs Raffica Write", Installer.RequiredLayoutFiles.Contains("RafficaWrite.exe"), true);
         Expect("installer: Version 1.2.3 -> 1.2.3.0", Installer.NumericVersion("1.2.3"), "1.2.3.0");
         Expect("installer: prerelease -> numeric part", Installer.NumericVersion("0.1.0-beta.2"), "0.1.0.0");
         Expect("installer: 1.2 is not a version", Installer.NumericVersion("1.2"), null);
         Expect("installer: v1.2.3 is not a version", Installer.NumericVersion("v1.2.3"), null);
         Expect("installer: 70000 does not fit into the file version", Installer.NumericVersion("1.70000.0"), null);
         Expect("installer: space in the version", Installer.NumericVersion("1.2.3 x"), null);
-        var iscc = Installer.IsccArguments(@"C:\r\packaging\windows\raffica-pdf.iss", @"C:\l a", @"C:\r", "1.2.3", @"C:\o u\t");
+        var iscc = Installer.IsccArguments(@"C:\r\packaging\windows\raffica.iss", @"C:\l a", @"C:\r", "1.2.3", @"C:\o u\t");
         Expect("installer: iscc arguments", string.Join("|", iscc),
             @"/DAppVersion=1.2.3|/DNumericVersion=1.2.3.0|/DLayoutDir=C:\l a|/DIconFile=" + Path.Combine(@"C:\r", "src", "Raffica.Pdf", "Assets", "raffica-pdf.ico") +
-            @"|/OC:\o u\t|/FRafficaPdf-1.2.3-win-x64-setup|C:\r\packaging\windows\raffica-pdf.iss");
+            @"|/OC:\o u\t|/FRaffica-1.2.3-win-x64-setup|C:\r\packaging\windows\raffica.iss");
         Expect("installer: warnings of iscc are recognized",
             Installer.Warnings("Compiling\r\nWarning: Constant \"x\" is deprecated.\r\n  Warning: second\r\nSuccessful compile").Count, 2);
         Expect("installer: empty without a warning", Installer.Warnings("Successful compile (1.0 sec).\nNo warnings here: none").Count, 0);
@@ -4945,8 +5170,24 @@ static class SelfTest
         Expect("smoke: a changed file is noticed", InstallerSmoke.Differences(["a 1 2"], ["a 1 3"]).Count, 1);
         Expect("smoke: a deleted file is noticed", InstallerSmoke.Differences(["a 1 2", "b 1 2"], ["a 1 2"]).Count, 1);
 
-        // The script itself (packaging/windows/raffica-pdf.iss, read from the repository root).
-        const string script = "packaging/windows/raffica-pdf.iss";
+        // The traces of an installation: installer-smoke refuses to run over any of them and expects none after uninstalling.
+        string[] Traces() => InstallTraces.All.Select(t => t.ToString()).ToArray();
+        foreach (var trace in new[]
+        {
+            @"Software\Classes\Raffica.PDF", @"Software\Classes\Raffica.DOCX", @"Software\Raffica\Capabilities", @"Software\Raffica\Write\Capabilities",
+            @"Software\Classes\Applications\RafficaPdf.exe", @"Software\Classes\Applications\RafficaWrite.exe",
+            @"Software\Classes\.pdf\OpenWithProgids [Raffica.PDF]", @"Software\Classes\.docx\OpenWithProgids [Raffica.DOCX]",
+            @"Software\RegisteredApplications [Raffica]", @"Software\RegisteredApplications [Raffica Write]", Installer.UninstallKey,
+        })
+        {
+            Expect($"smoke: guard looks for {trace}", Traces().Contains(trace), true);
+        }
+
+        Expect("smoke: program of a registered command", InstallerSmoke.ProgramOf("\"C:\\a b\\RafficaWrite.exe\" \"%1\""), @"C:\a b\RafficaWrite.exe");
+        Expect("smoke: a command without %1 is not accepted", InstallerSmoke.ProgramOf("\"C:\\a b\\RafficaWrite.exe\""), null);
+
+        // The script itself (packaging/windows/raffica.iss, read from the repository root).
+        const string script = "packaging/windows/raffica.iss";
         Expect($"iss: {script} present", File.Exists(script), true);
         if (!File.Exists(script))
         {
@@ -4980,6 +5221,18 @@ static class SelfTest
         Expect("iss: launch in silent mode too is noticed", IssRules.Problems(Mutate("postinstall nowait skipifsilent", "postinstall nowait")).Count > 0, true);
         Expect("iss: visible registration is noticed", IssRules.Problems(Mutate("Parameters: \"--register-file-types={code:FileTypeScope}\"; Flags: runhidden", "Parameters: \"--register-file-types={code:FileTypeScope}\"; Flags: waituntilterminated")).Count > 0, true);
         Expect("iss: uninstallation without RunOnceId is noticed", IssRules.Problems(Mutate("; RunOnceId: \"UnregisterFileTypes\"", "")).Count > 0, true);
+        Expect("iss: another AppName is noticed", IssRules.Problems(Mutate("AppName=Raffica\n", "AppName=Raffica PDF\n")).Count > 0, true);
+        Expect("iss: another UninstallDisplayName is noticed", IssRules.Problems(Mutate("UninstallDisplayName=Raffica\n", "UninstallDisplayName=Raffica PDF\n")).Count > 0, true);
+        foreach (var exe in new[] { "RafficaPdf", "RafficaWrite" })
+        {
+            Expect($"iss: {exe} not registered is noticed", IssRules.Problems(Mutate($"Filename: \"{{app}}\\{exe}.exe\"; Parameters: \"--register-file-types", "Filename: \"{app}\\other.exe\"; Parameters: \"--register-file-types")).Count > 0, true);
+            Expect($"iss: {exe} not unregistered is noticed", IssRules.Problems(Mutate($"Filename: \"{{app}}\\{exe}.exe\"; Parameters: \"--unregister-file-types", "Filename: \"{app}\\other.exe\"; Parameters: \"--unregister-file-types")).Count > 0, true);
+        }
+
+        Expect("iss: one RunOnceId for both unregistrations is noticed", IssRules.Problems(Mutate("RunOnceId: \"UnregisterWriteFileTypes\"", "RunOnceId: \"UnregisterFileTypes\"")).Count > 0, true);
+        Expect("iss: a missing Start menu entry is noticed", IssRules.Problems(Mutate(@"{autoprograms}\Raffica Write", @"{autodesktop}\Raffica Write")).Count > 0, true);
+        Expect("iss: Write started by default is noticed", IssRules.Problems(Mutate("skipifsilent unchecked", "skipifsilent")).Count > 0, true);
+        Expect("iss: [Components] is noticed", IssRules.Problems(text + "\n[Components]\nName: \"write\"; Description: \"Write\"\n").Count > 0, true);
         Expect("iss: touching user data is noticed", IssRules.Problems(text + "\n[UninstallDelete]\nType: filesandordirs; Name: \"{userappdata}\\Raffica\"\n").Count > 0, true);
         Expect("iss: scope without IsAdminInstallMode is noticed", IssRules.Problems(Mutate("if IsAdminInstallMode then", "if True then")).Count > 0, true);
         Expect("iss: UsePreviousPrivileges=no is noticed", IssRules.Problems(Mutate("SolidCompression=yes", "SolidCompression=yes\nUsePreviousPrivileges=no")).Count > 0, true);
@@ -4988,7 +5241,9 @@ static class SelfTest
 
         // update-smoke: what it lays out is what the app writes and the helper reads (no installation here).
         // A path with the separators of the running OS: update-smoke gets real paths, and Path.GetFileName splits only on '/' outside Windows.
-        Expect("update-smoke: version from the setup name", UpdateSmoke.VersionOf(Path.Combine(Path.GetTempPath(), "o u", "RafficaPdf-0.0.2-win-x64-setup.exe")), "0.0.2");
+        Expect("update-smoke: version from the setup name", UpdateSmoke.VersionOf(Path.Combine(Path.GetTempPath(), "o u", "Raffica-0.0.2-win-x64-setup.exe")), "0.0.2");
+        Expect("update-smoke: version from the name of an old setup (up to 0.2.0)", UpdateSmoke.VersionOf("RafficaPdf-0.2.0-win-x64-setup.exe"), "0.2.0");
+        Expect("update-smoke: no other prefix", UpdateSmoke.VersionOf("RafficaWrite-0.2.0-win-x64-setup.exe"), null);
         Expect("update-smoke: another name has no version", UpdateSmoke.VersionOf("setup.exe"), null);
         Expect("update-smoke: a prerelease is not installed", UpdateSmoke.VersionOf("RafficaPdf-0.0.2-rc.1-win-x64-setup.exe"), null);
         var smokeManifest = UpdateSmoke.Manifest("0.0.2", "RafficaPdf-0.0.2-win-x64-setup.exe", 1234, new string('a', 64));
@@ -5103,6 +5358,16 @@ static class SelfTest
         ("linux-deb", "raffica-pdf_0.2.0_amd64.deb", 38_765_432),
     ];
 
+    // The same inputs under the names a release carries since 0.3.0 (the two Windows files are the suite's). testdata/updates keeps
+    // the old names: installed copies take the names from the manifest, so it stays a valid vector of the app.
+    private static readonly (string Kind, string Name, long Size)[] ReleaseFiles =
+    [
+        ("win-x64-setup", "Raffica-0.2.0-win-x64-setup.exe", 41_234_567),
+        ("win-x64-portable", "Raffica-0.2.0-win-x64-portable.zip", 43_210_987),
+        VectorFiles[2],
+        VectorFiles[3],
+    ];
+
     private const string VectorDirectory = "testdata/updates";
 
     // The C# file that holds the public key of the test vector (as update-keygen prints it); update-verify reads it
@@ -5111,7 +5376,10 @@ static class SelfTest
 
     private static string NameHash(string name) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
 
-    private static string SumsOf(params string[] names) => string.Concat(names.Select(n => $"{NameHash(n)}  {n}\n"));
+    // The SHA-256 a checksum file of the self-test gives a name: that of the name in the test vector.
+    private static string VectorHash(string name) => NameHash(name.Replace("Raffica-0.2.0-win-", "RafficaPdf-0.2.0-win-", StringComparison.Ordinal));
+
+    private static string SumsOf(params string[] names) => string.Concat(names.Select(n => $"{VectorHash(n)}  {n}\n"));
 
     // As "gh release view <tag> --json assets" prints it (more fields than the tool reads).
     private static string AssetsJson(IEnumerable<(string Name, long Size)> assets) =>
@@ -5214,6 +5482,58 @@ static class SelfTest
         return result;
     }
 
+    // The Windows layout: both apps in one flat folder, a file of the same name must be the same file.
+    private static void SuiteLayout(string dir, string repo)
+    {
+        var root = Path.Combine(dir, "suite");
+        var app = Path.Combine(root, "app");
+        var write = Path.Combine(root, "write");
+        var cli = Path.Combine(root, "cli");
+        foreach (var d in new[] { Path.Combine(app, "sub"), Path.Combine(write, "sub"), cli })
+        {
+            Directory.CreateDirectory(d);
+        }
+
+        File.WriteAllText(Path.Combine(app, "RafficaPdf.exe"), "pdf");
+        File.WriteAllText(Path.Combine(app, "pdfium.dll"), "pdfium");
+        File.WriteAllText(Path.Combine(app, "shared.dll"), "same");
+        File.WriteAllText(Path.Combine(app, "sub", "x.txt"), "x");
+        File.WriteAllText(Path.Combine(write, "RafficaWrite.exe"), "write");
+        File.WriteAllText(Path.Combine(write, "RafficaWrite.pdb"), "symbols");
+        File.WriteAllText(Path.Combine(write, "shared.dll"), "same");
+        File.WriteAllText(Path.Combine(write, "sub", "x.txt"), "x");
+        File.WriteAllText(Path.Combine(write, "sub", "w.txt"), "w");
+        File.WriteAllText(Path.Combine(cli, "pdfium.dll"), "pdfium");
+
+        string[] Args(string output) => ["layout", "--rid", "win-x64", "--app", app, "--write", write, "--cli", cli, "--out", output, "--repo", repo];
+
+        var layout = Path.Combine(root, "layout");
+        Expect("suite layout: identical duplicates are accepted", Cli.Run(Args(layout)), 0);
+        Expect("suite layout: both programs at the root", File.Exists(Path.Combine(layout, "RafficaPdf.exe")) && File.Exists(Path.Combine(layout, "RafficaWrite.exe")), true);
+        Expect("suite layout: files of Write in subfolders", File.Exists(Path.Combine(layout, "sub", "w.txt")), true);
+        Expect("suite layout: no symbols of Write", File.Exists(Path.Combine(layout, "RafficaWrite.pdb")), false);
+        Expect("suite layout: without --write returns 2", Cli.Run(["layout", "--rid", "win-x64", "--app", app, "--cli", cli, "--out", Path.Combine(root, "l2"), "--repo", repo]), 2);
+
+        File.WriteAllText(Path.Combine(write, "shared.dll"), "else"); // same length, other bytes
+        File.WriteAllText(Path.Combine(write, "sub", "x.txt"), "longer");
+        var (code, _, err) = Capture(Args(Path.Combine(root, "l3")));
+        Expect("suite layout: differing duplicates are refused", code, 1);
+        Expect("suite layout: both are named", err.Contains("shared.dll", StringComparison.Ordinal) && err.Contains("sub/x.txt", StringComparison.Ordinal), true);
+        Expect("suite layout: nothing is created", Directory.Exists(Path.Combine(root, "l3")), false);
+        Expect("suite layout: names compare as Windows does", Layout.Merge(app, Upper(root)).Conflicts.SequenceEqual(["SHARED.DLL"]), true);
+
+        File.Delete(Path.Combine(write, "RafficaWrite.exe"));
+        Expect("suite layout: a Write folder without its program is refused", Cli.Run(Args(Path.Combine(root, "l4"))), 1);
+
+        static string Upper(string root)
+        {
+            var upper = Path.Combine(root, "upper");
+            Directory.CreateDirectory(upper);
+            File.WriteAllText(Path.Combine(upper, "SHARED.DLL"), "other");
+            return upper;
+        }
+    }
+
     // The release tool for the update manifest (Milestone 8.1). Only throwaway keys, in a temp folder that is deleted at
     // the end and in an environment variable of this process that is removed again; the real signing key never appears.
     private static void UpdateReleaseParts()
@@ -5228,9 +5548,9 @@ static class SelfTest
             var linux = Path.Combine(dir, "SHA256SUMS-linux.txt");
             var sizes = Path.Combine(dir, "assets.json");
             var others = new[] { "fuse-3.15.0.tar.xz", "type2-runtime-20251108.tar.gz" };
-            File.WriteAllText(win, SumsOf(VectorFiles[1].Name, VectorFiles[0].Name));
-            File.WriteAllText(linux, SumsOf(VectorFiles[3].Name, VectorFiles[2].Name, others[0], others[1]));
-            var assets = VectorFiles.Select(f => (f.Name, f.Size)).Concat(others.Select(o => (o, 1000L)))
+            File.WriteAllText(win, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name));
+            File.WriteAllText(linux, SumsOf(ReleaseFiles[3].Name, ReleaseFiles[2].Name, others[0], others[1]));
+            var assets = ReleaseFiles.Select(f => (f.Name, f.Size)).Concat(others.Select(o => (o, 1000L)))
                 .Concat([("SHA256SUMS-windows.txt", 200L), ("SHA256SUMS-linux.txt", 400L)]).ToList();
             File.WriteAllText(sizes, AssetsJson(assets));
             string[] ManifestArgs(string version, string output, string sizesFile, params string[] sums) =>
@@ -5241,14 +5561,22 @@ static class SelfTest
             var files = ManifestFiles(manifest);
             Expect("update-manifest: only known files (in a fixed order)", string.Join(",", files.Select(f => f.Kind)),
                 "win-x64-setup,win-x64-portable,linux-appimage,linux-deb");
-            foreach (var (kind, name, size) in VectorFiles)
+            foreach (var (kind, name, size) in ReleaseFiles)
             {
-                Expect($"update-manifest: size and SHA-256 match ({kind})", files.Contains((kind, name, size, NameHash(name))), true);
+                Expect($"update-manifest: size and SHA-256 match ({kind})", files.Contains((kind, name, size, VectorHash(name))), true);
             }
 
             var vectorManifest = Path.Combine(VectorDirectory, "update-manifest.json");
-            Expect($"update-manifest: writes exactly the bytes of {vectorManifest} (test vector of the app)",
-                File.Exists(manifest) && File.Exists(vectorManifest) && File.ReadAllBytes(manifest).AsSpan().SequenceEqual(File.ReadAllBytes(vectorManifest)), true);
+            var vectorText = File.Exists(vectorManifest) ? File.ReadAllText(vectorManifest) : string.Empty;
+            Expect("update-manifest: the vector has the two old Windows names", vectorText.Split("\"RafficaPdf-0.2.0-win-x64-").Length, 3);
+            var releaseBytes = Encoding.UTF8.GetBytes(vectorText.Replace("\"RafficaPdf-0.2.0-win-x64-", "\"Raffica-0.2.0-win-x64-", StringComparison.Ordinal));
+            Expect($"update-manifest: writes exactly the bytes of {vectorManifest} (test vector of the app) but for the two Windows names",
+                File.Exists(manifest) && File.ReadAllBytes(manifest).AsSpan().SequenceEqual(releaseBytes), true);
+            var oldNames = Path.Combine(dir, "SHA256SUMS-windows-old.txt");
+            File.WriteAllText(oldNames, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name, VectorFiles[0].Name));
+            var (oldCode, _, oldErr) = Capture(ManifestArgs("0.2.0", Path.Combine(dir, "old-names.json"), sizes, oldNames, linux));
+            Expect("update-manifest: a Windows file under its old name is refused",
+                oldCode == 1 && oldErr.Contains($"{VectorFiles[0].Name} does not belong to version 0.2.0", StringComparison.Ordinal), true);
 
             // The two macOS disk images: optional as a pair, listed after the four others in the order of Kinds.
             var macSums = Path.Combine(dir, "SHA256SUMS-macos.txt");
@@ -5262,10 +5590,10 @@ static class SelfTest
             var sixFiles = ManifestFiles(sixManifest);
             Expect("ManifestWithThreeSumsHasSixKindsInOrder: kinds", string.Join(",", sixFiles.Select(f => f.Kind)),
                 "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg");
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: dmg size and SHA-256", sixFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, NameHash(macNames[1]))), true);
+            Expect("ManifestWithThreeSumsHasSixKindsInOrder: dmg size and SHA-256", sixFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, VectorHash(macNames[1]))), true);
             Expect("ManifestWithTwoSumsIsByteIdenticalToTheVector: the extra macOS files in the release change nothing",
                 Cli.Run(ManifestArgs("0.2.0", Path.Combine(dir, "four.json"), macSizes, win, linux)) == 0 &&
-                File.ReadAllBytes(Path.Combine(dir, "four.json")).AsSpan().SequenceEqual(File.ReadAllBytes(vectorManifest)), true);
+                File.ReadAllBytes(Path.Combine(dir, "four.json")).AsSpan().SequenceEqual(releaseBytes), true);
             var oneMac = Path.Combine(dir, "SHA256SUMS-macos-one.txt");
             File.WriteAllText(oneMac, SumsOf(macNames[0]));
             var oneRefused = Path.Combine(dir, "one-refused.json");
@@ -5285,16 +5613,16 @@ static class SelfTest
             Expect("update-manifest: file names of another version return 1", Cli.Run(ManifestArgs("0.3.0", refused, sizes, win, linux)), 1);
             Expect("update-manifest: without the Linux sums kinds are missing, returns 1", Cli.Run(ManifestArgs("0.2.0", refused, sizes, win)), 1);
             var withoutSize = Path.Combine(dir, "without-size.json");
-            File.WriteAllText(withoutSize, AssetsJson(assets.Where(a => a.Item1 != VectorFiles[2].Name)));
+            File.WriteAllText(withoutSize, AssetsJson(assets.Where(a => a.Item1 != ReleaseFiles[2].Name)));
             Expect("update-manifest: missing size returns 1", Cli.Run(ManifestArgs("0.2.0", refused, withoutSize, win, linux)), 1);
             var zeroSize = Path.Combine(dir, "zero-size.json");
-            File.WriteAllText(zeroSize, AssetsJson(assets.Select(a => a.Item1 == VectorFiles[0].Name ? (a.Item1, 0L) : a)));
+            File.WriteAllText(zeroSize, AssetsJson(assets.Select(a => a.Item1 == ReleaseFiles[0].Name ? (a.Item1, 0L) : a)));
             Expect("update-manifest: size 0 returns 1", Cli.Run(ManifestArgs("0.2.0", refused, zeroSize, win, linux)), 1);
             var broken = Path.Combine(dir, "SHA256SUMS-broken.txt");
-            File.WriteAllText(broken, SumsOf(VectorFiles[1].Name) + "abc  RafficaPdf-0.2.0-win-x64-setup.exe\n");
+            File.WriteAllText(broken, SumsOf(ReleaseFiles[1].Name) + "abc  Raffica-0.2.0-win-x64-setup.exe\n");
             Expect("update-manifest: broken line in SHA256SUMS returns 1", Cli.Run(ManifestArgs("0.2.0", refused, sizes, broken, linux)), 1);
             var twice = Path.Combine(dir, "SHA256SUMS-twice.txt");
-            File.WriteAllText(twice, SumsOf(VectorFiles[1].Name, VectorFiles[0].Name, VectorFiles[0].Name));
+            File.WriteAllText(twice, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name, ReleaseFiles[0].Name));
             Expect("update-manifest: duplicate file returns 1", Cli.Run(ManifestArgs("0.2.0", refused, sizes, twice, linux)), 1);
             var notJson = Path.Combine(dir, "not-json.json");
             File.WriteAllText(notJson, "<html>");

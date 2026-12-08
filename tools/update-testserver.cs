@@ -103,8 +103,8 @@ static partial class Prepare
     // The kinds in the order of the release manifest, with the release file name of a version.
     public static readonly (string Kind, Func<string, string> Name)[] Kinds =
     [
-        ("win-x64-setup", v => $"RafficaPdf-{v}-win-x64-setup.exe"),
-        ("win-x64-portable", v => $"RafficaPdf-{v}-win-x64-portable.zip"),
+        ("win-x64-setup", v => $"Raffica-{v}-win-x64-setup.exe"),
+        ("win-x64-portable", v => $"Raffica-{v}-win-x64-portable.zip"),
         ("linux-appimage", v => $"RafficaPdf-{v}-x86_64.AppImage"),
         ("linux-deb", v => $"raffica-pdf_{v}_amd64.deb"),
         ("macos-arm64-dmg", v => $"RafficaPdf-{v}-macos-arm64.dmg"),
@@ -564,25 +564,25 @@ static class SelfTest
         var root = Path.Combine(temp, "routes");
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, Prepare.LatestName), Prepare.Latest("0.0.2"));
-        File.WriteAllText(Path.Combine(root, "RafficaPdf-0.0.2-win-x64-setup.exe"), "setup");
+        File.WriteAllText(Path.Combine(root, "Raffica-0.0.2-win-x64-setup.exe"), "setup");
         File.WriteAllText(Path.Combine(temp, "secret.txt"), "secret");
 
         Expect("Route: releases/latest", Serve.Route(root, 8765, "GET", "/releases/latest").File, Path.Combine(root, Prepare.LatestName));
-        var redirect = Serve.Route(root, 8765, "GET", "/download/v0.0.2/RafficaPdf-0.0.2-win-x64-setup.exe");
+        var redirect = Serve.Route(root, 8765, "GET", "/download/v0.0.2/Raffica-0.0.2-win-x64-setup.exe");
         Expect("Route: download redirects (302)", redirect.Status, 302);
-        Expect("Route: redirect to 127.0.0.1 and the own port", redirect.Location, "http://127.0.0.1:8765/assets/RafficaPdf-0.0.2-win-x64-setup.exe");
-        Expect("Route: assets serves the file", Serve.Route(root, 8765, "GET", "/assets/RafficaPdf-0.0.2-win-x64-setup.exe").File, Path.Combine(root, "RafficaPdf-0.0.2-win-x64-setup.exe"));
-        Expect("Route: HEAD like GET", Serve.Route(root, 8765, "HEAD", "/assets/RafficaPdf-0.0.2-win-x64-setup.exe").Status, 200);
+        Expect("Route: redirect to 127.0.0.1 and the own port", redirect.Location, "http://127.0.0.1:8765/assets/Raffica-0.0.2-win-x64-setup.exe");
+        Expect("Route: assets serves the file", Serve.Route(root, 8765, "GET", "/assets/Raffica-0.0.2-win-x64-setup.exe").File, Path.Combine(root, "Raffica-0.0.2-win-x64-setup.exe"));
+        Expect("Route: HEAD like GET", Serve.Route(root, 8765, "HEAD", "/assets/Raffica-0.0.2-win-x64-setup.exe").Status, 200);
         Expect("Route: start page", Serve.Route(root, 8765, "GET", "/").Status, 200);
         Expect("Route: POST not allowed", Serve.Route(root, 8765, "POST", "/releases/latest").Status, 405);
         foreach (var target in new[]
         {
-            "/download/v0.0.2/missing.exe", "/download/0.0.2/RafficaPdf-0.0.2-win-x64-setup.exe", "/download/v0.0.2/../secret.txt",
+            "/download/v0.0.2/missing.exe", "/download/0.0.2/Raffica-0.0.2-win-x64-setup.exe", "/download/v0.0.2/../secret.txt",
             "/assets/../secret.txt", "/assets/..", "/assets/.", "/assets/%2e%2e/secret.txt", "/assets/%2e%2e%2fsecret.txt",
             "/assets/..%2Fsecret.txt", "/assets/..\\secret.txt", "/assets/sub/secret.txt", "/../secret.txt", "/secret.txt",
             "/assets/" + Path.Combine(temp, "secret.txt"), "/" + Path.Combine(temp, "secret.txt").Replace('\\', '/'),
-            "http://127.0.0.1/assets/RafficaPdf-0.0.2-win-x64-setup.exe", "*", "/assets//RafficaPdf-0.0.2-win-x64-setup.exe",
-            "/assets/RafficaPdf-0.0.2-win-x64-setup.exe?x=1", "/assets/C:secret.txt", "/releases/latest/", "/releases",
+            "http://127.0.0.1/assets/Raffica-0.0.2-win-x64-setup.exe", "*", "/assets//Raffica-0.0.2-win-x64-setup.exe",
+            "/assets/Raffica-0.0.2-win-x64-setup.exe?x=1", "/assets/C:secret.txt", "/releases/latest/", "/releases",
         })
         {
             Expect($"Route: {target} -> 404", Serve.Route(root, 8765, "GET", target).Status, 404);
@@ -595,7 +595,7 @@ static class SelfTest
         var root = Path.Combine(temp, "served");
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, Prepare.LatestName), Prepare.Latest("0.0.2"));
-        File.WriteAllBytes(Path.Combine(root, "RafficaPdf-0.0.2-win-x64-setup.exe"), [1, 2, 3, 4]);
+        File.WriteAllBytes(Path.Combine(root, "Raffica-0.0.2-win-x64-setup.exe"), [1, 2, 3, 4]);
         File.WriteAllText(Path.Combine(temp, "outside.txt"), "outside");
 
         int port;
@@ -604,14 +604,14 @@ static class SelfTest
             port = server.Port;
             Expect("TestserverServesOnlyTheGivenFolder: listens on 127.0.0.1 only", server.Endpoint.Address.Equals(IPAddress.Loopback), true);
 
-            var (status, headers, body) = Request(port, "GET /assets/RafficaPdf-0.0.2-win-x64-setup.exe HTTP/1.1");
+            var (status, headers, body) = Request(port, "GET /assets/Raffica-0.0.2-win-x64-setup.exe HTTP/1.1");
             Expect("TestserverServesOnlyTheGivenFolder: file of the folder (200)", status, 200);
             Expect("TestserverServesOnlyTheGivenFolder: content of the file", Convert.ToHexString(body), "01020304");
             Expect("TestserverServesOnlyTheGivenFolder: length of the file", headers.Contains("Content-Length: 4\r\n", StringComparison.Ordinal), true);
 
-            (status, headers, _) = Request(port, "GET /download/v0.0.2/RafficaPdf-0.0.2-win-x64-setup.exe HTTP/1.1");
+            (status, headers, _) = Request(port, "GET /download/v0.0.2/Raffica-0.0.2-win-x64-setup.exe HTTP/1.1");
             Expect("TestserverServesOnlyTheGivenFolder: download redirects (302)", status, 302);
-            Expect("TestserverServesOnlyTheGivenFolder: target on 127.0.0.1", headers.Contains($"Location: http://127.0.0.1:{port}/assets/RafficaPdf-0.0.2-win-x64-setup.exe\r\n", StringComparison.Ordinal), true);
+            Expect("TestserverServesOnlyTheGivenFolder: target on 127.0.0.1", headers.Contains($"Location: http://127.0.0.1:{port}/assets/Raffica-0.0.2-win-x64-setup.exe\r\n", StringComparison.Ordinal), true);
 
             (status, _, body) = Request(port, "GET /releases/latest HTTP/1.1");
             Expect("TestserverServesOnlyTheGivenFolder: releases/latest", (status, Encoding.UTF8.GetString(body)), (200, Prepare.Latest("0.0.2")));
@@ -677,7 +677,7 @@ static class SelfTest
         File.WriteAllText(keyFile, Convert.ToBase64String(key.ExportPkcs8PrivateKey()) + "\n");
         var input = Path.Combine(temp, "in");
         Directory.CreateDirectory(input);
-        var setup = Path.Combine(input, "RafficaPdf-0.0.2-win-x64-setup.exe");
+        var setup = Path.Combine(input, "Raffica-0.0.2-win-x64-setup.exe");
         File.WriteAllBytes(setup, [9, 8, 7]);
         var appImage = Path.Combine(input, "RafficaPdf-0.0.2-x86_64.AppImage");
         File.WriteAllBytes(appImage, [1]);
@@ -692,10 +692,10 @@ static class SelfTest
         Expect("prepare: signature matches (id test-1)", Verifies(good), true);
         var sha = Convert.ToHexStringLower(SHA256.HashData(new byte[] { 9, 8, 7 }));
         Expect("prepare: manifest like that of the release job", File.ReadAllText(Path.Combine(good, Prepare.ManifestName)),
-            "{\"format\":1,\"version\":\"0.0.2\",\"files\":[{\"kind\":\"win-x64-setup\",\"name\":\"RafficaPdf-0.0.2-win-x64-setup.exe\",\"size\":3,\"sha256\":\"" + sha +
+            "{\"format\":1,\"version\":\"0.0.2\",\"files\":[{\"kind\":\"win-x64-setup\",\"name\":\"Raffica-0.0.2-win-x64-setup.exe\",\"size\":3,\"sha256\":\"" + sha +
             "\"},{\"kind\":\"linux-appimage\",\"name\":\"RafficaPdf-0.0.2-x86_64.AppImage\",\"size\":1,\"sha256\":\"" + Convert.ToHexStringLower(SHA256.HashData(new byte[] { 1 })) + "\"}]}");
         Expect("prepare: latest.json names the tag", File.ReadAllText(Path.Combine(good, Prepare.LatestName)).Contains("\"tag_name\":\"v0.0.2\"", StringComparison.Ordinal), true);
-        Expect("prepare: files copied", File.Exists(Path.Combine(good, "RafficaPdf-0.0.2-win-x64-setup.exe")) && File.Exists(Path.Combine(good, "RafficaPdf-0.0.2-x86_64.AppImage")), true);
+        Expect("prepare: files copied", File.Exists(Path.Combine(good, "Raffica-0.0.2-win-x64-setup.exe")) && File.Exists(Path.Combine(good, "RafficaPdf-0.0.2-x86_64.AppImage")), true);
 
         var dmgArm = Path.Combine(input, "RafficaPdf-0.0.2-macos-arm64.dmg");
         File.WriteAllBytes(dmgArm, [5, 5]);

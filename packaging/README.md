@@ -99,7 +99,7 @@ key and a server on `127.0.0.1`. No release build sets these properties (`packag
    for the code of a branch). The script was tried on the development machine with the install done by hand. By hand, without the
    workflow: start the older version (installed from its setup) and check that it offers, downloads and verifies the newer
    one, then "Install" restarts into the new version with the tabs back (Ctrl+K, "About" shows the version). The helper mode can also be driven without the
-   interface: `dotnet run tools/package.cs -- update-smoke <RafficaPdf-0.0.1-win-x64-setup.exe> <RafficaPdf-0.0.2-win-x64-setup.exe> --key <test key file>`
+   interface: `dotnet run tools/package.cs -- update-smoke <Raffica-0.0.1-win-x64-setup.exe> <Raffica-0.0.2-win-x64-setup.exe> --key <test key file>`
    (per-user, in isolated folders; it passed once on the development machine). Limits: it does not exercise a real UAC
    prompt (a per-machine install), and the helper does not hand `--settings-file` on, so a run started with that switch
    cannot complete an update.
@@ -358,7 +358,7 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
 
    The workflow checks that the tag is on `main` or `dev` and that `UpdateTrust.cs` trusts a real key, builds the Windows,
    Linux and macOS files, and the job `manifest` (after your approval of `release-signing`) signs `update-manifest.json`. The manifest job waits for the macOS job.
-3. Check: the release lists `RafficaPdf-X.Y.Z-win-x64-setup.exe`, `RafficaPdf-X.Y.Z-win-x64-portable.zip`,
+3. Check: the release lists `Raffica-X.Y.Z-win-x64-setup.exe`, `Raffica-X.Y.Z-win-x64-portable.zip`,
    `RafficaPdf-X.Y.Z-x86_64.AppImage`, `raffica-pdf_X.Y.Z_amd64.deb`, `RafficaPdf-X.Y.Z-macos-arm64.dmg`, `RafficaPdf-X.Y.Z-macos-x64.dmg`,
    `update-manifest.json`, `update-manifest.json.sig`, `SHA256SUMS-windows.txt`, `SHA256SUMS-linux.txt` and
    `SHA256SUMS-macos.txt` (the manifest then lists six files; a manifest with only the four Windows and Linux files stays valid),
