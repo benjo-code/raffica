@@ -9,7 +9,7 @@ Raffica ("gust" in Italian) is a fast, open-source office suite for Windows, Lin
 
 Sheets and Slides do not exist yet. See [Docs/ROADMAP.md](Docs/ROADMAP.md).
 
-**Releases** are on the [releases page](https://github.com/benjo-code/raffica/releases): v0.1.0 (Raffica PDF for Windows and Linux) and v0.2.0 (adds macOS). Raffica Write comes with release 0.3.0, which is not published yet; the releases up to 0.2.0 contain Raffica PDF only.
+**Releases** are on the [releases page](https://github.com/benjo-code/raffica/releases): v0.1.0 (Raffica PDF for Windows and Linux), v0.2.0 (adds macOS) and v0.3.0 (the first with Raffica Write). The releases up to 0.2.0 contain Raffica PDF only.
 
 **What has been tried, and what has not** (the open checks are listed in [packaging/README.md](packaging/README.md)):
 
