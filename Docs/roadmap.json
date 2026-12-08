@@ -1666,6 +1666,22 @@
     {
       "title": "Write: small follow-ups of the comments milestone (4.6b)",
       "text": "Left out of 4.6b on purpose, each small (the composer focus defect found by the app look is fixed): the ribbon label of Resolve is static (\"Resolve or reopen\"; the state wording is on the pane rows); Delete has no confirmation card (undo restores the thread); text typed for an Edit is lost when another target opens in the composer; eight author colours, so two authors can share one; `NoReferenceRun` shadows `DuplicateId` and `MissingParent` (one reason per anchor); the editor's `ReadComments` cache is keyed on the model and `Moves` and not on the layout, so a view-mode switch or a `Restyle` with no edit could reuse stale offsets (verify with a test); a provisional `NUMPAGES` that turns final can shift an anchor offset without `Moves` rising; the innermost-thread tie-break of `SelectedThread` across paragraphs differs slightly from `CommentAt`, and a reply with a range of its own is not selected by the caret; `ParagraphsBetween` restarts per thread and the lazy comments loader parses inside the `WordDocument` lock (both for the hostile-file hardening of 4.8); no IME check of the composer on any system; Word's own Delete of a thread and the date its window shows for a Write comment were not probed (only the automation)."
+    },
+    {
+      "title": "Third-party notices per app (4.9)",
+      "text": "The About cards of Raffica PDF and Raffica Write show one combined list (spec 5.6 of 4.9), so Write names libraries that only PDF ships (PDFium, Tesseract) and PDF names those of Write. Split the generated notices per app (`tools/licenses.cs` and the embedded file of `Raffica.Distribution`), keeping the `asset` entries (dictionaries, fonts) with the app that carries them."
+    },
+    {
+      "title": "An update can stop without a message (4.9)",
+      "text": "\"Install\" asks about every unsaved document first. When a document changes after its answer, a tab close is pending, or a faulted document has Save disabled, the install stops and nothing says why. Nothing is installed and the documents stay open. Show a note for each of these ends, in both apps."
+    },
+    {
+      "title": "A UI exception may be written twice to crash.log (4.9)",
+      "text": "Seen in a headless test only: Avalonia keeps the exception of a posted action in a task nobody observes, also when `Dispatcher.UnhandledException` handled it, so after a collection `CrashGuardHost.AttachProcess` (both apps) logs it again as an unobserved task exception. Check in a running app; if it happens, do not log an exception object a second time."
+    },
+    {
+      "title": "Flaky timing test of the table range drag (4.9)",
+      "text": "`TableGestureTests.ThePointerMoveDuringADragCostsAtMost16msP95OnTheThesis(\"range\")` failed once on a hosted Linux runner (run 47997275001, first attempt): best p95 19.724 ms of 16.0, medians 13.9 to 14.0 ms, maxima about 175 ms; a later attempt passed. The cause is unknown (the median is close to the bound on that runner). The bound is unchanged; find the cost before touching the test."
     }
   ]
 }

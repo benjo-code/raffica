@@ -15,6 +15,38 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-08 – Raffica: the suite installer and the first Write release (M4.9)
+**Context.** "Suite structure and order of work" (2026-11-02) says "one installer for the suite" and individually started apps. Until 0.2.0 the release held Raffica PDF only. Milestone 4.9 ships Raffica Write with it: packages, default app, updates and About. Installed copies of 0.1.0 and 0.2.0 read the one signed manifest of `releases/latest` and must keep updating. Spec: `Docs/superpowers/specs/2026-12-07-raffica-write-4-9-release-design.md`.
+
+**Decision: what "one installer" means per system.** One release, one version, one manifest.
+- **Windows:** one Inno Setup installer and one portable ZIP hold both apps in one folder with their shared libraries (`packaging/windows/raffica.iss`, files `Raffica-<v>-win-x64-setup.exe` and `-portable.zip`). The AppId is that of the 0.2.0 PDF installer, so an installed PDF is upgraded in its folder and gets Write; `AppName` is now "Raffica", the default folder of a new install `{autopf}\Raffica`. No components: every install has both apps. `package.cs layout` refuses two publish folders that hold a same-named file with different bytes.
+- **Linux:** one `.deb` and one AppImage per app (`raffica-pdf`, `raffica-write`). The PDF names are unchanged.
+- **macOS:** one bundle and one disk image per app and architecture.
+The `.deb` of both apps now depends on `libicu70` to `libicu78` (alternatives): both apps need ICU (`InvariantGlobalization=false`), and the PDF `.deb` installed without recommended packages on a clean Ubuntu 22.04 aborted at start ("Couldn't find a valid ICU package"). A distribution with only a newer ICU refuses the package until the list grows. The AppImages bundle no ICU.
+
+**Decision: a project `Raffica.Distribution`.** The update flow, the default-app flow and services, the About card, the third-party notices and the per-OS updaters moved out of `Raffica.Pdf` into `src/Raffica.Distribution` (references Core, Shell and Hosting; only the two apps and their test projects reference it, `ProjectGuardTests`). What differs between the apps is one record, `SuiteApp` (`src/Raffica.Core/Distribution`): names, file type, bundle id, registry names, staging folders and manifest kinds. The PDF values are what installed copies have written and read, so they never change. It is not in `Raffica.Hosting` because `NoWriteProjectCreatesNetworkOrProcessTypes` scans Hosting and the Write projects for network and process types; that rule and its allow list stand. Write gains network access for the update check only. Both apps share one config folder, so Write's update downloads go to a subfolder of their own (`write-update`) and its staging folder is `updater-write`. A per-app uninstall removes only the app's own registry keys and values and `Software\Raffica` only when it is empty (before M4.9 the PDF unregistration deleted the whole key).
+
+**Decision: four new manifest kinds.** `linux-write-appimage`, `linux-write-deb`, `macos-write-arm64-dmg`, `macos-write-x64-dmg`; ten kinds. Six are required (Windows setup and ZIP, AppImage and `.deb` of both apps); the two disk images of an app are both there or both absent, and those of Write only with those of PDF. Windows needs no new kind: both apps take `win-x64-setup`. A 0.2.0 client skips kinds it does not know and takes file names from the manifest, so the renamed Windows files reach it (`ReleaseToolTests.AnOldClientStillAcceptsTheNewManifest`; `testdata/updates` is unchanged). Each app picks its own kinds (`UpdateChecker.Pick`); a `.deb` and a portable ZIP still only point to the download page.
+
+**Decision: one setup updates both apps, so the other app must not run.** The helper starts the setup with `/CLOSEAPPLICATIONS`, which would end the other app and lose its unsaved work. So an installer-form update is refused ("Close Raffica Write, then install again.") while the other app runs from the same folder: before the download, after it, after the close questions, and by the helper right before the setup, which also refuses while the updated app itself runs again. A process whose path cannot be read counts as running. Nothing is closed by force. After the restart only the app that started the update opens, with its documents (untitled unsaved documents are not part of the session).
+
+**Accepted limits.**
+- An app started between the helper's check and the setup (for example during the elevation prompt) is not protected.
+- A setup run by hand asks through Inno's own "close applications" dialog.
+- A path through a junction or a short name reads as another folder.
+- Another user's session running Raffica from the folder blocks the update (intended).
+- After a declined permission prompt, "Try again" first asks to close the app the helper reopened.
+- The session restored after a success is the one captured when the update started.
+- An update can stop without a note (a document changed after its answer, a pending tab close, a faulted document with Save disabled): nothing is installed (backlog).
+- A changed-original card or a Save-as picker of a later document appears after earlier documents were already saved. A typed but unposted comment is lost, as on a normal close.
+- On AppImage and macOS a second Write process is neither asked nor ended.
+- On macOS a window opened from the Finder counts as having no file, so the default-app card can come before its first page.
+- Write's third-party notices are the combined list of both apps, so they name libraries that only PDF ships (backlog).
+
+**Proof and open.** On the Windows development PC `installer-smoke` passed, the published 0.2.0 setup was upgraded by the new setup, and `update-smoke` passed from a test build of `v0.2.0` (helper mode only). The Linux packages of both apps passed the container build, and both `.deb` files install on a clean Ubuntu without recommends. `build-macos` made and smoke-started Write's bundle and images. **Open:** the release dry run with these jobs, an update through the app's own window from 0.2.0 and from 0.3.0 on any system, opening from the file manager, every look on a real Linux desktop or Mac (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)").
+
+**Rejected alternatives.** A Windows installer per app (two copies of the shared libraries and two updates, against "one installer for the suite"). Selectable components (an update would have to remember the choice, and old PDF users would not receive Write by default). One Linux package or one macOS image for the suite (every user would download both apps; the PDF names that 0.2.0 copies update to would change). Putting the flows into `Raffica.Hosting` (it would open the Write rule about network and process types) or copying them into Write.
+
 ## 2026-12-08 – Raffica Write on macOS: bundle and image sizes (M4.9)
 **Context.** Milestone 4.9 gives Write a `Raffica Write.app` and a disk image (ad-hoc signed, no CLI, no PDFium, no OCR; `tools/package.cs`, `macos-app --app-kind write`). `s_writeBudgets["macos"]` had the published folder and zip limits only (M4.2). The spec asks for bundle and image limits measured first, as for the PDF app.
 **Measured (bytes), CI run 47990477025** (job `build-macos`, GitHub-hosted `macos-15`, head cf768925, recording form of the step, one run):

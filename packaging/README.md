@@ -117,6 +117,13 @@ key and a server on `127.0.0.1`. No release build sets these properties (`packag
    ZIP only point to the download page; check that "Install" is absent there.
 5. Delete the test key file afterwards.
 
+**Raffica Write.** The test-build properties apply to both apps (one `UpdateTrust.cs` in Core), and `update-testserver.cs prepare`
+knows the names of all ten release files, so the files of Write go into the same call. Neither script drives an update of Write:
+`update-check.ps1` builds both apps but starts the old PDF app and updates from it, and `update-check.sh` covers the PDF AppImage
+only. The update of Write (its AppImage, its macOS image, and the Windows setup started from Write) is a check by hand.
+`update-smoke` accepts an old setup named `RafficaPdf-<v>-win-x64-setup.exe` (releases up to 0.2.0) and checks after the update that
+Write arrived and that the `.pdf` registration is unchanged.
+
 ## Dry run of the release workflow
 
 Run green on 2026-11-08 (run 42422270038, `dev` commit 4a31a74b81563f6015dc773ebe07a7b12ab16ca9; the first run, 42418844306,
@@ -131,7 +138,7 @@ release are still open. With `upload=false` the key check is skipped and the job
 2. Start it from `dev`, with the branch or the 40-character commit SHA as `ref` (with a PR branch use its commit SHA):
 
    ```
-   gh workflow run release.yml --ref dev -f tag=v0.1.0 -f ref=<40-hex commit on dev or main> -f upload=false
+   gh workflow run release.yml --ref dev -f tag=v0.3.0 -f ref=<40-hex commit on dev or main> -f upload=false
    ```
 
    Dispatching with `--ref dev` and a commit SHA as `ref` is verified to work. Since M2.7 the preflight, Windows and
@@ -145,8 +152,8 @@ release are still open. With `upload=false` the key check is skipped and the job
    `dmg-smoke` for Raffica Write, and writes `SHA256SUMS-macos.txt`. No release job checks the published sizes. `ci.yml` checks
    them against their limits for Raffica PDF on all three systems and for Raffica Write on macOS; the sizes of Raffica Write on
    Windows and Linux it only records (the limits there are judged by the check step of `measure.yml`).
-   A prerelease tag (`v0.2.0-rc.1`) fails `release-macos` on purpose, because the plist of the bundle has only the numeric
-   form `X.Y.Z`; Windows and Linux succeed, so a `-rc` dry run ends red. The tag `v0.1.0` is not affected.
+   A prerelease tag (`v0.3.0-rc.1`) fails `release-macos` on purpose, because the plist of the bundle has only the numeric
+   form `X.Y.Z`; Windows and Linux succeed, so a `-rc` dry run ends red. A plain `vX.Y.Z` tag is not affected.
 
    Since milestone 4.8 the three build jobs also publish Raffica Write (Native AOT, the same `IL[23][0-9]{3}` log search as in
    `ci.yml`), check its licence inventory (`licenses.cs check --publish-dir`), check its binaries and smoke-test it
@@ -157,6 +164,11 @@ release are still open. With `upload=false` the key check is skipped and the job
    its executable and no PDFium library, because the tool reads ELF and Mach-O files. Since milestone 4.9 Write is packaged,
    smoke-tested and uploaded too (the Windows setup and ZIP hold both apps; Linux and macOS have their own Write files), and the
    release has no new secret.
+4. Runners: `release-preflight`, `release-windows` and `release-linux` run on the owner's self-hosted runners. `release-windows` runs
+   `installer-smoke`, which starts both GUI apps with a document, so its runner must run in a logged-in desktop session (`run.cmd`),
+   not as a service. It refuses to run when the machine already has a trace of either app.
+
+**Open:** the release workflow with the packaging of milestone 4.9 has not run yet (no dry run since the Write steps were added).
 
 ## Manual check on a Mac (M3.1)
 
@@ -283,6 +295,37 @@ Not on this list because CI answered it (CI run 42860216762, green): `codesign -
 `Contents/MacOS` (the first run failed with tessdata in `Contents/MacOS`), and the 5-second ceiling of the image smoke under Rosetta (the first
 Intel start took 2.43 s). That is a hosted Apple-silicon runner, not a real Mac: the boxes above stay open.
 
+## Manual check of Raffica Write and the suite (M4.9)
+
+Done so far, by the development machine and CI only: on Windows `installer-smoke` passed, the published 0.2.0 installer was upgraded
+silently by a 0.3.0 setup in a test folder (both apps in the old folder, `.pdf` registration unchanged, `.docx` registered, clean
+uninstall), and `update-smoke` passed from a test build of the tag `v0.2.0` to a 0.3.0 test build (helper mode only: no download, no
+window of the update). On Linux the container build in `ubuntu:22.04` was green for both apps (no FUSE) and both `.deb` files install on
+a clean Ubuntu without recommended packages. On macOS the CI job `build-macos` made the bundle and both images of Write and
+`dmg-smoke` passed (the Intel image under Rosetta). The macOS disk image of Write is not uploaded as a CI artifact: build it on the Mac
+(`macos-app --app-kind write`, `dmg --app-kind write`) or take it from a release.
+
+Every box stays unticked until it is done; write what you see in your own words.
+
+- [ ] a. **Release dry run** on the merge commit (section "Dry run of the release workflow").
+- [ ] b. **Old copies update to 0.3.0** (test builds of the tag `v0.2.0` and of the 0.3.0 candidate, same test address and key):
+  Windows installer form, PDF AppImage and PDF on macOS. PDF reports 0.3.0 and starts; on Windows Write is also installed and
+  registered and the PDF registration is unchanged.
+- [ ] c. **0.3.0 updates to a 0.3.1 candidate**, each app, in each form that updates itself. On Windows once with the other app open
+  (refused with a note, nothing installed) and once with an unsaved document cancelled (nothing installed). After the restart the
+  documents are open again.
+- [ ] d. **Windows installer by hand:** the wizard in English and German, both Start menu entries, the two "start" boxes at the end,
+  an install for all users, the uninstall.
+- [ ] e. **Open from the file manager** on each system: a `.docx` opens in Write after Write was made the default; a `.pdf` still opens
+  in PDF.
+- [ ] f. **Cards on a real display:** the default-app card and the About card of Write, the reworded default-app card of PDF, the
+  update button and update card of Write.
+- [ ] g. **Linux desktop:** the `.deb` and the AppImage of Write (FUSE mount), menu entry and icon, `StartupWMClass=RafficaWrite`
+  on X11 and Wayland, the default-app offer, `xdg-mime query default application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+  prints `raffica-write.desktop`.
+- [ ] h. **Intel Mac:** the Write image: first launch ("Open Anyway"), icon, Finder and Open With, default app, update.
+- [ ] i. **Apple-silicon Mac:** both images started by hand.
+
 ## Native OCR library for macOS (M3.1)
 
 The Windows and Linux libraries are release `native-tesseract-5.5.4-1`; the macOS libraries are release
@@ -321,6 +364,7 @@ more: the release dry run, the container build with `deb-smoke` and `appimage-sm
 | macOS default app (`LSSetDefaultRoleHandlerForContentType`, deprecated, assumed to work on macOS 15) | box c of "Manual check on a Mac (M3.3)" |
 | macOS update without a Gatekeeper prompt, quarantine result, mounted-image and write-protected refusals | boxes d, e and f of "Manual check on a Mac (M3.3)" |
 | macOS speed budgets for time and memory on the Intel Mac (the `macos` entry of `s_pdfBudgets` holds the four size limits only, from CI run 42865447655; the time and memory budgets and the macOS rendering default are **open**: the Mac runner was offline, nothing has run, see `Docs/DECISIONS.md`, "Raffica PDF on macOS: published sizes and the hosted record (M3.3)") | `gh workflow run measure.yml --ref <branch> -f platform=macos -f target=pdf -f rendering=default -f note="<machine>"` and again with `rendering=software`; the Apple-silicon record runs hosted: `-f platform=macos-hosted` (recorded, not judged) |
+| Raffica Write packages, default app and updates (M4.9) | the boxes of "Manual check of Raffica Write and the suite (M4.9)" |
 | Speed and size on the binding machines | `gh workflow run measure.yml --ref <branch> -f platform=windows (or linux) -f target=pdf -f note="<machine>"`, and `dotnet run bench/shell-probe/measure.cs -- size --check <rid> --target pdf --publish-dir <dir> --fonts-dir src/Raffica.Shell/Assets/Fonts` (the Windows size was 68.32 MiB against the budget of 66 MiB, see `Docs/DECISIONS.md`, "Raffica PDF: packaging and release measurements (M2.6)") |
 
 The container build by hand (the same call as the step "Build, package and smoke-test in ubuntu:22.04" of `release.yml`; run it
@@ -333,11 +377,13 @@ dotnet run tools/native-fetch.cs -- --rid linux-x64 --out out/native
 docker run --rm --name raffica-release-build   -v "$PWD:/work" -v "$DOTNET_INSTALL_DIR:/dotnet:ro" -w /work   -e VERSION=0.1.0 -e DEBVERSION=0.1.0 -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)"   "$UBUNTU_IMAGE" bash packaging/linux/container-build.sh
 ```
 
-The files end up in `out/release`.
+The files end up in `out/release`, those of both apps.
 
 ## Replacing the icons
 
-The icons are the brand marks in `Docs/design/icons/brand/` (see `Docs/design/icons/README.md`); only the PDF mark is packaged.
+The icons are the brand marks in `Docs/design/icons/brand/` (see `Docs/design/icons/README.md`); the PDF and Write marks are packaged.
+The steps below are for PDF. Write is the same with `brand/write.png`, `src/Raffica.Write/Assets/raffica-write.ico` and the files
+`Docs/design/icons/linux/hicolor/<n>x<n>/apps/raffica-write.png`. The suite installer has no icon of its own: it uses the PDF one.
 
 1. To change the mark, replace `Docs/design/icons/brand/pdf.png` (1024x1024, transparent outside the squircle), then derive the sizes as described in
    `Docs/design/icons/README.md` and overwrite `src/Raffica.Pdf/Assets/raffica-pdf.ico` and the files under
@@ -351,7 +397,7 @@ The icons are the brand marks in `Docs/design/icons/brand/` (see `Docs/design/ic
 ## First release
 
 Before the first release: the signing key, the environment and the repository visibility are done, `CHANGELOG.md` has
-the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's runners.
+the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's runners. The same steps make every later release.
 
 1. Dry run (section "Dry run of the release workflow" above), then continue only when it is green.
 2. Create the release (this is the release procedure of `CLAUDE.md`), then attach the files and the signed manifest:
@@ -372,3 +418,21 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
    and
    `dotnet run tools/package.cs -- update-verify --manifest update-manifest.json --sig update-manifest.json.sig --keys-from-source`
    accepts the downloaded manifest.
+
+## Release 0.3.0, the first with Raffica Write
+
+Installed copies of 0.1.0 and 0.2.0 that can update themselves will be offered it, and on Windows it installs Write
+beside PDF (not proven with a published release; see box b of "Manual check of Raffica Write and the suite (M4.9)"). Before the release the owner decides whether these open points may stay open:
+
+- two speed rows of Write on the Windows PC are over their limits (second file, scroll p99; see `Docs/DECISIONS.md`, "Raffica Write:
+  speed at release readiness (M4.8)");
+- the macOS findings L17 (command search runs the wrong row) and L18 (Esc does not close the open-error card), `Docs/write-live-pass.md`;
+- no screen reader was run;
+- nothing was printed on paper from Write;
+- the Linux packages were never run on a real desktop;
+- the Apple-silicon images were never run by hand;
+- the unticked boxes of "Manual check of Raffica Write and the suite (M4.9)".
+
+Merging to `main` also starts the nightly fuzz workflow (`fuzz.yml`) for the first time. At release time, update the "Releases" and
+"What has been tried" parts of `README.md` and the "Tested so far" line of the `CHANGELOG.md` section: both describe the state before
+the release.
