@@ -92,7 +92,8 @@ key and a server on `127.0.0.1`. No release build sets these properties (`packag
    `--tamper signature` and `--tamper checksum` produce the error cases.
 3. Windows: the workflow `windows-update-check.yml` does the setup for you (`packaging/windows/update-check.ps1`): it builds two test
    installers with a throw-away key, serves the new one on 127.0.0.1, installs the old one into a test folder (below HKCU, as
-   installer-smoke does, and removed again at the end; it refuses to run when Raffica PDF is installed), starts it on the desktop
+   installer-smoke does, and removed again at the end; it refuses to run when it finds any trace of Raffica PDF or Raffica Write,
+   an installation or a file type registration below HKCU or HKLM), starts it on the desktop
    with its own `APPDATA` and `LOCALAPPDATA` and waits for your click on "Install"; then it checks the version of the exe, that the
    staging folder is gone and that the new version runs. Start the runner in the logged-in desktop (`run.cmd`; it needs the .NET SDK
    and the Visual Studio C++ build tools for Native AOT), then `gh workflow run windows-update-check.yml --ref dev` (`-f ref=<branch>`
@@ -141,7 +142,9 @@ release are still open. With `upload=false` the key check is skipped and the job
    Ubuntu 22.04) with `deb-smoke` and `appimage-smoke`. The macOS job runs on the hosted `macos-15` runner (Apple silicon) and builds both images there: it
    publishes `osx-arm64` and `osx-x64`, makes the bundles (`macos-app`), the images (`dmg`), checks the Mach-O files and runs
    `dmg-smoke` (the Intel image under Rosetta), the CLI smoke with a real OCR run, the same bundle, Mach-O check, image and
-   `dmg-smoke` for Raffica Write, and writes `SHA256SUMS-macos.txt`. No release job checks the published sizes; `ci.yml` does.
+   `dmg-smoke` for Raffica Write, and writes `SHA256SUMS-macos.txt`. No release job checks the published sizes. `ci.yml` checks
+   them against their limits for Raffica PDF on all three systems and for Raffica Write on macOS; the sizes of Raffica Write on
+   Windows and Linux it only records (the limits there are judged by the check step of `measure.yml`).
    A prerelease tag (`v0.2.0-rc.1`) fails `release-macos` on purpose, because the plist of the bundle has only the numeric
    form `X.Y.Z`; Windows and Linux succeed, so a `-rc` dry run ends red. The tag `v0.1.0` is not affected.
 

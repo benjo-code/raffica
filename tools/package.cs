@@ -1293,7 +1293,14 @@ static class InstallTraces
 
     public static readonly App Write = new("Raffica Write", "RafficaWrite.exe", "Raffica.DOCX", ".docx", @"Software\Raffica\Write\Capabilities", "Raffica Write");
 
-    public static readonly IReadOnlyList<InstallTrace> All = [.. Pdf.Registration, .. Write.Registration, new(Installer.UninstallKey)];
+    // The folder of Raffica Write below the shared key: its unregistration removes the whole key (FileTypeRegistration.Removals).
+    public const string WriteKey = @"Software\Raffica\Write";
+
+    // The key both apps share. An unregistration removes it only when it is empty (RegistryRemoval.OnlyIfEmpty), so it is no
+    // reason to refuse a test: what it holds without a trace of either app is not ours and stays.
+    public const string SharedKey = @"Software\Raffica";
+
+    public static readonly IReadOnlyList<InstallTrace> All = [.. Pdf.Registration, .. Write.Registration, new(WriteKey), new(Installer.UninstallKey)];
 
     // The reasons not to run a smoke test here: any trace below HKCU or HKLM.
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -1303,16 +1310,29 @@ static class InstallTraces
          where trace.ExistsIn(root)
          select $@"Raffica is already installed or registered ({root.Name}\{trace}); uninstall it first, the test would remove it").ToList();
 
+    // Whether the shared key holds something before the test installs: then the uninstallation has to keep it.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static bool SharedKeyIsInUse()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(SharedKey);
+        return key is not null && (key.ValueCount > 0 || key.SubKeyCount > 0);
+    }
+
     // What is still there after an uninstallation. The uninstaller hands over to a copy of itself in %TEMP%, whose last steps may
     // still run after the exit code arrives, so wait for the result.
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public static List<string> Remaining(string dir)
+    public static List<string> Remaining(string dir, bool sharedKeyWasInUse)
     {
         var remaining = new List<string>();
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
         do
         {
             remaining = All.Where(t => t.ExistsIn(Microsoft.Win32.Registry.CurrentUser)).Select(t => $@"HKCU\{t}").ToList();
+            if (!sharedKeyWasInUse && new InstallTrace(SharedKey).ExistsIn(Microsoft.Win32.Registry.CurrentUser))
+            {
+                remaining.Add($@"HKCU\{SharedKey}");
+            }
+
             if (Directory.Exists(dir))
             {
                 remaining.Add($"Folder {dir}");
@@ -1326,6 +1346,55 @@ static class InstallTraces
         while (remaining.Count > 0 && DateTime.UtcNow < deadline);
 
         return remaining;
+    }
+}
+
+// The uninstallation a smoke test owes once it has installed something: the release runner is a real machine, which must not
+// keep the suite and its file type registrations, whatever ended the test.
+static class SmokeUninstall
+{
+    // Runs the steps of a test that installs. They answer true once the test's own uninstallation succeeded; on every other way
+    // out (false, an exception, a time limit) the uninstaller runs afterwards, if it is there.
+    public static void After(Func<bool> steps, string uninstaller, Func<int> uninstall, Action<string> report)
+    {
+        var uninstalled = false;
+        try
+        {
+            uninstalled = steps();
+        }
+        finally
+        {
+            if (!uninstalled)
+            {
+                Try(uninstaller, uninstall, report);
+            }
+        }
+    }
+
+    // True when the uninstaller was there and ended with 0. It reports why not and does not throw: it runs in finally blocks and
+    // must not replace the exception that ended the test.
+    public static bool Try(string uninstaller, Func<int> uninstall, Action<string> report)
+    {
+        if (!File.Exists(uninstaller))
+        {
+            return false;
+        }
+
+        try
+        {
+            var code = uninstall();
+            if (code != 0)
+            {
+                report($"Uninstallation: exit {code} instead of 0");
+            }
+
+            return code == 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            report($"Uninstallation failed: {e.GetType().Name}: {e.Message}");
+            return false;
+        }
     }
 }
 
@@ -1401,7 +1470,18 @@ static class InstallerSmoke
             }
         }
 
-        var failures = RunOnWindows(setup, pdf, docx);
+        List<string> failures;
+        try
+        {
+            failures = RunOnWindows(setup, pdf, docx);
+        }
+        catch (Exception e)
+        {
+            // The handler is what makes the uninstalling finally blocks run: .NET does not promise them for an unhandled exception.
+            Console.Error.WriteLine($"installer-smoke: {e}");
+            return 1;
+        }
+
         if (failures.Count == 0)
         {
             Console.WriteLine("installer-smoke: all steps passed");
@@ -1444,12 +1524,15 @@ static class InstallerSmoke
 
         var before = Snapshot(appData);
         var uninstaller = Path.Combine(dir, "unins000.exe");
-        try
+        var sharedKeyWasInUse = InstallTraces.SharedKeyIsInUse();
+
+        // True once the uninstallation of step (d) succeeded; otherwise SmokeUninstall uninstalls to clean up.
+        bool Steps()
         {
             // (a) First silent installation, exactly the documented command line.
             if (!Install(setup, dir, Path.Combine(logs, "install-1.log"), "first installation", failures))
             {
-                return failures;
+                return false;
             }
 
             // (b) Files, CLI and registration, then a document of each kind through its registered command.
@@ -1462,19 +1545,19 @@ static class InstallerSmoke
 
             if (failures.Count > 0)
             {
-                return failures;
+                return false;
             }
 
             // (c) Second installation over the first.
             if (!Install(setup, dir, Path.Combine(logs, "install-2.log"), "second installation over the first", failures))
             {
-                return failures;
+                return false;
             }
 
             CheckInstalled(dir, pdf, failures);
             if (failures.Count > 0)
             {
-                return failures;
+                return false;
             }
 
             // (d) Silent uninstallation: folder and keys gone. The uninstaller hands over to a copy of itself in %TEMP%,
@@ -1484,23 +1567,31 @@ static class InstallerSmoke
             if (code != 0)
             {
                 failures.Add($"Uninstallation: exit {code} instead of 0 (log: {uninstallLog})");
-                return failures;
+                return false;
             }
 
-            var remaining = InstallTraces.Remaining(dir);
+            var remaining = InstallTraces.Remaining(dir, sharedKeyWasInUse);
             failures.AddRange(remaining.Select(r => $"still present after the uninstallation: {r} (log: {uninstallLog})"));
 
             failures.AddRange(Differences(before, Snapshot(appData)).Select(d => $@"%APPDATA%\Raffica changed: {d}"));
+            return true;
+        }
+
+        try
+        {
+            SmokeUninstall.After(
+                Steps,
+                uninstaller,
+                () =>
+                {
+                    Console.Error.WriteLine("installer-smoke: the test stopped before its uninstallation, uninstalling to clean up");
+                    return ProcessRunner.RunInno(uninstaller, SilentUninstallArguments(Path.Combine(logs, "cleanup-uninstall.log")), TimeSpan.FromMinutes(5));
+                },
+                m => Console.Error.WriteLine($"installer-smoke: cleanup: {m}"));
             return failures;
         }
         finally
         {
-            if (failures.Count > 0 && File.Exists(uninstaller))
-            {
-                Console.Error.WriteLine("installer-smoke: failure, uninstalling to clean up");
-                ProcessRunner.RunInno(uninstaller, SilentUninstallArguments(Path.Combine(logs, "cleanup-uninstall.log")), TimeSpan.FromMinutes(5));
-            }
-
             if (createdAppData && File.Exists(marker))
             {
                 File.Delete(marker);
@@ -1758,7 +1849,18 @@ static partial class UpdateSmoke
             return 1;
         }
 
-        var failures = RunOnWindows(oldSetup, oldVersion, newSetup, newVersion, key, p.Named.GetValueOrDefault("--key-id", TestKeyId));
+        List<string> failures;
+        try
+        {
+            failures = RunOnWindows(oldSetup, oldVersion, newSetup, newVersion, key, p.Named.GetValueOrDefault("--key-id", TestKeyId));
+        }
+        catch (Exception e)
+        {
+            // As in installer-smoke: with a handler here the uninstalling finally block is sure to run.
+            Console.Error.WriteLine($"update-smoke: {e}");
+            return 1;
+        }
+
         if (failures.Count == 0)
         {
             Console.WriteLine($"update-smoke: {oldVersion} -> {newVersion} through the helper mode passed");
@@ -1806,6 +1908,8 @@ static partial class UpdateSmoke
         var realBefore = InstallerSmoke.Snapshot(realAppData);
         var uninstaller = Path.Combine(dir, "unins000.exe");
         var exe = Path.Combine(dir, "RafficaPdf.exe");
+        var sharedKeyWasInUse = InstallTraces.SharedKeyIsInUse();
+        var completed = false;
         try
         {
             // (1) The old version, silently, exactly the documented command line.
@@ -1877,7 +1981,7 @@ static partial class UpdateSmoke
 
             failures.AddRange(InstallerSmoke.Differences(settingsBefore, SettingsLine(config)).Select(d => $"settings.json changed: {d}"));
 
-            // (5) The suite arrived: Raffica Write of the new version, registered for .docx; the .pdf registration is as it was.
+            // (5) The suite arrived: Raffica Write of the new version, registered for .docx; .pdf is still registered, and as it was.
             var write = Path.Combine(dir, InstallTraces.Write.Exe);
             if (ProductVersion(write) is not { } writeVersion || !writeVersion.StartsWith(newVersion, StringComparison.Ordinal))
             {
@@ -1885,12 +1989,14 @@ static partial class UpdateSmoke
             }
 
             InstallerSmoke.CheckRegistered(InstallTraces.Write, dir, failures);
+            InstallerSmoke.CheckRegistered(InstallTraces.Pdf, dir, failures);
             var pdfAfter = RegistrationOf(InstallTraces.Pdf);
             if (!pdfBefore.SequenceEqual(pdfAfter, StringComparer.Ordinal))
             {
                 failures.Add($"the .pdf registration changed.\nbefore: {string.Join("; ", pdfBefore)}\nafter: {string.Join("; ", pdfAfter)}");
             }
 
+            completed = true;
             return failures;
         }
         finally
@@ -1915,21 +2021,23 @@ static partial class UpdateSmoke
                 }
             }
 
-            if (File.Exists(uninstaller))
+            var uninstallLog = Path.Combine(logs, "uninstall.log");
+            var uninstalled = SmokeUninstall.Try(
+                uninstaller,
+                () => ProcessRunner.RunInno(uninstaller, InstallerSmoke.SilentUninstallArguments(uninstallLog), TimeSpan.FromMinutes(5)),
+                m =>
+                {
+                    // Written at once: after an exception of the test the list of failures is never printed.
+                    Console.Error.WriteLine($"update-smoke: {m} (log: {uninstallLog})");
+                    failures.Add($"{m} (log: {uninstallLog})");
+                });
+            if (uninstalled)
             {
-                var code = ProcessRunner.RunInno(uninstaller, InstallerSmoke.SilentUninstallArguments(Path.Combine(logs, "uninstall.log")), TimeSpan.FromMinutes(5));
-                if (code != 0)
-                {
-                    failures.Add($"Uninstallation: exit {code} (log: {Path.Combine(logs, "uninstall.log")})");
-                }
-                else
-                {
-                    failures.AddRange(InstallTraces.Remaining(dir).Select(r => $"still present after the uninstallation: {r}"));
-                }
+                failures.AddRange(InstallTraces.Remaining(dir, sharedKeyWasInUse).Select(r => $"still present after the uninstallation: {r}"));
             }
 
             failures.AddRange(InstallerSmoke.Differences(realBefore, InstallerSmoke.Snapshot(realAppData)).Select(d => $@"%APPDATA%\Raffica changed: {d}"));
-            if (failures.Count == 0)
+            if (completed && failures.Count == 0)
             {
                 try
                 {
@@ -5689,11 +5797,29 @@ static class SelfTest
             @"Software\Classes\Raffica.PDF", @"Software\Classes\Raffica.DOCX", @"Software\Raffica\Capabilities", @"Software\Raffica\Write\Capabilities",
             @"Software\Classes\Applications\RafficaPdf.exe", @"Software\Classes\Applications\RafficaWrite.exe",
             @"Software\Classes\.pdf\OpenWithProgids [Raffica.PDF]", @"Software\Classes\.docx\OpenWithProgids [Raffica.DOCX]",
-            @"Software\RegisteredApplications [Raffica]", @"Software\RegisteredApplications [Raffica Write]", Installer.UninstallKey,
+            @"Software\RegisteredApplications [Raffica]", @"Software\RegisteredApplications [Raffica Write]", @"Software\Raffica\Write", Installer.UninstallKey,
         })
         {
             Expect($"smoke: guard looks for {trace}", Traces().Contains(trace), true);
         }
+
+        const string registration = "src/Raffica.Core/Distribution/FileTypeRegistration.cs";
+        Expect("smoke: the shared key is the one the unregistration removes only when empty",
+            File.Exists(registration) && File.ReadAllText(registration).Contains($"private const string SharedKey = @\"{InstallTraces.SharedKey}\";", StringComparison.Ordinal), true);
+
+        // update-check.ps1 holds its own copy of the traces: its guard and its leftover warning must know every one of them.
+        const string updateCheck = "packaging/windows/update-check.ps1";
+        var checkScript = File.Exists(updateCheck) ? File.ReadAllText(updateCheck) : string.Empty;
+        var scriptKeys = Regex.Match(checkScript, @"\$traceKeys = @\((?<list>[^)]*)\)").Groups["list"].Value;
+        foreach (var trace in InstallTraces.All)
+        {
+            var listed = trace.Value is not null ? checkScript.Contains($"@('{trace.Key}', '{trace.Value}')", StringComparison.Ordinal)
+                : trace.Key == Installer.UninstallKey ? scriptKeys.Contains("$uninstallKey", StringComparison.Ordinal)
+                : scriptKeys.Contains($"'{trace.Key}'", StringComparison.Ordinal);
+            Expect($"update-check.ps1: knows {trace}", listed, true);
+        }
+
+        Expect("update-check.ps1: knows the shared key", checkScript.Contains($"$sharedKey = '{InstallTraces.SharedKey}'", StringComparison.Ordinal), true);
 
         Expect("smoke: program of a registered command", InstallerSmoke.ProgramOf("\"C:\\a b\\RafficaWrite.exe\" \"%1\""), @"C:\a b\RafficaWrite.exe");
         Expect("smoke: a command without %1 is not accepted", InstallerSmoke.ProgramOf("\"C:\\a b\\RafficaWrite.exe\""), null);
@@ -5833,6 +5959,7 @@ static class SelfTest
             Expect("update-smoke: wrong setup names return 2", Cli.Run(["update-smoke", "a.exe", "b.exe", "--key", "k.pem"]), 2);
             Expect("update-smoke: missing setups return 1", Cli.Run(["update-smoke", Path.Combine(dir, "RafficaPdf-0.0.1-win-x64-setup.exe"),
                 Path.Combine(dir, "RafficaPdf-0.0.2-win-x64-setup.exe"), "--key", Path.Combine(dir, "k.pem")]), 1);
+            SmokeUninstallRuns(dir);
             Expect("inno-install: unknown option returns 2", Cli.Run(["inno-install", "--does-not-exist", "x"]), 2);
             if (!OperatingSystem.IsWindows())
             {
@@ -5844,6 +5971,53 @@ static class SelfTest
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    // The uninstallation a smoke test owes. Nothing is installed here: a file stands in for the uninstaller.
+    private static void SmokeUninstallRuns(string dir)
+    {
+        var uninstaller = Path.Combine(dir, "unins000.exe");
+        File.WriteAllText(uninstaller, "x");
+        var runs = 0;
+        var reports = new List<string>();
+        int Uninstall()
+        {
+            runs++;
+            return 0;
+        }
+
+        // The message of the exception that leaves After, or null.
+        string? Escaped(Func<bool> steps, Func<int> uninstall)
+        {
+            runs = 0;
+            reports.Clear();
+            try
+            {
+                SmokeUninstall.After(steps, uninstaller, uninstall, reports.Add);
+                return null;
+            }
+            catch (Exception e) when (e is TimeoutException or IOException)
+            {
+                return e.Message;
+            }
+        }
+
+        Escaped(() => false, Uninstall);
+        Expect("smoke cleanup: a test that stopped early uninstalls", runs, 1);
+        Escaped(() => true, Uninstall);
+        Expect("smoke cleanup: nothing runs after the test's own uninstallation", runs, 0);
+        var escaped = Escaped(() => throw new TimeoutException("step"), Uninstall);
+        Expect("smoke cleanup: an exception in a step still uninstalls", runs, 1);
+        Expect("smoke cleanup: the exception of the step arrives", escaped, "step");
+        escaped = Escaped(() => throw new TimeoutException("step"), () => throw new IOException("locked"));
+        Expect("smoke cleanup: a failing uninstallation does not replace the exception of the step", escaped, "step");
+        Expect("smoke cleanup: a failing uninstallation is reported", reports.Count == 1 && reports[0].Contains("locked", StringComparison.Ordinal), true);
+        Escaped(() => false, () => 3);
+        Expect("smoke cleanup: a failed exit code is reported", reports.Count == 1 && reports[0].Contains("exit 3", StringComparison.Ordinal), true);
+
+        File.Delete(uninstaller);
+        Escaped(() => false, Uninstall);
+        Expect("smoke cleanup: nothing runs without an uninstaller", runs, 0);
     }
 
     private static bool Throws(Action action)
@@ -5860,8 +6034,9 @@ static class SelfTest
     }
 
     // Builds tiny ELF files with clang in a temp directory and runs the real command on them.
-    // The fixed inputs of the test vector in testdata/updates (version 0.2.0): the four known kinds with made-up sizes;
-    // the SHA-256 of a file is the SHA-256 of its name, so the inputs need no real files.
+    // The fixed inputs of the test vector in testdata/updates (version 0.2.0): the four files of Raffica PDF for Windows and
+    // Linux (not every known kind) with made-up sizes; the SHA-256 of a file is the SHA-256 of its name, so the inputs need
+    // no real files.
     private static readonly (string Kind, string Name, long Size)[] VectorFiles =
     [
         ("win-x64-setup", "RafficaPdf-0.2.0-win-x64-setup.exe", 41_234_567),
@@ -6104,15 +6279,15 @@ static class SelfTest
             var macAssets = assets.Concat(macNames.Select(n => (n, 60_000_000L))).Concat([("SHA256SUMS-macos.txt", 300L)]).ToList();
             var macSizes = Path.Combine(dir, "assets-macos.json");
             File.WriteAllText(macSizes, AssetsJson(macAssets));
-            var sixManifest = Path.Combine(dir, "update-manifest-six.json");
-            Expect("ManifestWithThePdfPairHasEightKindsInOrder: success", Cli.Run(ManifestArgs("0.2.0", sixManifest, macSizes, win, linux, macSums)), 0);
-            var sixFiles = ManifestFiles(sixManifest);
-            Expect("ManifestWithThePdfPairHasEightKindsInOrder: kinds", string.Join(",", sixFiles.Select(f => f.Kind)),
+            var pdfPairManifest = Path.Combine(dir, "update-manifest-pdf-pair.json");
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: success", Cli.Run(ManifestArgs("0.2.0", pdfPairManifest, macSizes, win, linux, macSums)), 0);
+            var pdfPairFiles = ManifestFiles(pdfPairManifest);
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: kinds", string.Join(",", pdfPairFiles.Select(f => f.Kind)),
                 "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg,linux-write-appimage,linux-write-deb");
-            Expect("ManifestWithThePdfPairHasEightKindsInOrder: dmg size and SHA-256", sixFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, VectorHash(macNames[1]))), true);
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: dmg size and SHA-256", pdfPairFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, VectorHash(macNames[1]))), true);
             Expect("ManifestWithTwoSumsIsByteIdenticalToTheVector: the extra macOS files in the release change nothing",
-                Cli.Run(ManifestArgs("0.2.0", Path.Combine(dir, "four.json"), macSizes, win, linux)) == 0 &&
-                File.ReadAllBytes(Path.Combine(dir, "four.json")).AsSpan().SequenceEqual(releaseBytes), true);
+                Cli.Run(ManifestArgs("0.2.0", Path.Combine(dir, "two-sums.json"), macSizes, win, linux)) == 0 &&
+                File.ReadAllBytes(Path.Combine(dir, "two-sums.json")).AsSpan().SequenceEqual(releaseBytes), true);
 
             var writeMacNames = new[] { "RafficaWrite-0.2.0-macos-arm64.dmg", "RafficaWrite-0.2.0-macos-x64.dmg" };
             var allMac = Path.Combine(dir, "SHA256SUMS-macos-all.txt");

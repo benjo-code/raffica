@@ -66,7 +66,8 @@ foreach ($name in 'RafficaUpdateTestBuild', 'RafficaUpdateTestPort', 'RafficaUpd
 $uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + (Select-String -Path packaging\windows\raffica.iss -Pattern '^AppId=\{\{([0-9A-Fa-f-]{36})\}' | Select-Object -First 1).Matches[0].Groups[1].Value + '}_is1'
 # Every trace of either app (the list of InstallTraces in tools/package.cs): the test uninstalls at the end.
 $traceKeys = @('Software\Classes\Raffica.PDF', 'Software\Classes\Raffica.DOCX', 'Software\Classes\Applications\RafficaPdf.exe',
-    'Software\Classes\Applications\RafficaWrite.exe', 'Software\Raffica\Capabilities', 'Software\Raffica\Write\Capabilities', $uninstallKey)
+    'Software\Classes\Applications\RafficaWrite.exe', 'Software\Raffica\Capabilities', 'Software\Raffica\Write\Capabilities',
+    'Software\Raffica\Write', $uninstallKey)
 $traceValues = @(@('Software\Classes\.pdf\OpenWithProgids', 'Raffica.PDF'), @('Software\Classes\.docx\OpenWithProgids', 'Raffica.DOCX'),
     @('Software\RegisteredApplications', 'Raffica'), @('Software\RegisteredApplications', 'Raffica Write'))
 function Get-Traces([string[]]$Roots) {
@@ -80,6 +81,10 @@ function Get-Traces([string[]]$Roots) {
 }
 $found = @(Get-Traces 'HKCU:', 'HKLM:')
 if ($found.Count -gt 0) { Stop-Run "Raffica is already installed or registered ($($found -join '; ')); uninstall it first, the test would remove it" }
+# The key both apps share is removed by the uninstallation only when it is empty; what it holds now is not ours and stays.
+$sharedKey = 'Software\Raffica'
+$sharedItem = Get-Item (Join-Path 'HKCU:' $sharedKey) -ErrorAction SilentlyContinue
+$sharedInUse = [bool]($sharedItem -and ($sharedItem.ValueCount -gt 0 -or $sharedItem.SubKeyCount -gt 0))
 $repo = (Get-Location).Path
 dotnet --version
 
@@ -257,7 +262,9 @@ try {
             $un = Start-Process $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$work\uninstall.log`"") -Wait -PassThru
             if ($un.ExitCode -ne 0) { Write-Host "::warning title=Windows update check::the uninstaller ended with exit $($un.ExitCode) (log $work\uninstall.log); look at HKCU for leftovers" }
         }
-        foreach ($trace in @(Get-Traces 'HKCU:')) { Write-Host "::warning title=Windows update check::leftover after the uninstall: $trace" }
+        $leftovers = @(Get-Traces 'HKCU:')
+        if (-not $sharedInUse -and (Test-Path (Join-Path 'HKCU:' $sharedKey))) { $leftovers += "HKCU:\$sharedKey" }
+        foreach ($trace in $leftovers) { Write-Host "::warning title=Windows update check::leftover after the uninstall: $trace" }
     }
     # The throw-away private key goes with the work folder. After a failure the logs would be useful, but the key is not worth keeping.
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
