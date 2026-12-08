@@ -566,6 +566,8 @@ jobs:
           gh release upload "$TAG" \
             "out/release/raffica-pdf_${DEBVERSION}_amd64.deb" \
             "out/release/RafficaPdf-$VERSION-x86_64.AppImage" \
+            "out/release/raffica-write_${DEBVERSION}_amd64.deb" \
+            "out/release/RafficaWrite-$VERSION-x86_64.AppImage" \
             out/release/fuse-3.15.0.tar.xz \
             out/release/type2-runtime-20251108.tar.gz \
             out/release/SHA256SUMS-linux.txt --clobber

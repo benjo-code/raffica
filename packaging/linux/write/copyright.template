@@ -1,0 +1,56 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Raffica
+Source: https://github.com/benjo-code/raffica
+Comment: The program binary bundles third-party components. Their licence texts
+ and copyright notices are in /usr/lib/raffica-write/THIRD-PARTY-NOTICES.txt
+ (that file is shared by the Raffica apps and also lists components that this
+ package does not contain).
+
+Files: *
+Copyright: 2026 Raffica contributors
+License: GPL-3+
+
+Files: usr/lib/raffica-write/*
+Copyright: 2026 Raffica contributors
+ Copyright holders of the bundled third-party components
+License: GPL-3+ and Bundled-third-party
+Comment: Raffica Write itself is GPL-3.0-or-later. The bundled components keep
+ their own licences:
+  - the .NET runtime, Avalonia, SkiaSharp, HarfBuzzSharp, MicroCom,
+    Tmds.DBus.Protocol, the Open XML SDK and System.IO.Packaging: MIT (the
+    native Skia and HarfBuzz libraries bring further notices, see above)
+  - WeCantSpell.Hunspell: offered as MPL-1.1, GPL-2.0-or-later or
+    LGPL-2.1-or-later, used here under GPL-2.0-or-later
+  - the fonts Carlito, Caladea, Public Sans, Barlow Semi Condensed and Geist:
+    OFL-1.1
+  - Lucide icons: ISC
+  - data of the Unicode Character Database: Unicode-3.0
+  - hyph-utf8 hyphenation patterns: American English FSFAP, British English
+    and German MIT
+  - spelling dictionary en_US: no licence name stated; SCOWL permission notice,
+    Ispell BSD licence and WordNet notice
+  - spelling dictionary en_GB: LGPL (en_GB.aff names version 2.1; no single
+    version is stated for the whole dictionary)
+  - spelling dictionary de_DE_frami: GPL version 2 or 3, used here under
+    GPL version 3
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by the Free
+ Software Foundation, either version 3 of the License, or (at your option)
+ any later version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.
+
+License: Bundled-third-party
+ The third-party components bundled in /usr/lib/raffica-write are distributed
+ under their own licences. The complete licence texts and copyright notices
+ are in /usr/lib/raffica-write/THIRD-PARTY-NOTICES.txt. On Debian systems, the
+ text of the GNU Lesser General Public License version 2.1 can also be found
+ in /usr/share/common-licenses/LGPL-2.1.

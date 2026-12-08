@@ -43,9 +43,9 @@ dotnet publish src/Raffica.Pdf -c Release -r linux-x64 -p:Version="$VERSION" -o 
 dotnet run tools/smoke-cli.cs -- out/cli/raffica
 dotnet run tools/licenses.cs -- check --publish-dir out/app --publish-dir out/cli
 
-# Milestone 4.8: Raffica Write is published, checked and smoke-tested here like the PDF app (this is the release-linux job's build,
-# against the glibc floor), and nothing of it is packaged or uploaded before milestone 4.9. The publish folders are out/write,
-# out/write-layout and out/write-corpus; every publish log is searched for trim and AOT warnings (IL2xxx, IL3xxx), as in ci.yml.
+# Raffica Write is published, checked and smoke-tested here like the PDF app (against the glibc floor); further down it is packaged
+# as its own .deb and AppImage. The publish folders are out/write, out/write-layout and out/write-corpus; every publish log is
+# searched for trim and AOT warnings (IL2xxx, IL3xxx), as in ci.yml.
 mkdir -p out/logs
 dotnet publish src/Raffica.Write -c Release -r linux-x64 -p:Version="$VERSION" -o out/write 2>&1 | tee out/logs/write-publish.log
 if grep -E 'IL[23][0-9]{3}' out/logs/write-publish.log; then echo "the Write app publish has trim or AOT warnings" >&2; exit 1; fi
@@ -99,12 +99,23 @@ dotnet run tools/package.cs -- runtime-fetch
 dotnet run tools/package.cs -- appimage --layout out/layout --version "$VERSION" --out "out/release/RafficaPdf-$VERSION-x86_64.AppImage"
 xvfb-run -a dotnet run tools/package.cs -- appimage-smoke "out/release/RafficaPdf-$VERSION-x86_64.AppImage"
 
+# Raffica Write: its own layout (no CLI, no OCR, no PDFium), .deb and AppImage, each smoke-tested.
+dotnet run tools/package.cs -- layout --rid linux-x64 --write out/write --out out/layout-write
+
+dotnet run tools/package.cs -- deb --app write --layout out/layout-write --version "$VERSION" --out "out/release/raffica-write_${DEBVERSION}_amd64.deb"
+dotnet run tools/package.cs -- deb-smoke --app write "out/release/raffica-write_${DEBVERSION}_amd64.deb"
+
+dotnet run tools/package.cs -- appimage --app write --layout out/layout-write --version "$VERSION" --out "out/release/RafficaWrite-$VERSION-x86_64.AppImage"
+xvfb-run -a dotnet run tools/package.cs -- appimage-smoke --app write "out/release/RafficaWrite-$VERSION-x86_64.AppImage"
+
 # libfuse inside the AppImage runtime is LGPL-2.1: its source and the runtime's build scripts go to the release too.
 dotnet run tools/package.cs -- runtime-sources --out out/release
 
 dotnet run tools/package.cs -- sums \
   "out/release/raffica-pdf_${DEBVERSION}_amd64.deb" \
   "out/release/RafficaPdf-$VERSION-x86_64.AppImage" \
+  "out/release/raffica-write_${DEBVERSION}_amd64.deb" \
+  "out/release/RafficaWrite-$VERSION-x86_64.AppImage" \
   out/release/fuse-3.15.0.tar.xz \
   out/release/type2-runtime-20251108.tar.gz \
   --out out/release/SHA256SUMS-linux.txt

@@ -19,11 +19,14 @@ The letters are taken from generated artwork that the owner supplied. The canvas
 | --- | --- |
 | `src/Raffica.Pdf/Assets/raffica-pdf.ico` | the Windows installer (`SetupIconFile` in `packaging/windows/raffica.iss`, passed as `/DIconFile` by `tools/package.cs installer`) and `RafficaPdf.exe` itself (`<ApplicationIcon>` in `src/Raffica.Pdf/Raffica.Pdf.csproj`: file icon, taskbar, Start menu, PDF file icon) |
 | `Docs/design/icons/linux/hicolor/<n>x<n>/apps/raffica-pdf.png` | the Debian package (`/usr/share/icons/hicolor`) and the AppImage (the 256x256 file is also the root icon); sizes 16, 24, 32, 48, 64, 128, 256 and 512 |
+| `Docs/design/icons/linux/hicolor/<n>x<n>/apps/raffica-write.png` | the Debian package and the AppImage of Raffica Write (derived from `brand/write.png`, the same sizes) |
 | `brand/pdf.png` itself | `dotnet run tools/package.cs -- macos-app` (macOS only) makes `Contents/Resources/RafficaPdf.icns` of the bundle from it on every run; no binary is kept in the repository |
 
-The `.ico` and the PNGs are derived from `brand/pdf.png`; the macOS `.icns` is built from it at packaging time. The `.ico` holds the sizes 16, 24, 32, 48, 64, 128 and 256 (PNG entries, 256 stored as 0 in the directory). Only the PDF mark is packaged until the other apps exist.
+The `.ico` and the PNGs are derived from `brand/pdf.png`; the macOS `.icns` is built from it at packaging time. The `.ico` holds the sizes 16, 24, 32, 48, 64, 128 and 256 (PNG entries, 256 stored as 0 in the directory). The PDF and Write marks are packaged; `src/Raffica.Write/Assets/raffica-write.ico` is the Windows icon of Write. Sheets and Slides follow with their apps.
 
 ## How to derive the files
+
+The Linux PNGs of Write are made by steps 1 and 2 with `brand/write.png` and the name `raffica-write.png` (`Icon=raffica-write`).
 
 1. Resize `brand/pdf.png` to each size with a Lanczos filter (`Pillow`: `Image.resize((s, s), Image.LANCZOS)`); below 48 px add a light unsharp mask (radius 0.6, 60 percent) so the letters keep their edge.
 2. Save the PNGs of 16, 24, 32, 48, 64, 128, 256 and 512 px to `linux/hicolor/<n>x<n>/apps/raffica-pdf.png` (keep the file name; `tools/package.cs` and the `.desktop` file, `Icon=raffica-pdf`, depend on it).

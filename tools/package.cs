@@ -1,7 +1,8 @@
 #:property PublishAot=false
 
 // Packaging tool of Raffica PDF (grows with Milestone 8; further subcommands are added to Commands).
-//   dotnet run tools/package.cs -- layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--repo <root>] [--native <dir>]   (--write: win-x64)
+//   dotnet run tools/package.cs -- layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--repo <root>] [--native <dir>]   (--write: win-x64, the suite)
+//   dotnet run tools/package.cs -- layout --rid linux-x64 --write <dir> --out <dir> [--repo <root>]   (Raffica Write alone)
 //   dotnet run tools/package.cs -- zip --layout <dir> --version <x.y.z> --out <file>
 //   dotnet run tools/package.cs -- sums <file>... --out <SHA256SUMS.txt>
 //   dotnet run tools/package.cs -- sums-verify --file <SHA256SUMS.txt> --sha256 <hex>
@@ -13,11 +14,11 @@
 //   dotnet run tools/package.cs -- update-manifest --version <x.y.z> --sums <SHA256SUMS-windows.txt> <SHA256SUMS-linux.txt> [<SHA256SUMS-macos.txt>] --sizes <assets.json> --out <update-manifest.json>
 //   dotnet run tools/package.cs -- update-sign --manifest <file> --key-env RAFFICA_UPDATE_SIGNING_KEY --id <id> --out <file.sig> [--source <UpdateTrust.cs>]
 //   dotnet run tools/package.cs -- update-verify [--manifest <file> --sig <file>] (--keys-from-source | --source <file>)
-//   dotnet run tools/package.cs -- deb --layout <dir> --version <x.y.z> --out <raffica-pdf_x.y.z_amd64.deb> [--repo <root>]   (Linux)
-//   dotnet run tools/package.cs -- deb-smoke <file.deb> [--repo <root>]                  (Linux)
+//   dotnet run tools/package.cs -- deb --layout <dir> --version <x.y.z> --out <raffica-pdf_x.y.z_amd64.deb> [--app <pdf|write>] [--repo <root>]   (Linux)
+//   dotnet run tools/package.cs -- deb-smoke <file.deb> [--app <pdf|write>] [--repo <root>]   (Linux)
 //   dotnet run tools/package.cs -- runtime-fetch [--out <file>]                         (Linux)
-//   dotnet run tools/package.cs -- appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-x.y.z-x86_64.AppImage> [--runtime <file>] [--repo <root>]   (Linux)
-//   dotnet run tools/package.cs -- appimage-smoke <file.AppImage> [--repo <root>]        (Linux)
+//   dotnet run tools/package.cs -- appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-x.y.z-x86_64.AppImage> [--app <pdf|write>] [--runtime <file>] [--repo <root>]   (Linux)
+//   dotnet run tools/package.cs -- appimage-smoke <file.AppImage> [--app <pdf|write>] [--repo <root>]   (Linux)
 //   dotnet run tools/package.cs -- macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <root>]   (macOS)
 //   dotnet run tools/package.cs -- selftest
 // Run from the repository root. Only inno-install and runtime-fetch use the network (one download each, with a pinned SHA-256).
@@ -47,11 +48,11 @@ static class Cli
         "  update-manifest --version <x.y.z> --sums <SHA256SUMS-windows.txt> <SHA256SUMS-linux.txt> [<SHA256SUMS-macos.txt>] --sizes <assets.json> --out <file>   update manifest of the release\n" +
         "  update-sign --manifest <file> --key-env <variable> --id <id> --out <file.sig> [--source <UpdateTrust.cs>]   signs (the key comes only from the environment) and verifies\n" +
         "  update-verify [--manifest <file> --sig <file>] (--keys-from-source | --source <file>)   checks signature and content like the app (without a manifest only the keys)\n" +
-        "  deb --layout <dir> --version <x.y.z> --out <file>                 builds raffica-pdf_<version>_amd64.deb (Linux, dpkg-deb)\n" +
+        "  deb --layout <dir> --version <x.y.z> --out <file> [--app write]   builds raffica-pdf_ or raffica-write_<version>_amd64.deb (Linux, dpkg-deb)\n" +
         "  deb-smoke <file.deb>                                              unpacks, checks launcher and symlink, runs the CLI, lintian/desktop-file-validate when present (Linux)\n" +
         "  runtime-fetch [--out <file>]                                      downloads the type2 runtime (pinned version, SHA-256 checked) to ~/.cache/RafficaBuildTools\n" +
         "  runtime-sources --out <dir> [--from <dir>]                        downloads the sources of the AppImage runtime (libfuse, type2-runtime; SHA-256 checked) for the release\n" +
-        "  appimage --layout <dir> --version <x.y.z> --out <file> [--runtime <file>]   builds RafficaPdf-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
+        "  appimage --layout <dir> --version <x.y.z> --out <file> [--runtime <file>]   builds RafficaPdf- or (--app write) RafficaWrite-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
         "  appimage-smoke <file.AppImage>                                    checks the runtime, unpacks, runs the CLI, starts the app without FUSE (Linux)\n" +
         "  macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>]   builds \"Raffica PDF.app\" with icon and ad-hoc signature (macOS only)\n" +
         "  dmg --app <dir> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <file>   builds RafficaPdf-<version>-macos-<arm64|x64>.dmg with the app and a link to /Applications (macOS only)\n" +
@@ -274,8 +275,7 @@ static class Layout
     {
         var parsed = Options.Parse(args, "--rid", "--app", "--write", "--cli", "--out", "--repo", "--native");
         if (parsed is not { } p || p.Positional.Count != 0 ||
-            !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--app", out var app) ||
-            !p.Named.TryGetValue("--cli", out var cli) || !p.Named.TryGetValue("--out", out var output))
+            !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--out", out var output))
         {
             Console.Error.WriteLine(LayoutUsage);
             return 2;
@@ -287,11 +287,29 @@ static class Layout
             return 2;
         }
 
-        // On Windows the layout is the suite (both apps in one folder); the Linux packages are one per app.
+        // On Windows the layout is the suite (both apps in one folder). The Linux packages are one per app: --app with --cli is
+        // the PDF layout, --write alone the Write layout.
         var write = p.Named.GetValueOrDefault("--write");
-        if ((rid == "win-x64") != (write is not null))
+        if (rid == "linux-x64" && write is not null)
         {
-            Console.Error.WriteLine($"layout: --write is required for win-x64 and refused for linux-x64\n{LayoutUsage}");
+            if (p.Named.ContainsKey("--app") || p.Named.ContainsKey("--cli") || p.Named.ContainsKey("--native"))
+            {
+                Console.Error.WriteLine($"layout: on linux-x64 --write makes the Write layout and takes no --app, --cli or --native\n{LayoutUsage}");
+                return 2;
+            }
+
+            return RunWrite(write, output, p.Named.GetValueOrDefault("--repo", "."));
+        }
+
+        if (!p.Named.TryGetValue("--app", out var app) || !p.Named.TryGetValue("--cli", out var cli))
+        {
+            Console.Error.WriteLine(LayoutUsage);
+            return 2;
+        }
+
+        if (rid == "win-x64" && write is null)
+        {
+            Console.Error.WriteLine($"layout: --write is required for win-x64\n{LayoutUsage}");
             return 2;
         }
 
@@ -387,7 +405,46 @@ static class Layout
         return 0;
     }
 
-    private const string LayoutUsage = "Usage: layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   (--write: win-x64 only, required there)";
+    private const string LayoutUsage = "Usage: layout --rid <win-x64|linux-x64> --app <dir> [--write <dir>] --cli <dir> --out <dir> [--native <dir>]   (--write: required on win-x64)\n" +
+        "       layout --rid linux-x64 --write <dir> --out <dir>   (Raffica Write alone)";
+
+    // The Linux layout of Raffica Write: its publish folder with LICENSE and the notices. No CLI, no OCR, and never PDFium.
+    private static int RunWrite(string write, string output, string repo)
+    {
+        var license = Path.Combine(repo, "LICENSE");
+        var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
+        var problems = new List<string>();
+        if (!File.Exists(Path.Combine(write, LinuxApp.Write.Executable)))
+        {
+            problems.Add($"Write folder does not contain {LinuxApp.Write.Executable}: {write}");
+        }
+        else
+        {
+            // Only what would be shipped counts (a publish folder holds Raffica.Pdfium.pdb, the symbols of the managed binding).
+            problems.AddRange(Shipped(write)
+                .Where(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase))
+                .Select(f => $"Write folder holds a PDFium library, which Write does not ship: {f}"));
+        }
+
+        problems.AddRange(new[] { license, notices }.Where(f => !File.Exists(f)).Select(f => $"File missing: {f}"));
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+        {
+            problems.Add($"Output folder is not empty: {output}");
+        }
+
+        if (problems.Count > 0)
+        {
+            problems.ForEach(x => Console.Error.WriteLine($"layout: {x}"));
+            return 1;
+        }
+
+        Directory.CreateDirectory(output);
+        CopyTree(write, output, "linux-x64");
+        Copy(license, Path.Combine(output, "LICENSE"), false);
+        Copy(notices, Path.Combine(output, "THIRD-PARTY-NOTICES.txt"), false);
+        Console.WriteLine($"layout: {Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).Count()} files in {output}");
+        return 0;
+    }
 
     private static IEnumerable<string> Shipped(string source) =>
         Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
@@ -423,7 +480,7 @@ static class Layout
             var relative = Path.GetRelativePath(source, file);
             var name = Path.GetFileName(file);
             var executable = rid == "linux-x64" && string.Equals(Path.GetDirectoryName(relative), string.Empty, StringComparison.Ordinal) &&
-                (name == "RafficaPdf" || name == "raffica");
+                (name == LinuxApp.Pdf.Executable || name == LinuxApp.Write.Executable || name == "raffica");
             Copy(file, Path.Combine(target, relative), executable);
         }
     }
@@ -2648,6 +2705,51 @@ enum DebEntryKind
 // (0755 = 0x1ED, 0644 = 0x1A4). A file comes from Source or, when generated, from Content (UTF-8 without BOM).
 sealed record DebEntry(string Path, DebEntryKind Kind, int Mode, string? Source = null, string? LinkTarget = null, string? Content = null);
 
+// What differs between the Linux packages of the two apps (names as in SuiteApp, src/Raffica.Core/Distribution). Folder
+// holds AppRun, <Name>.desktop, control.template and copyright.template; Cli: the package carries the raffica tool.
+sealed record LinuxApp(string Key, string Name, string Executable, string Folder, bool Cli)
+{
+    public static readonly LinuxApp Pdf = new("pdf", "raffica-pdf", "RafficaPdf", "packaging/linux", true);
+    public static readonly LinuxApp Write = new("write", "raffica-write", "RafficaWrite", "packaging/linux/write", false);
+
+    public static string Usage => "--app is pdf (default) or write";
+
+    // The value of --app; null for an unknown one.
+    public static LinuxApp? From(Dictionary<string, string> named) =>
+        named.GetValueOrDefault("--app", Pdf.Key) switch
+        {
+            "pdf" => Pdf,
+            "write" => Write,
+            _ => null,
+        };
+
+    public string LibDir => "usr/lib/" + Name;
+
+    public bool IsProgram(string relative) => relative == Executable || (Cli && relative == "cli/raffica");
+
+    // The files a layout must hold before a package is built from it.
+    public IEnumerable<string> Required(bool withLicense)
+    {
+        yield return Executable;
+        if (Cli)
+        {
+            yield return "libpdfium.so";
+        }
+
+        if (withLicense)
+        {
+            yield return "LICENSE";
+        }
+
+        yield return "THIRD-PARTY-NOTICES.txt";
+        if (Cli)
+        {
+            yield return "cli/raffica";
+            yield return "cli/libpdfium.so";
+        }
+    }
+}
+
 static class Tree
 {
     // Writes the entries below root with their modes and the fixed time (directories last, children first: they change the
@@ -2724,7 +2826,6 @@ static partial class Deb
     private const int Dir = 0x1ED;   // 0755
     private const int Exec = 0x1ED;  // 0755
     private const int Plain = 0x1A4; // 0644
-    private const string LibDir = "usr/lib/raffica-pdf";
 
     [GeneratedRegex(@"^(?<core>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:-(?<pre>[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$")]
     private static partial Regex VersionPattern();
@@ -2744,7 +2845,7 @@ static partial class Deb
     // Reads one control field with dpkg-deb -f (selftest helper).
     public static string Field(string deb, string name) => Tool.Run("dpkg-deb", ["-f", deb, name], out var text) == 0 ? text.Trim() : "?";
 
-    public static string FileName(string debVersion) => $"raffica-pdf_{debVersion}_amd64.deb";
+    public static string FileName(string debVersion, LinuxApp? app = null) => $"{(app ?? LinuxApp.Pdf).Name}_{debVersion}_amd64.deb";
 
     // Installed-Size is in KiB; every file counts rounded up, like a block-based size would.
     public static long InstalledSizeKiB(IEnumerable<long> fileSizes) => Math.Max(1, fileSizes.Sum(s => (s + 1023) / 1024));
@@ -2754,11 +2855,13 @@ static partial class Deb
             .Replace("@INSTALLED_SIZE@", installedSizeKiB.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("@MAINTAINER@", maintainer, StringComparison.Ordinal);
 
-    // The package tree: layout under /usr/lib/raffica-pdf, launcher link, .desktop, icons, copyright. Throws IOException when an input is missing.
-    public static List<DebEntry> Plan(string layout, string repo)
+    // The package tree: layout under /usr/lib/<name>, launcher link, .desktop, icons, copyright. Throws IOException when an input is missing.
+    public static List<DebEntry> Plan(string layout, string repo, LinuxApp? app = null)
     {
+        app ??= LinuxApp.Pdf;
         var files = new List<DebEntry>();
-        foreach (var required in new[] { "RafficaPdf", "libpdfium.so", "THIRD-PARTY-NOTICES.txt", "cli/raffica", "cli/libpdfium.so" })
+        // Write also requires LICENSE (its layout always holds it); the PDF list stays as it was.
+        foreach (var required in app.Required(withLicense: !app.Cli))
         {
             if (!File.Exists(Path.Combine(layout, required)))
             {
@@ -2771,10 +2874,10 @@ static partial class Deb
             var relative = Path.GetRelativePath(layout, file).Replace('\\', '/');
             if (relative == "LICENSE")
             {
-                continue; // the licence is in /usr/share/doc/raffica-pdf/copyright and THIRD-PARTY-NOTICES.txt
+                continue; // the licence is in /usr/share/doc/<name>/copyright and THIRD-PARTY-NOTICES.txt
             }
 
-            files.Add(new DebEntry($"{LibDir}/{relative}", DebEntryKind.File, relative is "RafficaPdf" or "cli/raffica" ? Exec : Plain, file));
+            files.Add(new DebEntry($"{app.LibDir}/{relative}", DebEntryKind.File, app.IsProgram(relative) ? Exec : Plain, file));
         }
 
         var icons = Path.Combine(repo, "Docs", "design", "icons", "linux", "hicolor");
@@ -2785,10 +2888,10 @@ static partial class Deb
 
         foreach (var icon in Directory.EnumerateDirectories(icons))
         {
-            var png = Path.Combine(icon, "apps", "raffica-pdf.png");
+            var png = Path.Combine(icon, "apps", app.Name + ".png");
             if (File.Exists(png))
             {
-                files.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/raffica-pdf.png", DebEntryKind.File, Plain, png));
+                files.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/{app.Name}.png", DebEntryKind.File, Plain, png));
             }
         }
 
@@ -2797,10 +2900,14 @@ static partial class Deb
             throw new IOException($"No icons in {icons}");
         }
 
-        files.Add(Source(repo, "packaging/linux/raffica-pdf.desktop", "usr/share/applications/raffica-pdf.desktop"));
-        files.Add(Source(repo, "packaging/linux/copyright.template", "usr/share/doc/raffica-pdf/copyright"));
-        files.Add(new DebEntry("usr/bin/raffica", DebEntryKind.Symlink, 0x1FF, null, "../lib/raffica-pdf/cli/raffica"));
-        files.Add(new DebEntry("usr/bin/raffica-pdf", DebEntryKind.Symlink, 0x1FF, null, "../lib/raffica-pdf/RafficaPdf"));
+        files.Add(Source(repo, $"{app.Folder}/{app.Name}.desktop", $"usr/share/applications/{app.Name}.desktop"));
+        files.Add(Source(repo, $"{app.Folder}/copyright.template", $"usr/share/doc/{app.Name}/copyright"));
+        if (app.Cli)
+        {
+            files.Add(new DebEntry("usr/bin/raffica", DebEntryKind.Symlink, 0x1FF, null, $"../lib/{app.Name}/cli/raffica"));
+        }
+
+        files.Add(new DebEntry($"usr/bin/{app.Name}", DebEntryKind.Symlink, 0x1FF, null, $"../lib/{app.Name}/{app.Executable}"));
         return Tree.WithParents(files);
     }
 
@@ -2825,12 +2932,12 @@ static partial class Deb
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--layout", "--version", "--out", "--repo");
+        var parsed = Options.Parse(args, "--layout", "--version", "--out", "--repo", "--app");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--layout", out var layout) || !p.Named.TryGetValue("--version", out var version) ||
-            !p.Named.TryGetValue("--out", out var output))
+            !p.Named.TryGetValue("--out", out var output) || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: deb --layout <dir> --version <x.y.z> --out <file>");
+            Console.Error.WriteLine($"Usage: deb --layout <dir> --version <x.y.z> --out <file> [--app <pdf|write>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -2840,9 +2947,9 @@ static partial class Deb
             return 2;
         }
 
-        if (Path.GetFileName(output) != FileName(debVersion))
+        if (Path.GetFileName(output) != FileName(debVersion, app))
         {
-            Console.Error.WriteLine($"deb: the output file must be named {FileName(debVersion)}: {output}");
+            Console.Error.WriteLine($"deb: the output file must be named {FileName(debVersion, app)}: {output}");
             return 2;
         }
 
@@ -2861,9 +2968,9 @@ static partial class Deb
                 throw new IOException($"Layout folder missing: {layout}");
             }
 
-            var entries = Plan(layout, repo);
+            var entries = Plan(layout, repo, app);
             var size = InstalledSizeKiB(entries.Where(e => e.Kind == DebEntryKind.File).Select(e => new FileInfo(e.Source!).Length));
-            var template = File.ReadAllText(Path.Combine(repo, "packaging", "linux", "control.template"));
+            var template = File.ReadAllText(Path.Combine(repo, app.Folder, "control.template"));
             Stage(entries, Path.Combine(work, "stage"), Control(template, debVersion, size, Maintainer));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
             File.Delete(output);
@@ -2971,10 +3078,10 @@ static partial class DebSmoke
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--repo");
-        if (parsed is not { } p || p.Positional.Count != 1)
+        var parsed = Options.Parse(args, "--repo", "--app");
+        if (parsed is not { } p || p.Positional.Count != 1 || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: deb-smoke <file.deb> [--repo <dir>]");
+            Console.Error.WriteLine($"Usage: deb-smoke <file.deb> [--app <pdf|write>] [--repo <dir>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -3011,9 +3118,18 @@ static partial class DebSmoke
             Console.Write(listing);
             var lines = listing.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => ListingLine().Match(l)).ToList();
             Check(lines.Count > 0 && lines.All(m => m.Success && m.Groups["owner"].Value == "root/root"), "all entries belong to root:root");
-            Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith("./usr/bin/raffica -> ", StringComparison.Ordinal)), "/usr/bin/raffica is a symlink");
-            Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith("./usr/bin/raffica-pdf -> ", StringComparison.Ordinal)), "/usr/bin/raffica-pdf is a symlink");
-            Check(lines.Any(m => m.Success && m.Groups["path"].Value == "./usr/share/doc/raffica-pdf/copyright"), "copyright present");
+            if (app.Cli)
+            {
+                Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith("./usr/bin/raffica -> ", StringComparison.Ordinal)), "/usr/bin/raffica is a symlink");
+            }
+            else
+            {
+                Check(lines.All(m => m.Success && !m.Groups["path"].Value.StartsWith("./usr/bin/raffica -> ", StringComparison.Ordinal)), "no command-line tool (/usr/bin/raffica belongs to raffica-pdf)");
+                Check(lines.All(m => m.Success && !m.Groups["path"].Value.Contains("pdfium", StringComparison.OrdinalIgnoreCase)), "no PDFium library");
+            }
+
+            Check(lines.Any(m => m.Success && m.Groups["path"].Value.StartsWith($"./usr/bin/{app.Name} -> ", StringComparison.Ordinal)), $"/usr/bin/{app.Name} is a symlink");
+            Check(lines.Any(m => m.Success && m.Groups["path"].Value == $"./usr/share/doc/{app.Name}/copyright"), "copyright present");
 
             var root = Path.Combine(work, "root");
             Check(Tool.Run("dpkg-deb", ["-x", deb, root], out var extract) == 0, "dpkg-deb -x unpacks");
@@ -3023,27 +3139,41 @@ static partial class DebSmoke
                 return Finish(failures);
             }
 
-            var desktop = Path.Combine(root, "usr", "share", "applications", "raffica-pdf.desktop");
+            var desktop = Path.Combine(root, "usr", "share", "applications", app.Name + ".desktop");
             var exec = File.Exists(desktop) ? File.ReadLines(desktop).FirstOrDefault(l => l.StartsWith("Exec=", StringComparison.Ordinal)) : null;
             var target = exec?["Exec=".Length..].Split(' ')[0] ?? string.Empty;
-            var targetFile = Path.Combine(root, target.TrimStart('/'));
-            Check(target.StartsWith('/') && File.Exists(targetFile) && (File.GetUnixFileMode(targetFile) & UnixFileMode.UserExecute) != 0, $"Exec of the .desktop ({target}) is in the package and executable");
-            Check(Directory.GetFiles(Path.Combine(root, "usr", "share", "icons", "hicolor"), "raffica-pdf.png", SearchOption.AllDirectories).Length > 0, "icons present");
+            // Raffica PDF names the program by its path; Raffica Write by its command, which is the link in usr/bin.
+            var targetFile = Path.Combine(root, app.Cli ? target.TrimStart('/') : $"usr/bin/{target}");
+            Check((app.Cli ? target.StartsWith('/') : target == app.Name) && File.Exists(targetFile) && (File.GetUnixFileMode(targetFile) & UnixFileMode.UserExecute) != 0, $"Exec of the .desktop ({target}) is in the package and executable");
+            Check(Directory.GetFiles(Path.Combine(root, "usr", "share", "icons", "hicolor"), app.Name + ".png", SearchOption.AllDirectories).Length > 0, "icons present");
 
             var link = Path.Combine(root, "usr", "bin", "raffica");
-            var linkTarget = new FileInfo(link).LinkTarget;
-            var resolved = linkTarget is null ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(link)!, linkTarget));
-            Check(resolved is not null && resolved.StartsWith(root + "/", StringComparison.Ordinal) && File.Exists(resolved), $"/usr/bin/raffica resolves inside the package ({linkTarget})");
+            if (app.Cli)
+            {
+                var linkTarget = new FileInfo(link).LinkTarget;
+                var resolved = linkTarget is null ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(link)!, linkTarget));
+                Check(resolved is not null && resolved.StartsWith(root + "/", StringComparison.Ordinal) && File.Exists(resolved), $"/usr/bin/raffica resolves inside the package ({linkTarget})");
+            }
 
-            var appLink = Path.Combine(root, "usr", "bin", "raffica-pdf");
+            var appLink = Path.Combine(root, "usr", "bin", app.Name);
             var appLinkTarget = new FileInfo(appLink).LinkTarget;
             var appResolved = appLinkTarget is null ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(appLink)!, appLinkTarget));
             Check(
-                appResolved == Path.Combine(root, "usr", "lib", "raffica-pdf", "RafficaPdf") && File.Exists(appResolved) && (File.GetUnixFileMode(appResolved) & UnixFileMode.UserExecute) != 0,
-                $"/usr/bin/raffica-pdf resolves to the executable program inside /usr/lib/raffica-pdf ({appLinkTarget})");
+                appResolved == Path.Combine(root, "usr", "lib", app.Name, app.Executable) && File.Exists(appResolved) && (File.GetUnixFileMode(appResolved) & UnixFileMode.UserExecute) != 0,
+                $"/usr/bin/{app.Name} resolves to the executable program inside /usr/lib/{app.Name} ({appLinkTarget})");
 
             var pdf = Path.Combine(repo, "testdata", "pdfs", "text-basic.pdf");
-            if (File.Exists(pdf))
+            if (!app.Cli)
+            {
+                // No command-line tool: the program itself runs and prints one of its German strings (no display needed).
+                var code = Tool.Run(appLink, ["--print-string", "TabView", "--lang", "de"], out var printed);
+                Check(code == 0 && printed.Trim() == "Ansicht", $"{app.Name} --print-string TabView --lang de prints Ansicht (Code {code})");
+                if (code != 0)
+                {
+                    Console.Write(printed);
+                }
+            }
+            else if (File.Exists(pdf))
             {
                 var code = Tool.Run(link, ["info", pdf], out var cli);
                 Check(code == 0 && cli.Trim().Length > 0, $"raffica info text-basic.pdf (Code {code})");
@@ -3329,7 +3459,6 @@ static partial class AppImage
 {
     private const int Exec = 0x1ED;  // 0755
     private const int Plain = 0x1A4; // 0644
-    private const string LibDir = "usr/lib/raffica-pdf";
     private const string RootIconSize = "256x256";
 
     // Fixed time of everything in the image (SOURCE_DATE_EPOCH for mksquashfs), the same as ZIP and .deb.
@@ -3339,28 +3468,30 @@ static partial class AppImage
     [GeneratedRegex(@"^\s*exec\s+""\$\{?APPDIR\}?/(?<p>[^""$]+)""", RegexOptions.Multiline)]
     private static partial Regex ExecLine();
 
-    public static string FileName(string version) => $"RafficaPdf-{version}-x86_64.AppImage";
+    public static string FileName(string version, LinuxApp? app = null) => $"{(app ?? LinuxApp.Pdf).Executable}-{version}-x86_64.AppImage";
 
     // The program that AppRun starts, relative to the AppDir; null when AppRun has no exec "$APPDIR/..." line.
     public static string? AppRunTarget(string appRun) => ExecLine().Match(appRun) is { Success: true } m ? m.Groups["p"].Value : null;
 
     // The .desktop template with the one Exec line replaced: inside the image the program is found through AppRun.
-    public static string Desktop(string template)
+    public static string Desktop(string template, LinuxApp? app = null)
     {
+        var executable = (app ?? LinuxApp.Pdf).Executable;
         var lines = template.Split('\n');
         if (lines.Count(l => l.StartsWith("Exec=", StringComparison.Ordinal)) != 1)
         {
             throw new IOException("the .desktop template needs exactly one Exec line");
         }
 
-        return string.Join('\n', lines.Select(l => l.StartsWith("Exec=", StringComparison.Ordinal) ? "Exec=RafficaPdf %F" : l));
+        return string.Join('\n', lines.Select(l => l.StartsWith("Exec=", StringComparison.Ordinal) ? $"Exec={executable} %F" : l));
     }
 
-    // The AppDir: AppRun, raffica-pdf.desktop, raffica-pdf.png and .DirIcon in the root, the layout in usr/lib/raffica-pdf,
+    // The AppDir: AppRun, <name>.desktop, <name>.png and .DirIcon in the root, the layout in usr/lib/<name>,
     // the hicolor icons in usr/share/icons (LinuxDefaultAppService copies them from $APPDIR). Throws IOException when an input is missing.
-    public static List<DebEntry> Plan(string layout, string repo)
+    public static List<DebEntry> Plan(string layout, string repo, LinuxApp? app = null)
     {
-        foreach (var required in new[] { "RafficaPdf", "libpdfium.so", "LICENSE", "THIRD-PARTY-NOTICES.txt", "cli/raffica", "cli/libpdfium.so" })
+        app ??= LinuxApp.Pdf;
+        foreach (var required in app.Required(withLicense: true))
         {
             if (!File.Exists(Path.Combine(layout, required)))
             {
@@ -3372,11 +3503,11 @@ static partial class AppImage
         foreach (var file in Directory.EnumerateFiles(layout, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(layout, file).Replace('\\', '/');
-            entries.Add(new DebEntry($"{LibDir}/{relative}", DebEntryKind.File, relative is "RafficaPdf" or "cli/raffica" ? Exec : Plain, file));
+            entries.Add(new DebEntry($"{app.LibDir}/{relative}", DebEntryKind.File, app.IsProgram(relative) ? Exec : Plain, file));
         }
 
         var icons = Path.Combine(repo, "Docs", "design", "icons", "linux", "hicolor");
-        var rootIcon = Path.Combine(icons, RootIconSize, "apps", "raffica-pdf.png");
+        var rootIcon = Path.Combine(icons, RootIconSize, "apps", app.Name + ".png");
         if (!File.Exists(rootIcon))
         {
             throw new IOException($"Icon missing: {rootIcon}");
@@ -3384,15 +3515,15 @@ static partial class AppImage
 
         foreach (var icon in Directory.EnumerateDirectories(icons))
         {
-            var png = Path.Combine(icon, "apps", "raffica-pdf.png");
+            var png = Path.Combine(icon, "apps", app.Name + ".png");
             if (File.Exists(png))
             {
-                entries.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/raffica-pdf.png", DebEntryKind.File, Plain, png));
+                entries.Add(new DebEntry($"usr/share/icons/hicolor/{Path.GetFileName(icon)}/apps/{app.Name}.png", DebEntryKind.File, Plain, png));
             }
         }
 
-        var appRun = Path.Combine(repo, "packaging", "linux", "AppRun");
-        var desktop = Path.Combine(repo, "packaging", "linux", "raffica-pdf.desktop");
+        var appRun = Path.Combine(repo, app.Folder, "AppRun");
+        var desktop = Path.Combine(repo, app.Folder, app.Name + ".desktop");
         foreach (var file in new[] { appRun, desktop })
         {
             if (!File.Exists(file))
@@ -3402,15 +3533,15 @@ static partial class AppImage
         }
 
         entries.Add(new DebEntry("AppRun", DebEntryKind.File, Exec, appRun));
-        entries.Add(new DebEntry("raffica-pdf.desktop", DebEntryKind.File, Plain, null, null, Desktop(File.ReadAllText(desktop))));
-        entries.Add(new DebEntry("raffica-pdf.png", DebEntryKind.File, Plain, rootIcon));
-        entries.Add(new DebEntry(".DirIcon", DebEntryKind.Symlink, 0x1FF, null, "raffica-pdf.png"));
+        entries.Add(new DebEntry(app.Name + ".desktop", DebEntryKind.File, Plain, null, null, Desktop(File.ReadAllText(desktop), app)));
+        entries.Add(new DebEntry(app.Name + ".png", DebEntryKind.File, Plain, rootIcon));
+        entries.Add(new DebEntry(".DirIcon", DebEntryKind.Symlink, 0x1FF, null, app.Name + ".png"));
         return Tree.WithParents(entries);
     }
 
     // Stages the AppDir, builds the SquashFS image and writes runtime + image to output (0755). Returns 0 or 1 (message written).
     // The runtime must match pin before anything is built; on any failure no output file remains.
-    public static int Build(string layout, string repo, string runtime, (long Size, string Sha256) pin, string output)
+    public static int Build(string layout, string repo, string runtime, (long Size, string Sha256) pin, string output, LinuxApp? app = null)
     {
         if (Pinned.VerifyFile(runtime, pin.Size, pin.Sha256, "AppImageRuntime.Sha256") is { } problem)
         {
@@ -3428,7 +3559,7 @@ static partial class AppImage
                 throw new IOException($"Layout folder missing: {layout}");
             }
 
-            var entries = Plan(layout, repo);
+            var entries = Plan(layout, repo, app);
             var appDir = Path.Combine(work, "AppDir");
             Tree.Write(entries, appDir, FixedTime);
             var image = Path.Combine(work, "image.squashfs");
@@ -3483,12 +3614,12 @@ static partial class AppImage
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--layout", "--version", "--runtime", "--out", "--repo");
+        var parsed = Options.Parse(args, "--layout", "--version", "--runtime", "--out", "--repo", "--app");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--layout", out var layout) || !p.Named.TryGetValue("--version", out var version) ||
-            !p.Named.TryGetValue("--out", out var output))
+            !p.Named.TryGetValue("--out", out var output) || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-<version>-x86_64.AppImage> [--runtime <file>] [--repo <root>]");
+            Console.Error.WriteLine($"Usage: appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-<version>-x86_64.AppImage> [--app <pdf|write>] [--runtime <file>] [--repo <root>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -3498,9 +3629,9 @@ static partial class AppImage
             return 2;
         }
 
-        if (Path.GetFileName(output) != FileName(version))
+        if (Path.GetFileName(output) != FileName(version, app))
         {
-            Console.Error.WriteLine($"appimage: the output file must be named {FileName(version)}: {output}");
+            Console.Error.WriteLine($"appimage: the output file must be named {FileName(version, app)}: {output}");
             return 2;
         }
 
@@ -3511,7 +3642,7 @@ static partial class AppImage
         }
 
         var runtime = p.Named.GetValueOrDefault("--runtime") ?? AppImageRuntime.DefaultPath();
-        return Build(layout, Path.GetFullPath(p.Named.GetValueOrDefault("--repo", ".")), runtime, AppImageRuntime.Pin, output);
+        return Build(layout, Path.GetFullPath(p.Named.GetValueOrDefault("--repo", ".")), runtime, AppImageRuntime.Pin, output, app);
     }
 }
 
@@ -3519,10 +3650,10 @@ static partial class AppImageSmoke
 {
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--repo");
-        if (parsed is not { } p || p.Positional.Count != 1)
+        var parsed = Options.Parse(args, "--repo", "--app");
+        if (parsed is not { } p || p.Positional.Count != 1 || LinuxApp.From(p.Named) is not { } app)
         {
-            Console.Error.WriteLine("Usage: appimage-smoke <RafficaPdf-<version>-x86_64.AppImage> [--repo <root>]");
+            Console.Error.WriteLine($"Usage: appimage-smoke <RafficaPdf-<version>-x86_64.AppImage> [--app <pdf|write>] [--repo <root>]   ({LinuxApp.Usage})");
             return 2;
         }
 
@@ -3571,7 +3702,7 @@ static partial class AppImageSmoke
         }
 
         // (2) In a folder with a space: --appimage-offset, --appimage-extract and the CLI from the extracted tree.
-        var work = Path.Combine(Path.GetTempPath(), "raffica-appimage-smoke-" + Guid.NewGuid().ToString("N"), "Raffica PDF Test");
+        var work = Path.Combine(Path.GetTempPath(), "raffica-appimage-smoke-" + Guid.NewGuid().ToString("N"), app.Cli ? "Raffica PDF Test" : "Raffica Write Test");
         try
         {
             Directory.CreateDirectory(work);
@@ -3596,19 +3727,29 @@ static partial class AppImageSmoke
             var target = File.Exists(appRun) ? AppImage.AppRunTarget(File.ReadAllText(appRun)) : null;
             Check(target is not null && File.Exists(Path.Combine(root, target)) && (File.GetUnixFileMode(Path.Combine(root, target)) & UnixFileMode.UserExecute) != 0,
                 $"AppRun starts an existing program ({target})");
-            var desktop = Path.Combine(root, "raffica-pdf.desktop");
-            Check(File.Exists(desktop) && File.ReadLines(desktop).Contains("Exec=RafficaPdf %F"), "raffica-pdf.desktop with Exec=RafficaPdf %F");
-            Check(new FileInfo(Path.Combine(root, ".DirIcon")).LinkTarget == "raffica-pdf.png" && File.Exists(Path.Combine(root, "raffica-pdf.png")), ".DirIcon -> raffica-pdf.png");
-            Check(File.Exists(Path.Combine(root, "usr", "share", "icons", "hicolor", "256x256", "apps", "raffica-pdf.png")), "icons under usr/share/icons/hicolor");
-            Check(File.Exists(Path.Combine(root, "usr", "lib", "raffica-pdf", "THIRD-PARTY-NOTICES.txt")), "THIRD-PARTY-NOTICES.txt");
+            var desktop = Path.Combine(root, app.Name + ".desktop");
+            Check(File.Exists(desktop) && File.ReadLines(desktop).Contains($"Exec={app.Executable} %F"), $"{app.Name}.desktop with Exec={app.Executable} %F");
+            Check(new FileInfo(Path.Combine(root, ".DirIcon")).LinkTarget == app.Name + ".png" && File.Exists(Path.Combine(root, app.Name + ".png")), $".DirIcon -> {app.Name}.png");
+            Check(File.Exists(Path.Combine(root, "usr", "share", "icons", "hicolor", "256x256", "apps", app.Name + ".png")), "icons under usr/share/icons/hicolor");
+            Check(File.Exists(Path.Combine(root, "usr", "lib", app.Name, "THIRD-PARTY-NOTICES.txt")), "THIRD-PARTY-NOTICES.txt");
 
-            var pdf = Path.Combine(repo, "testdata", "pdfs", "text-basic.pdf");
-            var cli = Path.Combine(root, "usr", "lib", "raffica-pdf", "cli", "raffica");
-            var cliCode = Tool.Run(cli, ["info", pdf], out var info);
-            Check(cliCode == 0 && info.Contains("Pages: 2", StringComparison.Ordinal), $"usr/lib/raffica-pdf/cli/raffica info text-basic.pdf (Code {cliCode})");
-            if (cliCode != 0)
+            // The file the app opens in the start below.
+            var document = app.Cli
+                ? Path.Combine(repo, "testdata", "pdfs", "text-basic.pdf")
+                : Path.Combine(repo, "testdata", "write-corpus", "thesis", "thesis.docx");
+            if (app.Cli)
             {
-                Console.Write(info);
+                var cli = Path.Combine(root, "usr", "lib", app.Name, "cli", "raffica");
+                var cliCode = Tool.Run(cli, ["info", document], out var info);
+                Check(cliCode == 0 && info.Contains("Pages: 2", StringComparison.Ordinal), $"usr/lib/raffica-pdf/cli/raffica info text-basic.pdf (Code {cliCode})");
+                if (cliCode != 0)
+                {
+                    Console.Write(info);
+                }
+            }
+            else
+            {
+                Check(!Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Any(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase)), "no PDFium library");
             }
 
             Directory.Delete(root, true);
@@ -3627,14 +3768,14 @@ static partial class AppImageSmoke
             {
                 var env = extract ? new Dictionary<string, string> { ["APPIMAGE_EXTRACT_AND_RUN"] = "1" } : new Dictionary<string, string>();
                 var command = display ? appImage : "xvfb-run";
-                var arguments = StartArguments(display, appImage, pdf, Path.Combine(work, "smoke-settings.json"));
+                var arguments = StartArguments(display, appImage, document, Path.Combine(work, "smoke-settings.json"));
                 var code = Tool.Run(command, arguments, out var output, workingDirectory: work, env: env);
                 var fuse = File.Exists("/dev/fuse") && (Tool.Run("fusermount3", ["--version"], out _) != -1 || Tool.Run("fusermount", ["--version"], out _) != -1);
                 var label = extract ? "without FUSE (APPIMAGE_EXTRACT_AND_RUN=1)"
                     : fuse ? "without environment variable (through FUSE)"
                         : "without environment variable (no FUSE on the machine: the runtime says so and does not start)";
                 var ok = extract ? code == 0 && HasFirstPage(output) : SecondRunIsAcceptable(fuse, code, output);
-                Check(ok, $"App starts {label} and draws text-basic.pdf (first-page, code {code})");
+                Check(ok, $"App starts {label} and draws {Path.GetFileName(document)} (first-page, code {code})");
                 if (code != 0)
                 {
                     Console.Write(output);
@@ -4464,6 +4605,8 @@ static class SelfTest
         InstallerParts();
         DebParts();
         AppImageParts();
+        LinuxPdfPlanParts();
+        LinuxWriteParts();
         TagRuleParts();
         RuntimeSourceParts();
         BuildTelemetryParts();
@@ -5089,6 +5232,230 @@ static class SelfTest
             {
                 Console.WriteLine("selftest: mksquashfs is missing, build of the AppImage skipped (sudo apt-get install -y squashfs-tools).");
             }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private static readonly string[] IconSizes = ["16x16", "24x24", "32x32", "48x48", "64x64", "128x128", "256x256", "512x512"];
+
+    // "path kind mode [-> target]" per entry: the whole package tree as one comparable text.
+    private static string PlanText(IEnumerable<DebEntry> entries) => string.Join('\n', entries.Select(e =>
+        $"{e.Path} {e.Kind} {Convert.ToString(e.Mode, 8)}{(e.LinkTarget is null ? string.Empty : $" -> {e.LinkTarget}")}"));
+
+    // A fake repository with the packaging files and icons of one app, copied from the real one, and its layout.
+    private static (string Layout, string Repo) LinuxFixture(string dir, string name, string folder, string[] layoutFiles)
+    {
+        var layout = Path.Combine(dir, name, "layout");
+        var repo = Path.Combine(dir, name, "repo");
+        foreach (var file in layoutFiles)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(layout, file))!);
+            File.WriteAllText(Path.Combine(layout, file), file);
+        }
+
+        foreach (var size in IconSizes)
+        {
+            var icons = Path.Combine(repo, "Docs", "design", "icons", "linux", "hicolor", size, "apps");
+            Directory.CreateDirectory(icons);
+            File.WriteAllText(Path.Combine(icons, name + ".png"), "png" + size);
+        }
+
+        Directory.CreateDirectory(Path.Combine(repo, folder));
+        foreach (var file in new[] { "AppRun", name + ".desktop", "copyright.template", "control.template" })
+        {
+            if (File.Exists(Path.Combine(folder, file)))
+            {
+                File.Copy(Path.Combine(folder, file), Path.Combine(repo, folder, file));
+            }
+        }
+
+        return (layout, repo);
+    }
+
+    private static string IconLines() => string.Join('\n', IconSizes.Order(StringComparer.Ordinal).Select(s =>
+        $"usr/share/icons/hicolor/{s} Directory 755\nusr/share/icons/hicolor/{s}/apps Directory 755\nusr/share/icons/hicolor/{s}/apps/@.png File 644"));
+
+    // The PDF packages stay as they are: the complete trees of the .deb and the AppImage, written down.
+    private static void LinuxPdfPlanParts()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "raffica-pdfplan-selftest-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var (layout, repo) = LinuxFixture(dir, "raffica-pdf", "packaging/linux",
+                ["RafficaPdf", "libpdfium.so", "LICENSE", "THIRD-PARTY-NOTICES.txt", "cli/raffica", "cli/libpdfium.so"]);
+            var icons = IconLines().Replace("@", "raffica-pdf", StringComparison.Ordinal);
+            Expect("pdf: the .deb tree is unchanged", PlanText(Deb.Plan(layout, repo)),
+                "usr Directory 755\nusr/bin Directory 755\nusr/bin/raffica Symlink 777 -> ../lib/raffica-pdf/cli/raffica\n" +
+                "usr/bin/raffica-pdf Symlink 777 -> ../lib/raffica-pdf/RafficaPdf\nusr/lib Directory 755\nusr/lib/raffica-pdf Directory 755\n" +
+                "usr/lib/raffica-pdf/RafficaPdf File 755\nusr/lib/raffica-pdf/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-pdf/cli Directory 755\n" +
+                "usr/lib/raffica-pdf/cli/libpdfium.so File 644\nusr/lib/raffica-pdf/cli/raffica File 755\nusr/lib/raffica-pdf/libpdfium.so File 644\n" +
+                "usr/share Directory 755\nusr/share/applications Directory 755\nusr/share/applications/raffica-pdf.desktop File 644\n" +
+                "usr/share/doc Directory 755\nusr/share/doc/raffica-pdf Directory 755\nusr/share/doc/raffica-pdf/copyright File 644\n" +
+                "usr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+            Expect("pdf: the AppImage tree is unchanged", PlanText(AppImage.Plan(layout, repo)),
+                ".DirIcon Symlink 777 -> raffica-pdf.png\nAppRun File 755\nraffica-pdf.desktop File 644\nraffica-pdf.png File 644\n" +
+                "usr Directory 755\nusr/lib Directory 755\nusr/lib/raffica-pdf Directory 755\nusr/lib/raffica-pdf/LICENSE File 644\n" +
+                "usr/lib/raffica-pdf/RafficaPdf File 755\nusr/lib/raffica-pdf/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-pdf/cli Directory 755\n" +
+                "usr/lib/raffica-pdf/cli/libpdfium.so File 644\nusr/lib/raffica-pdf/cli/raffica File 755\nusr/lib/raffica-pdf/libpdfium.so File 644\n" +
+                "usr/share Directory 755\nusr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    // Raffica Write on Linux: its layout (one app, no CLI, no PDFium), the .deb and AppImage trees, names, launcher
+    // files and icons, and that the container build and the release carry no Write file that no check ran on.
+    private static void LinuxWriteParts()
+    {
+        const string folder = "packaging/linux/write";
+        var dir = Path.Combine(Path.GetTempPath(), "raffica-linuxwrite-selftest-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var repo = Path.Combine(dir, "repo");
+            var write = Path.Combine(dir, "write");
+            var other = Path.Combine(dir, "other");
+            Directory.CreateDirectory(Path.Combine(repo, "src", "Raffica.Distribution", "Resources"));
+            File.WriteAllText(Path.Combine(repo, "LICENSE"), "license");
+            File.WriteAllText(Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt"), "notices");
+            Directory.CreateDirectory(Path.Combine(write, "sub"));
+            Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(write, "RafficaWrite"), "write");
+            File.WriteAllText(Path.Combine(write, "RafficaWrite.dbg"), "symbols");
+            // The symbols of the managed binding, as a real publish folder holds them: not a PDFium library and never shipped.
+            File.WriteAllText(Path.Combine(write, "Raffica.Pdfium.pdb"), "symbols");
+            File.WriteAllText(Path.Combine(write, "libSkiaSharp.so"), "skia");
+
+            string[] Args(string output) => ["layout", "--rid", "linux-x64", "--write", write, "--out", output, "--repo", repo];
+
+            var layout = Path.Combine(dir, "layout");
+            Expect("write layout: success", Cli.Run(Args(layout)), 0);
+            Expect("write layout: exactly program, library, LICENSE and notices",
+                Directory.Exists(layout) ? string.Join(',', Directory.EnumerateFiles(layout, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(layout, f)).Order(StringComparer.Ordinal)) : "(none)",
+                "LICENSE,RafficaWrite,THIRD-PARTY-NOTICES.txt,libSkiaSharp.so");
+            if (!OperatingSystem.IsWindows() && Directory.Exists(layout))
+            {
+                Expect("write layout: program is executable", (File.GetUnixFileMode(Path.Combine(layout, "RafficaWrite")) & UnixFileMode.UserExecute) != 0, true);
+            }
+
+            var refused = Path.Combine(dir, "refused");
+            Expect("write layout: --app together with --write returns 2", Cli.Run([.. Args(refused), "--app", other]), 2);
+            Expect("write layout: --cli together with --write returns 2", Cli.Run([.. Args(refused), "--cli", other]), 2);
+            Expect("write layout: --native returns 2 (Write has no OCR)", Cli.Run([.. Args(refused), "--native", other]), 2);
+            File.WriteAllText(Path.Combine(write, "sub", "libpdfium.so"), "pdfium");
+            Expect("write layout: a PDFium library anywhere aborts", Cli.Run(Args(refused)), 1);
+            File.Delete(Path.Combine(write, "sub", "libpdfium.so"));
+            File.Delete(Path.Combine(write, "RafficaWrite"));
+            Expect("write layout: without RafficaWrite aborts", Cli.Run(Args(refused)), 1);
+            File.WriteAllText(Path.Combine(write, "RafficaWrite"), "write");
+            File.Delete(Path.Combine(repo, "LICENSE"));
+            Expect("write layout: without LICENSE aborts", Cli.Run(Args(refused)), 1);
+            Expect("write layout: nothing is created on abort", Directory.Exists(refused), false);
+
+            // Names.
+            var debApp = LinuxApp.Write;
+            Expect("write deb: file name", Deb.FileName("1.2.3~rc1", debApp), "raffica-write_1.2.3~rc1_amd64.deb");
+            Expect("write appimage: file name", AppImage.FileName("1.2.3", debApp), "RafficaWrite-1.2.3-x86_64.AppImage");
+
+            // Trees.
+            var (planLayout, planRepo) = LinuxFixture(dir, "raffica-write", folder, ["RafficaWrite", "LICENSE", "THIRD-PARTY-NOTICES.txt", "libSkiaSharp.so"]);
+            var icons = IconLines().Replace("@", "raffica-write", StringComparison.Ordinal);
+            Expect("write deb: tree", PlanText(Deb.Plan(planLayout, planRepo, debApp)),
+                "usr Directory 755\nusr/bin Directory 755\nusr/bin/raffica-write Symlink 777 -> ../lib/raffica-write/RafficaWrite\n" +
+                "usr/lib Directory 755\nusr/lib/raffica-write Directory 755\nusr/lib/raffica-write/RafficaWrite File 755\n" +
+                "usr/lib/raffica-write/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-write/libSkiaSharp.so File 644\n" +
+                "usr/share Directory 755\nusr/share/applications Directory 755\nusr/share/applications/raffica-write.desktop File 644\n" +
+                "usr/share/doc Directory 755\nusr/share/doc/raffica-write Directory 755\nusr/share/doc/raffica-write/copyright File 644\n" +
+                "usr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+            var image = AppImage.Plan(planLayout, planRepo, debApp);
+            Expect("write appimage: tree", PlanText(image),
+                ".DirIcon Symlink 777 -> raffica-write.png\nAppRun File 755\nraffica-write.desktop File 644\nraffica-write.png File 644\n" +
+                "usr Directory 755\nusr/lib Directory 755\nusr/lib/raffica-write Directory 755\nusr/lib/raffica-write/LICENSE File 644\n" +
+                "usr/lib/raffica-write/RafficaWrite File 755\nusr/lib/raffica-write/THIRD-PARTY-NOTICES.txt File 644\nusr/lib/raffica-write/libSkiaSharp.so File 644\n" +
+                "usr/share Directory 755\nusr/share/icons Directory 755\nusr/share/icons/hicolor Directory 755\n" + icons);
+            Expect("write appimage: .desktop in the image has Exec=RafficaWrite %F",
+                image.FirstOrDefault(e => e.Path == "raffica-write.desktop")?.Content?.Split('\n').Count(l => l == "Exec=RafficaWrite %F") ?? 0, 1);
+            File.Delete(Path.Combine(planLayout, "RafficaWrite"));
+            Expect("write deb: a layout without the program throws", ThrowsIo(() => Deb.Plan(planLayout, planRepo, debApp)), true);
+            Expect("write appimage: a layout without the program throws", ThrowsIo(() => AppImage.Plan(planLayout, planRepo, debApp)), true);
+
+            Expect("write deb: wrong file name returns 2", Cli.Run(["deb", "--app", "write", "--layout", planLayout, "--version", "1.2.3", "--out", Path.Combine(dir, "raffica-pdf_1.2.3_amd64.deb")]), 2);
+            Expect("write appimage: wrong file name returns 2", Cli.Run(["appimage", "--app", "write", "--layout", planLayout, "--version", "1.2.3", "--out", Path.Combine(dir, "RafficaPdf-1.2.3-x86_64.AppImage")]), 2);
+            foreach (var command in new[] { "deb", "appimage" })
+            {
+                Expect($"write {command}: unknown --app returns 2", Cli.Run([command, "--app", "sheets", "--layout", planLayout, "--version", "1.2.3", "--out", "x"]), 2);
+                Expect($"write {command}-smoke: unknown --app returns 2", Cli.Run([command + "-smoke", "--app", "sheets", "x"]), 2);
+            }
+
+            // The packaging files.
+            string Text(string file) => File.Exists(Path.Combine(folder, file)) ? File.ReadAllText(Path.Combine(folder, file)) : string.Empty;
+            foreach (var file in new[] { "AppRun", "raffica-write.desktop", "control.template", "copyright.template" })
+            {
+                Expect($"write: {folder}/{file} present, without CR", Text(file).Length > 0 && !Text(file).Contains('\r', StringComparison.Ordinal), true);
+            }
+
+            Expect("write: AppRun is POSIX sh", Text("AppRun").StartsWith("#!/bin/sh\n", StringComparison.Ordinal), true);
+            Expect("write: AppRun starts the program in the AppDir", AppImage.AppRunTarget(Text("AppRun")), "usr/lib/raffica-write/RafficaWrite");
+            var desktop = Text("raffica-write.desktop").Split('\n');
+            foreach (var line in new[] { "Name=Raffica Write", "Exec=raffica-write %F", "Icon=raffica-write", "MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;", "StartupWMClass=RafficaWrite" })
+            {
+                Expect($"write desktop: {line}", desktop.Contains(line), true);
+            }
+
+            string Field(string text, string name) => text.Split('\n').FirstOrDefault(l => l.StartsWith(name + ":", StringComparison.Ordinal)) ?? "(none)";
+            var control = Text("control.template");
+            var pdfControl = File.ReadAllText(Path.Combine("packaging", "linux", "control.template"));
+            Expect("write control: Package", Field(control, "Package"), "Package: raffica-write");
+            foreach (var name in new[] { "Version", "Architecture", "Maintainer", "Installed-Size", "Recommends" })
+            {
+                Expect($"write control: {name} as in the PDF package", Field(control, name), Field(pdfControl, name));
+            }
+
+            // ICU is loaded at run time (InvariantGlobalization=false), so no ELF check sees it; without it the program aborts at start.
+            Expect("write control: Depends is that of the PDF package plus ICU", Field(control, "Depends"),
+                Field(pdfControl, "Depends") + ", libicu70 | libicu72 | libicu74 | libicu76 | libicu77 | libicu78");
+
+            var copyright = Text("copyright.template");
+            Expect("write copyright: Format 1.0", copyright.StartsWith("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n", StringComparison.Ordinal), true);
+            Expect("write copyright: refers to its THIRD-PARTY-NOTICES.txt", copyright.Contains("/usr/lib/raffica-write/THIRD-PARTY-NOTICES.txt", StringComparison.Ordinal), true);
+            Expect("write copyright: names nothing of the PDF app", Regex.IsMatch(copyright, "PDFium|Tesseract|raffica-pdf|Raffica PDF"), false);
+            foreach (var component in new[] { "en_US", "en_GB", "de_DE_frami", "WeCantSpell.Hunspell", "Open XML SDK", "Carlito", "Caladea", "hyph-utf8", "Unicode", "Lucide" })
+            {
+                Expect($"write copyright: names {component}", copyright.Contains(component, StringComparison.Ordinal), true);
+            }
+
+            foreach (var size in IconSizes)
+            {
+                var png = Path.Combine("Docs", "design", "icons", "linux", "hicolor", size, "apps", "raffica-write.png");
+                // Width and height of the IHDR chunk, big endian, at offsets 16 and 20.
+                var header = File.Exists(png) ? File.ReadAllBytes(png) : new byte[24];
+                var found = $"{System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(16))}x{System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(20))}";
+                Expect($"write icon: {size}", found, size);
+            }
+
+            // The release carries no file that no check ran on.
+            var script = File.ReadAllText("packaging/linux/container-build.sh").Replace("\\\n", " ", StringComparison.Ordinal);
+            var sums = Regex.Match(script, @"(?m)^dotnet run tools/package\.cs -- sums (?<f>.*) --out out/release/SHA256SUMS-linux\.txt").Groups["f"].Value;
+            var yml = File.ReadAllText(".github/workflows/release.yml").Replace("\r\n", "\n", StringComparison.Ordinal);
+            var upload = Regex.Match(yml, @"gh release upload ""\$TAG"" \\\n(?<f>(?:.*\\\n)*.*SHA256SUMS-linux\.txt)").Groups["f"].Value;
+            foreach (var (file, smoke) in new[]
+            {
+                ("\"out/release/raffica-write_${DEBVERSION}_amd64.deb\"", "deb-smoke --app write"),
+                ("\"out/release/RafficaWrite-$VERSION-x86_64.AppImage\"", "appimage-smoke --app write"),
+            })
+            {
+                Expect($"write release: {file} is in SHA256SUMS-linux.txt", sums.Contains(file, StringComparison.Ordinal), true);
+                Expect($"write release: {file} is uploaded", upload.Contains(file, StringComparison.Ordinal), true);
+                Expect($"write release: {file} is smoke-tested ({smoke})",
+                    Regex.IsMatch(script, $@"(?m)^(xvfb-run -a )?dotnet run tools/package\.cs -- {smoke} {Regex.Escape(file)}$"), true);
+            }
+
+            Expect("write release: the layout is made from the publish folder",
+                script.Contains("package.cs -- layout --rid linux-x64 --write out/write --out out/layout-write", StringComparison.Ordinal), true);
         }
         finally
         {

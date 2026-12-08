@@ -147,6 +147,22 @@ public sealed class SuiteAppTests
         Assert.Contains("Categories=Office;WordProcessor;", lines);
     }
 
+    // The packaged .desktop file of Write is exactly what the app itself would write (with the command as Exec).
+    [Fact]
+    public void ThePackagedWriteDesktopFileIsTheRenderedOne()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Raffica.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var file = Path.Combine(root.FullName, "packaging", "linux", "write", "raffica-write.desktop");
+
+        Assert.Equal(DesktopEntry.Render(SuiteApp.Write, "raffica-write", "raffica-write"), File.ReadAllText(file));
+    }
+
     [Fact]
     public void WriteDebIsDetectedByItsFolder()
     {
