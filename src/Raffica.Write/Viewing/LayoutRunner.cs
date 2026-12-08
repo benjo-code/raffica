@@ -157,6 +157,9 @@ internal sealed class LayoutRunner : IDisposable
     /// <summary>Test seam: runs just before the prefix layout takes the whole model; a throw makes it a refused one.</summary>
     internal Action? BeforeReplaceModel { get; set; }
 
+    /// <summary>Test seam: runs on the pool thread before each step of the background layout, while it holds nothing a lease waits for; a test holds the layout here.</summary>
+    internal Action? BeforeBackgroundStep { get; set; }
+
     /// <summary>Whether the model is scanned for right-to-left text once the whole model is there; a window turns it off for a measurement run. Set before <see cref="Start"/>.</summary>
     internal bool ScansRightToLeft { get; set; } = true;
 
@@ -893,6 +896,7 @@ internal sealed class LayoutRunner : IDisposable
         {
             while (true)
             {
+                BeforeBackgroundStep?.Invoke();
                 Task? wait = null;
                 DocumentLayout? layout = null;
                 CancellationToken token = default;

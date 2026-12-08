@@ -131,8 +131,7 @@ public sealed class FindControllerTests(ITestOutputHelper output)
 
         // An edit cuts the pages behind the one in view; the lease keeps the background layout from making them again.
         h.Select(0, 0);
-        h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("shift ", 150))));
-        using (h.Tab.Runner.PauseForEdit())
+        using (h.CutAndHold(() => h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("shift ", 150))))))
         {
             Assert.True(h.Tab.Runner.PageLayout.LaidOutPages < complete);
             var pages = h.Tab.Runner.PageLayout.LaidOutPages;
@@ -148,18 +147,20 @@ public sealed class FindControllerTests(ITestOutputHelper output)
         var caret = h.View.CaretBounds(h.Session.Selection!.Value.Start)!.Value;
         Assert.InRange(caret.Top, 0, h.View.Viewport.Height - caret.Height);
 
-        // A scroll by the user ends a wait.
+        // A scroll by the user ends a wait. The caret goes back to the start first, and is drawn there: an edit lays out through the page the caret was last seen on.
+        h.Select(0, 0);
         h.View.ScrollToStart();
-        h.View.ApplyOperation(ed => ed.InsertText(new TextRange(new TextPosition(StoryRef.Body, h.P(0), 0), new TextPosition(StoryRef.Body, h.P(0), 0)), string.Concat(Enumerable.Repeat("again ", 150))));
-        h.View.ScrollToStart();
-        using (h.Tab.Runner.PauseForEdit())
+        h.Window.CaptureRenderedFrame();
+        using (h.CutAndHold(() =>
+        {
+            h.View.ApplyOperation(ed => ed.InsertText(h.Session.Selection!.Value, string.Concat(Enumerable.Repeat("again ", 150))));
+            h.View.ScrollToStart();
+        }))
         {
             h.View.ShowRange(new TextRange(new TextPosition(StoryRef.Body, far, 0), new TextPosition(StoryRef.Body, far, 3)), select: false);
-            if (h.View.IsShowPending)
-            {
-                h.View.ScrollByWheel(-1);
-                Assert.False(h.View.IsShowPending);
-            }
+            Assert.True(h.View.IsShowPending);
+            h.View.ScrollByWheel(-1);
+            Assert.False(h.View.IsShowPending);
         }
     }
 
