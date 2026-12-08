@@ -20,6 +20,7 @@
 //   dotnet run tools/package.cs -- appimage --layout <dir> --version <x.y.z> --out <RafficaPdf-x.y.z-x86_64.AppImage> [--app <pdf|write>] [--runtime <file>] [--repo <root>]   (Linux)
 //   dotnet run tools/package.cs -- appimage-smoke <file.AppImage> [--app <pdf|write>] [--repo <root>]   (Linux)
 //   dotnet run tools/package.cs -- macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <root>]   (macOS)
+//   dotnet run tools/package.cs -- macos-app --app-kind write --rid <rid> --app <Write publish> --out <dir> --version <x.y.z> [--repo <root>]   (macOS; dmg and dmg-smoke take --app-kind write too)
 //   dotnet run tools/package.cs -- selftest
 // Run from the repository root. Only inno-install and runtime-fetch use the network (one download each, with a pinned SHA-256).
 
@@ -55,8 +56,9 @@ static class Cli
         "  appimage --layout <dir> --version <x.y.z> --out <file> [--app write] [--runtime <file>]   builds RafficaPdf- or (--app write) RafficaWrite-<version>-x86_64.AppImage (Linux, mksquashfs)\n" +
         "  appimage-smoke <file.AppImage> [--app write]                      checks the runtime, unpacks, runs the CLI (not with --app write: Write has none), starts the app without FUSE (Linux)\n" +
         "  macos-app --rid <osx-arm64|osx-x64> --app <dir> --cli <dir> --out <dir> --version <x.y.z> [--native <dir>]   builds \"Raffica PDF.app\" with icon and ad-hoc signature (macOS only)\n" +
-        "  dmg --app <dir> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <file>   builds RafficaPdf-<version>-macos-<arm64|x64>.dmg with the app and a link to /Applications (macOS only)\n" +
-        "  dmg-smoke --dmg <file> --rid <rid> [--ceiling-seconds 5]          attaches, copies out, checks signature, architectures and a start of the app (macOS only)\n" +
+        "  macos-app --app-kind write --rid <rid> --app <dir> --out <dir> --version <x.y.z>   builds \"Raffica Write.app\" (no CLI, no PDFium, no OCR; macOS only)\n" +
+        "  dmg --app <dir> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <file> [--app-kind write]   builds RafficaPdf- or RafficaWrite-<version>-macos-<arm64|x64>.dmg with the app and a link to /Applications (macOS only)\n" +
+        "  dmg-smoke --dmg <file> --rid <rid> [--app-kind write] [--ceiling-seconds 5]   attaches, copies out, checks signature, architectures and a start of the app (macOS only)\n" +
         "  selftest                                                          checks the parts of the tool";
 
     // Command name -> handler (receives the arguments after the command name). Add new subcommands here.
@@ -450,7 +452,7 @@ static class Layout
     }
 
     // The OCR library, Leptonica or anything in a tessdata folder (path relative to the publish folder).
-    private static bool IsOcrPayload(string relative)
+    public static bool IsOcrPayload(string relative)
     {
         var parts = relative.Split('/', '\\');
         return parts[..^1].Contains("tessdata", StringComparer.OrdinalIgnoreCase) ||
@@ -3833,15 +3835,38 @@ static partial class AppImageSmoke
 
 // The disk image RafficaPdf-<version>-macos-<arm64|x64>.dmg (Milestone 3.3): the app and a link to /Applications, no background picture.
 // macOS only (hdiutil, ditto); everything runs as an argument list, never through a shell.
+// What differs between the macOS bundles and images of the two apps (names as in SuiteApp, src/Raffica.Core/Distribution).
+// DisplayName is also the volume name of the image; Executable also names the icon file and starts the image's file name.
+// Extension is written into the document type only where it is given: the PDF Info.plist stays byte-identical.
+sealed record MacProduct(string Key, string DisplayName, string BundleId, string Executable, string IconMaster, string DocumentType, string ContentType, string? Extension, bool Cli)
+{
+    public static readonly MacProduct Pdf = new("pdf", "Raffica PDF", MacApp.BundleId, "RafficaPdf", "pdf.png", "PDF Document", "com.adobe.pdf", null, true);
+    public static readonly MacProduct Write = new("write", "Raffica Write", "io.github.benjo-code.raffica.write", "RafficaWrite", "write.png",
+        "Word Document", "org.openxmlformats.wordprocessingml.document", "docx", false);
+
+    public const string Usage = "--app-kind is pdf (default) or write";
+
+    public string BundleName => DisplayName + ".app";
+
+    // The value of --app-kind; null for an unknown one.
+    public static MacProduct? From(Dictionary<string, string> named) =>
+        named.GetValueOrDefault("--app-kind", Pdf.Key) switch
+        {
+            "pdf" => Pdf,
+            "write" => Write,
+            _ => null,
+        };
+}
+
 static class Dmg
 {
-    public const string VolumeName = "Raffica PDF";
-    private const string Usage = "Usage: dmg --app <\"Raffica PDF.app\"> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <RafficaPdf-<version>-macos-<arm64|x64>.dmg>";
+    private const string Usage = "Usage: dmg --app <bundle> --rid <osx-arm64|osx-x64> --version <x.y.z> --out <RafficaPdf|RafficaWrite-<version>-macos-<arm64|x64>.dmg> [--app-kind <pdf|write>]";
 
-    public static string FileName(string version, string rid) => $"RafficaPdf-{version}-macos-{MacApp.Arch(rid)}.dmg";
+    public static string FileName(string version, string rid, MacProduct? product = null) =>
+        $"{(product ?? MacProduct.Pdf).Executable}-{version}-macos-{MacApp.Arch(rid)}.dmg";
 
     // The argument rules (before the macOS check, so they can be tested everywhere): null when the arguments are acceptable.
-    public static string? Problem(string rid, string version, string output)
+    public static string? Problem(string rid, string version, string output, MacProduct? product = null)
     {
         if (rid is not ("osx-arm64" or "osx-x64"))
         {
@@ -3853,14 +3878,14 @@ static class Dmg
             return $"dmg: only a stable version x.y.z is allowed, not: {version}";
         }
 
-        return Path.GetFileName(output) != FileName(version, rid)
-            ? $"dmg: the output file must be named {FileName(version, rid)}: {output}"
+        return Path.GetFileName(output) != FileName(version, rid, product)
+            ? $"dmg: the output file must be named {FileName(version, rid, product)}: {output}"
             : null;
     }
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--app", "--rid", "--version", "--out");
+        var parsed = Options.Parse(args, "--app", "--rid", "--version", "--out", "--app-kind");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--app", out var app) || !p.Named.TryGetValue("--rid", out var rid) ||
             !p.Named.TryGetValue("--version", out var version) || !p.Named.TryGetValue("--out", out var output))
@@ -3869,7 +3894,13 @@ static class Dmg
             return 2;
         }
 
-        if (Problem(rid, version, output) is { } problem)
+        if (MacProduct.From(p.Named) is not { } product)
+        {
+            Console.Error.WriteLine($"dmg: {MacProduct.Usage}");
+            return 2;
+        }
+
+        if (Problem(rid, version, output, product) is { } problem)
         {
             Console.Error.WriteLine(problem);
             return 2;
@@ -3881,10 +3912,10 @@ static class Dmg
             return 2;
         }
 
-        return Build(Path.GetFullPath(app), Path.GetFullPath(output));
+        return Build(product, Path.GetFullPath(app), Path.GetFullPath(output));
     }
 
-    private static int Build(string app, string output)
+    private static int Build(MacProduct product, string app, string output)
     {
         app = app.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (!Directory.Exists(app) || !app.EndsWith(".app", StringComparison.Ordinal))
@@ -3893,12 +3924,19 @@ static class Dmg
             return 1;
         }
 
+        // An installed copy takes whatever single app its image holds, so the bundle of the other app never goes into this image.
+        if (Path.GetFileName(app) != product.BundleName)
+        {
+            Console.Error.WriteLine($"dmg: the app bundle must be {product.BundleName}: {app}");
+            return 1;
+        }
+
         var stage = Path.Combine(Path.GetTempPath(), "raffica-dmg-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(stage);
             // ditto keeps symbolic links, extended attributes and the signature of the bundle intact.
-            if (Tool.Run("ditto", [app, Path.Combine(stage, MacApp.BundleName)], out var dittoLog) != 0)
+            if (Tool.Run("ditto", [app, Path.Combine(stage, product.BundleName)], out var dittoLog) != 0)
             {
                 Console.Error.WriteLine($"dmg: ditto failed: {dittoLog}");
                 return 1;
@@ -3906,7 +3944,7 @@ static class Dmg
 
             File.CreateSymbolicLink(Path.Combine(stage, "Applications"), "/Applications");
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-            if (Tool.Run("hdiutil", ["create", "-volname", VolumeName, "-srcfolder", stage, "-fs", "HFS+", "-format", "UDZO", "-ov", output], out var createLog) != 0)
+            if (Tool.Run("hdiutil", ["create", "-volname", product.DisplayName, "-srcfolder", stage, "-fs", "HFS+", "-format", "UDZO", "-ov", output], out var createLog) != 0)
             {
                 Console.Error.WriteLine($"dmg: hdiutil create failed: {createLog}");
                 return 1;
@@ -3936,7 +3974,7 @@ static class Dmg
 // of the app. The dependency check of the Mach-O files is a workflow step (tools/check-binary.cs), not part of this command.
 static class DmgSmoke
 {
-    private const string Usage = "Usage: dmg-smoke --dmg <file> --rid <osx-arm64|osx-x64> [--ceiling-seconds 5]";
+    private const string Usage = "Usage: dmg-smoke --dmg <file> --rid <osx-arm64|osx-x64> [--app-kind <pdf|write>] [--ceiling-seconds 5]";
 
     // The argument rules (before the macOS check, so they can be tested everywhere): null when the arguments are acceptable.
     public static string? Problem(string rid, string ceilingText, out double ceiling)
@@ -3954,11 +3992,17 @@ static class DmgSmoke
 
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--dmg", "--rid", "--ceiling-seconds");
+        var parsed = Options.Parse(args, "--dmg", "--rid", "--ceiling-seconds", "--app-kind");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--dmg", out var dmg) || !p.Named.TryGetValue("--rid", out var rid))
         {
             Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        if (MacProduct.From(p.Named) is not { } product)
+        {
+            Console.Error.WriteLine($"dmg-smoke: {MacProduct.Usage}");
             return 2;
         }
 
@@ -4015,12 +4059,12 @@ static class DmgSmoke
 
                 // Names starting with a dot (.fseventsd, .Trashes, .DS_Store) are the volume's, not content.
                 var names = Directory.EnumerateFileSystemEntries(mount).Select(Path.GetFileName).Where(n => !n!.StartsWith('.')).Order(StringComparer.Ordinal).ToList();
-                Check(string.Join('|', names) == "Applications|" + MacApp.BundleName, $"the image holds exactly {MacApp.BundleName} and Applications ({string.Join(", ", names)})");
+                Check(string.Join('|', names) == "Applications|" + product.BundleName, $"the image holds exactly {product.BundleName} and Applications ({string.Join(", ", names)})");
                 var link = new FileInfo(Path.Combine(mount, "Applications")).LinkTarget;
                 Check(link == "/Applications", $"Applications links to /Applications ({link ?? "no link"})");
 
-                var inImage = Path.Combine(mount, MacApp.BundleName);
-                var dittoCode = Directory.Exists(inImage) ? Tool.Run("ditto", [inImage, Path.Combine(copy, MacApp.BundleName)], out _) : -1;
+                var inImage = Path.Combine(mount, product.BundleName);
+                var dittoCode = Directory.Exists(inImage) ? Tool.Run("ditto", [inImage, Path.Combine(copy, product.BundleName)], out _) : -1;
                 Check(dittoCode == 0, $"app copied out of the image with ditto (code {dittoCode})");
                 return dittoCode == 0;
             }
@@ -4043,7 +4087,7 @@ static class DmgSmoke
                 return Finish(failures);
             }
 
-            var bundle = Path.Combine(copy, MacApp.BundleName);
+            var bundle = Path.Combine(copy, product.BundleName);
             var signCode = Tool.Run("codesign", ["--verify", "--deep", "--strict", bundle], out var signLog);
             Check(signCode == 0, $"codesign --verify --deep --strict on the copy (code {signCode})");
             if (signCode != 0)
@@ -4055,10 +4099,20 @@ static class DmgSmoke
             var expected = MacApp.Arch(rid) == "x64" ? "x86_64" : "arm64";
             var machO = Directory.Exists(macOs)
                 ? Directory.EnumerateFiles(macOs, "*", SearchOption.AllDirectories)
-                    .Where(f => Path.GetFileName(f) is "RafficaPdf" or "raffica" || f.EndsWith(".dylib", StringComparison.Ordinal))
+                    .Where(f => Path.GetFileName(f) == product.Executable || (product.Cli && Path.GetFileName(f) == "raffica") || f.EndsWith(".dylib", StringComparison.Ordinal))
                     .Order(StringComparer.Ordinal).ToList()
                 : [];
-            Check(machO.Any(f => Path.GetFileName(f) == "RafficaPdf") && machO.Any(f => Path.GetFileName(f) == "raffica"), "Contents/MacOS holds RafficaPdf and raffica");
+            if (product.Cli)
+            {
+                Check(machO.Any(f => Path.GetFileName(f) == product.Executable) && machO.Any(f => Path.GetFileName(f) == "raffica"), $"Contents/MacOS holds {product.Executable} and raffica");
+            }
+            else
+            {
+                Check(machO.Any(f => Path.GetFileName(f) == product.Executable), $"Contents/MacOS holds {product.Executable}");
+                var foreign = MacApp.ForeignToWrite(Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(bundle, f))).ToList();
+                Check(foreign.Count == 0, $"no PDFium and no OCR file in the bundle ({string.Join(", ", foreign)})");
+            }
+
             foreach (var file in machO)
             {
                 var name = Path.GetRelativePath(macOs, file);
@@ -4075,7 +4129,7 @@ static class DmgSmoke
                 }
             }
 
-            var program = Path.Combine(macOs, "RafficaPdf");
+            var program = Path.Combine(macOs, product.Executable);
             if (File.Exists(program))
             {
                 // An Intel image on an Apple silicon host runs under Rosetta; arch picks the Intel slice.
@@ -4088,7 +4142,7 @@ static class DmgSmoke
                     watch.Stop();
                     var seconds = watch.Elapsed.TotalSeconds;
                     Check(code == 0 && printed.Trim() == text && seconds <= ceiling,
-                        $"RafficaPdf --print-string TabView --lang {lang} prints {text} within {ceiling.ToString(CultureInfo.InvariantCulture)} s (code {code}, {seconds.ToString("0.00", CultureInfo.InvariantCulture)} s{(viaArch ? ", under arch -x86_64" : string.Empty)})");
+                        $"{product.Executable} --print-string TabView --lang {lang} prints {text} within {ceiling.ToString(CultureInfo.InvariantCulture)} s (code {code}, {seconds.ToString("0.00", CultureInfo.InvariantCulture)} s{(viaArch ? ", under arch -x86_64" : string.Empty)})");
                     if (printed.Trim() != text)
                     {
                         Console.WriteLine($"       output: {printed.Trim()}");
@@ -4097,7 +4151,7 @@ static class DmgSmoke
             }
             else
             {
-                Check(false, "RafficaPdf is missing in the copy");
+                Check(false, $"{product.Executable} is missing in the copy");
             }
 
             return Finish(failures);
@@ -4165,13 +4219,14 @@ static class RefInputRule
     }
 }
 
-// The macOS app bundle "Raffica PDF.app" (Milestone 3.3): the layout of Contents/, Info.plist, the icon and the ad-hoc signature.
+// The macOS app bundles "Raffica PDF.app" (Milestone 3.3) and "Raffica Write.app" (4.9, see MacProduct): the layout of Contents/, Info.plist, the icon and the ad-hoc signature.
 // macOS only (sips, iconutil, plutil, codesign); the pure parts (InfoPlist, MinSystemVersion, Arch) run everywhere.
 static partial class MacApp
 {
     public const string BundleName = "Raffica PDF.app";
     public const string BundleId = "io.github.benjo-code.raffica.pdf";
-    private const string Usage = "Usage: macos-app --rid <osx-arm64|osx-x64> --app <publish dir> --cli <publish dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <dir>]";
+    private const string Usage = "Usage: macos-app --rid <osx-arm64|osx-x64> --app <publish dir> --cli <publish dir> --out <dir> --version <x.y.z> [--native <dir>] [--repo <dir>]\n" +
+        "       macos-app --app-kind write --rid <osx-arm64|osx-x64> --app <publish dir> --out <dir> --version <x.y.z> [--repo <dir>]";
 
     // ASCII digits and \z: `$` also matches before a trailing newline and `\d` matches digits of other scripts.
     [GeneratedRegex(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z")]
@@ -4203,8 +4258,12 @@ static partial class MacApp
     // Only stable versions have a numeric plist form (CFBundleVersion); callers check with IsStable first.
     public static bool IsStable(string version) => StableVersion().IsMatch(version);
 
-    public static string InfoPlist(string version, string minSystemVersion)
+    public static string InfoPlist(string version, string minSystemVersion, MacProduct? product = null)
     {
+        var app = product ?? MacProduct.Pdf;
+        // The lines of the document type's extension, only where the product names one (the PDF text has none).
+        var extensions = app.Extension is null ? string.Empty
+            : $"      <key>CFBundleTypeExtensions</key>\n      <array>\n        <string>{app.Extension}</string>\n      </array>\n";
         var v = System.Security.SecurityElement.Escape(version);
         var m = System.Security.SecurityElement.Escape(minSystemVersion);
         return $"""
@@ -4213,13 +4272,13 @@ static partial class MacApp
             <plist version="1.0">
             <dict>
               <key>CFBundleIdentifier</key>
-              <string>{BundleId}</string>
+              <string>{app.BundleId}</string>
               <key>CFBundleExecutable</key>
-              <string>RafficaPdf</string>
+              <string>{app.Executable}</string>
               <key>CFBundleName</key>
-              <string>Raffica PDF</string>
+              <string>{app.DisplayName}</string>
               <key>CFBundleDisplayName</key>
-              <string>Raffica PDF</string>
+              <string>{app.DisplayName}</string>
               <key>CFBundlePackageType</key>
               <string>APPL</string>
               <key>CFBundleShortVersionString</key>
@@ -4227,7 +4286,7 @@ static partial class MacApp
               <key>CFBundleVersion</key>
               <string>{v}</string>
               <key>CFBundleIconFile</key>
-              <string>RafficaPdf</string>
+              <string>{app.Executable}</string>
               <key>NSHighResolutionCapable</key>
               <true/>
               <key>LSApplicationCategoryType</key>
@@ -4238,16 +4297,16 @@ static partial class MacApp
               <array>
                 <dict>
                   <key>CFBundleTypeName</key>
-                  <string>PDF Document</string>
+                  <string>{app.DocumentType}</string>
                   <key>CFBundleTypeIconFile</key>
-                  <string>RafficaPdf</string>
+                  <string>{app.Executable}</string>
                   <key>CFBundleTypeRole</key>
                   <string>Editor</string>
                   <key>LSHandlerRank</key>
                   <string>Alternate</string>
-                  <key>LSItemContentTypes</key>
+            {extensions}      <key>LSItemContentTypes</key>
                   <array>
-                    <string>com.adobe.pdf</string>
+                    <string>{app.ContentType}</string>
                   </array>
                 </dict>
               </array>
@@ -4257,15 +4316,37 @@ static partial class MacApp
             """;
     }
 
+    // The options a product does not take or needs: null when they fit.
+    public static string? Problem(MacProduct product, string? cli, string? native) =>
+        product.Cli
+            ? cli is null ? "--cli is required" : null
+            : cli is not null || native is not null ? $"{product.DisplayName} has no CLI and no OCR files: --cli and --native are not taken" : null;
+
+    // The files of a Write publish folder or bundle (relative paths) that must not be there: PDFium and the OCR payload.
+    public static IEnumerable<string> ForeignToWrite(IEnumerable<string> files) =>
+        files.Where(f => Path.GetFileName(f).Contains("pdfium", StringComparison.OrdinalIgnoreCase) || Layout.IsOcrPayload(f));
+
     public static int Run(string[] args)
     {
-        var parsed = Options.Parse(args, "--rid", "--app", "--cli", "--out", "--version", "--native", "--repo");
+        var parsed = Options.Parse(args, "--rid", "--app", "--cli", "--out", "--version", "--native", "--repo", "--app-kind");
         if (parsed is not { } p || p.Positional.Count != 0 ||
             !p.Named.TryGetValue("--rid", out var rid) || !p.Named.TryGetValue("--app", out var app) ||
-            !p.Named.TryGetValue("--cli", out var cli) || !p.Named.TryGetValue("--out", out var output) ||
-            !p.Named.TryGetValue("--version", out var version))
+            !p.Named.TryGetValue("--out", out var output) || !p.Named.TryGetValue("--version", out var version))
         {
             Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        if (MacProduct.From(p.Named) is not { } product)
+        {
+            Console.Error.WriteLine($"macos-app: {MacProduct.Usage}");
+            return 2;
+        }
+
+        var cli = p.Named.GetValueOrDefault("--cli");
+        if (Problem(product, cli, p.Named.GetValueOrDefault("--native")) is { } optionProblem)
+        {
+            Console.Error.WriteLine($"macos-app: {optionProblem}\n{Usage}");
             return 2;
         }
 
@@ -4287,7 +4368,7 @@ static partial class MacApp
             return 2;
         }
 
-        return Build(rid, app, cli, output, version, p.Named.GetValueOrDefault("--native"), p.Named.GetValueOrDefault("--repo", "."));
+        return Build(product, rid, app, cli, output, version, p.Named.GetValueOrDefault("--native"), p.Named.GetValueOrDefault("--repo", "."));
     }
 
     private static readonly string[] SkippedExtensions = [".pdb", ".dbg"];
@@ -4331,7 +4412,7 @@ static partial class MacApp
             yield return dylib;
         }
 
-        foreach (var name in new[] { "raffica", "RafficaPdf" })
+        foreach (var name in new[] { "raffica", MacProduct.Pdf.Executable, MacProduct.Write.Executable })
         {
             foreach (var f in all.Where(f => NameOf(f) == name).Order(StringComparer.Ordinal))
             {
@@ -4340,29 +4421,39 @@ static partial class MacApp
         }
     }
 
-    private static int Build(string rid, string app, string cli, string output, string version, string? nativeDir, string repo)
+    private static int Build(MacProduct product, string rid, string app, string? cli, string output, string version, string? nativeDir, string repo)
     {
         var library = Layout.NativeLibrary(rid);
         var license = Path.Combine(repo, "LICENSE");
         var notices = Path.Combine(repo, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
-        var icon = Path.Combine(repo, "Docs", "design", "icons", "brand", "pdf.png");
+        var icon = Path.Combine(repo, "Docs", "design", "icons", "brand", product.IconMaster);
         var versions = Path.Combine(repo, "packaging", "native", "versions.txt");
-        var bundle = Path.Combine(output, BundleName);
+        var bundle = Path.Combine(output, product.BundleName);
         var problems = new List<string>();
-        foreach (var (label, dir, exe) in new[] { ("App", app, "RafficaPdf"), ("CLI", cli, "raffica") })
+        foreach (var (label, dir, exe) in new[] { ("App", app, product.Executable), ("CLI", cli, "raffica") })
         {
+            if (dir is null)
+            {
+                continue;
+            }
+
             if (!Directory.Exists(dir))
             {
                 problems.Add($"{label} folder missing: {dir}");
             }
             else
             {
-                foreach (var need in new[] { exe, library })
+                foreach (var need in product.Cli ? new[] { exe, library } : [exe])
                 {
                     if (!File.Exists(Path.Combine(dir, need)))
                     {
                         problems.Add($"{label} folder does not contain {need}: {dir}");
                     }
+                }
+
+                if (!product.Cli)
+                {
+                    problems.AddRange(ForeignToWrite(Files(dir)).Select(f => $"{product.DisplayName} ships no PDFium and no OCR library, but the {label} folder holds {f}: {dir}"));
                 }
 
                 foreach (var stray in StrayFolders(dir))
@@ -4389,7 +4480,7 @@ static partial class MacApp
                     problems.Add($"Folder --native does not contain {target}: {nativeDir}");
                 }
 
-                if (File.Exists(Path.Combine(app, target)) || File.Exists(Path.Combine(cli, target)))
+                if (File.Exists(Path.Combine(app, target)) || File.Exists(Path.Combine(cli!, target)))
                 {
                     problems.Add($"The app or CLI folder already contains {target}; --native does not overwrite it");
                 }
@@ -4398,7 +4489,7 @@ static partial class MacApp
 
         // The CLI's own files (its native libraries) must be the app's, byte for byte: the bundle holds one copy next to both programs.
         var extraFromCli = new List<string>();
-        if (Directory.Exists(app) && Directory.Exists(cli))
+        if (cli is not null && Directory.Exists(app) && Directory.Exists(cli))
         {
             foreach (var relative in Files(cli).Where(r => r != "raffica"))
             {
@@ -4439,13 +4530,16 @@ static partial class MacApp
             Directory.CreateDirectory(resources);
             foreach (var relative in Files(app))
             {
-                Copy(Path.Combine(app, relative), Destination(relative, macOs, resources), relative == "RafficaPdf");
+                Copy(Path.Combine(app, relative), Destination(relative, macOs, resources), relative == product.Executable);
             }
 
-            Copy(Path.Combine(cli, "raffica"), Path.Combine(macOs, "raffica"), true);
-            foreach (var relative in extraFromCli)
+            if (cli is not null)
             {
-                Copy(Path.Combine(cli, relative), Destination(relative, macOs, resources), false);
+                Copy(Path.Combine(cli, "raffica"), Path.Combine(macOs, "raffica"), true);
+                foreach (var relative in extraFromCli)
+                {
+                    Copy(Path.Combine(cli, relative), Destination(relative, macOs, resources), false);
+                }
             }
 
             if (nativeDir is not null)
@@ -4460,14 +4554,14 @@ static partial class MacApp
             Copy(notices, Path.Combine(resources, "THIRD-PARTY-NOTICES.txt"), false);
 
             var plist = Path.Combine(bundle, "Contents", "Info.plist");
-            File.WriteAllText(plist, InfoPlist(version, MinSystemVersion(File.ReadAllText(versions))), new UTF8Encoding(false));
+            File.WriteAllText(plist, InfoPlist(version, MinSystemVersion(File.ReadAllText(versions)), product), new UTF8Encoding(false));
             if (Step("plutil", ["-lint", plist]) != 0)
             {
                 return 1;
             }
 
             Directory.CreateDirectory(work);
-            if (!MakeIcon(icon, Path.Combine(work, "RafficaPdf.iconset"), Path.Combine(resources, "RafficaPdf.icns")))
+            if (!MakeIcon(icon, Path.Combine(work, product.Executable + ".iconset"), Path.Combine(resources, product.Executable + ".icns")))
             {
                 return 1;
             }
@@ -6912,6 +7006,57 @@ static class SelfTest
             string.Join(',', MacApp.SigningOrder(["x/RafficaPdf", "x/raffica"])), "x/raffica,x/RafficaPdf");
         Expect("macos-app: names that are not Mach-O are dropped", MacApp.SigningOrder(["x/readme.txt", "x/Raffica", "x/rafficapdf", "x/a.dylib.txt"]).Count(), 0);
 
+        // The PDF plist is pinned byte for byte: installed copies and the released images have exactly this one.
+        Expect("macos-app: the PDF Info.plist is byte-identical", MacApp.InfoPlist("0.1.0", "15.0").Replace("\r\n", "\n"), """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+              <key>CFBundleIdentifier</key>
+              <string>io.github.benjo-code.raffica.pdf</string>
+              <key>CFBundleExecutable</key>
+              <string>RafficaPdf</string>
+              <key>CFBundleName</key>
+              <string>Raffica PDF</string>
+              <key>CFBundleDisplayName</key>
+              <string>Raffica PDF</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>0.1.0</string>
+              <key>CFBundleVersion</key>
+              <string>0.1.0</string>
+              <key>CFBundleIconFile</key>
+              <string>RafficaPdf</string>
+              <key>NSHighResolutionCapable</key>
+              <true/>
+              <key>LSApplicationCategoryType</key>
+              <string>public.app-category.productivity</string>
+              <key>LSMinimumSystemVersion</key>
+              <string>15.0</string>
+              <key>CFBundleDocumentTypes</key>
+              <array>
+                <dict>
+                  <key>CFBundleTypeName</key>
+                  <string>PDF Document</string>
+                  <key>CFBundleTypeIconFile</key>
+                  <string>RafficaPdf</string>
+                  <key>CFBundleTypeRole</key>
+                  <string>Editor</string>
+                  <key>LSHandlerRank</key>
+                  <string>Alternate</string>
+                  <key>LSItemContentTypes</key>
+                  <array>
+                    <string>com.adobe.pdf</string>
+                  </array>
+                </dict>
+              </array>
+            </dict>
+            </plist>
+
+            """.Replace("\r\n", "\n"));
+        WriteBundleParts();
+
         Expect("macos-app: layout stays Windows and Linux only", Cli.Run(["layout", "--rid", "osx-x64", "--app", "a", "--cli", "b", "--out", "c"]), 2);
 
         string[] Args(string rid, string version) =>
@@ -6931,6 +7076,62 @@ static class SelfTest
         }
 
         MacOsRealRun();
+    }
+
+    // The bundle of Raffica Write: the pure parts, on every system.
+    private static void WriteBundleParts()
+    {
+        var plist = System.Xml.Linq.XDocument.Parse(MacApp.InfoPlist("0.3.0", "15.0", MacProduct.Write));
+        var children = plist.Root!.Element("dict")!.Elements().ToList();
+        var values = new Dictionary<string, System.Xml.Linq.XElement>(StringComparer.Ordinal);
+        for (var i = 0; i + 1 < children.Count; i += 2)
+        {
+            values[children[i].Value] = children[i + 1];
+        }
+
+        string Text(string key) => values.TryGetValue(key, out var e) ? e.Value : "(missing)";
+        Expect("macos-app write: bundle id", Text("CFBundleIdentifier"), "io.github.benjo-code.raffica.write");
+        Expect("macos-app write: executable", Text("CFBundleExecutable"), "RafficaWrite");
+        Expect("macos-app write: names", Text("CFBundleName") + "|" + Text("CFBundleDisplayName"), "Raffica Write|Raffica Write");
+        Expect("macos-app write: icon file", Text("CFBundleIconFile"), "RafficaWrite");
+        Expect("macos-app write: versions", Text("CFBundleShortVersionString") + "|" + Text("CFBundleVersion"), "0.3.0|0.3.0");
+        Expect("macos-app write: minimum system version", Text("LSMinimumSystemVersion"), "15.0");
+        var types = values.TryGetValue("CFBundleDocumentTypes", out var docs) ? docs.Elements("dict").ToList() : [];
+        Expect("macos-app write: one document type", types.Count, 1);
+        var type = types.Count == 1 ? types[0].Elements().ToList() : [];
+        string Of(string key)
+        {
+            var at = type.FindIndex(e => e.Name.LocalName == "key" && e.Value == key);
+            return at >= 0 && at + 1 < type.Count ? string.Join(',', type[at + 1].DescendantsAndSelf().Where(e => !e.HasElements).Select(e => e.Value)) : "(missing)";
+        }
+
+        Expect("macos-app write: content type", Of("LSItemContentTypes"), "org.openxmlformats.wordprocessingml.document");
+        Expect("macos-app write: extension", Of("CFBundleTypeExtensions"), "docx");
+        Expect("macos-app write: role and rank", Of("CFBundleTypeRole") + "|" + Of("LSHandlerRank"), "Editor|Alternate");
+        Expect("macos-app write: the document type names the app icon file", Of("CFBundleTypeIconFile"), "RafficaWrite");
+
+        Expect("macos-app write: bundle name", MacProduct.Write.BundleName, "Raffica Write.app");
+        Expect("macos-app write: the icon master", MacProduct.Write.IconMaster, "write.png");
+        Expect("macos-app write: signing order is the dylibs, then RafficaWrite",
+            string.Join(',', MacApp.SigningOrder(["m/RafficaWrite", "m/libSkiaSharp.dylib", "m/notes.txt", "m/libAvaloniaNative.dylib"])),
+            "m/libAvaloniaNative.dylib,m/libSkiaSharp.dylib,m/RafficaWrite");
+        Expect("macos-app write: PDFium and OCR files are foreign to Write",
+            string.Join(',', MacApp.ForeignToWrite(["RafficaWrite", "libpdfium.dylib", "libtesseract.dylib", "libleptonica.dylib", "tessdata/eng.traineddata", "libSkiaSharp.dylib"])),
+            "libpdfium.dylib,libtesseract.dylib,libleptonica.dylib,tessdata/eng.traineddata");
+
+        string[] Args(params string[] more) =>
+            ["macos-app", "--rid", "osx-arm64", "--app", "app-does-not-exist", "--out", "out-does-not-exist", "--version", "0.3.0", .. more];
+        Expect("macos-app: --cli with --app-kind write returns 2", MacApp.Problem(MacProduct.Write, cli: "c", native: null) is not null, true);
+        Expect("macos-app: --native with --app-kind write returns 2", MacApp.Problem(MacProduct.Write, cli: null, native: "n") is not null, true);
+        Expect("macos-app: pdf still needs --cli", MacApp.Problem(MacProduct.Pdf, cli: null, native: null) is not null, true);
+        Expect("macos-app: write without --cli is fine", MacApp.Problem(MacProduct.Write, cli: null, native: null) ?? "(none)", "(none)");
+        Expect("macos-app: an unknown --app-kind returns 2", Cli.Run(Args("--app-kind", "sheets", "--cli", "c")), 2);
+
+        Expect("dmg write: file name of osx-arm64", Dmg.FileName("0.3.0", "osx-arm64", MacProduct.Write), "RafficaWrite-0.3.0-macos-arm64.dmg");
+        Expect("dmg write: file name of osx-x64", Dmg.FileName("0.3.0", "osx-x64", MacProduct.Write), "RafficaWrite-0.3.0-macos-x64.dmg");
+        Expect("dmg write: volume name", MacProduct.Write.DisplayName + "|" + MacProduct.Pdf.DisplayName, "Raffica Write|Raffica PDF");
+        Expect("dmg write: its own name is accepted", Dmg.Problem("osx-x64", "0.3.0", "RafficaWrite-0.3.0-macos-x64.dmg", MacProduct.Write) ?? "(none)", "(none)");
+        Expect("dmg write: the PDF name is refused", Dmg.Problem("osx-x64", "0.3.0", "RafficaPdf-0.3.0-macos-x64.dmg", MacProduct.Write) is not null, true);
     }
 
     // The dylibs a real build sees on x64 carry no signature at all (the arm64 ones get an ad-hoc one from the linker), and signing RafficaPdf
@@ -7246,6 +7447,7 @@ static class SelfTest
             Tool.Run("hdiutil", ["info"], out var info);
             Expect("dmg run: the smoke detached the image", info.Contains(Path.GetFileName(image), StringComparison.Ordinal), false);
             Expect("dmg run: a missing image returns 1", Cli.Run(["dmg-smoke", "--dmg", Path.Combine(dir, "nope.dmg"), "--rid", rid]), 1);
+            WriteRealRun(dir, fake, rid);
         }
         finally
         {
@@ -7257,6 +7459,54 @@ static class SelfTest
             {
             }
         }
+    }
+
+    // The Write bundle and image from fake programs: no CLI, no PDFium, no OCR; the smoke fails only its two print checks.
+    private static void WriteRealRun(string dir, string fake, string rid)
+    {
+        var app = Path.Combine(dir, "write");
+        var bundles = Path.Combine(dir, "write bundles");
+        Directory.CreateDirectory(app);
+        File.Copy(fake, Path.Combine(app, "RafficaWrite"));
+        File.Copy(fake, Path.Combine(app, "libSkiaSharp.dylib"));
+        Unsign(Path.Combine(app, "libSkiaSharp.dylib"));
+        string[] build = ["macos-app", "--app-kind", "write", "--rid", rid, "--app", app, "--out", bundles, "--version", "0.1.0"];
+
+        var foreign = Path.Combine(app, "libpdfium.dylib");
+        File.Copy(fake, foreign);
+        Expect("write run: a publish folder with PDFium exits 1", Cli.Run(build), 1);
+        Expect("write run: nothing is left after the refusal", Directory.Exists(Path.Combine(bundles, "Raffica Write.app")), false);
+        File.Delete(foreign);
+
+        Expect("write run: the bundle is built", Cli.Run(build), 0);
+        var bundle = Path.Combine(bundles, "Raffica Write.app");
+        Expect("write run: icns", File.Exists(Path.Combine(bundle, "Contents", "Resources", "RafficaWrite.icns")), true);
+        Expect("write run: RafficaWrite is 0755", File.GetUnixFileMode(Path.Combine(bundle, "Contents", "MacOS", "RafficaWrite")), (UnixFileMode)0x1ED);
+        Expect("write run: codesign --verify --deep --strict", Tool.Run("codesign", ["--verify", "--deep", "--strict", bundle], out _), 0);
+        var image = Path.Combine(dir, Dmg.FileName("0.1.0", rid, MacProduct.Write));
+        Expect("write run: a Write bundle is refused as the PDF image", Cli.Run(["dmg", "--app", bundle, "--rid", rid, "--version", "0.1.0", "--out", Path.Combine(dir, Dmg.FileName("0.1.0", rid))]), 1);
+        Expect("write run: the image is built", Cli.Run(["dmg", "--app-kind", "write", "--app", bundle, "--rid", rid, "--version", "0.1.0", "--out", image]), 0);
+
+        var original = Console.Out;
+        using var captured = new StringWriter();
+        Console.SetOut(captured);
+        int code;
+        try
+        {
+            code = Cli.Run(["dmg-smoke", "--app-kind", "write", "--dmg", image, "--rid", rid]);
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        var failed = captured.ToString().Split('\n').Where(l => l.StartsWith("FAILED", StringComparison.Ordinal)).ToList();
+        if (code != 1 || failed.Count != 2)
+        {
+            Console.Error.WriteLine(captured.ToString());
+        }
+
+        Expect("write run: the smoke fails only the two print checks", code == 1 && failed.Count == 2 && failed.All(l => l.Contains("RafficaWrite --print-string", StringComparison.Ordinal)), true);
     }
 
     private static void Expect<T>(string name, T actual, T expected)

@@ -632,7 +632,7 @@ jobs:
             echo "$rid: the published PDF app prints German and English strings"
           done
 
-      # The Write app, the same way. Not part of any bundle or image before milestone 4.9.
+      # The Write app, the same way.
       - name: Smoke test of the Write app binary
         run: |
           set -e
@@ -686,6 +686,27 @@ jobs:
             dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"
           done
 
+      # Raffica Write: its own bundle and image (no CLI, no PDFium, no OCR; macos-app refuses a publish folder that holds one).
+      - name: Bundle, image and smoke of Raffica Write (both architectures)
+        run: |
+          set -euo pipefail
+          macos_min="$(grep '^MACOS_DEPLOYMENT_TARGET=' packaging/native/versions.txt | cut -d= -f2)"
+          for rid in osx-arm64 osx-x64; do
+            case "$rid" in
+              osx-arm64) short=arm64; machine=arm64 ;;
+              osx-x64) short=x64; machine=x86_64 ;;
+            esac
+            echo "=== $rid ==="
+            dotnet run tools/licenses.cs -- check --publish-dir "out/write-$rid"
+            dotnet run tools/package.cs -- macos-app --app-kind write --rid "$rid" --app "out/write-$rid" --out "out/write-bundle-$rid" --version 0.0.0
+            bundle="out/write-bundle-$rid/Raffica Write.app"
+            macos_dir="$bundle/Contents/MacOS"
+            dotnet run tools/check-binary.cs -- "$macos_dir/RafficaWrite" "$macos_dir"/*.dylib --arch "$machine" --max-macos "$macos_min" --bundle "$macos_dir"
+            dmg="out/dmg/RafficaWrite-0.0.0-macos-$short.dmg"
+            dotnet run tools/package.cs -- dmg --app-kind write --app "$bundle" --rid "$rid" --version 0.0.0 --out "$dmg"
+            dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "$dmg" --rid "$rid"
+          done
+
       # The published sizes of both architectures against the one `macos` entry of s_pdfBudgets in measure.cs (size, zip, app, dmg; the budgets of
       # Docs/DECISIONS.md, "Raffica PDF on macOS: published sizes and the hosted record (M3.3)"). `--check <rid>` judges the four sizes only (it asks
       # for no time or memory metric) and exits 1 above a limit; `set +e` in the script keeps the loop going, so both architectures are checked (and shown) before the step fails. The
@@ -726,9 +747,8 @@ jobs:
           done
           exit "$failed"
 
-      # The recording form for the Write app: the sizes of both architectures into the log and the step summary, no limit yet (the limit table of the
-      # Write app is empty until the owner's runs of milestone 4.2 are recorded, and a `--check` without a limit exits 2). It has no bundle: the macOS
-      # bundle of Write is milestone 4.9's.
+      # The recording form for the Write app: the sizes of both architectures (published folder, zip, bundle, image) into the log and the step
+      # summary, not judged until the bundle and image limits are recorded from this step.
       - name: Sizes of the published Write app
         env:
           TEMP: ${{ runner.temp }}
@@ -738,8 +758,12 @@ jobs:
           set -euo pipefail
           for rid in osx-arm64 osx-x64; do
             echo "=== Write sizes $rid ==="
+            case "$rid" in
+              osx-arm64) short=arm64 ;;
+              osx-x64) short=x64 ;;
+            esac
             out="$RUNNER_TEMP/write-sizes-$rid.txt"
-            dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --publish-dir "out/write-$rid" --fonts-dir src/Raffica.Shell/Assets/Fonts --out "$RUNNER_TEMP/write-size-$rid.csv" | tee "$out"
+            dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --publish-dir "out/write-$rid" --fonts-dir src/Raffica.Shell/Assets/Fonts --app "out/write-bundle-$rid/Raffica Write.app" --dmg "out/dmg/RafficaWrite-0.0.0-macos-$short.dmg" --out "$RUNNER_TEMP/write-size-$rid.csv" | tee "$out"
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
               {
                 echo "### Published sizes of the Write app $rid (bytes, recorded, not judged)"
