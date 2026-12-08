@@ -15,6 +15,8 @@ Sheets and Slides do not exist yet. See [Docs/ROADMAP.md](Docs/ROADMAP.md).
 
 - **Windows:** the installer was installed, upgraded from the published 0.2.0 installer and uninstalled on one development machine. The portable ZIP of the suite has no smoke test of its own.
 - **Linux:** the packages of both apps were built and smoke-tested in a container (Ubuntu 22.04). They have **not yet been installed or run on a real Linux desktop**.
+- **Updates:** no update of Raffica Write has been installed on any system, not even with a test build, and no update to 0.3.0 has gone through an app's window (on Windows only the updater's helper mode was run, from a test build of 0.2.0).
+- **Printing:** printing from Raffica Write was checked with virtual printers only, never on paper.
 - **macOS:** the disk images of both apps are built and smoke-tested on Apple-silicon CI runners (signature check, start of both images, the Intel one only under Rosetta). An earlier Intel image of Raffica PDF (before release 0.2.0) was also checked by hand on a real Mac with macOS 15. The Apple-silicon images have not been started by hand, and the image of Raffica Write has not been started on a real Mac at all.
 
 ## Install
@@ -38,7 +40,7 @@ The files come from the [releases page](https://github.com/benjo-code/raffica/re
 
 **Windows.** The files are not signed with a code-signing certificate (Authenticode), so Windows SmartScreen shows "Windows protected your PC" when you start the installer or a program for the first time. Choose "More info", then "Run anyway". Only do this for a file you downloaded from the releases page above. An installation of Raffica PDF that you update to 0.3.0 or newer gets Raffica Write too, in the folder it already has.
 
-**Linux.** The packages need glibc 2.35 or newer (Ubuntu 22.04 or newer, current Debian). The `.deb` files depend on `libfontconfig1`, `libx11-6`, `libice6`, `libsm6`, `libssl3` and the ICU library (`libicu70`, `72`, `74`, `76`, `77` or `78`), which `apt` installs; `libcups2` (printing) and `xdg-utils` are recommended. The AppImages use the same libraries from your system. An AppImage is not integrated into the desktop by itself; when you accept the app's offer to become the default (see below), it also writes a menu entry and icons into your user folder. Other desktops may need `chmod +x` in the file properties first. Printing uses CUPS.
+**Linux.** The packages need glibc 2.35 or newer (Ubuntu 22.04 or newer, current Debian). The `.deb` files depend on `libfontconfig1`, `libx11-6`, `libice6`, `libsm6`, `libssl3` and the ICU library (`libicu70`, `72`, `74`, `76`, `77` or `78`), which `apt` installs; `libcups2` (printing) and `xdg-utils` are recommended. The AppImages use the same libraries from your system. An AppImage is not integrated into the desktop by itself; when you accept the app's offer to become the default or use the default-app command (see below), it also writes a menu entry and icons into your user folder. Other desktops may need `chmod +x` in the file properties first. Printing uses CUPS.
 
 **macOS.** Pick the `.dmg` that matches your Mac (Apple menu, "About This Mac": "Apple M..." is `arm64`, "Intel" is `x64`), open it and drag the app (`Raffica PDF.app` or `Raffica Write.app`) onto the `Applications` link. The apps are only ad-hoc signed: there is no Apple Developer ID and no notarization, so macOS blocks the first launch of each app. Start it once, then open System Settings, Privacy & Security, scroll to the message about the app and choose "Open Anyway". On macOS 15 a right-click on the app and "Open" no longer skips this check. In a terminal the same is `xattr -dr com.apple.quarantine "/Applications/Raffica PDF.app"` (or `"/Applications/Raffica Write.app"`). Only do this for a file you downloaded from the releases page above. To use the PDF command line tool from a terminal, link it: `ln -s "/Applications/Raffica PDF.app/Contents/MacOS/raffica" /usr/local/bin/raffica`. Keep the apps in `Applications` (or another normal folder): started from the mounted disk image they cannot update themselves.
 
@@ -50,7 +52,7 @@ When another program is the default for its file type (`.pdf` for Raffica PDF, `
 - **Linux:** the app uses `xdg-mime`.
 - **macOS:** the app asks LaunchServices, from an installed copy only (not from the disk image or a translocated copy). This was tried with Raffica PDF on a real Intel Mac with macOS 15 (before release 0.2.0), not yet with Raffica Write.
 
-**Portable ZIP:** nothing is registered until you accept the question. After that, entries under `HKCU` point at the unpacked folder, and deleting the folder does not remove them. Run `RafficaPdf.exe --unregister-file-types=user` and `RafficaWrite.exe --unregister-file-types=user` before you delete it.
+**Portable ZIP:** nothing is registered until you accept the question or use the default-app command (also in Settings). After that, entries under `HKCU` point at the unpacked folder, and deleting the folder does not remove them. Run `RafficaPdf.exe --unregister-file-types=user` and `RafficaWrite.exe --unregister-file-types=user` before you delete it.
 
 ## Updates
 
@@ -58,11 +60,13 @@ Each app looks for a new version at most every 24 hours: Raffica PDF once the fi
 
 - **Windows installer:** a button "Update available" appears in the title bar. One setup updates both apps, whichever app you start it from. Close the other app first: the update is refused with a note while it runs from the same folder. After the restart only the app you updated from opens again.
 - **AppImage:** the same button. Each app updates its own file.
-- **macOS:** the same button. Each app downloads the `.dmg` of your architecture, copies the new app next to the old one and swaps them after it quits. It needs the folder that holds the app to be writable for you and says so when it is not; a copy that runs from the disk image gets a note to move it to Applications. The download page stays available. The update of Raffica PDF was run by hand on a real Intel Mac against a test release before 0.2.0; an update from a real release on github.com has not been tried yet, and no update of Raffica Write has been tried on a Mac.
+- **macOS:** the same button. Each app downloads the `.dmg` of your architecture, copies the new app next to the old one and swaps them after it quits. It needs the folder that holds the app to be writable for you and says so when it is not; a copy that runs from the disk image gets a note to move it to Applications. The download page stays available. The update of Raffica PDF was run by hand on a real Intel Mac against a test release before 0.2.0; an update from a real release on github.com has not been tried yet.
 - **`.deb` and portable ZIP:** these forms cannot update themselves. The app only points you to the download page.
 - **Before an install** the app asks about unsaved changes in every open document. If you cancel, nothing is installed. After the restart it opens your documents again (an untitled document that you did not save is not reopened).
 - **What is checked:** the signature of the release information, and the size and SHA-256 of the downloaded file. Nothing is installed if one of them does not match.
 - The newest release is offered as an update only when it is newer than the installed version.
+
+**Not tried yet:** no update of Raffica Write has been installed on any system, not even with a test build, and no update to 0.3.0 has gone through an app's window. On Windows the step from 0.2.0 was run only through the updater's helper mode, with test builds.
 
 ## About
 
