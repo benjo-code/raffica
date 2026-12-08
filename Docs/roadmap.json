@@ -433,6 +433,11 @@
       "date": "2026-12-07",
       "context": "Milestone 4.8",
       "text": "Three deviations from the plan, recorded here and in the decisions of 4.8. (1) The look at the Native AOT app on all three systems was done as in 4.5c to 4.7: a scripted live pass (real key events, screenshots read by Claude) on the Windows PC and on hosted Ubuntu and macOS runners, not on the owner's laptop and Mac; the screen readers, the owner's machines, IME, scaling and the macOS findings L17 and L18 stay owner items with their commands. (2) The per-pull-request fuzz smoke is a fixed seed and 1000 cases on the published binary (about 42 s) instead of 60 seconds of random cases, so a failure reproduces; the long runs are `fuzz.yml` (nightly, 30 minutes, and 60 minute dispatches). (3) The hosted fuzz and live pass runs came from a throwaway branch `tmp/m48-hosted-passes` (a `workflow_dispatch` needs the workflow file on the default branch); the branch is never merged and is deleted only with the owner's yes. The new case `typing-outline` uses 100 keys per case like every typing case, not 200."
+    },
+    {
+      "date": "2026-12-08",
+      "context": "Milestone 4.9",
+      "text": "The 4.9 spec (section 6) names the Windows PC for opening a `.docx` from the file manager. It was proven on a GitHub-hosted Windows Server 2025 instead (run 48067995610, no other `.docx` program there), because the check on the PC would install there and take `.docx` from Word. This was Claude's call, not the owner's decision; the check on the PC stays open (`packaging/README.md`, \"Manual check of Raffica Write and the suite (M4.9)\", box j)."
     }
   ],
   "subprojects": [
