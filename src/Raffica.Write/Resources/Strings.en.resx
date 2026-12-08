@@ -2926,4 +2926,16 @@
   <data name="SettingsDefaultAppNow" xml:space="preserve">
     <value>Make Raffica Write the default app for .docx files when I click OK</value>
   </data>
+  <data name="CmdCheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="DescCheckForUpdates" xml:space="preserve">
+    <value>Look for a newer version of Raffica and install it</value>
+  </data>
+  <data name="SettingsUpdates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="SettingsUpdateCheck" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
 </root>

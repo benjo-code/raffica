@@ -30,11 +30,12 @@ internal sealed partial class WriteWindow
 
     private DefaultAppSettings DefaultAppSettingsNow() => new(Settings.App.DefaultAppPrompt, Settings.App.DefaultAppPromptSnoozedUntil);
 
-    // What a window does once it shows something: the recovery copies first, the default app after that was answered.
+    // What a window does once it shows something: the recovery copies first, the default app after that was answered; the update check runs beside them and only shows a title bar button.
     private void RequestStartOffers()
     {
         RequestRecoveryOffer();
         _ = GuardAsync(OfferDefaultAppAsync);
+        _ = GuardAsync(CheckForUpdateAtStartAsync);
     }
 
     /// <summary>

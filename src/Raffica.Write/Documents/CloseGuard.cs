@@ -59,4 +59,51 @@ internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<
 
         return true;
     }
+
+    /// <summary>
+    /// The questions before an update ends the app (milestone 4.9). Unlike a close, nothing is written before the last answer: every tab with unsaved changes is asked first
+    /// (a running save is waited for), then the saves run. Nothing is closed or released. False on Cancel, on a save that did not work, and when a document changed after it was
+    /// answered or after it was found clean (a save can take as long as its picker is open); the update then does not go on.
+    /// </summary>
+    public async Task<bool> AskForUpdateAsync(IReadOnlyList<WriteTab> tabs)
+    {
+        ArgumentNullException.ThrowIfNull(tabs);
+        var saves = new List<WriteTab>();
+        var discarded = new Dictionary<WriteTab, int>();
+        foreach (var tab in tabs)
+        {
+            if (whenIdle is not null)
+            {
+                await whenIdle(tab);
+            }
+
+            if (tab.IsDisposed || !tab.IsDirty)
+            {
+                continue;
+            }
+
+            switch (await prompt(tab))
+            {
+                case CloseChoice.Save:
+                    saves.Add(tab);
+                    break;
+                case CloseChoice.DontSave:
+                    discarded[tab] = tab.Docx.Model.Edits.Revision;
+                    break;
+                default:
+                    return false;
+            }
+        }
+
+        foreach (var tab in saves)
+        {
+            if (!tab.IsDisposed && !(await save(tab) && !tab.IsDirty))
+            {
+                return false;
+            }
+        }
+
+        return tabs.All(tab => tab.IsDisposed || !tab.IsDirty
+            || (discarded.TryGetValue(tab, out var revision) && revision == tab.Docx.Model.Edits.Revision));
+    }
 }

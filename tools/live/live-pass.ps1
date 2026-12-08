@@ -247,6 +247,8 @@ function Invoke-Scene($scene, [string]$theme, [string]$lang, [string]$size) {
     $run = Join-Path ([System.IO.Path]::GetTempPath()) ('raffica-live-' + [Guid]::NewGuid().ToString('N'))
     $settingsFolder = Join-Path $run 's'
     New-Item -ItemType Directory -Force -Path $settingsFolder | Out-Null
+    # A fresh folder would offer to become the default app (a card over the scene) and look for an update on the network: both are off in a scene.
+    Set-Content -Path (Join-Path $settingsFolder 'write-settings.json') -Value '{"DefaultAppPrompt":"Never","UpdateCheck":false}' -Encoding utf8NoBOM
     $picDir = Join-Path $outRoot ("$theme-$lang-$size")
     New-Item -ItemType Directory -Force -Path $picDir | Out-Null
     $process = $null

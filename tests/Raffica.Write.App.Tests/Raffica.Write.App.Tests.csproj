@@ -29,5 +29,7 @@
     <!-- The label fit check of the shell tests (internal type), reused for the ribbon labels of Write. -->
     <Compile Include="..\Raffica.Shell.Tests\Frame\LabelFit.cs" Link="Shared\LabelFit.cs" />
     <Compile Include="..\Raffica.Write.Tests\Layout\LayoutOracle.cs" Link="Shared\LayoutOracle.cs" />
+    <!-- The signed fake release source and the manual clock of the Core update tests: no update test touches the network. -->
+    <Compile Include="..\Raffica.Core.Tests\Updates\FakeUpdateSource.cs" Link="Shared\FakeUpdateSource.cs" />
   </ItemGroup>
 </Project>

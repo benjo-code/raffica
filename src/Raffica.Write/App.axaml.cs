@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -6,8 +7,11 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
+using Raffica.Core.Updates;
 using Raffica.Distribution;
 using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
@@ -67,6 +71,14 @@ internal sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // The helper of the Windows updater (--finish-update): its progress window instead of a document window, which is never made.
+            if (_options.FinishUpdate is { } staging && OperatingSystem.IsWindows())
+            {
+                desktop.MainWindow = CreateUpdateHelperWindow(staging, desktop);
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+
             // macOS keeps the app alive when its last window closes (the Dock icon stays, Finder files and "reopen" make a new window): the host owns the windows.
             // Windows and Linux end with the last window. A measurement run measures one window.
             var hosted = OperatingSystem.IsMacOS() && !_options.IsMeasuring;
@@ -76,12 +88,12 @@ internal sealed partial class App : Application
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             }
 
-            var window = CreateWindow(null);
+            var window = CreateWindow(null, desktop);
             if (hosted)
             {
                 var host = new WindowHost(files =>
                 {
-                    var next = CreateWindow(files);
+                    var next = CreateWindow(files, desktop);
                     next.Show();
                     return next;
                 }, () => desktop.Shutdown(), Dispatcher.UIThread);
@@ -119,7 +131,7 @@ internal sealed partial class App : Application
 
     // One window with its services. The first one has the settings read at the start of the process; every later one (macOS) reads them again from their
     // files, because the window before it wrote the placement when it closed.
-    private WriteWindow CreateWindow(IReadOnlyList<string>? files)
+    private WriteWindow CreateWindow(IReadOnlyList<string>? files, IClassicDesktopStyleApplicationLifetime desktop)
     {
         var options = files is null ? _options : _options.WithFiles(files);
         if (options.MeasuresReview)
@@ -140,12 +152,40 @@ internal sealed partial class App : Application
 
         // The default app service is made on first use only; a measurement run gets none.
         window.DefaultAppServices = _options.IsMeasuring ? null : () => PlatformDefaultAppServices.Create(SuiteApp.Write);
+
+        // The update flow (and with it the HTTP client) is made on first use only; a measurement run gets none unless it is a loopback test build.
+        window.UpdateFlows = UpdateServices.MeasurementKeepsUpdatesOff(_options.IsMeasuring)
+            ? null
+            : enabled => UpdateServices.Create(SuiteApp.Write, AppFiles.ConfigDirectoryFor(_options.SettingsFile), enabled,
+                () => window.EndForUpdate(EndAction(_host, () => desktop.Shutdown())));
         if (_menusOnWindows)
         {
             WriteMacMenu.Attach(window, window);
         }
 
         return window;
+    }
+
+    /// <summary>How the app ends for an installer that took over: through the window host when there is one (macOS keeps the app alive without a window), else the lifetime's shutdown.</summary>
+    internal static Action EndAction(WindowHost? host, Action shutdown) => host is null ? shutdown : host.Quit;
+
+    [SupportedOSPlatform("windows")]
+    private UpdateHelperWindow CreateUpdateHelperWindow(string staging, IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var updates = SuiteApp.Write.UpdateDirectory(AppFiles.ConfigDirectoryFor(_options.SettingsFile));
+        var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(
+            SuiteApp.Write,
+            staging,
+            updates,
+            UpdateTrust.Keys,
+            UpdateApplierSupport.RunningVersion(),
+            new SystemUpdateProcessStarter(),
+            new SystemProcessRunner(),
+            () => Dispatcher.UIThread.Post(() => desktop.Shutdown()))
+        {
+            AfterProcess = _options.AfterProcess,
+        });
+        return new UpdateHelperWindow(SuiteApp.Write, helper);
     }
 
     // The render thread reports a page it could not draw to the crash guard (the log only; no card from the render thread). Before the guard exists, or in a measurement run, nothing is reported.

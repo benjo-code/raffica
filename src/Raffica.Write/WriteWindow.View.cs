@@ -127,6 +127,7 @@ internal sealed partial class WriteWindow
         [WriteCommandIds.Settings] = () => Settings.Open(),
         [WriteCommandIds.About] = () => _ = GuardAsync(ShowAboutAsync),
         [WriteCommandIds.MakeDefaultApp] = MakeDefaultApp,
+        [WriteCommandIds.Update] = CheckForUpdates,
         [WriteCommandIds.Search] = TitleSearch.FocusAndSelect,
         [WriteCommandIds.ZoomIn] = () => ActiveView?.ZoomIn(),
         [WriteCommandIds.ZoomOut] = () => ActiveView?.ZoomOut(),

@@ -242,7 +242,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.CloseTab, "CmdCloseTab", "X", "12", Cmd(Key.W, "W"))
             .Add(WriteCommandIds.Settings, "CmdSettings", "Settings", "13", Cmd(Key.OemComma, ","))
             .Add(WriteCommandIds.MakeDefaultApp, "CmdMakeDefaultApp", "FileInput", "19", describe: true)
-            .Add(WriteCommandIds.About, "CmdAbout", "Info", "1A", describe: true);
+            .Add(WriteCommandIds.About, "CmdAbout", "Info", "1A", describe: true)
+            .Add(WriteCommandIds.Update, "CmdCheckForUpdates", "CircleArrowUp", "1B", describe: true);
         home.Group("GroupUndo", "3")
             .Add(WriteCommandIds.Undo, "CmdUndo", "Undo2", "31", Cmd(Key.Z, "Z"), describe: true)
             .Add(WriteCommandIds.Redo, "CmdRedo", "Redo2", "32", Cmd(Key.Y, "Y"), macShortcut: new WriteShortcut(Key.Z, "Z", Shift: true), describe: true);

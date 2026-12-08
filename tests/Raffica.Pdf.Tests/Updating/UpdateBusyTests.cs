@@ -6,6 +6,7 @@ using Raffica.Core.Distribution;
 using Raffica.Core.Ocr;
 using Raffica.Core.Updates;
 using Raffica.Distribution;
+using Raffica.Distribution.Platform.Windows;
 using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
@@ -198,16 +199,28 @@ public sealed class UpdateBusyTests
     }
 
     [AvaloniaFact]
-    public async Task TheWindowGivesTheCardsACheckForTheOtherApp()
+    public async Task TheWindowAsksForRafficaWriteBeforeItUpdates()
     {
         using var kit = new UpdateKit();
+        kit.Release("0.2.0");
         using var f = WindowFixture.Create();
         f.Window.UpdateFlows = _ => kit.Flow();
+        var asked = new List<string>();
+        f.Window.UpdateProcesses = name =>
+        {
+            asked.Add(name);
+            return [new ProcessFacts(null)];
+        };
 
         f.Window.CheckForUpdates();
-        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen);
+        await ViewFixture.WaitAsync(() => f.Window.Host.IsOpen && f.Window.Host.ActiveDialog!.Title == DistributionStrings.UpdateTitle);
+        await Task.Delay(ArmingLock.DelayMilliseconds + 100, TestContext.Current.CancellationToken);
+        ViewFixture.Pump();
+        Click(Find(f.Window, "PART_Install"));
+        await ViewFixture.WaitAsync(() => asked.Count > 0 && f.Window.Host.IsOpen);
 
-        Assert.NotNull(f.Window.UpdateCardsOtherAppCheck);
+        Assert.Equal([SuiteApp.Write.ExecutableName], asked);
+        Assert.Equal(0, kit.Source.DownloadCalls);
         Click(Find(f.Window, "PART_Ok"));
     }
 

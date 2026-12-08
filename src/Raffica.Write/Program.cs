@@ -2,6 +2,7 @@ using Avalonia;
 using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
 using Raffica.Distribution.Platform;
+using Raffica.Distribution.Updating;
 using Raffica.Hosting;
 
 namespace Raffica.Write;
@@ -10,6 +11,7 @@ internal static class Program
 {
     private const int UsageError = 1;
     private static readonly TimeSpan HandOverTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PredecessorTimeout = TimeSpan.FromSeconds(30);
 
     [STAThread]
     public static int Main(string[] args)
@@ -39,6 +41,23 @@ internal static class Program
             return RunRegistration(options);
         }
 
+        // The update helper (a copy of the program) installs the verified download and ends: no instance lock, no hand-over, no normal window.
+        if (options.FinishUpdate is not null)
+        {
+            return RunUpdateHelper(options);
+        }
+
+        // The new program after an update waits for the one that is still ending, so its lock is free.
+        if (options.AfterProcess is { } predecessor)
+        {
+            SystemUpdateProcessStarter.WaitForExit(predecessor, PredecessorTimeout);
+        }
+
+        if (options.RestoreSession)
+        {
+            options = RestoreSession(options);
+        }
+
         // The first instance keeps the lock; a later one hands its files over and ends before any Avalonia start. If the first one
         // does not answer within a second, this process starts as an ordinary window. Write has its own name, so it never meets the PDF app.
         var name = AppFiles.Write.InstanceName(options.SettingsFile);
@@ -58,6 +77,33 @@ internal static class Program
             Console.Error.WriteLine($"error: the window could not be shown: {ex.GetType().Name}: {ex.Message}");
             return UsageError;
         }
+    }
+
+    private static int RunUpdateHelper(WriteOptions options)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine("error: the update helper is only used on Windows");
+            return UsageError;
+        }
+
+        try
+        {
+            return BuildAvaloniaApp(options, null).StartWithClassicDesktopLifetime([]);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"error: the update helper could not be shown: {ex.GetType().Name}: {ex.Message}");
+            return UsageError;
+        }
+    }
+
+    // The documents of the session the app wrote before the update restarted it open again, and the one that was active is active (see SessionRestore).
+    internal static WriteOptions RestoreSession(WriteOptions options)
+    {
+        var updates = SuiteApp.Write.UpdateDirectory(AppFiles.ConfigDirectoryFor(options.SettingsFile));
+        var (files, active) = SessionRestore.Take(updates, options.Files);
+        return files.Count == 0 ? options : options.WithFiles(files, active);
     }
 
     private static int RunRegistration(WriteOptions options)

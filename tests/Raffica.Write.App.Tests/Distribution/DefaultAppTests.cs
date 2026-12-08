@@ -45,11 +45,15 @@ public sealed class DefaultAppTests
         await window.Settings.FlushAsync();
         Assert.Equal(today.AddDays(30), Stored(fixture).DefaultAppPromptSnoozedUntil);
 
-        // A tab's first page later in the same run asks nothing again.
-        await window.OfferDefaultAppAsync();
+        // A tab's first page later in the same run asks nothing again. The "Not now" is over first, so it is not the snooze that keeps the card away.
+        window.Settings.SnoozeDefaultAppPrompt(today.AddDays(-1));
+        // Not awaited before the asserts: a second offer would wait for its card to be answered.
+        var again = window.OfferDefaultAppAsync();
+        await Task.Delay(300, TestContext.Current.CancellationToken);
         WindowFixture.Pump();
         Assert.False(window.Host.IsOpen);
         Assert.Equal(1, fake.StatusCalls);
+        await SaveHarness.AwaitAsync(again);
         Assert.Equal(0, fake.MakeCalls);
     }
 
@@ -186,22 +190,38 @@ public sealed class DefaultAppTests
     [InlineData("/private/var/folders/x/AppTranslocation/1234/d/Raffica Write.app")]
     public async Task MacImageOrTranslocatedCopyOffersNothing(string bundle)
     {
-        var service = new MacDefaultAppService(SuiteApp.Write, new NeverAsked(), bundle);
+        var launchServices = new CountingLaunchServices();
+        var service = new MacDefaultAppService(SuiteApp.Write, launchServices, bundle);
         Assert.False(service.IsSupported);
         using var fixture = new WindowFixture { BeforeShow = window => window.DefaultAppServices = () => service };
         var window = fixture.Show();
 
-        await window.OfferDefaultAppAsync();
+        // The window offers by itself once it has opened; the flow is made then and asks the system on the pool.
+        await WindowFixture.WaitAsync(() => window.DefaultAppFlowCreated);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
         WindowFixture.Pump();
 
         Assert.False(window.Host.IsOpen);
+        Assert.Equal(0, launchServices.Calls);
     }
 
-    private sealed class NeverAsked : ILaunchServices
+    private sealed class CountingLaunchServices : ILaunchServices
     {
-        public string? DefaultHandlerOf(string contentType) => throw new InvalidOperationException();
+        private int _calls;
 
-        public int SetDefaultHandler(string contentType, string bundleId) => throw new InvalidOperationException();
+        public int Calls => Volatile.Read(ref _calls);
+
+        public string? DefaultHandlerOf(string contentType)
+        {
+            Interlocked.Increment(ref _calls);
+            return "com.example.other";
+        }
+
+        public int SetDefaultHandler(string contentType, string bundleId)
+        {
+            Interlocked.Increment(ref _calls);
+            return 0;
+        }
     }
 
     [Fact]

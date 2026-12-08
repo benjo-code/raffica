@@ -423,6 +423,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             await GuardAsync(async () =>
             {
                 await OpenFilesAsync(_options.Files);
+                SelectActiveFile();
                 await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
                 await LoadRecentAsync();
 
@@ -438,6 +439,15 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
         await GuardAsync(LoadRecentAsync);
         RequestStartOffers();
+    }
+
+    // The session of an update names the document that was active; it is selected once all of them are open.
+    private void SelectActiveFile()
+    {
+        if (_options.ActiveFile is { } file && Workspace.Find(file) is { } tab)
+        {
+            Workspace.Select(tab);
+        }
     }
 
     /// <summary>Reads the recent files off the UI thread (once; a second call waits for the first). Nothing of it runs before the first file or the first idle moment.</summary>
@@ -1060,6 +1070,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
                 Settings.RememberWindow(placement);
             }
         });
+
+        Step(EndUpdates);
 
         // A snapshot in flight ends silently and no copy is deleted here: the close questions did that where they were answered.
         Step(StopRecovery);

@@ -13,7 +13,7 @@ using ShellSettingsStore = Raffica.Shell.Frame.SettingsStore;
 namespace Raffica.Write.Settings;
 
 /// <summary>
-/// Opens the settings dialog of the shell with the Write additions (the default view and the default zoom, and the recovery-copy row) and applies
+/// Opens the settings dialog of the shell with the Write additions (the default view and the default zoom, the recovery-copy row, the default app and the update check) and applies
 /// what the user confirms. The two settings files are written on OK: the shell file (theme, language, compact bar) and the Write file
 /// (<see cref="WriteSettings"/>). Theme and compact bar apply at once, the view and zoom to tabs opened later (the controller keeps them in memory, so opening a tab
 /// reads no file); a language applies after a restart, which the dialog says. The choices are applied in memory first, then saved; the Write file is written by a
@@ -174,6 +174,11 @@ internal sealed class WriteSettingsController
             rows.Add(new SettingsExtraRow(WriteStrings.SettingsDefaultApp, defaultApp));
         }
 
+        // The check at start is a state like the others, saved on OK; the command "Check for updates" asks at any time.
+        var updateCheck = new CheckBox { Name = "PART_UpdateCheck", Content = WriteStrings.SettingsUpdateCheck, IsChecked = App.UpdateCheck };
+        AutomationProperties.SetName(updateCheck, WriteStrings.SettingsUpdateCheck);
+        rows.Add(new SettingsExtraRow(WriteStrings.SettingsUpdates, updateCheck));
+
         _host.Show(SettingsDialog.Create(
             _shell,
             shell =>
@@ -183,6 +188,7 @@ internal sealed class WriteSettingsController
                 {
                     DefaultView = Views[Math.Max(0, view.SelectedIndex)],
                     DefaultZoomMode = Zooms[Math.Max(0, zoom.SelectedIndex)],
+                    UpdateCheck = updateCheck.IsChecked == true,
                     DefaultAppPrompt = _makeDefaultApp is null ? App.DefaultAppPrompt : askAtStart.IsChecked == true ? DefaultAppPromptSetting.Ask : DefaultAppPromptSetting.Never,
 
                     // Asking for the offer again, or making Write the default now, ends a "Not now" that is still running.

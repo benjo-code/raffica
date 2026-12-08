@@ -238,6 +238,8 @@ run_scene() { # <index> <theme> <lang> <size>
   width="${size%x*}"; height="${size#*x}"
   RUN="$(mktemp -d "${TMPDIR:-/tmp}/raffica-live-XXXXXXXX")"
   mkdir -p "$RUN/s"
+  # A fresh folder would offer to become the default app (a card over the scene) and look for an update on the network: both are off in a scene.
+  echo '{"DefaultAppPrompt":"Never","UpdateCheck":false}' > "$RUN/s/write-settings.json"
   picdir="$OUT/$theme-$lang-$size"
   mkdir -p "$picdir"
   local -a args=(--settings-file "$RUN/s/settings.json" --lang "$lang" --theme "$theme")

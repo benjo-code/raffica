@@ -82,8 +82,8 @@ internal sealed partial class PdfWindow : IUpdateHost
     /// </summary>
     internal Func<bool>? UpdateOtherAppRunning { get; set; }
 
-    /// <summary>The check the update cards were given (for tests).</summary>
-    internal Func<bool>? UpdateCardsOtherAppCheck => _updateCards?.OtherAppRunning;
+    /// <summary>How the processes of a name are read for that question. Tests replace it; null reads the processes of the system.</summary>
+    internal Func<string, IReadOnlyList<ProcessFacts>>? UpdateProcesses { get; set; }
 
     private bool FileJobRunning() => UpdateBusy?.Invoke() ?? (BusyWithFileJob() || OcrBusy);
 
@@ -147,7 +147,7 @@ internal sealed partial class PdfWindow : IUpdateHost
             return;
         }
 
-        _updateCards ??= new UpdateWindowFlow(this, flow, UpdateDirectory(), UpdateOtherAppRunning ?? SiblingApp.CheckFor(SuiteApp.Pdf, Environment.ProcessPath), _time);
+        _updateCards ??= new UpdateWindowFlow(this, flow, UpdateDirectory(), UpdateOtherAppRunning ?? SiblingApp.CheckFor(SuiteApp.Pdf, Environment.ProcessPath, UpdateProcesses), _time);
         await _updateCards.CheckAndOfferAsync(UpdateToken);
     }
 

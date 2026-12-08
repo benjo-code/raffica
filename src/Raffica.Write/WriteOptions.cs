@@ -1,3 +1,4 @@
+using System.Globalization;
 using Raffica.Core.Distribution;
 using Raffica.Shell;
 
@@ -31,6 +32,21 @@ internal sealed class WriteOptions
     /// <summary>Removes that registration (<c>--unregister-file-types=user|machine</c>, run by the uninstaller) and exits before any window exists.</summary>
     public RegistrationScope? UnregisterFileTypes { get; private init; }
 
+    /// <summary>
+    /// The staging folder given with <c>--finish-update</c> (the Windows update helper, a copy of the program): it waits, verifies the download, runs the installer,
+    /// shows its progress and ends; it runs before the instance check and never opens the normal window.
+    /// </summary>
+    public string? FinishUpdate { get; private init; }
+
+    /// <summary>The process to wait for before anything else (<c>--after-process &lt;id&gt;</c>): the app that started the helper or the new program after an update.</summary>
+    public int? AfterProcess { get; private init; }
+
+    /// <summary>True for <c>--restore-session</c>: the start after an update opens the documents of the session file once and deletes the file.</summary>
+    public bool RestoreSession { get; private init; }
+
+    /// <summary>The file that is the active tab once all of <see cref="Files"/> are open (the session of an update names it); null: the last file opened stays active.</summary>
+    public string? ActiveFile { get; private init; }
+
 #if DEBUG
     /// <summary>A Debug build only (the live pass of milestone 4.8): <c>--simulate-crash</c> makes the app throw an unhandled exception on the UI thread after the first sharp page, so that the crash card shows. A Release build has no such switch (it is an unknown switch there).</summary>
     public bool SimulateCrash { get; private init; }
@@ -58,8 +74,8 @@ internal sealed class WriteOptions
     /// <summary>True for the typing run with the spell check (<c>--measure-typing-spell</c>): the one measurement run whose window makes a spell runner. Every other run has none; <c>--measure-spell</c> makes and times its own.</summary>
     public bool RunsSpelling => MeasureSwitch == "--measure-typing-spell";
 
-    /// <summary>The same options with other files to open (a window of the macOS host starts with the files it was given).</summary>
-    public WriteOptions WithFiles(IReadOnlyList<string> files)
+    /// <summary>The same options with other files to open (a window of the macOS host starts with the files it was given; the session of an update also names the file to select).</summary>
+    public WriteOptions WithFiles(IReadOnlyList<string> files, string? activeFile = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         return new WriteOptions
@@ -74,6 +90,10 @@ internal sealed class WriteOptions
             PrintString = PrintString,
             RegisterFileTypes = RegisterFileTypes,
             UnregisterFileTypes = UnregisterFileTypes,
+            FinishUpdate = FinishUpdate,
+            AfterProcess = AfterProcess,
+            RestoreSession = RestoreSession,
+            ActiveFile = activeFile,
 #if DEBUG
             SimulateCrash = SimulateCrash,
 #endif
@@ -93,6 +113,9 @@ internal sealed class WriteOptions
         string? printString = null;
         RegistrationScope? register = null;
         RegistrationScope? unregister = null;
+        string? finishUpdate = null;
+        int? afterProcess = null;
+        var restoreSession = false;
 #if DEBUG
         var simulateCrash = false;
 #endif
@@ -127,6 +150,22 @@ internal sealed class WriteOptions
                     break;
                 case "--print-string":
                     printString = Value(args, ref i);
+                    break;
+                case "--finish-update":
+                    finishUpdate = Value(args, ref i);
+                    if (string.IsNullOrWhiteSpace(finishUpdate))
+                    {
+                        throw new ArgumentException("the switch '--finish-update' needs the staging folder");
+                    }
+
+                    break;
+                case "--after-process":
+                    afterProcess = int.TryParse(Value(args, ref i), NumberStyles.None, CultureInfo.InvariantCulture, out var process) && process > 0
+                        ? process
+                        : throw new ArgumentException("the switch '--after-process' needs a process id");
+                    break;
+                case "--restore-session":
+                    restoreSession = true;
                     break;
 #if DEBUG
                 case "--simulate-crash":
@@ -189,6 +228,9 @@ internal sealed class WriteOptions
             PrintString = printString,
             RegisterFileTypes = register,
             UnregisterFileTypes = unregister,
+            FinishUpdate = finishUpdate,
+            AfterProcess = afterProcess,
+            RestoreSession = restoreSession,
 #if DEBUG
             SimulateCrash = simulateCrash,
 #endif

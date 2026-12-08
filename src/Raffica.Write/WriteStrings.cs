@@ -40,6 +40,10 @@ internal static class WriteStrings
     public static string SettingsDefaultView => Table.Get("SettingsDefaultView");
     public static string SettingsDefaultZoom => Table.Get("SettingsDefaultZoom");
     public static string SettingsAutosaveLabel => Table.Get("SettingsAutosaveLabel");
+    public static string CmdCheckForUpdates => Table.Get("CmdCheckForUpdates");
+    public static string DescCheckForUpdates => Table.Get("DescCheckForUpdates");
+    public static string SettingsUpdates => Table.Get("SettingsUpdates");
+    public static string SettingsUpdateCheck => Table.Get("SettingsUpdateCheck");
     public static string CmdAbout => Table.Get("CmdAbout");
     public static string DescAbout => Table.Get("DescAbout");
     public static string CmdMakeDefaultApp => Table.Get("CmdMakeDefaultApp");
