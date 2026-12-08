@@ -31,6 +31,7 @@ public static class ShellStrings
     public static string ZoomOut => Table.Get("ZoomOut");
     public static string ZoomIn => Table.Get("ZoomIn");
     public static string ZoomLevel => Table.Get("ZoomLevel");
+    public static string PickerMixed => Table.Get("PickerMixed");
     public static string RibbonMore => Table.Get("RibbonMore");
     public static string RibbonScrollLeft => Table.Get("RibbonScrollLeft");
     public static string RibbonScrollRight => Table.Get("RibbonScrollRight");
@@ -65,6 +66,7 @@ public static class ShellStrings
     public static string StartBlankSpreadsheet => Table.Get("StartBlankSpreadsheet");
     public static string StartBlankPresentation => Table.Get("StartBlankPresentation");
     public static string StartOpenPdf => Table.Get("StartOpenPdf");
+    public static string StartOpenDocument => Table.Get("StartOpenDocument");
     public static string SettingsTitle => Table.Get("SettingsTitle");
     public static string SettingsTheme => Table.Get("SettingsTheme");
     public static string SettingsThemeLight => Table.Get("SettingsThemeLight");
@@ -75,6 +77,15 @@ public static class ShellStrings
     public static string SettingsCompact => Table.Get("SettingsCompact");
     public static string SettingsAutosave => Table.Get("SettingsAutosave");
 
+    public static string LinkTitle => Table.Get("LinkTitle");
+    public static string LinkMessage => Table.Get("LinkMessage");
+    public static string LinkAddressName => Table.Get("LinkAddressName");
+    public static string LinkOpen => Table.Get("LinkOpen");
+    public static string LinkWarningUserInfo => Table.Get("LinkWarningUserInfo");
+
+    /// <summary>The warning of the link card for an internationalised host name, with the decoded host.</summary>
+    public static string LinkWarningPunycode(string host) => string.Format(Culture, Table.Get("LinkWarningPunycodeFormat"), host);
+
     /// <summary>"Focus: {0}": the status bar text during F6 pane navigation.</summary>
     public static string FocusPane(string pane) => string.Format(Culture, Table.Get("FocusPane"), pane);
 
@@ -83,4 +94,54 @@ public static class ShellStrings
 
     /// <summary>"More commands in {0}": the name of the overflow button of a compact ribbon group.</summary>
     public static string RibbonGroupMore(string group) => string.Format(Culture, Table.Get("RibbonGroupMore"), group);
+
+    public static string PrintCardTitle => Table.Get("PrintCardTitle");
+    public static string PrintCardPrinter => Table.Get("PrintCardPrinter");
+    public static string PrintCardPages => Table.Get("PrintCardPages");
+    public static string PrintCardCopies => Table.Get("PrintCardCopies");
+    public static string PrintCardCollate => Table.Get("PrintCardCollate");
+    public static string PrintCardScaling => Table.Get("PrintCardScaling");
+    public static string PrintCardDuplex => Table.Get("PrintCardDuplex");
+    public static string PrintCardOrientation => Table.Get("PrintCardOrientation");
+    public static string PrintCopiesInvalid => Table.Get("PrintCopiesInvalid");
+    public static string PrintDuplexDefault => Table.Get("PrintDuplexDefault");
+    public static string PrintDuplexLong => Table.Get("PrintDuplexLong");
+    public static string PrintDuplexOff => Table.Get("PrintDuplexOff");
+    public static string PrintDuplexShort => Table.Get("PrintDuplexShort");
+    public static string PrintErrorDialog => Table.Get("PrintErrorDialog");
+    public static string PrintErrorPage => Table.Get("PrintErrorPage");
+    public static string PrintErrorStart => Table.Get("PrintErrorStart");
+    public static string PrintJobCancelling => Table.Get("PrintJobCancelling");
+    public static string PrintJobPreparing => Table.Get("PrintJobPreparing");
+    public static string PrintJobProgressFormat => Table.Get("PrintJobProgressFormat");
+    public static string PrintJobTitleFormat => Table.Get("PrintJobTitleFormat");
+    public static string PrintLockedReason => Table.Get("PrintLockedReason");
+    public static string PrintNoPrinter => Table.Get("PrintNoPrinter");
+    public static string PrintNoService => Table.Get("PrintNoService");
+    public static string PrintOrientationDefault => Table.Get("PrintOrientationDefault");
+    public static string PrintOrientationLandscape => Table.Get("PrintOrientationLandscape");
+    public static string PrintOrientationPortrait => Table.Get("PrintOrientationPortrait");
+    public static string PrintPagesAll => Table.Get("PrintPagesAll");
+    public static string PrintPagesCurrent => Table.Get("PrintPagesCurrent");
+    public static string PrintPagesRange => Table.Get("PrintPagesRange");
+    public static string PrintRangeInvalidFormat => Table.Get("PrintRangeInvalidFormat");
+    public static string PrintRangeLabel => Table.Get("PrintRangeLabel");
+    public static string PrintScalingActual => Table.Get("PrintScalingActual");
+    public static string PrintScalingFit => Table.Get("PrintScalingFit");
+    public static string PrintCardConfirm => Table.Get("PrintCardConfirm");
+    public static string PrintFailedPagesFormat => Table.Get("PrintFailedPagesFormat");
+    public static string PrintFailedMoreFormat => Table.Get("PrintFailedMoreFormat");
+
+    public static string CrashTitle => Table.Get("CrashTitle");
+
+    /// <summary>"Save your work under a new name and restart {0}": the card of the crash guard, with the name of the app.</summary>
+    public static string CrashMessage(string productName) => string.Format(Culture, Table.Get("CrashMessage"), productName);
+
+    public static string CrashOpenFolder => Table.Get("CrashOpenFolder");
+
+    /// <summary>Puts the values into the places {0} and {1} of a text of the table; numbers follow the UI language.</summary>
+    public static string Fill(string template, object? first, object? second = null) =>
+        template
+            .Replace("{0}", Convert.ToString(first, Culture), StringComparison.Ordinal)
+            .Replace("{1}", Convert.ToString(second, Culture), StringComparison.Ordinal);
 }

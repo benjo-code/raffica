@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -35,6 +36,8 @@ public class SearchField : TemplatedControl
     private TextBox? _input;
     private Popup? _popup;
     private int _active;
+    private PixelPoint? _restAt;
+    private long _builtAt;
     private bool _clearing;
 
     public SearchField()
@@ -60,8 +63,23 @@ public class SearchField : TemplatedControl
     /// </summary>
     public Func<string, IReadOnlyList<SearchEntry>>? ExtraResults { get => GetValue(ExtraResultsProperty); set => SetValue(ExtraResultsProperty, value); }
 
-    /// <summary>The tooltip: "Search (Ctrl+K)" / "Suchen (Strg+K)", the shortcut written by <see cref="KeyNames"/> (Cmd+K on macOS).</summary>
-    internal static TooltipContent CreateTooltip() => new() { Title = ShellStrings.SearchTooltip(KeyNames.Format(OperatingSystem.IsMacOS() ? "Meta+K" : "Ctrl+K", ShellStrings.Culture)) };
+    /// <summary>The key the app made the search field's shortcut (<see cref="FrameKeys.Attach"/> sets it); the tooltip names it.</summary>
+    public SearchShortcut Shortcut
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                ToolTip.SetTip(this, CreateTooltip(value));
+            }
+        }
+    }
+
+    /// <summary>The tooltip: "Search (Ctrl+K)" / "Suchen (Strg+K)", the shortcut written by <see cref="KeyNames"/> (Cmd+K on macOS; for <see cref="SearchShortcut.AltQ"/> "Alt+Q", Shift+Cmd+K on macOS).</summary>
+    internal static TooltipContent CreateTooltip(SearchShortcut shortcut = SearchShortcut.CtrlK) =>
+        new() { Title = ShellStrings.SearchTooltip(KeyNames.Format(FrameKeys.TextOf(shortcut, OperatingSystem.IsMacOS()), ShellStrings.Culture)) };
 
     /// <summary>Puts the keyboard focus into the field and selects its text.</summary>
     public void FocusAndSelect()
@@ -167,14 +185,32 @@ public class SearchField : TemplatedControl
         _noResults.IsVisible = _rows.Count == 0;
         _active = 0;
         SetActive(0);
+        // Every list is a new one for the pointer: what it did while the list was built does not count, and its rest place is read again.
+        _restAt = null;
+        _builtAt = Stopwatch.GetTimestamp();
         _results.MinWidth = Math.Max(Bounds.Width, 200);
+        // The longest description would make the list wider than the window (the popup is a window of its own and sticks out of it): the list is right-aligned to the field, at most as wide as the window
+        // and at most as wide as the distance from the window's left edge to the field's right edge, so its left edge never lies left of the window (a popup that would does not stay right-aligned: the platform flips it).
+        _results.MaxWidth = TopLevel.GetTopLevel(this) is { } top
+            ? Math.Max(_results.MinWidth, Math.Min(top.ClientSize.Width - 16, this.TranslatePoint(new Point(Bounds.Width, 0), top)?.X ?? double.PositiveInfinity))
+            : double.PositiveInfinity;
         _popup.IsOpen = true;
     }
 
     private void AddRow(SearchResultRow row)
     {
         var index = _rows.Count;
-        row.PointerEntered += (_, _) => SetActive(index);
+        // A row takes the active place only when the pointer really travels over the list, never because it came to lie under a pointer that rests: the list opens, or is built again by the next typed
+        // letter, under a pointer that has not moved, and Enter would then run the row the pointer happens to rest on and not the first one. A pointer that rests is not silent: a platform reports it as
+        // entered and moved, and its position can differ by a rounding between those events (the hosted macOS pass still ran the second row after a version that compared the positions exactly), so only a distance of a few DIPs from the rest place
+        // counts, and no move within the settle time after the list was built does.
+        row.PointerMoved += (_, e) =>
+        {
+            if (PointerHasTravelled(row.PointToScreen(e.GetPosition(row))))
+            {
+                SetActive(index);
+            }
+        };
         row.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
@@ -185,6 +221,26 @@ public class SearchField : TemplatedControl
         };
         _rows.Add(row);
         _list.Children.Add(row);
+    }
+
+    /// <summary>The time after a list was built in which a pointer event is the platform settling under a pointer that rests, never a hand moving.</summary>
+    internal TimeSpan PointerSettleTime { get; set; } = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>The distance in DIPs a pointer must travel from its rest place before it picks a row.</summary>
+    internal const double PointerTravel = 4;
+
+    // The place is the screen's, in pixels: the popup is a window of its own that the platform may move or resize after it opened, and a pointer that rests has no travel on the screen whatever the window does.
+    // A row that never got an entered event (the list was built under a pointer that rested, so the pointer-over state was not worked out again) gets a first move and no more, like any first event.
+    private bool PointerHasTravelled(PixelPoint at)
+    {
+        if (_restAt is not { } rest || Stopwatch.GetElapsedTime(_builtAt) < PointerSettleTime)
+        {
+            _restAt = at;
+            return false;
+        }
+
+        var limit = PointerTravel * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        return Math.Abs(at.X - rest.X) >= limit || Math.Abs(at.Y - rest.Y) >= limit;
     }
 
     private void SetActive(int index)
@@ -297,11 +353,12 @@ internal sealed class SearchResultRow : Border
         AutomationProperties.SetName(this, name);
 
         var label = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(12, 0) };
+        // The name takes what it needs and the right column the rest (a long description is trimmed, the name never is), right-aligned.
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(12, 0) };
         grid.Children.Add(label);
         if (!string.IsNullOrEmpty(right))
         {
-            var second = new TextBlock { Text = right, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var second = new TextBlock { Text = right, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
             second.Classes.Add(rightClass);
             Grid.SetColumn(second, 1);
             grid.Children.Add(second);

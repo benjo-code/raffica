@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="replace-mixed-bold-first" action="Find.Execute(wdReplaceAll) of [bold slanted] by [A MUCH LONGER REPLACEMENT]: a hit whose first character is bold, the rest plain and italic" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="before" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Plain </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>bold</w:t>
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:i />
+          </w:rPr>
+          <w:t>slanted</w:t>
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> plain.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="replaced" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1" found="True">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Plain </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>A MUCH LONGER REPLACEMENT</w:t>
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> plain.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Second paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

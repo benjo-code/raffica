@@ -247,6 +247,99 @@ public sealed class SearchFieldTests
         Assert.Equal(3, input.SelectionEnd);
     }
 
+    private static (Window Window, TextBox Input, Button Other) ShowWithAltQ()
+    {
+        var button = new Button { Content = "Other" };
+        var search = new SearchField { Source = SampleRibbon.Create(), Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
+        var window = ControlHarness.Show(new StackPanel { Children = { button, search } }, ThemeMode.Light);
+        FrameKeys.Attach(window, search, SearchShortcut.AltQ);
+        var input = ControlHarness.Part<TextBox>(search, "PART_Input");
+        button.Focus();
+        ControlHarness.Settle(window);
+        Assert.False(input.IsFocused);
+        return (window, input, button);
+    }
+
+    // The key that stands for Cmd/Ctrl in a window: the hotkey configuration of the platform, as FrameKeys reads it. A real macOS app binds Meta there, but the
+    // headless platform binds the default configuration (Control) on every OS, so a headless window takes Control even on macOS.
+    private static RawInputModifiers CommandKey => (RawInputModifiers)(int)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+
+    [AvaloniaFact]
+    public void AltQFocusesTheFieldWhenTheAppAsksForIt()
+    {
+        var (window, input, _) = ShowWithAltQ();
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // On macOS the option is ⇧⌘K (the command key of the platform with Shift): ⌘K alone is left to the app, and Alt+Q does nothing.
+            Press(window, PhysicalKey.Q, RawInputModifiers.Alt);
+            Assert.False(input.IsFocused);
+            Press(window, PhysicalKey.K, CommandKey);
+            Assert.False(input.IsFocused);
+            Press(window, PhysicalKey.K, CommandKey | RawInputModifiers.Shift);
+        }
+        else
+        {
+            // Ctrl+K is not the key of this frame.
+            Press(window, PhysicalKey.K, RawInputModifiers.Control);
+            Assert.False(input.IsFocused);
+            Press(window, PhysicalKey.Q, RawInputModifiers.Alt);
+        }
+
+        Assert.True(input.IsFocused);
+    }
+
+    [Fact]
+    public void TheAltQGestureIsAltQOnWindowsAndLinuxAndShiftCommandKOnMacOs()
+    {
+        var other = FrameKeys.GestureOf(SearchShortcut.AltQ, KeyModifiers.Control, macOs: false);
+        Assert.Equal(Key.Q, other.Key);
+        Assert.Equal(KeyModifiers.Alt, other.KeyModifiers);
+        Assert.Equal("Alt+Q", FrameKeys.TextOf(SearchShortcut.AltQ, macOs: false));
+
+        var mac = FrameKeys.GestureOf(SearchShortcut.AltQ, KeyModifiers.Meta, macOs: true);
+        Assert.Equal(Key.K, mac.Key);
+        Assert.Equal(KeyModifiers.Meta | KeyModifiers.Shift, mac.KeyModifiers);
+        Assert.Equal("Meta+Shift+K", FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true));
+        foreach (var language in new[] { "en", "de" })
+        {
+            var ui = CultureInfo.GetCultureInfo(language);
+            Assert.Equal("⇧⌘K", KeyNames.Format(FrameKeys.TextOf(SearchShortcut.AltQ, macOs: true), ui, macOs: true));
+            Assert.Equal("⌘K", KeyNames.Format(FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: true), ui, macOs: true));
+        }
+        Assert.Equal("Meta+K", FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: true));
+        Assert.Equal("Ctrl+K", FrameKeys.TextOf(SearchShortcut.CtrlK, macOs: false));
+
+        Assert.Equal(new KeyGesture(Key.K, KeyModifiers.Control), FrameKeys.GestureOf(SearchShortcut.CtrlK, KeyModifiers.Control, macOs: false));
+        Assert.Equal(new KeyGesture(Key.K, KeyModifiers.Meta), FrameKeys.GestureOf(SearchShortcut.CtrlK, KeyModifiers.Meta, macOs: true));
+    }
+
+    [AvaloniaFact]
+    public void CtrlAltQIsAltGrAndNeverFocusesTheField()
+    {
+        // AltGr+Q types "@" on some layouts and Windows reports it as Ctrl+Alt.
+        var (window, input, _) = ShowWithAltQ();
+        Press(window, PhysicalKey.Q, RawInputModifiers.Control | RawInputModifiers.Alt);
+        Assert.False(input.IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void TheTooltipNamesAltQ()
+    {
+        var original = ShellStrings.Culture;
+        try
+        {
+            ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
+            Assert.Equal(OperatingSystem.IsMacOS() ? "Search (⇧⌘K)" : "Search (Alt+Q)", SearchField.CreateTooltip(SearchShortcut.AltQ).Title);
+            ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
+            Assert.Equal(OperatingSystem.IsMacOS() ? "Suchen (⇧⌘K)" : "Suchen (Alt+Q)", SearchField.CreateTooltip(SearchShortcut.AltQ).Title);
+        }
+        finally
+        {
+            ShellStrings.Culture = original;
+        }
+    }
+
     [AvaloniaFact]
     public void TooltipNamesTheShortcut()
     {
@@ -371,5 +464,126 @@ public sealed class SearchFieldTests
         Assert.Contains(OperatingSystem.IsMacOS() ? "⌃Z" : "Ctrl+Z", texts[0]);
         Assert.DoesNotContain("Undo the last change", texts[0]);
         Assert.Contains("Undo the last page change", texts[1]);
+    }
+
+    [AvaloniaFact]
+    public void AVeryLongDescriptionNeverMakesTheListWiderThanTheWindowAndNeverCutsTheName()
+    {
+        // Found by the live pass: the list is a popup of its own and its width followed the longest description, so in a 1024 px window it was 1400 px wide and stuck out of the window.
+        var description = string.Join(' ', Enumerable.Repeat("Sets the paper size of this section, or of the whole document when it has one section.", 6));
+        var tab = new RibbonTabDefinition("T", "T",
+        [
+            new RibbonGroupDefinition("G", "1",
+            [
+                new CommandDefinition("a.page", "Page size", "Raffica.Icon.Undo", "11", Description: description),
+            ]),
+        ]);
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var window = ControlHarness.Show(search, ThemeMode.Light);
+        Type(window, search, "page");
+
+        var results = ControlHarness.Descendants(search).OfType<Border>().Single(b => b.Name == "PART_Results");
+        Assert.True(results.Bounds.Width <= window.ClientSize.Width + 0.5, $"the list is {results.Bounds.Width} px wide in a window of {window.ClientSize.Width} px");
+
+        // The name has the room it needs; the description is the part that is trimmed.
+        var row = Assert.Single(Rows(search));
+        var name = ControlHarness.Descendants(row).OfType<TextBlock>().First(t => t.Text == "Page size");
+        var probe = new TextBlock { Text = name.Text, FontFamily = name.FontFamily, FontSize = name.FontSize, FontWeight = name.FontWeight };
+        probe.Measure(Size.Infinity);
+        Assert.True(name.Bounds.Width + 0.5 >= probe.DesiredSize.Width, $"the name is cut: {name.Bounds.Width} px for {probe.DesiredSize.Width} px of text");
+    }
+
+    private static (SearchField Search, Window Window, IReadOnlyList<SearchResultRow> Rows, Point Centre) ListOverARestingPointer(TimeSpan settle)
+    {
+        var tab = new RibbonTabDefinition("T", "T",
+        [
+            new RibbonGroupDefinition("G", "1",
+            [
+                new CommandDefinition("a.size", "Page size", "Raffica.Icon.Undo", "11"),
+                new CommandDefinition("a.setup", "Page setup", "Raffica.Icon.Undo", "12"),
+            ]),
+        ]);
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, PointerSettleTime = settle };
+        var window = ControlHarness.Show(search, ThemeMode.Light);
+        Type(window, search, "page");
+        var rows = Rows(search);
+        Assert.Equal(2, rows.Count);
+        Assert.True(rows[0].IsActive);
+        var centre = rows[1].TranslatePoint(new Point(rows[1].Bounds.Width / 2, rows[1].Bounds.Height / 2), window)!.Value;
+        return (search, window, rows, centre);
+    }
+
+    [AvaloniaFact]
+    public void APointerThatRestsOverTheListDoesNotTakeTheActiveRowButOneThatTravelsDoes()
+    {
+        // Found by the hosted live pass on macOS: the list opened under a pointer that rested, the row under it became active, and Enter ran "Remove table of contents" instead of the first row,
+        // "Table of contents". A pointer that rests is reported as entered and moved; only a distance from the rest place counts, a rounding of one or two DIPs between those events does not.
+        var (_, window, rows, centre) = ListOverARestingPointer(TimeSpan.Zero);
+
+        window.MouseMove(centre);
+        ControlHarness.Settle(window);
+        Assert.True(rows[0].IsActive, "the pointer came to lie over the second row without moving there, and the second row took the place");
+
+        window.MouseMove(new Point(centre.X + 1, centre.Y));
+        window.MouseMove(new Point(centre.X + 2, centre.Y - 1));
+        window.MouseMove(new Point(centre.X + 1, centre.Y + 2));
+        ControlHarness.Settle(window);
+        Assert.True(rows[0].IsActive, "a jitter of one or two DIPs took the place of the first row");
+        Assert.False(rows[1].IsActive);
+
+        window.MouseMove(new Point(centre.X + SearchField.PointerTravel + 1, centre.Y));
+        ControlHarness.Settle(window);
+        Assert.True(rows[1].IsActive, "the pointer travelled over the second row and it did not take the place");
+    }
+
+    [AvaloniaFact]
+    public void NoPointerMoveInTheSettleTimeAfterTheListWasBuiltTakesTheActiveRow()
+    {
+        var (_, window, rows, centre) = ListOverARestingPointer(TimeSpan.FromMinutes(5));
+
+        window.MouseMove(centre);
+        window.MouseMove(new Point(centre.X + 40, centre.Y));
+        ControlHarness.Settle(window);
+        Assert.True(rows[0].IsActive, "a move inside the settle time took the place of the first row");
+        Assert.False(rows[1].IsActive);
+    }
+
+    [AvaloniaFact]
+    public void TheFirstRowIsActiveAgainWhenTheListIsBuiltAgainAndTheArrowKeysStillMoveIt()
+    {
+        var (search, window, rows, centre) = ListOverARestingPointer(TimeSpan.Zero);
+        window.MouseMove(centre);
+        window.MouseMove(new Point(centre.X + 10, centre.Y));
+        ControlHarness.Settle(window);
+        Assert.True(rows[1].IsActive);
+
+        Type(window, search, "page s");
+        rows = Rows(search);
+        Assert.True(rows[0].IsActive, "a list built again does not start on its first row");
+
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.True(Rows(search)[1].IsActive, "an arrow key does not move the active row");
+    }
+
+    [AvaloniaFact]
+    public void TheListIsNeverWiderThanTheDistanceFromTheWindowsLeftEdgeToTheFieldsRightEdge()
+    {
+        // Found by the hosted live pass on Linux: at 1024 px the list was as wide as the window and right-aligned to a field that lies far from the window's left edge, so it would have started
+        // left of the window; the platform flipped it to the field's left edge and it stuck out of the window by 500 px.
+        var description = string.Join(' ', Enumerable.Repeat("Sets the paper size of this section, or of the whole document when it has one section.", 6));
+        var tab = new RibbonTabDefinition("T", "T",
+        [
+            new RibbonGroupDefinition("G", "1",
+            [
+                new CommandDefinition("a.page", "Page size", "Raffica.Icon.Undo", "11", Description: description),
+            ]),
+        ]);
+        var search = new SearchField { Source = new RibbonDefinition([tab]), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var window = ControlHarness.Show(search, ThemeMode.Light);
+        Type(window, search, "page");
+
+        var results = ControlHarness.Descendants(search).OfType<Border>().Single(b => b.Name == "PART_Results");
+        var fieldRight = search.TranslatePoint(new Point(search.Bounds.Width, 0), window)!.Value.X;
+        Assert.True(results.MaxWidth <= fieldRight + 0.5, $"the list may be {results.MaxWidth} px wide, the field's right edge is {fieldRight} px from the window's left edge");
     }
 }

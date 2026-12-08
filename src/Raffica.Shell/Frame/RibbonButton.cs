@@ -33,9 +33,9 @@ public enum RibbonButtonKind
 public class RibbonButton : Button
 {
     // The widest label: a tile label wraps (two lines) inside 96 px, which keeps a long German word such as "Rechtschreibung" whole;
-    // a small button label stays on one line and may take 160 px.
+    // a small button label stays on one line and may take 200 px (160 cut the German "Link einfügen oder bearbeiten" and "Spalten gleichmäßig verteilen", found by the live pass).
     private const double TileLabelMaxWidth = 96;
-    private const double SmallLabelMaxWidth = 160;
+    private const double SmallLabelMaxWidth = 200;
 
     public RibbonButton(CommandDefinition definition, RibbonButtonKind kind, Action<CommandDefinition> invoked)
     {
@@ -142,6 +142,25 @@ public class RibbonButton : Button
     internal static MenuItem CreateMenuItem(CommandDefinition command, Action<CommandDefinition> invoked)
     {
         var item = new MenuItem { Header = command.Name, Tag = command, IsEnabled = command.IsEnabled };
+        if (command.Picker is not null)
+        {
+            // The overflow menu shows a picker as a submenu of its choices; the list is read when the submenu opens, not before.
+            AutomationProperties.SetName(item, command.Name);
+            item.Items.Add(new MenuItem { Header = command.Name, IsEnabled = false });
+            item.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == MenuItem.IsSubMenuOpenProperty && e.NewValue is true)
+                {
+                    item.Items.Clear();
+                    foreach (var choice in RibbonPicker.CreateChoiceItems(command, invoked))
+                    {
+                        item.Items.Add(choice);
+                    }
+                }
+            };
+            return item;
+        }
+
         if (command.IsToggle)
         {
             item.ToggleType = MenuItemToggleType.CheckBox;

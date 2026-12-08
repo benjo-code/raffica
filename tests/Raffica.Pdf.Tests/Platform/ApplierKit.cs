@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Raffica.Core.Tests.Updates;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Platform;
+using Raffica.Distribution.Platform;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Raffica.Pdf.Platform.MacOS;
+using Raffica.Distribution.Platform.MacOS;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;

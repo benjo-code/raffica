@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="page-break-backspace" action="InsertBreak(7) in the middle of a paragraph, then TypeBackspace twice" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="backspace-1" pages="2" paragraphPages="1 1 1 2" caretParagraph="3" caretOffset="1" caretPosition="31" textBeforeCaret="\f" caretParagraphStyle="Standard" caretPage="2">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="backspace-2" pages="1" paragraphPages="1 1 1 1" caretParagraph="3" caretOffset="0" caretPosition="30" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

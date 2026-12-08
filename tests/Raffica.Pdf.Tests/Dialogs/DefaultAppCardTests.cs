@@ -6,6 +6,10 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Raffica.Core.Distribution;
+using Raffica.Distribution;
+using Raffica.Distribution.DefaultApp;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Tests.Text;
 using Raffica.Shell.Controls;
@@ -15,7 +19,11 @@ namespace Raffica.Pdf.Tests.Dialogs;
 
 public sealed class DefaultAppCardTests : IDisposable
 {
-    public void Dispose() => PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+    public void Dispose()
+    {
+        PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo("en");
+    }
 
     private sealed class Shown(Window window, Dialog card, ManualTime time) : IDisposable
     {
@@ -47,8 +55,9 @@ public sealed class DefaultAppCardTests : IDisposable
     private static Shown Show(string culture, Action<DefaultAppChoice> chosen)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(culture);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(culture);
         var time = new ManualTime();
-        var card = DefaultAppCard.Create(chosen, time);
+        var card = DefaultAppCard.Create(SuiteApp.Pdf, chosen, time);
         var host = new DialogHost { Content = new Border() };
         var window = new Window { Content = host, Width = 700, Height = 400 };
         window.Show();
@@ -62,7 +71,7 @@ public sealed class DefaultAppCardTests : IDisposable
     {
         var results = new List<DefaultAppChoice>();
         using var s = Show("en", results.Add);
-        Assert.Equal(PdfStrings.DefaultAppSet, s.Button("PART_Set").Content);
+        Assert.Equal(DistributionStrings.DefaultAppSet, s.Button("PART_Set").Content);
         Assert.Contains("primary", s.Button("PART_Set").Classes);
         Assert.DoesNotContain("primary", s.Button("PART_DontAsk").Classes);
         Assert.False(s.Button("PART_Set").IsEnabled);

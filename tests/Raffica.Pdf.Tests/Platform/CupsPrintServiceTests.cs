@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Versioning;
 using Raffica.Core.Pdf;
 using Raffica.Core.Printing;
-using Raffica.Pdf.Platform.Linux;
+using Raffica.Hosting.Printing.Cups;
 using Raffica.TestSupport;
 using Xunit;
 

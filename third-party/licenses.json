@@ -3,7 +3,7 @@
     {
       "id": "Avalonia",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
@@ -28,35 +28,35 @@
     {
       "id": "Avalonia.Desktop",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.FreeDesktop",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.FreeDesktop.AtSpi",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.HarfBuzz",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.Native",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE",
       "files": [
@@ -66,42 +66,42 @@
     {
       "id": "Avalonia.Remote.Protocol",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.Skia",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.Themes.Fluent",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.Win32",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "Avalonia.X11",
       "kind": "nuget",
-      "version": "12.1.5",
+      "version": "12.1.6",
       "license": "MIT",
       "licenseFile": "third-party/avalonia/LICENSE"
     },
     {
       "id": "bblanchon.PDFium.Linux",
       "kind": "nuget",
-      "version": "157.0.8100",
+      "version": "160.0.8165",
       "license": "Apache-2.0",
       "licenseFile": "third-party/pdfium/LICENSE",
       "licenseFiles": [
@@ -114,7 +114,7 @@
     {
       "id": "bblanchon.PDFium.macOS",
       "kind": "nuget",
-      "version": "157.0.8100",
+      "version": "160.0.8165",
       "license": "Apache-2.0",
       "licenseFile": "third-party/pdfium/LICENSE",
       "licenseFiles": [
@@ -127,7 +127,7 @@
     {
       "id": "bblanchon.PDFium.Win32",
       "kind": "nuget",
-      "version": "157.0.8100",
+      "version": "160.0.8165",
       "license": "Apache-2.0",
       "licenseFile": "third-party/pdfium/LICENSE",
       "licenseFiles": [
@@ -136,6 +136,20 @@
       "files": [
         "pdfium.dll"
       ]
+    },
+    {
+      "id": "DocumentFormat.OpenXml",
+      "kind": "nuget",
+      "version": "3.5.1",
+      "license": "MIT",
+      "licenseFile": "third-party/openxml/LICENSE"
+    },
+    {
+      "id": "DocumentFormat.OpenXml.Framework",
+      "kind": "nuget",
+      "version": "3.5.1",
+      "license": "MIT",
+      "licenseFile": "third-party/openxml/LICENSE"
     },
     {
       "id": "HarfBuzzSharp",
@@ -277,11 +291,28 @@
       ]
     },
     {
+      "id": "System.IO.Packaging",
+      "kind": "nuget",
+      "version": "10.0.2",
+      "license": "MIT",
+      "licenseFile": "third-party/dotnet/LICENSE",
+      "licenseFiles": [
+        "third-party/dotnet/THIRD-PARTY-NOTICES.txt"
+      ]
+    },
+    {
       "id": "Tmds.DBus.Protocol",
       "kind": "nuget",
       "version": "0.94.1",
       "license": "MIT",
       "licenseFile": "third-party/tmds-dbus/LICENSE"
+    },
+    {
+      "id": "WeCantSpell.Hunspell",
+      "kind": "nuget",
+      "version": "7.0.1",
+      "license": "MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later, used under GPL-2.0-or-later",
+      "licenseFile": "third-party/wecantspell-hunspell/LICENSE"
     },
     {
       "id": ".NET Runtime (Native AOT)",
@@ -369,6 +400,68 @@
       "version": "google/fonts 2fe1e8c",
       "license": "OFL-1.1",
       "licenseFile": "third-party/carlito/OFL.txt"
+    },
+    {
+      "id": "Caladea",
+      "kind": "asset",
+      "version": "google/fonts 13c010f",
+      "license": "OFL-1.1",
+      "licenseFile": "third-party/caladea/OFL.txt"
+    },
+    {
+      "id": "Unicode Character Database",
+      "kind": "asset",
+      "version": "18.0.0",
+      "license": "Unicode-3.0",
+      "licenseFile": "third-party/unicode/LICENSE-Unicode.txt"
+    },
+    {
+      "id": "hyph-utf8 patterns: American English",
+      "kind": "asset",
+      "version": "tex-hyphen 5684c0f",
+      "license": "FSFAP",
+      "licenseFile": "third-party/hyph-utf8/LICENSE-en-us.txt"
+    },
+    {
+      "id": "hyph-utf8 patterns: British English",
+      "kind": "asset",
+      "version": "tex-hyphen 5684c0f",
+      "license": "MIT",
+      "licenseFile": "third-party/hyph-utf8/LICENSE-en-gb.txt"
+    },
+    {
+      "id": "hyph-utf8 patterns: German (reformed spelling)",
+      "kind": "asset",
+      "version": "tex-hyphen 5684c0f",
+      "license": "MIT",
+      "licenseFile": "third-party/hyph-utf8/LICENSE-de-1996.txt"
+    },
+    {
+      "id": "Hunspell dictionary: American English (en_US)",
+      "kind": "asset",
+      "version": "LibreOffice dictionaries 79195b0",
+      "license": "SCOWL permission notice, Ispell BSD, WordNet notice (no licence name stated)",
+      "licenseFile": "third-party/dictionaries/README_en_US.txt"
+    },
+    {
+      "id": "Hunspell dictionary: British English (en_GB)",
+      "kind": "asset",
+      "version": "LibreOffice dictionaries 79195b0",
+      "license": "LGPL (2.1 per en_GB.aff; no single version stated)",
+      "licenseFile": "third-party/dictionaries/README_en_GB.txt",
+      "licenseFiles": [
+        "third-party/dictionaries/COPYING_LGPL_v2.1.txt"
+      ]
+    },
+    {
+      "id": "Hunspell dictionary: German (de_DE_frami)",
+      "kind": "asset",
+      "version": "LibreOffice dictionaries 79195b0",
+      "license": "GPL 2 or 3 per its README, used under GPL-3.0",
+      "licenseFile": "third-party/dictionaries/README_de_DE_frami.txt",
+      "licenseFiles": [
+        "third-party/dictionaries/COPYING_GPLv3"
+      ]
     },
     {
       "id": "Lucide",

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="delete-with-field" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <step name="tracked" revisionsBefore="1" revisionTypes="2" revisionsAfter="1" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Before </w:t>
+        </w:r>
+        <w:del w:id="0" w:author="Probe Author" w:date="2026-12-03T14:08:00Z" p6:dateUtc="2026-12-03T13:08:00Z" xmlns:p6="http://schemas.microsoft.com/office/word/2023/wordml/word16du">
+          <w:r>
+            <w:fldChar w:fldCharType="begin" />
+          </w:r>
+          <w:r>
+            <w:delInstrText xml:space="preserve"> PAGE  \* MERGEFORMAT </w:delInstrText>
+          </w:r>
+          <w:r>
+            <w:fldChar w:fldCharType="separate" />
+          </w:r>
+          <w:r>
+            <w:rPr>
+              <w:noProof />
+            </w:rPr>
+            <w:delText>1</w:delText>
+          </w:r>
+          <w:r>
+            <w:fldChar w:fldCharType="end" />
+          </w:r>
+        </w:del>
+        <w:r>
+          <w:t xml:space="preserve"> after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Before  after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-all" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Before </w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="begin" />
+        </w:r>
+        <w:r>
+          <w:instrText xml:space="preserve"> PAGE  \* MERGEFORMAT </w:instrText>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="separate" />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:noProof />
+          </w:rPr>
+          <w:t>1</w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="end" />
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Before  after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-first" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Before </w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="begin" />
+        </w:r>
+        <w:r>
+          <w:instrText xml:space="preserve"> PAGE  \* MERGEFORMAT </w:instrText>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="separate" />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:noProof />
+          </w:rPr>
+          <w:t>1</w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="end" />
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="accept-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>Before  after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+  <step name="reject-last" revisionsBefore="1" revisionTypes="2" revisionsAfter="0" footnotes="0" comments="0" footnotePartIds="none" commentPartIds="none">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Before </w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="begin" />
+        </w:r>
+        <w:r>
+          <w:instrText xml:space="preserve"> PAGE  \* MERGEFORMAT </w:instrText>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="separate" />
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:noProof />
+          </w:rPr>
+          <w:t>1</w:t>
+        </w:r>
+        <w:r>
+          <w:fldChar w:fldCharType="end" />
+        </w:r>
+        <w:r>
+          <w:t xml:space="preserve"> after</w:t>
+        </w:r>
+      </w:p>
+      <w:sectPr>
+        <w:pgSz w:w="11906" w:h="16838" />
+        <w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0" />
+        <w:cols w:space="708" />
+        <w:docGrid w:linePitch="360" />
+      </w:sectPr>
+    </w:body>
+  </step>
+</word-case>

@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Linux;
-using Raffica.Pdf.Updating;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Linux;
+using Raffica.Distribution.Updating;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;
@@ -138,6 +140,7 @@ public sealed class AppImageUpdaterTests : IDisposable
     private string InsideProcess => Path.Combine(AppDir, "usr", "lib", "raffica-pdf", "RafficaPdf");
 
     private AppImageUpdater Updater(IAppImageFileSystem? files = null, string? processPath = null, string? target = null) => new(new AppImageUpdaterSetup(
+        SuiteApp.Pdf,
         target ?? Target,
         processPath ?? InsideProcess,
         AppDir,
@@ -196,7 +199,7 @@ public sealed class AppImageUpdaterTests : IDisposable
         Assert.False(_files.Files.ContainsKey(Part));
         Assert.Empty(_starter.Starts);
         Assert.Equal(0, _shutdowns);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.InstallFailed, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.InstallFailed, DistributionStrings.Culture), result.Message);
         Assert.False(File.Exists(_kit.SessionPath));
         Assert.True(Directory.Exists(staged.Directory));
     }
@@ -211,7 +214,7 @@ public sealed class AppImageUpdaterTests : IDisposable
 
         Assert.False(result.IsRestarting);
         Assert.True(result.OffersDownloadPage);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.Storage, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.Storage, DistributionStrings.Culture), result.Message);
         Assert.False(_files.Files.ContainsKey(Part));
         Assert.Contains("delete " + Path.GetFileName(Part), _files.Log);
         Assert.Equal(OldBytes, _files.Files[Target]);
@@ -230,7 +233,7 @@ public sealed class AppImageUpdaterTests : IDisposable
 
         Assert.False(result.IsRestarting);
         Assert.True(result.OffersDownloadPage);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.FolderWriteProtected, PdfStrings.Culture, Path.GetDirectoryName(Target)), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.FolderWriteProtected, DistributionStrings.Culture, Path.GetDirectoryName(Target)), result.Message);
         Assert.Equal(OldBytes, _files.Files[Target]);
         Assert.Equal(0, _shutdowns);
     }
@@ -244,7 +247,7 @@ public sealed class AppImageUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.Checksum, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.Checksum, DistributionStrings.Culture), result.Message);
         Assert.False(_files.Files.ContainsKey(Part));
         Assert.Equal(OldBytes, _files.Files[Target]);
         Assert.DoesNotContain(_files.Log, entry => entry.StartsWith("chmod", StringComparison.Ordinal) || entry.StartsWith("rename", StringComparison.Ordinal));
@@ -260,7 +263,7 @@ public sealed class AppImageUpdaterTests : IDisposable
         var result = await Updater().ApplyAsync(staged, CancellationToken.None);
 
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.Checksum, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.Checksum, DistributionStrings.Culture), result.Message);
         Assert.Empty(_files.Log);
         Assert.Equal(OldBytes, _files.Files[Target]);
         Assert.False(File.Exists(_kit.SessionPath));
@@ -301,7 +304,7 @@ public sealed class AppImageUpdaterTests : IDisposable
 
         // The file is replaced (the next start is the new version), so the text says that and never "unchanged".
         Assert.False(result.IsRestarting);
-        Assert.Equal(UpdateWording.ForApplier(UpdateApplyProblem.NotStarted, PdfStrings.Culture), result.Message);
+        Assert.Equal(UpdateWording.ForApplier(SuiteApp.Pdf, UpdateApplyProblem.NotStarted, DistributionStrings.Culture), result.Message);
         Assert.Equal(0, _shutdowns);
     }
 

@@ -1,7 +1,7 @@
 using System.Runtime.Versioning;
 using Raffica.Core.Pdf;
 using Raffica.Core.Printing;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Hosting.Printing.Windows;
 using Raffica.TestSupport;
 using Xunit;
 

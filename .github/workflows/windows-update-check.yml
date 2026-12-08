@@ -1,5 +1,5 @@
 # Manual check of the Windows self-update through the real window, on the owner's Windows PC (real desktop session): builds two
-# test versions of the PDF app with their installers, serves the new one from a test server on 127.0.0.1, installs the old one
+# test versions of the suite (both apps) with their installers, serves the new one from a test server on 127.0.0.1, installs the old one
 # into a test folder and starts it on the desktop. You click "Install" in the window; the job then checks what the update did.
 # The logic is in packaging/windows/update-check.ps1 (packaging/README.md, section "Manual update check", step 3).
 #
@@ -12,7 +12,7 @@
 # - No secret is used or needed, and the token is read-only (`contents: read`). The test key is made for the run, is useless
 #   against any release (a release build trusts only its own keys) and is deleted at the end. The test server answers
 #   on 127.0.0.1 only. The test installs the old version below HKCU (like installer-smoke) and uninstalls it at the end; it
-#   refuses to run when Raffica PDF is already installed.
+#   refuses to run when anything of Raffica is already installed or registered.
 # - The `ref` input is checked before anything is fetched: empty, a commit id or a plain branch name, never pull/N/head.
 #
 #   gh workflow run windows-update-check.yml --ref dev
@@ -97,7 +97,7 @@ jobs:
         shell: powershell
         run: Add-Content -Path $env:GITHUB_ENV -Value "DOTNET_INSTALL_DIR=$env:USERPROFILE\.dotnet"
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 

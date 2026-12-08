@@ -3,10 +3,14 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Raffica.Core.Distribution;
 using Raffica.Core.Hosting;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Distribution;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Windows;
+using Raffica.Distribution.Updating;
+using Raffica.Hosting;
 using Raffica.Pdf.Settings;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
@@ -38,6 +42,7 @@ internal sealed partial class App : Application
         var culture = Languages.Resolve(_options.Lang ?? _settings.Language, CultureInfo.CurrentUICulture);
         ShellStrings.Culture = culture;
         PdfStrings.Culture = culture;
+        DistributionStrings.Culture = culture;
 
         AvaloniaXamlLoader.Load(this);
         ShellTheme.Apply(this, _options.ThemeGiven ? _options.Theme : _settings.Theme, AppInk.Pdf, _options.HighContrast ? true : null);
@@ -65,10 +70,10 @@ internal sealed partial class App : Application
             }
 
             var window = CreateWindow(null, desktop);
-            Hosting.WindowHost? host = null;
+            WindowHost? host = null;
             if (hosted)
             {
-                _host = host = new Hosting.WindowHost(files =>
+                _host = host = new WindowHost(files =>
                 {
                     var next = CreateWindow(files, desktop);
                     next.Show();
@@ -99,8 +104,8 @@ internal sealed partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private Hosting.WindowSettingsSource? _settingsSource;
-    private Hosting.WindowHost? _host;
+    private WindowSettingsSource<Raffica.Core.Settings.AppSettings>? _settingsSource;
+    private WindowHost? _host;
 
     // True on macOS outside a measurement run: every window carries its own menus (File ... Help) in the menu bar.
     private bool _menusOnWindows;
@@ -109,14 +114,14 @@ internal sealed partial class App : Application
     /// What ends the app for an installer that took over: the host's <c>Quit</c> when macOS hosts the windows (it ends the app once and makes no window afterwards, so
     /// a file that waits or a Dock click cannot create one while the app shuts down), else the plain shutdown.
     /// </summary>
-    internal static Action EndAction(Hosting.WindowHost? host, Action shutdown) => host is null ? shutdown : host.Quit;
+    internal static Action EndAction(WindowHost? host, Action shutdown) => host is null ? shutdown : host.Quit;
 
     // One window with its services. The first one has the settings read at the start of the process; every later one (macOS) reads them again from their
     // files, because the window before it wrote the placement and the compact bar when it closed.
     private PdfWindow CreateWindow(IReadOnlyList<string>? files, IClassicDesktopStyleApplicationLifetime desktop)
     {
         var options = files is null ? _options : _options.WithFiles(files);
-        _settingsSource ??= new Hosting.WindowSettingsSource(_options.SettingsFile, _settings, _appSettings);
+        _settingsSource ??= new WindowSettingsSource<Raffica.Core.Settings.AppSettings>(AppFiles.Pdf, _options.SettingsFile, _settings, _appSettings, file => new Raffica.Core.Settings.SettingsStore(PdfSettingsFiles.PdfSettingsPathFor(file)).LoadReadOnly());
         var (settings, appSettings) = _settingsSource.Next();
         var window = new PdfWindow(options, settings, appSettings);
         if (_menusOnWindows)
@@ -125,25 +130,25 @@ internal sealed partial class App : Application
         }
 
         // The system's default app service is made on first use (the offer after the first sharp page, the command); a measurement run has none.
-        window.DefaultAppServices = _options.IsMeasuring ? null : Platform.PlatformDefaultAppServices.Create;
+        window.DefaultAppServices = _options.IsMeasuring ? null : () => PlatformDefaultAppServices.Create(SuiteApp.Pdf);
 
         // The update flow is made on first use (the check after the first sharp page, the command); a measurement run has none, so it opens no connection.
         // The installer of the system ends the app through the window (its close question was answered before the installer was called) and the lifetime.
-        window.UpdateFlows = Updating.UpdateServices.MeasurementKeepsUpdatesOff(_options)
+        window.UpdateFlows = UpdateServices.MeasurementKeepsUpdatesOff(_options.IsMeasuring)
             ? null
-            : enabled => Updating.UpdateServices.Create(_options.SettingsFile, enabled, () => window.EndForUpdate(EndAction(_host, () => desktop.Shutdown())));
+            : enabled => UpdateServices.Create(SuiteApp.Pdf, PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile), enabled, () => window.EndForUpdate(EndAction(_host, () => desktop.Shutdown())));
         return window;
     }
 
     // macOS hands files to the running app through the activation events, not the command line: the bridge subscribes now so nothing is lost before the first
     // window opens, and the pipe of a later launch starts at that window's Opened. Both feed the host, which decides which window gets the files.
-    private void StartHostedInput(PdfWindow first, Hosting.WindowHost host)
+    private void StartHostedInput(PdfWindow first, WindowHost host)
     {
-        Hosting.FileActivationBridge? bridge = null;
+        FileActivationBridge? bridge = null;
         if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
         {
-            var source = new Hosting.AvaloniaFileActivationSource(activatable);
-            bridge = new Hosting.FileActivationBridge(source);
+            var source = new AvaloniaFileActivationSource(activatable);
+            bridge = new FileActivationBridge(source);
             source.Reopened += host.Reopen;
         }
 
@@ -172,7 +177,7 @@ internal sealed partial class App : Application
     // this menu only; File, Edit, View, Window and Help belong to each window (CreateWindow, MacWindowMenu). It is read again when the current window changes,
     // when that window reports new command states and when the system asks. "Open" with no window makes one through the host (the dispatcher runs the host's own
     // post first), then runs the command of the new window, so the picker has a window to belong to.
-    private void AttachMenu(Hosting.WindowHost host)
+    private void AttachMenu(WindowHost host)
     {
         var ui = Dispatcher.UIThread;
         var binder = new Platform.MacOS.MacMenuBinder(
@@ -186,7 +191,7 @@ internal sealed partial class App : Application
         binder.Refresh();
     }
 
-    private static async Task OpenWindowThenPickerAsync(Hosting.WindowHost host, Dispatcher ui)
+    private static async Task OpenWindowThenPickerAsync(WindowHost host, Dispatcher ui)
     {
         host.Reopen();
 
@@ -203,45 +208,30 @@ internal sealed partial class App : Application
     // With no window (macOS after the last one closed) there is no card to show, so the guard is told it is closed at once.
     private void AttachCrashGuard(Func<PdfWindow?> current, IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var ui = Dispatcher.UIThread;
-        var folder = PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile);
-        Hosting.CrashGuard? guard = null;
-        guard = new Hosting.CrashGuard(
-            folder,
-            TimeProvider.System,
-            _ => ui.Post(() =>
-            {
-                if (current() is { } window)
-                {
-                    window.ShowCrashCard(folder, closed: () => guard!.CardClosed());
-                }
-                else
-                {
-                    guard!.CardClosed();
-                }
-            }),
-            () => ui.Post(() => desktop.Shutdown(1)));
-        _crashSubscriptions =
-        [
-            Hosting.CrashGuardHost.AttachUi(guard, ui),
-            Hosting.CrashGuardHost.AttachProcess(guard),
-        ];
+        _crashSubscriptions = Raffica.Hosting.Crash.CrashReporting.Attach(
+            Dispatcher.UIThread,
+            PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile),
+            () => current()?.Dialogs,
+            () => desktop.Shutdown(1),
+            "Raffica PDF",
+            () => current());
     }
 
-    private Updating.UpdateHelperWindow CreateUpdateHelperWindow(string staging, IClassicDesktopStyleApplicationLifetime desktop)
+    private UpdateHelperWindow CreateUpdateHelperWindow(string staging, IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var config = PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile);
+        var updates = SuiteApp.Pdf.UpdateDirectory(PdfSettingsFiles.ConfigDirectoryFor(_options.SettingsFile));
         var helper = new WindowsUpdateHelper(new WindowsUpdateHelperSetup(
+            SuiteApp.Pdf,
             staging,
-            config,
+            updates,
             UpdateTrust.Keys,
-            Platform.UpdateApplierSupport.RunningVersion(),
+            UpdateApplierSupport.RunningVersion(),
             new SystemUpdateProcessStarter(),
             new SystemProcessRunner(),
             () => Dispatcher.UIThread.Post(() => desktop.Shutdown()))
         {
             AfterProcess = _options.AfterProcess,
         });
-        return new Updating.UpdateHelperWindow(helper);
+        return new UpdateHelperWindow(SuiteApp.Pdf, helper);
     }
 }

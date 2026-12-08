@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Raffica.WriteApp.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!--
+      Avalonia.Headless.XUnit 12.1.5 is built against xunit.v3 3.2.x and fails test discovery with the central 4.0.x.
+      The override stays in the UI test projects only; drop it once Avalonia.Headless.XUnit supports xunit.v3 4.x.
+    -->
+    <PackageReference Include="xunit.v3" VersionOverride="3.2.2" />
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+    <!-- PDFium reads the PDFs the export tests write. Test project only: the Write app excludes the native assets, so a Write publish has no pdfium.dll. -->
+    <PackageReference Include="bblanchon.PDFium.Linux" />
+    <PackageReference Include="bblanchon.PDFium.macOS" />
+    <PackageReference Include="bblanchon.PDFium.Win32" />
+    <ProjectReference Include="..\..\src\Raffica.Write\Raffica.Write.csproj" />
+    <!-- The recovery harness is started by KilledProcessRecoveryTests; referenced for the build order only. -->
+    <ProjectReference Include="..\Raffica.Write.RecoveryHarness\Raffica.Write.RecoveryHarness.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Raffica.Write" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+    <!-- The key-tip fit check of the shell tests (internal type), reused for the ribbon of Write. -->
+    <Compile Include="..\Raffica.Shell.Tests\Frame\BadgeFit.cs" Link="Shared\BadgeFit.cs" />
+    <!-- The label fit check of the shell tests (internal type), reused for the ribbon labels of Write. -->
+    <Compile Include="..\Raffica.Shell.Tests\Frame\LabelFit.cs" Link="Shared\LabelFit.cs" />
+    <Compile Include="..\Raffica.Write.Tests\Layout\LayoutOracle.cs" Link="Shared\LayoutOracle.cs" />
+    <!-- The signed fake release source and the manual clock of the Core update tests: no update test touches the network. -->
+    <Compile Include="..\Raffica.Core.Tests\Updates\FakeUpdateSource.cs" Link="Shared\FakeUpdateSource.cs" />
+  </ItemGroup>
+</Project>

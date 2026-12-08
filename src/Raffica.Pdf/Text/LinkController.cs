@@ -1,6 +1,6 @@
 using Avalonia;
 using Raffica.Core.Text;
-using Raffica.Pdf.Dialogs;
+using Raffica.Hosting;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Viewing;
 

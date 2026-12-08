@@ -1,6 +1,6 @@
 #:property PublishAot=false
 
-// Licence inventory of Raffica PDF (third-party components, their licence texts and the generated notices file).
+// Licence inventory of Raffica (third-party components, their licence texts and the generated notices file).
 //   dotnet run tools/licenses.cs -- generate [--root <dir>]
 //   dotnet run tools/licenses.cs -- check [--publish-dir <dir>]... [--root <dir>]
 //   dotnet run tools/licenses.cs -- selftest
@@ -20,7 +20,7 @@ static class Cli
 {
     private const string Usage =
         "Usage: dotnet run tools/licenses.cs -- <command>\n" +
-        "  generate [--root <dir>]                            writes src/Raffica.Pdf/Resources/ThirdPartyNotices.txt\n" +
+        "  generate [--root <dir>]                            writes src/Raffica.Distribution/Resources/ThirdPartyNotices.txt\n" +
         "  check [--publish-dir <dir>]... [--root <dir>]       checks manifest, licence files, publish folders, PDFium, notices file\n" +
         "  selftest                                           checks the parts of the tool";
 
@@ -162,7 +162,7 @@ sealed class Paths(string root)
 
     public string Manifest => Path.Combine(Root, "third-party", "licenses.json");
 
-    public string Notices => Path.Combine(Root, "src", "Raffica.Pdf", "Resources", "ThirdPartyNotices.txt");
+    public string Notices => Path.Combine(Root, "src", "Raffica.Distribution", "Resources", "ThirdPartyNotices.txt");
 
     public string PackageProps => Path.Combine(Root, "Directory.Packages.props");
 
@@ -190,7 +190,8 @@ sealed record Inputs(Paths Paths, List<Package> Packages, string NuGetCache, Lis
 
 static class PackageList
 {
-    private static readonly string[] Projects = ["src/Raffica.Pdf/Raffica.Pdf.csproj", "src/Raffica.Cli/Raffica.Cli.csproj"];
+    // The projects whose packages the manifest has to explain: the PDF app, the CLI and Raffica Write (a package of Write counts as much as one of the PDF app).
+    public static readonly string[] Projects = ["src/Raffica.Pdf/Raffica.Pdf.csproj", "src/Raffica.Cli/Raffica.Cli.csproj", "src/Raffica.Write/Raffica.Write.csproj"];
 
     public static List<Package> FromDotnet(Paths paths, List<string> errors)
     {
@@ -309,7 +310,9 @@ static partial class Inventory
         name.Equals("raffica", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("raffica.exe", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("RafficaPdf", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("RafficaPdf.exe", StringComparison.OrdinalIgnoreCase);
+        name.Equals("RafficaPdf.exe", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("RafficaWrite", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("RafficaWrite.exe", StringComparison.OrdinalIgnoreCase);
 
     public static List<Entry>? LoadManifest(Paths paths, List<string> errors)
     {
@@ -434,7 +437,7 @@ static partial class Inventory
         // 2. Licence files exist and are not empty (also done by Render, which has to read them).
         var text = Render(paths, manifest, errors);
 
-        // 1. Every package of App and CLI is in the manifest with the same version and the SPDX of its nuspec.
+        // 1. Every package of the apps and the CLI is in the manifest with the same version and the SPDX of its nuspec.
         var nuget = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in manifest.Where(e => e.Kind == "nuget"))
         {
@@ -607,11 +610,11 @@ static partial class Inventory
         var before = errors.Count;
         var sb = new StringBuilder();
         sb.Append("Hinweise zu Drittsoftware / Third-party notices\n\n");
-        sb.Append("Raffica PDF steht unter der GPL-3.0-or-later. Es enthält oder nutzt die folgenden Komponenten unter ihren eigenen Lizenzen.\n");
-        sb.Append("Raffica PDF is licensed under the GPL-3.0-or-later. It includes or uses the following components under their own licences.\n\n");
+        sb.Append("Raffica steht unter der GPL-3.0-or-later. Es enthält oder nutzt die folgenden Komponenten unter ihren eigenen Lizenzen.\n");
+        sb.Append("Raffica is licensed under the GPL-3.0-or-later. It includes or uses the following components under their own licences.\n\n");
 
         sb.Append("====\n");
-        sb.Append("Raffica PDF\nGPL-3.0-or-later\n\n");
+        sb.Append("Raffica\nGPL-3.0-or-later\n\n");
         if (File.Exists(paths.OwnLicense) && new FileInfo(paths.OwnLicense).Length > 0)
         {
             sb.Append(ReadText(paths.OwnLicense));
@@ -802,10 +805,10 @@ static class SelfTest
             "publish/Foo.dSYMx/libnew.dylib: file belongs to no entry");
 
         Case("outdated notices file", f => File.AppendAllText(f.Paths.Notices, "x"),
-            "src/Raffica.Pdf/Resources/ThirdPartyNotices.txt: outdated");
+            "src/Raffica.Distribution/Resources/ThirdPartyNotices.txt: outdated");
 
         Case("missing notices file", f => File.Delete(f.Paths.Notices),
-            "src/Raffica.Pdf/Resources/ThirdPartyNotices.txt: missing");
+            "src/Raffica.Distribution/Resources/ThirdPartyNotices.txt: missing");
 
         Case("notices file with CRLF counts as up to date", f => File.WriteAllText(f.Paths.Notices, File.ReadAllText(f.Paths.Notices).Replace("\n", "\r\n", StringComparison.Ordinal)),
             null);
@@ -844,6 +847,7 @@ static class SelfTest
             "unknown kind \"magic\"");
 
         RepositoryManifest();
+        WriteIsCovered();
         Rendering();
         PackageJson();
         EndToEnd();
@@ -896,13 +900,46 @@ static class SelfTest
         }
     }
 
+    // Raffica Write is shipped like the PDF app: its packages must be in the manifest too, so the tool has to ask for them.
+    // The real manifest is read from the repository root (the tool runs from there).
+    private static void WriteIsCovered()
+    {
+        Expect("the packages of Raffica Write are asked for", PackageList.Projects.Contains("src/Raffica.Write/Raffica.Write.csproj"), true);
+        var paths = new Paths(".");
+        if (!File.Exists(paths.Manifest))
+        {
+            return;
+        }
+
+        var manifest = Inventory.LoadManifest(paths, []) ?? [];
+        foreach (var id in new[] { "DocumentFormat.OpenXml", "DocumentFormat.OpenXml.Framework", "System.IO.Packaging", "WeCantSpell.Hunspell" })
+        {
+            Expect($"Write: {id} is a nuget entry of the manifest", manifest.Count(e => e.Kind == "nuget" && string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase)), 1);
+        }
+
+        var shippedAsset = manifest.Where(e => e.Id.StartsWith("Hunspell dictionary", StringComparison.Ordinal)).ToList();
+        Expect("Write: the three dictionaries stay asset entries", shippedAsset.Count(e => e.Kind == "asset"), 3);
+
+        // A Write package that the manifest does not know is an error of check, as for the PDF app.
+        using var f = new Fixture();
+        f.Packages.Add(new Package("DocumentFormat.OpenXml", "3.5.1"));
+        Expect("a Write package missing in the manifest fails", f.Check().Any(e => e.Contains("package DocumentFormat.OpenXml 3.5.1 is missing in the manifest", StringComparison.Ordinal)), true);
+
+        // The executable of Write is the own program, as RafficaPdf is.
+        using var g = new Fixture();
+        g.Write("publish/RafficaWrite.exe", "exe");
+        g.Write("publish/RafficaWrite", "exe");
+        Expect("the own executables of Write need no owner", string.Join(" | ", g.Check()), string.Empty);
+    }
+
     private static void Rendering()
     {
         using var f = new Fixture();
         var text = File.ReadAllText(f.Paths.Notices);
         var firstSection = text.IndexOf("====\n", StringComparison.Ordinal);
-        Expect("Raffica PDF is the first section", text[firstSection..].StartsWith("====\nRaffica PDF\nGPL-3.0-or-later\n", StringComparison.Ordinal), true);
-        Expect("licence text of Raffica PDF included", text.Contains("GPL TEXT", StringComparison.Ordinal), true);
+        Expect("Raffica is the first section", text[firstSection..].StartsWith("====\nRaffica\nGPL-3.0-or-later\n", StringComparison.Ordinal), true);
+        Expect("the notices name no single app", text.Contains("Raffica PDF", StringComparison.Ordinal) || text.Contains("Raffica Write", StringComparison.Ordinal), false);
+        Expect("licence text of Raffica included", text.Contains("GPL TEXT", StringComparison.Ordinal), true);
         Expect("folder licences (a.txt, b.txt) included", text.Contains("ALPHA", StringComparison.Ordinal) && text.Contains("BETA", StringComparison.Ordinal), true);
         Expect("the same licence appears once (PDFium Linux and Win32)", text.Split("PDFIUM BUILD LICENSE").Length - 1, 1);
         Expect("both PDFium packages are in the section", text.Contains("bblanchon.PDFium.Linux 1.2.3\nbblanchon.PDFium.Win32 1.2.3\nApache-2.0", StringComparison.Ordinal), true);

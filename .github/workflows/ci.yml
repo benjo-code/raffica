@@ -105,7 +105,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ fromJSON(needs.changes.outputs.hosted == 'true' && format('["{0}"]', matrix.hosted) || format('["self-hosted","{0}"]', matrix.label)) }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -126,7 +126,7 @@ jobs:
         if: runner.os == 'Windows'
         run: Add-Content -Path $env:GITHUB_ENV -Value "DOTNET_INSTALL_DIR=$env:USERPROFILE\.dotnet"
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -149,8 +149,35 @@ jobs:
           command -v clang >/dev/null || { echo 'clang not found: install the clang package' >&2; exit 1; }
           test -f /usr/include/zlib.h || { echo 'zlib.h not found: install zlib1g-dev' >&2; exit 1; }
 
+      # A virtual queue, so CupsLiveTests, CupsPrintLiveTests and the PDF app's CupsPrintServiceTests run for real instead of skipping.
+      # cups-pdf writes each job as a PDF into $HOME/PDF of the submitting user (here the runner user).
+      - name: Virtual CUPS queue (Linux, hosted runner)
+        if: runner.os == 'Linux' && needs.changes.outputs.hosted == 'true'
+        run: |
+          sudo apt-get install -y cups cups-pdf
+          sudo systemctl start cups || sudo service cups start
+          lpstat -p PDF >/dev/null 2>&1 || sudo lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+          lpstat -p PDF
+          mkdir -p "$HOME/PDF"
+          echo "RAFFICA_TEST_CUPS_PRINTER=PDF" >> "$GITHUB_ENV"
+          echo "RAFFICA_TEST_CUPS_OUTPUT=$HOME/PDF" >> "$GITHUB_ENV"
+
       - name: Restore
         run: dotnet restore Raffica.slnx
+
+      # Packages with a known advisory (NuGetAudit in Directory.Build.props: transitive packages and every severity count). One job is enough, the
+      # package set does not depend on the operating system; the build already fails on a warning, this step names the packages. An advisory is never
+      # suppressed: upgrade the package (Directory.Packages.props) or the owner decides (Docs/DECISIONS.md). The English text is forced so the search holds on any runner.
+      - name: Vulnerable packages
+        if: runner.os == 'Linux'
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet list Raffica.slnx package --vulnerable --include-transitive 2>&1 | tee out/vulnerable-packages.log
+          if grep -q 'has the following vulnerable packages' out/vulnerable-packages.log; then echo 'the solution has packages with a known advisory (see above)' >&2; exit 1; fi
+          grep -q 'has no vulnerable packages' out/vulnerable-packages.log || { echo 'no verdict of the advisory check in the output (could the advisory data be read?)' >&2; exit 1; }
 
       - name: Build
         run: dotnet build Raffica.slnx -c Release --no-restore
@@ -184,6 +211,10 @@ jobs:
       # Staging and rejection of the OCR library fetch (a wrong hash lays nothing down), which the normal fetch above does not hit.
       - name: Self-test of the OCR library fetch
         run: dotnet run tools/native-fetch.cs -- selftest
+
+      # The line break table of Raffica Write is generated from the Unicode files in third-party/unicode; a stale table fails here.
+      - name: Check that the line break data is current
+        run: dotnet run tools/gen-linebreak.cs -- --check
 
       - name: Publish the CLI (Native AOT)
         run: dotnet publish src/Raffica.Cli -c Release -r ${{ matrix.rid }} -o out/cli
@@ -259,6 +290,111 @@ jobs:
       - name: Publish the PDF app (Native AOT)
         run: dotnet publish src/Raffica.Pdf -c Release -r ${{ matrix.rid }} -o out/pdf
 
+      # The Write corpus tool (bench/write-corpus) is the Native AOT proof of the DOCX libraries: it must publish without trim or AOT
+      # warnings (any IL2xxx or IL3xxx in the log fails the step) and the published binary must run its checks. The check also fails when a required
+      # feature has no corpus file.
+      - name: Publish the Write corpus tool (Native AOT, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish bench/write-corpus -c Release -r ${{ matrix.rid }} -o out/write-corpus 2>&1 | tee out/write-corpus-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-corpus-publish.log; then echo "the Write corpus tool publish has trim or AOT warnings" >&2; exit 1; fi
+
+      - name: Publish the Write corpus tool (Native AOT, Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          dotnet publish bench/write-corpus -c Release -r ${{ matrix.rid }} -o out/write-corpus 2>&1 | Tee-Object -FilePath out/write-corpus-publish.log
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with $LASTEXITCODE" }
+          if (Select-String -Path out/write-corpus-publish.log -Pattern 'IL[23][0-9]{3}' -Quiet) { throw 'the Write corpus tool publish has trim or AOT warnings' }
+
+      # The Write layout benchmark (bench/write-layout) is the Native AOT proof of the layout engine (SkiaSharp and HarfBuzzSharp
+      # included): same rule, then its check (determinism, page numbers) runs on the published binary against the thesis.
+      - name: Publish the Write layout benchmark (Native AOT, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish bench/write-layout -c Release -r ${{ matrix.rid }} -o out/write-layout 2>&1 | tee out/write-layout-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-layout-publish.log; then echo "the Write layout benchmark publish has trim or AOT warnings" >&2; exit 1; fi
+
+      - name: Publish the Write layout benchmark (Native AOT, Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          dotnet publish bench/write-layout -c Release -r ${{ matrix.rid }} -o out/write-layout 2>&1 | Tee-Object -FilePath out/write-layout-publish.log
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with $LASTEXITCODE" }
+          if (Select-String -Path out/write-layout-publish.log -Pattern 'IL[23][0-9]{3}' -Quiet) { throw 'the Write layout benchmark publish has trim or AOT warnings' }
+
+      - name: Layout check of the published benchmark (Linux)
+        if: runner.os == 'Linux'
+        run: ./out/write-layout/write-layout-bench check --root .
+
+      - name: Layout check of the published benchmark (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          & ./out/write-layout/write-layout-bench.exe check --root .
+          if ($LASTEXITCODE -ne 0) { throw "check exited with $LASTEXITCODE" }
+
+      # The typing path (TextEditor and DocumentLayout.ApplyEdit, both views) on the published binary: three keystrokes per case prove that the editing engine runs Native AOT
+      # (the numbers of such a run mean nothing; the measurement is measure.yml, case typing).
+      - name: Typing smoke of the published benchmark (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./out/write-layout/write-layout-bench edit --root . --runs 3
+          ./out/write-layout/write-layout-bench edit --root . --background --runs 3
+
+      - name: Typing smoke of the published benchmark (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          & ./out/write-layout/write-layout-bench.exe edit --root . --runs 3
+          if ($LASTEXITCODE -ne 0) { throw "edit exited with $LASTEXITCODE" }
+          & ./out/write-layout/write-layout-bench.exe edit --root . --background --runs 3
+          if ($LASTEXITCODE -ne 0) { throw "edit --background exited with $LASTEXITCODE" }
+
+      - name: Corpus check and round trip of the published tool (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./out/write-corpus/write-corpus check --root testdata/write-corpus
+          ./out/write-corpus/write-corpus run --root testdata/write-corpus
+          # The table lays every file out: a missing Skia or HarfBuzz native library fails here.
+          ./out/write-corpus/write-corpus table --root testdata/write-corpus --out "$RUNNER_TEMP/write-corpus.md"
+
+      - name: Corpus check and round trip of the published tool (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          & ./out/write-corpus/write-corpus.exe check --root testdata/write-corpus
+          if ($LASTEXITCODE -ne 0) { throw "check exited with $LASTEXITCODE" }
+          & ./out/write-corpus/write-corpus.exe run --root testdata/write-corpus
+          if ($LASTEXITCODE -ne 0) { throw "run exited with $LASTEXITCODE" }
+          & ./out/write-corpus/write-corpus.exe table --root testdata/write-corpus --out "$env:RUNNER_TEMP/write-corpus.md"
+          if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
+
+      # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. A fixed seed and 1000 cases a pull request (the same cases every time, about a minute), so the gate is stable and a failure reproduces with `--replay`;
+      # the long runs are fuzz.yml (nightly and by hand, once that file is on main). A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
+      - name: Fuzz smoke of the published tool (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p out/fuzz-findings
+          ./out/write-corpus/write-corpus fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --journal out/fuzz-journal.txt --out out/fuzz-findings
+
+      - name: Fuzz smoke of the published tool (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out/fuzz-findings | Out-Null
+          & ./out/write-corpus/write-corpus.exe fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --journal out/fuzz-journal.txt --out out/fuzz-findings
+          if ($LASTEXITCODE -ne 0) { throw "fuzz exited with $LASTEXITCODE" }
+
+      - name: Upload the fuzz journal and findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.name }}
+          path: out/fuzz-*
+          if-no-files-found: ignore
+          retention-days: 3
+
       # The published size of the PDF app and its zip against the limits (budget x 1.25) recorded from the owner's measurement runs
       # (Docs/DECISIONS.md, "Raffica PDF speed budgets (M2.1)"; the single copy of the table is CheckCommand in measure.cs): exit 1 above a
       # limit, no CSV. A miss is a finding for the owner, never a loosened limit. --no-cache for the reason given at the gallery step.
@@ -294,21 +430,85 @@ jobs:
           }
           Write-Host 'the published PDF app prints German and English strings'
 
+      # The Write app (milestone 4.2): the same proofs as for the PDF app. The publish is the Native AOT proof of the app with Skia and HarfBuzz (any
+      # IL2xxx or IL3xxx in the log fails the step). Write is not packaged before milestone 4.9, so the notices file of Write is not made yet; its licence inventory is checked below (milestone 4.8).
+      - name: Publish the Write app (Native AOT, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish src/Raffica.Write -c Release -r ${{ matrix.rid }} -o out/write 2>&1 | tee out/write-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/write-publish.log; then echo "the Write app publish has trim or AOT warnings" >&2; exit 1; fi
+
+      - name: Publish the Write app (Native AOT, Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          dotnet publish src/Raffica.Write -c Release -r ${{ matrix.rid }} -o out/write 2>&1 | Tee-Object -FilePath out/write-publish.log
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with $LASTEXITCODE" }
+          if (Select-String -Path out/write-publish.log -Pattern 'IL[23][0-9]{3}' -Quiet) { throw 'the Write app publish has trim or AOT warnings' }
+
+      # The recording form: the published sizes of the Write app (the rows of the CSV go to the log) so that the owner can read them next to the
+      # first measurement runs. There is no `--check` yet: the limit table of the Write app is empty until the owner's runs of milestone 4.2 are
+      # recorded (Docs/DECISIONS.md, "Raffica Write: speed budgets (M4.2)"), and a check without a limit exits 2. --no-cache and the job temp folder
+      # for the reason given at the gallery step.
+      - name: Size of the published Write app
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
+        run: dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --publish-dir out/write --fonts-dir src/Raffica.Shell/Assets/Fonts --out ${{ runner.temp }}/write-size.csv
+
+      # Milestone 4.8: Raffica Write is covered by the licence inventory (third-party/licenses.json): every package of its project has an entry and
+      # every file of the publish folder belongs to an entry. The self-test of the tool runs first (it holds the cases for the Write packages).
+      - name: Self-test of the licence tool
+        run: dotnet run tools/licenses.cs -- selftest
+
+      - name: Licence inventory of the Write app
+        run: dotnet run tools/licenses.cs -- check --publish-dir out/write
+
+      - name: Smoke test of the Write app binary (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          de=$(./out/write/RafficaWrite --print-string TabView --lang de)
+          [ "$de" = "Ansicht" ] || { echo "expected 'Ansicht' with --lang de, got: $de" >&2; exit 1; }
+          en=$(./out/write/RafficaWrite --print-string TabView --lang en)
+          [ "$en" = "View" ] || { echo "expected 'View' with --lang en, got: $en" >&2; exit 1; }
+          echo "the published Write app prints German and English strings"
+
+      # RafficaWrite.exe is a GUI-subsystem program, like the gallery: Start-Process -Wait with redirected output files.
+      - name: Smoke test of the Write app binary (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $exe = (Resolve-Path ./out/write/RafficaWrite.exe).Path
+          foreach ($case in @(@('de', 'Ansicht'), @('en', 'View'))) {
+            $lang = $case[0]; $expected = $case[1]
+            $out = Join-Path $env:RUNNER_TEMP "write-$lang.out"
+            $err = Join-Path $env:RUNNER_TEMP "write-$lang.err"
+            $p = Start-Process -FilePath $exe -ArgumentList '--print-string', 'TabView', '--lang', $lang -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            if ($p.ExitCode -ne 0) { throw "--lang $lang exited with $($p.ExitCode): $(Get-Content $err -Raw)" }
+            $text = (Get-Content $out -Raw).Trim()
+            if ($text -ne $expected) { throw "expected '$expected' with --lang $lang, got: '$text'" }
+          }
+          Write-Host 'the published Write app prints German and English strings'
+
   # macOS (spec 2026-11-09-raffica-macos-design.md, section 7): the build, the tests, the Native AOT publish for both architectures
-  # and the smoke tests, the Intel build through Rosetta. Hosted runner only. It is part of the required check "ci" only when the
-  # "changes" job asked for it.
+  # and the smoke tests, the Intel build through Rosetta. The one exception is the smoke test of the Intel disk images: the job
+  # smoke-macos-intel starts them natively. Hosted runner only. It is part of the required check "ci" only when the "changes"
+  # job asked for it.
   build-macos:
     name: build-macos
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.macos == 'true'
     runs-on: macos-15
-    timeout-minutes: 45
+    # Green runs took 38 to 43 minutes before M4.5c, whose tests add about 5; 60 leaves room for a slow hosted runner.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -378,12 +578,33 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: dotnet run tools/native-fetch.cs -- --rid osx-x64 --out artifacts/native/osx-x64
 
-      - name: Publish the PDF app and the CLI (Native AOT, both architectures)
+      - name: Publish the PDF app, the CLI, the Write app and the Write tools (Native AOT, both architectures)
         run: |
-          set -e
+          set -eo pipefail
           for rid in osx-arm64 osx-x64; do
             dotnet publish src/Raffica.Pdf -c Release -r "$rid" -o "out/pdf-$rid"
             dotnet publish src/Raffica.Cli -c Release -r "$rid" -o "out/cli-$rid"
+            dotnet publish src/Raffica.Write -c Release -r "$rid" -o "out/write-$rid" 2>&1 | tee "$RUNNER_TEMP/write-publish-$rid.log"
+            if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-publish-$rid.log"; then echo "$rid: the Write app publish has trim or AOT warnings" >&2; exit 1; fi
+            dotnet publish bench/write-corpus -c Release -r "$rid" -o "out/write-corpus-$rid" 2>&1 | tee "$RUNNER_TEMP/write-corpus-publish-$rid.log"
+            if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-corpus-publish-$rid.log"; then echo "$rid: the Write corpus tool publish has trim or AOT warnings" >&2; exit 1; fi
+            dotnet publish bench/write-layout -c Release -r "$rid" -o "out/write-layout-$rid" 2>&1 | tee "$RUNNER_TEMP/write-layout-publish-$rid.log"
+            if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-layout-publish-$rid.log"; then echo "$rid: the Write layout benchmark publish has trim or AOT warnings" >&2; exit 1; fi
+          done
+
+      # The Write corpus tool runs natively (arm64) and the Intel build through Rosetta.
+      - name: Corpus check and round trip of the published tool
+        run: |
+          set -e
+          for pair in osx-arm64: osx-x64:"arch -x86_64"; do
+            rid=${pair%%:*}; runner=${pair#*:}
+            exe="out/write-corpus-$rid/write-corpus"
+            $runner "$exe" check --root testdata/write-corpus
+            $runner "$exe" run --root testdata/write-corpus
+            $runner "$exe" table --root testdata/write-corpus --out "$RUNNER_TEMP/write-corpus-$rid.md"
+            $runner "out/write-layout-$rid/write-layout-bench" check --root .
+            $runner "out/write-layout-$rid/write-layout-bench" edit --root . --runs 3
+            $runner "out/write-layout-$rid/write-layout-bench" edit --root . --background --runs 3
           done
 
       - name: Check the architecture of the executables
@@ -391,7 +612,7 @@ jobs:
           set -e
           for pair in osx-arm64:arm64 osx-x64:x86_64; do
             rid=${pair%%:*}; want=${pair##*:}
-            for exe in "out/pdf-$rid/RafficaPdf" "out/cli-$rid/raffica"; do
+            for exe in "out/pdf-$rid/RafficaPdf" "out/cli-$rid/raffica" "out/write-$rid/RafficaWrite"; do
               got=$(lipo -archs "$exe")
               [ "$got" = "$want" ] || { echo "$exe: expected '$want', lipo says '$got'" >&2; exit 1; }
               echo "$exe: $got"
@@ -410,6 +631,20 @@ jobs:
             en=$($runner "$exe" --print-string TabView --lang en)
             [ "$en" = "View" ] || { echo "$rid: expected 'View' with --lang en, got: $en" >&2; exit 1; }
             echo "$rid: the published PDF app prints German and English strings"
+          done
+
+      # The Write app, the same way.
+      - name: Smoke test of the Write app binary
+        run: |
+          set -e
+          for pair in osx-arm64: osx-x64:"arch -x86_64"; do
+            rid=${pair%%:*}; runner=${pair#*:}
+            exe="out/write-$rid/RafficaWrite"
+            de=$($runner "$exe" --print-string TabView --lang de)
+            [ "$de" = "Ansicht" ] || { echo "$rid: expected 'Ansicht' with --lang de, got: $de" >&2; exit 1; }
+            en=$($runner "$exe" --print-string TabView --lang en)
+            [ "$en" = "View" ] || { echo "$rid: expected 'View' with --lang en, got: $en" >&2; exit 1; }
+            echo "$rid: the published Write app prints German and English strings"
           done
 
       - name: Smoke test of the CLI binary
@@ -449,7 +684,29 @@ jobs:
             dotnet run tools/smoke-cli.cs -- "$macos_dir/raffica"
             dmg="out/dmg/RafficaPdf-0.0.0-macos-$short.dmg"
             dotnet run tools/package.cs -- dmg --app "$bundle" --rid "$rid" --version 0.0.0 --out "$dmg"
-            dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"
+            # The Intel image is smoke-tested natively by the job smoke-macos-intel.
+            if [ "$rid" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"; fi
+          done
+
+      # Raffica Write: its own bundle and image (no CLI, no PDFium, no OCR; macos-app refuses a publish folder that holds one).
+      - name: Bundle, image and smoke of Raffica Write (both architectures)
+        run: |
+          set -euo pipefail
+          macos_min="$(grep '^MACOS_DEPLOYMENT_TARGET=' packaging/native/versions.txt | cut -d= -f2)"
+          for rid in osx-arm64 osx-x64; do
+            case "$rid" in
+              osx-arm64) short=arm64; machine=arm64 ;;
+              osx-x64) short=x64; machine=x86_64 ;;
+            esac
+            echo "=== $rid ==="
+            dotnet run tools/licenses.cs -- check --publish-dir "out/write-$rid"
+            dotnet run tools/package.cs -- macos-app --app-kind write --rid "$rid" --app "out/write-$rid" --out "out/write-bundle-$rid" --version 0.0.0
+            bundle="out/write-bundle-$rid/Raffica Write.app"
+            macos_dir="$bundle/Contents/MacOS"
+            dotnet run tools/check-binary.cs -- "$macos_dir/RafficaWrite" "$macos_dir"/*.dylib --arch "$machine" --max-macos "$macos_min" --bundle "$macos_dir"
+            dmg="out/dmg/RafficaWrite-0.0.0-macos-$short.dmg"
+            dotnet run tools/package.cs -- dmg --app-kind write --app "$bundle" --rid "$rid" --version 0.0.0 --out "$dmg"
+            if [ "$rid" = osx-arm64 ]; then dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "$dmg" --rid "$rid"; fi
           done
 
       # The published sizes of both architectures against the one `macos` entry of s_pdfBudgets in measure.cs (size, zip, app, dmg; the budgets of
@@ -487,6 +744,41 @@ jobs:
             fi
             if [ "$code" -ne 0 ]; then
               echo "::error title=Sizes::the published size check of $rid exited $code"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      # The Write app the same way, against the `macos` entry of s_writeBudgets (size, zip, app, dmg; Docs/DECISIONS.md, "Raffica Write on macOS:
+      # bundle and image sizes (M4.9)"): -e stays off so that both architectures are checked and shown before the step fails.
+      - name: Sizes of the published Write app
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -uo pipefail
+          set +e
+          failed=0
+          for rid in osx-arm64 osx-x64; do
+            echo "=== Write sizes $rid ==="
+            case "$rid" in
+              osx-arm64) short=arm64 ;;
+              osx-x64) short=x64 ;;
+            esac
+            out="$RUNNER_TEMP/write-sizes-$rid.txt"
+            dotnet run --no-cache bench/shell-probe/measure.cs -- size --target write --check "$rid" --publish-dir "out/write-$rid" --fonts-dir src/Raffica.Shell/Assets/Fonts --app "out/write-bundle-$rid/Raffica Write.app" --dmg "out/dmg/RafficaWrite-0.0.0-macos-$short.dmg" | tee "$out"
+            code=${PIPESTATUS[0]}
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### Published sizes of the Write app $rid (MiB)"
+                echo
+                grep '^|' "$out" || true
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            if [ "$code" -ne 0 ]; then
+              echo "::error title=Sizes::the published size check of the Write app $rid exited $code"
               failed=1
             fi
           done
@@ -536,12 +828,59 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      # Exactly the two Intel images built above, for the native smoke test of the next job.
+      - name: Hand the Intel disk images to the smoke test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-x64-dmg-smoke
+          path: |
+            out/dmg/RafficaPdf-0.0.0-macos-x64.dmg
+            out/dmg/RafficaWrite-0.0.0-macos-x64.dmg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  # The Intel disk images, started on an Intel Mac. Under Rosetta on the arm64 runner the first start of a new binary is the
+  # translation and not the app (Docs/DECISIONS.md, "Raffica on macOS: the Intel images are smoke-tested on an Intel runner").
+  # Same command and same ceiling as for the arm64 images. package.cs selftest (MacIntelSmokeParts) keeps it so.
+  smoke-macos-intel:
+    name: smoke-macos-intel
+    needs: [changes, build-macos]
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.macos == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      # hw.optional.arm64 is 1 on Apple silicon, also for a process under Rosetta.
+      - name: Require an Intel Mac
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = x86_64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ] || { echo "this job needs an Intel runner" >&2; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-x64-dmg-smoke
+          path: out/dmg
+
+      - name: Smoke test of the Intel disk images (native)
+        run: |
+          set -euo pipefail
+          dotnet run tools/package.cs -- dmg-smoke --dmg out/dmg/RafficaPdf-0.0.0-macos-x64.dmg --rid osx-x64
+          dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg out/dmg/RafficaWrite-0.0.0-macos-x64.dmg --rid osx-x64
+
   # The required status check: it passes when the build passed, or when there was nothing to build (documentation only,
   # draft), so the matrix can change without touching the branch protection.
   ci:
     name: ci
     if: always()
-    needs: [changes, build, build-macos]
+    needs: [changes, build, build-macos, smoke-macos-intel]
     runs-on: ${{ fromJSON((github.event.repository.private == false || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && '["ubuntu-24.04"]' || '["self-hosted","dotnet-linux"]') }}
     timeout-minutes: 5
     steps:
@@ -552,9 +891,10 @@ jobs:
           BUILD: ${{ needs.build.result }}
           MACOS_WANTED: ${{ needs.changes.outputs.macos }}
           MACOS: ${{ needs['build-macos'].result }}
+          MACOS_INTEL: ${{ needs['smoke-macos-intel'].result }}
         run: |
-          echo "changes: $CHANGES, code: $CODE, build: $BUILD, macos: $MACOS_WANTED/$MACOS"
+          echo "changes: $CHANGES, code: $CODE, build: $BUILD, macos: $MACOS_WANTED/$MACOS, Intel smoke: $MACOS_INTEL"
           test "$CHANGES" = success
           if [ "$CODE" = true ]; then test "$BUILD" = success; else echo "nothing to build"; fi
           # Skipped (not asked for) counts as passed; asked for, it must have succeeded.
-          if [ "$MACOS_WANTED" = true ]; then test "$MACOS" = success; else echo "no macOS build asked for"; fi
+          if [ "$MACOS_WANTED" = true ]; then test "$MACOS" = success; test "$MACOS_INTEL" = success; else echo "no macOS build asked for"; fi

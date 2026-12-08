@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="link-bookmark" action="Hyperlinks.Add with SubAddress of a bookmark (empty Address)" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="added" pages="1" paragraphPages="1 1" caretParagraph="1" caretOffset="0" caretPosition="0" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1" link1="address=[] subAddress=[Target_1] range=10-50 result=37-49 text=[example page]">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t xml:space="preserve">Go to the </w:t>
+        </w:r>
+        <w:hyperlink w:anchor="Target_1" w:history="1">
+          <w:r>
+            <w:rPr>
+              <w:rStyle w:val="Hyperlink" />
+            </w:rPr>
+            <w:t>example page</w:t>
+          </w:r>
+        </w:hyperlink>
+        <w:r>
+          <w:t xml:space="preserve"> now.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:bookmarkStart w:id="0" w:name="Target_1" />
+        <w:r>
+          <w:t>Target heading</w:t>
+        </w:r>
+        <w:bookmarkEnd w:id="0" />
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="character" w:styleId="Hyperlink">
+        <w:name w:val="Hyperlink" />
+        <w:basedOn w:val="Absatz-Standardschriftart" />
+        <w:uiPriority w:val="99" />
+        <w:unhideWhenUsed />
+        <w:rPr>
+          <w:color w:val="467886" w:themeColor="hyperlink" />
+          <w:u w:val="single" />
+        </w:rPr>
+      </w:style>
+    </styles>
+  </step>
+</word-case>

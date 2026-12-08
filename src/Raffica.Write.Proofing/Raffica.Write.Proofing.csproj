@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>Raffica.Write.Proofing</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WeCantSpell.Hunspell" />
+    <ProjectReference Include="..\Raffica.Write.Model\Raffica.Write.Model.csproj" />
+    <ProjectReference Include="..\Raffica.Core\Raffica.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The dictionaries are the unchanged upstream files (third-party/dictionaries/README.md); the .NET resource name is the file name. -->
+    <EmbeddedResource Include="Dictionaries\*" LogicalName="Raffica.Write.Proofing.Dictionaries.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Write.Tests" />
+    <InternalsVisibleTo Include="Raffica.Write.App.Tests" />
+    <InternalsVisibleTo Include="RafficaWrite" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,2941 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>Raffica Write</value>
+  </data>
+  <data name="AppMarkName" xml:space="preserve">
+    <value>Raffica Write</value>
+  </data>
+  <data name="OpenFileButton" xml:space="preserve">
+    <value>Open file</value>
+  </data>
+  <data name="OpenDialogTitle" xml:space="preserve">
+    <value>Open document</value>
+  </data>
+  <data name="OpenFilterDocx" xml:space="preserve">
+    <value>Word documents</value>
+  </data>
+  <data name="ErrorTitle" xml:space="preserve">
+    <value>The file could not be opened</value>
+  </data>
+  <data name="OpenErrorNotFound" xml:space="preserve">
+    <value>The file does not exist (any more).</value>
+  </data>
+  <data name="OpenErrorAccessDenied" xml:space="preserve">
+    <value>The file is in use, or you are not allowed to read it.</value>
+  </data>
+  <data name="OpenErrorNotADocx" xml:space="preserve">
+    <value>This is not a Word document (.docx).</value>
+  </data>
+  <data name="OpenErrorCorrupt" xml:space="preserve">
+    <value>The file is damaged and cannot be read.</value>
+  </data>
+  <data name="OpenErrorTooLarge" xml:space="preserve">
+    <value>The file is too large to open.</value>
+  </data>
+  <data name="OpenErrorNotSafe" xml:space="preserve">
+    <value>The file is larger or more deeply nested than Raffica Write opens safely.</value>
+  </data>
+  <data name="OpenErrorOther" xml:space="preserve">
+    <value>The file could not be read.</value>
+  </data>
+  <data name="OpenFailuresTitle" xml:space="preserve">
+    <value>Some files could not be opened</value>
+  </data>
+  <data name="OpenFailuresMessage" xml:space="preserve">
+    <value>These files are missing, are not Word documents or cannot be read:</value>
+  </data>
+  <data name="OpenFailuresMoreFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="RecoveryErrorTitle" xml:space="preserve">
+    <value>A recovery copy could not be opened</value>
+  </data>
+  <data name="RecoveryErrorReason" xml:space="preserve">
+    <value>The recovery copy of this document cannot be read. A file you saved earlier is not affected.</value>
+  </data>
+  <data name="RecoveryFailuresTitle" xml:space="preserve">
+    <value>Some recovery copies could not be opened</value>
+  </data>
+  <data name="RecoveryFailuresMessage" xml:space="preserve">
+    <value>The recovery copies of these documents cannot be read. Files you saved earlier are not affected:</value>
+  </data>
+  <data name="SettingsDefaultView" xml:space="preserve">
+    <value>Default view</value>
+  </data>
+  <data name="SettingsDefaultZoom" xml:space="preserve">
+    <value>Default zoom</value>
+  </data>
+  <data name="SettingsAutosaveLabel" xml:space="preserve">
+    <value>Keep a recovery copy of unsaved work</value>
+  </data>
+  <data name="ViewPage" xml:space="preserve">
+    <value>Page view</value>
+  </data>
+  <data name="ViewWriting" xml:space="preserve">
+    <value>Writing view</value>
+  </data>
+  <data name="ZoomActualSize" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="ZoomFitWidth" xml:space="preserve">
+    <value>Fit width</value>
+  </data>
+  <data name="ZoomFitPage" xml:space="preserve">
+    <value>Fit page</value>
+  </data>
+  <data name="MenuFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="MenuOpen" xml:space="preserve">
+    <value>Open…</value>
+  </data>
+  <data name="MenuOpenRecent" xml:space="preserve">
+    <value>Open Recent</value>
+  </data>
+  <data name="MenuNoRecent" xml:space="preserve">
+    <value>No recent files</value>
+  </data>
+  <data name="MenuCloseTab" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="MenuSettings" xml:space="preserve">
+    <value>Settings…</value>
+  </data>
+  <data name="MenuWindow" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="MenuMinimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="MenuZoomWindow" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="MenuBringAllToFront" xml:space="preserve">
+    <value>Bring All to Front</value>
+  </data>
+  <data name="TabHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="TabView" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="GroupFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="GroupSearch" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="GroupZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="GroupViews" xml:space="preserve">
+    <value>Views</value>
+  </data>
+  <data name="GroupPanes" xml:space="preserve">
+    <value>Panes</value>
+  </data>
+  <data name="CmdNew" xml:space="preserve">
+    <value>New document</value>
+  </data>
+  <data name="DescNew" xml:space="preserve">
+    <value>Create an empty document in a new tab.</value>
+  </data>
+  <data name="ReasonClosing" xml:space="preserve">
+    <value>The window is closing.</value>
+  </data>
+  <data name="CmdOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="CmdCloseTab" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="CmdSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="CmdSearch" xml:space="preserve">
+    <value>Search commands</value>
+  </data>
+  <data name="CmdZoomIn" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="CmdZoomOut" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="CmdActualSize" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="CmdFitWidth" xml:space="preserve">
+    <value>Fit width</value>
+  </data>
+  <data name="CmdFitPage" xml:space="preserve">
+    <value>Fit page</value>
+  </data>
+  <data name="CmdPageView" xml:space="preserve">
+    <value>Page view</value>
+  </data>
+  <data name="CmdWritingView" xml:space="preserve">
+    <value>Writing view</value>
+  </data>
+  <data name="CmdOutline" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="ReasonZoomMax" xml:space="preserve">
+    <value>Already at the largest zoom.</value>
+  </data>
+  <data name="ReasonZoomMin" xml:space="preserve">
+    <value>Already at the smallest zoom.</value>
+  </data>
+  <data name="ReasonOutlineSoon" xml:space="preserve">
+    <value>The outline is not available yet.</value>
+  </data>
+  <data name="StatusPositionFormat" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="StatusPositionMoreFormat" xml:space="preserve">
+    <value>Page {0} of {1}+</value>
+  </data>
+  <data name="PageViewNameFormat" xml:space="preserve">
+    <value>Document: {0}</value>
+  </data>
+  <data name="PageViewPageNameFormat" xml:space="preserve">
+    <value>Document: {0}, page {1} of {2}</value>
+  </data>
+  <data name="PaneOutline" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="OutlineLoading" xml:space="preserve">
+    <value>Reading the headings…</value>
+  </data>
+  <data name="OutlineEmpty" xml:space="preserve">
+    <value>This document has no headings.</value>
+  </data>
+  <data name="OutlineEntryNameFormat" xml:space="preserve">
+    <value>{0}, heading level {1}</value>
+  </data>
+  <data name="OutlineDropAboveFormat" xml:space="preserve">
+    <value>Move heading {0} above {1}</value>
+  </data>
+  <data name="OutlineDropBelowFormat" xml:space="preserve">
+    <value>Move heading {0} below {1}</value>
+  </data>
+  <data name="OutlineActionsName" xml:space="preserve">
+    <value>Outline actions</value>
+  </data>
+  <data name="OutlineNoRowSelected" xml:space="preserve">
+    <value>Choose a heading in the list first.</value>
+  </data>
+  <data name="OutlineWaiting" xml:space="preserve">
+    <value>Laying out the pages up to the heading…</value>
+  </data>
+  <data name="EditStillOpening" xml:space="preserve">
+    <value>This document is still opening. You can edit it in a moment.</value>
+  </data>
+  <data name="EditUnavailable" xml:space="preserve">
+    <value>Editing is not available for this document because of an error.</value>
+  </data>
+  <data name="MenuEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="GroupUndo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="GroupClipboard" xml:space="preserve">
+    <value>Clipboard</value>
+  </data>
+  <data name="CmdUndo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="CmdRedo" xml:space="preserve">
+    <value>Redo</value>
+  </data>
+  <data name="CmdCut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="CmdCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="CmdPaste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="CmdSelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="DescUndo" xml:space="preserve">
+    <value>Takes back the last change.</value>
+  </data>
+  <data name="DescRedo" xml:space="preserve">
+    <value>Applies the change again that you took back.</value>
+  </data>
+  <data name="DescCut" xml:space="preserve">
+    <value>Removes the selected text and puts it on the clipboard.</value>
+  </data>
+  <data name="DescCopy" xml:space="preserve">
+    <value>Puts the selected text on the clipboard.</value>
+  </data>
+  <data name="DescPaste" xml:space="preserve">
+    <value>Inserts the clipboard at the caret, in place of the selection.</value>
+  </data>
+  <data name="DescSelectAll" xml:space="preserve">
+    <value>Selects all the text of the part you are in.</value>
+  </data>
+  <data name="ReasonEditOpening" xml:space="preserve">
+    <value>The document is still opening.</value>
+  </data>
+  <data name="ReasonEditSaving" xml:space="preserve">
+    <value>A save is running.</value>
+  </data>
+  <data name="ReasonEditPrinting" xml:space="preserve">
+    <value>Write is reading the document for printing. Try again in a moment.</value>
+  </data>
+  <data name="CmdExportPdf" xml:space="preserve">
+    <value>Export as PDF</value>
+  </data>
+  <data name="DescExportPdf" xml:space="preserve">
+    <value>Save the document as a PDF file, with its pages as Write lays them out.</value>
+  </data>
+  <data name="ExportDialogTitle" xml:space="preserve">
+    <value>Export as PDF</value>
+  </data>
+  <data name="ExportFilterPdf" xml:space="preserve">
+    <value>PDF document</value>
+  </data>
+  <data name="ExportJobTitleFormat" xml:space="preserve">
+    <value>Exporting {0} as PDF</value>
+  </data>
+  <data name="ExportDoneNoteFormat" xml:space="preserve">
+    <value>Exported as {0}.</value>
+  </data>
+  <data name="ExportErrorTitle" xml:space="preserve">
+    <value>The PDF was not exported</value>
+  </data>
+  <data name="ExportErrorKept" xml:space="preserve">
+    <value>The document is still open. A file that already stood at that place was not replaced.</value>
+  </data>
+  <data name="ExportProblemTargetNotWritable" xml:space="preserve">
+    <value>The file or its folder cannot be written. The file may be read-only, or you may not have permission. Choose another place or name.</value>
+  </data>
+  <data name="ExportProblemDiskFull" xml:space="preserve">
+    <value>The disk is full. Free some space or choose another drive.</value>
+  </data>
+  <data name="ExportProblemUnknown" xml:space="preserve">
+    <value>The PDF could not be written. Try again, or choose another place.</value>
+  </data>
+  <data name="ExportProblemTargetIsOpenDocument" xml:space="preserve">
+    <value>This file is a document that is open in Write. Choose another name for the PDF.</value>
+  </data>
+  <data name="ExportProblemNotAPdf" xml:space="preserve">
+    <value>The name of the PDF must end in .pdf, so that no file of another kind is replaced. Choose a name that ends in .pdf.</value>
+  </data>
+  <data name="CmdPrint" xml:space="preserve">
+    <value>Print</value>
+  </data>
+  <data name="DescPrint" xml:space="preserve">
+    <value>Print the document on a printer, with its pages as Write lays them out.</value>
+  </data>
+  <data name="ReasonPrintUnavailable" xml:space="preserve">
+    <value>Printing is not available on this system (CUPS is missing).</value>
+  </data>
+  <data name="ReasonPrintFaulted" xml:space="preserve">
+    <value>This document cannot be printed because of an error.</value>
+  </data>
+  <data name="ReasonPrintBusy" xml:space="preserve">
+    <value>A print or an export is running.</value>
+  </data>
+  <data name="ReasonExportFaulted" xml:space="preserve">
+    <value>This document cannot be exported because of an error.</value>
+  </data>
+  <data name="ReasonNoSelection" xml:space="preserve">
+    <value>Nothing is selected.</value>
+  </data>
+  <data name="ReasonNothingToUndo" xml:space="preserve">
+    <value>There is nothing to undo.</value>
+  </data>
+  <data name="ReasonNothingToRedo" xml:space="preserve">
+    <value>There is nothing to redo.</value>
+  </data>
+  <data name="EditFailed" xml:space="preserve">
+    <value>Editing stopped because of an internal error. Changes made since the last save may be lost. You can try Save as to keep the document under another name, then close it and open that file again.</value>
+  </data>
+  <data name="CmdSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="CmdSaveAs" xml:space="preserve">
+    <value>Save as</value>
+  </data>
+  <data name="SaveDialogTitle" xml:space="preserve">
+    <value>Save document as</value>
+  </data>
+  <data name="ReasonNothingToSave" xml:space="preserve">
+    <value>There are no changes to save.</value>
+  </data>
+  <data name="ReasonSaveFaulted" xml:space="preserve">
+    <value>Editing stopped because of an error, so this document cannot be saved over its file. Use Save as to keep it in another file.</value>
+  </data>
+  <data name="ReasonSaveAsFaulted" xml:space="preserve">
+    <value>This document cannot be saved because of an error.</value>
+  </data>
+  <data name="SaveErrorTitle" xml:space="preserve">
+    <value>The document was not saved</value>
+  </data>
+  <data name="SaveErrorKept" xml:space="preserve">
+    <value>The document is still open with your changes. The file on disk was not replaced.</value>
+  </data>
+  <data name="SaveFailNotWritable" xml:space="preserve">
+    <value>The file is read-only, or you are not allowed to change it or its folder. Choose Save as to keep your work in another place.</value>
+  </data>
+  <data name="SaveFailDiskFull" xml:space="preserve">
+    <value>The disk is full. Free some space, or choose Save as to save on another disk.</value>
+  </data>
+  <data name="SaveFailWriteFailed" xml:space="preserve">
+    <value>The file could not be written. It may be open in another program, or the drive may not be available. Try again, or choose Save as.</value>
+  </data>
+  <data name="SaveFailTargetExists" xml:space="preserve">
+    <value>A file with this name was created in the meantime. It was not replaced. Choose Save as and another name.</value>
+  </data>
+  <data name="SaveFailOriginalChanged" xml:space="preserve">
+    <value>The file was changed by another program after it was opened.</value>
+  </data>
+  <data name="SaveFailOther" xml:space="preserve">
+    <value>The document could not be saved.</value>
+  </data>
+  <data name="SaveFailCheck" xml:space="preserve">
+    <value>The saved file did not pass Write's own check, so nothing was replaced. Choose Save as to save in another file.</value>
+  </data>
+  <data name="SaveFailUnreadable" xml:space="preserve">
+    <value>Write could not read back what it wrote, so nothing was replaced. Choose Save as to save in another file.</value>
+  </data>
+  <data name="SaveFailOpenElsewhere" xml:space="preserve">
+    <value>This file is open in another tab. Close that tab first, or choose another name.</value>
+  </data>
+  <data name="SaveFailUnexpected" xml:space="preserve">
+    <value>The document could not be saved because of an unexpected error.</value>
+  </data>
+  <data name="SaveLeftoverNoteFormat" xml:space="preserve">
+    <value>The old file {0} could not be deleted. You can remove it yourself.</value>
+  </data>
+  <data name="ChangedTitle" xml:space="preserve">
+    <value>The file has changed</value>
+  </data>
+  <data name="ChangedMessageFormat" xml:space="preserve">
+    <value>{0} was changed or replaced by another program after it was opened. Overwriting it loses those changes. You can save your document under another name instead.</value>
+  </data>
+  <data name="ChangedOverwrite" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
+  <data name="UnsavedTitle" xml:space="preserve">
+    <value>Save changes?</value>
+  </data>
+  <data name="UnsavedMessageFormat" xml:space="preserve">
+    <value>{0} has unsaved changes. Do you want to save them before closing?</value>
+  </data>
+  <data name="UnsavedDontSave" xml:space="preserve">
+    <value>Don't save</value>
+  </data>
+  <data name="GroupFont" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="GroupParagraph" xml:space="preserve">
+    <value>Paragraph</value>
+  </data>
+  <data name="GroupStyles" xml:space="preserve">
+    <value>Styles</value>
+  </data>
+  <data name="CmdFormatBold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="CmdFormatItalic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="CmdFormatUnderline" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="CmdFormatStrike" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="CmdFormatSuperscript" xml:space="preserve">
+    <value>Superscript</value>
+  </data>
+  <data name="CmdFormatSubscript" xml:space="preserve">
+    <value>Subscript</value>
+  </data>
+  <data name="CmdFormatSmallCaps" xml:space="preserve">
+    <value>Small capitals</value>
+  </data>
+  <data name="CmdFormatAllCaps" xml:space="preserve">
+    <value>All capitals</value>
+  </data>
+  <data name="CmdFormatAlignLeft" xml:space="preserve">
+    <value>Align left</value>
+  </data>
+  <data name="CmdFormatAlignCenter" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="CmdFormatAlignRight" xml:space="preserve">
+    <value>Align right</value>
+  </data>
+  <data name="CmdFormatJustify" xml:space="preserve">
+    <value>Justify</value>
+  </data>
+  <data name="CmdFormatIndentMore" xml:space="preserve">
+    <value>Increase indent</value>
+  </data>
+  <data name="CmdFormatIndentLess" xml:space="preserve">
+    <value>Decrease indent</value>
+  </data>
+  <data name="CmdFormatKeepNext" xml:space="preserve">
+    <value>Keep with next paragraph</value>
+  </data>
+  <data name="CmdFormatKeepLines" xml:space="preserve">
+    <value>Keep lines together</value>
+  </data>
+  <data name="CmdFormatPageBreakBefore" xml:space="preserve">
+    <value>Page break before</value>
+  </data>
+  <data name="CmdFormatWidowControl" xml:space="preserve">
+    <value>Widow and orphan control</value>
+  </data>
+  <data name="CmdFormatClearDirect" xml:space="preserve">
+    <value>Clear direct formatting</value>
+  </data>
+  <data name="CmdFormatUpdateStyle" xml:space="preserve">
+    <value>Update style to match</value>
+  </data>
+  <data name="CmdFormatFont" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="CmdFormatSize" xml:space="preserve">
+    <value>Font size</value>
+  </data>
+  <data name="CmdFormatSizeUp" xml:space="preserve">
+    <value>Increase font size</value>
+  </data>
+  <data name="CmdFormatSizeDown" xml:space="preserve">
+    <value>Decrease font size</value>
+  </data>
+  <data name="CmdFormatColor" xml:space="preserve">
+    <value>Text color</value>
+  </data>
+  <data name="CmdFormatHighlight" xml:space="preserve">
+    <value>Highlight color</value>
+  </data>
+  <data name="CmdFormatSpaceBefore" xml:space="preserve">
+    <value>Space before</value>
+  </data>
+  <data name="CmdFormatSpaceAfter" xml:space="preserve">
+    <value>Space after</value>
+  </data>
+  <data name="CmdFormatLineSpacing" xml:space="preserve">
+    <value>Line spacing</value>
+  </data>
+  <data name="CmdFormatParagraphStyle" xml:space="preserve">
+    <value>Paragraph style</value>
+  </data>
+  <data name="CmdFormatCharacterStyle" xml:space="preserve">
+    <value>Character style</value>
+  </data>
+  <data name="CmdFormatting" xml:space="preserve">
+    <value>Formatting</value>
+  </data>
+  <data name="ReasonStyleNotDefined" xml:space="preserve">
+    <value>The style is not defined in the file.</value>
+  </data>
+  <data name="ReasonStyleMixed" xml:space="preserve">
+    <value>The selection has more than one style.</value>
+  </data>
+  <data name="ReasonNoFormattingToClear" xml:space="preserve">
+    <value>There is no direct formatting to clear.</value>
+  </data>
+  <data name="ReasonNothingToUpdate" xml:space="preserve">
+    <value>The style already matches.</value>
+  </data>
+  <data name="ReasonNoStyles" xml:space="preserve">
+    <value>The file has no styles.</value>
+  </data>
+  <data name="MenuFormat" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="ColorBlack" xml:space="preserve">
+    <value>Black</value>
+  </data>
+  <data name="ColorGray" xml:space="preserve">
+    <value>Gray</value>
+  </data>
+  <data name="ColorWhite" xml:space="preserve">
+    <value>White</value>
+  </data>
+  <data name="ColorDarkRed" xml:space="preserve">
+    <value>Dark red</value>
+  </data>
+  <data name="ColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="ColorOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="ColorYellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="ColorLightGreen" xml:space="preserve">
+    <value>Light green</value>
+  </data>
+  <data name="ColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="ColorLightBlue" xml:space="preserve">
+    <value>Light blue</value>
+  </data>
+  <data name="ColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="ColorDarkBlue" xml:space="preserve">
+    <value>Dark blue</value>
+  </data>
+  <data name="ColorPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="HlNone" xml:space="preserve">
+    <value>No highlight</value>
+  </data>
+  <data name="HlYellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="HlGreen" xml:space="preserve">
+    <value>Bright green</value>
+  </data>
+  <data name="HlCyan" xml:space="preserve">
+    <value>Turquoise</value>
+  </data>
+  <data name="HlMagenta" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="HlBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="HlRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="HlDarkBlue" xml:space="preserve">
+    <value>Dark blue</value>
+  </data>
+  <data name="HlDarkCyan" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="HlDarkGreen" xml:space="preserve">
+    <value>Dark green</value>
+  </data>
+  <data name="HlDarkMagenta" xml:space="preserve">
+    <value>Violet</value>
+  </data>
+  <data name="HlDarkRed" xml:space="preserve">
+    <value>Dark red</value>
+  </data>
+  <data name="HlDarkYellow" xml:space="preserve">
+    <value>Dark yellow</value>
+  </data>
+  <data name="HlDarkGray" xml:space="preserve">
+    <value>Dark gray</value>
+  </data>
+  <data name="HlLightGray" xml:space="preserve">
+    <value>Light gray</value>
+  </data>
+  <data name="HlBlack" xml:space="preserve">
+    <value>Black</value>
+  </data>
+  <data name="HlWhite" xml:space="preserve">
+    <value>White</value>
+  </data>
+  <data name="LineSingle" xml:space="preserve">
+    <value>Single</value>
+  </data>
+  <data name="LineDouble" xml:space="preserve">
+    <value>Double</value>
+  </data>
+  <data name="LineAtLeastFormat" xml:space="preserve">
+    <value>At least {0} pt</value>
+  </data>
+  <data name="LineExactFormat" xml:space="preserve">
+    <value>Exactly {0} pt</value>
+  </data>
+  <data name="PointsFormat" xml:space="preserve">
+    <value>{0} pt</value>
+  </data>
+  <data name="StyleNone" xml:space="preserve">
+    <value>(none)</value>
+  </data>
+  <data name="FmtRowPKeepNext" xml:space="preserve">
+    <value>Keep with next paragraph</value>
+  </data>
+  <data name="FmtRowPKeepLines" xml:space="preserve">
+    <value>Keep lines together</value>
+  </data>
+  <data name="FmtRowPPageBreakBefore" xml:space="preserve">
+    <value>Page break before</value>
+  </data>
+  <data name="FmtRowPFramePr" xml:space="preserve">
+    <value>Text frame</value>
+  </data>
+  <data name="FmtRowPWidowControl" xml:space="preserve">
+    <value>Widow and orphan control</value>
+  </data>
+  <data name="FmtRowPSuppressLineNumbers" xml:space="preserve">
+    <value>No line numbers</value>
+  </data>
+  <data name="FmtRowPPBdr" xml:space="preserve">
+    <value>Paragraph borders</value>
+  </data>
+  <data name="FmtRowPShd" xml:space="preserve">
+    <value>Paragraph shading</value>
+  </data>
+  <data name="FmtRowPTabs" xml:space="preserve">
+    <value>Tab stops</value>
+  </data>
+  <data name="FmtRowPSuppressAutoHyphens" xml:space="preserve">
+    <value>No automatic hyphenation</value>
+  </data>
+  <data name="FmtRowPKinsoku" xml:space="preserve">
+    <value>Line breaking rules for East Asian text</value>
+  </data>
+  <data name="FmtRowPWordWrap" xml:space="preserve">
+    <value>Break Latin words at the line end</value>
+  </data>
+  <data name="FmtRowPOverflowPunct" xml:space="preserve">
+    <value>Punctuation may extend past the margin</value>
+  </data>
+  <data name="FmtRowPTopLinePunct" xml:space="preserve">
+    <value>Compress punctuation at the start of a line</value>
+  </data>
+  <data name="FmtRowPAutoSpaceDE" xml:space="preserve">
+    <value>Space between East Asian and Latin text</value>
+  </data>
+  <data name="FmtRowPAutoSpaceDN" xml:space="preserve">
+    <value>Space between East Asian text and numbers</value>
+  </data>
+  <data name="FmtRowPBidi" xml:space="preserve">
+    <value>Right-to-left paragraph</value>
+  </data>
+  <data name="FmtRowPAdjustRightInd" xml:space="preserve">
+    <value>Adjust right indent to the document grid</value>
+  </data>
+  <data name="FmtRowPSnapToGrid" xml:space="preserve">
+    <value>Snap to the document grid</value>
+  </data>
+  <data name="FmtRowPSpacing" xml:space="preserve">
+    <value>Paragraph spacing</value>
+  </data>
+  <data name="FmtRowPSpacingBefore" xml:space="preserve">
+    <value>Space before {0} pt</value>
+  </data>
+  <data name="FmtRowPSpacingAfter" xml:space="preserve">
+    <value>Space after {0} pt</value>
+  </data>
+  <data name="FmtRowPSpacingLineMultiple" xml:space="preserve">
+    <value>Line spacing {0}</value>
+  </data>
+  <data name="FmtRowPSpacingLineAtLeast" xml:space="preserve">
+    <value>Line spacing at least {0} pt</value>
+  </data>
+  <data name="FmtRowPSpacingLineExact" xml:space="preserve">
+    <value>Line spacing exactly {0} pt</value>
+  </data>
+  <data name="FmtRowPInd" xml:space="preserve">
+    <value>Indent</value>
+  </data>
+  <data name="FmtRowPIndLeft" xml:space="preserve">
+    <value>Left indent {0} pt</value>
+  </data>
+  <data name="FmtRowPIndRight" xml:space="preserve">
+    <value>Right indent {0} pt</value>
+  </data>
+  <data name="FmtRowPIndFirstLine" xml:space="preserve">
+    <value>First-line indent {0} pt</value>
+  </data>
+  <data name="FmtRowPIndHanging" xml:space="preserve">
+    <value>Hanging indent {0} pt</value>
+  </data>
+  <data name="FmtRowPContextualSpacing" xml:space="preserve">
+    <value>No space between paragraphs of the same style</value>
+  </data>
+  <data name="FmtRowPMirrorIndents" xml:space="preserve">
+    <value>Mirror indents</value>
+  </data>
+  <data name="FmtRowPSuppressOverlap" xml:space="preserve">
+    <value>Do not let frames overlap</value>
+  </data>
+  <data name="FmtRowPJc" xml:space="preserve">
+    <value>Alignment</value>
+  </data>
+  <data name="FmtRowPJcValue" xml:space="preserve">
+    <value>Alignment {0}</value>
+  </data>
+  <data name="FmtRowPJcLeft" xml:space="preserve">
+    <value>Aligned left</value>
+  </data>
+  <data name="FmtRowPJcCenter" xml:space="preserve">
+    <value>Centered</value>
+  </data>
+  <data name="FmtRowPJcRight" xml:space="preserve">
+    <value>Aligned right</value>
+  </data>
+  <data name="FmtRowPJcBoth" xml:space="preserve">
+    <value>Justified</value>
+  </data>
+  <data name="FmtRowPJcDistribute" xml:space="preserve">
+    <value>Distributed</value>
+  </data>
+  <data name="FmtRowPTextDirection" xml:space="preserve">
+    <value>Text direction</value>
+  </data>
+  <data name="FmtRowPTextAlignment" xml:space="preserve">
+    <value>Vertical text alignment</value>
+  </data>
+  <data name="FmtRowPTextboxTightWrap" xml:space="preserve">
+    <value>Tight wrapping around text boxes</value>
+  </data>
+  <data name="FmtRowPOutlineLvl" xml:space="preserve">
+    <value>Outline level</value>
+  </data>
+  <data name="FmtRowPOutlineLvlValue" xml:space="preserve">
+    <value>Outline level {0}</value>
+  </data>
+  <data name="FmtRowPOutlineLvlBody" xml:space="preserve">
+    <value>Outline level body text</value>
+  </data>
+  <data name="FmtRowPDivId" xml:space="preserve">
+    <value>Web division</value>
+  </data>
+  <data name="FmtRowPCnfStyle" xml:space="preserve">
+    <value>Table style conditions</value>
+  </data>
+  <data name="FmtRowRRFonts" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="FmtRowRRFontsValue" xml:space="preserve">
+    <value>Font {0}</value>
+  </data>
+  <data name="FmtRowRRFontsTheme" xml:space="preserve">
+    <value>Theme font</value>
+  </data>
+  <data name="FmtRowRB" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="FmtRowRBCs" xml:space="preserve">
+    <value>Bold (complex script)</value>
+  </data>
+  <data name="FmtRowRI" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="FmtRowRICs" xml:space="preserve">
+    <value>Italic (complex script)</value>
+  </data>
+  <data name="FmtRowRCaps" xml:space="preserve">
+    <value>All caps</value>
+  </data>
+  <data name="FmtRowRSmallCaps" xml:space="preserve">
+    <value>Small caps</value>
+  </data>
+  <data name="FmtRowRStrike" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="FmtRowRDstrike" xml:space="preserve">
+    <value>Double strikethrough</value>
+  </data>
+  <data name="FmtRowROutline" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="FmtRowRShadow" xml:space="preserve">
+    <value>Shadow</value>
+  </data>
+  <data name="FmtRowREmboss" xml:space="preserve">
+    <value>Emboss</value>
+  </data>
+  <data name="FmtRowRImprint" xml:space="preserve">
+    <value>Engrave</value>
+  </data>
+  <data name="FmtRowRNoProof" xml:space="preserve">
+    <value>Do not check spelling</value>
+  </data>
+  <data name="FmtRowRSnapToGrid" xml:space="preserve">
+    <value>Snap to the document grid</value>
+  </data>
+  <data name="FmtRowRVanish" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="FmtRowRWebHidden" xml:space="preserve">
+    <value>Hidden in the web view</value>
+  </data>
+  <data name="FmtRowRColor" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="FmtRowRColorValue" xml:space="preserve">
+    <value>Color {0}</value>
+  </data>
+  <data name="FmtRowRColorAuto" xml:space="preserve">
+    <value>Color automatic</value>
+  </data>
+  <data name="FmtRowRColorTheme" xml:space="preserve">
+    <value>Theme color</value>
+  </data>
+  <data name="FmtRowRSpacing" xml:space="preserve">
+    <value>Character spacing</value>
+  </data>
+  <data name="FmtRowRSpacingValue" xml:space="preserve">
+    <value>Character spacing {0} pt</value>
+  </data>
+  <data name="FmtRowRW" xml:space="preserve">
+    <value>Character width</value>
+  </data>
+  <data name="FmtRowRWValue" xml:space="preserve">
+    <value>Character width {0} %</value>
+  </data>
+  <data name="FmtRowRKern" xml:space="preserve">
+    <value>Kerning</value>
+  </data>
+  <data name="FmtRowRKernValue" xml:space="preserve">
+    <value>Kerning from {0} pt</value>
+  </data>
+  <data name="FmtRowRPosition" xml:space="preserve">
+    <value>Vertical position</value>
+  </data>
+  <data name="FmtRowRPositionUp" xml:space="preserve">
+    <value>Raised by {0} pt</value>
+  </data>
+  <data name="FmtRowRPositionDown" xml:space="preserve">
+    <value>Lowered by {0} pt</value>
+  </data>
+  <data name="FmtRowRSz" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="FmtRowRSzValue" xml:space="preserve">
+    <value>Size {0} pt</value>
+  </data>
+  <data name="FmtRowRSzCs" xml:space="preserve">
+    <value>Size (complex script)</value>
+  </data>
+  <data name="FmtRowRSzCsValue" xml:space="preserve">
+    <value>Size (complex script) {0} pt</value>
+  </data>
+  <data name="FmtRowRHighlight" xml:space="preserve">
+    <value>Highlight</value>
+  </data>
+  <data name="FmtRowRHighlightValue" xml:space="preserve">
+    <value>Highlight {0}</value>
+  </data>
+  <data name="FmtRowRU" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="FmtRowRUValue" xml:space="preserve">
+    <value>Underline {0}</value>
+  </data>
+  <data name="FmtRowUDouble" xml:space="preserve">
+    <value>double</value>
+  </data>
+  <data name="FmtRowUThick" xml:space="preserve">
+    <value>thick</value>
+  </data>
+  <data name="FmtRowUDotted" xml:space="preserve">
+    <value>dotted</value>
+  </data>
+  <data name="FmtRowUDash" xml:space="preserve">
+    <value>dashed</value>
+  </data>
+  <data name="FmtRowUWave" xml:space="preserve">
+    <value>wavy</value>
+  </data>
+  <data name="FmtRowUWords" xml:space="preserve">
+    <value>words only</value>
+  </data>
+  <data name="FmtRowUNone" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="FmtRowREffect" xml:space="preserve">
+    <value>Text effect</value>
+  </data>
+  <data name="FmtRowRBdr" xml:space="preserve">
+    <value>Text border</value>
+  </data>
+  <data name="FmtRowRShd" xml:space="preserve">
+    <value>Character shading</value>
+  </data>
+  <data name="FmtRowRFitText" xml:space="preserve">
+    <value>Fit text to the width</value>
+  </data>
+  <data name="FmtRowRVertAlign" xml:space="preserve">
+    <value>Vertical alignment</value>
+  </data>
+  <data name="FmtRowRVertAlignSuper" xml:space="preserve">
+    <value>Superscript</value>
+  </data>
+  <data name="FmtRowRVertAlignSub" xml:space="preserve">
+    <value>Subscript</value>
+  </data>
+  <data name="FmtRowRVertAlignBaseline" xml:space="preserve">
+    <value>Baseline</value>
+  </data>
+  <data name="FmtRowRRtl" xml:space="preserve">
+    <value>Right-to-left text</value>
+  </data>
+  <data name="FmtRowRCs" xml:space="preserve">
+    <value>Complex script</value>
+  </data>
+  <data name="FmtRowREm" xml:space="preserve">
+    <value>Emphasis mark</value>
+  </data>
+  <data name="FmtRowRLang" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="FmtRowRLangValue" xml:space="preserve">
+    <value>Language {0}</value>
+  </data>
+  <data name="FmtRowREastAsianLayout" xml:space="preserve">
+    <value>East Asian layout</value>
+  </data>
+  <data name="FmtRowRSpecVanish" xml:space="preserve">
+    <value>Hidden paragraph mark</value>
+  </data>
+  <data name="FmtRowROMath" xml:space="preserve">
+    <value>Math</value>
+  </data>
+  <data name="FmtRowOff" xml:space="preserve">
+    <value>{0}: off</value>
+  </data>
+  <data name="FmtRowMark" xml:space="preserve">
+    <value>Paragraph mark: {0}</value>
+  </data>
+  <data name="FormattingNoSelection" xml:space="preserve">
+    <value>Place the caret in the text to see its formatting.</value>
+  </data>
+  <data name="FormattingCaretHint" xml:space="preserve">
+    <value>Select text to see its character formatting.</value>
+  </data>
+  <data name="FormattingTooLarge" xml:space="preserve">
+    <value>Selection too large to list formatting. Select less text.</value>
+  </data>
+  <data name="FormattingParagraphStyle" xml:space="preserve">
+    <value>Paragraph style</value>
+  </data>
+  <data name="FormattingCharacterStyle" xml:space="preserve">
+    <value>Character style</value>
+  </data>
+  <data name="FormattingStyleMixed" xml:space="preserve">
+    <value>mixed</value>
+  </data>
+  <data name="FormattingStyleUndefinedFormat" xml:space="preserve">
+    <value>{0} (not defined in the file)</value>
+  </data>
+  <data name="FormattingRowsHeading" xml:space="preserve">
+    <value>Direct formatting</value>
+  </data>
+  <data name="FormattingNoRows" xml:space="preserve">
+    <value>No direct formatting.</value>
+  </data>
+  <data name="FormattingRemoveFormat" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="FormattingRowNameFormat" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="FormattingPartly" xml:space="preserve">
+    <value>only part of the selection</value>
+  </data>
+  <data name="FormattingMixedValues" xml:space="preserve">
+    <value>different values</value>
+  </data>
+  <data name="FormattingSharedNote" xml:space="preserve">
+    <value>This style is shared: changing it changes every paragraph that uses it.</value>
+  </data>
+  <data name="UntitledName" xml:space="preserve">
+    <value>Untitled</value>
+  </data>
+  <data name="UntitledNumberedFormat" xml:space="preserve">
+    <value>Untitled {0}</value>
+  </data>
+  <data name="RecoveryTitle" xml:space="preserve">
+    <value>Restore unsaved work?</value>
+  </data>
+  <data name="RecoveryBody" xml:space="preserve">
+    <value>Raffica Write found documents that were not saved when it last closed. Do you want to restore them?</value>
+  </data>
+  <data name="RecoveryRestore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="RecoveryDiscard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="RecoveryLater" xml:space="preserve">
+    <value>Decide later</value>
+  </data>
+  <data name="RecoveryMoreFormat" xml:space="preserve">
+    <value>… and {0} more</value>
+  </data>
+  <data name="RecoveryEntryFormat" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="GroupLists" xml:space="preserve">
+    <value>Lists</value>
+  </data>
+  <data name="GroupOutline" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="CmdNumberHeadings" xml:space="preserve">
+    <value>Number headings</value>
+  </data>
+  <data name="DescNumberHeadings" xml:space="preserve">
+    <value>Numbers Heading 1 to Heading 9 through their styles, or removes the numbers again.</value>
+  </data>
+  <data name="CmdBullets" xml:space="preserve">
+    <value>Bullets</value>
+  </data>
+  <data name="DescBullets" xml:space="preserve">
+    <value>Makes the selected paragraphs a bulleted list, or plain paragraphs again.</value>
+  </data>
+  <data name="CmdNumbers" xml:space="preserve">
+    <value>Numbering</value>
+  </data>
+  <data name="DescNumbers" xml:space="preserve">
+    <value>Makes the selected paragraphs a numbered list, or plain paragraphs again.</value>
+  </data>
+  <data name="CmdRestartNumbering" xml:space="preserve">
+    <value>Restart numbering</value>
+  </data>
+  <data name="DescRestartNumbering" xml:space="preserve">
+    <value>Starts the list at 1 again from the paragraph at the caret.</value>
+  </data>
+  <data name="CmdContinueNumbering" xml:space="preserve">
+    <value>Continue numbering</value>
+  </data>
+  <data name="DescContinueNumbering" xml:space="preserve">
+    <value>Continues the numbering of the earlier list at the paragraph at the caret.</value>
+  </data>
+  <data name="CmdMoveUp" xml:space="preserve">
+    <value>Move chapter up</value>
+  </data>
+  <data name="DescMoveUp" xml:space="preserve">
+    <value>Moves the heading at the caret with everything under it past the heading above.</value>
+  </data>
+  <data name="CmdMoveDown" xml:space="preserve">
+    <value>Move chapter down</value>
+  </data>
+  <data name="DescMoveDown" xml:space="preserve">
+    <value>Moves the heading at the caret with everything under it past the heading below.</value>
+  </data>
+  <data name="CmdPromote" xml:space="preserve">
+    <value>Promote heading</value>
+  </data>
+  <data name="DescPromote" xml:space="preserve">
+    <value>Raises the heading at the caret and the headings under it by one level.</value>
+  </data>
+  <data name="CmdDemote" xml:space="preserve">
+    <value>Demote heading</value>
+  </data>
+  <data name="DescDemote" xml:space="preserve">
+    <value>Lowers the heading at the caret and the headings under it by one level.</value>
+  </data>
+  <data name="ReasonNotInAList" xml:space="preserve">
+    <value>The paragraph is not in a list.</value>
+  </data>
+  <data name="ReasonNothingToContinue" xml:space="preserve">
+    <value>There is no earlier list to continue.</value>
+  </data>
+  <data name="ReasonAlreadyContinues" xml:space="preserve">
+    <value>The list already continues the earlier one.</value>
+  </data>
+  <data name="ReasonListAcrossContainers" xml:space="preserve">
+    <value>The selection reaches across a table cell, a content control or a note.</value>
+  </data>
+  <data name="ReasonNoHeadingStyles" xml:space="preserve">
+    <value>The document has no style that Write recognizes as Heading 1.</value>
+  </data>
+  <data name="ReasonNoHeadingAtCaret" xml:space="preserve">
+    <value>There is no heading at the caret.</value>
+  </data>
+  <data name="ReasonMoveEmptyFinalSection" xml:space="preserve">
+    <value>This move would leave the document ending in a section break.</value>
+  </data>
+  <data name="ReasonMoveInControl" xml:space="preserve">
+    <value>A heading inside a content control cannot be moved.</value>
+  </data>
+  <data name="ReasonMoveNotTopLevel" xml:space="preserve">
+    <value>Only headings in the body text can be moved.</value>
+  </data>
+  <data name="ReasonMoveAtTop" xml:space="preserve">
+    <value>The chapter is already first.</value>
+  </data>
+  <data name="ReasonMoveAtEnd" xml:space="preserve">
+    <value>The chapter is already last.</value>
+  </data>
+  <data name="ReasonMoveCannot" xml:space="preserve">
+    <value>The chapter cannot move there.</value>
+  </data>
+  <data name="ReasonShiftNotHeadingStyle" xml:space="preserve">
+    <value>The level of a heading here comes from a style other than Heading 1 to 9, or that style is missing.</value>
+  </data>
+  <data name="ReasonPromoteOutOfRange" xml:space="preserve">
+    <value>A heading would go above level 1.</value>
+  </data>
+  <data name="ReasonDemoteOutOfRange" xml:space="preserve">
+    <value>A heading would go below level 9.</value>
+  </data>
+  <data name="ReasonShiftNothing" xml:space="preserve">
+    <value>There is no heading to change.</value>
+  </data>
+  <data name="NoteStructureFailed" xml:space="preserve">
+    <value>The command could not be applied here.</value>
+  </data>
+  <data name="TabLayout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="GroupPageSetup" xml:space="preserve">
+    <value>Page setup</value>
+  </data>
+  <data name="GroupSections" xml:space="preserve">
+    <value>Sections</value>
+  </data>
+  <data name="GroupHeaderFooter" xml:space="preserve">
+    <value>Header and footer</value>
+  </data>
+  <data name="MenuLayout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="CmdNumberPagesFrom" xml:space="preserve">
+    <value>Number pages from here</value>
+  </data>
+  <data name="DescNumberPagesFrom" xml:space="preserve">
+    <value>Starts the page numbers at the page with the caret, in a section of its own. The pages before keep what they show.</value>
+  </data>
+  <data name="CmdSectionBreak" xml:space="preserve">
+    <value>Section break</value>
+  </data>
+  <data name="DescSectionBreak" xml:space="preserve">
+    <value>Starts a new section at the caret: on the next page, on the same page, or on the next even or odd page.</value>
+  </data>
+  <data name="CmdRemoveSection" xml:space="preserve">
+    <value>Remove section</value>
+  </data>
+  <data name="DescRemoveSection" xml:space="preserve">
+    <value>Merges the section with the caret into the one before it. Afterwards the page setup, numbers, headers and footers of the earlier section apply.</value>
+  </data>
+  <data name="CmdDifferentFirstPage" xml:space="preserve">
+    <value>Different first page</value>
+  </data>
+  <data name="DescDifferentFirstPage" xml:space="preserve">
+    <value>Gives the first page of this section its own header and footer.</value>
+  </data>
+  <data name="CmdLeftRightPages" xml:space="preserve">
+    <value>Left and right pages</value>
+  </data>
+  <data name="DescLeftRightPages" xml:space="preserve">
+    <value>Gives left and right pages their own headers and footers. This applies to the whole document.</value>
+  </data>
+  <data name="CmdPageSize" xml:space="preserve">
+    <value>Page size</value>
+  </data>
+  <data name="DescPageSize" xml:space="preserve">
+    <value>Sets the paper size of this section, or of the whole document when it has one section.</value>
+  </data>
+  <data name="CmdPageMargins" xml:space="preserve">
+    <value>Margins</value>
+  </data>
+  <data name="DescPageMargins" xml:space="preserve">
+    <value>Sets the page margins of this section, or of the whole document when it has one section.</value>
+  </data>
+  <data name="CmdPageOrientation" xml:space="preserve">
+    <value>Orientation</value>
+  </data>
+  <data name="DescPageOrientation" xml:space="preserve">
+    <value>Turns the pages of this section to portrait or landscape, or those of the whole document when it has one section.</value>
+  </data>
+  <data name="CmdPageColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="DescPageColumns" xml:space="preserve">
+    <value>Sets the number of text columns of this section, or of the whole document when it has one section.</value>
+  </data>
+  <data name="CmdPageSetup" xml:space="preserve">
+    <value>Page setup</value>
+  </data>
+  <data name="DescPageSetup" xml:space="preserve">
+    <value>Opens all page settings and lets you choose where they apply: this section, the whole document or from here on.</value>
+  </data>
+  <data name="CmdInsertPageNumber" xml:space="preserve">
+    <value>Page number</value>
+  </data>
+  <data name="DescInsertPageNumber" xml:space="preserve">
+    <value>Inserts a page number into the header or footer. Choose its look and its place.</value>
+  </data>
+  <data name="ReasonSectionNotInBody" xml:space="preserve">
+    <value>Put the caret in the text of the document first.</value>
+  </data>
+  <data name="ReasonSectionPrefix" xml:space="preserve">
+    <value>Only the first part of this large file is open. Wait until it is complete.</value>
+  </data>
+  <data name="ReasonSectionStartsHere" xml:space="preserve">
+    <value>A section already starts here.</value>
+  </data>
+  <data name="ReasonSectionNothingToMerge" xml:space="preserve">
+    <value>The document has only one section, so there is nothing to merge.</value>
+  </data>
+  <data name="ReasonSectionFirst" xml:space="preserve">
+    <value>The first section has no marker to remove. Put the caret in a later section.</value>
+  </data>
+  <data name="NoteSectionNoChange" xml:space="preserve">
+    <value>Nothing changed: the settings are already like this.</value>
+  </data>
+  <data name="NoteSectionBreakKey" xml:space="preserve">
+    <value>A section break cannot be deleted with the keyboard. Open the section marker at the page edge and choose Remove marker, or use Remove section.</value>
+  </data>
+  <data name="NoteSectionBreakNoMarker" xml:space="preserve">
+    <value>A section break cannot be deleted with the keyboard. Use Remove section on the Layout tab or in the Sections pane.</value>
+  </data>
+  <data name="NoteTocProtected" xml:space="preserve">
+    <value>This table of contents updates itself. Change the headings, or remove it.</value>
+  </data>
+  <data name="MarginNormal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="MarginNarrow" xml:space="preserve">
+    <value>Narrow</value>
+  </data>
+  <data name="MarginModerate" xml:space="preserve">
+    <value>Moderate</value>
+  </data>
+  <data name="MarginWide" xml:space="preserve">
+    <value>Wide</value>
+  </data>
+  <data name="OrientationPortrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="OrientationLandscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="ColumnsOne" xml:space="preserve">
+    <value>One</value>
+  </data>
+  <data name="ColumnsTwo" xml:space="preserve">
+    <value>Two</value>
+  </data>
+  <data name="ColumnsThree" xml:space="preserve">
+    <value>Three</value>
+  </data>
+  <data name="BreakNextPage" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="BreakContinuous" xml:space="preserve">
+    <value>Continuous</value>
+  </data>
+  <data name="BreakEvenPage" xml:space="preserve">
+    <value>Even page</value>
+  </data>
+  <data name="BreakOddPage" xml:space="preserve">
+    <value>Odd page</value>
+  </data>
+  <data name="PageNumberWordPage" xml:space="preserve">
+    <value>Page</value>
+  </data>
+  <data name="PageNumberWordOf" xml:space="preserve">
+    <value>of</value>
+  </data>
+  <data name="PageNumberPlaceFooter" xml:space="preserve">
+    <value>Footer</value>
+  </data>
+  <data name="PageNumberPlaceHeader" xml:space="preserve">
+    <value>Header</value>
+  </data>
+  <data name="PageNumberAlignLeft" xml:space="preserve">
+    <value>Left</value>
+  </data>
+  <data name="PageNumberAlignCenter" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="PageNumberAlignRight" xml:space="preserve">
+    <value>Right</value>
+  </data>
+  <data name="PageNumberItemFormat" xml:space="preserve">
+    <value>{0}, {1}: {2}</value>
+  </data>
+  <data name="PageNumberCountsEveryPage" xml:space="preserve">
+    <value>N counts every page</value>
+  </data>
+  <data name="NumPagesTitle" xml:space="preserve">
+    <value>Number pages from here</value>
+  </data>
+  <data name="NumPagesStartLabel" xml:space="preserve">
+    <value>Start at</value>
+  </data>
+  <data name="NumPagesContinue" xml:space="preserve">
+    <value>Continue from the previous section</value>
+  </data>
+  <data name="NumPagesFormatLabel" xml:space="preserve">
+    <value>Number format</value>
+  </data>
+  <data name="NumPagesFormatArabic" xml:space="preserve">
+    <value>1 2 3</value>
+  </data>
+  <data name="NumPagesFormatLowerRoman" xml:space="preserve">
+    <value>i ii iii</value>
+  </data>
+  <data name="NumPagesFormatUpperRoman" xml:space="preserve">
+    <value>I II III</value>
+  </data>
+  <data name="NumPagesFormatLowerLetter" xml:space="preserve">
+    <value>a b c</value>
+  </data>
+  <data name="NumPagesFormatUpperLetter" xml:space="preserve">
+    <value>A B C</value>
+  </data>
+  <data name="NumPagesPrefixLabel" xml:space="preserve">
+    <value>Text before the number</value>
+  </data>
+  <data name="NumPagesPrefixHint" xml:space="preserve">
+    <value>Written in front of the number in the footer: A- gives A-1.</value>
+  </data>
+  <data name="NumPagesPageStartLine" xml:space="preserve">
+    <value>This starts a new page here</value>
+  </data>
+  <data name="NumPagesFollowOne" xml:space="preserve">
+    <value>Section {0} continues from here.</value>
+  </data>
+  <data name="NumPagesFollowMany" xml:space="preserve">
+    <value>Sections {0} continue from here.</value>
+  </data>
+  <data name="NumPagesOwnOne" xml:space="preserve">
+    <value>Of these, 1 keeps its own numbering or footer.</value>
+  </data>
+  <data name="NumPagesOwnMany" xml:space="preserve">
+    <value>Of these, {0} keep their own numbering or footer.</value>
+  </data>
+  <data name="NumPagesInvalidStart" xml:space="preserve">
+    <value>Enter a whole number from 0 to 99999.</value>
+  </data>
+  <data name="NumPagesInvalidPrefix" xml:space="preserve">
+    <value>The text may have at most 32 characters and no control characters.</value>
+  </data>
+  <data name="NumPagesOk" xml:space="preserve">
+    <value>Number pages</value>
+  </data>
+  <data name="PageSetupTitle" xml:space="preserve">
+    <value>Page setup</value>
+  </data>
+  <data name="PsSizeLabel" xml:space="preserve">
+    <value>Paper size</value>
+  </data>
+  <data name="PsCustom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="PsWidthFormat" xml:space="preserve">
+    <value>Width ({0})</value>
+  </data>
+  <data name="PsHeightFormat" xml:space="preserve">
+    <value>Height ({0})</value>
+  </data>
+  <data name="PsOrientationLabel" xml:space="preserve">
+    <value>Orientation</value>
+  </data>
+  <data name="PsMarginsLabel" xml:space="preserve">
+    <value>Margins</value>
+  </data>
+  <data name="PsTopFormat" xml:space="preserve">
+    <value>Top ({0})</value>
+  </data>
+  <data name="PsBottomFormat" xml:space="preserve">
+    <value>Bottom ({0})</value>
+  </data>
+  <data name="PsLeftFormat" xml:space="preserve">
+    <value>Left ({0})</value>
+  </data>
+  <data name="PsRightFormat" xml:space="preserve">
+    <value>Right ({0})</value>
+  </data>
+  <data name="PsColumnsLabel" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="PsColumnCount" xml:space="preserve">
+    <value>Number of columns</value>
+  </data>
+  <data name="PsColumnSpacingFormat" xml:space="preserve">
+    <value>Spacing ({0})</value>
+  </data>
+  <data name="PsColumnLine" xml:space="preserve">
+    <value>Line between columns</value>
+  </data>
+  <data name="PsColumnsUnequal" xml:space="preserve">
+    <value>These columns have different widths. Changing the number of columns makes them equal; spacing and line stay as they are.</value>
+  </data>
+  <data name="PsUnitCm" xml:space="preserve">
+    <value>cm</value>
+  </data>
+  <data name="PsUnitInch" xml:space="preserve">
+    <value>in</value>
+  </data>
+  <data name="PsApplyLabel" xml:space="preserve">
+    <value>Apply to</value>
+  </data>
+  <data name="PsApplyThis" xml:space="preserve">
+    <value>This section</value>
+  </data>
+  <data name="PsApplyWhole" xml:space="preserve">
+    <value>Whole document</value>
+  </data>
+  <data name="PsApplyFrom" xml:space="preserve">
+    <value>From here on</value>
+  </data>
+  <data name="PsFromHereNote" xml:space="preserve">
+    <value>From here on starts a new page here (new columns start on the same page) and turns off a different first page for the new section.</value>
+  </data>
+  <data name="PsInvalidValueFormat" xml:space="preserve">
+    <value>{0}: enter a number, for example 2.5.</value>
+  </data>
+  <data name="PsOutOfRangeFormat" xml:space="preserve">
+    <value>{0}: this value does not fit the page.</value>
+  </data>
+  <data name="PsNoRoomForText" xml:space="preserve">
+    <value>The margins leave no room for text.</value>
+  </data>
+  <data name="PsColumnsDoNotFit" xml:space="preserve">
+    <value>The columns do not fit between the margins.</value>
+  </data>
+  <data name="PsOk" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="NoteCardStale" xml:space="preserve">
+    <value>The document changed while the dialog was open. Nothing was applied.</value>
+  </data>
+  <data name="StatusStoryFormat" xml:space="preserve">
+    <value>{0}, section {1}</value>
+  </data>
+  <data name="StatusStorySharedOneFormat" xml:space="preserve">
+    <value>{0}, section {1}, shared with section {2}</value>
+  </data>
+  <data name="StatusStorySharedManyFormat" xml:space="preserve">
+    <value>{0}, section {1}, shared with sections {2}</value>
+  </data>
+  <data name="SectionListRangeFormat" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
+  <data name="SectionListAndFormat" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="NoteSharedFooter" xml:space="preserve">
+    <value>The footer is shared by sections {0}: the page number appears in all of them.</value>
+  </data>
+  <data name="NoteSharedHeader" xml:space="preserve">
+    <value>The header is shared by sections {0}: the page number appears in all of them.</value>
+  </data>
+  <data name="PsColumnCountInvalid" xml:space="preserve">
+    <value>Number of columns: enter a whole number from 1 to 45.</value>
+  </data>
+  <data name="PsEqualizeOne" xml:space="preserve">
+    <value>The custom column widths of 1 section will be made equal.</value>
+  </data>
+  <data name="PsEqualizeMany" xml:space="preserve">
+    <value>The custom column widths of {0} sections will be made equal.</value>
+  </data>
+  <data name="CmdSections" xml:space="preserve">
+    <value>Sections</value>
+  </data>
+  <data name="SectionsHint" xml:space="preserve">
+    <value>One row for each section. The controls change the section the row names.</value>
+  </data>
+  <data name="SectionsTooMany" xml:space="preserve">
+    <value>This document has more than 200 sections, too many to list here.</value>
+  </data>
+  <data name="SectionTitleFormat" xml:space="preserve">
+    <value>Section {0}</value>
+  </data>
+  <data name="SectionCurrent" xml:space="preserve">
+    <value>Current section</value>
+  </data>
+  <data name="SectionStartsOnPageFormat" xml:space="preserve">
+    <value>Starts on page {0}</value>
+  </data>
+  <data name="SectionPageNotLaidOut" xml:space="preserve">
+    <value>Starts on a page that is not laid out yet</value>
+  </data>
+  <data name="SectionNumbersStartFormat" xml:space="preserve">
+    <value>Page numbers start at {0}, {1}</value>
+  </data>
+  <data name="SectionNumbersContinue" xml:space="preserve">
+    <value>Page numbers continue</value>
+  </data>
+  <data name="SectionNumbersContinueFormat" xml:space="preserve">
+    <value>Page numbers continue, {0}</value>
+  </data>
+  <data name="SectionSetupFormat" xml:space="preserve">
+    <value>{0}, {1}, {2}</value>
+  </data>
+  <data name="SectionColumnsOne" xml:space="preserve">
+    <value>1 column</value>
+  </data>
+  <data name="SectionColumnsFormat" xml:space="preserve">
+    <value>{0} columns</value>
+  </data>
+  <data name="SectionHeaderOwn" xml:space="preserve">
+    <value>Header: own</value>
+  </data>
+  <data name="SectionHeaderSame" xml:space="preserve">
+    <value>Header: same as previous</value>
+  </data>
+  <data name="SectionFooterOwn" xml:space="preserve">
+    <value>Footer: own</value>
+  </data>
+  <data name="SectionFooterSame" xml:space="preserve">
+    <value>Footer: same as previous</value>
+  </data>
+  <data name="SectionFirstPage" xml:space="preserve">
+    <value>Different first page</value>
+  </data>
+  <data name="SectionFirstOwnTip" xml:space="preserve">
+    <value>The first section always has its own header and footer.</value>
+  </data>
+  <data name="SectionRemoveMarker" xml:space="preserve">
+    <value>Remove marker</value>
+  </data>
+  <data name="SectionRemoveTipFormat" xml:space="preserve">
+    <value>Merges section {0} into section {1}.</value>
+  </data>
+  <data name="SectionNumberFrom" xml:space="preserve">
+    <value>Number from here…</value>
+  </data>
+  <data name="SectionTakesOverFormat" xml:space="preserve">
+    <value>Section {0} takes over {2} of section {1}.</value>
+  </data>
+  <data name="SectionButtonNameFormat" xml:space="preserve">
+    <value>{0}, section {1}</value>
+  </data>
+  <data name="SectionsDocumentHeading" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="SectionLeftRight" xml:space="preserve">
+    <value>Different left and right pages</value>
+  </data>
+  <data name="NoteSectionRowStale" xml:space="preserve">
+    <value>The sections changed. Nothing was done.</value>
+  </data>
+  <data name="SectionChangePageSetup" xml:space="preserve">
+    <value>the page setup</value>
+  </data>
+  <data name="SectionChangeNumbering" xml:space="preserve">
+    <value>the page numbering</value>
+  </data>
+  <data name="SectionChangeFirstPage" xml:space="preserve">
+    <value>the different first page setting</value>
+  </data>
+  <data name="SectionChangeHeader" xml:space="preserve">
+    <value>the header</value>
+  </data>
+  <data name="SectionChangeFooter" xml:space="preserve">
+    <value>the footer</value>
+  </data>
+  <data name="SectionListTwoFormat" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="SectionEmptyFinal" xml:space="preserve">
+    <value>Empty final section</value>
+  </data>
+  <data name="SectionNumberNoParagraph" xml:space="preserve">
+    <value>This section has no paragraph to start the numbering at.</value>
+  </data>
+  <data name="SectionsDefaultsHint" xml:space="preserve">
+    <value>The header and footer switches change the default parts. The first-page and even parts follow Different first page and Different left and right pages.</value>
+  </data>
+  <data name="SectionChipNumbersStartFormat" xml:space="preserve">
+    <value>numbers start at {0}</value>
+  </data>
+  <data name="SectionChipNumbersContinue" xml:space="preserve">
+    <value>continues</value>
+  </data>
+  <data name="SectionChipNameFormat" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="SectionChipHelpFormat" xml:space="preserve">
+    <value>Opens the settings of section {0}.</value>
+  </data>
+  <data name="SectionPopoverNameFormat" xml:space="preserve">
+    <value>Settings of section {0}</value>
+  </data>
+  <data name="TabInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="MenuInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="GroupNotes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="CmdFootnote" xml:space="preserve">
+    <value>Footnote</value>
+  </data>
+  <data name="DescFootnote" xml:space="preserve">
+    <value>Inserts a footnote at the caret: a number in the text and the note at the bottom of the page. The caret moves into the note.</value>
+  </data>
+  <data name="CmdEndnote" xml:space="preserve">
+    <value>Endnote</value>
+  </data>
+  <data name="DescEndnote" xml:space="preserve">
+    <value>Inserts an endnote at the caret: a number in the text and the note at the end of the document. The caret moves into the note.</value>
+  </data>
+  <data name="CmdNoteBack" xml:space="preserve">
+    <value>Back to the text</value>
+  </data>
+  <data name="DescNoteBack" xml:space="preserve">
+    <value>Returns from a note to the place in the text that refers to it. Esc in a note does the same.</value>
+  </data>
+  <data name="ReasonNoteWritingView" xml:space="preserve">
+    <value>The writing view shows no notes. Switch to the page view to insert one.</value>
+  </data>
+  <data name="ReasonNoteNotInBody" xml:space="preserve">
+    <value>A note goes into the text of the document, not into a header, a footer or a comment.</value>
+  </data>
+  <data name="ReasonNoteInNote" xml:space="preserve">
+    <value>A note cannot hold another note.</value>
+  </data>
+  <data name="ReasonNoteRestricted" xml:space="preserve">
+    <value>This content control holds plain text only, so it cannot hold a note.</value>
+  </data>
+  <data name="ReasonNoteIdsUsedUp" xml:space="preserve">
+    <value>This document already uses the highest possible note number, so it cannot take another note.</value>
+  </data>
+  <data name="ReasonNoteNotInNote" xml:space="preserve">
+    <value>The caret is not in a note.</value>
+  </data>
+  <data name="NoteNoteNotFound" xml:space="preserve">
+    <value>The text that refers to this note was not found.</value>
+  </data>
+  <data name="ObjectPicture" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="ObjectPictureAlt" xml:space="preserve">
+    <value>Picture: {0}</value>
+  </data>
+  <data name="ObjectCell" xml:space="preserve">
+    <value>Row {0} of {1}, column {2} of {3}</value>
+  </data>
+  <data name="ObjectCells" xml:space="preserve">
+    <value>Rows {0} to {1} of {2}, columns {3} to {4} of {5}</value>
+  </data>
+  <data name="ObjectSelectedName" xml:space="preserve">
+    <value>{0}. Selected: {1}</value>
+  </data>
+  <data name="TabTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="MenuTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="GroupTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="GroupTableRows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="GroupTableColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="GroupTableCells" xml:space="preserve">
+    <value>Cells</value>
+  </data>
+  <data name="GroupTableWhole" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="CmdTableInsert" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="DescTableInsert" xml:space="preserve">
+    <value>Inserts a table at the caret: choose the size on the grid, or More for any size up to 63 columns and 500 rows. The table fills the width of the text.</value>
+  </data>
+  <data name="CmdTableRowAbove" xml:space="preserve">
+    <value>Row above</value>
+  </data>
+  <data name="DescTableRowAbove" xml:space="preserve">
+    <value>Adds a row above the row of the caret, or above the first selected row.</value>
+  </data>
+  <data name="CmdTableRowBelow" xml:space="preserve">
+    <value>Row below</value>
+  </data>
+  <data name="DescTableRowBelow" xml:space="preserve">
+    <value>Adds a row below the row of the caret, or below the last selected row.</value>
+  </data>
+  <data name="CmdTableDeleteRows" xml:space="preserve">
+    <value>Delete rows</value>
+  </data>
+  <data name="DescTableDeleteRows" xml:space="preserve">
+    <value>Deletes the row of the caret, or every selected row.</value>
+  </data>
+  <data name="CmdTableRowUp" xml:space="preserve">
+    <value>Move row up</value>
+  </data>
+  <data name="DescTableRowUp" xml:space="preserve">
+    <value>Moves the row of the caret one place up. A row cannot move across a merged cell or across the header rows.</value>
+  </data>
+  <data name="CmdTableRowDown" xml:space="preserve">
+    <value>Move row down</value>
+  </data>
+  <data name="DescTableRowDown" xml:space="preserve">
+    <value>Moves the row of the caret one place down. A row cannot move across a merged cell or across the header rows.</value>
+  </data>
+  <data name="CmdTableSelectRow" xml:space="preserve">
+    <value>Select row</value>
+  </data>
+  <data name="DescTableSelectRow" xml:space="preserve">
+    <value>Selects every cell of the row of the caret.</value>
+  </data>
+  <data name="CmdTableColumnLeft" xml:space="preserve">
+    <value>Column left</value>
+  </data>
+  <data name="DescTableColumnLeft" xml:space="preserve">
+    <value>Adds a column to the left of the column of the caret, or of the first selected column.</value>
+  </data>
+  <data name="CmdTableColumnRight" xml:space="preserve">
+    <value>Column right</value>
+  </data>
+  <data name="DescTableColumnRight" xml:space="preserve">
+    <value>Adds a column to the right of the column of the caret, or of the last selected column.</value>
+  </data>
+  <data name="CmdTableDeleteColumns" xml:space="preserve">
+    <value>Delete columns</value>
+  </data>
+  <data name="DescTableDeleteColumns" xml:space="preserve">
+    <value>Deletes the column of the caret, or every selected column.</value>
+  </data>
+  <data name="CmdTableDistribute" xml:space="preserve">
+    <value>Distribute columns</value>
+  </data>
+  <data name="DescTableDistribute" xml:space="preserve">
+    <value>Makes all columns the same width without changing the width of the table. Needs the page view.</value>
+  </data>
+  <data name="CmdTableSelectColumn" xml:space="preserve">
+    <value>Select column</value>
+  </data>
+  <data name="DescTableSelectColumn" xml:space="preserve">
+    <value>Selects every cell of the column of the caret.</value>
+  </data>
+  <data name="CmdTableMerge" xml:space="preserve">
+    <value>Merge cells</value>
+  </data>
+  <data name="DescTableMerge" xml:space="preserve">
+    <value>Merges the selected cells into one cell. The text of the cells is kept.</value>
+  </data>
+  <data name="CmdTableSplit" xml:space="preserve">
+    <value>Split merged cell</value>
+  </data>
+  <data name="DescTableSplit" xml:space="preserve">
+    <value>Splits a merged cell back into the cells it was made of.</value>
+  </data>
+  <data name="CmdTableBorders" xml:space="preserve">
+    <value>Borders</value>
+  </data>
+  <data name="DescTableBorders" xml:space="preserve">
+    <value>Sets the borders of the selected cells, or of the cell of the caret: all, outside, box, none or single sides, with color, width and style.</value>
+  </data>
+  <data name="CmdTableShading" xml:space="preserve">
+    <value>Shading</value>
+  </data>
+  <data name="DescTableShading" xml:space="preserve">
+    <value>Fills the selected cells, or the cell of the caret, with a color.</value>
+  </data>
+  <data name="CmdTableProperties" xml:space="preserve">
+    <value>Table properties</value>
+  </data>
+  <data name="DescTableProperties" xml:space="preserve">
+    <value>Sets the width of the table and of each column, the height of the rows of the selection and the header row. Needs the page view.</value>
+  </data>
+  <data name="CmdTableHeaderRow" xml:space="preserve">
+    <value>Header row</value>
+  </data>
+  <data name="DescTableHeaderRow" xml:space="preserve">
+    <value>Repeats the first row at the top of every page the table spans.</value>
+  </data>
+  <data name="CmdTableSelectTable" xml:space="preserve">
+    <value>Select table</value>
+  </data>
+  <data name="DescTableSelectTable" xml:space="preserve">
+    <value>Selects every cell of the table.</value>
+  </data>
+  <data name="CmdTableDelete" xml:space="preserve">
+    <value>Delete table</value>
+  </data>
+  <data name="DescTableDelete" xml:space="preserve">
+    <value>Deletes the whole table with its content.</value>
+  </data>
+  <data name="ReasonTableNotInTable" xml:space="preserve">
+    <value>Place the caret in a table first.</value>
+  </data>
+  <data name="ReasonTableWritingViewWidths" xml:space="preserve">
+    <value>The writing view draws a table at another width than the page. Switch to the page view to set widths.</value>
+  </data>
+  <data name="ReasonTableOneRow" xml:space="preserve">
+    <value>Select a single row to move it.</value>
+  </data>
+  <data name="ReasonTableNoPosition" xml:space="preserve">
+    <value>There is no place for a table here: the caret is not in the text of the document.</value>
+  </data>
+  <data name="ReasonTablePrefixDocument" xml:space="preserve">
+    <value>Only the first part of this document is open, so the table cannot be changed yet.</value>
+  </data>
+  <data name="ReasonTableHeaderOrFooter" xml:space="preserve">
+    <value>A table cannot be put into a header or a footer.</value>
+  </data>
+  <data name="ReasonTableNote" xml:space="preserve">
+    <value>A table cannot be put into a footnote or an endnote.</value>
+  </data>
+  <data name="ReasonTableComment" xml:space="preserve">
+    <value>A table cannot be put into a comment.</value>
+  </data>
+  <data name="ReasonTableRestrictedControl" xml:space="preserve">
+    <value>This content control holds plain text only, so it cannot hold a table.</value>
+  </data>
+  <data name="ReasonTableNestedTable" xml:space="preserve">
+    <value>The caret is in a table cell: a table cannot be put into a cell, and commands act on the outer table only.</value>
+  </data>
+  <data name="ReasonTableControlHoldsATable" xml:space="preserve">
+    <value>This content control already holds a table, and a second one in it could not be told apart from the first. Put the new table outside the control.</value>
+  </data>
+  <data name="ReasonTableNoTable" xml:space="preserve">
+    <value>The table could not be found.</value>
+  </data>
+  <data name="ReasonTableInvalidCount" xml:space="preserve">
+    <value>Enter a number of columns and rows greater than zero.</value>
+  </data>
+  <data name="ReasonTableTooManyColumns" xml:space="preserve">
+    <value>A table can have at most 63 columns.</value>
+  </data>
+  <data name="ReasonTableTooManyRows" xml:space="preserve">
+    <value>A table can have at most 500 rows.</value>
+  </data>
+  <data name="ReasonTableOutOfRange" xml:space="preserve">
+    <value>The row, column or cell is not in the table.</value>
+  </data>
+  <data name="ReasonTableUnsupportedStructure" xml:space="preserve">
+    <value>This table has a structure Write does not change yet (for example an offset at the start or end of a row, or a deleted row in a tracked change).</value>
+  </data>
+  <data name="ReasonTableNothingToMerge" xml:space="preserve">
+    <value>Select two or more cells to merge them.</value>
+  </data>
+  <data name="ReasonTableNotMerged" xml:space="preserve">
+    <value>This cell is not a merged cell, so there is nothing to split.</value>
+  </data>
+  <data name="ReasonTableWouldCutAMerge" xml:space="preserve">
+    <value>The row cannot move into or out of a merged cell.</value>
+  </data>
+  <data name="ReasonTableHeaderRowBoundary" xml:space="preserve">
+    <value>A row cannot move across the border of the header rows. Turn the header row on or off first.</value>
+  </data>
+  <data name="ReasonTableCannotMove" xml:space="preserve">
+    <value>The row is already at the edge of the table.</value>
+  </data>
+  <data name="ReasonTableWouldBreakTheTable" xml:space="preserve">
+    <value>This would leave the table without a row or a cell. Delete the table instead.</value>
+  </data>
+  <data name="ReasonTableInvalidValue" xml:space="preserve">
+    <value>A value is outside what a table allows.</value>
+  </data>
+  <data name="NoteTableNoChange" xml:space="preserve">
+    <value>The table was not changed.</value>
+  </data>
+  <data name="TableBordersAll" xml:space="preserve">
+    <value>All borders</value>
+  </data>
+  <data name="TableBordersOutside" xml:space="preserve">
+    <value>Outside borders</value>
+  </data>
+  <data name="TableBordersBox" xml:space="preserve">
+    <value>Box</value>
+  </data>
+  <data name="TableBordersNone" xml:space="preserve">
+    <value>No borders</value>
+  </data>
+  <data name="TableBordersTop" xml:space="preserve">
+    <value>Top border</value>
+  </data>
+  <data name="TableBordersBottom" xml:space="preserve">
+    <value>Bottom border</value>
+  </data>
+  <data name="TableBordersLeft" xml:space="preserve">
+    <value>Left border</value>
+  </data>
+  <data name="TableBordersRight" xml:space="preserve">
+    <value>Right border</value>
+  </data>
+  <data name="TableBordersInsideHorizontal" xml:space="preserve">
+    <value>Inside horizontal lines</value>
+  </data>
+  <data name="TableBordersInsideVertical" xml:space="preserve">
+    <value>Inside vertical lines</value>
+  </data>
+  <data name="TableBordersMore" xml:space="preserve">
+    <value>More borders…</value>
+  </data>
+  <data name="TableShadingNone" xml:space="preserve">
+    <value>No shading</value>
+  </data>
+  <data name="TableGridName" xml:space="preserve">
+    <value>{0} by {1} table</value>
+  </data>
+  <data name="TableGridMore" xml:space="preserve">
+    <value>More…</value>
+  </data>
+  <data name="TableGridPopupName" xml:space="preserve">
+    <value>Insert table</value>
+  </data>
+  <data name="TableGridHint" xml:space="preserve">
+    <value>Arrow keys choose the size, Enter inserts, Esc closes.</value>
+  </data>
+  <data name="TiTitle" xml:space="preserve">
+    <value>Insert table</value>
+  </data>
+  <data name="TiColumns" xml:space="preserve">
+    <value>Columns (1 to 63)</value>
+  </data>
+  <data name="TiRows" xml:space="preserve">
+    <value>Rows (1 to 500)</value>
+  </data>
+  <data name="TiOk" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="TiColumnsInvalid" xml:space="preserve">
+    <value>Enter a number of columns from 1 to 63.</value>
+  </data>
+  <data name="TiRowsInvalid" xml:space="preserve">
+    <value>Enter a number of rows from 1 to 500.</value>
+  </data>
+  <data name="TbTitle" xml:space="preserve">
+    <value>Borders</value>
+  </data>
+  <data name="TbPreset" xml:space="preserve">
+    <value>Borders</value>
+  </data>
+  <data name="TbPresetSides" xml:space="preserve">
+    <value>Selected sides</value>
+  </data>
+  <data name="TbSides" xml:space="preserve">
+    <value>Sides</value>
+  </data>
+  <data name="TbTurnOff" xml:space="preserve">
+    <value>Turn the selected sides off</value>
+  </data>
+  <data name="TbStyle" xml:space="preserve">
+    <value>Style</value>
+  </data>
+  <data name="TbStyleSolid" xml:space="preserve">
+    <value>Single line</value>
+  </data>
+  <data name="TbStyleDouble" xml:space="preserve">
+    <value>Double line</value>
+  </data>
+  <data name="TbStyleDashed" xml:space="preserve">
+    <value>Dashed</value>
+  </data>
+  <data name="TbStyleDotted" xml:space="preserve">
+    <value>Dotted</value>
+  </data>
+  <data name="TbWidth" xml:space="preserve">
+    <value>Width</value>
+  </data>
+  <data name="TbWidthFormat" xml:space="preserve">
+    <value>{0} pt</value>
+  </data>
+  <data name="TbColor" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="TbColorAuto" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="TbOk" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="TbNoSide" xml:space="preserve">
+    <value>Choose at least one side.</value>
+  </data>
+  <data name="TbNote" xml:space="preserve">
+    <value>The borders apply to the selected cells, or to the cell of the caret.</value>
+  </data>
+  <data name="TpTitle" xml:space="preserve">
+    <value>Table properties</value>
+  </data>
+  <data name="TpTableWidthFormat" xml:space="preserve">
+    <value>Table width ({0})</value>
+  </data>
+  <data name="TpColumnWidthFormat" xml:space="preserve">
+    <value>Column {0} ({1})</value>
+  </data>
+  <data name="TpColumns" xml:space="preserve">
+    <value>Column widths</value>
+  </data>
+  <data name="TpRowHeightFormat" xml:space="preserve">
+    <value>Row height ({0})</value>
+  </data>
+  <data name="TpRowRule" xml:space="preserve">
+    <value>Row height rule</value>
+  </data>
+  <data name="TpRuleAuto" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="TpRuleAtLeast" xml:space="preserve">
+    <value>At least</value>
+  </data>
+  <data name="TpRuleExact" xml:space="preserve">
+    <value>Exactly</value>
+  </data>
+  <data name="TpHeaderRow" xml:space="preserve">
+    <value>Repeat the first row at the top of each page</value>
+  </data>
+  <data name="TpRowsNote" xml:space="preserve">
+    <value>The row height applies to the selected rows, or to the row of the caret.</value>
+  </data>
+  <data name="TpOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="TpNothingChanged" xml:space="preserve">
+    <value>Nothing was changed.</value>
+  </data>
+  <data name="GroupPicture" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="CmdPictureInsert" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="DescPictureInsert" xml:space="preserve">
+    <value>Inserts a picture from a file (PNG, JPEG, GIF or BMP) at the caret, in line with the text. You can describe it for screen readers before it is inserted.</value>
+  </data>
+  <data name="CmdPictureProperties" xml:space="preserve">
+    <value>Picture properties</value>
+  </data>
+  <data name="DescPictureProperties" xml:space="preserve">
+    <value>Changes the size, the description (alternative text) and the text wrapping of the selected picture in one step.</value>
+  </data>
+  <data name="CmdPictureWrap" xml:space="preserve">
+    <value>Text wrapping</value>
+  </data>
+  <data name="DescPictureWrap" xml:space="preserve">
+    <value>Chooses how the text flows around the selected picture: in line with the text, square, above and below, in front of the text or behind it.</value>
+  </data>
+  <data name="CmdPictureReset" xml:space="preserve">
+    <value>Original size</value>
+  </data>
+  <data name="DescPictureReset" xml:space="preserve">
+    <value>Puts the selected picture back to its original size.</value>
+  </data>
+  <data name="CmdPictureDelete" xml:space="preserve">
+    <value>Delete picture</value>
+  </data>
+  <data name="DescPictureDelete" xml:space="preserve">
+    <value>Removes the selected picture from the document. Undo brings it back.</value>
+  </data>
+  <data name="ReasonPictureNoSelection" xml:space="preserve">
+    <value>Select a picture first: click it, or select it with Shift and an arrow key (for a floating picture, the caret in its paragraph is enough).</value>
+  </data>
+  <data name="ReasonPicturePrefixDocument" xml:space="preserve">
+    <value>Only the start of this document is open, so pictures cannot be changed yet.</value>
+  </data>
+  <data name="ReasonPictureNoPosition" xml:space="preserve">
+    <value>There is no place for a picture here.</value>
+  </data>
+  <data name="ReasonPictureHeaderOrFooter" xml:space="preserve">
+    <value>Pictures cannot be placed in a header or a footer yet.</value>
+  </data>
+  <data name="ReasonPictureNote" xml:space="preserve">
+    <value>Pictures cannot be placed in a footnote or an endnote yet.</value>
+  </data>
+  <data name="ReasonPictureComment" xml:space="preserve">
+    <value>Pictures cannot be placed in a comment.</value>
+  </data>
+  <data name="ReasonPictureRestrictedControl" xml:space="preserve">
+    <value>This content control holds plain text only, so it takes no picture.</value>
+  </data>
+  <data name="ReasonPictureNestedTable" xml:space="preserve">
+    <value>Pictures cannot be placed in a table inside another table yet.</value>
+  </data>
+  <data name="ReasonPictureNoPicture" xml:space="preserve">
+    <value>The picture is no longer there. Select it again.</value>
+  </data>
+  <data name="ReasonPictureRotated" xml:space="preserve">
+    <value>The picture is turned, so its size cannot be changed here.</value>
+  </data>
+  <data name="ReasonPictureFloatInCell" xml:space="preserve">
+    <value>A picture in a table cell stays in line with the text.</value>
+  </data>
+  <data name="ReasonPictureNotFloating" xml:space="preserve">
+    <value>Only a picture that is not in line with the text can be moved. Change its text wrapping first.</value>
+  </data>
+  <data name="ReasonPictureAlignedPosition" xml:space="preserve">
+    <value>The position of this picture is set by an alignment (for example centered). Drag it to give it a fixed position.</value>
+  </data>
+  <data name="ReasonPictureAnotherPlace" xml:space="preserve">
+    <value>The picture can only be moved within the same part of the document.</value>
+  </data>
+  <data name="ReasonPictureTooFar" xml:space="preserve">
+    <value>The picture is too far from there to be moved in one step.</value>
+  </data>
+  <data name="ReasonPictureNotAnImage" xml:space="preserve">
+    <value>The file is not a picture that can be used (PNG, JPEG, GIF or BMP).</value>
+  </data>
+  <data name="ReasonPictureTooLarge" xml:space="preserve">
+    <value>The file is larger than 50 MB.</value>
+  </data>
+  <data name="ReasonPictureTooManyPixels" xml:space="preserve">
+    <value>The picture has too many pixels (more than 32 million).</value>
+  </data>
+  <data name="ReasonPictureTooMuchMedia" xml:space="preserve">
+    <value>The pictures of this document would take too much room together. Save it and open it again to free room.</value>
+  </data>
+  <data name="ReasonPictureBadSize" xml:space="preserve">
+    <value>That size is not possible for a picture.</value>
+  </data>
+  <data name="ReasonPictureAltTextTooLong" xml:space="preserve">
+    <value>The description is too long (at most 4096 characters).</value>
+  </data>
+  <data name="ReasonPictureNothingToChange" xml:space="preserve">
+    <value>That would change nothing.</value>
+  </data>
+  <data name="ReasonPictureOriginalSizeUnknown" xml:space="preserve">
+    <value>The original size of this picture cannot be told.</value>
+  </data>
+  <data name="NotePictureFailed" xml:space="preserve">
+    <value>The picture command could not be carried out.</value>
+  </data>
+  <data name="NotePictureReadFailed" xml:space="preserve">
+    <value>The picture file could not be read.</value>
+  </data>
+  <data name="NotePictureNotCopied" xml:space="preserve">
+    <value>A picture cannot be copied or cut in this version. Use Insert picture to add it again where you need it.</value>
+  </data>
+  <data name="NotePasteLeftOutPictures" xml:space="preserve">
+    <value>Pictures and drawings in the pasted content were left out. Use Insert picture to add a picture.</value>
+  </data>
+  <data name="NoteCellsDeleteKey" xml:space="preserve">
+    <value>Delete rows or columns with the Table tab.</value>
+  </data>
+  <data name="PictureOpenTitle" xml:space="preserve">
+    <value>Insert picture</value>
+  </data>
+  <data name="PictureFilterImages" xml:space="preserve">
+    <value>Pictures</value>
+  </data>
+  <data name="PictureWrapInline" xml:space="preserve">
+    <value>In line with text</value>
+  </data>
+  <data name="PictureWrapSquare" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="PictureWrapTopAndBottom" xml:space="preserve">
+    <value>Above and below</value>
+  </data>
+  <data name="PictureWrapInFront" xml:space="preserve">
+    <value>In front of text</value>
+  </data>
+  <data name="PictureWrapBehind" xml:space="preserve">
+    <value>Behind text</value>
+  </data>
+  <data name="PiTitle" xml:space="preserve">
+    <value>Insert picture</value>
+  </data>
+  <data name="PiAlt" xml:space="preserve">
+    <value>Description for screen readers (optional)</value>
+  </data>
+  <data name="PiAltHint" xml:space="preserve">
+    <value>Say in a few words what the picture shows.</value>
+  </data>
+  <data name="PiOk" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="PiAltTooLong" xml:space="preserve">
+    <value>The description is too long (at most 4096 characters).</value>
+  </data>
+  <data name="PpTitle" xml:space="preserve">
+    <value>Picture properties</value>
+  </data>
+  <data name="PpWidthFormat" xml:space="preserve">
+    <value>Width ({0})</value>
+  </data>
+  <data name="PpHeightFormat" xml:space="preserve">
+    <value>Height ({0})</value>
+  </data>
+  <data name="PpLockRatio" xml:space="preserve">
+    <value>Keep the proportions</value>
+  </data>
+  <data name="PpReset" xml:space="preserve">
+    <value>Back to the original size</value>
+  </data>
+  <data name="PpAlt" xml:space="preserve">
+    <value>Description for screen readers</value>
+  </data>
+  <data name="PpWrap" xml:space="preserve">
+    <value>Text wrapping</value>
+  </data>
+  <data name="PpOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="PpInvalidValueFormat" xml:space="preserve">
+    <value>{0}: Enter a number, for example 2.5.</value>
+  </data>
+  <data name="PpOutOfRangeFormat" xml:space="preserve">
+    <value>{0}: This size is not possible for a picture.</value>
+  </data>
+  <data name="TabReferences" xml:space="preserve">
+    <value>References</value>
+  </data>
+  <data name="MenuReferences" xml:space="preserve">
+    <value>References</value>
+  </data>
+  <data name="GroupLinks" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="CmdBookmark" xml:space="preserve">
+    <value>Bookmark</value>
+  </data>
+  <data name="DescBookmark" xml:space="preserve">
+    <value>Marks a place or a piece of text with a name, so that you can jump to it and refer to it later.</value>
+  </data>
+  <data name="BookmarkTitle" xml:space="preserve">
+    <value>Bookmarks</value>
+  </data>
+  <data name="BookmarkNameLabel" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="BookmarkListLabel" xml:space="preserve">
+    <value>Bookmarks in this document</value>
+  </data>
+  <data name="BookmarkNone" xml:space="preserve">
+    <value>There are no bookmarks yet.</value>
+  </data>
+  <data name="BookmarkAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="BookmarkGoTo" xml:space="preserve">
+    <value>Go to</value>
+  </data>
+  <data name="BookmarkDelete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="BookmarkProblemEmpty" xml:space="preserve">
+    <value>Enter a name for the bookmark.</value>
+  </data>
+  <data name="BookmarkProblemTooLong" xml:space="preserve">
+    <value>A name has at most 40 characters.</value>
+  </data>
+  <data name="BookmarkProblemBadStart" xml:space="preserve">
+    <value>A name starts with a letter from A to Z.</value>
+  </data>
+  <data name="BookmarkProblemBadCharacter" xml:space="preserve">
+    <value>A name has only letters from A to Z, digits and underscores.</value>
+  </data>
+  <data name="BookmarkProblemDuplicate" xml:space="preserve">
+    <value>A bookmark with this name exists already.</value>
+  </data>
+  <data name="NoteBookmarkMissing" xml:space="preserve">
+    <value>This bookmark does not exist any more.</value>
+  </data>
+  <data name="FieldsBarOne" xml:space="preserve">
+    <value>1 field uses options Write does not update; it shows the last result Word stored.</value>
+  </data>
+  <data name="FieldsBarManyFormat" xml:space="preserve">
+    <value>{0} fields use options Write does not update; they show the last result Word stored.</value>
+  </data>
+  <data name="FieldsBarDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="TrackingBarText" xml:space="preserve">
+    <value>Track changes is on in this document. Edits you make in Write are not tracked.</value>
+  </data>
+  <data name="TrackingBarDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="RtlNoteText" xml:space="preserve">
+    <value>This document contains right-to-left text. Raffica Write shows it left to right; the file keeps it unchanged.</value>
+  </data>
+  <data name="RtlNoteDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="StatusFieldNotUpdated" xml:space="preserve">
+    <value>Field not updated by Write</value>
+  </data>
+  <data name="GroupCaptions" xml:space="preserve">
+    <value>Captions</value>
+  </data>
+  <data name="CmdCaption" xml:space="preserve">
+    <value>Caption</value>
+  </data>
+  <data name="DescCaption" xml:space="preserve">
+    <value>Adds a numbered label such as "Figure 1" above or below the selected picture, table or paragraph. The numbers follow every change.</value>
+  </data>
+  <data name="CaptionTitle" xml:space="preserve">
+    <value>Insert caption</value>
+  </data>
+  <data name="CaptionLabelLabel" xml:space="preserve">
+    <value>Label</value>
+  </data>
+  <data name="CaptionNewLabelLabel" xml:space="preserve">
+    <value>Or a new label</value>
+  </data>
+  <data name="CaptionTextLabel" xml:space="preserve">
+    <value>Text after the number</value>
+  </data>
+  <data name="CaptionPlaceLabel" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="CaptionPlaceAbove" xml:space="preserve">
+    <value>Above</value>
+  </data>
+  <data name="CaptionPlaceBelow" xml:space="preserve">
+    <value>Below</value>
+  </data>
+  <data name="CaptionChapter" xml:space="preserve">
+    <value>Include the chapter number</value>
+  </data>
+  <data name="CaptionChapterUnavailable" xml:space="preserve">
+    <value>A chapter number needs numbered headings. Switch them on first.</value>
+  </data>
+  <data name="CaptionPreviewLabel" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="CaptionOk" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="CaptionProblemLabel" xml:space="preserve">
+    <value>A label starts with a letter and holds letters, digits and underscores only, 40 at most.</value>
+  </data>
+  <data name="CaptionProblemText" xml:space="preserve">
+    <value>The text must be one line of 1000 characters at most.</value>
+  </data>
+  <data name="ReasonCaptionRestricted" xml:space="preserve">
+    <value>This content control holds a single line, so it cannot hold a caption.</value>
+  </data>
+  <data name="NoteCaptionSectionEnd" xml:space="preserve">
+    <value>This paragraph ends its section, so a caption below it would stand in the next section. Choose above.</value>
+  </data>
+  <data name="NoteCaptionChapter" xml:space="preserve">
+    <value>A chapter number needs numbered headings and a Heading 1 above the caption.</value>
+  </data>
+  <data name="CmdCrossReference" xml:space="preserve">
+    <value>Cross-reference</value>
+  </data>
+  <data name="DescCrossReference" xml:space="preserve">
+    <value>Inserts a link to a heading, caption, note or bookmark that shows its number, text or page and follows every change.</value>
+  </data>
+  <data name="CrossRefTitle" xml:space="preserve">
+    <value>Insert cross-reference</value>
+  </data>
+  <data name="CrossRefTypeLabel" xml:space="preserve">
+    <value>Reference type</value>
+  </data>
+  <data name="CrossRefTypeHeading" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="CrossRefTypeCaption" xml:space="preserve">
+    <value>Caption</value>
+  </data>
+  <data name="CrossRefTypeFootnote" xml:space="preserve">
+    <value>Footnote</value>
+  </data>
+  <data name="CrossRefTypeEndnote" xml:space="preserve">
+    <value>Endnote</value>
+  </data>
+  <data name="CrossRefTypeBookmark" xml:space="preserve">
+    <value>Bookmark</value>
+  </data>
+  <data name="CrossRefTargetLabel" xml:space="preserve">
+    <value>Insert reference to</value>
+  </data>
+  <data name="CrossRefKindLabel" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="CrossRefKindLabelAndNumber" xml:space="preserve">
+    <value>Label and number</value>
+  </data>
+  <data name="CrossRefKindNumber" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="CrossRefKindText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="CrossRefKindPage" xml:space="preserve">
+    <value>Page number</value>
+  </data>
+  <data name="CrossRefNone" xml:space="preserve">
+    <value>There is nothing of this type to refer to.</value>
+  </data>
+  <data name="CrossRefOk" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="ReasonCrossRefRestricted" xml:space="preserve">
+    <value>This content control holds plain text only, so it cannot hold a cross-reference.</value>
+  </data>
+  <data name="NoteCrossRefGone" xml:space="preserve">
+    <value>The target has changed since the list was made. Open the cross-reference again.</value>
+  </data>
+  <data name="NoteCrossRefInside" xml:space="preserve">
+    <value>A reference cannot stand inside the text it shows.</value>
+  </data>
+  <data name="NoteCrossRefNoNumber" xml:space="preserve">
+    <value>This target has no number to show. Number the headings first, or choose another reference.</value>
+  </data>
+  <data name="NoteCrossRefSeveral" xml:space="preserve">
+    <value>The text of a bookmark across several paragraphs cannot be shown. Choose the page number.</value>
+  </data>
+  <data name="NoteCrossRefNotOffered" xml:space="preserve">
+    <value>This target does not offer that choice.</value>
+  </data>
+  <data name="NoteCrossRefIds" xml:space="preserve">
+    <value>No bookmark name or id is free for the reference.</value>
+  </data>
+  <data name="NoteCrossRefCaptionUnread" xml:space="preserve">
+    <value>The number of this caption cannot be located. Refer to its text or its page instead.</value>
+  </data>
+  <data name="GroupToc" xml:space="preserve">
+    <value>Table of contents</value>
+  </data>
+  <data name="CmdToc" xml:space="preserve">
+    <value>Table of contents</value>
+  </data>
+  <data name="DescToc" xml:space="preserve">
+    <value>Inserts a table of contents, a list of figures or a list of tables that follows the headings or captions.</value>
+  </data>
+  <data name="CmdTocRemove" xml:space="preserve">
+    <value>Remove table of contents</value>
+  </data>
+  <data name="DescTocRemove" xml:space="preserve">
+    <value>Removes the table of contents or list that the caret is in.</value>
+  </data>
+  <data name="TocTitle" xml:space="preserve">
+    <value>Table of contents</value>
+  </data>
+  <data name="TocKindLabel" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="TocKindContents" xml:space="preserve">
+    <value>Table of contents</value>
+  </data>
+  <data name="TocKindList" xml:space="preserve">
+    <value>List of figures or tables</value>
+  </data>
+  <data name="TocCaptionLabel" xml:space="preserve">
+    <value>Caption label</value>
+  </data>
+  <data name="TocFirstLevel" xml:space="preserve">
+    <value>First level</value>
+  </data>
+  <data name="TocLastLevel" xml:space="preserve">
+    <value>Last level</value>
+  </data>
+  <data name="TocPages" xml:space="preserve">
+    <value>Show page numbers</value>
+  </data>
+  <data name="TocRight" xml:space="preserve">
+    <value>Align page numbers right</value>
+  </data>
+  <data name="TocLeaderLabel" xml:space="preserve">
+    <value>Leader</value>
+  </data>
+  <data name="TocLeaderDots" xml:space="preserve">
+    <value>Dots</value>
+  </data>
+  <data name="TocLeaderHyphens" xml:space="preserve">
+    <value>Hyphens</value>
+  </data>
+  <data name="TocLeaderLine" xml:space="preserve">
+    <value>Line</value>
+  </data>
+  <data name="TocLeaderNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="TocOk" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="TocRemoveButton" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="TocProblemLevels" xml:space="preserve">
+    <value>The first level must not be higher than the last one.</value>
+  </data>
+  <data name="ReasonTocNone" xml:space="preserve">
+    <value>The caret is not in a table of contents.</value>
+  </data>
+  <data name="NoteTocLabel" xml:space="preserve">
+    <value>That label cannot be used for a list.</value>
+  </data>
+  <data name="GroupBreaks" xml:space="preserve">
+    <value>Breaks</value>
+  </data>
+  <data name="CmdPageBreak" xml:space="preserve">
+    <value>Page break</value>
+  </data>
+  <data name="DescPageBreak" xml:space="preserve">
+    <value>Starts a new page at the caret. Shift+Enter starts a new line in the same paragraph.</value>
+  </data>
+  <data name="ReasonBreakNotInBody" xml:space="preserve">
+    <value>A page break goes into the text of the document, not into a header, footer, note or comment.</value>
+  </data>
+  <data name="ReasonBreakInTableCell" xml:space="preserve">
+    <value>A page break cannot be put into a table cell.</value>
+  </data>
+  <data name="ReasonBreakControl" xml:space="preserve">
+    <value>This content control takes no page break.</value>
+  </data>
+  <data name="ReasonBreakInsideField" xml:space="preserve">
+    <value>No break can be put here: a table of contents or another field over several paragraphs updates itself.</value>
+  </data>
+  <data name="ReasonBreakNoLineBreak" xml:space="preserve">
+    <value>This content control holds one line of plain text, so it takes no line break.</value>
+  </data>
+  <data name="ReasonBreakPrefix" xml:space="preserve">
+    <value>Only the first part of this large file is open. Wait until it is complete.</value>
+  </data>
+  <data name="ReasonBreakSelection" xml:space="preserve">
+    <value>A break cannot replace a selection that runs over a section break or out of its table cell or content control.</value>
+  </data>
+  <data name="CmdLinkInsert" xml:space="preserve">
+    <value>Insert or edit link</value>
+  </data>
+  <data name="DescLinkInsert" xml:space="preserve">
+    <value>Link the selected text or a new text to an address or to a place in the document, or change the link at the caret</value>
+  </data>
+  <data name="CmdLinkOpen" xml:space="preserve">
+    <value>Open link</value>
+  </data>
+  <data name="DescLinkOpen" xml:space="preserve">
+    <value>Follow the link at the caret: an address is shown before it is opened, a place in the document is shown at once</value>
+  </data>
+  <data name="CmdLinkRemove" xml:space="preserve">
+    <value>Remove link</value>
+  </data>
+  <data name="DescLinkRemove" xml:space="preserve">
+    <value>Remove the link at the caret and keep its text</value>
+  </data>
+  <data name="LinkCardTitle" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="LinkTextLabel" xml:space="preserve">
+    <value>Text to show</value>
+  </data>
+  <data name="LinkToLabel" xml:space="preserve">
+    <value>Link to</value>
+  </data>
+  <data name="LinkToAddress" xml:space="preserve">
+    <value>Web or e-mail</value>
+  </data>
+  <data name="LinkToPlace" xml:space="preserve">
+    <value>Place in this document</value>
+  </data>
+  <data name="LinkAddressLabel" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="LinkPlaceLabel" xml:space="preserve">
+    <value>Place</value>
+  </data>
+  <data name="LinkNoPlaces" xml:space="preserve">
+    <value>This document has no headings or bookmarks.</value>
+  </data>
+  <data name="LinkCurrentPlace" xml:space="preserve">
+    <value>Current destination</value>
+  </data>
+  <data name="LinkCurrentPlaceFormat" xml:space="preserve">
+    <value>Current destination: {0}</value>
+  </data>
+  <data name="LinkInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="LinkApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="LinkRemove" xml:space="preserve">
+    <value>Remove link</value>
+  </data>
+  <data name="LinkProblemAddress" xml:space="preserve">
+    <value>Enter a web address (http or https) or an e-mail address, without spaces.</value>
+  </data>
+  <data name="LinkProblemNoText" xml:space="preserve">
+    <value>Enter the text to show.</value>
+  </data>
+  <data name="LinkProblemNoPlace" xml:space="preserve">
+    <value>Choose a place in the document.</value>
+  </data>
+  <data name="ReasonLinkNone" xml:space="preserve">
+    <value>There is no link at the caret.</value>
+  </data>
+  <data name="ReasonLinkSeveralParagraphs" xml:space="preserve">
+    <value>A link stays inside one paragraph.</value>
+  </data>
+  <data name="ReasonLinkCutsField" xml:space="preserve">
+    <value>The selection takes only part of a field, or the link is part of a field result.</value>
+  </data>
+  <data name="ReasonLinkCutsLink" xml:space="preserve">
+    <value>The selection holds or overlaps another link.</value>
+  </data>
+  <data name="ReasonLinkCutsTrackedChange" xml:space="preserve">
+    <value>The selection is in a tracked change or crosses its edge.</value>
+  </data>
+  <data name="ReasonLinkInsideField" xml:space="preserve">
+    <value>A link cannot be made or changed in a table of contents or another field over several paragraphs.</value>
+  </data>
+  <data name="ReasonLinkNoText" xml:space="preserve">
+    <value>There is no text to show.</value>
+  </data>
+  <data name="ReasonLinkPrefix" xml:space="preserve">
+    <value>Only the first part of this large file is open. Links can be used when it is complete.</value>
+  </data>
+  <data name="ReasonLinkRestrictedControl" xml:space="preserve">
+    <value>A link cannot go into a content control for plain text, a list choice or a date, or cross the edge of a content control.</value>
+  </data>
+  <data name="ReasonLinkTextFixed" xml:space="preserve">
+    <value>The text cannot be changed here: it holds a footnote or endnote, a comment, a picture, a field, a line break, hidden text or other content that this box cannot keep. Change it in the document.</value>
+  </data>
+  <data name="NoteLinkNotOpened" xml:space="preserve">
+    <value>Write does not open this address. Insert or edit link shows it.</value>
+  </data>
+  <data name="NotePasteLinksAsText" xml:space="preserve">
+    <value>Links that could not be taken over were pasted as text.</value>
+  </data>
+  <data name="CmdFind" xml:space="preserve"><value>Find</value></data>
+  <data name="CmdFindReplace" xml:space="preserve"><value>Find and replace</value></data>
+  <data name="CmdFindNext" xml:space="preserve"><value>Find next</value></data>
+  <data name="CmdFindPrevious" xml:space="preserve"><value>Find previous</value></data>
+  <data name="DescFind" xml:space="preserve"><value>Search the text of the document</value></data>
+  <data name="DescFindReplace" xml:space="preserve"><value>Search the text of the document and replace what is found</value></data>
+  <data name="DescFindNext" xml:space="preserve"><value>Go to the next result of the search</value></data>
+  <data name="DescFindPrevious" xml:space="preserve"><value>Go to the previous result of the search</value></data>
+  <data name="FindBarName" xml:space="preserve"><value>Find and replace</value></data>
+  <data name="FindBox" xml:space="preserve"><value>Find</value></data>
+  <data name="FindReplaceBox" xml:space="preserve"><value>Replace with</value></data>
+  <data name="FindMatchCase" xml:space="preserve"><value>Match case</value></data>
+  <data name="FindWholeWords" xml:space="preserve"><value>Whole words</value></data>
+  <data name="FindClose" xml:space="preserve"><value>Close</value></data>
+  <data name="FindReplaceOne" xml:space="preserve"><value>Replace</value></data>
+  <data name="FindReplaceAll" xml:space="preserve"><value>Replace all</value></data>
+  <data name="FindCountFormat" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="FindFoundFormat" xml:space="preserve"><value>{0} found</value></data>
+  <data name="FindSearching" xml:space="preserve"><value>Searching…</value></data>
+  <data name="FindWaiting" xml:space="preserve"><value>The document is still opening. The search starts when it is complete.</value></data>
+  <data name="FindNoResults" xml:space="preserve"><value>No results. Headers, footers and comments are not searched.</value></data>
+  <data name="FindNoResultsWriting" xml:space="preserve"><value>No results. The writing view searches the text only: not footnotes, endnotes, headers, footers or comments.</value></data>
+  <data name="FindWritingScope" xml:space="preserve"><value>The writing view does not search footnotes and endnotes.</value></data>
+  <data name="FindNotReplaceable" xml:space="preserve"><value>This result cannot be replaced: it is inside a field, a table of contents or a locked content control, or lies across the edge of a link, a content control, a tracked change or hidden text.</value></data>
+  <data name="FindReplacedFormat" xml:space="preserve"><value>{0} replaced</value></data>
+  <data name="FindReplacedSkippedFormat" xml:space="preserve"><value>{0} replaced, {1} not replaced (inside fields, tables of contents or locked content controls, or across the edge of a link, a content control, a tracked change or hidden text)</value></data>
+  <data name="FindReplaceNotShown" xml:space="preserve"><value>Nothing was replaced, because the result was not on screen. Choose "Replace" again once it is shown.</value></data>
+  <data name="FindReplaceAllDropped" xml:space="preserve"><value>Nothing was replaced, because something changed during the search. Choose "Replace all" again.</value></data>
+  <data name="ReasonFindEmpty" xml:space="preserve"><value>Enter a text to find.</value></data>
+  <data name="TabReview" xml:space="preserve"><value>Review</value></data>
+  <data name="MenuReview" xml:space="preserve"><value>Review</value></data>
+  <data name="GroupChanges" xml:space="preserve"><value>Changes</value></data>
+  <data name="CmdShowMarkup" xml:space="preserve"><value>Show markup</value></data>
+  <data name="DescShowMarkup" xml:space="preserve"><value>Shows the tracked changes with their marks on the pages, or only the text as it reads with every change accepted.</value></data>
+  <data name="CmdRevisionsPane" xml:space="preserve"><value>Changes pane</value></data>
+  <data name="DescRevisionsPane" xml:space="preserve"><value>Lists every tracked change of the document with its author and date.</value></data>
+  <data name="CmdAcceptChange" xml:space="preserve"><value>Accept</value></data>
+  <data name="DescAcceptChange" xml:space="preserve"><value>Accepts the tracked change at the caret.</value></data>
+  <data name="CmdRejectChange" xml:space="preserve"><value>Reject</value></data>
+  <data name="DescRejectChange" xml:space="preserve"><value>Rejects the tracked change at the caret and puts the text back as it was.</value></data>
+  <data name="CmdAcceptAll" xml:space="preserve"><value>Accept all</value></data>
+  <data name="DescAcceptAll" xml:space="preserve"><value>Accepts every tracked change of the document in one step that can be undone.</value></data>
+  <data name="CmdRejectAll" xml:space="preserve"><value>Reject all</value></data>
+  <data name="DescRejectAll" xml:space="preserve"><value>Rejects every tracked change of the document in one step that can be undone.</value></data>
+  <data name="CmdAcceptAuthor" xml:space="preserve"><value>Accept by author</value></data>
+  <data name="DescAcceptAuthor" xml:space="preserve"><value>Accepts every tracked change by the author of the change at the caret.</value></data>
+  <data name="CmdRejectAuthor" xml:space="preserve"><value>Reject by author</value></data>
+  <data name="DescRejectAuthor" xml:space="preserve"><value>Rejects every tracked change by the author of the change at the caret.</value></data>
+  <data name="CmdNextChange" xml:space="preserve"><value>Next change</value></data>
+  <data name="DescNextChange" xml:space="preserve"><value>Goes to the next tracked change in the text and in the footnotes and endnotes.</value></data>
+  <data name="CmdPreviousChange" xml:space="preserve"><value>Previous change</value></data>
+  <data name="DescPreviousChange" xml:space="preserve"><value>Goes to the previous tracked change in the text and in the footnotes and endnotes.</value></data>
+  <data name="ReasonReviewPrefix" xml:space="preserve"><value>Only the first part of this large file is open. Wait until it is complete.</value></data>
+  <data name="ReasonReviewNone" xml:space="preserve"><value>This document has no tracked changes.</value></data>
+  <data name="ReasonReviewNoneAtCaret" xml:space="preserve"><value>The caret is not in a tracked change. Go to one with Next change.</value></data>
+  <data name="NoteReviewLeftOne" xml:space="preserve"><value>One change was left as it was: Write cannot accept or reject it here.</value></data>
+  <data name="NoteReviewLeftMany" xml:space="preserve"><value>{0} changes were left as they were: Write cannot accept or reject them here.</value></data>
+  <data name="RevisionsTitle" xml:space="preserve"><value>Changes</value></data>
+  <data name="RevisionsHint" xml:space="preserve"><value>One row for each tracked change. Select a row to go to the change.</value></data>
+  <data name="RevisionsNoneListed" xml:space="preserve"><value>No changes match the filters.</value></data>
+  <data name="RevisionsTooMany" xml:space="preserve"><value>{0} changes match the filters. Only the first {1} are listed; narrow the list by author or kind.</value></data>
+  <data name="RevisionsFormattingHiddenOne" xml:space="preserve"><value>1 formatting change hidden</value></data>
+  <data name="RevisionsFormattingHiddenMany" xml:space="preserve"><value>{0} formatting changes hidden</value></data>
+  <data name="RevisionsAuthorLabel" xml:space="preserve"><value>Author</value></data>
+  <data name="RevisionsAllAuthors" xml:space="preserve"><value>All authors</value></data>
+  <data name="RevisionsUnknownAuthor" xml:space="preserve"><value>Unknown author</value></data>
+  <data name="RevisionsKindLabel" xml:space="preserve"><value>Kind</value></data>
+  <data name="RevisionsKindChanges" xml:space="preserve"><value>All except formatting</value></data>
+  <data name="RevisionsKindInsertions" xml:space="preserve"><value>Insertions</value></data>
+  <data name="RevisionsKindDeletions" xml:space="preserve"><value>Deletions</value></data>
+  <data name="RevisionsKindMoves" xml:space="preserve"><value>Moves</value></data>
+  <data name="RevisionsKindFormatting" xml:space="preserve"><value>Formatting changes</value></data>
+  <data name="RevisionsKindAll" xml:space="preserve"><value>All changes</value></data>
+  <data name="RevisionsSelectRow" xml:space="preserve"><value>Select a change in the list first.</value></data>
+  <data name="RevisionsRowTitle" xml:space="preserve"><value>{0} by {1}</value></data>
+  <data name="NoteRevisionRowStale" xml:space="preserve"><value>The list had changed. Select the change again.</value></data>
+  <data name="NoteRevisionNotShown" xml:space="preserve"><value>This view cannot go to this change: it is in a header, a footer, a comment or a note that is not shown here.</value></data>
+  <data name="RevKindInsert" xml:space="preserve"><value>Inserted text</value></data>
+  <data name="RevKindDelete" xml:space="preserve"><value>Deleted text</value></data>
+  <data name="RevKindMoveFrom" xml:space="preserve"><value>Text moved away</value></data>
+  <data name="RevKindMoveTo" xml:space="preserve"><value>Text moved here</value></data>
+  <data name="RevKindMarkInsert" xml:space="preserve"><value>Paragraph mark inserted</value></data>
+  <data name="RevKindMarkDelete" xml:space="preserve"><value>Paragraph mark deleted</value></data>
+  <data name="RevKindMarkMoveFrom" xml:space="preserve"><value>Paragraph mark moved away</value></data>
+  <data name="RevKindMarkMoveTo" xml:space="preserve"><value>Paragraph mark moved here</value></data>
+  <data name="RevKindRowInsert" xml:space="preserve"><value>Table row inserted</value></data>
+  <data name="RevKindRowDelete" xml:space="preserve"><value>Table row deleted</value></data>
+  <data name="RevKindCell" xml:space="preserve"><value>Table cell inserted, deleted or merged</value></data>
+  <data name="RevKindRowItem" xml:space="preserve"><value>Change around table rows or cells</value></data>
+  <data name="RevKindParagraphFormat" xml:space="preserve"><value>Paragraph formatting changed</value></data>
+  <data name="RevKindTextFormat" xml:space="preserve"><value>Text formatting changed</value></data>
+  <data name="RevKindTableFormat" xml:space="preserve"><value>Table formatting changed</value></data>
+  <data name="RevKindTableGrid" xml:space="preserve"><value>Table columns changed</value></data>
+  <data name="RevKindRowFormat" xml:space="preserve"><value>Row formatting changed</value></data>
+  <data name="RevKindCellFormat" xml:space="preserve"><value>Cell formatting changed</value></data>
+  <data name="RevKindSectionFormat" xml:space="preserve"><value>Section formatting changed</value></data>
+  <data name="RevKindNumbering" xml:space="preserve"><value>List numbering changed</value></data>
+  <data name="RevSupportRowOrCell" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It stands around table rows or cells.</value></data>
+  <data name="RevSupportCellChange" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It inserts, deletes or merges a table cell.</value></data>
+  <data name="RevSupportNumbering" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It changes list numbering.</value></data>
+  <data name="RevSupportInComment" xml:space="preserve"><value>Write cannot accept or reject this change; Word can. It stands in a comment.</value></data>
+  <data name="RevSupportUnpairedMove" xml:space="preserve"><value>The other half of this move is missing. Write resolves this half on its own, as Word does.</value></data>
+  <data name="RevSupportMarkBeforeTable" xml:space="preserve"><value>Accepting this deleted paragraph mark would move text into the table, which Write does not do; Word can. Rejecting it works.</value></data>
+  <data name="RevSupportMarkAtBodyEnd" xml:space="preserve"><value>This is the last paragraph mark of the document and can never take effect. Accepting or rejecting it only removes the mark.</value></data>
+  <data name="AuthorTitle" xml:space="preserve"><value>Your name for comments</value></data>
+  <data name="AuthorMessage" xml:space="preserve"><value>Comments you write carry this name and these initials. They are stored in the document and in this app's settings, and nowhere else.</value></data>
+  <data name="AuthorNameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="AuthorInitialsLabel" xml:space="preserve"><value>Initials</value></data>
+  <data name="AuthorOk" xml:space="preserve"><value>Continue</value></data>
+  <data name="AuthorProblemEmpty" xml:space="preserve"><value>Enter a name for your comments.</value></data>
+  <data name="CommentsTitle" xml:space="preserve"><value>Comments</value></data>
+  <data name="CommentsHint" xml:space="preserve"><value>The comments of this document in the order of the text. Select one to go to its text.</value></data>
+  <data name="CommentsNone" xml:space="preserve"><value>This document has no comments.</value></data>
+  <data name="CommentsAllResolved" xml:space="preserve"><value>Every comment is resolved. Turn on Show resolved to see them.</value></data>
+  <data name="CommentsTooMany" xml:space="preserve"><value>{0} comments; the first {1} are listed.</value></data>
+  <data name="CommentsShowResolved" xml:space="preserve"><value>Show resolved</value></data>
+  <data name="CommentsReply" xml:space="preserve"><value>Reply</value></data>
+  <data name="CommentsResolve" xml:space="preserve"><value>Resolve</value></data>
+  <data name="CommentsReopen" xml:space="preserve"><value>Reopen</value></data>
+  <data name="CommentsEdit" xml:space="preserve"><value>Edit</value></data>
+  <data name="CommentsDelete" xml:space="preserve"><value>Delete</value></data>
+  <data name="CommentsPost" xml:space="preserve"><value>Post</value></data>
+  <data name="CommentsComposerLabel" xml:space="preserve"><value>Comment text</value></data>
+  <data name="CommentsComposerAdd" xml:space="preserve"><value>New comment on the selected text</value></data>
+  <data name="CommentsComposerReply" xml:space="preserve"><value>Reply to {0}</value></data>
+  <data name="CommentsComposerEdit" xml:space="preserve"><value>Edit comment</value></data>
+  <data name="CommentsResolvedMark" xml:space="preserve"><value>Resolved</value></data>
+  <data name="CommentsReadOnly" xml:space="preserve"><value>This comment holds more than plain text (formatting, a link or a picture), so Write shows it but does not change its text.</value></data>
+  <data name="CommentsEmptyText" xml:space="preserve"><value>Type the text of the comment first.</value></data>
+  <data name="NoteCommentRowStale" xml:space="preserve"><value>That comment has changed or is gone. The list was read again.</value></data>
+  <data name="CommentProblemNoMarkers" xml:space="preserve"><value>This comment has no complete range in the text. It is shown where its first mark is.</value></data>
+  <data name="CommentProblemMarkersWithoutComment" xml:space="preserve"><value>These marks in the text belong to no comment.</value></data>
+  <data name="CommentProblemEndBeforeStart" xml:space="preserve"><value>The end of this comment's range stands before its start. It is shown at its end.</value></data>
+  <data name="CommentProblemDuplicateId" xml:space="preserve"><value>Another comment has the same number, so Write cannot tell them apart. It leaves this one as it is.</value></data>
+  <data name="CommentProblemMissingParent" xml:space="preserve"><value>This comment replies to a comment that is not in the file. It is shown as a comment of its own.</value></data>
+  <data name="CommentProblemNoReferenceRun" xml:space="preserve"><value>This comment has no reference in the text. Word does not show such a comment.</value></data>
+  <data name="ReasonCommentNoRange" xml:space="preserve"><value>Select some text first, or put the caret in or next to a word.</value></data>
+  <data name="ReasonCommentInHeaderOrFooter" xml:space="preserve"><value>Comments can be put on the text of the document, not on a header or a footer.</value></data>
+  <data name="ReasonCommentInNote" xml:space="preserve"><value>Comments can be put on the text of the document, not on a footnote or an endnote.</value></data>
+  <data name="ReasonCommentInComment" xml:space="preserve"><value>A comment cannot be put on the text of another comment.</value></data>
+  <data name="ReasonCommentCrossesField" xml:space="preserve"><value>The selection starts or ends inside a field, or lies in a field that runs over several paragraphs. Select text outside the field.</value></data>
+  <data name="ReasonCommentCrossesControlEdge" xml:space="preserve"><value>The selection runs from one table cell or content control into another. Select text inside one of them.</value></data>
+  <data name="ReasonCommentPrefixDocument" xml:space="preserve"><value>The document is still opening. Comments are possible once it is open.</value></data>
+  <data name="ReasonCommentNotPlain" xml:space="preserve"><value>This comment holds more than plain text, so Write does not change its text.</value></data>
+  <data name="ReasonCommentUnknownComment" xml:space="preserve"><value>That comment is not in the document any more.</value></data>
+  <data name="ReasonCommentEmptyText" xml:space="preserve"><value>A comment needs some text.</value></data>
+  <data name="ReasonCommentCommentsPartUnreadable" xml:space="preserve"><value>The comments of this file cannot be read, so none can be added or changed. Saving would replace them.</value></data>
+  <data name="GroupComments" xml:space="preserve"><value>Comments</value></data>
+  <data name="CmdCommentAdd" xml:space="preserve"><value>New comment</value></data>
+  <data name="DescCommentAdd" xml:space="preserve"><value>Puts a comment on the selected text, or on the word at the caret, and opens the comments pane to write it.</value></data>
+  <data name="CmdCommentReply" xml:space="preserve"><value>Reply</value></data>
+  <data name="DescCommentReply" xml:space="preserve"><value>Writes a reply to the comment at the caret or chosen in the comments pane.</value></data>
+  <data name="CmdCommentResolve" xml:space="preserve"><value>Resolve or reopen</value></data>
+  <data name="DescCommentResolve" xml:space="preserve"><value>Marks the thread of the comment at the caret or chosen in the comments pane as resolved, or reopens it when it is resolved.</value></data>
+  <data name="CmdCommentDelete" xml:space="preserve"><value>Delete comment</value></data>
+  <data name="DescCommentDelete" xml:space="preserve"><value>Deletes the comment at the caret or chosen in the comments pane, with its replies. Undo brings it back.</value></data>
+  <data name="CmdCommentNext" xml:space="preserve"><value>Next comment</value></data>
+  <data name="DescCommentNext" xml:space="preserve"><value>Goes to the next comment in the text.</value></data>
+  <data name="CmdCommentPrevious" xml:space="preserve"><value>Previous comment</value></data>
+  <data name="DescCommentPrevious" xml:space="preserve"><value>Goes to the previous comment in the text.</value></data>
+  <data name="CmdCommentPane" xml:space="preserve"><value>Comments pane</value></data>
+  <data name="DescCommentPane" xml:space="preserve"><value>Lists the comments of the document with their authors and replies.</value></data>
+  <data name="CmdCommentAuthorName" xml:space="preserve"><value>Change my name</value></data>
+  <data name="DescCommentAuthorName" xml:space="preserve"><value>Changes the name and the initials that your comments carry.</value></data>
+  <data name="ReasonCommentNone" xml:space="preserve"><value>This document has no comments.</value></data>
+  <data name="ReasonCommentNoneAtCaret" xml:space="preserve"><value>The caret is not in a comment. Choose one in the comments pane, or go to one with Next comment.</value></data>
+  <data name="NoteCommentResolved" xml:space="preserve"><value>The comment is resolved.</value></data>
+  <data name="NoteCommentReopened" xml:space="preserve"><value>The comment is open again.</value></data>
+  <data name="NoteCommentDeleted" xml:space="preserve"><value>The comment is deleted. Undo brings it back.</value></data>
+  <data name="NoteCommentWrappedForward" xml:space="preserve"><value>Back at the first comment.</value></data>
+  <data name="NoteCommentWrappedBack" xml:space="preserve"><value>Back at the last comment.</value></data>
+  <data name="GroupProofing" xml:space="preserve"><value>Proofing</value></data>
+  <data name="CmdSpellOn" xml:space="preserve"><value>Check spelling</value></data>
+  <data name="DescSpellOn" xml:space="preserve"><value>Marks misspelled words with a wavy red line while you type.</value></data>
+  <data name="CmdSpellLanguage" xml:space="preserve"><value>Proofing language</value></data>
+  <data name="DescSpellLanguage" xml:space="preserve"><value>Sets the language of the selected text, or of the word at the caret. The language decides which dictionary checks it.</value></data>
+  <data name="CmdSpellNext" xml:space="preserve"><value>Next misspelling</value></data>
+  <data name="DescSpellNext" xml:space="preserve"><value>Goes to the next word that is marked as misspelled.</value></data>
+  <data name="CmdSpellSuggestions" xml:space="preserve"><value>Suggestions</value></data>
+  <data name="DescSpellSuggestions" xml:space="preserve"><value>Opens the suggestions for the misspelled word at the caret.</value></data>
+  <data name="CmdSpellIgnoreAll" xml:space="preserve"><value>Ignore all</value></data>
+  <data name="DescSpellIgnoreAll" xml:space="preserve"><value>Stops marking this word until Write is closed.</value></data>
+  <data name="CmdSpellAdd" xml:space="preserve"><value>Add to dictionary</value></data>
+  <data name="DescSpellAdd" xml:space="preserve"><value>Keeps the word in your own dictionary so that it is not marked again.</value></data>
+  <data name="SpellLanguageEnUs" xml:space="preserve"><value>English (United States)</value></data>
+  <data name="SpellLanguageEnGb" xml:space="preserve"><value>English (United Kingdom)</value></data>
+  <data name="SpellLanguageDe" xml:space="preserve"><value>German</value></data>
+  <data name="ReasonSpellOff" xml:space="preserve"><value>Turn on Check spelling first.</value></data>
+  <data name="ReasonSpellPrefix" xml:space="preserve"><value>Only the start of the document is open, so spelling is not available yet.</value></data>
+  <data name="ReasonSpellNoWord" xml:space="preserve"><value>Put the caret in a word or select some text first.</value></data>
+  <data name="ReasonSpellNoMark" xml:space="preserve"><value>The caret is not in a misspelled word.</value></data>
+  <data name="SpellMenuChecking" xml:space="preserve"><value>Looking for suggestions…</value></data>
+  <data name="SpellMenuNoSuggestions" xml:space="preserve"><value>No suggestions</value></data>
+  <data name="NoteSpellNoDictionaryFormat" xml:space="preserve"><value>No dictionary for {0}</value></data>
+  <data name="NoteSpellNoMarks" xml:space="preserve"><value>No misspelled words found.</value></data>
+  <data name="NoteSpellChecking" xml:space="preserve"><value>Still checking…</value></data>
+  <data name="NoteSpellWrapped" xml:space="preserve"><value>Back at the first misspelled word.</value></data>
+  <data name="NoteSpellStale" xml:space="preserve"><value>The word has changed. Nothing was replaced.</value></data>
+  <data name="NoteSpellReplaceFailed" xml:space="preserve"><value>The word could not be replaced here.</value></data>
+  <data name="NoteSpellNotSaved" xml:space="preserve"><value>The word could not be saved to your dictionary. It is kept until Write is closed.</value></data>
+  <data name="AnnounceSpace" xml:space="preserve"><value>space</value></data>
+  <data name="AnnounceTab" xml:space="preserve"><value>tab</value></data>
+  <data name="AnnounceLineBreak" xml:space="preserve"><value>line break</value></data>
+  <data name="AnnounceParagraphEnd" xml:space="preserve"><value>paragraph end</value></data>
+  <data name="AnnounceObject" xml:space="preserve"><value>object</value></data>
+  <data name="AnnounceBlank" xml:space="preserve"><value>blank</value></data>
+  <data name="AnnounceSelectedFormat" xml:space="preserve"><value>selected {0}</value></data>
+  <data name="AnnounceUnselectedFormat" xml:space="preserve"><value>unselected {0}</value></data>
+  <data name="CmdMakeDefaultApp" xml:space="preserve">
+    <value>Set as default app</value>
+  </data>
+  <data name="DescMakeDefaultApp" xml:space="preserve">
+    <value>Make Raffica Write the default app for Word documents (.docx).</value>
+  </data>
+  <data name="CmdAbout" xml:space="preserve">
+    <value>About Raffica Write</value>
+  </data>
+  <data name="DescAbout" xml:space="preserve">
+    <value>Version, license and third-party notices.</value>
+  </data>
+  <data name="SettingsDefaultApp" xml:space="preserve">
+    <value>Default app</value>
+  </data>
+  <data name="SettingsDefaultAppAsk" xml:space="preserve">
+    <value>Offer at start to make Raffica Write the default app</value>
+  </data>
+  <data name="SettingsDefaultAppNow" xml:space="preserve">
+    <value>Make Raffica Write the default app for .docx files when I click OK</value>
+  </data>
+  <data name="CmdCheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="DescCheckForUpdates" xml:space="preserve">
+    <value>Look for a newer version of Raffica and install it</value>
+  </data>
+  <data name="SettingsUpdates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="SettingsUpdateCheck" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
+</root>

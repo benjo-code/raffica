@@ -1,4 +1,4 @@
-# Speed measurement of the shell probe, of the gallery app's frame, of the PDF app and of a reference app (the predecessor,
+# Speed measurement of the shell probe, of the gallery app's frame, of the PDF app, of the Write app and of a reference app (the predecessor,
 # pinned by commit) on the project owner's own machines (real GPU, active display).
 #
 # SECURITY: This workflow executes repository code on personal machines, with the owner's user rights.
@@ -19,12 +19,14 @@
 #   branch while the workflow file runs from the dispatch ref (the runner group allows `dev` only). It is checked before anything is fetched:
 #   empty, a 40-hex commit id or a plain branch name, never pull/N/head or refs/pull/... (the check of linux-update-check.yml and
 #   windows-update-check.yml). Only the app comes from `ref`: it is checked out into `measured/` and published from there. The measuring tool
-#   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs) and this file stay those of the dispatch ref, so the
+#   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs, testdata/write-corpus) and this file stay those of the dispatch ref, so the
 #   limits are always the current ones. The target `reference` takes its commit from `reference_ref` and rejects a `ref`.
 # Procedure: bench/shell-probe/RUNNERS.md and bench/shell-probe/README.md; spec section 9.3.
 #
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=pdf -f note="<machine note>"
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=pdf -f note="<machine note>" -f ref=<branch or 40-hex commit>
+#   gh workflow run measure.yml --ref dev -f platform=linux -f target=write -f note="<machine note>" -f ref=<branch or 40-hex commit>
+#   gh workflow run measure.yml --ref dev -f platform=macos-hosted -f target=write -f note="hosted record"
 #
 # The platform macos-hosted is the one exception to the owner's runners: it runs on the GitHub-hosted macos-15 runner (Apple silicon, osx-arm64,
 # no raffica-measure label, nothing of the owner's machines), so it needs no runner of the owner and executes the same repository code as ci.yml does
@@ -48,17 +50,17 @@ on:
         type: string
         required: true
       target:
-        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
+        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
         type: choice
         default: gallery
-        options: [gallery, probe, pdf, reference]
+        options: [gallery, probe, pdf, write, reference]
       cases:
         description: all, or cold-reboot (one cold run of the frame, right after a reboot; not for the reference)
         type: choice
         default: all
         options: [all, cold-reboot]
       rendering:
-        description: 'PDF app on Windows and macOS: rendering path. app = the app''s own default (nothing set: software on Windows, Avalonia''s own path on macOS), software = RAFFICA_RENDERING=software, default = Avalonia''s default path (ANGLE on Windows) via RAFFICA_RENDERING=default'
+        description: 'PDF and Write app on Windows and macOS: rendering path. app = the app''s own default (nothing set: software on Windows, Avalonia''s own path on macOS), software = RAFFICA_RENDERING=software, default = Avalonia''s default path (ANGLE on Windows) via RAFFICA_RENDERING=default'
         type: choice
         default: app
         options: [app, software, default]
@@ -92,23 +94,25 @@ permissions:
 env:
   AVALONIA_TELEMETRY_OPTOUT: '1'
   RID: ${{ fromJSON('{"windows":"win-x64","linux":"linux-x64","macos":"osx-x64","macos-hosted":"osx-arm64"}')[inputs.platform] }}
-  EXE: out/app/${{ inputs.target == 'gallery' && 'RafficaGallery' || inputs.target == 'pdf' && 'RafficaPdf' || 'ShellProbe' }}${{ inputs.platform == 'windows' && '.exe' || '' }}
-  PROJECT: ${{ inputs.target == 'gallery' && 'src/Raffica.Gallery' || inputs.target == 'pdf' && 'src/Raffica.Pdf' || 'bench/shell-probe/ShellProbe' }}
+  EXE: out/app/${{ inputs.target == 'gallery' && 'RafficaGallery' || inputs.target == 'pdf' && 'RafficaPdf' || inputs.target == 'write' && 'RafficaWrite' || 'ShellProbe' }}${{ inputs.platform == 'windows' && '.exe' || '' }}
+  PROJECT: ${{ inputs.target == 'gallery' && 'src/Raffica.Gallery' || inputs.target == 'pdf' && 'src/Raffica.Pdf' || inputs.target == 'write' && 'src/Raffica.Write' || 'bench/shell-probe/ShellProbe' }}
+  # The engine benchmark of the target write (bench/write-layout, published to out/engine next to the app).
+  ENGINE_EXE: out/engine/write-layout-bench${{ inputs.platform == 'windows' && '.exe' || '' }}
   OUT: out/measure-${{ github.run_id }}
   # The folder of the measured app inside the workspace: "measured/" when `ref` is given (never for the target reference), else the root.
   MEASURED_PREFIX: ${{ inputs.ref != '' && inputs.target != 'reference' && 'measured/' || '' }}
   FONTS: ${{ inputs.target == 'probe' && 'bench/shell-probe/ShellProbe/Assets/Fonts' || 'src/Raffica.Shell/Assets/Fonts' }}
-  # Only the PDF app on Windows and macOS reads it (bench/shell-probe/README.md); the child processes of measure.cs inherit it. Empty for every
+  # Only the PDF and the Write app on Windows and macOS read it (bench/shell-probe/README.md; the Write app takes the same choice as the PDF app); the child processes of measure.cs inherit it. Empty for every
   # other target and platform (Linux ignores it) and for the input "app" (the app's own default: software on Windows, Avalonia's own path on
   # macOS); "software" asks for software rendering, "default" opts out to Avalonia's own default path on Windows.
-  RAFFICA_RENDERING: ${{ inputs.target == 'pdf' && (inputs.platform == 'windows' || inputs.platform == 'macos' || inputs.platform == 'macos-hosted') && inputs.rendering != 'app' && inputs.rendering || '' }}
+  RAFFICA_RENDERING: ${{ (inputs.target == 'pdf' || inputs.target == 'write') && (inputs.platform == 'windows' || inputs.platform == 'macos' || inputs.platform == 'macos-hosted') && inputs.rendering != 'app' && inputs.rendering || '' }}
 
 jobs:
   measure:
     name: measure-${{ inputs.platform }}
     # The owner's runner (labels raffica-measure and the platform), except macos-hosted: the GitHub-hosted macos-15 (Apple silicon).
     runs-on: ${{ fromJSON(inputs.platform == 'macos-hosted' && '["macos-15"]' || format('["self-hosted","raffica-measure","{0}"]', inputs.platform)) }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     # On the job (not the workflow) so that a skipped run never takes the group. Two runs must never overlap on one
     # machine; a running measurement is never cancelled.
     concurrency:
@@ -278,7 +282,7 @@ jobs:
         shell: bash
         run: echo "DOTNET_INSTALL_DIR=$HOME/.dotnet" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -294,6 +298,12 @@ jobs:
         if: inputs.target != 'reference'
         working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
         run: dotnet publish ${{ env.PROJECT }} -c Release -r ${{ env.RID }} -o "${{ github.workspace }}/out/app"
+
+      # The engine benchmark of the target write, from the same folder (Native AOT; the case engine runs the published binary).
+      - name: Publish the engine benchmark (Native AOT, write)
+        if: inputs.target == 'write'
+        working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
+        run: dotnet publish bench/write-layout -c Release -r ${{ env.RID }} -o "${{ github.workspace }}/out/engine"
 
       # The reference app, from its own checkout (the SDK picks up that repository's global.json and NuGet.config). The inputs
       # were validated by the first step. Its publish needs nothing else: the native OCR library that its CI fetches is
@@ -328,7 +338,7 @@ jobs:
             $lines += "GPU: $($gpu.Name), driver $($gpu.DriverVersion), $($gpu.CurrentHorizontalResolution) x $($gpu.CurrentVerticalResolution) at $($gpu.CurrentRefreshRate) Hz"
           }
           $lines += "Power plan: " + ((powercfg /getactivescheme) -join ' ')
-          if ($env:TARGET -eq 'pdf') {
+          if ($env:TARGET -eq 'pdf' -or $env:TARGET -eq 'write') {
             $rendering = if ($env:RAFFICA_RENDERING) { $env:RAFFICA_RENDERING } else { 'app' }
             $lines += "Rendering override: $rendering"
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "Rendering override: $rendering" -Encoding utf8
@@ -355,6 +365,18 @@ jobs:
             echo "Processor: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs), $(nproc) logical processors"
             echo "RAM: $(awk '/MemTotal/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo) GiB"
             echo "Session: ${XDG_SESSION_TYPE:-unknown} (DISPLAY='${DISPLAY:-}', WAYLAND_DISPLAY='${WAYLAND_DISPLAY:-}')"
+            # The power state that decides a laptop's speed (the Windows notes have the power plan): governor and preference of the first core, frequency now and at most, turbo,
+            # the power profile of power-profiles-daemon, mains or battery, the temperature of the first thermal zone. Each is "unknown" when the machine does not offer it.
+            cpu=/sys/devices/system/cpu/cpu0/cpufreq
+            echo "CPU governor: $(cat $cpu/scaling_governor 2>/dev/null || echo unknown), energy preference: $(cat $cpu/energy_performance_preference 2>/dev/null || echo unknown)"
+            echo "CPU frequency now: $(awk '{ printf "%.0f MHz", $1 / 1000 }' $cpu/scaling_cur_freq 2>/dev/null || echo unknown), at most: $(awk '{ printf "%.0f MHz", $1 / 1000 }' $cpu/cpuinfo_max_freq 2>/dev/null || echo unknown), turbo disabled: $(cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || echo unknown)"
+            echo "Power profile: $(powerprofilesctl get 2>/dev/null || echo unknown)"
+            mains=unknown
+            for ps in /sys/class/power_supply/*; do
+              if [ "$(cat "$ps/type" 2>/dev/null)" = Mains ]; then mains=$(cat "$ps/online" 2>/dev/null || echo unknown); fi
+            done
+            echo "Mains power online (1 = plugged in): $mains"
+            echo "Temperature at start: $(awk '{ printf "%.0f C", $1 / 1000 }' /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo unknown)"
           } | tee "$OUT/machine.txt"
           if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
             echo "::warning title=Measure::No DISPLAY and no WAYLAND_DISPLAY: the runner was not started in the logged-in desktop session (SSH or a service?). The probe cannot open a window."
@@ -377,7 +399,8 @@ jobs:
             echo "OS: $(sw_vers -productName) $(sw_vers -productVersion) (build $(sw_vers -buildVersion)), $(uname -m)"
             echo "Processor: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.logicalcpu) logical processors"
             echo "RAM: $(sysctl -n hw.memsize | awk '{ printf "%.1f", $1 / 1073741824 }') GiB"
-            if [ "$TARGET" = pdf ]; then echo "Rendering override: ${RAFFICA_RENDERING:-app}"; fi
+            echo "Power source: $(pmset -g batt 2>/dev/null | head -1 | sed -e "s/^Now drawing from //" || echo unknown)"
+            if [ "$TARGET" = pdf ] || [ "$TARGET" = write ]; then echo "Rendering override: ${RAFFICA_RENDERING:-app}"; fi
           } | tee "$OUT/machine.txt"
 
       # The measured app: the full commit id that was published (a branch name moves, so it is recorded), appended to the machine notes written
@@ -727,6 +750,10 @@ jobs:
         if: inputs.cases == 'cold-reboot' && inputs.target == 'pdf'
         run: dotnet run bench/shell-probe/measure.cs -- run --target pdf --exe ${{ env.EXE }} --case cold --runs 1 --label cold-reboot --out ${{ env.OUT }}/cold-reboot.csv
 
+      - name: Cold start after a reboot (write)
+        if: inputs.cases == 'cold-reboot' && inputs.target == 'write'
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case cold --runs 1 --label cold-reboot --out ${{ env.OUT }}/cold-reboot.csv
+
       # The cases of spec 9.1, both modes (target probe). A failing case does not stop the others, so that every CSV exists; the job
       # fails afterwards. The script warns before the runs and next to the result when the machine has no usable
       # compositor rate.
@@ -827,6 +854,247 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'pdf' && runner.os != 'Windows' && inputs.platform != 'macos-hosted' }}
         shell: bash
         run: dotnet run bench/shell-probe/measure.cs -- check --target pdf --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$GITHUB_STEP_SUMMARY"
+
+      # The Write app (target write), the cases of milestone 4.2 (the method is the PDF app's, the entry "Raffica PDF measurement method (M2.1)" in
+      # Docs/DECISIONS.md). Every run gets a settings folder of its own, so a measurement never reads or writes the settings, the recent files or the
+      # instance pipe of the user. The mode in the CSV is "write". The test files come from testdata/write-corpus of the checkout (bench/shell-probe/README.md,
+      # "Measuring the Write app"). The case engine runs write-layout-bench (published to out/engine) and records its median as the row write/engine.
+      - name: Cold start (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case cold --out ${{ env.OUT }}/cold.csv
+
+      - name: Warm start (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case warm --out ${{ env.OUT }}/warm.csv
+
+      - name: Thesis to the first page (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case thesis --out ${{ env.OUT }}/thesis.csv
+
+      - name: Second file in a running instance (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case second --out ${{ env.OUT }}/second.csv
+
+      - name: Scrolling the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case scroll --out ${{ env.OUT }}/scroll.csv
+
+      - name: Memory with the thesis open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case memory --out ${{ env.OUT }}/memory.csv
+
+      # Typing (milestone 4.3a): one launch of the app types at eight places of the thesis in the page view and in the writing view through the key path
+      # (--measure-typing) and prints median and 95th percentile per case and view; the case typing records them (rows typing/<case>-<view>-p95) and
+      # the check judges the worst p95 against the fixed 16 ms. Three launches, about a minute each.
+      - name: Typing in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing --out ${{ env.OUT }}/typing.csv
+
+      # Typing with the formatting pane open (--measure-typing-pane): the same keys with the display refresh of the Home pickers and the pane subscribed to every selection change; its rows
+      # are typing/pane-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms).
+      - name: Typing with the formatting pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-pane --out ${{ env.OUT }}/typing-pane.csv
+
+      # Typing while recovery copies are written back to back (--measure-typing-snapshot, milestone 4.3.3): about 3.5 copies a second, much harsher than the real 30 s cadence; its rows
+      # are typing-snapshot/<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms), the lease and total times of a copy (snapshot/*) are recorded and never judged. Needs a quiet machine.
+      - name: Typing while recovery copies are written (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-snapshot --out ${{ env.OUT }}/typing-snapshot.csv
+
+      # Formatting (milestone 4.3.2): bold on one word and the alignment of one paragraph at the same places and in both views (--measure-format); rows format/<kind>/<place>-<view>-p95,
+      # the check judges the worst p95 against the fixed 16 ms like typing (CPU cost of the key handler, the render pass and the page draws, the frame latency recorded). Three launches.
+      - name: Formatting in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case format --out ${{ env.OUT }}/format.csv
+
+      # Structure (milestone 4.4a): three chapter moves, the heading numbering switched on and off and a numbered list toggle on the thesis (--measure-structure); rows structure/<case>-median and -p95
+      # (the time from the command to the pages in view), structure-refresh/<case>-ms (the debounced ribbon refresh after a case). Recorded, never judged until the owner's runs enter a limit for the
+      # three move rows (aim 100 ms on the Linux laptop, limit = median x 1.25, a decisions entry); the check prints a note. Three launches. The far-caret row (move-last-to-first-far-caret: caret on the last page, view at the first) is recorded and never judged. The engine-only rows come from the step "Typing, engine only" (edit prints them and writes them into edit-bench.txt).
+      - name: Structure operations in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case structure --out ${{ env.OUT }}/structure.csv
+
+      # Sections (milestone 4.4b): Number pages from page 3, an appendix prefix, the removal of a section marker, the page setup of the whole document and of one section and a footer page number on the thesis
+      # (--measure-sections); rows sections/<case>-median and -p95 (the time from the command to the pages in view), sections-full/<case>-median-ms and -max-ms (until the whole layout is complete again),
+      # sections-refresh/<case>-ms. The metric sections (worst median of the six) is judged against a fixed 600 ms on every platform (a regression guard, the aim is 100 ms; decisions entry "Raffica Write: the sections limit (M4.4b)"): the
+      # check fails above it. Three launches. The engine-only rows come from the step "Typing, engine only" (edit prints them and writes them into edit-bench.txt).
+      - name: Section commands in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case sections --out ${{ env.OUT }}/sections.csv
+
+      # Typing with the Sections pane open (--measure-typing-sections-pane): the same keys with the pane subscribed to every selection change and edit; its rows are typing/sections-pane-<case>-<view>-p95, so the
+      # worst p95 of typing holds them (the same fixed 16 ms).
+      - name: Typing with the Sections pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-sections-pane --out ${{ env.OUT }}/typing-sections-pane.csv
+
+      # Objects (milestone 4.5a): a table inserted, a row added, two cells merged, borders set, a picture inserted, pasted, resized and moved, a footnote inserted and one deleted on the thesis (--measure-objects);
+      # rows objects/<case>-median and -p95 (the time from the command to the pages in view), objects-refresh/<case>-ms. The metric objects (worst median of the ten) is judged against a fixed regression limit on
+      # every platform (decisions entry "Raffica Write: the objects limit (M4.5a)"): the check fails above it. Three launches.
+      - name: Table, picture and note commands in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case objects --out ${{ env.OUT }}/objects.csv
+
+      # Gestures (milestone 4.5a): the pointer moves of six drag kinds (a column border, the edge of a table, a row, a cell range, the resize of a picture, the move of a floating picture) on the thesis
+      # (--measure-gesture); rows gesture/<kind>-median and -p95 (the CPU cost of one move). The metric gesture (worst p95 of the six) is judged against the fixed 16 ms. Three launches.
+      - name: Pointer drags in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case gesture --out ${{ env.OUT }}/gesture.csv
+
+      # Typing at objects (--measure-typing-objects): the same keys in a paragraph that holds a picture and in a table cell; its rows are typing/objects-<case>-<view>-p95, so the worst p95 of typing holds them
+      # (the same fixed 16 ms).
+      - name: Typing at a picture and in a table cell (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-objects --out ${{ env.OUT }}/typing-objects.csv
+
+      # Fields (milestone 4.5b): a caption, a cross-reference, a table of contents and a bookmark inserted, and the field refresh after a heading edit, after a pagination change and as the first look at a document with a
+      # stale table of contents, on the thesis with heading numbering and a table of contents of the levels 1 and 2 added (--measure-fields); rows fields/<case>-median and -p95, fields-settle/<case>-..., fields-open/....
+      # Two metrics are judged against fixed regression limits on every platform: fields, the worst median of the four commands (decisions entry "Raffica Write: the fields limit (M4.5b)"), and settle, the worst
+      # fields-settle/<case>-flush-median-ms, the UI time of the refresh passes that complete a change (decisions entry "Raffica Write: the settle limit (M4.5b)"). The other rows are recorded and never judged. Three launches.
+      - name: Fields, captions and tables of contents in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case fields --out ${{ env.OUT }}/fields.csv
+
+      # Typing with fields (--measure-typing-fields): typing in the same prepared document (a long paragraph, a numbered heading the table of contents lists, a caption, a table cell) in both views, the field refresh
+      # after every tenth key; the typing rows are typing/fields-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms); fields-refresh/... is recorded and never judged.
+      - name: Typing in a document with a table of contents (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-fields --out ${{ env.OUT }}/typing-fields.csv
+
+      # Find, replace and links (milestone 4.5c): the first marked hit after the find text changed, Find next to a far page, Replace all of a word with hundreds of hits and a link inserted on the thesis
+      # (--measure-find); rows find/<case>-median and -p95, find-split/... (allocation and collections), find-turns/... (every turn of the search), find-link-first/... (the first link of the document, which adds
+      # its style). Each of the four cases is judged against a fixed regression limit on every platform (metrics find-first, find-next, find-replace-all and find-link; decisions entry "Raffica Write: the find limit
+      # (M4.5c)"): the check fails above it. The other rows are recorded and never judged. Three launches.
+      - name: Find, replace all and links in the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case find --out ${{ env.OUT }}/find.csv
+
+      # Typing with the find bar open while the search recounts (--measure-typing-find): the places of the typing run in both views, every key between two turns of a search; the typing rows are
+      # typing/find-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms); find-typing-turns/... is recorded and never judged. Three launches, about a minute each.
+      - name: Typing with the find bar open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-find --out ${{ env.OUT }}/typing-find.csv
+
+      # Review commands (milestone 4.6a): accept and reject the change at the caret, accept and reject all, the switch to Final and Next change on the thesis with 200 tracked changes that the run puts into a copy of it
+      # (--measure-review); rows review/<case>-median and -p95, review-split/... (handler, render and draw time) and review-refresh/... (the debounced refresh of the ribbon after a case). The metric review is the
+      # worst median of the six rows, judged against a fixed regression limit on every platform (decisions entry "Raffica Write: the review limit (M4.6a)"): the check fails above it. The other rows are recorded
+      # and never judged. Three launches.
+      - name: Review commands on the thesis with 200 tracked changes (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case review --out ${{ env.OUT }}/review.csv
+
+      # Typing with the revisions pane open and the markup shown on the same document (--measure-typing-review): the places of the typing run in both views; the typing rows are
+      # typing/review-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the revisions pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-review --out ${{ env.OUT }}/typing-review.csv
+
+      # Typing with the Outline pane open on the thesis (--measure-typing-outline, milestone 4.8): the places of the typing run in both views with the pane's list read and its refresh timer running; the typing rows are
+      # typing/outline-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the Outline pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-outline --out ${{ env.OUT }}/typing-outline.csv
+
+      # Comment commands (milestone 4.6b): a new comment, a reply, resolving a thread, deleting a thread with a reply and the first opening of the comments pane on the thesis with 300 comments that the run puts into
+      # a copy of it (--measure-comments); rows comments/<case>-median and -p95, comments-split/... (handler, render and draw time) and comments-refresh/... (the debounced reads after a case). The metric comments is the
+      # worst median of the five rows, judged against a fixed regression limit on every platform (decisions entry "Raffica Write: the comments limit (M4.6b)"): the check fails above it. The other rows are recorded
+      # and never judged. Three launches, about a minute each.
+      - name: Comment commands on the thesis with 300 comments (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case comments --out ${{ env.OUT }}/comments.csv
+
+      # Typing with the comments pane open and the anchor marks current on the same document (--measure-typing-comments): typing outside any range, typing inside a range and a Right, Left, Shift+Right, Shift+Left
+      # sequence, in both views; the typing rows are typing/comments-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the comments pane open (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-comments --out ${{ env.OUT }}/typing-comments.csv
+
+      # The spell check (milestone 4.6c): the loads of the German and the English dictionary, the first pass over the paragraphs in view (the cold first pass of a launch is the one the check judges), the full
+      # pass over the thesis, the time of a suggestion and the memory with the dictionary loaded (--measure-spell, the thesis as it is); rows spell/<case>-median and -p95 and spell-memory/... (recorded, never judged).
+      # The metric spell is the median over the three launches of spell/first-pass-median against a fixed limit on every platform (decisions entry "Raffica Write: the spelling limit and the size after the dictionaries (M4.6c)"):
+      # the check fails above it. Three launches, about half a minute each.
+      - name: Spell check on the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case spell --out ${{ env.OUT }}/spell.csv
+
+      # Typing with the spell check on and the marks drawn (--measure-typing-spell): the typing places of a paragraph in the middle of the body and of a table cell in both views, after the check of the whole body
+      # is done; the typing rows are typing/spell-<case>-<view>-p95, so the worst p95 of typing holds them (the same fixed 16 ms). Three launches, about a minute each.
+      - name: Typing with the spell check on (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-spell --out ${{ env.OUT }}/typing-spell.csv
+
+      # Typing while the layout of the rest of the document still runs (the wait for the edit lease is in the time): recorded for the owner, never judged.
+      - name: Typing during the background layout (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.EXE }} --case typing-background --out ${{ env.OUT }}/typing-background.csv
+
+      # The engine alone, without a window (write-layout-bench edit): the same keystrokes through TextEditor and DocumentLayout.ApplyEdit, with the restarts and the hit test, then the formatting cases, the structure cases (chapter moves, heading numbering, list toggle),
+      # the style update (editor and Restyle to the pages in view and to the full layout) and select-all bold with its undo.
+      # Recorded for the owner, never judged (a .txt so that the check's CSV glob does not read it).
+      # Two steps because `shell: bash` on the owner's Windows runner resolves to WSL's bash.exe (C:\WINDOWS\system32), which cannot run the step's script file.
+      - name: Typing, engine only (write, Windows)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os == 'Windows' }}
+        shell: powershell
+        run: |
+          & "${{ env.ENGINE_EXE }}" edit --file testdata/write-corpus/thesis/thesis.docx --csv "${{ env.OUT }}/edit-bench.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "${{ env.ENGINE_EXE }}" edit --background --file testdata/write-corpus/thesis/thesis.docx | Tee-Object -FilePath "${{ env.OUT }}/edit-background.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Typing, engine only (write, Linux, macOS)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os != 'Windows' }}
+        shell: bash
+        run: ${{ env.ENGINE_EXE }} edit --file testdata/write-corpus/thesis/thesis.docx --csv ${{ env.OUT }}/edit-bench.txt && ${{ env.ENGINE_EXE }} edit --background --file testdata/write-corpus/thesis/thesis.docx | tee ${{ env.OUT }}/edit-background.txt
+
+      # What one recovery copy costs through the UI-free editor (write-layout-bench edit --snapshot, milestone 4.3.3): the lease span and the total per copy, the size of the copy and the
+      # allocation, against a plain save. Recorded for the owner, never judged (the typing beside a snapshot is judged by the typing-snapshot case).
+      - name: Recovery copy cost, engine only (write, Windows)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os == 'Windows' }}
+        shell: powershell
+        run: |
+          & "${{ env.ENGINE_EXE }}" edit --snapshot --file testdata/write-corpus/thesis/thesis.docx | Tee-Object -FilePath "${{ env.OUT }}/edit-snapshot.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Recovery copy cost, engine only (write, Linux, macOS)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os != 'Windows' }}
+        shell: bash
+        run: ${{ env.ENGINE_EXE }} edit --snapshot --file testdata/write-corpus/thesis/thesis.docx | tee ${{ env.OUT }}/edit-snapshot.txt
+
+      # The full layout of the thesis under the spec's 3 s (write-layout-bench check --budget-ms 3000): the check also asserts that two layouts agree and that the page numbers are right,
+      # so a finding or a slower layout fails the step. The spec names the Linux laptop; the same limit is applied on every machine and the time of both runs is printed.
+      - name: Full layout of the thesis under 3 s (write, Windows)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os == 'Windows' }}
+        shell: powershell
+        run: |
+          & "${{ env.ENGINE_EXE }}" check --root . --budget-ms 3000 | Tee-Object -FilePath "${{ env.OUT }}/full-layout.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Full layout of the thesis under 3 s (write, Linux, macOS)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os != 'Windows' }}
+        shell: bash
+        run: set -o pipefail; ${{ env.ENGINE_EXE }} check --root . --budget-ms 3000 | tee ${{ env.OUT }}/full-layout.txt
+
+      - name: Engine first page of the thesis (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target write --exe ${{ env.ENGINE_EXE }} --case engine --out ${{ env.OUT }}/engine.csv
+
+      - name: Size (write)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' }}
+        run: dotnet run bench/shell-probe/measure.cs -- size --target write --publish-dir out/app --fonts-dir ${{ env.MEASURED_PREFIX }}${{ env.FONTS }} --out ${{ env.OUT }}/size.csv
+
+      # The verdict against the limits of the Write app. The table holds the app limits of the owner's runs of 2026-11-21 (milestone 4.2, "Raffica Write: speed budgets
+      # (M4.2)" in Docs/DECISIONS.md), the fixed engine limit on Linux (100 ms) and the fixed typing and format limits of 16 ms on every platform: the check judges every
+      # metric that has a limit, lists the others (the engine on Windows and macOS) as "not judged", and fails with "no limits recorded for target write" (exit code 2) when none has a limit, never a pass.
+      - name: Check against the limits (write, Windows)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os == 'Windows' }}
+        shell: powershell
+        run: dotnet run bench/shell-probe/measure.cs -- check --target write --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$env:GITHUB_STEP_SUMMARY"
+
+      - name: Check against the limits (write, Linux, macOS)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'write' && runner.os != 'Windows' && inputs.platform != 'macos-hosted' }}
+        shell: bash
+        run: dotnet run bench/shell-probe/measure.cs -- check --target write --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$GITHUB_STEP_SUMMARY"
 
       # The verdict against the limits of Docs/DECISIONS.md ("Speed targets of the frame (M1)"), written to the job summary. It
       # fails the job above a limit or with a missing CSV; macOS has no limits and is indicative only. Two steps, because the

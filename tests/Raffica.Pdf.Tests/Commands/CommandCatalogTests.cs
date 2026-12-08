@@ -120,6 +120,7 @@ public sealed class CommandCatalogTests
     {
         Assert.Equal("Meta+O", PdfCommandCatalog.Commands.Single(c => c.Id == "file.open").Shortcut!.Text(macOs: true));
         Assert.Equal("Meta+Shift+D", PdfCommandCatalog.Commands.Single(c => c.Id == "page.dark").Shortcut!.Text(macOs: true));
+        Assert.Equal("⇧⌘D", KeyNames.Format(PdfCommandCatalog.Commands.Single(c => c.Id == "page.dark").Shortcut!.Text(macOs: true), System.Globalization.CultureInfo.GetCultureInfo("en"), macOs: true));
         Assert.Equal("Ctrl+Tab", PdfCommandCatalog.Commands.Single(c => c.Id == "tabs.next").Shortcut!.Text(macOs: true));
         Assert.Equal("F3", PdfCommandCatalog.Commands.Single(c => c.Id == "find.next").Shortcut!.Text(macOs: true));
     }
@@ -208,7 +209,7 @@ public sealed class CommandCatalogTests
     [Fact]
     public void ThePrintReasonIsGerman()
     {
-        Assert.Equal("Dieses Dokument erlaubt kein Drucken.", PdfStrings.GetIn("PrintLockedReason", German));
+        Assert.Equal("Dieses Dokument erlaubt kein Drucken.", ShellStrings.GetIn("PrintLockedReason", German));
     }
 
     [Fact]

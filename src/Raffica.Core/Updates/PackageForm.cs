@@ -1,3 +1,5 @@
+using Raffica.Core.Distribution;
+
 namespace Raffica.Core.Updates;
 
 /// <summary>How the running program was installed; it decides whether and how it can update itself.</summary>
@@ -31,13 +33,11 @@ public static class PackageFormDetector
     /// <summary>The name of the uninstaller the Windows setup program places next to the program.</summary>
     public const string UninstallerName = "unins000.exe";
 
-    /// <summary>The folder the Debian package installs the program into.</summary>
-    public const string DebDirectory = "/usr/lib/raffica-pdf/";
-
     /// <summary>The path part that marks a program inside a macOS bundle.</summary>
     private const string BundleMarker = ".app/Contents/MacOS/";
 
     /// <summary>Detects the form.</summary>
+    /// <param name="app">The app that runs; it decides the folder of the Debian package.</param>
     /// <param name="isWindows">Whether the system is Windows (otherwise Linux is assumed).</param>
     /// <param name="processPath">The path of the running executable, if known.</param>
     /// <param name="fileExists">Tells whether a file exists.</param>
@@ -45,6 +45,7 @@ public static class PackageFormDetector
     /// <param name="isMacOS">Whether the system is macOS.</param>
     /// <param name="isArm64">Whether the process is an arm64 process (the process architecture, so an Intel build under Rosetta is not).</param>
     public static PackageForm Detect(
+        SuiteApp app,
         bool isWindows,
         string? processPath,
         Func<string, bool> fileExists,
@@ -52,6 +53,7 @@ public static class PackageFormDetector
         bool isMacOS = false,
         bool isArm64 = false)
     {
+        ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(fileExists);
         ArgumentNullException.ThrowIfNull(env);
 
@@ -78,7 +80,7 @@ public static class PackageFormDetector
             return PackageForm.AppImage;
         }
 
-        return processPath is not null && processPath.StartsWith(DebDirectory, StringComparison.Ordinal)
+        return processPath is not null && processPath.StartsWith(app.DebDirectory, StringComparison.Ordinal)
             ? PackageForm.Deb
             : PackageForm.Unknown;
     }

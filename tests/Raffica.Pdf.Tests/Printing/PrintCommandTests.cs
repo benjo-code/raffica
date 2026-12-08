@@ -7,10 +7,12 @@ using Avalonia.VisualTree;
 using Raffica.Core.Pdf;
 using Raffica.Core.Printing;
 using Raffica.Core.Settings;
+using Raffica.Hosting.Printing;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Printing;
 using Raffica.Pdf.Tests.Viewing;
+using Raffica.Shell.Localization;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Printing;
@@ -37,7 +39,7 @@ public sealed class PrintCommandTests
         await Create(service, host, tab).RunAsync();
         PrintHost.Pump();
 
-        Assert.Equal(PdfStrings.PrintLockedReason, host.MessageText);
+        Assert.Equal(ShellStrings.PrintLockedReason, host.MessageText);
         Assert.Empty(service.DialogRequests);
         Assert.Empty(service.Jobs);
     }
@@ -53,12 +55,12 @@ public sealed class PrintCommandTests
         // The rules (ribbon, shortcut, search) disable Print and say why; a run that gets through anyway sends nothing.
         var rules = new PdfCommandRules(() => true, () => 1, () => new PdfPrintInfo(false, true), () => command.IsAvailable);
         Assert.False(rules.Allows(PdfCommandIds.Print));
-        Assert.Equal(PdfStrings.PrintNoPrinter, rules.ReasonFor(PdfCommandIds.Print));
+        Assert.Equal(ShellStrings.PrintNoPrinter, rules.ReasonFor(PdfCommandIds.Print));
 
         await command.RunAsync();
         PrintHost.Pump();
 
-        Assert.Equal(PdfStrings.PrintNoPrinter, host.MessageText);
+        Assert.Equal(ShellStrings.PrintNoPrinter, host.MessageText);
         Assert.Empty(service.DialogRequests);
         Assert.Empty(service.Jobs);
     }
@@ -73,7 +75,7 @@ public sealed class PrintCommandTests
         var run = Create(service, host, tab).RunAsync();
         await PrintHost.UntilAsync(() => host.Slot.Content is PrintJobCard);
         var card = (PrintJobCard)host.Slot.Content!;
-        await PrintHost.UntilAsync(() => card.StatusText == PdfStrings.Fill(PdfStrings.PrintJobProgressFormat, 2, 4));
+        await PrintHost.UntilAsync(() => card.StatusText == ShellStrings.Fill(ShellStrings.PrintJobProgressFormat, 2, 4));
 
         Assert.Equal(0.5, card.Fraction, 3);
         Assert.Contains(tab.Title, card.Title, StringComparison.Ordinal);
@@ -128,7 +130,7 @@ public sealed class PrintCommandTests
         await command.RunAsync();
         PrintHost.Pump();
         Assert.Equal([0, 1, 3], service.Printed[0]);
-        Assert.Equal(PdfStrings.Fill(PdfStrings.PrintFailedPagesFormat, "3"), host.MessageText);
+        Assert.Equal(ShellStrings.Fill(ShellStrings.PrintFailedPagesFormat, "3"), host.MessageText);
         Click(host.Host.ActiveDialog!, "PART_Ok");
         PrintHost.Pump();
         Assert.False(host.Host.IsOpen);
@@ -154,9 +156,9 @@ public sealed class PrintCommandTests
     [Fact]
     public void ALongListOfFailedPagesIsShortened()
     {
-        Assert.Equal("1, 2, 4", PrintCommand.FailedPagesText([0, 1, 3]));
+        Assert.Equal("1, 2, 4", PrintFailures.PageList([0, 1, 3]));
 
-        var text = PrintCommand.FailedPagesText(Enumerable.Range(0, 50).ToArray());
+        var text = PrintFailures.PageList(Enumerable.Range(0, 50).ToArray());
         Assert.StartsWith("1, 2, 3, 4, 5, 6, 7, 8, 9, 10", text, StringComparison.Ordinal);
         Assert.EndsWith("40 more", text, StringComparison.Ordinal);
         Assert.DoesNotContain("11,", text, StringComparison.Ordinal);
@@ -292,16 +294,16 @@ public sealed class PrintCommandTests
         await Create(service, host, tab).RunAsync();
         PrintHost.Pump();
 
-        Assert.Equal(PdfStrings.PrintErrorStart, host.MessageText);
+        Assert.Equal(ShellStrings.PrintErrorStart, host.MessageText);
         Assert.False(File.Exists(service.TemporaryFiles.Single()));
 
         // A text of our own is shown as it is.
         Click(host.Host.ActiveDialog!, "PART_Ok");
         PrintHost.Pump();
-        service.Fail = new PrintException(PdfStrings.PrintErrorPage);
+        service.Fail = new PrintException(ShellStrings.PrintErrorPage);
         await Create(service, host, tab).RunAsync();
         PrintHost.Pump();
-        Assert.Equal(PdfStrings.PrintErrorPage, host.MessageText);
+        Assert.Equal(ShellStrings.PrintErrorPage, host.MessageText);
     }
 
     [AvaloniaFact]

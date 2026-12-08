@@ -1,0 +1,22 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The text of the revisions pane: the shell tokens only. The lines of a row are secondary text and its title is primary; the hint and the lines above the list are secondary. -->
+  <Style Selector="TextBlock.revisions-hint, TextBlock.revisions-line">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBlock.revisions-hint">
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="TextBlock.revisions-title">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="600" />
+  </Style>
+  <Style Selector="TextBlock.revisions-excerpt">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
+  <Style Selector="Border.revisions-row">
+    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
+  </Style>
+</Styles>

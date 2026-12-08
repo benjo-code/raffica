@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="page-break-list-start" action="InsertBreak(7) at the start of a numbered list item; TypeParagraph; TypeText" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="before" pages="1" paragraphPages="1 1 1 1 1" caretParagraph="3" caretOffset="0" caretPosition="26" textBeforeCaret="" caretParagraphStyle="Listenabsatz" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item one</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item two words</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item three</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="paragraph" w:styleId="Listenabsatz">
+        <w:name w:val="List Paragraph" />
+        <w:basedOn w:val="Standard" />
+        <w:uiPriority w:val="34" />
+        <w:qFormat />
+        <w:pPr>
+          <w:ind w:left="720" />
+          <w:contextualSpacing />
+        </w:pPr>
+      </w:style>
+    </styles>
+  </step>
+  <step name="break" pages="2" paragraphPages="1 1 1 2 2 2" caretParagraph="4" caretOffset="0" caretPosition="28" textBeforeCaret="" caretParagraphStyle="Listenabsatz" caretPage="2" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item one</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item two words</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item three</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="paragraph" w:styleId="Listenabsatz">
+        <w:name w:val="List Paragraph" />
+        <w:basedOn w:val="Standard" />
+        <w:uiPriority w:val="34" />
+        <w:qFormat />
+        <w:pPr>
+          <w:ind w:left="720" />
+          <w:contextualSpacing />
+        </w:pPr>
+      </w:style>
+    </styles>
+  </step>
+  <step name="enter" pages="2" paragraphPages="1 1 1 2 2 2 2" caretParagraph="5" caretOffset="0" caretPosition="29" textBeforeCaret="" caretParagraphStyle="Listenabsatz" caretPage="2" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item one</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item two words</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item three</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="paragraph" w:styleId="Listenabsatz">
+        <w:name w:val="List Paragraph" />
+        <w:basedOn w:val="Standard" />
+        <w:uiPriority w:val="34" />
+        <w:qFormat />
+        <w:pPr>
+          <w:ind w:left="720" />
+          <w:contextualSpacing />
+        </w:pPr>
+      </w:style>
+    </styles>
+  </step>
+  <step name="typed" pages="2" paragraphPages="1 1 1 2 2 2 2" caretParagraph="5" caretOffset="5" caretPosition="34" textBeforeCaret="typed" caretParagraphStyle="Listenabsatz" caretPage="2">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item one</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>typed</w:t>
+        </w:r>
+        <w:r>
+          <w:t>Item two words</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:pStyle w:val="Listenabsatz" />
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="1" />
+          </w:numPr>
+        </w:pPr>
+        <w:r>
+          <w:t>Item three</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+    <styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:style w:type="paragraph" w:styleId="Listenabsatz">
+        <w:name w:val="List Paragraph" />
+        <w:basedOn w:val="Standard" />
+        <w:uiPriority w:val="34" />
+        <w:qFormat />
+        <w:pPr>
+          <w:ind w:left="720" />
+          <w:contextualSpacing />
+        </w:pPr>
+      </w:style>
+    </styles>
+  </step>
+</word-case>

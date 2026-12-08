@@ -1,8 +1,9 @@
+using Raffica.Core.Distribution;
 using Raffica.Core.Updates;
-using Raffica.Pdf.Platform;
-using Raffica.Pdf.Platform.Linux;
-using Raffica.Pdf.Platform.MacOS;
-using Raffica.Pdf.Platform.Windows;
+using Raffica.Distribution.Platform;
+using Raffica.Distribution.Platform.Linux;
+using Raffica.Distribution.Platform.MacOS;
+using Raffica.Distribution.Platform.Windows;
 using Raffica.Pdf.Settings;
 using Xunit;
 
@@ -15,10 +16,10 @@ public sealed class PlatformUpdateApplierTests : IDisposable
     public void Dispose() => _kit.Dispose();
 
     private IUpdateApplier? Create(PackageForm form, bool isWindows, bool isLinux, string? processPath, string? appImage = null, string? appDir = null) =>
-        PlatformUpdateApplier.Create(form, isWindows, isLinux, processPath, appImage, appDir, _kit.Config, () => { }, new FakeStarter());
+        PlatformUpdateApplier.Create(SuiteApp.Pdf, form, isWindows, isLinux, processPath, appImage, appDir, _kit.Config, () => { }, new FakeStarter());
 
     private IUpdateApplier? CreateMac(PackageForm form, bool isMacOS, string? processPath) =>
-        PlatformUpdateApplier.Create(form, isWindows: false, isLinux: false, processPath, appImage: null, appDir: null, _kit.Config, () => { }, new FakeStarter(), isMacOS, new FakeRunner());
+        PlatformUpdateApplier.Create(SuiteApp.Pdf, form, isWindows: false, isLinux: false, processPath, appImage: null, appDir: null, _kit.Config, () => { }, new FakeStarter(), isMacOS, new FakeRunner());
 
     [Theory]
     [InlineData(PackageForm.Deb)]

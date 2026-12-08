@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="page-break-end" action="InsertBreak(7) at the end of a paragraph (bold end) that another paragraph follows; TypeParagraph; TypeText" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="before" pages="1" paragraphPages="1 1 1" caretParagraph="2" caretOffset="26" caretPosition="43" textBeforeCaret="Alpha bravo charlie delta." caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="break" pages="2" paragraphPages="1 1 1 2 2" caretParagraph="4" caretOffset="0" caretPosition="46" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="2" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="enter" pages="2" paragraphPages="1 1 1 2 2 2" caretParagraph="5" caretOffset="0" caretPosition="47" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="2" result="ok">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="typed" pages="2" paragraphPages="1 1 1 2 2 2" caretParagraph="5" caretOffset="5" caretPosition="52" textBeforeCaret="typed" caretParagraphStyle="Standard" caretPage="2">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:t xml:space="preserve">Alpha bravo </w:t>
+        </w:r>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:t>charlie delta.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+        </w:pPr>
+        <w:r>
+          <w:rPr>
+            <w:b />
+          </w:rPr>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+      </w:p>
+      <w:p>
+        <w:pPr>
+          <w:spacing w:after="360" />
+          <w:jc w:val="center" />
+        </w:pPr>
+        <w:r>
+          <w:t>typed</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

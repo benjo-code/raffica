@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Core.Saving;
+using Raffica.Hosting.Cards;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 

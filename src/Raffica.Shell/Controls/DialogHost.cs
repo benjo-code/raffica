@@ -106,7 +106,8 @@ public class DialogHost : ContentControl
             return;
         }
 
-        if (e.Source is Visual source && (ReferenceEquals(source, dialog) || dialog.IsVisualAncestorOf(source)))
+        // The open list of a drop-down in the card sits in a popup: its keys are the card's too.
+        if (PopupOwners.SelfAndOwners(e.Source).Contains(dialog))
         {
             return;
         }

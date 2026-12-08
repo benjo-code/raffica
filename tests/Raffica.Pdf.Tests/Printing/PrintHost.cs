@@ -4,6 +4,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Core.Pdf;
 using Raffica.Core.Viewing;
+using Raffica.Hosting;
+using Raffica.Hosting.Printing;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Printing;

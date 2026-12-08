@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<word-case name="trailing-break-enter-before" action="a paragraph that ends in an inline page break (TypeText of a form feed), then TypeParagraph in front of the break, at the end of the text" word="16.0 build 16.0.20625" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" compatibilityMode="15">
+  <step name="inline-break" pages="2" paragraphPages="1 1 2" caretParagraph="2" caretOffset="23" caretPosition="40" textBeforeCaret="Last line of the page.\f" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last line of the page.</w:t>
+        </w:r>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="caret" pages="2" paragraphPages="1 1 2" caretParagraph="2" caretOffset="22" caretPosition="39" textBeforeCaret="Last line of the page." caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last line of the page.</w:t>
+        </w:r>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+  <step name="enter" pages="2" paragraphPages="1 1 1 2" caretParagraph="3" caretOffset="0" caretPosition="40" textBeforeCaret="" caretParagraphStyle="Standard" caretPage="1">
+    <w:body>
+      <w:p>
+        <w:r>
+          <w:t>First paragraph.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last line of the page.</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:br w:type="page" />
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:r>
+          <w:t>Last paragraph.</w:t>
+        </w:r>
+      </w:p>
+    </w:body>
+  </step>
+</word-case>

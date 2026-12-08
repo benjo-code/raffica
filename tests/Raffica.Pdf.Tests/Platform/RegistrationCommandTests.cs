@@ -1,5 +1,5 @@
 using Raffica.Core.Distribution;
-using Raffica.Pdf.Platform;
+using Raffica.Distribution.Platform;
 using Xunit;
 
 namespace Raffica.Pdf.Tests.Platform;
@@ -37,17 +37,32 @@ public sealed class RegistrationCommandTests
         }
     }
 
+    private static int Run(PdfOptions options, IRegistryWriter writer, string exe) =>
+        RegistrationCommand.Run(SuiteApp.Pdf, options.RegisterFileTypes, options.UnregisterFileTypes, writer, exe);
+
+    [Fact]
+    public void TheCommandWritesAndRemovesWhatTheGivenAppRegisters()
+    {
+        var writer = new FakeWriter();
+
+        Assert.Equal(0, RegistrationCommand.Run(SuiteApp.Write, RegistrationScope.User, null, writer, Exe));
+        Assert.Equal(0, RegistrationCommand.Run(SuiteApp.Write, null, RegistrationScope.User, writer, Exe));
+
+        Assert.Equal(FileTypeRegistration.Entries(SuiteApp.Write, Exe), Assert.Single(writer.Writes).Entries);
+        Assert.Equal(FileTypeRegistration.Removals(SuiteApp.Write), Assert.Single(writer.Removes).Removals);
+    }
+
     [Fact]
     public void RegisterWritesEntriesAndExitsZeroWithoutAWindow()
     {
         var writer = new FakeWriter();
 
-        var code = RegistrationCommand.Run(PdfOptions.Parse(["--register-file-types=machine"]), writer, Exe);
+        var code = Run(PdfOptions.Parse(["--register-file-types=machine"]), writer, Exe);
 
         Assert.Equal(0, code);
         var write = Assert.Single(writer.Writes);
         Assert.Equal(RegistrationScope.Machine, write.Scope);
-        Assert.Equal(FileTypeRegistration.Entries(Exe), write.Entries);
+        Assert.Equal(FileTypeRegistration.Entries(SuiteApp.Pdf, Exe), write.Entries);
         Assert.Empty(writer.Removes);
         Assert.DoesNotContain(write.Entries, e => e.KeyPath.Contains("UserChoice", StringComparison.OrdinalIgnoreCase)
             || e.KeyPath.Contains("FileExts", StringComparison.OrdinalIgnoreCase));
@@ -58,22 +73,22 @@ public sealed class RegistrationCommandTests
     {
         var writer = new FakeWriter();
 
-        var code = RegistrationCommand.Run(PdfOptions.Parse(["--unregister-file-types=user"]), writer, Exe);
+        var code = Run(PdfOptions.Parse(["--unregister-file-types=user"]), writer, Exe);
 
         Assert.Equal(0, code);
         var remove = Assert.Single(writer.Removes);
         Assert.Equal(RegistrationScope.User, remove.Scope);
-        Assert.Equal(FileTypeRegistration.Removals(), remove.Removals);
+        Assert.Equal(FileTypeRegistration.Removals(SuiteApp.Pdf), remove.Removals);
         Assert.Empty(writer.Writes);
     }
 
     [Fact]
     public void AFailingWriterExitsTwo()
     {
-        var code = RegistrationCommand.Run(PdfOptions.Parse(["--register-file-types=user"]), new FakeWriter { Fail = true }, Exe);
+        var code = Run(PdfOptions.Parse(["--register-file-types=user"]), new FakeWriter { Fail = true }, Exe);
 
         Assert.Equal(2, code);
-        Assert.Equal(2, RegistrationCommand.Run(PdfOptions.Parse(["--unregister-file-types=user"]), new FakeWriter { Fail = true }, Exe));
+        Assert.Equal(2, Run(PdfOptions.Parse(["--unregister-file-types=user"]), new FakeWriter { Fail = true }, Exe));
     }
 
     [Theory]
@@ -94,6 +109,6 @@ public sealed class RegistrationCommandTests
     [Fact]
     public void WithoutASwitchThereIsNothingToRun()
     {
-        Assert.Equal(0, RegistrationCommand.Run(PdfOptions.Parse([]), new FakeWriter(), Exe));
+        Assert.Equal(0, Run(PdfOptions.Parse([]), new FakeWriter(), Exe));
     }
 }

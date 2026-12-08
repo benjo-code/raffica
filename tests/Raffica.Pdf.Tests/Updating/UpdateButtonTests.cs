@@ -9,6 +9,8 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Raffica.Core.Updates;
+using Raffica.Distribution;
+using Raffica.Distribution.Updating;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
@@ -21,6 +23,7 @@ public sealed class UpdateButtonTests : IDisposable
     public void Dispose()
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo("en");
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo("en");
         ShellStrings.Culture = CultureInfo.GetCultureInfo("en");
         Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
     }
@@ -68,6 +71,7 @@ public sealed class UpdateButtonTests : IDisposable
     public async Task ShowsTheVersionInItsAutomationName(string language, string expectedName)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(language);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
         using var kit = new UpdateKit();
         kit.Release("0.2.0");
         using var f = WindowFixture.Create();
@@ -79,7 +83,7 @@ public sealed class UpdateButtonTests : IDisposable
         Assert.True(button.IsVisible);
         Assert.Equal(expectedName, AutomationProperties.GetName(button));
         Assert.Equal(expectedName, ToolTip.GetTip(button));
-        Assert.Equal(PdfStrings.UpdateButton, button.Content);
+        Assert.Equal(DistributionStrings.UpdateButton, button.Content);
 
         // It sits in the trailing slot of the title bar and takes clicks (a user element of the window decorations, not part of the drag area).
         var bar = f.Window.TitleSearch.GetVisualAncestors().OfType<TitleBar>().First();
@@ -94,6 +98,7 @@ public sealed class UpdateButtonTests : IDisposable
     public async Task TheButtonFitsTheTitleBarAt1024InBothLanguages(string language, bool dark)
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(language);
+        DistributionStrings.Culture = CultureInfo.GetCultureInfo(language);
         ShellStrings.Culture = PdfStrings.Culture;
         using var kit = new UpdateKit();
         kit.Release("10.20.30");

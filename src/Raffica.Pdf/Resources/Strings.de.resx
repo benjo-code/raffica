@@ -308,24 +308,6 @@
   <data name="SearchSearching" xml:space="preserve">
     <value>Suche läuft…</value>
   </data>
-  <data name="LinkTitle" xml:space="preserve">
-    <value>Diesen Link öffnen?</value>
-  </data>
-  <data name="LinkMessage" xml:space="preserve">
-    <value>Dieser Link führt aus dem Dokument hinaus. Er wird in Ihrem Browser oder Mailprogramm geöffnet.</value>
-  </data>
-  <data name="LinkAddressName" xml:space="preserve">
-    <value>Adresse</value>
-  </data>
-  <data name="LinkOpen" xml:space="preserve">
-    <value>Öffnen</value>
-  </data>
-  <data name="LinkWarningUserInfo" xml:space="preserve">
-    <value>Prüfen Sie diese Adresse. Sie enthält vor dem Rechnernamen einen Benutzernamen, eine häufige Tarnung für eine andere Seite.</value>
-  </data>
-  <data name="LinkWarningPunycodeFormat" xml:space="preserve">
-    <value>Prüfen Sie diese Adresse. Die Domain enthält Sonderzeichen und kann einen anderen Namen vortäuschen. Entschlüsselte Domain: {0}</value>
-  </data>
   <data name="PaletteGroupGoTo" xml:space="preserve">
     <value>Springen</value>
   </data>
@@ -385,24 +367,6 @@
   </data>
   <data name="CmdHelp" xml:space="preserve">
     <value>Tastenkürzel</value>
-  </data>
-  <data name="PrintLockedReason" xml:space="preserve">
-    <value>Dieses Dokument erlaubt kein Drucken.</value>
-  </data>
-  <data name="PrintErrorStart" xml:space="preserve">
-    <value>Der Drucker konnte den Druckauftrag nicht starten.</value>
-  </data>
-  <data name="PrintErrorPage" xml:space="preserve">
-    <value>Der Drucker hat beim Drucken einen Fehler gemeldet.</value>
-  </data>
-  <data name="PrintErrorDialog" xml:space="preserve">
-    <value>Der Druckdialog konnte nicht angezeigt werden.</value>
-  </data>
-  <data name="PrintNoService" xml:space="preserve">
-    <value>Auf diesem System ist kein Druckdienst verfügbar.</value>
-  </data>
-  <data name="PrintNoPrinter" xml:space="preserve">
-    <value>Es wurde kein Drucker gefunden.</value>
   </data>
   <data name="HelpGroupNavigation" xml:space="preserve">
     <value>Navigation</value>
@@ -488,87 +452,6 @@
   <data name="SettingsAuthorName" xml:space="preserve">
     <value>Autorenname</value>
   </data>
-  <data name="PrintCardTitle" xml:space="preserve">
-    <value>Drucken</value>
-  </data>
-  <data name="PrintCardPrinter" xml:space="preserve">
-    <value>Drucker</value>
-  </data>
-  <data name="PrintCardPages" xml:space="preserve">
-    <value>Seiten</value>
-  </data>
-  <data name="PrintPagesAll" xml:space="preserve">
-    <value>Alle Seiten</value>
-  </data>
-  <data name="PrintPagesCurrent" xml:space="preserve">
-    <value>Aktuelle Seite</value>
-  </data>
-  <data name="PrintPagesRange" xml:space="preserve">
-    <value>Bereich</value>
-  </data>
-  <data name="PrintRangeLabel" xml:space="preserve">
-    <value>Seitenbereich</value>
-  </data>
-  <data name="PrintCardCopies" xml:space="preserve">
-    <value>Exemplare</value>
-  </data>
-  <data name="PrintCardCollate" xml:space="preserve">
-    <value>Sortieren</value>
-  </data>
-  <data name="PrintCardScaling" xml:space="preserve">
-    <value>Skalierung</value>
-  </data>
-  <data name="PrintScalingFit" xml:space="preserve">
-    <value>An Papier anpassen</value>
-  </data>
-  <data name="PrintScalingActual" xml:space="preserve">
-    <value>Originalgröße</value>
-  </data>
-  <data name="PrintCardDuplex" xml:space="preserve">
-    <value>Beidseitig</value>
-  </data>
-  <data name="PrintDuplexDefault" xml:space="preserve">
-    <value>Druckereinstellung</value>
-  </data>
-  <data name="PrintDuplexOff" xml:space="preserve">
-    <value>Aus</value>
-  </data>
-  <data name="PrintDuplexLong" xml:space="preserve">
-    <value>An der langen Kante wenden</value>
-  </data>
-  <data name="PrintDuplexShort" xml:space="preserve">
-    <value>An der kurzen Kante wenden</value>
-  </data>
-  <data name="PrintCardOrientation" xml:space="preserve">
-    <value>Ausrichtung</value>
-  </data>
-  <data name="PrintOrientationDefault" xml:space="preserve">
-    <value>Druckereinstellung</value>
-  </data>
-  <data name="PrintOrientationPortrait" xml:space="preserve">
-    <value>Hochformat</value>
-  </data>
-  <data name="PrintOrientationLandscape" xml:space="preserve">
-    <value>Querformat</value>
-  </data>
-  <data name="PrintRangeInvalidFormat" xml:space="preserve">
-    <value>Geben Sie Seiten von 1 bis {0} ein, zum Beispiel 1-3, 5.</value>
-  </data>
-  <data name="PrintCopiesInvalid" xml:space="preserve">
-    <value>Geben Sie eine Anzahl von 1 bis 999 Exemplaren ein.</value>
-  </data>
-  <data name="PrintJobTitleFormat" xml:space="preserve">
-    <value>{0} wird gedruckt</value>
-  </data>
-  <data name="PrintJobPreparing" xml:space="preserve">
-    <value>Auftrag wird vorbereitet</value>
-  </data>
-  <data name="PrintJobProgressFormat" xml:space="preserve">
-    <value>Seite {0} von {1}</value>
-  </data>
-  <data name="PrintJobCancelling" xml:space="preserve">
-    <value>Wird abgebrochen</value>
-  </data>
   <data name="PrintBusy" xml:space="preserve">
     <value>Es läuft bereits ein Druckauftrag.</value>
   </data>
@@ -583,12 +466,6 @@
   </data>
   <data name="SaveDialogTitle" xml:space="preserve">
     <value>Speichern unter</value>
-  </data>
-  <data name="PrintFailedPagesFormat" xml:space="preserve">
-    <value>Diese Seiten konnten nicht gedruckt werden: {0}.</value>
-  </data>
-  <data name="PrintFailedMoreFormat" xml:space="preserve">
-    <value>{0} und {1} weitere</value>
   </data>
   <data name="TabAnnotate" xml:space="preserve">
     <value>Anmerken</value>
@@ -3218,36 +3095,6 @@
   <data name="TextEditOldTextNote" xml:space="preserve">
     <value>Der alte Text bleibt in früheren Fassungen der Datei erhalten. Zum echten Entfernen: „Schwärzen“.</value>
   </data>
-  <data name="DefaultAppTitle" xml:space="preserve">
-    <value>Standard-App für PDFs</value>
-  </data>
-  <data name="DefaultAppMessage" xml:space="preserve">
-    <value>Soll Raffica PDF-Dateien standardmäßig öffnen? Das lässt sich später in den Systemeinstellungen ändern.</value>
-  </data>
-  <data name="DefaultAppSet" xml:space="preserve">
-    <value>Als Standard festlegen</value>
-  </data>
-  <data name="DefaultAppNotNow" xml:space="preserve">
-    <value>Jetzt nicht</value>
-  </data>
-  <data name="DefaultAppDontAsk" xml:space="preserve">
-    <value>Nicht mehr fragen</value>
-  </data>
-  <data name="DefaultAppResultTitle" xml:space="preserve">
-    <value>Standard-App</value>
-  </data>
-  <data name="DefaultAppDone" xml:space="preserve">
-    <value>Raffica öffnet PDF-Dateien jetzt standardmäßig.</value>
-  </data>
-  <data name="DefaultAppOpenedSettings" xml:space="preserve">
-    <value>Die Systemeinstellungen für Standard-Apps sind geöffnet. Wählen Sie dort Raffica für .pdf-Dateien aus; das System überlässt diese Wahl Ihnen.</value>
-  </data>
-  <data name="DefaultAppNotAvailable" xml:space="preserve">
-    <value>Auf diesem System lässt sich die Standard-App von hier aus nicht festlegen. Es wurde nichts geändert. Sie können sie in den Systemeinstellungen wählen.</value>
-  </data>
-  <data name="DefaultAppFailed" xml:space="preserve">
-    <value>Die Standard-App konnte nicht festgelegt werden. Es wurde nichts geändert. Sie können sie in den Systemeinstellungen wählen.</value>
-  </data>
   <data name="CmdMakeDefaultApp" xml:space="preserve">
     <value>Raffica zur Standard-App für PDFs machen</value>
   </data>
@@ -3263,95 +3110,8 @@
   <data name="SettingsDefaultAppNow" xml:space="preserve">
     <value>Raffica nach Klick auf OK zur Standard-App für PDFs machen</value>
   </data>
-  <data name="AboutTitle" xml:space="preserve">
-    <value>Über Raffica PDF</value>
-  </data>
-  <data name="AboutName" xml:space="preserve">
-    <value>Raffica PDF</value>
-  </data>
-  <data name="AboutVersionFormat" xml:space="preserve">
-    <value>Version {0}</value>
-  </data>
-  <data name="AboutLicenseFormat" xml:space="preserve">
-    <value>Lizenz: {0}</value>
-  </data>
-  <data name="AboutProjectFormat" xml:space="preserve">
-    <value>Projekt: {0}</value>
-  </data>
-  <data name="AboutProjectLabel" xml:space="preserve">
-    <value>Projekt:</value>
-  </data>
-  <data name="AboutNoticeTitleMoreFormat" xml:space="preserve">
-    <value>{0} und {1} weitere - {2}</value>
-  </data>
-  <data name="AboutNoticesHeading" xml:space="preserve">
-    <value>Hinweise zu Drittsoftware</value>
-  </data>
-  <data name="AboutNoticesName" xml:space="preserve">
-    <value>Hinweise zu Drittsoftware, scrollbarer Text</value>
-  </data>
   <data name="CmdAbout" xml:space="preserve">
     <value>Über Raffica PDF</value>
-  </data>
-  <data name="UpdateTitle" xml:space="preserve">
-    <value>Update verfügbar</value>
-  </data>
-  <data name="UpdateMessageFormat" xml:space="preserve">
-    <value>Raffica PDF {0} ist verfügbar. Sie verwenden Version {1}.</value>
-  </data>
-  <data name="UpdateCheckedNote" xml:space="preserve">
-    <value>Bevor etwas installiert wird, prüft Raffica die Signatur der Version sowie Größe und SHA-256 der heruntergeladenen Datei.</value>
-  </data>
-  <data name="UpdateRestartNote" xml:space="preserve">
-    <value>Raffica fragt zuerst nach ungespeicherten Änderungen und öffnet Ihre Tabs nach dem Neustart wieder.</value>
-  </data>
-  <data name="UpdateManualMessage" xml:space="preserve">
-    <value>Diese Installation kann sich nicht selbst aktualisieren. Laden Sie die neue Version von der Download-Seite herunter.</value>
-  </data>
-  <data name="UpdateInstall" xml:space="preserve">
-    <value>Installieren und neu starten</value>
-  </data>
-  <data name="UpdateLater" xml:space="preserve">
-    <value>Später</value>
-  </data>
-  <data name="UpdateOpenPage" xml:space="preserve">
-    <value>Download-Seite öffnen</value>
-  </data>
-  <data name="UpdateProgressTitle" xml:space="preserve">
-    <value>Raffica PDF wird aktualisiert</value>
-  </data>
-  <data name="UpdateStepDownload" xml:space="preserve">
-    <value>Herunterladen</value>
-  </data>
-  <data name="UpdateStepCheck" xml:space="preserve">
-    <value>Prüfen</value>
-  </data>
-  <data name="UpdateStepInstall" xml:space="preserve">
-    <value>Installieren</value>
-  </data>
-  <data name="UpdateStepRestart" xml:space="preserve">
-    <value>Neu starten</value>
-  </data>
-  <data name="UpdateStepDone" xml:space="preserve">
-    <value>Fertig</value>
-  </data>
-  <data name="UpdateProgressBytesFormat" xml:space="preserve">
-    <value>{0} von {1}</value>
-  </data>
-  <data name="UpdateFailedTitle" xml:space="preserve">
-    <value>Update fehlgeschlagen</value>
-  </data>
-  <data name="UpdateTryAgain" xml:space="preserve">
-    <value>Erneut versuchen</value>
-  </data>
-  <data name="UpdateCheckTitle" xml:space="preserve">
-    <value>Nach Updates suchen</value>
-  </data>
-  <data name="UpdateUpToDateFormat" xml:space="preserve">
-    <value>Raffica PDF ist auf dem neuesten Stand (Version {0}).</value>
-  </data>
-  <data name="UpdateCouldNotCheck" xml:space="preserve">
-    <value>Die Suche nach Updates war nicht möglich. Prüfen Sie Ihre Verbindung und versuchen Sie es später erneut.</value>
   </data>
   <data name="CmdDocumentInfo" xml:space="preserve">
     <value>Dokumentinfo</value>
@@ -3359,71 +3119,11 @@
   <data name="CmdCheckForUpdates" xml:space="preserve">
     <value>Nach Updates suchen</value>
   </data>
-  <data name="UpdateFailureUnreachable" xml:space="preserve">
-    <value>Das Update konnte nicht heruntergeladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</value>
-  </data>
-  <data name="UpdateFailureWithdrawn" xml:space="preserve">
-    <value>Dieses Update wird nicht mehr angeboten. Es wurde nichts geändert.</value>
-  </data>
-  <data name="UpdateFailureSuperseded" xml:space="preserve">
-    <value>Inzwischen ist eine neuere Version erschienen. Es wurde nichts installiert; schließen Sie diese Meldung, um sie zu sehen.</value>
-  </data>
-  <data name="UpdateFailureRejected" xml:space="preserve">
-    <value>Die Versionsinformationen wurden nicht akzeptiert. Es wurde nichts installiert.</value>
-  </data>
-  <data name="UpdateFailureChecksum" xml:space="preserve">
-    <value>Die heruntergeladene Datei stimmt nicht mit Größe und SHA-256 der signierten Versionsinformation überein. Sie wurde gelöscht, nichts wurde installiert.</value>
-  </data>
-  <data name="UpdateFailureStorage" xml:space="preserve">
-    <value>Das Update konnte nicht auf diesem Computer gespeichert werden (Datenträger voll oder kein Zugriff). Es wurde nichts geändert.</value>
-  </data>
-  <data name="UpdateFailureNoInstaller" xml:space="preserve">
-    <value>Diese Installation kann sich nicht selbst aktualisieren. Laden Sie die neue Version von der Download-Seite herunter.</value>
-  </data>
-  <data name="UpdateFailureRunsFromDownload" xml:space="preserve">
-    <value>Raffica läuft vom heruntergeladenen Disk-Image oder von einer Kopie, die macOS beiseitegelegt hat, und kann sich deshalb nicht selbst ersetzen. Verschieben Sie Raffica PDF in den Ordner „Programme“, starten Sie es von dort und suchen Sie erneut nach Updates, oder laden Sie die neue Version von der Download-Seite herunter.</value>
-  </data>
-  <data name="UpdateFailureInstallFailed" xml:space="preserve">
-    <value>Die Installation wurde nicht abgeschlossen. Die laufende Version ist unverändert.</value>
-  </data>
-  <data name="UpdateBusyNote" xml:space="preserve">
-    <value>Eine Datei wird gerade gespeichert, gedruckt oder verarbeitet. Warten Sie, bis das beendet ist, und wählen Sie dann erneut „Installieren“. Es wurde nichts geändert.</value>
-  </data>
-  <data name="UpdateFailureFolderWriteProtectedFormat" xml:space="preserve">
-    <value>Der Ordner {0} ist schreibgeschützt, daher kann sich Raffica dort nicht ersetzen. Es wurde nichts geändert. Laden Sie die neue Version von der Download-Seite herunter.</value>
-  </data>
-  <data name="UpdateFailureNotStarted" xml:space="preserve">
-    <value>Die neue Version ist installiert, konnte aber nicht gestartet werden. Sie startet beim nächsten Öffnen von Raffica.</value>
-  </data>
-  <data name="UpdateFailureVersionMismatch" xml:space="preserve">
-    <value>Die Installation wurde beendet, aber das installierte Programm ist noch nicht die neue Version. Möglicherweise wurden Dateien ersetzt. Versuchen Sie es erneut oder starten Sie den Computer neu und öffnen Sie Raffica.</value>
-  </data>
-  <data name="UpdateFailureHelperInstallFailed" xml:space="preserve">
-    <value>Die Installation wurde nicht abgeschlossen, oder die Rückfrage zur Berechtigung wurde abgelehnt. Möglicherweise wurden Dateien ersetzt. Versuchen Sie es erneut oder laden Sie die neue Version von der Download-Seite herunter.</value>
-  </data>
-  <data name="UpdateButton" xml:space="preserve">
-    <value>Update verfügbar</value>
-  </data>
-  <data name="UpdateButtonNameFormat" xml:space="preserve">
-    <value>Update verfügbar: Raffica PDF {0}</value>
-  </data>
-  <data name="UpdateStepCurrent" xml:space="preserve">
-    <value>Läuft</value>
-  </data>
   <data name="SettingsUpdates" xml:space="preserve">
     <value>Updates</value>
   </data>
   <data name="SettingsUpdateCheck" xml:space="preserve">
     <value>Automatisch nach Updates suchen</value>
-  </data>
-  <data name="CrashTitle" xml:space="preserve">
-    <value>Etwas ist schiefgelaufen</value>
-  </data>
-  <data name="CrashMessage" xml:space="preserve">
-    <value>Speichern Sie Ihre Arbeit unter einem neuen Namen und starten Sie Raffica PDF neu. Details stehen in crash.log.</value>
-  </data>
-  <data name="CrashOpenFolder" xml:space="preserve">
-    <value>Ordner öffnen</value>
   </data>
   <data name="DescAnnotateMode" xml:space="preserve">
     <value>Anmerkungsmodus ein- oder ausschalten</value>

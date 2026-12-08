@@ -5,7 +5,8 @@ namespace Raffica.Shell.Frame;
 /// <summary>
 /// Finds the commands of a ribbon by name for the search field. Every word of the query must start a word of the command name
 /// (case-insensitive, with the comparison rules of the given culture); commands inside menus are found too. The result follows the
-/// ribbon order (tab, group, position; a menu command comes before its items) and holds each command once. An empty query finds nothing.
+/// ribbon order (tab, group, position; a menu command comes before its items) and holds each command once. The query is cut into words the way a name is (letters and digits make a word),
+/// so "cross-reference" and "cross reference" find the same command. An empty query finds nothing.
 /// </summary>
 public static class CommandMatcher
 {
@@ -13,7 +14,8 @@ public static class CommandMatcher
     {
         ArgumentNullException.ThrowIfNull(ribbon);
         ArgumentNullException.ThrowIfNull(culture);
-        var words = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        // The words of the query are cut where the words of a name are (a hyphen is no part of a word): "cross-reference" is the name of a command and finds it.
+        var words = SplitWords(query).ToArray();
         if (words.Length == 0)
         {
             return [];

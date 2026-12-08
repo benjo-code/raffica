@@ -1,6 +1,8 @@
 using Avalonia.Threading;
 using Raffica.Core.Annotations;
 using Raffica.Core.Ocr;
+using Raffica.Hosting;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
 

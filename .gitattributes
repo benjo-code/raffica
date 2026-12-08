@@ -13,6 +13,8 @@
 *.webp binary
 *.pdf binary
 *.zip binary
+*.docx binary
+*.docm binary
 *.7z binary
 *.gz binary
 *.ttf binary
@@ -21,3 +23,6 @@
 *.woff2 binary
 *.dll binary
 *.exe binary
+
+# Spell checking dictionaries: the bytes must stay exactly the upstream bytes (their SHA-256 is in third-party/dictionaries/README.md)
+src/Raffica.Write.Proofing/Dictionaries/* -text

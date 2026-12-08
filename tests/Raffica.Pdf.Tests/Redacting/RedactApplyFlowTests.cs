@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Core.Pdf;
 using Raffica.Core.Text;
+using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Tests.Annotating;
 using Raffica.Pdf.Tests.Printing;

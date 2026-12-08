@@ -38,6 +38,9 @@ internal sealed class WindowFixture : IDisposable
         // As the app does at startup: the app settings are read once, before the window, and handed to it.
         var appSettings = new Raffica.Core.Settings.SettingsStore(Path.Combine(folder, "pdf-settings.json")).LoadReadOnly();
         var window = new PdfWindow(options, new ShellSettings(), appSettings, launcher, time, printService ?? new FakePrintService { DialogResult = null }, saveRunner ?? (realSave ? null : NoSave), savePicker ?? (realSave ? null : (_ => Task.FromResult<string?>(null))), keyTips) { Width = width, Height = height };
+
+        // An update test never reads the processes of this machine: by default nothing else of the suite runs.
+        window.UpdateProcesses = static _ => [];
         if (show)
         {
             window.Show();

@@ -1,0 +1,37 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The text of the comments pane: the shell tokens only. The lines of a row are secondary text, the author and the comment text primary; a resolved thread is dimmed and also says "Resolved", so the marking
+       never rests on dimming alone; a problem line is secondary text with the danger brush on its mark. -->
+  <Style Selector="TextBlock.comments-hint, TextBlock.comments-line">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBlock.comments-hint">
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="TextBlock.comments-author">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="600" />
+  </Style>
+  <Style Selector="TextBlock.comments-text">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="TextBlock.comments-problem">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Danger}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Border.comments-row">
+    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
+  </Style>
+  <Style Selector="Border.comments-row.reply">
+    <Setter Property="Margin" Value="16,0,0,0" />
+  </Style>
+  <Style Selector="Border.comments-composer">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Rule}" />
+    <Setter Property="Padding" Value="0,8,0,0" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+</Styles>
