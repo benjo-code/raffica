@@ -2001,9 +2001,8 @@ static partial class UpdateManifestRules
     public const long MaxFileSize = 1L << 30;
     private const int MaxFiles = 64;
 
-    // The six kinds of Raffica PDF only (the first six of UpdateFileKinds.All, in their order; the four of Raffica Write are
-    // not written yet), with the release file name of a version. The four Windows and Linux kinds are
-    // required; the two macOS disk images are optional as a pair (both or neither: a release is never half a Mac).
+    // The kinds of UpdateFileKinds.All in their order (ReleaseToolTests compares), with the release file name of a version. The
+    // Windows and Linux kinds are required; the macOS disk images come as pairs (MacPairs).
     public static readonly (string Kind, Func<string, string> Name, bool Required)[] Kinds =
     [
         ("win-x64-setup", v => $"Raffica-{v}-win-x64-setup.exe", true),
@@ -2012,7 +2011,16 @@ static partial class UpdateManifestRules
         ("linux-deb", v => $"raffica-pdf_{v}_amd64.deb", true),
         ("macos-arm64-dmg", v => $"RafficaPdf-{v}-macos-arm64.dmg", false),
         ("macos-x64-dmg", v => $"RafficaPdf-{v}-macos-x64.dmg", false),
+        ("linux-write-appimage", v => $"RafficaWrite-{v}-x86_64.AppImage", true),
+        ("linux-write-deb", v => $"raffica-write_{v}_amd64.deb", true),
+        ("macos-write-arm64-dmg", v => $"RafficaWrite-{v}-macos-arm64.dmg", false),
+        ("macos-write-x64-dmg", v => $"RafficaWrite-{v}-macos-x64.dmg", false),
     ];
+
+    // The disk images of one app are both in a release or neither (a release is never half a Mac); those of Raffica Write only
+    // together with those of Raffica PDF.
+    public static readonly string[] PdfMacPair = ["macos-arm64-dmg", "macos-x64-dmg"];
+    public static readonly string[] WriteMacPair = ["macos-write-arm64-dmg", "macos-write-x64-dmg"];
 
     // The endings that make a release file one of the known kinds; a file with such an ending but another version is an
     // error, every other file (source archives, checksums) is not part of the manifest.
@@ -2455,28 +2463,33 @@ static partial class UpdateManifestCommand
             }
         }
 
-        // The optional kinds come as a pair: when one is in the checksums, the other must be too.
-        var optional = UpdateManifestRules.Kinds.Where(k => !k.Required).ToList();
-        var optionalPresent = optional.Where(k => hashes.ContainsKey(k.Name(version))).ToList();
-        var skipOptional = optionalPresent.Count == 0;
-        if (!skipOptional)
+        // The disk images come in pairs: when one is in the checksums, the other must be too.
+        var present = UpdateManifestRules.Kinds.Where(k => hashes.ContainsKey(k.Name(version))).Select(k => k.Kind).ToHashSet(StringComparer.Ordinal);
+        foreach (var pair in new[] { UpdateManifestRules.PdfMacPair, UpdateManifestRules.WriteMacPair })
         {
-            foreach (var (kind, nameOf, _) in optional.Where(k => !optionalPresent.Contains(k)))
+            if (!pair.Any(present.Contains))
+            {
+                continue;
+            }
+
+            foreach (var (kind, nameOf, _) in UpdateManifestRules.Kinds.Where(k => pair.Contains(k.Kind) && !present.Contains(k.Kind)))
             {
                 problems.Add($"{kind}: {nameOf(version)} is missing in the checksums (the macOS images come as a pair: arm64 and x64, or neither)");
             }
+        }
+
+        if (UpdateManifestRules.WriteMacPair.Any(present.Contains) && !UpdateManifestRules.PdfMacPair.Any(present.Contains))
+        {
+            problems.Add("the macOS images of Raffica Write are published only together with the images of Raffica PDF");
         }
 
         var files = new List<(string Kind, string Name, long Size, string Sha256)>();
         foreach (var (kind, nameOf, required) in UpdateManifestRules.Kinds)
         {
             var name = nameOf(version);
-            if (!required)
+            if (!required && !present.Contains(kind))
             {
-                if (skipOptional || !optionalPresent.Any(k => k.Kind == kind))
-                {
-                    continue; // absent (the pair problem is already listed) or not part of this release
-                }
+                continue; // absent (a pair problem is already listed) or not part of this release
             }
 
             if (!hashes.TryGetValue(name, out var hash))
@@ -5865,6 +5878,8 @@ static class SelfTest
         ("win-x64-portable", "Raffica-0.2.0-win-x64-portable.zip", 43_210_987),
         VectorFiles[2],
         VectorFiles[3],
+        ("linux-write-appimage", "RafficaWrite-0.2.0-x86_64.AppImage", 53_456_789),
+        ("linux-write-deb", "raffica-write_0.2.0_amd64.deb", 39_876_543),
     ];
 
     private const string VectorDirectory = "testdata/updates";
@@ -6048,7 +6063,7 @@ static class SelfTest
             var sizes = Path.Combine(dir, "assets.json");
             var others = new[] { "fuse-3.15.0.tar.xz", "type2-runtime-20251108.tar.gz" };
             File.WriteAllText(win, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name));
-            File.WriteAllText(linux, SumsOf(ReleaseFiles[3].Name, ReleaseFiles[2].Name, others[0], others[1]));
+            File.WriteAllText(linux, SumsOf(ReleaseFiles[3].Name, ReleaseFiles[2].Name, ReleaseFiles[5].Name, ReleaseFiles[4].Name, others[0], others[1]));
             var assets = ReleaseFiles.Select(f => (f.Name, f.Size)).Concat(others.Select(o => (o, 1000L)))
                 .Concat([("SHA256SUMS-windows.txt", 200L), ("SHA256SUMS-linux.txt", 400L)]).ToList();
             File.WriteAllText(sizes, AssetsJson(assets));
@@ -6059,7 +6074,7 @@ static class SelfTest
             Expect("update-manifest: success", Cli.Run(ManifestArgs("0.2.0", manifest, sizes, win, linux)), 0);
             var files = ManifestFiles(manifest);
             Expect("update-manifest: only known files (in a fixed order)", string.Join(",", files.Select(f => f.Kind)),
-                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb");
+                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,linux-write-appimage,linux-write-deb");
             foreach (var (kind, name, size) in ReleaseFiles)
             {
                 Expect($"update-manifest: size and SHA-256 match ({kind})", files.Contains((kind, name, size, VectorHash(name))), true);
@@ -6068,8 +6083,12 @@ static class SelfTest
             var vectorManifest = Path.Combine(VectorDirectory, "update-manifest.json");
             var vectorText = File.Exists(vectorManifest) ? File.ReadAllText(vectorManifest) : string.Empty;
             Expect("update-manifest: the vector has the two old Windows names", vectorText.Split("\"RafficaPdf-0.2.0-win-x64-").Length, 3);
-            var releaseBytes = Encoding.UTF8.GetBytes(vectorText.Replace("\"RafficaPdf-0.2.0-win-x64-", "\"Raffica-0.2.0-win-x64-", StringComparison.Ordinal));
-            Expect($"update-manifest: writes exactly the bytes of {vectorManifest} (test vector of the app) but for the two Windows names",
+            // The vector has the four files of Raffica PDF; a release since 0.3.0 appends the two Linux files of Raffica Write.
+            var renamed = vectorText.Replace("\"RafficaPdf-0.2.0-win-x64-", "\"Raffica-0.2.0-win-x64-", StringComparison.Ordinal);
+            Expect("update-manifest: the vector ends with its file list", renamed.EndsWith("]}", StringComparison.Ordinal), true);
+            var releaseBytes = Encoding.UTF8.GetBytes((renamed.Length >= 2 ? renamed[..^2] : string.Empty) + string.Concat(ReleaseFiles.Skip(4).Select(f =>
+                $",{{\"kind\":\"{f.Kind}\",\"name\":\"{f.Name}\",\"size\":{f.Size.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"sha256\":\"{VectorHash(f.Name)}\"}}")) + "]}");
+            Expect($"update-manifest: writes exactly the bytes of {vectorManifest} (test vector of the app) but for the two Windows names and the two appended Write files",
                 File.Exists(manifest) && File.ReadAllBytes(manifest).AsSpan().SequenceEqual(releaseBytes), true);
             var oldNames = Path.Combine(dir, "SHA256SUMS-windows-old.txt");
             File.WriteAllText(oldNames, SumsOf(ReleaseFiles[1].Name, ReleaseFiles[0].Name, VectorFiles[0].Name));
@@ -6077,7 +6096,8 @@ static class SelfTest
             Expect("update-manifest: a Windows file under its old name is refused",
                 oldCode == 1 && oldErr.Contains($"{VectorFiles[0].Name} does not belong to version 0.2.0", StringComparison.Ordinal), true);
 
-            // The two macOS disk images: optional as a pair, listed after the four others in the order of Kinds.
+            // The macOS disk images: those of Raffica PDF are optional as a pair, those of Raffica Write are optional as a pair and
+            // only together with the PDF pair; all are listed in the order of Kinds.
             var macSums = Path.Combine(dir, "SHA256SUMS-macos.txt");
             var macNames = new[] { "RafficaPdf-0.2.0-macos-arm64.dmg", "RafficaPdf-0.2.0-macos-x64.dmg" };
             File.WriteAllText(macSums, SumsOf(macNames[1], macNames[0]));
@@ -6085,14 +6105,52 @@ static class SelfTest
             var macSizes = Path.Combine(dir, "assets-macos.json");
             File.WriteAllText(macSizes, AssetsJson(macAssets));
             var sixManifest = Path.Combine(dir, "update-manifest-six.json");
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: success", Cli.Run(ManifestArgs("0.2.0", sixManifest, macSizes, win, linux, macSums)), 0);
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: success", Cli.Run(ManifestArgs("0.2.0", sixManifest, macSizes, win, linux, macSums)), 0);
             var sixFiles = ManifestFiles(sixManifest);
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: kinds", string.Join(",", sixFiles.Select(f => f.Kind)),
-                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg");
-            Expect("ManifestWithThreeSumsHasSixKindsInOrder: dmg size and SHA-256", sixFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, VectorHash(macNames[1]))), true);
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: kinds", string.Join(",", sixFiles.Select(f => f.Kind)),
+                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg,linux-write-appimage,linux-write-deb");
+            Expect("ManifestWithThePdfPairHasEightKindsInOrder: dmg size and SHA-256", sixFiles.Contains(("macos-x64-dmg", macNames[1], 60_000_000L, VectorHash(macNames[1]))), true);
             Expect("ManifestWithTwoSumsIsByteIdenticalToTheVector: the extra macOS files in the release change nothing",
                 Cli.Run(ManifestArgs("0.2.0", Path.Combine(dir, "four.json"), macSizes, win, linux)) == 0 &&
                 File.ReadAllBytes(Path.Combine(dir, "four.json")).AsSpan().SequenceEqual(releaseBytes), true);
+
+            var writeMacNames = new[] { "RafficaWrite-0.2.0-macos-arm64.dmg", "RafficaWrite-0.2.0-macos-x64.dmg" };
+            var allMac = Path.Combine(dir, "SHA256SUMS-macos-all.txt");
+            File.WriteAllText(allMac, SumsOf(writeMacNames[1], macNames[1], writeMacNames[0], macNames[0]));
+            var tenSizes = Path.Combine(dir, "assets-ten.json");
+            File.WriteAllText(tenSizes, AssetsJson(macAssets.Concat(writeMacNames.Select(n => (n, 70_000_000L)))));
+            var tenManifest = Path.Combine(dir, "update-manifest-ten.json");
+            Expect("TenFileReleaseGivesTenKinds: success", Cli.Run(ManifestArgs("0.2.0", tenManifest, tenSizes, win, linux, allMac)), 0);
+            var tenFiles = ManifestFiles(tenManifest);
+            Expect("TenFileReleaseGivesTenKinds: kinds", string.Join(",", tenFiles.Select(f => f.Kind)),
+                "win-x64-setup,win-x64-portable,linux-appimage,linux-deb,macos-arm64-dmg,macos-x64-dmg," +
+                "linux-write-appimage,linux-write-deb,macos-write-arm64-dmg,macos-write-x64-dmg");
+            Expect("TenFileReleaseGivesTenKinds: names", string.Join(",", tenFiles.Select(f => f.Name)),
+                string.Join(",", ReleaseFiles.Take(4).Select(f => f.Name).Concat(macNames).Concat(ReleaseFiles.Skip(4).Select(f => f.Name)).Concat(writeMacNames)));
+            Expect("TenFileReleaseGivesTenKinds: Write dmg size and SHA-256", tenFiles.Contains(("macos-write-x64-dmg", writeMacNames[1], 70_000_000L, VectorHash(writeMacNames[1]))), true);
+
+            // A refused release: exit 1, the message names what is wrong, nothing is written.
+            void ExpectRefused(string name, string message, params string[] sumsFiles)
+            {
+                var target = Path.Combine(dir, name + ".json");
+                var (code, _, error) = Capture(ManifestArgs("0.2.0", target, tenSizes, sumsFiles));
+                Expect($"{name}: returns 1", code, 1);
+                Expect($"{name}: message '{message}'", error.Contains(message, StringComparison.Ordinal), true);
+                Expect($"{name}: no file", File.Exists(target), false);
+            }
+
+            var withoutWriteAppImage = Path.Combine(dir, "SHA256SUMS-linux-no-write.txt");
+            File.WriteAllText(withoutWriteAppImage, SumsOf(ReleaseFiles[3].Name, ReleaseFiles[2].Name, ReleaseFiles[5].Name));
+            ExpectRefused("MissingWriteAppImageFails", "linux-write-appimage: RafficaWrite-0.2.0-x86_64.AppImage is missing in the checksums", win, withoutWriteAppImage, allMac);
+            var halfWrite = Path.Combine(dir, "SHA256SUMS-macos-half-write.txt");
+            File.WriteAllText(halfWrite, SumsOf(macNames[0], macNames[1], writeMacNames[0]));
+            ExpectRefused("HalfAMacPairFails (Write)", "macos-write-x64-dmg", win, linux, halfWrite);
+            var writeOnly = Path.Combine(dir, "SHA256SUMS-macos-write-only.txt");
+            File.WriteAllText(writeOnly, SumsOf(writeMacNames[0], writeMacNames[1]));
+            ExpectRefused("WriteDmgsWithoutPdfDmgsFail", "only together with the images of Raffica PDF", win, linux, writeOnly);
+            var strayWrite = Path.Combine(dir, "SHA256SUMS-macos-stray.txt");
+            File.WriteAllText(strayWrite, SumsOf(macNames[0], macNames[1], "RafficaDraw-0.2.0-macos-x64.dmg"));
+            ExpectRefused("AStrayFileWithAKnownEndingFails", "RafficaDraw-0.2.0-macos-x64.dmg does not belong to version 0.2.0", win, linux, strayWrite);
             var oneMac = Path.Combine(dir, "SHA256SUMS-macos-one.txt");
             File.WriteAllText(oneMac, SumsOf(macNames[0]));
             var oneRefused = Path.Combine(dir, "one-refused.json");
@@ -6675,6 +6733,39 @@ static class SelfTest
         {
             Expect($"release.yml: job macos contains {word.Trim()}", macosJob.Contains(word, StringComparison.Ordinal), true);
         }
+
+        // The release carries every file of the manifest: each is named in the upload step of the job that builds it.
+        string StepOf(string jobName, string stepName) => StepsOf(Job(jobName)).FirstOrDefault(s => Name(s) == stepName) ?? string.Empty;
+        foreach (var (kind, nameOf, _) in UpdateManifestRules.Kinds)
+        {
+            var (buildJob, version) = kind.StartsWith("win-", StringComparison.Ordinal) ? ("windows", "$env:VERSION")
+                : kind.EndsWith("-dmg", StringComparison.Ordinal) ? ("macos", "$VERSION")
+                : ("linux", kind.EndsWith("-deb", StringComparison.Ordinal) ? "${DEBVERSION}" : "$VERSION");
+            var file = "out/release/" + nameOf(version);
+            Expect($"release.yml: {kind}: {file} is uploaded by job {buildJob}", StepOf(buildJob, "Upload to the release").Contains(file, StringComparison.Ordinal), true);
+            if (buildJob != "linux")
+            {
+                Expect($"release.yml: {kind}: {file} is in the checksum file of job {buildJob}", StepOf(buildJob, "Checksums").Contains(file, StringComparison.Ordinal), true);
+            }
+        }
+
+        // The Write images of the macOS job are checked like the PDF ones: licences, Mach-O files, image, smoke test of the image.
+        var writeImages = StepOf("macos", "Bundle, image and smoke tests of Raffica Write (both architectures)");
+        foreach (var word in new[]
+        {
+            "for rid in osx-arm64 osx-x64; do",
+            "package.cs -- macos-app --app-kind write --rid \"$rid\" --app \"out/write-$rid\"",
+            "check-binary.cs -- \"$macos_dir/RafficaWrite\" \"$macos_dir\"/*.dylib --arch \"$machine\" --max-macos \"$macos_min\" --bundle \"$macos_dir\"",
+            "dmg=\"out/release/RafficaWrite-$VERSION-macos-$short.dmg\"",
+            "package.cs -- dmg --app-kind write --app \"$bundle\" --rid \"$rid\" --version \"$VERSION\" --out \"$dmg\"",
+            "package.cs -- dmg-smoke --app-kind write --dmg \"$dmg\" --rid \"$rid\"",
+        })
+        {
+            Expect($"release.yml: job macos, Write images: {word}", writeImages.Contains(word, StringComparison.Ordinal), true);
+        }
+
+        Expect("release.yml: job macos checks the licences of the Write publish folders",
+            macosJob.Contains("licenses.cs -- check --publish-dir \"out/write-$rid\"", StringComparison.Ordinal), true);
 
         var job = Job("manifest");
         Expect("release.yml: job manifest present", job.Length > 0, true);

@@ -140,7 +140,8 @@ release are still open. With `upload=false` the key check is skipped and the job
    `release-manifest` is skipped. The Linux job runs the container build (`packaging/linux/container-build.sh`,
    Ubuntu 22.04) with `deb-smoke` and `appimage-smoke`. The macOS job runs on the hosted `macos-15` runner (Apple silicon) and builds both images there: it
    publishes `osx-arm64` and `osx-x64`, makes the bundles (`macos-app`), the images (`dmg`), checks the Mach-O files and runs
-   `dmg-smoke` (the Intel image under Rosetta), the CLI smoke with a real OCR run, and writes `SHA256SUMS-macos.txt`.
+   `dmg-smoke` (the Intel image under Rosetta), the CLI smoke with a real OCR run, the same bundle, Mach-O check, image and
+   `dmg-smoke` for Raffica Write, and writes `SHA256SUMS-macos.txt`. No release job checks the published sizes; `ci.yml` does.
    A prerelease tag (`v0.2.0-rc.1`) fails `release-macos` on purpose, because the plist of the bundle has only the numeric
    form `X.Y.Z`; Windows and Linux succeed, so a `-rc` dry run ends red. The tag `v0.1.0` is not affected.
 
@@ -150,8 +151,9 @@ release are still open. With `upload=false` the key check is skipped and the job
    `write-corpus fuzz --root testdata/write-corpus --seed 1 --iterations 1000 --seconds 60` on the published corpus tool. The binary
    check is `tools/check-binary.cs` with the glibc floor on Linux (inside the container, `packaging/linux/container-build.sh`) and its
    Mach-O rules on macOS (both architectures, the Intel build under Rosetta); on Windows it can only assert that the publish folder has
-   its executable and no PDFium library, because the tool reads ELF and Mach-O files. Nothing of Write is bundled, packaged or
-   uploaded before milestone 4.9, and the release has no new secret.
+   its executable and no PDFium library, because the tool reads ELF and Mach-O files. Since milestone 4.9 Write is packaged,
+   smoke-tested and uploaded too (the Windows setup and ZIP hold both apps; Linux and macOS have their own Write files), and the
+   release has no new secret.
 
 ## Manual check on a Mac (M3.1)
 
@@ -358,10 +360,12 @@ the version, and `dotnet run tools/package.cs -- selftest` passes on the owner's
 
    The workflow checks that the tag is on `main` or `dev` and that `UpdateTrust.cs` trusts a real key, builds the Windows,
    Linux and macOS files, and the job `manifest` (after your approval of `release-signing`) signs `update-manifest.json`. The manifest job waits for the macOS job.
-3. Check: the release lists `Raffica-X.Y.Z-win-x64-setup.exe`, `Raffica-X.Y.Z-win-x64-portable.zip`,
+3. Check: the release lists `Raffica-X.Y.Z-win-x64-setup.exe`, `Raffica-X.Y.Z-win-x64-portable.zip` (both apps),
    `RafficaPdf-X.Y.Z-x86_64.AppImage`, `raffica-pdf_X.Y.Z_amd64.deb`, `RafficaPdf-X.Y.Z-macos-arm64.dmg`, `RafficaPdf-X.Y.Z-macos-x64.dmg`,
-   `update-manifest.json`, `update-manifest.json.sig`, `SHA256SUMS-windows.txt`, `SHA256SUMS-linux.txt` and
-   `SHA256SUMS-macos.txt` (the manifest then lists six files; a manifest with only the four Windows and Linux files stays valid),
+   `RafficaWrite-X.Y.Z-x86_64.AppImage`, `raffica-write_X.Y.Z_amd64.deb`, `RafficaWrite-X.Y.Z-macos-arm64.dmg`, `RafficaWrite-X.Y.Z-macos-x64.dmg`,
+   the source archives of the AppImage runtime, `update-manifest.json`, `update-manifest.json.sig`, `SHA256SUMS-windows.txt`,
+   `SHA256SUMS-linux.txt` and `SHA256SUMS-macos.txt` (the manifest then lists ten files; the six Windows and Linux files are
+   required, the two disk images of an app come as a pair, and those of Write only together with those of PDF),
    and
    `dotnet run tools/package.cs -- update-verify --manifest update-manifest.json --sig update-manifest.json.sig --keys-from-source`
    accepts the downloaded manifest.

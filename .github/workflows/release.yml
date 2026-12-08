@@ -584,7 +584,8 @@ jobs:
 
   # The macOS disk images: built on a GitHub-hosted Apple Silicon runner (macos-15, no macOS runner of our own). The
   # Intel build is published for osx-x64 on the same runner and smoked under Rosetta. Ad-hoc signing only, no
-  # notarization and no secret (the bundle step signs with "-"); the files are the two .dmg and SHA256SUMS-macos.txt.
+  # notarization and no secret (the bundle step signs with "-"); the files are the four .dmg (Raffica PDF and Raffica Write, both
+  # architectures) and SHA256SUMS-macos.txt.
   # Shell steps run in bash 3.2 of macOS: no source <(...), no mapfile, no associative arrays.
   macos:
     name: release-macos
@@ -709,10 +710,9 @@ jobs:
           dotnet run tools/native-fetch.cs -- --rid osx-arm64 --out out/native/osx-arm64
           dotnet run tools/native-fetch.cs -- --rid osx-x64 --out out/native/osx-x64
 
-      # Milestone 4.8: Raffica Write is published, checked and smoke-tested in the dry run like the PDF app (both architectures, the
-      # Intel build through Rosetta), and nothing of it is bundled, packaged or uploaded before milestone 4.9. The publish folders are
-      # out/write-$rid, out/write-layout-$rid and out/write-corpus-$rid; every publish log is searched for trim and AOT warnings
-      # (IL2xxx, IL3xxx), as in ci.yml.
+      # Raffica Write is published, checked and smoke-tested like the PDF app (both architectures, the Intel build through Rosetta);
+      # its bundles and disk images are made further down. The publish folders are out/write-$rid, out/write-layout-$rid and
+      # out/write-corpus-$rid; every publish log is searched for trim and AOT warnings (IL2xxx, IL3xxx), as in ci.yml.
       - name: 'Write app: publish (Native AOT, both architectures)'
         run: |
           set -eo pipefail
@@ -807,8 +807,31 @@ jobs:
             dotnet run tools/package.cs -- dmg-smoke --dmg "$dmg" --rid "$rid"
           done
 
+      # Raffica Write: bundle, dependency check, image and smoke test of the image, as in ci.yml (build-macos), from the publish
+      # folders whose licence inventory was checked above (no CLI, no OCR, no PDFium; macos-app refuses a folder that holds one).
+      - name: Bundle, image and smoke tests of Raffica Write (both architectures)
+        run: |
+          set -euo pipefail
+          macos_min="$(grep '^MACOS_DEPLOYMENT_TARGET=' packaging/native/versions.txt | cut -d= -f2)"
+          [[ "$macos_min" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "Unexpected MACOS_DEPLOYMENT_TARGET: '$macos_min'" >&2; exit 1; }
+          mkdir -p out/release
+          for rid in osx-arm64 osx-x64; do
+            case "$rid" in
+              osx-arm64) short=arm64; machine=arm64 ;;
+              osx-x64) short=x64; machine=x86_64 ;;
+            esac
+            echo "=== $rid ==="
+            dotnet run tools/package.cs -- macos-app --app-kind write --rid "$rid" --app "out/write-$rid" --out "out/write-bundle-$rid" --version "$VERSION"
+            bundle="out/write-bundle-$rid/Raffica Write.app"
+            macos_dir="$bundle/Contents/MacOS"
+            dotnet run tools/check-binary.cs -- "$macos_dir/RafficaWrite" "$macos_dir"/*.dylib --arch "$machine" --max-macos "$macos_min" --bundle "$macos_dir"
+            dmg="out/release/RafficaWrite-$VERSION-macos-$short.dmg"
+            dotnet run tools/package.cs -- dmg --app-kind write --app "$bundle" --rid "$rid" --version "$VERSION" --out "$dmg"
+            dotnet run tools/package.cs -- dmg-smoke --app-kind write --dmg "$dmg" --rid "$rid"
+          done
+
       - name: Checksums
-        run: dotnet run tools/package.cs -- sums "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" "out/release/RafficaPdf-$VERSION-macos-x64.dmg" --out out/release/SHA256SUMS-macos.txt
+        run: dotnet run tools/package.cs -- sums "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" "out/release/RafficaPdf-$VERSION-macos-x64.dmg" "out/release/RafficaWrite-$VERSION-macos-arm64.dmg" "out/release/RafficaWrite-$VERSION-macos-x64.dmg" --out out/release/SHA256SUMS-macos.txt
 
       # Only with upload=true; otherwise build and smoke tests only.
       - name: Upload to the release
@@ -821,6 +844,8 @@ jobs:
           gh release upload "$TAG" \
             "out/release/RafficaPdf-$VERSION-macos-arm64.dmg" \
             "out/release/RafficaPdf-$VERSION-macos-x64.dmg" \
+            "out/release/RafficaWrite-$VERSION-macos-arm64.dmg" \
+            "out/release/RafficaWrite-$VERSION-macos-x64.dmg" \
             out/release/SHA256SUMS-macos.txt --clobber
 
       - name: Report the SHA-256 of the checksum file

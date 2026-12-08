@@ -109,6 +109,10 @@ static partial class Prepare
         ("linux-deb", v => $"raffica-pdf_{v}_amd64.deb"),
         ("macos-arm64-dmg", v => $"RafficaPdf-{v}-macos-arm64.dmg"),
         ("macos-x64-dmg", v => $"RafficaPdf-{v}-macos-x64.dmg"),
+        ("linux-write-appimage", v => $"RafficaWrite-{v}-x86_64.AppImage"),
+        ("linux-write-deb", v => $"raffica-write_{v}_amd64.deb"),
+        ("macos-write-arm64-dmg", v => $"RafficaWrite-{v}-macos-arm64.dmg"),
+        ("macos-write-x64-dmg", v => $"RafficaWrite-{v}-macos-x64.dmg"),
     ];
 
     public static int Run(string[] args)
@@ -709,6 +713,27 @@ static class SelfTest
             "{\"format\":1,\"version\":\"0.0.2\",\"files\":[{\"kind\":\"macos-arm64-dmg\",\"name\":\"RafficaPdf-0.0.2-macos-arm64.dmg\",\"size\":2,\"sha256\":\"" + Convert.ToHexStringLower(SHA256.HashData(new byte[] { 5, 5 })) +
             "\"},{\"kind\":\"macos-x64-dmg\",\"name\":\"RafficaPdf-0.0.2-macos-x64.dmg\",\"size\":1,\"sha256\":\"" + Convert.ToHexStringLower(SHA256.HashData(new byte[] { 6 })) + "\"}]}");
         Expect("TheTestServerPreparesMacDmgs: files copied", File.Exists(Path.Combine(mac, "RafficaPdf-0.0.2-macos-arm64.dmg")) && File.Exists(Path.Combine(mac, "RafficaPdf-0.0.2-macos-x64.dmg")), true);
+
+        string[] writeNames =
+        [
+            "RafficaWrite-0.0.2-x86_64.AppImage", "raffica-write_0.0.2_amd64.deb",
+            "RafficaWrite-0.0.2-macos-arm64.dmg", "RafficaWrite-0.0.2-macos-x64.dmg",
+        ];
+        var writeFiles = writeNames.Select(n => Path.Combine(input, n)).ToArray();
+        foreach (var file in writeFiles)
+        {
+            File.WriteAllBytes(file, [7]);
+        }
+
+        var write = Path.Combine(temp, "write");
+        Expect("TheTestServerPreparesWriteFiles: Exit 0", Quiet(() => Prepare.Run(["--version", "0.0.2", "--key", keyFile, "--out", write, .. writeFiles.Reverse()])), 0);
+        var seven = Convert.ToHexStringLower(SHA256.HashData(new byte[] { 7 }));
+        var kinds = new[] { "linux-write-appimage", "linux-write-deb", "macos-write-arm64-dmg", "macos-write-x64-dmg" };
+        var writeManifest = Path.Combine(write, Prepare.ManifestName);
+        Expect("TheTestServerPreparesWriteFiles: the four kinds in the order of the release",
+            File.Exists(writeManifest) ? File.ReadAllText(writeManifest) : string.Empty,
+            "{\"format\":1,\"version\":\"0.0.2\",\"files\":[" + string.Join(",", kinds.Select((k, i) =>
+                "{\"kind\":\"" + k + "\",\"name\":\"" + writeNames[i] + "\",\"size\":1,\"sha256\":\"" + seven + "\"}")) + "]}");
 
         var badSignature = Path.Combine(temp, "bad-signature");
         Expect("prepare --tamper signature: Exit 0", Quiet(() => Prepare.Run(["--version", "0.0.2", "--key", keyFile, "--out", badSignature, "--tamper", "signature", setup])), 0);

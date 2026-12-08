@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Raffica.Core.Updates;
 using Raffica.TestSupport;
 using Xunit;
@@ -56,6 +58,58 @@ public sealed class ReleaseToolTests
         var result = ManifestVerifier.Verify(bytes, Signature(), VectorKeys, new UpdateVersion(0, 1, 0));
 
         Assert.Equal(ManifestRejection.BadSignature, result.Rejection);
+    }
+
+    /// <summary>The kind list of the copies installed from the v0.2.0 tag (<c>UpdateFileKinds.All</c> there); v0.1.0 knew the first four.</summary>
+    private static readonly string[] KindsOfVersion020 =
+        ["win-x64-setup", "win-x64-portable", "linux-appimage", "linux-deb", "macos-arm64-dmg", "macos-x64-dmg"];
+
+    /// <summary>The kinds and release file names of a tool, read from its source (a script cannot be referenced).</summary>
+    private static List<(string Kind, string Name)> KindsOfTool(string tool, string version) =>
+        [.. Regex.Matches(
+                File.ReadAllText(Path.Combine(TestData.Root, "tools", tool)),
+                @"\(""(?<kind>[a-z0-9-]+)"", v => \$""(?<name>[^""]+)""")
+            .Select(m => (m.Groups["kind"].Value, m.Groups["name"].Value.Replace("{v}", version, StringComparison.Ordinal)))];
+
+    [Fact]
+    public void TheToolsListTheKindsOfTheApp()
+    {
+        var release = KindsOfTool("package.cs", "0.3.0");
+
+        Assert.Equal(UpdateFileKinds.All, release.Select(f => f.Kind));
+        Assert.Equal(release, KindsOfTool("update-testserver.cs", "0.3.0"));
+    }
+
+    [Fact]
+    public void AnOldClientStillAcceptsTheNewManifest()
+    {
+        var names = KindsOfTool("package.cs", "0.3.0");
+        Assert.Equal(10, names.Count);
+        var json = "{\"format\":1,\"version\":\"0.3.0\",\"files\":[" + string.Join(",", names.Select(f =>
+            $"{{\"kind\":\"{f.Kind}\",\"name\":\"{f.Name}\",\"size\":1073741824,\"sha256\":\"{new string('a', 64)}\"}}")) + "]}";
+        var manifest = Encoding.UTF8.GetBytes(json);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var signature = "throwaway:" + Convert.ToBase64String(
+            key.SignData(manifest, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+
+        // Target-typed on purpose: package.cs update-verify reads the keys of the vector out of this file's text.
+        UpdateKey trusted = new("throwaway", key.ExportSubjectPublicKeyInfo());
+        var result = ManifestVerifier.Verify(manifest, signature, [trusted], new UpdateVersion(0, 2, 0));
+
+        // The verifier of v0.1.0 and v0.2.0 is this one with a shorter kind list; it skips what it does not know.
+        Assert.Null(result.Rejection);
+        var accepted = Assert.IsType<UpdateManifest>(result.Manifest);
+        Assert.Equal(10, accepted.Files.Count);
+        var old = KindsOfVersion020.Select(kind => accepted.FileOfKind(kind)?.Name).ToList();
+        Assert.Equal(
+            [
+                "Raffica-0.3.0-win-x64-setup.exe", "Raffica-0.3.0-win-x64-portable.zip", "RafficaPdf-0.3.0-x86_64.AppImage",
+                "raffica-pdf_0.3.0_amd64.deb", "RafficaPdf-0.3.0-macos-arm64.dmg", "RafficaPdf-0.3.0-macos-x64.dmg",
+            ],
+            old);
+
+        // Those copies read at most 1 MiB of the manifest.
+        Assert.InRange(manifest.Length, 1, 1024 * 1024);
     }
 
     [Fact]
