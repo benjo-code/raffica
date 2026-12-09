@@ -27,7 +27,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 1 | Design directions & spec | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-design-directions.md) | 2026-11-03 |
 | 1.1 | Tokens and base controls | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-1-tokens-and-base-controls.md) | 2026-11-03 |
 | 1.2 | App frame | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-2-app-frame.md) | 2026-11-04 |
-| 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | 🟡 planned | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | – |
+| 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | 🔵 in progress | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | – |
 | 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | ⬜ open | – | – |
 | 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | ⬜ open | – | – |
 | 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | ⬜ open | – | – |
@@ -252,25 +252,25 @@ Goal: The shared app frame works in the gallery app with every behaviour of the 
 - macOS: drag area, the 80 px inset for the system buttons and the Option key (a bare Option tap enters the mode and takes the next letter; there is no platform gating).
 
 ## Milestone 1.3.1 – Shell redesign B1: tokens, type and the small icons
-**Status:** 🟡 planned · **Plan:** [2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) · **Prerequisites:** M1.2
+**Status:** 🔵 in progress · **Plan:** [2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) · **Prerequisites:** M1.2
 
 Goal: Write and PDF run in the B1 colours, faces and control sizes with their present layout, and the 16 and 24 px app icons are the drawn ones.
 
 **Tasks**
-- [ ] Source Sans 3 (400, 600) and Barlow Semi Condensed Medium from pinned sources with SHA-256 and licences; Public Sans removed
-- [ ] The B1 type scale, with weight 600 for the index face below 13.5 px (`TypeScaleTests`)
-- [ ] The B1 colour tokens in light, dark and high contrast, `Surface.Page` renamed `Surface.Field`, new keys classified and pinned, no key looked up by string that does not exist (`TokenKeyUseTests`)
-- [ ] Brand and tint brushes per app at run time (`InkMix`, `ShellTheme`), the primary button in the brand ink
-- [ ] Controls and rows 28 px, the control styles in the B1 roles, the two apps adapted and looked at on the Windows PC
-- [ ] `tools/icons-small.cs` draws the 16 and 24 px icons into the `.ico` files and the Linux PNGs, with `--check` in CI
-- [ ] Small type read at 100, 125 and 150 % on Windows, Linux and macOS; size and start compared with the branch point
-- [ ] Decision "Design direction: B1", CLAUDE.md, CHANGELOG
+- [x] Source Sans 3 (400, 600) and Barlow Semi Condensed Medium from pinned sources with SHA-256 and licences; Public Sans removed
+- [x] The B1 type scale, with weight 600 for the index face below 13.5 px (`TypeScaleTests`)
+- [x] The B1 colour tokens in light, dark and high contrast, `Surface.Page` renamed `Surface.Field`, new keys classified and pinned, no key looked up by string that does not exist (`TokenKeyUseTests`)
+- [x] Brand and tint brushes per app at run time (`InkMix`, `ShellTheme`), the primary button in the brand ink
+- [x] Controls and rows 28 px, the control styles in the B1 roles, the two apps adapted and looked at on the Windows PC
+- [x] `tools/icons-small.cs` draws the 16 and 24 px icons into the `.ico` files and the Linux PNGs, with `--check` in CI
+- [x] Small type read at 100, 125 and 150 % on Windows, Linux and macOS; size and start compared with the branch point
+- [x] Decision "Design direction: B1", CLAUDE.md, CHANGELOG
 
 **Acceptance criteria**
-- [ ] `TokenValuesTests`, `TokenParityTests`, `ContrastTests` (tints and brand of all four apps) and `TokenKeyUseTests` pass
-- [ ] The weight tests and `dotnet run tools/licenses.cs -- check` pass; no Public Sans file or notice is left
-- [ ] `TypeScaleTests` passes and the reading of the specimen at 100, 125 and 150 % on Windows, Linux and macOS is recorded in the decision
-- [ ] The full test command, `GermanLayoutTests` and the Write and PDF fit tests pass; the AOT apps were looked at on the Windows PC in light, dark and high contrast, English and German
+- [x] `TokenValuesTests`, `TokenParityTests`, `ContrastTests` (tints and brand of all four apps) and `TokenKeyUseTests` pass – full test run on the Windows PC on 2026-12-09 (13,001 tests, 0 failed, 222 skipped, none for OCR), these classes among them
+- [x] The weight tests and `dotnet run tools/licenses.cs -- check` pass; no Public Sans file or notice is left – `FontResourcesTests`, `ChromeFontHintingTests` in the full run; `dotnet run tools/licenses.cs -- check`: ok (2026-12-09); no Public Sans file under `src/` or in `third-party/licenses.json`
+- [x] `TypeScaleTests` passes and the reading of the specimen at 100, 125 and 150 % on Windows, Linux and macOS is recorded in the decision – `TypeScaleTests` and `TypeSpecimenRenderTests` in the full run; readings of hosted runs 48327072955, 48338218679 and 48341111924 in the decision "Design direction: B1" (macOS 1x 14 px / 600 merges the dot of the i: open)
+- [x] The full test command, `GermanLayoutTests` and the Write and PDF fit tests pass; the AOT apps were looked at on the Windows PC in light, dark and high contrast, English and German – `$env:RAFFICA_REQUIRE_OCR='1'; dotnet test Raffica.slnx -c Release --no-build --max-parallel-test-modules 1`: 13,001 tests, 0 failed (2026-12-09); Native AOT PDF and Write apps looked at on the Windows PC with real input in the three themes and both languages, decision "Design direction: B1"
 - [ ] `dotnet run tools/icons-small.cs -- --check` runs green in CI and the `.ico` files differ from the branch point only in their 16 and 24 px entries
 - [ ] The CI size checks pass and `--measure-startup` on the Windows PC (3 interleaved rounds of 10) shows no regression, or the owner has the numbers
 

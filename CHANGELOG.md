@@ -6,6 +6,12 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ## [Unreleased]
 
+### Changed
+
+- **A new look for Raffica Write and Raffica PDF.** Warmer neutral colours, light and dark, with each app's colour kept for what is current, selected or the main button of a card. Pressed buttons, selected rows and on switches now show a light tint of the app's colour instead of a solid fill. High contrast follows the system colours as before.
+- **New fonts in the window.** Commands and text use Source Sans 3 instead of Public Sans. Group names, key tips and counters use Barlow Semi Condensed. Buttons and boxes are 28 px high (26 before) and list and menu rows 28 px (32 before); the small buttons of the ribbon keep 26 px for now. The document fonts are unchanged.
+- **Small app icons drawn by hand.** At 16 and 24 px (the taskbar, Explorer's small views, the window corner) the icons of both apps have larger letters and sharp edges instead of a shrunk copy of the large icon.
+
 ## [0.3.0] – 2026-12-08
 
 Raffica Write, the word processor of the suite, is released for the first time beside Raffica PDF (Milestones 4.1 to 4.9).

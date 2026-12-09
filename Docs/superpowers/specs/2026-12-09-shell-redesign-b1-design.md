@@ -82,7 +82,7 @@ The light control edge is #847F75, not the board's #8A857B: a control on the boa
 | Document | Caladea, Carlito | Unchanged |
 
 - **Two weights per face** in the chrome: Source Sans 3 400 and 600, Barlow Semi Condensed 500 and 600. Weight 700 italic exists only as the four spine words.
-- **Below 13.5 px the index face is always 600** (owner's decision 3). Not checked yet: 125 % and 150 % scaling, macOS, a real Linux display; milestone 1.3.1 checks them.
+- **Below 13.5 px the index face is always 600** (owner's decision 3). Milestone 1.3.1 read a headless specimen (Skia, light and dark) on Windows and Linux at 100 to 200 % and on macOS at 1x and 2x: every style of this table keeps the dot of the i apart from its stem, except **14 / 600 on macOS at 1x**, where it merges (the current side tab; no app shows side tabs before their milestone, which must choose another size or weight first). A real Linux display and the owner's machines at their own scaling are still open.
 - Figures are tabular everywhere in the chrome.
 - Tab and group names are one pixel larger in the index face than they would be in the text face; the eight German tab names of Write take 370 px against 356 px in the text face at 14 px.
 - No uppercase, no monospace in the chrome (D spec, kept).

@@ -555,7 +555,7 @@
         {
           "id": "1.3.1",
           "title": "Shell redesign B1: tokens, type and the small icons",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md",
           "prerequisites": [
             "1.2"
@@ -564,53 +564,57 @@
           "tasks": [
             {
               "text": "Source Sans 3 (400, 600) and Barlow Semi Condensed Medium from pinned sources with SHA-256 and licences; Public Sans removed",
-              "done": false
+              "done": true
             },
             {
               "text": "The B1 type scale, with weight 600 for the index face below 13.5 px (`TypeScaleTests`)",
-              "done": false
+              "done": true
             },
             {
               "text": "The B1 colour tokens in light, dark and high contrast, `Surface.Page` renamed `Surface.Field`, new keys classified and pinned, no key looked up by string that does not exist (`TokenKeyUseTests`)",
-              "done": false
+              "done": true
             },
             {
               "text": "Brand and tint brushes per app at run time (`InkMix`, `ShellTheme`), the primary button in the brand ink",
-              "done": false
+              "done": true
             },
             {
               "text": "Controls and rows 28 px, the control styles in the B1 roles, the two apps adapted and looked at on the Windows PC",
-              "done": false
+              "done": true
             },
             {
               "text": "`tools/icons-small.cs` draws the 16 and 24 px icons into the `.ico` files and the Linux PNGs, with `--check` in CI",
-              "done": false
+              "done": true
             },
             {
               "text": "Small type read at 100, 125 and 150 % on Windows, Linux and macOS; size and start compared with the branch point",
-              "done": false
+              "done": true
             },
             {
               "text": "Decision \"Design direction: B1\", CLAUDE.md, CHANGELOG",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "text": "`TokenValuesTests`, `TokenParityTests`, `ContrastTests` (tints and brand of all four apps) and `TokenKeyUseTests` pass",
-              "done": false
+              "done": true,
+              "evidence": "full test run on the Windows PC on 2026-12-09 (13,001 tests, 0 failed, 222 skipped, none for OCR), these classes among them"
             },
             {
               "text": "The weight tests and `dotnet run tools/licenses.cs -- check` pass; no Public Sans file or notice is left",
-              "done": false
+              "done": true,
+              "evidence": "`FontResourcesTests`, `ChromeFontHintingTests` in the full run; `dotnet run tools/licenses.cs -- check`: ok (2026-12-09); no Public Sans file under `src/` or in `third-party/licenses.json`"
             },
             {
               "text": "`TypeScaleTests` passes and the reading of the specimen at 100, 125 and 150 % on Windows, Linux and macOS is recorded in the decision",
-              "done": false
+              "done": true,
+              "evidence": "`TypeScaleTests` and `TypeSpecimenRenderTests` in the full run; readings of hosted runs 48327072955, 48338218679 and 48341111924 in the decision \"Design direction: B1\" (macOS 1x 14 px / 600 merges the dot of the i: open)"
             },
             {
               "text": "The full test command, `GermanLayoutTests` and the Write and PDF fit tests pass; the AOT apps were looked at on the Windows PC in light, dark and high contrast, English and German",
-              "done": false
+              "done": true,
+              "evidence": "`$env:RAFFICA_REQUIRE_OCR='1'; dotnet test Raffica.slnx -c Release --no-build --max-parallel-test-modules 1`: 13,001 tests, 0 failed (2026-12-09); Native AOT PDF and Write apps looked at on the Windows PC with real input in the three themes and both languages, decision \"Design direction: B1\""
             },
             {
               "text": "`dotnet run tools/icons-small.cs -- --check` runs green in CI and the `.ico` files differ from the branch point only in their 16 and 24 px entries",
