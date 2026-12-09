@@ -20,10 +20,10 @@ Calls marked *(author's call)* were made while writing this spec, not by the own
 
 1. **Direction:** B1 after its second round, with the **neutral title bar** ("Spine label"); the full-colour title bar of B is not built.
 2. **Spine label: the word.** The app is named in a word (Write, Sheets, PDF, Slides), not in its monogram. The label has **one fixed width in every app**, set by the widest word, so Save, Undo, Redo and the first document chip never move between apps.
-3. **Small index type:** every label in the index face below 13.5 px is weight 600 (the Avalonia test of round 2: weight 500 merges the dot of the i at 12.5 and 13 px on Windows and Linux).
+3. **Small index type:** every label in the index face below 13.5 px is weight 600 (the Avalonia test of round 2: weight 500 merges the dot of the i at 12.5 and 13 px on Windows and Linux). Amended 2026-12-09 by the reading of milestone 1.3.1: 600 merges the dot too at 12.5 px at 150 % and at 15 px at 125 % (Skia on Windows), so the small index styles are 13 / 600 and the command tabs 16 (owner's decision).
 4. **Icon:** the monogram stays the app icon. **16 and 24 px are drawn by hand** (no streaks, larger letters, horizontal edges on the pixel grid); 32 px and up stay as they are.
 5. **Start** shows only the spine label in its title bar; the name beside it is gone (the window title of the system keeps "Raffica Write").
-6. **Group names** stay in the secondary text colour, never the primary, so 12.5 / 600 does not outweigh the commands.
+6. **Group names** stay in the secondary text colour, never the primary, so 13 / 600 does not outweigh the commands.
 
 ## 3. Intent
 
@@ -74,10 +74,10 @@ The light control edge is #847F75, not the board's #8A857B: a control on the boa
 | Text 14 / 600 | Source Sans 3 | Pane titles, names in lists, the current chip, primary buttons |
 | Text 14 / 400 | Source Sans 3 | Commands, rows, fields: the base |
 | Text 12.5 / 400 | Source Sans 3 | Tile labels, hints under a name |
-| Index 15 / 500 · 600 | Barlow Semi Condensed | Command tabs (600 for the current tab) |
+| Index 16 / 500 · 600 | Barlow Semi Condensed | Command tabs (600 for the current tab) |
 | Index 14 / 500 · 600 | Barlow Semi Condensed | Sheet tabs and side tabs (rotated) |
 | Index 13.5 / 500 | Barlow Semi Condensed | Status bar, page numbers, figures in lists |
-| Index 12.5 / 600 | Barlow Semi Condensed | Group names, counters, column heads, times, key tips |
+| Index 13 / 600 | Barlow Semi Condensed | Group names, counters, column heads, times, key tips |
 | Spine 18 / 700 italic | Barlow Semi Condensed, as outlines | The word in the spine label |
 | Document | Caladea, Carlito | Unchanged |
 
@@ -117,8 +117,8 @@ One frame for every app. An app changes the ink, the tabs, the band and what lie
 
 1. **Title bar, 36, on the board.** From the left: the **spine label** (92 px, brand ink, three streaks in the accent of dark, the word in 18 / 700 italic, set from the left; a button that opens Start; the only place brand ink fills a surface), **quick access** (Save, Undo, Redo; fixed, so they do not leave with a tab; a 1 px rule after them), the **document chips**, the **command search** (a field, so it looks like one; Alt+Q in Write, Ctrl+K in PDF, as today), the window buttons. On macOS the system buttons stay on the left and the spine label follows them.
 2. **Document chips.** The current chip lies on the board as a small sheet (sheet fill, sheet edge, 600 weight); others are text on the board. A dot marks unsaved changes (the close button replaces it on hover); "+" opens a new document; a list at the end holds what does not fit. Chips shrink to 120 px before they go into the list; the current chip never leaves. Drag to reorder.
-3. **Tab row, 32.** Command tabs are index tabs in the index face (15 / 500, current 600 in the accent), the current one joined to the band. **File** is a tab like the others, set in the accent, and opens Start. A chevron at the end of the row hides the band ("tabs only"); a click on a tab then shows the band over the document.
-4. **Band, 92, a sheet.** Two rows of controls and the group name. The group name sits **on the left** under its group in the index face (12.5 / 600, text 2). A **corner arrow** after the group name opens the pane or card that holds the rest of the group, where the app has one. Rules between groups run the full height. One field style. Overflow, compact mode and field codes keep their logic.
+3. **Tab row, 32.** Command tabs are index tabs in the index face (16 / 500, current 600 in the accent), the current one joined to the band. **File** is a tab like the others, set in the accent, and opens Start. A chevron at the end of the row hides the band ("tabs only"); a click on a tab then shows the band over the document.
+4. **Band, 92, a sheet.** Two rows of controls and the group name. The group name sits **on the left** under its group in the index face (13 / 600, text 2). A **corner arrow** after the group name opens the pane or card that holds the rest of the group, where the app has one. Rules between groups run the full height. One field style. Overflow, compact mode and field codes keep their logic.
 5. **Side index, 28 per side.** Named tabs, rotated, on the side where their pane opens (index 14 / 500, current 600). One pane per side; the current tab closes it. A closed side keeps its tabs; a side with no pane has no index.
 6. **Pane, a sheet** (232 left, 300 right): a header (name, count, close), flush rows of 28, and a footer for the commands of the selection. Rows: rest, hover (sheet hover), selected (tint with the accent text, no ink edge).
 7. **Board and page.** The board shows through between the sheets. The page is the one thing with a shadow and is white in both themes.

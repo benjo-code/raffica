@@ -4,7 +4,9 @@
     The B1 type scale (Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md, section 4.2) as classes on TextBlock. Two
     voices: the text face (Raffica.Font.Ui, Source Sans 3, 400 and 600) for commands and content, the index face
     (Raffica.Font.Index, Barlow Semi Condensed, 500 and 600) for structure and coordinates. Below 13.5 px the index face is
-    always 600 (owner's decision 3; TypeScaleTests). LineHeight is in pixels, 1.3 of the size for a single line; "multiline" is
+    always 600 (owner's decision 3; TypeScaleTests). The small index sizes are 13 and the command tab 16, not the 12.5 and 15 of
+    the spec's first draft: Barlow merged the dot of the i with its stem at 12.5 / 600 at 150 % and at 15 / 600 at 125 % on Skia
+    (the reading of milestone 1.3.1, task 9; owner's decision of 2026-12-09). LineHeight is in pixels, 1.3 of the size for a single line; "multiline" is
     1.4. "tnum" switches on tabular figures where numbers align; it combines with every class, and the index figure classes
     carry it already (Source Sans 3 is tabular by default).
   -->
@@ -58,20 +60,20 @@
   <!-- A group name or the name of a field: the index face, never the primary text colour (owner's decision 6) -->
   <Style Selector="TextBlock.label">
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Index}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="600" />
-    <Setter Property="LineHeight" Value="15.6" />
+    <Setter Property="LineHeight" Value="16.9" />
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
   <Style Selector="TextBlock.label.multiline">
-    <Setter Property="LineHeight" Value="17.5" />
+    <Setter Property="LineHeight" Value="18.2" />
   </Style>
   <!-- Command tabs; the current one is 600 -->
   <Style Selector="TextBlock.index-tab">
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Index}" />
-    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="500" />
-    <Setter Property="LineHeight" Value="19.5" />
+    <Setter Property="LineHeight" Value="20.8" />
   </Style>
   <!-- Sheet tabs and side tabs; the current one is 600 -->
   <Style Selector="TextBlock.index-side">
@@ -94,9 +96,9 @@
   <!-- Counters, column heads, times, key tips -->
   <Style Selector="TextBlock.index-small">
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Index}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="600" />
-    <Setter Property="LineHeight" Value="15.6" />
+    <Setter Property="LineHeight" Value="16.9" />
     <Setter Property="FontFeatures" Value="tnum" />
   </Style>
   <Style Selector="TextBlock.tnum">

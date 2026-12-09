@@ -80,14 +80,14 @@
 | `ui-emphasis` | Ui | 14 / 600 | 18.2 |
 | `secondary` | Ui | 12.5 / 400 (was 13) | 16.25 (multiline 17.5) |
 | `small` | Ui | 12.5 / 400 (was 12) | 16.25 (multiline 17.5) |
-| `label` | Index | 12.5 / 600, `Text.Secondary` (was Ui 12 / 400) | 15.6 |
-| `index-tab` (new) | Index | 15 / 500, current 600 | 19.5 |
+| `label` | Index | 13 / 600, `Text.Secondary` (was Ui 12 / 400; 12.5 until the reading of task 9) | 16.9 (multiline 18.2) |
+| `index-tab` (new) | Index | 16 / 500, current 600 (15 until the reading of task 9) | 20.8 |
 | `index-side` (new) | Index | 14 / 500, current 600 | 18.2 |
 | `index-figure` (new) | Index | 13.5 / 500, `tnum` | 17.55 |
-| `index-small` (new) | Index | 12.5 / 600, `tnum` | 15.6 |
+| `index-small` (new) | Index | 13 / 600, `tnum` (12.5 until the reading of task 9) | 16.9 |
 
 - [ ] **`ui-medium` is removed.** Each use is decided: names, titles and current items go to `ui-emphasis`, the rest to `ui`. List the decisions in the commit body.
-- [ ] Apply the index face where the part exists today: the ribbon group label (`label` class: 12.5 / 600, text 2, owner's decision 6), the status bar's text cells (`index-figure`), counters in panes, key-tip badges (12.5 / 600; the badge stays 18 high, `FieldCodeBadgeTests` updated). The tab row keeps the text face until 1.3.2.
+- [ ] Apply the index face where the part exists today: the ribbon group label (`label` class: 13 / 600, text 2, owner's decision 6), the status bar's text cells (`index-figure`), counters in panes, key-tip badges (13 / 600; the badge stays 18 high, `FieldCodeBadgeTests` updated). The tab row keeps the text face until 1.3.2.
 - [ ] `TypeScaleTests`: every style in `Typography.axaml` and the shell's control styles that sets `Raffica.Font.Index` with a size below 13.5 sets weight 600 (owner's decision 3); no style sets weight 500 with `Raffica.Font.Ui`; no style sets weight 700. Red before the class changes, green after.
 - [ ] Run `TabularFiguresTests` and the status bar tests; commit `feat(shell): the B1 type scale`.
 

@@ -159,7 +159,7 @@ public sealed class RibbonViewTests
         Assert.Equal(ribbon.ActiveTab!.Groups.Select(g => g.Label), labels.Select(l => l.Text));
         foreach (var label in labels)
         {
-            Assert.Equal(12.5, label.FontSize);
+            Assert.Equal(13, label.FontSize);
             Assert.Equal(FontWeight.SemiBold, label.FontWeight);
             Assert.Equal("Barlow Semi Condensed", label.FontFamily.FamilyNames[0]);
             ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", label.Foreground, "group label (owner's decision 6: never the primary text colour)");

@@ -48,10 +48,28 @@ public sealed class TypeScaleTests
     {
         var byClass = Styles().Where(s => s.Where.Contains("TextBlock.index-", StringComparison.Ordinal)).ToDictionary(s => s.Where);
 
-        Assert.Equal((15.0, "500"), Of(byClass, "index-tab"));
+        Assert.Equal((16.0, "500"), Of(byClass, "index-tab"));
         Assert.Equal((14.0, "500"), Of(byClass, "index-side"));
         Assert.Equal((13.5, "500"), Of(byClass, "index-figure"));
-        Assert.Equal((12.5, "600"), Of(byClass, "index-small"));
+        Assert.Equal((13.0, "600"), Of(byClass, "index-small"));
+    }
+
+    /// <summary>
+    /// The index face only in a size and weight whose i kept its dot apart from the stem at 100, 125, 150, 175 and 200 % in the
+    /// reading of milestone 1.3.1 (Skia on Windows, light and dark): 12.5 / 600 merged at 150 % and 15 / 600 at 125 %, so the
+    /// small styles are 13 and the command tab 16. A new size of the index face needs a new reading first.
+    /// </summary>
+    [Fact]
+    public void TheIndexFaceUsesOnlySizesThatWereReadCleanAtEveryScale()
+    {
+        (double, string)[] clean = [(13.0, "600"), (13.5, "500"), (13.5, "600"), (14.0, "500"), (14.0, "600"), (16.0, "500"), (16.0, "600")];
+        var failures = Styles()
+            .Where(s => s.Family is IndexFace or FieldCodeFace && s.Size is not null)
+            .Where(s => !clean.Contains((s.Size!.Value, s.Weight ?? "(none)")))
+            .Select(s => $"{s.Where}: {s.Size} px in weight {s.Weight ?? "(none)"}")
+            .ToList();
+
+        Assert.Empty(failures);
     }
 
     [Fact]

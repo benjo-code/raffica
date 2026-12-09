@@ -304,7 +304,7 @@
     <value>View heading 16 px, 600</value>
   </data>
   <data name="TypeIndexTab" xml:space="preserve">
-    <value>Command tab, index face 15 px, 500</value>
+    <value>Command tab, index face 16 px, 500</value>
   </data>
   <data name="TypeIndexSide" xml:space="preserve">
     <value>Side tab, index face 14 px, 500</value>
@@ -313,7 +313,7 @@
     <value>Figures, index face 13.5 px, 500</value>
   </data>
   <data name="TypeIndexSmall" xml:space="preserve">
-    <value>Counter, index face 12.5 px, 600</value>
+    <value>Counter, index face 13 px, 600</value>
   </data>
   <data name="TypeEmphasis" xml:space="preserve">
     <value>Emphasis 14 px, 600</value>
@@ -322,7 +322,7 @@
     <value>Secondary 12.5 px, 400</value>
   </data>
   <data name="TypeLabel" xml:space="preserve">
-    <value>Group name, index face 12.5 px, 600</value>
+    <value>Group name, index face 13 px, 600</value>
   </data>
   <data name="TypeHeading" xml:space="preserve">
     <value>Dialog heading 16 px, 600</value>
