@@ -151,7 +151,7 @@ public sealed class RibbonViewTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void GroupLabelsAreSentenceCaseIndexFace12Point5SemiBoldSecondary(ThemeMode mode)
+    public void GroupLabelsAreSentenceCaseIndexFace13pxSemiBoldSecondary(ThemeMode mode)
     {
         var (_, _, ribbon) = Show(mode);
         var labels = ControlHarness.Descendants(ribbon.Band).OfType<TextBlock>().Where(t => t.Classes.Contains("ribbon-group-label")).ToList();
