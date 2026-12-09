@@ -55,23 +55,36 @@ public sealed class TypeScaleTests
     }
 
     /// <summary>
-    /// The index face only in a size and weight whose i kept its dot apart from the stem at 100, 125, 150, 175 and 200 % in the
-    /// reading of milestone 1.3.1 (Skia on Windows, light and dark): 12.5 / 600 merged at 150 % and 15 / 600 at 125 %, so the
-    /// small styles are 13 and the command tab 16. A new size of the index face needs a new reading first.
+    /// The index face only in a size and weight whose i kept its dot apart from the stem in the reading of milestone 1.3.1 (Skia,
+    /// light and dark, Windows and Linux at 100 to 200 %, macOS at 1x and 2x): 12.5 / 600 merged at 150 % and 15 / 600 at
+    /// 125 %, so the small styles are 13 and the command tab 16. The current tab and side entry are checked in their 600 too.
+    /// One known exception is open for the owner: 14 / 600 (the current side entry, not used by an app yet) merges on macOS at
+    /// 1x. A new size of the index face needs a new reading first.
     /// </summary>
     [Fact]
     public void TheIndexFaceUsesOnlySizesThatWereReadCleanAtEveryScale()
     {
-        (double, string)[] clean = [(13.0, "600"), (13.5, "500"), (13.5, "600"), (14.0, "500"), (14.0, "600"), (16.0, "500"), (16.0, "600")];
-        var failures = Styles()
+        (double, string)[] clean = [(13.0, "600"), (13.5, "500"), (14.0, "500"), (14.0, "600"), (16.0, "500"), (16.0, "600")];
+        var styles = Styles();
+        var failures = styles
             .Where(s => s.Family is IndexFace or FieldCodeFace && s.Size is not null)
             .Where(s => !clean.Contains((s.Size!.Value, s.Weight ?? "(none)")))
             .Select(s => $"{s.Where}: {s.Size} px in weight {s.Weight ?? "(none)"}")
             .ToList();
 
+        // The current tab and side entry set only the weight; their size is the one of the plain class.
+        var current = styles.Single(s => s.Where.Contains("TextBlock.index-tab.current", StringComparison.Ordinal));
+        foreach (var name in new[] { "index-tab", "index-side" })
+        {
+            var size = styles.Single(s => s.Where.EndsWith("TextBlock." + name, StringComparison.Ordinal)).Size!.Value;
+            if (!clean.Contains((size, current.Weight ?? "(none)")))
+            {
+                failures.Add($"{name}.current: {size} px in weight {current.Weight}");
+            }
+        }
+
         Assert.Empty(failures);
     }
-
     [Fact]
     public void TheMediumTextClassIsGone()
     {
