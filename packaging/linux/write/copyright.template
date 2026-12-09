@@ -21,7 +21,7 @@ Comment: Raffica Write itself is GPL-3.0-or-later. The bundled components keep
     native Skia and HarfBuzz libraries bring further notices, see above)
   - WeCantSpell.Hunspell: offered as MPL-1.1, GPL-2.0-or-later or
     LGPL-2.1-or-later, used here under GPL-2.0-or-later
-  - the fonts Carlito, Caladea, Public Sans, Barlow Semi Condensed and Geist:
+  - the fonts Carlito, Caladea, Source Sans 3, Barlow Semi Condensed and Geist:
     OFL-1.1
   - Lucide icons: ISC
   - data of the Unicode Character Database: Unicode-3.0

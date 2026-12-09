@@ -8,7 +8,7 @@ namespace Raffica.Shell.Tests.Typography;
 public sealed class FontResourcesTests
 {
     [AvaloniaTheory]
-    [InlineData("avares://Raffica.Shell/Assets/Fonts#Public Sans", "Public Sans")]
+    [InlineData("avares://Raffica.Shell/Assets/Fonts#Source Sans 3", "Source Sans 3")]
     [InlineData("avares://Raffica.Shell/Assets/Fonts#Barlow Semi Condensed", "Barlow Semi Condensed")]
     [InlineData("avares://Raffica.Shell/Assets/Fonts#Carlito", "Carlito")]
     public void AllThreeFamiliesResolveFromTheShellAssembly(string uri, string family)
@@ -20,7 +20,8 @@ public sealed class FontResourcesTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Raffica.Font.Ui", "Public Sans")]
+    [InlineData("Raffica.Font.Ui", "Source Sans 3")]
+    [InlineData("Raffica.Font.Index", "Barlow Semi Condensed")]
     [InlineData("Raffica.Font.FieldCode", "Barlow Semi Condensed")]
     [InlineData("Raffica.Font.Document", "Carlito")]
     public void TheFontResourcesPointToTheEmbeddedFamilies(string key, string family)

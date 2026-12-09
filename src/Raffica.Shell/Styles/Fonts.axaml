@@ -1,10 +1,14 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!--
-    The three embedded families (Assets/Fonts, SIL OFL 1.1, see third-party/). The chrome uses Public Sans only; Barlow
-    Semi Condensed is for field-code badges, Carlito (Calibri-metric) for document content.
+    The embedded families (Assets/Fonts, SIL OFL 1.1, see third-party/ and Assets/Fonts/SOURCES.md). B1 spec 4.2: the chrome
+    speaks in two voices. Source Sans 3 (400, 600) says commands and content; Barlow Semi Condensed (500, 600), the index face,
+    says structure and coordinates: group names, figures, counters, key tips. Below 13.5 px the index face is always 600
+    (TypeScaleTests). FieldCode names the same family as Index, so the field-code badges keep their key. Carlito
+    (Calibri-metric) is for document content; Raffica.Write.Layout embeds its files from this folder, so they stay here.
   -->
-  <FontFamily x:Key="Raffica.Font.Ui">avares://Raffica.Shell/Assets/Fonts#Public Sans</FontFamily>
+  <FontFamily x:Key="Raffica.Font.Ui">avares://Raffica.Shell/Assets/Fonts#Source Sans 3</FontFamily>
+  <FontFamily x:Key="Raffica.Font.Index">avares://Raffica.Shell/Assets/Fonts#Barlow Semi Condensed</FontFamily>
   <FontFamily x:Key="Raffica.Font.FieldCode">avares://Raffica.Shell/Assets/Fonts#Barlow Semi Condensed</FontFamily>
   <FontFamily x:Key="Raffica.Font.Document">avares://Raffica.Shell/Assets/Fonts#Carlito</FontFamily>
 </ResourceDictionary>
