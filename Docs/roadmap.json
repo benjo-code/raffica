@@ -438,6 +438,11 @@
       "date": "2026-12-08",
       "context": "Milestone 4.9",
       "text": "The 4.9 spec (section 6) names the Windows PC for opening a `.docx` from the file manager. It was proven on a GitHub-hosted Windows Server 2025 instead (run 48067995610, no other `.docx` program there), because the check on the PC would install there and take `.docx` from Word. This was Claude's call, not the owner's decision; the check on the PC stays open (`packaging/README.md`, \"Manual check of Raffica Write and the suite (M4.9)\", box j)."
+    },
+    {
+      "date": "2026-12-09",
+      "context": "Subproject 2",
+      "text": "The shell is redesigned after milestone 4.9: the owner chose direction B1 \"Register, refined\" (canvas \"Raffica design directions\", spec `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`). Its look replaces direction D (decision \"Design direction: D \"Formular Neutral\"\") and keeps its structure. Four milestones 1.3.1 to 1.3.4 are added to subproject 2, which was done."
     }
   ],
   "subprojects": [
@@ -544,6 +549,187 @@
             {
               "title": "Open items",
               "text": "**Measurement runs (criterion 3)** are done, see its evidence.\n\n**Manual checks (headless tests cannot show them); the owner chose to skip them on 2026-11-04, so they stay open.**\n- Bare Alt on a real Windows machine: `dotnet run --project src/Raffica.Gallery -- --view frame`, press and release Alt: the field codes appear and no system menu opens; also with a dialog open (Alt inside the settings dialog) and with F10.\n- AltGr: type `@` with AltGr in the search field on a German layout; F10 then a letter.\n- Alt, H, 2, 1 opens the paste menu without taking the keyboard focus (the flyout is opened `Transient`), on Windows, Linux and macOS.\n- Title bar on the ProBook (CachyOS, Wayland): `dotnet publish src/Raffica.Gallery -c Release -r linux-x64 -o out/gallery`, then `out/gallery/RafficaGallery --view frame`; the system-title-bar fallback is not built and becomes a scope change if this fails.\n- Windows caption buttons: the roles map to the system hit codes and the buttons also set `WindowState`; check that maximize does not toggle twice.\n- macOS: drag area, the 80 px inset for the system buttons and the Option key (a bare Option tap enters the mode and takes the next letter; there is no platform gating)."
+            }
+          ]
+        },
+        {
+          "id": "1.3.1",
+          "title": "Shell redesign B1: tokens, type and the small icons",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md",
+          "prerequisites": [
+            "1.2"
+          ],
+          "goal": "Write and PDF run in the B1 colours, faces and control sizes with their present layout, and the 16 and 24 px app icons are the drawn ones.",
+          "tasks": [
+            {
+              "text": "Source Sans 3 (400, 600) and Barlow Semi Condensed Medium from pinned sources with SHA-256 and licences; Public Sans removed",
+              "done": false
+            },
+            {
+              "text": "The B1 type scale, with weight 600 for the index face below 13.5 px (`TypeScaleTests`)",
+              "done": false
+            },
+            {
+              "text": "The B1 colour tokens in light, dark and high contrast, `Surface.Page` renamed `Surface.Field`, new keys classified and pinned, no key looked up by string that does not exist (`TokenKeyUseTests`)",
+              "done": false
+            },
+            {
+              "text": "Brand and tint brushes per app at run time (`InkMix`, `ShellTheme`), the primary button in the brand ink",
+              "done": false
+            },
+            {
+              "text": "Controls and rows 28 px, the control styles in the B1 roles, the two apps adapted and looked at on the Windows PC",
+              "done": false
+            },
+            {
+              "text": "`tools/icons-small.cs` draws the 16 and 24 px icons into the `.ico` files and the Linux PNGs, with `--check` in CI",
+              "done": false
+            },
+            {
+              "text": "Small type read at 100, 125 and 150 % on Windows, Linux and macOS; size and start compared with the branch point",
+              "done": false
+            },
+            {
+              "text": "Decision \"Design direction: B1\", CLAUDE.md, CHANGELOG",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "text": "`TokenValuesTests`, `TokenParityTests`, `ContrastTests` (tints and brand of all four apps) and `TokenKeyUseTests` pass",
+              "done": false
+            },
+            {
+              "text": "The weight tests and `dotnet run tools/licenses.cs -- check` pass; no Public Sans file or notice is left",
+              "done": false
+            },
+            {
+              "text": "`TypeScaleTests` passes and the reading of the specimen at 100, 125 and 150 % on Windows, Linux and macOS is recorded in the decision",
+              "done": false
+            },
+            {
+              "text": "The full test command, `GermanLayoutTests` and the Write and PDF fit tests pass; the AOT apps were looked at on the Windows PC in light, dark and high contrast, English and German",
+              "done": false
+            },
+            {
+              "text": "`dotnet run tools/icons-small.cs -- --check` runs green in CI and the `.ico` files differ from the branch point only in their 16 and 24 px entries",
+              "done": false
+            },
+            {
+              "text": "The CI size checks pass and `--measure-startup` on the Windows PC (3 interleaved rounds of 10) shows no regression, or the owner has the numbers",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "1.3.2",
+          "title": "Shell redesign B1: title bar, index tabs and band",
+          "status": "open",
+          "prerequisites": [
+            "1.3.1"
+          ],
+          "goal": "Write and PDF have the spine label, quick access, document chips, the index tabs with File and the band as a sheet.",
+          "tasks": [
+            {
+              "text": "Spine label with the app word as outlines, one fixed width (92 px) in every app, opening Start",
+              "done": false
+            },
+            {
+              "text": "Quick access (Save, Undo, Redo), document chips with the unsaved dot, overflow list and drag to reorder, the search field",
+              "done": false
+            },
+            {
+              "text": "Index tabs with the clipped corner, File as a tab, the tabs-only chevron",
+              "done": false
+            },
+            {
+              "text": "The band as a sheet: group names on the left in the index face, corner arrows where an app has a card or pane, frame sizes of spec 4.3",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "text": "Field codes, compact mode, overflow and the command search work as before (their tests pass); new parts have keyboard paths and automation names",
+              "done": false
+            },
+            {
+              "text": "Save, Undo, Redo and the first chip have the same x in Write and PDF, English and German (test)",
+              "done": false
+            },
+            {
+              "text": "The Home hint is at or below the real band in English and German; startup on the Windows PC shows no regression, or the owner has the numbers",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "1.3.3",
+          "title": "Shell redesign B1: side index, panes and status bar",
+          "status": "open",
+          "prerequisites": [
+            "1.3.2"
+          ],
+          "goal": "Panes open from named side tabs, are sheets with header, rows and footer, and every status item is a button.",
+          "tasks": [
+            {
+              "text": "Side indexes with rotated tabs on both sides, one pane per side, the current tab closes it",
+              "done": false
+            },
+            {
+              "text": "Panes as sheets (header with name, count and close; rows of 28; footer), Write and PDF panes moved behind the indexes",
+              "done": false
+            },
+            {
+              "text": "Status bar of buttons with figures in the index face",
+              "done": false
+            },
+            {
+              "text": "Write: quiet Reply and Resolve buttons in the comments pane",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "text": "F6, every pane command and every status item work by keyboard and have automation names; rotated tabs hit-test and focus correctly (tests)",
+              "done": false
+            },
+            {
+              "text": "Pane and status bar tests pass in English and German; startup shows no regression, or the owner has the numbers",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "1.3.4",
+          "title": "Shell redesign B1: Start and release check",
+          "status": "open",
+          "prerequisites": [
+            "1.3.3"
+          ],
+          "goal": "The new Start is in Write and PDF and the redesign is checked on every machine and ready for a release.",
+          "tasks": [
+            {
+              "text": "Start: Open, locations, folders of recent files, New with Blank (Ctrl+N), Files with pinned and recent and a filter",
+              "done": false
+            },
+            {
+              "text": "The gallery shows the B1 frame and components",
+              "done": false
+            },
+            {
+              "text": "The look on the three machines in both themes, both languages and at 125 and 150 %",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "text": "Start tests pass, nothing of Start's file table is built before first use (test)",
+              "done": false
+            },
+            {
+              "text": "`measure.yml` for gallery, PDF and Write on the Windows PC, the Linux laptop (mains) and the Intel Mac within the limits",
+              "done": false
             }
           ]
         }

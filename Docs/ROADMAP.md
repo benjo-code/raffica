@@ -27,6 +27,10 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 1 | Design directions & spec | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-design-directions.md) | 2026-11-03 |
 | 1.1 | Tokens and base controls | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-1-tokens-and-base-controls.md) | 2026-11-03 |
 | 1.2 | App frame | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-2-app-frame.md) | 2026-11-04 |
+| 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | 🟡 planned | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | – |
+| 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | ⬜ open | – | – |
+| 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | ⬜ open | – | – |
+| 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | ⬜ open | – | – |
 | 2 | Create spec for Raffica PDF | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-pdf-spec.md) | 2026-11-04 |
 | 2.1 | Viewer | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-1-viewer.md) | 2026-11-04 |
 | 2.2 | Annotate | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-2-annotate.md) | 2026-11-05 |
@@ -149,6 +153,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-06 (Milestone 4.8):** Built-in styles are found by name outside the fields (the backlog items "built-in styles by name outside the fields" and "Heading styles with localized ids") joins 4.8 as a late, separable task: on a German Word file the numbering switch is unavailable and the outline commands refuse, which a German-first first release cannot ship (owner, 2026-12-06). The crash guard and the recovery sweep, which the 4.3c entry sent to 4.9, are part of 4.8's crash handling.
 - **2026-12-07 (Milestone 4.8):** Three deviations from the plan, recorded here and in the decisions of 4.8. (1) The look at the Native AOT app on all three systems was done as in 4.5c to 4.7: a scripted live pass (real key events, screenshots read by Claude) on the Windows PC and on hosted Ubuntu and macOS runners, not on the owner's laptop and Mac; the screen readers, the owner's machines, IME, scaling and the macOS findings L17 and L18 stay owner items with their commands. (2) The per-pull-request fuzz smoke is a fixed seed and 1000 cases on the published binary (about 42 s) instead of 60 seconds of random cases, so a failure reproduces; the long runs are `fuzz.yml` (nightly, 30 minutes, and 60 minute dispatches). (3) The hosted fuzz and live pass runs came from a throwaway branch `tmp/m48-hosted-passes` (a `workflow_dispatch` needs the workflow file on the default branch); the branch is never merged and is deleted only with the owner's yes. The new case `typing-outline` uses 100 keys per case like every typing case, not 200.
 - **2026-12-08 (Milestone 4.9):** The 4.9 spec (section 6) names the Windows PC for opening a `.docx` from the file manager. It was proven on a GitHub-hosted Windows Server 2025 instead (run 48067995610, no other `.docx` program there), because the check on the PC would install there and take `.docx` from Word. This was Claude's call, not the owner's decision; the check on the PC stays open (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)", box j).
+- **2026-12-09 (Subproject 2):** The shell is redesigned after milestone 4.9: the owner chose direction B1 "Register, refined" (canvas "Raffica design directions", spec `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`). Its look replaces direction D (decision "Design direction: D "Formular Neutral"") and keeps its structure. Four milestones 1.3.1 to 1.3.4 are added to subproject 2, which was done.
 
 ---
 
@@ -245,6 +250,74 @@ Goal: The shared app frame works in the gallery app with every behaviour of the 
 - Title bar on the ProBook (CachyOS, Wayland): `dotnet publish src/Raffica.Gallery -c Release -r linux-x64 -o out/gallery`, then `out/gallery/RafficaGallery --view frame`; the system-title-bar fallback is not built and becomes a scope change if this fails.
 - Windows caption buttons: the roles map to the system hit codes and the buttons also set `WindowState`; check that maximize does not toggle twice.
 - macOS: drag area, the 80 px inset for the system buttons and the Option key (a bare Option tap enters the mode and takes the next letter; there is no platform gating).
+
+## Milestone 1.3.1 – Shell redesign B1: tokens, type and the small icons
+**Status:** 🟡 planned · **Plan:** [2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) · **Prerequisites:** M1.2
+
+Goal: Write and PDF run in the B1 colours, faces and control sizes with their present layout, and the 16 and 24 px app icons are the drawn ones.
+
+**Tasks**
+- [ ] Source Sans 3 (400, 600) and Barlow Semi Condensed Medium from pinned sources with SHA-256 and licences; Public Sans removed
+- [ ] The B1 type scale, with weight 600 for the index face below 13.5 px (`TypeScaleTests`)
+- [ ] The B1 colour tokens in light, dark and high contrast, `Surface.Page` renamed `Surface.Field`, new keys classified and pinned, no key looked up by string that does not exist (`TokenKeyUseTests`)
+- [ ] Brand and tint brushes per app at run time (`InkMix`, `ShellTheme`), the primary button in the brand ink
+- [ ] Controls and rows 28 px, the control styles in the B1 roles, the two apps adapted and looked at on the Windows PC
+- [ ] `tools/icons-small.cs` draws the 16 and 24 px icons into the `.ico` files and the Linux PNGs, with `--check` in CI
+- [ ] Small type read at 100, 125 and 150 % on Windows, Linux and macOS; size and start compared with the branch point
+- [ ] Decision "Design direction: B1", CLAUDE.md, CHANGELOG
+
+**Acceptance criteria**
+- [ ] `TokenValuesTests`, `TokenParityTests`, `ContrastTests` (tints and brand of all four apps) and `TokenKeyUseTests` pass
+- [ ] The weight tests and `dotnet run tools/licenses.cs -- check` pass; no Public Sans file or notice is left
+- [ ] `TypeScaleTests` passes and the reading of the specimen at 100, 125 and 150 % on Windows, Linux and macOS is recorded in the decision
+- [ ] The full test command, `GermanLayoutTests` and the Write and PDF fit tests pass; the AOT apps were looked at on the Windows PC in light, dark and high contrast, English and German
+- [ ] `dotnet run tools/icons-small.cs -- --check` runs green in CI and the `.ico` files differ from the branch point only in their 16 and 24 px entries
+- [ ] The CI size checks pass and `--measure-startup` on the Windows PC (3 interleaved rounds of 10) shows no regression, or the owner has the numbers
+
+## Milestone 1.3.2 – Shell redesign B1: title bar, index tabs and band
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.1
+
+Goal: Write and PDF have the spine label, quick access, document chips, the index tabs with File and the band as a sheet.
+
+**Tasks**
+- [ ] Spine label with the app word as outlines, one fixed width (92 px) in every app, opening Start
+- [ ] Quick access (Save, Undo, Redo), document chips with the unsaved dot, overflow list and drag to reorder, the search field
+- [ ] Index tabs with the clipped corner, File as a tab, the tabs-only chevron
+- [ ] The band as a sheet: group names on the left in the index face, corner arrows where an app has a card or pane, frame sizes of spec 4.3
+
+**Acceptance criteria**
+- [ ] Field codes, compact mode, overflow and the command search work as before (their tests pass); new parts have keyboard paths and automation names
+- [ ] Save, Undo, Redo and the first chip have the same x in Write and PDF, English and German (test)
+- [ ] The Home hint is at or below the real band in English and German; startup on the Windows PC shows no regression, or the owner has the numbers
+
+## Milestone 1.3.3 – Shell redesign B1: side index, panes and status bar
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.2
+
+Goal: Panes open from named side tabs, are sheets with header, rows and footer, and every status item is a button.
+
+**Tasks**
+- [ ] Side indexes with rotated tabs on both sides, one pane per side, the current tab closes it
+- [ ] Panes as sheets (header with name, count and close; rows of 28; footer), Write and PDF panes moved behind the indexes
+- [ ] Status bar of buttons with figures in the index face
+- [ ] Write: quiet Reply and Resolve buttons in the comments pane
+
+**Acceptance criteria**
+- [ ] F6, every pane command and every status item work by keyboard and have automation names; rotated tabs hit-test and focus correctly (tests)
+- [ ] Pane and status bar tests pass in English and German; startup shows no regression, or the owner has the numbers
+
+## Milestone 1.3.4 – Shell redesign B1: Start and release check
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.3
+
+Goal: The new Start is in Write and PDF and the redesign is checked on every machine and ready for a release.
+
+**Tasks**
+- [ ] Start: Open, locations, folders of recent files, New with Blank (Ctrl+N), Files with pinned and recent and a filter
+- [ ] The gallery shows the B1 frame and components
+- [ ] The look on the three machines in both themes, both languages and at 125 and 150 %
+
+**Acceptance criteria**
+- [ ] Start tests pass, nothing of Start's file table is built before first use (test)
+- [ ] `measure.yml` for gallery, PDF and Write on the Windows PC, the Linux laptop (mains) and the Intel Mac within the limits
 
 ---
 
