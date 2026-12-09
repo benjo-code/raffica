@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The app frame (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md): rows of 36 (title bar, surface.page,
+    The app frame (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md): rows of 36 (title bar, surface.desk (the board),
     1 px rule drawn over its last pixel row), 32 (command tab row), 82 (ribbon band, 40 compact), the document row, the optional notification and 30
     (status bar, which draws its own 1 px rule above). Panels left and right of the document row are surface.band with a 1 px rule on the inner edge; a slot without a pane or with a closed (invisible) pane collapses with its rule.
     All edges are square, nothing has a shadow. The rules of the title bar and the band overlay the last pixel row of their fixed height. The fixed rows are wrappers with a height; the grid rows are Auto, so a row whose
@@ -18,7 +18,7 @@
           <Border x:Name="PART_TitleBarRow"
                   Grid.Row="0" Grid.ColumnSpan="3"
                   Height="{DynamicResource Raffica.Size.TitleBar}"
-                  Background="{DynamicResource Raffica.Brush.Surface.Page}">
+                  Background="{DynamicResource Raffica.Brush.Surface.Desk}">
             <Panel>
               <ContentPresenter Content="{TemplateBinding TitleBar}" />
               <Border VerticalAlignment="Bottom" IsHitTestVisible="False" Height="{DynamicResource Raffica.Rule.Width}" Background="{DynamicResource Raffica.Brush.Rule}" />
@@ -27,7 +27,7 @@
           <Border x:Name="PART_TabRowRow"
                   Grid.Row="1" Grid.ColumnSpan="3"
                   Height="{DynamicResource Raffica.Size.TabRow}"
-                  Background="{DynamicResource Raffica.Brush.Surface.Page}"
+                  Background="{DynamicResource Raffica.Brush.Surface.Desk}"
                   IsVisible="{TemplateBinding TabRow, Converter={x:Static ObjectConverters.IsNotNull}}">
             <ContentPresenter Content="{TemplateBinding TabRow}" />
           </Border>

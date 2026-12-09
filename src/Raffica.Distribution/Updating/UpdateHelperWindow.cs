@@ -35,7 +35,7 @@ internal sealed class UpdateHelperWindow : Window
         CanResize = false;
         Width = helper.Request?.Width is > 0 and var width ? width : DefaultWidth;
         Height = helper.Request?.Height is > 0 and var height ? height : DefaultHeight;
-        Bind(BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Page"));
+        Bind(BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Band"));
         Bind(ForegroundProperty, this.GetResourceObservable("Raffica.Brush.Text.Primary"));
         Content = _host;
 

@@ -1,0 +1,103 @@
+using System.Globalization;
+using System.Xml.Linq;
+using Xunit;
+
+namespace Raffica.Shell.Tests.Typography;
+
+/// <summary>
+/// The weight rules of the B1 type scale (spec 2026-12-09-shell-redesign-b1-design.md, section 4.2), read from every style of the
+/// shell: the index face below 13.5 px is always 600 (owner's decision 3: 500 merges the dot of the i there), the text face has no
+/// 500, and nothing is 700 (the spine words are outlines, not text).
+/// </summary>
+public sealed class TypeScaleTests
+{
+    private const string IndexFace = "{DynamicResource Raffica.Font.Index}";
+    private const string FieldCodeFace = "{DynamicResource Raffica.Font.FieldCode}";
+    private const string TextFace = "{DynamicResource Raffica.Font.Ui}";
+
+    [Fact]
+    public void TheIndexFaceBelow13Point5IsAlways600()
+    {
+        var failures = Styles()
+            .Where(s => s.Family is IndexFace or FieldCodeFace && s.Size is < 13.5)
+            .Where(s => s.Weight != "600")
+            .Select(s => $"{s.Where}: {s.Size} px in weight {s.Weight ?? "(none)"}")
+            .ToList();
+
+        Assert.Empty(failures);
+    }
+
+    [Fact]
+    public void TheTextFaceHasNoWeight500()
+    {
+        var failures = Styles().Where(s => s.Family == TextFace && s.Weight is "500" or "Medium").Select(s => s.Where).ToList();
+
+        Assert.Empty(failures);
+    }
+
+    [Fact]
+    public void NoStyleSetsWeight700()
+    {
+        var failures = Styles().Where(s => s.Weight is "700" or "Bold").Select(s => s.Where).ToList();
+
+        Assert.Empty(failures);
+    }
+
+    [Fact]
+    public void TheIndexClassesHaveTheSizesOfTheSpec()
+    {
+        var byClass = Styles().Where(s => s.Where.Contains("TextBlock.index-", StringComparison.Ordinal)).ToDictionary(s => s.Where);
+
+        Assert.Equal((15.0, "500"), Of(byClass, "index-tab"));
+        Assert.Equal((14.0, "500"), Of(byClass, "index-side"));
+        Assert.Equal((13.5, "500"), Of(byClass, "index-figure"));
+        Assert.Equal((12.5, "600"), Of(byClass, "index-small"));
+    }
+
+    [Fact]
+    public void TheMediumTextClassIsGone()
+    {
+        Assert.DoesNotContain(Styles(), s => s.Where.Contains("ui-medium", StringComparison.Ordinal));
+    }
+
+    private static (double?, string?) Of(Dictionary<string, FontStyle> byClass, string name)
+    {
+        var style = byClass.Values.Single(s => s.Where.EndsWith("TextBlock." + name, StringComparison.Ordinal));
+        return (style.Size, style.Weight);
+    }
+
+    /// <summary>Every place in the shell's styles that sets a font: a Style or ControlTheme by its setters, an element by its attributes.</summary>
+    private static List<FontStyle> Styles()
+    {
+        var root = RepoPaths.Combine("src", "Raffica.Shell", "Styles");
+        var found = new List<FontStyle>();
+        foreach (var file in Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories))
+        {
+            var name = Path.GetRelativePath(root, file);
+            foreach (var element in XDocument.Load(file).Descendants())
+            {
+                if (element.Name.LocalName is "Style" or "ControlTheme")
+                {
+                    var setters = element.Elements().Where(e => e.Name.LocalName == "Setter")
+                        .ToDictionary(e => (string)e.Attribute("Property")!, e => (string?)e.Attribute("Value"));
+                    if (setters.ContainsKey("FontFamily") || setters.ContainsKey("FontSize") || setters.ContainsKey("FontWeight"))
+                    {
+                        var where = $"{name} {(string?)element.Attribute("Selector") ?? (string?)element.Attribute("TargetType")}";
+                        found.Add(new FontStyle(where, setters.GetValueOrDefault("FontFamily"), Size(setters.GetValueOrDefault("FontSize")), setters.GetValueOrDefault("FontWeight")));
+                    }
+                }
+                else if (element.Attribute("FontFamily") is { } family)
+                {
+                    found.Add(new FontStyle($"{name} {element.Name.LocalName}", family.Value, Size((string?)element.Attribute("FontSize")), (string?)element.Attribute("FontWeight")));
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private static double? Size(string? value) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) ? size : null;
+
+    private sealed record FontStyle(string Where, string? Family, double? Size, string? Weight);
+}

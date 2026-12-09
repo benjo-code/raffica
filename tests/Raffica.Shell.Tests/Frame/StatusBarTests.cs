@@ -264,13 +264,16 @@ public sealed class StatusBarTests
     }
 
     [AvaloniaFact]
-    public void NumbersUseTabularFigures()
+    public void NumbersUseTabularFiguresOfTheIndexFace()
     {
         var (_, bar) = Show();
+        Assert.True(Application.Current!.TryGetResource("Raffica.Font.Index", Application.Current!.ActualThemeVariant, out var index));
         foreach (var name in new[] { "PART_SaveState", "PART_Position", "PART_Count", "PART_FocusText", "PART_HintText", "PART_LanguageText", "PART_Zoom" })
         {
             var text = ControlHarness.Part<TextBlock>(bar, name);
-            Assert.Contains("tnum", text.Classes);
+            Assert.Contains("index-figure", text.Classes);
+            Assert.Contains(text.FontFeatures!, f => f.Tag == "tnum");
+            Assert.Equal(((Avalonia.Media.FontFamily)index!).Name, text.FontFamily.Name);
         }
     }
 

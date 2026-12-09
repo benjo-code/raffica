@@ -69,14 +69,14 @@ public sealed class MenuTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void RowsAre32PxHighAndShowTheShortcutRightAlignedIn13PxSecondaryText(ThemeMode mode)
+    public void RowsAre28PxHighAndShowTheShortcutRightAlignedIn13PxSecondaryText(ThemeMode mode)
     {
         var f = Open(mode);
 
-        Assert.Equal(32, f.Cut.Bounds.Height);
-        Assert.Equal(32, f.Save.Bounds.Height);
-        Assert.Equal(32, f.Special.Bounds.Height);
-        Assert.Equal(32, f.Delete.Bounds.Height);
+        Assert.Equal(28, f.Cut.Bounds.Height);
+        Assert.Equal(28, f.Save.Bounds.Height);
+        Assert.Equal(28, f.Special.Bounds.Height);
+        Assert.Equal(28, f.Delete.Bounds.Height);
 
         var shortcut = Shortcut(f.Save);
         Assert.EndsWith("S", shortcut.Text);
@@ -140,7 +140,7 @@ public sealed class MenuTests
         ControlHarness.AssertToken("Raffica.Brush.Danger", Header(f.Delete).Foreground, "label");
         ControlHarness.AssertToken("Raffica.Brush.Danger", Shortcut(f.Delete).Foreground, "shortcut");
         Assert.Equal(FontWeight.SemiBold, f.Delete.FontWeight);
-        Assert.Equal(32, f.Delete.Bounds.Height);
+        Assert.Equal(28, f.Delete.Bounds.Height);
 
         ControlHarness.AssertToken("Raffica.Brush.Rule", ControlHarness.Part<Border>(f.Wide, "PART_Rule").Background, "separator");
         Assert.Equal(1, ControlHarness.Part<Border>(f.Wide, "PART_Rule").Bounds.Height);
@@ -149,7 +149,7 @@ public sealed class MenuTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void HoverFillsWithTheHoverTokenAndPressedWithTheInk(ThemeMode mode)
+    public void HoverFillsWithTheHoverTokenAndPressedWithTintTwo(ThemeMode mode)
     {
         var f = Open(mode);
         // Opening a menu highlights its first item; every other row is transparent.
@@ -168,9 +168,9 @@ public sealed class MenuTests
         f.Window.MouseMove(center);
         f.Window.MouseDown(center, MouseButton.Left);
         ControlHarness.Settle(f.Window);
-        ControlHarness.AssertToken("Raffica.Brush.Ink", row.Background, "pressed fill");
-        ControlHarness.AssertToken("Raffica.Brush.Text.OnInk", Header(f.Save).Foreground, "pressed label");
-        ControlHarness.AssertToken("Raffica.Brush.Text.OnInk", Shortcut(f.Save).Foreground, "pressed shortcut");
+        ControlHarness.AssertToken("Raffica.Brush.Tint.Strong", row.Background, "pressed fill");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", Header(f.Save).Foreground, "pressed label");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", Shortcut(f.Save).Foreground, "pressed shortcut");
         f.Window.MouseUp(center, MouseButton.Left);
     }
 
@@ -191,14 +191,14 @@ public sealed class MenuTests
         var popup = ControlHarness.Part<Popup>(f.Special, "PART_Popup");
         Assert.False(popup.WindowManagerAddShadowHint);
         var border = ControlHarness.Part<Border>(f.Special, "PART_SubmenuBorder");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", border.Background, "submenu fill");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", border.BorderBrush, "submenu edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", border.Background, "submenu fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", border.BorderBrush, "submenu edge");
         Assert.Equal(new Thickness(1), border.BorderThickness);
         Assert.Equal(new CornerRadius(3), border.CornerRadius);
         Assert.Equal(default, border.BoxShadow);
         foreach (var child in f.Special.Items.Cast<MenuItem>())
         {
-            Assert.Equal(32, child.Bounds.Height);
+            Assert.Equal(28, child.Bounds.Height);
         }
     }
 
@@ -212,8 +212,8 @@ public sealed class MenuTests
         Assert.NotNull(presenter);
 
         var border = ControlHarness.Part<Border>(presenter, "LayoutRoot");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", border.Background, "menu fill");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", border.BorderBrush, "menu edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", border.Background, "menu fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", border.BorderBrush, "menu edge");
         Assert.Equal(new Thickness(1), border.BorderThickness);
         Assert.Equal(new CornerRadius(3), border.CornerRadius);
         Assert.Equal(default, border.BoxShadow);
@@ -235,12 +235,12 @@ public sealed class MenuTests
 
         Assert.False(menu.WindowManagerAddShadowHint);
         var border = ControlHarness.Part<Border>(menu, "LayoutRoot");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", border.Background, "fill");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", border.BorderBrush, "edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", border.Background, "fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", border.BorderBrush, "edge");
         Assert.Equal(new Thickness(1), border.BorderThickness);
         Assert.Equal(new CornerRadius(3), border.CornerRadius);
         Assert.Equal(default, border.BoxShadow);
-        Assert.Equal(32, ((MenuItem)menu.Items[0]!).Bounds.Height);
+        Assert.Equal(28, ((MenuItem)menu.Items[0]!).Bounds.Height);
         Assert.True(menu.MinWidth >= 200);
         menu.Close();
     }
@@ -335,13 +335,13 @@ public sealed class MenuTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void AMenuBarItemIs26PxHighWithTheHoverFillAndOpensAMenuStylePopup(ThemeMode mode)
+    public void AMenuBarItemIs28PxHighWithTheHoverFillAndOpensAMenuStylePopup(ThemeMode mode)
     {
         var file = new MenuItem { Header = "File", Items = { new MenuItem { Header = "Open" }, new MenuItem { Header = "Close" } } };
         var bar = new Menu { Items = { file } };
         var window = ControlHarness.Show(new StackPanel { Margin = new Thickness(20), Children = { bar } }, mode);
 
-        Assert.Equal(26, file.Bounds.Height);
+        Assert.Equal(28, file.Bounds.Height);
         Assert.Equal(Colors.Transparent, ControlHarness.Strict(Row(file).Background));
         StateMatrix.Force(file, ":selected");
         ControlHarness.Settle(window);
@@ -351,8 +351,8 @@ public sealed class MenuTests
         ControlHarness.Settle(window);
         Assert.False(ControlHarness.Part<Popup>(file, "PART_Popup").WindowManagerAddShadowHint);
         var border = ControlHarness.Part<Border>(file, "PART_SubmenuBorder");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", border.BorderBrush, "edge");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", border.BorderBrush, "edge");
         Assert.Equal(default, border.BoxShadow);
-        Assert.Equal(32, ((MenuItem)file.Items[0]!).Bounds.Height);
+        Assert.Equal(28, ((MenuItem)file.Items[0]!).Bounds.Height);
     }
 }

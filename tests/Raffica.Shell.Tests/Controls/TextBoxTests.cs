@@ -22,13 +22,13 @@ public sealed class TextBoxTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void RestIsThePageFillWithTheControlEdgeAt26PxAndRadius3(ThemeMode mode)
+    public void RestIsTheFieldFillWithTheControlEdgeAt28PxAndRadius3(ThemeMode mode)
     {
         var (_, box) = Host(mode);
         var edge = Edge(box);
 
-        Assert.Equal(26, box.Bounds.Height);
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", edge.Background, "fill");
+        Assert.Equal(28, box.Bounds.Height);
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Field", edge.Background, "fill");
         ControlHarness.AssertToken("Raffica.Brush.Border.Control", edge.BorderBrush, "edge");
         Assert.Equal(new Thickness(1), edge.BorderThickness);
         Assert.Equal(new CornerRadius(3), edge.CornerRadius);
@@ -59,7 +59,7 @@ public sealed class TextBoxTests
         StateMatrix.Force(box, ":pointerover");
         ControlHarness.Settle(window);
         ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", edge.BorderBrush, "hover edge");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", edge.Background, "hover fill");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Field", edge.Background, "hover fill");
 
         box.Focus();
         ControlHarness.Settle(window);
@@ -97,7 +97,7 @@ public sealed class TextBoxTests
         ControlHarness.AssertToken("Raffica.Brush.Surface.Band", edge.Background, "fill");
         ControlHarness.AssertToken("Raffica.Brush.Text.Disabled", edge.BorderBrush, "edge");
         ControlHarness.AssertToken("Raffica.Brush.Text.Disabled", box.Foreground, "text");
-        Assert.Equal(26, box.Bounds.Height);
+        Assert.Equal(28, box.Bounds.Height);
     }
 
     [AvaloniaTheory]
@@ -113,7 +113,7 @@ public sealed class TextBoxTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void TextSelectionUsesTheSelectionFieldToken(ThemeMode mode)
+    public void TextSelectionUsesTintTwoUnderThePrimaryText(ThemeMode mode)
     {
         var (window, box) = Host(mode, "Hello world");
         box.Focus();
@@ -121,9 +121,9 @@ public sealed class TextBoxTests
         ControlHarness.Settle(window);
 
         var presenter = ControlHarness.Part<TextPresenter>(box, "PART_TextPresenter");
-        ControlHarness.AssertToken("Raffica.Brush.Selection.Field", box.SelectionBrush, "box selection");
-        ControlHarness.AssertToken("Raffica.Brush.Selection.Field", presenter.SelectionBrush, "presenter selection");
-        ControlHarness.AssertToken("Raffica.Brush.Text.OnInk", presenter.SelectionForegroundBrush, "selected text");
+        ControlHarness.AssertToken("Raffica.Brush.Tint.Strong", box.SelectionBrush, "box selection");
+        ControlHarness.AssertToken("Raffica.Brush.Tint.Strong", presenter.SelectionBrush, "presenter selection");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", presenter.SelectionForegroundBrush, "selected text");
     }
 
     [AvaloniaTheory]

@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!--
-    The surfaces of a menu opened as a context menu or as the flyout of a button: surface.page, a 1 px border.control edge, 3 px
+    The surfaces of a menu opened as a context menu or as the flyout of a button: surface.band (the sheet), a 1 px edge.sheet edge, 3 px
     radius, 4 px above and below the rows (appendix A section 4 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md:
     "menus and tooltips have a 1 px edge", no decorative shadows). The window asks for no system shadow either. At least 240 px
     wide (the context menu board is 268 px) so a short menu does not look cramped; the items share their shortcut column.
@@ -14,8 +14,8 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="LayoutRoot"
-                Background="{DynamicResource Raffica.Brush.Surface.Page}"
-                BorderBrush="{DynamicResource Raffica.Brush.Border.Control}"
+                Background="{DynamicResource Raffica.Brush.Surface.Band}"
+                BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
                 BorderThickness="1"
                 Padding="0,4"
                 CornerRadius="{DynamicResource Raffica.Radius.Overlay}">
@@ -36,8 +36,8 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="LayoutRoot"
-                Background="{DynamicResource Raffica.Brush.Surface.Page}"
-                BorderBrush="{DynamicResource Raffica.Brush.Border.Control}"
+                Background="{DynamicResource Raffica.Brush.Surface.Band}"
+                BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
                 BorderThickness="1"
                 Padding="0,4"
                 CornerRadius="{DynamicResource Raffica.Radius.Overlay}">

@@ -51,8 +51,8 @@ public sealed class NotificationBarTests
         Assert.Equal(40, frame.Bounds.Height);
         Assert.Equal(new Thickness(1), frame.BorderThickness);
         Assert.Equal(new CornerRadius(3), frame.CornerRadius);
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", frame.Background, "bar fill");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", frame.BorderBrush, "bar edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", frame.Background, "bar fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", frame.BorderBrush, "bar edge");
         Assert.False(ControlHarness.HasShadow(bar));
     }
 

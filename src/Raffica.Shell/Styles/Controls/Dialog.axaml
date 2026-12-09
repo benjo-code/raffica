@@ -3,7 +3,7 @@
                     xmlns:controls="clr-namespace:Raffica.Shell.Controls">
   <!--
     Dialog and the host that shows it (section 6 and appendix A of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md,
-    board Docs/design/direction-d/Dialog.dc.html): 520 px wide, surface.page with a 1 px border.control edge and a 3 px radius, no
+    board Docs/design/direction-d/Dialog.dc.html): 520 px wide, surface.band (the sheet) with a 1 px edge.sheet edge and a 3 px radius, no
     shadow (the dialog sits over the scrim). Header 44 px with the title (15 px, 600) and an icon close button, separated by a
     1 px rule; body padding 16; footer 52 px on surface.band with a 1 px rule above it (its bottom corners follow the 2 px inside radius of the frame), the action buttons on the right, 16 px from
     the edge. Buttons in the footer are 28 px high and at least 96 px wide (the Button theme has no minimum width by decision).
@@ -24,8 +24,8 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border x:Name="PART_Frame"
-                Background="{DynamicResource Raffica.Brush.Surface.Page}"
-                BorderBrush="{DynamicResource Raffica.Brush.Border.Control}"
+                Background="{DynamicResource Raffica.Brush.Surface.Band}"
+                BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Raffica.Radius.Overlay}">
           <Grid RowDefinitions="Auto,*,Auto">

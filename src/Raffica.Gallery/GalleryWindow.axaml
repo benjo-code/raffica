@@ -4,7 +4,7 @@
         x:Class="Raffica.Gallery.GalleryWindow"
         Width="1520"
         Height="900"
-        Background="{DynamicResource Raffica.Brush.Surface.Page}"
+        Background="{DynamicResource Raffica.Brush.Surface.Desk}"
         Foreground="{DynamicResource Raffica.Brush.Text.Primary}"
         FontFamily="{DynamicResource Raffica.Font.Ui}"
         FontSize="14">
@@ -30,12 +30,12 @@
       <Setter Property="FontWeight" Value="600" />
     </Style>
     <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
     </Style>
     <Style Selector="ListBox.nav > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
     </Style>
   </Window.Styles>
   <controls:DialogHost>

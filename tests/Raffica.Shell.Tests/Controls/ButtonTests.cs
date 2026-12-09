@@ -31,12 +31,12 @@ public sealed class ButtonTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void DefaultButtonIsTransparentAt26PxAndHoverUsesTheHoverToken(ThemeMode mode)
+    public void DefaultButtonIsTransparentAt28PxAndHoverUsesTheHoverToken(ThemeMode mode)
     {
         var (window, button) = Host(mode);
         var presenter = ControlHarness.Presenter(button);
 
-        Assert.Equal(26, button.Bounds.Height);
+        Assert.Equal(28, button.Bounds.Height);
         Assert.Equal(Transparent, ControlHarness.ColorOf(presenter.Background));
         Assert.Equal(Transparent, ControlHarness.ColorOf(presenter.BorderBrush));
         Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.Primary"), ControlHarness.ColorOf(presenter.Foreground));
@@ -68,12 +68,12 @@ public sealed class ButtonTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void BoxedButtonHasThePageFillAndTheControlEdge(ThemeMode mode)
+    public void BoxedButtonHasTheSheetFillAndTheControlEdge(ThemeMode mode)
     {
         var (window, button) = Host(mode, "boxed");
         var presenter = ControlHarness.Presenter(button);
 
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Page"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Band"), ControlHarness.ColorOf(presenter.Background));
         Assert.Equal(ControlHarness.Token("Raffica.Brush.Border.Control"), ControlHarness.ColorOf(presenter.BorderBrush));
         Assert.Equal(new Thickness(1), presenter.BorderThickness);
 
@@ -86,20 +86,25 @@ public sealed class ButtonTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void PrimaryButtonUsesPrimaryFillAndOnInkText(ThemeMode mode)
+    public void PrimaryButtonUsesTheBrandFillAndOnBrandText(ThemeMode mode)
     {
         var (window, button) = Host(mode, "primary");
         var presenter = ControlHarness.Presenter(button);
 
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Button.Primary.Fill"), ControlHarness.ColorOf(presenter.Background));
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.OnInk"), ControlHarness.ColorOf(presenter.Foreground));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Brand"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Brand.Edge"), ControlHarness.ColorOf(presenter.BorderBrush));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.OnBrand"), ControlHarness.ColorOf(presenter.Foreground));
         Assert.Equal(FontWeight.SemiBold, button.FontWeight);
+
+        // The brand ink is the light ink in both themes (B1 spec 4.1); in dark the button has a lit edge.
+        Assert.Equal(Color.Parse("#1D4F91"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(mode == ThemeMode.Dark ? Color.Parse("#628ECB") : Colors.Transparent, ControlHarness.ColorOf(presenter.BorderBrush));
 
         StateMatrix.Force(button, ":pointerover");
         ControlHarness.Settle(window);
 
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Button.Primary.Hover"), ControlHarness.ColorOf(presenter.Background));
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.OnInk"), ControlHarness.ColorOf(presenter.Foreground));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Brand.Hover"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.OnBrand"), ControlHarness.ColorOf(presenter.Foreground));
     }
 
     [AvaloniaTheory]
@@ -109,7 +114,7 @@ public sealed class ButtonTests
     [InlineData(ThemeMode.Dark, "boxed")]
     [InlineData(ThemeMode.Light, "primary")]
     [InlineData(ThemeMode.Dark, "primary")]
-    public void PressedFillsWithTheInk(ThemeMode mode, string classes)
+    public void PressedFillsWithTintTwoAndThePrimaryButtonWithItsHover(ThemeMode mode, string classes)
     {
         var (window, button) = Host(mode, classes);
         var presenter = ControlHarness.Presenter(button);
@@ -117,8 +122,10 @@ public sealed class ButtonTests
         StateMatrix.Force(button, ":pointerover", ":pressed");
         ControlHarness.Settle(window);
 
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(presenter.Background));
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.OnInk"), ControlHarness.ColorOf(presenter.Foreground));
+        // B1 spec 4.1: pressed is tint 2 under the primary text; the primary button stays in its brand ink (the hover shade)
+        var primary = classes == "primary";
+        Assert.Equal(ControlHarness.Token(primary ? "Raffica.Brush.Brand.Hover" : "Raffica.Brush.Tint.Strong"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token(primary ? "Raffica.Brush.Text.OnBrand" : "Raffica.Brush.Text.Primary"), ControlHarness.ColorOf(presenter.Foreground));
     }
 
     [AvaloniaTheory]
@@ -130,7 +137,7 @@ public sealed class ButtonTests
         var presenter = ControlHarness.Presenter(button);
         var danger = ControlHarness.Token("Raffica.Brush.Danger");
 
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Page"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Band"), ControlHarness.ColorOf(presenter.Background));
         Assert.Equal(danger, ControlHarness.ColorOf(presenter.BorderBrush));
         Assert.Equal(danger, ControlHarness.ColorOf(presenter.Foreground));
         Assert.Equal(FontWeight.SemiBold, button.FontWeight);
@@ -162,7 +169,7 @@ public sealed class ButtonTests
             var presenter = ControlHarness.Presenter(button);
             Assert.Equal(disabled, ControlHarness.ColorOf(presenter.Foreground));
             Assert.Equal(disabled, ControlHarness.ColorOf(presenter.BorderBrush));
-            Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Page"), ControlHarness.ColorOf(presenter.Background));
+            Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Band"), ControlHarness.ColorOf(presenter.Background));
         }
     }
 
@@ -172,7 +179,7 @@ public sealed class ButtonTests
     [InlineData(ThemeMode.Light, "primary")]
     [InlineData(ThemeMode.Dark, "destructive")]
     [InlineData(ThemeMode.Dark, "icon")]
-    public void ButtonHeightIs26AndHitTargetIsAtLeast24(ThemeMode mode, string classes)
+    public void ButtonHeightIs28AndHitTargetIsAtLeast24(ThemeMode mode, string classes)
     {
         var (_, button) = Host(mode, classes);
         if (classes == "icon")
@@ -181,11 +188,11 @@ public sealed class ButtonTests
             ControlHarness.Settle((Window)TopLevel.GetTopLevel(button)!);
         }
 
-        Assert.Equal(26, button.Bounds.Height);
+        Assert.Equal(28, button.Bounds.Height);
         Assert.True(button.Bounds.Width >= 24, $"width {button.Bounds.Width}");
         if (classes == "icon")
         {
-            Assert.Equal(26, button.Bounds.Width);
+            Assert.Equal(28, button.Bounds.Width);
         }
     }
 
@@ -223,7 +230,7 @@ public sealed class ButtonTests
 
         window.MouseDown(center, MouseButton.Left);
         ControlHarness.Settle(window);
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Tint.Strong"), ControlHarness.ColorOf(presenter.Background));
 
         window.MouseUp(center, MouseButton.Left);
     }

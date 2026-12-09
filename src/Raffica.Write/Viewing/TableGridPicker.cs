@@ -167,8 +167,8 @@ internal sealed class TableGridPicker : Border
 
     private void Repaint()
     {
-        var lit = Brush("Raffica.Brush.Selection.Tint", Brushes.LightSteelBlue);
-        var plain = Brush("Raffica.Brush.Surface.Page", Brushes.White);
+        var lit = Brush("Raffica.Brush.Tint", Brushes.LightSteelBlue);
+        var plain = Brush("Raffica.Brush.Surface.Field", Brushes.White);
         var line = Brush("Raffica.Brush.Border.Control", Brushes.Gray);
         var ring = Brush("Raffica.Brush.Focus.Ring", Brushes.DodgerBlue);
         for (var r = 0; r < GridRows; r++)

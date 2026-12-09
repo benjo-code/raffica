@@ -39,7 +39,7 @@ public sealed class FieldCodeBadgeTests
         ControlHarness.AssertToken("Raffica.Brush.Ink", fill.Background, "badge fill");
         ControlHarness.AssertToken("Raffica.Brush.Ink." + ink, fill.Background, "badge fill follows the app ink");
         ControlHarness.AssertToken("Raffica.Brush.Text.OnInk", text.Foreground, "badge text");
-        Assert.Equal(12, text.FontSize);
+        Assert.Equal(12.5, text.FontSize);
         Assert.Equal(FontWeight.SemiBold, text.FontWeight);
         Assert.Equal("Barlow Semi Condensed", text.FontFamily.FamilyNames[0]);
         Assert.False(badge.IsHitTestVisible);

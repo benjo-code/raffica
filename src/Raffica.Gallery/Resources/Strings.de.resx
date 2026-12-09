@@ -282,6 +282,9 @@
   <data name="FoundType" xml:space="preserve">
     <value>Schrift</value>
   </data>
+  <data name="FoundSmallType" xml:space="preserve">
+    <value>Kleine Schrift in beiden Stärken der Registerschrift</value>
+  </data>
   <data name="FoundColours" xml:space="preserve">
     <value>Farb-Tokens</value>
   </data>
@@ -297,20 +300,32 @@
   <data name="TypeUi" xml:space="preserve">
     <value>Fließtext 14 px, 400</value>
   </data>
-  <data name="TypeMedium" xml:space="preserve">
-    <value>Mittel 14 px, 500</value>
+  <data name="TypeHeadingView" xml:space="preserve">
+    <value>Ansichtsüberschrift 16 px, 600</value>
+  </data>
+  <data name="TypeIndexTab" xml:space="preserve">
+    <value>Befehlsregister, Registerschrift 15 px, 500</value>
+  </data>
+  <data name="TypeIndexSide" xml:space="preserve">
+    <value>Seitenregister, Registerschrift 14 px, 500</value>
+  </data>
+  <data name="TypeIndexFigure" xml:space="preserve">
+    <value>Ziffern, Registerschrift 13,5 px, 500</value>
+  </data>
+  <data name="TypeIndexSmall" xml:space="preserve">
+    <value>Zähler, Registerschrift 12,5 px, 600</value>
   </data>
   <data name="TypeEmphasis" xml:space="preserve">
     <value>Betont 14 px, 600</value>
   </data>
   <data name="TypeSecondary" xml:space="preserve">
-    <value>Sekundär 13 px, 400</value>
+    <value>Sekundär 12,5 px, 400</value>
   </data>
   <data name="TypeLabel" xml:space="preserve">
-    <value>Beschriftung 12 px, 400</value>
+    <value>Gruppenname, Registerschrift 12,5 px, 600</value>
   </data>
   <data name="TypeHeading" xml:space="preserve">
-    <value>Dialogüberschrift 15 px, 600</value>
+    <value>Dialogüberschrift 16 px, 600</value>
   </data>
   <data name="TypeProportional" xml:space="preserve">
     <value>Proportionale Ziffern</value>

@@ -4,7 +4,7 @@
   <!--
     The search field of the title bar (section 6 of the design spec): the text field of the shell theme at 28 px with a magnifier,
     3 px radius, no keycap. The results are a popup of the page fill with a 1 px control edge, 3 px radius and no shadow, right-aligned to the field and never wider than the window; a row is
-    32 px high, the active row takes the hover fill, the shortcut is text.secondary.
+    28 px high, the active row takes the hover fill, the shortcut is text.secondary.
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:SearchField}" TargetType="frame:SearchField">
@@ -21,7 +21,7 @@
   </Styles.Resources>
 
   <Style Selector="Border.search-results">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Field}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Overlay}" />

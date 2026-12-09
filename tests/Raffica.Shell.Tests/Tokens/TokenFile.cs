@@ -12,7 +12,7 @@ public static class TokenFile
 
     public static string StylesPath(string fileName) => RepoPaths.Combine("src", "Raffica.Shell", "Styles", fileName);
 
-    /// <summary>The colours of one theme ("Light", "Dark" from Tokens.axaml, "HighContrast" from Tokens.HighContrast.axaml), keyed by token name such as <c>Surface.Page</c>.</summary>
+    /// <summary>The colours of one theme ("Light", "Dark" from Tokens.axaml, "HighContrast" from Tokens.HighContrast.axaml), keyed by token name such as <c>Surface.Band</c>.</summary>
     public static IReadOnlyDictionary<string, Color> Load(string theme) =>
         Elements(theme, "Color", ColorPrefix).ToDictionary(e => e.Name, e => Color.Parse(e.Value));
 

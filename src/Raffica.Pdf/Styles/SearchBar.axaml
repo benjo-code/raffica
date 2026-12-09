@@ -4,7 +4,7 @@
        tokens only. -->
   <Style Selector="Border.search-bar">
     <Setter Property="Height" Value="{DynamicResource Raffica.Size.NotificationBar}" />
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Overlay}" />

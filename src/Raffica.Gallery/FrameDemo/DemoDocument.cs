@@ -39,7 +39,7 @@ internal static class DemoDocument
             BorderThickness = new Thickness(1),
             Child = content,
         };
-        page.Bind(Border.BackgroundProperty, page.GetResourceObservable("Raffica.Brush.Surface.Page"));
+        page.Background = Brushes.White; // paper is white in every theme (B1 spec 4.1), never a token
         page.Bind(Border.BorderBrushProperty, page.GetResourceObservable("Raffica.Brush.Rule"));
 
         var desk = new Border { Child = new ScrollViewer { Content = page, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };

@@ -43,16 +43,16 @@
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
   <Style Selector="ListBox.nav-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="ListBox.nav-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="ListBox.nav-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="TextBlock.thumbnail-number">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />

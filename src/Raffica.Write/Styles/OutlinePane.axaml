@@ -33,17 +33,17 @@
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
   <Style Selector="ListBox.outline-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
   <Style Selector="ListBox.outline-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="ListBox.outline-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="TextBlock.outline-title.level1">
     <Setter Property="FontWeight" Value="600" />

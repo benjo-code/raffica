@@ -901,7 +901,7 @@ internal sealed class MarksPane : UserControl, IDisposable
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         head.Children.Add(PageTag(entry.Page));
         head.Children.Add(Icon(IconOf(entry.Annotation.Kind)));
-        head.Children.Add(new TextBlock { Text = entry.KindText, VerticalAlignment = VerticalAlignment.Center, Classes = { "ui-medium" } });
+        head.Children.Add(new TextBlock { Text = entry.KindText, VerticalAlignment = VerticalAlignment.Center, Classes = { "ui-emphasis" } });
         if ((entry.Annotation.Color ?? entry.Annotation.TextBox?.Color) is { } color)
         {
             head.Children.Add(new Border
@@ -957,9 +957,7 @@ internal sealed class MarksPane : UserControl, IDisposable
     private static TextBlock PageTag(int page)
     {
         var tag = new TextBlock { Text = PdfStrings.Fill(PdfStrings.MarkPageTagFormat, page + 1), VerticalAlignment = VerticalAlignment.Center };
-        tag.Classes.Add("secondary");
-        tag.Classes.Add("small");
-        tag.Classes.Add("tnum");
+        tag.Classes.Add("index-small");
         return tag;
     }
 

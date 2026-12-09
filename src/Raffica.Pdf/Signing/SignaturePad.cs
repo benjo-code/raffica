@@ -101,7 +101,7 @@ internal sealed class SignaturePad : Control
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        context.DrawRectangle(Find("Raffica.Brush.Surface.Page"), new Pen(Find("Raffica.Brush.Border.Control"), 1), bounds.Deflate(0.5));
+        context.DrawRectangle(Find("Raffica.Brush.Surface.Field"), new Pen(Find("Raffica.Brush.Border.Control"), 1), bounds.Deflate(0.5));
         var guideY = Math.Round(bounds.Height * GuideRatio) + 0.5;
         context.DrawLine(new Pen(Find("Raffica.Brush.Rule"), 1, new DashStyle([4, 3], 0)), new Point(12, guideY), new Point(bounds.Width - 12, guideY));
 

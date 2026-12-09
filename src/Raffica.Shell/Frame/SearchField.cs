@@ -16,7 +16,7 @@ namespace Raffica.Shell.Frame;
 /// <summary>
 /// The command search of the title bar (section 6 of the design spec): 28 px high with a magnifier and the placeholder, no keycap (the
 /// shortcut is named in the tooltip). Typing lists the commands of <see cref="Source"/> whose name matches (<see cref="CommandMatcher"/>)
-/// in a popup of 32 px rows, name on the left and shortcut on the right. Up and Down move the choice, Enter or a click raises
+/// in a popup of 28 px rows, name on the left and shortcut on the right. Up and Down move the choice, Enter or a click raises
 /// <see cref="CommandChosen"/>, Escape closes the list and keeps the text. Search finds commands; it is never the only path to one.
 /// </summary>
 public class SearchField : TemplatedControl
@@ -329,7 +329,7 @@ public class SearchField : TemplatedControl
     }
 }
 
-/// <summary>One result of the <see cref="SearchField"/>, a command or a <see cref="SearchEntry"/>: 32 px high, the name on the left, the shortcut on the right (a command without a shortcut shows its description there, which tells commands with alike names apart; an entry its detail).</summary>
+/// <summary>One result of the <see cref="SearchField"/>, a command or a <see cref="SearchEntry"/>: 28 px high, the name on the left, the shortcut on the right (a command without a shortcut shows its description there, which tells commands with alike names apart; an entry its detail).</summary>
 internal sealed class SearchResultRow : Border
 {
     public SearchResultRow(CommandDefinition command)

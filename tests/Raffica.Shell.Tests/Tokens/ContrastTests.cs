@@ -1,3 +1,5 @@
+using Avalonia.Media;
+using Raffica.Shell.Theming;
 using Xunit;
 
 namespace Raffica.Shell.Tests.Tokens;
@@ -7,6 +9,8 @@ public sealed class ContrastTests
     public static readonly TheoryData<string> Themes = ["Light", "Dark"];
 
     public static readonly TheoryData<string> ThemesWithHighContrast = ["Light", "Dark", "HighContrast"];
+
+    private static readonly string[] Apps = ["Write", "Sheets", "Pdf", "Slides"];
 
     [Theory]
     [MemberData(nameof(Themes))]
@@ -67,15 +71,15 @@ public sealed class ContrastTests
             }
         }
 
-        foreach (var fill in new[] { "Ink.Write", "Ink.Sheets", "Ink.Slides", "Ink.Pdf", "Review.Violet", "Danger", "Button.Primary.Fill", "Button.Primary.Hover" })
+        foreach (var fill in new[] { "Ink.Write", "Ink.Sheets", "Ink.Slides", "Ink.Pdf", "Review.Violet", "Danger" })
         {
             Check("Text.OnInk", fill, 4.5);
         }
 
-        // 07-UI-10: the selection of a text field stands out from the field (page or band) and keeps the selected text readable.
-        Check("Selection.Field", "Surface.Page", 3.0);
-        Check("Selection.Field", "Surface.Band", 3.0);
-        Check("Text.OnInk", "Selection.Field", 4.5);
+        foreach (var app in Apps)
+        {
+            Check("Text.OnBrand", "Brand." + app, 4.5);
+        }
 
         Check("Text.Primary", "Review.Tint", 4.5);
         Check("Review.Violet", "Review.Tint", 3.0);
@@ -83,12 +87,83 @@ public sealed class ContrastTests
         Assert.Empty(failures);
     }
 
+    /// <summary>
+    /// The run-time colours of every app (B1 spec 4.1 and appendix A), made by <see cref="InkMix"/> exactly as
+    /// <see cref="ShellTheme"/> makes them: the accent and the text on both tints, secondary text on the tint of a selected
+    /// row (tint 2 marks text selections and pressed states, which hold primary text), the brand text on the brand and on its
+    /// hover, and in dark the edge of the primary button on the sheet.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void AppPairingsMeetTheirThreshold(string theme)
+    {
+        var c = TokenFile.Load(theme);
+        var dark = theme == "Dark";
+        var sheet = c["Surface.Band"];
+        var failures = new List<string>();
+
+        void Check(string what, Color foreground, Color background, double threshold)
+        {
+            var ratio = WcagContrast.Ratio(foreground, background);
+            if (ratio < threshold)
+            {
+                failures.Add($"{theme} {what}: {ratio:0.00} < {threshold}");
+            }
+        }
+
+        foreach (var app in Apps)
+        {
+            var accent = c["Ink." + app];
+            var brand = c["Brand." + app];
+            var tint = InkMix.Tint(accent, sheet, dark);
+            var strong = InkMix.TintStrong(accent, sheet, dark);
+
+            Check(app + " accent on tint", accent, tint, 4.5);
+            Check(app + " accent on tint 2", accent, strong, 4.5);
+            Check(app + " text on tint", c["Text.Primary"], tint, 4.5);
+            Check(app + " text on tint 2", c["Text.Primary"], strong, 4.5);
+            Check(app + " text 2 on tint", c["Text.Secondary"], tint, 4.5);
+            Check(app + " accent on sheet", accent, sheet, 4.5);
+            Check(app + " accent on board", accent, c["Surface.Desk"], 4.5);
+            Check(app + " accent on field", accent, c["Surface.Field"], 4.5);
+            Check(app + " brand text on brand", c["Text.OnBrand"], brand, 4.5);
+            Check(app + " brand text on brand hover", c["Text.OnBrand"], InkMix.PrimaryHover(brand), 4.5);
+            if (dark)
+            {
+                Check(app + " primary edge on sheet", InkMix.PrimaryEdge(accent, brand), sheet, 3.0);
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
+    [Fact]
+    public void AFewRatiosAreThoseOfAppendixA()
+    {
+        var light = TokenFile.Load("Light");
+        var dark = TokenFile.Load("Dark");
+
+        static double R(Color a, Color b) => Math.Round(WcagContrast.Ratio(a, b), 2);
+
+        Assert.Equal(16.61, R(light["Text.Primary"], light["Surface.Band"]));
+        Assert.Equal(12.97, R(dark["Text.Primary"], dark["Surface.Band"]));
+        Assert.Equal(5.91, R(light["Text.Secondary"], light["Surface.Desk"]));
+        Assert.Equal(3.08, R(light["Border.Control"], light["Surface.Desk"]));
+        Assert.Equal(5.20, R(dark["Border.Control"], dark["Surface.Field"]));
+        Assert.Equal(11.63, R(light["Text.Primary"], light["Surface.DeskHover"]));
+        Assert.Equal(8.14, R(light["Text.OnBrand"], light["Brand.Write"]));
+        Assert.Equal(7.59, R(dark["Text.OnBrand"], dark["Brand.Write"]));
+        Assert.Equal(4.55, R(InkMix.PrimaryEdge(dark["Ink.Write"], dark["Brand.Write"]), dark["Surface.Band"]));
+        Assert.Equal(4.10, R(InkMix.PrimaryEdge(dark["Ink.Pdf"], dark["Brand.Pdf"]), dark["Surface.Band"]));
+        Assert.Equal(4.86, R(light["Ink.Slides"], light["Surface.Desk"]));
+    }
+
     [Theory]
     [MemberData(nameof(ThemesWithHighContrast))]
     public void OnPaperTokensMeetTheirThresholdAgainstWhite(string theme)
     {
         var c = TokenFile.Load(theme);
-        var paper = Avalonia.Media.Color.Parse(ContrastPolicy.PaperWhite);
+        var paper = Color.Parse(ContrastPolicy.PaperWhite);
         var failures = new List<string>();
 
         foreach (var name in ContrastPolicy.Tokens.Where(t => t.Value.Kind == ContrastKind.OnPaper).Select(t => t.Key).Where(n => n != "Paper.OnSelection"))

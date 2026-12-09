@@ -2,9 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!--
     Button, rows "Button", "Boxed button", "Primary button" and "Destructive button" of the state table (appendix A section 5
-    of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md). The plain button is the ribbon button: transparent,
+    of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md) in the B1 roles (2026-12-09-shell-redesign-b1-design.md,
+    4.1): boxed and destructive on the sheet, pressed tint 2, the primary button in the brand ink of the app with a lit edge in dark. The plain button is the ribbon button: transparent,
     5 px side padding. The classes boxed, primary and destructive are text buttons with 8 px side padding (appendix B); icon is
-    the square icon-only button. 26 px high, 3 px radius, no shadow, no press animation. The state rules target the template
+    the square icon-only button. 28 px high, 3 px radius, no shadow, no press animation. The state rules target the template
     presenter, as in the predecessor theme, so a local Background on a button does not hide them. The order of the rules
     matters (hover, pressed, disabled), and every variant that sets its own colours repeats the state it changes, because the
     class makes its selector more specific than the generic one.
@@ -43,19 +44,19 @@
 
     <!-- Variants -->
     <Style Selector="^.boxed">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
       <Setter Property="Padding" Value="8,0" />
     </Style>
     <Style Selector="^.primary">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Button.Primary.Fill}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Button.Primary.Fill}" />
-      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Brand.Edge}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnBrand}" />
       <Setter Property="FontWeight" Value="600" />
       <Setter Property="Padding" Value="8,0" />
     </Style>
     <Style Selector="^.destructive">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Danger}" />
       <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Danger}" />
       <Setter Property="FontWeight" Value="600" />
@@ -100,31 +101,31 @@
       <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
     </Style>
     <Style Selector="^.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Button.Primary.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand.Hover}" />
     </Style>
 
-    <!-- Pressed: the ink (the danger colour on a destructive button) -->
+    <!-- Pressed: tint 2 of the app under the primary text (B1 spec 4.1); the primary button darkens to its hover, a destructive one fills with the danger colour -->
     <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Ink}" />
-      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint.Strong}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
     </Style>
     <Style Selector="^.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Ink}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand.Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnBrand}" />
     </Style>
     <Style Selector="^.destructive:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Danger}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Danger}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
     </Style>
 
-    <!-- Disabled: boxed, primary and destructive keep the page fill and grey out text and edge -->
+    <!-- Disabled: boxed, primary and destructive take the sheet fill and grey out text and edge -->
     <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
     </Style>
     <Style Selector="^.boxed:disabled /template/ ContentPresenter#PART_ContentPresenter, ^.primary:disabled /template/ ContentPresenter#PART_ContentPresenter, ^.destructive:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
       <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
     </Style>

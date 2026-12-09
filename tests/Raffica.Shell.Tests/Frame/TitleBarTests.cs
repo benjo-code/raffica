@@ -78,7 +78,7 @@ public sealed class TitleBarTests
         var hover = ControlHarness.Strict(ControlHarness.Presenter(close).Background);
         Assert.Equal(ControlHarness.Token("Raffica.Brush.State.Hover"), hover);
         Assert.NotEqual(ControlHarness.Token("Raffica.Brush.Danger"), hover);
-        Assert.True(hover.R <= hover.B + 8, "a neutral hover is never red");
+        Assert.True(Math.Max(hover.R, Math.Max(hover.G, hover.B)) - Math.Min(hover.R, Math.Min(hover.G, hover.B)) <= 16, "a neutral hover is a grey, never red");
     }
 
     [AvaloniaFact]

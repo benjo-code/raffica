@@ -47,7 +47,7 @@ public sealed class IconColourTests
 
         StateMatrix.Force(button, ":pointerover", ":pressed");
         ControlHarness.Settle(window);
-        AssertIcon(icon, "Raffica.Brush.Text.OnInk");
+        AssertIcon(icon, "Raffica.Brush.Text.Primary");
 
         var (_, _, disabledIcon) = Host<Button>(mode, "icon", enabled: false);
         AssertIcon(disabledIcon, "Raffica.Brush.Text.Disabled");
@@ -63,7 +63,7 @@ public sealed class IconColourTests
 
         toggle.IsChecked = true;
         ControlHarness.Settle(window);
-        AssertIcon(icon, "Raffica.Brush.Text.OnInk");
+        AssertIcon(icon, "Raffica.Brush.Ink");
 
         toggle.IsChecked = false;
         ControlHarness.Settle(window);
@@ -89,11 +89,11 @@ public sealed class IconColourTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void IconInAPrimaryButtonUsesOnInk(ThemeMode mode)
+    public void IconInAPrimaryButtonUsesOnBrand(ThemeMode mode)
     {
         var (_, _, icon) = Host<Button>(mode, "primary icon");
 
-        AssertIcon(icon, "Raffica.Brush.Text.OnInk");
+        AssertIcon(icon, "Raffica.Brush.Text.OnBrand");
     }
 
     [AvaloniaTheory]
