@@ -390,7 +390,7 @@
     {
       "id": "Barlow Semi Condensed",
       "kind": "asset",
-      "version": "google/fonts 1179807, without TrueType hinting",
+      "version": "google/fonts 1179807, also without TrueType hinting",
       "license": "OFL-1.1",
       "licenseFile": "third-party/barlow-semi-condensed/OFL.txt"
     },

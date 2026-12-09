@@ -4,11 +4,18 @@
     The embedded families (Assets/Fonts, SIL OFL 1.1, see third-party/ and Assets/Fonts/SOURCES.md). B1 spec 4.2: the chrome
     speaks in two voices. Source Sans 3 (400, 600) says commands and content; Barlow Semi Condensed (500, 600), the index face,
     says structure and coordinates: group names, figures, counters, key tips. Below 13.5 px the index face is always 600
-    (TypeScaleTests). FieldCode names the same family as Index, so the field-code badges keep their key. Carlito
+    (TypeScaleTests). FieldCode names the same family as Index, so the field-code badges keep their key. Barlow comes in two
+    files per weight: without its TrueType hinting on Windows and macOS (DirectWrite runs a hinting program for every new glyph,
+    size and weight, which put the PDF start over its limit; CoreText ignores it), and unchanged on Linux, where FreeType hints
+    an unhinted face itself and merges the dot of the i with its stem below 15 px (Assets/Fonts/SOURCES.md). Carlito
     (Calibri-metric) is for document content; Raffica.Write.Layout embeds its files from this folder, so they stay here.
   -->
   <FontFamily x:Key="Raffica.Font.Ui">avares://Raffica.Shell/Assets/Fonts#Source Sans 3</FontFamily>
-  <FontFamily x:Key="Raffica.Font.Index">avares://Raffica.Shell/Assets/Fonts#Barlow Semi Condensed</FontFamily>
-  <FontFamily x:Key="Raffica.Font.FieldCode">avares://Raffica.Shell/Assets/Fonts#Barlow Semi Condensed</FontFamily>
+  <OnPlatform x:Key="Raffica.Font.Index" x:TypeArguments="FontFamily"
+              Default="avares://Raffica.Shell/Assets/Fonts/Barlow/Unhinted#Barlow Semi Condensed"
+              Linux="avares://Raffica.Shell/Assets/Fonts/Barlow/Hinted#Barlow Semi Condensed" />
+  <OnPlatform x:Key="Raffica.Font.FieldCode" x:TypeArguments="FontFamily"
+              Default="avares://Raffica.Shell/Assets/Fonts/Barlow/Unhinted#Barlow Semi Condensed"
+              Linux="avares://Raffica.Shell/Assets/Fonts/Barlow/Hinted#Barlow Semi Condensed" />
   <FontFamily x:Key="Raffica.Font.Document">avares://Raffica.Shell/Assets/Fonts#Carlito</FontFamily>
 </ResourceDictionary>

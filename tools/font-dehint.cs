@@ -7,7 +7,8 @@
 //
 // Why: DirectWrite (Windows) and FreeType (Linux) run the hinting program of a TrueType font for every new glyph, size and weight.
 // For the autohinted Barlow Semi Condensed of google/fonts that made the first drawing of a line of chrome text about three times
-// as slow as for an unhinted face, and with it the start of Raffica PDF went over its limit. The copy differs from the input only
+// as slow as for an unhinted face, and with it the start of Raffica PDF went over its limit; Windows and macOS take the copy, Linux the
+// upstream file (FreeType hints an unhinted face itself and merged the dot of the i with its stem). The copy differs from the input only
 // in that: the tables fpgm, prep and cvt are gone, every glyph has an empty instruction list, maxp has no hinting limits and head
 // no longer says that instructions depend on the size or change advances. Outlines, metrics, names and every other table are
 // copied byte for byte; the loca format of the input is kept. The output is deterministic (tables in tag order, 4-byte aligned).

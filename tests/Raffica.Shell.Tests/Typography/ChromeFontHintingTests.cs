@@ -9,8 +9,8 @@ namespace Raffica.Shell.Tests.Typography;
 /// <summary>
 /// The chrome faces carry no TrueType hinting program. DirectWrite and FreeType run it for every new glyph, size and weight, and
 /// with the hinted files the start of Raffica PDF went over its limit in milestone 1.3.1 (Assets/Fonts/SOURCES.md). Source Sans 3
-/// is a CFF file, Barlow Semi Condensed the google/fonts file made by tools/font-dehint.cs. Carlito draws document content and keeps
-/// its hinting.
+/// is a CFF file, Barlow Semi Condensed the google/fonts file made by tools/font-dehint.cs. Two files keep their hinting on purpose:
+/// the Barlow files Linux takes (FreeType hints an unhinted face itself and merges the dot of the i) and Carlito (document content).
 /// </summary>
 public sealed class ChromeFontHintingTests
 {
@@ -18,8 +18,8 @@ public sealed class ChromeFontHintingTests
     [
         "SourceSans3-Regular.otf",
         "SourceSans3-SemiBold.otf",
-        "BarlowSemiCondensed-Medium.ttf",
-        "BarlowSemiCondensed-SemiBold.ttf",
+        "Barlow/Unhinted/BarlowSemiCondensed-Medium.ttf",
+        "Barlow/Unhinted/BarlowSemiCondensed-SemiBold.ttf",
     ];
 
     [AvaloniaTheory]
@@ -63,11 +63,14 @@ public sealed class ChromeFontHintingTests
         Assert.True(simple > 100, $"{file}: only {simple} simple glyphs were read");
     }
 
-    [AvaloniaFact]
-    public void TheDocumentFaceKeepsItsHinting()
+    [AvaloniaTheory]
+    [InlineData("Carlito-Regular.ttf")]
+    [InlineData("Barlow/Hinted/BarlowSemiCondensed-Medium.ttf")]
+    [InlineData("Barlow/Hinted/BarlowSemiCondensed-SemiBold.ttf")]
+    public void TheDocumentFaceAndTheLinuxIndexFaceKeepTheirHinting(string file)
     {
-        // Negative control: the check above finds a hinting program where there is one.
-        Assert.Contains("fpgm", Tables(Read("Carlito-Regular.ttf")).Keys);
+        // Also the negative control: the check above finds a hinting program where there is one.
+        Assert.Contains("fpgm", Tables(Read(file)).Keys);
     }
 
     private static byte[] Read(string file)
