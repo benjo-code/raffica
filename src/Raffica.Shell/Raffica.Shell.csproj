@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <AvaloniaResource Include="Assets\Fonts\*.otf" />
   </ItemGroup>
   <ItemGroup>
     <!-- Both languages are embedded in this assembly (no satellite assemblies, which need runtime assembly loading under Native AOT). -->

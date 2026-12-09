@@ -3085,7 +3085,7 @@ BSD-3-Clause
 // ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 ====
-Barlow Semi Condensed google/fonts 1179807
+Barlow Semi Condensed google/fonts 1179807, without TrueType hinting
 OFL-1.1
 
 --- third-party/barlow-semi-condensed/OFL.txt ---
