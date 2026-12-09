@@ -216,6 +216,11 @@ jobs:
       - name: Check that the line break data is current
         run: dotnet run tools/gen-linebreak.cs -- --check
 
+      # The 16 and 24 px app icons are drawn by code (tools/icons-small.cs): the .ico entries and the Linux PNGs must be what it makes.
+      - name: Small app icons are up to date
+        if: runner.os == 'Linux'
+        run: dotnet run tools/icons-small.cs -- --check
+
       - name: Publish the CLI (Native AOT)
         run: dotnet publish src/Raffica.Cli -c Release -r ${{ matrix.rid }} -o out/cli
 

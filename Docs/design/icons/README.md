@@ -22,20 +22,23 @@ The letters are taken from generated artwork that the owner supplied. The canvas
 | `Docs/design/icons/linux/hicolor/<n>x<n>/apps/raffica-write.png` | the Debian package and the AppImage of Raffica Write (derived from `brand/write.png`, the same sizes) |
 | `brand/pdf.png` itself | `dotnet run tools/package.cs -- macos-app` (macOS only) makes `Contents/Resources/RafficaPdf.icns` of the bundle from it on every run; no binary is kept in the repository |
 
-The `.ico` and the PNGs are derived from `brand/pdf.png`; the macOS `.icns` is built from it at packaging time. The `.ico` holds the sizes 16, 24, 32, 48, 64, 128 and 256 (PNG entries, 256 stored as 0 in the directory). The PDF and Write marks are packaged; `src/Raffica.Write/Assets/raffica-write.ico` is the Windows icon of Write. Sheets and Slides follow with their apps.
+The `.ico` and the PNGs of 32 px and up are derived from `brand/pdf.png`; the 16 and 24 px files of PDF and Write are drawn by code (see "The small sizes"); the macOS `.icns` is built from the master at packaging time. The `.ico` holds the sizes 16, 24, 32, 48, 64, 128 and 256 (PNG entries, 256 stored as 0 in the directory). The PDF and Write marks are packaged; `src/Raffica.Write/Assets/raffica-write.ico` is the Windows icon of Write. Sheets and Slides follow with their apps.
+
+## The small sizes
+
+The 16 and 24 px icons of PDF and Write are not downscales of the master but drawings of their own in `tools/icons-small.cs` (milestone 1.3.1, B1 spec section 4.4): the rounded square in the accent, no streaks, larger letters, every horizontal edge on a whole pixel, the letters slanted by 0.25 about the baseline. `dotnet run tools/icons-small.cs -- apply` writes the four Linux PNGs and replaces the 16 and 24 px entries of the two `.ico` files, keeping every other entry byte for byte; `-- generate --out <dir>` writes all four apps (Sheets and Slides too) and an enlarged sheet for review; `-- --check` fails when a committed file differs from what the code makes, and CI runs it ("Small app icons are up to date", Linux). Change a small icon only in the tool, then run `apply`.
 
 ## How to derive the files
 
 The Linux PNGs of Write are made by steps 1 and 2 with `brand/write.png` and the name `raffica-write.png` (`Icon=raffica-write`).
 
-1. Resize `brand/pdf.png` to each size with a Lanczos filter (`Pillow`: `Image.resize((s, s), Image.LANCZOS)`); below 48 px add a light unsharp mask (radius 0.6, 60 percent) so the letters keep their edge.
-2. Save the PNGs of 16, 24, 32, 48, 64, 128, 256 and 512 px to `linux/hicolor/<n>x<n>/apps/raffica-pdf.png` (keep the file name; `tools/package.cs` and the `.desktop` file, `Icon=raffica-pdf`, depend on it).
-3. Write the `.ico` from the first seven of them (the 256 px entry has width and height 0 in its directory entry).
+1. Resize `brand/pdf.png` to each size from 32 px up with a Lanczos filter (`Pillow`: `Image.resize((s, s), Image.LANCZOS)`); below 48 px add a light unsharp mask (radius 0.6, 60 percent) so the letters keep their edge. The 16 and 24 px files come from `tools/icons-small.cs` (above).
+2. Save the PNGs of 32, 48, 64, 128, 256 and 512 px to `linux/hicolor/<n>x<n>/apps/raffica-pdf.png` (keep the file name; `tools/package.cs` and the `.desktop` file, `Icon=raffica-pdf`, depend on it).
+3. Write the `.ico` from the seven sizes 16 to 256 (the 256 px entry has width and height 0 in its directory entry), then run `dotnet run tools/icons-small.cs -- apply` so the 16 and 24 px entries are the drawn ones.
 4. The macOS icon needs no step of its own: `package.cs macos-app` resizes `brand/pdf.png` with `sips -z` into an `.iconset` (16, 32, 128, 256 and 512 px at 1x and at 2x, named `icon_<n>x<n>.png` and `icon_<n>x<n>@2x.png` as `iconutil` requires) and packs it with `iconutil -c icns` into `RafficaPdf.icns`, which `Info.plist` names as `CFBundleIconFile`. Both tools are part of macOS, so the step runs only there.
 5. Run `dotnet run tools/package.cs -- selftest` and build the packages as described in `packaging/README.md`.
 
 ## Known limits
 
-- Below 32 px only the silhouette and the colour read; the letters and the streaks blur. A simplified small-size variant without streaks and with larger letters is possible later.
 - `Sl` can read as `S/` because the italic `l` is a plain stroke.
 - The suite mark is close to the dark window background on a dark theme; a hairline border would help if it is used there.
