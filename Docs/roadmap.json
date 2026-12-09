@@ -555,7 +555,8 @@
         {
           "id": "1.3.1",
           "title": "Shell redesign B1: tokens, type and the small icons",
-          "status": "in-progress",
+          "status": "done",
+          "completedOn": "2026-12-09",
           "plan": "superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md",
           "prerequisites": [
             "1.2"
@@ -618,11 +619,13 @@
             },
             {
               "text": "`dotnet run tools/icons-small.cs -- --check` runs green in CI and the `.ico` files differ from the branch point only in their 16 and 24 px entries",
-              "done": false
+              "done": true,
+              "evidence": "CI step \"Small app icons are up to date\" green in `build-linux` of runs 48390819070 and 48399057033 (pull request 171); the entries of `raffica-pdf.ico` and `raffica-write.ico` compared with the branch point 97c3f387 by hash: only 16 and 24 differ"
             },
             {
               "text": "The CI size checks pass and `--measure-startup` on the Windows PC (3 interleaved rounds of 10) shows no regression, or the owner has the numbers",
-              "done": false
+              "done": true,
+              "evidence": "size steps of `build-linux`, `build-windows` and `build-macos` green (runs 48390819070 and 48399057033); Native AOT start on the Windows PC, 3 interleaved rounds of 10 against the branch point: Write no regression, PDF cold level after the band hint, PDF warm about 11 ms slower (265.2 against 253.4 ms in one session, over the 262.5 ms limit), the cost of drawing the index face; numbers with the owner in the decision \"Design direction: B1\" and pull request 171"
             }
           ]
         },
@@ -1557,6 +1560,10 @@
     }
   ],
   "backlog": [
+    {
+      "title": "Write: the orphan-field restarts of `FieldRanges.In` sit at their time bound",
+      "text": "Found in the CI of milestone 1.3.1 (pull request 171, run 48399057033, `build-windows` second attempt): `HostileEditingCostTests.AFieldRestartFloodIsBounded` took 2.28 s against its 2 s bound on a hosted Windows runner and takes 1.9 s alone on the Windows PC, so the bound is not the wide margin the class comment says it is. `FieldRanges.In` starts a fresh pass after the paragraph of every orphan begin, up to 256 restarts, so 50,000 unclosed fields cost 257 passes over 50,000 paragraphs. The fix is a walk that keeps its cost linear and finds the same fields (`AFieldAfterAFewOrphansIsStillFound` and the 4.5c field-range tests pin what it finds); the bound stays."
+    },
     {
       "title": "Write: the macOS findings L17 and L18 of the live pass (4.8)",
       "text": "Open since the hosted live pass of 2026-12-07 (`Docs/write-live-pass.md`, L17 and L18; runs 47763366250, 47766979568, 47771896422 and 47781827949 of the throwaway branch). **L17:** on both Macs Return on the first result of the command search ran another command (the second row, `Remove table of contents`, is the active row before any key; for `Table` the third row on Apple silicon), with the pointer in the screen corner and no Down key sent; the hover fix `82c5e67d` and the travel rule `cb9fb340` changed nothing and the cause is unknown. Idea: an environment-guarded log of every `SetActive` call of `SearchField` with its caller (key, rebuild, pointer) and a hosted Mac run to read it. **L18:** after Esc the open-error card of a refused file (`NotSafe`) is still shown on both Macs while the other 11 cards close; no cause found. Both need a real Mac to settle (steps in the owner list of the document)."
