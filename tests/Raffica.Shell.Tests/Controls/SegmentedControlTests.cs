@@ -60,8 +60,8 @@ public sealed class SegmentedControlTests
         var rest = Item(control, 1);
         var selected = Item(control, 0);
 
-        Assert.Equal(26, rest.Bounds.Height);
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Page"), ControlHarness.ColorOf(ControlHarness.Presenter(rest).Background));
+        Assert.Equal(28, rest.Bounds.Height);
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Fill"), ControlHarness.ColorOf(ControlHarness.Presenter(rest).Background));
         Assert.Equal(ControlHarness.Token("Raffica.Brush.Border.Control"), ControlHarness.ColorOf(ControlHarness.Presenter(rest).BorderBrush));
         Assert.Equal(FontWeight.Normal, rest.FontWeight);
         Assert.False(ControlHarness.Part<Border>(rest, "InkEdge").IsVisible);
@@ -70,7 +70,8 @@ public sealed class SegmentedControlTests
         ControlHarness.Settle(window);
         Assert.Equal(ControlHarness.Token("Raffica.Brush.State.Hover"), ControlHarness.ColorOf(ControlHarness.Presenter(rest).Background));
 
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Selection.Tint"), ControlHarness.ColorOf(ControlHarness.Presenter(selected).Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Band"), ControlHarness.ColorOf(ControlHarness.Presenter(selected).Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Edge.Sheet"), ControlHarness.ColorOf(ControlHarness.Presenter(selected).BorderBrush));
         Assert.Equal(FontWeight.SemiBold, selected.FontWeight);
         var edge = ControlHarness.Part<Border>(selected, "InkEdge");
         Assert.True(edge.IsVisible);

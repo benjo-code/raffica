@@ -5,8 +5,8 @@
     slots of the app frame and are selected by class. Tab row: square, 32 px with a 1 px ink rule on its last pixel row; a tab is a
     plain 32 px button, the active tab (class active) is 33 px high, weight 600, in the ink with a 1 px ink border on three sides
     and no fill. Band: surface.band is the fill of the frame row; groups are 8 px apart, a 1 px rule stands only before a
-    destructive group. Large tile 54 px high, at least 48 wide, small button 26 px, icon-only button square; all with the 3 px
-    radius of the button theme. The group label is 12 px sentence case text.secondary. No colour outside the active and pressed
+    destructive group. Large tile 54 px high, at least 48 wide, small button 26 px (Raffica.Size.RibbonButton, band only until 1.3.2), icon-only button square; all with the 3 px
+    radius of the button theme. The group label is the index face 13 / 600, sentence case, text.secondary. No colour outside the active and pressed
     states (those come from the button theme), no shadow.
   -->
   <Style Selector="Border.ribbon-tabrule">
@@ -42,26 +42,26 @@
   </Style>
   <Style Selector="Button.ribbon-small">
     <Setter Property="Padding" Value="6,0" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
   </Style>
   <Style Selector="Button.ribbon-iconly, Button.ribbon-more">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.Button}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.RibbonButton}" />
   </Style>
   <Style Selector="Button.ribbon-more">
     <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
     <Setter Property="Width" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
   </Style>
 
-  <!-- A switch or choice that is on (class checked, set by RibbonButton from CommandDefinition.CheckedWhen): the pressed look of the toggle, ink fill with text.onInk, also under the pointer; greyed while disabled. -->
+  <!-- A switch or choice that is on (class checked, set by RibbonButton from CommandDefinition.CheckedWhen): the on look of the toggle, the app's tint with the accent text, also under the pointer; the fill ground with disabled text while disabled. -->
   <Style Selector="Button.ribbon-tile.checked /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-small.checked /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-iconly.checked /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-tile.checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-small.checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-iconly.checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Ink}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="Button.ribbon-tile.checked:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-small.checked:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.ribbon-iconly.checked:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Fill}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
   </Style>
 
   <!-- The scroll chevrons at the two ends of a band that is wider than the window: as high as a tile, as high as a small button when the band is compact. -->
@@ -73,18 +73,19 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.ribbon-band.compact Button.ribbon-chevron">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
   </Style>
 
   <Style Selector="TextBlock.ribbon-label">
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
     <Setter Property="FontSize" Value="12" />
   </Style>
+  <!-- The group name: the index face 13 / 600 in the secondary text colour, never the primary (B1 spec 4.2, owner's decisions 3 and 6) -->
   <Style Selector="TextBlock.ribbon-group-label">
-    <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="400" />
-    <Setter Property="LineHeight" Value="15" />
+    <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Index}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="600" />
+    <Setter Property="LineHeight" Value="16.9" />
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
 </Styles>

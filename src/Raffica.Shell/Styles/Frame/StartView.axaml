@@ -9,7 +9,7 @@
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:StartView}" TargetType="frame:StartView">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Field}" />
       <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
       <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
       <Setter Property="FontSize" Value="14" />
@@ -59,7 +59,7 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Field}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
     <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
     <Setter Property="Padding" Value="8" />
@@ -70,8 +70,8 @@
   </Style>
   <Style Selector="TextBlock.start-tile-label">
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="500" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="400" />
     <Setter Property="LineHeight" Value="16.25" />
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>

@@ -151,7 +151,7 @@ public sealed class RibbonViewTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void GroupLabelsAreSentenceCase12pxSecondary(ThemeMode mode)
+    public void GroupLabelsAreSentenceCaseIndexFace13pxSemiBoldSecondary(ThemeMode mode)
     {
         var (_, _, ribbon) = Show(mode);
         var labels = ControlHarness.Descendants(ribbon.Band).OfType<TextBlock>().Where(t => t.Classes.Contains("ribbon-group-label")).ToList();
@@ -159,8 +159,10 @@ public sealed class RibbonViewTests
         Assert.Equal(ribbon.ActiveTab!.Groups.Select(g => g.Label), labels.Select(l => l.Text));
         foreach (var label in labels)
         {
-            Assert.Equal(12, label.FontSize);
-            ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", label.Foreground, "group label");
+            Assert.Equal(13, label.FontSize);
+            Assert.Equal(FontWeight.SemiBold, label.FontWeight);
+            Assert.Equal("Barlow Semi Condensed", label.FontFamily.FamilyNames[0]);
+            ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", label.Foreground, "group label (owner's decision 6: never the primary text colour)");
             Assert.Equal(label.Text![..1].ToUpperInvariant() + label.Text[1..].ToLowerInvariant(), label.Text);
         }
     }

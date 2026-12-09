@@ -15,6 +15,142 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-09 – Design direction: B1 "Register, refined"
+**Context:** Milestone 1.3 renews the look of the shared shell. The owner chose B1 "Register, refined" after its second round. B1 is the shelf-and-register world of direction B, with a neutral title bar. The design is in `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`. Milestone 1.3.1 (plan `Docs/superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md`) brings the tokens, the type, the control sizes and the small app icons into Write and PDF, with their present layout. The title bar, the index tabs, the band and the panes follow in 1.3.2 and later.
+
+**Decision: the owner's six decisions (2026-12-09).**
+1. B1 after its second round, with the neutral title bar. B's full-colour title bar is not built.
+2. The spine label is the word, not the monogram. It has one fixed width in every app, set by the widest word, so Save, Undo, Redo and the first chip never move.
+3. Below 13.5 px the index face is always 600. The owner then picked 13 px for the small index type (`index-small`, `label`, the ribbon group label, the field-code badge; 13 / 600) and 16 px for the command tabs (`index-tab` 16 / 500, the current tab 600).
+4. The monogram stays the app icon. 16 and 24 px are drawn by hand on the pixel grid; 32 px and up are unchanged.
+5. Start shows only the label. The OS window title keeps the full name.
+6. Group names stay in the secondary text colour, never the primary.
+
+**Decision: what 1.3.1 built and the calls it made.**
+
+*Colour*
+- **Tokens:** B1 tokens in light, dark and high contrast. `Surface.Page` is renamed `Surface.Field`. `Selection.Tint`, `Selection.Field`, `Button.Primary.Fill` and `Button.Primary.Hover` are gone.
+- **Run-time brushes:** `ShellTheme.ResolveInk` sets the ink, focus ring, brand, brand hover, brand edge, tint and tint 2 per app and variant, mixed by `InkMix`.
+  - Tint is 9 % in light and 12 % in dark; tint 2 is 16 % and 22 %.
+  - The dark brand edge mixes 62 % of the dark accent into the brand; hover is 85 % brand with black.
+- **High contrast:**
+  - Brand #FFFF00 with black text; tint #2B2B00 and tint 2 #4D4D00.
+  - The primary hover is #FFFFFF, not the brand as the plan said, so a pointer over the yellow button still shows.
+- **Text selection:** a text field's selection is tint 2 under the primary text. The 3:1 field selection of M2.7 (`Selection.Field`) is dropped; the owner should know.
+- **Selected pane rows** keep their 2 px bar, so selection is never shown by colour alone.
+- **Forbidden pairings:** accent text and control edges never stand on `Surface.DeskHover` in light (`ContrastPolicy.Forbidden`): Sheets 4.37, Slides 4.25 and the control edge 2.69 fail there.
+- **Key guard:** `TokenKeyUseTests` checks every key looked up by string in `src/`.
+
+*Sizes*
+- Buttons, selects, fields and rows are 28 px.
+- The ribbon's small buttons keep 26 through `Raffica.Size.RibbonButton` (plan call 9): two rows of 28 do not fit the 54 px command column of the 82 px band. Milestone 1.3.2 removes the key with the new band.
+
+*Faces*
+Source Sans 3 400 and 600 for the text, Barlow Semi Condensed 500 and 600 for the index. `Assets/Fonts/SOURCES.md` has the sources and hashes.
+- **Source Sans 3** is Adobe's CFF build, unchanged (3.052R, `.otf`). A modified file would have to drop the Reserved Font Name "Source".
+- **Barlow Semi Condensed** comes from google/fonts. On Windows and macOS the app ships a copy without a TrueType hinting program (`tools/font-dehint.cs`, verbs `dehint` and `check`). On Linux it ships the unchanged upstream file. The choice is made by `OnPlatform` in `Fonts.axaml` and pinned by `ChromeFontHintingTests` and `FontResourcesTests.TheIndexFaceIsTheHintedFileOnLinuxOnly`.
+- **Why the hinting program goes:**
+  - DirectWrite runs it for every new glyph, size and weight, whatever Skia's hinting setting says. The first line of chrome text cost 3.4 to 3.9 ms per face with the hinted files and 1.0 to 1.4 ms without.
+  - In the PDF app each hinted face drawn at start added 15 to 20 ms.
+  - FreeType, by contrast, autohints a face that has no program and then merges the dot of the i at 13 and 14 px. So Linux keeps the hinted file.
+- **Rejected font source:** the jpt/barlow CFF build was rejected because its tabular 1 is narrower than its tabular 0.
+- **Font bytes:** the font folder grew by 761,692 B, to 3,789,476 B (Public Sans was 183,768 B).
+
+*The PDF Home band*
+- **Cause:** the PDF Home band measures 1418 px in English and 1670 px in German, wider than the default 1280 px window. Every start built and laid out the full band, found it too wide and built the compact band again.
+- **Fix:** `PdfRibbon.HomeFullWidthAtLeast` (1350) makes the window start compact without measuring the full band, as Write has done since 4.3b. It is pinned by `PdfRibbonStartupTests`.
+
+*Icons*
+`tools/icons-small.cs` draws the 16 and 24 px icons of both apps into the `.ico` files and the Linux PNGs. It matches the canvas generator to 0 levels. Only those `.ico` entries change, and CI runs `--check`.
+
+**Reading of the small type (Task 9).** The gallery's `TypeSpecimen` was rendered by `TypeSpecimenRenderTests` at 96, 120 and 144 dpi on the Windows PC and on hosted Ubuntu and macOS. The hosted runs used a throwaway branch `tmp/m131-type-specimen`: runs 48327072955, 48338218679 and 48341111924. Each picture was read with a dot-gap probe, where 0 is clean and about 0.9 is merged.
+- **Windows (unhinted Barlow):** every size and weight in use reads at or below 0.63.
+- **Ubuntu, hinted Barlow:** every size in use reads at or below 0.54. Unhinted it merged (13 / 600 0.91).
+- **macOS (CoreText):** clean at 2x. At 1x, 14 / 600 merges (0.87 dark). That is the current side tab, which no app shows before its milestone; that milestone must choose another size or weight first (open).
+- **Sizes not used:**
+  - 12.5 / 600 merges at 144 dpi; 15 / 600 merges at 120 dpi.
+  - 13.5 / 600 was taken out of the scale.
+  - `TypeScaleTests.TheIndexFaceUsesOnlySizesThatWereReadCleanAtEveryScale` pins the six combinations in use.
+- **Still open:** a real Linux display and the owner's machines at their own scaling.
+
+**Measured (Windows PC, Native AOT, medians in ms; limits: Write 337.5, 337.5 and 350, PDF cold 250, warm 262.5).**
+- **Sizes:** the published sizes grew by 0.5 to 0.8 MiB and stay inside their limits (win-x64; values in milliseconds are start times, sizes in MiB):
+
+  | App | Base | B1 (CFF and dehinted) | Limit |
+  |---|---|---|---|
+  | Gallery | 41.1 | 41.65 | 48.75 |
+  | PDF | 69.82 | 70.36 | 82.5 |
+  | Write | 86.73 | 87.27 | 91.25 |
+
+- **First B1 build (hinted TTFs) against the branch point 97c3f387** (3 interleaved rounds of 10):
+
+  | Case | Base | B1 | Difference |
+  |---|---|---|---|
+  | Write cold | 225.2 | 233.7 | +8.5 |
+  | Write warm | 231.1 | 242.9 | +11.8 |
+  | Write thesis | 232.9 | 246.0 | +13.1 |
+  | PDF cold | 236.9 | 275.4 | +38.5 |
+  | PDF warm | 240.1 | 280.4 | +40.3 |
+
+- **With the CFF and dehinted faces:**
+
+  | Case | Base | B1 | Difference |
+  |---|---|---|---|
+  | Write warm | 231.0 | 230.9 | −0.1 |
+  | Write thesis | 243.7 | 245.6 | +1.9 |
+  | PDF cold | 240.1 | 261.5 | +21.4 (over its limit) |
+  | PDF warm | 242.9 | 264.4 | +21.5 (over its limit) |
+
+- **What the start traces showed:**
+  - Barlow in the first frames moved the ribbon's full-band measure before the page view's first arrange. The page was then requested at the very end of the layout pass, and its first render missed a frame (sharp in 0 of 26 starts against 22 of 26 without Barlow).
+  - The branch point did the same double build, but its page request landed before the full-band measure by chance.
+- **After the band hint** (n = 30 each, 3 interleaved rounds; the PC was slower on that day than on the day before, and its branch point alone moved by up to 10 ms):
+
+  | Case | First session: base | First session: B1 | Second session, quiet PC: base | Second session: B1 |
+  |---|---|---|---|---|
+  | Write cold | 235.7 | 236.2 | | |
+  | Write warm | 229.0 | 234.4 | | |
+  | Write thesis | 249.0 | 243.5 | | |
+  | PDF cold | 249.2 | 251.7 | 252.9 | 253.6 |
+  | PDF warm | 249.6 | 260.3 | 253.4 | 265.2 |
+
+  - **Cold:** PDF cold is level with the branch point.
+  - **PDF warm** stays about 11 ms slower in both sessions. The probe builds show why:
+    - a build without Barlow at start was level with the branch point;
+    - so this is what drawing the index face in two weights costs at start (the status bar at 13.5 / 500 and the group labels at 13 / 600).
+  - **The limits:**
+    - On this day the branch point itself was over the PDF cold limit (252.9 against 250).
+    - B1 was over the warm limit in the second session (265.2 against 262.5).
+    - The owner has the numbers (acceptance criterion 6).
+    - The limits are unchanged. A decision about them is the owner's, and so is a later lever: the status bar in the text face, or Barlow kept out of the first frames.
+- **Sizes after all changes (win-x64):** gallery 41.85 MiB (zip 17.4), PDF 70.57 (zip 30.59), Write 87.48 (zip 32.93), all ok.
+
+**Look at the apps (Task 7 and 8, Windows PC, Native AOT, real keys and mouse, window crops only):**
+- **Coverage:** Write and PDF in light, dark and high contrast, English and German. I looked at the title bar, the compact band, a card with a primary button (Go to page, Insert link), the command search with a selection in its field, the font list, Write's spelling menu, the Marks and Comments panes and the status bar. No finding needed a fix.
+- **Noted:**
+  - In light, a selection in a text field is tint 2 on white (Write #D8DFE8), which is quieter than the 3:1 selection it replaces.
+  - A German command search for "zoom" or "Kommentare" finds nothing, because the German names are different words ("Vergrößern", "Kommentarbereich"). This is unchanged behaviour.
+- **Icons:** Explorer at 100 % (details and small icons) shows the drawn 16 px icons pixel for pixel, and the taskbar shows the drawn 24 px icon.
+- **Not looked at:** Alt+Tab. It would picture the user's other windows.
+
+**Rationale:** B1 keeps the familiar ribbon and calm neutral chrome of D. It adds a stronger, quieter hierarchy: the register's index face for names and figures, and brand colour only where the user acts. Shipping unchanged or minimally changed font files keeps the licences simple. The start limits were held by removing work (the hinting program, the double band build), never by loosening a limit.
+
+**Rejected alternatives:**
+- Subsetting the faces to Latin. Loading the files was measured to cost nothing; drawing them did.
+- Source Sans 3 TTFs with hinting (the start cost above).
+- A fontTools instance of the variable Source Sans 3 (no Python on the build machines, and a modified file would need a new name).
+- The jpt/barlow CFF build (the tabular figures).
+- The unhinted Barlow on Linux (the merged i).
+- A loosened PDF start limit.
+
+**Open (owner gates):**
+- `measure.yml` for gallery, PDF and Write on the Linux laptop (mains) and the Intel Mac after the merge. The Linux start with the hinted Barlow is unmeasured.
+- A person's look at the small type and the icons on the owner's machines.
+- macOS 14 / 600 at 1x.
+- The `/ideen` review was not run, because the skill is not installed on this PC.
+
+Supersedes the look of "Design direction: D "Formular Neutral"" (colours, faces and sizes); its structure (ribbon, neutral chrome, app inks, review violet, keyboard) stays.
+
 ## 2026-12-08 – Raffica on macOS: the Intel images are smoke-tested on an Intel runner
 **Context:** `dmg-smoke` started the Intel images under Rosetta on the hosted Apple-silicon runner. The first start there includes the translation of a new binary: the Intel image of Raffica Write took 3.72 s, 4.23 s and then 7.09 s against the 5 s ceiling (pull request 166, run 48027411740, first attempt).
 **Decision:** The Intel images of both apps are smoke-tested on GitHub's hosted Intel runner (`macos-15-intel`): job `smoke-macos-intel` in `ci.yml` (part of the check `ci`) and job `macos-intel` (`release-macos-intel-smoke`) in `release.yml`, with the image files of the build job passed as workflow artifacts. In the release the upload of every macOS file moved to the job `macos-upload` (`release-macos-upload`), which needs that smoke and runs no code of the tag; the build job `release-macos` now only reads, and `release-manifest` needs both new jobs. Unchanged: the command, the 5 s ceiling, the smoke of the arm64 images, and the other checks of the x64 build that run under Rosetta on the arm64 runner (tests, command line, licences, Mach-O). `package.cs selftest` (`MacIntelSmokeParts`) keeps it so.

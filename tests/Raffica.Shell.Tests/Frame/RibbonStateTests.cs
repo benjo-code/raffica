@@ -90,29 +90,29 @@ public sealed class RibbonStateTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void ACheckedButtonIsDrawnPressedInInkAlsoUnderThePointer(ThemeMode mode)
+    public void ACheckedButtonIsDrawnInTheTintAlsoUnderThePointer(ThemeMode mode)
     {
         var (window, ribbon, flags) = Show(mode);
         var button = Button(ribbon, "page.single");
         var plain = Button(ribbon, "page.plain");
 
-        ControlHarness.AssertToken("Raffica.Brush.Ink", ControlHarness.Presenter(button).Background, "checked fill");
-        ControlHarness.AssertToken("Raffica.Brush.Text.OnInk", ControlHarness.Presenter(button).Foreground, "checked text");
+        ControlHarness.AssertToken("Raffica.Brush.Tint", ControlHarness.Presenter(button).Background, "checked fill");
+        ControlHarness.AssertToken("Raffica.Brush.Ink", ControlHarness.Presenter(button).Foreground, "checked text");
         Assert.NotEqual(ControlHarness.ColorOf(ControlHarness.Presenter(button).Background), ControlHarness.ColorOf(ControlHarness.Presenter(plain).Background));
 
-        // Under the pointer it stays in ink (the hover fill is not drawn over it).
+        // Under the pointer it stays in the tint (the hover fill is not drawn over it).
         var centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.MouseMove(centre);
         ControlHarness.Settle(window);
         Assert.True(button.IsPointerOver, "the pointer is not over the button");
-        ControlHarness.AssertToken("Raffica.Brush.Ink", ControlHarness.Presenter(button).Background, "checked fill under the pointer");
+        ControlHarness.AssertToken("Raffica.Brush.Tint", ControlHarness.Presenter(button).Background, "checked fill under the pointer");
 
         flags.Single = false;
         ribbon.RefreshCommandStates();
         ControlHarness.Settle(window);
         window.MouseMove(new Point(window.Width - 2, window.Height - 2));
         ControlHarness.Settle(window);
-        Assert.NotEqual(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(ControlHarness.Presenter(button).Background));
+        Assert.NotEqual(ControlHarness.Token("Raffica.Brush.Tint"), ControlHarness.ColorOf(ControlHarness.Presenter(button).Background));
     }
 
     [AvaloniaFact]

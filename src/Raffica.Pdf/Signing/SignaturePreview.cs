@@ -64,8 +64,8 @@ internal sealed class SignaturePreview : Control
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        var light = Find("Raffica.Brush.Surface.Page");
-        var dark = Find("Raffica.Brush.Surface.Band");
+        var light = Find("Raffica.Brush.Surface.Field");
+        var dark = Find("Raffica.Brush.Surface.Fill");
         context.DrawRectangle(light, null, bounds);
         for (var row = 0; row * Tile < bounds.Height; row++)
         {

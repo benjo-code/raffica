@@ -282,6 +282,9 @@
   <data name="FoundType" xml:space="preserve">
     <value>Type</value>
   </data>
+  <data name="FoundSmallType" xml:space="preserve">
+    <value>Small type in both weights of the index face</value>
+  </data>
   <data name="FoundColours" xml:space="preserve">
     <value>Color tokens</value>
   </data>
@@ -297,20 +300,32 @@
   <data name="TypeUi" xml:space="preserve">
     <value>Body 14 px, 400</value>
   </data>
-  <data name="TypeMedium" xml:space="preserve">
-    <value>Medium 14 px, 500</value>
+  <data name="TypeHeadingView" xml:space="preserve">
+    <value>View heading 16 px, 600</value>
+  </data>
+  <data name="TypeIndexTab" xml:space="preserve">
+    <value>Command tab, index face 16 px, 500</value>
+  </data>
+  <data name="TypeIndexSide" xml:space="preserve">
+    <value>Side tab, index face 14 px, 500</value>
+  </data>
+  <data name="TypeIndexFigure" xml:space="preserve">
+    <value>Figures, index face 13.5 px, 500</value>
+  </data>
+  <data name="TypeIndexSmall" xml:space="preserve">
+    <value>Counter, index face 13 px, 600</value>
   </data>
   <data name="TypeEmphasis" xml:space="preserve">
     <value>Emphasis 14 px, 600</value>
   </data>
   <data name="TypeSecondary" xml:space="preserve">
-    <value>Secondary 13 px, 400</value>
+    <value>Secondary 12.5 px, 400</value>
   </data>
   <data name="TypeLabel" xml:space="preserve">
-    <value>Label 12 px, 400</value>
+    <value>Group name, index face 13 px, 600</value>
   </data>
   <data name="TypeHeading" xml:space="preserve">
-    <value>Dialog heading 15 px, 600</value>
+    <value>Dialog heading 16 px, 600</value>
   </data>
   <data name="TypeProportional" xml:space="preserve">
     <value>Proportional figures</value>

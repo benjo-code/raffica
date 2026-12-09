@@ -41,6 +41,8 @@ public sealed class WindowHostWindowTests
         var tab = await window.Flow.OpenAsync(copy.Path) ?? throw new InvalidOperationException("did not open");
         Pump();
         Assert.NotNull(await AnnotatedFile.HighlightAsync(tab.Annotations));
+        await tab.Annotations.FlushAsync();
+        Pump();
         Assert.True(tab.IsDirty);
         return tab;
     }

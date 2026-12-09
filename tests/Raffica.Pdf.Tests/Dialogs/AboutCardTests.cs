@@ -135,7 +135,7 @@ public sealed class AboutCardTests : IDisposable
         foreach (var name in new[]
         {
             "bblanchon.PDFium.Win32", "Tesseract OCR", "Leptonica", "Avalonia", "SkiaSharp", "HarfBuzzSharp", "Geist",
-            "Public Sans", "Barlow Semi Condensed", "Lucide", "Carlito", "tessdata_fast",
+            "Source Sans 3", "Barlow Semi Condensed", "Lucide", "Carlito", "tessdata_fast",
         })
         {
             Assert.Contains(name, text, StringComparison.Ordinal);

@@ -19,6 +19,13 @@ internal static class PdfRibbon
     public const string EditLetter = "E";
     public const string ViewLetter = "V";
 
+    /// <summary>
+    /// A width in px that the full band of the tab Home is not narrower than, in English and in German (it measures about 1420 and 1670 px; a test pins this value against the real
+    /// band): a window narrower than that, the default 1280 px window among them, starts with the compact band and never measures the full one
+    /// (<see cref="RibbonTabDefinition.FullWidthAtLeast"/>).
+    /// </summary>
+    internal const double HomeFullWidthAtLeast = 1350;
+
     /// <param name="commands">What the commands do.</param>
     /// <param name="rules">When they may run (null: whenever an action is wired).</param>
     /// <param name="isOn">Whether a switch or choice command (<see cref="CatalogCommand.Toggle"/>) is on now, by command id (null: none is).</param>
@@ -50,7 +57,8 @@ internal static class PdfRibbon
             .Select(tab => new RibbonTabDefinition(
                 tab.Name,
                 tab.Letter,
-                tab.Groups.Select(group => new RibbonGroupDefinition(group.Label, group.Digit, group.Commands.Select(Cmd).ToList(), group.Destructive)).ToList()))
+                tab.Groups.Select(group => new RibbonGroupDefinition(group.Label, group.Digit, group.Commands.Select(Cmd).ToList(), group.Destructive)).ToList(),
+                tab.Letter == HomeLetter ? HomeFullWidthAtLeast : 0))
             .ToList();
 
         var definition = new RibbonDefinition(tabs);

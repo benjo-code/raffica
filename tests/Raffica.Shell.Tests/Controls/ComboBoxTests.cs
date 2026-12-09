@@ -39,13 +39,13 @@ public sealed class ComboBoxTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void RestIs26PxHighWithTheControlEdgeAndAChevronIcon(ThemeMode mode)
+    public void RestIs28PxHighWithTheControlEdgeAndAChevronIcon(ThemeMode mode)
     {
         var (_, combo) = Host(mode);
         var edge = BoxEdge(combo);
 
-        Assert.Equal(26, combo.Bounds.Height);
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", edge.Background, "fill");
+        Assert.Equal(28, combo.Bounds.Height);
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Field", edge.Background, "fill");
         ControlHarness.AssertToken("Raffica.Brush.Border.Control", edge.BorderBrush, "edge");
         Assert.Equal(new CornerRadius(3), edge.CornerRadius);
 
@@ -133,7 +133,7 @@ public sealed class ComboBoxTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void PopupIsAMenuStyleListWithA1PxEdgeAnd32PxRowsAndNoShadow(ThemeMode mode)
+    public void PopupIsAMenuStyleListWithA1PxEdgeAnd28PxRowsAndNoShadow(ThemeMode mode)
     {
         var (window, combo) = Host(mode);
         combo.IsDropDownOpen = true;
@@ -142,8 +142,8 @@ public sealed class ComboBoxTests
         var popup = ControlHarness.Part<Popup>(combo, "PART_Popup");
         Assert.False(popup.WindowManagerAddShadowHint);
         var border = ControlHarness.Part<Border>(combo, "PopupBorder");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", border.Background, "popup fill");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", border.BorderBrush, "popup edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", border.Background, "popup fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", border.BorderBrush, "popup edge");
         Assert.Equal(new Thickness(1), border.BorderThickness);
         Assert.Equal(new CornerRadius(3), border.CornerRadius);
         Assert.Equal(default, border.BoxShadow);
@@ -151,7 +151,7 @@ public sealed class ComboBoxTests
 
         for (var i = 0; i < 3; i++)
         {
-            Assert.Equal(32, combo.ContainerFromIndex(i)!.Bounds.Height);
+            Assert.Equal(28, combo.ContainerFromIndex(i)!.Bounds.Height);
         }
     }
 
@@ -169,7 +169,9 @@ public sealed class ComboBoxTests
         var selectedPresenter = ControlHarness.Presenter(selected);
         var otherPresenter = ControlHarness.Presenter(other);
 
-        ControlHarness.AssertToken("Raffica.Brush.Selection.Tint", selectedPresenter.Background, "selected fill");
+        ControlHarness.AssertToken("Raffica.Brush.Tint", selectedPresenter.Background, "selected fill");
+        ControlHarness.AssertToken("Raffica.Brush.Ink", selectedPresenter.Foreground, "selected text");
+        Assert.DoesNotContain(ControlHarness.Descendants(selected), v => v is Border { Name: "InkEdge" });
         Assert.Equal(FontWeight.SemiBold, selected.FontWeight);
         Assert.Equal(Colors.Transparent, ControlHarness.Strict(otherPresenter.Background));
 

@@ -311,14 +311,13 @@ public sealed class SettingsDialogTests
     }
 
     [AvaloniaFact]
-    public void PrimaryButtonIsTheDarkNeutralFillNotInk()
+    public void PrimaryButtonIsTheBrandFill()
     {
         using var f = new Fixture(new ShellSettings());
         var ok = f.Part<Button>("PART_Ok");
         var presenter = ControlHarness.Presenter(ok);
 
-        ControlHarness.AssertToken("Raffica.Brush.Button.Primary.Fill", presenter.Background, "OK fill");
-        Assert.NotEqual(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.Strict(presenter.Background));
+        ControlHarness.AssertToken("Raffica.Brush.Brand", presenter.Background, "OK fill");
         Assert.Contains("primary", ok.Classes);
         Assert.DoesNotContain("primary", f.Part<Button>("PART_Cancel").Classes);
     }

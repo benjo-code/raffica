@@ -37,7 +37,7 @@
                      Width="16"
                      Height="16"
                      StrokeThickness="1"
-                     Fill="{DynamicResource Raffica.Brush.Surface.Page}"
+                     Fill="{DynamicResource Raffica.Brush.Surface.Field}"
                      Stroke="{DynamicResource Raffica.Brush.Border.Control}" />
             <Ellipse x:Name="Dot"
                      IsVisible="False"

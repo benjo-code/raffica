@@ -7,8 +7,8 @@ using Raffica.Shell.Controls;
 namespace Raffica.Gallery.Sections;
 
 /// <summary>
-/// The foundations of the design system: the type specimen (400, 500 and 600, the sizes of the type scale, tabular and proportional
-/// figures), every colour token as a swatch bound to its brush with the key as the label, the four app inks and the icon set at 16 and 20 px.
+/// The foundations of the design system: the type specimen (the B1 type scale in its two faces, tabular and proportional
+/// figures, the small-type specimen of <see cref="TypeSpecimen"/>), every colour token as a swatch bound to its brush with the key as the label, the four app inks and the icon set at 16 and 20 px.
 /// </summary>
 internal sealed partial class FoundationsSection : UserControl
 {
@@ -34,6 +34,7 @@ internal sealed partial class FoundationsSection : UserControl
         InitializeComponent();
         Title.Text = GalleryStrings.SectionFoundations;
         TypeTitle.Text = GalleryStrings.FoundType;
+        SmallTypeTitle.Text = GalleryStrings.FoundSmallType;
         ColoursTitle.Text = GalleryStrings.FoundColours;
         InksTitle.Text = GalleryStrings.FoundInks;
         IconsTitle.Text = GalleryStrings.FoundIcons;
@@ -50,18 +51,18 @@ internal sealed partial class FoundationsSection : UserControl
     }
 
     /// <summary>
-    /// The colour tokens of appendix A of the design spec, written out because Native AOT does not look them up by reflection
+    /// The colour tokens of the B1 spec (table 4.1), written out because Native AOT does not look them up by reflection
     /// (a test compares this list with the token file).
     /// </summary>
     internal static IReadOnlyList<string> Tokens { get; } =
     [
-        "Surface.Page", "Surface.Band", "Surface.Desk", "State.Hover", "Selection.Tint",
-        "Text.Primary", "Text.Secondary", "Text.Disabled", "Text.OnInk",
-        "Border.Control", "Rule", "Grid.Line",
-        "Button.Primary.Fill", "Button.Primary.Hover", "Scrim",
+        "Surface.Desk", "Surface.DeskHover", "Surface.Band", "Surface.Field", "Surface.Fill", "State.Hover",
+        "Rule", "Grid.Line", "Edge.Sheet", "Border.Control",
+        "Text.Primary", "Text.Secondary", "Text.Disabled", "Text.OnInk", "Text.OnBrand", "Scrim",
+        "Brand.Write", "Brand.Sheets", "Brand.Pdf", "Brand.Slides",
         "Ink.Write", "Ink.Sheets", "Ink.Slides", "Ink.Pdf",
         "Review.Violet", "Review.Tint", "Danger", "Warning.Icon",
-        "Selection.Field", "Paper.Caret", "Paper.Edge", "Paper.Selection", "Paper.OnSelection",
+        "Paper.Caret", "Paper.Edge", "Paper.Selection", "Paper.OnSelection",
     ];
 
     private static TextBlock Cell(string text, int row, int column, params string[] classes)
@@ -106,12 +107,16 @@ internal sealed partial class FoundationsSection : UserControl
     {
         (string Class, string Label)[] scale =
         [
-            ("ui", GalleryStrings.TypeUi),
-            ("ui-medium", GalleryStrings.TypeMedium),
-            ("ui-emphasis", GalleryStrings.TypeEmphasis),
-            ("secondary", GalleryStrings.TypeSecondary),
-            ("label", GalleryStrings.TypeLabel),
+            ("heading-view", GalleryStrings.TypeHeadingView),
             ("heading-dialog", GalleryStrings.TypeHeading),
+            ("ui-emphasis", GalleryStrings.TypeEmphasis),
+            ("ui", GalleryStrings.TypeUi),
+            ("secondary", GalleryStrings.TypeSecondary),
+            ("index-tab", GalleryStrings.TypeIndexTab),
+            ("index-side", GalleryStrings.TypeIndexSide),
+            ("index-figure", GalleryStrings.TypeIndexFigure),
+            ("index-small", GalleryStrings.TypeIndexSmall),
+            ("label", GalleryStrings.TypeLabel),
         ];
         foreach (var (style, label) in scale)
         {
@@ -127,14 +132,17 @@ internal sealed partial class FoundationsSection : UserControl
 
     private void AddFigures()
     {
-        // Numbers that align: the same column of figures with proportional and with tabular digits.
+        // Numbers that align: the same column of figures in the index face with its proportional default and with the tabular
+        // figures of index-figure (the text face, Source Sans 3, is tabular by default).
         string[] numbers = ["1,111.11", "8,808.08", "10,000.00"];
         Figures.Children.Add(Cell(GalleryStrings.TypeProportional, 0, 0, "label"));
         Figures.Children.Add(Cell(GalleryStrings.TypeTabular, 0, 1, "label"));
         for (var i = 0; i < numbers.Length; i++)
         {
-            Figures.Children.Add(Cell(numbers[i], i + 1, 0, "ui"));
-            Figures.Children.Add(Cell(numbers[i], i + 1, 1, "ui", "tnum"));
+            var proportional = Cell(numbers[i], i + 1, 0, "ui");
+            proportional.Bind(TextBlock.FontFamilyProperty, proportional.GetResourceObservable("Raffica.Font.Index"));
+            Figures.Children.Add(proportional);
+            Figures.Children.Add(Cell(numbers[i], i + 1, 1, "index-figure"));
         }
     }
 

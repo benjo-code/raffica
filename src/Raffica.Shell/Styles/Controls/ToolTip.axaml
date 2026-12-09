@@ -3,7 +3,7 @@
                     xmlns:controls="clr-namespace:Raffica.Shell.Controls">
   <!--
     Tooltip (section 6 and appendix B of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, board
-    Docs/design/direction-d/Komponenten.dc.html): surface.page, 1 px border.control, 3 px radius, no arrow, no shadow, at most
+    Docs/design/direction-d/Komponenten.dc.html): surface.band (the sheet), 1 px edge.sheet, 3 px radius, no arrow, no shadow, at most
     240 px wide, padding 9 px sides, 7 px top and 8 px bottom, text wraps. The tooltip appears at once (no fade). TooltipContent is
     the rich body: the name once (13 px, 600) with the shortcut as plain 12 px text.secondary on the right, and a description
     (12 px, line height 1.35, text.secondary) below.
@@ -12,8 +12,8 @@
 
   <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Overlay}" />
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />

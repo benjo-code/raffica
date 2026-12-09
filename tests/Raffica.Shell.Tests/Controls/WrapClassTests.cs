@@ -45,7 +45,7 @@ public sealed class WrapClassTests
         var text = button.GetVisualDescendants().OfType<TextBlock>().Single();
 
         Assert.Equal(160, button.Bounds.Width);
-        Assert.True(button.Bounds.Height > 26 * 2, button.Bounds.Height.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(button.Bounds.Height > 28 * 2, button.Bounds.Height.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.True(text.Bounds.Right <= button.Bounds.Width + 0.5);
         Assert.Equal(Long, button.Content);
     }
@@ -59,7 +59,7 @@ public sealed class WrapClassTests
         var button = new Button { Content = "Short", Classes = { "wrap" } };
         ControlHarness.Show(new StackPanel { Width = 300, Children = { box, button } }, mode);
 
-        Assert.Equal(26, box.Bounds.Height);
-        Assert.Equal(26, button.Bounds.Height);
+        Assert.Equal(28, box.Bounds.Height);
+        Assert.Equal(28, button.Bounds.Height);
     }
 }

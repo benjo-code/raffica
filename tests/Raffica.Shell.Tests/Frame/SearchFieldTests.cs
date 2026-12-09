@@ -176,7 +176,7 @@ public sealed class SearchFieldTests
         Assert.True(PopupOf(search).IsOpen);
         var rows = Rows(search);
         Assert.Equal(["Bold", "Bookmark"], rows.Select(r => r.Label));
-        Assert.All(rows, r => Assert.Equal(32, r.Bounds.Height, 0.01));
+        Assert.All(rows, r => Assert.Equal(28, r.Bounds.Height, 0.01));
         Assert.Equal("Ctrl+B", rows[0].ShortcutText);
         Assert.True(rows[0].IsActive);
 

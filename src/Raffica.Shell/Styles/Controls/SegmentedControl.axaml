@@ -3,13 +3,13 @@
                     xmlns:controls="clr-namespace:Raffica.Shell.Controls">
   <!--
     Segmented control, row "Segmented choice" of the state table (appendix A section 5 of
-    Docs/superpowers/specs/2026-11-03-design-system-shell-design.md): 26 px high segments in a row, page fill with the
-    1 px control edge, hover state.hover, selected = selection.tint with a 3 px ink edge at the bottom and weight 600,
+    Docs/superpowers/specs/2026-11-03-design-system-shell-design.md): 28 px high segments in a row, the surface.fill ground with the
+    1 px control edge, hover state.hover, selected = a sheet (surface.band) with its edge.sheet and a 3 px ink edge at the bottom and weight 600,
     3 px radius on the outer ends only. The edges overlap: every segment draws its left edge, the last one also its right.
     The keyboard ring is the shared adorner. Arrow keys move the selection (ListBox with single selection).
   -->
   <ControlTheme x:Key="Raffica.Theme.SegmentedItem" TargetType="controls:SegmentedControlItem">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Page}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Fill}" />
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
     <Setter Property="BorderThickness" Value="1,1,0,1" />
@@ -63,7 +63,8 @@
       <Setter Property="FontWeight" Value="600" />
     </Style>
     <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Selection.Tint}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
     </Style>
     <Style Selector="^:selected /template/ Border#InkEdge">
       <Setter Property="IsVisible" Value="True" />

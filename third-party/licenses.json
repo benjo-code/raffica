@@ -381,16 +381,16 @@
       "licenseFile": "third-party/geist/OFL.txt"
     },
     {
-      "id": "Public Sans",
+      "id": "Source Sans 3",
       "kind": "asset",
-      "version": "google/fonts 2fe1e8c",
+      "version": "3.052R",
       "license": "OFL-1.1",
-      "licenseFile": "third-party/public-sans/OFL.txt"
+      "licenseFile": "third-party/source-sans-3/OFL.txt"
     },
     {
       "id": "Barlow Semi Condensed",
       "kind": "asset",
-      "version": "google/fonts 2fe1e8c",
+      "version": "google/fonts 1179807, also without TrueType hinting",
       "license": "OFL-1.1",
       "licenseFile": "third-party/barlow-semi-condensed/OFL.txt"
     },

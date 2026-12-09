@@ -104,14 +104,14 @@ public sealed class TooltipTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void TheTooltipHasThePageFillA1PxEdgeRadius3AndNoShadowOrArrow(ThemeMode mode)
+    public void TheTooltipHasTheSheetFillA1PxEdgeRadius3AndNoShadowOrArrow(ThemeMode mode)
     {
         var content = Content();
         var (_, _, tip) = Open(mode, content);
         var root = ControlHarness.Part<Border>(tip, "PART_LayoutRoot");
 
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", root.Background, "fill");
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", root.BorderBrush, "edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", root.Background, "fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", root.BorderBrush, "edge");
         Assert.Equal(new Thickness(1), root.BorderThickness);
         Assert.Equal(new CornerRadius(3), root.CornerRadius);
         Assert.Equal(new Thickness(9, 7, 9, 8), tip.Padding);

@@ -3,7 +3,7 @@
                     xmlns:controls="clr-namespace:Raffica.Shell.Controls">
   <!--
     Notification bar (section 6 and appendix A of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, board
-    Docs/design/direction-d/Komponenten.dc.html): 40 px high, surface.page with a 1 px border.control edge and a 3 px radius, no
+    Docs/design/direction-d/Komponenten.dc.html): 40 px high, surface.band (the sheet) with a 1 px edge.sheet edge and a 3 px radius, no
     shadow. The icon takes the kind: Info is the circle with an i in text.secondary, Warning the triangle in warning.icon (the
     icon only), Error the octagon in text.primary. Red (the danger colour) is never used here. Padding 12 px left and 8 px right as
     on the board; 10 px between the icon, the sentence and the actions; the actions follow the sentence 6 px further out.
@@ -18,8 +18,8 @@
       <ControlTemplate>
         <Border x:Name="PART_Frame"
                 Height="{DynamicResource Raffica.Size.NotificationBar}"
-                Background="{DynamicResource Raffica.Brush.Surface.Page}"
-                BorderBrush="{DynamicResource Raffica.Brush.Border.Control}"
+                Background="{DynamicResource Raffica.Brush.Surface.Band}"
+                BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Raffica.Radius.Overlay}"
                 Padding="11,0,7,0">

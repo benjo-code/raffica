@@ -236,8 +236,8 @@ public sealed class DialogTests
         var frame = ControlHarness.Part<Border>(f.Dialog, "PART_Frame");
         Assert.Equal(new Thickness(1), frame.BorderThickness);
         Assert.Equal(new CornerRadius(3), frame.CornerRadius);
-        ControlHarness.AssertToken("Raffica.Brush.Border.Control", frame.BorderBrush, "frame edge");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Page", frame.Background, "frame fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", frame.BorderBrush, "frame edge");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", frame.Background, "frame fill");
         Assert.False(ControlHarness.HasShadow(f.Dialog));
 
         var header = ControlHarness.Part<Border>(f.Dialog, "PART_Header");
@@ -249,7 +249,7 @@ public sealed class DialogTests
 
         var title = ControlHarness.Part<TextBlock>(f.Dialog, "PART_Title");
         Assert.Equal("Settings", title.Text);
-        Assert.Equal(15, title.FontSize);
+        Assert.Equal(16, title.FontSize);
         Assert.Equal(FontWeight.SemiBold, title.FontWeight);
         ControlHarness.AssertToken("Raffica.Brush.Text.Primary", title.Foreground, "title");
 

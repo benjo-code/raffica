@@ -3,8 +3,9 @@
                     xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
     A field-code badge of the Alt mode (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md): 18 px high,
-    at least 18 px wide, 3 px radius, filled with the ink of the app, the code in on-ink text in Barlow Semi Condensed 600 12 px.
-    Both brushes are semantic tokens, so the badge follows the app ink and the theme.
+    at least 18 px wide, 3 px radius, filled with the ink of the app, the code in on-ink text in the index face, 13 px 600 (the
+    key-tip size of the B1 type scale, spec 2026-12-09 section 4.2). Both brushes are semantic tokens, so the badge follows the
+    app ink and the theme.
   -->
   <ControlTheme x:Key="{x:Type frame:FieldCodeBadge}" TargetType="frame:FieldCodeBadge">
     <Setter Property="Height" Value="18" />
@@ -16,7 +17,7 @@
         <Border x:Name="PART_Fill" Background="{DynamicResource Raffica.Brush.Ink}"
                 CornerRadius="{DynamicResource Raffica.Radius.Control}" Padding="4,0">
           <TextBlock x:Name="PART_Text" Text="{TemplateBinding Text}" Foreground="{DynamicResource Raffica.Brush.Text.OnInk}"
-                     FontFamily="{DynamicResource Raffica.Font.FieldCode}" FontSize="12" FontWeight="600"
+                     FontFamily="{DynamicResource Raffica.Font.FieldCode}" FontSize="13" FontWeight="600"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
       </ControlTemplate>

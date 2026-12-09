@@ -39,9 +39,9 @@ public sealed partial class NoHexInComponentStylesTests
             var token = Path.Combine(folder, "Token.axaml");
             File.WriteAllText(
                 token,
-                "<Style xmlns=\"https://github.com/avaloniaui\"><Setter Property=\"Background\" Value=\"{DynamicResource Raffica.Brush.Surface.Page}\" />" +
+                "<Style xmlns=\"https://github.com/avaloniaui\"><Setter Property=\"Background\" Value=\"{DynamicResource Raffica.Brush.Surface.Field}\" />" +
                 "<Setter Property=\"BorderBrush\" Value=\"Transparent\" /><Setter Property=\"Width\" Value=\"Red\" />" +
-                "<Border Background=\"{DynamicResource Raffica.Brush.Surface.Page}\" BorderBrush=\"Transparent\" /></Style>");
+                "<Border Background=\"{DynamicResource Raffica.Brush.Surface.Field}\" BorderBrush=\"Transparent\" /></Style>");
 
             Assert.Single(Literals(hex));
             Assert.Single(Literals(named));

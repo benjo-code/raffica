@@ -4,14 +4,14 @@
   <!--
     Menu items, separators and the menu bar (rows "Menu item" and "Destructive menu item" of the state table, appendix A section 5
     of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, and the context menu board Docs/design/direction-d/
-    Kontextmenue.dc.html). A row is 32 px: a 16 px icon column (also the check of a toggle item), 10 px, the label, then the
+    Kontextmenue.dc.html). A row is 28 px: a 16 px icon column (also the check of a toggle item), 10 px, the label, then the
     shortcut column and the submenu arrow. The shortcut comes from InputGesture, 13 px text.secondary, right-aligned; the column
     is shared across the items of a menu, so the right edges line up 12 px inside the row. Hover and keyboard highlight is
-    state.hover (the framework's :selected), pressed fills with the ink, disabled is text.disabled including the shortcut and the
+    state.hover (the framework's :selected), pressed is tint 2 under the primary text (B1 spec 4.1), disabled is text.disabled including the shortcut and the
     icon. Class destructive: danger text, icon and shortcut, weight 600 (use it for the last item, after a Separator with class
     wide). A 2 px inset ring marks the item the keyboard has reached (focused and not under the pointer, because menus do not raise :focus-visible and hover focuses an item too; ink, danger on a destructive item). Sub-menu popups have the same 1 px
-    border.control edge, 3 px radius and no shadow as the menu itself; popups never ask the system for a shadow. The text colour is set on the row
-    border (TextElement.Foreground) so label, icon and arrow follow every state. The menu bar items are 26 px high with 8 px
+    edge.sheet edge, 3 px radius and no shadow as the menu itself; popups never ask the system for a shadow. The text colour is set on the row
+    border (TextElement.Foreground) so label, icon and arrow follow every state. The menu bar items are 28 px high with 8 px
     side padding and the same hover; their popup is the menu.
   -->
   <controls:ShortcutTextConverter x:Key="Raffica.Converter.KeyGesture" />
@@ -90,8 +90,8 @@
                  IsLightDismissEnabled="False"
                  IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
             <Border Name="PART_SubmenuBorder"
-                    Background="{DynamicResource Raffica.Brush.Surface.Page}"
-                    BorderBrush="{DynamicResource Raffica.Brush.Border.Control}"
+                    Background="{DynamicResource Raffica.Brush.Surface.Band}"
+                    BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
                     BorderThickness="1"
                     Padding="0,4"
                     MinWidth="240"
@@ -157,16 +157,21 @@
       <Setter Property="IsVisible" Value="True" />
     </Style>
 
-    <!-- Pressed: the ink fill (the pointer must be over the row itself, so a pressed sub-item does not fill its parent) -->
+    <!-- Pressed: tint 2 under the primary text (the pointer must be over the row itself, so a pressed sub-item does not fill
+         its parent); a destructive item fills with the danger colour under on-ink text -->
     <Style Selector="^:pressed /template/ Border#PART_LayoutRoot:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint.Strong}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_LayoutRoot:pointerover TextBlock#PART_InputGestureText">
-      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
     </Style>
     <Style Selector="^.destructive:pressed /template/ Border#PART_LayoutRoot:pointerover">
       <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Danger}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+    </Style>
+    <Style Selector="^.destructive:pressed /template/ Border#PART_LayoutRoot:pointerover TextBlock#PART_InputGestureText">
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
     </Style>
 
     <!-- Disabled: text.disabled including the shortcut and the arrow, no fill -->
@@ -188,7 +193,7 @@
     </Style>
   </ControlTheme>
 
-  <!-- A top-level item of the menu bar: 26 px, 8 px side padding, hover state.hover, the popup is the menu -->
+  <!-- A top-level item of the menu bar: 28 px, 8 px side padding, hover state.hover, the popup is the menu -->
   <ControlTheme x:Key="Raffica.Theme.TopLevelMenuItem" TargetType="MenuItem">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
     <Setter Property="Background" Value="Transparent" />
@@ -226,8 +231,8 @@
                  Placement="BottomEdgeAlignedLeft"
                  OverlayInputPassThroughElement="{Binding $parent[Menu]}">
             <Border Name="PART_SubmenuBorder"
-                    Background="{DynamicResource Raffica.Brush.Surface.Page}"
-                    BorderBrush="{DynamicResource Raffica.Brush.Border.Control}"
+                    Background="{DynamicResource Raffica.Brush.Surface.Band}"
+                    BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
                     BorderThickness="1"
                     Padding="0,4"
                     MinWidth="240"
@@ -248,8 +253,8 @@
       <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_LayoutRoot:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.OnInk}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint.Strong}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
     </Style>
     <Style Selector="^:focus:not(:pointerover) /template/ Border#PART_FocusRing">
       <Setter Property="IsVisible" Value="True" />

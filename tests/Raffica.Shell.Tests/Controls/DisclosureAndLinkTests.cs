@@ -50,10 +50,10 @@ public sealed class DisclosureAndLinkTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void APlainCheckedToggleStillTakesTheInkFill(ThemeMode mode)
+    public void APlainCheckedToggleStillTakesTheTintFill(ThemeMode mode)
     {
         var (_, toggle) = HostDisclosure(mode, disclosure: false);
-        ControlHarness.AssertToken("Raffica.Brush.Ink", ControlHarness.Presenter(toggle).Background, "checked fill");
+        ControlHarness.AssertToken("Raffica.Brush.Tint", ControlHarness.Presenter(toggle).Background, "checked fill");
     }
 
     [AvaloniaTheory]
@@ -62,9 +62,9 @@ public sealed class DisclosureAndLinkTests
     public void ADisclosureRowGrowsWithItsWrappingTitle(ThemeMode mode)
     {
         var (_, one) = HostDisclosure(mode, disclosure: true, "Short");
-        Assert.Equal(26, one.Bounds.Height);
+        Assert.Equal(28, one.Bounds.Height);
         var (_, many) = HostDisclosure(mode, disclosure: true, "A rather long title of a component that needs several lines in a row of two hundred pixels");
-        Assert.True(many.Bounds.Height > 26 * 2, many.Bounds.Height.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(many.Bounds.Height > 28 * 2, many.Bounds.Height.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(200, many.Bounds.Width);
     }
 

@@ -27,22 +27,22 @@ public sealed class SelectionControlTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void ToggleOnFillsWithTheInkAndOnInkText(ThemeMode mode)
+    public void ToggleOnFillsWithTheTintAndTheAccentText(ThemeMode mode)
     {
         var toggle = new ToggleButton { Content = "Bold" };
         var window = Host(mode, toggle);
         var presenter = ControlHarness.Presenter(toggle);
         Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(presenter.Background));
-        Assert.Equal(26, toggle.Bounds.Height);
+        Assert.Equal(28, toggle.Bounds.Height);
 
         toggle.IsChecked = true;
         ControlHarness.Settle(window);
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(presenter.Background));
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Text.OnInk"), ControlHarness.ColorOf(presenter.Foreground));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Tint"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(presenter.Foreground));
 
         StateMatrix.Force(toggle, ":pointerover");
         ControlHarness.Settle(window);
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Tint"), ControlHarness.ColorOf(presenter.Background));
 
         toggle.IsChecked = false;
         ControlHarness.Settle(window);
@@ -76,7 +76,7 @@ public sealed class SelectionControlTests
 
         Assert.Equal(new Size(16, 16), box.Bounds.Size);
         Assert.Equal(new CornerRadius(2), box.CornerRadius);
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Page"), ControlHarness.ColorOf(box.Background));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Field"), ControlHarness.ColorOf(box.Background));
         Assert.Equal(ControlHarness.Token("Raffica.Brush.Border.Control"), ControlHarness.ColorOf(box.BorderBrush));
         Assert.False(tick.IsVisible);
         Assert.True(check.Bounds.Height >= 24);
@@ -133,7 +133,7 @@ public sealed class SelectionControlTests
         var dot = ControlHarness.Part<Ellipse>(radio, "Dot");
 
         Assert.Equal(new Size(16, 16), circle.Bounds.Size);
-        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Page"), ControlHarness.ColorOf(circle.Fill));
+        Assert.Equal(ControlHarness.Token("Raffica.Brush.Surface.Field"), ControlHarness.ColorOf(circle.Fill));
         Assert.Equal(ControlHarness.Token("Raffica.Brush.Border.Control"), ControlHarness.ColorOf(circle.Stroke));
         Assert.False(dot.IsVisible);
 
