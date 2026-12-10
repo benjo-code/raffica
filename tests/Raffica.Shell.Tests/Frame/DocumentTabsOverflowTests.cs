@@ -232,18 +232,26 @@ public sealed class DocumentTabsOverflowTests
     [InlineData("de", "Document number 2.pdf, ungespeicherte Änderungen")]
     public void AListEntryWithUnsavedChangesSaysSoInLowerCase(string language, string expected)
     {
-        ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
-        var (window, tabs) = ShowMany(6);
-        tabs.Items[2].IsDirty = true;
-        ControlHarness.Settle(window);
+        var previous = ShellStrings.Culture;
+        try
+        {
+            ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
+            var (window, tabs) = ShowMany(6);
+            tabs.Items[2].IsDirty = true;
+            ControlHarness.Settle(window);
 
-        Part<Button>(tabs, "PART_AllTabs").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        ControlHarness.Settle(window);
-        var items = tabs.DocumentList!.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(expected, AutomationProperties.GetName(items[2]));
-        Assert.Equal("Document number 1.pdf", AutomationProperties.GetName(items[1]));
-        tabs.DocumentList.Hide();
-        ControlHarness.Settle(window);
+            Part<Button>(tabs, "PART_AllTabs").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ControlHarness.Settle(window);
+            var items = tabs.DocumentList!.Items.OfType<MenuItem>().ToList();
+            Assert.Equal(expected, AutomationProperties.GetName(items[2]));
+            Assert.Equal("Document number 1.pdf", AutomationProperties.GetName(items[1]));
+            tabs.DocumentList.Hide();
+            ControlHarness.Settle(window);
+        }
+        finally
+        {
+            ShellStrings.Culture = previous;
+        }
     }
 
     [AvaloniaTheory]

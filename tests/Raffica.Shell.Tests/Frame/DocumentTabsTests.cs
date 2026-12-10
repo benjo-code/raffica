@@ -366,20 +366,28 @@ public sealed class DocumentTabsTests
     [InlineData("de", "Report.docx, ungespeicherte Änderungen")]
     public void DirtyMarkIsInTheAutomationName(string language, string expected)
     {
-        ShellStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo(language);
-        var tab = new DocumentTab("Report.docx");
-        var (window, tabs) = Show([tab]);
-        var view = Views(tabs).Single();
-        Assert.Equal("Report.docx", AutomationProperties.GetName(view));
+        var previous = ShellStrings.Culture;
+        try
+        {
+            ShellStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            var tab = new DocumentTab("Report.docx");
+            var (window, tabs) = Show([tab]);
+            var view = Views(tabs).Single();
+            Assert.Equal("Report.docx", AutomationProperties.GetName(view));
 
-        tab.IsDirty = true;
-        ControlHarness.Settle(window);
+            tab.IsDirty = true;
+            ControlHarness.Settle(window);
 
-        // The mark continues the name in lower case, in both languages (the plan's "<title>, unsaved changes").
-        Assert.Equal(expected, AutomationProperties.GetName(view));
+            // The mark continues the name in lower case, in both languages (the plan's "<title>, unsaved changes").
+            Assert.Equal(expected, AutomationProperties.GetName(view));
 
-        tab.IsDirty = false;
-        Assert.Equal("Report.docx", AutomationProperties.GetName(view));
+            tab.IsDirty = false;
+            Assert.Equal("Report.docx", AutomationProperties.GetName(view));
+        }
+        finally
+        {
+            ShellStrings.Culture = previous;
+        }
     }
 
     [AvaloniaFact]
