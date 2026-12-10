@@ -25,8 +25,7 @@ internal static class WriteStrings
     public static string GetIn(string key, CultureInfo culture) => Table.GetIn(key, culture);
 
     public static string WindowTitle => Table.Get("WindowTitle");
-    public static string AppMarkName => Table.Get("AppMarkName");
-    public static string OpenFileButton => Table.Get("OpenFileButton");
+    public static string SpineName => Table.Get("SpineName");
     public static string OpenDialogTitle => Table.Get("OpenDialogTitle");
     public static string OpenFilterDocx => Table.Get("OpenFilterDocx");
     public static string ErrorTitle => Table.Get("ErrorTitle");

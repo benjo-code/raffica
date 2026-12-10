@@ -76,6 +76,21 @@ internal sealed class WriteSettingsController
     }
 
     /// <summary>
+    /// Remembers "tabs only" (the chevron of the tab row): sets <see cref="ShellSettings.TabsOnly"/> and writes the shell file at once, as the settings dialog does (the next window starts with it).
+    /// A file that cannot be written leaves it for this run only; never throws.
+    /// </summary>
+    public void SaveTabsOnly(bool tabsOnly)
+    {
+        if (_shell.TabsOnly == tabsOnly)
+        {
+            return;
+        }
+
+        _shell = _shell with { TabsOnly = tabsOnly };
+        _ = new ShellSettingsStore(AppFiles.Write.ShellPathFor(_options.SettingsFile)).TrySave(_shell);
+    }
+
+    /// <summary>
     /// Remembers the author of comments (the first new comment or reply asks once): in memory at once and in the Write file through the same coalescing writer as the other settings; a file that cannot be written leaves it for
     /// this run only. The values are normalised as the file does (<see cref="WriteSettings.Normalized"/>).
     /// </summary>
@@ -205,9 +220,10 @@ internal sealed class WriteSettingsController
             new SettingsDialogOptions(ShowAutosave: true, ExtraRows: rows, AutosaveLabel: WriteStrings.SettingsAutosaveLabel)));
     }
 
-    private void Apply(ShellSettings shell, WriteSettings app)
+    private void Apply(ShellSettings chosen, WriteSettings app)
     {
-        // In memory first: whatever happens to the files, the choice is in force for this run.
+        // In memory first: whatever happens to the files, the choice is in force for this run. The dialog does not show "tabs only", so the chevron's value stays.
+        var shell = chosen with { TabsOnly = _shell.TabsOnly };
         _shell = shell;
         App = app;
         if (Application.Current is { } current)

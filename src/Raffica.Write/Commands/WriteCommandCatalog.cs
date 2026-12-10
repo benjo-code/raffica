@@ -173,6 +173,16 @@ internal sealed class CatalogGroup(CatalogTab tab, string labelKey, string digit
 
     public IReadOnlyList<CatalogCommand> Commands => _commands;
 
+    /// <summary>The id of the command the corner arrow of the group runs (call 9 of milestone 1.3.2: the pane or card that holds the rest of the group), or null for a group without one.</summary>
+    public string? LauncherId { get; private set; }
+
+    /// <summary>Gives the group a corner arrow that runs the command <paramref name="commandId"/> of the catalog (any tab; never a picker or a menu command).</summary>
+    internal CatalogGroup Launcher(string commandId)
+    {
+        LauncherId = commandId;
+        return this;
+    }
+
     internal CatalogGroup Add(string id, string nameKey, string icon, string code, WriteShortcut? shortcut = null, CommandSize size = CommandSize.Small, bool toggle = false, WriteShortcut? macShortcut = null, bool describe = false, bool noMacShortcut = false)
     {
         _commands.Add(new CatalogCommand(this, id, nameKey, icon, code, shortcut, size, toggle, macShortcut, describe ? "Desc" + nameKey[3..] : null, WriteCommandIds.TakesPayload(id), noMacShortcut));
@@ -267,7 +277,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.AllCaps, "CmdFormatAllCaps", "CaseUpper", "5C", null, toggle: true)
             .Add(WriteCommandIds.Color, "CmdFormatColor", "Palette", "5D")
             .Add(WriteCommandIds.Highlight, "CmdFormatHighlight", "Highlighter", "5E")
-            .Add(WriteCommandIds.ClearDirect, "CmdFormatClearDirect", "RemoveFormatting", "5F");
+            .Add(WriteCommandIds.ClearDirect, "CmdFormatClearDirect", "RemoveFormatting", "5F")
+            .Launcher(WriteCommandIds.FormattingPane);
         home.Group("GroupParagraph", "6")
             .Add(WriteCommandIds.AlignLeft, "CmdFormatAlignLeft", "AlignLeft", "61", Cmd(Key.L, "L"), toggle: true)
             .Add(WriteCommandIds.AlignCenter, "CmdFormatAlignCenter", "AlignCenter", "62", Cmd(Key.E, "E"), toggle: true)
@@ -281,7 +292,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.KeepNext, "CmdFormatKeepNext", "Link", "6A", null, toggle: true)
             .Add(WriteCommandIds.KeepLines, "CmdFormatKeepLines", "Pin", "6B", null, toggle: true)
             .Add(WriteCommandIds.PageBreakBefore, "CmdFormatPageBreakBefore", "FileUp", "6C", null, toggle: true)
-            .Add(WriteCommandIds.WidowControl, "CmdFormatWidowControl", "ListEnd", "6D", null, toggle: true);
+            .Add(WriteCommandIds.WidowControl, "CmdFormatWidowControl", "ListEnd", "6D", null, toggle: true)
+            .Launcher(WriteCommandIds.FormattingPane);
         home.Group("GroupStyles", "7")
             .Add(WriteCommandIds.ParagraphStyle, "CmdFormatParagraphStyle", "Pilcrow", "71")
             .Add(WriteCommandIds.CharacterStyle, "CmdFormatCharacterStyle", "Baseline", "72")
@@ -296,7 +308,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.MoveUp, "CmdMoveUp", "ChevronsUp", "91", AltShift(Key.Up, "Up"), describe: true, noMacShortcut: true)
             .Add(WriteCommandIds.MoveDown, "CmdMoveDown", "ChevronsDown", "92", AltShift(Key.Down, "Down"), describe: true, noMacShortcut: true)
             .Add(WriteCommandIds.Promote, "CmdPromote", "ArrowLeftToLine", "93", AltShift(Key.Left, "Left"), describe: true, noMacShortcut: true)
-            .Add(WriteCommandIds.Demote, "CmdDemote", "ArrowRightToLine", "94", AltShift(Key.Right, "Right"), describe: true, noMacShortcut: true);
+            .Add(WriteCommandIds.Demote, "CmdDemote", "ArrowRightToLine", "94", AltShift(Key.Right, "Right"), describe: true, noMacShortcut: true)
+            .Launcher(WriteCommandIds.Outline);
         home.Group("GroupSearch", "2")
             .Add(WriteCommandIds.Search, "CmdSearch", "Search", "21", new WriteShortcut(Key.Q, "Q", WriteShortcutBase.Alt), CommandSize.Large, macShortcut: new WriteShortcut(Key.K, "K", Shift: true));
 
@@ -306,11 +319,13 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.PageMargins, "CmdPageMargins", "Frame", "12", describe: true)
             .Add(WriteCommandIds.PageOrientation, "CmdPageOrientation", "RotateCcwSquare", "13", describe: true)
             .Add(WriteCommandIds.PageColumns, "CmdPageColumns", "Columns2", "14", describe: true)
-            .Add(WriteCommandIds.PageSetup, "CmdPageSetup", "FileSliders", "15", describe: true);
+            .Add(WriteCommandIds.PageSetup, "CmdPageSetup", "FileSliders", "15", describe: true)
+            .Launcher(WriteCommandIds.PageSetup);
         layout.Group("GroupSections", "2")
             .Add(WriteCommandIds.NumberPagesFrom, "CmdNumberPagesFrom", "ArrowDown01", "21", size: CommandSize.Large, describe: true)
             .Add(WriteCommandIds.SectionBreak, "CmdSectionBreak", "SeparatorHorizontal", "22", describe: true)
-            .Add(WriteCommandIds.RemoveSection, "CmdRemoveSection", "FoldVertical", "23", describe: true);
+            .Add(WriteCommandIds.RemoveSection, "CmdRemoveSection", "FoldVertical", "23", describe: true)
+            .Launcher(WriteCommandIds.SectionsPane);
         layout.Group("GroupHeaderFooter", "3")
             .Add(WriteCommandIds.InsertPageNumber, "CmdInsertPageNumber", "Hash", "31", describe: true)
             .Add(WriteCommandIds.DifferentFirstPage, "CmdDifferentFirstPage", "PanelTop", "32", toggle: true, describe: true)
@@ -325,7 +340,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.PictureProperties, "CmdPictureProperties", "SlidersHorizontal", "22", describe: true)
             .Add(WriteCommandIds.PictureWrap, "CmdPictureWrap", "TextWrap", "23", describe: true)
             .Add(WriteCommandIds.PictureReset, "CmdPictureReset", "ImageUpscale", "24", describe: true)
-            .Add(WriteCommandIds.PictureDelete, "CmdPictureDelete", "ImageOff", "25", describe: true);
+            .Add(WriteCommandIds.PictureDelete, "CmdPictureDelete", "ImageOff", "25", describe: true)
+            .Launcher(WriteCommandIds.PictureProperties);
         insert.Group("GroupNotes", "3")
             .Add(WriteCommandIds.NoteFootnote, "CmdFootnote", "Asterisk", "31", describe: true)
             .Add(WriteCommandIds.NoteEndnote, "CmdEndnote", "BookOpen", "32", describe: true)
@@ -361,7 +377,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.TableProperties, "CmdTableProperties", "TableProperties", "41", describe: true)
             .Add(WriteCommandIds.TableHeaderRow, "CmdTableHeaderRow", "PanelTopDashed", "42", toggle: true, describe: true)
             .Add(WriteCommandIds.TableSelectTable, "CmdTableSelectTable", "Grid2x2", "43", describe: true)
-            .Add(WriteCommandIds.TableDelete, "CmdTableDelete", "Trash2", "44", describe: true);
+            .Add(WriteCommandIds.TableDelete, "CmdTableDelete", "Trash2", "44", describe: true)
+            .Launcher(WriteCommandIds.TableProperties);
 
         var view = new CatalogTab("TabView", "V");
         view.Group("GroupZoom", "1")
@@ -406,7 +423,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.AcceptAuthor, "CmdAcceptAuthor", "UserCheck", "17", describe: true)
             .Add(WriteCommandIds.RejectAuthor, "CmdRejectAuthor", "UserX", "18", describe: true)
             .Add(WriteCommandIds.NextChange, "CmdNextChange", "SkipForward", "19", describe: true)
-            .Add(WriteCommandIds.PreviousChange, "CmdPreviousChange", "SkipBack", "1A", describe: true);
+            .Add(WriteCommandIds.PreviousChange, "CmdPreviousChange", "SkipBack", "1A", describe: true)
+            .Launcher(WriteCommandIds.RevisionsPane);
 
         // The group Comments (digit 2): a new comment, a reply, resolve or reopen, delete, the walk through the threads, the comments pane and the author's name.
         review.Group("GroupComments", "2")
@@ -417,7 +435,8 @@ internal static class WriteCommandCatalog
             .Add(WriteCommandIds.CommentNext, "CmdCommentNext", "SquareChevronRight", "25", describe: true)
             .Add(WriteCommandIds.CommentPrevious, "CmdCommentPrevious", "SquareChevronLeft", "26", describe: true)
             .Add(WriteCommandIds.CommentPane, "CmdCommentPane", "MessageSquareText", "27", toggle: true, describe: true)
-            .Add(WriteCommandIds.CommentAuthorName, "CmdCommentAuthorName", "UserPen", "28", describe: true);
+            .Add(WriteCommandIds.CommentAuthorName, "CmdCommentAuthorName", "UserPen", "28", describe: true)
+            .Launcher(WriteCommandIds.CommentPane);
 
         // The group Proofing (digit 3): the spell check switch, the language of the selection, the walk through the marks, the suggestions of the word at the caret, Ignore all and Add to dictionary.
         review.Group("GroupProofing", "3")

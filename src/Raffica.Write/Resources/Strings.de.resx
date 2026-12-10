@@ -15,11 +15,8 @@
   <data name="WindowTitle" xml:space="preserve">
     <value>Raffica Write</value>
   </data>
-  <data name="AppMarkName" xml:space="preserve">
-    <value>Raffica Write</value>
-  </data>
-  <data name="OpenFileButton" xml:space="preserve">
-    <value>Datei öffnen</value>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica Write: Startseite</value>
   </data>
   <data name="OpenDialogTitle" xml:space="preserve">
     <value>Dokument öffnen</value>
