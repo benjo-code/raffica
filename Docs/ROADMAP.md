@@ -28,7 +28,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 1.1 | Tokens and base controls | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-1-tokens-and-base-controls.md) | 2026-11-03 |
 | 1.2 | App frame | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-2-app-frame.md) | 2026-11-04 |
 | 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | 2026-12-09 |
-| 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | ⬜ open | – | – |
+| 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | 🟡 planned | [Plan](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) | – |
 | 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | ⬜ open | – | – |
 | 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | ⬜ open | – | – |
 | 2 | Create spec for Raffica PDF | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-pdf-spec.md) | 2026-11-04 |
@@ -275,7 +275,7 @@ Goal: Write and PDF run in the B1 colours, faces and control sizes with their pr
 - [x] The CI size checks pass and `--measure-startup` on the Windows PC (3 interleaved rounds of 10) shows no regression, or the owner has the numbers – size steps of `build-linux`, `build-windows` and `build-macos` green (runs 48390819070 and 48399057033); Native AOT start on the Windows PC, 3 interleaved rounds of 10 against the branch point: Write no regression, PDF cold level after the band hint, PDF warm about 11 ms slower (265.2 against 253.4 ms in one session, over the 262.5 ms limit), the cost of drawing the index face; numbers with the owner in the decision "Design direction: B1" and pull request 171
 
 ## Milestone 1.3.2 – Shell redesign B1: title bar, index tabs and band
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.1
+**Status:** 🟡 planned · **Plan:** [2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) · **Prerequisites:** M1.3.1
 
 Goal: Write and PDF have the spine label, quick access, document chips, the index tabs with File and the band as a sheet.
 
