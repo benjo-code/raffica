@@ -194,6 +194,49 @@ public sealed class FieldCodeInputTests
     }
 
     [AvaloniaFact]
+    public void FieldCodesPeekTheBandWhenTabsOnly()
+    {
+        var f = FieldCodeFixture.Create();
+        f.Ribbon.IsTabsOnly = true;
+        ControlHarness.Settle(f.Window);
+        var bandRow = ControlHarness.Part<Border>(f.Frame, "PART_BandRow");
+        Assert.False(bandRow.IsEffectivelyVisible);
+
+        // Alt and the letter of the tab that is already active: the band peeks all the same, and the command badges stand on it.
+        f.Alt();
+        Assert.False(f.Ribbon.IsPeeking);
+        f.TypeCode("H");
+
+        Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+        Assert.True(f.Ribbon.IsPeeking);
+        Assert.True(bandRow.IsEffectivelyVisible);
+        Assert.Contains("B", f.BadgeTexts());
+        Assert.Contains("AL", f.BadgeTexts());
+        var bold = ControlHarness.Descendants(f.Ribbon.Band).OfType<RibbonButton>().Single(b => b.Definition.Id == "bold");
+        Assert.True(bold.IsEffectivelyVisible);
+        Assert.Equal("B", FieldCodeFixture.BadgeFor(bold).Text);
+
+        // Esc twice ends both: back to the tab letters (the band goes with the chosen tab), then out of the mode.
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.TabLetters, f.Session.Stage);
+        Assert.False(f.Ribbon.IsPeeking);
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.False(f.Ribbon.IsPeeking);
+        Assert.False(bandRow.IsEffectivelyVisible);
+
+        // Another tab peeks too, and a command run ends the peek.
+        f.Alt();
+        f.TypeCode("N");
+        Assert.Equal("Insert", f.Ribbon.ActiveTab!.Name);
+        Assert.True(f.Ribbon.IsPeeking);
+        f.TypeCode("PI");
+        Assert.Equal(["picture"], f.Invoked);
+        Assert.False(f.Ribbon.IsPeeking);
+        Assert.False(bandRow.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
     public void F10Works()
     {
         var f = FieldCodeFixture.Create();

@@ -22,6 +22,8 @@ namespace Raffica.Shell.Frame;
 /// <item>A letter consumed by the session also produces a text input that must not reach a text box; it is swallowed.</item>
 /// <item>A pointer press, the window losing the focus, a tab change by pointer, a dialog opening and a key that another handler of
 /// the window already took (F6, Ctrl+K) end the mode.</item>
+/// <item>With the ribbon in tabs only (<see cref="RibbonView.IsTabsOnly"/>) a tab letter lets the band peek, so the command codes have something
+/// to stand on; Esc back to the tab letters ends that peek, and the ribbon ends it as any other peek (a command run, Esc, a click outside).</item>
 /// </list>
 /// </summary>
 public sealed class FieldCodeInput : IDisposable
@@ -43,6 +45,7 @@ public sealed class FieldCodeInput : IDisposable
     private bool _altBlocked;
     private bool _f10Consumed;
     private bool _settingTab;
+    private bool _sessionPeek;
     private bool _disposed;
 
     private FieldCodeInput(Window window, FieldCodeSession session, RibbonView ribbon, StatusBar status, IReadOnlyList<FieldCodeTarget> targets)
@@ -332,12 +335,31 @@ public sealed class FieldCodeInput : IDisposable
         {
             _settingTab = false;
         }
+
+        if (_ribbon.IsTabsOnly)
+        {
+            // Tabs only: the command codes need the band to stand on, so it peeks (also for the tab that was already active).
+            _ribbon.Peek();
+            _sessionPeek = _ribbon.IsPeeking;
+        }
     }
 
     private void OnCommandRun(CommandDefinition command) => _ribbon.NotifyInvoked(command);
 
     private void OnChanged()
     {
+        if (_session.Stage is FieldCodeStage.TabLetters or FieldCodeStage.Off)
+        {
+            // Esc back to the tab letters gives up the chosen tab, and the band it peeked goes with it. A mode that ends otherwise leaves the peek to the
+            // ribbon: a command run, Esc, a click or the focus elsewhere end it there (a key such as Tab moves into the band and keeps it).
+            if (_sessionPeek && _session.Stage == FieldCodeStage.TabLetters)
+            {
+                _ribbon.EndPeek();
+            }
+
+            _sessionPeek = false;
+        }
+
         var on = _session.Stage != FieldCodeStage.Off;
         _ribbon.FieldCodeTabLetter = on ? _session.ActiveTab?.Letter : null;
         _ribbon.FieldCodeMenu = _session.Stage == FieldCodeStage.MenuItems ? _session.OpenMenu : null;

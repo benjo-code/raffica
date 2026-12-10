@@ -60,6 +60,15 @@
   <data name="RibbonScrollRight" xml:space="preserve">
     <value>Scroll commands right</value>
   </data>
+  <data name="RibbonFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="RibbonTabsOnly" xml:space="preserve">
+    <value>Show the tabs only</value>
+  </data>
+  <data name="RibbonShowBand" xml:space="preserve">
+    <value>Show the command bar</value>
+  </data>
   <data name="SearchTooltip" xml:space="preserve">
     <value>Search ({0})</value>
   </data>

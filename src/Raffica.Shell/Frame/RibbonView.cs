@@ -14,8 +14,9 @@ using Raffica.Shell.Localization;
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The ribbon (section 6 of the design spec) as two parts for the <see cref="AppFrame"/>: <see cref="TabRow"/> (the tab names, the
-/// active tab in ink, a 1 px ink rule under the row) goes into <see cref="AppFrame.TabRow"/> and <see cref="Band"/> (the groups of the
+/// The ribbon (section 6 of the design spec) as two parts for the <see cref="AppFrame"/>: <see cref="TabRow"/> (the File tab when
+/// <see cref="FileTabName"/> is set, the command tabs as index tabs with the current one joined to the band, and the chevron of
+/// <see cref="IsTabsOnly"/> at the right end) goes into <see cref="AppFrame.TabRow"/> and <see cref="Band"/> (the groups of the
 /// active tab) into <see cref="AppFrame.Band"/>. The view itself draws nothing; it owns the two controls, builds them in code from the
 /// <see cref="RibbonDefinition"/> and rebuilds the band when the tab or <see cref="IsCompact"/> changes. Compact mode (a 40 px band)
 /// hides the labels, turns large tiles into small buttons and moves the commands marked <see cref="CompactPlacement.Overflow"/> behind a
@@ -29,11 +30,14 @@ namespace Raffica.Shell.Frame;
 /// while there is more in that direction; keyboard focus brings the focused button into view.
 /// </para>
 /// </summary>
-public class RibbonView : TemplatedControl
+public partial class RibbonView : TemplatedControl
 {
     public static readonly StyledProperty<RibbonDefinition?> DefinitionProperty = AvaloniaProperty.Register<RibbonView, RibbonDefinition?>(nameof(Definition));
     public static readonly StyledProperty<RibbonTabDefinition?> ActiveTabProperty = AvaloniaProperty.Register<RibbonView, RibbonTabDefinition?>(nameof(ActiveTab));
     public static readonly StyledProperty<bool> IsCompactProperty = AvaloniaProperty.Register<RibbonView, bool>(nameof(IsCompact));
+
+    /// <summary>The name of the File tab (see <see cref="FileTabName"/>).</summary>
+    public static readonly StyledProperty<string?> FileTabNameProperty = AvaloniaProperty.Register<RibbonView, string?>(nameof(FileTabName));
 
     /// <summary>
     /// Whether the field-code badges are shown (set by <see cref="FieldCodeInput"/>): the tab letters on the tab row, and with
@@ -57,8 +61,9 @@ public class RibbonView : TemplatedControl
     // The height of a large tile (Raffica.Size.TileLarge): the commands of a group take this much, so the group labels line up.
     private const double TileHeight = 54;
 
-    private readonly Panel _tabRow = new();
-    private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Grid _tabRow = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
+    private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, Spacing = 1, HorizontalAlignment = HorizontalAlignment.Left };
+    private RibbonTabButton? _fileTab;
     private readonly Border _band = new() { ClipToBounds = true };
     private readonly Grid _host = new();
     private readonly ScrollViewer _scroller;
@@ -82,7 +87,14 @@ public class RibbonView : TemplatedControl
     {
         DefinitionProperty.Changed.AddClassHandler<RibbonView>((view, e) => view.OnDefinitionChanged(e.NewValue as RibbonDefinition));
         ActiveTabProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.OnActiveTabChanged());
-        IsCompactProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.RebuildBand());
+        IsCompactProperty.Changed.AddClassHandler<RibbonView>((view, _) =>
+        {
+            // Compact on or off while the band peeks: the peek ends (its size and place were chosen for the other layout).
+            view.EndPeek();
+            view.RebuildBand();
+        });
+        FileTabNameProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.RebuildFileTab());
+        IsTabsOnlyProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.OnTabsOnlyChanged());
         ShowFieldCodesProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.OnShowFieldCodesChanged());
         FieldCodeTabLetterProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.RefreshBadges());
         FieldCodeMenuProperty.Changed.AddClassHandler<RibbonView>((view, _) => view.RefreshBadges());
@@ -90,9 +102,15 @@ public class RibbonView : TemplatedControl
 
     public RibbonView()
     {
+        // The tab row: File (column 0, only with a FileTabName), the command tabs, room, the chevron of "tabs only".
         _tabRow.Classes.Add("ribbon-tabrow");
-        _tabRow.Children.Add(new Border { Name = "PART_TabRule", Classes = { "ribbon-tabrule" }, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false });
+        Grid.SetColumn(_tabStrip, 1);
         _tabRow.Children.Add(_tabStrip);
+        _tabsOnlyButton = CreateTabsOnlyButton();
+        UpdateTabsOnlyButton();
+        Grid.SetColumn(_tabsOnlyButton, 3);
+        _tabRow.Children.Add(_tabsOnlyButton);
+        _tabRow.SizeChanged += OnTabRowSizeChanged;
         _band.Classes.Add("ribbon-band");
 
         // The band is a scroll viewer between two slots for the chevrons. The slots take room only while the band is wider than the window and
@@ -129,6 +147,9 @@ public class RibbonView : TemplatedControl
     /// <summary>Raised after a command ran (its <see cref="CommandDefinition.Run"/> has been called), also for items of a menu command and of the overflow menu.</summary>
     public event Action<CommandDefinition>? CommandInvoked;
 
+    /// <summary>Raised when the File tab is clicked (the app shows Start).</summary>
+    public event Action? FileRequested;
+
     public RibbonDefinition? Definition { get => GetValue(DefinitionProperty); set => SetValue(DefinitionProperty, value); }
 
     public RibbonTabDefinition? ActiveTab { get => GetValue(ActiveTabProperty); set => SetValue(ActiveTabProperty, value); }
@@ -153,6 +174,12 @@ public class RibbonView : TemplatedControl
 
     public CommandDefinition? FieldCodeMenu { get => GetValue(FieldCodeMenuProperty); set => SetValue(FieldCodeMenuProperty, value); }
 
+    /// <summary>The name of the File tab, the first tab of the row; null (the default) shows no File tab. A click raises <see cref="FileRequested"/>.</summary>
+    public string? FileTabName { get => GetValue(FileTabNameProperty); set => SetValue(FileTabNameProperty, value); }
+
+    /// <summary>The File tab, or null (the app sets its <see cref="FieldCodeBadge.CodeProperty"/> code).</summary>
+    public Button? FileTab => _fileTab;
+
     /// <summary>The tab row, for <see cref="AppFrame.TabRow"/>.</summary>
     public Control TabRow => _tabRow;
 
@@ -162,7 +189,8 @@ public class RibbonView : TemplatedControl
     private void OnDefinitionChanged(RibbonDefinition? definition)
     {
         // One rebuild: the tab strip is built here, the band once after the active tab is settled. A new definition is new measures
-        // (its names may be in another language).
+        // (its names may be in another language). A peek ends: its band was of the old definition.
+        EndPeek();
         _fullWidths.Clear();
         _settingDefinition = true;
         try
@@ -192,9 +220,10 @@ public class RibbonView : TemplatedControl
         // The tab buttons stay (and keep their keyboard focus); only the active mark moves.
         for (var i = 0; i < _tabStrip.Children.Count && Definition is not null; i++)
         {
-            ((TabButton)_tabStrip.Children[i]).SetActive(ReferenceEquals(Definition.Tabs[i], ActiveTab));
+            ((RibbonTabButton)_tabStrip.Children[i]).SetActive(ReferenceEquals(Definition.Tabs[i], ActiveTab));
         }
 
+        UpdateCurrentTab();
         RebuildBand();
     }
 
@@ -294,6 +323,7 @@ public class RibbonView : TemplatedControl
             return;
         }
 
+        EndPeek();
         CommandInvoked?.Invoke(command);
     }
 
@@ -357,6 +387,7 @@ public class RibbonView : TemplatedControl
         }
 
         command.Run?.Invoke();
+        EndPeek();
         CommandInvoked?.Invoke(command);
     }
 
@@ -370,14 +401,45 @@ public class RibbonView : TemplatedControl
 
         foreach (var tab in Definition.Tabs)
         {
-            var button = new TabButton(tab.Name, tab, () => SetCurrentValue(ActiveTabProperty, tab));
+            var button = new RibbonTabButton(tab.Name, tab, () => SetCurrentValue(ActiveTabProperty, tab));
             button.SetActive(ReferenceEquals(tab, ActiveTab));
             AutomationProperties.SetName(button, tab.Name);
-            button.Click += (_, _) => button.Select();
+            button.Click += (_, _) => OnTabClicked(button);
             _tabStrip.Children.Add(button);
         }
 
+        UpdateCurrentTab();
+        UpdateTabsOnlyButton();
         RefreshBadges();
+    }
+
+    // File is the first tab of the row while the app gives it a name; the button stays when only its name changes, so the app's field code stays on it.
+    private void RebuildFileTab()
+    {
+        if (FileTabName is not { } name)
+        {
+            if (_fileTab is not null)
+            {
+                _tabRow.Children.Remove(_fileTab);
+                _fileTab = null;
+            }
+
+            return;
+        }
+
+        if (_fileTab is null)
+        {
+            _fileTab = new RibbonTabButton(name, null, () => { }) { Margin = new Thickness(0, 0, 1, -1) };
+            _fileTab.Click += (_, _) =>
+            {
+                EndPeek();
+                FileRequested?.Invoke();
+            };
+            _tabRow.Children.Add(_fileTab);
+        }
+
+        _fileTab.Content = name;
+        AutomationProperties.SetName(_fileTab, name);
     }
 
     private void RebuildBand()
@@ -501,8 +563,18 @@ public class RibbonView : TemplatedControl
         }
     }
 
-    // The width the band has: its own once it is laid out, else the width of the window it was just put into (the band spans it).
-    private double AvailableWidth() => _band.Bounds.Width > 0 ? _band.Bounds.Width : TopLevel.GetTopLevel(_band)?.ClientSize.Width ?? 0;
+    // The width the band has: its own once it is laid out, else the width of the window it was just put into (the band spans it). While tabs only hides
+    // the band its own width is stale, so the tab row's is taken with its margins (both span the frame; the tab row is laid out, the frame's own
+    // size may not be updated yet when the tab row reports its new width).
+    private double AvailableWidth()
+    {
+        if (IsBandHiddenByTabsOnly && _tabRow.Bounds.Width > 0)
+        {
+            return _tabRow.Bounds.Width + _tabRow.Margin.Left + _tabRow.Margin.Right;
+        }
+
+        return _band.Bounds.Width > 0 ? _band.Bounds.Width : TopLevel.GetTopLevel(_band)?.ClientSize.Width ?? 0;
+    }
 
     private void OnBandAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
@@ -514,11 +586,14 @@ public class RibbonView : TemplatedControl
         }
 
         _frame?.SetCurrentValue(AppFrame.IsAutoCompactProperty, _effectivelyCompact);
+        _frame?.SetCurrentValue(AppFrame.IsTabsOnlyProperty, IsTabsOnly);
     }
 
     private void OnBandDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        EndPeek();
         _frame?.SetCurrentValue(AppFrame.IsAutoCompactProperty, false);
+        _frame?.SetCurrentValue(AppFrame.IsTabsOnlyProperty, false);
         _frame = null;
         _lastWidth = 0;
     }
@@ -712,60 +787,5 @@ public class RibbonView : TemplatedControl
         }
 
         return row;
-    }
-
-    /// <summary>A tab name in the tab row: a button, and for assistive technology a tab item with the selection item pattern that says whether it is the active tab.</summary>
-    private sealed class TabButton : Button
-    {
-        private readonly Action _select;
-
-        public TabButton(string name, RibbonTabDefinition tab, Action select)
-        {
-            Content = name;
-            Tag = tab;
-            _select = select;
-            Classes.Add("ribbon-tab");
-        }
-
-        public bool IsActive { get; private set; }
-
-        protected override Type StyleKeyOverride => typeof(Button);
-
-        public void Select() => _select();
-
-        public void SetActive(bool active)
-        {
-            if (active == IsActive)
-            {
-                return;
-            }
-
-            IsActive = active;
-            Classes.Set("active", active);
-            (ControlAutomationPeer.FromElement(this) as TabAutomationPeer)?.SelectionChanged(!active, active);
-        }
-
-        protected override AutomationPeer OnCreateAutomationPeer() => new TabAutomationPeer(this);
-
-        private sealed class TabAutomationPeer(TabButton owner) : ControlAutomationPeer(owner), ISelectionItemProvider
-        {
-            public bool IsSelected => owner.IsActive;
-
-            public ISelectionProvider? SelectionContainer => null;
-
-            public void Select() => owner.Select();
-
-            public void AddToSelection() => Select();
-
-            public void RemoveFromSelection()
-            {
-                // A ribbon always has one active tab: it cannot be deselected.
-            }
-
-            public void SelectionChanged(bool oldValue, bool newValue) =>
-                RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, oldValue, newValue);
-
-            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
-        }
     }
 }

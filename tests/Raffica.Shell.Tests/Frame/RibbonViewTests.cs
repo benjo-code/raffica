@@ -1,5 +1,8 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -8,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
+using Raffica.Shell.Localization;
 using Raffica.Shell.Tests.Controls;
 using Xunit;
 
@@ -34,6 +38,9 @@ public sealed class RibbonViewTests
     private static Button TabButton(RibbonView ribbon, string name) =>
         ribbon.TabRow.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == name);
 
+    internal static IndexTabShape Shape(Control tab, IndexTabPart part) =>
+        tab.GetVisualDescendants().OfType<IndexTabShape>().Single(s => s.Part == part);
+
     private static void Click(Window window, Control control)
     {
         var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
@@ -45,24 +52,127 @@ public sealed class RibbonViewTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void ActiveTabIsShownInInkWithItsRule(ThemeMode mode)
+    public void TheTabsAreIndexTabsInTheIndexFace(ThemeMode mode)
     {
         var (_, _, ribbon) = Show(mode);
         var active = TabButton(ribbon, "Home");
         var other = TabButton(ribbon, "Insert");
 
-        Assert.Equal(33, active.Bounds.Height, 0.01);
-        Assert.Equal(FontWeight.SemiBold, active.FontWeight);
-        Assert.Equal(new Thickness(1, 1, 1, 0), active.BorderThickness);
-        ControlHarness.AssertToken("Raffica.Brush.Ink", active.Foreground, "active tab text");
-        ControlHarness.AssertToken("Raffica.Brush.Ink", active.BorderBrush, "active tab border");
-        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(active.Background));
-        Assert.NotEqual(FontWeight.SemiBold, other.FontWeight);
-        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(other.BorderBrush));
+        foreach (var tab in new[] { active, other })
+        {
+            Assert.Equal("Barlow Semi Condensed", tab.FontFamily.FamilyNames[0]);
+            Assert.Equal(16, tab.FontSize);
+            Assert.Equal(29, tab.Bounds.Height, 0.01);
+            Assert.Equal(14, tab.Padding.Left);
+            Assert.Equal(17, tab.Padding.Right);
+        }
 
-        var rule = ControlHarness.Part<Border>(ribbon.TabRow, "PART_TabRule");
-        Assert.Equal(1, rule.Bounds.Height, 0.01);
-        ControlHarness.AssertToken("Raffica.Brush.Ink", rule.Background, "tab row rule");
+        Assert.Equal(FontWeight.SemiBold, active.FontWeight);
+        ControlHarness.AssertToken("Raffica.Brush.Ink", active.Foreground, "current tab text");
+        Assert.Equal(FontWeight.Medium, other.FontWeight);
+        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", other.Foreground, "tab text");
+
+        // The current tab: the sheet fill, the sheet edge on its left, clipped and right sides and a 2 px accent line along its top (call 11).
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", Shape(active, IndexTabPart.Fill).Fill, "current tab fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", Shape(active, IndexTabPart.Edge).Stroke, "current tab edge");
+        Assert.Equal(1, Shape(active, IndexTabPart.Edge).StrokeThickness);
+        var top = Shape(active, IndexTabPart.Top);
+        ControlHarness.AssertToken("Raffica.Brush.Ink", top.Stroke, "current tab top line");
+        Assert.Equal(2, top.StrokeThickness);
+        Assert.True(top.IsEffectivelyVisible);
+
+        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(Shape(other, IndexTabPart.Fill).Fill));
+        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(Shape(other, IndexTabPart.Edge).Stroke));
+        Assert.False(Shape(other, IndexTabPart.Top).IsEffectivelyVisible);
+
+        // The ink rule under the row is gone: the current tab joins the band instead.
+        Assert.DoesNotContain(ribbon.TabRow.GetVisualDescendants().OfType<Control>(), c => c.Name == "PART_TabRule" || c.Classes.Contains("ribbon-tabrule"));
+    }
+
+    [AvaloniaFact]
+    public void ATabUnderThePointerTakesTheBoardHover()
+    {
+        var (window, _, ribbon) = Show();
+        var other = TabButton(ribbon, "Insert");
+        var active = TabButton(ribbon, "Home");
+
+        window.MouseMove(other.TranslatePoint(new Point(other.Bounds.Width / 2, other.Bounds.Height / 2), window)!.Value);
+        ControlHarness.Settle(window);
+
+        ControlHarness.AssertToken("Raffica.Brush.Surface.DeskHover", Shape(other, IndexTabPart.Fill).Fill, "tab hover");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", other.Foreground, "tab text under the pointer");
+
+        window.MouseMove(active.TranslatePoint(new Point(active.Bounds.Width / 2, active.Bounds.Height / 2), window)!.Value);
+        ControlHarness.Settle(window);
+
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", Shape(active, IndexTabPart.Fill).Fill, "the current tab keeps the sheet under the pointer");
+        ControlHarness.AssertToken("Raffica.Brush.Ink", active.Foreground, "the current tab keeps its text under the pointer");
+    }
+
+    [AvaloniaFact]
+    public void TheCurrentTabIsJoinedToTheBand()
+    {
+        // The geometry half; the render (Surface.Band, not Edge.Sheet, at the band's top edge under the tab) follows with the sheet edge of the band (Task 6).
+        var (window, frame, ribbon) = Show();
+        var active = TabButton(ribbon, "Home");
+        var bandRow = ControlHarness.Part<Border>(frame, "PART_BandRow");
+        var tabRow = ControlHarness.Part<Border>(frame, "PART_TabRowRow");
+
+        var bandTop = bandRow.TranslatePoint(default, window)!.Value.Y;
+        var tabBottom = active.TranslatePoint(new Point(0, active.Bounds.Height), window)!.Value.Y;
+        Assert.Equal(bandTop + 1, tabBottom, 0.01);
+        Assert.Equal(tabRow.TranslatePoint(new Point(0, tabRow.Bounds.Height), window)!.Value.Y, bandTop, 0.01);
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", active.Background, "current tab fill");
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", Shape(active, IndexTabPart.Fill).Fill, "current tab fill shape");
+
+        // The tab row is drawn above the band row, so the pixel the tab reaches into the band covers the band.
+        Assert.True(tabRow.ZIndex > bandRow.ZIndex, $"tab row z {tabRow.ZIndex}, band row z {bandRow.ZIndex}");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "File")]
+    [InlineData("de", "Datei")]
+    public void TheFileTabComesFirstAndRaisesFileRequested(string language, string name)
+    {
+        ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
+        var ribbon = new RibbonView { Definition = SampleRibbon.Create(), FileTabName = ShellStrings.RibbonFile };
+        var frame = new AppFrame { TabRow = ribbon.TabRow, Band = ribbon.Band };
+        var window = ControlHarness.Show(frame, ThemeMode.Light);
+        window.Width = 1400;
+        ControlHarness.Settle(window);
+        var requested = 0;
+        ribbon.FileRequested += () => requested++;
+
+        var file = ribbon.TabRow.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("file"));
+        Assert.Equal(name, AutomationProperties.GetName(file));
+        Assert.Equal(name, file.Content);
+        var home = ribbon.TabRow.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Tag, ribbon.Definition!.Tabs[0]));
+        Assert.True(file.TranslatePoint(default, window)!.Value.X < home.TranslatePoint(default, window)!.Value.X, "File comes first");
+        Assert.Equal(home.Bounds.Height, file.Bounds.Height, 0.01);
+        ControlHarness.AssertToken("Raffica.Brush.Ink", file.Foreground, "File text");
+        Assert.Equal(FontWeight.SemiBold, file.FontWeight);
+        Assert.Equal("Barlow Semi Condensed", file.FontFamily.FamilyNames[0]);
+        Assert.Equal(16, file.FontSize);
+        Assert.True(file.IsTabStop);
+
+        var peer = ControlAutomationPeer.CreatePeerForElement(file);
+        Assert.Equal(AutomationControlType.Button, peer.GetAutomationControlType());
+        Assert.False(peer is ISelectionItemProvider, "File is not a selection item");
+        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(Shape(file, IndexTabPart.Fill).Fill));
+        Assert.False(Shape(file, IndexTabPart.Top).IsEffectivelyVisible);
+
+        var active = ribbon.ActiveTab;
+        Click(window, file);
+
+        Assert.Equal(1, requested);
+        Assert.Same(active, ribbon.ActiveTab);
+        Assert.DoesNotContain("active", file.Classes);
+        Assert.Equal(1, ribbon.TabRow.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("active")));
+
+        // No name, no File tab.
+        ribbon.FileTabName = null;
+        ControlHarness.Settle(window);
+        Assert.DoesNotContain(ribbon.TabRow.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("file"));
     }
 
     [AvaloniaFact]
@@ -77,8 +187,10 @@ public sealed class RibbonViewTests
         Assert.Same(ribbon.Definition!.Tabs[1], ribbon.ActiveTab);
         Assert.Contains(Buttons(ribbon), b => b.Definition.Id == "picture");
         Assert.DoesNotContain(Buttons(ribbon), b => b.Definition.Id == "bold");
-        Assert.Equal(33, TabButton(ribbon, "Insert").Bounds.Height, 0.01);
-        Assert.NotEqual(33, TabButton(ribbon, "Home").Bounds.Height);
+        Assert.Contains("active", TabButton(ribbon, "Insert").Classes);
+        Assert.DoesNotContain("active", TabButton(ribbon, "Home").Classes);
+        Assert.False(Shape(TabButton(ribbon, "Home"), IndexTabPart.Top).IsEffectivelyVisible);
+        Assert.True(Shape(TabButton(ribbon, "Insert"), IndexTabPart.Top).IsEffectivelyVisible);
     }
 
     [AvaloniaFact]

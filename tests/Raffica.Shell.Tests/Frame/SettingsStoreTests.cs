@@ -17,12 +17,30 @@ public sealed class SettingsStoreTests : IDisposable
     public void RoundTripKeepsEverySetting()
     {
         var store = new SettingsStore(Path.Combine(_directory, "nested", "settings.json"));
-        var settings = new ShellSettings(ThemeMode.Dark, "de", CompactCommandBar: true, Autosave: false);
+        var settings = new ShellSettings(ThemeMode.Dark, "de", CompactCommandBar: true, Autosave: false, TabsOnly: true);
 
         Assert.True(store.TrySave(settings));
 
         Assert.Equal(settings, store.Load());
         Assert.Contains("\"Dark\"", File.ReadAllText(store.Path));
+    }
+
+    [Fact]
+    public void TabsOnlyRoundTrips()
+    {
+        var store = new SettingsStore(FilePath);
+        Assert.False(new ShellSettings().TabsOnly);
+
+        Assert.True(store.TrySave(new ShellSettings(TabsOnly: true)));
+
+        Assert.True(store.Load().TabsOnly);
+        Assert.Contains("\"TabsOnly\": true", File.ReadAllText(store.Path));
+
+        // A file of an earlier version has no such key: tabs only is off.
+        File.WriteAllText(FilePath, """{"Theme": "Dark", "CompactCommandBar": true}""");
+        var loaded = store.Load();
+        Assert.False(loaded.TabsOnly);
+        Assert.True(loaded.CompactCommandBar);
     }
 
     public static TheoryData<string, byte[]> BadFiles()

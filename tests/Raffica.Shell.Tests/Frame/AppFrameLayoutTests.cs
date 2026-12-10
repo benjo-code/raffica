@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
@@ -88,6 +89,43 @@ public sealed class AppFrameLayoutTests
         frame.Band = band;
         ControlHarness.Settle(window);
         Assert.Equal(36 + 32 + 92, doc.TranslatePoint(new Point(0, 0), window)!.Value.Y, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void TabsOnlyHidesTheBandRowAndAPeekLaysItOverTheDocument()
+    {
+        var (window, frame, _, _, band, doc, _) = Show();
+        var bandRow = ControlHarness.Part<Border>(frame, "PART_BandRow");
+        var tabRow = ControlHarness.Part<Border>(frame, "PART_TabRowRow");
+        Assert.True(tabRow.ZIndex > bandRow.ZIndex, "the tab row is drawn above the band row");
+
+        frame.IsTabsOnly = true;
+        ControlHarness.Settle(window);
+        Assert.False(bandRow.IsEffectivelyVisible);
+        Assert.Equal(36 + 32, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(320 - 36 - 32 - 30, doc.Bounds.Height, 0.01);
+
+        frame.IsBandPeeking = true;
+        ControlHarness.Settle(window);
+        Assert.True(bandRow.IsEffectivelyVisible);
+        Assert.Equal(36 + 32, bandRow.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(92, bandRow.Bounds.Height, 0.01);
+        Assert.Equal(36 + 32, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(320 - 36 - 32 - 30, doc.Bounds.Height, 0.01);
+        Assert.True(bandRow.ZIndex > ControlHarness.Part<ContentPresenter>(frame, "PART_Document").ZIndex, "the peeking band lies over the document");
+        Assert.True(tabRow.ZIndex > bandRow.ZIndex, "the tab row stays above the peeking band");
+        Assert.True(band.IsEffectivelyVisible);
+
+        frame.IsCompact = true;
+        ControlHarness.Settle(window);
+        Assert.Equal(40, bandRow.Bounds.Height, 0.01);
+
+        frame.IsBandPeeking = false;
+        frame.IsTabsOnly = false;
+        frame.IsCompact = false;
+        ControlHarness.Settle(window);
+        Assert.True(bandRow.IsEffectivelyVisible);
+        Assert.Equal(36 + 32 + 92, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
     }
 
     [AvaloniaFact]

@@ -35,6 +35,9 @@ public static class ShellStrings
     public static string RibbonMore => Table.Get("RibbonMore");
     public static string RibbonScrollLeft => Table.Get("RibbonScrollLeft");
     public static string RibbonScrollRight => Table.Get("RibbonScrollRight");
+    public static string RibbonFile => Table.Get("RibbonFile");
+    public static string RibbonTabsOnly => Table.Get("RibbonTabsOnly");
+    public static string RibbonShowBand => Table.Get("RibbonShowBand");
     public static string ContextCut => Table.Get("ContextCut");
     public static string ContextCopy => Table.Get("ContextCopy");
     public static string ContextPaste => Table.Get("ContextPaste");
