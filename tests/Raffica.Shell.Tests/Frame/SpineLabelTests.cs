@@ -98,6 +98,11 @@ public sealed partial class SpineLabelTests
         label.AppName = "Raffica PDF: Startseite";
         Assert.Equal("Raffica PDF: Startseite", AutomationProperties.GetName(label));
         Assert.Equal("Raffica PDF: Startseite", Assert.IsType<TooltipContent>(ToolTip.GetTip(label)).Title);
+
+        // No empty tooltip: a label without its app's string has none, from the start or when the string is cleared.
+        Assert.Null(ToolTip.GetTip(new SpineLabel()));
+        label.AppName = string.Empty;
+        Assert.Null(ToolTip.GetTip(label));
     }
 
     [AvaloniaTheory]

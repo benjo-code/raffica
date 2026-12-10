@@ -181,7 +181,10 @@ internal static class SpineWords
     {
         using var buffer = new HarfBuzzSharp.Buffer();
         buffer.AddUtf16(text);
-        buffer.GuessSegmentProperties();
+        // Fixed, never the process locale: the font has locl lookups (TRK, AZE, CRT, CAT, ROM) that could swap a glyph.
+        buffer.Direction = Direction.LeftToRight;
+        buffer.Script = Script.Latin;
+        buffer.Language = new Language("en");
         shaper.Shape(buffer, new Feature(Tag.Parse("kern"), 1u));
 
         var infos = buffer.GetGlyphInfoSpan().ToArray();
@@ -355,7 +358,12 @@ internal sealed class GlyfTable
     /// <summary>The contours of a glyph: each a list of points in font units (y up) with their on-curve flag.</summary>
     public List<List<(int X, int Y, bool On)>> Contours(int glyph, int dx = 0, int dy = 0, int depth = 0)
     {
-        if (glyph < 0 || glyph >= _glyphs || depth > MaxDepth)
+        if (depth > MaxDepth)
+        {
+            throw new InvalidDataException($"glyph {glyph} is a composite nested deeper than {MaxDepth} levels");
+        }
+
+        if (glyph < 0 || glyph >= _glyphs)
         {
             throw new InvalidDataException($"glyph {glyph} is not in the font");
         }

@@ -77,7 +77,7 @@ public sealed class SpineLabel : Button
     private void ApplyName()
     {
         AutomationProperties.SetName(this, AppName);
-        ToolTip.SetTip(this, new TooltipContent { Title = AppName });
+        ToolTip.SetTip(this, string.IsNullOrEmpty(AppName) ? null : new TooltipContent { Title = AppName });
     }
 
     private void ApplyWord()
