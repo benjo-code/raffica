@@ -132,6 +132,16 @@ internal sealed class CatalogGroup(CatalogTab tab, string labelKey, string digit
 
     public IReadOnlyList<CatalogCommand> Commands => _commands;
 
+    /// <summary>The id of the command the corner arrow of the group runs (call 9 of milestone 1.3.2: the pane or card that holds the rest of the group), or null for a group without one.</summary>
+    public string? LauncherId { get; private set; }
+
+    /// <summary>Gives the group a corner arrow that runs the command <paramref name="commandId"/> of the catalog (any tab; never a picker or a menu command).</summary>
+    internal CatalogGroup Launcher(string commandId)
+    {
+        LauncherId = commandId;
+        return this;
+    }
+
     internal CatalogGroup Add(string id, string nameKey, string icon, string code, PdfShortcut? shortcut = null, CommandSize size = CommandSize.Small, bool toggle = false, bool describe = false, PdfShortcut? macShortcut = null)
     {
         _commands.Add(new CatalogCommand(this, id, nameKey, icon, code, shortcut, size, toggle, describe, macShortcut));
@@ -210,7 +220,8 @@ internal static class PdfCommandCatalog
             .Add(PdfCommandIds.PreviousPage, "CmdPreviousPage", "ChevronLeft", "41")
             .Add(PdfCommandIds.NextPage, "CmdNextPage", "ChevronRight", "42")
             .Add(PdfCommandIds.FirstPage, "CmdFirstPage", "ChevronsLeft", "43")
-            .Add(PdfCommandIds.LastPage, "CmdLastPage", "ChevronsRight", "44");
+            .Add(PdfCommandIds.LastPage, "CmdLastPage", "ChevronsRight", "44")
+            .Launcher(PdfCommandIds.PagesPane);
         home.Group("GroupTabs", "5")
             .Add(PdfCommandIds.NextTab, "CmdNextTab", "ArrowRight", "51", CtrlKey(Key.Tab, "Tab"))
             .Add(PdfCommandIds.PreviousTab, "CmdPreviousTab", "ArrowLeft", "52", CtrlKey(Key.Tab, "Tab", shift: true));
@@ -242,7 +253,8 @@ internal static class PdfCommandCatalog
             .Add(PdfCommandIds.AnnotateMode, "CmdAnnotateMode", "PenLine", "31", Cmd(Key.K, "K", shift: true), CommandSize.Large, describe: true)
             .Add(PdfCommandIds.SelectMark, "CmdSelectMark", "MousePointer", "32", Cmd(Key.M, "M", shift: true))
             .Add(PdfCommandIds.AnnotateDone, "CmdAnnotateDone", "LogOut", "33")
-            .Add(PdfCommandIds.MarksPane, "CmdMarksPane", "PanelRight", "34");
+            .Add(PdfCommandIds.MarksPane, "CmdMarksPane", "PanelRight", "34")
+            .Launcher(PdfCommandIds.MarksPane);
         // The Sign group sits before the destructive one so that group stays last; its digit is 5 because 4 is taken by Delete.
         annotate.Group("GroupSign", "5")
             .Add(PdfCommandIds.Sign, "CmdSign", "Signature", "51", size: CommandSize.Large);
@@ -309,7 +321,8 @@ internal static class PdfCommandCatalog
         edit.Group("GroupScan", "2")
             .Add(PdfCommandIds.OcrRun, "CmdOcrRun", "ScanText", "21", Cmd(Key.Q, "Q", shift: true), CommandSize.Large, macShortcut: Cmd(Key.R, "R", shift: true))
             .Add(PdfCommandIds.OcrLanguages, "CmdOcrLanguages", "Languages", "22")
-            .Add(PdfCommandIds.OcrCancel, "CmdOcrCancel", "OctagonX", "23");
+            .Add(PdfCommandIds.OcrCancel, "CmdOcrCancel", "OctagonX", "23")
+            .Launcher(PdfCommandIds.OcrLanguages);
 
         var view = new CatalogTab("TabView", "V");
         view.Group("GroupZoom", "1")

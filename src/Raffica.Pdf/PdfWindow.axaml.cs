@@ -1,10 +1,8 @@
 using System.Collections.Specialized;
 using System.Diagnostics;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -131,19 +129,17 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Workspace = new Workspace(_closeGuard);
 
         Frame = new AppFrame();
+        Bar = new TitleBar();
         _rules = CreateRules();
         var definition = PdfRibbon.Create(CreateCommands(), _rules, IsCommandOn);
         Ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs.Single(t => t.Letter == PdfRibbon.HomeLetter) };
 
-        var titleBar = new TitleBar();
-        TitleSearch = titleBar.Search;
+        TitleSearch = Bar.Search;
         TitleSearch.Source = definition;
-        TitleSearch.CommandChosen += command => command.Run?.Invoke();
+        TitleSearch.CommandChosen += ChooseFromSearch;
         TitleSearch.ExtraResults = new PdfPaletteSource(CreatePaletteContext()).Find;
-        Tabs = titleBar.Tabs;
+        Tabs = Bar.Tabs;
         Tabs.CloseRequested += OnCloseRequested;
-        Tabs.NewButtonLabel = PdfStrings.OpenFileButton;
-        Tabs.NewRequested += () => _ = GuardAsync(OpenFromDialogAsync);
         Tabs.Items.CollectionChanged += OnTabsChanged;
         _selectedSubscription = Tabs.GetObservable(DocumentTabs.SelectedProperty).Subscribe(new SelectedObserver(this));
 
@@ -162,7 +158,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Status = new StatusBar();
         Start = new StartView { Tiles = StartTile.OpenPdfOnly(), Recent = [], OwnApp = StartApp.Pdf };
 
-        Frame.TitleBar = titleBar;
+        Frame.TitleBar = Bar;
         // The card of a running print job sits under the frame: it does not take the notification slot of the search bar.
         var printSlot = new ContentControl();
         DockPanel.SetDock(printSlot, Dock.Bottom);
@@ -190,6 +186,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             ? Redacting.RunAsync(tab, saveAs ? ApplyTarget.SaveAs : ApplyTarget.Choose)
             : Applying.RunAsync(tab, saveAs ? ApplyTarget.SaveAs : ApplyTarget.Choose);
         Flow = new OpenFlow(Workspace, () => _engine ??= new PdfEngine(), AskPasswordAsync, ShowOpenError, ShowOpenFailures);
+        AttachTitleBar(settings);
         Start.NewRequested += OnStartTile;
         Start.BrowseRequested += () => _ = GuardAsync(OpenFromDialogAsync);
         Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
@@ -211,7 +208,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         Refresh();
 
-        // Window-wide keys: Ctrl+K, F6 / Shift+F6, the shortcuts of the command catalog and the Alt field codes (Q the search field, 6 the pages pane, 7 the marks pane).
+        // Window-wide keys: Ctrl+K, F6 / Shift+F6, the shortcuts of the command catalog and the Alt field codes (Q the search field, 6 the pages pane, 7 the marks pane, S File (Start),
+        // 1, 2 and 3 Save, Undo and Redo of quick access).
         FrameKeys.Attach(this, TitleSearch);
         AttachShortcuts(definition);
         var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane], Status);
@@ -222,6 +220,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
                 new("Q", TitleSearch.FocusAndSelect),
                 new("6", () => paneFocus.Focus(NavigationPane)),
                 new("7", () => paneFocus.Focus(CommentsPane)),
+                .. TitleBarKeyTips(),
             ];
             _fieldCodes = FieldCodeInput.Attach(this, new FieldCodeSession(definition), Ribbon, Status, targets);
         }
@@ -968,6 +967,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
                 _recent.Touch(opened);
             }
 
+            // A document that arrives while Start shows (an open from Start, a drop, a recent entry, a hand-over, "+") ends Start; it becomes the active one next.
+            _startShown = false;
             Tabs.Items.Insert(Math.Min(e.NewStartingIndex, Tabs.Items.Count), tab.Tab);
         }
         else if (e.Action == NotifyCollectionChangedAction.Remove)
@@ -984,7 +985,19 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             _rebuildViews.Remove(tab);
             DisposeTabPieces(tab);
 
+            // Closing the last document while Start shows keeps Start, now as the view of a window without documents (the find bar behind it goes, as with no Start).
+            if (Workspace.Tabs.Count == 0)
+            {
+                _startShown = false;
+                _searchBehindStart = false;
+            }
+
             Tabs.Items.Remove(tab.Tab);
+        }
+        else if (e.Action == NotifyCollectionChangedAction.Move)
+        {
+            // A chip was dragged or moved by its menu: the chips follow the workspace (a move, so a focused chip keeps its focus).
+            Tabs.Items.Move(e.OldStartingIndex, e.NewStartingIndex);
         }
     }
 
@@ -1110,7 +1123,12 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
     private void OnWorkspaceActiveChanged()
     {
-        Tabs.Selected = Workspace.Active?.Tab;
+        // While Start shows no chip is current (a chip closed behind Start makes another document active without leaving Start).
+        if (!_startShown)
+        {
+            SetCurrentChip(Workspace.Active?.Tab);
+        }
+
         // The tool is the window's, not the tab's: a tool left over from another tab does not run beside a mode of this one.
         EndToolAgainstTheModes();
         UpdateSaveState();
@@ -1199,6 +1217,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             _searchBar.Session = shown;
         }
 
+        RestoreSearchBar();
         UpdateLeftPane();
         UpdateMarksPane();
         UpdateViewStatus();
@@ -1458,6 +1477,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     /// <summary>Shows the search bar of the active document in the notification slot and puts the focus into its field. Does nothing without a document.</summary>
     internal void ShowSearchBar()
     {
+        // The bar stands over the document, so the search leaves Start first.
+        HideStart();
         if (ActiveSearch is not { } search)
         {
             return;
@@ -1481,6 +1502,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     internal void CloseSearchBar()
     {
         var wasShown = ShownSearchBar is not null;
+        _searchBehindStart = false;
         foreach (var search in _searches.Values)
         {
             search.Clear();
@@ -1652,10 +1674,22 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     /// <summary>The page view of a tab, once the tab has been shown (for tests); null before.</summary>
     internal PageView? ViewOf(PdfTab tab) => _views.GetValueOrDefault(tab);
 
-    /// <summary>The user selected a tab in the strip: the workspace follows (a tab that is no document, such as a placeholder, is ignored).</summary>
+    /// <summary>
+    /// The user chose a chip: the workspace follows, and Start (where no chip is current, so any chip is a choice) gives way to that document. A tab that is no document, such as a
+    /// placeholder, is ignored.
+    /// </summary>
     private void OnTabSelected(DocumentTab? tab)
     {
-        if (FindDocument(tab) is { } document)
+        if (_settingChip || FindDocument(tab) is not { } document)
+        {
+            return;
+        }
+
+        if (_startShown)
+        {
+            HideStart(document);
+        }
+        else
         {
             Workspace.Select(document);
         }
@@ -1849,12 +1883,17 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         public void OnNext(DocumentTab? value) => window.OnTabSelected(value);
     }
 
-    /// <summary>The start view while no tab is open (no panes, no status bar, no ribbon), else the document view with every frame part.</summary>
+    /// <summary>
+    /// The start view while no tab is open or Start is chosen (no panes, no status bar, no ribbon, no notification, no quick access), else the document view with every frame part (the
+    /// find bar that left with Start comes back).
+    /// </summary>
     private void Refresh()
     {
         RefreshCommandStates();
-        if (Tabs.Items.Count == 0)
+        Bar.ShowQuickAccess = DocumentsShown;
+        if (!DocumentsShown)
         {
+            _searchBehindStart |= _startShown && ShownSearchBar is not null;
             NavigationPane.IsOpen = false;
             DocumentPane.IsOpen = false;
             Frame.LeftPane = null;
@@ -1875,5 +1914,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Frame.StatusBar = Status;
         NavigationPane.IsOpen = _leftPane != LeftPaneKind.None;
         DocumentPane.IsOpen = true;
+        RestoreSearchBar();
     }
 }

@@ -29,7 +29,8 @@ internal sealed class WindowFixture : IDisposable
     public string AppSettingsPath => Path.Combine(Folder, "pdf-settings.json");
 
     /// <summary>Makes the window; <paramref name="prepare"/> runs first and may write files into the settings folder.</summary>
-    public static WindowFixture Create(Action<string>? prepare = null, bool show = true, double width = 1000, double height = 700, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, bool realSave = false, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null)
+    /// <param name="readShellSettings">Reads the shell settings from the folder's <c>settings.json</c> as the app does at startup (false: the defaults).</param>
+    public static WindowFixture Create(Action<string>? prepare = null, bool show = true, double width = 1000, double height = 700, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, bool realSave = false, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null, bool readShellSettings = false)
     {
         var folder = Directory.CreateTempSubdirectory("raffica-window-").FullName;
         prepare?.Invoke(folder);
@@ -37,7 +38,8 @@ internal sealed class WindowFixture : IDisposable
 
         // As the app does at startup: the app settings are read once, before the window, and handed to it.
         var appSettings = new Raffica.Core.Settings.SettingsStore(Path.Combine(folder, "pdf-settings.json")).LoadReadOnly();
-        var window = new PdfWindow(options, new ShellSettings(), appSettings, launcher, time, printService ?? new FakePrintService { DialogResult = null }, saveRunner ?? (realSave ? null : NoSave), savePicker ?? (realSave ? null : (_ => Task.FromResult<string?>(null))), keyTips) { Width = width, Height = height };
+        var shell = readShellSettings ? new SettingsStore(Path.Combine(folder, "settings.json")).Load() : new ShellSettings();
+        var window = new PdfWindow(options, shell, appSettings, launcher, time, printService ?? new FakePrintService { DialogResult = null }, saveRunner ?? (realSave ? null : NoSave), savePicker ?? (realSave ? null : (_ => Task.FromResult<string?>(null))), keyTips) { Width = width, Height = height };
 
         // An update test never reads the processes of this machine: by default nothing else of the suite runs.
         window.UpdateProcesses = static _ => [];

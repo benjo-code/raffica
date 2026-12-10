@@ -23,11 +23,14 @@ internal sealed class Workspace
         _tabs.CollectionChanged += (sender, e) => TabsChanged?.Invoke(sender, e);
     }
 
-    /// <summary>Raised after a tab was added or removed (the list is complete and <see cref="Active"/> is already new).</summary>
+    /// <summary>Raised after a tab was added, removed or moved (the list is complete and <see cref="Active"/> is already new).</summary>
     public event NotifyCollectionChangedEventHandler? TabsChanged;
 
     /// <summary>Raised after <see cref="Active"/> changed.</summary>
     public event Action? ActiveChanged;
+
+    /// <summary>Raised when a tab was chosen through <see cref="Select"/> (an open of a file that is open already, the palette, a close question), also when it was the active one already: the window leaves Start for it.</summary>
+    public event Action<PdfTab>? Selected;
 
     public IReadOnlyList<PdfTab> Tabs => _tabs;
 
@@ -64,7 +67,17 @@ internal sealed class Workspace
         return true;
     }
 
-    public void Select(PdfTab tab) => _tabs.Activate(tab);
+    /// <summary>Makes the tab the active one and raises <see cref="Selected"/>; a tab that is not open changes nothing.</summary>
+    public void Select(PdfTab tab)
+    {
+        if (_tabs.Activate(tab))
+        {
+            Selected?.Invoke(tab);
+        }
+    }
+
+    /// <summary>Moves a tab to <paramref name="index"/> (its place after the move, limited to the list): a drag of a chip or Move left and Move right of its menu. The active tab stays; <see cref="TabsChanged"/> reports a <see cref="NotifyCollectionChangedAction.Move"/>.</summary>
+    public void Move(PdfTab tab, int index) => _tabs.Move(tab, index);
 
     public void SelectNext() => _tabs.ActivateNext();
 
