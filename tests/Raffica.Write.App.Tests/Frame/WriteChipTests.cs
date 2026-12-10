@@ -11,6 +11,7 @@ using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Documents;
+using Raffica.Write.Platform.MacOS;
 using Xunit;
 using static Raffica.WriteApp.Tests.Frame.WriteFrameHelpers;
 
@@ -120,6 +121,36 @@ public sealed class WriteChipTests
         WindowFixture.Pump();
         window.KeyPressQwerty(PhysicalKey.W, command);
         window.KeyReleaseQwerty(PhysicalKey.W, command);
+        await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 0);
+    }
+
+    [AvaloniaFact]
+    public async Task CmdWOfTheMacMenuOnAFocusedChipClosesThatDocument()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var tabs = await OpenCopiesAsync(fixture, window, "a.docx", "b.docx");
+        Layout(window);
+
+        // On a Mac, Cmd+W is the key equivalent of the menu's Close tab item and reaches the menu before any control: the item closes the focused chip's
+        // document as Ctrl+W does on Windows and Linux, not the active one.
+        var menu = new WriteMacMenu(() => window, () => Task.CompletedTask, WriteMenuPart.Window);
+        menu.Refresh();
+        var file = menu.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header == WriteStrings.MenuFile).Menu!;
+        var close = file.Items.OfType<NativeMenuItem>().Single(i => i.Header == WriteStrings.MenuCloseTab);
+        Assert.Equal(KeyGesture.Parse("Meta+W"), close.Gesture);
+
+        Assert.True(ChipOf(window, tabs[0]).Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+        Assert.True(close.Command!.CanExecute(null));
+        close.Command.Execute(null);
+        await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        Assert.Same(tabs[1], Assert.Single(window.Workspace.Tabs));
+
+        // Elsewhere the item closes the active document.
+        window.ActiveView!.Focus();
+        WindowFixture.Pump();
+        close.Command.Execute(null);
         await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 0);
     }
 

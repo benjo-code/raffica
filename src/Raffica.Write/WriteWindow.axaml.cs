@@ -907,10 +907,17 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         }
     }
 
-    /// <summary>Closes the active tab; with no tab open closes the window (Cmd+W on a Mac).</summary>
+    /// <summary>
+    /// Closes the active tab; with no tab open closes the window (Cmd+W on a Mac). A chip with the keyboard focus closes its own document instead, as Ctrl+W on the chip does on
+    /// Windows and Linux: the menu's key equivalent reaches the menu before the chip's own key handler.
+    /// </summary>
     public void CloseTabOrWindow()
     {
-        if (Workspace.Active is null)
+        if (FocusedElement() is DocumentTabItem chip && FindDocument(chip.Model) is { } focused)
+        {
+            _ = GuardAsync(() => CloseTabAsync(focused));
+        }
+        else if (Workspace.Active is null)
         {
             Close();
         }
