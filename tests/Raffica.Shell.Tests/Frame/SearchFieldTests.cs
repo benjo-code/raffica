@@ -161,9 +161,49 @@ public sealed class SearchFieldTests
         Assert.Equal(ShellStrings.SearchCommands, input.PlaceholderText);
         Assert.Equal(ShellStrings.SearchCommands, Avalonia.Automation.AutomationProperties.GetName(input));
         Assert.NotEmpty(ControlHarness.Descendants(search).OfType<StrokeIcon>()); // the magnifier
-        // No keycap: the shortcut is in the tooltip only.
-        Assert.DoesNotContain(ControlHarness.Descendants(search).OfType<TextBlock>(), t => t.Text == KeyNames.Format("Ctrl+K", ShellStrings.Culture));
         Assert.Equal(new Avalonia.CornerRadius(3), input.CornerRadius);
+    }
+
+    [AvaloniaFact]
+    public void TheKeycapShowsWhileEmptyAndUnfocused()
+    {
+        var search = new SearchField { Source = SampleRibbon.Create(), Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
+        var elsewhere = new Button { Content = "Elsewhere" };
+        var window = ControlHarness.Show(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { search, elsewhere } }, ThemeMode.Light);
+        var input = ControlHarness.Part<TextBox>(search, "PART_Input");
+        var keycap = ControlHarness.Part<Border>(search, "PART_Keycap");
+        var text = Assert.IsType<TextBlock>(keycap.Child);
+        string Expected(SearchShortcut shortcut) => KeyNames.Format(FrameKeys.TextOf(shortcut, OperatingSystem.IsMacOS()), ShellStrings.Culture);
+
+        // Empty and not focused: the shortcut at the right end of the field, the tooltip still names it.
+        Assert.True(keycap.IsEffectivelyVisible);
+        Assert.Equal(Expected(SearchShortcut.CtrlK), text.Text);
+        var right = keycap.TranslatePoint(new Point(keycap.Bounds.Width, 0), search)!.Value.X;
+        Assert.InRange(search.Bounds.Width - right, 0, 8);
+        Assert.IsType<TooltipContent>(ToolTip.GetTip(search));
+
+        // The app's shortcut is the one shown.
+        search.Shortcut = SearchShortcut.AltQ;
+        ControlHarness.Settle(window);
+        Assert.Equal(Expected(SearchShortcut.AltQ), text.Text);
+
+        // Focus hides it, and so does text; empty and unfocused again shows it.
+        search.FocusAndSelect();
+        ControlHarness.Settle(window);
+        Assert.False(keycap.IsVisible);
+
+        window.KeyTextInput("bo");
+        ControlHarness.Settle(window);
+        Assert.False(keycap.IsVisible);
+
+        ControlHarness.KeyboardFocus(window, elsewhere);
+        ControlHarness.Settle(window);
+        Assert.False(input.IsFocused);
+        Assert.False(keycap.IsVisible);
+
+        input.Text = string.Empty;
+        ControlHarness.Settle(window);
+        Assert.True(keycap.IsVisible);
     }
 
     [AvaloniaFact]

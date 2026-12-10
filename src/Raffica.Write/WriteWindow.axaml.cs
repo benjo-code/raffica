@@ -88,7 +88,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _closeGuard = new CloseGuard(AskCloseAsync, SaveForCloseAsync, _saves.WhenIdleAsync);
 
         Frame = new AppFrame();
-        var titleBar = new TitleBar { Mark = CreateAppMark() };
+        var titleBar = new TitleBar();
         TitleSearch = titleBar.Search;
         CreateRibbon();
         _saves.Changed += RefreshCommandStates;
@@ -207,15 +207,6 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     {
         Frame.IsCompact = compact;
         Ribbon.IsCompact = compact;
-    }
-
-    // The mark of the title bar: a small ink tile with the initial.
-    private static Border CreateAppMark()
-    {
-        var mark = new Border { Child = new TextBlock { Text = "W" }, VerticalAlignment = VerticalAlignment.Center };
-        mark.Classes.Add("app-mark");
-        AutomationProperties.SetName(mark, WriteStrings.AppMarkName);
-        return mark;
     }
 
     // The only tile of the start view is "Open document" (a single `_` lambda parameter would shadow the discard).

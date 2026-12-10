@@ -144,9 +144,10 @@ public sealed class FrameDemoTests
             Assert.Equal(3, demo.Window.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("caption-button")));
         }
 
-        // The app mark opens the menu with the settings entry and is an input area of the bar, not a drag area.
-        var mark = demo.Window.AppMarkButton;
-        Assert.Equal(WindowDecorationsElementRole.User, WindowDecorationProperties.GetElementRole(mark));
+        // The spine label opens the menu with the settings entry and is an input area of the bar, not a drag area.
+        var spine = Assert.IsType<TitleBar>(demo.Window.Frame.TitleBar).Spine;
+        Assert.Equal(WindowDecorationsElementRole.User, WindowDecorationProperties.GetElementRole(spine));
+        Assert.IsType<MenuFlyout>(spine.Flyout);
     }
 
     [AvaloniaFact]

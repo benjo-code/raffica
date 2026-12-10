@@ -89,8 +89,8 @@ internal sealed partial class FrameDemoWindow : Window
         _homeTab = definition.Tabs.Single(t => t.Letter == "H");
         Ribbon = new RibbonView { Definition = definition, ActiveTab = _homeTab };
 
-        AppMarkButton = CreateAppMark();
-        var titleBar = new TitleBar { Mark = AppMarkButton };
+        var titleBar = new TitleBar();
+        AttachAppMenu(titleBar.Spine);
         TitleSearch = titleBar.Search;
         TitleSearch.Source = definition;
         TitleSearch.CommandChosen += command => command.Run?.Invoke();
@@ -177,8 +177,6 @@ internal sealed partial class FrameDemoWindow : Window
 
     public SearchField TitleSearch { get; }
 
-    public Button AppMarkButton { get; }
-
     public StatusBar Status { get; }
 
     public Pane NavigationPane { get; }
@@ -210,7 +208,7 @@ internal sealed partial class FrameDemoWindow : Window
         Ribbon.IsCompact = compact;
     }
 
-    /// <summary>Shows the settings dialog (from the menu of the app mark).</summary>
+    /// <summary>Shows the settings dialog (from the menu of the spine label).</summary>
     internal void OpenSettings()
     {
         if (!Host.IsOpen)
@@ -275,18 +273,13 @@ internal sealed partial class FrameDemoWindow : Window
         _store?.TrySave(settings);
     }
 
-    private Button CreateAppMark()
+    // The gallery has no Start: its spine label opens the menu with the settings entry.
+    private void AttachAppMenu(SpineLabel spine)
     {
         var item = new MenuItem { Header = ShellStrings.SettingsTitle };
         item.Click += (_, _) => OpenSettings();
-        var mark = new Border { Child = new TextBlock { Text = "R" }, IsHitTestVisible = false };
-        mark.Classes.Add("app-mark");
-        var button = new Button { Content = mark, Flyout = new MenuFlyout { Items = { item } }, VerticalAlignment = VerticalAlignment.Center };
-        button.Classes.Add("icon");
-        button.Classes.Add("app-mark-button");
-        AutomationProperties.SetName(button, GalleryStrings.AppMenuName);
-        WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
-        return button;
+        spine.AppName = GalleryStrings.AppMenuName;
+        spine.Flyout = new MenuFlyout { Items = { item } };
     }
 
     private void OnTabCloseRequested(DocumentTab tab)

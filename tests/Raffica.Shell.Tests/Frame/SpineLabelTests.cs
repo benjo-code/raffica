@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -67,6 +68,32 @@ public sealed partial class SpineLabelTests
         Assert.Equal(["Write", "Sheets", "Pdf", "Slides"], advances.Keys.ToArray());
         Assert.InRange(advances["Sheets"], 48, 50);
         Assert.All(advances, a => Assert.True(a.Value <= advances["Sheets"], $"{a.Key} ({a.Value}) is wider than Sheets"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
+    public void TheFocusRingLiesInsideTheLabel(ThemeMode mode)
+    {
+        // The label stands at x 0, y 0 of the window (no inset on Windows and Linux), so the shared ring, 4 px outside the control,
+        // would be cut by the window edge: the label draws its ring inside its bounds, in the ring's brush and thickness.
+        var (window, label) = Show(SuiteWord.Write, mode);
+
+        ControlHarness.KeyboardFocus(window, label);
+
+        var layer = AdornerLayer.GetAdornerLayer(label)!;
+        var ring = Assert.IsType<Border>(Assert.Single(layer.Children));
+        Assert.Equal(new Thickness(2), ring.BorderThickness);
+        ControlHarness.AssertToken("Raffica.Brush.Focus.Ring", ring.BorderBrush, "ring");
+        // The focus-ring brush is the ink, the brand fill itself in light: a ring in the word's colour inside it is what shows.
+        var inner = Assert.IsType<Border>(ring.Child);
+        Assert.Equal(new Thickness(2), inner.BorderThickness);
+        ControlHarness.AssertToken("Raffica.Brush.Text.OnBrand", inner.BorderBrush, "inner ring");
+        var origin = ring.TranslatePoint(default, label)!.Value;
+        Assert.True(origin.X >= 0 && origin.Y >= 0, $"the ring starts at {origin}, outside the label");
+        Assert.True(origin.X + ring.Bounds.Width <= label.Bounds.Width + 0.01, "the ring ends right of the label");
+        Assert.True(origin.Y + ring.Bounds.Height <= label.Bounds.Height + 0.01, "the ring ends below the label");
+        Assert.True(ring.Bounds.Width > 80 && ring.Bounds.Height > 28, "the ring goes round the label, not a part of it");
     }
 
     [AvaloniaFact]

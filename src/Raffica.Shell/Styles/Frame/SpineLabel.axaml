@@ -7,12 +7,23 @@
     the app icon (one stroked path in a 16 x 12 box, 2.2 px, round caps, in the app's dark ink Raffica.Brush.Brand.Streak) at x 9,
     then after a gap of 4 px the word (Raffica.Geometry.Spine.<Word> from SpineWords.axaml, baseline at y 13 of its geometry)
     at x 29, filled with Raffica.Brush.Text.OnBrand. The geometry sits 3 px down in the line box, so the baseline lies on a whole
-    pixel 16 px below its top (the board's text baseline is 16.2). Hover and pressed take the brand hover; the focus ring is the
-    shared one. High contrast: fill Highlight, word and streaks HighlightText (the run-time brushes of ShellTheme).
+    pixel 16 px below its top (the board's text baseline is 16.2). Hover and pressed take the brand hover. High contrast: fill
+    Highlight, word and streaks HighlightText (the run-time brushes of ShellTheme).
+    The focus ring lies inside the label: the label stands at x 0, y 0 of the window on Windows and Linux, where the shared ring
+    (4 px outside the control) would be cut by the window edge. It is the shared ring's brush and thickness (2 px of
+    Raffica.Brush.Focus.Ring) along the label's edge, with a 2 px ring of Raffica.Brush.Text.OnBrand inside it: the focus-ring brush
+    is the app's ink, which in light is the brand fill itself, so the inner ring is what shows on the fill.
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:SpineLabel}" TargetType="frame:SpineLabel">
       <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand}" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" CornerRadius="0" BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}">
+            <Border BorderThickness="2" CornerRadius="0" BorderBrush="{DynamicResource Raffica.Brush.Text.OnBrand}" />
+          </Border>
+        </FocusAdornerTemplate>
+      </Setter>
       <Setter Property="Width" Value="{DynamicResource Raffica.Size.SpineLabel}" />
       <Setter Property="MinWidth" Value="0" />
       <Setter Property="Padding" Value="0" />

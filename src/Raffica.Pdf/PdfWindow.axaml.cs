@@ -135,7 +135,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         var definition = PdfRibbon.Create(CreateCommands(), _rules, IsCommandOn);
         Ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs.Single(t => t.Letter == PdfRibbon.HomeLetter) };
 
-        var titleBar = new TitleBar { Mark = CreateAppMark() };
+        var titleBar = new TitleBar();
         TitleSearch = titleBar.Search;
         TitleSearch.Source = definition;
         TitleSearch.CommandChosen += command => command.Run?.Invoke();
@@ -608,14 +608,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
     /// <summary>Opens the files of a drop (every file, whatever its extension: Core names a file that is no PDF).</summary>
     internal Task OpenDroppedAsync(IDataTransfer data) => OpenFilesAsync(FileDrop.Paths(data));
-
-    private static Border CreateAppMark()
-    {
-        var mark = new Border { Child = new TextBlock { Text = "R" }, VerticalAlignment = VerticalAlignment.Center };
-        mark.Classes.Add("app-mark");
-        AutomationProperties.SetName(mark, PdfStrings.AppMarkName);
-        return mark;
-    }
 
     /// <summary>The card of the crash guard (an unexpected error was logged): what to do, and a button for the folder of the log. Call it on the UI thread.</summary>
     /// <param name="logDirectory">The folder of <c>crash.log</c>; the button hands over only this directory.</param>

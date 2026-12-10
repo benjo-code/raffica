@@ -263,7 +263,7 @@ public sealed class DocumentTabsTests
     [AvaloniaFact]
     public void ThirtyTabsKeepPlusSearchAndCaptionButtonsInPlace()
     {
-        var bar = new TitleBar { Mark = new TextBlock { Text = "R" }, ShowCaptionButtons = true };
+        var bar = new TitleBar { ShowCaptionButtons = true };
         bar.Search.Source = SampleRibbon.Create();
         for (var i = 0; i < 30; i++)
         {
@@ -283,7 +283,7 @@ public sealed class DocumentTabsTests
 
         Assert.True(Right(plus) <= Left(bar.Search) + 0.01, "plus ends before the search field");
         Assert.True(Left(plus) >= 0);
-        Assert.InRange(bar.Search.Bounds.Width, 200, 300.01);
+        Assert.InRange(bar.Search.Bounds.Width, TitleBarMetrics.SearchMin - 0.01, TitleBarMetrics.SearchMax + 0.01);
         Assert.Equal(26, bar.Search.Bounds.Height, 0.01);
         Assert.True(Right(bar.Search) <= Left(buttons[0]) + 0.01, "search ends before the caption buttons");
         foreach (var button in buttons)
