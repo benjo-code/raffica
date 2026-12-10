@@ -165,9 +165,12 @@ public sealed class TitleBarTests
 
         var parts = new List<Control> { bar.Spine, bar.Search, ControlHarness.Part<Button>(bar.Tabs, "PART_New"), ControlHarness.Part<Button>(bar.Tabs, "PART_AllTabs") };
         parts.AddRange(bar.QuickAccess.Children.OfType<Button>());
-        parts.AddRange(ControlHarness.Descendants(bar.Tabs).OfType<DocumentTabItem>());
+        var chips = ControlHarness.Descendants(bar.Tabs).OfType<DocumentTabItem>().ToList();
+        parts.AddRange(chips);
+        parts.AddRange(chips.Select(c => ControlHarness.Part<Button>(c, "PART_Close")));
         Assert.Equal(3, bar.QuickAccess.Children.OfType<Button>().Count());
         Assert.Equal(30, parts.OfType<DocumentTabItem>().Count());
+        Assert.Equal(30, parts.Count(p => p.Name == "PART_Close"));
         foreach (var part in parts)
         {
             Assert.Equal(WindowDecorationsElementRole.User, WindowDecorationProperties.GetElementRole(part));

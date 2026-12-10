@@ -3,13 +3,14 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
@@ -18,6 +19,7 @@ using Xunit;
 
 namespace Raffica.Shell.Tests.Frame;
 
+/// <summary>The document chips of the title bar (B1 spec 5, item 1, author's call 5): the current chip as a small sheet, the unsaved dot, one tab stop per chip and the context menu.</summary>
 public sealed class DocumentTabsTests
 {
     private static readonly string[] CaptionNames = ["PART_CaptionMinimize", "PART_CaptionMaximize", "PART_CaptionClose"];
@@ -38,18 +40,34 @@ public sealed class DocumentTabsTests
 
     internal static IEnumerable<DocumentTabItem> Views(Control root) => ControlHarness.Descendants(root).OfType<DocumentTabItem>();
 
+    internal static DocumentTabItem ViewOf(DocumentTabs tabs, DocumentTab tab) => Views(tabs).First(v => v.Model == tab);
+
+    internal static Point Centre(Window window, Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
     internal static void Click(Window window, Control control)
     {
-        var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        var centre = Centre(window, control);
         window.MouseDown(centre, MouseButton.Left);
         window.MouseUp(centre, MouseButton.Left);
         ControlHarness.Settle(window);
     }
 
+    internal static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        ControlHarness.Settle(window);
+    }
+
+    private static Button Close(DocumentTabItem view) => ControlHarness.Part<Button>(view, "PART_Close");
+
+    private static Shape Dot(DocumentTabItem view) => ControlHarness.Part<Shape>(view, "PART_DirtyMark");
+
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
-    public void SelectedTabHasThe3pxInkTopEdge(ThemeMode mode)
+    public void TheCurrentChipIsASheetAndTheOthersAreTextOnTheBoard(ThemeMode mode)
     {
         var first = new DocumentTab("Report.docx");
         var second = new DocumentTab("Notes.docx");
@@ -57,47 +75,217 @@ public sealed class DocumentTabsTests
         tabs.Selected = first;
         ControlHarness.Settle(window);
 
-        var selected = Views(tabs).First(v => v.Model == first);
-        var other = Views(tabs).First(v => v.Model == second);
-        var edge = ControlHarness.Part<Border>(selected, "PART_TopEdge");
+        var current = ViewOf(tabs, first);
+        var other = ViewOf(tabs, second);
+        var currentTitle = ControlHarness.Part<MiddleTrimTextBlock>(current, "PART_Title");
+        var otherTitle = ControlHarness.Part<MiddleTrimTextBlock>(other, "PART_Title");
 
-        Assert.Equal(26, selected.Bounds.Height, 0.01);
-        Assert.Equal(3, edge.Bounds.Height, 0.01);
-        ControlHarness.AssertToken("Raffica.Brush.Ink", edge.Background, "selected top edge");
-        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", selected.Background, "selected fill");
-        ControlHarness.AssertToken("Raffica.Brush.Rule", selected.BorderBrush, "selected border");
-        Assert.Equal(1, selected.BorderThickness.Left);
-        Assert.Equal(1, selected.BorderThickness.Right);
-        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(ControlHarness.Part<Border>(other, "PART_TopEdge").Background));
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", current.Background, "current fill");
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", current.BorderBrush, "current edge");
+        Assert.Equal(new Thickness(1), current.BorderThickness);
+        Assert.Equal(FontWeight.SemiBold, TextElement.GetFontWeight(currentTitle));
+        Assert.Equal(14, TextElement.GetFontSize(currentTitle));
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", TextElement.GetForeground(currentTitle), "current text");
+
         Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(other.Background));
+        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(other.BorderBrush));
+        Assert.Equal(FontWeight.Normal, TextElement.GetFontWeight(otherTitle));
+        Assert.Equal(14, TextElement.GetFontSize(otherTitle));
+        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", TextElement.GetForeground(otherTitle), "other text");
+
+        // Under the pointer a chip that is not current takes the board's hover.
+        window.MouseMove(Centre(window, other));
+        ControlHarness.Settle(window);
+        ControlHarness.AssertToken("Raffica.Brush.Surface.DeskHover", other.Background, "hover fill");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", TextElement.GetForeground(otherTitle), "hover text");
     }
 
     [AvaloniaFact]
-    public void DirtyTabShowsAMarkAndKeepsItsWidth()
+    public void ChipsAre26HighAndBetween120And232Wide()
+    {
+        const string longTitle = "Quarterly-planning-for-the-regional-offices-FINAL-reviewed-v12.docx";
+        var (_, tabs) = Show([new DocumentTab("A.docx"), new DocumentTab(longTitle), new DocumentTab("Minutes.docx")]);
+
+        Assert.All(Views(tabs), v =>
+        {
+            Assert.Equal(26, v.Bounds.Height, 0.01);
+            Assert.InRange(v.Bounds.Width, 120 - 0.01, 232 + 0.01);
+        });
+        Assert.Equal(120, Views(tabs).First().Bounds.Width, 0.01);
+        Assert.Equal(232, Views(tabs).ElementAt(1).Bounds.Width, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void NoChipIsCurrentWhenNothingIsSelected()
+    {
+        var first = new DocumentTab("Report.docx");
+        var (window, tabs) = Show([first, new DocumentTab("Notes.docx")]);
+        tabs.Selected = first;
+        ControlHarness.Settle(window);
+
+        tabs.Selected = null;
+        ControlHarness.Settle(window);
+
+        Assert.Equal(2, tabs.Items.Count);
+        Assert.All(Views(tabs), v =>
+        {
+            Assert.False(v.IsSelected);
+            Assert.True(v.IsVisible);
+            Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(v.Background));
+        });
+    }
+
+    [AvaloniaFact]
+    public void ADirtyChipShowsTheDotUntilHoveredOrFocused()
     {
         var tab = new DocumentTab("Report.docx");
-        var (window, tabs) = Show([tab, new DocumentTab("Notes.docx")]);
-        var view = Views(tabs).First(v => v.Model == tab);
-        var mark = ControlHarness.Part<Shape>(view, "PART_DirtyMark");
-        var title = ControlHarness.Part<MiddleTrimTextBlock>(view, "PART_Title");
+        var other = new DocumentTab("Notes.docx");
+        var (window, tabs) = Show([tab, other]);
+        tabs.Selected = other;
+        ControlHarness.Settle(window);
+        var view = ViewOf(tabs, tab);
         var widthClean = view.Bounds.Width;
-        var titleWidthClean = title.Bounds.Width;
-        Assert.False(tab.IsDirty);
-        Assert.Equal(0, mark.Opacity);
+
+        // A clean chip shows its close button and no dot.
+        Assert.True(Close(view).IsEffectivelyVisible);
+        Assert.False(Dot(view).IsEffectivelyVisible);
 
         tab.IsDirty = true;
         ControlHarness.Settle(window);
 
-        Assert.Equal(1, mark.Opacity);
-        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", mark.Fill, "dirty mark");
+        // At rest the 7 px dot stands where the close button is, and the chip keeps its width.
+        var dot = Dot(view);
+        Assert.True(dot.IsEffectivelyVisible);
+        Assert.False(Close(view).IsEffectivelyVisible);
+        Assert.Equal(7, dot.Bounds.Width, 0.01);
+        Assert.Equal(7, dot.Bounds.Height, 0.01);
         Assert.Equal(widthClean, view.Bounds.Width, 0.01);
-        Assert.Equal(titleWidthClean, title.Bounds.Width, 0.01);
-        var close = ControlHarness.Part<Button>(view, "PART_Close");
-        Assert.True(mark.TranslatePoint(default, window)!.Value.X < close.TranslatePoint(default, window)!.Value.X, "the mark sits before the close button");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", dot.Fill, "dot");
+
+        // Under the pointer the close button replaces it.
+        window.MouseMove(Centre(window, view));
+        ControlHarness.Settle(window);
+        Assert.True(Close(view).IsEffectivelyVisible);
+        Assert.False(Dot(view).IsEffectivelyVisible);
+
+        window.MouseMove(new Point(window.Width - 2, 2));
+        ControlHarness.Settle(window);
+        Assert.True(Dot(view).IsEffectivelyVisible);
+        Assert.False(Close(view).IsEffectivelyVisible);
+
+        // With the keyboard focus on the chip the close button shows too.
+        ControlHarness.KeyboardFocus(window, view);
+        Assert.True(Close(view).IsEffectivelyVisible);
+        Assert.False(Dot(view).IsEffectivelyVisible);
+
+        ControlHarness.KeyboardFocus(window, ViewOf(tabs, other));
+        Assert.True(Dot(view).IsEffectivelyVisible);
 
         tab.IsDirty = false;
         ControlHarness.Settle(window);
-        Assert.Equal(0, mark.Opacity);
+        Assert.False(Dot(view).IsEffectivelyVisible);
+        Assert.True(Close(view).IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public void AChipIsOneTabStop()
+    {
+        var bar = new TitleBar { VerticalAlignment = VerticalAlignment.Top };
+        TitleBarPlaces.Fill(bar, ["Annual report.docx", "Minutes.docx", "Letter.docx"]);
+        var window = ControlHarness.Show(bar, ThemeMode.Light);
+        window.Width = 1200;
+        ControlHarness.Settle(window);
+        var chips = Views(bar.Tabs).ToList();
+        var redo = bar.QuickAccess.Children.OfType<Button>().Last();
+        ControlHarness.KeyboardFocus(window, redo);
+
+        Press(window, PhysicalKey.Tab);
+        Assert.Same(chips[0], window.FocusManager!.GetFocusedElement());
+
+        Press(window, PhysicalKey.Tab);
+        Assert.Same(chips[1], window.FocusManager!.GetFocusedElement());
+
+        Press(window, PhysicalKey.Tab);
+        Assert.Same(chips[2], window.FocusManager!.GetFocusedElement());
+
+        Assert.All(chips, c => Assert.False(Close(c).IsTabStop));
+    }
+
+    [AvaloniaFact]
+    public void DeleteClosesTheFocusedChip()
+    {
+        var first = new DocumentTab("One.docx");
+        var second = new DocumentTab("Two.docx");
+        var (window, tabs) = Show([first, second]);
+        tabs.Selected = first;
+        var requested = new List<DocumentTab>();
+        tabs.CloseRequested += requested.Add;
+
+        ControlHarness.KeyboardFocus(window, ViewOf(tabs, second));
+        Press(window, PhysicalKey.Delete);
+        Assert.Equal([second], requested);
+
+        // Ctrl+W on a focused chip closes that chip, not the current one.
+        Press(window, PhysicalKey.W, RawInputModifiers.Control);
+        Assert.Equal([second, second], requested);
+        Assert.Equal(2, tabs.Items.Count); // the app decides; the control only asks
+    }
+
+    [AvaloniaFact]
+    public void TheContextMenuMovesAndCloses()
+    {
+        var first = new DocumentTab("One.docx");
+        var second = new DocumentTab("Two.docx");
+        var third = new DocumentTab("Three.docx");
+        var (window, tabs) = Show([first, second, third]);
+        tabs.Selected = first;
+        ControlHarness.Settle(window);
+        var moves = new List<(DocumentTab Tab, int Index)>();
+        var closes = new List<DocumentTab>();
+        tabs.MoveRequested += (tab, index) => moves.Add((tab, index));
+        tabs.CloseRequested += closes.Add;
+
+        // Nothing of the menu exists before it is first asked for.
+        Assert.Null(tabs.ChipMenu);
+
+        ControlHarness.KeyboardFocus(window, ViewOf(tabs, first));
+        Press(window, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = Assert.IsType<ContextMenu>(tabs.ChipMenu);
+        Assert.True(menu.IsOpen);
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal([ShellStrings.ChipClose, ShellStrings.ChipMoveLeft, ShellStrings.ChipMoveRight], items.Select(i => (string)i.Header!));
+        Assert.True(items[0].IsEnabled);
+        Assert.False(items[1].IsEnabled);
+        Assert.True(items[2].IsEnabled);
+
+        items[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ControlHarness.Settle(window);
+        Assert.Equal([(first, 1)], moves);
+
+        // The app moves the document; the chip follows and keeps the keyboard focus.
+        menu.Close();
+        ControlHarness.KeyboardFocus(window, ViewOf(tabs, first));
+        tabs.Items.Move(0, 1);
+        ControlHarness.Settle(window);
+        Assert.Same(ViewOf(tabs, first), window.FocusManager!.GetFocusedElement());
+        Assert.Equal([second, first, third], Views(tabs).Select(v => v.Model));
+
+        // The Menu key opens it on the last chip: Move right is disabled there, Move left moves it one place to the left, Close asks to close it.
+        ControlHarness.KeyboardFocus(window, ViewOf(tabs, third));
+        window.KeyPress(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+        window.KeyRelease(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+        ControlHarness.Settle(window);
+        Assert.True(menu.IsOpen);
+        items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.True(items[1].IsEnabled);
+        Assert.False(items[2].IsEnabled);
+        items[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ControlHarness.Settle(window);
+        Assert.Equal([(first, 1), (third, 1)], moves);
+        Assert.Equal([third], closes);
+        menu.Close();
+        ControlHarness.Settle(window);
     }
 
     [AvaloniaFact]
@@ -111,9 +299,7 @@ public sealed class DocumentTabsTests
         tab.IsDirty = true;
         ControlHarness.Settle(window);
 
-        var name = AutomationProperties.GetName(view);
-        Assert.StartsWith("Report.docx", name);
-        Assert.Contains(ShellStrings.TabUnsavedChanges, name);
+        Assert.Equal($"Report.docx, {ShellStrings.TabUnsavedChanges}", AutomationProperties.GetName(view));
 
         tab.IsDirty = false;
         Assert.Equal("Report.docx", AutomationProperties.GetName(view));
@@ -125,7 +311,7 @@ public sealed class DocumentTabsTests
         var kept = new DocumentTab("Kept.docx");
         var closed = new DocumentTab("Closed.docx");
         var (window, tabs) = Show([kept, closed]);
-        var view = Views(tabs).First(v => v.Model == closed);
+        var view = ViewOf(tabs, closed);
 
         tabs.Items.Remove(closed);
         ControlHarness.Settle(window);
@@ -137,7 +323,7 @@ public sealed class DocumentTabsTests
         // Re-adding the tab shows its current state again.
         tabs.Items.Add(closed);
         ControlHarness.Settle(window);
-        var again = Views(tabs).First(v => v.Model == closed);
+        var again = ViewOf(tabs, closed);
         Assert.Contains(ShellStrings.TabUnsavedChanges, AutomationProperties.GetName(again));
         closed.IsDirty = false;
         Assert.Equal("Closed.docx", AutomationProperties.GetName(again));
@@ -152,8 +338,8 @@ public sealed class DocumentTabsTests
         tabs.Selected = first;
         ControlHarness.Settle(window);
 
-        var firstPeer = ControlAutomationPeer.CreatePeerForElement(Views(tabs).First(v => v.Model == first));
-        var secondPeer = ControlAutomationPeer.CreatePeerForElement(Views(tabs).First(v => v.Model == second));
+        var firstPeer = ControlAutomationPeer.CreatePeerForElement(ViewOf(tabs, first));
+        var secondPeer = ControlAutomationPeer.CreatePeerForElement(ViewOf(tabs, second));
         Assert.Equal(AutomationControlType.TabItem, firstPeer.GetAutomationControlType());
         var firstItem = Assert.IsAssignableFrom<ISelectionItemProvider>(firstPeer);
         var secondItem = Assert.IsAssignableFrom<ISelectionItemProvider>(secondPeer);
@@ -212,36 +398,35 @@ public sealed class DocumentTabsTests
     }
 
     [AvaloniaFact]
-    public void CloseButtonIs24By24AndNamed()
+    public void CloseButtonIs24By24NamedAndNoTabStop()
     {
         var (_, tabs) = Show([new DocumentTab("Report.docx")]);
-        var close = ControlHarness.Part<Button>(Views(tabs).Single(), "PART_Close");
+        var close = Close(Views(tabs).Single());
 
         Assert.Equal(24, close.Bounds.Width, 0.01);
         Assert.Equal(24, close.Bounds.Height, 0.01);
         Assert.Equal(ShellStrings.CloseDocument, AutomationProperties.GetName(close));
-        Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(close)));
+        Assert.False(close.IsTabStop);
         Assert.NotEmpty(ControlHarness.Descendants(close).OfType<StrokeIcon>());
     }
 
     [AvaloniaFact]
-    public void LongTitleIsTrimmedInTheMiddleAndTabIsAtMost240()
+    public void LongTitleIsTrimmedInTheMiddleAndAChipIsAtMost232()
     {
         const string title = "Quarterly-planning-for-the-regional-offices-FINAL-reviewed-v12.docx";
         var (_, tabs) = Show([new DocumentTab(title), new DocumentTab("A.docx")]);
         var view = Views(tabs).First();
         var text = ControlHarness.Part<MiddleTrimTextBlock>(view, "PART_Title");
 
-        Assert.Equal(240, view.Bounds.Width, 0.01);
+        Assert.Equal(232, view.Bounds.Width, 0.01);
         Assert.NotEqual(title, text.DisplayText);
         Assert.Contains('…', text.DisplayText);
         Assert.StartsWith("Quar", text.DisplayText);
         Assert.EndsWith("12.docx", text.DisplayText);
-        Assert.True(text.Bounds.Width <= 240 - 24 - 8, "the title must leave room for the close button");
+        Assert.True(text.Bounds.Width <= 232 - 24 - 10, "the title must leave room for the close button");
 
         var shortView = Views(tabs).Last();
-        Assert.True(shortView.Bounds.Width < 240);
-        Assert.True(shortView.Bounds.Width >= 96);
+        Assert.Equal(120, shortView.Bounds.Width, 0.01);
         Assert.Equal("A.docx", ControlHarness.Part<MiddleTrimTextBlock>(shortView, "PART_Title").DisplayText);
     }
 
@@ -252,11 +437,16 @@ public sealed class DocumentTabsTests
         var plus = ControlHarness.Part<Button>(empty, "PART_New");
         Assert.True(plus.IsVisible);
         Assert.Equal(ShellStrings.NewDocument, AutomationProperties.GetName(plus));
-        Assert.True(plus.Bounds.Width >= 24 && plus.Bounds.Height >= 24);
+        Assert.Equal(28, plus.Bounds.Width, 0.01);
+        Assert.Equal(28, plus.Bounds.Height, 0.01);
+
+        // With no document there is nothing to list.
+        Assert.False(ControlHarness.Part<Button>(empty, "PART_AllTabs").IsVisible);
 
         var (window, many) = Show(Enumerable.Range(0, 40).Select(i => new DocumentTab($"Document number {i}.docx")), width: 600);
         var plus2 = ControlHarness.Part<Button>(many, "PART_New");
         var right = plus2.TranslatePoint(new Point(plus2.Bounds.Width, 0), window)!.Value.X;
+        Assert.True(plus2.IsEffectivelyVisible);
         Assert.True(right <= 600.01, $"the plus button ends at {right}");
     }
 
@@ -275,14 +465,14 @@ public sealed class DocumentTabsTests
         ControlHarness.Settle(window);
 
         var plus = ControlHarness.Part<Button>(bar.Tabs, "PART_New");
-        var buttons = CaptionNames
-            .Select(n => ControlHarness.Part<Button>(bar, n)).ToList();
+        var all = ControlHarness.Part<Button>(bar.Tabs, "PART_AllTabs");
+        var buttons = CaptionNames.Select(n => ControlHarness.Part<Button>(bar, n)).ToList();
 
         double Left(Control c) => c.TranslatePoint(default, window)!.Value.X;
         double Right(Control c) => Left(c) + c.Bounds.Width;
 
         Assert.True(Right(plus) <= Left(bar.Search) + 0.01, "plus ends before the search field");
-        Assert.True(Left(plus) >= 0);
+        Assert.True(Right(all) <= Left(plus) + 0.01, "the list button stands before plus");
         Assert.InRange(bar.Search.Bounds.Width, TitleBarMetrics.SearchMin - 0.01, TitleBarMetrics.SearchMax + 0.01);
         Assert.Equal(26, bar.Search.Bounds.Height, 0.01);
         Assert.True(Right(bar.Search) <= Left(buttons[0]) + 0.01, "search ends before the caption buttons");
@@ -290,16 +480,16 @@ public sealed class DocumentTabsTests
         {
             Assert.Equal(46, button.Bounds.Width, 0.01);
             Assert.Equal(36, button.Bounds.Height, 0.01);
-            Assert.True(Right(button) <= 1440.01);
         }
 
         Assert.Equal(1440, Right(buttons[2]), 0.01);
-        Assert.Equal(26, plus.Bounds.Height, 0.01);
 
-        // The tabs shrink to the minimum of 96 and the strip scrolls instead of pushing anything out.
-        Assert.All(Views(bar.Tabs), v => Assert.True(v.Bounds.Width >= 96 - 0.01));
-        var scroll = ControlHarness.Part<ScrollViewer>(bar.Tabs, "PART_Scroll");
-        Assert.True(scroll.Extent.Width > scroll.Viewport.Width);
+        // The chips shrink to the minimum of 120 and the rest go into the list instead of pushing anything out.
+        var shown = Views(bar.Tabs).Where(v => v.IsVisible).ToList();
+        Assert.InRange(shown.Count, 1, 29);
+        Assert.All(shown, v => Assert.True(v.Bounds.Width >= 120 - 0.01));
+        Assert.True(all.IsEffectivelyVisible);
+        Assert.True(Right(shown[^1]) <= Left(all) + 0.01);
     }
 
     [AvaloniaFact]
@@ -311,10 +501,31 @@ public sealed class DocumentTabsTests
         var requested = new List<DocumentTab>();
         tabs.CloseRequested += requested.Add;
 
-        Click(window, ControlHarness.Part<Button>(Views(tabs).First(v => v.Model == second), "PART_Close"));
+        Click(window, Close(ViewOf(tabs, second)));
 
         Assert.Equal([second], requested);
         Assert.Equal(2, tabs.Items.Count); // the app decides; the control only asks
+    }
+
+    [AvaloniaFact]
+    public void ADirtyChipCanBeClosedWithTheButtonThatReplacesTheDot()
+    {
+        var tab = new DocumentTab("One.docx") { IsDirty = true };
+        var (window, tabs) = Show([tab, new DocumentTab("Two.docx")]);
+        var requested = new List<DocumentTab>();
+        tabs.CloseRequested += requested.Add;
+        var view = ViewOf(tabs, tab);
+        Assert.True(Dot(view).IsEffectivelyVisible);
+
+        // The pointer reaches the place of the dot, the close button appears there and takes the click.
+        var place = Centre(window, Dot(view));
+        window.MouseMove(place);
+        ControlHarness.Settle(window);
+        window.MouseDown(place, MouseButton.Left);
+        window.MouseUp(place, MouseButton.Left);
+        ControlHarness.Settle(window);
+
+        Assert.Equal([tab], requested);
     }
 
     [AvaloniaFact]
@@ -326,7 +537,7 @@ public sealed class DocumentTabsTests
         var created = 0;
         tabs.NewRequested += () => created++;
 
-        Click(window, Views(tabs).First(v => v.Model == second));
+        Click(window, ViewOf(tabs, second));
         Assert.Same(second, tabs.Selected);
 
         Click(window, ControlHarness.Part<Button>(tabs, "PART_New"));
@@ -338,15 +549,15 @@ public sealed class DocumentTabsTests
     {
         var first = new DocumentTab("One.docx");
         var (window, tabs) = Show([first, new DocumentTab("Two.docx")]);
-        var close = ControlHarness.Part<Button>(Views(tabs).First(v => v.Model == first), "PART_Close");
-        ControlHarness.KeyboardFocus(window, close);
-        Assert.True(close.IsFocused);
+        var chip = ViewOf(tabs, first);
+        ControlHarness.KeyboardFocus(window, chip);
+        Assert.True(chip.IsFocused);
 
         tabs.Items.Add(new DocumentTab("Three.docx"));
         ControlHarness.Settle(window);
 
-        Assert.True(close.IsFocused);
-        Assert.Same(close, window.FocusManager!.GetFocusedElement());
+        Assert.True(chip.IsFocused);
+        Assert.Same(chip, window.FocusManager!.GetFocusedElement());
     }
 
     [AvaloniaFact]
@@ -365,12 +576,13 @@ public sealed class DocumentTabsTests
     }
 
     [AvaloniaFact]
-    public void TabsAreNotRound()
+    public void ChipsHaveTheControlRadiusAndNoShadow()
     {
-        var (_, tabs) = Show([new DocumentTab("One.docx"), new DocumentTab("Two.docx")]);
+        var (window, tabs) = Show([new DocumentTab("One.docx"), new DocumentTab("Two.docx")]);
         tabs.Selected = tabs.Items[0];
+        ControlHarness.Settle(window);
 
-        Assert.All(Views(tabs), v => Assert.Equal(new CornerRadius(0), v.CornerRadius));
+        Assert.All(Views(tabs), v => Assert.Equal(new CornerRadius(3), v.CornerRadius));
         Assert.All(Views(tabs), v => Assert.False(ControlHarness.HasShadow(v)));
     }
 }

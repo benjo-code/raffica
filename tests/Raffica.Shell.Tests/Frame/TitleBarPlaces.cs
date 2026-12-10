@@ -30,15 +30,9 @@ internal static class TitleBarPlaces
 
     public static double X(TitleBar bar, Control part) => part.TranslatePoint(default, bar)!.Value.X;
 
-    /// <summary>
-    /// The first chip; while today's strip scrolls behind its left arrow (until task 4 replaces the scrolling with the list) the start of
-    /// the chips, which is where the first chip stands once nothing comes before it.
-    /// </summary>
-    public static Control FirstChip(TitleBar bar)
-    {
-        var left = ControlHarness.Part<Button>(bar.Tabs, "PART_ScrollLeft");
-        return left.IsVisible ? bar.Tabs : ControlHarness.Descendants(bar.Tabs).OfType<DocumentTabItem>().First();
-    }
+    /// <summary>The first chip shown (the chips that do not fit are in the list, so the first one is always shown).</summary>
+    public static Control FirstChip(TitleBar bar) =>
+        ControlHarness.Descendants(bar.Tabs).OfType<DocumentTabItem>().First(v => v.IsVisible);
 
     /// <summary>Asserts every fixed part at its <see cref="TitleBarMetrics"/> x plus <paramref name="inset"/>.</summary>
     public static void AssertAt(TitleBar bar, double inset, bool quickAccess)

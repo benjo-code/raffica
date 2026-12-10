@@ -80,7 +80,7 @@ public class TitleBar : TemplatedControl
     {
         Spine = new SpineLabel { Name = "PART_Spine" };
         QuickAccess = new QuickAccessBar { Name = "PART_QuickAccess", Margin = new Thickness(Gap, 0, 0, 0) };
-        Tabs = new DocumentTabs { Name = "PART_Tabs", VerticalAlignment = VerticalAlignment.Bottom };
+        Tabs = new DocumentTabs { Name = "PART_Tabs", VerticalAlignment = VerticalAlignment.Center };
         Search = new SearchField { Name = "PART_Search", VerticalAlignment = VerticalAlignment.Center };
         _rule.Classes.Add("title-bar-rule");
 
