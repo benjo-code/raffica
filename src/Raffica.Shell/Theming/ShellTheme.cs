@@ -16,10 +16,12 @@ namespace Raffica.Shell;
 /// The keys of <see cref="RunTimeKeys"/> are plain application resources, set from the ink of the app and the actual variant,
 /// and set again whenever the actual variant changes: the accent (<c>Raffica.Color.Ink</c>, <c>Raffica.Brush.Ink</c>), the focus
 /// ring, the brand ink of the app (<c>Raffica.Color.Brand</c>, <c>Raffica.Brush.Brand</c>), the primary button's hover and edge
-/// (<c>Raffica.Brush.Brand.Hover</c>, <c>Raffica.Brush.Brand.Edge</c>, transparent in light) and the two tints
+/// (<c>Raffica.Brush.Brand.Hover</c>, <c>Raffica.Brush.Brand.Edge</c>, transparent in light), the streaks of the spine label
+/// (<c>Raffica.Brush.Brand.Streak</c>, the app's dark-theme ink in both themes, as in the app icon) and the two tints
 /// (<c>Raffica.Brush.Tint</c> for selected rows and on states, <c>Raffica.Brush.Tint.Strong</c> for text selections and pressed
-/// controls), mixed by <see cref="InkMix"/> from the accent and the sheet. In high contrast the brand is the set's Highlight and
-/// the tints are dark yellows the set's white text reads on. UI thread only.
+/// controls), mixed by <see cref="InkMix"/> from the accent and the sheet. In high contrast the brand is the set's Highlight,
+/// the streaks are its HighlightText (<c>Text.OnBrand</c> there) and the tints are dark yellows the set's white text reads on.
+/// UI thread only.
 /// </remarks>
 public static class ShellTheme
 {
@@ -36,6 +38,7 @@ public static class ShellTheme
         "Raffica.Brush.Brand",
         "Raffica.Brush.Brand.Hover",
         "Raffica.Brush.Brand.Edge",
+        "Raffica.Brush.Brand.Streak",
         "Raffica.Brush.Tint",
         "Raffica.Brush.Tint.Strong",
     ];
@@ -153,12 +156,15 @@ public static class ShellTheme
 
         if (variant == HighContrastVariant)
         {
+            app.Resources["Raffica.Brush.Brand.Streak"] = new SolidColorBrush(Token(app, "Raffica.Color.Text.OnBrand"));
             app.Resources["Raffica.Brush.Brand.Hover"] = new SolidColorBrush(HighContrastBrandHover);
             app.Resources["Raffica.Brush.Brand.Edge"] = new SolidColorBrush(brand);
             app.Resources["Raffica.Brush.Tint"] = new SolidColorBrush(HighContrastTint);
             app.Resources["Raffica.Brush.Tint.Strong"] = new SolidColorBrush(HighContrastTintStrong);
             return;
         }
+
+        app.Resources["Raffica.Brush.Brand.Streak"] = new SolidColorBrush(Token(app, "Raffica.Color.Ink." + ink, ThemeVariant.Dark));
 
         var dark = variant == ThemeVariant.Dark;
         var sheet = Token(app, "Raffica.Color.Surface.Band");
@@ -168,8 +174,8 @@ public static class ShellTheme
         app.Resources["Raffica.Brush.Tint.Strong"] = new SolidColorBrush(InkMix.TintStrong(color, sheet, dark));
     }
 
-    private static Color Token(Application app, string key) =>
-        app.TryGetResource(key, app.ActualThemeVariant, out var value) && value is Color color
+    private static Color Token(Application app, string key, ThemeVariant? variant = null) =>
+        app.TryGetResource(key, variant ?? app.ActualThemeVariant, out var value) && value is Color color
             ? color
             : throw new InvalidOperationException($"The token {key} is missing. Add RafficaStyles to the application styles first.");
 }

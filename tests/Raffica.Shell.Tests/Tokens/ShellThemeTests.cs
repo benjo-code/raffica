@@ -81,6 +81,37 @@ public sealed class ShellThemeTests
         ShellTheme.Apply(app, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
     }
 
+    /// <summary>The streaks of the spine label are the app's dark-theme ink in both themes, as in the app icon (B1 spec 4.1 and 5).</summary>
+    [AvaloniaTheory]
+    [InlineData(AppInk.Write, ThemeMode.Light)]
+    [InlineData(AppInk.Write, ThemeMode.Dark)]
+    [InlineData(AppInk.Sheets, ThemeMode.Light)]
+    [InlineData(AppInk.Sheets, ThemeMode.Dark)]
+    [InlineData(AppInk.Pdf, ThemeMode.Light)]
+    [InlineData(AppInk.Pdf, ThemeMode.Dark)]
+    [InlineData(AppInk.Slides, ThemeMode.Light)]
+    [InlineData(AppInk.Slides, ThemeMode.Dark)]
+    public void TheStreakIsTheDarkInkOfTheApp(AppInk ink, ThemeMode mode)
+    {
+        var app = Application.Current!;
+
+        ShellTheme.Apply(app, mode, ink, forceHighContrast: false);
+
+        Assert.Equal(TokenFile.Load("Dark")["Ink." + ink], Brush(app, "Raffica.Brush.Brand.Streak").Color);
+        ShellTheme.Apply(app, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+    }
+
+    [AvaloniaFact]
+    public void InHighContrastTheStreakIsHighlightText()
+    {
+        var app = Application.Current!;
+
+        ShellTheme.Apply(app, ThemeMode.Dark, AppInk.Pdf, forceHighContrast: true);
+
+        Assert.Equal(TokenFile.Load("HighContrast")["Text.OnBrand"], Brush(app, "Raffica.Brush.Brand.Streak").Color);
+        ShellTheme.Apply(app, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+    }
+
     [AvaloniaFact]
     public void ForcedHighContrastTakesTheTokensFromTheHighContrastSet()
     {

@@ -158,6 +158,49 @@ public sealed class ContrastTests
         Assert.Equal(4.86, R(light["Ink.Slides"], light["Surface.Desk"]));
     }
 
+    /// <summary>
+    /// The streaks of the spine label are the app's dark ink on its brand ink in both themes (B1 spec, appendix A): UI parts, at
+    /// least 3 : 1; the four ratios are those of the appendix (Slides is the closest, 3.05).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void StreaksOnBrandPassForEveryApp(string theme)
+    {
+        var dark = TokenFile.Load("Dark");
+        var c = TokenFile.Load(theme);
+        var appendix = new Dictionary<string, double> { ["Write"] = 3.84, ["Sheets"] = 3.36, ["Pdf"] = 6.17, ["Slides"] = 3.05 };
+
+        foreach (var app in Apps)
+        {
+            var ratio = WcagContrast.Ratio(dark["Ink." + app], c["Brand." + app]);
+            Assert.True(ratio >= 3.0, $"{theme} {app} streaks on brand: {ratio:0.00} < 3");
+            Assert.Equal(appendix[app], Math.Round(ratio, 2));
+        }
+    }
+
+    /// <summary>The spine word (<c>Text.OnBrand</c>, author's call 14) on each brand ink: text, at least 4.5 : 1.</summary>
+    [Theory]
+    [MemberData(nameof(ThemesWithHighContrast))]
+    public void TheSpineWordPassesOnBrand(string theme)
+    {
+        var c = TokenFile.Load(theme);
+
+        foreach (var app in Apps)
+        {
+            var ratio = WcagContrast.Ratio(c["Text.OnBrand"], c["Brand." + app]);
+            Assert.True(ratio >= 4.5, $"{theme} {app} word on brand: {ratio:0.00} < 4.5");
+        }
+
+        if (theme == "Light")
+        {
+            var appendix = new Dictionary<string, double> { ["Write"] = 8.14, ["Sheets"] = 6.46, ["Pdf"] = 12.40, ["Slides"] = 6.28 };
+            foreach (var app in Apps)
+            {
+                Assert.Equal(appendix[app], Math.Round(WcagContrast.Ratio(c["Text.OnBrand"], c["Brand." + app]), 2));
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(ThemesWithHighContrast))]
     public void OnPaperTokensMeetTheirThresholdAgainstWhite(string theme)

@@ -1,0 +1,55 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:frame="clr-namespace:Raffica.Shell.Frame">
+  <!--
+    The spine label (B1 spec 5, item 1, and the board Docs/design/direction-b1/B1-Shell.html): 92 px wide (Raffica.Size.SpineLabel),
+    the brand ink to the full height of the title bar, square. In a line box of 18 px centred in the bar: the three streaks of
+    the app icon (one stroked path in a 16 x 12 box, 2.2 px, round caps, in the app's dark ink Raffica.Brush.Brand.Streak) at x 9,
+    then after a gap of 4 px the word (Raffica.Geometry.Spine.<Word> from SpineWords.axaml, baseline at y 13 of its geometry)
+    at x 29, filled with Raffica.Brush.Text.OnBrand. The geometry sits 3 px down in the line box, so the baseline lies on a whole
+    pixel 16 px below its top (the board's text baseline is 16.2). Hover and pressed take the brand hover; the focus ring is the
+    shared one. High contrast: fill Highlight, word and streaks HighlightText (the run-time brushes of ShellTheme).
+  -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type frame:SpineLabel}" TargetType="frame:SpineLabel">
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand}" />
+      <Setter Property="Width" Value="{DynamicResource Raffica.Size.SpineLabel}" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_Fill" Background="{TemplateBinding Background}" CornerRadius="0">
+            <Canvas Height="18" VerticalAlignment="Center">
+              <Path x:Name="PART_Streaks"
+                    Canvas.Left="9"
+                    Canvas.Top="3"
+                    Width="16"
+                    Height="12"
+                    Stretch="None"
+                    Data="M6.5 2H16M4 6h11.2M1.5 10h12.9"
+                    Stroke="{DynamicResource Raffica.Brush.Brand.Streak}"
+                    StrokeThickness="2.2"
+                    StrokeLineCap="Round" />
+              <Path x:Name="PART_Word"
+                    Canvas.Left="29"
+                    Canvas.Top="3"
+                    Stretch="None"
+                    Fill="{DynamicResource Raffica.Brush.Text.OnBrand}" />
+            </Canvas>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+
+      <Style Selector="^:pointerover /template/ Border#PART_Fill">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand.Hover}" />
+      </Style>
+      <Style Selector="^:pressed /template/ Border#PART_Fill">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand.Hover}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+</Styles>

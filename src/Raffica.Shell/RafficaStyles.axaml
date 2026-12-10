@@ -9,6 +9,7 @@
         <ResourceInclude Source="avares://Raffica.Shell/Styles/Metrics.axaml" />
         <ResourceInclude Source="avares://Raffica.Shell/Styles/Fonts.axaml" />
         <ResourceInclude Source="avares://Raffica.Shell/Styles/Icons.axaml" />
+        <ResourceInclude Source="avares://Raffica.Shell/Styles/SpineWords.axaml" />
         <ResourceInclude Source="avares://Raffica.Shell/Styles/Focus.axaml" />
         <ResourceInclude Source="avares://Raffica.Shell/Styles/Controls/Button.axaml" />
         <ResourceInclude Source="avares://Raffica.Shell/Styles/Controls/ToggleButton.axaml" />
@@ -35,6 +36,7 @@
   <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/Ribbon.axaml" />
   <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/RibbonPicker.axaml" />
   <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/TitleBar.axaml" />
+  <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/SpineLabel.axaml" />
   <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/DocumentTabs.axaml" />
   <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/SearchField.axaml" />
   <StyleInclude Source="avares://Raffica.Shell/Styles/Frame/StartView.axaml" />
