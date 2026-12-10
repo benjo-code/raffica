@@ -40,9 +40,9 @@ public sealed class AppFrameLayoutTests
 
         Assert.Equal(36, Row(title).Height, 0.01);
         Assert.Equal(32, Row(tabs).Height, 0.01);
-        Assert.Equal(82, Row(band).Height, 0.01);
+        Assert.Equal(92, Row(band).Height, 0.01);
         Assert.Equal(30, Row(status).Height, 0.01);
-        Assert.Equal(320 - 36 - 32 - 82 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 30, doc.Bounds.Height, 0.01);
         Assert.Equal(320, frame.Bounds.Height, 0.01);
 
         frame.IsCompact = true;
@@ -54,21 +54,21 @@ public sealed class AppFrameLayoutTests
     public void NotificationAndStatusCollapseWhenNull()
     {
         var (window, frame, _, _, _, doc, status) = Show();
-        Assert.Equal(320 - 36 - 32 - 82 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 30, doc.Bounds.Height, 0.01);
 
         frame.StatusBar = null;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 82, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92, doc.Bounds.Height, 0.01);
 
         var note = Block(40);
         frame.Notification = note;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 82 - 40, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 40, doc.Bounds.Height, 0.01);
 
         frame.Notification = null;
         frame.StatusBar = status;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 82 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 30, doc.Bounds.Height, 0.01);
     }
 
     [AvaloniaFact]
@@ -87,7 +87,7 @@ public sealed class AppFrameLayoutTests
         frame.TabRow = tabs;
         frame.Band = band;
         ControlHarness.Settle(window);
-        Assert.Equal(36 + 32 + 82, doc.TranslatePoint(new Point(0, 0), window)!.Value.Y, 0.01);
+        Assert.Equal(36 + 32 + 92, doc.TranslatePoint(new Point(0, 0), window)!.Value.Y, 0.01);
     }
 
     [AvaloniaFact]

@@ -121,7 +121,7 @@ public sealed class FrameDemoTests
 
         Assert.Equal(36, frame.TitleBar!.Bounds.Height, 0.01);
         Assert.Equal(32, frame.TabRow!.Bounds.Height, 0.01);
-        Assert.Equal(82, frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(92, frame.Band!.Bounds.Height, 0.01);
         Assert.Equal(30, frame.StatusBar!.Bounds.Height, 0.01);
         Assert.Equal(3, window.Tabs.Items.Count);
         Assert.NotNull(frame.LeftPane);
@@ -473,7 +473,7 @@ public sealed class FrameDemoTests
         demo.Settle();
         Assert.False(demo.Window.Frame.IsCompact);
         Assert.False(demo.Window.Ribbon.IsCompact);
-        Assert.Equal(82, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(92, demo.Window.Frame.Band!.Bounds.Height, 0.01);
     }
 
     [AvaloniaFact]
@@ -518,7 +518,7 @@ public sealed class FrameDemoTests
         demo.Click(ControlHarness.Part<Button>(demo.Window, "PART_Cancel"));
 
         Assert.False(demo.Window.Host.IsOpen);
-        Assert.Equal(82, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(92, demo.Window.Frame.Band!.Bounds.Height, 0.01);
         Assert.False(File.Exists(demo.SettingsPath));
     }
 

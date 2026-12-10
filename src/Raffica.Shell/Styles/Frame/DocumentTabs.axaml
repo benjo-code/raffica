@@ -2,14 +2,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The document tabs of the title bar (section 6 of the design spec): square, 28 px high, 96 to 240 px wide, 13 px text in
+    The document tabs of the title bar (section 6 of the design spec): square, 26 px high (Raffica.Size.Chip), 96 to 232 px wide, 13 px text in
     text.secondary. A tab under the pointer takes the hover fill; the selected tab is surface.band with a 3 px ink edge on top and a
     1 px rule on both sides, its text in text.primary. The close button is 24 x 24 and the "+" button 28 x 28, both with the 3 px
     radius of the button theme. No shadow, no uppercase.
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:DocumentTabs}" TargetType="frame:DocumentTabs">
-      <Setter Property="Height" Value="{DynamicResource Raffica.Size.DocumentTab}" />
+      <Setter Property="Height" Value="{DynamicResource Raffica.Size.Chip}" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border x:Name="PART_Host" />
@@ -19,9 +19,9 @@
   </Styles.Resources>
 
   <Style Selector="Border.document-tab">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.DocumentTab}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Chip}" />
     <Setter Property="MinWidth" Value="96" />
-    <Setter Property="MaxWidth" Value="{DynamicResource Raffica.Size.DocumentTabMax}" />
+    <Setter Property="MaxWidth" Value="{DynamicResource Raffica.Size.ChipMax}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="1,0,1,0" />
@@ -57,9 +57,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.document-tab-new, Button.document-tab-scroll">
-    <Setter Property="Width" Value="{DynamicResource Raffica.Size.DocumentTab}" />
-    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.DocumentTab}" />
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.DocumentTab}" />
+    <Setter Property="Width" Value="{DynamicResource Raffica.Size.Chip}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.Chip}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Chip}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>

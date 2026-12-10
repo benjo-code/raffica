@@ -152,12 +152,12 @@ public sealed class SearchFieldTests
     }
 
     [AvaloniaFact]
-    public void Is28HighWithPlaceholder()
+    public void Is26HighWithPlaceholder()
     {
         var (_, search, _) = Show();
         var input = ControlHarness.Part<TextBox>(search, "PART_Input");
 
-        Assert.Equal(28, search.Bounds.Height, 0.01);
+        Assert.Equal(26, search.Bounds.Height, 0.01);
         Assert.Equal(ShellStrings.SearchCommands, input.PlaceholderText);
         Assert.Equal(ShellStrings.SearchCommands, Avalonia.Automation.AutomationProperties.GetName(input));
         Assert.NotEmpty(ControlHarness.Descendants(search).OfType<StrokeIcon>()); // the magnifier

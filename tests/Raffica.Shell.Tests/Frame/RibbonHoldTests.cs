@@ -38,7 +38,7 @@ public sealed class RibbonHoldTests
 
         Assert.True(ribbon.IsBandHeld);
         Assert.Null(((Border)ribbon.Band).Child);
-        Assert.Equal(82, BandRow(frame), 0.5);
+        Assert.Equal(92, BandRow(frame), 0.5);
         Assert.Empty(RibbonViewTests.Buttons(ribbon));
         Assert.Equal(0, ribbon.FullMeasureCount);
     }
@@ -53,7 +53,7 @@ public sealed class RibbonHoldTests
 
         Assert.False(ribbon.IsBandHeld);
         Assert.False(ribbon.IsEffectivelyCompact);
-        Assert.Equal(82, BandRow(frame), 0.5);
+        Assert.Equal(92, BandRow(frame), 0.5);
         Assert.Contains(RibbonViewTests.Buttons(ribbon), b => b.Kind == RibbonButtonKind.Tile);
     }
 

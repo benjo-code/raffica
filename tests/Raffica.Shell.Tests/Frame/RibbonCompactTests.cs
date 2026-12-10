@@ -41,7 +41,7 @@ public sealed class RibbonCompactTests
         foreach (var id in new[] { "paste", "find", "clearfmt" })
         {
             var button = RibbonViewTests.ButtonFor(ribbon, id);
-            Assert.Equal(26, button.Bounds.Height, 0.01);
+            Assert.Equal(28, button.Bounds.Height, 0.01);
             Assert.True(button.Bounds.Width >= 24);
         }
     }

@@ -61,7 +61,7 @@ public sealed class DocumentTabsTests
         var other = Views(tabs).First(v => v.Model == second);
         var edge = ControlHarness.Part<Border>(selected, "PART_TopEdge");
 
-        Assert.Equal(28, selected.Bounds.Height, 0.01);
+        Assert.Equal(26, selected.Bounds.Height, 0.01);
         Assert.Equal(3, edge.Bounds.Height, 0.01);
         ControlHarness.AssertToken("Raffica.Brush.Ink", edge.Background, "selected top edge");
         ControlHarness.AssertToken("Raffica.Brush.Surface.Band", selected.Background, "selected fill");
@@ -284,7 +284,7 @@ public sealed class DocumentTabsTests
         Assert.True(Right(plus) <= Left(bar.Search) + 0.01, "plus ends before the search field");
         Assert.True(Left(plus) >= 0);
         Assert.InRange(bar.Search.Bounds.Width, 200, 300.01);
-        Assert.Equal(28, bar.Search.Bounds.Height, 0.01);
+        Assert.Equal(26, bar.Search.Bounds.Height, 0.01);
         Assert.True(Right(bar.Search) <= Left(buttons[0]) + 0.01, "search ends before the caption buttons");
         foreach (var button in buttons)
         {
@@ -294,7 +294,7 @@ public sealed class DocumentTabsTests
         }
 
         Assert.Equal(1440, Right(buttons[2]), 0.01);
-        Assert.Equal(28, plus.Bounds.Height, 0.01);
+        Assert.Equal(26, plus.Bounds.Height, 0.01);
 
         // The tabs shrink to the minimum of 96 and the strip scrolls instead of pushing anything out.
         Assert.All(Views(bar.Tabs), v => Assert.True(v.Bounds.Width >= 96 - 0.01));

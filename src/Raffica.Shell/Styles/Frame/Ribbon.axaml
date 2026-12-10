@@ -5,7 +5,7 @@
     slots of the app frame and are selected by class. Tab row: square, 32 px with a 1 px ink rule on its last pixel row; a tab is a
     plain 32 px button, the active tab (class active) is 33 px high, weight 600, in the ink with a 1 px ink border on three sides
     and no fill. Band: surface.band is the fill of the frame row; groups are 8 px apart, a 1 px rule stands only before a
-    destructive group. Large tile 54 px high, at least 48 wide, small button 26 px (Raffica.Size.RibbonButton, band only until 1.3.2), icon-only button square; all with the 3 px
+    destructive group. Large tile 60 px high, at least 54 wide, small button 28 px (Raffica.Size.Button), icon-only button square; all with the 3 px
     radius of the button theme. The group label is the index face 13 / 600, sentence case, text.secondary. No colour outside the active and pressed
     states (those come from the button theme), no shadow.
   -->
@@ -42,12 +42,12 @@
   </Style>
   <Style Selector="Button.ribbon-small">
     <Setter Property="Padding" Value="6,0" />
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
   </Style>
   <Style Selector="Button.ribbon-iconly, Button.ribbon-more">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
-    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.Button}" />
   </Style>
   <Style Selector="Button.ribbon-more">
     <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
@@ -73,7 +73,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.ribbon-band.compact Button.ribbon-chevron">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
   </Style>
 
   <Style Selector="TextBlock.ribbon-label">

@@ -59,7 +59,7 @@ public sealed class RibbonOverflowTests
     {
         var (_, frame, ribbon) = Show(1400);
         Assert.False(ribbon.IsEffectivelyCompact);
-        Assert.Equal(82, BandRow(frame), 0.5);
+        Assert.Equal(92, BandRow(frame), 0.5);
         Assert.False(Left(ribbon).IsEffectivelyVisible);
         Assert.False(Right(ribbon).IsEffectivelyVisible);
         Assert.Contains(RibbonViewTests.Buttons(ribbon), b => b.Kind == RibbonButtonKind.Tile);
@@ -83,7 +83,7 @@ public sealed class RibbonOverflowTests
 
         Resize(window, 1400);
         Assert.False(ribbon.IsEffectivelyCompact);
-        Assert.Equal(82, BandRow(frame), 0.5);
+        Assert.Equal(92, BandRow(frame), 0.5);
 
         // Settled at one width, more layout passes change nothing (no rebuild, no loop between the two layouts).
         var builds = ribbon.BandBuildCount;
@@ -146,7 +146,7 @@ public sealed class RibbonOverflowTests
         frame.IsCompact = false;
         ControlHarness.Settle(window);
         Assert.False(ribbon.IsEffectivelyCompact);
-        Assert.Equal(82, BandRow(frame), 0.5);
+        Assert.Equal(92, BandRow(frame), 0.5);
     }
 
     [AvaloniaFact]
@@ -329,7 +329,7 @@ public sealed class RibbonOverflowTests
         Resize(window, 1400);
 
         Assert.False(ribbon.IsEffectivelyCompact);
-        Assert.Equal(82, BandRow(frame), 0.5);
+        Assert.Equal(92, BandRow(frame), 0.5);
         Assert.Equal(0, ribbon.FullMeasureCount);
     }
 

@@ -82,28 +82,28 @@ public sealed class RibbonViewTests
     }
 
     [AvaloniaFact]
-    public void LargeTileIs54HighAndAtLeast48Wide()
+    public void LargeTileIs60HighAndAtLeast54Wide()
     {
         var (window, frame, ribbon) = Show();
         foreach (var id in new[] { "paste", "find", "clearfmt" })
         {
             var tile = ButtonFor(ribbon, id);
-            Assert.Equal(54, tile.Bounds.Height, 0.01);
-            Assert.True(tile.Bounds.Width >= 48, $"{id} is {tile.Bounds.Width} wide");
+            Assert.Equal(60, tile.Bounds.Height, 0.01);
+            Assert.True(tile.Bounds.Width >= 54, $"{id} is {tile.Bounds.Width} wide");
         }
 
         Assert.True(ButtonFor(ribbon, "paste").TranslatePoint(default, window)!.Value.X < ButtonFor(ribbon, "cut").TranslatePoint(default, window)!.Value.X, "the large command comes first");
-        Assert.Equal(82, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.5);
+        Assert.Equal(92, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.5);
     }
 
     [AvaloniaFact]
-    public void SmallButtonIs26High()
+    public void SmallButtonIs28High()
     {
         var (_, _, ribbon) = Show();
         foreach (var id in new[] { "bold", "cut", "undo" })
         {
             var button = ButtonFor(ribbon, id);
-            Assert.Equal(26, button.Bounds.Height, 0.01);
+            Assert.Equal(28, button.Bounds.Height, 0.01);
             Assert.True(button.Bounds.Width >= 24);
         }
     }

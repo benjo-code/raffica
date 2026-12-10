@@ -83,10 +83,10 @@ public sealed class DocumentTabsOverflowTests
         Assert.Equal(ShellStrings.TabsScrollRight, Avalonia.Automation.AutomationProperties.GetName(right));
         Assert.Equal(ShellStrings.TabsAll, Avalonia.Automation.AutomationProperties.GetName(all));
 
-        // Nothing is pushed out of the window: the plus button still ends inside it, the arrows are 28 px squares.
+        // Nothing is pushed out of the window: the plus button still ends inside it, the arrows are 26 px squares.
         var plus = Part<Button>(many, "PART_New");
         Assert.True(plus.TranslatePoint(new Point(plus.Bounds.Width, 0), window)!.Value.X <= 600.01);
-        Assert.Equal(28, left.Bounds.Height, 0.01);
+        Assert.Equal(26, left.Bounds.Height, 0.01);
         Assert.True(left.Bounds.Width >= 24);
 
         // Removing tabs until they fit takes the controls away again.
