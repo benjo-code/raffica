@@ -259,6 +259,7 @@ public sealed class DocumentTabItem : Border
 
         // The dot and the close button share one slot, so the chip keeps its width when the dot gives way.
         var slot = new Panel { Name = "PART_Slot" };
+        slot.Classes.Add("document-chip-slot");
         slot.Children.Add(_dirtyMark);
         slot.Children.Add(_close);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };

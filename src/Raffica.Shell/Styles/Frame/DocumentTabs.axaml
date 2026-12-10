@@ -55,6 +55,11 @@
     <Setter Property="Fill" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
 
+  <!-- The slot is as wide as the close button whichever of the two shows, so a dirty chip keeps its width. -->
+  <Style Selector="Panel.document-chip-slot">
+    <Setter Property="Width" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
+  </Style>
+
   <Style Selector="Button.document-chip-close">
     <Setter Property="Width" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
     <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.HitTargetMin}" />

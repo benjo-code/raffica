@@ -138,13 +138,23 @@ public sealed class DocumentTabsTests
     [AvaloniaFact]
     public void ADirtyChipShowsTheDotUntilHoveredOrFocused()
     {
-        var tab = new DocumentTab("Report.docx");
+        // A title whose chip is wider than the minimum and narrower than the maximum, so a change of the slot would show in the width.
+        var tab = new DocumentTab("Annual report 2026.docx");
         var other = new DocumentTab("Notes.docx");
         var (window, tabs) = Show([tab, other]);
         tabs.Selected = other;
         ControlHarness.Settle(window);
         var view = ViewOf(tabs, tab);
+        var plus = ControlHarness.Part<Button>(tabs, "PART_New");
         var widthClean = view.Bounds.Width;
+        var plusClean = plus.Bounds.X;
+        Assert.InRange(widthClean, 120.5, 231.5);
+
+        void AssertSameWidth(string state)
+        {
+            Assert.True(Math.Abs(widthClean - view.Bounds.Width) < 0.01, $"{state}: the chip is {view.Bounds.Width} wide, {widthClean} when clean");
+            Assert.True(Math.Abs(plusClean - plus.Bounds.X) < 0.01, $"{state}: '+' moved from {plusClean} to {plus.Bounds.X}");
+        }
 
         // A clean chip shows its close button and no dot.
         Assert.True(Close(view).IsEffectivelyVisible);
@@ -159,24 +169,31 @@ public sealed class DocumentTabsTests
         Assert.False(Close(view).IsEffectivelyVisible);
         Assert.Equal(7, dot.Bounds.Width, 0.01);
         Assert.Equal(7, dot.Bounds.Height, 0.01);
-        Assert.Equal(widthClean, view.Bounds.Width, 0.01);
+        AssertSameWidth("dirty at rest");
         ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", dot.Fill, "dot");
+
+        // The hidden close button is not in the automation tree and cannot be clicked.
+        var peer = ControlAutomationPeer.CreatePeerForElement(view);
+        Assert.DoesNotContain(peer.GetChildren(), p => p.GetName() == ShellStrings.CloseDocument);
 
         // Under the pointer the close button replaces it.
         window.MouseMove(Centre(window, view));
         ControlHarness.Settle(window);
         Assert.True(Close(view).IsEffectivelyVisible);
         Assert.False(Dot(view).IsEffectivelyVisible);
+        AssertSameWidth("dirty under the pointer");
 
         window.MouseMove(new Point(window.Width - 2, 2));
         ControlHarness.Settle(window);
         Assert.True(Dot(view).IsEffectivelyVisible);
         Assert.False(Close(view).IsEffectivelyVisible);
+        AssertSameWidth("dirty after the pointer left");
 
         // With the keyboard focus on the chip the close button shows too.
         ControlHarness.KeyboardFocus(window, view);
         Assert.True(Close(view).IsEffectivelyVisible);
         Assert.False(Dot(view).IsEffectivelyVisible);
+        AssertSameWidth("dirty with the keyboard focus");
 
         ControlHarness.KeyboardFocus(window, ViewOf(tabs, other));
         Assert.True(Dot(view).IsEffectivelyVisible);
@@ -185,6 +202,7 @@ public sealed class DocumentTabsTests
         ControlHarness.Settle(window);
         Assert.False(Dot(view).IsEffectivelyVisible);
         Assert.True(Close(view).IsEffectivelyVisible);
+        AssertSameWidth("clean again");
     }
 
     [AvaloniaFact]
