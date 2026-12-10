@@ -5,7 +5,7 @@ using Avalonia.Controls.Primitives;
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The container of the app frame (section 6 of the design spec): title bar 36, command tab row 32, ribbon band 82 (40 when
+/// The container of the app frame (section 6 of the design spec): title bar 36, command tab row 32, ribbon band 92 (40 when
 /// <see cref="IsCompact"/>), the document row with an optional pane on each side, an optional notification and the status bar 30.
 /// It only places the slots; what goes into them is the job of the app and of the later frame controls. A slot that is null
 /// collapses (tab row, band, panes, notification and status bar); only the title bar row keeps its height. The tab row is drawn above the
@@ -23,7 +23,7 @@ public class AppFrame : TemplatedControl
     public static readonly StyledProperty<Control?> NotificationProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(Notification));
     public static readonly StyledProperty<Control?> StatusBarProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(StatusBar));
 
-    /// <summary>Compact ribbon: the band row is 40 px instead of 82.</summary>
+    /// <summary>Compact ribbon: the band row is 40 px instead of 92.</summary>
     public static readonly StyledProperty<bool> IsCompactProperty = AvaloniaProperty.Register<AppFrame, bool>(nameof(IsCompact));
 
     /// <summary>

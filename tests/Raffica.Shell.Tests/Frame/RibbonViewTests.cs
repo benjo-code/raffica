@@ -176,6 +176,48 @@ public sealed class RibbonViewTests
     }
 
     [AvaloniaFact]
+    public void FileIsTheFirstStopOfTheTabRowForTheKeyboardAndForAutomation()
+    {
+        var before = new Button { Content = "Before" };
+        var ribbon = new RibbonView { Definition = SampleRibbon.Create(), FileTabName = "File" };
+        var frame = new AppFrame { TitleBar = before, TabRow = ribbon.TabRow, Band = ribbon.Band };
+        var window = ControlHarness.Show(frame, ThemeMode.Light);
+        window.Width = 1400;
+        ControlHarness.Settle(window);
+
+        AssertFileFirst("at start");
+
+        // Removed and added again, File is still first.
+        ribbon.FileTabName = null;
+        ControlHarness.Settle(window);
+        ribbon.FileTabName = "File";
+        ControlHarness.Settle(window);
+        AssertFileFirst("after a remove and a re-add");
+
+        void AssertFileFirst(string when)
+        {
+            var file = ribbon.FileTab!;
+            var home = TabButton(ribbon, "Home");
+
+            ControlHarness.KeyboardFocus(window, before);
+            Press(window, PhysicalKey.Tab);
+            Assert.True(ReferenceEquals(file, window.FocusManager!.GetFocusedElement()), $"Tab from before the row reaches File first ({when})");
+            Press(window, PhysicalKey.Tab);
+            Assert.True(ReferenceEquals(home, window.FocusManager!.GetFocusedElement()), $"the next Tab reaches Home ({when})");
+
+            var children = ControlAutomationPeer.CreatePeerForElement(ribbon.TabRow).GetChildren();
+            Assert.Same(ControlAutomationPeer.CreatePeerForElement(file), children[0]);
+        }
+    }
+
+    private static void Press(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        ControlHarness.Settle(window);
+    }
+
+    [AvaloniaFact]
     public void SwitchingTabsShowsItsGroups()
     {
         var (window, _, ribbon) = Show();

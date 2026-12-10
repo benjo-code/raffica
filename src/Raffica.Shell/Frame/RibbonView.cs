@@ -435,7 +435,7 @@ public partial class RibbonView : TemplatedControl
                 EndPeek();
                 FileRequested?.Invoke();
             };
-            _tabRow.Children.Add(_fileTab);
+            _tabRow.Children.Insert(0, _fileTab); // first in child order: the first Tab stop and the first automation child
         }
 
         _fileTab.Content = name;
