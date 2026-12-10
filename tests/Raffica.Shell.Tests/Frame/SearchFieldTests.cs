@@ -164,6 +164,42 @@ public sealed class SearchFieldTests
         Assert.Equal(new Avalonia.CornerRadius(3), input.CornerRadius);
     }
 
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public void TheKeycapShowsItsWholeTextCentredInTheField(string culture)
+    {
+        // "Strg+K" has a descender: the line box of the keycap's text must hold the face's whole height (no line height below it),
+        // the keycap must hold the text, and the field must hold the keycap, centred in its 26 px.
+        var original = ShellStrings.Culture;
+        try
+        {
+            ShellStrings.Culture = CultureInfo.GetCultureInfo(culture);
+            var (_, search, _) = Show();
+            var keycap = ControlHarness.Part<Border>(search, "PART_Keycap");
+            var text = Assert.IsType<TextBlock>(keycap.Child);
+            Assert.Equal(KeyNames.Format(FrameKeys.TextOf(SearchShortcut.CtrlK, OperatingSystem.IsMacOS()), ShellStrings.Culture), text.Text);
+
+            // The height the face needs for this text at its size and weight, without a line height of its own.
+            var probe = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+            probe.Measure(Size.Infinity);
+            Assert.True(text.Bounds.Height >= probe.DesiredSize.Height - 0.01, $"the text's line box ({text.Bounds.Height}) is lower than its face needs ({probe.DesiredSize.Height})");
+
+            var inText = text.TranslatePoint(default, keycap)!.Value;
+            Assert.True(inText.Y >= -0.01 && inText.Y + text.Bounds.Height <= keycap.Bounds.Height + 0.01, $"the text ({inText.Y} to {inText.Y + text.Bounds.Height}) leaves the keycap (0 to {keycap.Bounds.Height})");
+            Assert.True(text.Bounds.Width >= probe.DesiredSize.Width - 0.01);
+
+            var inField = keycap.TranslatePoint(default, search)!.Value;
+            Assert.True(inField.Y >= 1 - 0.01 && inField.Y + keycap.Bounds.Height <= search.Bounds.Height - 1 + 0.01, $"the keycap ({inField.Y} to {inField.Y + keycap.Bounds.Height}) leaves the field inside its edge");
+            Assert.Equal(search.Bounds.Height / 2, inField.Y + keycap.Bounds.Height / 2, 0.51);
+            Assert.Equal(keycap.Bounds.Height / 2, inText.Y + text.Bounds.Height / 2, 0.51);
+        }
+        finally
+        {
+            ShellStrings.Culture = original;
+        }
+    }
+
     [AvaloniaFact]
     public void TheKeycapShowsWhileEmptyAndUnfocused()
     {
