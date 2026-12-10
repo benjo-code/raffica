@@ -93,8 +93,8 @@
   <data name="TabsAll" xml:space="preserve">
     <value>Alle Dokumente</value>
   </data>
-  <data name="TabUnsavedChanges" xml:space="preserve">
-    <value>Ungespeicherte Änderungen</value>
+  <data name="TabUnsavedNameFormat" xml:space="preserve">
+    <value>{0}, ungespeicherte Änderungen</value>
   </data>
   <data name="StatusUnsaved" xml:space="preserve">
     <value>Nicht gespeichert</value>

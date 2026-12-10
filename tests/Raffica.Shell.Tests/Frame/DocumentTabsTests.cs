@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -11,6 +12,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
@@ -307,8 +309,64 @@ public sealed class DocumentTabsTests
     }
 
     [AvaloniaFact]
-    public void DirtyMarkIsInTheAutomationName()
+    public void AMenuOpenedFromTheKeyboardStandsBelowTheChipAndARightClickOneAtThePointer()
     {
+        var first = new DocumentTab("One.docx");
+        var second = new DocumentTab("Two.docx");
+        var (window, tabs) = Show([first, second]);
+        window.Height = 400;
+        tabs.Selected = first;
+        ControlHarness.Settle(window);
+        var chip = ViewOf(tabs, second);
+
+        // The mouse rests far from the chip: a menu opened by a key must not follow it.
+        window.MouseMove(new Point(700, 300));
+        ControlHarness.KeyboardFocus(window, chip);
+        Press(window, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = Assert.IsType<ContextMenu>(tabs.ChipMenu);
+        Assert.True(menu.IsOpen);
+        Assert.Equal(PlacementMode.BottomEdgeAlignedLeft, menu.Placement);
+        Assert.Same(chip, menu.PlacementTarget);
+        AssertBelow(chip, menu);
+        menu.Close();
+        ControlHarness.Settle(window);
+
+        // The Menu key the same way.
+        window.KeyPress(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+        window.KeyRelease(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+        ControlHarness.Settle(window);
+        Assert.True(menu.IsOpen);
+        Assert.Equal(PlacementMode.BottomEdgeAlignedLeft, menu.Placement);
+        AssertBelow(chip, menu);
+        menu.Close();
+        ControlHarness.Settle(window);
+
+        // A right click opens it where the pointer is.
+        var at = Centre(window, ViewOf(tabs, first));
+        window.MouseDown(at, MouseButton.Right);
+        window.MouseUp(at, MouseButton.Right);
+        ControlHarness.Settle(window);
+        Assert.True(menu.IsOpen);
+        Assert.Equal(PlacementMode.Pointer, menu.Placement);
+        menu.Close();
+        ControlHarness.Settle(window);
+
+        static void AssertBelow(Control chip, ContextMenu menu)
+        {
+            Assert.NotNull(TopLevel.GetTopLevel(menu));
+            var menuTopLeft = menu.PointToScreen(default);
+            var chipBottomLeft = chip.PointToScreen(new Point(0, chip.Bounds.Height));
+            Assert.InRange(menuTopLeft.X, chipBottomLeft.X - 1, chipBottomLeft.X + 1);
+            Assert.InRange(menuTopLeft.Y, chipBottomLeft.Y, chipBottomLeft.Y + 8);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Report.docx, unsaved changes")]
+    [InlineData("de", "Report.docx, ungespeicherte Änderungen")]
+    public void DirtyMarkIsInTheAutomationName(string language, string expected)
+    {
+        ShellStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo(language);
         var tab = new DocumentTab("Report.docx");
         var (window, tabs) = Show([tab]);
         var view = Views(tabs).Single();
@@ -317,7 +375,8 @@ public sealed class DocumentTabsTests
         tab.IsDirty = true;
         ControlHarness.Settle(window);
 
-        Assert.Equal($"Report.docx, {ShellStrings.TabUnsavedChanges}", AutomationProperties.GetName(view));
+        // The mark continues the name in lower case, in both languages (the plan's "<title>, unsaved changes").
+        Assert.Equal(expected, AutomationProperties.GetName(view));
 
         tab.IsDirty = false;
         Assert.Equal("Report.docx", AutomationProperties.GetName(view));
@@ -342,7 +401,7 @@ public sealed class DocumentTabsTests
         tabs.Items.Add(closed);
         ControlHarness.Settle(window);
         var again = ViewOf(tabs, closed);
-        Assert.Contains(ShellStrings.TabUnsavedChanges, AutomationProperties.GetName(again));
+        Assert.Equal("Closed.docx, unsaved changes", AutomationProperties.GetName(again));
         closed.IsDirty = false;
         Assert.Equal("Closed.docx", AutomationProperties.GetName(again));
     }
@@ -489,8 +548,8 @@ public sealed class DocumentTabsTests
         double Left(Control c) => c.TranslatePoint(default, window)!.Value.X;
         double Right(Control c) => Left(c) + c.Bounds.Width;
 
-        Assert.True(Right(plus) <= Left(bar.Search) + 0.01, "plus ends before the search field");
-        Assert.True(Right(all) <= Left(plus) + 0.01, "the list button stands before plus");
+        Assert.True(Right(all) <= Left(bar.Search) + 0.01, "the list button ends before the search field");
+        Assert.True(Right(plus) <= Left(all) + 0.01, "plus stands before the list button");
         Assert.InRange(bar.Search.Bounds.Width, TitleBarMetrics.SearchMin - 0.01, TitleBarMetrics.SearchMax + 0.01);
         Assert.Equal(26, bar.Search.Bounds.Height, 0.01);
         Assert.True(Right(bar.Search) <= Left(buttons[0]) + 0.01, "search ends before the caption buttons");
@@ -507,7 +566,41 @@ public sealed class DocumentTabsTests
         Assert.InRange(shown.Count, 1, 29);
         Assert.All(shown, v => Assert.True(v.Bounds.Width >= 120 - 0.01));
         Assert.True(all.IsEffectivelyVisible);
-        Assert.True(Right(shown[^1]) <= Left(all) + 0.01);
+        Assert.True(Right(shown[^1]) <= Left(plus) + 0.01);
+    }
+
+    [AvaloniaFact]
+    public void TheListButtonComesLastAfterPlusOnScreenAndInTheTabOrder()
+    {
+        // B1 spec 5.1, item 2: '"+" opens a new document; a list at the end holds what does not fit.'
+        var bar = new TitleBar { VerticalAlignment = VerticalAlignment.Top };
+        bar.Search.Source = SampleRibbon.Create();
+        TitleBarPlaces.Fill(bar, ["Annual report.docx", "Minutes.docx"]);
+        var window = ControlHarness.Show(bar, ThemeMode.Light);
+        window.Width = 1200;
+        ControlHarness.Settle(window);
+        var chips = Views(bar.Tabs).ToList();
+        var plus = ControlHarness.Part<Button>(bar.Tabs, "PART_New");
+        var all = ControlHarness.Part<Button>(bar.Tabs, "PART_AllTabs");
+
+        double Left(Control c) => c.TranslatePoint(default, window)!.Value.X;
+        double Right(Control c) => Left(c) + c.Bounds.Width;
+
+        Assert.True(all.IsEffectivelyVisible);
+        Assert.Equal(Right(chips[^1]), Left(plus), 0.01);
+        Assert.Equal(Right(plus), Left(all), 0.01);
+        Assert.True(Right(all) <= Left(bar.Search) + 0.01, "the list button ends before the search field");
+
+        // The keyboard meets them in the same order: chip, chip, "+", the list, then the search field.
+        ControlHarness.KeyboardFocus(window, chips[0]);
+        Press(window, PhysicalKey.Tab);
+        Assert.Same(chips[1], window.FocusManager!.GetFocusedElement());
+        Press(window, PhysicalKey.Tab);
+        Assert.Same(plus, window.FocusManager!.GetFocusedElement());
+        Press(window, PhysicalKey.Tab);
+        Assert.Same(all, window.FocusManager!.GetFocusedElement());
+        Press(window, PhysicalKey.Tab);
+        Assert.True(window.FocusManager!.GetFocusedElement() is Visual focused && (ReferenceEquals(focused, bar.Search) || bar.Search.IsVisualAncestorOf(focused)), "the search field follows the list button");
     }
 
     [AvaloniaFact]

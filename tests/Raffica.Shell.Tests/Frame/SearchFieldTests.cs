@@ -242,6 +242,39 @@ public sealed class SearchFieldTests
         Assert.True(keycap.IsVisible);
     }
 
+    [AvaloniaTheory]
+    [InlineData(SearchShortcut.AltQ)]
+    [InlineData(SearchShortcut.CtrlK)]
+    public void TheKeycapGivesWayToTheFieldCodeOfTheSearchField(SearchShortcut shortcut)
+    {
+        var f = FieldCodeFixture.Create();
+        f.Search.Shortcut = shortcut;
+        ControlHarness.Settle(f.Window);
+        var keycap = ControlHarness.Part<Border>(f.Search, "PART_Keycap");
+        Assert.True(keycap.IsEffectivelyVisible);
+
+        // The key tips show: the badge of the field says its key, and it covers no text of the field (the keycap is gone meanwhile).
+        f.Alt();
+        Assert.Contains("Q", f.BadgeTexts());
+        Assert.False(keycap.IsEffectivelyVisible);
+        Assert.Empty(BadgeFit.FindOn(f.Window, f.Search));
+
+        // The mode ends: the keycap is back.
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.DoesNotContain("Q", f.BadgeTexts());
+        Assert.True(keycap.IsEffectivelyVisible);
+
+        // On to a tab's command codes the field's badge goes, and the keycap comes back with it.
+        f.Alt();
+        Assert.False(keycap.IsEffectivelyVisible);
+        f.TypeCode("H");
+        Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+        Assert.DoesNotContain("Q", f.BadgeTexts());
+        Assert.True(keycap.IsEffectivelyVisible);
+        Assert.Empty(BadgeFit.FindOn(f.Window, f.Search));
+    }
+
     [AvaloniaFact]
     public void TypingShowsMatchingCommandsAndEnterChoosesTheFirst()
     {

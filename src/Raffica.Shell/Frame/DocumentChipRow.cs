@@ -4,7 +4,7 @@ using Avalonia.Controls;
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The row of <see cref="DocumentTabs"/> (author's call 6): the chips 2 px apart, then the list button and the "+" button (28 x 28 each,
+/// The row of <see cref="DocumentTabs"/> (author's call 6): the chips 2 px apart, then the "+" button and the list button (28 x 28 each,
 /// no gap before them). The chips are as wide as their titles want, at most <c>min(232, room / n)</c> and at least 120; when n chips of
 /// 120 do not fit, as many as fit stay (at least one) and the rest is only in the list. The shown chips are the first ones, except that
 /// the current chip, when it would be in the list, takes the place of the last one shown. A chip in the list is not visible, so it is no
@@ -23,13 +23,15 @@ internal sealed class DocumentChipRow : Panel
     private readonly Func<DocumentTab?> _current;
     private readonly List<DocumentTabItem> _shown = [];
 
-    public DocumentChipRow(Button list, Button plus, Func<DocumentTab?> current)
+    public DocumentChipRow(Button plus, Button list, Func<DocumentTab?> current)
     {
-        _list = list;
         _plus = plus;
+        _list = list;
         _current = current;
-        Children.Add(list);
+
+        // The order of the children is the tab order: the chips (inserted before these), "+", then the list (B1 spec 5, item 2: "a list at the end").
         Children.Add(plus);
+        Children.Add(list);
     }
 
     /// <summary>The chips shown, left to right, as the last measure placed them.</summary>
@@ -108,13 +110,13 @@ internal sealed class DocumentChipRow : Panel
             x -= Gap;
         }
 
+        _plus.Arrange(new Rect(new Point(x, Centre(finalSize.Height, _plus.DesiredSize.Height)), _plus.DesiredSize));
+        x += _plus.DesiredSize.Width;
         if (_list.IsVisible)
         {
             _list.Arrange(new Rect(new Point(x, Centre(finalSize.Height, _list.DesiredSize.Height)), _list.DesiredSize));
-            x += _list.DesiredSize.Width;
         }
 
-        _plus.Arrange(new Rect(new Point(x, Centre(finalSize.Height, _plus.DesiredSize.Height)), _plus.DesiredSize));
         return finalSize;
     }
 

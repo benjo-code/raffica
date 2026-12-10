@@ -12,8 +12,8 @@ using Raffica.Shell.Localization;
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The document chips of the title bar (B1 spec 5, item 1, author's calls 5 to 7): a row of <see cref="DocumentTabItem"/>s with the list
-/// button and the "+" button after it. A chip is 26 px high and between 120 and 232 px wide; with many chips they share the room down to
+/// The document chips of the title bar (B1 spec 5, item 1, author's calls 5 to 7): a row of <see cref="DocumentTabItem"/>s with the "+"
+/// button and the list button after it (the list at the end, B1 spec 5, item 2). A chip is 26 px high and between 120 and 232 px wide; with many chips they share the room down to
 /// 120 px, then the chips at the far end go into the list (never the current chip, which takes the place of the last one shown). The list
 /// button stays while a document is open and lists every document. A chip is one tab stop; Delete or Ctrl+W on it, its close button or a
 /// middle click ask to close it, its context menu (also Shift+F10 and the Menu key) closes it or moves it one place, and a drag of more
@@ -58,7 +58,7 @@ public class DocumentTabs : TemplatedControl
         ToolTip.SetTip(_allTabs, new TooltipContent { Title = ShellStrings.TabsAll });
         _allTabs.Click += (_, _) => ShowList();
 
-        _row = new DocumentChipRow(_allTabs, _plus, () => Selected);
+        _row = new DocumentChipRow(_plus, _allTabs, () => Selected);
     }
 
     /// <summary>Raised when the user closes a chip (close button, middle click, Delete, Ctrl+W or the context menu); the app removes it from <see cref="Items"/>.</summary>
@@ -142,7 +142,7 @@ public class DocumentTabs : TemplatedControl
                 GroupName = "document-chips",
                 IsChecked = ReferenceEquals(tab, Selected),
             };
-            AutomationProperties.SetName(item, tab.IsDirty ? $"{tab.Title}, {ShellStrings.TabUnsavedChanges}" : tab.Title);
+            AutomationProperties.SetName(item, tab.IsDirty ? ShellStrings.TabUnsavedName(tab.Title) : tab.Title);
             var chosen = tab;
             item.Click += (_, _) => SetCurrentValue(SelectedProperty, chosen);
             _list.Items.Add(item);
@@ -152,8 +152,9 @@ public class DocumentTabs : TemplatedControl
         _list.ShowAt(_allTabs);
     }
 
-    // One menu for every chip, made when a chip first asks for it; its items act on the chip that asked last.
-    private void ShowMenu(DocumentTabItem chip)
+    // One menu for every chip, made when a chip first asks for it; its items act on the chip that asked last. Asked for by a key (Shift+F10,
+    // the Menu key) it stands below the chip, from its left edge; asked for by a right click it stands at the pointer.
+    private void ShowMenu(DocumentTabItem chip, bool fromKey)
     {
         if (_menu is { IsOpen: true } && ReferenceEquals(_menuTarget, chip))
         {
@@ -166,6 +167,8 @@ public class DocumentTabs : TemplatedControl
         var items = _menu.Items.OfType<MenuItem>().ToList();
         items[1].IsEnabled = index > 0;
         items[2].IsEnabled = index >= 0 && index < Items.Count - 1;
+        _menu.Placement = fromKey ? PlacementMode.BottomEdgeAlignedLeft : PlacementMode.Pointer;
+        _menu.PlacementTarget = chip;
         _menu.Open(chip);
     }
 

@@ -161,7 +161,7 @@ public sealed class DocumentTabsOverflowTests
         var items = flyout.Items.OfType<MenuItem>().ToList();
         Assert.Equal(20, items.Count);
         Assert.Equal(tabs.Items.Select(t => t.IsDirty ? t.Title + " •" : t.Title), items.Select(i => (string)i.Header!));
-        Assert.Equal($"{tabs.Items[4].Title}, {ShellStrings.TabUnsavedChanges}", AutomationProperties.GetName(items[4]));
+        Assert.Equal("Document number 4.pdf, unsaved changes", AutomationProperties.GetName(items[4]));
         Assert.True(items[0].IsChecked);
         Assert.Equal(1, items.Count(i => i.IsChecked));
 
@@ -224,6 +224,25 @@ public sealed class DocumentTabsOverflowTests
         Assert.All(flyout.Items.OfType<MenuItem>(), item => Assert.IsType<string>(item.Header));
         Assert.True(flyout.IsOpen);
         flyout.Hide();
+        ControlHarness.Settle(window);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Document number 2.pdf, unsaved changes")]
+    [InlineData("de", "Document number 2.pdf, ungespeicherte Änderungen")]
+    public void AListEntryWithUnsavedChangesSaysSoInLowerCase(string language, string expected)
+    {
+        ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
+        var (window, tabs) = ShowMany(6);
+        tabs.Items[2].IsDirty = true;
+        ControlHarness.Settle(window);
+
+        Part<Button>(tabs, "PART_AllTabs").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ControlHarness.Settle(window);
+        var items = tabs.DocumentList!.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(expected, AutomationProperties.GetName(items[2]));
+        Assert.Equal("Document number 1.pdf", AutomationProperties.GetName(items[1]));
+        tabs.DocumentList.Hide();
         ControlHarness.Settle(window);
     }
 

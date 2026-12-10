@@ -67,6 +67,18 @@ public sealed class AppFrameLayoutTests
     }
 
     [AvaloniaFact]
+    public void NoLineSeparatesTheTitleBarFromTheTabRow()
+    {
+        // B1: the title bar and the tab row are both the board (the boards draw no line between them); the 1 px rule under the title bar was D's.
+        var (_, frame, title, _, _, _, _) = Show();
+        var row = ControlHarness.Part<Border>(frame, "PART_TitleBarRow");
+
+        var drawn = ControlHarness.Descendants(row).OfType<Border>().Where(b => !ReferenceEquals(b, row) && !ReferenceEquals(b, title) && !title.IsVisualAncestorOf(b)).ToList();
+        Assert.Empty(drawn);
+        Assert.Equal(36, row.Bounds.Height, 0.01);
+    }
+
+    [AvaloniaFact]
     public void NotificationAndStatusCollapseWhenNull()
     {
         var (window, frame, _, _, _, doc, status) = Show();

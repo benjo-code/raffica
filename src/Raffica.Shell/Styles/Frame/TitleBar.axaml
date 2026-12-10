@@ -5,9 +5,10 @@
     The title bar (B1 spec 4.3 and 5, item 1, and the board Docs/design/direction-b1/B1-Shell.html): 36 px, surface.desk (the board),
     square. The host border is the drag area of the window, so it has a fill. From the left: the spine label (SpineLabel.axaml), the
     quick-access buttons (class quick-access: 28 x 28 icon-only buttons, 1 px apart, the board's hover Surface.DeskHover), the 1 x 18 px
-    rule after them (class title-bar-rule, in the rule colour), the document chips, the search field and the caption buttons (class
-    caption-button), 46 x 36 and square; their hover, press and focus come from the button theme: a neutral hover on all three, the
-    close button is not red.
+    rule after them (class title-bar-rule, in Edge.Sheet: it stands on the board, where Rule, the colour of rules inside a sheet, nearly
+    vanished; the boards draw it as text mixed 22 %, and Edge.Sheet is the nearest token), the document chips, the search field and the
+    caption buttons (class caption-button), 46 x 36 and square; their hover, press and focus come from the button theme: a neutral hover
+    on all three, the close button is not red.
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:TitleBar}" TargetType="frame:TitleBar">
@@ -49,6 +50,6 @@
   </Style>
 
   <Style Selector="Border.title-bar-rule">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Rule}" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
   </Style>
 </Styles>

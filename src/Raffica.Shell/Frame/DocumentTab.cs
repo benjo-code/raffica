@@ -236,7 +236,7 @@ public sealed class DocumentTabItem : Border
     private readonly Button _close;
     private readonly Action<DocumentTab> _select;
 
-    internal DocumentTabItem(DocumentTab model, Action<DocumentTab> select, Action<DocumentTab> close, Action<DocumentTabItem> menu)
+    internal DocumentTabItem(DocumentTab model, Action<DocumentTab> select, Action<DocumentTab> close, Action<DocumentTabItem, bool> menu)
     {
         Model = model;
         _select = select;
@@ -302,17 +302,18 @@ public sealed class DocumentTabItem : Border
 
         // The menu opens when the key goes up, as Avalonia's own context menus do: opened on the key going down, the open menu took the
         // key going up and closed again. A platform that also raises ContextRequested for these keys finds the menu already open for this chip.
+        // A menu asked for by a key stands below the chip; one asked for by the pointer (a right click) stands at the pointer.
         KeyUp += (_, e) =>
         {
             if (IsMenuKey(e))
             {
-                menu(this);
+                menu(this, true);
                 e.Handled = true;
             }
         };
         ContextRequested += (_, e) =>
         {
-            menu(this);
+            menu(this, !e.TryGetPosition(this, out Point _));
             e.Handled = true;
         };
         GotFocus += (_, e) => PseudoClasses.Set(":keyboard-focus", e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional);
@@ -389,7 +390,7 @@ public sealed class DocumentTabItem : Border
     private void UpdateDirty()
     {
         PseudoClasses.Set(":dirty", Model.IsDirty);
-        AutomationProperties.SetName(this, Model.IsDirty ? $"{Model.Title}, {ShellStrings.TabUnsavedChanges}" : Model.Title);
+        AutomationProperties.SetName(this, Model.IsDirty ? ShellStrings.TabUnsavedName(Model.Title) : Model.Title);
     }
 
     /// <summary>The chip as an automation tab item with the selection item pattern, so assistive technology hears which document is current.</summary>

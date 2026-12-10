@@ -82,6 +82,37 @@ public sealed class TitleBarTests
         Assert.True(Math.Max(hover.R, Math.Max(hover.G, hover.B)) - Math.Min(hover.R, Math.Min(hover.G, hover.B)) <= 16, "a neutral hover is a grey, never red");
     }
 
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light, false)]
+    [InlineData(ThemeMode.Dark, false)]
+    [InlineData(ThemeMode.Light, true)]
+    public void TheRuleAfterQuickAccessIsTheSheetEdgeSoItReadsOnTheBoard(ThemeMode mode, bool highContrast)
+    {
+        // The rule stands on the board, not inside a sheet: Rule (#DDD9D0 on the board #E5E2DC, about 1.1:1) vanished in light; the board's
+        // own mix (text 22 %, about #B9B6B1) is closest to the sheet edge, which also draws the current chip on the same board.
+        var (window, bar) = Show(b => TitleBarPlaces.Fill(b, ["Annual report.docx"]), mode);
+        if (highContrast)
+        {
+            ShellTheme.Apply(Application.Current!, mode, AppInk.Write, forceHighContrast: true);
+        }
+
+        try
+        {
+            ControlHarness.Settle(window);
+            var rule = ControlHarness.Part<Border>(bar, "PART_Rule");
+            Assert.True(rule.IsEffectivelyVisible);
+            ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", rule.Background, "rule after quick access");
+            if (!highContrast)
+            {
+                Assert.NotEqual(ControlHarness.Token("Raffica.Brush.Rule"), ControlHarness.Strict(rule.Background));
+            }
+        }
+        finally
+        {
+            ShellTheme.Apply(Application.Current!, mode, AppInk.Write, forceHighContrast: false);
+        }
+    }
+
     [AvaloniaFact]
     public void ButtonsAreHiddenWhenShowCaptionButtonsIsFalse()
     {

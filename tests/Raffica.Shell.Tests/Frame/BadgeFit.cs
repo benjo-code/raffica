@@ -77,4 +77,51 @@ internal static class BadgeFit
 
         return offenders;
     }
+
+    /// <summary>
+    /// The badges on <paramref name="control"/> (or on a control inside it) that cover a visible text of it: the code of a control outside
+    /// the band, such as the search field, must not hide what the control says (its placeholder, its keycap).
+    /// </summary>
+    public static IReadOnlyList<string> FindOn(Window window, Control control)
+    {
+        // A field's placeholder is a text block as wide as the field: only the drawn text counts here, not the empty rest of the block.
+        var texts = control.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => !string.IsNullOrEmpty(t.Text) && t.IsEffectivelyVisible && t.Bounds.Width > 0)
+            .Select(t => (Text: t.Text!, Rect: DrawnText(window, t)))
+            .ToList();
+        var offenders = new List<string>();
+        foreach (var badge in window.GetVisualDescendants().OfType<FieldCodeBadge>())
+        {
+            var rect = new Rect(badge.TranslatePoint(default, window) ?? default, badge.Bounds.Size);
+            if (rect.Width <= 0 || AdornerLayer.GetAdornedElement(badge) is not { } adorned || (!ReferenceEquals(adorned, control) && !control.IsVisualAncestorOf(adorned)))
+            {
+                continue;
+            }
+
+            foreach (var (text, textRect) in texts)
+            {
+                if (rect.Inflate(-Tolerance).Intersects(textRect.Inflate(-Tolerance)))
+                {
+                    offenders.Add($"badge '{badge.Text}' {rect} covers the text '{text}' {textRect}");
+                }
+            }
+        }
+
+        return offenders;
+    }
+
+    // The rectangle of the text a block draws: as wide as its laid-out text, placed by its alignment inside its padding.
+    private static Rect DrawnText(Window window, TextBlock block)
+    {
+        var origin = block.TranslatePoint(default, window) ?? default;
+        var inner = block.Bounds.Size.Deflate(block.Padding);
+        var width = Math.Min(block.TextLayout.WidthIncludingTrailingWhitespace, inner.Width);
+        var left = block.TextAlignment switch
+        {
+            Avalonia.Media.TextAlignment.Right or Avalonia.Media.TextAlignment.End => inner.Width - width,
+            Avalonia.Media.TextAlignment.Center => (inner.Width - width) / 2,
+            _ => 0,
+        };
+        return new Rect(origin.X + block.Padding.Left + left, origin.Y + block.Padding.Top, width, inner.Height);
+    }
 }

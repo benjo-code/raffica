@@ -3,10 +3,10 @@
                     xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
     The app frame (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, B1 spec 4.3 and 5): rows of 36 (title bar, surface.desk (the board),
-    1 px rule drawn over its last pixel row), 32 (command tab row), the band (a sheet: 92 high with its 1 px Edge.Sheet and radius 3, 40 compact, 6 px from
+    with no line below it: the tab row is the same board, as on the boards), 32 (command tab row), the band (a sheet: 92 high with its 1 px Edge.Sheet and radius 3, 40 compact, 6 px from
     the window edges and 6 px above the document, so the chrome above the document is 166), the document row, the optional notification and 30
     (status bar, which draws its own 1 px rule above). Panels left and right of the document row are surface.band with a 1 px rule on the inner edge; a slot without a pane or with a closed (invisible) pane collapses with its rule.
-    Nothing has a shadow. The rule of the title bar overlays the last pixel row of its fixed height. The fixed rows are wrappers with a height; the grid rows are Auto, so a row whose
+    Nothing has a shadow. The fixed rows are wrappers with a height; the grid rows are Auto, so a row whose
     slot is empty collapses by hiding its wrapper (the title bar row keeps its height; the start view of an app has no tab row and no band).
     With tabs only (:tabs-only, set by the ribbon) the band row is hidden; a peek (:peeking) shows it again in the document row, on top of the
     document and below the tab row, so the document does not move.
@@ -22,10 +22,7 @@
                   Grid.Row="0" Grid.ColumnSpan="3"
                   Height="{DynamicResource Raffica.Size.TitleBar}"
                   Background="{DynamicResource Raffica.Brush.Surface.Desk}">
-            <Panel>
-              <ContentPresenter Content="{TemplateBinding TitleBar}" />
-              <Border VerticalAlignment="Bottom" IsHitTestVisible="False" Height="{DynamicResource Raffica.Rule.Width}" Background="{DynamicResource Raffica.Brush.Rule}" />
-            </Panel>
+            <ContentPresenter Content="{TemplateBinding TitleBar}" />
           </Border>
           <Border x:Name="PART_TabRowRow"
                   Grid.Row="1" Grid.ColumnSpan="3"

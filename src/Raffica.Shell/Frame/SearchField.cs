@@ -105,6 +105,15 @@ public class SearchField : TemplatedControl
         _input.SelectAll();
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == FieldCodeBadge.HasBadgeProperty)
+        {
+            UpdateKeycap();
+        }
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -166,8 +175,9 @@ public class SearchField : TemplatedControl
     private void OnInputFocusChanged(object? sender, RoutedEventArgs e) => UpdateKeycap();
 
     // The keycap shows only while the field is empty and does not have the focus (the boards): typing or a caret in the field hides it.
+    // While the field's own key tip shows, the badge says the key and would cover the keycap's text, so the keycap gives way until it goes.
     private void UpdateKeycap() =>
-        _keycap.IsVisible = _input is not null && string.IsNullOrEmpty(_input.Text) && !_input.IsFocused;
+        _keycap.IsVisible = _input is not null && string.IsNullOrEmpty(_input.Text) && !_input.IsFocused && !FieldCodeBadge.GetHasBadge(this);
 
     private void UpdateResults()
     {
