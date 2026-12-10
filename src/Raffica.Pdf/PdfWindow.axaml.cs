@@ -1227,7 +1227,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!Host.IsOpen)
+                // Nor does a view made active behind Start take the focus from it (as in Write).
+                if (!Host.IsOpen && !_startShown)
                 {
                     view.Focus();
                 }
@@ -1653,7 +1654,13 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         OpenRecent = entry => _ = GuardAsync(() => OpenRecentAsync(entry)),
         Outline = () => Workspace.Active is { } active ? _outlines.GetValueOrDefault(active)?.Flat : null,
         PageCount = () => ActiveView?.PageCount ?? 0,
-        GoToPage = page => ActiveView?.GoToPage(page),
+        // Go to page N and an outline entry act on the page view, so they leave Start first (as a command chosen in the search does). The other results leave Start by
+        // themselves (a document chosen or opened, the find bar) or are cards over it.
+        GoToPage = page =>
+        {
+            HideStart();
+            ActiveView?.GoToPage(page);
+        },
         ShowDocumentInfo = () => _ = GuardAsync(ShowDocumentInfoAsync),
         MakeDefaultApp = MakeDefaultApp,
         ShowAbout = () => _ = GuardAsync(ShowAboutAsync),

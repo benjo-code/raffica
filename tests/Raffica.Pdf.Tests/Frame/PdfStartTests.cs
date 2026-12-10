@@ -203,6 +203,31 @@ public sealed class PdfStartTests
         AssertDocument(window, tabs[0]);
     }
 
+    // A result of the search that acts on the page view (go to page N, an outline entry) leaves Start first, so the page it goes to is the one that shows.
+    [AvaloniaTheory]
+    [InlineData("goto")]
+    [InlineData("outline")]
+    public async Task AResultOfTheSearchThatGoesToAPageLeavesStartFirst(string kind)
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = await window.Flow.OpenAsync(Copy(fixture, "o.pdf", "outline.pdf")) ?? throw new InvalidOperationException("o.pdf did not open");
+        await ViewFixture.WaitAsync(() => window.ActiveView is { FirstSharpPageShown: true } && window.OutlineOf(tab)?.Flat is not null);
+        var palette = window.TitleSearch.ExtraResults!;
+        Assert.Equal(0, window.ViewOf(tab)!.CurrentPage);
+
+        window.ShowStart();
+        AssertStart(window, 1);
+        var entry = kind == "goto"
+            ? Assert.Single(palette("2"), e => e.Group == PdfStrings.PaletteGroupGoTo)
+            : Assert.Single(palette("Abschnitt 1.1"), e => e.Group == PdfStrings.PaletteGroupOutline);
+        entry.Run();
+        ViewFixture.Pump();
+
+        AssertDocument(window, tab);
+        Assert.Equal(1, window.ViewOf(tab)!.CurrentPage);
+    }
+
     [AvaloniaFact]
     public async Task StartWaitsForTheOrganizeMode()
     {
