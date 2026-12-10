@@ -109,6 +109,7 @@ public static class GalleryStrings
     public static string FoundColours => Table.Get("FoundColours");
     public static string FoundIcons => Table.Get("FoundIcons");
     public static string FoundInks => Table.Get("FoundInks");
+    public static string FoundSpine => Table.Get("FoundSpine");
     public static string TypeSpecimen => Table.Get("TypeSpecimen");
     public static string TypeUi => Table.Get("TypeUi");
     public static string TypeHeadingView => Table.Get("TypeHeadingView");
@@ -124,7 +125,7 @@ public static class GalleryStrings
     public static string TypeTabular => Table.Get("TypeTabular");
     public static string InkSample => Table.Get("InkSample");
     public static string FrameWindowTitle => Table.Get("FrameWindowTitle");
-    public static string AppMenuName => Table.Get("AppMenuName");
+    public static string SpineName => Table.Get("SpineName");
     public static string DocTab1 => Table.Get("DocTab1");
     public static string DocTab2 => Table.Get("DocTab2");
     public static string DocTab3 => Table.Get("DocTab3");

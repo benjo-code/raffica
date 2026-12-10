@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Headless;
@@ -127,7 +128,7 @@ public sealed class FrameDemoTests
         Assert.NotNull(frame.LeftPane);
         Assert.NotNull(frame.RightPane);
         Assert.NotNull(frame.Document);
-        Assert.Equal(["Home", "Insert", "Review", "View"], window.Ribbon.Definition!.Tabs.Where(t => t.Letter != "F").Select(t => t.Name));
+        Assert.Equal(["Home", "Insert", "Review", "View"], window.Ribbon.Definition!.Tabs.Select(t => t.Name));
         Assert.Same(window.Ribbon.TabRow, frame.TabRow);
         Assert.Same(window.Ribbon.Band, frame.Band);
         Assert.True(window.InputTarget.IsEffectivelyVisible);
@@ -144,10 +145,119 @@ public sealed class FrameDemoTests
             Assert.Equal(3, demo.Window.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("caption-button")));
         }
 
-        // The spine label opens the menu with the settings entry and is an input area of the bar, not a drag area.
+        // The spine label is an input area of the bar, not a drag area.
         var spine = Assert.IsType<TitleBar>(demo.Window.Frame.TitleBar).Spine;
         Assert.Equal(WindowDecorationsElementRole.User, WindowDecorationProperties.GetElementRole(spine));
-        Assert.IsType<MenuFlyout>(spine.Flyout);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Raffica Gallery: start page", "Ran: ")]
+    [InlineData("de", "Raffica Gallery: Startseite", "Ausgeführt: ")]
+    public void TheTitleBarShowsTheSpineLabelAndThreeQuickAccessButtons(string lang, string name, string ranPrefix)
+    {
+        using var demo = new Demo(lang);
+        var bar = Assert.IsType<TitleBar>(demo.Window.Frame.TitleBar);
+
+        Assert.Equal(SuiteWord.Write, bar.Spine.Word);
+        Assert.Equal(name, bar.Spine.AppName);
+        Assert.Equal(name, AutomationProperties.GetName(bar.Spine));
+        Assert.Equal(92, bar.Spine.Bounds.Width, 0.01);
+        Assert.True(bar.Spine.IsEffectivelyVisible);
+
+        // The three quick-access buttons are the commands of the History group of Home: the very same instances the ribbon holds.
+        var history = demo.Window.Ribbon.Definition!.Tabs.Single(t => t.Letter == "H").Groups[0].Commands;
+        Assert.Equal(3, history.Count);
+        Assert.Equal(history.Count, bar.QuickAccess.Commands.Count);
+        for (var i = 0; i < history.Count; i++)
+        {
+            Assert.Same(history[i], bar.QuickAccess.Commands[i]);
+        }
+
+        var buttons = bar.QuickAccess.GetVisualDescendants().OfType<Button>().ToList();
+        Assert.Equal(3, buttons.Count);
+        Assert.All(buttons, b =>
+        {
+            Assert.True(b.IsEffectivelyVisible);
+            Assert.Equal(28, b.Bounds.Width, 0.01);
+        });
+        Assert.Equal(history.Select(c => c.Name), buttons.Select(AutomationProperties.GetName));
+
+        // A button runs its command (the notification names it).
+        demo.Click(buttons[1]);
+        Assert.Equal(ranPrefix + history[1].Name, Assert.IsType<NotificationBar>(demo.Window.Frame.Notification).Message);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "File")]
+    [InlineData("de", "Datei")]
+    public void TheFileTabIsTheFirstTabOfTheRowAndShowsStart(string lang, string name)
+    {
+        using var demo = new Demo(lang);
+        var ribbon = demo.Window.Ribbon;
+
+        Assert.Equal(name, ribbon.FileTabName);
+        var file = Assert.IsAssignableFrom<Button>(ribbon.FileTab);
+        Assert.True(file.IsEffectivelyVisible);
+        Assert.Equal(name, AutomationProperties.GetName(file));
+        Assert.DoesNotContain(ribbon.Definition!.Tabs, t => t.Name == name);
+
+        // It is left of the first command tab.
+        var home = ribbon.TabRow.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == ribbon.Definition.Tabs[0].Name);
+        Assert.True(file.TranslatePoint(default, demo.Window)!.Value.X < home.TranslatePoint(default, demo.Window)!.Value.X);
+
+        // A click shows Start in the document slot and the title bar drops the quick access; the chips stay.
+        demo.Click(file);
+        Assert.IsType<StartView>(demo.Window.Frame.Document);
+        Assert.False(((TitleBar)demo.Window.Frame.TitleBar!).ShowQuickAccess);
+        Assert.Equal(3, demo.Window.Tabs.Items.Count);
+
+        // Another chip brings the document back.
+        demo.Window.Tabs.Selected = demo.Window.Tabs.Items[1];
+        demo.Settle();
+        Assert.IsNotType<StartView>(demo.Window.Frame.Document);
+        Assert.True(((TitleBar)demo.Window.Frame.TitleBar!).ShowQuickAccess);
+        Assert.NotNull(demo.Window.Frame.TabRow);
+    }
+
+    [AvaloniaFact]
+    public void TheSpineLabelShowsStartToo()
+    {
+        using var demo = new Demo();
+
+        demo.Click(((TitleBar)demo.Window.Frame.TitleBar!).Spine);
+
+        Assert.IsType<StartView>(demo.Window.Frame.Document);
+    }
+
+    [AvaloniaFact]
+    public void TheBandHasACornerArrowThatRunsItsCommandAndTheTabRowTheTabsOnlyChevron()
+    {
+        using var demo = new Demo();
+        var home = demo.Window.Ribbon.Definition!.Tabs.Single(t => t.Letter == "H");
+        var group = Assert.Single(home.Groups, g => g.Launcher is not null);
+        Assert.Contains(group.Launcher, group.Commands);
+
+        var launcher = Assert.Single(demo.Window.Ribbon.Band.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("ribbon-launcher"));
+        Assert.True(launcher.IsEffectivelyVisible);
+        Assert.Equal(18, launcher.Bounds.Width, 0.01);
+        Assert.Equal(18, launcher.Bounds.Height, 0.01);
+
+        demo.Click(launcher);
+        Assert.Equal("Ran: " + group.Launcher!.Name, Assert.IsType<NotificationBar>(demo.Window.Frame.Notification).Message);
+
+        var chevron = ControlHarness.Part<Button>(demo.Window.Ribbon.TabRow, "PART_TabsOnly");
+        Assert.True(chevron.IsEffectivelyVisible);
+        demo.Click(chevron);
+        Assert.True(demo.Window.Ribbon.IsTabsOnly);
+        Assert.True(new SettingsStore(demo.SettingsPath).Load().TabsOnly);
+    }
+
+    [AvaloniaFact]
+    public void TheStoredTabsOnlySettingStartsWithoutTheBand()
+    {
+        using var demo = new Demo(stored: new ShellSettings(TabsOnly: true));
+
+        Assert.True(demo.Window.Ribbon.IsTabsOnly);
     }
 
     [AvaloniaFact]
@@ -209,24 +319,6 @@ public sealed class FrameDemoTests
         // The tab that held the focus is gone: the first tile takes it, so Tab / Enter work at once.
         Assert.IsType<StartView>(demo.Window.Frame.Document);
         Assert.Same(demo.Tiles()[0], demo.Focused);
-    }
-
-    [AvaloniaFact]
-    public void TheFileTabShowsTheStartViewAndAnotherTabLeavesIt()
-    {
-        using var demo = new Demo();
-        var tabs = demo.Window.Ribbon.Definition!.Tabs;
-
-        demo.Window.Ribbon.ActiveTab = tabs.Single(t => t.Letter == "F");
-        demo.Settle();
-        Assert.IsType<StartView>(demo.Window.Frame.Document);
-        Assert.Null(demo.Window.Frame.StatusBar);
-        Assert.Equal(3, demo.Window.Tabs.Items.Count);
-
-        demo.Window.Ribbon.ActiveTab = tabs.Single(t => t.Name == "Insert");
-        demo.Settle();
-        Assert.IsNotType<StartView>(demo.Window.Frame.Document);
-        Assert.NotNull(demo.Window.Frame.StatusBar);
     }
 
     [AvaloniaTheory]
@@ -643,7 +735,7 @@ public sealed class FrameDemoTests
         var ribbon = demo.Window.Ribbon.Definition!;
         var names = ribbon.Tabs.SelectMany(t => t.Groups.SelectMany(g => g.Commands)).SelectMany(Flatten).Select(c => c.Name).ToList();
 
-        Assert.Equal(["Datei", "Start", "Einfügen", "Überprüfen", "Ansicht"], ribbon.Tabs.Select(t => t.Name));
+        Assert.Equal(["Start", "Einfügen", "Überprüfen", "Ansicht"], ribbon.Tabs.Select(t => t.Name));
         Assert.Contains("Endgültig anwenden", names);
         Assert.Contains("Kompakte Befehlsleiste", names);
         Assert.True(names.Max(n => n.Length) >= "Kompakte Befehlsleiste".Length);

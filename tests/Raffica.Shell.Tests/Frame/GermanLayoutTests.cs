@@ -68,7 +68,7 @@ public sealed class GermanLayoutTests
 
     private static IEnumerable<string> ClippedOnEveryTab(FrameDemoWindow window)
     {
-        foreach (var tab in window.Ribbon.Definition!.Tabs.Where(t => t.Letter != DemoRibbon.FileLetter))
+        foreach (var tab in window.Ribbon.Definition!.Tabs)
         {
             window.Ribbon.ActiveTab = tab;
             ControlHarness.Settle(window);

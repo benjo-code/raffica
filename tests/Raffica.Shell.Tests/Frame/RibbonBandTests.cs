@@ -393,7 +393,7 @@ public sealed class RibbonBandTests
             window.Show();
             ControlHarness.Settle(window);
             var checkedGroups = 0;
-            foreach (var tab in window.Ribbon.Definition!.Tabs.Where(t => t.Letter != DemoRibbon.FileLetter))
+            foreach (var tab in window.Ribbon.Definition!.Tabs)
             {
                 window.Ribbon.ActiveTab = tab;
                 ControlHarness.Settle(window);

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 
 namespace Raffica.Gallery.Sections;
 
@@ -38,6 +39,7 @@ internal sealed partial class FoundationsSection : UserControl
         ColoursTitle.Text = GalleryStrings.FoundColours;
         InksTitle.Text = GalleryStrings.FoundInks;
         IconsTitle.Text = GalleryStrings.FoundIcons;
+        SpineTitle.Text = GalleryStrings.FoundSpine;
 
         AddType();
         AddFigures();
@@ -47,6 +49,7 @@ internal sealed partial class FoundationsSection : UserControl
         }
 
         AddInks();
+        AddSpineWords();
         AddIcons();
     }
 
@@ -163,6 +166,16 @@ internal sealed partial class FoundationsSection : UserControl
             text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("Raffica.Brush.Text.OnInk"));
             block.Child = text;
             Inks.Children.Add(block);
+        }
+    }
+
+    // The four words of the suite as the title bar shows them: the brand ink of each app, its streaks and its word as outlines.
+    private void AddSpineWords()
+    {
+        foreach (var word in Enum.GetValues<SuiteWord>())
+        {
+            var spine = new SpineLabel { Word = word, AppName = "Raffica " + word, Height = 36 };
+            SpineWords.Children.Add(new Border { Child = spine, Margin = new Thickness(0, 0, 12, 8) });
         }
     }
 

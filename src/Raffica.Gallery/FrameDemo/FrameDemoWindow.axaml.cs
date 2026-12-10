@@ -85,12 +85,17 @@ internal sealed partial class FrameDemoWindow : Window
         Title = GalleryStrings.FrameWindowTitle;
 
         Frame = new AppFrame();
-        var definition = DemoRibbon.Create(name => Notify(GalleryStrings.RanCommand(name)), () => SetCompact(!Frame.IsCompact));
+        var definition = DemoRibbon.Create(name => Notify(GalleryStrings.RanCommand(name)), () => SetCompact(!Frame.IsCompact), OpenSettings);
         _homeTab = definition.Tabs.Single(t => t.Letter == "H");
-        Ribbon = new RibbonView { Definition = definition, ActiveTab = _homeTab };
+        Ribbon = new RibbonView { Definition = definition, ActiveTab = _homeTab, FileTabName = ShellStrings.RibbonFile, IsTabsOnly = _settings.TabsOnly };
+        Ribbon.FileRequested += () => ShowStart();
+        Ribbon.TabsOnlyChanged += OnTabsOnlyChanged;
 
         var titleBar = new TitleBar();
-        AttachAppMenu(titleBar.Spine);
+        titleBar.Spine.Word = SuiteWord.Write;
+        titleBar.Spine.AppName = GalleryStrings.SpineName;
+        titleBar.Spine.Click += (_, _) => ShowStart();
+        titleBar.QuickAccess.Commands = DemoRibbon.QuickAccess(definition);
         TitleSearch = titleBar.Search;
         TitleSearch.Source = definition;
         TitleSearch.CommandChosen += command => command.Run?.Invoke();
@@ -112,16 +117,8 @@ internal sealed partial class FrameDemoWindow : Window
         };
         Ribbon.PropertyChanged += (_, e) =>
         {
-            if (e.Property != RibbonView.ActiveTabProperty)
-            {
-                return;
-            }
-
-            if (Ribbon.ActiveTab?.Letter == DemoRibbon.FileLetter)
-            {
-                ShowStart(keepRibbon: true);
-            }
-            else if (_startShown && Tabs.Items.Count > 0)
+            // A command tab chosen while Start shows brings the document back.
+            if (e.Property == RibbonView.ActiveTabProperty && _startShown && Tabs.Items.Count > 0)
             {
                 ShowDocument();
             }
@@ -273,21 +270,12 @@ internal sealed partial class FrameDemoWindow : Window
         _store?.TrySave(settings);
     }
 
-    // The gallery has no Start: its spine label opens the menu with the settings entry.
-    private void AttachAppMenu(SpineLabel spine)
-    {
-        var item = new MenuItem { Header = ShellStrings.SettingsTitle };
-        item.Click += (_, _) => OpenSettings();
-        spine.AppName = GalleryStrings.AppMenuName;
-        spine.Flyout = new MenuFlyout { Items = { item } };
-    }
-
     private void OnTabCloseRequested(DocumentTab tab)
     {
         Tabs.Items.Remove(tab);
         if (Tabs.Items.Count == 0)
         {
-            ShowStart(keepRibbon: false);
+            ShowStart();
 
             // The closed tab held the keyboard focus: hand it to the start view.
             _start.FocusFirstTile();
@@ -302,33 +290,27 @@ internal sealed partial class FrameDemoWindow : Window
         ShowDocument();
     }
 
-    /// <summary>The start view: no panes, no status bar; with <paramref name="keepRibbon"/> the tab row and the band stay (File tab).</summary>
-    private void ShowStart(bool keepRibbon)
+    /// <summary>The start view (File tab or spine label): no panes, no status bar, no tab row and band and no quick access; the chips stay.</summary>
+    private void ShowStart()
     {
         _startShown = true;
         NavigationPane.IsOpen = false;
         CommentsPane.IsOpen = false;
         DocumentPane.IsOpen = false;
+        TitleBarOf().ShowQuickAccess = false;
         Frame.LeftPane = null;
         Frame.RightPane = null;
         Frame.StatusBar = null;
         Frame.Document = _start;
-        if (!keepRibbon)
-        {
-            Frame.TabRow = null;
-            Frame.Band = null;
-        }
+        Frame.TabRow = null;
+        Frame.Band = null;
     }
 
     /// <summary>The document view with every frame part.</summary>
     private void ShowDocument()
     {
         _startShown = false;
-        if (Ribbon.ActiveTab?.Letter == DemoRibbon.FileLetter)
-        {
-            Ribbon.ActiveTab = _homeTab;
-        }
-
+        TitleBarOf().ShowQuickAccess = true;
         Frame.TabRow = Ribbon.TabRow;
         Frame.Band = Ribbon.Band;
         Frame.LeftPane = NavigationPane;
@@ -338,5 +320,14 @@ internal sealed partial class FrameDemoWindow : Window
         NavigationPane.IsOpen = true;
         CommentsPane.IsOpen = true;
         DocumentPane.IsOpen = true;
+    }
+
+    private TitleBar TitleBarOf() => (TitleBar)Frame.TitleBar!;
+
+    // The chevron of the tab row: remember "tabs only" like the apps do (the stored settings only apply at the next start).
+    private void OnTabsOnlyChanged(bool tabsOnly)
+    {
+        _settings = _settings with { TabsOnly = tabsOnly };
+        _store?.TrySave(_settings);
     }
 }

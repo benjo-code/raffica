@@ -294,6 +294,9 @@
   <data name="FoundInks" xml:space="preserve">
     <value>App accents (inks)</value>
   </data>
+  <data name="FoundSpine" xml:space="preserve">
+    <value>Spine labels (the four app words)</value>
+  </data>
   <data name="TypeSpecimen" xml:space="preserve">
     <value>Sphinx of black quartz, judge my vow 0123456789</value>
   </data>
@@ -339,8 +342,8 @@
   <data name="FrameWindowTitle" xml:space="preserve">
     <value>Raffica app frame</value>
   </data>
-  <data name="AppMenuName" xml:space="preserve">
-    <value>Application menu</value>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica Gallery: start page</value>
   </data>
   <data name="DocTab1" xml:space="preserve">
     <value>Quarterly report.docx</value>
