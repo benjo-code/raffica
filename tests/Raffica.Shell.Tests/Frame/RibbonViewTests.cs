@@ -112,7 +112,7 @@ public sealed class RibbonViewTests
     [AvaloniaFact]
     public void TheCurrentTabIsJoinedToTheBand()
     {
-        // The geometry half; the render (Surface.Band, not Edge.Sheet, at the band's top edge under the tab) follows with the sheet edge of the band (Task 6).
+        // The geometry half; the render (Surface.Band, not Edge.Sheet, at the band's top edge under the tab) is RibbonBandTests.TheCurrentTabCoversTheEdgeOfTheBandWhereItJoinsIt.
         var (window, frame, ribbon) = Show();
         var active = TabButton(ribbon, "Home");
         var bandRow = ControlHarness.Part<Border>(frame, "PART_BandRow");
@@ -260,23 +260,6 @@ public sealed class RibbonViewTests
             Assert.Equal(28, button.Bounds.Height, 0.01);
             Assert.True(button.Bounds.Width >= 24);
         }
-    }
-
-    [AvaloniaFact]
-    public void OnlyTheDestructiveGroupHasARule()
-    {
-        var (window, _, ribbon) = Show();
-        int Rules() => ControlHarness.Descendants(ribbon.Band).OfType<Border>().Count(b => b.Classes.Contains("ribbon-rule"));
-
-        Assert.Equal(1, Rules());
-        var rule = ControlHarness.Descendants(ribbon.Band).OfType<Border>().First(b => b.Classes.Contains("ribbon-rule"));
-        Assert.Equal(1, rule.Bounds.Width, 0.01);
-        var ruleX = rule.TranslatePoint(default, window)!.Value.X;
-        var clearX = ButtonFor(ribbon, "clearfmt").TranslatePoint(default, window)!.Value.X;
-        Assert.True(ruleX < clearX, "the rule sits before the destructive group");
-
-        Click(window, TabButton(ribbon, "Review"));
-        Assert.Equal(0, Rules());
     }
 
     [AvaloniaTheory]

@@ -152,7 +152,7 @@ public sealed class RibbonTabsOnlyTests
     {
         var s = Show();
         var tabRowBottom = Top(s.Window, s.Ribbon.TabRow) + s.Ribbon.TabRow.Bounds.Height;
-        Assert.Equal(tabRowBottom + 92, Top(s.Window, s.Document), 0.5);
+        Assert.Equal(tabRowBottom + 92 + 6, Top(s.Window, s.Document), 0.5);
 
         s.Ribbon.IsTabsOnly = true;
         ControlHarness.Settle(s.Window);
@@ -171,7 +171,7 @@ public sealed class RibbonTabsOnlyTests
         s.Ribbon.IsTabsOnly = false;
         ControlHarness.Settle(s.Window);
         Assert.True(BandRow(s.Frame).IsEffectivelyVisible);
-        Assert.Equal(tabRowBottom + 92, Top(s.Window, s.Document), 0.5);
+        Assert.Equal(tabRowBottom + 92 + 6, Top(s.Window, s.Document), 0.5);
         Assert.True(RibbonViewTests.Shape(home, IndexTabPart.Top).IsEffectivelyVisible);
     }
 
@@ -387,7 +387,7 @@ public sealed class RibbonTabsOnlyTests
         Assert.False(s.Ribbon.IsPeeking);
         Assert.False(s.Frame.IsBandPeeking);
         Assert.Equal(tabRowBottom, Top(s.Window, BandRow(s.Frame)), 0.5);
-        Assert.Equal(tabRowBottom + 92, Top(s.Window, s.Document), 0.5);
+        Assert.Equal(tabRowBottom + 92 + 6, Top(s.Window, s.Document), 0.5);
     }
 
     [AvaloniaFact]

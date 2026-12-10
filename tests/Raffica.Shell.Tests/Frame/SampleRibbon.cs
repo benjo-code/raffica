@@ -10,6 +10,8 @@ internal static class SampleRibbon
 
     public static RibbonDefinition Create()
     {
+        // The Font group's corner arrow runs the navigation pane command of View (call 9: a launcher is a command of the ribbon).
+        var nav = Cmd("nav", "Navigation pane", "ChevronRight", "NP");
         var home = new RibbonTabDefinition("Home", "H",
         [
             new RibbonGroupDefinition("History", "1",
@@ -36,7 +38,7 @@ internal static class SampleRibbon
                 Cmd("strike", "Strikethrough", "Minus", "ST", compact: Overflow),
                 Cmd("sup", "Superscript", "ChevronRight", "SU", compact: Overflow),
                 Cmd("sub", "Subscript", "ChevronDown", "SB", compact: Overflow),
-            ]),
+            ], Launcher: nav),
             new RibbonGroupDefinition("Paragraph", "4",
             [
                 Cmd("left", "Align left", "AlignLeft", "AL", iconOnly: true),
@@ -104,7 +106,7 @@ internal static class SampleRibbon
             [
                 Cmd("ruler", "Ruler", "AlignLeft", "RU"),
                 Cmd("grid", "Gridlines", "AlignCenter", "GR"),
-                Cmd("nav", "Navigation pane", "ChevronRight", "NP"),
+                nav,
             ]),
         ]);
 

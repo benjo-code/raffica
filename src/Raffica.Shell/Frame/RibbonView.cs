@@ -18,7 +18,9 @@ namespace Raffica.Shell.Frame;
 /// <see cref="FileTabName"/> is set, the command tabs as index tabs with the current one joined to the band, and the chevron of
 /// <see cref="IsTabsOnly"/> at the right end) goes into <see cref="AppFrame.TabRow"/> and <see cref="Band"/> (the groups of the
 /// active tab) into <see cref="AppFrame.Band"/>. The view itself draws nothing; it owns the two controls, builds them in code from the
-/// <see cref="RibbonDefinition"/> and rebuilds the band when the tab or <see cref="IsCompact"/> changes. Compact mode (a 40 px band)
+/// <see cref="RibbonDefinition"/> and rebuilds the band when the tab or <see cref="IsCompact"/> changes. The frame shows the band as a sheet (B1 spec
+/// 4.3); each group has its name on the left of a row at the bottom, the corner arrow of <see cref="RibbonGroupDefinition.Launcher"/> at the right end
+/// of that row and a rule after it (see <c>BuildGroup</c>). Compact mode (a 40 px band, no names, no corner arrows)
 /// hides the labels, turns large tiles into small buttons and moves the commands marked <see cref="CompactPlacement.Overflow"/> behind a
 /// dropdown at the end of their group.
 /// <para>
@@ -58,8 +60,8 @@ public partial class RibbonView : TemplatedControl
     // viewport stays the same whichever chevron shows.
     private const double ChevronSlotWidth = 32;
 
-    // The height of a large tile (Raffica.Size.TileLarge): the commands of a group take this much, so the group labels line up.
-    private const double TileHeight = 54;
+    // What the band sheet takes from the width of the window: 6 px of board (Raffica.Size.SheetGap) and its 1 px edge on each side.
+    private const double SheetInsets = (2 * 6) + (2 * 1);
 
     private readonly Grid _tabRow = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
     private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, Spacing = 1, HorizontalAlignment = HorizontalAlignment.Left };
@@ -71,7 +73,7 @@ public partial class RibbonView : TemplatedControl
     private readonly Button _scrollRight;
     private readonly Border _leftSlot = new() { IsVisible = false, Width = ChevronSlotWidth, Padding = new Thickness(4, 0) };
     private readonly Border _rightSlot = new() { IsVisible = false, Width = ChevronSlotWidth, Padding = new Thickness(4, 0) };
-    private readonly StackPanel _groups = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly StackPanel _groups = CreateGroupsPanel();
     private readonly Dictionary<RibbonTabDefinition, double> _fullWidths = new(ReferenceEqualityComparer.Instance);
     private readonly List<(Control Target, string Digit)> _groupAnchors = [];
     private readonly List<FieldCodeBadge> _badges = [];
@@ -344,6 +346,11 @@ public partial class RibbonView : TemplatedControl
             picker.RefreshState();
         }
 
+        foreach (var launcher in _groups.GetVisualDescendants().OfType<RibbonLauncher>())
+        {
+            launcher.RefreshState();
+        }
+
         foreach (var more in _groups.GetVisualDescendants().OfType<Button>())
         {
             if (more is not RibbonButton && more.Flyout is MenuFlyout flyout)
@@ -465,16 +472,16 @@ public partial class RibbonView : TemplatedControl
 
     private void AddGroups(StackPanel panel, RibbonTabDefinition tab, bool compact, List<(Control Target, string Digit)>? anchors)
     {
+        // A 1 px rule follows every group, as high as the band (call 10: no extra rule before a destructive group; Destructive stays as data).
         foreach (var group in tab.Groups)
         {
-            if (group.Destructive && panel.Children.Count > 0)
-            {
-                panel.Children.Add(new Border { Classes = { "ribbon-rule" }, Width = 1, Margin = new Thickness(0, 6), IsHitTestVisible = false });
-            }
-
             panel.Children.Add(compact ? BuildCompactGroup(group) : BuildGroup(group, anchors));
+            panel.Children.Add(new Border { Classes = { "ribbon-rule" }, Width = 1, IsHitTestVisible = false });
         }
     }
+
+    // The row of groups: the band on screen and the throw-away full band that FullWidthOf measures are made here, so the measure is the band's.
+    private static StackPanel CreateGroupsPanel() => new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
 
     private void SetEffectivelyCompact(bool compact)
     {
@@ -531,7 +538,9 @@ public partial class RibbonView : TemplatedControl
             return null;
         }
 
-        var probe = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false, Opacity = 0 };
+        var probe = CreateGroupsPanel();
+        probe.IsHitTestVisible = false;
+        probe.Opacity = 0;
         Grid.SetColumnSpan(probe, 3);
         AddGroups(probe, tab, compact: false, anchors: null);
         _host.Children.Add(probe);
@@ -563,17 +572,23 @@ public partial class RibbonView : TemplatedControl
         }
     }
 
-    // The width the band has: its own once it is laid out, else the width of the window it was just put into (the band spans it). While tabs only hides
-    // the band its own width is stale, so the tab row's is taken with its margins (both span the frame; the tab row is laid out, the frame's own
-    // size may not be updated yet when the tab row reports its new width).
+    // The width the band has: its own once it is laid out (inside the sheet), else the width of the window it was just put into less the sheet's
+    // insets (the sheet spans the window 6 px in from each edge). While tabs only hides the band its own width is stale, so the tab row's is taken
+    // with its margins, less the same insets (both span the frame; the tab row is laid out, the frame's own size may not be updated yet when the
+    // tab row reports its new width).
     private double AvailableWidth()
     {
         if (IsBandHiddenByTabsOnly && _tabRow.Bounds.Width > 0)
         {
-            return _tabRow.Bounds.Width + _tabRow.Margin.Left + _tabRow.Margin.Right;
+            return _tabRow.Bounds.Width + _tabRow.Margin.Left + _tabRow.Margin.Right - SheetInsets;
         }
 
-        return _band.Bounds.Width > 0 ? _band.Bounds.Width : TopLevel.GetTopLevel(_band)?.ClientSize.Width ?? 0;
+        if (_band.Bounds.Width > 0)
+        {
+            return _band.Bounds.Width;
+        }
+
+        return TopLevel.GetTopLevel(_band) is { } top ? Math.Max(0, top.ClientSize.Width - SheetInsets) : 0;
     }
 
     private void OnBandAttached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -620,7 +635,9 @@ public partial class RibbonView : TemplatedControl
 
     private void ScrollBy(int direction)
     {
-        var step = Math.Max(96, _scroller.Viewport.Width * 0.6);
+        // 60 % of the viewport: the 40 % that stays in view is the overlap of two steps, so a button that fits the viewport is whole in view after some
+        // step. A fixed least step of 96 px left a narrow viewport (the band sheet of a 190 px window) less overlap than one button is wide.
+        var step = Math.Max(48, _scroller.Viewport.Width * 0.6);
         var max = Math.Max(0, _scroller.Extent.Width - _scroller.Viewport.Width);
         _scroller.Offset = new Vector(Math.Clamp(_scroller.Offset.X + (direction * step), 0, max), 0);
     }
@@ -648,10 +665,18 @@ public partial class RibbonView : TemplatedControl
         }
     }
 
-    /// <summary>Rebuilds the badges from the state: nothing at rest; tab letters while the mode is on; plus group digits and command codes once a tab is chosen.</summary>
+    /// <summary>
+    /// Rebuilds the badges from the state: nothing at rest; tab letters while the mode is on; plus group digits and command codes once a tab is chosen.
+    /// The corner arrows give their slot to the group digits: they hide while the key tips show.
+    /// </summary>
     private void RefreshBadges()
     {
         FieldCodeBadge.RemoveAll(_badges);
+        foreach (var launcher in _groups.GetVisualDescendants().OfType<RibbonLauncher>())
+        {
+            launcher.IsVisible = !ShowFieldCodes;
+        }
+
         if (!ShowFieldCodes || FieldCodeMenu is not null)
         {
             return;
@@ -723,42 +748,60 @@ public partial class RibbonView : TemplatedControl
         var line = parent.Children.IndexOf(button);
         return column >= 0 && column + 1 < row.Children.Count && row.Children[column + 1] is StackPanel next && line < next.Children.Count && next.Children[line] is RibbonPicker;
     }
-    private StackPanel BuildGroup(RibbonGroupDefinition group, List<(Control Target, string Digit)>? anchors)
+
+    // A group of the full band (B1 spec 5, item 4; Ribbon.axaml has the sizes): 8 px in from the top and 12 px from its sides (class ribbon-group), the
+    // commands in a row as high as a tile (ribbon-group-commands, Raffica.Size.TileLarge), and below them the 22 px name row (ribbon-group-name): the
+    // name on the left and, 4 px or more after it, the 20 px slot (ribbon-group-slot) that holds the corner arrow of the group, if it has one, and the
+    // group's digit while the key tips show. The row is as wide as name, gap and slot, so a group is never narrower than its name needs.
+    private Border BuildGroup(RibbonGroupDefinition group, List<(Control Target, string Digit)>? anchors)
     {
-        // As high as a tile whatever the group holds, so the labels of all groups sit on one row.
-        var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top, Height = TileHeight, Margin = new Thickness(0, 5, 0, 0) };
+        // As high as a tile whatever the group holds, so the names of all groups sit on one row.
+        var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
+        commands.Classes.Add("ribbon-group-commands");
         foreach (var command in group.Commands.Where(c => c.Size == CommandSize.Large))
         {
             commands.Children.Add(CreateItem(command, RibbonButtonKind.Tile));
         }
 
-        // The small commands stack two high next to the large ones (2 x 26 px + 2 px gap = the 54 px of a tile).
+        // The small commands stack two high next to the large ones (2 x 28 px + 4 px gap = the 60 px of a tile).
         StackPanel? column = null;
         foreach (var command in group.Commands.Where(c => c.Size != CommandSize.Large))
         {
             if (column is null || column.Children.Count == 2)
             {
-                column = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+                column = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
                 commands.Children.Add(column);
             }
 
             column.Children.Add(CreateItem(command, command.IconOnly ? RibbonButtonKind.IconOnly : RibbonButtonKind.Small));
         }
 
-        var label = new TextBlock { Text = group.Label, HorizontalAlignment = HorizontalAlignment.Center };
+        var label = new TextBlock { Text = group.Label, VerticalAlignment = VerticalAlignment.Center };
         label.Classes.Add("ribbon-group-label");
 
-        // The label sits in a row with 20 px of room on each side: the key tip of the group (the digit) takes the right one without covering the text.
-        var labelRow = new Border { Child = label, Padding = new Thickness(20, 0), Margin = new Thickness(0, 3, 0, 0) };
-        anchors?.Add((labelRow, group.Digit));
+        var slot = new Border();
+        slot.Classes.Add("ribbon-group-slot");
+        Grid.SetColumn(slot, 2);
+        if (group.Launcher is { } launcher)
+        {
+            slot.Child = new RibbonLauncher(launcher, Invoke);
+        }
 
-        var panel = new StackPanel { Margin = new Thickness(8, 0) };
-        panel.Children.Add(commands);
-        panel.Children.Add(labelRow);
-        return panel;
+        var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        nameRow.Classes.Add("ribbon-group-name");
+        nameRow.Children.Add(label);
+        nameRow.Children.Add(slot);
+        anchors?.Add((slot, group.Digit));
+
+        var stack = new StackPanel();
+        stack.Children.Add(commands);
+        stack.Children.Add(nameRow);
+        var box = new Border { Child = stack };
+        box.Classes.Add("ribbon-group");
+        return box;
     }
 
-    // A picker stays a picker (a compact band is 40 px high, a picker 26); a command is a button of the given kind.
+    // A picker stays a picker (a compact band is 40 px high, a picker 28); a command is a button of the given kind.
     private Control CreateItem(CommandDefinition command, RibbonButtonKind kind) =>
         command.Picker is not null ? new RibbonPicker(command, Invoke) : new RibbonButton(command, kind, Invoke);
 

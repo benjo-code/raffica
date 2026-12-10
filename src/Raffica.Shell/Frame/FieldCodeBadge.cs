@@ -50,7 +50,7 @@ public class FieldCodeBadge : TemplatedControl
             // Inside the right edge, vertically centred (the items of a menu, whose popup would clip a badge that hangs over the edge; a group label).
             BadgePlacement.InsideRight => (VerticalAlignment.Center, new Thickness(0, 0, 6, 0)),
 
-            // Flush with the right edge, vertically centred (the label row of a ribbon group, which keeps 20 px free on the right).
+            // The group digit in the 20 px slot at the right end of a group's name row: 1 px in from its right edge, vertically centred (an 18 px badge fills the slot; the corner arrow hides meanwhile).
             BadgePlacement.GroupLabel => (VerticalAlignment.Center, new Thickness(0, 0, 1, 0)),
 
             // The top right corner inside a large tile: over the icon, never over the label below it.
@@ -106,7 +106,7 @@ internal enum BadgePlacement
     /// <summary>Inside the right edge, vertically centred.</summary>
     InsideRight,
 
-    /// <summary>Flush with the right edge of the label row of a group, vertically centred.</summary>
+    /// <summary>In the slot at the right end of a group's name row, 1 px in from its right edge, vertically centred.</summary>
     GroupLabel,
 
     /// <summary>The top right corner inside a large tile, over its icon.</summary>

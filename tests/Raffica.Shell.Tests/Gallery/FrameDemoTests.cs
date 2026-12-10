@@ -121,7 +121,7 @@ public sealed class FrameDemoTests
 
         Assert.Equal(36, frame.TitleBar!.Bounds.Height, 0.01);
         Assert.Equal(32, frame.TabRow!.Bounds.Height, 0.01);
-        Assert.Equal(92, frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(92, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
         Assert.Equal(30, frame.StatusBar!.Bounds.Height, 0.01);
         Assert.Equal(3, window.Tabs.Items.Count);
         Assert.NotNull(frame.LeftPane);
@@ -155,7 +155,7 @@ public sealed class FrameDemoTests
     {
         using var demo = new Demo(extra: "--compact");
 
-        Assert.Equal(40, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(40, ControlHarness.Part<Border>(demo.Window.Frame, "PART_BandRow").Bounds.Height, 0.01);
         Assert.True(demo.Window.Frame.IsCompact);
         Assert.True(demo.Window.Ribbon.IsCompact);
     }
@@ -165,7 +165,7 @@ public sealed class FrameDemoTests
     {
         using var demo = new Demo(stored: new ShellSettings(CompactCommandBar: true));
 
-        Assert.Equal(40, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(40, ControlHarness.Part<Border>(demo.Window.Frame, "PART_BandRow").Bounds.Height, 0.01);
         Assert.True(demo.Window.Ribbon.IsCompact);
     }
 
@@ -468,13 +468,13 @@ public sealed class FrameDemoTests
         demo.Settle();
         Assert.True(demo.Window.Frame.IsCompact);
         Assert.True(demo.Window.Ribbon.IsCompact);
-        Assert.Equal(40, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(40, ControlHarness.Part<Border>(demo.Window.Frame, "PART_BandRow").Bounds.Height, 0.01);
 
         demo.Window.SetCompact(false);
         demo.Settle();
         Assert.False(demo.Window.Frame.IsCompact);
         Assert.False(demo.Window.Ribbon.IsCompact);
-        Assert.Equal(92, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(92, ControlHarness.Part<Border>(demo.Window.Frame, "PART_BandRow").Bounds.Height, 0.01);
     }
 
     [AvaloniaFact]
@@ -497,7 +497,7 @@ public sealed class FrameDemoTests
         // Theme and compact bar apply now; the language only waits in the file.
         Assert.False(window.Host.IsOpen);
         Assert.Equal(ThemeVariant.Dark, app.ActualThemeVariant);
-        Assert.Equal(40, window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(40, ControlHarness.Part<Border>(window.Frame, "PART_BandRow").Bounds.Height, 0.01);
         Assert.True(window.Ribbon.IsCompact);
         Assert.Equal("en", ShellStrings.Culture.TwoLetterISOLanguageName);
         Assert.Equal("en", GalleryStrings.Culture.TwoLetterISOLanguageName);
@@ -519,7 +519,7 @@ public sealed class FrameDemoTests
         demo.Click(ControlHarness.Part<Button>(demo.Window, "PART_Cancel"));
 
         Assert.False(demo.Window.Host.IsOpen);
-        Assert.Equal(92, demo.Window.Frame.Band!.Bounds.Height, 0.01);
+        Assert.Equal(92, ControlHarness.Part<Border>(demo.Window.Frame, "PART_BandRow").Bounds.Height, 0.01);
         Assert.False(File.Exists(demo.SettingsPath));
     }
 

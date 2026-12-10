@@ -37,39 +37,54 @@ public sealed class AppFrameLayoutTests
     [AvaloniaFact]
     public void RowsHaveTheSpecHeights()
     {
-        var (_, frame, title, tabs, band, doc, status) = Show();
+        var (_, frame, title, tabs, _, doc, status) = Show();
 
         Assert.Equal(36, Row(title).Height, 0.01);
         Assert.Equal(32, Row(tabs).Height, 0.01);
-        Assert.Equal(92, Row(band).Height, 0.01);
+        Assert.Equal(92, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
         Assert.Equal(30, Row(status).Height, 0.01);
-        Assert.Equal(320 - 36 - 32 - 92 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 30, doc.Bounds.Height, 0.01);
         Assert.Equal(320, frame.Bounds.Height, 0.01);
 
         frame.IsCompact = true;
         ControlHarness.Settle((Window)TopLevel.GetTopLevel(frame)!);
-        Assert.Equal(40, Row(band).Height, 0.01);
+        Assert.Equal(40, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void TheChromeAboveTheDocumentIs166()
+    {
+        // B1 spec 4.3: title bar 36, tab row 32, the band sheet 92 (with its edge) and the 6 px of board between the band and the document.
+        var (window, frame, _, _, _, doc, _) = Show();
+        var sheet = ControlHarness.Part<Border>(frame, "PART_BandRow");
+
+        Assert.Equal(166, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(6, sheet.TranslatePoint(default, window)!.Value.X, 0.01);
+        Assert.Equal(480 - 12, sheet.Bounds.Width, 0.01);
+        Assert.Equal(sheet.TranslatePoint(new Point(0, sheet.Bounds.Height), window)!.Value.Y + 6, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(0, doc.TranslatePoint(default, window)!.Value.X, 0.01);
+        Assert.Equal(480, doc.Bounds.Width, 0.01);
     }
 
     [AvaloniaFact]
     public void NotificationAndStatusCollapseWhenNull()
     {
         var (window, frame, _, _, _, doc, status) = Show();
-        Assert.Equal(320 - 36 - 32 - 92 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 30, doc.Bounds.Height, 0.01);
 
         frame.StatusBar = null;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 92, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6, doc.Bounds.Height, 0.01);
 
         var note = Block(40);
         frame.Notification = note;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 92 - 40, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 40, doc.Bounds.Height, 0.01);
 
         frame.Notification = null;
         frame.StatusBar = status;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 92 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 30, doc.Bounds.Height, 0.01);
     }
 
     [AvaloniaFact]
@@ -88,7 +103,7 @@ public sealed class AppFrameLayoutTests
         frame.TabRow = tabs;
         frame.Band = band;
         ControlHarness.Settle(window);
-        Assert.Equal(36 + 32 + 92, doc.TranslatePoint(new Point(0, 0), window)!.Value.Y, 0.01);
+        Assert.Equal(36 + 32 + 92 + 6, doc.TranslatePoint(new Point(0, 0), window)!.Value.Y, 0.01);
     }
 
     [AvaloniaFact]
@@ -125,7 +140,7 @@ public sealed class AppFrameLayoutTests
         frame.IsCompact = false;
         ControlHarness.Settle(window);
         Assert.True(bandRow.IsEffectivelyVisible);
-        Assert.Equal(36 + 32 + 92, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(36 + 32 + 92 + 6, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
     }
 
     [AvaloniaFact]
