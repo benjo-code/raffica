@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Raffica.Pdf.Commands;
 using Raffica.Pdf.Documents;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
@@ -12,7 +13,9 @@ namespace Raffica.Pdf;
 /// The parts of the title bar and the File tab (milestone 1.3.2) and Start while documents are open (call 2), as in Write: the File tab and the spine label show today's start view in the
 /// document slot; the tab row, the band, the panes, the notification row (the find bar) and the status bar leave as when no document is open, quick access hides, and the chips stay with
 /// none current as the way back. Esc, a click on any chip, Ctrl+Tab and a document that arrives (an open from Start, a drop, a recent entry, a hand-over, "+") return. The workspace keeps
-/// its active document behind Start, and a mode of a document (a page plan, a redaction plan, an annotate tool, a text edit, a text recognition) waits there unchanged: Start ends nothing.
+/// its active document behind Start, and a mode of a document (a page plan, a redaction plan, an annotate tool, a text edit, a text recognition) waits there: Start applies, discards and
+/// ends none of them. It does move the focus, which commits or parks an open draft (a text box, a field, a text edit) as a switch to another document does. A command that acts on the
+/// document (a key, the macOS menu, the command search) leaves Start first (<see cref="RunOverStart"/>).
 /// Nothing of it exists before the first use: Start is the view the window has anyway.
 /// </summary>
 internal sealed partial class PdfWindow
@@ -88,13 +91,35 @@ internal sealed partial class PdfWindow
         ShowActiveView();
     }
 
-    /// <summary>What a choice in the command search does: the command runs on the active document, so Start gives way to it first (as in Write).</summary>
+    /// <summary>What a choice in the command search does: <see cref="RunOverStart"/>.</summary>
     internal void ChooseFromSearch(CommandDefinition command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        HideStart();
+        RunOverStart(command);
+    }
+
+    /// <summary>
+    /// Runs a command chosen while Start may show, from the command search, a shortcut or the macOS menu: a command that acts on the active document
+    /// leaves Start first, so what it changes is what shows (<see cref="KeepsStart"/> names the others). The caller has checked that the command is enabled.
+    /// </summary>
+    internal void RunOverStart(CommandDefinition command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (!KeepsStart(command.Id))
+        {
+            HideStart();
+        }
+
         command.Run?.Invoke();
     }
+
+    // The one rule of the commands that keep Start: they act on the window and not on the document behind Start (open a file, the settings, the help card,
+    // About, the default app, the update check). Close tab keeps it while a chip has the keyboard focus: it closes that chip's document, as the chip's close
+    // button does. Every other command reads the active document (undo, a mark, a mode, a save, print, copy, zoom, a pane, the next or the previous
+    // document), so Start gives way to it.
+    private bool KeepsStart(string id) =>
+        id is PdfCommandIds.Open or PdfCommandIds.Settings or PdfCommandIds.Help or PdfCommandIds.About or PdfCommandIds.MakeDefaultApp or PdfCommandIds.Update
+        || (id == PdfCommandIds.CloseTab && FocusManager?.GetFocusedElement() is DocumentTabItem);
 
     // The parts of the title bar and the tab row: the spine label (Start), quick access (Save, Undo and Redo of Home), "+" (a file, as before), the moves of the chips, File and "tabs only".
     private void AttachTitleBar(ShellSettings settings)

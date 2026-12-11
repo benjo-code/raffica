@@ -40,6 +40,9 @@ internal interface IMenuWindow
 
     /// <summary>Raised when the states of the commands may have changed (the window asked its ribbon again).</summary>
     event Action? StatesChanged;
+
+    /// <summary>Runs an enabled command of the menu as its shortcut does: a command that acts on the open document leaves Start first.</summary>
+    void RunCommand(CommandDefinition command);
 }
 
 /// <summary>Which part of the menu bar a <see cref="MacMenuBinder"/> builds: Avalonia takes the menu of the application as the application menu only.</summary>
@@ -307,7 +310,7 @@ internal sealed class MacMenuBinder
 
         if (!window.DialogOpen && !(id is PdfCommandIds.Copy or PdfCommandIds.SelectAll && window.OwnsEditKeys) && window.CommandOf(id) is { IsEnabled: true } definition)
         {
-            definition.Run?.Invoke();
+            window.RunCommand(definition);
         }
     }
 

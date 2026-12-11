@@ -482,7 +482,8 @@ internal sealed partial class PdfWindow
 
         if (command.IsEnabled)
         {
-            command.Run?.Invoke();
+            // A command that acts on the document leaves Start first (Esc and Ctrl+Tab of Start came before).
+            RunOverStart(command);
         }
     }
 

@@ -203,6 +203,83 @@ public sealed class PdfStartTests
         AssertDocument(window, tabs[0]);
     }
 
+    // A key that acts on the document behind Start (Ctrl+Z here) leaves Start first, as a choice in the command search does: the undo acts on the document that shows.
+    [AvaloniaFact]
+    public async Task AKeyThatActsOnTheDocumentLeavesStartFirst()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = (await OpenCopiesAsync(fixture, "a.pdf"))[0];
+        await MarkAsync(window, tab);
+
+        window.ShowStart();
+        AssertStart(window, 1);
+        bool? startAtUndo = null;
+        tab.Annotations.StateChanged += () => startAtUndo ??= window.IsStartShown;
+        PressKey(window, PhysicalKey.Z, RawInputModifiers.Control);
+        await ViewFixture.WaitAsync(() => !tab.Annotations.CanUndo);
+
+        AssertDocument(window, tab);
+        Assert.False(startAtUndo, "Start was gone before the undo changed the document");
+    }
+
+    // A key that acts on the window (Ctrl+O opens a file, here none is chosen) keeps Start.
+    [AvaloniaFact]
+    public async Task AKeyThatActsOnTheWindowKeepsStart()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        _ = await OpenCopiesAsync(fixture, "a.pdf");
+        var asked = 0;
+        window.FilePicker = () =>
+        {
+            asked++;
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        };
+
+        window.ShowStart();
+        PressKey(window, PhysicalKey.O, RawInputModifiers.Control);
+        await ViewFixture.WaitAsync(() => asked == 1);
+
+        AssertStart(window, 1);
+    }
+
+    // The macOS menu runs the command as its key does: Undo leaves Start first, Settings keeps it.
+    [AvaloniaFact]
+    public async Task TheMacMenuLeavesStartForACommandOfTheDocument()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = (await OpenCopiesAsync(fixture, "a.pdf"))[0];
+        await MarkAsync(window, tab);
+        var binder = new Raffica.Pdf.Platform.MacOS.MacMenuBinder(() => window, () => Task.CompletedTask);
+        binder.Refresh();
+
+        window.ShowStart();
+        MenuItemOf(binder, Raffica.Pdf.Commands.PdfCommandIds.Undo).Command!.Execute(null);
+        await ViewFixture.WaitAsync(() => !tab.Annotations.CanUndo);
+
+        AssertDocument(window, tab);
+    }
+
+    private static async Task MarkAsync(PdfWindow window, PdfTab tab)
+    {
+        await ViewFixture.WaitAsync(() => window.AnnotateAllowedOf(tab) is not null);
+        await tab.Annotations.Editor.ApplyMarkupAsync(0, Raffica.Core.Annotations.AnnotationKind.Highlight, [new Raffica.Core.Text.PageRect(10, 10, 100, 30)], new Raffica.Core.Annotations.AnnotationColor(255, 255, 0), null, null);
+        await tab.Annotations.FlushAsync();
+        ViewFixture.Pump();
+        Assert.True(tab.Annotations.CanUndo);
+    }
+
+    private static NativeMenuItem MenuItemOf(Raffica.Pdf.Platform.MacOS.MacMenuBinder binder, string id)
+    {
+        var name = Raffica.Pdf.Commands.PdfCommandCatalog.Commands.Single(c => c.Id == id).Name;
+        return Items(binder.Menu).First(i => i.Header is string text && text == name);
+
+        static IEnumerable<NativeMenuItem> Items(NativeMenu menu) =>
+            menu.Items.OfType<NativeMenuItem>().SelectMany(i => i.Menu is { } inner ? Items(inner).Prepend(i) : [i]);
+    }
+
     // A result of the search that acts on the page view (go to page N, an outline entry) leaves Start first, so the page it goes to is the one that shows.
     [AvaloniaTheory]
     [InlineData("goto")]
