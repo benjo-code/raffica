@@ -13,10 +13,10 @@ namespace Raffica.Shell.Frame;
 /// <summary>How a <see cref="RibbonButton"/> is laid out.</summary>
 public enum RibbonButtonKind
 {
-    /// <summary>A large tile: 54 px high, a 20 px icon above a label of up to two lines, at least 48 px wide.</summary>
+    /// <summary>A large tile: 60 px high, a 20 px icon above a label of up to two lines (12.5 px), at least 54 px wide.</summary>
     Tile,
 
-    /// <summary>A small button: 26 px high, a 16 px icon and the label.</summary>
+    /// <summary>A small button: 28 px high, a 16 px icon and the label.</summary>
     Small,
 
     /// <summary>A small button without a label (the label stays as automation name and tooltip).</summary>
@@ -234,7 +234,6 @@ public class RibbonButton : Button
         var label = new RibbonLabel(wrap ? TileLabelMaxWidth : double.PositiveInfinity)
         {
             Text = definition.Name,
-            FontSize = 12,
             LineHeight = 14,
             TextAlignment = alignment,
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
@@ -247,7 +246,13 @@ public class RibbonButton : Button
             label.MaxWidth = SmallLabelMaxWidth;
         }
 
+        // The size and face come from the styles: ribbon-label is 12 / 400, a tile label (ribbon-tile-label) 12.5 / 400 (B1 spec 4.2).
         label.Classes.Add("ribbon-label");
+        if (wrap)
+        {
+            label.Classes.Add("ribbon-tile-label");
+        }
+
         return label;
     }
 

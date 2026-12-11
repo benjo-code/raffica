@@ -24,7 +24,7 @@ internal interface IWriteMenuWindow
 
     void CloseActiveTab();
 
-    /// <summary>Closes the active tab; without one (the start view) closes the window, as Cmd+W does in every Mac app.</summary>
+    /// <summary>Closes the active tab, or the document of the chip that has the keyboard focus; without a tab (the start view) closes the window, as Cmd+W does in every Mac app.</summary>
     void CloseTabOrWindow();
 
     /// <summary>Whether the command of the catalog (by id) may run now.</summary>

@@ -152,18 +152,127 @@ public sealed class SearchFieldTests
     }
 
     [AvaloniaFact]
-    public void Is28HighWithPlaceholder()
+    public void Is26HighWithPlaceholder()
     {
         var (_, search, _) = Show();
         var input = ControlHarness.Part<TextBox>(search, "PART_Input");
 
-        Assert.Equal(28, search.Bounds.Height, 0.01);
+        Assert.Equal(26, search.Bounds.Height, 0.01);
         Assert.Equal(ShellStrings.SearchCommands, input.PlaceholderText);
         Assert.Equal(ShellStrings.SearchCommands, Avalonia.Automation.AutomationProperties.GetName(input));
         Assert.NotEmpty(ControlHarness.Descendants(search).OfType<StrokeIcon>()); // the magnifier
-        // No keycap: the shortcut is in the tooltip only.
-        Assert.DoesNotContain(ControlHarness.Descendants(search).OfType<TextBlock>(), t => t.Text == KeyNames.Format("Ctrl+K", ShellStrings.Culture));
         Assert.Equal(new Avalonia.CornerRadius(3), input.CornerRadius);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public void TheKeycapShowsItsWholeTextCentredInTheField(string culture)
+    {
+        // "Strg+K" has a descender: the line box of the keycap's text must hold the face's whole height (no line height below it),
+        // the keycap must hold the text, and the field must hold the keycap, centred in its 26 px.
+        var original = ShellStrings.Culture;
+        try
+        {
+            ShellStrings.Culture = CultureInfo.GetCultureInfo(culture);
+            var (_, search, _) = Show();
+            var keycap = ControlHarness.Part<Border>(search, "PART_Keycap");
+            var text = Assert.IsType<TextBlock>(keycap.Child);
+            Assert.Equal(KeyNames.Format(FrameKeys.TextOf(SearchShortcut.CtrlK, OperatingSystem.IsMacOS()), ShellStrings.Culture), text.Text);
+
+            // The height the face needs for this text at its size and weight, without a line height of its own.
+            var probe = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+            probe.Measure(Size.Infinity);
+            Assert.True(text.Bounds.Height >= probe.DesiredSize.Height - 0.01, $"the text's line box ({text.Bounds.Height}) is lower than its face needs ({probe.DesiredSize.Height})");
+
+            var inText = text.TranslatePoint(default, keycap)!.Value;
+            Assert.True(inText.Y >= -0.01 && inText.Y + text.Bounds.Height <= keycap.Bounds.Height + 0.01, $"the text ({inText.Y} to {inText.Y + text.Bounds.Height}) leaves the keycap (0 to {keycap.Bounds.Height})");
+            Assert.True(text.Bounds.Width >= probe.DesiredSize.Width - 0.01);
+
+            var inField = keycap.TranslatePoint(default, search)!.Value;
+            Assert.True(inField.Y >= 1 - 0.01 && inField.Y + keycap.Bounds.Height <= search.Bounds.Height - 1 + 0.01, $"the keycap ({inField.Y} to {inField.Y + keycap.Bounds.Height}) leaves the field inside its edge");
+            Assert.Equal(search.Bounds.Height / 2, inField.Y + keycap.Bounds.Height / 2, 0.51);
+            Assert.Equal(keycap.Bounds.Height / 2, inText.Y + text.Bounds.Height / 2, 0.51);
+        }
+        finally
+        {
+            ShellStrings.Culture = original;
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheKeycapShowsWhileEmptyAndUnfocused()
+    {
+        var search = new SearchField { Source = SampleRibbon.Create(), Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
+        var elsewhere = new Button { Content = "Elsewhere" };
+        var window = ControlHarness.Show(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { search, elsewhere } }, ThemeMode.Light);
+        var input = ControlHarness.Part<TextBox>(search, "PART_Input");
+        var keycap = ControlHarness.Part<Border>(search, "PART_Keycap");
+        var text = Assert.IsType<TextBlock>(keycap.Child);
+        string Expected(SearchShortcut shortcut) => KeyNames.Format(FrameKeys.TextOf(shortcut, OperatingSystem.IsMacOS()), ShellStrings.Culture);
+
+        // Empty and not focused: the shortcut at the right end of the field, the tooltip still names it.
+        Assert.True(keycap.IsEffectivelyVisible);
+        Assert.Equal(Expected(SearchShortcut.CtrlK), text.Text);
+        var right = keycap.TranslatePoint(new Point(keycap.Bounds.Width, 0), search)!.Value.X;
+        Assert.InRange(search.Bounds.Width - right, 0, 8);
+        Assert.IsType<TooltipContent>(ToolTip.GetTip(search));
+
+        // The app's shortcut is the one shown.
+        search.Shortcut = SearchShortcut.AltQ;
+        ControlHarness.Settle(window);
+        Assert.Equal(Expected(SearchShortcut.AltQ), text.Text);
+
+        // Focus hides it, and so does text; empty and unfocused again shows it.
+        search.FocusAndSelect();
+        ControlHarness.Settle(window);
+        Assert.False(keycap.IsVisible);
+
+        window.KeyTextInput("bo");
+        ControlHarness.Settle(window);
+        Assert.False(keycap.IsVisible);
+
+        ControlHarness.KeyboardFocus(window, elsewhere);
+        ControlHarness.Settle(window);
+        Assert.False(input.IsFocused);
+        Assert.False(keycap.IsVisible);
+
+        input.Text = string.Empty;
+        ControlHarness.Settle(window);
+        Assert.True(keycap.IsVisible);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(SearchShortcut.AltQ)]
+    [InlineData(SearchShortcut.CtrlK)]
+    public void TheKeycapGivesWayToTheFieldCodeOfTheSearchField(SearchShortcut shortcut)
+    {
+        var f = FieldCodeFixture.Create();
+        f.Search.Shortcut = shortcut;
+        ControlHarness.Settle(f.Window);
+        var keycap = ControlHarness.Part<Border>(f.Search, "PART_Keycap");
+        Assert.True(keycap.IsEffectivelyVisible);
+
+        // The key tips show: the badge of the field says its key, and it covers no text of the field (the keycap is gone meanwhile).
+        f.Alt();
+        Assert.Contains("Q", f.BadgeTexts());
+        Assert.False(keycap.IsEffectivelyVisible);
+        Assert.Empty(BadgeFit.FindOn(f.Window, f.Search));
+
+        // The mode ends: the keycap is back.
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.DoesNotContain("Q", f.BadgeTexts());
+        Assert.True(keycap.IsEffectivelyVisible);
+
+        // On to a tab's command codes the field's badge goes, and the keycap comes back with it.
+        f.Alt();
+        Assert.False(keycap.IsEffectivelyVisible);
+        f.TypeCode("H");
+        Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+        Assert.DoesNotContain("Q", f.BadgeTexts());
+        Assert.True(keycap.IsEffectivelyVisible);
+        Assert.Empty(BadgeFit.FindOn(f.Window, f.Search));
     }
 
     [AvaloniaFact]

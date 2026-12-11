@@ -171,6 +171,26 @@ public sealed class GalleryTests
     }
 
     [AvaloniaFact]
+    public void TheFoundationsListTheFourSpineWords()
+    {
+        ShellTheme.Apply(Avalonia.Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        var window = Open("--lang", "en", "--section", "foundations");
+
+        var labels = window.GetVisualDescendants().OfType<Raffica.Shell.Frame.SpineLabel>().ToList();
+        Assert.Equal(
+            [Raffica.Shell.Frame.SuiteWord.Write, Raffica.Shell.Frame.SuiteWord.Sheets, Raffica.Shell.Frame.SuiteWord.Pdf, Raffica.Shell.Frame.SuiteWord.Slides],
+            labels.Select(l => l.Word));
+        Assert.Equal(["Raffica Write", "Raffica Sheets", "Raffica PDF", "Raffica Slides"], labels.Select(l => l.AppName));
+        Assert.All(labels, l =>
+        {
+            Assert.True(l.IsEffectivelyVisible);
+            Assert.Equal(92, l.Bounds.Width, 0.01);
+            Assert.False(string.IsNullOrWhiteSpace(l.AppName));
+        });
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheFoundationsShowEveryColourTokenAndTheIconsAtBothSizes()
     {
         ShellTheme.Apply(Avalonia.Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);

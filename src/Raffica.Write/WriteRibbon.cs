@@ -24,6 +24,17 @@ internal static class WriteRibbon
     /// </summary>
     internal const double HomeFullWidthAtLeast = 2500;
 
+    /// <summary>The ids of the quick-access buttons (Save, Undo, Redo), in order; their key tips are 1, 2 and 3 (call 3 of milestone 1.3.2).</summary>
+    internal static readonly string[] QuickAccessIds = [WriteCommandIds.Save, WriteCommandIds.Undo, WriteCommandIds.Redo];
+
+    /// <summary>The commands of the quick-access buttons of the title bar, in order: Save, Undo and Redo, the very definitions the ribbon shows (one command in Home and in quick access, call 1 of milestone 1.3.2).</summary>
+    public static IReadOnlyList<CommandDefinition> QuickAccess(RibbonDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var all = definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToList();
+        return [.. QuickAccessIds.Select(id => all.First(c => c.Id == id))];
+    }
+
     /// <param name="actions">What the commands do, by command id; a command with no entry is disabled.</param>
     /// <param name="rules">When they may run (null: whenever an action is wired).</param>
     /// <param name="isOn">Whether a switch or choice command (<see cref="CatalogCommand.Toggle"/>) is on now, by command id (null: none is).</param>
@@ -55,11 +66,18 @@ internal static class WriteRibbon
                 Picker: picker);
         }
 
+        // One definition per command: a corner arrow and a quick-access button run the very object the ribbon shows, so its state and reason are the ribbon's.
+        var commands = WriteCommandCatalog.Commands.ToDictionary(c => c.Id, Cmd, StringComparer.Ordinal);
         var tabs = WriteCommandCatalog.Tabs
             .Select(tab => new RibbonTabDefinition(
                 tab.Name,
                 tab.Letter,
-                tab.Groups.Select(group => new RibbonGroupDefinition(group.Label, group.Digit, group.Commands.Select(Cmd).ToList(), Destructive: false)).ToList(),
+                tab.Groups.Select(group => new RibbonGroupDefinition(
+                    group.Label,
+                    group.Digit,
+                    group.Commands.Select(c => commands[c.Id]).ToList(),
+                    Destructive: false,
+                    Launcher: group.LauncherId is { } launcher ? commands[launcher] : null)).ToList(),
                 tab.Letter == HomeLetter ? HomeFullWidthAtLeast : 0))
             .ToList();
 

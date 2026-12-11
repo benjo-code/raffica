@@ -27,6 +27,7 @@ internal static class PdfStrings
 
     public static string WindowTitle => Table.Get("WindowTitle");
     public static string AppMarkName => Table.Get("AppMarkName");
+    public static string SpineName => Table.Get("SpineName");
     public static string PanePages => Table.Get("PanePages");
     public static string PaneOutline => Table.Get("PaneOutline");
     public static string PageThumbnailNameFormat => Table.Get("PageThumbnailNameFormat");

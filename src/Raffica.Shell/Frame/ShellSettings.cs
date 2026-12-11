@@ -5,15 +5,16 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// The settings every app of the suite keeps (section 6 of the design spec): the theme, the language (<c>de</c> or <c>en</c>; null
-/// follows the operating system and is what a first start has), the compact command bar, autosave (on by default) and the window
-/// placement of the last close (null until a window was closed once).
+/// follows the operating system and is what a first start has), the compact command bar, autosave (on by default), the window
+/// placement of the last close (null until a window was closed once) and "tabs only" (the band hidden until a tab lets it peek; off by default).
 /// </summary>
 public sealed record ShellSettings(
     ThemeMode Theme = ThemeMode.System,
     string? Language = null,
     bool CompactCommandBar = false,
     bool Autosave = true,
-    WindowPlacement? WindowPlacement = null);
+    WindowPlacement? WindowPlacement = null,
+    bool TabsOnly = false);
 
 /// <summary>
 /// Where a window was when it closed: the restore bounds (the normal state, never the maximized or minimized bounds) and whether it was maximized.

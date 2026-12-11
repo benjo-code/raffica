@@ -345,7 +345,8 @@ internal sealed partial class WriteWindow
             }
         }
 
-        _notices.Sync(Workspace.Active);
+        // Start shows no notification row (it comes back with the document).
+        _notices.Sync(DocumentsShown ? Workspace.Active : null);
     }
 
     private void ForgetFields(WriteTab tab)

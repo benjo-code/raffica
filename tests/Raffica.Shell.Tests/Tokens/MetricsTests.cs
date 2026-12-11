@@ -35,18 +35,23 @@ public sealed class MetricsTests
         { "Raffica.Size.Icon.Large", "Double", "20" },
         { "Raffica.Size.TitleBar", "Double", "36" },
         { "Raffica.Size.TabRow", "Double", "32" },
-        { "Raffica.Size.Ribbon", "Double", "82" },
+        { "Raffica.Size.Ribbon", "Double", "92" },
         { "Raffica.Size.RibbonCompact", "Double", "40" },
-        // Band-only, removed by milestone 1.3.2 when the band is redrawn: two rows of 28 do not fit its 54 px command column.
-        { "Raffica.Size.RibbonButton", "Double", "26" },
         { "Raffica.Size.StatusBar", "Double", "30" },
         { "Raffica.Size.PanelHeader", "Double", "38" },
-        { "Raffica.Size.SearchField", "Double", "28" },
+        { "Raffica.Size.SearchField", "Double", "26" },
         { "Raffica.Size.CaptionButton", "Double", "46" },
-        { "Raffica.Size.DocumentTab", "Double", "28" },
-        { "Raffica.Size.DocumentTabMax", "Double", "240" },
-        { "Raffica.Size.TileLarge", "Double", "54" },
-        { "Raffica.Size.TileLargeMin", "Double", "48" },
+        { "Raffica.Size.SpineLabel", "Double", "92" },
+        { "Raffica.Size.Chip", "Double", "26" },
+        { "Raffica.Size.ChipMin", "Double", "120" },
+        { "Raffica.Size.ChipMax", "Double", "232" },
+        { "Raffica.Size.IndexTab", "Double", "29" },
+        { "Raffica.Size.IndexClip", "Double", "10" },
+        { "Raffica.Size.GroupLabel", "Double", "22" },
+        { "Raffica.Size.Launcher", "Double", "18" },
+        { "Raffica.Size.SheetGap", "Double", "6" },
+        { "Raffica.Size.TileLarge", "Double", "60" },
+        { "Raffica.Size.TileLargeMin", "Double", "54" },
         { "Raffica.Size.FieldCode", "Double", "18" },
         { "Raffica.Size.StatusCell", "Double", "20" },
         { "Raffica.Size.ZoomButton", "Double", "24" },
@@ -65,6 +70,27 @@ public sealed class MetricsTests
 
         Assert.Equal(type, element.Name.LocalName);
         Assert.Equal(value, element.Value.Trim());
+    }
+
+    // The chip row and the title bar measure the chips with the constants of TitleBarMetrics, the style with the tokens: one value.
+    [Theory]
+    [InlineData("Raffica.Size.ChipMin", Raffica.Shell.Frame.TitleBarMetrics.ChipMin)]
+    [InlineData("Raffica.Size.ChipMax", Raffica.Shell.Frame.TitleBarMetrics.ChipMax)]
+    [InlineData("Raffica.Size.Button", Raffica.Shell.Frame.TitleBarMetrics.ChipButton)]
+    public void TheChipTokensAreTheConstantsOfTheTitleBar(string key, double value)
+    {
+        var element = Load().Elements().Single(e => (string?)e.Attribute(X + "Key") == key);
+
+        Assert.Equal(value, double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("Raffica.Size.RibbonButton")]
+    [InlineData("Raffica.Size.DocumentTab")]
+    [InlineData("Raffica.Size.DocumentTabMax")]
+    public void TheMetricsOfTheOldFrameAreGone(string key)
+    {
+        Assert.DoesNotContain(Load().Elements(), e => (string?)e.Attribute(X + "Key") == key);
     }
 
     [Fact]

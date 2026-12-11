@@ -156,7 +156,7 @@ internal sealed partial class PdfWindow
     private PdfCommands CreateCommands() => new(
         Open: () => _ = GuardAsync(OpenFromDialogAsync),
         Print: () => _ = GuardAsync(_print.RunAsync),
-        CloseTab: () => _ = GuardAsync(CloseActiveTabAsync),
+        CloseTab: () => _ = GuardAsync(CloseFocusedOrActiveTabAsync),
         Search: ShowSearchBar,
         SearchNext: SearchNext,
         SearchPrevious: SearchPrevious,
@@ -439,6 +439,13 @@ internal sealed partial class PdfWindow
             return;
         }
 
+        // Start has its own keys (Esc, Ctrl+Tab); they come first, so an annotate tool that waits behind Start keeps its Esc.
+        if (HandleStartKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // While the annotate mode is on, Esc ends it from wherever the focus is (the tool drops what it holds first), unless a text field or the
         // search bar owns the key. Every other key belongs to the tool only when it comes from inside the document: the page view handles it on
         // the way up (AnnotateInteraction), so Tab, the arrows, Delete and Enter keep working in the ribbon, the tab strip and the panes.
@@ -475,7 +482,8 @@ internal sealed partial class PdfWindow
 
         if (command.IsEnabled)
         {
-            command.Run?.Invoke();
+            // A command that acts on the document leaves Start first (Esc and Ctrl+Tab of Start came before).
+            RunOverStart(command);
         }
     }
 
@@ -498,6 +506,21 @@ internal sealed partial class PdfWindow
         {
             await Workspace.CloseAsync(active);
         }
+    }
+
+    /// <summary>
+    /// What Close tab does (Ctrl+W, ⌘W of the Mac menu, the ribbon): a chip that has the keyboard focus closes its own document, else the active one closes. Both go through the
+    /// close guard.
+    /// </summary>
+    private async Task CloseFocusedOrActiveTabAsync()
+    {
+        if (FocusManager?.GetFocusedElement() is DocumentTabItem chip && FindDocument(chip.Model) is { } focused)
+        {
+            await Workspace.CloseAsync(focused);
+            return;
+        }
+
+        await CloseActiveTabAsync();
     }
 
     private void MovePage(int delta)
@@ -581,6 +604,7 @@ internal sealed partial class PdfWindow
     {
         _checkedStates = CheckedStates();
         Ribbon.RefreshCommandStates();
+        Bar.RefreshCommandStates();
         StatesChanged?.Invoke();
     }
 

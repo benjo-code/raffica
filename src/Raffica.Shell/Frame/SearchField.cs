@@ -14,8 +14,8 @@ using Raffica.Shell.Localization;
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The command search of the title bar (section 6 of the design spec): 28 px high with a magnifier and the placeholder, no keycap (the
-/// shortcut is named in the tooltip). Typing lists the commands of <see cref="Source"/> whose name matches (<see cref="CommandMatcher"/>)
+/// The command search of the title bar (B1 spec 5, item 1): 26 px high with a magnifier, the placeholder and, while the field is empty and
+/// not focused, a keycap at its right end that names the shortcut (the tooltip names it too). Typing lists the commands of <see cref="Source"/> whose name matches (<see cref="CommandMatcher"/>)
 /// in a popup of 28 px rows, name on the left and shortcut on the right. Up and Down move the choice, Enter or a click raises
 /// <see cref="CommandChosen"/>, Escape closes the list and keeps the text. Search finds commands; it is never the only path to one.
 /// </summary>
@@ -32,6 +32,8 @@ public class SearchField : TemplatedControl
     private readonly StackPanel _list = new();
     private readonly Border _results;
     private readonly TextBlock _noResults;
+    private readonly TextBlock _keycapText = new() { Name = "PART_KeycapText", VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _keycap;
     private readonly List<SearchResultRow> _rows = [];
     private TextBox? _input;
     private Popup? _popup;
@@ -46,6 +48,11 @@ public class SearchField : TemplatedControl
         _noResults.Classes.Add("search-empty");
         _results = new Border { Name = "PART_Results", Child = new ScrollViewer { Name = "PART_ResultsScroll", MaxHeight = MaxVisibleRows * 32, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = new StackPanel { Children = { _list, _noResults } } } };
         _results.Classes.Add("search-results");
+        _keycap = new Border { Name = "PART_Keycap", Child = _keycapText, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        _keycap.Classes.Add("search-keycap");
+        // The keycap repeats the tooltip and the placeholder names the field: a screen reader does not read it.
+        AutomationProperties.SetAccessibilityView(_keycap, AccessibilityView.Raw);
+        _keycapText.Text = KeycapText(SearchShortcut.CtrlK);
         ToolTip.SetTip(this, CreateTooltip());
         WindowDecorationProperties.SetElementRole(this, WindowDecorationsElementRole.User);
         FieldCodeBadge.SetCode(this, "Q");
@@ -73,13 +80,17 @@ public class SearchField : TemplatedControl
             {
                 field = value;
                 ToolTip.SetTip(this, CreateTooltip(value));
+                _keycapText.Text = KeycapText(value);
             }
         }
     }
 
     /// <summary>The tooltip: "Search (Ctrl+K)" / "Suchen (Strg+K)", the shortcut written by <see cref="KeyNames"/> (Cmd+K on macOS; for <see cref="SearchShortcut.AltQ"/> "Alt+Q", Shift+Cmd+K on macOS).</summary>
     internal static TooltipContent CreateTooltip(SearchShortcut shortcut = SearchShortcut.CtrlK) =>
-        new() { Title = ShellStrings.SearchTooltip(KeyNames.Format(FrameKeys.TextOf(shortcut, OperatingSystem.IsMacOS()), ShellStrings.Culture)) };
+        new() { Title = ShellStrings.SearchTooltip(KeycapText(shortcut)) };
+
+    /// <summary>The shortcut as the UI writes it ("Ctrl+K", "Strg+K", "Alt+Q", "⌘K"): the text of the keycap and of the tooltip.</summary>
+    private static string KeycapText(SearchShortcut shortcut) => KeyNames.Format(FrameKeys.TextOf(shortcut, OperatingSystem.IsMacOS()), ShellStrings.Culture);
 
     /// <summary>Puts the keyboard focus into the field and selects its text.</summary>
     public void FocusAndSelect()
@@ -94,6 +105,15 @@ public class SearchField : TemplatedControl
         _input.SelectAll();
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == FieldCodeBadge.HasBadgeProperty)
+        {
+            UpdateKeycap();
+        }
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -102,6 +122,9 @@ public class SearchField : TemplatedControl
             _input.RemoveHandler(KeyDownEvent, OnInputKeyDown);
             _input.TextChanged -= OnTextChanged;
             _input.LostFocus -= OnLostFocus;
+            _input.GotFocus -= OnInputFocusChanged;
+            _input.LostFocus -= OnInputFocusChanged;
+            _input.InnerRightContent = null;
         }
 
         _input = e.NameScope.Find<TextBox>("PART_Input");
@@ -123,12 +146,17 @@ public class SearchField : TemplatedControl
         _input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         _input.TextChanged += OnTextChanged;
         _input.LostFocus += OnLostFocus;
+        _input.GotFocus += OnInputFocusChanged;
+        _input.LostFocus += OnInputFocusChanged;
+        _input.InnerRightContent = _keycap;
+        UpdateKeycap();
         _popup.PlacementTarget = this;
         _popup.Child = _results;
     }
 
     private void OnTextChanged(object? sender, TextChangedEventArgs e)
     {
+        UpdateKeycap();
         if (!_clearing)
         {
             UpdateResults();
@@ -143,6 +171,13 @@ public class SearchField : TemplatedControl
             _popup.IsOpen = false;
         }
     }
+
+    private void OnInputFocusChanged(object? sender, RoutedEventArgs e) => UpdateKeycap();
+
+    // The keycap shows only while the field is empty and does not have the focus (the boards): typing or a caret in the field hides it.
+    // While the field's own key tip shows, the badge says the key and would cover the keycap's text, so the keycap gives way until it goes.
+    private void UpdateKeycap() =>
+        _keycap.IsVisible = _input is not null && string.IsNullOrEmpty(_input.Text) && !_input.IsFocused && !FieldCodeBadge.GetHasBadge(this);
 
     private void UpdateResults()
     {

@@ -60,6 +60,15 @@
   <data name="RibbonScrollRight" xml:space="preserve">
     <value>Scroll commands right</value>
   </data>
+  <data name="RibbonFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="RibbonTabsOnly" xml:space="preserve">
+    <value>Show the tabs only</value>
+  </data>
+  <data name="RibbonShowBand" xml:space="preserve">
+    <value>Show the command bar</value>
+  </data>
   <data name="SearchTooltip" xml:space="preserve">
     <value>Search ({0})</value>
   </data>
@@ -72,17 +81,20 @@
   <data name="CloseDocument" xml:space="preserve">
     <value>Close document</value>
   </data>
-  <data name="TabsScrollLeft" xml:space="preserve">
-    <value>Scroll tabs left</value>
+  <data name="ChipClose" xml:space="preserve">
+    <value>Close</value>
   </data>
-  <data name="TabsScrollRight" xml:space="preserve">
-    <value>Scroll tabs right</value>
+  <data name="ChipMoveLeft" xml:space="preserve">
+    <value>Move left</value>
+  </data>
+  <data name="ChipMoveRight" xml:space="preserve">
+    <value>Move right</value>
   </data>
   <data name="TabsAll" xml:space="preserve">
     <value>All documents</value>
   </data>
-  <data name="TabUnsavedChanges" xml:space="preserve">
-    <value>Unsaved changes</value>
+  <data name="TabUnsavedNameFormat" xml:space="preserve">
+    <value>{0}, unsaved changes</value>
   </data>
   <data name="StatusUnsaved" xml:space="preserve">
     <value>Unsaved</value>

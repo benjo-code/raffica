@@ -32,6 +32,8 @@ internal sealed partial class PdfWindow : IMenuWindow
 
     public void BringAllToFront() => Activate();
 
+    public void RunCommand(CommandDefinition command) => RunOverStart(command);
+
     public bool IsFullScreen
     {
         get => WindowState == WindowState.FullScreen;

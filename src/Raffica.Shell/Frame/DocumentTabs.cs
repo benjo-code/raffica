@@ -6,34 +6,34 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Layout;
-using Avalonia.Threading;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The document tabs of the title bar (section 6 of the design spec): a strip of <see cref="DocumentTabItem"/>s with the "+" button
-/// after it. A tab is 28 px high and between 96 and 240 px wide; with many tabs they share the room down to the minimum and then the
-/// strip scrolls (wheel, the arrows before and after it, or the selected tab is brought into view) while the "+" button stays visible;
-/// a list button then names every tab and selects the one that is clicked. The control only reports what the user asks for
-/// (<see cref="CloseRequested"/>, <see cref="NewRequested"/>); the app changes <see cref="Items"/>. The tab views are kept per item,
-/// so a focused tab keeps its keyboard focus when other tabs come and go.
+/// The document chips of the title bar (B1 spec 5, item 1, author's calls 5 to 7): a row of <see cref="DocumentTabItem"/>s with the "+"
+/// button and the list button after it (the list at the end, B1 spec 5, item 2). A chip is 26 px high and between 120 and 232 px wide; with many chips they share the room down to
+/// 120 px, then the chips at the far end go into the list (never the current chip, which takes the place of the last one shown). The list
+/// button stays while a document is open and lists every document. A chip is one tab stop; Delete or Ctrl+W on it, its close button or a
+/// middle click ask to close it, its context menu (also Shift+F10 and the Menu key) closes it or moves it one place, and a drag of more
+/// than 4 DIP moves it to the gap under the pointer on release. The control only reports what the user asks for (<see cref="CloseRequested"/>,
+/// <see cref="NewRequested"/>, <see cref="MoveRequested"/>); the app changes <see cref="Items"/>. The chip views are kept per item and moved,
+/// never taken out and put back, so a focused chip keeps its keyboard focus when other chips come, go or move. Nothing of the list, the
+/// context menu or the drag line exists before its first use.
 /// </summary>
 public class DocumentTabs : TemplatedControl
 {
     public static readonly StyledProperty<DocumentTab?> SelectedProperty = AvaloniaProperty.Register<DocumentTabs, DocumentTab?>(nameof(Selected));
 
     private readonly Dictionary<DocumentTab, DocumentTabItem> _views = [];
-    private readonly TabStrip _strip = new();
-    private readonly ScrollViewer _scroll;
+    private readonly DocumentChipRow _row;
     private readonly Button _plus;
-    private readonly Button _scrollLeft;
-    private readonly Button _scrollRight;
     private readonly Button _allTabs;
-    private readonly MenuFlyout _list;
-    private readonly TabsLayout _layout;
+    private DocumentChipDrag? _drag;
+    private MenuFlyout? _list;
+    private ContextMenu? _menu;
+    private DocumentTabItem? _menuTarget;
     private Border? _host;
     private string _newLabel = string.Empty;
 
@@ -46,41 +46,32 @@ public class DocumentTabs : TemplatedControl
     {
         Items.CollectionChanged += OnItemsChanged;
 
-        _scroll = new ScrollViewer
-        {
-            Name = "PART_Scroll",
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = _strip,
-        };
-        _scroll.PointerWheelChanged += (_, e) =>
-        {
-            var delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
-            var max = Math.Max(0, _scroll.Extent.Width - _scroll.Viewport.Width);
-            _scroll.Offset = new Vector(Math.Clamp(_scroll.Offset.X - delta * 48, 0, max), 0);
-            e.Handled = true;
-        };
-
-        _plus = new Button { Name = "PART_New", Content = RibbonButton.CreateIcon("Raffica.Icon.Plus", 16) };
+        _plus = TitleButton("PART_New", "Raffica.Icon.Plus");
         _plus.Classes.Add("document-tab-new");
         ApplyNewButtonLabel(ShellStrings.NewDocument);
         _plus.Click += (_, _) => NewRequested?.Invoke();
-        WindowDecorationProperties.SetElementRole(_plus, WindowDecorationsElementRole.User);
 
-        _scrollLeft = ScrollButton("PART_ScrollLeft", "Raffica.Icon.ChevronLeft", ShellStrings.TabsScrollLeft, () => ScrollToNext(-1));
-        _scrollRight = ScrollButton("PART_ScrollRight", "Raffica.Icon.ChevronRight", ShellStrings.TabsScrollRight, () => ScrollToNext(1));
-        _list = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        _allTabs = ScrollButton("PART_AllTabs", "Raffica.Icon.ChevronDown", ShellStrings.TabsAll, ShowList);
-        _scroll.ScrollChanged += (_, _) => UpdateScrollButtons();
+        _allTabs = TitleButton("PART_AllTabs", "Raffica.Icon.ChevronDown");
+        _allTabs.Classes.Add("document-tab-list");
+        _allTabs.IsVisible = false;
+        AutomationProperties.SetName(_allTabs, ShellStrings.TabsAll);
+        ToolTip.SetTip(_allTabs, new TooltipContent { Title = ShellStrings.TabsAll });
+        _allTabs.Click += (_, _) => ShowList();
 
-        _layout = new TabsLayout(_scroll, _plus, _strip, _scrollLeft, _scrollRight, _allTabs, UpdateScrollButtons);
+        _row = new DocumentChipRow(_plus, _allTabs, () => Selected);
     }
 
-    /// <summary>Raised when the user closes a tab (close button or middle click); the app removes it from <see cref="Items"/>.</summary>
+    /// <summary>Raised when the user closes a chip (close button, middle click, Delete, Ctrl+W or the context menu); the app removes it from <see cref="Items"/>.</summary>
     public event Action<DocumentTab>? CloseRequested;
 
     /// <summary>Raised when the user presses the "+" button.</summary>
     public event Action? NewRequested;
+
+    /// <summary>
+    /// Raised when the user moves a chip (a drag, or Move left and Move right of its context menu) with the index in <see cref="Items"/> the
+    /// document should have after the move; the app moves its workspace and then <see cref="Items"/> (a move, not a remove and an add).
+    /// </summary>
+    public event Action<DocumentTab, int>? MoveRequested;
 
     /// <summary>The name and tooltip of the "+" button; "New document" until an app that opens files instead sets its own.</summary>
     public string NewButtonLabel
@@ -91,86 +82,125 @@ public class DocumentTabs : TemplatedControl
 
     public ObservableCollection<DocumentTab> Items { get; } = [];
 
+    /// <summary>The current document, or null while none is current (Start shows while documents are open): then no chip looks current.</summary>
     public DocumentTab? Selected { get => GetValue(SelectedProperty); set => SetValue(SelectedProperty, value); }
 
-    private static Button ScrollButton(string name, string icon, string label, Action? click)
-    {
-        var button = new Button { Name = name, Content = RibbonButton.CreateIcon(icon, 16), IsVisible = false };
-        button.Classes.Add("document-tab-scroll");
-        AutomationProperties.SetName(button, label);
-        ToolTip.SetTip(button, new TooltipContent { Title = label });
-        WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
-        if (click is not null)
-        {
-            button.Click += (_, _) => click();
-        }
+    /// <summary>The list of every document; null until the list button is first pressed.</summary>
+    internal MenuFlyout? DocumentList => _list;
 
+    /// <summary>How often the list was filled (once per press of the list button).</summary>
+    internal int ListBuildCount { get; private set; }
+
+    /// <summary>The context menu of the chips; null until a chip first asks for it.</summary>
+    internal ContextMenu? ChipMenu => _menu;
+
+    /// <summary>Whether a chip is being dragged (the press moved 4 DIP or more and nothing cancelled it yet).</summary>
+    internal bool IsDragging => _drag?.IsDragging == true;
+
+    /// <summary>The drop line of a drag; null until the first drag.</summary>
+    internal Border? DropLine => _drag?.Line;
+
+    /// <summary>Whether the drag machine exists (it is made by the first left press on a chip).</summary>
+    internal bool HasDragState => _drag is not null;
+
+    // The machine is made by the first left press on a chip; until then the chips only forward to nothing.
+    private void AttachDrag(DocumentTabItem chip)
+    {
+        chip.PointerPressed += (sender, e) =>
+        {
+            if (!e.Handled && e.GetCurrentPoint(chip).Properties.IsLeftButtonPressed)
+            {
+                _drag ??= new DocumentChipDrag(_row, (tab, index) => MoveRequested?.Invoke(tab, index));
+                _drag.Press(chip, e);
+            }
+        };
+        chip.PointerMoved += (_, e) => _drag?.Move(e);
+        chip.PointerReleased += (_, e) => _drag?.Release(e);
+        chip.PointerCaptureLost += (_, _) => _drag?.Cancel();
+    }
+
+    private static Button TitleButton(string name, string icon)
+    {
+        var button = new Button { Name = name, Content = RibbonButton.CreateIcon(icon, 16) };
+        button.Classes.Add("quick-access");
+        WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
         return button;
     }
 
-    // One click brings the next tab on that side fully into view, so no tab is skipped.
-    private void ScrollToNext(int direction)
-    {
-        var offset = _scroll.Offset.X;
-        var viewport = _scroll.Viewport.Width;
-        var max = Math.Max(0, _scroll.Extent.Width - viewport);
-        double target;
-        if (direction < 0)
-        {
-            var hidden = _strip.Children.LastOrDefault(c => c.Bounds.X < offset - 0.5);
-            target = hidden is null ? 0 : hidden.Bounds.X;
-        }
-        else
-        {
-            var hidden = _strip.Children.FirstOrDefault(c => c.Bounds.Right > offset + viewport + 0.5);
-            target = hidden is null ? max : hidden.Bounds.Right - viewport;
-        }
-
-        _scroll.Offset = new Vector(Math.Clamp(target, 0, max), 0);
-        UpdateScrollButtons();
-    }
-
-    // The arrows are dim at the ends of the strip, so the user sees there is nothing more on that side.
-    private void UpdateScrollButtons()
-    {
-        var max = Math.Max(0, _scroll.Extent.Width - _scroll.Viewport.Width);
-        _scrollLeft.IsEnabled = _scroll.Offset.X > 0.5;
-        _scrollRight.IsEnabled = _scroll.Offset.X < max - 0.5;
-    }
-
-    // The items are in the menu before it is shown: the names are the titles of the open tabs now, the selected one is marked. Filling the menu from its Opening event
+    // The items are in the menu before it is shown: the names are the titles of the open documents now, the selected one is marked. Filling the menu from its Opening event
     // left the menu empty in the Native AOT build (the presenter was measured without items), so the button does not own the flyout: its click builds the list and shows it.
-    internal MenuFlyout TabList => _list;
-
     private void ShowList()
     {
-        RebuildList(_list);
-        _list.ShowAt(_allTabs);
-    }
-
-    private void RebuildList(MenuFlyout list)
-    {
-        list.Items.Clear();
+        _list ??= new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        _list.Items.Clear();
         foreach (var tab in Items)
         {
             var item = new MenuItem
             {
                 Header = tab.IsDirty ? tab.Title + " •" : tab.Title,
                 ToggleType = MenuItemToggleType.Radio,
-                GroupName = "document-tabs",
+                GroupName = "document-chips",
                 IsChecked = ReferenceEquals(tab, Selected),
             };
-            AutomationProperties.SetName(item, tab.IsDirty ? $"{tab.Title}, {ShellStrings.TabUnsavedChanges}" : tab.Title);
+            AutomationProperties.SetName(item, tab.IsDirty ? ShellStrings.TabUnsavedName(tab.Title) : tab.Title);
             var chosen = tab;
-            item.Click += (_, _) =>
+            item.Click += (_, _) => SetCurrentValue(SelectedProperty, chosen);
+            _list.Items.Add(item);
+        }
+
+        ListBuildCount++;
+        _list.ShowAt(_allTabs);
+    }
+
+    // One menu for every chip, made when a chip first asks for it; its items act on the chip that asked last. Asked for by a key (Shift+F10,
+    // the Menu key) it stands below the chip, from its left edge; asked for by a right click it stands at the pointer.
+    private void ShowMenu(DocumentTabItem chip, bool fromKey)
+    {
+        if (_menu is { IsOpen: true } && ReferenceEquals(_menuTarget, chip))
+        {
+            return;
+        }
+
+        _menu ??= CreateMenu();
+        _menuTarget = chip;
+        var index = Items.IndexOf(chip.Model);
+        var items = _menu.Items.OfType<MenuItem>().ToList();
+        items[1].IsEnabled = index > 0;
+        items[2].IsEnabled = index >= 0 && index < Items.Count - 1;
+        _menu.Placement = fromKey ? PlacementMode.BottomEdgeAlignedLeft : PlacementMode.Pointer;
+        _menu.PlacementTarget = chip;
+        _menu.Open(chip);
+    }
+
+    private ContextMenu CreateMenu()
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(MenuEntry("PART_ChipClose", ShellStrings.ChipClose, tab => CloseRequested?.Invoke(tab)));
+        menu.Items.Add(MenuEntry("PART_ChipMoveLeft", ShellStrings.ChipMoveLeft, tab => MoveBy(tab, -1)));
+        menu.Items.Add(MenuEntry("PART_ChipMoveRight", ShellStrings.ChipMoveRight, tab => MoveBy(tab, 1)));
+        return menu;
+    }
+
+    private MenuItem MenuEntry(string name, string header, Action<DocumentTab> act)
+    {
+        var item = new MenuItem { Name = name, Header = header };
+        item.Click += (_, _) =>
+        {
+            // The chip may have gone while the menu was open: then the entry does nothing.
+            if (_menuTarget is { } chip && Items.Contains(chip.Model))
             {
-                SetCurrentValue(SelectedProperty, chosen);
-                if (_views.TryGetValue(chosen, out var view))
-                {
-                    Dispatcher.UIThread.Post(() => view.BringIntoView(), DispatcherPriority.Loaded);
-                }
-            };
-            list.Items.Add(item);
+                act(chip.Model);
+            }
+        };
+        return item;
+    }
+
+    private void MoveBy(DocumentTab tab, int step)
+    {
+        var target = Items.IndexOf(tab) + step;
+        if (target >= 0 && target < Items.Count)
+        {
+            MoveRequested?.Invoke(tab, target);
         }
     }
 
@@ -192,12 +222,14 @@ public class DocumentTabs : TemplatedControl
         _host = e.NameScope.Find<Border>("PART_Host");
         if (_host is not null)
         {
-            _host.Child = _layout;
+            _host.Child = _row;
         }
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        // Every change of the chips makes the gaps of a running drag stale: it ends without a move.
+        _drag?.Cancel();
         var selected = Selected;
         if (selected is not null && !Items.Contains(selected))
         {
@@ -213,7 +245,7 @@ public class DocumentTabs : TemplatedControl
     {
         foreach (var stale in _views.Keys.Where(k => !Items.Contains(k)).ToList())
         {
-            _strip.Children.Remove(_views[stale]);
+            _row.Children.Remove(_views[stale]);
             _views.Remove(stale);
         }
 
@@ -221,21 +253,25 @@ public class DocumentTabs : TemplatedControl
         {
             if (!_views.TryGetValue(Items[i], out var view))
             {
-                view = new DocumentTabItem(Items[i], SelectTab, tab => CloseRequested?.Invoke(tab));
+                view = new DocumentTabItem(Items[i], SelectTab, tab => CloseRequested?.Invoke(tab), ShowMenu);
                 WindowDecorationProperties.SetElementRole(view, WindowDecorationsElementRole.User);
+                AttachDrag(view);
                 _views[Items[i]] = view;
-            }
-
-            if (i < _strip.Children.Count && ReferenceEquals(_strip.Children[i], view))
-            {
+                _row.Children.Insert(i, view);
                 continue;
             }
 
-            _strip.Children.Remove(view);
-            _strip.Children.Insert(i, view);
+            var at = _row.Children.IndexOf(view);
+            if (at != i)
+            {
+                // A move keeps the view in the tree, so its keyboard focus stays.
+                _row.Children.Move(at, i);
+            }
         }
 
+        _allTabs.IsVisible = Items.Count > 0;
         UpdateSelection();
+        _row.InvalidateMeasure();
     }
 
     private void SelectTab(DocumentTab tab) => SetCurrentValue(SelectedProperty, tab);
@@ -243,10 +279,9 @@ public class DocumentTabs : TemplatedControl
     private void OnSelectedChanged()
     {
         UpdateSelection();
-        if (Selected is { } selected && _views.TryGetValue(selected, out var view))
-        {
-            Dispatcher.UIThread.Post(() => view.BringIntoView(), DispatcherPriority.Loaded);
-        }
+
+        // The current chip is always shown, so the row may have to show another set of chips.
+        _row.InvalidateMeasure();
     }
 
     private void UpdateSelection()
@@ -254,143 +289,6 @@ public class DocumentTabs : TemplatedControl
         foreach (var (tab, view) in _views)
         {
             view.IsSelected = ReferenceEquals(tab, Selected);
-        }
-    }
-
-    /// <summary>The row of tabs: each tab is as wide as its title wants, between 96 px and the cap the layout gives.</summary>
-    private sealed class TabStrip : Panel
-    {
-        /// <summary>The widest a tab may be (240 px, or less when many tabs share the room); set by <see cref="TabsLayout"/> before measuring.</summary>
-        public double Cap
-        {
-            get;
-            set
-            {
-                if (field != value)
-                {
-                    field = value;
-                    InvalidateMeasure();
-                }
-            }
-        } = 240;
-
-        protected override Size MeasureOverride(Size availableSize)
-        {
-            double width = 0;
-            double height = 0;
-            foreach (var child in Children)
-            {
-                child.MaxWidth = Cap;
-                child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
-                width += child.DesiredSize.Width;
-                height = Math.Max(height, child.DesiredSize.Height);
-            }
-
-            return new Size(width, height);
-        }
-
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            double x = 0;
-            foreach (var child in Children)
-            {
-                child.Arrange(new Rect(x, 0, child.DesiredSize.Width, finalSize.Height));
-                x += child.DesiredSize.Width;
-            }
-
-            return finalSize;
-        }
-    }
-
-    /// <summary>
-    /// The scrolling strip with the "+" button after it: the button is measured first, the strip gets what is left. When the tabs do not fit at their minimum
-    /// width the left arrow comes before the strip and the right arrow and the list button after it, each as wide as the "+" button, and the strip gets the
-    /// rest, so nothing else moves.
-    /// </summary>
-    private sealed class TabsLayout : Panel
-    {
-        private const double MinTab = 96;
-        private const double MaxTab = 240;
-        private readonly ScrollViewer _scroll;
-        private readonly Button _plus;
-        private readonly TabStrip _strip;
-        private readonly Button _left;
-        private readonly Button _right;
-        private readonly Button _all;
-        private readonly Action _arranged;
-        private bool _overflow;
-
-        public TabsLayout(ScrollViewer scroll, Button plus, TabStrip strip, Button left, Button right, Button all, Action arranged)
-        {
-            _scroll = scroll;
-            _plus = plus;
-            _strip = strip;
-            _left = left;
-            _right = right;
-            _all = all;
-            _arranged = arranged;
-            Children.Add(left);
-            Children.Add(scroll);
-            Children.Add(right);
-            Children.Add(all);
-            Children.Add(plus);
-        }
-
-        private double ControlsWidth => _overflow ? _plus.DesiredSize.Width * 3 : 0;
-
-        protected override Size MeasureOverride(Size availableSize)
-        {
-            _plus.Measure(new Size(double.PositiveInfinity, availableSize.Height));
-            var room = Math.Max(0, availableSize.Width - _plus.DesiredSize.Width);
-            var count = Math.Max(1, _strip.Children.Count);
-
-            // The tabs share the room first as if there were no arrows; only when they are still wider than it (at the minimum width) the arrows come.
-            _strip.Cap = double.IsInfinity(room) ? MaxTab : Math.Clamp(room / count, MinTab, MaxTab);
-            _strip.Measure(new Size(double.PositiveInfinity, availableSize.Height));
-            var overflow = !double.IsInfinity(room) && _strip.DesiredSize.Width > room + 0.5;
-            if (overflow != _overflow)
-            {
-                _overflow = overflow;
-                _left.IsVisible = _right.IsVisible = _all.IsVisible = overflow;
-            }
-
-            var stripRoom = Math.Max(0, room - ControlsWidth);
-            if (overflow)
-            {
-                _strip.Cap = Math.Clamp(stripRoom / count, MinTab, MaxTab);
-            }
-
-            var buttonSize = new Size(_plus.DesiredSize.Width, availableSize.Height);
-            _left.Measure(buttonSize);
-            _right.Measure(buttonSize);
-            _all.Measure(buttonSize);
-            _scroll.Measure(new Size(stripRoom, availableSize.Height));
-            return new Size(_scroll.DesiredSize.Width + ControlsWidth + _plus.DesiredSize.Width, Math.Max(_scroll.DesiredSize.Height, _plus.DesiredSize.Height));
-        }
-
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            var button = _plus.DesiredSize.Width;
-            var x = 0.0;
-            if (_overflow)
-            {
-                _left.Arrange(new Rect(0, 0, button, finalSize.Height));
-                x = button;
-            }
-
-            var stripWidth = _scroll.DesiredSize.Width;
-            _scroll.Arrange(new Rect(x, 0, stripWidth, finalSize.Height));
-            x += stripWidth;
-            if (_overflow)
-            {
-                _right.Arrange(new Rect(x, 0, button, finalSize.Height));
-                _all.Arrange(new Rect(x + button, 0, button, finalSize.Height));
-                x += button * 2;
-            }
-
-            _plus.Arrange(new Rect(x, 0, button, finalSize.Height));
-            _arranged();
-            return finalSize;
         }
     }
 }

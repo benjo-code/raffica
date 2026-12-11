@@ -104,6 +104,8 @@ internal sealed partial class WriteWindow
     /// <summary>What a choice in the command search does: a picker has nothing to run, so it opens (its list drops down, or the size box takes the focus); every other command runs.</summary>
     internal void ChooseFromSearch(CommandDefinition command)
     {
+        // A command chosen on Start that acts on the active document makes Start give way to it first (every picker does: it needs the band).
+        LeaveStartFor(command.Id);
         if (command.Picker is not null)
         {
             Ribbon.OpenPicker(command);
@@ -515,7 +517,7 @@ internal sealed partial class WriteWindow
     // text box that has the focus (the command search) and the outline list keep it.
     private void FocusActiveView(int attempts = 6)
     {
-        if (ActiveView is not { } view)
+        if (_startShown || ActiveView is not { } view)
         {
             return;
         }
@@ -549,7 +551,7 @@ internal sealed partial class WriteWindow
     // only when nothing has the focus (they move inside the ribbon and the tabs); PageUp, PageDown, Home and End also when a button or tab has it, never a text box, a slider or the outline list (they are its own keys).
     private bool ForwardNavigationKey(KeyEventArgs e)
     {
-        if (ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers) || InFindBar(FocusedElement()))
+        if (!DocumentsShown || ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers) || InFindBar(FocusedElement()))
         {
             return false;
         }
@@ -596,6 +598,7 @@ internal sealed partial class WriteWindow
     private void RefreshCommandStates()
     {
         Ribbon.RefreshCommandStates();
+        Bar.RefreshCommandStates();
         RefreshOutlineButtons();
         FormattingStatesChanged();
         ActiveFind?.Bar.Refresh();

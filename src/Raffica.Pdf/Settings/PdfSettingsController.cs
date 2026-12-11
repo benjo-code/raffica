@@ -112,6 +112,21 @@ internal sealed class PdfSettingsController
         _ = new ShellSettingsStore(PdfSettingsFiles.ShellPathFor(_options.SettingsFile)).TrySave(_shell);
     }
 
+    /// <summary>
+    /// Remembers "tabs only" (the chevron of the tab row): sets <see cref="ShellSettings.TabsOnly"/> and writes the shell file at once, as the settings dialog does (the next window starts with it).
+    /// A file that cannot be written leaves it for this run only; never throws.
+    /// </summary>
+    public void SaveTabsOnly(bool tabsOnly)
+    {
+        if (_shell.TabsOnly == tabsOnly)
+        {
+            return;
+        }
+
+        _shell = _shell with { TabsOnly = tabsOnly };
+        _ = new ShellSettingsStore(PdfSettingsFiles.ShellPathFor(_options.SettingsFile)).TrySave(_shell);
+    }
+
     /// <summary>Completes when the viewer file has been written (tests wait for it instead of sleeping).</summary>
     public Task FlushAsync() => _appWriter.FlushAsync();
 
@@ -222,9 +237,10 @@ internal sealed class PdfSettingsController
             options));
     }
 
-    private void Apply(ShellSettings shell, AppSettings app)
+    private void Apply(ShellSettings chosen, AppSettings app)
     {
-        // In memory first: whatever happens to the files, the choice is in force for this run.
+        // In memory first: whatever happens to the files, the choice is in force for this run. The dialog does not show "tabs only", so the chevron's value stays.
+        var shell = chosen with { TabsOnly = _shell.TabsOnly };
         _shell = shell;
         App = app;
 

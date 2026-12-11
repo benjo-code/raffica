@@ -79,12 +79,12 @@ internal sealed partial class WriteWindow
 
         var host = _outlineHost;
         var active = Workspace.Active;
-        var show = _outlineWanted && active is not null && Tabs.Items.Count > 0 && ViewOf(active) is not null;
+        var show = _outlineWanted && active is not null && DocumentsShown && ViewOf(active) is not null;
         var focusWasInside = host.IsKeyboardFocusWithin;
         var before = host.Content;
         host.IsOpen = show;
         host.Content = show ? PaneOf(active!) : null;
-        Frame.LeftPane = Tabs.Items.Count > 0 ? host : null;
+        Frame.LeftPane = DocumentsShown ? host : null;
         if (focusWasInside && (!show || !ReferenceEquals(before, host.Content)))
         {
             FocusActiveView();

@@ -2,8 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The search field of the title bar (section 6 of the design spec): the text field of the shell theme at 28 px with a magnifier,
-    3 px radius, no keycap. The results are a popup of the page fill with a 1 px control edge, 3 px radius and no shadow, right-aligned to the field and never wider than the window; a row is
+    The search field of the title bar (B1 spec 5, item 1): the text field of the shell theme at 26 px with a magnifier,
+    3 px radius and, while it is empty and not focused, the keycap of its shortcut at the right end (class search-keycap: Source Sans 3
+    11.5 / 600 in text.secondary on surface.fill, padding 5 x 1 around the face's own line box (a line height below it cut the
+    descender of "Strg"), 2 px radius, 5 px from the edge, centred in the field).
+    The results are a popup of the page fill with a 1 px control edge, 3 px radius and no shadow, right-aligned to the field and never wider than the window; a row is
     28 px high, the active row takes the hover fill, the shortcut is text.secondary.
   -->
   <Styles.Resources>
@@ -20,6 +23,18 @@
     </ControlTheme>
   </Styles.Resources>
 
+  <Style Selector="Border.search-keycap">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Fill}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Checkbox}" />
+    <Setter Property="Padding" Value="5,1" />
+    <Setter Property="Margin" Value="0,0,5,0" />
+  </Style>
+  <Style Selector="Border.search-keycap > TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="600" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
   <Style Selector="Border.search-results">
     <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Field}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />

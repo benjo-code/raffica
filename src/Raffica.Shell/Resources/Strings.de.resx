@@ -60,6 +60,15 @@
   <data name="RibbonScrollRight" xml:space="preserve">
     <value>Befehle nach rechts scrollen</value>
   </data>
+  <data name="RibbonFile" xml:space="preserve">
+    <value>Datei</value>
+  </data>
+  <data name="RibbonTabsOnly" xml:space="preserve">
+    <value>Nur die Registerkarten anzeigen</value>
+  </data>
+  <data name="RibbonShowBand" xml:space="preserve">
+    <value>Befehlsleiste anzeigen</value>
+  </data>
   <data name="SearchTooltip" xml:space="preserve">
     <value>Suchen ({0})</value>
   </data>
@@ -72,17 +81,20 @@
   <data name="CloseDocument" xml:space="preserve">
     <value>Dokument schließen</value>
   </data>
-  <data name="TabsScrollLeft" xml:space="preserve">
-    <value>Tabs nach links verschieben</value>
+  <data name="ChipClose" xml:space="preserve">
+    <value>Schließen</value>
   </data>
-  <data name="TabsScrollRight" xml:space="preserve">
-    <value>Tabs nach rechts verschieben</value>
+  <data name="ChipMoveLeft" xml:space="preserve">
+    <value>Nach links verschieben</value>
+  </data>
+  <data name="ChipMoveRight" xml:space="preserve">
+    <value>Nach rechts verschieben</value>
   </data>
   <data name="TabsAll" xml:space="preserve">
     <value>Alle Dokumente</value>
   </data>
-  <data name="TabUnsavedChanges" xml:space="preserve">
-    <value>Ungespeicherte Änderungen</value>
+  <data name="TabUnsavedNameFormat" xml:space="preserve">
+    <value>{0}, ungespeicherte Änderungen</value>
   </data>
   <data name="StatusUnsaved" xml:space="preserve">
     <value>Nicht gespeichert</value>

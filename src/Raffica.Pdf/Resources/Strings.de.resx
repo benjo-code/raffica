@@ -18,6 +18,9 @@
   <data name="AppMarkName" xml:space="preserve">
     <value>Raffica PDF</value>
   </data>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica PDF: Startseite</value>
+  </data>
   <data name="PageViewPageNameFormat" xml:space="preserve">
     <value>{0}, Seite {1} von {2}</value>
   </data>

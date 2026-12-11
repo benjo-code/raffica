@@ -6,12 +6,12 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
@@ -222,52 +222,52 @@ public sealed class MiddleTrimTextBlock : Control
 }
 
 /// <summary>
-/// The view of one <see cref="DocumentTab"/> in <see cref="DocumentTabs"/>: 28 px high, square, at least 96 and at most 240 px wide
-/// (the cap comes from the strip). The title is shortened in the middle, the close button is 24 x 24 and always there. The selected
-/// tab is <c>surface.band</c> with a 3 px ink top edge and a 1 px rule on both sides; the others are transparent.
+/// The view of one <see cref="DocumentTab"/> in <see cref="DocumentTabs"/>, a chip (B1 spec 5, item 1, author's call 5): 26 px high, at least
+/// 120 and at most 232 px wide (the cap comes from the row), radius 3. The title is shortened in the middle; the close button (24 x 24) is
+/// no tab stop, so a chip is one. The current chip is a small sheet (<c>Surface.Band</c> with the <c>Edge.Sheet</c> edge, 600 weight);
+/// the others are text on the board with the board's hover. A dirty chip shows a 7 px dot where the close button is, and the close
+/// button while the pointer is over it or it has the keyboard focus. Delete and Ctrl+W ask to close it, Enter and Space select it,
+/// Shift+F10, the Menu key and a right click ask for its context menu.
 /// </summary>
 public sealed class DocumentTabItem : Border
 {
     private readonly MiddleTrimTextBlock _title = new() { Name = "PART_Title", VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-    private readonly Border _topEdge = new() { Name = "PART_TopEdge", IsHitTestVisible = false };
-    private readonly Ellipse _dirtyMark = new() { Name = "PART_DirtyMark", Width = 6, Height = 6, Opacity = 0, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Ellipse _dirtyMark = new() { Name = "PART_DirtyMark", IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _close;
     private readonly Action<DocumentTab> _select;
 
-    public DocumentTabItem(DocumentTab model, Action<DocumentTab> select, Action<DocumentTab> close)
+    internal DocumentTabItem(DocumentTab model, Action<DocumentTab> select, Action<DocumentTab> close, Action<DocumentTabItem, bool> menu)
     {
         Model = model;
         _select = select;
-        Classes.Add("document-tab");
+        Classes.Add("document-chip");
         Focusable = true;
         _title.Text = model.Title;
         ToolTip.SetTip(this, string.IsNullOrEmpty(model.Path) ? model.Title : model.Path);
-        _dirtyMark.Classes.Add("document-tab-dirty");
-        UpdateDirty();
-        _close = new Button { Name = "PART_Close", Content = RibbonButton.CreateIcon("Raffica.Icon.X", 16) };
-        _close.Classes.Add("document-tab-close");
+        _dirtyMark.Classes.Add("document-chip-dot");
+        _close = new Button { Name = "PART_Close", Content = RibbonButton.CreateIcon("Raffica.Icon.X", 16), IsTabStop = false };
+        _close.Classes.Add("document-chip-close");
         AutomationProperties.SetName(_close, ShellStrings.CloseDocument);
         ToolTip.SetTip(_close, ShellStrings.CloseDocument);
+        WindowDecorationProperties.SetElementRole(_close, WindowDecorationsElementRole.User);
         _close.Click += (_, e) =>
         {
             close(model);
             e.Handled = true;
         };
+        UpdateDirty();
 
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(10, 0, 2, 0) };
+        // The dot and the close button share one slot, so the chip keeps its width when the dot gives way.
+        var slot = new Panel { Name = "PART_Slot" };
+        slot.Classes.Add("document-chip-slot");
+        slot.Children.Add(_dirtyMark);
+        slot.Children.Add(_close);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        _title.Margin = new Thickness(9, 0, 2, 0);
         row.Children.Add(_title);
-        Grid.SetColumn(_dirtyMark, 1);
-        _dirtyMark.Margin = new Thickness(4, 0, 4, 0);
-        row.Children.Add(_dirtyMark);
-        Grid.SetColumn(_close, 2);
-        row.Children.Add(_close);
-
-        _topEdge.Classes.Add("document-tab-edge");
-        var stack = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        stack.Children.Add(_topEdge);
-        Grid.SetRow(row, 1);
-        stack.Children.Add(row);
-        Child = stack;
+        Grid.SetColumn(slot, 1);
+        row.Children.Add(slot);
+        Child = row;
 
         PointerPressed += (_, e) =>
         {
@@ -284,19 +284,48 @@ public sealed class DocumentTabItem : Border
         };
         KeyDown += (_, e) =>
         {
-            if (e.Key is Key.Enter or Key.Space && ReferenceEquals(e.Source, this))
+            if (e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, this))
             {
                 select(model);
                 e.Handled = true;
             }
+            else if ((e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None) || (e.Key == Key.W && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta))
+            {
+                close(model);
+                e.Handled = true;
+            }
+            else if (IsMenuKey(e))
+            {
+                e.Handled = true;
+            }
         };
+
+        // The menu opens when the key goes up, as Avalonia's own context menus do: opened on the key going down, the open menu took the
+        // key going up and closed again. A platform that also raises ContextRequested for these keys finds the menu already open for this chip.
+        // A menu asked for by a key stands below the chip; one asked for by the pointer (a right click) stands at the pointer.
+        KeyUp += (_, e) =>
+        {
+            if (IsMenuKey(e))
+            {
+                menu(this, true);
+                e.Handled = true;
+            }
+        };
+        ContextRequested += (_, e) =>
+        {
+            menu(this, !e.TryGetPosition(this, out Point _));
+            e.Handled = true;
+        };
+        GotFocus += (_, e) => PseudoClasses.Set(":keyboard-focus", e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional);
     }
 
     public DocumentTab Model { get; }
 
     protected override Type StyleKeyOverride => typeof(Border);
 
-    /// <summary>Whether this is the selected tab (the pseudo class <c>:selected</c>).</summary>
+    private static bool IsMenuKey(KeyEventArgs e) => e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
+
+    /// <summary>Whether this is the current chip (the pseudo class <c>:selected</c>).</summary>
     public bool IsSelected
     {
         get => PseudoClasses.Contains(":selected");
@@ -309,6 +338,17 @@ public sealed class DocumentTabItem : Border
 
             PseudoClasses.Set(":selected", value);
             (ControlAutomationPeer.FromElement(this) as DocumentTabItemAutomationPeer)?.SelectionChanged(!value, value);
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // The close button replaces the dot while the keyboard focus is in the chip (a click that focuses it does not count: the pointer shows it then).
+        if (change.Property == IsKeyboardFocusWithinProperty && !IsKeyboardFocusWithin)
+        {
+            PseudoClasses.Set(":keyboard-focus", false);
         }
     }
 
@@ -349,12 +389,11 @@ public sealed class DocumentTabItem : Border
 
     private void UpdateDirty()
     {
-        // The mark is always laid out, only its opacity changes, so the tab keeps its width.
-        _dirtyMark.Opacity = Model.IsDirty ? 1 : 0;
-        AutomationProperties.SetName(this, Model.IsDirty ? $"{Model.Title}, {ShellStrings.TabUnsavedChanges}" : Model.Title);
+        PseudoClasses.Set(":dirty", Model.IsDirty);
+        AutomationProperties.SetName(this, Model.IsDirty ? ShellStrings.TabUnsavedName(Model.Title) : Model.Title);
     }
 
-    /// <summary>The tab as an automation tab item with the selection item pattern, so assistive technology hears which tab is selected.</summary>
+    /// <summary>The chip as an automation tab item with the selection item pattern, so assistive technology hears which document is current.</summary>
     private sealed class DocumentTabItemAutomationPeer(DocumentTabItem owner) : ControlAutomationPeer(owner), ISelectionItemProvider
     {
         public bool IsSelected => owner.IsSelected;
@@ -367,25 +406,12 @@ public sealed class DocumentTabItem : Border
 
         public void RemoveFromSelection()
         {
-            // A tab strip always has one selected tab: it cannot be deselected.
+            // A chip cannot be made not current by itself: another chip or Start takes its place.
         }
 
         public void SelectionChanged(bool oldValue, bool newValue) =>
             RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, oldValue, newValue);
 
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
-
-        // A tab that lies outside the strip's window (scrolled away) is offscreen; one that is partly in view is on screen, because the user sees it and can click it.
-        protected override bool IsOffscreenCore()
-        {
-            if (base.IsOffscreenCore())
-            {
-                return true;
-            }
-
-            return owner.FindAncestorOfType<ScrollViewer>() is { } scroll
-                && owner.TranslatePoint(default, scroll) is { } origin
-                && !new Rect(origin, owner.Bounds.Size).Intersects(new Rect(scroll.Bounds.Size));
-        }
     }
 }

@@ -82,6 +82,23 @@ public sealed class RibbonLabelTests
     }
 
     [AvaloniaFact]
+    public void ATileLabelIsTheTextFaceAt12Point5()
+    {
+        // B1 spec 4.2: tile labels are Source Sans 3 12.5 / 400 (the class ribbon-tile-label); two lines still fit the 60 px tile.
+        var (window, ribbon) = Show("Änderungen auf alle Seiten anwenden");
+        var label = LabelOf(ribbon);
+        var tile = ribbon.Band.GetVisualDescendants().OfType<RibbonButton>().Single();
+
+        Assert.Contains("ribbon-tile-label", label.Classes);
+        Assert.Equal("Source Sans 3", label.FontFamily.FamilyNames[0]);
+        Assert.Equal(12.5, label.FontSize);
+        Assert.Equal(FontWeight.Normal, label.FontWeight);
+        Assert.Equal(60, tile.Bounds.Height, 0.01);
+        var labelBottom = label.TranslatePoint(new Point(0, label.Bounds.Height), window)!.Value.Y;
+        Assert.True(labelBottom <= tile.TranslatePoint(new Point(0, tile.Bounds.Height), window)!.Value.Y + 0.5, "the two lines stay inside the tile");
+    }
+
+    [AvaloniaFact]
     public void AShortLabelIsNotWidened()
     {
         var (_, ribbon) = Show("Paste");
@@ -94,7 +111,7 @@ public sealed class RibbonLabelTests
     [AvaloniaFact]
     public void GroupLabelsSitOnOneRowWhateverTheGroupHolds()
     {
-        // A group of one small command is 26 px high, a stack of two 54 px, a tile 54 px: the labels still share one bottom row.
+        // A group of one small command is 28 px high, a stack of two 60 px, a tile 60 px: the labels still share one bottom row.
         var tab = new RibbonTabDefinition("Test", "T",
         [
             new RibbonGroupDefinition("One", "1", [new CommandDefinition("g.one", "Single", "Raffica.Icon.Check", "11")]),

@@ -17,6 +17,16 @@ All fonts: SIL Open Font License 1.1 (texts in `third-party/source-sans-3`, `thi
 
 To make the unhinted Barlow files again: `dotnet run tools/font-dehint.cs -- dehint <upstream file> src/Raffica.Shell/Assets/Fonts/Barlow/Unhinted/<file>` (deterministic: the result has the SHA-256 above).
 
+## Spine words
+
+The four words of the spine label (Write, Sheets, PDF, Slides; milestone 1.3.2) are not drawn with a font: they are path geometries in `Styles/SpineWords.axaml`, made by `tools/spine-words.cs` from Barlow Semi Condensed Bold Italic at 18 px. That file is a design-time input only: it is **not shipped and not in the repository**. It is the same family as the shipped Barlow files (SIL Open Font License 1.1, `third-party/barlow-semi-condensed`), from the same commit of google/fonts:
+
+| File | Upstream URL | SHA-256 |
+|---|---|---|
+| `BarlowSemiCondensed-BoldItalic.ttf` | https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlowsemicondensed/BarlowSemiCondensed-BoldItalic.ttf | 65270ba022e056074b0b8f4a9e51a03b0df2e10d04700dcd0a792e524a87bced |
+
+The tool holds the URL and the SHA-256 as constants and refuses any other file. `dotnet run tools/spine-words.cs -- generate --font <file> --out src/Raffica.Shell/Styles/SpineWords.axaml` writes the geometries; `dotnet run tools/spine-words.cs -- --check` (CI, `build-linux`, step "Spine words are up to date") downloads the pinned file and fails when the committed file differs. The outlines are read from the font's glyf table, not from Skia: Skia hands on the outline of the system's font engine (FreeType rounds it to 1/1024 em, DirectWrite raises the quadratics to cubics), so the same font gave other bytes on Linux and Windows. Advances at 18 px: Write 38.02, Sheets 48.6, PDF 27.36, Slides 42.48 px.
+
 ## Why static files
 
 Avalonia 12 on Skia does not apply the weight axis of a variable font: every weight renders as the default instance (milestone 1.1 found it with Public Sans, whose variable file drew Thin for 400, 500 and 600). So the shell embeds one static file per weight, and `SourceSans3WeightsTests` and `BarlowWeightsTests` prove that the two weights of each face draw with different widths.

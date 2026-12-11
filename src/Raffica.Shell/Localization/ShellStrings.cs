@@ -35,6 +35,9 @@ public static class ShellStrings
     public static string RibbonMore => Table.Get("RibbonMore");
     public static string RibbonScrollLeft => Table.Get("RibbonScrollLeft");
     public static string RibbonScrollRight => Table.Get("RibbonScrollRight");
+    public static string RibbonFile => Table.Get("RibbonFile");
+    public static string RibbonTabsOnly => Table.Get("RibbonTabsOnly");
+    public static string RibbonShowBand => Table.Get("RibbonShowBand");
     public static string ContextCut => Table.Get("ContextCut");
     public static string ContextCopy => Table.Get("ContextCopy");
     public static string ContextPaste => Table.Get("ContextPaste");
@@ -44,10 +47,10 @@ public static class ShellStrings
     public static string SearchNoResults => Table.Get("SearchNoResults");
     public static string NewDocument => Table.Get("NewDocument");
     public static string CloseDocument => Table.Get("CloseDocument");
-    public static string TabsScrollLeft => Table.Get("TabsScrollLeft");
-    public static string TabsScrollRight => Table.Get("TabsScrollRight");
     public static string TabsAll => Table.Get("TabsAll");
-    public static string TabUnsavedChanges => Table.Get("TabUnsavedChanges");
+    public static string ChipClose => Table.Get("ChipClose");
+    public static string ChipMoveLeft => Table.Get("ChipMoveLeft");
+    public static string ChipMoveRight => Table.Get("ChipMoveRight");
     public static string StatusUnsaved => Table.Get("StatusUnsaved");
     public static string Minimize => Table.Get("Minimize");
     public static string Maximize => Table.Get("Maximize");
@@ -91,6 +94,9 @@ public static class ShellStrings
 
     /// <summary>"Search (Ctrl+K)": the tooltip of the search field; the shortcut inside is formatted by <see cref="KeyNames"/>.</summary>
     public static string SearchTooltip(string shortcut) => string.Format(Culture, Table.Get("SearchTooltip"), shortcut);
+
+    /// <summary>"{0}, unsaved changes": the automation name of a document chip with unsaved changes and of its entry in the list of documents.</summary>
+    public static string TabUnsavedName(string title) => string.Format(Culture, Table.Get("TabUnsavedNameFormat"), title);
 
     /// <summary>"More commands in {0}": the name of the overflow button of a compact ribbon group.</summary>
     public static string RibbonGroupMore(string group) => string.Format(Culture, Table.Get("RibbonGroupMore"), group);

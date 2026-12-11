@@ -74,6 +74,8 @@ public sealed class MacMenuBindingTests : IDisposable
 
         public void BringAllToFront() => Calls.Add("front");
 
+        public void RunCommand(CommandDefinition command) => command.Run?.Invoke();
+
         public bool IsFullScreen { get; set; }
 
         public event Action? StatesChanged;

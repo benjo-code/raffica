@@ -190,7 +190,7 @@ public sealed class PdfRibbonLayoutTests
                 Assert.False(compact, $"{language}: {tab.Name} needs only {fullRight[tab.Name]:F0} DIP at full size and is compact at 1280");
             }
 
-            Assert.Equal(compact ? 40 : 82, BandRowHeight(f.Window), 0.5);
+            Assert.Equal(compact ? 40 : 92, BandRowHeight(f.Window), 0.5);
         }
 
         Assert.True(sawCompact, $"{language}: the review premise (some tab does not fit at 1280) no longer holds; adjust the test");

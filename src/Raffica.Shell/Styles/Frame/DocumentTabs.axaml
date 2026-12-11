@@ -2,14 +2,17 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The document tabs of the title bar (section 6 of the design spec): square, 28 px high, 96 to 240 px wide, 13 px text in
-    text.secondary. A tab under the pointer takes the hover fill; the selected tab is surface.band with a 3 px ink edge on top and a
-    1 px rule on both sides, its text in text.primary. The close button is 24 x 24 and the "+" button 28 x 28, both with the 3 px
-    radius of the button theme. No shadow, no uppercase.
+    The document chips of the title bar (B1 spec 5, item 1, and the board Docs/design/direction-b1/B1-Shell.html): a chip is 26 px high
+    (Raffica.Size.Chip), 120 to 232 px wide (ChipMin, ChipMax), radius 3, the text 14 / 400 in text.secondary on the board, with the
+    board's hover Surface.DeskHover and text.primary under the pointer. The current chip is a small sheet: Surface.Band with the 1 px
+    Edge.Sheet edge and the text 14 / 600 in text.primary. The close button is 24 x 24 (HitTargetMin) and no tab stop; a dirty chip shows
+    the 7 px dot in the text colour in its place, and the close button again while the pointer is over the chip or the keyboard focus is
+    in it. The list and "+" buttons are the title bar's 28 x 28 quick-access buttons (TitleBar.axaml). A drag shows a 2 px line in the
+    app's ink between the chips. No shadow, no uppercase.
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:DocumentTabs}" TargetType="frame:DocumentTabs">
-      <Setter Property="Height" Value="{DynamicResource Raffica.Size.DocumentTab}" />
+      <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border x:Name="PART_Host" />
@@ -18,49 +21,68 @@
     </ControlTheme>
   </Styles.Resources>
 
-  <Style Selector="Border.document-tab">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.DocumentTab}" />
-    <Setter Property="MinWidth" Value="96" />
-    <Setter Property="MaxWidth" Value="{DynamicResource Raffica.Size.DocumentTabMax}" />
+  <Style Selector="Border.document-chip">
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Chip}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.ChipMin}" />
+    <Setter Property="MaxWidth" Value="{DynamicResource Raffica.Size.ChipMax}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="1,0,1,0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="TextElement.FontSize" Value="13" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
+    <Setter Property="TextElement.FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
+    <Setter Property="TextElement.FontSize" Value="14" />
+    <Setter Property="TextElement.FontWeight" Value="400" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
-  <Style Selector="Border.document-tab:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
-  </Style>
-  <Style Selector="Border.document-tab:selected">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Rule}" />
+  <Style Selector="Border.document-chip:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.DeskHover}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
-  <Style Selector="Border.document-tab-edge">
-    <Setter Property="Height" Value="3" />
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="Border.document-tab:selected Border.document-tab-edge">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
+  <Style Selector="Border.document-chip:selected">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
+    <Setter Property="TextElement.FontWeight" Value="600" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
 
-  <Style Selector="Ellipse.document-tab-dirty">
+  <Style Selector="Ellipse.document-chip-dot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="IsVisible" Value="False" />
     <Setter Property="Fill" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
+  <Style Selector="Border.document-chip:selected Ellipse.document-chip-dot">
+    <Setter Property="Fill" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
 
-  <Style Selector="Button.document-tab-close">
+  <!-- The slot is as wide as the close button whichever of the two shows, so a dirty chip keeps its width. -->
+  <Style Selector="Panel.document-chip-slot">
+    <Setter Property="Width" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
+  </Style>
+
+  <Style Selector="Button.document-chip-close">
     <Setter Property="Width" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
     <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
     <Setter Property="Height" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.document-tab-new, Button.document-tab-scroll">
-    <Setter Property="Width" Value="{DynamicResource Raffica.Size.DocumentTab}" />
-    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.DocumentTab}" />
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.DocumentTab}" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="VerticalAlignment" Value="Bottom" />
+
+  <!-- A dirty chip at rest: the dot in the slot of the close button. Under the pointer or with the keyboard focus: the close button. -->
+  <Style Selector="Border.document-chip:dirty Ellipse.document-chip-dot">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Border.document-chip:dirty Button.document-chip-close">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.document-chip:dirty:pointerover Ellipse.document-chip-dot, Border.document-chip:dirty:keyboard-focus Ellipse.document-chip-dot">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.document-chip:dirty:pointerover Button.document-chip-close, Border.document-chip:dirty:keyboard-focus Button.document-chip-close">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="Border.document-chip-drop">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
 </Styles>

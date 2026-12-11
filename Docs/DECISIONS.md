@@ -15,6 +15,182 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-11 – Raffica shell: the B1 title bar, index tabs and band (M1.3.2)
+**Context:** Milestone 1.3.2 gives Raffica Write and Raffica PDF the B1 title bar (spine label, quick access, document chips, the search field), the clipped command tabs with File and the tabs-only chevron, and the band as a sheet with group names and corner arrows. The plan is `Docs/superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md`; the spec is `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md` (sections 3, 4.2, 4.3, 5, 7 and 8), with the boards in `Docs/design/direction-b1/`. Everything is built once in the shell (`src/Raffica.Shell/Frame`) and placed by the apps, so the two apps cannot differ in where things are. The branch point is `e08e9a5c`. Field codes, F6, compact mode and the command search stay as decided for design D. Side indexes, panes as sheets and the status bar are 1.3.3; the new Start is 1.3.4, so Start is still today's `StartView`.
+
+**Decision: the calls made while planning (the author's calls; the owner can overturn them).**
+1. **File opens today's Start; the file commands stay in Home.** Start gets Settings and About only in 1.3.4, so Home's first group stays until then. Save, Undo and Redo are in Home and in quick access, and both run the same `CommandDefinition`.
+2. **Start while documents are open.** File or the spine label shows `StartView` in the document slot. The tab row, band, panes, notification row and status bar leave as when no document is open, quick access hides, and the chips stay (none current) as the way back. Esc on Start, a click on any chip, or an arriving document (Start tile, drop, recent entry, hand-over, "+") returns. File and the spine do nothing while Start shows.
+3. **Key tips:** `S` (Start) is the File tab's code in both apps (`F` is PDF's Forms); `1`, `2` and `3` are Save, Undo and Redo, as in Word. None is a tab letter of either app.
+4. **"+":** Write's "+" makes a blank document (`file.new`, as Ctrl+N). The PDF app has no new document, so its "+" keeps opening a file ("Open file").
+5. **Chips:** a dirty chip shows a 7 px dot where its close button is, and the close button while the pointer is over the chip or the chip has keyboard focus. A chip is one tab stop; its close button is not one. Delete and Ctrl+W on a focused chip close it. The context menu (also Shift+F10 and the Menu key) has Close, Move left and Move right, the keyboard path of the reorder. The list button lists every document, with the selected one checked.
+6. **Overflow of chips:** chips share the room down to 120 px; below that the chips at the far end go into the list, never the current chip, which takes the place of the last one shown. The scroll arrows of the old tabs go.
+7. **Drag to reorder** starts after 4 DIP, as `ObjectDrag` does, shows a 2 px accent drop line between chips and moves on release. Esc, a lost capture, a closed or removed chip, any change of `Items` or the window losing focus cancel it. The shell raises `DocumentTabs.MoveRequested(tab, index)`; the app moves its workspace and the chips follow its `Move` event.
+8. **Tabs only** is a setting of its own (`ShellSettings.TabsOnly`, default false), saved by each app when the chevron is pressed. With it on, the band is gone and no tab looks current (the active tab keeps its ink text). A click on a tab, or Alt and the tab letter, lets the band **peek** over the document without a shadow, until a command runs, Esc, a press outside the band and tab row, the focus leaving them, or a resize.
+9. **Corner arrows run an existing catalog command** (`RibbonGroupDefinition.Launcher`), named and enabled like it. They have no code of their own and there is no arrow in the compact band. The table is below. The boards' "Styles → Update style" is not taken, because it is a command, not a card or pane.
+10. **Rules:** a 1 px rule stands after every group of the band, so the extra rule before a destructive group goes. `RibbonGroupDefinition.Destructive` stays as data.
+11. **The current tab** has the sheet fill, the sheet edge on its left, clipped and right sides, a 2 px accent line along its straight top edge and accent text at 600. It reaches 1 px into the band, so the band's edge is not drawn under it.
+12. **Search field:** the boards' keycap (the shortcut as `KeyNames` text) shows at its right end while the field is empty and not focused. The tooltip stays.
+13. **Type names stay** (`DocumentTabs`, `DocumentTab`, `DocumentTabItem`): they model the open documents. `TitleBar.Mark`, the apps' `CreateAppMark` and the `app-mark` styles are removed.
+14. **The spine word is `Text.OnBrand`** (#FFFFFF light, #F7F7F5 dark); the boards draw #F7F7F5 in both themes.
+
+**Decision: what was built.**
+
+*Title bar* (`TitleBar`)
+- **Fixed parts in a fixed order:** inset, spine label (`Spine`, `PART_Spine`), quick access (`QuickAccess`, a `QuickAccessBar`), the 1 px rule (`PART_Rule`), the chips, the search field, the trailing slot and the caption buttons. `ShowQuickAccess` hides quick access and the rule; `RefreshCommandStates` refreshes the quick-access buttons.
+- **The places are public constants** (`TitleBarMetrics`): `SaveX` 96, `UndoX` 125, `RedoX` 154, `RuleX` 186, `FirstChipX` 191 (96 while quick access hides), `SearchMax` 280, `SearchMin` 180. They hold in both apps and every language, because neither app places anything of its own in front of the chips. On macOS every part moves by `TitleBar.EffectiveInset` (80 px, none in full screen).
+- **Quick access:** three 28 x 28 icon buttons 1 px apart, named after their command, with the command's shortcut in the tooltip and its disabled reason while disabled.
+- **Search field:** 26 high, 280 wide, giving way first down to 180 in a narrow window. The keycap (`PART_Keycap`) shows the shortcut ("Alt+Q" in Write, "Ctrl+K" in PDF, "Strg+K" in German).
+- Every title-bar part that takes input carries `WindowDecorationsElementRole.User`, or the window's drag area would swallow its clicks.
+
+*Spine label* (`SpineLabel`, `SuiteWord`)
+- A `Button` 92 wide in every app. The fill is `Raffica.Brush.Brand`; three streaks are drawn in the new run-time brush `Raffica.Brush.Brand.Streak` (the app's dark-theme ink in both themes); the word is in `Text.OnBrand`. In high contrast the fill is Highlight and word and streaks are HighlightText.
+- The automation name and tooltip come from `AppName`: "Raffica Write: start page", "Raffica PDF: start page" (German "... Startseite"). A click shows Start.
+- **The words are outlines made at design time.** `tools/spine-words.cs` (`generate --font <ttf> --out <axaml>`, `--check`) writes `src/Raffica.Shell/Styles/SpineWords.axaml` (`Raffica.Geometry.Spine.Write`, `.Sheets`, `.Pdf`, `.Slides`). Its source is `BarlowSemiCondensed-BoldItalic.ttf` from google/fonts at commit `1179807583d55291a13604e30b6affd988d08bb4`, SHA-256 `65270ba022e056074b0b8f4a9e51a03b0df2e10d04700dcd0a792e524a87bced`. The font is used at design time only and is not shipped; `--check` downloads the pinned file.
+- HarfBuzz shapes each word at 18 px with kerning, in a fixed language (English, Latin, left to right), so the font's `locl` lookups cannot change it. The outlines are read from the font's `glyf` table, rounded to 1/100 px and filled nonzero.
+- Advances at 18 px: Write 38.02, Sheets 48.6 (the widest), PDF 27.36, Slides 42.48 px.
+- CI runs `--check` on Linux (step "Spine words are up to date"). `Assets/Fonts/SOURCES.md` has a section "Spine words".
+
+*Chips* (`DocumentTabs`, `DocumentTabItem`, the internal `DocumentChipRow` and `DocumentChipDrag`)
+- 26 high, 120 to 232 wide (`TitleBarMetrics.ChipMin` and `ChipMax`, which the chip row, the title bar and a test of the tokens share), radius `Raffica.Radius.Control`. The current chip is `Surface.Band` with an `Edge.Sheet` edge and text at 600.
+- The list button (`PART_AllTabs`) and "+" (`PART_New`) come after the chips, "+" first.
+- The list menu, the chip context menu, the drag state and the drop line are each made on first use.
+
+*Index tabs, File and tabs only* (`RibbonView`, `RibbonTabButton`, `RibbonView.TabsOnly.cs`)
+- **The shape:** the command tabs share one clipped geometry, `IndexTabShape` (`Outline`, parts Fill, Edge and Top, clip 10). A tab is 29 high in Barlow Semi Condensed 16 / 500, 600 when active.
+- **File:** a plain button set by `RibbonView.FileTabName`. It is the first stop of the tab row for the keyboard and for automation, and raises `FileRequested`.
+- **The chevron and the peek:** `PART_TabsOnly` sets `IsTabsOnly` and raises `TabsOnlyChanged` (only the chevron raises it). `Peek` and `EndPeek` are public; `AppFrame.IsTabsOnly` and `IsBandPeeking` place the band.
+- **Field codes while tabs only:** a tab letter makes the band peek, so the command codes have something to stand on.
+
+*The band* (`AppFrame.axaml`, `Ribbon.axaml`, `RibbonLauncher`)
+- **The sheet:** `Surface.Band` with a 1 px `Edge.Sheet` edge, 92 high including its edge, 6 px from both window edges and 6 px above the document. The chrome above the document is 36 + 32 + 92 + 6 = 166, and the compact band is 40.
+- **Groups:** a command row 60 high and a 22 px name row, with the group name left in `label` (Barlow 13 / 600, `Text.Secondary`). Tiles are 60 high and at least 54 wide; their labels are Source Sans 3 12.5 / 400. `Raffica.Size.RibbonButton` is gone: the small buttons are 28, like every button.
+- **Corner arrows:** an 18 x 18 corner arrow (`RibbonLauncher`) stands in a 20 px slot at the right end of the name row. It is matched to its command by reference (`RibbonDefinition.Validate` throws otherwise) and hides while key tips show, so the group digit takes the slot.
+
+*The corner arrows* (`CatalogGroup.Launcher(commandId)` in both catalogs)
+
+| App | Tab | Group | Command |
+|---|---|---|---|
+| Write | Home | Font | `FormattingPane` |
+| Write | Home | Paragraph | `FormattingPane` |
+| Write | Home | Outline | `Outline` |
+| Write | Layout | Page setup | `PageSetup` |
+| Write | Layout | Sections | `SectionsPane` |
+| Write | Insert | Picture | `PictureProperties` |
+| Write | Table | Whole table | `TableProperties` |
+| Write | Review | Changes | `RevisionsPane` |
+| Write | Review | Comments | `CommentPane` |
+| PDF | Home | Pages | `PagesPane` |
+| PDF | Annotate | Edit | `MarksPane` |
+| PDF | Edit | Scan | `OcrLanguages` |
+
+*The Home hints.* The real full Home band, measured in Tasks 6, 8 and 9:
+
+| App | English | German | Hint |
+|---|---|---|---|
+| Write | 3945 px | 4579 px | `WriteRibbon.HomeFullWidthAtLeast` 2500 |
+| PDF | 1453 px | 1710 px | `PdfRibbon.HomeFullWidthAtLeast` 1350 |
+
+Both hints stay below the real band in both languages and are unchanged.
+
+*The apps* (`WriteWindow.Start.cs`, `PdfWindow.Start.cs`, `WriteRibbon.QuickAccess`, `PdfRibbon.QuickAccess`, `SaveTabsOnly` in both settings controllers, `Move` in both workspaces)
+- Each app makes one `CommandDefinition` per catalog command, so a group's command, its corner arrow and its quick-access button are one object.
+- Start is `ShowStart`, `HideStart` and `IsStartShown`.
+- `S`, `1`, `2` and `3` are set with `FieldCodeBadge.SetCode`.
+
+**Decision: calls made while building.**
+- **The spine's focus ring is two rings:** `Focus.Ring` 2 px and a 2 px `Text.OnBrand` ring inside it. The focus brush is the app ink, which in light equals the spine fill, so a single ring would be invisible.
+- **The chip's close button is 24 x 24** (`Raffica.Size.HitTargetMin`), not the board's 22: the project's minimum target wins. The dot and the button share a slot of that width, so a dirty chip never changes its width.
+- **Keyboard focus means focus that arrives by Tab or the arrow keys** (the pseudo-class `:keyboard-focus`). Click focus does not count, so a current dirty chip shows its dot again once the pointer leaves.
+- **Start sets `Tabs.Selected` to null,** so a click on any chip, the last current one included, is a selection change and returns.
+- **Ctrl+W, and ⌘W of the macOS menu, on a focused chip close that chip,** elsewhere the active document. In Write this is `WriteWindow.CloseTabOrWindow` and the window's key handler; in PDF it is `CloseFocusedOrActiveTabAsync` behind `file.close`.
+- **A command that acts on the document leaves Start before it runs, from every path** (final review): a shortcut, the macOS menu of both apps and the command search go through one rule per app (PDF `RunOverStart` and `KeepsStart`; Write `LeaveStartFor` and `KeepsStart`), as do the PDF palette's "Go to page" and outline entries. Only commands that act on the window keep Start: New (Write), Open, Settings, the command search (Write), help (PDF), About, the default app and the update check, and Close tab while a chip has the keyboard focus (it closes that chip, as its close button does; with no chip focused, Ctrl+W and ⌘W leave Start and close the active document in view, so a question about its changes shows it). So a key can no longer change, save or print a document the user cannot see, and the key and the search agree.
+- **While it peeks,** the peeked tab looks current, a click on it ends the peek, and a peek that ends with the focus in the band gives the focus to the active tab, the way the user acted last during the peek: after a press without a focus ring, after a key with one (final review).
+- **The key tips' peek ends with the key tips** (final review): Alt or F10 again, Tab, a click or the window losing the focus end it, as in Office, not only Esc back to the tab letters. A code that completes a command ends the mode before the command runs and leaves the peek to the ribbon (re-review N1): a plain command ends it after it ran, a picker opens its list in the band still shown (`TypingTheFieldCodeOfAPickerInTabsOnlyOpensItInThePeekedBand`; ending the peek first collapsed the band under the opening list). A peek the user started with a click is the ribbon's and a later key-tip session leaves it alone.
+- **The least scroll step of the band's chevrons is 48 DIP** (it was 96). The narrower sheet viewport left less overlap than 96.
+- **The corner arrow's icon is 16 px**, not the board's 12: `StrokeIcon` draws 16 or 20.
+- **The spine outlines come from the `glyf` table, not from `SKFont.GetGlyphPath`.** FreeType rounds outlines to 1/1024 em and DirectWrite hands cubics, so a file made on Windows failed the Linux `--check`. The glyf reader gives bytes identical to the Skia and DirectWrite outlines on Windows, turned back into quadratics.
+- **After the look on the Windows PC (commit `b6ca4f34`):**
+  - A chip menu opened from the keyboard stands below the chip; a right click opens it at the pointer.
+  - The search keycap hides while the field's own key tip stands on it (`FieldCodeBadge.HasBadgeProperty`).
+  - The rule after quick access is `Edge.Sheet`. `Rule` read about 1.1:1 on the board; the boards draw text at 22 %, about #B9B6B1. `Edge.Sheet` on the board is about 1.3:1 in light; it is decorative, and the owner's look decides.
+  - The order is chips, "+", list, on screen and in the tab order, as spec section 2 says ("a list at the end").
+  - The 1 px line under the title bar (a part of design D in the `AppFrame` template) is gone. The row stays 36 high.
+  - A dirty chip is named "<title>, unsaved changes" ("..., ungespeicherte Änderungen"; `TabUnsavedNameFormat`, `ShellStrings.TabUnsavedName`).
+- **The group digit covers the corner arrow while command codes show.** This is by design: the arrow has no code of its own and hides, and the digit stands in its slot (look finding 2). The arrows already hide at the first stage of the key tips (the tab letters), so an arrow that has the keyboard focus loses it when Alt is pressed.
+
+**Measured: start on the Windows PC.** Native AOT, `--measure-startup`, 3 interleaved rounds of 10, n = 30 per side. The medians are in ms, before (`e08e9a5c`) and after (`799c9ec9`); the limits are from `s_pdfBudgets`, `s_writeBudgets` and the gallery table, each budget × 1.25.
+
+| Case | Before | After | Difference | Limit |
+|---|---|---|---|---|
+| Write cold | 235.5 | 236.4 | +0.9 | 337.5 |
+| Write warm | 226.1 | 225.0 | −1.1 | 337.5 |
+| Write thesis | 242.4 | 249.1 | +6.7 | 350 |
+| PDF cold | 238.9 | 254.7 | +15.8 | 250 |
+| PDF warm | 238.0 | 254.3 | +16.3 | 262.5 |
+| Gallery cold | 261.9 | 297.4 | +35.5 | 537.5 |
+| Gallery warm | 259.0 | 299.3 | +40.3 | 525 |
+
+PDF and the gallery were slower in every round. PDF cold after the change is over its limit in this session. The investigation (instrumented builds, GC counters per phase, a sampling profiler of the UI thread, removing parts of the frame) found:
+- **Gallery: a second garbage collection.** The new tab row and band allocate about 0.6 to 0.7 MB more in the first layout pass. On this PC that tips the start over a gen0 budget into a gen1 collection of about 20 ms; the branch point stayed about 0.2 MB under it. The threshold depends on the machine (the gen0 budget follows the cache size), so other machines may not see the step, or see it at another feature. The title bar parts cost about 4 ms; no layout pass is repeated in English.
+- **Gallery in German only: the Home band is built twice.** The demo window is 1440 px wide. Its full German Home band (1442 px) no longer fits the 1426 px of room left inside the sheet insets (1438 px before), so every German start lays out the full band, finds it too wide and builds the compact one: about 22 ms and 1.8 MB more. A hint cannot help, because the English band (1326 px) fits. The apps do not have this: they start compact through their hints.
+- **PDF: not reproduced on clean builds on a later day.** Both builds measured 269.4 ms (6 interleaved rounds, n = 60, on a noisier PC). Where the difference shows, it is where the collections land: the head allocates 1.8 MB more before the first page (13.8 against 15.6 MB), and its collections fall on the UI thread more often.
+- **The gen0 budget is a lever, but not one to take here.** `DOTNET_GCgen0size` removes the step (gallery English gap 45.6 → 13.5 ms in the probe builds), but only as an environment variable. Two ways to build it into the Native AOT exe did not change the collection count: `RuntimeHostConfigurationOption System.GC.Gen0Size` and `IlcArg --runtimeopt:GCgen0size=...`. A larger gen 0 budget was already rejected for the cost of a key ("Raffica Write: the cost of a key on the laptops (M4.3 follow-up)": it moves the pause and does not remove the allocation), so taking it for the start would be an architecture decision of its own.
+
+**Ruling:** the cost is accepted as the cost of the new tab row and band, and recorded here with the numbers for the owner (acceptance criterion 3 of the milestone: "or the owner has the numbers"). No limit is changed. This ruling was made while building the milestone, not by the owner: the owner has the numbers and can overturn it.
+
+**The look on the Windows PC** (Task 10). The Native AOT apps of `2ca98f9a` were driven with real mouse and keys, read through UI Automation and captured window by window. The display was 1920 x 1080 at 100 %.
+- **Places:** in a 1440 x 900 window Save, Undo, Redo and the first chip stand at 96, 125, 154 and 191, equal to `TitleBarMetrics` in both apps, English and German, light, dark and high contrast. The search field stands at 1012 and is 280 wide, and the chevron at 1406. On Start the first chip stands at 96.
+- **The band:** 6 px from both window edges, 92 high, the document at 166. The current tab is joined to the band, with no edge under it.
+- **What worked, in both apps:** tabs only with the peek, File and the spine to Start and back (Esc and a chip click return), Alt `S` to Start, and the badges `S`, `1`, `2` and `3`. **In Write only:** Esc, a click outside and a resize ending the peek, Alt and a tab letter in tabs-only mode, the chip drag with its drop line, overflow at 1024 px with 12 documents (the current chip never went into the list), the chip menu, Alt `1`, `2` and `3` acting, and the corner arrows Page setup and Sections. **In PDF only:** the corner arrows Marks and Pages.
+- **UI Automation:** every new part has a name in both languages.
+- **The findings:** 0 blocking. Findings 1, 3, 4, 5, 6 and 10 were fixed in `b6ca4f34` (see the calls above). Finding 2 is by design. Findings 7, 8, 9 and 11 are owner notes below.
+
+**Hosted pictures.** `live-pass.yml` run 48675084229 on the feature branch, on ubuntu-24.04, macos-15 and macos-15-intel, ran green. The scenes were start, thesis, tab-home and tab-layout, in light and dark, English and German, at 1280 x 860.
+- **What the pictures show:** the macOS title bar keeps the 80 px inset for the traffic lights, the spine word "Write" stands on the ink, and the chips, "+" and the list, the index tabs and the joined band are right in every theme and language. Linux places the key tips on tab-home and tab-layout.
+- macOS skips the key-tip scenes by design (no key tips on the Mac).
+- The macos-15 arm64 picture is cut at the hosted 1024 x 768 screen (known).
+
+**Owner notes (left as they are).**
+- **Finding 7, from before this milestone:** the compact band keeps an empty 32 px chevron slot at its left. Inside the new sheet it reads as an indent.
+- **Finding 8: some corner arrows are rarely seen.** PDF Home (about 1450 px) and Write Review (about 1690 px) are compact at 1440 and 1280. Write Home needs about 2500 px, so its Font, Paragraph and Outline arrows do not show even on a 1920 screen. This follows from call 9 (no arrow in the compact band).
+- **Finding 9, German:** the Home tab is "Start" (code H), while "Datei" (code S) opens the "Startseite".
+- **Finding 11, from before this milestone:** Ctrl+Z does nothing while a ribbon tab or the chevron has the focus. The page view owns the key, and a click leaves the focus on the tab.
+- **The Font and Paragraph arrows of Write share one command** (the formatting pane), so both are named "Formatting pane".
+- **Write's Start page shows "Open document" as the only tile under "New"** (`StartTile.OpenDocumentOnly` in `WriteWindow`, since 4.2), though Write can make a blank document. The new Start of 1.3.4 replaces it.
+- **At the command level (Alt, then a tab letter),** the tab letters keep their badges but File (`S`) and Save, Undo and Redo (`1`, `2`, `3`) lose theirs. The first level is right.
+- **Known limits:**
+  - On Start the notification row is hidden until the return, including a print job's Cancel.
+  - Showing Start moves the focus, so an open draft (a text box, a field edit, a PDF text edit) is committed or parked as on a switch to another document. A mode itself waits.
+  - Closing a dirty document that is not the active one from Start leaves Start: the question about its changes has to show it.
+  - Update chosen on Start asks the install question for the active document over Start and Save writes it while it is hidden (the card names the document), as closing the window from Start already does.
+  - In tabs only, a command that opens its own popup from a band button (Write's Insert table grid, a `Flyout` and not a shell picker) ends the peek like any plain command, so the band collapses under the open grid, by key tip and by click alike. Whether the grid stays usable then is unchecked; a fix needs a call of its own (a "keeps the peek" mark on the command, or the grid through the picker path).
+  - The page view's focus retry after an open (6 times 50 ms) takes the focus from a chip that was focused within about 300 ms of the open.
+  - A resize that pushes a focused chip into the list leaves the window without a focused element (the chip turns invisible during measure).
+  - With two windows, one window's close can write back a stale `TabsOnly`.
+  - A drop beside the current chip swapped in at the end can send the dragged chip into the list.
+  - **Small debts of the code:** the sheet insets are written twice (the `AppFrame.axaml` margin and `RibbonView.SheetInsets`) and `Raffica.Size.SheetGap` is not used; the tab's font size and weight are set in its `ControlTheme` beside the `TextBlock.index-tab` class (the type-scale tests pin the class); `RibbonView.RefreshCommandStates` walks the band's visual tree four times (not on the key path: Write debounces it by 100 ms).
+  - The CI step "Spine words are up to date" downloads the pinned font from raw.githubusercontent.com, so an outage there fails a pull request that changed nothing of it (the pinned SHA-256 keeps the result deterministic; a cached copy is an option).
+- **Not checked:** 125 % and 150 % scaling on a real display, the start cost with tabs only on, Narrator itself (only the UI Automation tree was read), IME, a 640 px window (Write's minimum width is about 1024), Start giving way to a drop, a recent entry, a hand-over or "+" (only a chip click, Esc and Alt `S` were driven), closing the last document on Start, Ctrl+Tab on Start, PDF quick access acting, the chip drag and overflow in PDF (the same shell control as in Write), Write Home's corner arrows (they need 2500 px), a click on Write's Picture, Table and Review corner arrows (found and their state read only), and the dirty dot in high contrast.
+
+**Rationale:**
+- One title bar, one tab shape and one band, built in the shell and placed by the apps, cannot drift apart between the apps. `TitleBarMetrics` lets both apps' tests pin the places against one source.
+- Outlines made at design time ship no fifth font file and draw the same on every system.
+- Corner arrows that run an existing command add no new behaviour and no new strings.
+
+**Rejected alternatives:**
+- Shipping Barlow Semi Condensed Bold Italic as a fifth font file for the spine words (the spec's "Fonts" item): a face more to ship, load and draw.
+- `SKFont.GetGlyphPath` for the outlines: they differ per OS, see above.
+- Scroll arrows for the chips (call 6).
+- The board's 22 px close button.
+- A launcher for "Update style" (a command, not a card or pane).
+- Raising the gen0 budget, a wider gallery demo window or a shorter German demo label to win back the start numbers: each is a decision of its own, or changes the measured scenario.
+
+**Open (owner gates):**
+- `measure.yml` target `write` and `pdf` on the Linux laptop (mains) and the Intel Mac after the merge to `dev`.
+- The gallery size and its limits in CI on the pull request.
+- A person's look at the title bar, tabs and band on the owner's machines at their own scaling.
+
 ## 2026-12-09 – Design direction: B1 "Register, refined"
 **Context:** Milestone 1.3 renews the look of the shared shell. The owner chose B1 "Register, refined" after its second round. B1 is the shelf-and-register world of direction B, with a neutral title bar. The design is in `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`. Milestone 1.3.1 (plan `Docs/superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md`) brings the tokens, the type, the control sizes and the small app icons into Write and PDF, with their present layout. The title bar, the index tabs, the band and the panes follow in 1.3.2 and later.
 

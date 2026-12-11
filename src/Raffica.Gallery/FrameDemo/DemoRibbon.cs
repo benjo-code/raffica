@@ -1,28 +1,37 @@
 using Raffica.Shell.Frame;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Gallery.FrameDemo;
 
 /// <summary>
-/// The sample Write ribbon of the frame demo: a File tab (the host shows the start view for it) and the tabs Home, Insert, Review and
-/// View with about fifty commands. The names come from the gallery strings in the running language, so the German layout test sees real
-/// German lengths. Every command does something small and harmless: it reports "Ran: name" through <c>ran</c>. The field codes follow
-/// the scheme of the design spec: the digit of the group plus the position in the group (13 is the third command of group 1), so the
-/// codes of a tab never begin one another; the items of the paste menu carry the letters K and T.
+/// The sample Write ribbon of the frame demo: the tabs Home, Insert, Review and View with about fifty commands (the File tab is the
+/// ribbon view's own, <see cref="RibbonView.FileTabName"/>). The History group of Home holds the three commands of the quick-access
+/// buttons (<see cref="QuickAccess"/>), the Paragraph group a corner arrow. The names come from the gallery strings in the running
+/// language, so the German layout test sees real German lengths. Every command does something small and harmless: it reports
+/// "Ran: name" through <c>ran</c>. The field codes follow the scheme of the design spec: the digit of the group plus the position in
+/// the group (13 is the third command of group 1), so the codes of a tab never begin one another; the items of the paste menu carry
+/// the letters K and T.
 /// </summary>
 public static class DemoRibbon
 {
-    /// <summary>The field-code letter of the File tab.</summary>
-    public const string FileLetter = "F";
-
     private const CompactPlacement Overflow = CompactPlacement.Overflow;
     private const CommandSize Large = CommandSize.Large;
 
+    /// <summary>The commands of the quick-access buttons: Save, Undo and Redo of the History group of Home, the very same instances.</summary>
+    public static IReadOnlyList<CommandDefinition> QuickAccess(RibbonDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.Tabs.Single(t => t.Letter == "H").Groups[0].Commands;
+    }
+
     /// <param name="ran">Called with the name of a command that ran.</param>
     /// <param name="toggleCompact">Called by the "Compact command bar" command of the View tab.</param>
-    public static RibbonDefinition Create(Action<string> ran, Action toggleCompact)
+    /// <param name="openSettings">Called by the "Settings" command of the View tab (the gallery has no Start with a settings entry).</param>
+    public static RibbonDefinition Create(Action<string> ran, Action toggleCompact, Action openSettings)
     {
         ArgumentNullException.ThrowIfNull(ran);
         ArgumentNullException.ThrowIfNull(toggleCompact);
+        ArgumentNullException.ThrowIfNull(openSettings);
 
         CommandDefinition Cmd(
             string id,
@@ -51,23 +60,16 @@ public static class DemoRibbon
                 SelectedId: () => family,
                 Width: 132));
 
-        var file = new RibbonTabDefinition(GalleryStrings.TabFile, FileLetter,
-        [
-            new RibbonGroupDefinition(GalleryStrings.GroupDocument, "1",
-            [
-                Cmd("file.new", GalleryStrings.CmdNew, "Plus", "11", Large, shortcut: "Ctrl+N"),
-                Cmd("file.open", GalleryStrings.CmdOpen, "ChevronRight", "12", shortcut: "Ctrl+O"),
-                Cmd("file.save", GalleryStrings.CmdSave, "Check", "13", shortcut: "Ctrl+S"),
-                Cmd("file.saveas", GalleryStrings.CmdSaveAs, "ChevronDown", "14", compact: Overflow),
-            ]),
-        ]);
+        // The corner arrow of the Paragraph group runs this command (the same instance the group holds).
+        var spacing = Cmd("spacing", GalleryStrings.CmdSpacing, "Info", "45", compact: Overflow);
 
         var home = new RibbonTabDefinition(GalleryStrings.TabHome, "H",
         [
             new RibbonGroupDefinition(GalleryStrings.GroupHistory, "1",
             [
-                Cmd("undo", GalleryStrings.CmdUndo, "Undo", "11", iconOnly: true, shortcut: "Ctrl+Z", description: GalleryStrings.CmdUndoDescription),
-                Cmd("redo", GalleryStrings.CmdRedo, "Redo", "12", iconOnly: true, shortcut: "Ctrl+Y", description: GalleryStrings.CmdRedoDescription),
+                Cmd("save", GalleryStrings.CmdSave, "Save", "11", iconOnly: true, shortcut: "Ctrl+S"),
+                Cmd("undo", GalleryStrings.CmdUndo, "Undo", "12", iconOnly: true, shortcut: "Ctrl+Z", description: GalleryStrings.CmdUndoDescription),
+                Cmd("redo", GalleryStrings.CmdRedo, "Redo", "13", iconOnly: true, shortcut: "Ctrl+Y", description: GalleryStrings.CmdRedoDescription),
             ]),
             new RibbonGroupDefinition(GalleryStrings.GroupClipboard, "2",
             [
@@ -96,8 +98,8 @@ public static class DemoRibbon
                 Cmd("center", GalleryStrings.CmdAlignCenter, "AlignCenter", "42", iconOnly: true),
                 Cmd("right", GalleryStrings.CmdAlignRight, "AlignRight", "43", iconOnly: true),
                 Cmd("bullets", GalleryStrings.CmdBullets, "Plus", "44", compact: Overflow),
-                Cmd("spacing", GalleryStrings.CmdSpacing, "Info", "45", compact: Overflow),
-            ]),
+                spacing,
+            ], Launcher: spacing),
             new RibbonGroupDefinition(GalleryStrings.GroupFind, "5",
             [
                 Cmd("find", GalleryStrings.CmdFind, "Search", "51", Large, shortcut: "Ctrl+F", description: GalleryStrings.CmdFindDescription),
@@ -175,10 +177,11 @@ public static class DemoRibbon
             [
                 Cmd("compact", GalleryStrings.CmdCompact, "Minus", "31", Large, run: toggleCompact),
                 Cmd("fullscreen", GalleryStrings.CmdFullScreen, "Plus", "32", compact: Overflow),
+                Cmd("settings", ShellStrings.SettingsTitle, "Settings", "33", compact: Overflow, run: openSettings),
             ]),
         ]);
 
-        var definition = new RibbonDefinition([file, home, insert, review, view]);
+        var definition = new RibbonDefinition([home, insert, review, view]);
         definition.Validate();
         return definition;
     }

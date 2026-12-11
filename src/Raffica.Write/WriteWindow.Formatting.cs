@@ -59,7 +59,7 @@ internal sealed partial class WriteWindow
             throw new NotSupportedException("This pane does not exist yet.");
         }
 
-        if (pane != RightPane.None && Workspace.Active is { } active && Tabs.Items.Count > 0 && ViewOf(active) is not null)
+        if (pane != RightPane.None && Workspace.Active is { } active && DocumentsShown && ViewOf(active) is not null)
         {
             _ = RightPanes.PaneOf(pane, active);
         }
@@ -107,7 +107,7 @@ internal sealed partial class WriteWindow
 
         var host = _formattingHost;
         var active = Workspace.Active;
-        var show = _rightPane != RightPane.None && active is not null && Tabs.Items.Count > 0 && ViewOf(active) is not null;
+        var show = _rightPane != RightPane.None && active is not null && DocumentsShown && ViewOf(active) is not null;
         var focusWasInside = host.IsKeyboardFocusWithin;
         var before = host.Content as IRightSlotPane;
         IRightSlotPane? next = !show ? null : RightPanes.PaneOf(_rightPane, active!);
@@ -120,7 +120,7 @@ internal sealed partial class WriteWindow
         host.Title = RightPaneTitle(_rightPane);
         host.Content = next;
         next?.Shown();
-        Frame.RightPane = Tabs.Items.Count > 0 ? host : null;
+        Frame.RightPane = DocumentsShown ? host : null;
         if (focusWasInside && (!show || !ReferenceEquals(before, next)))
         {
             FocusActiveView();

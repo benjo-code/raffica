@@ -194,6 +194,107 @@ public sealed class FieldCodeInputTests
     }
 
     [AvaloniaFact]
+    public void FieldCodesPeekTheBandWhenTabsOnly()
+    {
+        var f = FieldCodeFixture.Create();
+        f.Ribbon.IsTabsOnly = true;
+        ControlHarness.Settle(f.Window);
+        var bandRow = ControlHarness.Part<Border>(f.Frame, "PART_BandRow");
+        Assert.False(bandRow.IsEffectivelyVisible);
+
+        // Alt and the letter of the tab that is already active: the band peeks all the same, and the command badges stand on it.
+        f.Alt();
+        Assert.False(f.Ribbon.IsPeeking);
+        f.TypeCode("H");
+
+        Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+        Assert.True(f.Ribbon.IsPeeking);
+        Assert.True(bandRow.IsEffectivelyVisible);
+        Assert.Contains("B", f.BadgeTexts());
+        Assert.Contains("AL", f.BadgeTexts());
+        var bold = ControlHarness.Descendants(f.Ribbon.Band).OfType<RibbonButton>().Single(b => b.Definition.Id == "bold");
+        Assert.True(bold.IsEffectivelyVisible);
+        Assert.Equal("B", FieldCodeFixture.BadgeFor(bold).Text);
+
+        // Esc twice ends both: back to the tab letters (the band goes with the chosen tab), then out of the mode.
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.TabLetters, f.Session.Stage);
+        Assert.False(f.Ribbon.IsPeeking);
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.False(f.Ribbon.IsPeeking);
+        Assert.False(bandRow.IsEffectivelyVisible);
+
+        // Another tab peeks too, and a command run ends the peek.
+        f.Alt();
+        f.TypeCode("N");
+        Assert.Equal("Insert", f.Ribbon.ActiveTab!.Name);
+        Assert.True(f.Ribbon.IsPeeking);
+        f.TypeCode("PI");
+        Assert.Equal(["picture"], f.Invoked);
+        Assert.False(f.Ribbon.IsPeeking);
+        Assert.False(bandRow.IsEffectivelyVisible);
+    }
+
+    public enum PeekEnding
+    {
+        AltAgain,
+        F10Again,
+        Tab,
+        Deactivation,
+    }
+
+    // The band that the key tips let peek goes when the key tips end, however they end (as in Office), not only through Esc.
+    [AvaloniaTheory]
+    [InlineData(PeekEnding.AltAgain)]
+    [InlineData(PeekEnding.F10Again)]
+    [InlineData(PeekEnding.Tab)]
+    [InlineData(PeekEnding.Deactivation)]
+    public void ThePeekOfTheKeyTipsEndsWithThem(PeekEnding ending)
+    {
+        var f = FieldCodeFixture.Create();
+        f.Ribbon.IsTabsOnly = true;
+        ControlHarness.Settle(f.Window);
+        f.Alt();
+        f.TypeCode("N");
+        Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+        Assert.True(f.Ribbon.IsPeeking);
+
+        switch (ending)
+        {
+            case PeekEnding.AltAgain:
+                f.Alt();
+                break;
+            case PeekEnding.F10Again:
+                f.Press(Key.F10, PhysicalKey.F10);
+                break;
+            case PeekEnding.Tab:
+                f.Press(Key.Tab, PhysicalKey.Tab);
+                break;
+            default:
+                f.Deactivate();
+                break;
+        }
+
+        ControlHarness.Settle(f.Window);
+
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.False(f.Ribbon.IsPeeking);
+        Assert.False(ControlHarness.Part<Border>(f.Frame, "PART_BandRow").IsEffectivelyVisible);
+
+        // A peek the user starts afterwards with a click is the ribbon's: the next key-tip session's Esc does not end it.
+        var insert = Avalonia.VisualExtensions.TranslatePoint(f.TabButton("N"), new Avalonia.Point(10, 10), f.Window)!.Value;
+        f.Window.MouseDown(insert, MouseButton.Left);
+        f.Window.MouseUp(insert, MouseButton.Left);
+        ControlHarness.Settle(f.Window);
+        Assert.True(f.Ribbon.IsPeeking);
+        f.Alt();
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.True(f.Ribbon.IsPeeking);
+    }
+
+    [AvaloniaFact]
     public void F10Works()
     {
         var f = FieldCodeFixture.Create();

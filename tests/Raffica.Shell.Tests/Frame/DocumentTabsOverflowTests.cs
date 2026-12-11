@@ -1,11 +1,10 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Shell.Tests.Controls;
@@ -13,7 +12,10 @@ using Xunit;
 
 namespace Raffica.Shell.Tests.Frame;
 
-/// <summary>The file name of a tab (it keeps its extension only when there is room) and the strip with many tabs (arrows, the list of all tabs, offscreen tabs for assistive technology), 08-UI-14.</summary>
+/// <summary>
+/// The file name of a chip (it keeps its extension only when there is room) and many chips (author's call 6): they share the room down to
+/// 120 px, then the chips at the far end go into the list, never the current one.
+/// </summary>
 public sealed class DocumentTabsOverflowTests
 {
     // Eight pixels a character: the width of a text is easy to reason about.
@@ -57,7 +59,7 @@ public sealed class DocumentTabsOverflowTests
     public void OnlyTheLastShortDotWithoutSpacesIsAnExtension(string text, double room, string expected) =>
         Assert.Equal(expected, MiddleEllipsis.FitFileName(text, room, Width));
 
-    private static (Window Window, DocumentTabs Tabs) ShowMany(int count, double width = 600)
+    private static (Window Window, DocumentTabs Tabs) ShowMany(int count, double width = 640)
     {
         var (window, tabs) = DocumentTabsTests.Show(Enumerable.Range(0, count).Select(i => new DocumentTab($"Document number {i}.pdf")), width: width);
         return (window, tabs);
@@ -66,180 +68,209 @@ public sealed class DocumentTabsOverflowTests
     private static T Part<T>(DocumentTabs tabs, string name)
         where T : Control => ControlHarness.Part<T>(tabs, name);
 
-    [AvaloniaFact]
-    public void ArrowsAndTheListAppearOnlyWhenTheTabsDoNotFit()
-    {
-        var (_, few) = ShowMany(2, 1000);
-        Assert.False(Part<Button>(few, "PART_ScrollLeft").IsVisible);
-        Assert.False(Part<Button>(few, "PART_ScrollRight").IsVisible);
-        Assert.False(Part<Button>(few, "PART_AllTabs").IsVisible);
-
-        var (window, many) = ShowMany(30);
-        var left = Part<Button>(many, "PART_ScrollLeft");
-        var right = Part<Button>(many, "PART_ScrollRight");
-        var all = Part<Button>(many, "PART_AllTabs");
-        Assert.True(left.IsVisible && right.IsVisible && all.IsVisible);
-        Assert.Equal(ShellStrings.TabsScrollLeft, Avalonia.Automation.AutomationProperties.GetName(left));
-        Assert.Equal(ShellStrings.TabsScrollRight, Avalonia.Automation.AutomationProperties.GetName(right));
-        Assert.Equal(ShellStrings.TabsAll, Avalonia.Automation.AutomationProperties.GetName(all));
-
-        // Nothing is pushed out of the window: the plus button still ends inside it, the arrows are 28 px squares.
-        var plus = Part<Button>(many, "PART_New");
-        Assert.True(plus.TranslatePoint(new Point(plus.Bounds.Width, 0), window)!.Value.X <= 600.01);
-        Assert.Equal(28, left.Bounds.Height, 0.01);
-        Assert.True(left.Bounds.Width >= 24);
-
-        // Removing tabs until they fit takes the controls away again.
-        while (many.Items.Count > 2)
-        {
-            many.Items.RemoveAt(many.Items.Count - 1);
-        }
-
-        ControlHarness.Settle(window);
-        Assert.False(left.IsVisible);
-        Assert.False(all.IsVisible);
-    }
+    private static List<DocumentTabItem> Shown(DocumentTabs tabs) => DocumentTabsTests.Views(tabs).Where(v => v.IsVisible).ToList();
 
     [AvaloniaFact]
-    public void TheArrowsScrollByATabAndAreDisabledAtTheEnds()
+    public void ChipsShrinkTo120BeforeAnyGoesIntoTheList()
     {
-        var (window, tabs) = ShowMany(30);
+        const int Count = 5;
+        var (window, tabs) = DocumentTabsTests.Show(
+            Enumerable.Range(0, Count).Select(i => new DocumentTab($"Quarterly planning for the regional office {i}.pdf")),
+            width: 1400);
         tabs.Selected = tabs.Items[0];
-        ControlHarness.Settle(window);
-        var scroll = Part<ScrollViewer>(tabs, "PART_Scroll");
-        var left = Part<Button>(tabs, "PART_ScrollLeft");
-        var right = Part<Button>(tabs, "PART_ScrollRight");
 
-        Assert.Equal(0, scroll.Offset.X, 0.01);
-        Assert.False(left.IsEnabled);
-        Assert.True(right.IsEnabled);
-
-        right.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        ControlHarness.Settle(window);
-        Assert.True(scroll.Offset.X > 0);
-        Assert.True(left.IsEnabled);
-        var first = scroll.Offset.X;
-
-        // Each click brings the next tab on that side fully into view; the view never moves past the end.
-        for (var i = 0; i < 60; i++)
+        // Five chips of 120 with four gaps of 2, the list button and "+" (28 each).
+        const double AllAtTheMinimum = (Count * 120) + ((Count - 1) * 2) + 28 + 28;
+        var seen = new HashSet<string>();
+        for (var width = 1400; width >= 300; width -= 10)
         {
-            right.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Width = width;
             ControlHarness.Settle(window);
+            var shown = Shown(tabs);
+            Assert.All(shown, v => Assert.InRange(v.Bounds.Width, 120 - 0.01, 232 + 0.01));
+            if (width >= AllAtTheMinimum)
+            {
+                Assert.Equal(Count, shown.Count);
+                seen.Add("all");
+            }
+            else
+            {
+                Assert.InRange(shown.Count, 1, Count - 1);
+                seen.Add("list");
+            }
+
+            var plus = Part<Button>(tabs, "PART_New");
+            Assert.True(plus.TranslatePoint(new Point(plus.Bounds.Width, 0), window)!.Value.X <= width + 0.01);
         }
 
-        Assert.True(scroll.Offset.X > first);
-        Assert.Equal(scroll.Extent.Width - scroll.Viewport.Width, scroll.Offset.X, 0.5);
-        Assert.False(right.IsEnabled);
-        Assert.True(left.IsEnabled);
+        Assert.Equal(["all", "list"], seen.Order());
 
-        left.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        // Just above the sum of the minimums every chip is shown at about 120; just below it the last one goes into the list.
+        window.Width = AllAtTheMinimum + 4;
         ControlHarness.Settle(window);
-        Assert.True(scroll.Offset.X < scroll.Extent.Width - scroll.Viewport.Width);
-        Assert.True(right.IsEnabled);
+        Assert.Equal(Count, Shown(tabs).Count);
+        Assert.All(Shown(tabs), v => Assert.InRange(v.Bounds.Width, 120 - 0.01, 121 + 0.01));
+        window.Width = AllAtTheMinimum - 4;
+        ControlHarness.Settle(window);
+        Assert.Equal(tabs.Items.Take(Count - 1), Shown(tabs).Select(v => v.Model));
     }
 
     [AvaloniaFact]
-    public void TheListNamesEveryTabAndAClickSelectsItAndBringsItIntoView()
+    public void TheCurrentChipNeverGoesIntoTheList()
     {
-        var (window, tabs) = ShowMany(30);
+        var (window, tabs) = ShowMany(20);
+        tabs.Selected = tabs.Items[^1];
+        ControlHarness.Settle(window);
+
+        var shown = Shown(tabs);
+        Assert.InRange(shown.Count, 1, 19);
+        var last = DocumentTabsTests.ViewOf(tabs, tabs.Items[^1]);
+        Assert.Same(last, shown[^1]);
+        Assert.True(last.IsEffectivelyVisible);
+        Assert.True(last.TranslatePoint(new Point(last.Bounds.Width, 0), window)!.Value.X <= 640.01);
+
+        // The chips before it are the first ones, in order: the current chip took the place of the last one shown.
+        Assert.Equal(tabs.Items.Take(shown.Count - 1), shown.Take(shown.Count - 1).Select(v => v.Model));
+
+        // A chip in the list is offscreen for assistive technology; a shown one is not.
+        Assert.False(ControlAutomationPeer.CreatePeerForElement(last).IsOffscreen());
+        Assert.True(ControlAutomationPeer.CreatePeerForElement(DocumentTabsTests.ViewOf(tabs, tabs.Items[^2])).IsOffscreen());
+
+        // Even as the only chip of a very narrow row.
+        window.Width = 200;
+        ControlHarness.Settle(window);
+        Assert.Same(last, Assert.Single(Shown(tabs)));
+    }
+
+    [AvaloniaFact]
+    public void TheListNamesEveryDocument()
+    {
+        var (window, tabs) = ShowMany(20);
+        tabs.Items[4].IsDirty = true;
         tabs.Selected = tabs.Items[0];
         ControlHarness.Settle(window);
         var all = Part<Button>(tabs, "PART_AllTabs");
+        Assert.True(all.IsEffectivelyVisible);
+        Assert.Equal(28, all.Bounds.Width, 0.01);
+        Assert.Equal(ShellStrings.TabsAll, AutomationProperties.GetName(all));
 
-        var flyout = tabs.TabList;
         all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         ControlHarness.Settle(window);
+        var flyout = Assert.IsType<MenuFlyout>(tabs.DocumentList);
         Assert.True(flyout.IsOpen);
         var items = flyout.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(30, items.Count);
-        Assert.Equal(tabs.Items.Select(t => t.Title), items.Select(i => (string)i.Header!));
+        Assert.Equal(20, items.Count);
+        Assert.Equal(tabs.Items.Select(t => t.IsDirty ? t.Title + " •" : t.Title), items.Select(i => (string)i.Header!));
+        Assert.Equal("Document number 4.pdf, unsaved changes", AutomationProperties.GetName(items[4]));
         Assert.True(items[0].IsChecked);
         Assert.Equal(1, items.Count(i => i.IsChecked));
 
+        // A choice selects the document, and its chip is shown.
         items[17].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         ControlHarness.Settle(window);
         flyout.Hide();
         ControlHarness.Settle(window);
 
         Assert.Same(tabs.Items[17], tabs.Selected);
-        var view = DocumentTabsTests.Views(tabs).First(v => v.Model == tabs.Items[17]);
-        Assert.False(AutomationOf(view).IsOffscreen());
+        Assert.True(DocumentTabsTests.ViewOf(tabs, tabs.Items[17]).IsEffectivelyVisible);
     }
 
-    // The Native AOT build showed an empty menu when the items were added from the Opening event, so the items are there before the menu is asked to open.
     [AvaloniaFact]
-    public void TheListHoldsEveryTabBeforeTheMenuOpens()
+    public void TheListIsBuiltOnFirstUse()
     {
         var (window, tabs) = ShowMany(14);
         tabs.Selected = tabs.Items[3];
         ControlHarness.Settle(window);
         var all = Part<Button>(tabs, "PART_AllTabs");
-        var flyout = tabs.TabList;
-        var countWhenOpening = -1;
-        flyout.Opening += (_, _) => countWhenOpening = flyout.Items.Count;
 
+        Assert.Equal(0, tabs.ListBuildCount);
+        Assert.Null(tabs.DocumentList);
         Assert.Null(all.Flyout);
+
         all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         ControlHarness.Settle(window);
 
-        Assert.Equal(14, countWhenOpening);
+        Assert.Equal(1, tabs.ListBuildCount);
+        Assert.True(tabs.DocumentList!.IsOpen);
+        tabs.DocumentList.Hide();
+        ControlHarness.Settle(window);
+    }
+
+    // The Native AOT build showed an empty menu when the items were added from the Opening event, so the items are there before the menu is asked to open.
+    [AvaloniaFact]
+    public void TheListHoldsEveryDocumentBeforeTheMenuOpens()
+    {
+        var (window, tabs) = ShowMany(14);
+        tabs.Selected = tabs.Items[3];
+        ControlHarness.Settle(window);
+        var all = Part<Button>(tabs, "PART_AllTabs");
+
+        // The first press makes the list; the count is read when the second press opens it again.
+        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ControlHarness.Settle(window);
+        var flyout = tabs.DocumentList!;
+        flyout.Hide();
+        ControlHarness.Settle(window);
+        tabs.Items.Add(new DocumentTab("Added later.pdf"));
+        ControlHarness.Settle(window);
+        var countWhenOpening = -1;
+        flyout.Opening += (_, _) => countWhenOpening = flyout.Items.Count;
+
+        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ControlHarness.Settle(window);
+
+        Assert.Equal(15, countWhenOpening);
+        Assert.Equal(2, tabs.ListBuildCount);
         Assert.All(flyout.Items.OfType<MenuItem>(), item => Assert.IsType<string>(item.Header));
         Assert.True(flyout.IsOpen);
         flyout.Hide();
         ControlHarness.Settle(window);
     }
 
-    private static AutomationPeer AutomationOf(Control control) => ControlAutomationPeer.CreatePeerForElement(control);
-
-    [AvaloniaFact]
-    public void TabsOutsideTheStripReportOffscreen()
+    [AvaloniaTheory]
+    [InlineData("en", "Document number 2.pdf, unsaved changes")]
+    [InlineData("de", "Document number 2.pdf, ungespeicherte Änderungen")]
+    public void AListEntryWithUnsavedChangesSaysSoInLowerCase(string language, string expected)
     {
-        var (window, tabs) = ShowMany(30);
-        tabs.Selected = tabs.Items[0];
-        ControlHarness.Settle(window);
-        var views = DocumentTabsTests.Views(tabs).ToList();
-
-        Assert.False(AutomationOf(views[0]).IsOffscreen());
-        Assert.True(AutomationOf(views[^1]).IsOffscreen());
-        Assert.True(AutomationOf(views[20]).IsOffscreen());
-
-        // A tab that is only partly in view counts as on screen (the user sees it and can click it).
-        var scroll = Part<ScrollViewer>(tabs, "PART_Scroll");
-        var visible = views.Where(v => !AutomationOf(v).IsOffscreen()).ToList();
-        Assert.NotEmpty(visible);
-        Assert.True(visible.Count < views.Count);
-        Assert.All(visible, v => Assert.True(v.TranslatePoint(default, scroll)!.Value.X < scroll.Viewport.Width));
-
-        tabs.Selected = tabs.Items[^1];
-        ControlHarness.Settle(window);
-        window.UpdateLayout();
-        for (var i = 0; i < 5; i++)
+        var previous = ShellStrings.Culture;
+        try
         {
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        }
+            ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
+            var (window, tabs) = ShowMany(6);
+            tabs.Items[2].IsDirty = true;
+            ControlHarness.Settle(window);
 
-        Assert.False(AutomationOf(views[^1]).IsOffscreen());
-        Assert.True(AutomationOf(views[0]).IsOffscreen());
+            Part<Button>(tabs, "PART_AllTabs").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ControlHarness.Settle(window);
+            var items = tabs.DocumentList!.Items.OfType<MenuItem>().ToList();
+            Assert.Equal(expected, AutomationProperties.GetName(items[2]));
+            Assert.Equal("Document number 1.pdf", AutomationProperties.GetName(items[1]));
+            tabs.DocumentList.Hide();
+            ControlHarness.Settle(window);
+        }
+        finally
+        {
+            ShellStrings.Culture = previous;
+        }
     }
 
     [AvaloniaTheory]
     [InlineData("en")]
     [InlineData("de")]
-    public void TheStripControlsHaveNamesInBothLanguages(string language)
+    public void TheListButtonHasANameInBothLanguages(string language)
     {
         var previous = ShellStrings.Culture;
         try
         {
             ShellStrings.Culture = CultureInfo.GetCultureInfo(language);
             var (_, tabs) = ShowMany(30);
-            foreach (var name in new[] { "PART_ScrollLeft", "PART_ScrollRight", "PART_AllTabs" })
-            {
-                Assert.False(string.IsNullOrWhiteSpace(Avalonia.Automation.AutomationProperties.GetName(Part<Button>(tabs, name))));
-            }
-
+            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(Part<Button>(tabs, "PART_AllTabs"))));
             if (language == "de")
             {
-                Assert.Equal("Alle Dokumente", Avalonia.Automation.AutomationProperties.GetName(Part<Button>(tabs, "PART_AllTabs")));
+                Assert.Equal("Alle Dokumente", AutomationProperties.GetName(Part<Button>(tabs, "PART_AllTabs")));
+                Assert.Equal("Nach links verschieben", ShellStrings.ChipMoveLeft);
+                Assert.Equal("Nach rechts verschieben", ShellStrings.ChipMoveRight);
+                Assert.Equal("Schließen", ShellStrings.ChipClose);
             }
         }
         finally
@@ -249,14 +280,14 @@ public sealed class DocumentTabsOverflowTests
     }
 
     [AvaloniaFact]
-    public void AFileNameWithoutRoomLosesItsExtensionInTheTab()
+    public void AChipAtTheMinimumWidthShortensItsName()
     {
         var (window, tabs) = ShowMany(30);
         ControlHarness.Settle(window);
-        var texts = DocumentTabsTests.Views(tabs).Select(v => ControlHarness.Part<MiddleTrimTextBlock>(v, "PART_Title")).ToList();
+        var texts = Shown(tabs).Select(v => ControlHarness.Part<MiddleTrimTextBlock>(v, "PART_Title")).ToList();
 
-        // 30 tabs of 96 px leave about 44 px for the name beside the close button: no ".pdf" there, but the start of the name.
-        Assert.All(texts, t => Assert.DoesNotContain(".pdf", t.DisplayText, StringComparison.Ordinal));
+        Assert.NotEmpty(texts);
+        Assert.All(texts, t => Assert.NotEqual(t.Text, t.DisplayText));
         Assert.All(texts, t => Assert.StartsWith("D", t.DisplayText, StringComparison.Ordinal));
     }
 }

@@ -139,12 +139,20 @@ public sealed class FieldCodeBadgeTests
     private static RibbonDefinition Translated(RibbonDefinition source)
     {
         // Names that share nothing with the English ones: the codes must not depend on them.
+        // A launcher is one of the ribbon's commands, so it is translated once with it (the same object in its group and as the launcher).
         static string Mangle(string s) => new(s.Reverse().ToArray());
-        CommandDefinition Command(CommandDefinition c) => c with { Name = Mangle(c.Name), Items = c.Items?.Select(Command).ToList() };
+        var translated = new Dictionary<CommandDefinition, CommandDefinition>(ReferenceEqualityComparer.Instance);
+        CommandDefinition Command(CommandDefinition c) =>
+            translated.TryGetValue(c, out var known) ? known : translated[c] = c with { Name = Mangle(c.Name), Items = c.Items?.Select(Command).ToList() };
         var definition = new RibbonDefinition(source.Tabs.Select(t => t with
         {
             Name = Mangle(t.Name),
-            Groups = t.Groups.Select(g => g with { Label = Mangle(g.Label), Commands = g.Commands.Select(Command).ToList() }).ToList(),
+            Groups = t.Groups.Select(g => g with
+            {
+                Label = Mangle(g.Label),
+                Commands = g.Commands.Select(Command).ToList(),
+                Launcher = g.Launcher is { } launcher ? Command(launcher) : null,
+            }).ToList(),
         }).ToList());
         definition.Validate();
         return definition;

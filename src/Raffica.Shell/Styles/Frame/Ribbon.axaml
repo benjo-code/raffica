@@ -1,37 +1,134 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The ribbon (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md). The parts of RibbonView sit in the
-    slots of the app frame and are selected by class. Tab row: square, 32 px with a 1 px ink rule on its last pixel row; a tab is a
-    plain 32 px button, the active tab (class active) is 33 px high, weight 600, in the ink with a 1 px ink border on three sides
-    and no fill. Band: surface.band is the fill of the frame row; groups are 8 px apart, a 1 px rule stands only before a
-    destructive group. Large tile 54 px high, at least 48 wide, small button 26 px (Raffica.Size.RibbonButton, band only until 1.3.2), icon-only button square; all with the 3 px
-    radius of the button theme. The group label is the index face 13 / 600, sentence case, text.secondary. No colour outside the active and pressed
-    states (those come from the button theme), no shadow.
+    The ribbon (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, B1 spec 4.3 and 5, item 3, and the board
+    Docs/design/direction-b1/B1-Shell.html). The parts of RibbonView sit in the slots of the app frame and are selected by class.
+    Tab row: 32 px on the board, 12 px in on the left and 8 px on the right: File, the command tabs 1 px apart, room, and the chevron
+    of "tabs only" (24 x 24, the board's hover). A tab is an index tab (RibbonTabButton): 29 px high, 14 px in on the left and 17 on the
+    right, the name in the index face 16 / 500 in text.secondary, the board's hover Surface.DeskHover with text.primary; the shared clipped
+    outline (IndexTabShape, corner 10) drawn as fill, edge and top line. The active tab (class active) has its name at 600 in the ink;
+    while the band shows (class current) it is the sheet: Surface.Band, the 1 px Edge.Sheet on its left, clipped and right sides, a 2 px
+    ink line along its straight top, and it reaches 1 px into the band, so the band's edge is not drawn under it (call 11). With tabs
+    only no tab is current; the active one keeps its text. File (class file) is the ink at 600 and is never active.
+    Band: a sheet (the frame's band row: Surface.Band, the 1 px Edge.Sheet, radius 3, 6 px from the window edges and above the document). A group
+    (Border.ribbon-group) stands 8 px from the top and 12 px from its sides; its commands take a row as high as a tile (Raffica.Size.TileLarge), and
+    the 22 px name row (Raffica.Size.GroupLabel) below them has the name on the left and, 4 px after it at the least, the 20 px slot at its right end
+    that holds the corner arrow (Button.ribbon-launcher, 18 x 18, Raffica.Size.Launcher) and the group digit while the key tips show. A 1 px rule
+    (Rule) follows every group and runs the band's inner height (call 10). Large tile 60 px high, at least 54 wide, small button and picker 28 px
+    (Raffica.Size.Button), two rows 4 px apart, icon-only button square; all with the 3 px radius of the button theme. The tile label is the text
+    face 12.5 / 400, the label of a small button 12 / 400. The group name is the index face 13 / 600, sentence case, text.secondary. No colour
+    outside the active and pressed states (those come from the button theme), no shadow.
   -->
-  <Style Selector="Border.ribbon-tabrule">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Rule.Width}" />
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Ink}" />
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type frame:RibbonTabButton}" TargetType="frame:RibbonTabButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+      <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Index}" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="500" />
+      <Setter Property="Height" Value="{DynamicResource Raffica.Size.IndexTab}" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="14,0,17,1" />
+      <Setter Property="Margin" Value="0,0,0,-1" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <frame:IndexTabShape x:Name="PART_Fill" Part="Fill" Fill="{TemplateBinding Background}" />
+            <!-- The 1 px edge runs through the middle of the outermost pixels: half a pixel in on the left, top and right, unrounded. -->
+            <frame:IndexTabShape x:Name="PART_Edge" Part="Edge" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1"
+                                 Margin="0.5,0.5,0.5,0" UseLayoutRounding="False" />
+            <frame:IndexTabShape x:Name="PART_Top" Part="Top" Stroke="{DynamicResource Raffica.Brush.Ink}" StrokeThickness="2" IsVisible="False" />
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              RecognizesAccessKey="True" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+
+      <!-- The order matters: hover first, so File and the active tab keep their ink and the current tab its sheet under the pointer. -->
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.DeskHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      </Style>
+      <Style Selector="^.file">
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+        <Setter Property="FontWeight" Value="600" />
+      </Style>
+      <Style Selector="^.active">
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+        <Setter Property="FontWeight" Value="600" />
+      </Style>
+      <Style Selector="^.active.current">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
+      </Style>
+      <Style Selector="^.active.current /template/ frame|IndexTabShape#PART_Top">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <Style Selector="Grid.ribbon-tabrow">
+    <Setter Property="Margin" Value="12,0,8,0" />
   </Style>
 
-  <Style Selector="Button.ribbon-tab">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.TabRow}" />
-    <Setter Property="MinWidth" Value="0" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="CornerRadius" Value="0" />
+  <!-- The chevron of "tabs only" at the right end of the tab row: a 24 px icon button on the board. -->
+  <Style Selector="Button.ribbon-tabs-only">
+    <Setter Property="Width" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
-  <Style Selector="Button.ribbon-tab.active">
-    <Setter Property="Height" Value="33" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="FontWeight" Value="600" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Ink}" />
-    <Setter Property="BorderThickness" Value="1,1,1,0" />
+  <Style Selector="Button.ribbon-tabs-only:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.DeskHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
+  <Style Selector="Button.ribbon-tabs-only:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint.Strong}" />
   </Style>
 
   <Style Selector="Border.ribbon-rule">
     <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Rule}" />
+  </Style>
+
+  <!-- A group of the full band: 8 px from the top, 12 px from its sides; its commands as high as a tile; the name row at the bottom. -->
+  <Style Selector="Border.ribbon-group">
+    <Setter Property="Padding" Value="12,8,12,0" />
+  </Style>
+  <Style Selector="StackPanel.ribbon-group-commands">
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.TileLarge}" />
+  </Style>
+  <Style Selector="Grid.ribbon-group-name">
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.GroupLabel}" />
+  </Style>
+  <!-- The slot at the right end of the name row: the corner arrow, or the group digit while the key tips show (the arrow hides then). -->
+  <Style Selector="Border.ribbon-group-slot">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+  </Style>
+  <Style Selector="Button.ribbon-launcher">
+    <Setter Property="Width" Value="{DynamicResource Raffica.Size.Launcher}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Launcher}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.Launcher}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="Button.ribbon-tile">
@@ -42,12 +139,12 @@
   </Style>
   <Style Selector="Button.ribbon-small">
     <Setter Property="Padding" Value="6,0" />
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
   </Style>
   <Style Selector="Button.ribbon-iconly, Button.ribbon-more">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
-    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.Button}" />
   </Style>
   <Style Selector="Button.ribbon-more">
     <Setter Property="MinWidth" Value="{DynamicResource Raffica.Size.HitTargetMin}" />
@@ -73,12 +170,17 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.ribbon-band.compact Button.ribbon-chevron">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RibbonButton}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.Button}" />
   </Style>
 
   <Style Selector="TextBlock.ribbon-label">
     <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
     <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="400" />
+  </Style>
+  <!-- The label of a large tile: the text face 12.5 / 400 (B1 spec 4.2). -->
+  <Style Selector="TextBlock.ribbon-tile-label">
+    <Setter Property="FontSize" Value="12.5" />
   </Style>
   <!-- The group name: the index face 13 / 600 in the secondary text colour, never the primary (B1 spec 4.2, owner's decisions 3 and 6) -->
   <Style Selector="TextBlock.ribbon-group-label">

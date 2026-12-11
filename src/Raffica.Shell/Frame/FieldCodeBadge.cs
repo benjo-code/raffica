@@ -24,11 +24,16 @@ public class FieldCodeBadge : TemplatedControl
     /// <summary>The field code a control shows while the Alt mode is on (for example "Q" on the search field); null for none.</summary>
     public static readonly AttachedProperty<string?> CodeProperty = AvaloniaProperty.RegisterAttached<FieldCodeBadge, Control, string?>("Code");
 
+    /// <summary>Whether a badge stands on the control now (set by <see cref="Show"/>, cleared by <see cref="RemoveAll"/>), so a control can make room for it.</summary>
+    internal static readonly AttachedProperty<bool> HasBadgeProperty = AvaloniaProperty.RegisterAttached<FieldCodeBadge, Control, bool>("HasBadge");
+
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
 
     public static string? GetCode(Control control) => control.GetValue(CodeProperty);
 
     public static void SetCode(Control control, string? code) => control.SetValue(CodeProperty, code);
+
+    internal static bool GetHasBadge(Control control) => control.GetValue(HasBadgeProperty);
 
     /// <summary>
     /// Puts a badge with <paramref name="text"/> on <paramref name="target"/>; null when the target is not in a window yet. The
@@ -50,7 +55,7 @@ public class FieldCodeBadge : TemplatedControl
             // Inside the right edge, vertically centred (the items of a menu, whose popup would clip a badge that hangs over the edge; a group label).
             BadgePlacement.InsideRight => (VerticalAlignment.Center, new Thickness(0, 0, 6, 0)),
 
-            // Flush with the right edge, vertically centred (the label row of a ribbon group, which keeps 20 px free on the right).
+            // The group digit in the 20 px slot at the right end of a group's name row: 1 px in from its right edge, vertically centred (an 18 px badge fills the slot; the corner arrow hides meanwhile).
             BadgePlacement.GroupLabel => (VerticalAlignment.Center, new Thickness(0, 0, 1, 0)),
 
             // The top right corner inside a large tile: over the icon, never over the label below it.
@@ -82,6 +87,7 @@ public class FieldCodeBadge : TemplatedControl
         AdornerLayer.SetAdornedElement(badge, target);
         AdornerLayer.SetIsClipEnabled(badge, false);
         layer.Children.Add(badge);
+        target.SetValue(HasBadgeProperty, true);
         return badge;
     }
 
@@ -91,6 +97,10 @@ public class FieldCodeBadge : TemplatedControl
         foreach (var badge in badges)
         {
             (badge.Parent as Panel)?.Children.Remove(badge);
+            if (AdornerLayer.GetAdornedElement(badge) is Control target)
+            {
+                target.ClearValue(HasBadgeProperty);
+            }
         }
 
         badges.Clear();
@@ -106,7 +116,7 @@ internal enum BadgePlacement
     /// <summary>Inside the right edge, vertically centred.</summary>
     InsideRight,
 
-    /// <summary>Flush with the right edge of the label row of a group, vertically centred.</summary>
+    /// <summary>In the slot at the right end of a group's name row, 1 px in from its right edge, vertically centred.</summary>
     GroupLabel,
 
     /// <summary>The top right corner inside a large tile, over its icon.</summary>

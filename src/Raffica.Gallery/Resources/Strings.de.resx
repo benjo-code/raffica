@@ -294,6 +294,9 @@
   <data name="FoundInks" xml:space="preserve">
     <value>App-Akzente (Tinten)</value>
   </data>
+  <data name="FoundSpine" xml:space="preserve">
+    <value>Wortmarken der Titelleiste (die vier App-Wörter)</value>
+  </data>
   <data name="TypeSpecimen" xml:space="preserve">
     <value>Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich 0123456789</value>
   </data>
@@ -339,8 +342,8 @@
   <data name="FrameWindowTitle" xml:space="preserve">
     <value>Raffica App-Rahmen</value>
   </data>
-  <data name="AppMenuName" xml:space="preserve">
-    <value>Anwendungsmenü</value>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica Gallery: Startseite</value>
   </data>
   <data name="DocTab1" xml:space="preserve">
     <value>Quartalsbericht.docx</value>
@@ -447,9 +450,6 @@
   <data name="RecentFolder4" xml:space="preserve">
     <value>Downloads</value>
   </data>
-  <data name="TabFile" xml:space="preserve">
-    <value>Datei</value>
-  </data>
   <data name="TabHome" xml:space="preserve">
     <value>Start</value>
   </data>
@@ -461,9 +461,6 @@
   </data>
   <data name="TabView" xml:space="preserve">
     <value>Ansicht</value>
-  </data>
-  <data name="GroupDocument" xml:space="preserve">
-    <value>Dokument</value>
   </data>
   <data name="GroupHistory" xml:space="preserve">
     <value>Verlauf</value>
@@ -513,17 +510,8 @@
   <data name="GroupLayout" xml:space="preserve">
     <value>Darstellung</value>
   </data>
-  <data name="CmdNew" xml:space="preserve">
-    <value>Neu</value>
-  </data>
-  <data name="CmdOpen" xml:space="preserve">
-    <value>Öffnen</value>
-  </data>
   <data name="CmdSave" xml:space="preserve">
     <value>Speichern</value>
-  </data>
-  <data name="CmdSaveAs" xml:space="preserve">
-    <value>Speichern unter</value>
   </data>
   <data name="CmdUndo" xml:space="preserve">
     <value>Rückgängig</value>

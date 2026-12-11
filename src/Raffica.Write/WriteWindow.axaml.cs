@@ -1,11 +1,9 @@
 using System.Collections.Specialized;
 using System.Globalization;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Raffica.Core.Hosting;
@@ -88,15 +86,13 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _closeGuard = new CloseGuard(AskCloseAsync, SaveForCloseAsync, _saves.WhenIdleAsync);
 
         Frame = new AppFrame();
-        var titleBar = new TitleBar { Mark = CreateAppMark() };
-        TitleSearch = titleBar.Search;
+        Bar = new TitleBar();
+        TitleSearch = Bar.Search;
         CreateRibbon();
         _saves.Changed += RefreshCommandStates;
         _saves.Changed += FormattingSaveChanged;
-        Tabs = titleBar.Tabs;
+        Tabs = Bar.Tabs;
         Tabs.CloseRequested += OnCloseRequested;
-        Tabs.NewButtonLabel = WriteStrings.OpenFileButton;
-        Tabs.NewRequested += () => _ = GuardAsync(OpenFromDialogAsync);
         Tabs.Items.CollectionChanged += OnTabsChanged;
         Tabs.GetObservable(DocumentTabs.SelectedProperty).Subscribe(new SelectedObserver(this));
         Workspace.TabsChanged += OnWorkspaceTabsChanged;
@@ -107,11 +103,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _paneFocus = new PaneFocus(this, [DocumentPane], Status);
         Start = new StartView { Tiles = StartTile.OpenDocumentOnly(), Recent = [], OwnApp = StartApp.Write };
 
-        Frame.TitleBar = titleBar;
+        Frame.TitleBar = Bar;
         Host = new DialogHost { Content = Frame };
         Content = Host;
         Dialogs = new DialogQueue(Host);
         Settings = new WriteSettingsController(options, Host, settings, appSettings ?? WriteSettings.Default, SetCompact, MakeDefaultApp);
+        AttachTitleBar(settings);
         Flow = new OpenFlow(Workspace, Work, ShowOpenError, ShowOpenFailures);
         Status.ZoomChanged += (_, percent) => ActiveView?.SetZoom(percent / 100.0);
         Start.NewRequested += OnStartTile;
@@ -207,15 +204,6 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     {
         Frame.IsCompact = compact;
         Ribbon.IsCompact = compact;
-    }
-
-    // The mark of the title bar: a small ink tile with the initial.
-    private static Border CreateAppMark()
-    {
-        var mark = new Border { Child = new TextBlock { Text = "W" }, VerticalAlignment = VerticalAlignment.Center };
-        mark.Classes.Add("app-mark");
-        AutomationProperties.SetName(mark, WriteStrings.AppMarkName);
-        return mark;
     }
 
     // The only tile of the start view is "Open document" (a single `_` lambda parameter would shadow the discard).
@@ -689,10 +677,19 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
     private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Refresh();
 
-    /// <summary>The user selected a tab in the strip: the workspace follows.</summary>
+    /// <summary>The user chose a chip: the workspace follows, and Start (where no chip is current, so any chip is a choice) gives way to that document.</summary>
     private void OnTabSelected(DocumentTab? tab)
     {
-        if (FindDocument(tab) is { } document)
+        if (_settingChip || FindDocument(tab) is not { } document)
+        {
+            return;
+        }
+
+        if (_startShown)
+        {
+            HideStart(document);
+        }
+        else
         {
             Workspace.Select(document);
         }
@@ -710,6 +707,9 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
             WatchRecovery(tab);
             WatchReading(tab);
+
+            // A document that arrives while Start shows (an open from Start, a drop, a recent entry, a hand-over, "+") ends Start; it becomes the active one next.
+            _startShown = false;
             Tabs.Items.Insert(Math.Min(e.NewStartingIndex, Tabs.Items.Count), tab.Tab);
         }
         else if (e.Action == NotifyCollectionChangedAction.Remove)
@@ -723,7 +723,19 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             ForgetReading(tab);
             ForgetFields(tab);
             ForgetFind(tab);
+
+            // Closing the last document while Start shows keeps Start, now as the view of a window without documents.
+            if (Workspace.Tabs.Count == 0)
+            {
+                _startShown = false;
+            }
+
             Tabs.Items.Remove(tab.Tab);
+        }
+        else if (e.Action == NotifyCollectionChangedAction.Move)
+        {
+            // A chip was dragged or moved by its menu: the chips follow the workspace (a move, so a focused chip keeps its focus).
+            Tabs.Items.Move(e.OldStartingIndex, e.NewStartingIndex);
         }
 
         StatesChanged?.Invoke();
@@ -731,7 +743,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
     private void OnWorkspaceActiveChanged()
     {
-        Tabs.Selected = Workspace.Active?.Tab;
+        // While Start shows no chip is current (a chip closed behind Start makes another document active without leaving Start).
+        if (!_startShown)
+        {
+            SetCurrentChip(Workspace.Active?.Tab);
+        }
+
         ShowActiveDocument();
         PlacePanes();
         UpdateViewStatus();
@@ -759,10 +776,11 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         SyncNotices();
     }
 
-    /// <summary>The start view while no tab is open (no status bar), else the document view with the frame parts that exist.</summary>
+    /// <summary>The start view while no tab is open or Start is chosen (no tab row, band, status bar or quick access), else the document view with the frame parts that exist.</summary>
     private void Refresh()
     {
-        if (Tabs.Items.Count == 0)
+        Bar.ShowQuickAccess = DocumentsShown;
+        if (!DocumentsShown)
         {
             DocumentPane.IsOpen = false;
             Frame.StatusBar = null;
@@ -814,6 +832,13 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
                 return;
             }
 
+            if (HandleStartKey(e))
+            {
+                // Start shows in front of the documents: Esc and the tab switch return to one.
+                e.Handled = true;
+                return;
+            }
+
             if (ForwardStructureKey(e, repeat))
             {
                 // The focus is in the outline pane: its keys for the outline commands ran from there.
@@ -827,6 +852,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             }
             else if (WriteCommandCatalog.Find(e.Key, e.KeyModifiers, command) is { } found)
             {
+                if (found.Id == WriteCommandIds.CloseTab && FocusedElement() is DocumentTabItem)
+                {
+                    // A chip that has the keyboard focus closes its own document with Ctrl+W (its own handler), not the active one.
+                    return;
+                }
+
                 // The shortcuts of the catalog (Open, Close tab, Settings, zoom). A key held down repeats only where the shortcut says so; a disabled command still takes its key.
                 e.Handled = true;
                 if (!repeat || found.Shortcut?.AllowsRepeat == true)
@@ -837,6 +868,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
                     }
                     else
                     {
+                        // A command that acts on the document leaves Start first; so does a refused find, whose note stands on the document (Esc and Ctrl+Tab of Start came before).
+                        if (_rules.Allows(found.Id) || WriteCommandIds.IsFind(found.Id))
+                        {
+                            LeaveStartFor(found.Id);
+                        }
+
                         SayWhyFindIsRefused(found.Id);
                         RunCommand(found.Id);
                     }
@@ -876,15 +913,24 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         }
     }
 
-    /// <summary>Closes the active tab; with no tab open closes the window (Cmd+W on a Mac).</summary>
+    /// <summary>
+    /// Closes the active tab; with no tab open closes the window (Cmd+W on a Mac). A chip with the keyboard focus closes its own document instead, as Ctrl+W on the chip does on
+    /// Windows and Linux: the menu's key equivalent reaches the menu before the chip's own key handler.
+    /// </summary>
     public void CloseTabOrWindow()
     {
-        if (Workspace.Active is null)
+        if (FocusedElement() is DocumentTabItem chip && FindDocument(chip.Model) is { } focused)
+        {
+            _ = GuardAsync(() => CloseTabAsync(focused));
+        }
+        else if (Workspace.Active is null)
         {
             Close();
         }
         else
         {
+            // The document closes in view, so a question about its changes shows it (Start gives way first).
+            LeaveStartFor(WriteCommandIds.CloseTab);
             CloseActiveTab();
         }
     }
@@ -900,9 +946,18 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     private bool TextBoxKeepsTheKeyOf(string commandId, IInputElement? focused) =>
         (WriteCommandIds.IsFormatting(commandId) || WriteCommandIds.IsBreak(commandId) || WriteCommandIds.IsLink(commandId)) && (focused is TextBox || InFindBar(focused));
 
-    void IWriteMenuWindow.RunCommand(string commandId) => RunCommand(commandId);
+    // The menu runs a command as its key does: one that acts on the document leaves Start first (the menu asked CanRun before).
+    void IWriteMenuWindow.RunCommand(string commandId)
+    {
+        LeaveStartFor(commandId);
+        RunCommand(commandId);
+    }
 
-    void IWriteMenuWindow.RunCommand(string commandId, object? payload) => RunCommand(commandId, payload);
+    void IWriteMenuWindow.RunCommand(string commandId, object? payload)
+    {
+        LeaveStartFor(commandId);
+        RunCommand(commandId, payload);
+    }
 
     bool IWriteMenuWindow.IsOn(string commandId) => IsCommandOn(commandId);
 

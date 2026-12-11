@@ -22,6 +22,10 @@
       <WrapPanel x:Name="Inks" />
     </StackPanel>
     <StackPanel Spacing="8">
+      <TextBlock x:Name="SpineTitle" Classes="ui-emphasis" />
+      <WrapPanel x:Name="SpineWords" />
+    </StackPanel>
+    <StackPanel Spacing="8">
       <TextBlock x:Name="IconsTitle" Classes="ui-emphasis" />
       <WrapPanel x:Name="Icons" />
     </StackPanel>

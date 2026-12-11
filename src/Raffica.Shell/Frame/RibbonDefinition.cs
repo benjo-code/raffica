@@ -1,11 +1,17 @@
 namespace Raffica.Shell.Frame;
 
-/// <summary>A labelled group of commands inside a ribbon tab.</summary>
+/// <summary>
+/// A labelled group of commands inside a ribbon tab. <paramref name="Launcher"/> (optional) is the command the group's corner arrow runs, the
+/// pane or card that holds the rest of the group (call 9 of milestone 1.3.2): a command the ribbon shows somewhere (this tab or another), never a
+/// picker or a menu command; the arrow takes its name, tooltip and enabled state and has no field code of its own. <paramref name="Destructive"/>
+/// is data only: every group of the band is followed by a rule (call 10).
+/// </summary>
 public sealed record RibbonGroupDefinition(
     string Label,
     string Digit,
     IReadOnlyList<CommandDefinition> Commands,
-    bool Destructive = false);
+    bool Destructive = false,
+    CommandDefinition? Launcher = null);
 
 /// <summary>
 /// A ribbon tab; <paramref name="Letter"/> is its field-code letter. <paramref name="FullWidthAtLeast"/> (0: not known) is a width in px that the full band of the tab
@@ -60,6 +66,36 @@ public sealed record RibbonDefinition(IReadOnlyList<RibbonTabDefinition> Tabs)
                     ValidateScope(tab, items, $"menu of command '{command.Id}'");
                 }
             }
+        }
+
+        foreach (var tab in Tabs)
+        {
+            foreach (var group in tab.Groups)
+            {
+                if (group.Launcher is { } launcher)
+                {
+                    ValidateLauncher(tab, group, launcher);
+                }
+            }
+        }
+    }
+
+    // A corner arrow runs a command the ribbon shows (the same object, so its state is the one the ribbon refreshes); a picker or a menu has nothing to run.
+    private void ValidateLauncher(RibbonTabDefinition tab, RibbonGroupDefinition group, CommandDefinition launcher)
+    {
+        if (!Tabs.Any(t => t.Groups.Any(g => g.Commands.Any(c => ReferenceEquals(c, launcher) || c.Items?.Any(i => ReferenceEquals(i, launcher)) == true))))
+        {
+            throw new InvalidOperationException($"Tab '{tab.Name}': the launcher '{launcher.Id}' of group '{group.Label}' is not a command of the ribbon.");
+        }
+
+        if (launcher.Picker is not null)
+        {
+            throw new InvalidOperationException($"Tab '{tab.Name}': the launcher '{launcher.Id}' of group '{group.Label}' is a picker, which has nothing to run.");
+        }
+
+        if (launcher.Items is not null)
+        {
+            throw new InvalidOperationException($"Tab '{tab.Name}': the launcher '{launcher.Id}' of group '{group.Label}' has a menu, which has nothing to run.");
         }
     }
 

@@ -294,6 +294,9 @@
   <data name="FoundInks" xml:space="preserve">
     <value>App accents (inks)</value>
   </data>
+  <data name="FoundSpine" xml:space="preserve">
+    <value>Spine labels (the four app words)</value>
+  </data>
   <data name="TypeSpecimen" xml:space="preserve">
     <value>Sphinx of black quartz, judge my vow 0123456789</value>
   </data>
@@ -339,8 +342,8 @@
   <data name="FrameWindowTitle" xml:space="preserve">
     <value>Raffica app frame</value>
   </data>
-  <data name="AppMenuName" xml:space="preserve">
-    <value>Application menu</value>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica Gallery: start page</value>
   </data>
   <data name="DocTab1" xml:space="preserve">
     <value>Quarterly report.docx</value>
@@ -447,9 +450,6 @@
   <data name="RecentFolder4" xml:space="preserve">
     <value>Downloads</value>
   </data>
-  <data name="TabFile" xml:space="preserve">
-    <value>File</value>
-  </data>
   <data name="TabHome" xml:space="preserve">
     <value>Home</value>
   </data>
@@ -461,9 +461,6 @@
   </data>
   <data name="TabView" xml:space="preserve">
     <value>View</value>
-  </data>
-  <data name="GroupDocument" xml:space="preserve">
-    <value>Document</value>
   </data>
   <data name="GroupHistory" xml:space="preserve">
     <value>History</value>
@@ -513,17 +510,8 @@
   <data name="GroupLayout" xml:space="preserve">
     <value>Layout</value>
   </data>
-  <data name="CmdNew" xml:space="preserve">
-    <value>New</value>
-  </data>
-  <data name="CmdOpen" xml:space="preserve">
-    <value>Open</value>
-  </data>
   <data name="CmdSave" xml:space="preserve">
     <value>Save</value>
-  </data>
-  <data name="CmdSaveAs" xml:space="preserve">
-    <value>Save as</value>
   </data>
   <data name="CmdUndo" xml:space="preserve">
     <value>Undo</value>

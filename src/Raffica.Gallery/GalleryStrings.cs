@@ -109,6 +109,7 @@ public static class GalleryStrings
     public static string FoundColours => Table.Get("FoundColours");
     public static string FoundIcons => Table.Get("FoundIcons");
     public static string FoundInks => Table.Get("FoundInks");
+    public static string FoundSpine => Table.Get("FoundSpine");
     public static string TypeSpecimen => Table.Get("TypeSpecimen");
     public static string TypeUi => Table.Get("TypeUi");
     public static string TypeHeadingView => Table.Get("TypeHeadingView");
@@ -124,7 +125,7 @@ public static class GalleryStrings
     public static string TypeTabular => Table.Get("TypeTabular");
     public static string InkSample => Table.Get("InkSample");
     public static string FrameWindowTitle => Table.Get("FrameWindowTitle");
-    public static string AppMenuName => Table.Get("AppMenuName");
+    public static string SpineName => Table.Get("SpineName");
     public static string DocTab1 => Table.Get("DocTab1");
     public static string DocTab2 => Table.Get("DocTab2");
     public static string DocTab3 => Table.Get("DocTab3");
@@ -160,12 +161,10 @@ public static class GalleryStrings
     public static string RecentFolder2 => Table.Get("RecentFolder2");
     public static string RecentFolder3 => Table.Get("RecentFolder3");
     public static string RecentFolder4 => Table.Get("RecentFolder4");
-    public static string TabFile => Table.Get("TabFile");
     public static string TabHome => Table.Get("TabHome");
     public static string TabInsert => Table.Get("TabInsert");
     public static string TabReview => Table.Get("TabReview");
     public static string TabView => Table.Get("TabView");
-    public static string GroupDocument => Table.Get("GroupDocument");
     public static string GroupHistory => Table.Get("GroupHistory");
     public static string GroupClipboard => Table.Get("GroupClipboard");
     public static string GroupFont => Table.Get("GroupFont");
@@ -182,10 +181,7 @@ public static class GalleryStrings
     public static string GroupZoom => Table.Get("GroupZoom");
     public static string GroupShow => Table.Get("GroupShow");
     public static string GroupLayout => Table.Get("GroupLayout");
-    public static string CmdNew => Table.Get("CmdNew");
-    public static string CmdOpen => Table.Get("CmdOpen");
     public static string CmdSave => Table.Get("CmdSave");
-    public static string CmdSaveAs => Table.Get("CmdSaveAs");
     public static string CmdUndo => Table.Get("CmdUndo");
     public static string CmdUndoDescription => Table.Get("CmdUndoDescription");
     public static string CmdRedo => Table.Get("CmdRedo");
