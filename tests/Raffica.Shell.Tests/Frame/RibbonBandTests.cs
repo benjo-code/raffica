@@ -171,7 +171,10 @@ public sealed class RibbonBandTests
             handle.Free();
         }
 
-        var actual = Color.FromRgb(bytes[2], bytes[1], bytes[0]);
+        // The render target's byte order follows the platform: BGRA on Windows and Linux, RGBA on macOS.
+        var actual = bitmap.Format == Avalonia.Platform.PixelFormat.Rgba8888
+            ? Color.FromRgb(bytes[0], bytes[1], bytes[2])
+            : Color.FromRgb(bytes[2], bytes[1], bytes[0]);
         Assert.True(
             Math.Abs(actual.R - expected.R) <= 2 && Math.Abs(actual.G - expected.G) <= 2 && Math.Abs(actual.B - expected.B) <= 2,
             $"{where} ({x}, {y}): expected {expected}, drawn {actual}");
