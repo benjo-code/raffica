@@ -104,8 +104,8 @@ internal sealed partial class WriteWindow
     /// <summary>What a choice in the command search does: a picker has nothing to run, so it opens (its list drops down, or the size box takes the focus); every other command runs.</summary>
     internal void ChooseFromSearch(CommandDefinition command)
     {
-        // A command chosen on Start acts on the active document, so Start gives way to it first (a picker needs the band).
-        HideStart();
+        // A command chosen on Start that acts on the active document makes Start give way to it first (every picker does: it needs the band).
+        LeaveStartFor(command.Id);
         if (command.Picker is not null)
         {
             Ribbon.OpenPicker(command);

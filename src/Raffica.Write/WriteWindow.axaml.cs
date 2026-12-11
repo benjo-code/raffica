@@ -868,6 +868,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
                     }
                     else
                     {
+                        // A command that acts on the document leaves Start first; so does a refused find, whose note stands on the document (Esc and Ctrl+Tab of Start came before).
+                        if (_rules.Allows(found.Id) || WriteCommandIds.IsFind(found.Id))
+                        {
+                            LeaveStartFor(found.Id);
+                        }
+
                         SayWhyFindIsRefused(found.Id);
                         RunCommand(found.Id);
                     }
@@ -923,6 +929,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         }
         else
         {
+            // The document closes in view, so a question about its changes shows it (Start gives way first).
+            LeaveStartFor(WriteCommandIds.CloseTab);
             CloseActiveTab();
         }
     }
@@ -938,9 +946,18 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     private bool TextBoxKeepsTheKeyOf(string commandId, IInputElement? focused) =>
         (WriteCommandIds.IsFormatting(commandId) || WriteCommandIds.IsBreak(commandId) || WriteCommandIds.IsLink(commandId)) && (focused is TextBox || InFindBar(focused));
 
-    void IWriteMenuWindow.RunCommand(string commandId) => RunCommand(commandId);
+    // The menu runs a command as its key does: one that acts on the document leaves Start first (the menu asked CanRun before).
+    void IWriteMenuWindow.RunCommand(string commandId)
+    {
+        LeaveStartFor(commandId);
+        RunCommand(commandId);
+    }
 
-    void IWriteMenuWindow.RunCommand(string commandId, object? payload) => RunCommand(commandId, payload);
+    void IWriteMenuWindow.RunCommand(string commandId, object? payload)
+    {
+        LeaveStartFor(commandId);
+        RunCommand(commandId, payload);
+    }
 
     bool IWriteMenuWindow.IsOn(string commandId) => IsCommandOn(commandId);
 

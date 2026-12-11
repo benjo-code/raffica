@@ -174,6 +174,84 @@ public sealed class WriteStartTests
         Assert.False(window.IsStartShown);
     }
 
+    // A key that acts on the document behind Start (Ctrl++ zooms the view here) leaves Start first, as a choice in the command search does: the zoom changes the view that shows.
+    [AvaloniaFact]
+    public async Task AKeyThatActsOnTheDocumentLeavesStartFirst()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var tab = (await OpenCopiesAsync(fixture, window, "a.docx"))[0];
+        var view = window.ActiveView!;
+        var zoom = view.Zoom;
+
+        window.ShowStart();
+        AssertStart(window, 1);
+        bool? startAtZoom = null;
+        view.ViewChanged += () => startAtZoom ??= view.Zoom != zoom ? window.IsStartShown : null;
+        PressKey(window, PhysicalKey.Equal, RawInputModifiers.Control);
+
+        AssertDocument(window, tab);
+        Assert.True(view.Zoom > zoom);
+        Assert.False(startAtZoom, "Start was gone before the zoom changed the view");
+    }
+
+    // A key that acts on the window (Ctrl+O opens a file, here none is chosen) keeps Start.
+    [AvaloniaFact]
+    public async Task AKeyThatActsOnTheWindowKeepsStart()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        _ = await OpenCopiesAsync(fixture, window, "a.docx");
+        var asked = 0;
+        window.FilePicker = () =>
+        {
+            asked++;
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        };
+
+        window.ShowStart();
+        PressKey(window, PhysicalKey.O, RawInputModifiers.Control);
+        await WindowFixture.WaitAsync(() => asked == 1);
+
+        AssertStart(window, 1);
+    }
+
+    // The macOS menu runs a command as its key does: Zoom in leaves Start first; so does Close tab (⌘W) when no chip has the focus, so its question shows the document.
+    [AvaloniaTheory]
+    [InlineData("zoom")]
+    [InlineData("close")]
+    public async Task TheMacMenuLeavesStartForACommandOfTheDocument(string item)
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var tabs = await OpenCopiesAsync(fixture, window, "a.docx", "b.docx");
+        var view = window.ActiveView!;
+        var zoom = view.Zoom;
+        var menu = new Raffica.Write.Platform.MacOS.WriteMacMenu(() => window, () => Task.CompletedTask, Raffica.Write.Platform.MacOS.WriteMenuPart.Window);
+        menu.Refresh();
+
+        window.ShowStart();
+        var header = item == "zoom" ? WriteStrings.CmdZoomIn : WriteStrings.MenuCloseTab;
+        var entry = MenuItems(menu.Menu).First(i => i.Header == header);
+        Assert.True(entry.Command!.CanExecute(null));
+        entry.Command.Execute(null);
+        WindowFixture.Pump();
+
+        if (item == "zoom")
+        {
+            AssertDocument(window, tabs[1]);
+            Assert.True(view.Zoom > zoom);
+        }
+        else
+        {
+            await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+            AssertDocument(window, tabs[0]);
+        }
+
+        static IEnumerable<NativeMenuItem> MenuItems(NativeMenu menu) =>
+            menu.Items.OfType<NativeMenuItem>().SelectMany(i => i.Menu is { } inner ? MenuItems(inner).Prepend(i) : [i]);
+    }
+
     [AvaloniaFact]
     public async Task CtrlTabOnStartReturns()
     {

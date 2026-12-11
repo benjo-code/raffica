@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
+using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 
 namespace Raffica.Write;
@@ -12,7 +13,7 @@ namespace Raffica.Write;
 /// The parts of the title bar and the File tab (milestone 1.3.2) and Start while documents are open (call 2): the File tab and the spine label show today's start view in the document
 /// slot; the tab row, the band, the panes, the notification row and the status bar leave as when no document is open, quick access hides, and the chips stay with none current as the way
 /// back. Esc, a click on any chip, Ctrl+Tab and a document that arrives (an open from Start, a drop, a recent entry, a hand-over, "+") return. The workspace keeps its active document
-/// behind Start. Nothing of it exists before the first use: Start is the view the window has anyway.
+/// behind Start; a command that acts on it (a key, the macOS menu, the command search) leaves Start first (<see cref="LeaveStartFor"/>). Nothing of it exists before the first use: Start is the view the window has anyway.
 /// </summary>
 internal sealed partial class WriteWindow
 {
@@ -85,6 +86,26 @@ internal sealed partial class WriteWindow
         FocusActiveView();
         StatesChanged?.Invoke();
     }
+
+    /// <summary>
+    /// Leaves Start before a command chosen while it may show runs (a key, the macOS menu, the command search): a command that acts on the active document makes Start give way,
+    /// so what it changes is what shows; <see cref="KeepsStart"/> names the others. Does nothing while Start does not show.
+    /// </summary>
+    private void LeaveStartFor(string id)
+    {
+        if (_startShown && !KeepsStart(id))
+        {
+            HideStart();
+        }
+    }
+
+    // The one rule of the commands that keep Start: they act on the window and not on the document behind Start (a new document, open a file, the settings, the command
+    // search, About, the default app, the update check). Close tab keeps it while a chip has the keyboard focus: it closes that chip's document, as the chip's close button
+    // does. Every other command reads the active document (a save, print, export, find, zoom, a view, a pane, an edit, the next or the previous document), so Start gives way to it.
+    private bool KeepsStart(string id) =>
+        id is WriteCommandIds.New or WriteCommandIds.Open or WriteCommandIds.Settings or WriteCommandIds.Search or WriteCommandIds.About or WriteCommandIds.MakeDefaultApp
+            or WriteCommandIds.Update
+        || (id == WriteCommandIds.CloseTab && FocusedElement() is DocumentTabItem);
 
     // The parts of the title bar and the tab row: the spine label (Start), quick access (Save, Undo and Redo of Home), "+" (a blank document), the moves of the chips, File and "tabs only".
     private void AttachTitleBar(ShellSettings settings)
