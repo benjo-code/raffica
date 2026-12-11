@@ -169,15 +169,25 @@ internal sealed partial class FoundationsSection : UserControl
         }
     }
 
-    // The four words of the suite as the title bar shows them: the brand ink of each app, its streaks and its word as outlines.
+    // The four words of the suite as the title bar shows them, the streaks and the word as outlines. All four stand in the one brand ink of the gallery's current app
+    // (Raffica.Brush.Brand, set by --ink): the gallery shows one app's ink at a time.
     private void AddSpineWords()
     {
         foreach (var word in Enum.GetValues<SuiteWord>())
         {
-            var spine = new SpineLabel { Word = word, AppName = "Raffica " + word, Height = 36 };
+            var spine = new SpineLabel { Word = word, AppName = ProductName(word), Height = 36 };
             SpineWords.Children.Add(new Border { Child = spine, Margin = new Thickness(0, 0, 12, 8) });
         }
     }
+
+    // The product names of the four apps (names, so the same in every language).
+    private static string ProductName(SuiteWord word) => word switch
+    {
+        SuiteWord.Write => "Raffica Write",
+        SuiteWord.Sheets => "Raffica Sheets",
+        SuiteWord.Pdf => "Raffica PDF",
+        _ => "Raffica Slides",
+    };
 
     private void AddIcons()
     {

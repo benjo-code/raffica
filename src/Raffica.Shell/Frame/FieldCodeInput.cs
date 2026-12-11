@@ -23,7 +23,7 @@ namespace Raffica.Shell.Frame;
 /// <item>A pointer press, the window losing the focus, a tab change by pointer, a dialog opening and a key that another handler of
 /// the window already took (F6, Ctrl+K) end the mode.</item>
 /// <item>With the ribbon in tabs only (<see cref="RibbonView.IsTabsOnly"/>) a tab letter lets the band peek, so the command codes have something
-/// to stand on; Esc back to the tab letters ends that peek, and the ribbon ends it as any other peek (a command run, Esc, a click outside).</item>
+/// to stand on; Esc back to the tab letters ends that peek, and so does the end of the mode, however it ends (Alt or F10 again, Tab, a click, the window losing the focus, a command run).</item>
 /// </list>
 /// </summary>
 public sealed class FieldCodeInput : IDisposable

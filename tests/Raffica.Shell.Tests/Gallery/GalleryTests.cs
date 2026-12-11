@@ -180,6 +180,7 @@ public sealed class GalleryTests
         Assert.Equal(
             [Raffica.Shell.Frame.SuiteWord.Write, Raffica.Shell.Frame.SuiteWord.Sheets, Raffica.Shell.Frame.SuiteWord.Pdf, Raffica.Shell.Frame.SuiteWord.Slides],
             labels.Select(l => l.Word));
+        Assert.Equal(["Raffica Write", "Raffica Sheets", "Raffica PDF", "Raffica Slides"], labels.Select(l => l.AppName));
         Assert.All(labels, l =>
         {
             Assert.True(l.IsEffectivelyVisible);
