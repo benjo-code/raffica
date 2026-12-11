@@ -244,7 +244,7 @@ public sealed class PdfStartTests
         AssertStart(window, 1);
     }
 
-    // The macOS menu runs the command as its key does: Undo leaves Start first, Settings keeps it.
+    // The macOS menu runs the command as its key does: Undo leaves Start first.
     [AvaloniaFact]
     public async Task TheMacMenuLeavesStartForACommandOfTheDocument()
     {
