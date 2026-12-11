@@ -29,4 +29,13 @@ public static class TitleBarMetrics
 
     /// <summary>The narrowest the command search gets in a narrow window.</summary>
     public const double SearchMin = 180;
+
+    /// <summary>The narrowest a document chip gets before the chips at the far end go into the list (the token <c>Raffica.Size.ChipMin</c> has the same value).</summary>
+    public const double ChipMin = 120;
+
+    /// <summary>The widest a document chip gets (the token <c>Raffica.Size.ChipMax</c> has the same value).</summary>
+    public const double ChipMax = 232;
+
+    /// <summary>The width of the "+" and of the list button after the chips (the token <c>Raffica.Size.Button</c> has the same value).</summary>
+    public const double ChipButton = 28;
 }

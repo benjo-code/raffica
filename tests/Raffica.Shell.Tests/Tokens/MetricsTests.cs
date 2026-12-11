@@ -72,6 +72,18 @@ public sealed class MetricsTests
         Assert.Equal(value, element.Value.Trim());
     }
 
+    // The chip row and the title bar measure the chips with the constants of TitleBarMetrics, the style with the tokens: one value.
+    [Theory]
+    [InlineData("Raffica.Size.ChipMin", Raffica.Shell.Frame.TitleBarMetrics.ChipMin)]
+    [InlineData("Raffica.Size.ChipMax", Raffica.Shell.Frame.TitleBarMetrics.ChipMax)]
+    [InlineData("Raffica.Size.Button", Raffica.Shell.Frame.TitleBarMetrics.ChipButton)]
+    public void TheChipTokensAreTheConstantsOfTheTitleBar(string key, double value)
+    {
+        var element = Load().Elements().Single(e => (string?)e.Attribute(X + "Key") == key);
+
+        Assert.Equal(value, double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     [Theory]
     [InlineData("Raffica.Size.RibbonButton")]
     [InlineData("Raffica.Size.DocumentTab")]

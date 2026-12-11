@@ -15,8 +15,8 @@ internal sealed class DocumentChipRow : Panel
     /// <summary>The space between two chips.</summary>
     public const double Gap = 2;
 
-    private const double ChipMin = 120;
-    private const double ChipMax = 232;
+    private const double ChipMin = TitleBarMetrics.ChipMin;
+    private const double ChipMax = TitleBarMetrics.ChipMax;
 
     private readonly Button _list;
     private readonly Button _plus;

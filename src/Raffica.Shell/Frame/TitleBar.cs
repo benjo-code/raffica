@@ -35,8 +35,8 @@ public class TitleBar : TemplatedControl
     private const double SearchGap = 8;
 
     // The chips keep room for one chip of the minimum width with the "+" and the list button before the search field gives way.
-    private const double ChipMin = 120;
-    private const double ChipButton = 28;
+    private const double ChipMin = TitleBarMetrics.ChipMin;
+    private const double ChipButton = TitleBarMetrics.ChipButton;
     private const double ChipsRoom = ChipMin + 2 * ChipButton;
     private const double CaptionButtonWidth = 46;
 
