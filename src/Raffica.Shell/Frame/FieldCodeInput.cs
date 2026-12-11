@@ -23,7 +23,9 @@ namespace Raffica.Shell.Frame;
 /// <item>A pointer press, the window losing the focus, a tab change by pointer, a dialog opening and a key that another handler of
 /// the window already took (F6, Ctrl+K) end the mode.</item>
 /// <item>With the ribbon in tabs only (<see cref="RibbonView.IsTabsOnly"/>) a tab letter lets the band peek, so the command codes have something
-/// to stand on; Esc back to the tab letters ends that peek, and so does the end of the mode, however it ends (Alt or F10 again, Tab, a click, the window losing the focus, a command run).</item>
+/// to stand on; Esc back to the tab letters ends that peek, and so does the end of the mode, however it ends (Alt or F10 again, Tab, a click, the window losing the focus).
+/// A code that completes a command leaves the peek to <see cref="RibbonView.NotifyInvoked"/>: a plain command ends it after it ran, a picker opens its list in the
+/// peeked band.</item>
 /// </list>
 /// </summary>
 public sealed class FieldCodeInput : IDisposable
@@ -46,6 +48,7 @@ public sealed class FieldCodeInput : IDisposable
     private bool _f10Consumed;
     private bool _settingTab;
     private bool _sessionPeek;
+    private bool _typing;
     private bool _disposed;
 
     private FieldCodeInput(Window window, FieldCodeSession session, RibbonView ribbon, StatusBar status, IReadOnlyList<FieldCodeTarget> targets)
@@ -247,7 +250,21 @@ public sealed class FieldCodeInput : IDisposable
                     return;
                 }
 
-                e.Handled |= _session.Type(c);
+                _typing = true;
+                try
+                {
+                    e.Handled |= _session.Type(c);
+                }
+                finally
+                {
+                    _typing = false;
+                    if (_sessionPeek && _session.Stage == FieldCodeStage.Off)
+                    {
+                        // A completed code whose command was never reported (its action threw) still ends the peek of the key tips.
+                        _sessionPeek = false;
+                        _ribbon.EndPeek();
+                    }
+                }
             }
             else
             {
@@ -344,20 +361,30 @@ public sealed class FieldCodeInput : IDisposable
         }
     }
 
-    private void OnCommandRun(CommandDefinition command) => _ribbon.NotifyInvoked(command);
+    // The ribbon decides what the run does to the peek: a plain command ends it, a picker opens its list in the band the key tips peeked.
+    private void OnCommandRun(CommandDefinition command)
+    {
+        _sessionPeek = false;
+        _ribbon.NotifyInvoked(command);
+    }
 
     private void OnChanged()
     {
         if (_session.Stage is FieldCodeStage.TabLetters or FieldCodeStage.Off)
         {
             // Esc back to the tab letters gives up the chosen tab, and the band it peeked goes with it; so does the end of the mode, however it ends
-            // (Alt or F10 again, Tab, a click, the window losing the focus, a command run), as the band collapses with the key tips in Office.
-            if (_sessionPeek)
+            // (Alt or F10 again, Tab, a click, the window losing the focus), as the band collapses with the key tips in Office. A code that completes
+            // a command ends the mode before the command runs: the peek is then left to the run (OnCommandRun), so a picker opens in a band still shown.
+            var completing = _typing && _session.Stage == FieldCodeStage.Off;
+            if (!completing)
             {
-                _ribbon.EndPeek();
-            }
+                if (_sessionPeek)
+                {
+                    _ribbon.EndPeek();
+                }
 
-            _sessionPeek = false;
+                _sessionPeek = false;
+            }
         }
 
         var on = _session.Stage != FieldCodeStage.Off;

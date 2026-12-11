@@ -344,6 +344,47 @@ public sealed class RibbonPickerTests
         Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
     }
 
+    // In tabs only a key tip that ends at a picker opens it in the band the key tips peeked: the band stays until the list is used or closed,
+    // and a plain command reached the same way still ends the peek after it runs.
+    [AvaloniaFact]
+    public void TypingTheFieldCodeOfAPickerInTabsOnlyOpensItInThePeekedBand()
+    {
+        var state = new State();
+        var f = FieldCodeFixture.Create(definition: Build(state, editable: false, CompactPlacement.Inline));
+        f.Ribbon.IsTabsOnly = true;
+        ControlHarness.Settle(f.Window);
+        var bandRow = ControlHarness.Part<Border>(f.Frame, "PART_BandRow");
+
+        f.Alt();
+        f.TypeCode("H");
+        Assert.True(f.Ribbon.IsPeeking);
+        f.TypeCode("31");
+
+        var picker = PickerOf(f.Ribbon);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.True(f.Ribbon.IsPeeking);
+        Assert.True(bandRow.IsEffectivelyVisible);
+        Assert.True(picker.IsEffectivelyVisible);
+        Assert.True(picker.IsDropDownOpen);
+        Assert.Equal(1, state.ListReads);
+        Assert.Empty(state.Chosen);
+
+        picker.IsDropDownOpen = false;
+        ControlHarness.Settle(f.Window);
+        f.Ribbon.EndPeek();
+        ControlHarness.Settle(f.Window);
+
+        f.Alt();
+        f.TypeCode("H");
+        Assert.True(f.Ribbon.IsPeeking);
+        f.TypeCode("32");
+
+        Assert.Equal(["bold"], f.Invoked);
+        Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        Assert.False(f.Ribbon.IsPeeking);
+        Assert.False(bandRow.IsEffectivelyVisible);
+    }
+
     [AvaloniaFact]
     public void TypingTheFieldCodeFocusesTheSizeBoxWithTheTextSelected()
     {
