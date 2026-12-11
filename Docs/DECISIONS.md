@@ -164,6 +164,7 @@ PDF and the gallery were slower in every round. PDF cold after the change is ove
   - Showing Start moves the focus, so an open draft (a text box, a field edit, a PDF text edit) is committed or parked as on a switch to another document. A mode itself waits.
   - Closing a dirty document that is not the active one from Start leaves Start: the question about its changes has to show it.
   - Update chosen on Start asks the install question for the active document over Start and Save writes it while it is hidden (the card names the document), as closing the window from Start already does.
+  - In tabs only, a command that opens its own popup from a band button (Write's Insert table grid, a `Flyout` and not a shell picker) ends the peek like any plain command, so the band collapses under the open grid, by key tip and by click alike. Whether the grid stays usable then is unchecked; a fix needs a call of its own (a "keeps the peek" mark on the command, or the grid through the picker path).
   - The page view's focus retry after an open (6 times 50 ms) takes the focus from a chip that was focused within about 300 ms of the open.
   - A resize that pushes a focused chip into the list leaves the window without a focused element (the chip turns invisible during measure).
   - With two windows, one window's close can write back a stale `TabsOnly`.
