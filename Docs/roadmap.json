@@ -632,7 +632,8 @@
         {
           "id": "1.3.2",
           "title": "Shell redesign B1: title bar, index tabs and band",
-          "status": "planned",
+          "status": "done",
+          "completedOn": "2026-12-11",
           "plan": "superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md",
           "prerequisites": [
             "1.3.1"
@@ -641,33 +642,36 @@
           "tasks": [
             {
               "text": "Spine label with the app word as outlines, one fixed width (92 px) in every app, opening Start",
-              "done": false
+              "done": true
             },
             {
               "text": "Quick access (Save, Undo, Redo), document chips with the unsaved dot, overflow list and drag to reorder, the search field",
-              "done": false
+              "done": true
             },
             {
               "text": "Index tabs with the clipped corner, File as a tab, the tabs-only chevron",
-              "done": false
+              "done": true
             },
             {
               "text": "The band as a sheet: group names on the left in the index face, corner arrows where an app has a card or pane, frame sizes of spec 4.3",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "text": "Field codes, compact mode, overflow and the command search work as before (their tests pass); new parts have keyboard paths and automation names",
-              "done": false
+              "done": true,
+              "evidence": "full test run at 2ca98f9a with `RAFFICA_REQUIRE_OCR=1` (13,165 tests, 0 failed, 222 skipped), among them `FieldCodeInputTests` (with `FieldCodesPeekTheBandWhenTabsOnly`), `RibbonCompactTests`, `RibbonOverflowTests`, `SearchFieldTests`, `AChipIsOneTabStop`, `TheContextMenuMovesAndCloses`, `TheLabelIsAButtonNamedForItsApp`, `ALauncherOpensWhatItsCommandOpens` and `TheTitleBarKeyTipsActInBothApps` (Write and PDF); after the look fixes (b6ca4f34, 799c9ec9) the shell tests 1,137 of 1,137 and the Write and PDF title bar, chip and Start classes green; the Native AOT apps on the Windows PC with real input and UI Automation on 2026-12-10 (every new part named in English and German, Tab order spine, quick access, one stop per chip), decision \"Raffica shell: the B1 title bar, index tabs and band (M1.3.2)\""
             },
             {
               "text": "Save, Undo, Redo and the first chip have the same x in Write and PDF, English and German (test)",
-              "done": false
+              "done": true,
+              "evidence": "`QuickAccessAndTheFirstChipStandAtTheShellPlaces` (en, de) in `WriteTitleBarTests` and `PdfTitleBarTests` against `TitleBarMetrics` (96, 125, 154, 191) and `TitleBarTests.PartsStandAtTheirFixedPlaces` in the shell; measured through UI Automation on the Native AOT apps on the Windows PC: 96, 125, 154 and 191 in both apps, English and German, light, dark and high contrast"
             },
             {
               "text": "The Home hint is at or below the real band in English and German; startup on the Windows PC shows no regression, or the owner has the numbers",
-              "done": false
+              "done": true,
+              "evidence": "`RibbonStartupTests` and `PdfRibbonStartupTests` (`TheHintOfTheHomeBandIsNoWiderThanTheRealBandInEnglishAndGerman`: Write 3945 and 4579 px against the hint 2500, PDF 1453 and 1710 px against 1350, both unchanged), `FindCommandTests` and `ObjectRibbonTests` in the full run; Native AOT start on the Windows PC, 3 interleaved rounds of 10 against e08e9a5c: Write level, PDF about 16 ms and the gallery 35 to 40 ms slower (a gen1 collection the new tab row and band tip the start into, and in the German gallery a Home band built twice); investigated and accepted, the numbers with the owner in the decision \"Raffica shell: the B1 title bar, index tabs and band (M1.3.2)\""
             }
           ]
         },
@@ -1728,7 +1732,7 @@
     },
     {
       "title": "Accessibility items deferred from the frame",
-      "text": "Not done in milestone 1.2: the selected state of ribbon tabs is not exposed to assistive technology (only a style class; the document tabs expose it since milestone 2.1), the search results list has no selection semantics, and a document tab has two tab stops (tab and close button)."
+      "text": "Not done in milestone 1.2: the selected state of ribbon tabs is not exposed to assistive technology (only a style class; the document tabs expose it since milestone 2.1), and the search results list has no selection semantics. Done in milestone 1.3.2: a document tab had two tab stops (tab and close button); a document chip is now one tab stop and its close button none (`AChipIsOneTabStop`)."
     },
     {
       "title": "macOS print panel",

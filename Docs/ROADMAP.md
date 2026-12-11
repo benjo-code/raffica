@@ -28,7 +28,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 1.1 | Tokens and base controls | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-1-tokens-and-base-controls.md) | 2026-11-03 |
 | 1.2 | App frame | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-2-app-frame.md) | 2026-11-04 |
 | 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | 2026-12-09 |
-| 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | 🟡 planned | [Plan](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) | – |
+| 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) | 2026-12-11 |
 | 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | ⬜ open | – | – |
 | 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | ⬜ open | – | – |
 | 2 | Create spec for Raffica PDF | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-pdf-spec.md) | 2026-11-04 |
@@ -275,20 +275,20 @@ Goal: Write and PDF run in the B1 colours, faces and control sizes with their pr
 - [x] The CI size checks pass and `--measure-startup` on the Windows PC (3 interleaved rounds of 10) shows no regression, or the owner has the numbers – size steps of `build-linux`, `build-windows` and `build-macos` green (runs 48390819070 and 48399057033); Native AOT start on the Windows PC, 3 interleaved rounds of 10 against the branch point: Write no regression, PDF cold level after the band hint, PDF warm about 11 ms slower (265.2 against 253.4 ms in one session, over the 262.5 ms limit), the cost of drawing the index face; numbers with the owner in the decision "Design direction: B1" and pull request 171
 
 ## Milestone 1.3.2 – Shell redesign B1: title bar, index tabs and band
-**Status:** 🟡 planned · **Plan:** [2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) · **Prerequisites:** M1.3.1
+**Status:** ✅ done (2026-12-11) · **Plan:** [2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) · **Prerequisites:** M1.3.1
 
 Goal: Write and PDF have the spine label, quick access, document chips, the index tabs with File and the band as a sheet.
 
 **Tasks**
-- [ ] Spine label with the app word as outlines, one fixed width (92 px) in every app, opening Start
-- [ ] Quick access (Save, Undo, Redo), document chips with the unsaved dot, overflow list and drag to reorder, the search field
-- [ ] Index tabs with the clipped corner, File as a tab, the tabs-only chevron
-- [ ] The band as a sheet: group names on the left in the index face, corner arrows where an app has a card or pane, frame sizes of spec 4.3
+- [x] Spine label with the app word as outlines, one fixed width (92 px) in every app, opening Start
+- [x] Quick access (Save, Undo, Redo), document chips with the unsaved dot, overflow list and drag to reorder, the search field
+- [x] Index tabs with the clipped corner, File as a tab, the tabs-only chevron
+- [x] The band as a sheet: group names on the left in the index face, corner arrows where an app has a card or pane, frame sizes of spec 4.3
 
 **Acceptance criteria**
-- [ ] Field codes, compact mode, overflow and the command search work as before (their tests pass); new parts have keyboard paths and automation names
-- [ ] Save, Undo, Redo and the first chip have the same x in Write and PDF, English and German (test)
-- [ ] The Home hint is at or below the real band in English and German; startup on the Windows PC shows no regression, or the owner has the numbers
+- [x] Field codes, compact mode, overflow and the command search work as before (their tests pass); new parts have keyboard paths and automation names – full test run at 2ca98f9a with `RAFFICA_REQUIRE_OCR=1` (13,165 tests, 0 failed, 222 skipped), among them `FieldCodeInputTests` (with `FieldCodesPeekTheBandWhenTabsOnly`), `RibbonCompactTests`, `RibbonOverflowTests`, `SearchFieldTests`, `AChipIsOneTabStop`, `TheContextMenuMovesAndCloses`, `TheLabelIsAButtonNamedForItsApp`, `ALauncherOpensWhatItsCommandOpens` and `TheTitleBarKeyTipsActInBothApps` (Write and PDF); after the look fixes (b6ca4f34, 799c9ec9) the shell tests 1,137 of 1,137 and the Write and PDF title bar, chip and Start classes green; the Native AOT apps on the Windows PC with real input and UI Automation on 2026-12-10 (every new part named in English and German, Tab order spine, quick access, one stop per chip), decision "Raffica shell: the B1 title bar, index tabs and band (M1.3.2)"
+- [x] Save, Undo, Redo and the first chip have the same x in Write and PDF, English and German (test) – `QuickAccessAndTheFirstChipStandAtTheShellPlaces` (en, de) in `WriteTitleBarTests` and `PdfTitleBarTests` against `TitleBarMetrics` (96, 125, 154, 191) and `TitleBarTests.PartsStandAtTheirFixedPlaces` in the shell; measured through UI Automation on the Native AOT apps on the Windows PC: 96, 125, 154 and 191 in both apps, English and German, light, dark and high contrast
+- [x] The Home hint is at or below the real band in English and German; startup on the Windows PC shows no regression, or the owner has the numbers – `RibbonStartupTests` and `PdfRibbonStartupTests` (`TheHintOfTheHomeBandIsNoWiderThanTheRealBandInEnglishAndGerman`: Write 3945 and 4579 px against the hint 2500, PDF 1453 and 1710 px against 1350, both unchanged), `FindCommandTests` and `ObjectRibbonTests` in the full run; Native AOT start on the Windows PC, 3 interleaved rounds of 10 against e08e9a5c: Write level, PDF about 16 ms and the gallery 35 to 40 ms slower (a gen1 collection the new tab row and band tip the start into, and in the German gallery a Home band built twice); investigated and accepted, the numbers with the owner in the decision "Raffica shell: the B1 title bar, index tabs and band (M1.3.2)"
 
 ## Milestone 1.3.3 – Shell redesign B1: side index, panes and status bar
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.2
@@ -1140,7 +1140,7 @@ Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, o
 - **Write: grammar check:** LanguageTool (LGPL) needs Java; a grammar check is left out of Write's first release (Write spec, section 3).
 - **Write: right-to-left scripts:** Arabic, Hebrew and bidirectional text: layout, caret and selection in both directions. The first release keeps such text without loss but shows it left to right with a note (owner, 2026-11-13; Write spec, section 3).
 - **Write: templates, regular expressions, tagged PDF:** Templates (`.dotx`, `.dotm`), regular expressions in find and replace, tagged PDF and PDF/A export (Write spec, sections 3 and 6).
-- **Accessibility items deferred from the frame:** Not done in milestone 1.2: the selected state of ribbon tabs is not exposed to assistive technology (only a style class; the document tabs expose it since milestone 2.1), the search results list has no selection semantics, and a document tab has two tab stops (tab and close button).
+- **Accessibility items deferred from the frame:** Not done in milestone 1.2: the selected state of ribbon tabs is not exposed to assistive technology (only a style class; the document tabs expose it since milestone 2.1), and the search results list has no selection semantics. Done in milestone 1.3.2: a document tab had two tab stops (tab and close button); a document chip is now one tab stop and its close button none (`AChipIsOneTabStop`).
 - **macOS print panel:** Print through the native macOS print panel (Preview, PDF export, presets) instead of the app's own CUPS print card. Left out of subproject 4 because it needs Objective-C interop for NSPrintOperation; the own card over CUPS is the decided path (spec 5.6).
 - **Tabs between windows and open in a new window:** Pagewing 1.0 let a tab be moved to its own window (menu "Open in new window", M4) and dragged between windows (M4.1, Windows only). Raffica PDF 2.1 has one window with tabs; the frame's `DocumentTabs` has no drag-out. Revisit after 2.6 or when the owner asks.
 - **Setting "reduce animations":** Pagewing 1.0 had it in the settings (M6, because Avalonia had no system setting for it). Raffica's shell has no such setting; add it as an extra row of the settings dialog or as a shell setting once the shell has animations that matter.
