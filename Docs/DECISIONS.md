@@ -52,7 +52,7 @@ Log of architecture and technology decisions. Newest entries on top.
 - CI runs `--check` on Linux (step "Spine words are up to date"). `Assets/Fonts/SOURCES.md` has a section "Spine words".
 
 *Chips* (`DocumentTabs`, `DocumentTabItem`, the internal `DocumentChipRow` and `DocumentChipDrag`)
-- 26 high, 120 to 232 wide, radius `Raffica.Radius.Control`. The current chip is `Surface.Band` with an `Edge.Sheet` edge and text at 600.
+- 26 high, 120 to 232 wide (`TitleBarMetrics.ChipMin` and `ChipMax`, which the chip row, the title bar and a test of the tokens share), radius `Raffica.Radius.Control`. The current chip is `Surface.Band` with an `Edge.Sheet` edge and text at 600.
 - The list button (`PART_AllTabs`) and "+" (`PART_New`) come after the chips, "+" first.
 - The list menu, the chip context menu, the drag state and the drop line are each made on first use.
 
@@ -104,8 +104,9 @@ Both hints stay below the real band in both languages and are unchanged.
 - **Keyboard focus means focus that arrives by Tab or the arrow keys** (the pseudo-class `:keyboard-focus`). Click focus does not count, so a current dirty chip shows its dot again once the pointer leaves.
 - **Start sets `Tabs.Selected` to null,** so a click on any chip, the last current one included, is a selection change and returns.
 - **Ctrl+W, and ⌘W of the macOS menu, on a focused chip close that chip,** elsewhere the active document. In Write this is `WriteWindow.CloseTabOrWindow` and the window's key handler; in PDF it is `CloseFocusedOrActiveTabAsync` behind `file.close`.
-- **The command search leaves Start before it acts:** a command chosen there, and in PDF the palette's "Go to page" and outline entries.
-- **While it peeks,** the peeked tab looks current, a click on it ends the peek, and a peek that ends with the focus in the band gives the focus to the active tab.
+- **A command that acts on the document leaves Start before it runs, from every path** (final review): a shortcut, the macOS menu of both apps and the command search go through one rule per app (PDF `RunOverStart` and `KeepsStart`; Write `LeaveStartFor` and `KeepsStart`), as do the PDF palette's "Go to page" and outline entries. Only commands that act on the window keep Start: New (Write), Open, Settings, the command search (Write), help (PDF), About, the default app and the update check, and Close tab while a chip has the keyboard focus (it closes that chip, as its close button does; with no chip focused, Ctrl+W and ⌘W leave Start and close the active document in view, so a question about its changes shows it). So a key can no longer change, save or print a document the user cannot see, and the key and the search agree.
+- **While it peeks,** the peeked tab looks current, a click on it ends the peek, and a peek that ends with the focus in the band gives the focus to the active tab, the way the user acted last during the peek: after a press without a focus ring, after a key with one (final review).
+- **The key tips' peek ends with the key tips** (final review): Alt or F10 again, Tab, a click, the window losing the focus or a command run end it, as in Office, not only Esc back to the tab letters. A peek the user started with a click is the ribbon's and a later key-tip session leaves it alone.
 - **The least scroll step of the band's chevrons is 48 DIP** (it was 96). The narrower sheet viewport left less overlap than 96.
 - **The corner arrow's icon is 16 px**, not the board's 12: `StrokeIcon` draws 16 or 20.
 - **The spine outlines come from the `glyf` table, not from `SKFont.GetGlyphPath`.** FreeType rounds outlines to 1/1024 em and DirectWrite hands cubics, so a file made on Windows failed the Linux `--check`. The glyf reader gives bytes identical to the Skia and DirectWrite outlines on Windows, turned back into quadratics.
@@ -116,7 +117,7 @@ Both hints stay below the real band in both languages and are unchanged.
   - The order is chips, "+", list, on screen and in the tab order, as spec section 2 says ("a list at the end").
   - The 1 px line under the title bar (a part of design D in the `AppFrame` template) is gone. The row stays 36 high.
   - A dirty chip is named "<title>, unsaved changes" ("..., ungespeicherte Änderungen"; `TabUnsavedNameFormat`, `ShellStrings.TabUnsavedName`).
-- **The group digit covers the corner arrow while command codes show.** This is by design: the arrow has no code of its own and hides, and the digit stands in its slot (look finding 2).
+- **The group digit covers the corner arrow while command codes show.** This is by design: the arrow has no code of its own and hides, and the digit stands in its slot (look finding 2). The arrows already hide at the first stage of the key tips (the tab letters), so an arrow that has the keyboard focus loses it when Alt is pressed.
 
 **Measured: start on the Windows PC.** Native AOT, `--measure-startup`, 3 interleaved rounds of 10, n = 30 per side. The medians are in ms, before (`e08e9a5c`) and after (`799c9ec9`); the limits are from `s_pdfBudgets`, `s_writeBudgets` and the gallery table, each budget × 1.25.
 
@@ -160,10 +161,15 @@ PDF and the gallery were slower in every round. PDF cold after the change is ove
 - **At the command level (Alt, then a tab letter),** the tab letters keep their badges but File (`S`) and Save, Undo and Redo (`1`, `2`, `3`) lose theirs. The first level is right.
 - **Known limits:**
   - On Start the notification row is hidden until the return, including a print job's Cancel.
-  - **Catalog shortcuts act on the document hidden behind Start** while Start shows, for example Ctrl+S, Ctrl+P, Ctrl+F and zoom, and ⌘Z and ⌘V on macOS. The command search leaves Start before it acts (`ChooseFromSearch`); the keys do not (`AttachKeys`). A paste or an edit key can therefore change a document the user cannot see. Open for the owner (leaving Start first, as the search does, is the likely fix).
+  - Showing Start moves the focus, so an open draft (a text box, a field edit, a PDF text edit) is committed or parked as on a switch to another document. A mode itself waits.
+  - Closing a dirty document that is not the active one from Start leaves Start: the question about its changes has to show it.
+  - The page view's focus retry after an open (6 times 50 ms) takes the focus from a chip that was focused within about 300 ms of the open.
+  - A resize that pushes a focused chip into the list leaves the window without a focused element (the chip turns invisible during measure).
   - With two windows, one window's close can write back a stale `TabsOnly`.
   - A drop beside the current chip swapped in at the end can send the dragged chip into the list.
-- **Not checked:** 125 % and 150 % scaling on a real display, Narrator itself (only the UI Automation tree was read), IME, a 640 px window (Write's minimum width is about 1024), Start giving way to a drop, a recent entry, a hand-over or "+" (only a chip click, Esc and Alt `S` were driven), closing the last document on Start, Ctrl+Tab on Start, PDF quick access acting, the chip drag and overflow in PDF (the same shell control as in Write), Write Home's corner arrows (they need 2500 px), a click on Write's Picture, Table and Review corner arrows (found and their state read only), and the dirty dot in high contrast.
+  - **Small debts of the code:** the sheet insets are written twice (the `AppFrame.axaml` margin and `RibbonView.SheetInsets`) and `Raffica.Size.SheetGap` is not used; the tab's font size and weight are set in its `ControlTheme` beside the `TextBlock.index-tab` class (the type-scale tests pin the class); `RibbonView.RefreshCommandStates` walks the band's visual tree four times (not on the key path: Write debounces it by 100 ms).
+  - The CI step "Spine words are up to date" downloads the pinned font from raw.githubusercontent.com, so an outage there fails a pull request that changed nothing of it (the pinned SHA-256 keeps the result deterministic; a cached copy is an option).
+- **Not checked:** 125 % and 150 % scaling on a real display, the start cost with tabs only on, Narrator itself (only the UI Automation tree was read), IME, a 640 px window (Write's minimum width is about 1024), Start giving way to a drop, a recent entry, a hand-over or "+" (only a chip click, Esc and Alt `S` were driven), closing the last document on Start, Ctrl+Tab on Start, PDF quick access acting, the chip drag and overflow in PDF (the same shell control as in Write), Write Home's corner arrows (they need 2500 px), a click on Write's Picture, Table and Review corner arrows (found and their state read only), and the dirty dot in high contrast.
 
 **Rationale:**
 - One title bar, one tab shape and one band, built in the shell and placed by the apps, cannot drift apart between the apps. `TitleBarMetrics` lets both apps' tests pin the places against one source.
