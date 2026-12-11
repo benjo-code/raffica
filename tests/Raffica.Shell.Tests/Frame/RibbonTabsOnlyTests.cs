@@ -249,6 +249,22 @@ public sealed class RibbonTabsOnlyTests
 
         Assert.False(s.Ribbon.IsPeeking);
         Assert.True(Tab(s.Ribbon, "Insert").IsFocused);
+        Assert.Contains(":focus-visible", Tab(s.Ribbon, "Insert").Classes);
+    }
+
+    // A command clicked in the band ends the peek: the focus goes back to the tab as a click puts it, with no keyboard ring.
+    [AvaloniaFact]
+    public void ACommandClickedInThePeekGivesTheFocusToTheTabWithoutARing()
+    {
+        var s = Peeking();
+        var picture = RibbonViewTests.ButtonFor(s.Ribbon, "picture");
+
+        Click(s.Window, picture);
+
+        Assert.False(s.Ribbon.IsPeeking);
+        var insert = Tab(s.Ribbon, "Insert");
+        Assert.True(insert.IsFocused);
+        Assert.DoesNotContain(":focus-visible", insert.Classes);
     }
 
     [AvaloniaFact]

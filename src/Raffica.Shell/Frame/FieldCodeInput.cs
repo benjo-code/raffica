@@ -350,9 +350,9 @@ public sealed class FieldCodeInput : IDisposable
     {
         if (_session.Stage is FieldCodeStage.TabLetters or FieldCodeStage.Off)
         {
-            // Esc back to the tab letters gives up the chosen tab, and the band it peeked goes with it. A mode that ends otherwise leaves the peek to the
-            // ribbon: a command run, Esc, a click or the focus elsewhere end it there (a key such as Tab moves into the band and keeps it).
-            if (_sessionPeek && _session.Stage == FieldCodeStage.TabLetters)
+            // Esc back to the tab letters gives up the chosen tab, and the band it peeked goes with it; so does the end of the mode, however it ends
+            // (Alt or F10 again, Tab, a click, the window losing the focus, a command run), as the band collapses with the key tips in Office.
+            if (_sessionPeek)
             {
                 _ribbon.EndPeek();
             }

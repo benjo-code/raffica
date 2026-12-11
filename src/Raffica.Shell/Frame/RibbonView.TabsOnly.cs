@@ -26,6 +26,9 @@ public partial class RibbonView
     private bool _peeking;
     private TopLevel? _peekRoot;
 
+    // How the user acted last while the band peeks: a focus that the end of the peek moves back to the tab comes the same way (no keyboard ring after a click).
+    private NavigationMethod _peekInput;
+
     /// <summary>
     /// Raised when the chevron switched <see cref="IsTabsOnly"/>, with the new value (the app saves it as <see cref="ShellSettings.TabsOnly"/>).
     /// Setting the property from code raises nothing.
@@ -55,7 +58,9 @@ public partial class RibbonView
         ReleaseBand();
         _peeking = true;
         _peekRoot = root;
+        _peekInput = NavigationMethod.Tab;
         root.AddHandler(KeyDownEvent, OnPeekKeyDown);
+        root.AddHandler(KeyDownEvent, OnPeekKeyInput, RoutingStrategies.Tunnel, handledEventsToo: true);
         root.AddHandler(PointerPressedEvent, OnPeekPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         root.AddHandler(GotFocusEvent, OnPeekGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         root.SizeChanged += OnPeekRootSizeChanged;
@@ -67,7 +72,7 @@ public partial class RibbonView
         RefreshBadges();
     }
 
-    /// <summary>Ends the peek: the band leaves the document again. A keyboard focus inside the band goes to the active tab. Does nothing while the band does not peek.</summary>
+    /// <summary>Ends the peek: the band leaves the document again. A keyboard focus inside the band goes to the active tab, by the way the user acted last during the peek (a click gives no keyboard ring). Does nothing while the band does not peek.</summary>
     public void EndPeek()
     {
         if (!_peeking)
@@ -80,6 +85,7 @@ public partial class RibbonView
         if (_peekRoot is { } root)
         {
             root.RemoveHandler(KeyDownEvent, OnPeekKeyDown);
+            root.RemoveHandler(KeyDownEvent, OnPeekKeyInput);
             root.RemoveHandler(PointerPressedEvent, OnPeekPointerPressed);
             root.RemoveHandler(GotFocusEvent, OnPeekGotFocus);
             root.SizeChanged -= OnPeekRootSizeChanged;
@@ -90,7 +96,7 @@ public partial class RibbonView
         UpdateCurrentTab();
         if (focusInBand)
         {
-            ActiveTabButton()?.Focus(NavigationMethod.Tab);
+            ActiveTabButton()?.Focus(_peekInput);
         }
     }
 
@@ -184,8 +190,12 @@ public partial class RibbonView
         }
     }
 
+    // A key while the band peeks: a focus the end of the peek moves goes as by the keyboard.
+    private void OnPeekKeyInput(object? sender, KeyEventArgs e) => _peekInput = NavigationMethod.Tab;
+
     private void OnPeekPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        _peekInput = NavigationMethod.Pointer;
         if (!IsInBandOrTabRow(e.Source))
         {
             EndPeek();
