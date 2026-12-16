@@ -126,7 +126,7 @@ public sealed class PaneTests
         Assert.Contains("index-small", number.Classes);
         ControlHarness.AssertToken("Raffica.Brush.Surface.Fill", count.Background);
         Assert.Equal(new CornerRadius(2), count.CornerRadius);
-        Assert.True(count.TranslatePoint(default, header)!.Value.X >= title.TranslatePoint(default, header)!.Value.X + title.Bounds.Width);
+        Assert.Equal(title.TranslatePoint(default, header)!.Value.X + title.Bounds.Width + 8, count.TranslatePoint(default, header)!.Value.X, 0.01);
 
         var close = CloseOf(pane)!;
         Assert.NotNull(close);
@@ -224,7 +224,7 @@ public sealed class PaneTests
         Assert.Equal(38, footer.Bounds.Height, 0.01);
         Assert.Equal(new Thickness(0, 1, 0, 0), footer.BorderThickness);
         ControlHarness.AssertToken("Raffica.Brush.Rule", footer.BorderBrush);
-        Assert.Equal(new Thickness(6), footer.Padding);
+        Assert.Equal(new Thickness(6, 0), footer.Padding);
         Assert.True(button.IsVisible && button.Bounds.Width > 0);
 
         sheet.Footer = null;
@@ -245,7 +245,9 @@ public sealed class PaneTests
         close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(1, state.Ran);
         Assert.Equal("view.outline", Assert.Single(invoked).Id);
-        Assert.Null(ToolTip.GetTip(close));
+        var named = Assert.IsType<TooltipContent>(ToolTip.GetTip(close));
+        Assert.Equal("Close Outline", named.Title);
+        Assert.Null(named.Description);
 
         state.Enabled = false;
         pane.RefreshStates();
@@ -259,7 +261,7 @@ public sealed class PaneTests
         state.Enabled = true;
         pane.RefreshStates();
         Assert.True(close.IsEnabled);
-        Assert.Null(ToolTip.GetTip(close));
+        Assert.Null(Assert.IsType<TooltipContent>(ToolTip.GetTip(close)).Description);
     }
 
     [AvaloniaFact]
@@ -328,5 +330,89 @@ public sealed class PaneTests
         var body = ControlHarness.Part<Border>(pane, "PART_Body");
         Assert.Equal(new Thickness(0), body.Padding);
         Assert.Equal(0, sheet.TranslatePoint(default, body)!.Value.X, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void TheFooterHoldsButtonsAtTheirFullHeight()
+    {
+        var tall = new Button { Content = "Rotate", Height = 28 };
+        var quiet = new Button { Content = "Up" };
+        quiet.Classes.Add("quiet");
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { tall, quiet } };
+        var (_, pane) = ShowPane(new Pane { Title = "Outline", Content = new Sheet { Footer = row } });
+        var footer = ControlHarness.Part<Border>(pane, "PART_Footer");
+
+        Assert.Equal(38, footer.Bounds.Height, 0.01);
+        Assert.Equal(28, tall.Bounds.Height, 0.01);
+        Assert.Equal(26, quiet.Bounds.Height, 0.01);
+        var tallTop = tall.TranslatePoint(default, footer)!.Value.Y;
+        var quietTop = quiet.TranslatePoint(default, footer)!.Value.Y;
+
+        // Centred between the 1 px rule and the bottom edge, with the 6 px padding at the sides only.
+        Assert.Equal(1 + ((37 - 28) / 2.0), tallTop, 0.51);
+        Assert.Equal(1 + ((37 - 26) / 2.0), quietTop, 0.51);
+        Assert.Equal(6, tall.TranslatePoint(default, footer)!.Value.X, 0.01);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Dokumenteigenschaften und Einstellungen")]
+    [InlineData("Ein sehr langer Name eines Bereichs, der nicht in die Kopfzeile passt")]
+    public void ALongTitleShrinksAndLeavesTheBadgeAndTheCloseButtonAtTheirPlace(string text)
+    {
+        var (_, pane) = ShowPane(new Pane { Title = text, Content = new Sheet { Count = 128 }, CloseCommand = new CloseState().Command });
+        var header = ControlHarness.Part<Border>(pane, "PART_Header");
+        var title = ControlHarness.Part<TextBlock>(pane, "PART_Title");
+        var count = ControlHarness.Part<Border>(pane, "PART_Count");
+        var close = CloseOf(pane)!;
+
+        var titleLeft = title.TranslatePoint(default, header)!.Value.X;
+        var countLeft = count.TranslatePoint(default, header)!.Value.X;
+        var closeLeft = close.TranslatePoint(default, header)!.Value.X;
+        var unbounded = new TextBlock { Text = text, FontSize = title.FontSize, FontWeight = title.FontWeight, FontFamily = title.FontFamily };
+        unbounded.Measure(Size.Infinity);
+
+        Assert.True(unbounded.DesiredSize.Width > title.Bounds.Width + 1, "the title is cut, not measured at full length");
+        Assert.Equal(title.TextTrimming, TextTrimming.CharacterEllipsis);
+        Assert.Equal(titleLeft + title.Bounds.Width + 8, countLeft, 0.01);
+        Assert.True(countLeft + count.Bounds.Width <= closeLeft + 0.01, "the badge does not run under the close button");
+        Assert.Equal(header.Bounds.Width - 5, closeLeft + 28, 0.01);
+        Assert.True(count.Bounds.Width > 0 && title.Bounds.Width > 0);
+    }
+
+    [AvaloniaFact]
+    public void TheNameOfThePaneHasNoCountWithoutAName()
+    {
+        var (_, pane) = ShowPane(new Pane { Content = new Sheet { Count = 3 } });
+        var peer = ControlAutomationPeer.CreatePeerForElement(pane);
+        Assert.NotEqual(", 3", peer.GetName());
+        Assert.DoesNotContain(", 3", peer.GetName() ?? string.Empty);
+
+        pane.PaneName = "Navigation";
+        Assert.Equal("Navigation, 3", peer.GetName());
+    }
+
+    [AvaloniaFact]
+    public void ATitleChangeIsAnnouncedAsANameChange()
+    {
+        var (window, pane) = ShowPane(new Pane { Title = "Outline", Content = new Sheet { Count = 3 }, CloseCommand = new CloseState().Command });
+        var peer = ControlAutomationPeer.CreatePeerForElement(pane);
+        Assert.Equal("Outline, 3", peer.GetName());
+
+        pane.Title = "Bookmarks";
+        ControlHarness.Settle(window);
+
+        Assert.Equal("Bookmarks, 3", peer.GetName());
+        Assert.Equal("Close Bookmarks", AutomationProperties.GetName(CloseOf(pane)!));
+        Assert.Equal("Close Bookmarks", Assert.IsType<TooltipContent>(ToolTip.GetTip(CloseOf(pane)!)).Title);
+    }
+
+    [AvaloniaFact]
+    public void TheCountIsNotReadASecondTimeAsItsOwnText()
+    {
+        var (_, pane) = ShowPane(new Pane { Title = "Outline", Content = new Sheet { Count = 3 } });
+        var number = ControlHarness.Part<TextBlock>(pane, "PART_CountText");
+
+        Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(number));
+        Assert.False(ControlAutomationPeer.CreatePeerForElement(number).IsControlElement());
     }
 }

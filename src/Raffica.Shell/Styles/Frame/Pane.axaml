@@ -6,7 +6,7 @@
     corners. The header is 38 high (Raffica.Size.PanelHeader), padded 12 on the left and 5 on the right, with a 1 px rule below it: the name
     in 14 / 600 Text.Primary, the count in a Surface.Fill badge (index face, 13 / 600) after it and the close button, 28 x 28, at the right
     (the button is made only when a close command is set). The content stands flush below the header when it is an IPaneSheet, else it has the old 12 px inset. The footer is 38 high
-    with a 1 px rule above and 6 px padding, and is there only while the content gives one. The frame border is always 1 px wide
+    with a 1 px rule above and 6 px padding at its sides (its content stands centred between the rule and the bottom), and is there only while the content gives one. The frame border is always 1 px wide
     so that the F6 focus, which draws the edge in ink, does not shift anything. The document pane has no header, no footer, no padding, no
     edge and no surface. The fills are set by styles, not on the template parts, so that the states can override them.
   -->
@@ -17,20 +17,23 @@
           <Grid RowDefinitions="Auto,*,Auto">
             <Border x:Name="PART_Header" Grid.Row="0" Height="{DynamicResource Raffica.Size.PanelHeader}"
                     BorderThickness="0,0,0,1" Padding="12,0,5,0">
-              <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                <TextBlock x:Name="PART_Title" Grid.Column="0" Text="{TemplateBinding Title}" FontSize="14" FontWeight="600"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <Border x:Name="PART_Count" Grid.Column="1" Margin="8,0,0,0" Padding="6,3" CornerRadius="2" VerticalAlignment="Center"
-                        IsVisible="{TemplateBinding Count, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock x:Name="PART_CountText" Classes="index-small" />
-                </Border>
-                <Panel x:Name="PART_CloseHost" Grid.Column="3" VerticalAlignment="Center" />
+              <Grid ColumnDefinitions="*,Auto">
+                <frame:TitleBadgeRow Grid.Column="0">
+                  <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" FontSize="14" FontWeight="600"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                  <Border x:Name="PART_Count" Margin="8,0,0,0" Padding="6,3" CornerRadius="2" VerticalAlignment="Center"
+                          IsVisible="{TemplateBinding Count, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <!-- The count is read as part of the pane's name, not a second time as text of its own. -->
+                    <TextBlock x:Name="PART_CountText" Classes="index-small" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                </frame:TitleBadgeRow>
+                <Panel x:Name="PART_CloseHost" Grid.Column="1" VerticalAlignment="Center" />
               </Grid>
             </Border>
             <Border x:Name="PART_Body" Grid.Row="1" Padding="12">
               <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
             </Border>
-            <Border x:Name="PART_Footer" Grid.Row="2" Height="38" BorderThickness="0,1,0,0" Padding="6"
+            <Border x:Name="PART_Footer" Grid.Row="2" Height="38" BorderThickness="0,1,0,0" Padding="6,0"
                     IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNotNull}}">
               <ContentPresenter x:Name="PART_FooterPresenter" Content="{TemplateBinding Footer}" VerticalContentAlignment="Center" />
             </Border>

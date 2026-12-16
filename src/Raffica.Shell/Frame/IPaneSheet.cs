@@ -14,6 +14,6 @@ public interface IPaneSheet
     /// <summary>The control shown in the footer below the rows, or null for no footer.</summary>
     Control? Footer { get; }
 
-    /// <summary>Raised when <see cref="Count"/> or <see cref="Footer"/> changed.</summary>
+    /// <summary>Raised when <see cref="Count"/> or <see cref="Footer"/> changed. It is raised on the UI thread.</summary>
     event Action? SheetChanged;
 }

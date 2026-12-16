@@ -84,4 +84,23 @@ public sealed class PaneRowsTests
             Assert.Equal(new CornerRadius(0), other.CornerRadius);
         }
     }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
+    public void ADisabledRowReadsInTheDisabledTextColour(ThemeMode mode)
+    {
+        var (window, list, items) = Show(mode);
+        items[0].IsEnabled = false;
+        list.SelectedIndex = 1;
+        items[1].IsEnabled = false;
+        ControlHarness.Settle(window);
+
+        ControlHarness.AssertToken("Raffica.Brush.Text.Disabled", ControlHarness.Presenter(items[0]).Foreground);
+        ControlHarness.AssertToken("Raffica.Brush.Text.Disabled", ControlHarness.Presenter(items[1]).Foreground, "selected and disabled");
+        StateMatrix.Force(items[0], ":pointerover");
+        ControlHarness.Settle(window);
+        ControlHarness.AssertToken("Raffica.Brush.Text.Disabled", ControlHarness.Presenter(items[0]).Foreground, "under the pointer");
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", ControlHarness.Presenter(items[2]).Foreground, "an enabled row");
+    }
 }

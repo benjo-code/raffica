@@ -41,4 +41,8 @@
     <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
+  <!-- A row that is off reads in the disabled text colour, also while it is selected or under the pointer; this comes last so that it wins. -->
+  <Style Selector="ListBox.pane-rows > ListBoxItem:disabled /template/ ContentPresenter#PART_ContentPresenter, ListBox.pane-rows > ListBoxItem:selected:disabled /template/ ContentPresenter#PART_ContentPresenter, ListBox.pane-rows > ListBoxItem:pointerover:disabled /template/ ContentPresenter#PART_ContentPresenter, ListBox.pane-rows > ListBoxItem:selected:pointerover:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
+  </Style>
 </Styles>

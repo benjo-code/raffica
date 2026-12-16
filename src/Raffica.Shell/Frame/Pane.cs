@@ -51,7 +51,11 @@ public class Pane : ContentControl, IPaneItem
         IsPaneFocusedProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.PseudoClasses.Set(":pane-focused", e.GetNewValue<bool>()));
         IsDocumentProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.PseudoClasses.Set(":document", e.GetNewValue<bool>()));
         CloseCommandProperty.Changed.AddClassHandler<Pane>((pane, _) => pane.UpdateCloseButton());
-        TitleProperty.Changed.AddClassHandler<Pane>((pane, _) => pane.UpdateCloseButton());
+        TitleProperty.Changed.AddClassHandler<Pane>((pane, e) =>
+        {
+            pane.UpdateCloseButton();
+            (ControlAutomationPeer.FromElement(pane) as PaneAutomationPeer)?.TitleChanged(e.OldValue as string);
+        });
         ContentProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.ContentChanged(e.OldValue as IPaneSheet, e.NewValue as IPaneSheet));
     }
 
@@ -91,7 +95,7 @@ public class Pane : ContentControl, IPaneItem
     {
         if (CloseCommand is { } command && _closeHost?.Children.FirstOrDefault() is Button close)
         {
-            CommandReasonTip.Apply(close, command, CloseName);
+            CommandReasonTip.Apply(close, command, CloseName, nameWhenEnabled: true);
         }
     }
 
@@ -185,14 +189,17 @@ public class Pane : ContentControl, IPaneItem
     /// <summary>The pane as an automation pane named after its title and its count, so the count is read with the name.</summary>
     private sealed class PaneAutomationPeer(Pane owner) : ContentControlAutomationPeer(owner)
     {
-        protected override string? GetNameCore() => NameWith(owner.Count);
+        protected override string? GetNameCore() => NameWith(owner.Title, owner.Count);
 
-        internal void CountChanged(int? old) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, NameWith(old), NameWith(owner.Count));
+        internal void CountChanged(int? old) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, NameWith(owner.Title, old), NameWith(owner.Title, owner.Count));
 
-        private string? NameWith(int? count)
+        internal void TitleChanged(string? old) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, NameWith(old, owner.Count), NameWith(owner.Title, owner.Count));
+
+        // The count is only added to a name there is: a pane with no title is named after its pane name, and has no ", 3" on its own.
+        private string? NameWith(string? title, int? count)
         {
-            var title = owner.Title ?? owner.PaneName;
-            return count is { } value ? $"{title}, {value}" : title;
+            var name = string.IsNullOrEmpty(title) ? owner.PaneName : title;
+            return count is { } value && !string.IsNullOrEmpty(name) ? $"{name}, {value}" : name;
         }
     }
 }
