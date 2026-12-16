@@ -132,6 +132,31 @@ public sealed class AppFrameLayoutTests
     }
 
     [AvaloniaFact]
+    public void AnIndexWithNoTabsLeavesTheGapOfASideWithNoIndex()
+    {
+        var index = new SideIndex { Side = PaneSide.Right };
+        var tabs = Index(PaneSide.Right).Tabs;
+        var (window, frame, _, _, _, doc, _) = Show();
+        frame.RightIndex = index;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (doc, 6, 480 - 12));
+
+        index.Tabs = tabs;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (doc, 6, 480 - 6 - 28), (index, 452, 28));
+
+        index.Tabs = [];
+        ControlHarness.Settle(window);
+        AssertColumns(window, (doc, 6, 480 - 12));
+        Assert.False(index.IsEffectivelyVisible);
+
+        // An app that shows and hides the index itself does not bring an empty strip back.
+        index.IsVisible = true;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (doc, 6, 480 - 12));
+    }
+
+    [AvaloniaFact]
     public void NoLineSeparatesTheTitleBarFromTheTabRow()
     {
         // B1: the title bar and the tab row are both the board (the boards draw no line between them); the 1 px rule under the title bar was D's.

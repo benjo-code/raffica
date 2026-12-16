@@ -30,7 +30,7 @@ public sealed record SideTabDefinition(string Label, string IconKey, CommandDefi
 /// that side, 2 px apart, the first 6 px below the top. A tab runs its command, which opens the pane or, for the current tab, closes it again;
 /// <see cref="RefreshStates"/> asks the commands again. The index is one tab stop (Tab enters on the current tab, else the first, and leaves
 /// again; Up, Down, Home and End move between the enabled tabs, Enter and Space run the focused one). For assistive technology it is a tab list
-/// named after its side. It is a stop of the F6 ring while it has tabs.
+/// named after its side. It is a stop of the F6 ring while it has tabs; with none (pseudo-class <c>:empty</c>) it takes no room.
 /// </summary>
 public sealed class SideIndex : TemplatedControl, IPaneStop
 {
@@ -44,6 +44,9 @@ public sealed class SideIndex : TemplatedControl, IPaneStop
     {
         SideProperty.Changed.AddClassHandler<SideIndex>((index, _) => index.Rebuild());
     }
+
+    /// <summary>Creates an index with no tabs.</summary>
+    public SideIndex() => PseudoClasses.Set(":empty", true);
 
     /// <summary>Raised after a tab's command ran (its <see cref="CommandDefinition.Run"/> has been called).</summary>
     public event Action<CommandDefinition>? CommandInvoked;
@@ -64,6 +67,7 @@ public sealed class SideIndex : TemplatedControl, IPaneStop
             ArgumentNullException.ThrowIfNull(value);
             field = value;
             Rebuild();
+            PseudoClasses.Set(":empty", value.Count == 0);
         }
     } = [];
 
@@ -88,11 +92,13 @@ public sealed class SideIndex : TemplatedControl, IPaneStop
     }
 
     /// <summary>Moves the keyboard focus to the current tab, else to the first enabled one. False when there is none.</summary>
-    public bool FocusFirst()
+    public bool FocusFirst() => FocusFirst(NavigationMethod.Tab);
+
+    internal bool FocusFirst(NavigationMethod method)
     {
         var tabs = CurrentTabs().Where(t => t.IsEnabled && t.IsVisible).ToList();
         var target = tabs.FirstOrDefault(t => t.IsCurrent) ?? tabs.FirstOrDefault();
-        return target?.Focus(NavigationMethod.Tab) ?? false;
+        return target?.Focus(method) ?? false;
     }
 
     /// <inheritdoc />

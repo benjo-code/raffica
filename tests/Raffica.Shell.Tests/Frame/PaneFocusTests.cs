@@ -260,6 +260,224 @@ public sealed class PaneFocusTests
         Assert.False(f.LeftIndex.IsPaneFocused);
     }
 
+    [AvaloniaTheory]
+    [InlineData("emptied", true)]
+    [InlineData("emptied", false)]
+    [InlineData("replaced", true)]
+    [InlineData("replaced", false)]
+    [InlineData("disabled", true)]
+    [InlineData("disabled", false)]
+    [InlineData("disabled, no other", true)]
+    [InlineData("disabled, no other", false)]
+    public void AnIndexThatLosesItsFocusedTabKeepsTheFocusOrGivesItToTheDocument(string how, bool navigating)
+    {
+        var f = CreateFrame();
+        var enabled = true;
+        var first = new SideTabDefinition("Marks", "Raffica.Icon.Save", new CommandDefinition("pane.marks", "Marks", "Raffica.Icon.Save", "1", () => { }, EnabledWhen: () => enabled, DisabledReason: () => "Not now"));
+        var second = new SideTabDefinition("Redact", "Raffica.Icon.Save", new CommandDefinition("pane.redact", "Redact", "Raffica.Icon.Save", "2", () => { }));
+        f.RightIndex.Tabs = how == "disabled, no other" ? [first] : [first, second];
+        ControlHarness.Settle(f.Window);
+        Assert.True(navigating ? f.Focus.Focus(f.RightIndex) : f.RightIndex.FocusFirst());
+        Assert.Same(first, Assert.IsType<SideTab>(f.Focused).Definition);
+
+        switch (how)
+        {
+            case "emptied":
+                f.RightIndex.Tabs = [];
+                break;
+            case "replaced":
+                f.RightIndex.Tabs = [second];
+                break;
+            default:
+                enabled = false;
+                f.RightIndex.RefreshStates();
+                break;
+        }
+
+        ControlHarness.Settle(f.Window);
+
+        // Another enabled tab of the index takes the focus, else the document; the mark and the status text stand where the focus is.
+        if (how is "replaced" or "disabled")
+        {
+            Assert.Same(second, Assert.IsType<SideTab>(f.Focused).Definition);
+            AssertMark(f, navigating ? f.RightIndex : null);
+        }
+        else
+        {
+            Assert.Same(f.Document.Content, f.Focused);
+            AssertMark(f, navigating ? f.Document : null);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APaneWhoseContentIsSwappedGivesTheFocusToTheDocument(bool navigating)
+    {
+        var f = CreateFrame();
+        Assert.True(navigating ? f.Focus.Focus(f.Right) : f.Right.FocusFirst());
+
+        f.Right.Content = new Button { Content = "Other" };
+        ControlHarness.Settle(f.Window);
+
+        Assert.Same(f.Document.Content, f.Focused);
+        AssertMark(f, navigating ? f.Document : null);
+    }
+
+    [AvaloniaFact]
+    public void APaneWhoseContentIsSwappedLeavesAFocusThatTheAppPlacedAlone()
+    {
+        var f = CreateFrame();
+        Assert.True(f.Focus.Focus(f.Right));
+
+        // The app puts the focus into the new content itself: the pane keeps the mark.
+        var other = new Button { Content = "Other" };
+        f.Right.Content = other;
+        Assert.True(other.Focus());
+        ControlHarness.Settle(f.Window);
+        Assert.Same(other, f.Focused);
+        AssertMark(f, f.Right);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWindowThatLosesTheKeyboardKeepsThePlaceInThePane(bool navigating)
+    {
+        var f = CreateFrame();
+        Assert.True(navigating ? f.Focus.Focus(f.Right) : f.Right.FocusFirst());
+
+        // What a deactivated window does: nothing has the focus, but the control that had it is still there and gets it back.
+        f.Window.FocusManager!.Focus(null);
+        ControlHarness.Settle(f.Window);
+
+        Assert.Null(f.Focused);
+        AssertMark(f, navigating ? f.Right : null);
+    }
+
+    [AvaloniaFact]
+    public void ClosingAPaneBehindADialogDuringANavigationLeavesTheFocusInTheDialog()
+    {
+        var f = CreateFrame();
+        var host = (DialogHost)f.Window.Content!;
+        Assert.True(f.Focus.Focus(f.Right));
+        var ok = new Button { Content = "OK" };
+        host.Show(new Dialog { Title = "Dialog", Content = ok });
+        ControlHarness.Settle(f.Window);
+        Assert.Same(ok, f.Focused);
+
+        f.Right.IsOpen = false;
+        ControlHarness.Settle(f.Window);
+
+        Assert.Same(ok, f.Focused);
+        AssertMark(f, null);
+
+        host.Close();
+        ControlHarness.Settle(f.Window);
+        Assert.Same(f.Document.Content, f.Focused);
+        AssertMark(f, null);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("closed")]
+    [InlineData("closed, two dialogs")]
+    [InlineData("open")]
+    public void ClosingAPaneBehindADialogGivesTheFocusToTheDocumentWhenTheDialogCloses(string how)
+    {
+        var f = CreateFrame();
+        var host = (DialogHost)f.Window.Content!;
+        Assert.True(f.Right.FocusFirst());
+        host.Show(new Dialog { Title = "Dialog", Content = new Button { Content = "OK" } });
+        ControlHarness.Settle(f.Window);
+
+        f.Right.IsOpen = how == "open";
+        ControlHarness.Settle(f.Window);
+        if (how == "closed, two dialogs")
+        {
+            // The next card of a queue follows at once: the focus waits behind it too.
+            var next = new Button { Content = "Next" };
+            host.Close();
+            host.Show(new Dialog { Title = "Next", Content = next });
+            ControlHarness.Settle(f.Window);
+            Assert.Same(next, f.Focused);
+        }
+
+        host.Close();
+        ControlHarness.Settle(f.Window);
+
+        Assert.Same(how == "open" ? f.Right.Content : f.Document.Content, f.Focused);
+        AssertMark(f, null);
+    }
+
+    [AvaloniaFact]
+    public void ATabDisabledBehindADialogGivesTheFocusOnWhenTheDialogCloses()
+    {
+        var f = CreateFrame();
+        var host = (DialogHost)f.Window.Content!;
+        var enabled = true;
+        f.RightIndex.Tabs = [new SideTabDefinition("Marks", "Raffica.Icon.Save", new CommandDefinition("pane.marks", "Marks", "Raffica.Icon.Save", "1", () => { }, EnabledWhen: () => enabled))];
+        ControlHarness.Settle(f.Window);
+        Assert.True(f.Focus.Focus(f.RightIndex));
+        host.Show(new Dialog { Title = "Dialog", Content = new Button { Content = "OK" } });
+        ControlHarness.Settle(f.Window);
+
+        enabled = false;
+        f.RightIndex.RefreshStates();
+        host.Close();
+        ControlHarness.Settle(f.Window);
+
+        Assert.Same(f.Document.Content, f.Focused);
+        AssertMark(f, f.Document);
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheMarkedPaneLeavesAFocusThatIsElsewhereAlone()
+    {
+        var f = CreateFrame();
+        Assert.True(f.Focus.Focus(f.Left));
+        Assert.True(((Button)f.Right.Content!).Focus());
+
+        f.Left.IsOpen = false;
+        ControlHarness.Settle(f.Window);
+
+        Assert.Same(f.Right.Content, f.Focused);
+        AssertMark(f, null);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("left pane")]
+    [InlineData("status bar")]
+    public void AStopThatTheFrameDropsWithTheFocusGivesItToTheDocument(string which)
+    {
+        var f = CreateFrame();
+        f.Status.ZoomText = "100%";
+        ControlHarness.Settle(f.Window);
+        IPaneStop stop = which == "left pane" ? f.Left : f.Status;
+        Assert.True(f.Focus.Focus(stop));
+
+        if (which == "left pane")
+        {
+            f.Frame.LeftPane = null;
+        }
+        else
+        {
+            f.Frame.StatusBar = null;
+        }
+
+        ControlHarness.Settle(f.Window);
+
+        Assert.Same(f.Document.Content, f.Focused);
+        AssertMark(f, null);
+    }
+
+    // The one stop that is marked, and the status text that names it; null: no navigation runs.
+    private static void AssertMark(FrameFixture f, IPaneStop? marked)
+    {
+        Assert.Equal(marked is not null, f.Focus.IsNavigating);
+        Assert.Equal(marked is null ? null : ShellStrings.FocusPane(marked.Name), f.Status.FocusPane);
+        Assert.All(new IPaneStop[] { f.LeftIndex, f.Left, f.Document, f.Right, f.RightIndex, f.Status }, stop => Assert.Equal(ReferenceEquals(stop, marked), stop.IsPaneFocused));
+    }
+
     [AvaloniaFact]
     public void TheFieldCodeFocusesThePaneOrItsIndex()
     {

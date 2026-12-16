@@ -14,8 +14,9 @@ namespace Raffica.Shell.Frame;
 /// right pane, right index, status bar), skips the ones that are not available (a closed pane, an index with no tabs, whatever
 /// the frame hides), and moves the keyboard focus to the first control of the stop. While it runs the stop is marked
 /// (<see cref="IPaneStop.IsPaneFocused"/>) and the status bar shows "Focus: stop". A pointer press anywhere and Esc end the
-/// navigation. A pane or an index that closes with the focus inside hands it to the document pane, whether a navigation runs or
-/// not. While a <see cref="DialogHost"/> of the window shows a dialog F6 is consumed and does nothing.
+/// navigation. A stop that loses its focused control (it closes, its content or its tabs are replaced, the control is disabled)
+/// hands the focus on, whether a navigation runs or not: an index to another of its tabs, else to the document pane, unless the app
+/// places the focus itself. While a <see cref="DialogHost"/> of the window shows a dialog F6 is consumed and does nothing.
 /// </summary>
 public sealed class PaneFocus
 {
@@ -26,6 +27,14 @@ public sealed class PaneFocus
     private readonly List<IPaneStop> _stops;
     private readonly StatusBar _status;
     private int? _current;
+
+    // The control that had the focus last of all in a stop, and its stop.
+    private InputElement? _holder;
+    private IPaneStop? _holderStop;
+    private bool _checkQueued;
+
+    // The host whose dialog holds back the check.
+    private DialogHost? _dialog;
 
     /// <summary>Starts the navigation of <paramref name="window"/> over <paramref name="stops"/>, in their order; <paramref name="status"/> names the stop that has the focus (and is usually the last stop itself).</summary>
     public PaneFocus(Window window, IReadOnlyList<IPaneStop> stops, StatusBar status)
@@ -142,8 +151,8 @@ public sealed class PaneFocus
         _status.FocusPane = null;
     }
 
-    /// <summary>Whether a stop is in a window and visible there, with everything it stands in.</summary>
-    internal static bool IsOnScreen(Control stop) => stop.IsEffectivelyVisible && TopLevel.GetTopLevel(stop) is not null;
+    /// <summary>Whether a stop or a control is in a window and visible there, with everything it stands in.</summary>
+    internal static bool IsOnScreen(Visual stop) => stop.IsEffectivelyVisible && TopLevel.GetTopLevel(stop) is not null;
 
     /// <summary>The first control below <paramref name="root"/> that Tab could reach now, or null.</summary>
     internal static InputElement? FirstFocusable(Visual root) =>
@@ -153,6 +162,18 @@ public sealed class PaneFocus
     private void Watch(IPaneStop stop)
     {
         var control = (Control)stop;
+        control.AddHandler(
+            InputElement.GotFocusEvent,
+            (_, e) =>
+            {
+                // A popup of the stop raises its events here too; it is not the place the focus comes back to.
+                if (e.Source is InputElement source && Contains(stop, source))
+                {
+                    _holder = source;
+                    _holderStop = stop;
+                }
+            },
+            handledEventsToo: true);
         control.PropertyChanged += (_, e) =>
         {
             // A pane closes by IsOpen (which hides it), an index or the bar by IsVisible.
@@ -160,19 +181,20 @@ public sealed class PaneFocus
             {
                 OnStopClosed(stop);
             }
-            else if (e.Property == InputElement.IsKeyboardFocusWithinProperty && e.NewValue is false && !control.IsEffectivelyVisible)
+            else if (e.Property == InputElement.IsKeyboardFocusWithinProperty && e.NewValue is false)
             {
-                // Hiding the stop took the focus it held away. A stop that closed itself was the case above; here the frame hid it with its slot (Start).
-                if (control.IsVisible)
+                // The frame hid the stop with its slot (Start): the navigation is over. A stop that closed itself is the case above.
+                if (control.IsVisible && !control.IsEffectivelyVisible)
                 {
                     EndAt(stop);
                 }
 
-                HandOver();
+                QueueCheck();
             }
         };
 
-        // The frame took the stop out (Start shows, the window closes): whoever did that places the focus.
+        // The frame dropped the stop (Start shows, the window closes): the navigation is over. A focus it held is checked like any other that was lost: it goes to the document
+        // unless the app places it.
         control.DetachedFromVisualTree += (_, _) => EndAt(stop);
     }
 
@@ -230,8 +252,16 @@ public sealed class PaneFocus
 
     private void OnStopClosed(IPaneStop stop)
     {
+        QueueCheck();
         if (!IsCurrent(stop))
         {
+            return;
+        }
+
+        // A dialog keeps the focus, and so does another part that the app moved it to; only the mark goes.
+        if (IsDialogOpen() || (Focused() is { } focused && !Contains(stop, focused)))
+        {
+            End();
             return;
         }
 
@@ -250,20 +280,99 @@ public sealed class PaneFocus
         }
     }
 
-    // A stop that held the focus closed outside a navigation (a click on its close button ends one): the focus it held goes to the document, without a mark. The app may place the focus
-    // itself, also a little later, so this waits until that is done and acts only when the focus is still nowhere.
-    private void HandOver() =>
+    // A stop lost the focus or closed. The app may place the focus itself, also a little later, so the check waits until that is done.
+    private void QueueCheck()
+    {
+        if (_checkQueued)
+        {
+            return;
+        }
+
+        _checkQueued = true;
         _window.Dispatcher.Post(
             () =>
             {
-                if (_window.FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } || IsDialogOpen() || DocumentIndex() is not (>= 0 and var document))
-                {
-                    return;
-                }
-
-                ((Pane)_stops[document]).FocusFirst(NavigationMethod.Unspecified);
+                _checkQueued = false;
+                CheckFocus();
             },
             DispatcherPriority.ContextIdle);
+    }
+
+    // Finds the focus a new place when the control of a stop that held it last can no longer take it (closed, removed, disabled) and nothing else has it. A control that still can
+    // is left alone: the window lost the keyboard, or a popup is open, and the control gets the focus back.
+    private void CheckFocus()
+    {
+        if (_holder is not { } holder || _holderStop is not { } stop)
+        {
+            return;
+        }
+
+        if (FrameDialogs.OpenHost(_window) is { } host)
+        {
+            CheckWhenClosed(host);
+            return;
+        }
+
+        if (IsOnScreen(holder) && holder is { Focusable: true, IsEffectivelyEnabled: true })
+        {
+            return;
+        }
+
+        _holder = null;
+        _holderStop = null;
+        if (Focused() is not null)
+        {
+            return;
+        }
+
+        // Another tab of the same index, else the document. A navigation goes on there; without one the part gets no mark.
+        var marked = IsCurrent(stop);
+        if (!marked)
+        {
+            End();
+        }
+
+        if (!(stop is SideIndex && stop.IsAvailable && Place(_stops.IndexOf(stop), marked)) && !(DocumentIndex() is >= 0 and var document && Place(document, marked)))
+        {
+            End();
+        }
+    }
+
+    private bool Place(int index, bool marked) =>
+        marked
+            ? FocusStop(index)
+            : _stops[index] switch
+            {
+                Pane pane => pane.FocusFirst(NavigationMethod.Unspecified),
+                SideIndex side => side.FocusFirst(NavigationMethod.Unspecified),
+                var stop => stop.FocusFirst(),
+            };
+
+    // The dialog hands the focus back to the control that had it, and to nothing when that one is gone meanwhile.
+    private void CheckWhenClosed(DialogHost host)
+    {
+        if (ReferenceEquals(_dialog, host))
+        {
+            return;
+        }
+
+        _dialog = host;
+        host.PropertyChanged += OnDialogChanged;
+    }
+
+    private void OnDialogChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == DialogHost.ActiveDialogProperty && e.NewValue is null && sender is DialogHost host)
+        {
+            host.PropertyChanged -= OnDialogChanged;
+            _dialog = null;
+            QueueCheck();
+        }
+    }
+
+    private Visual? Focused() => _window.FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused ? focused : null;
+
+    private static bool Contains(IPaneStop stop, Visual part) => ReferenceEquals(stop, part) || ((Visual)stop).IsVisualAncestorOf(part);
 
     private int DocumentIndex() => _stops.FindIndex(stop => stop is Pane { IsDocument: true } && stop.IsAvailable);
 }

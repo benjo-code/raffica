@@ -26,6 +26,12 @@
                       KeyboardNavigation.TabNavigation="Once" />
         </ControlTemplate>
       </Setter>
+
+      <!-- With no tabs there is no strip. The width goes too, because an app that sets IsVisible itself overrides the one here. -->
+      <Style Selector="^:empty">
+        <Setter Property="IsVisible" Value="False" />
+        <Setter Property="Width" Value="0" />
+      </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type frame:SideTab}" TargetType="frame:SideTab">
