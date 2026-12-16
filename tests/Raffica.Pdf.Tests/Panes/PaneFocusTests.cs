@@ -40,12 +40,17 @@ public sealed class PaneFocusTests
         Assert.True(FocusIsIn(window, window.DocumentPane), "second stop: the document");
         Assert.False(window.NavigationPane.IsPaneFocused);
 
-        // The comments pane is closed, so the ring wraps to the navigation pane; the outline takes the same stop.
+        // The comments pane is closed, so the status bar is next and the ring wraps to the navigation pane; the outline takes the same stop.
+        F6(window);
+        Assert.True(FocusIsIn(window, window.Status), "third stop: the status bar");
+        Assert.Equal("Focus: Status bar", window.Status.FocusPane);
         F6(window);
         Assert.True(FocusIsIn(window, window.NavigationPane));
         window.ShowOutlinePane();
         ViewFixture.Pump();
         Assert.Equal(LeftPaneKind.Outline, window.LeftPane);
+        F6(window, shift: true);
+        Assert.True(FocusIsIn(window, window.Status));
         F6(window, shift: true);
         Assert.True(FocusIsIn(window, window.DocumentPane));
         F6(window, shift: true);
@@ -69,11 +74,15 @@ public sealed class PaneFocusTests
         F6(window);
         Assert.True(FocusIsIn(window, window.DocumentPane));
         F6(window);
-        Assert.True(FocusIsIn(window, window.DocumentPane), "only the document is left in the ring");
+        Assert.True(FocusIsIn(window, window.Status), "only the document and the status bar are left in the ring");
+        F6(window);
+        Assert.True(FocusIsIn(window, window.DocumentPane));
         Assert.False(window.NavigationPane.IsPaneFocused);
 
         window.ShowPagesPane();
         ViewFixture.Pump();
+        F6(window);
+        Assert.True(FocusIsIn(window, window.Status));
         F6(window);
         Assert.True(FocusIsIn(window, window.NavigationPane));
     }
@@ -176,9 +185,33 @@ public sealed class PaneFocusTests
         Assert.True(FocusIsIn(window, window.CommentsPane), "third stop: the marks pane");
         Assert.True(window.CommentsPane.IsPaneFocused);
         F6(window);
+        Assert.True(FocusIsIn(window, window.Status), "last stop: the status bar");
+        F6(window);
         Assert.True(FocusIsIn(window, window.NavigationPane));
         F6(window, shift: true);
+        Assert.True(FocusIsIn(window, window.Status));
+        F6(window, shift: true);
         Assert.True(FocusIsIn(window, window.CommentsPane));
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheMarksPaneThatHasTheFocusWithoutF6GivesItToTheDocument()
+    {
+        using var windows = WindowFixture.Create();
+        var tab = await windows.OpenAsync("outline.pdf");
+        var window = windows.Window;
+        var view = window.ViewOf(tab)!;
+        await ViewFixture.WaitAsync(() => view.FirstSharpPageShown);
+        window.ToggleMarksPane();
+        ViewFixture.Pump();
+        var inside = window.CommentsPane.GetVisualDescendants().OfType<InputElement>().First(e => e.Focusable && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
+        Assert.True(inside.Focus());
+
+        window.ToggleMarksPane();
+        ViewFixture.Pump();
+        Assert.False(window.CommentsPane.IsOpen);
+        Assert.Same(view, window.FocusManager?.GetFocusedElement());
+        Assert.False(window.DocumentPane.IsPaneFocused);
     }
 
     [AvaloniaFact]

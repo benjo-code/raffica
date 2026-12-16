@@ -682,6 +682,8 @@ public sealed class ShortcutTests
         window.ShowPagesPane();
         ViewFixture.Pump();
         Press(window, Key.F6, PhysicalKey.F6);
+        Assert.True(window.Status.IsPaneFocused);
+        Press(window, Key.F6, PhysicalKey.F6);
         Assert.True(window.NavigationPane.IsPaneFocused);
         window.ShowOutlinePane();
         ViewFixture.Pump();

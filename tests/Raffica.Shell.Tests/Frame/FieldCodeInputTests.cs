@@ -799,6 +799,57 @@ public sealed class FieldCodeInputTests
     }
 
     [AvaloniaFact]
+    public void TheTitleBarCodesActAtTheCommandLevel()
+    {
+        // File (S) and quick access (1, 2, 3) are codes of the first level only. After a tab letter the same characters are read as codes of that tab: each starts or completes a
+        // command of the tab, or is refused (nothing runs, the mode stays on), and none reaches the title bar.
+        var acted = new List<string>();
+        string[] codes = ["S", "1", "2", "3"];
+        var f = FieldCodeFixture.Create(targets: [.. codes.Select(code => new FieldCodeTarget(code, () => acted.Add(code)))]);
+        var parts = codes.Select(code => new Button { Content = code }).ToList();
+        for (var i = 0; i < codes.Length; i++)
+        {
+            FieldCodeBadge.SetCode(parts[i], codes[i]);
+        }
+
+        var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+        row.Children.AddRange(parts);
+        f.Frame.TitleBar = row;
+        ControlHarness.Settle(f.Window);
+
+        foreach (var code in codes)
+        {
+            f.Alt();
+            f.TypeCode(code);
+            Assert.Equal(code, acted[^1]);
+            Assert.Equal(FieldCodeStage.Off, f.Session.Stage);
+        }
+
+        acted.Clear();
+        f.Alt();
+        f.TypeCode("N");
+        Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+        Assert.All(parts, part => Assert.False(FieldCodeBadge.GetHasBadge(part)));
+
+        // No command of Insert starts with a digit: refused.
+        foreach (var code in codes[1..])
+        {
+            f.TypeCode(code);
+            Assert.Equal(FieldCodeStage.CommandCodes, f.Session.Stage);
+            Assert.Equal("", f.Session.Typed);
+        }
+
+        // On Home S starts the codes ST, SU and SB: it waits for the second character, and SU runs the command.
+        f.Press(Key.Escape, PhysicalKey.Escape);
+        f.TypeCode("H");
+        f.TypeCode("S");
+        Assert.Equal("S", f.Session.Typed);
+        f.TypeCode("U");
+        Assert.Equal(["sup"], f.Invoked);
+        Assert.Empty(acted);
+    }
+
+    [AvaloniaFact]
     public void WithoutTargetsNoBadgeAppearsThatDoesNothing()
     {
         var f = FieldCodeFixture.Create(targets: []);

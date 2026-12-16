@@ -1,6 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -131,6 +132,40 @@ public sealed class RightPaneTests
             Assert.False(window.FormattingHost.IsPaneFocused);
             Assert.False(window.FormattingHost.IsKeyboardFocusWithin);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task F6RunsOutlineDocumentRightPaneAndStatusBar(bool outlineFirst)
+    {
+        using var fixture = new WindowFixture();
+        var path = StyledDocx.Write(fixture.Folder, "headed.docx", StyledDocx.StylesWithHeading2, "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>One</w:t></w:r>", "<w:r><w:t>two</w:t></w:r>");
+        var window = fixture.Show();
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        await WindowFixture.WaitAsync(() => tab.Runner.FullModelReady && window.ActiveView is { IsEffectivelyVisible: true });
+        string[] panes = outlineFirst ? [WriteCommandIds.Outline, WriteCommandIds.SectionsPane] : [WriteCommandIds.SectionsPane, WriteCommandIds.Outline];
+        foreach (var pane in panes)
+        {
+            Run(window, pane);
+        }
+
+        await window.OutlineOf(tab)!.LoadTask;
+        window.ActiveView!.Focus();
+        WindowFixture.Pump();
+
+        // Two rounds, whichever pane was made first.
+        var visited = new List<string?>();
+        for (var i = 0; i < 8; i++)
+        {
+            window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            WindowFixture.Pump();
+            visited.Add(window.Status.FocusPane);
+        }
+
+        string[] ring = [.. new[] { WriteStrings.PaneOutline, ShellStrings.PaneDocument, WriteStrings.CmdSections, ShellStrings.PaneStatusBar }.Select(ShellStrings.FocusPane)];
+        var start = Array.IndexOf(ring, visited[0]);
+        Assert.Equal(Enumerable.Range(start, 8).Select(i => ring[i % 4]), visited);
     }
 
     [AvaloniaFact]

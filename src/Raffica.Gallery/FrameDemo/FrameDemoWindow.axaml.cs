@@ -153,7 +153,7 @@ internal sealed partial class FrameDemoWindow : Window
 
         // Window-wide keys: Ctrl+K, F6 / Shift+F6 and the Alt field codes.
         FrameKeys.Attach(this, TitleSearch);
-        var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane], Status);
+        var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane, Status], Status);
         FieldCodeTarget[] targets =
         [
             new("Q", TitleSearch.FocusAndSelect),

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
@@ -11,9 +12,9 @@ namespace Raffica.Shell.Frame;
 /// The cells of the status bar (section 4.4 of the design spec), left to right: save state, position, count, the focus cell (F6
 /// pane navigation; the Alt hint takes the same slot and wins when both are set), the language and, on the right, the zoom cluster
 /// (minus, slider, plus, value). The save state and language cells have a set width and change in place, the focus cell takes the free room; the position and count cells size to their text with a minimum (M2.7). The texts come from the app, the bar only lays
-/// them out. <see cref="Zoom"/> is a percentage.
+/// them out. <see cref="Zoom"/> is a percentage. The bar is one stop of the F6 ring while it is on screen.
 /// </summary>
-public class StatusBar : TemplatedControl
+public class StatusBar : TemplatedControl, IPaneStop
 {
     private const double ZoomMinimum = 10;
     private const double ZoomMaximum = 800;
@@ -80,6 +81,18 @@ public class StatusBar : TemplatedControl
     public string? ZoomText { get => GetValue(ZoomTextProperty); set => SetValue(ZoomTextProperty, value); }
 
     public double Zoom { get => GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
+
+    /// <inheritdoc />
+    string IPaneItem.Name => ShellStrings.PaneStatusBar;
+
+    /// <inheritdoc />
+    bool IPaneItem.IsAvailable => PaneFocus.IsOnScreen(this);
+
+    /// <inheritdoc />
+    public bool IsPaneFocused { get; set; }
+
+    /// <inheritdoc />
+    public bool FocusFirst() => PaneFocus.FirstFocusable(this)?.Focus(NavigationMethod.Tab) ?? false;
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {

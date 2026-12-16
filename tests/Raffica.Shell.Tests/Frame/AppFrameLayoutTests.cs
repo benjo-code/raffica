@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
@@ -62,8 +64,71 @@ public sealed class AppFrameLayoutTests
         Assert.Equal(6, sheet.TranslatePoint(default, window)!.Value.X, 0.01);
         Assert.Equal(480 - 12, sheet.Bounds.Width, 0.01);
         Assert.Equal(sheet.TranslatePoint(new Point(0, sheet.Bounds.Height), window)!.Value.Y + 6, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
-        Assert.Equal(0, doc.TranslatePoint(default, window)!.Value.X, 0.01);
-        Assert.Equal(480, doc.Bounds.Width, 0.01);
+
+        // With no side index the document keeps 6 px of board to each window edge.
+        Assert.Equal(6, doc.TranslatePoint(default, window)!.Value.X, 0.01);
+        Assert.Equal(480 - 12, doc.Bounds.Width, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void TheSidesAreIndexPaneDocumentPaneIndex()
+    {
+        var leftIndex = Index(PaneSide.Left);
+        var rightIndex = Index(PaneSide.Right);
+        var left = new Pane { Title = "Outline", Width = 232, Content = new Border() };
+        var right = new Pane { Title = "Comments", Width = 300, Content = new Border() };
+        var (window, frame, _, tabs, band, doc, _) = Show();
+        window.Width = 1200;
+        frame.LeftIndex = leftIndex;
+        frame.LeftPane = left;
+        frame.RightPane = right;
+        frame.RightIndex = rightIndex;
+        ControlHarness.Settle(window);
+
+        AssertColumns(window, (leftIndex, 0, 28), (left, 28, 232), (doc, 260, 1200 - 28 - 232 - 300 - 28), (right, 872, 300), (rightIndex, 1172, 28));
+
+        // The panes, the indexes and the document stand 6 px below the band, and a side tab lies over the edge of its pane.
+        var sheet = ControlHarness.Part<Border>(frame, "PART_BandRow");
+        var top = sheet.TranslatePoint(new Point(0, sheet.Bounds.Height), window)!.Value.Y + 6;
+        Assert.All(new Control[] { leftIndex, left, doc, right, rightIndex }, part => Assert.Equal(top, part.TranslatePoint(default, window)!.Value.Y, 0.01));
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        foreach (var index in new[] { leftIndex, rightIndex })
+        {
+            var tab = ControlHarness.Descendants(index).OfType<SideTab>().First();
+            var edge = tab.TranslatePoint(new Point(index == leftIndex ? tab.Bounds.Width - 0.5 : 0.5, 40), window)!.Value;
+            Assert.Same(index, ((Visual?)window.InputHitTest(edge))?.FindAncestorOfType<SideIndex>(includeSelf: true));
+        }
+
+        // A closed pane takes no column and its index stays.
+        left.IsOpen = false;
+        right.IsOpen = false;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (leftIndex, 0, 28), (doc, 28, 1200 - 56), (rightIndex, 1172, 28));
+
+        // A side with no index leaves 6 px of board to the window edge, with and without a pane; a hidden index counts as none.
+        frame.LeftIndex = null;
+        rightIndex.IsVisible = false;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (doc, 6, 1200 - 12));
+        left.IsOpen = true;
+        right.IsOpen = true;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (left, 6, 232), (doc, 238, 1200 - 12 - 532), (right, 894, 300));
+
+        // Start has no tab row and no band: no index and no gap shows there.
+        rightIndex.IsVisible = true;
+        left.IsOpen = false;
+        right.IsOpen = false;
+        frame.TabRow = null;
+        frame.Band = null;
+        ControlHarness.Settle(window);
+        Assert.False(rightIndex.IsEffectivelyVisible);
+        AssertColumns(window, (doc, 0, 1200));
+
+        frame.TabRow = tabs;
+        frame.Band = band;
+        ControlHarness.Settle(window);
+        AssertColumns(window, (doc, 6, 1200 - 34), (rightIndex, 1172, 28));
     }
 
     [AvaloniaFact]
@@ -193,6 +258,21 @@ public sealed class AppFrameLayoutTests
         other.IsOpen = true;
         ControlHarness.Settle(window);
         Assert.True(leftSlot.IsVisible);
+    }
+
+    private static SideIndex Index(PaneSide side) => new()
+    {
+        Side = side,
+        Tabs = [new SideTabDefinition("Outline", "Raffica.Icon.Save", new CommandDefinition("view.outline", "Outline", "Raffica.Icon.Save", "8", () => { }))],
+    };
+
+    private static void AssertColumns(Window window, params (Control Part, double X, double Width)[] columns)
+    {
+        foreach (var (part, x, width) in columns)
+        {
+            Assert.Equal(x, part.TranslatePoint(default, window)!.Value.X, 0.01);
+            Assert.Equal(width, part.Bounds.Width, 0.01);
+        }
     }
 
     // The height of the grid row that holds the control (the row, not the control: a control may be smaller than its row).

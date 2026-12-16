@@ -426,8 +426,18 @@ public sealed class SideIndexTests
         Assert.False(index.FocusFirst());
         Assert.Equal("Panes on the right", item.Name);
 
+        // With tabs it is a stop as soon as it is on screen.
         var state = new State();
         index.Tabs = Tabs(state);
+        Assert.False(item.IsAvailable);
+        var window = ControlHarness.Show(index, ThemeMode.Light);
+        Assert.True(item.IsAvailable);
+
+        index.IsVisible = false;
+        ControlHarness.Settle(window);
+        Assert.False(item.IsAvailable);
+        index.IsVisible = true;
+        ControlHarness.Settle(window);
         Assert.True(item.IsAvailable);
 
         index.Tabs = [];

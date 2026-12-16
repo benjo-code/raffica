@@ -129,6 +129,9 @@
   <data name="PaneDocument" xml:space="preserve">
     <value>Document</value>
   </data>
+  <data name="PaneStatusBar" xml:space="preserve">
+    <value>Status bar</value>
+  </data>
   <data name="FocusPane" xml:space="preserve">
     <value>Focus: {0}</value>
   </data>

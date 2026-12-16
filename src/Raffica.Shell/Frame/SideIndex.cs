@@ -32,7 +32,7 @@ public sealed record SideTabDefinition(string Label, string IconKey, CommandDefi
 /// again; Up, Down, Home and End move between the enabled tabs, Enter and Space run the focused one). For assistive technology it is a tab list
 /// named after its side. It is a stop of the F6 ring while it has tabs.
 /// </summary>
-public sealed class SideIndex : TemplatedControl, IPaneItem
+public sealed class SideIndex : TemplatedControl, IPaneStop
 {
     /// <summary>The side of the window the index stands at.</summary>
     public static readonly StyledProperty<PaneSide> SideProperty =
@@ -71,7 +71,10 @@ public sealed class SideIndex : TemplatedControl, IPaneItem
     string IPaneItem.Name => Side == PaneSide.Left ? ShellStrings.SideIndexLeft : ShellStrings.SideIndexRight;
 
     /// <inheritdoc />
-    bool IPaneItem.IsAvailable => Tabs.Count > 0;
+    bool IPaneItem.IsAvailable => Tabs.Count > 0 && PaneFocus.IsOnScreen(this);
+
+    /// <inheritdoc />
+    public bool IsPaneFocused { get; set; }
 
     /// <summary>Asks every command again whether it is enabled and on, and updates the tabs.</summary>
     public void RefreshStates()

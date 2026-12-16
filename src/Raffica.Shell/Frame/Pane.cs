@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
@@ -16,7 +17,7 @@ namespace Raffica.Shell.Frame;
 /// (<see cref="IsPaneFocused"/>, set by <see cref="PaneFocus"/>) its edge is drawn in ink. The document pane (<see cref="IsDocument"/>) has no
 /// header, no footer, no padding, no edge and no band surface of its own.
 /// </summary>
-public class Pane : ContentControl, IPaneItem
+public class Pane : ContentControl, IPaneStop
 {
     /// <summary>The text in the header.</summary>
     public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<Pane, string?>(nameof(Title));
@@ -43,6 +44,7 @@ public class Pane : ContentControl, IPaneItem
     public static readonly DirectProperty<Pane, Control?> FooterProperty = AvaloniaProperty.RegisterDirect<Pane, Control?>(nameof(Footer), p => p.Footer);
 
     private Panel? _closeHost;
+    private Border? _body;
     private TextBlock? _countText;
 
     static Pane()
@@ -88,7 +90,21 @@ public class Pane : ContentControl, IPaneItem
 
     string IPaneItem.Name => PaneName ?? Title ?? string.Empty;
 
-    bool IPaneItem.IsAvailable => IsOpen && IsVisible;
+    bool IPaneItem.IsAvailable => IsOpen && PaneFocus.IsOnScreen(this);
+
+    /// <summary>
+    /// Moves the keyboard focus to the first control of the content that can take it, else to one of the footer or the header (the close button), else to the
+    /// pane itself when it is focusable. False when there is none.
+    /// </summary>
+    public bool FocusFirst() => FocusFirst(NavigationMethod.Tab);
+
+    internal bool FocusFirst(NavigationMethod method)
+    {
+        var target = (_body is null ? null : PaneFocus.FirstFocusable(_body))
+            ?? PaneFocus.FirstFocusable(this)
+            ?? (Focusable && IsEffectivelyVisible && IsEffectivelyEnabled ? this : null);
+        return target?.Focus(method) ?? false;
+    }
 
     /// <summary>Asks the close command again whether it is enabled; a disabled button names the reason as its tooltip.</summary>
     public void RefreshStates()
@@ -104,6 +120,7 @@ public class Pane : ContentControl, IPaneItem
     {
         base.OnApplyTemplate(e);
         _closeHost = e.NameScope.Find<Panel>("PART_CloseHost");
+        _body = e.NameScope.Find<Border>("PART_Body");
         _countText = e.NameScope.Find<TextBlock>("PART_CountText");
         UpdateCloseButton();
         ShowCount();

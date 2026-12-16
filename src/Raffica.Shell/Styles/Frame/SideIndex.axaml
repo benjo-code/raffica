@@ -16,6 +16,8 @@
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:SideIndex}" TargetType="frame:SideIndex">
       <Setter Property="Width" Value="{DynamicResource Raffica.Size.SideIndex}" />
+      <!-- A control clips to its bounds by default: the tabs reach 1 px beyond the strip. -->
+      <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="Template">
         <ControlTemplate>
           <StackPanel x:Name="PART_Tabs"

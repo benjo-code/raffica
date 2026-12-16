@@ -212,7 +212,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         // 1, 2 and 3 Save, Undo and Redo of quick access).
         FrameKeys.Attach(this, TitleSearch);
         AttachShortcuts(definition);
-        var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane], Status);
+        var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane, Status], Status);
         if (HasKeyTips)
         {
             FieldCodeTarget[] targets =
