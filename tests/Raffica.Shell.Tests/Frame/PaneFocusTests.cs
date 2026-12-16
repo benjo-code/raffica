@@ -83,26 +83,22 @@ public sealed class PaneFocusTests
     }
 
     [AvaloniaFact]
-    public void FocusedPaneHasTheInkBorderAndPrimaryTitle()
+    public void FocusedPaneHasTheInkEdge()
     {
         var f = Create();
         Press(f.Window, PhysicalKey.F6);
 
         var frame = ControlHarness.Part<Border>(f.Navigation, "PART_Frame");
-        var title = ControlHarness.Part<TextBlock>(f.Navigation, "PART_Title");
         Assert.True(f.Navigation.IsPaneFocused);
-        Assert.Equal(new Thickness(1), frame.BorderThickness);
+        Assert.Equal(new Thickness(1, 1, 1, 0), frame.BorderThickness);
         ControlHarness.AssertToken("Raffica.Brush.Ink", frame.BorderBrush);
-        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", title.Foreground);
 
-        var otherTitle = ControlHarness.Part<TextBlock>(f.Comments, "PART_Title");
         Assert.False(f.Comments.IsPaneFocused);
-        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", otherTitle.Foreground);
         Assert.NotEqual(ControlHarness.Token("Raffica.Brush.Ink"), ControlHarness.ColorOf(ControlHarness.Part<Border>(f.Comments, "PART_Frame").BorderBrush));
 
         Press(f.Window, PhysicalKey.F6);
         Assert.False(f.Navigation.IsPaneFocused);
-        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", title.Foreground);
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", frame.BorderBrush);
     }
 
     [AvaloniaFact]

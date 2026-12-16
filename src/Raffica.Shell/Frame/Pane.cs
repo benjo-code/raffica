@@ -1,13 +1,20 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Raffica.Shell.Controls;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// A pane of the app frame (section 6 of the design spec): a 38 px header with the title in 12 px text, the content below with
-/// 12 px padding, on the band surface with square edges. <see cref="IsOpen"/> false collapses it. While it holds the F6 focus
-/// (<see cref="IsPaneFocused"/>, set by <see cref="PaneFocus"/>) it gets a 1 px ink border inside its edge and a primary title.
-/// The document pane (<see cref="IsDocument"/>) has no header, no padding and no band surface of its own.
+/// A pane of the app frame (B1 spec 5.6): a sheet on the band surface with a 1 px edge on its left, top and right and a 3 px radius on the top
+/// corners. Its header (38 px) holds the name in 14 / 600 text, the count of what the pane lists and, when a <see cref="CloseCommand"/> is set,
+/// a close button; below it the content stands flush (a content that is not an <see cref="IPaneSheet"/> keeps a 12 px inset), and a footer
+/// shows the control the content offers as <see cref="IPaneSheet.Footer"/>. <see cref="IsOpen"/> false collapses it. While it holds the F6 focus
+/// (<see cref="IsPaneFocused"/>, set by <see cref="PaneFocus"/>) its edge is drawn in ink. The document pane (<see cref="IsDocument"/>) has no
+/// header, no footer, no padding, no edge and no band surface of its own.
 /// </summary>
 public class Pane : ContentControl, IPaneItem
 {
@@ -20,30 +27,172 @@ public class Pane : ContentControl, IPaneItem
     /// <summary>False collapses the pane and takes it out of the F6 ring.</summary>
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<Pane, bool>(nameof(IsOpen), true);
 
-    /// <summary>Whether the pane holds the F6 focus; drawn as the ink border and the primary title.</summary>
+    /// <summary>Whether the pane holds the F6 focus; drawn as the ink edge.</summary>
     public static readonly StyledProperty<bool> IsPaneFocusedProperty = AvaloniaProperty.Register<Pane, bool>(nameof(IsPaneFocused));
 
     /// <summary>The document pane: no header, no padding, no band surface.</summary>
     public static readonly StyledProperty<bool> IsDocumentProperty = AvaloniaProperty.Register<Pane, bool>(nameof(IsDocument));
+
+    /// <summary>The command the close button in the header runs; null leaves the button out.</summary>
+    public static readonly StyledProperty<CommandDefinition?> CloseCommandProperty = AvaloniaProperty.Register<Pane, CommandDefinition?>(nameof(CloseCommand));
+
+    /// <summary>The count of the content (<see cref="IPaneSheet.Count"/>), null when there is none.</summary>
+    public static readonly DirectProperty<Pane, int?> CountProperty = AvaloniaProperty.RegisterDirect<Pane, int?>(nameof(Count), p => p.Count);
+
+    /// <summary>The footer of the content (<see cref="IPaneSheet.Footer"/>), null when there is none.</summary>
+    public static readonly DirectProperty<Pane, Control?> FooterProperty = AvaloniaProperty.RegisterDirect<Pane, Control?>(nameof(Footer), p => p.Footer);
+
+    private Panel? _closeHost;
+    private TextBlock? _countText;
 
     static Pane()
     {
         IsOpenProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.IsVisible = e.GetNewValue<bool>());
         IsPaneFocusedProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.PseudoClasses.Set(":pane-focused", e.GetNewValue<bool>()));
         IsDocumentProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.PseudoClasses.Set(":document", e.GetNewValue<bool>()));
+        CloseCommandProperty.Changed.AddClassHandler<Pane>((pane, _) => pane.UpdateCloseButton());
+        TitleProperty.Changed.AddClassHandler<Pane>((pane, _) => pane.UpdateCloseButton());
+        ContentProperty.Changed.AddClassHandler<Pane>((pane, e) => pane.ContentChanged(e.OldValue as IPaneSheet, e.NewValue as IPaneSheet));
     }
 
+    /// <summary>Raised after the close button ran its command.</summary>
+    public event Action<CommandDefinition>? CommandInvoked;
+
+    /// <summary>The text in the header.</summary>
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
 
+    /// <summary>The name in the status bar during F6 navigation; defaults to <see cref="Title"/>.</summary>
     public string? PaneName { get => GetValue(PaneNameProperty); set => SetValue(PaneNameProperty, value); }
 
+    /// <summary>False collapses the pane and takes it out of the F6 ring.</summary>
     public bool IsOpen { get => GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
 
+    /// <summary>Whether the pane holds the F6 focus.</summary>
     public bool IsPaneFocused { get => GetValue(IsPaneFocusedProperty); set => SetValue(IsPaneFocusedProperty, value); }
 
+    /// <summary>Whether this is the document pane.</summary>
     public bool IsDocument { get => GetValue(IsDocumentProperty); set => SetValue(IsDocumentProperty, value); }
+
+    /// <summary>The command the close button runs; null for no close button.</summary>
+    public CommandDefinition? CloseCommand { get => GetValue(CloseCommandProperty); set => SetValue(CloseCommandProperty, value); }
+
+    /// <summary>The count shown beside the name, read from the content; null hides it.</summary>
+    public int? Count { get; private set => SetAndRaise(CountProperty, ref field, value); }
+
+    /// <summary>The footer, read from the content; null hides it.</summary>
+    public Control? Footer { get; private set => SetAndRaise(FooterProperty, ref field, value); }
 
     string IPaneItem.Name => PaneName ?? Title ?? string.Empty;
 
     bool IPaneItem.IsAvailable => IsOpen && IsVisible;
+
+    /// <summary>Asks the close command again whether it is enabled; a disabled button names the reason as its tooltip.</summary>
+    public void RefreshStates()
+    {
+        if (CloseCommand is { } command && _closeHost?.Children.FirstOrDefault() is Button close)
+        {
+            CommandReasonTip.Apply(close, command, CloseName);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        _closeHost = e.NameScope.Find<Panel>("PART_CloseHost");
+        _countText = e.NameScope.Find<TextBlock>("PART_CountText");
+        UpdateCloseButton();
+        ShowCount();
+    }
+
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => new PaneAutomationPeer(this);
+
+    private string CloseName => ShellStrings.PaneClose(Title ?? PaneName ?? string.Empty);
+
+    private void UpdateCloseButton()
+    {
+        if (_closeHost is null)
+        {
+            return;
+        }
+
+        var command = CloseCommand;
+        if (command is null)
+        {
+            _closeHost.Children.Clear();
+            return;
+        }
+
+        if (_closeHost.Children.FirstOrDefault() is not Button close)
+        {
+            close = new Button { Name = "PART_Close", Width = 28, Height = 28, Padding = new Thickness(0), Content = RibbonButton.CreateIcon("Raffica.Icon.X", 16) };
+            close.Classes.Add("quiet");
+            close.Click += (_, _) => RunClose();
+            _closeHost.Children.Add(close);
+        }
+
+        AutomationProperties.SetName(close, CloseName);
+        RefreshStates();
+    }
+
+    private void ShowCount()
+    {
+        if (_countText is not null)
+        {
+            _countText.Text = Count?.ToString(ShellStrings.Culture);
+        }
+    }
+
+    private void RunClose()
+    {
+        if (CloseCommand is { IsEnabled: true } command)
+        {
+            command.Run?.Invoke();
+            CommandInvoked?.Invoke(command);
+        }
+    }
+
+    private void ContentChanged(IPaneSheet? old, IPaneSheet? sheet)
+    {
+        if (old is not null)
+        {
+            old.SheetChanged -= ReadSheet;
+        }
+
+        if (sheet is not null)
+        {
+            sheet.SheetChanged += ReadSheet;
+        }
+
+        PseudoClasses.Set(":sheet", sheet is not null);
+        ReadSheet();
+    }
+
+    private void ReadSheet()
+    {
+        var sheet = Content as IPaneSheet;
+        var old = Count;
+        Count = sheet?.Count;
+        Footer = sheet?.Footer;
+        ShowCount();
+        if (old != Count)
+        {
+            (ControlAutomationPeer.FromElement(this) as PaneAutomationPeer)?.CountChanged(old);
+        }
+    }
+
+    /// <summary>The pane as an automation pane named after its title and its count, so the count is read with the name.</summary>
+    private sealed class PaneAutomationPeer(Pane owner) : ContentControlAutomationPeer(owner)
+    {
+        protected override string? GetNameCore() => NameWith(owner.Count);
+
+        internal void CountChanged(int? old) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, NameWith(old), NameWith(owner.Count));
+
+        private string? NameWith(int? count)
+        {
+            var title = owner.Title ?? owner.PaneName;
+            return count is { } value ? $"{title}, {value}" : title;
+        }
+    }
 }

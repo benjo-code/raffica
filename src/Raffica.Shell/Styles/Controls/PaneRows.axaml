@@ -1,0 +1,44 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    The rows of a pane (B1 spec 5.6): a ListBox with the class pane-rows has flush rows of 28 (Raffica.Size.RowList) with no edge, no inset
+    and no radius. Rest is transparent with Text.Primary, hover is State.Hover, and selected is the app's tint with the ink text; no state
+    draws a border, the selection never rests on an ink bar. The keyboard ring is the shared adorner of the item.
+  -->
+  <Style Selector="ListBox.pane-rows">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem">
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RowList}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="7,0,10,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+</Styles>

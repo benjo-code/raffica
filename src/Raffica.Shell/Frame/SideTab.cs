@@ -73,8 +73,7 @@ public sealed class SideTab : Button
     internal void RefreshState()
     {
         var command = Definition.Command;
-        var enabled = command.IsEnabled;
-        IsEnabled = enabled;
+        CommandReasonTip.Apply(this, command, Definition.Label);
 
         var current = command.IsChecked;
         if (current != IsCurrent)
@@ -82,23 +81,6 @@ public sealed class SideTab : Button
             IsCurrent = current;
             PseudoClasses.Set(":current", current);
             (ControlAutomationPeer.FromElement(this) as SideTabAutomationPeer)?.SelectionChanged(!current, current);
-        }
-
-        if (enabled)
-        {
-            if (ToolTip.GetTip(this) is not null)
-            {
-                ToolTip.SetTip(this, null);
-            }
-        }
-        else if (ToolTip.GetTip(this) is TooltipContent tip)
-        {
-            tip.Description = command.CurrentDisabledReason;
-        }
-        else
-        {
-            ToolTip.SetTip(this, new TooltipContent { Title = Definition.Label, Description = command.CurrentDisabledReason });
-            ToolTip.SetShowOnDisabled(this, true);
         }
     }
 

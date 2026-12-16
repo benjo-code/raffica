@@ -93,6 +93,9 @@
   <data name="TabsAll" xml:space="preserve">
     <value>Alle Dokumente</value>
   </data>
+  <data name="PaneClose" xml:space="preserve">
+    <value>{0} schließen</value>
+  </data>
   <data name="SideIndexLeft" xml:space="preserve">
     <value>Bereiche links</value>
   </data>

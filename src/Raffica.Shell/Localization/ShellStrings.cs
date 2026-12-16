@@ -60,6 +60,9 @@ public static class ShellStrings
     public static string PaneFormat => Table.Get("PaneFormat");
     public static string PaneDocument => Table.Get("PaneDocument");
 
+    /// <summary>The name of the close button in the header of the pane called <paramref name="pane"/>.</summary>
+    public static string PaneClose(string pane) => string.Format(Culture, Table.Get("PaneClose"), pane);
+
     /// <summary>The name of the index at the left window edge (its tabs open the panes on that side), for assistive technology and the F6 ring.</summary>
     public static string SideIndexLeft => Table.Get("SideIndexLeft");
 

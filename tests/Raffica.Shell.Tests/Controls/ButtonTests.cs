@@ -52,6 +52,28 @@ public sealed class ButtonTests
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
+    public void QuietIsTextColourWithNoEdge(ThemeMode mode)
+    {
+        var (window, button) = Host(mode, "quiet");
+        var presenter = ControlHarness.Presenter(button);
+
+        Assert.Equal(26, button.Bounds.Height);
+        Assert.Equal(Transparent, ControlHarness.ColorOf(presenter.Background));
+        Assert.Equal(new Thickness(0), presenter.BorderThickness);
+        Assert.Equal(Transparent, ControlHarness.ColorOf(presenter.BorderBrush));
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", presenter.Foreground);
+
+        StateMatrix.Force(button, ":pointerover");
+        ControlHarness.Settle(window);
+
+        ControlHarness.AssertToken("Raffica.Brush.State.Hover", presenter.Background);
+        ControlHarness.AssertToken("Raffica.Brush.Text.Primary", presenter.Foreground);
+        Assert.Equal(new Thickness(0), presenter.BorderThickness);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
     public void RibbonButtonsPadFiveAndTextButtonsPadEightPixels(ThemeMode mode)
     {
         var (_, ribbon) = Host(mode);
