@@ -93,6 +93,12 @@
   <data name="TabsAll" xml:space="preserve">
     <value>All documents</value>
   </data>
+  <data name="SideIndexLeft" xml:space="preserve">
+    <value>Panes on the left</value>
+  </data>
+  <data name="SideIndexRight" xml:space="preserve">
+    <value>Panes on the right</value>
+  </data>
   <data name="TabUnsavedNameFormat" xml:space="preserve">
     <value>{0}, unsaved changes</value>
   </data>

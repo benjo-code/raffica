@@ -6,7 +6,7 @@ using Avalonia.Media;
 namespace Raffica.Shell.Controls;
 
 /// <summary>
-/// Draws a stroke icon whose geometry lives in a 24-unit space (the Lucide grid) at 16 or 20 device-independent pixels.
+/// Draws a stroke icon whose geometry lives in a 24-unit space (the Lucide grid) at 15, 16 or 20 device-independent pixels.
 /// The stroke is always 1.5 px on screen, with round caps and joins and no fill.
 /// </summary>
 public sealed class StrokeIcon : Control
@@ -15,7 +15,7 @@ public sealed class StrokeIcon : Control
     public static readonly StyledProperty<Geometry?> DataProperty =
         AvaloniaProperty.Register<StrokeIcon, Geometry?>(nameof(Data));
 
-    /// <summary>The edge length on screen: 16 or 20.</summary>
+    /// <summary>The edge length on screen: 15 (the side tabs), 16 or 20.</summary>
     public static readonly StyledProperty<int> SizeProperty =
         AvaloniaProperty.Register<StrokeIcon, int>(nameof(Size), 16, coerce: CoerceSize);
 
@@ -78,7 +78,7 @@ public sealed class StrokeIcon : Control
     }
 
     private static int CoerceSize(AvaloniaObject sender, int value) =>
-        value is 16 or 20
+        value is 15 or 16 or 20
             ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), value, "The icon size is 16 or 20.");
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "The icon size is 15, 16 or 20.");
 }

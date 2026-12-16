@@ -59,6 +59,13 @@ public static class ShellStrings
     public static string PaneComments => Table.Get("PaneComments");
     public static string PaneFormat => Table.Get("PaneFormat");
     public static string PaneDocument => Table.Get("PaneDocument");
+
+    /// <summary>The name of the index at the left window edge (its tabs open the panes on that side), for assistive technology and the F6 ring.</summary>
+    public static string SideIndexLeft => Table.Get("SideIndexLeft");
+
+    /// <summary>The name of the index at the right window edge.</summary>
+    public static string SideIndexRight => Table.Get("SideIndexRight");
+
     public static string FieldCodeHint => Table.Get("FieldCodeHint");
     public static string StartNew => Table.Get("StartNew");
     public static string StartOpen => Table.Get("StartOpen");

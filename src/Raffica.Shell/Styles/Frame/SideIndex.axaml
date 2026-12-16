@@ -1,0 +1,86 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Raffica.Shell.Controls"
+        xmlns:frame="clr-namespace:Raffica.Shell.Frame">
+  <!--
+    The side index (B1 spec 5.7 and the boards Docs/design/direction-b1/B1-Write-light.html and B1-PDF-light.html, classes side and st): a strip
+    28 px wide (Raffica.Size.SideIndex) at the left or right window edge, its tabs 2 px apart and the first 6 px below the top. A tab (SideTab)
+    is 25 px wide (Raffica.Size.SideTab) and reaches 1 px over the edge of the pane beside it; it is padded 12 px above the icon and 11 px
+    below the name, the 15 px icon and the name 7 px apart, the name turned (only the name: the tab itself is never transformed) and set in the
+    index face 14 / 500 (TextBlock.index-side), also while the tab is current. The tab is the shared clipped outline (IndexTabShape, corner 10)
+    drawn as fill, edge and the accent line along its outer straight side: at rest it is transparent with the text in Text.Secondary, under
+    the pointer Surface.DeskHover with Text.Primary, and while current (pseudo-class :current) it is the sheet: Surface.Band, the 1 px
+    Edge.Sheet on its three closed sides, a 2 px ink line on its outer side and the icon in the ink, the name in Text.Primary. The side towards
+    the pane is open, so the tab joins the pane. No shadow.
+  -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type frame:SideIndex}" TargetType="frame:SideIndex">
+      <Setter Property="Width" Value="{DynamicResource Raffica.Size.SideIndex}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel x:Name="PART_Tabs"
+                      Spacing="2"
+                      Margin="0,6,0,0"
+                      KeyboardNavigation.TabNavigation="Once" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type frame:SideTab}" TargetType="frame:SideTab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+      <Setter Property="Width" Value="{DynamicResource Raffica.Size.SideTab}" />
+      <Setter Property="Padding" Value="0,12,0,11" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <frame:IndexTabShape x:Name="PART_Fill" Part="Fill" Side="{TemplateBinding Side}" Fill="{TemplateBinding Background}" />
+            <!-- The 1 px edge runs through the middle of the outermost pixels, half a pixel in on its three closed sides. -->
+            <frame:IndexTabShape x:Name="PART_Edge" Part="Edge" Side="{TemplateBinding Side}" Stroke="{TemplateBinding BorderBrush}"
+                                 StrokeThickness="1" UseLayoutRounding="False" />
+            <frame:IndexTabShape x:Name="PART_Top" Part="Top" Side="{TemplateBinding Side}" Stroke="{DynamicResource Raffica.Brush.Ink}"
+                                 StrokeThickness="2" IsVisible="False" />
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+
+      <Style Selector="^.left /template/ frame|IndexTabShape#PART_Edge">
+        <Setter Property="Margin" Value="0.5,0.5,0,0.5" />
+      </Style>
+      <Style Selector="^.right /template/ frame|IndexTabShape#PART_Edge">
+        <Setter Property="Margin" Value="0,0.5,0.5,0.5" />
+      </Style>
+
+      <!-- The order matters: hover first, so the current tab keeps its sheet under the pointer. -->
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.DeskHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      </Style>
+      <Style Selector="^:current">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      </Style>
+      <Style Selector="^:current /template/ frame|IndexTabShape#PART_Top">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <!-- The icon of the current tab is in the ink; the other tabs' icons follow their text colour. -->
+  <Style Selector="frame|SideTab:current controls|StrokeIcon">
+    <Setter Property="Stroke" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+</Styles>
