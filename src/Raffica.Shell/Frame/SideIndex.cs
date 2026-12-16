@@ -136,8 +136,6 @@ public sealed class SideIndex : TemplatedControl, IPaneItem
 
     private IEnumerable<SideTab> CurrentTabs() => _panel is null ? [] : _panel.Children.OfType<SideTab>();
 
-    private List<AutomationPeer> TabPeers() => [.. CurrentTabs().Select(ControlAutomationPeer.CreatePeerForElement)];
-
     private void Rebuild()
     {
         if (_panel is null)
@@ -188,8 +186,6 @@ public sealed class SideIndex : TemplatedControl, IPaneItem
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Tab;
 
         protected override string? GetNameCore() => ((IPaneItem)owner).Name;
-
-        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => owner.TabPeers();
 
         protected override bool IsContentElementCore() => true;
 

@@ -205,14 +205,14 @@ public sealed class SideIndexTests
     [InlineData(PaneSide.Right, 90)]
     public void TheTabsReadInOrderUnrotated(PaneSide side, double angle)
     {
-        var (_, index, state, _) = Show(side, current: "comments");
+        var (window, index, state, _) = Show(side, current: "comments");
 
         var peer = ControlAutomationPeer.CreatePeerForElement(index);
         Assert.Equal(AutomationControlType.Tab, peer.GetAutomationControlType());
         Assert.Equal(side == PaneSide.Left ? ShellStrings.SideIndexLeft : ShellStrings.SideIndexRight, peer.GetName());
         Assert.Equal(side == PaneSide.Left ? "Panes on the left" : "Panes on the right", peer.GetName());
 
-        var children = peer.GetChildren();
+        var children = ControlChildren(peer);
         Assert.Equal(["Outline", "Comments", "Changes"], children.Select(c => c.GetName()));
         Assert.All(children, c => Assert.Equal(AutomationControlType.TabItem, c.GetAutomationControlType()));
         var selected = children.Select(c => Assert.IsAssignableFrom<ISelectionItemProvider>(c).IsSelected).ToList();
@@ -229,6 +229,55 @@ public sealed class SideIndexTests
         state.Current = "outline";
         index.RefreshStates();
         Assert.Equal([true, false, false], children.Select(c => ((ISelectionItemProvider)c).IsSelected));
+
+        // Read the tree top down first (a walk from the root repairs stale parents), then ask each tab for its parent: the nearest control element above a tab is the index.
+        AssertTabsBelongToTheIndex(peer, ["Outline", "Comments", "Changes"]);
+
+        // Replacing the tabs while the tree has been read leaves the new tabs under the index too, and nothing of the old ones in its children.
+        index.Tabs = Tabs(state).Take(2).ToList();
+        ControlHarness.Settle(window);
+        AssertTabsBelongToTheIndex(peer, ["Outline", "Comments"]);
+    }
+
+    // The control view of an element: its children, with the peers that are not control elements (the template's panel) looked through.
+    private static List<AutomationPeer> ControlChildren(AutomationPeer peer)
+    {
+        var found = new List<AutomationPeer>();
+        foreach (var child in peer.GetChildren())
+        {
+            if (child.IsControlElement())
+            {
+                found.Add(child);
+            }
+            else
+            {
+                found.AddRange(ControlChildren(child));
+            }
+        }
+
+        return found;
+    }
+
+    private static void AssertTabsBelongToTheIndex(AutomationPeer indexPeer, string[] names)
+    {
+        var children = ControlChildren(indexPeer);
+        foreach (var child in children)
+        {
+            _ = ControlChildren(child);
+        }
+
+        Assert.Equal(names, children.Select(c => c.GetName()));
+        Assert.All(children, c => Assert.Equal(AutomationControlType.TabItem, c.GetAutomationControlType()));
+        foreach (var child in children)
+        {
+            var parent = child.GetParent();
+            while (parent is not null && !parent.IsControlElement())
+            {
+                parent = parent.GetParent();
+            }
+
+            Assert.Same(indexPeer, parent);
+        }
     }
 
     [AvaloniaFact]
