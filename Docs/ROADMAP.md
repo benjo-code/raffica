@@ -29,7 +29,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 1.2 | App frame | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-11-03-milestone-01-2-app-frame.md) | 2026-11-04 |
 | 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | 2026-12-09 |
 | 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) | 2026-12-11 |
-| 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | ⬜ open | – | – |
+| 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | 🟡 planned | [Plan](superpowers/plans/2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md) | – |
 | 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | ⬜ open | – | – |
 | 2 | Create spec for Raffica PDF | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-pdf-spec.md) | 2026-11-04 |
 | 2.1 | Viewer | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-1-viewer.md) | 2026-11-04 |
@@ -291,7 +291,7 @@ Goal: Write and PDF have the spine label, quick access, document chips, the inde
 - [x] The Home hint is at or below the real band in English and German; startup on the Windows PC shows no regression, or the owner has the numbers – `RibbonStartupTests` and `PdfRibbonStartupTests` (`TheHintOfTheHomeBandIsNoWiderThanTheRealBandInEnglishAndGerman`: Write 3945 and 4579 px against the hint 2500, PDF 1453 and 1710 px against 1350, both unchanged), `FindCommandTests` and `ObjectRibbonTests` in the full run; Native AOT start on the Windows PC, 3 interleaved rounds of 10 against e08e9a5c: Write level, PDF about 16 ms slower (PDF cold 254.7 ms, over its 250 ms limit in that session; warm 254.3 against 262.5) and the gallery 35 to 40 ms slower (a gen1 collection the new tab row and band tip the start into, and in the German gallery a Home band built twice); investigated, and the cost accepted by a ruling made while building (not by the owner, who has the numbers and can overturn it) in the decision "Raffica shell: the B1 title bar, index tabs and band (M1.3.2)"
 
 ## Milestone 1.3.3 – Shell redesign B1: side index, panes and status bar
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.2
+**Status:** 🟡 planned · **Plan:** [2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md](superpowers/plans/2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md) · **Prerequisites:** M1.3.2
 
 Goal: Panes open from named side tabs, are sheets with header, rows and footer, and every status item is a button.
 
