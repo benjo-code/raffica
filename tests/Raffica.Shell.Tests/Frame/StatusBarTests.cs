@@ -681,9 +681,41 @@ public sealed class StatusBarTests
         bar.FocusPane = null;
         Assert.True(bar.IsContextShown);
 
-        // The same words said again are read again.
+        // The same words said again are read again. A message that goes is no event: an empty name is nothing to read, and some screen readers say "blank" for it.
         bar.Message = "There is no page 99.";
-        Assert.Equal(["There is no page 99.", string.Empty, "There is no page 99."], names.Select(n => n ?? string.Empty));
+        Assert.Equal(["There is no page 99.", "There is no page 99."], names);
+    }
+
+    // The page field and the bar wired as an app wires them: Enter on the same wrong number twice is told twice, and typing on says nothing.
+    [AvaloniaFact]
+    public void TheSameRefusalTwiceIsReadOutTwice()
+    {
+        var (window, bar) = Show();
+        var page = new StatusPageField { PageCount = 12 };
+        page.Refused += reason => bar.Message = reason;
+        page.RefusalEnded += () => bar.Message = null;
+        bar.Leading.Add(page);
+        ControlHarness.Settle(window);
+        var names = new List<string?>();
+        ControlAutomationPeer.CreatePeerForElement(ControlHarness.Part<TextBlock>(bar, "PART_MessageText")).PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutomationElementIdentifiers.NameProperty)
+            {
+                names.Add(e.NewValue as string);
+            }
+        };
+
+        var field = ControlHarness.Part<TextBox>(page, "PART_Field");
+        field.Focus();
+        field.Text = "99";
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        var refusal = ShellStrings.StatusPageRefused(12);
+        Assert.Equal([refusal, refusal], names);
+
+        field.Text = "9";
+        Assert.Null(bar.Message);
+        Assert.Equal(2, names.Count);
     }
 
     [AvaloniaFact]

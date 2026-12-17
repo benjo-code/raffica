@@ -8,7 +8,7 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// A text that a screen reader reads out when it changes: an assertive live region whose peer says that its name changed, which the peer of a plain
-/// <see cref="TextBlock"/> does not. It stays an element for assistive technology while it is empty, so the region is known before its first text.
+/// <see cref="TextBlock"/> does not. A text that goes is not told (there is nothing to read), so the same words set again after an empty text are read again. It stays an element for assistive technology while it is empty, so the region is known before its first text.
 /// </summary>
 internal sealed class LiveText : TextBlock
 {
@@ -23,7 +23,13 @@ internal sealed class LiveText : TextBlock
 
     private sealed class LiveTextPeer(LiveText owner) : ControlAutomationPeer(owner)
     {
-        internal void NameChanged(string? oldName, string? newName) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, oldName, newName);
+        internal void NameChanged(string? oldName, string? newName)
+        {
+            if (!string.IsNullOrEmpty(newName))
+            {
+                RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, oldName, newName);
+            }
+        }
 
         protected override string? GetNameCore() => owner.Text;
 
