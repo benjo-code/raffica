@@ -35,6 +35,9 @@ internal sealed class MarksModel : IDisposable
     private readonly HashSet<int> _expanded = [];
     private readonly SortedSet<int> _pending = [];
     private readonly HashSet<int> _failed = [];
+
+    // The entries of the document before a save swapped it, while the new one is read; null else.
+    private IReadOnlyList<IReadOnlyList<MarkEntry>>? _before;
     private Task _chain = Task.CompletedTask;
     private PdfDocument? _current;
     private bool _wantAll;
@@ -191,6 +194,14 @@ internal sealed class MarksModel : IDisposable
         return (marks, pages, first);
     }
 
+    /// <summary>
+    /// The number of marks of a filter, or null while it is not known: before the first read of all pages is done. While a document that a save swapped is read again it is the number of before,
+    /// so a count on screen does not go and come back.
+    /// </summary>
+    /// <param name="filter">Which marks.</param>
+    public int? KnownCount(MarkFilter filter) =>
+        IsLoaded ? Count(filter).Marks : _before?.Sum(entries => entries.Count(e => e.Matches(filter)));
+
     /// <summary>The summary line of the list for a filter ("3 marks on 2 pages"); empty while there is no mark of that kind.</summary>
     /// <param name="filter">Which marks.</param>
     /// <returns>The text in the UI language.</returns>
@@ -309,6 +320,11 @@ internal sealed class MarksModel : IDisposable
                     _wantAll = true;
                     _failed.Clear();
                     _retried = false;
+                    if (IsLoaded)
+                    {
+                        _before = [.. _pages.Values];
+                    }
+
                     IsLoaded = false;
                 }
 
@@ -380,9 +396,21 @@ internal sealed class MarksModel : IDisposable
             _draining = false;
         }
 
-        if (!_disposed && _allQueued && !IsLoaded && _pending.Count == 0 && _failed.Count == 0 && ReferenceEquals(_current, _tab.Session.Document))
+        if (_disposed || !_allQueued || IsLoaded || _pending.Count > 0 || !ReferenceEquals(_current, _tab.Session.Document))
+        {
+            return;
+        }
+
+        if (_failed.Count == 0)
         {
             IsLoaded = true;
+            _before = null;
+            Changed?.Invoke();
+        }
+        else if (_before is not null)
+        {
+            // Some pages of the new document cannot be read: the number of before would stay for good, so it is unknown again.
+            _before = null;
             Changed?.Invoke();
         }
     }

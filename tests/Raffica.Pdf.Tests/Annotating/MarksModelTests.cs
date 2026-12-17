@@ -214,6 +214,39 @@ public sealed class MarksModelTests
         Assert.Equal("8 marks on 2 pages", model.Summary(MarkFilter.All));
     }
 
+    // The number of before stays only until the new document was read, also when that ends with a page that cannot be read: then nobody knows the number.
+    [AvaloniaTheory]
+    [InlineData(false, 8)]
+    [InlineData(true, null)]
+    public async Task TheKnownCountStaysWhileASavedDocumentIsReadAgain(bool fails, int? after)
+    {
+        using var copy = new TempCopy("annotations-foreign.pdf");
+        using var f = await ViewFixture.OpenAsync(copy.Path, show: false);
+        await AddRectangleAsync(f, 1, 30, 30);
+        var first = f.Tab.Session.Document;
+        var known = new List<int?>();
+        MarksModel? model = null;
+        model = new MarksModel(
+            f.Tab,
+            null,
+            async (document, page) =>
+            {
+                known.Add(model?.KnownCount(MarkFilter.All));
+                return fails && page == 1 && !ReferenceEquals(document, first) ? throw new InvalidOperationException("never") : await document.GetAnnotationsAsync(page);
+            });
+        await SettleAsync(model);
+        Assert.All(known, count => Assert.Null(count));
+        Assert.Equal(8, model.KnownCount(MarkFilter.All));
+        known.Clear();
+
+        Assert.NotNull(await f.Tab.Annotations.Editor.SaveAsync(new PdfEngine(), copy.Path, false, null, TestContext.Current.CancellationToken));
+        await ViewFixture.WaitAsync(() => known.Count >= 2);
+        await SettleAsync(model);
+        Assert.All(known, count => Assert.Equal(8, count));
+        Assert.Equal(!fails, model.IsLoaded);
+        Assert.Equal(after, model.KnownCount(MarkFilter.All));
+    }
+
     [AvaloniaFact]
     public async Task FailedPageReadIsRetriedAndNotReportedAsNoMarks()
     {

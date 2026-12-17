@@ -11,6 +11,7 @@ using Raffica.Pdf.Annotating;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Panes;
+using Raffica.Pdf.Tests.Annotating;
 using Raffica.Pdf.Tests.Printing;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell;
@@ -260,6 +261,51 @@ public sealed class PdfStatusBarTests
         Assert.False(window.CommentsPane.IsOpen);
         await PageHasFocusAsync(window);
         Assert.Equal($"{all} marks", item.Text);
+    }
+
+    // A save swaps the document and its marks are read again: the number that is known stays until then, in the bar and in the header of the pane, and another document still has its own.
+    [AvaloniaFact]
+    public async Task TheMarksCountStaysThroughASave()
+    {
+        using var fixture = WindowFixture.Create(realSave: true);
+        var window = fixture.Window;
+        var other = await OpenAsync(fixture, "b.pdf");
+
+        // Many pages, so the second read takes a while after its first mark was found.
+        var tab = await OpenAsync(fixture, file: "thousand-pages.pdf");
+        var item = window.StatusItems.Marks;
+        PointerClick(window, item);
+        var model = window.MarksOf(tab)!.Model;
+        await ViewFixture.WaitAsync(() => model.IsLoaded && item.Text == "0 marks");
+        Assert.NotNull(await AnnotatedFile.HighlightAsync(tab.Annotations));
+        await tab.Annotations.FlushAsync();
+        await ViewFixture.WaitAsync(() => item.Text == "1 mark" && window.CommentsPane.Count == 1);
+
+        var shown = new List<string?>();
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == StatusItem.TextProperty)
+            {
+                shown.Add(item.Text);
+            }
+        };
+        window.CommentsPane.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Pane.CountProperty)
+            {
+                shown.Add($"pane: {window.CommentsPane.Count}");
+            }
+        };
+        var (document, reads) = (tab.Session.Document, model.ReadCount);
+        PressKey(window, PhysicalKey.S, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        await ViewFixture.WaitAsync(() => !tab.IsDirty && !ReferenceEquals(document, tab.Session.Document) && model.ReadCount >= reads + tab.Session.Document!.PageCount && model.IsLoaded);
+        ViewFixture.Pump();
+        Assert.Empty(shown);
+        Assert.Equal("1 mark", item.Text);
+
+        window.Workspace.Select(other);
+        Layout(window);
+        Assert.Equal("Marks", item.Text);
     }
 
     [AvaloniaFact]

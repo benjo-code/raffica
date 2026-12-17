@@ -125,8 +125,8 @@ internal sealed partial class PdfWindow
     {
         var item = StatusItems.Marks;
         item.IsVisible = ActiveView is { PageCount: > 0 };
-        item.Text = Workspace.Active is { } active && _marks.TryGetValue(active, out var pane) && pane.Model.IsLoaded
-            ? MarksText(pane.Model.Count(MarkFilter.All).Marks)
+        item.Text = Workspace.Active is { } active && _marks.TryGetValue(active, out var pane) && pane.Model.KnownCount(MarkFilter.All) is { } marks
+            ? MarksText(marks)
             : PdfStrings.StatusMarksUnknown;
     }
 

@@ -245,8 +245,8 @@ internal sealed class MarksPane : UserControl, IPaneSheet, IDisposable
     /// <inheritdoc/>
     public event Action? SheetChanged;
 
-    /// <summary>The number of marks the filter shows, or null until the marks of the document were read.</summary>
-    public int? Count => _model.IsLoaded ? _model.Count(CurrentFilter).Marks : null;
+    /// <summary>The number of marks the filter shows, or null until the marks of the document were read (<see cref="MarksModel.KnownCount"/>).</summary>
+    public int? Count => _model.KnownCount(CurrentFilter);
 
     /// <inheritdoc/>
     public Control? Footer => null;
