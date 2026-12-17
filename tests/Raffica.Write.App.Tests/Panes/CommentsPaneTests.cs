@@ -644,7 +644,7 @@ public sealed class CommentsPaneTests
     // The window's own card and the ribbon as the opener: the host gives the focus back to the button that had it after the card closed, and the composer must still end up with the keyboard.
     private static async Task FocusAButtonOfTheRibbonAsync(WriteWindow window)
     {
-        // The ribbon's band is built two frames after the first page: wait for a button to exist.
+        await WindowFixture.AtRestAsync(window);
         static bool Usable(Button b) => b.Focusable && b.IsEffectivelyVisible && b.IsEffectivelyEnabled;
         await WindowFixture.WaitAsync(() => window.Ribbon.Band.GetVisualDescendants().OfType<Button>().Any(Usable));
         var button = window.Ribbon.Band.GetVisualDescendants().OfType<Button>().First(Usable);
@@ -1220,6 +1220,7 @@ public sealed class CommentsPaneTests
     private static async Task<(WriteWindow Window, WriteTab Tab, EditSession Session, CommentsPane Pane)> OpenThreadAsync(WindowFixture fixture)
     {
         var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await WindowFixture.AtRestAsync(window);
         await AddAsync(window, session, tab, 0, 0, 5, "first");
         await AddAsync(window, session, tab, 2, 0, 7, "second");
         var firstId = Comments(tab).Single(c => CommentText.PlainText(c) == "first").Id;

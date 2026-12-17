@@ -95,13 +95,7 @@ internal static class WriteFrameHelpers
             tabs.Add(Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, name))).Tab);
         }
 
-        WindowFixture.Pump();
-
-        // The page of the last one takes the focus a few turns later (FocusActiveView, which tries again every 50 ms up to six times while the page is not
-        // shown yet); a test that moves the focus elsewhere does so after the last of those tries.
-        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
-        await Task.Delay(350);
-        WindowFixture.Pump();
+        await WindowFixture.AtRestAsync(window);
         return tabs;
     }
 }

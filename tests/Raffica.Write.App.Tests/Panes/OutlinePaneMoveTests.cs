@@ -52,6 +52,7 @@ public sealed class OutlinePaneMoveTests
         tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
         tab.Runner.Start();
         await ViewHarness.WaitAsync(() => tab.Runner.FullModelReady, 30000);
+        await WindowFixture.AtRestAsync(window);
         var session = tab.EnsureEditor();
         _ = session.Selection;
         Assert.True(window.RunCommand(WriteCommandIds.Outline));

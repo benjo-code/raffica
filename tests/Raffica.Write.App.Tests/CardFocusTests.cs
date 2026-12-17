@@ -25,7 +25,7 @@ public sealed class CardFocusTests
         var fixture = new WindowFixture();
         var window = fixture.Show();
         _ = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Poi)).Tab;
-        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
+        await WindowFixture.AtRestAsync(window);
         return (fixture, window);
     }
 

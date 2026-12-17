@@ -45,9 +45,7 @@ public sealed class WriteSideIndexTests
         var window = fixture.Show();
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path ?? Sample(fixture))).Tab;
         await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true, IsLayoutComplete: true } && tab.Runner.FullModelReady);
-
-        // The focus of the page is asked for again every 50 ms a few times; a test that moves it does so after the last of those.
-        await Task.Delay(350);
+        await WindowFixture.AtRestAsync(window);
         Layout(window);
         return (window, tab);
     }
@@ -532,8 +530,7 @@ public sealed class WriteSideIndexTests
         using var fixture = new WindowFixture();
         var (window, first) = await OpenAsync(fixture);
         Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx")));
-        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
-        await Task.Delay(350);
+        await WindowFixture.AtRestAsync(window);
         ClickTab(window, id);
         var host = id == WriteCommandIds.Outline ? window.OutlineHost : window.FormattingHost;
         Assert.True(CloseButton(host).Focus(NavigationMethod.Tab));
@@ -555,8 +552,7 @@ public sealed class WriteSideIndexTests
         using var fixture = new WindowFixture();
         var (window, first) = await OpenAsync(fixture);
         Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx")));
-        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
-        await Task.Delay(350);
+        await WindowFixture.AtRestAsync(window);
         Press(window, PhysicalKey.F6);
         Assert.True(window.RightIndex.IsKeyboardFocusWithin);
 

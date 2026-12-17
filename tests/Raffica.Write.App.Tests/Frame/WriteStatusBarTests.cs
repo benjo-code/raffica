@@ -40,6 +40,7 @@ public sealed class WriteStatusBarTests
         var window = fixture.ShowWith(settings);
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         await WindowFixture.WaitAsync(() => window.ActiveView is { IsLayoutComplete: true } && tab.Runner.FullModelReady);
+        await WindowFixture.AtRestAsync(window);
         Layout(window);
         return (window, tab);
     }
