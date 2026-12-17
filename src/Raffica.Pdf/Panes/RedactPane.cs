@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Raffica.Core.Redaction;
 using Raffica.Pdf.Redacting;
 using Raffica.Pdf.Viewing;
@@ -110,6 +111,9 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
 
     /// <summary>The command "Apply redactions…" of the ribbon, given by the window: the button of the footer is on and off with it and gives its reason.</summary>
     public Func<CommandDefinition?>? ApplyCommand { get; set; }
+
+    /// <summary>How the user acted last, with the pointer or the keyboard, given by the window: a row that takes the keyboard over shows its ring for the keyboard only. Without it the ring follows the row that had it.</summary>
+    public Func<NavigationMethod>? LastInput { get; set; }
 
     /// <inheritdoc/>
     public event Action? SheetChanged;
@@ -278,7 +282,7 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
         if (_builtVersion != _session.Version)
         {
             _builtVersion = _session.Version;
-            var hadKeyboard = _list.IsKeyboardFocusWithin;
+            var place = KeyboardPlace();
             _rows = BuildRows(plan);
             _syncing = true;
             try
@@ -290,10 +294,10 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
                 _syncing = false;
             }
 
-            if (hadKeyboard)
+            if (place is { } at)
             {
-                // The row that has the keyboard may go with its mark.
-                PaneFooter.PassKeyboardOn(_list, () => FocusFirst(NavigationMethod.Tab));
+                // The row that has the keyboard goes with the old list.
+                PaneFooter.PassKeyboardOn(_list, () => FocusPlace(at));
             }
 
             SheetChanged?.Invoke();
@@ -301,6 +305,38 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
 
         SyncSelection();
         SyncLook();
+    }
+
+    // The row that has the keyboard: its mark, its place among the marks and whether it shows the ring; null when the keyboard is not in the list.
+    private Place? KeyboardPlace()
+    {
+        if (!_list.IsKeyboardFocusWithin)
+        {
+            return null;
+        }
+
+        var item = (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        var id = (item?.DataContext as Row)?.Id;
+        var index = _rows.Where(r => !r.IsHeader).TakeWhile(r => r.Id != id).Count();
+        return new Place(id, id is null ? 0 : index, item?.Classes.Contains(":focus-visible") == true);
+    }
+
+    // The keyboard goes to the same mark when it is still there, else to the one that is now at its place (the last one when the place is gone), else to the first control of the pane. The row is not selected, so a
+    // Delete key held down takes no further mark.
+    private void FocusPlace(Place place)
+    {
+        var method = place.HadRing ? NavigationMethod.Tab : LastInput?.Invoke() ?? NavigationMethod.Unspecified;
+        var marks = _rows.Where(r => !r.IsHeader).ToList();
+        if (marks.Count == 0)
+        {
+            _lookToggle.Focus(method);
+            return;
+        }
+
+        var row = marks.Find(r => r.Id == place.Id) ?? marks[Math.Min(place.Index, marks.Count - 1)];
+        _list.ScrollIntoView(row);
+        _list.UpdateLayout();
+        (_list.ContainerFromItem(row) ?? _list).Focus(method);
     }
 
     private static List<Row> BuildRows(RedactionPlan plan)
@@ -409,6 +445,8 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
             _view.Reveal(mark.Page, mark.Areas[0]);
         }
     }
+
+    private sealed record Place(Guid? Id, int Index, bool HadRing);
 
     private sealed record Row(Guid? Id, string Text, string Name, bool IsHeader);
 }

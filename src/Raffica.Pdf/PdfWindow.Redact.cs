@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Raffica.Core.Pdf;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Dialogs;
@@ -220,7 +221,12 @@ internal sealed partial class PdfWindow
         var interaction = new RedactInteraction(tab, view, session, text.Selection, _time);
         var overlay = new RedactOverlay(session);
         var badge = new RedactModeBadge(session);
-        var pane = new RedactPane(session, view) { OcrCommand = () => CommandOf(PdfCommandIds.OcrRun), ApplyCommand = () => CommandOf(PdfCommandIds.RedactApply) };
+        var pane = new RedactPane(session, view)
+        {
+            OcrCommand = () => CommandOf(PdfCommandIds.OcrRun),
+            ApplyCommand = () => CommandOf(PdfCommandIds.RedactApply),
+            LastInput = () => _paneFocus?.LastInput ?? NavigationMethod.Tab,
+        };
         view.ModeOverlay = overlay;
         if (_hosts.TryGetValue(tab, out var host))
         {

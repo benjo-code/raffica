@@ -852,7 +852,10 @@ public sealed class PdfSideIndexTests
         Assert.True(HasRing(pane.LookToggle));
     }
 
-    // Deleted in the list itself, the marks leave the keyboard in the pane as well: on a mark that is left, else on the first control, never on the page behind it.
+    private static Guid MarkOf(Control row) => (Guid)row.DataContext!.GetType().GetProperty("Id")!.GetValue(row.DataContext)!;
+
+    // Deleted in the list itself, the marks leave the keyboard in the pane as well: on the mark that moved up to the place, else on the last one, else on the first control, never on the page behind it.
+    // The key held down takes no further mark: the next one has the keyboard and is not selected.
     [AvaloniaTheory]
     [InlineData(1, 0)]
     [InlineData(3, 0)]
@@ -883,9 +886,13 @@ public sealed class PdfSideIndexTests
             PressKey(window, PhysicalKey.Space);
         }
 
-        PressKey(window, PhysicalKey.Delete);
-        await Task.Delay(100);
-        Layout(window);
+        var ids = rows.Select(MarkOf).ToList();
+        for (var i = 0; i < 3; i++)
+        {
+            PressKey(window, PhysicalKey.Delete);
+            await Task.Delay(100);
+            Layout(window);
+        }
 
         var left = which == count ? 0 : count - 1;
         Assert.Equal(left, tab.Redact.Plan.Marks.Count);
@@ -897,9 +904,52 @@ public sealed class PdfSideIndexTests
         else
         {
             Assert.True(Assert.IsType<ListBoxItem>(focused).IsEnabled);
+            Assert.Equal(ids[which == count - 1 ? which - 1 : which + 1], MarkOf(focused));
         }
 
         Assert.True(HasRing(focused));
+    }
+
+    // A change of the marks builds the list again: the row with the keyboard keeps it, and a ring only comes with the keyboard.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AMarkAddedOrTakenAwayElsewhereLeavesTheKeyboardOnItsRow(bool clicked)
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = await RedactingAsync(fixture);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(tab.Redact.AddArea(i / 2, new PageRect(50, 150 + (50 * i), 150, 170 + (50 * i))).IsDone);
+        }
+
+        Layout(window);
+        var pane = Assert.IsType<RedactPane>(window.CommentsPane.Content);
+        var row = pane.List.GetRealizedContainers().Last(c => c.IsEnabled);
+        var mark = MarkOf(row);
+        if (clicked)
+        {
+            PointerClick(window, row);
+        }
+        else
+        {
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            PressKey(window, PhysicalKey.Space);
+        }
+
+        Assert.Equal((mark, !clicked), (MarkOf(Focused(window)), HasRing(Focused(window))));
+
+        Assert.True(tab.Redact.AddArea(0, new PageRect(50, 100, 150, 120)).IsDone);
+        await Task.Delay(100);
+        Layout(window);
+        Assert.Equal((mark, !clicked), (MarkOf(Focused(window)), HasRing(Focused(window))));
+
+        var first = pane.List.GetRealizedContainers().First(c => c.IsEnabled);
+        Assert.True(tab.Redact.Delete(new HashSet<Guid> { MarkOf(first) }).IsDone);
+        await Task.Delay(100);
+        Layout(window);
+        Assert.Equal((mark, !clicked), (MarkOf(Focused(window)), HasRing(Focused(window))));
     }
 
     // Apply can turn off for another reason while marks are there (a job runs): the keyboard goes to the first mark.
