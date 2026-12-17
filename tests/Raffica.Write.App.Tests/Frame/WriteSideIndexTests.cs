@@ -287,15 +287,17 @@ public sealed class WriteSideIndexTests
         var (window, _) = await OpenAsync(fixture);
         ClickTab(window, WriteCommandIds.Outline);
         ClickTab(window, WriteCommandIds.SectionsPane);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
 
+        // The walk begins after the pane that has the keyboard.
         (Control Stop, string Name)[] ring =
         [
+            (window.RightIndex, ShellStrings.SideIndexRight),
+            (window.Status, ShellStrings.PaneStatusBar),
             (window.LeftIndex, ShellStrings.SideIndexLeft),
             (window.OutlineHost, "Outline"),
             (window.DocumentPane, ShellStrings.PaneDocument),
             (window.FormattingHost, "Sections"),
-            (window.RightIndex, ShellStrings.SideIndexRight),
-            (window.Status, ShellStrings.PaneStatusBar),
         ];
         foreach (var (stop, name) in ring.Concat(ring))
         {
@@ -309,6 +311,9 @@ public sealed class WriteSideIndexTests
         Assert.True(window.RunCommand(WriteCommandIds.Outline));
         WindowFixture.Pump();
         Press(window, PhysicalKey.Escape);
+        Assert.True(window.DocumentPane.IsKeyboardFocusWithin);
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
         Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
         Assert.True(window.Status.IsKeyboardFocusWithin);
         Press(window, PhysicalKey.F6);
@@ -317,13 +322,36 @@ public sealed class WriteSideIndexTests
         Assert.True(window.DocumentPane.IsKeyboardFocusWithin);
     }
 
+    // A click in a pane is where F6 goes on, on a control that takes the keyboard and on the title of the pane that does not.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task F6GoesOnFromTheRightPaneThatWasClicked(bool onAControl)
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture);
+        ClickTab(window, WriteCommandIds.CommentPane);
+        Assert.True(window.ActiveView!.Focus());
+        var pane = window.FormattingHost;
+        Control target = onAControl ? pane.GetVisualDescendants().OfType<CheckBox>().First(c => c.IsEffectivelyVisible) : pane.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Title");
+
+        PointerClick(window, target);
+        Assert.Equal(onAControl, pane.IsKeyboardFocusWithin);
+        Press(window, PhysicalKey.F6);
+        Assert.True(window.RightIndex.IsKeyboardFocusWithin, $"{Focused(window)}");
+
+        PointerClick(window, target);
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(window.ActiveView.IsFocused, $"{Focused(window)}");
+    }
+
     [AvaloniaFact]
     public async Task ThePlaceNamedByTheStatusBarFollowsAPaneOpenedAndClosedFromItsTab()
     {
         using var fixture = new WindowFixture();
         var (window, _) = await OpenAsync(fixture);
 
-        Press(window, PhysicalKey.F6);
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
         Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
         Press(window, PhysicalKey.Enter);
         Layout(window);
@@ -369,7 +397,7 @@ public sealed class WriteSideIndexTests
         await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
         while (!TabOf(window, id).IsFocused)
         {
-            Press(window, window.RightIndex.IsKeyboardFocusWithin ? PhysicalKey.ArrowDown : PhysicalKey.F6);
+            Press(window, TabOf(window, id).FindAncestorOfType<SideIndex>()!.IsKeyboardFocusWithin ? PhysicalKey.ArrowDown : PhysicalKey.F6);
         }
 
         Press(window, PhysicalKey.Enter);
@@ -420,7 +448,7 @@ public sealed class WriteSideIndexTests
         var second = Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx"))).Tab;
         await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
         ClickTab(window, WriteCommandIds.Outline);
-        Press(window, PhysicalKey.F6);
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
         Press(window, PhysicalKey.F6);
         Assert.Equal(ShellStrings.FocusPane("Outline"), window.Status.FocusPane);
         Assert.True(window.OutlineHost.IsKeyboardFocusWithin);
@@ -467,7 +495,7 @@ public sealed class WriteSideIndexTests
         await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
         await Task.Delay(350);
         Press(window, PhysicalKey.F6);
-        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
+        Assert.True(window.RightIndex.IsKeyboardFocusWithin);
 
         window.Workspace.Select(first);
         await Task.Delay(100);

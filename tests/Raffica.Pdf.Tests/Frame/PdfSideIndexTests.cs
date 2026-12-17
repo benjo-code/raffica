@@ -319,15 +319,17 @@ public sealed class PdfSideIndexTests
         var window = fixture.Window;
         await OpenAsync(fixture);
         ClickTab(window, PdfCommandIds.MarksPane);
+        Assert.True(window.CommentsPane.IsKeyboardFocusWithin);
 
+        // The walk begins after the pane that has the keyboard.
         (Control Stop, string Name)[] ring =
         [
+            (window.RightIndex, ShellStrings.SideIndexRight),
+            (window.Status, ShellStrings.PaneStatusBar),
             (window.LeftIndex, ShellStrings.SideIndexLeft),
             (window.NavigationPane, "Pages"),
             (window.DocumentPane, ShellStrings.PaneDocument),
             (window.CommentsPane, "Marks"),
-            (window.RightIndex, ShellStrings.SideIndexRight),
-            (window.Status, ShellStrings.PaneStatusBar),
         ];
         foreach (var (stop, name) in ring.Concat(ring))
         {
@@ -338,6 +340,30 @@ public sealed class PdfSideIndexTests
         }
     }
 
+    // A click in a pane is where F6 goes on, on a row that takes the keyboard and on the text of the pane that does not.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task F6GoesOnFromTheRightPaneThatWasClicked(bool onARow)
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = await RedactingAsync(fixture);
+        Assert.True(tab.Redact.AddArea(0, new PageRect(50, 100, 150, 120)).IsDone);
+        Layout(window);
+        var pane = Assert.IsType<RedactPane>(window.CommentsPane.Content);
+        Control target = onARow ? pane.List.GetRealizedContainers().First(c => c.IsEnabled) : pane.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Hint");
+
+        PointerClick(window, target);
+        Assert.Equal(onARow, window.CommentsPane.IsKeyboardFocusWithin);
+        PressKey(window, PhysicalKey.F6);
+        Assert.True(window.RightIndex.IsKeyboardFocusWithin, $"{Focused(window)}");
+
+        PointerClick(window, target);
+        PressKey(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(window.ActiveView!.IsFocused, $"{Focused(window)}");
+    }
+
     [AvaloniaFact]
     public async Task ThePlaceNamedByTheStatusBarFollowsAPaneOpenedAndClosedFromItsTab()
     {
@@ -346,7 +372,7 @@ public sealed class PdfSideIndexTests
         await OpenAsync(fixture);
         window.CloseLeftPane();
 
-        PressKey(window, PhysicalKey.F6);
+        PressKey(window, PhysicalKey.F6, RawInputModifiers.Shift);
         Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
         PressKey(window, PhysicalKey.Enter);
         Layout(window);
@@ -396,7 +422,7 @@ public sealed class PdfSideIndexTests
         var first = await OpenAsync(fixture);
         await OpenAsync(fixture, "b.pdf");
         PressKey(window, PhysicalKey.F6);
-        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
+        Assert.True(window.RightIndex.IsKeyboardFocusWithin);
 
         window.Workspace.Select(first);
         await PageHasFocusAsync(window);
@@ -731,8 +757,8 @@ public sealed class PdfSideIndexTests
         }
         else
         {
-            PressKey(window, PhysicalKey.F6, RawInputModifiers.Shift);
-            PressKey(window, PhysicalKey.F6, RawInputModifiers.Shift);
+            PressKey(window, PhysicalKey.F6);
+            PressKey(window, PhysicalKey.F6);
             Assert.True(TabOf(window, PdfCommandIds.RedactMode).IsFocused, "the index gives the keyboard to its current tab");
             PressKey(window, PhysicalKey.Enter);
         }

@@ -12,7 +12,8 @@ namespace Raffica.Shell.Frame;
 /// <summary>
 /// F6 and Shift+F6 navigation of one window. The ring runs through the stops in the order given (left index, left pane, document,
 /// right pane, right index, status bar), skips the ones that are not available (a closed pane, an index with no tabs, whatever
-/// the frame hides), and moves the keyboard focus to the first control of the stop. While it runs the stop is marked
+/// the frame hides), and moves the keyboard focus to the first control of the stop. It goes on from the stop that has the keyboard, or from
+/// the one that was clicked last when the click took no focus. While it runs the stop is marked
 /// (<see cref="IPaneStop.IsPaneFocused"/>) and the status bar shows "Focus: stop". A pointer press anywhere and Esc end the
 /// navigation. A stop that loses its focused control (it closes, its content or its tabs are replaced, the control is disabled)
 /// hands the focus on, whether a navigation runs or not: an index to another of its tabs, else to the document pane, unless the app
@@ -28,6 +29,9 @@ public sealed class PaneFocus
     private readonly List<IPaneStop> _stops;
     private readonly StatusBar _status;
     private int? _current;
+
+    // The stop the pointer was pressed in last, until a focus or a key says more about where the user is.
+    private IPaneStop? _pressed;
 
     // The control that had the focus last of all in a stop, and its stop.
     private InputElement? _holder;
@@ -119,7 +123,7 @@ public sealed class PaneFocus
             return false;
         }
 
-        var from = _current;
+        var from = Start();
         for (var attempts = 0; attempts < _stops.Count; attempts++)
         {
             var next = backwards ? PaneRing.Previous(_stops, from) : PaneRing.Next(_stops, from);
@@ -198,6 +202,7 @@ public sealed class PaneFocus
                     _holderStop = stop;
                     _holderMethod = e.NavigationMethod;
                     _holderDropped = false;
+                    _pressed = null;
                 }
             },
             handledEventsToo: true);
@@ -226,6 +231,19 @@ public sealed class PaneFocus
         control.DetachedFromVisualTree += (_, _) => EndAt(stop);
     }
 
+    // Where the walk starts: the stop of the last press, else the one that has the keyboard, else the one it went to last (the keyboard is in no stop, or nowhere).
+    private int? Start()
+    {
+        if ((_pressed ?? (Focused() is { } focused ? StopOf(focused) : null)) is { } stop)
+        {
+            return _stops.IndexOf(stop);
+        }
+
+        return _current;
+    }
+
+    private IPaneStop? StopOf(Visual part) => _stops.Find(stop => Contains(stop, part));
+
     private bool IsCurrent(IPaneStop stop) => _current is { } index && ReferenceEquals(_stops[index], stop);
 
     private void EndAt(IPaneStop stop)
@@ -250,6 +268,7 @@ public sealed class PaneFocus
         }
 
         _current = index;
+        _pressed = null;
         stop.IsPaneFocused = true;
         _status.FocusPane = ShellStrings.FocusPane(stop.Name);
         return true;
@@ -261,6 +280,11 @@ public sealed class PaneFocus
     {
         // The key tips take their keys before this handler sees them: they count as well.
         LastInput = NavigationMethod.Tab;
+        if (e.Key is not (Key.F6 or Key.LeftShift or Key.RightShift))
+        {
+            _pressed = null;
+        }
+
         if (e.Handled)
         {
             return;
@@ -280,6 +304,7 @@ public sealed class PaneFocus
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         LastInput = NavigationMethod.Pointer;
+        _pressed = e.Source is Visual source ? StopOf(source) : null;
         if (IsNavigating)
         {
             End();

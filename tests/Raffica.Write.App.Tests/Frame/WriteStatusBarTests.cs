@@ -554,7 +554,8 @@ public sealed class WriteStatusBarTests
         await Task.Delay(350);
         WindowFixture.Pump();
 
-        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Press(window, PhysicalKey.F6);
+        Press(window, PhysicalKey.F6);
         Assert.True(window.Status.IsKeyboardFocusWithin);
         for (var i = 0; i < 12 && !window.StatusItems.View[1].IsFocused; i++)
         {

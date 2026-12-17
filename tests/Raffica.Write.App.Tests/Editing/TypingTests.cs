@@ -889,15 +889,15 @@ public sealed class TypingTests : IDisposable
         WindowFixture.Pump();
         Assert.True(view.IsFocused);
 
-        // The ring begins at the left edge of the window: the index, then its pane, then the page.
-        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
-        window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.None);
-        WindowFixture.Pump();
-        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
+        // The ring goes on from the page: the index on the right, the status bar, then round to the index on the left and its pane.
+        foreach (var stop in new Control[] { window.RightIndex, window.Status, window.LeftIndex, host })
+        {
+            window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            WindowFixture.Pump();
+            Assert.True(stop.IsKeyboardFocusWithin, stop.ToString());
+        }
 
-        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
-        window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.None);
-        WindowFixture.Pump();
         Assert.False(view.IsFocused);
         Assert.True(host.IsKeyboardFocusWithin);
         Assert.True(host.IsPaneFocused);

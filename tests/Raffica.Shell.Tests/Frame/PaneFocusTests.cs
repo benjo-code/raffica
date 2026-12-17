@@ -110,6 +110,80 @@ public sealed class PaneFocusTests
         f.Window.Close();
     }
 
+    private static void Click(Window window, Visual target, Point at)
+    {
+        var point = target.TranslatePoint(at, window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        ControlHarness.Settle(window);
+    }
+
+    private static Button ButtonIn(Pane pane) => (Button)pane.Content!;
+
+    // F6 goes on from the stop that has the keyboard, however it got there, not from the stop it went to last.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void F6GoesOnFromTheStopThatWasClicked(bool navigatedBefore)
+    {
+        var f = CreateFrame();
+        if (navigatedBefore)
+        {
+            Press(f.Window, PhysicalKey.F6);
+            Press(f.Window, PhysicalKey.F6);
+        }
+
+        Click(f.Window, ButtonIn(f.Right), new Point(5, 5));
+        Assert.True(ButtonIn(f.Right).IsFocused);
+        Press(f.Window, PhysicalKey.F6);
+        Assert.True(f.FocusIsIn(f.RightIndex), $"{f.Focused}");
+
+        Click(f.Window, ButtonIn(f.Right), new Point(5, 5));
+        Press(f.Window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(f.FocusIsIn(f.Document), $"{f.Focused}");
+        f.Window.Close();
+    }
+
+    // A click on something that takes no focus (the header of a pane) leaves the keyboard where it was; F6 still goes on from the pane that was clicked.
+    [AvaloniaFact]
+    public void F6GoesOnFromAClickThatTookNoFocus()
+    {
+        var f = CreateFrame();
+        Assert.True(ButtonIn(f.Document).Focus());
+        Click(f.Window, f.Right, new Point(60, 15));
+        Assert.True(ButtonIn(f.Document).IsFocused);
+
+        Press(f.Window, PhysicalKey.F6);
+        Assert.True(f.FocusIsIn(f.RightIndex), $"{f.Focused}");
+
+        // A key typed after the click belongs to the part that has the keyboard, and so does the next F6.
+        Assert.True(ButtonIn(f.Document).Focus());
+        Click(f.Window, f.Left, new Point(60, 15));
+        Press(f.Window, PhysicalKey.A);
+        Press(f.Window, PhysicalKey.F6);
+        Assert.True(f.FocusIsIn(f.Right), $"{f.Focused}");
+
+        // So does a focus that moved after the click.
+        Click(f.Window, f.Left, new Point(60, 15));
+        Assert.True(ButtonIn(f.Document).Focus());
+        Press(f.Window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(f.FocusIsIn(f.Left), $"{f.Focused}");
+        f.Window.Close();
+    }
+
+    // Tab may carry the keyboard out of the stop that F6 went to.
+    [AvaloniaFact]
+    public void F6GoesOnFromWhereTheKeyboardWasTakenMeanwhile()
+    {
+        var f = CreateFrame();
+        Press(f.Window, PhysicalKey.F6);
+        Assert.True(f.FocusIsIn(f.LeftIndex));
+        Assert.True(ButtonIn(f.Document).Focus(NavigationMethod.Tab));
+        Press(f.Window, PhysicalKey.F6);
+        Assert.True(f.FocusIsIn(f.Right), $"{f.Focused}");
+        f.Window.Close();
+    }
+
     private static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPressQwerty(key, modifiers);
@@ -182,13 +256,14 @@ public sealed class PaneFocusTests
         Press(f.Window, PhysicalKey.F6);
         Assert.Same(f.Left.Content, f.Focused);
 
-        // Closed panes and an index with no tabs are skipped.
+        // Closed panes and an index with no tabs are skipped. The keyboard of the closed pane went to the document, where the walk goes on.
         f.Focus.End();
         f.Left.IsOpen = false;
         f.Right.IsOpen = false;
         f.RightIndex.Tabs = [];
         ControlHarness.Settle(f.Window);
-        Walk([ring[0], ring[2], ring[5], ring[0]], RawInputModifiers.None);
+        Assert.True(f.FocusIsIn(f.Document));
+        Walk([ring[5], ring[0], ring[2], ring[5], ring[0]], RawInputModifiers.None);
         Walk([ring[5], ring[2], ring[0]], RawInputModifiers.Shift);
 
         // Start takes the tab row, the panes and the status bar out of the frame: nothing of them can be reached, and the navigation is over.

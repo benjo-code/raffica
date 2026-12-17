@@ -670,9 +670,8 @@ public sealed class ShortcutTests
         var view = window.ViewOf(tab)!;
         await ViewFixture.WaitAsync(() => view.FirstSharpPageShown);
 
-        Press(window, Key.F6, PhysicalKey.F6);
-        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
-        Press(window, Key.F6, PhysicalKey.F6);
+        window.KeyPress(Key.F6, RawInputModifiers.Shift, PhysicalKey.F6, null);
+        ViewFixture.Pump();
         Assert.True(window.NavigationPane.IsPaneFocused);
 
         window.CloseLeftPane();
