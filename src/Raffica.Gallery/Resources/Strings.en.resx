@@ -679,10 +679,10 @@
     <value>Page {0}</value>
   </data>
   <data name="ChangeRow1" xml:space="preserve">
-    <value>Inserted: “the northern region”</value>
+    <value>Inserted: "the northern region"</value>
   </data>
   <data name="ChangeRow2" xml:space="preserve">
-    <value>Deleted: “roughly”</value>
+    <value>Deleted: "roughly"</value>
   </data>
   <data name="ChangeRow3" xml:space="preserve">
     <value>Formatted: paragraph</value>
