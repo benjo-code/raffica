@@ -1,0 +1,76 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Raffica.Shell.Controls;
+
+namespace Raffica.Write.Panes;
+
+/// <summary>
+/// The parts of a pane's footer (<see cref="Raffica.Shell.Frame.IPaneSheet.Footer"/>): what the commands act on at the left and flat buttons, 26 px wide with an icon alone, at the right.
+/// </summary>
+internal static class PaneFooter
+{
+    private const int IconSize = 15;
+
+    /// <summary>The row of the footer: <paramref name="left"/> at the left edge and <paramref name="right"/> at the right one.</summary>
+    public static Grid Row(Control left, Control right)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        Grid.SetColumn(right, 2);
+        row.Children.Add(left);
+        row.Children.Add(right);
+        return row;
+    }
+
+    /// <summary>The small label that names what the commands act on, for example "Heading".</summary>
+    public static TextBlock Label(string text)
+    {
+        var label = new TextBlock { Text = text, Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+        label.Classes.Add("index-small");
+        return label;
+    }
+
+    /// <summary>A group of buttons, 2 px apart.</summary>
+    public static StackPanel Group(params Control[] buttons)
+    {
+        var group = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        group.Children.AddRange(buttons);
+        return group;
+    }
+
+    /// <summary>A flat button with an icon alone; its name is the tooltip and the name for assistive technology.</summary>
+    public static Button IconButton(string icon, string name, Action click)
+    {
+        var button = Quiet(Icon(icon), name, click);
+        button.Width = 26;
+        button.Padding = new Thickness(0);
+        ToolTip.SetTip(button, name);
+        return button;
+    }
+
+    /// <summary>A flat button with an icon and its name.</summary>
+    public static Button TextButton(string icon, string name, Action click)
+    {
+        var text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
+        return Quiet(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon(icon), text } }, name, click);
+    }
+
+    private static Button Quiet(Control content, string name, Action click)
+    {
+        var button = new Button { Content = content };
+        button.Classes.Add("quiet");
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetShowOnDisabled(button, true);
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static StrokeIcon Icon(string name)
+    {
+        var icon = new StrokeIcon { Size = IconSize, VerticalAlignment = VerticalAlignment.Center };
+        icon.Bind(StrokeIcon.DataProperty, icon.GetResourceObservable("Raffica.Icon." + name, value => value as Geometry));
+        return icon;
+    }
+}

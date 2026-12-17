@@ -92,7 +92,7 @@ internal sealed partial class WriteWindow
     // The buttons of the active tab's outline pane follow the rules again (the ribbon's states were refreshed).
     private void RefreshOutlineButtons()
     {
-        if (_outlineHost is { IsOpen: true } && Workspace.Active is { } tab && _outlines.TryGetValue(tab, out var pane))
+        if (OutlineHost.IsOpen && Workspace.Active is { } tab && _outlines.TryGetValue(tab, out var pane))
         {
             pane.RefreshButtons();
         }

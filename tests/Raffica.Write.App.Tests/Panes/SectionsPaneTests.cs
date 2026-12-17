@@ -8,6 +8,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Raffica.Shell.Frame;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -87,7 +88,7 @@ public sealed class SectionsPaneTests
         WindowFixture.Pump();
     }
 
-    private static async Task EnterFooterAsync(WriteWindow window, PageView view, int pageIndex)
+    internal static async Task EnterFooterAsync(WriteWindow window, PageView view, int pageIndex)
     {
         view.SetZoom(0.4);
         WindowFixture.Pump();
@@ -108,14 +109,14 @@ public sealed class SectionsPaneTests
         WindowFixture.Pump();
     }
 
-    // A pane on its own is laid out 256 DIPs wide, as the slot of the window makes it.
+    // A pane on its own is laid out in a slot 300 DIPs wide, as the window makes it.
     private static Window Host(SectionsPane pane)
     {
-        var window = new Window { Width = 256, Height = 900, Content = pane };
+        var window = new Window { Width = 300, Height = 900, Content = new Pane { Title = WriteStrings.CmdSections, Width = 300, Content = pane } };
         window.Show();
         window.UpdateLayout();
         WindowFixture.Pump();
-        pane.Measure(new Size(256, double.PositiveInfinity));
+        pane.Measure(new Size(298, double.PositiveInfinity));
         return window;
     }
 
@@ -129,7 +130,7 @@ public sealed class SectionsPaneTests
         Assert.Null(window.SectionsOf(tab));
         Assert.False(window.IsSectionsOpen);
         Assert.Null(window.Frame.RightPane);
-        Assert.Null(window.FormattingHost);
+        Assert.Null(window.FormattingHost.Content);
 
         // The command exists, is a switch and needs a document only; its first use makes the pane and reads once.
         var open = Open(window, tab);
@@ -228,7 +229,7 @@ public sealed class SectionsPaneTests
         WindowFixture.Pump();
         var formatting = window.FormattingOf(tab)!;
         Assert.True(window.IsFormattingOpen);
-        Assert.Same(formatting, window.FormattingHost!.Content);
+        Assert.Same(formatting, window.FormattingHost.Content);
 
         var sections = Open(window, tab);
         Assert.True(window.IsSectionsOpen);
@@ -328,7 +329,7 @@ public sealed class SectionsPaneTests
         var pane = Open(window, tab);
         window.ActiveView!.Focus();
         WindowFixture.Pump();
-        Assert.Same(pane, window.FormattingHost!.Content);
+        Assert.Same(pane, window.FormattingHost.Content);
         Assert.True(window.FormattingHost.IsOpen);
 
         for (var i = 0; i < 3 && !window.FormattingHost.IsPaneFocused; i++)
@@ -407,7 +408,7 @@ public sealed class SectionsPaneTests
     }
 
     [AvaloniaFact]
-    public async Task TheGermanWordsFitThe256PixelPane()
+    public async Task TheGermanWordsFitThe300PixelPane()
     {
         using var fixture = new WindowFixture();
         var (window, tab, session) = await OpenAsync(fixture, EndsSection("a"), EndsSection("b", "<w:pgNumType w:start=\"5\" w:fmt=\"lowerRoman\"/><w:titlePg/>"), EndsSection("c", "<w:cols w:num=\"2\" w:space=\"720\"/>"), Text("d"));
@@ -420,12 +421,12 @@ public sealed class SectionsPaneTests
                 WriteStrings.Culture = culture;
                 using var pane = new SectionsPane(tab, new SectionsPaneActions(_ => 0, () => 1, () => null, _ => true));
                 var host = Host(pane);
-                Assert.True(pane.DesiredSize.Width <= 256.5, $"{culture.Name}: {pane.DesiredSize.Width}");
+                Assert.True(pane.DesiredSize.Width <= 298.5, $"{culture.Name}: {pane.DesiredSize.Width}");
                 var texts = pane.GetVisualDescendants().OfType<TextBlock>().Where(t => !string.IsNullOrEmpty(t.Text)).ToList();
                 Assert.NotEmpty(texts);
-                Assert.All(texts, t => Assert.True(t.DesiredSize.Width <= 256, $"{culture.Name}: {t.Text}"));
+                Assert.All(texts, t => Assert.True(t.DesiredSize.Width <= 274, $"{culture.Name}: {t.Text}"));
                 var boxes = pane.GetVisualDescendants().OfType<CheckBox>().ToList();
-                Assert.All(boxes, b => Assert.True(b.DesiredSize.Width <= 256, $"{culture.Name}: {b.Content}"));
+                Assert.All(boxes, b => Assert.True(b.DesiredSize.Width <= 274, $"{culture.Name}: {b.Content}"));
                 host.Close();
             }
         }
@@ -723,7 +724,7 @@ public sealed class SectionsPaneTests
         WindowFixture.Pump();
         Assert.False(pane.Refresh.IsPending);
         Assert.NotNull(window.SectionsOf(second));
-        Assert.Same(window.SectionsOf(second), window.FormattingHost!.Content);
+        Assert.Same(window.SectionsOf(second), window.FormattingHost.Content);
         await Task.Delay(300);
         WindowFixture.Pump();
         Assert.Equal(reads, pane.Source.Reads);

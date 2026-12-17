@@ -92,6 +92,13 @@ internal static class WriteStrings
     public static string ReasonOutlineSoon => Table.Get("ReasonOutlineSoon");
     public static string StatusPositionFormat => Table.Get("StatusPositionFormat");
     public static string StatusPositionMoreFormat => Table.Get("StatusPositionMoreFormat");
+    public static string StatusWordsFormat => Table.Get("StatusWordsFormat");
+    public static string StatusWordsOne => Table.Get("StatusWordsOne");
+    public static string StatusWordsFlyoutTitle => Table.Get("StatusWordsFlyoutTitle");
+    public static string StatusWordsFlyoutWords => Table.Get("StatusWordsFlyoutWords");
+    public static string StatusWordsFlyoutCharacters => Table.Get("StatusWordsFlyoutCharacters");
+    public static string StatusWordsFlyoutCharactersWithSpaces => Table.Get("StatusWordsFlyoutCharactersWithSpaces");
+    public static string StatusWordsFlyoutParagraphs => Table.Get("StatusWordsFlyoutParagraphs");
     public static string PaneOutline => Table.Get("PaneOutline");
     public static string OutlineLoading => Table.Get("OutlineLoading");
     public static string OutlineEmpty => Table.Get("OutlineEmpty");
@@ -99,6 +106,7 @@ internal static class WriteStrings
     public static string OutlineDropAboveFormat => Table.Get("OutlineDropAboveFormat");
     public static string OutlineDropBelowFormat => Table.Get("OutlineDropBelowFormat");
     public static string OutlineActionsName => Table.Get("OutlineActionsName");
+    public static string OutlineFooterLabel => Table.Get("OutlineFooterLabel");
     public static string OutlineNoRowSelected => Table.Get("OutlineNoRowSelected");
     public static string OutlineWaiting => Table.Get("OutlineWaiting");
     public static string EditStillOpening => Table.Get("EditStillOpening");

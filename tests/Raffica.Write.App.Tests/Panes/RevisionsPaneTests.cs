@@ -8,6 +8,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Raffica.Shell.Frame;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -106,10 +107,10 @@ public sealed class RevisionsPaneTests
         WindowFixture.Pump();
     }
 
-    // A pane on its own is laid out 256 DIPs wide, as the slot of the window makes it.
+    // A pane on its own is laid out in a slot 300 DIPs wide, as the window makes it.
     private static Window Host(RevisionsPane pane)
     {
-        var window = new Window { Width = 256, Height = 900, Content = pane };
+        var window = new Window { Width = 300, Height = 900, Content = new Pane { Title = WriteStrings.RevisionsTitle, Width = 300, Content = pane } };
         window.Show();
         window.UpdateLayout();
         WindowFixture.Pump();
@@ -334,7 +335,8 @@ public sealed class RevisionsPaneTests
         Assert.True(ToolTip.GetShowOnDisabled(accept));
         Assert.True(next.IsEnabled);
         Assert.True(previous.IsEnabled);
-        Assert.Null(ToolTip.GetTip(next));
+        Assert.Equal(WriteStrings.CmdNextChange, ToolTip.GetTip(next));
+        Assert.Equal(WriteStrings.CmdPreviousChange, ToolTip.GetTip(previous));
 
         Select(pane, 0);
         Assert.True(accept.IsEnabled);
@@ -449,7 +451,7 @@ public sealed class RevisionsPaneTests
         var second = Assert.IsType<Opened>(await window.Flow.OpenAsync(other)).Tab;
         WindowFixture.Pump();
         Assert.False(pane.Refresh.IsPending);
-        Assert.Same(window.RevisionsOf(second), window.FormattingHost!.Content);
+        Assert.Same(window.RevisionsOf(second), window.FormattingHost.Content);
         await Task.Delay(300);
         WindowFixture.Pump();
         Assert.Equal(reads, pane.Source.Reads);
@@ -539,7 +541,7 @@ public sealed class RevisionsPaneTests
         var (window, tab, session) = await OpenAsync(fixture, Text("one ") + Ins(1, "Ann", "new"));
         Caret(session, tab, 0, 0);
         var pane = Open(window, tab);
-        Assert.Equal(WriteStrings.RevisionsTitle, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.RevisionsTitle, window.FormattingHost.Title);
         Assert.Equal(WriteStrings.RevisionsTitle, AutomationProperties.GetName(pane.ControlOf("PART_List")!));
         Assert.Equal(WriteStrings.RevisionsAuthorLabel, AutomationProperties.GetName(pane.ControlOf("PART_Author")!));
         Assert.Equal(WriteStrings.RevisionsKindLabel, AutomationProperties.GetName(pane.ControlOf("PART_Kind")!));
@@ -616,7 +618,7 @@ public sealed class RevisionsPaneTests
                 WriteStrings.Culture = CultureInfo.GetCultureInfo(language);
                 var (window, tab, _) = await OpenAsync(fixture, Text("one ") + Ins(1, "Ann", "new") + Format(2, "Cy", "bold"));
                 var pane = Open(window, tab);
-                Assert.True(pane.Bounds.Width <= 256.5, $"{language}: the pane is {pane.Bounds.Width} wide");
+                Assert.True(pane.Bounds.Width <= 298.5, $"{language}: the pane is {pane.Bounds.Width} wide");
 
                 var kinds = new[] { WriteStrings.RevisionsKindChanges, WriteStrings.RevisionsKindInsertions, WriteStrings.RevisionsKindDeletions, WriteStrings.RevisionsKindMoves, WriteStrings.RevisionsKindFormatting, WriteStrings.RevisionsKindAll };
                 var kind = (ComboBox)pane.ControlOf("PART_Kind")!;
@@ -672,7 +674,7 @@ public sealed class RevisionsPaneTests
         Assert.Equal(2, pane.Rows.Count);
         Assert.True(pane.ControlOf("PART_Next")!.IsEnabled);
         Assert.True(pane.ControlOf("PART_Previous")!.IsEnabled);
-        Assert.Null(ToolTip.GetTip(pane.ControlOf("PART_Next")!));
+        Assert.Equal(WriteStrings.CmdNextChange, ToolTip.GetTip(pane.ControlOf("PART_Next")!));
     }
 
     [AvaloniaFact]

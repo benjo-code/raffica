@@ -2935,4 +2935,12 @@
   <data name="SettingsUpdateCheck" xml:space="preserve">
     <value>Automatisch nach Updates suchen</value>
   </data>
+  <data name="StatusWordsFormat" xml:space="preserve"><value>{0} Wörter</value></data>
+  <data name="StatusWordsOne" xml:space="preserve"><value>{0} Wort</value></data>
+  <data name="StatusWordsFlyoutTitle" xml:space="preserve"><value>Wörter zählen</value></data>
+  <data name="StatusWordsFlyoutWords" xml:space="preserve"><value>Wörter</value></data>
+  <data name="StatusWordsFlyoutCharacters" xml:space="preserve"><value>Zeichen (ohne Leerzeichen)</value></data>
+  <data name="StatusWordsFlyoutCharactersWithSpaces" xml:space="preserve"><value>Zeichen (mit Leerzeichen)</value></data>
+  <data name="StatusWordsFlyoutParagraphs" xml:space="preserve"><value>Absätze</value></data>
+  <data name="OutlineFooterLabel" xml:space="preserve"><value>Überschrift</value></data>
 </root>

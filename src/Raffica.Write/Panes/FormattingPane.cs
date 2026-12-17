@@ -21,7 +21,7 @@ namespace Raffica.Write.Panes;
 internal sealed record FormattingPaneActions(Func<string, bool> Allows, Func<string, string?> ReasonFor, Func<string, bool> Run, Func<OverrideScope, XName, bool> Remove);
 
 /// <summary>
-/// The formatting inspector of one document tab (256 px, the right slot of the frame): the paragraph style and the character style of the selection, one row for every direct
+/// The formatting inspector of one document tab (300 px, the right slot of the frame): the paragraph style and the character style of the selection, one row for every direct
 /// override of it (each with a button that removes exactly that element), the two buttons "Update style to match" and "Clear direct formatting" and, once per tab, the note that
 /// a style is shared. It is made when the user first opens it and kept until the tab closes; nothing exists before that (no pane, no timer, no read). It follows the session: the
 /// selection or the document changing asks for a refresh that waits for typing and selecting to pause (<see cref="RefreshDelay"/>, one timer made by the first request), and the read
@@ -105,7 +105,7 @@ internal sealed class FormattingPane : RightSlotPane
         buttons.Children.Add(_clear);
         buttons.Children.Add(_clearReason);
 
-        var content = new StackPanel { Spacing = 6 };
+        var content = new StackPanel { Spacing = 6, Margin = new Thickness(12, 6, 12, 12) };
         content.Children.Add(_hint);
         content.Children.Add(_details);
         content.Children.Add(buttons);

@@ -445,7 +445,7 @@ public sealed class FormattingPaneTests
         var pane = Open(window, tab);
         window.ActiveView!.Focus();
         WindowFixture.Pump();
-        Assert.True(window.FormattingHost!.IsOpen);
+        Assert.True(window.FormattingHost.IsOpen);
         Assert.True(window.IsFormattingOpen);
         Assert.Same(pane, window.FormattingHost.Content);
         Assert.Equal(WriteStrings.CmdFormatting, window.FormattingHost.Title);
@@ -476,7 +476,7 @@ public sealed class FormattingPaneTests
         Press(button);
         WindowFixture.Pump();
         WindowFixture.Pump();
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin, "the focus stays in the pane");
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin, "the focus stays in the pane");
     }
 
     [AvaloniaFact]
@@ -500,7 +500,7 @@ public sealed class FormattingPaneTests
         Assert.Empty(pane.Rows);
         Assert.False(pane.ClearButton.IsEnabled);
         Assert.False(pane.UpdateButton.IsEnabled);
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin, "the focus stays in the pane");
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin, "the focus stays in the pane");
         Assert.True(((Visual)TopLevel.GetTopLevel(window)!.FocusManager!.GetFocusedElement()!).IsEffectivelyVisible);
     }
 
@@ -604,7 +604,7 @@ public sealed class FormattingPaneTests
         var pane = Open(window, tab);
         pane.FocusContent();
         WindowFixture.Pump();
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin, "the pane has the focus before the waiting");
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin, "the pane has the focus before the waiting");
 
         // Longer than the six retries of 50 ms and the focus of the first activation.
         for (var i = 0; i < 12; i++)
@@ -613,7 +613,7 @@ public sealed class FormattingPaneTests
             WindowFixture.Pump();
         }
 
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin, "the focus stays in the pane");
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin, "the focus stays in the pane");
     }
 
     [AvaloniaFact]
@@ -645,7 +645,7 @@ public sealed class FormattingPaneTests
         WindowFixture.Pump();
 
         // The pane caught up while the focus was on the old button: the focus is not lost with it.
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin, "the focus stays in the pane");
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin, "the focus stays in the pane");
 
         // The row did not belong to the selection any more: nothing changed, and the pane shows the second paragraph's rows.
         Assert.Equal(steps, session.Editor.History.UndoCount);

@@ -7,16 +7,16 @@ using Raffica.Write.Panes;
 namespace Raffica.Write;
 
 /// <summary>
-/// The formatting pane of the window: the right slot of the frame with the pane of the active tab. As with the outline, nothing exists before the user asks for it (neither the slot
-/// nor a pane, nor a timer or a read); each tab's pane is made on first use and kept until the tab closes.
+/// The right slot of the frame with the pane the user chose (formatting, Sections, changes or comments) of the active tab. As with the outline, the slot stands empty and outside the frame
+/// before the user asks for a pane (no pane, no timer and no read); each tab's pane is made on first use and kept until the tab closes.
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    /// <summary>The width of the formatting pane in device-independent pixels.</summary>
-    internal const double FormattingPaneWidth = 256;
+    /// <summary>The width of the right slot in device-independent pixels.</summary>
+    internal const double FormattingPaneWidth = 300;
 
     private RightPaneRegistry? _rightPanes;
-    private Pane? _formattingHost;
+    private bool _rightPaneUsed;
     private RightPane _rightPane;
 
     // The panes of the right slot, made on the first choice of a pane (nothing exists before). A new pane is one Register line here and its own file with the factory and its window accessors.
@@ -32,11 +32,11 @@ internal sealed partial class WriteWindow
         return registry;
     }
 
-    /// <summary>The right slot of the frame; null until the formatting pane was asked for the first time (tests).</summary>
-    internal Pane? FormattingHost => _formattingHost;
+    /// <summary>The right slot of the frame: closed, without content and in no frame until a pane of it was asked for the first time.</summary>
+    internal Pane FormattingHost { get; private set; } = null!;
 
     /// <summary>Whether the formatting pane is on (the user asked for it and a document is open).</summary>
-    internal bool IsFormattingOpen => _rightPane == RightPane.Formatting && _formattingHost is { IsOpen: true };
+    internal bool IsFormattingOpen => _rightPane == RightPane.Formatting && FormattingHost.IsOpen;
 
     /// <summary>The formatting pane of a tab, or null while none was made (tests).</summary>
     internal FormattingPane? FormattingOf(WriteTab tab) => _rightPanes?.Find<FormattingPane>(RightPane.Formatting, tab);
@@ -79,33 +79,26 @@ internal sealed partial class WriteWindow
     // Opening a pane of the slot puts the focus in the pane that fills it; closing gives it back to the document.
     private void FocusSlotOrView(bool opened)
     {
-        if (opened && _formattingHost?.Content is IRightSlotPane pane)
+        if (opened && FormattingHost.Content is IRightSlotPane pane)
         {
-            pane.FocusContent();
+            EnterPane(FormattingHost, pane.FocusContent);
         }
         else
         {
-            FocusActiveView();
+            LeaveForDocument();
         }
     }
 
-    // Puts the pane of the active tab into the slot, the formatting pane or the Sections pane, whichever the user asked for last (the slot and the pane are made when first needed); no tab or no wish: the slot is closed.
+    // Puts the pane of the active tab into the slot, the formatting pane or the Sections pane, whichever the user asked for last (the pane is made when first needed); no tab or no wish: the slot is closed.
     private void PlaceFormatting()
     {
-        if (_formattingHost is null && _rightPane == RightPane.None)
+        _rightPaneUsed |= _rightPane != RightPane.None;
+        if (!_rightPaneUsed)
         {
             return;
         }
 
-        if (_formattingHost is null)
-        {
-            // F6 and Shift+F6 run through the panes and the document (the slot joins the ring between the document and the status bar, when it is first needed).
-            _formattingHost = new Pane { Title = WriteStrings.CmdFormatting, Width = FormattingPaneWidth, IsOpen = false };
-            MarkKeyTip(_formattingHost, RightPaneKeyTip);
-            _paneFocus.Insert(_outlineHost is null ? 1 : 2, _formattingHost);
-        }
-
-        var host = _formattingHost;
+        var host = FormattingHost;
         var active = Workspace.Active;
         var show = _rightPane != RightPane.None && active is not null && DocumentsShown && ViewOf(active) is not null;
         var focusWasInside = host.IsKeyboardFocusWithin;
@@ -118,12 +111,13 @@ internal sealed partial class WriteWindow
 
         host.IsOpen = show;
         host.Title = RightPaneTitle(_rightPane);
+        host.CloseCommand = CloseCommandOf(_rightPane) ?? host.CloseCommand;
         host.Content = next;
         next?.Shown();
         Frame.RightPane = DocumentsShown ? host : null;
         if (focusWasInside && (!show || !ReferenceEquals(before, next)))
         {
-            FocusActiveView();
+            LeaveForDocument();
         }
     }
 

@@ -74,7 +74,7 @@ internal sealed partial class WriteWindow
 
             // Everything the window hooked for the runner is undone together: when the tab ends and when the setting goes off.
             Action detach = null!;
-            Action noteChanged = () => UpdateSpellStatus();
+            Action noteChanged = UpdateLanguageItem;
             detach = () =>
             {
                 view.ViewChanged -= runner.ViewChanged;
@@ -114,7 +114,7 @@ internal sealed partial class WriteWindow
             }
 
             _spellRunners.Clear();
-            UpdateSpellStatus();
+            UpdateLanguageItem();
             return;
         }
 
@@ -126,27 +126,7 @@ internal sealed partial class WriteWindow
             }
         }
 
-        UpdateSpellStatus();
-    }
-
-    // The status line says which language in the view has no dictionary (its words are not marked); the runner raises an event when that changes, and the status text of the active tab asks again.
-    private string? _spellStatus;
-
-    private void UpdateSpellStatus()
-    {
-        var note = Workspace.Active is { } tab && _spellRunners.TryGetValue(tab, out var made) ? made.Runner.UnsupportedLanguageNote : null;
-        if (string.Equals(note, _spellStatus, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _spellStatus = note;
-        SpellNoteItem.Text = note is null ? null : WriteStrings.Fill(WriteStrings.NoteSpellNoDictionaryFormat, note);
-        Status.Trailing.Remove(SpellNoteItem);
-        if (note is not null)
-        {
-            Status.Trailing.Add(SpellNoteItem);
-        }
+        UpdateLanguageItem();
     }
 
     // ---- the commands ----

@@ -16,7 +16,7 @@ internal sealed partial class WriteWindow
     private Task<bool>? _authorAsk;
 
     /// <summary>Whether the comments pane is on (the user asked for it and a document is open).</summary>
-    internal bool IsCommentsOpen => _rightPane == RightPane.Comments && _formattingHost is { IsOpen: true };
+    internal bool IsCommentsOpen => _rightPane == RightPane.Comments && FormattingHost.IsOpen;
 
     /// <summary>The comments pane of a tab, or null while none was made (tests).</summary>
     internal CommentsPane? CommentsOf(WriteTab tab) => _rightPanes?.Find<CommentsPane>(RightPane.Comments, tab);

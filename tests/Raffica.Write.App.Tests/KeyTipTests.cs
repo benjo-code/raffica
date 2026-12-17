@@ -109,7 +109,7 @@ public sealed class KeyTipTests
         TapAlt(window);
         Type(window, PhysicalKey.Digit6);
 
-        Assert.True(window.OutlineHost!.IsKeyboardFocusWithin);
+        Assert.True(window.OutlineHost.IsKeyboardFocusWithin);
     }
 
     [AvaloniaFact]
@@ -125,7 +125,7 @@ public sealed class KeyTipTests
         TapAlt(window);
         Type(window, PhysicalKey.Digit7);
 
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
     }
 
     [AvaloniaFact]

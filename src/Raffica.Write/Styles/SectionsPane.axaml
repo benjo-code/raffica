@@ -1,7 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- The text of the Sections pane: the shell tokens only. The lines of a row are secondary text, the title and the warning primary; the row of the active section has the selection tint and a 2 px edge bar
-       in text.primary (the transparent edge of the other rows keeps the content from moving), so the marking never rests on colour alone. -->
+  <!-- The text of the Sections pane: the shell tokens only. The lines of a row are secondary text, the title and the warning primary; the row of the active section has the selection tint with
+       its title in the ink and a line that says so, so the marking never rests on colour alone. -->
   <Style Selector="TextBlock.sections-hint, TextBlock.sections-line, TextBlock.sections-state">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
     <Setter Property="FontSize" Value="12" />
@@ -23,12 +23,12 @@
     <Setter Property="FontSize" Value="12" />
   </Style>
   <Style Selector="Border.sections-row">
-    <Setter Property="BorderThickness" Value="2,0,0,0" />
-    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
   </Style>
   <Style Selector="Border.sections-row.active">
     <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
+  <Style Selector="Border.sections-row.active TextBlock.sections-title">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
 </Styles>

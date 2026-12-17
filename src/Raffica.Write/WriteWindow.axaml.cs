@@ -99,8 +99,9 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         Workspace.ActiveChanged += OnWorkspaceActiveChanged;
 
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
-        Status = new StatusBar { Leading = { PageItem } };
-        _paneFocus = new PaneFocus(this, [DocumentPane, Status], Status);
+        CreateSides();
+        Status = CreateStatusBar();
+        _paneFocus = new PaneFocus(this, [LeftIndex, OutlineHost, DocumentPane, FormattingHost, RightIndex, Status], Status);
         Start = new StartView { Tiles = StartTile.OpenDocumentOnly(), Recent = [], OwnApp = StartApp.Write };
 
         Frame.TitleBar = Bar;
@@ -187,12 +188,6 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     public SearchField TitleSearch { get; }
 
     public StatusBar Status { get; }
-
-    /// <summary>"Page 3 of 12" in the status bar; hidden without a document.</summary>
-    internal StatusItem PageItem { get; } = new() { FigureMinWidth = 110, Focusable = false, IsHitTestVisible = false, IsVisible = false };
-
-    /// <summary>Names the language in view that has no dictionary; it stands in the status bar only while there is one.</summary>
-    internal StatusItem SpellNoteItem { get; } = new() { Focusable = false, IsHitTestVisible = false };
 
     /// <summary>The document slot of the frame: the area of the active tab.</summary>
     public Pane DocumentPane { get; }
@@ -757,6 +752,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
         ShowActiveDocument();
         PlacePanes();
+        UpdateWordCount();
         UpdateViewStatus();
         FocusActiveView();
         StatesChanged?.Invoke();
@@ -793,6 +789,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             Frame.TabRow = null;
             Frame.Band = null;
             Frame.Notification = null;
+            Frame.LeftIndex = null;
+            Frame.RightIndex = null;
             PlacePanes();
             Frame.Document = Start;
             return;
@@ -803,6 +801,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         StartRibbonReleaseTimer();
         Frame.Document = DocumentPane;
         Frame.StatusBar = Status;
+        Frame.LeftIndex = LeftIndex;
+        Frame.RightIndex = RightIndex;
         PlacePanes();
         DocumentPane.IsOpen = true;
     }

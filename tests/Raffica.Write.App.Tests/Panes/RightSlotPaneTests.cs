@@ -74,6 +74,16 @@ public sealed class RightSlotPaneTests
 
     private sealed class FakePane : IRightSlotPane
     {
+        public event Action? SheetChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public int? Count => null;
+
+        public Control? Footer => null;
+
         public int Disposed { get; private set; }
 
         public void Hidden()
@@ -101,6 +111,16 @@ public sealed class RightSlotPaneTests
 
     private sealed class OtherFakePane : IRightSlotPane
     {
+        public event Action? SheetChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public int? Count => null;
+
+        public Control? Footer => null;
+
         public void Hidden()
         {
         }

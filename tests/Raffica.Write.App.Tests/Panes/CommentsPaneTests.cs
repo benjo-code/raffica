@@ -791,17 +791,20 @@ public sealed class CommentsPaneTests
         window.Settings.SetAuthor("Ann Test", "AT");
         Select(session, tab, 0, 6, 10);
 
-        // Opened without a pump: the pane has not been laid out, so the box cannot have the keyboard yet and the composer waits for it.
+        // The box cannot take the keyboard when it opens (as behind a card), so the composer waits for it.
         window.ShowComments();
         var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Focusable = false;
         Assert.True(pane.BeginAdd());
         Assert.True(pane.IsWaitingForFocus, "the composer waits for the keyboard");
 
         pane.Hidden();
         Assert.False(pane.IsWaitingForFocus);
+        box.Focusable = true;
         WindowFixture.Pump();
         pane.RetryComposerFocus();
-        Assert.False(((TextBox)pane.ControlOf("PART_Composer")!).IsFocused, "a hidden pane takes no focus later");
+        Assert.False(box.IsFocused, "a hidden pane takes no focus later");
     }
 
     [AvaloniaFact]
@@ -1075,7 +1078,7 @@ public sealed class CommentsPaneTests
         var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
         Caret(session, tab, 1, 0);
         var pane = Open(window, tab);
-        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost.Title);
         Assert.Equal(WriteStrings.CommentsTitle, AutomationProperties.GetName(pane.ControlOf("PART_List")!));
         Assert.Equal(WriteStrings.CommentsShowResolved, AutomationProperties.GetName(pane.ControlOf("PART_ShowResolved")!));
         Assert.Equal(WriteStrings.CommentsComposerLabel, AutomationProperties.GetName(pane.ControlOf("PART_Composer")!));

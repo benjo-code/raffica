@@ -880,7 +880,7 @@ public sealed class TypingTests : IDisposable
         await WindowFixture.WaitAsync(() => view.IsEffectivelyVisible && view.PageCount > 0);
         Assert.True(window.RunCommand(Raffica.Write.Commands.WriteCommandIds.Outline));
         WindowFixture.Pump();
-        var host = window.OutlineHost!;
+        var host = window.OutlineHost;
         // The list of headings is filled in the background: F6 can focus the pane once it has something to focus.
         var outline = window.OutlineOf(view.Tab)!;
         await WindowFixture.WaitAsync(() => outline.LoadTask.IsCompleted);
@@ -888,6 +888,12 @@ public sealed class TypingTests : IDisposable
         view.Focus();
         WindowFixture.Pump();
         Assert.True(view.IsFocused);
+
+        // The ring begins at the left edge of the window: the index, then its pane, then the page.
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        WindowFixture.Pump();
+        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
 
         window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.None);

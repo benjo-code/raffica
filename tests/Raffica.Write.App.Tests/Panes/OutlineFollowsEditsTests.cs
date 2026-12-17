@@ -208,6 +208,6 @@ public sealed class OutlineFollowsEditsTests
         Enter(session, P(tab, 0), 3);
 
         Assert.Null(window.OutlineOf(tab));
-        Assert.Null(window.OutlineHost);
+        Assert.Null(window.OutlineHost.Content);
     }
 }

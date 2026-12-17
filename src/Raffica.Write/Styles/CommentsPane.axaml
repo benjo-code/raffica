@@ -22,16 +22,21 @@
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Danger}" />
     <Setter Property="FontSize" Value="12" />
   </Style>
+  <Style Selector="ListBoxItem:selected TextBlock.comments-author, ListBoxItem:selected TextBlock.comments-text">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+  <!-- A thread begins with a rule; its replies stand below its root, set in behind a line of their own. -->
   <Style Selector="Border.comments-row">
-    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
-  </Style>
-  <Style Selector="Border.comments-row.reply">
-    <Setter Property="Margin" Value="16,0,0,0" />
-  </Style>
-  <Style Selector="Border.comments-composer">
+    <Setter Property="Padding" Value="12,10,12,9" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Rule}" />
-    <Setter Property="Padding" Value="0,8,0,0" />
-    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="Border.comments-row.reply">
+    <Setter Property="Margin" Value="22,0,12,9" />
+    <Setter Property="Padding" Value="11,0,0,0" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+  </Style>
+  <Style Selector="Border.comments-composer">
+    <Setter Property="Padding" Value="4,10" />
   </Style>
 </Styles>

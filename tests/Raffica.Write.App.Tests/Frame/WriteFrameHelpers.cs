@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
@@ -39,6 +40,18 @@ internal static class WriteFrameHelpers
         window.UpdateLayout();
         WindowFixture.Pump();
         window.UpdateLayout();
+    }
+
+    /// <summary>
+    /// Settles the layout and renders it, for the pointer, which meets the rendered scene and not the layout. The compositor has one commit in flight, so the first tick may still render an
+    /// earlier layout and the second one renders this one.
+    /// </summary>
+    public static void SettleFrame(WriteWindow window)
+    {
+        Layout(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Layout(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     }
 
     /// <summary>Runs <paramref name="body"/> with the UI language <paramref name="language"/> and puts the language back afterwards.</summary>

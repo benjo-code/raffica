@@ -1,7 +1,9 @@
+using Raffica.Shell.Frame;
+
 namespace Raffica.Write.Panes;
 
-/// <summary>A pane of one tab that can fill the right slot of the window (the formatting, Sections and revisions panes share it, one at a time). A pane goes when its tab closes: it is disposed then.</summary>
-internal interface IRightSlotPane : IDisposable
+/// <summary>A pane of one tab that can fill the right slot of the window (the formatting, Sections, revisions and comments panes share it, one at a time). It says what the slot shows around it: the count in the header and the footer (<see cref="IPaneSheet"/>). A pane goes when its tab closes: it is disposed then.</summary>
+internal interface IRightSlotPane : IPaneSheet, IDisposable
 {
     /// <summary>The pane left the screen: it lets go of the session and the layout and drops a waiting refresh.</summary>
     void Hidden();

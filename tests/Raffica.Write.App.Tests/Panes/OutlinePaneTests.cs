@@ -198,12 +198,12 @@ public sealed class OutlinePaneTests
     {
         using var fixture = new WindowFixture();
         var window = fixture.Show();
-        Assert.Null(window.OutlineHost);
+        Assert.Null(window.Frame.LeftPane);
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Thesis)).Tab;
         WindowFixture.Pump();
 
-        // A document is open and the outline was never asked for: no slot pane, no outline pane, nothing in the frame's left slot.
-        Assert.Null(window.OutlineHost);
+        // A document is open and the outline was never asked for: an empty slot, no outline pane, nothing in the frame's left slot.
+        Assert.Null(window.OutlineHost.Content);
         Assert.Null(window.OutlineOf(tab));
         Assert.Null(window.Frame.LeftPane);
         Assert.False(window.IsOutlineOpen);
@@ -211,10 +211,9 @@ public sealed class OutlinePaneTests
         Assert.True(window.RunCommand(WriteCommandIds.Outline));
         var pane = window.OutlineOf(tab);
         Assert.NotNull(pane);
-        Assert.NotNull(window.OutlineHost);
         Assert.Same(window.OutlineHost, window.Frame.LeftPane);
         Assert.True(window.IsOutlineOpen);
-        Assert.Equal(240, window.OutlineHost!.Width);
+        Assert.Equal(232, window.OutlineHost.Width);
         Assert.Same(pane, window.OutlineHost.Content);
         Assert.Equal("Outline", window.OutlineHost.Title);
 
@@ -251,7 +250,7 @@ public sealed class OutlinePaneTests
         var second = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Thesis)).Tab;
         WindowFixture.Pump();
         Assert.NotSame(first, window.OutlineOf(second));
-        Assert.Same(window.OutlineOf(second), window.OutlineHost!.Content);
+        Assert.Same(window.OutlineOf(second), window.OutlineHost.Content);
         window.Workspace.Close(second);
         WindowFixture.Pump();
         Assert.Null(window.OutlineOf(second));
@@ -343,7 +342,7 @@ public sealed class OutlinePaneTests
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         WindowFixture.Pump();
         Assert.Equal([entries[1].BodyBlockIndex], chosen);
-        Assert.Same(window.OutlineHost!.Content, pane);
+        Assert.Same(window.OutlineHost.Content, pane);
 
         // Names for assistive technology: the list, and every realised row says its text and level.
         Assert.Equal("Outline", AutomationProperties.GetName(pane.List));

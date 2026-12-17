@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Raffica.Shell.Frame;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
@@ -24,11 +25,14 @@ namespace Raffica.Write.Panes;
 /// timer that is made at the first edit after the pane exists); the list is rebuilt only when a heading, its level or its text changed, and the selected heading stays
 /// selected (by its paragraph). Up, Down, Home and End move through the list (the list's own keys), Enter and a click raise <see cref="Navigate"/> with the body block index
 /// the heading has at that moment (found from its paragraph, not from the index of the last read, which an edit shifts); a heading whose paragraph is gone raises nothing.
-/// Every row has a name for assistive technology that says the level.
+/// Every row has a name for assistive technology that says the level. The slot shows the number of headings and, as the footer, the buttons that move the selected one (<see cref="IPaneSheet"/>).
 /// </summary>
-internal sealed partial class OutlinePane : UserControl, IDisposable
+internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
 {
     private const double IndentPerLevel = 14;
+
+    // The text of a row stands this far behind the row's own inset.
+    private const double RowTextInset = 5;
 
     private readonly WriteTab _tab;
     private readonly PageView _view;
@@ -36,6 +40,7 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
     private readonly ListBox _list;
     private readonly TextBlock _hint;
     private readonly Grid _body;
+    private readonly Control _footer;
     private List<OutlineRow> _rows = [];
     private bool _restoreFocus;
     private DispatcherTimer? _refresh;
@@ -58,6 +63,7 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
             IsVisible = false,
         };
         _list.Classes.Add("outline-list");
+        _list.Classes.Add("pane-rows");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, WriteStrings.PaneOutline);
         _list.ContainerPrepared += (_, e) => Decorate(e.Container, e.Index);
@@ -77,7 +83,7 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
             TextWrapping = TextWrapping.Wrap,
             Focusable = true,
             IsTabStop = true,
-            Margin = new Thickness(8),
+            Margin = new Thickness(12),
         };
         _hint.Classes.Add("outline-hint");
         AutomationProperties.SetName(_hint, WriteStrings.OutlineLoading);
@@ -85,11 +91,8 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
         _body = new Grid();
         _body.Children.Add(_list);
         _body.Children.Add(_hint);
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        root.Children.Add(CreateHeader());
-        Grid.SetRow(_body, 1);
-        root.Children.Add(_body);
-        Content = root;
+        Content = _body;
+        _footer = CreateFooter();
 
         view.Runner.Changed += OnRunnerChanged;
         tab.ModelEdited += OnModelEdited;
@@ -100,6 +103,15 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
 
     /// <summary>Raised when the user chooses a heading (Enter or a click): the body block index of its paragraph.</summary>
     public event Action<int>? Navigate;
+
+    /// <summary>The number of headings, once they were read.</summary>
+    public int? Count => ReadCount > 0 ? _rows.Count : null;
+
+    /// <summary>The buttons that move the selected heading.</summary>
+    public Control? Footer => _footer;
+
+    /// <inheritdoc />
+    public event Action? SheetChanged;
 
     /// <summary>The list of headings (for tests).</summary>
     internal ListBox List => _list;
@@ -274,9 +286,10 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
             return;
         }
 
-        // The rows are replaced: a drag over the old ones ends, and a list that had the keyboard takes it again on the rebuilt row (the rebuild drops the focused container).
+        // The rows are replaced: a drag over the old ones ends, and a list that had the keyboard takes it again on the rebuilt row (the rebuild drops the focused container); so does a list that comes in place of the hint that had it.
         CancelDrag();
-        var restoreFocus = _restoreFocus || _list.IsKeyboardFocusWithin;
+        var fromHint = _hint.IsKeyboardFocusWithin;
+        var restoreFocus = _restoreFocus || fromHint || _list.IsKeyboardFocusWithin;
         _restoreFocus = false;
         var selected = _list.SelectedItem is OutlineRow row ? row.Paragraph : null;
         var scroll = _list.Scroll as ScrollViewer;
@@ -298,12 +311,13 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
         }
 
         RefreshButtons();
+        SheetChanged?.Invoke();
         if (restoreFocus && _rows.Count > 0)
         {
             Dispatcher.UIThread.Post(
                 () =>
                 {
-                    if (!_disposed && _list.IsVisible && _list.SelectedIndex >= 0)
+                    if (!_disposed && _list.IsVisible && (fromHint || _list.SelectedIndex >= 0))
                     {
                         FocusContent();
                     }
@@ -347,7 +361,7 @@ internal sealed partial class OutlinePane : UserControl, IDisposable
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness((row.Entry.Level - 1) * IndentPerLevel, 0, 0, 0),
+            Margin = new Thickness(RowTextInset + ((row.Entry.Level - 1) * IndentPerLevel), 0, 0, 0),
             FontSize = 13,
         };
         text.Classes.Add("outline-title");

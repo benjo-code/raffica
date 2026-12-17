@@ -79,7 +79,7 @@ public sealed class StartupTests
 
         // The ribbon has the Formatting switch, but there is no slot, no pane, no timer, no editing session and nothing was read for an inspector.
         Assert.Contains(window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands), c => c.Id == Raffica.Write.Commands.WriteCommandIds.FormattingPane);
-        Assert.Null(window.FormattingHost);
+        Assert.Null(window.FormattingHost.Content);
         Assert.Null(window.Frame.RightPane);
         Assert.False(window.IsFormattingOpen);
         Assert.Null(window.FormattingOf(tab));

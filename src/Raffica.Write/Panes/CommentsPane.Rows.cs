@@ -84,7 +84,7 @@ internal sealed partial class CommentsPane
         buttons.Children.Add(RowButtonOf(RowButton.Delete, WriteStrings.CommentsDelete, author, row));
         lines.Children.Add(buttons);
 
-        var border = new Border { Child = lines, Padding = new Thickness(8, 6), DataContext = row };
+        var border = new Border { Child = lines, DataContext = row };
         border.Classes.Add("comments-row");
         if (row.IsReply)
         {

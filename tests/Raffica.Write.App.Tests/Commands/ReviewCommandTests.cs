@@ -380,7 +380,7 @@ public sealed class ReviewCommandTests
         // No pane, no slot and no choice exist before the user asks for the revisions pane.
         Assert.Null(window.RevisionsOf(tab));
         Assert.Equal(RightPane.None, window.Current);
-        Assert.Null(window.FormattingHost);
+        Assert.Null(window.Frame.RightPane);
 
         // The first question of a command that needs the facts reads the document once; the same caret and stamp read nothing more.
         Assert.True(Command(window, WriteCommandIds.AcceptChange).IsEnabled);

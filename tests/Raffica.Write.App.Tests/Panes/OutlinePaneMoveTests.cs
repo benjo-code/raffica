@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Raffica.Shell;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -17,7 +18,7 @@ using Xunit;
 
 namespace Raffica.WriteApp.Tests.Panes;
 
-/// <summary>The outline pane moves, promotes and demotes chapters: the header buttons, the pointer drag with its drop line and the Alt and Shift keys typed in the list (Task 12 of milestone 4.4a).</summary>
+/// <summary>The outline pane moves, promotes and demotes chapters: the footer buttons, the pointer drag with its drop line and the Alt and Shift keys typed in the list (Task 12 of milestone 4.4a).</summary>
 public sealed class OutlinePaneMoveTests
 {
     private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(40);
@@ -42,6 +43,8 @@ public sealed class OutlinePaneMoveTests
 
     private static async Task<Setup> OpenAsync(WindowFixture fixture, string path)
     {
+        // The tint of the selected row is a brush of the app's ink; without it the pointer finds nothing to press there.
+        ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
         var window = fixture.Show();
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
@@ -523,7 +526,7 @@ public sealed class OutlinePaneMoveTests
 
         // No pane, so no tree, no buttons, no drop line and no read of the headings.
         Assert.Null(window.OutlineOf(tab));
-        Assert.Null(window.OutlineHost);
+        Assert.Null(window.OutlineHost.Content);
         var reads = window.StructureHeadingReads;
 
         // The pane exists once asked for; a drag was never started, so no line was made and no tree was read for it.

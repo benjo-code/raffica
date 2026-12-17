@@ -10,26 +10,26 @@ using Raffica.Write.Viewing;
 namespace Raffica.Write;
 
 /// <summary>
-/// The outline of the window: the left slot of the frame with the outline pane of the active tab. Nothing exists before the user asks for the outline (neither the
-/// slot's pane nor an outline pane); each tab's pane is made on first use and kept until the tab closes. A choice in the outline scrolls the view to the heading; a
+/// The outline of the window: the left slot of the frame with the outline pane of the active tab. The slot stands empty and outside the frame until the user asks for the outline;
+/// each tab's pane is made on first use and kept until the tab closes. A choice in the outline scrolls the view to the heading; a
 /// heading on a page that is not laid out yet is waited for off the UI thread.
 /// </summary>
 internal sealed partial class WriteWindow
 {
     /// <summary>The width of the outline pane in device-independent pixels.</summary>
-    internal const double OutlinePaneWidth = 240;
+    internal const double OutlinePaneWidth = 232;
 
     private readonly Dictionary<WriteTab, OutlinePane> _outlines = [];
-    private Pane? _outlineHost;
     private readonly PaneFocus _paneFocus;
+    private bool _outlineUsed;
     private bool _outlineWanted;
     private Navigation? _navigation;
 
-    /// <summary>The left slot of the frame; null until the outline was asked for the first time (tests).</summary>
-    internal Pane? OutlineHost => _outlineHost;
+    /// <summary>The left slot of the frame: closed, without content and in no frame until the outline was asked for the first time.</summary>
+    internal Pane OutlineHost { get; private set; } = null!;
 
     /// <summary>Whether the outline is on (the user asked for it and a document is open).</summary>
-    internal bool IsOutlineOpen => _outlineWanted && _outlineHost is { IsOpen: true };
+    internal bool IsOutlineOpen => _outlineWanted && OutlineHost.IsOpen;
 
     /// <summary>The outline pane of a tab, or null while none was made (tests).</summary>
     internal OutlinePane? OutlineOf(WriteTab tab) => _outlines.GetValueOrDefault(tab);
@@ -44,11 +44,11 @@ internal sealed partial class WriteWindow
         PlaceOutline();
         if (_outlineWanted && Workspace.Active is { } tab && _outlines.TryGetValue(tab, out var pane))
         {
-            pane.FocusContent();
+            EnterPane(OutlineHost, pane.FocusContent);
         }
         else
         {
-            FocusActiveView();
+            LeaveForDocument();
         }
 
         RefreshCommandStates();
@@ -61,23 +61,16 @@ internal sealed partial class WriteWindow
         PlaceFormatting();
     }
 
-    // Puts the outline pane of the active tab into the slot (the slot and the pane are made when first needed); no tab or no wish: the slot is closed.
+    // Puts the outline pane of the active tab into the slot (the pane is made when first needed); no tab or no wish: the slot is closed.
     private void PlaceOutline()
     {
-        if (_outlineHost is null && !_outlineWanted)
+        _outlineUsed |= _outlineWanted;
+        if (!_outlineUsed)
         {
             return;
         }
 
-        if (_outlineHost is null)
-        {
-            // F6 and Shift+F6 run through the outline pane and the document (the pane is made on first use, so it joins the ring then).
-            _outlineHost = new Pane { Title = WriteStrings.PaneOutline, Width = OutlinePaneWidth, IsOpen = false };
-            MarkKeyTip(_outlineHost, OutlineKeyTip);
-            _paneFocus.Insert(0, _outlineHost);
-        }
-
-        var host = _outlineHost;
+        var host = OutlineHost;
         var active = Workspace.Active;
         var show = _outlineWanted && active is not null && DocumentsShown && ViewOf(active) is not null;
         var focusWasInside = host.IsKeyboardFocusWithin;
@@ -87,7 +80,7 @@ internal sealed partial class WriteWindow
         Frame.LeftPane = DocumentsShown ? host : null;
         if (focusWasInside && (!show || !ReferenceEquals(before, host.Content)))
         {
-            FocusActiveView();
+            LeaveForDocument();
         }
     }
 
