@@ -88,6 +88,17 @@ public sealed class MetricsTests
         Assert.Equal(value, double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture));
     }
 
+    // The windows set the widths of the panes with the constants of PaneMetrics: one value with the tokens.
+    [Theory]
+    [InlineData("Raffica.Size.PaneLeft", Raffica.Shell.Frame.PaneMetrics.LeftWidth)]
+    [InlineData("Raffica.Size.PaneRight", Raffica.Shell.Frame.PaneMetrics.RightWidth)]
+    public void ThePaneTokensAreTheConstantsOfThePanes(string key, double value)
+    {
+        var element = Load().Elements().Single(e => (string?)e.Attribute(X + "Key") == key);
+
+        Assert.Equal(value, double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     [Theory]
     [InlineData("Raffica.Size.RibbonButton")]
     [InlineData("Raffica.Size.DocumentTab")]

@@ -16,9 +16,6 @@ namespace Raffica.Write;
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    /// <summary>The width of the outline pane in device-independent pixels.</summary>
-    internal const double OutlinePaneWidth = 232;
-
     private readonly Dictionary<WriteTab, OutlinePane> _outlines = [];
     private readonly PaneFocus _paneFocus;
     private bool _outlineUsed;

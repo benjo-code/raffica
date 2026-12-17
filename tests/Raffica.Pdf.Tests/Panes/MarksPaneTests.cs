@@ -43,7 +43,7 @@ public sealed class MarksPaneTests
             await ViewFixture.WaitAsync(() => annotate.View.FirstSharpPageShown);
             var model = new MarksModel(annotate.Tab, annotate.View);
             var pane = new MarksPane(model, annotate.Tab, annotate.View, annotate.Tools, annotate.Interaction.Select, cards ? new DialogQueue(annotate.Host) : null, selectAllowed ?? (() => true));
-            var window = new Window { Width = PdfWindow.MarksPaneWidth, Height = 640, Content = pane };
+            var window = new Window { Width = Raffica.Shell.Frame.PaneMetrics.RightWidth, Height = 640, Content = pane };
             window.Show();
             var fixture = new Fixture(annotate, model, pane, window);
             await fixture.SettleAsync();

@@ -12,9 +12,6 @@ namespace Raffica.Write;
 /// </summary>
 internal sealed partial class WriteWindow
 {
-    /// <summary>The width of the right slot in device-independent pixels.</summary>
-    internal const double FormattingPaneWidth = 300;
-
     private RightPaneRegistry? _rightPanes;
     private bool _rightPaneUsed;
     private RightPane _rightPane;

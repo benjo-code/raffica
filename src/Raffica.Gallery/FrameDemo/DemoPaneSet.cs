@@ -24,8 +24,8 @@ internal sealed class DemoPaneSet
         _ran = ran;
         _refreshed = refreshed;
         Commands = DemoRibbon.PaneCommands(IsOpen, Toggle);
-        LeftPane = new Pane { Width = 232 };
-        RightPane = new Pane { Width = 300 };
+        LeftPane = new Pane { Width = PaneMetrics.LeftWidth };
+        RightPane = new Pane { Width = PaneMetrics.RightWidth };
         LeftIndex = new SideIndex { Side = PaneSide.Left, Tabs = [Tab(DemoPane.Outline), Tab(DemoPane.Pages)] };
         RightIndex = new SideIndex { Side = PaneSide.Right, Tabs = [Tab(DemoPane.Comments), Tab(DemoPane.Changes)] };
         Show(left: true);
@@ -41,10 +41,10 @@ internal sealed class DemoPaneSet
     /// <summary>The index at the right window edge.</summary>
     public SideIndex RightIndex { get; }
 
-    /// <summary>The pane of the left side (232 wide): the outline or the pages.</summary>
+    /// <summary>The pane of the left side: the outline or the pages.</summary>
     public Pane LeftPane { get; }
 
-    /// <summary>The pane of the right side (300 wide): the comments or the changes.</summary>
+    /// <summary>The pane of the right side: the comments or the changes.</summary>
     public Pane RightPane { get; }
 
     /// <summary>Whether both panes are shut while the window shows something that has no panes (Start); each side remembers its pane.</summary>

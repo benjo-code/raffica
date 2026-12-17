@@ -41,12 +41,6 @@ namespace Raffica.Pdf;
 /// </summary>
 internal sealed partial class PdfWindow : Window, IHostedWindow
 {
-    /// <summary>Width of the pages pane in device-independent pixels.</summary>
-    internal const double PagesPaneWidth = 232;
-
-    /// <summary>Width of the marks pane (the right slot).</summary>
-    internal const double MarksPaneWidth = 300;
-
     /// <summary>How many recent files the start view shows.</summary>
     internal const int RecentOnStartView = 5;
 
@@ -151,10 +145,10 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Workspace.ActiveChanged += OnWorkspaceActiveChanged;
 
         CreateSides();
-        NavigationPane = new Pane { Title = PdfStrings.PanePages, Width = PagesPaneWidth };
+        NavigationPane = new Pane { Title = PdfStrings.PanePages, Width = PaneMetrics.LeftWidth };
         NavigationPane.AddHandler(KeyDownEvent, (_, e) => (NavigationPane.Content as PagesPane)?.HandleSheetKey(e), RoutingStrategies.Tunnel);
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
-        CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = MarksPaneWidth, IsOpen = false };
+        CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = PaneMetrics.RightWidth, IsOpen = false };
         Status = CreateStatusBar();
         Start = new StartView { Tiles = StartTile.OpenPdfOnly(), Recent = [], OwnApp = StartApp.Pdf };
 

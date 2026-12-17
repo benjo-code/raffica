@@ -17,7 +17,7 @@ namespace Raffica.Pdf.Tests.Panes;
 /// <summary>The redact pane is 300 px wide (field code 7): in German no text of a check box, button or toggle may be wider than its control or cut off (07-UI-11).</summary>
 public sealed class RedactPaneGermanTests : IDisposable
 {
-    private const double PaneWidth = PdfWindow.MarksPaneWidth;
+    private const double PaneWidth = Raffica.Shell.Frame.PaneMetrics.RightWidth;
 
     private readonly CultureInfo _pdf = PdfStrings.Culture;
     private readonly CultureInfo _shell = ShellStrings.Culture;
