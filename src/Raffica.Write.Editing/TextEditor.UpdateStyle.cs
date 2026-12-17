@@ -81,27 +81,28 @@ public sealed partial class TextEditor
     /// The facts the rules of the formatting commands need about <paramref name="selection"/> (see <see cref="FormatFacts"/>). Pure: nothing changes and no history operation begins.
     /// A selection that touches more than <see cref="MaxFactBlocks"/> blocks is not read: the facts are the permissive ones (the style is taken as defined and not mixed, there is
     /// direct formatting to clear and something to update), so the commands stay usable and the operations themselves still refuse what cannot be done (Update style to match
-    /// returns null for paragraphs of different styles). <see cref="FormatFacts.HasStylesPart"/> is always read.
+    /// returns null for paragraphs of different styles). <see cref="FormatFacts.HasStylesPart"/> and <see cref="FormatFacts.StartLanguage"/> (one paragraph) are always read.
     /// </summary>
     public FormatFacts ReadFormatFacts(TextRange selection)
     {
         var sheet = _document.Styles;
         if (Resolve(selection) is { } span && span.LastIndex - span.FirstIndex + 1 > MaxFactBlocks)
         {
-            return FormatFacts.Unknown with { HasStylesPart = sheet is not null };
+            return FormatFacts.Unknown with { HasStylesPart = sheet is not null, StartLanguage = ReadStartLanguage(selection) };
         }
 
         var view = Inspect(selection);
         var hasOverrides = view.Rows.Count > 0;
         var (language, languageMixed) = ReadLanguage(selection);
+        var startLanguage = language is null && !languageMixed ? ReadStartLanguage(selection) : null;
         if (sheet is null)
         {
-            return new FormatFacts(false, false, false, hasOverrides, false, language, languageMixed);
+            return new FormatFacts(false, false, false, hasOverrides, false, language, languageMixed, startLanguage);
         }
 
         var id = view.ParagraphStyleId ?? DefaultParagraphStyleId(sheet);
         var defined = !view.ParagraphStyleMixed && id is not null && sheet.Find(id) is not null;
-        return new FormatFacts(true, defined, view.ParagraphStyleMixed, hasOverrides, defined && CanUpdateStyleToMatch(selection), language, languageMixed);
+        return new FormatFacts(true, defined, view.ParagraphStyleMixed, hasOverrides, defined && CanUpdateStyleToMatch(selection), language, languageMixed, startLanguage);
     }
 
     // The effective language of what the selection covers (a caret: the character before it): the tag when every run has the same one (compared ignoring case), mixed when they differ.
@@ -136,6 +137,19 @@ public sealed partial class TextEditor
         }
 
         return (found, false);
+    }
+
+    // The language a caret at the start of the selection has (its word's, and in a word of several languages the one typed text takes). One paragraph is read, however long the selection is.
+    private string? ReadStartLanguage(TextRange selection)
+    {
+        if (selection.IsEmpty)
+        {
+            return null;
+        }
+
+        var at = Resolve(selection) is { } span ? new TextPosition(span.Story, span.First, span.FirstOffset) : selection.Start;
+        var (language, mixed) = ReadLanguage(new TextRange(at, at));
+        return mixed && ReadCovered(new TextRange(at, at)).Targets is [{ Run: { } run } target, ..] ? _format?.ForRun(target.Story, target.Paragraph, run).Language : language;
     }
 
     // The paragraph style a paragraph uses: its own, or the default paragraph style of the file when it names none (null when the file has no default).

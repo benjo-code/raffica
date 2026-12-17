@@ -122,6 +122,18 @@ public static class CaptionLabels
     /// </summary>
     public static string? DocumentLanguage(WordDocument document)
     {
+        if (DocumentLanguageTag(document) is not { } tag)
+        {
+            return null;
+        }
+
+        var dash = tag.IndexOf('-', StringComparison.Ordinal);
+        return (dash < 0 ? tag : tag[..dash]).ToLowerInvariant();
+    }
+
+    /// <summary>The language of the document as <see cref="DocumentLanguage"/> finds it, as the whole tag the file has (<c>en-GB</c>), or null when the file says none.</summary>
+    public static string? DocumentLanguageTag(WordDocument document)
+    {
         ArgumentNullException.ThrowIfNull(document);
         if (document.Styles is not { } sheet)
         {
@@ -131,13 +143,7 @@ public static class CaptionLabels
         var normal = sheet.Styles.FirstOrDefault(s => s.IsDefault && string.Equals(s.Type, "paragraph", StringComparison.OrdinalIgnoreCase)) ?? sheet.Find("Normal");
         var tag = normal?.RunProperties.Get(W + "lang") is { } own ? (string?)own.Attribute(W + "val") : null;
         tag ??= sheet.Defaults?.Descendants(W + "lang").Select(e => (string?)e.Attribute(W + "val")).FirstOrDefault(v => !string.IsNullOrEmpty(v));
-        if (string.IsNullOrEmpty(tag))
-        {
-            return null;
-        }
-
-        var dash = tag.IndexOf('-', StringComparison.Ordinal);
-        return (dash < 0 ? tag : tag[..dash]).ToLowerInvariant();
+        return string.IsNullOrEmpty(tag) ? null : tag;
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ namespace Raffica.Write;
 /// <summary>
 /// The items of the status bar: the page (opens the outline), the words (open the counts), the language of the selection (opens the list of the language command), and at the other end the view
 /// switch in front of the zoom. The note between them is the story or the field at the caret (<see cref="StatusCountText"/>). The words appear once the first count is complete, the language
-/// once the document has an editing session; both follow the pauses of the user, never a key. The counts' flyout and the zoom menu are made when they first open.
+/// as long as the document has an editing session; both follow the pauses of the user, never a key. The counts' flyout and the zoom menu are made when they first open.
 /// </summary>
 internal sealed partial class WriteWindow
 {
@@ -24,8 +24,8 @@ internal sealed partial class WriteWindow
 
     private WordCountFlyout? _wordCountFlyout;
 
-    // The language item as it was last known, and the tab it speaks of: a save leaves it as it is.
-    private (WriteTab Tab, string Text)? _language;
+    // What the language item last showed for a tab: a save leaves it as it is.
+    private readonly Dictionary<WriteTab, string> _languages = [];
 
     // Counts the refusals, so the end of an earlier one does not take a later one away.
     private int _refusals;
@@ -39,8 +39,8 @@ internal sealed partial class WriteWindow
     /// <summary>How many times the language of the selection was asked for the status bar (tests).</summary>
     internal int LanguageReads { get; private set; }
 
-    /// <summary>The tab the remembered language belongs to, or null (tests).</summary>
-    internal WriteTab? LanguageTab => _language?.Tab;
+    /// <summary>Whether the bar remembers a language of the tab (tests).</summary>
+    internal bool KnowsLanguageOf(WriteTab tab) => _languages.ContainsKey(tab);
 
     /// <summary>The text of the words item, for example "12,345 words".</summary>
     internal static string WordCountText(int words) =>
@@ -112,39 +112,28 @@ internal sealed partial class WriteWindow
 
     // ---- the language ----
 
-    // The language of the selection, from the facts the ribbon's rules hold already (one read per selection and revision), with the note of the spell check when a language in view has no dictionary.
+    // The language of the selection, or of its start when it names none, from the facts the ribbon's rules hold already (one read per selection and revision), with the note of the spell check when a language in
+    // view has no dictionary. An editing session always has an answer; a document that is being saved keeps the one it had, and one that was not read before has the language the file names for its text.
     // Called with the commands' states, which wait for the typing to pause, and when the note changes.
     private void UpdateLanguageItem()
     {
         var item = StatusItems.Language;
         if (Workspace.Active is not { Editor: { } session } tab)
         {
-            _language = null;
             item.IsVisible = false;
             return;
         }
 
-        if (session is { BlockedReason: null, Selection: { } range })
+        if (session is { BlockedReason: null, Selection: not null })
         {
             LanguageReads++;
             var facts = EditCommandState.FactsOf(tab);
-
-            // A longer selection without a language may be one that is not read at all: the item is then as empty as the value of the command's own list.
-            var onePlace = ReferenceEquals(range.Start.Paragraph, range.End.Paragraph);
-            _language = facts.LanguageMixed ? (tab, ShellStrings.PickerMixed)
-                : facts.Language is not null || onePlace ? (tab, LanguageText(facts.Language))
-                : null;
-        }
-
-        if (_language is not { } known || !ReferenceEquals(known.Tab, tab))
-        {
-            item.IsVisible = false;
-            return;
+            _languages[tab] = facts.LanguageMixed ? ShellStrings.PickerMixed : LanguageText(facts.Language ?? facts.StartLanguage);
         }
 
         var missing = SpellOf(tab)?.UnsupportedLanguageNote;
         var tip = missing is null ? DefinitionOf(WriteCommandIds.SpellLanguage).Name : WriteStrings.Fill(WriteStrings.NoteSpellNoDictionaryFormat, missing);
-        item.Text = known.Text;
+        item.Text = _languages.TryGetValue(tab, out var known) ? known : LanguageText(CaptionLabels.DocumentLanguageTag(tab.Docx.Model));
         item.IconKey = missing is null ? null : "Raffica.Icon.TriangleAlert";
         if (ToolTip.GetTip(item) as string != tip)
         {
@@ -196,13 +185,7 @@ internal sealed partial class WriteWindow
     private void ClearRefusal() => Status.Message = null;
 
     // A tab closed: the bar does not hold on to it.
-    private void ForgetLanguage(WriteTab tab)
-    {
-        if (ReferenceEquals(LanguageTab, tab))
-        {
-            _language = null;
-        }
-    }
+    private void ForgetLanguage(WriteTab tab) => _languages.Remove(tab);
 
     // The dictionary a run in the language is checked with, or the name of a language that has none; text without a language is checked in the language of the app.
     private static string LanguageText(string? language)

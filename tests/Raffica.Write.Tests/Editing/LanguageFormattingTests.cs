@@ -118,6 +118,38 @@ public sealed class LanguageFormattingTests
     }
 
     [Fact]
+    public void ASelectionThatNamesNoLanguageTellsTheOneAtItsStart()
+    {
+        var (doc, editor, _) = Setup(
+            "<w:p>" + Run("ab cd", "<w:lang w:val=\"de-DE\"/>") + "</w:p><w:p>" + Run("ef", "<w:lang w:val=\"en-GB\"/>") + "</w:p><w:p>" + Run("gh", "<w:lang w:val=\"fr-FR\"/>") + Run("ij", "<w:lang w:val=\"it-IT\"/>")
+            + "</w:p><w:p>" + Run("kl") + "</w:p><w:p>" + Run("mn") + "</w:p>");
+        FormatFacts Read(TextPosition start, TextPosition end) => editor.ReadFormatFacts(new TextRange(start, end));
+
+        // From the end of a paragraph to the start of the next there is no character, whichever way the selection was made.
+        var over = Read(At(P(doc), 5), At(P(doc, 1), 0));
+        Assert.Equal((null, false, "de-DE"), (over.Language, over.LanguageMixed, over.StartLanguage));
+        Assert.Equal("de-DE", Read(At(P(doc, 1), 0), At(P(doc), 5)).StartLanguage);
+
+        // At the end of a word of two languages it is the one typed text takes.
+        Assert.Equal("it-IT", Read(At(P(doc, 2), 4), At(P(doc, 3), 0)).StartLanguage);
+
+        // Text without a language has none at its start either; a selection that names one and a caret need none.
+        Assert.Equal((null, null), (Read(At(P(doc, 3), 0), At(P(doc, 4), 2)).Language, Read(At(P(doc, 3), 0), At(P(doc, 4), 2)).StartLanguage));
+        Assert.Equal(("de-DE", null), (Read(At(P(doc), 0), At(P(doc), 2)).Language, Read(At(P(doc), 0), At(P(doc), 2)).StartLanguage));
+        Assert.Null(Read(At(P(doc, 3), 1), At(P(doc, 3), 1)).StartLanguage);
+        Assert.Null(Read(At(P(doc), 0), At(P(doc, 1), 2)).StartLanguage);
+    }
+
+    [Fact]
+    public void ASelectionThatIsNotReadTellsTheLanguageAtItsStart()
+    {
+        var german = "<w:p>" + Run("ab", "<w:lang w:val=\"de-DE\"/>") + "</w:p>";
+        var (doc, editor, _) = Setup(german + string.Concat(Enumerable.Repeat("<w:p>" + Run("cd", "<w:lang w:val=\"en-GB\"/>") + "</w:p>", TextEditor.MaxFactBlocks)));
+        var facts = editor.ReadFormatFacts(new TextRange(At(P(doc), 0), At(P(doc, TextEditor.MaxFactBlocks), 2)));
+        Assert.Equal(FormatFacts.Unknown with { StartLanguage = "de-DE" }, facts);
+    }
+
+    [Fact]
     public void AMixedSelectionReportsMixed()
     {
         var (doc, editor, _) = Setup("<w:p>" + Run("ab", "<w:lang w:val=\"en-GB\"/>") + Run("cd", "<w:lang w:val=\"de-DE\"/>") + Run("ef", "<w:lang w:val=\"en-GB\"/>") + "</w:p>");

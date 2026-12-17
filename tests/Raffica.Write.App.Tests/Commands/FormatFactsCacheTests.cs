@@ -161,7 +161,7 @@ public sealed class FormatFactsCacheTests
         Assert.True(rules.Allows(WriteCommandIds.ClearDirect));
         Assert.True(rules.Allows(WriteCommandIds.UpdateStyle));
         Assert.True(rules.Allows(WriteCommandIds.ParagraphStyle));
-        Assert.Equal(FormatFacts.Unknown, session.ReadFormatFacts(all));
+        Assert.Equal(FormatFacts.Unknown with { StartLanguage = "en-US" }, session.ReadFormatFacts(all));
     }
 
     [AvaloniaFact]

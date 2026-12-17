@@ -356,7 +356,7 @@ public sealed class WriteStatusBarTests
     }
 
     [AvaloniaFact]
-    public async Task ASelectionTooLongToReadNamesNoLanguage()
+    public async Task ASelectionTooLongToReadShowsTheLanguageAtItsStart()
     {
         using var fixture = new WindowFixture();
         var paragraphs = Enumerable.Range(0, TextEditor.MaxFactBlocks + 1).Select(i => T("Guten Tag", i % 2 == 0 ? "de-DE" : "en-GB")).ToArray();
@@ -374,12 +374,85 @@ public sealed class WriteStatusBarTests
             WindowFixture.Pump();
         }
 
-        // Like the list of the command, which shows no value for a selection that is not read.
+        // Such a selection is not walked, so what it mixes is not known.
         Select(TextEditor.MaxFactBlocks);
-        Assert.False(language.IsVisible);
+        Assert.True(language.IsVisible);
+        Assert.Equal("German", language.Text);
 
         Select(TextEditor.MaxFactBlocks - 1);
         Assert.True(language.IsVisible);
+        Assert.Equal(ShellStrings.PickerMixed, language.Text);
+    }
+
+    private static void Select(WriteWindow window, WriteTab tab, TextPosition start, TextPosition end)
+    {
+        tab.EnsureEditor().SetSelection(new TextRange(start, end));
+        window.FormatRefresh?.Flush();
+        WindowFixture.Pump();
+    }
+
+    // The thesis names its language in the document defaults only. A selection from the end of one paragraph to the start of the next covers no character, and one of more blocks than are read covers none that is known.
+    [AvaloniaFact]
+    public async Task ASelectionOfTheThesisAlwaysShowsItsLanguage()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, WindowFixture.Thesis);
+        var language = window.StatusItems.Language;
+        var blocks = tab.Docx.Model.Body.Blocks;
+        var author = blocks.OfType<Paragraph>().First(p => ParagraphProjection.Build(p, ProjectionHost.Plain).Text == "Generated author");
+        var subtitle = blocks.Take(blocks.IndexOf(author)).OfType<Paragraph>().Last(p => ParagraphProjection.Build(p, ProjectionHost.Plain).Text.Length > 0);
+        var end = new TextPosition(StoryRef.Body, subtitle, ParagraphProjection.Build(subtitle, ProjectionHost.Plain).Text.Length);
+
+        Caret(window, tab, 0, 0);
+        Select(window, tab, end, new TextPosition(StoryRef.Body, author, 0));
+        Assert.True(language.IsVisible, "from the end of the subtitle to the start of the author");
+        Assert.Equal("English (United States)", language.Text);
+
+        var last = blocks.OfType<Paragraph>().Last();
+        Assert.True(blocks.Count > TextEditor.MaxFactBlocks);
+        Select(window, tab, new TextPosition(StoryRef.Body, blocks.OfType<Paragraph>().First(), 0), new TextPosition(StoryRef.Body, last, ParagraphProjection.Build(last, ProjectionHost.Plain).Text.Length));
+        Assert.True(language.IsVisible, "everything");
+        Assert.Equal("English (United States)", language.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task ASelectionInAFileWithoutALanguageShowsTheLanguageOfTheApp()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two"), T("three four")));
+        var blocks = tab.Docx.Model.Body.Blocks;
+        Caret(window, tab, 0, 0);
+        Select(window, tab, new TextPosition(StoryRef.Body, (Paragraph)blocks[0], 2), new TextPosition(StoryRef.Body, (Paragraph)blocks[1], 3));
+
+        Assert.True(window.StatusItems.Language.IsVisible);
+        Assert.Equal("English (United States)", window.StatusItems.Language.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task ASelectionWithoutALanguageOfItsOwnShowsTheOneAtItsStartAndReadsOnce()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("Guten Tag", "de-DE"), T("Good day", "en-GB")));
+        var blocks = tab.Docx.Model.Body.Blocks;
+        var (first, second) = ((Paragraph)blocks[0], (Paragraph)blocks[1]);
+        Caret(window, tab, 0, 0);
+        Caret(window, tab, 1, 2);
+        var language = window.StatusItems.Language;
+        Assert.Equal("English (United Kingdom)", language.Text);
+        var reads = tab.Editor!.FactReads;
+
+        Select(window, tab, new TextPosition(StoryRef.Body, first, 9), new TextPosition(StoryRef.Body, second, 0));
+        Assert.Equal("German", language.Text);
+        window.FormatRefresh!.Request();
+        window.FormatRefresh.Flush();
+        Assert.Equal(reads + 1, tab.Editor.FactReads);
+
+        // Dragged upwards it still starts where the text does.
+        Select(window, tab, new TextPosition(StoryRef.Body, second, 0), new TextPosition(StoryRef.Body, first, 9));
+        Assert.Equal("German", language.Text);
+
+        // A selection that covers both says that it is mixed.
+        Select(window, tab, new TextPosition(StoryRef.Body, first, 0), new TextPosition(StoryRef.Body, second, 4));
         Assert.Equal(ShellStrings.PickerMixed, language.Text);
     }
 
@@ -393,13 +466,15 @@ public sealed class WriteStatusBarTests
         var save = second.EnsureEditor().BeginSave();
         window.Workspace.Select(first);
         Caret(window, first, 0, 1);
-        Assert.Same(first, window.LanguageTab);
+        Assert.True(window.KnowsLanguageOf(first));
+        Assert.Equal("German", window.StatusItems.Language.Text);
 
-        // The document that comes to the front is being saved, so its own language is not read now.
+        // The document that comes to the front is being saved, so its selection is not read now: the bar shows the language the file names for its text.
         window.Workspace.Close(first);
         WindowFixture.Pump();
-        Assert.NotSame(first, window.LanguageTab);
-        Assert.False(window.StatusItems.Language.IsVisible);
+        Assert.False(window.KnowsLanguageOf(first));
+        Assert.True(window.StatusItems.Language.IsVisible);
+        Assert.Equal("English (United States)", window.StatusItems.Language.Text);
         save.Dispose();
     }
 
