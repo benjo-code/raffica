@@ -98,6 +98,12 @@ public sealed class StatusItem : Button
         }
     }
 
+    /// <summary>
+    /// Why a click could do nothing but refuse although the item is enabled, or null when it would act: asked again with the states, and the help text while it has an answer. The refusal itself is the app's to
+    /// say (<see cref="StatusBar.Message"/>).
+    /// </summary>
+    public Func<string?>? RefusesWith { get; set; }
+
     /// <summary>Whether the item is a switch button whose command is on.</summary>
     internal bool IsOn { get; private set; }
 
@@ -153,10 +159,10 @@ public sealed class StatusItem : Button
         }
     }
 
-    // A disabled item shows the reason. Else the tooltip is the app's; without one an icon alone shows the name of its command. Assistive technology hears the reason, or the words of the app, as the help text.
+    // A disabled item shows the reason. Else the tooltip is the app's; without one an icon alone shows the name of its command. Assistive technology hears the reason (also the one a click would refuse with), or the words of the app, as the help text.
     private void UpdateTip()
     {
-        AutomationProperties.SetHelpText(this, _command is { IsEnabled: false } off ? off.CurrentDisabledReason : _appTip as string);
+        AutomationProperties.SetHelpText(this, _command is { IsEnabled: false } off ? off.CurrentDisabledReason : RefusesWith?.Invoke() ?? _appTip as string);
         var tip = _appTip;
         if (_command is { } command && (!IsEnabled || (tip is null && string.IsNullOrEmpty(Text))))
         {

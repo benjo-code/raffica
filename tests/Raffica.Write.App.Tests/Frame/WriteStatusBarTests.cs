@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -259,10 +260,11 @@ public sealed class WriteStatusBarTests
         Assert.False(command.IsEnabled);
         Assert.Equal(WriteStrings.ReasonSpellNoWord, command.CurrentDisabledReason);
         Assert.True(language.IsEnabled);
-        Assert.Equal(command.Name, AutomationProperties.GetHelpText(language));
+        Assert.Equal(WriteStrings.ReasonSpellNoWord, AutomationProperties.GetHelpText(language));
         var picker = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().SingleOrDefault(p => p.Command.Id == WriteCommandIds.SpellLanguage);
         PointerClick(window, language);
-        Assert.Equal(WriteStrings.ReasonSpellNoWord, window.Status.Hint);
+        Assert.Equal(WriteStrings.ReasonSpellNoWord, window.Status.Message);
+        Assert.Null(window.Status.Hint);
         Assert.NotEqual(true, picker?.IsDropDownOpen);
         Assert.True(window.ActiveView!.IsFocused);
 
@@ -275,6 +277,50 @@ public sealed class WriteStatusBarTests
         save.Dispose();
         Caret(window, tab, 0, 1);
         Assert.True(language.IsEnabled);
+        Assert.Equal(command.Name, AutomationProperties.GetHelpText(language));
+    }
+
+    [AvaloniaFact]
+    public async Task TheRefusalOfTheLanguageItemIsReadOutEveryTimeAndEndsWithTheNextCaretMove()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one  two")));
+        var other = Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx"))).Tab;
+        window.Workspace.Select(tab);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsLayoutComplete: true });
+        Layout(window);
+        Caret(window, tab, 0, 1);
+        Caret(window, tab, 0, 4);
+        Assert.False(Command(window, WriteCommandIds.SpellLanguage).IsEnabled);
+        var heard = new List<string?>();
+        var region = window.Status.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_MessageText");
+        ControlAutomationPeer.CreatePeerForElement(region).PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutomationElementIdentifiers.NameProperty)
+            {
+                heard.Add(e.NewValue as string);
+            }
+        };
+
+        var language = window.StatusItems.Language;
+        PointerClick(window, language);
+        Assert.Equal([WriteStrings.ReasonSpellNoWord], heard);
+        Assert.True(region.IsEffectivelyVisible);
+        PointerClick(window, language);
+        Assert.Equal([WriteStrings.ReasonSpellNoWord, WriteStrings.ReasonSpellNoWord], heard);
+
+        // The next move of the caret ends it at once, without waiting for the pause of the commands, and is not read out itself.
+        var at = new TextPosition(StoryRef.Body, (Paragraph)tab.Docx.Model.Body.Blocks[0], 1);
+        tab.Editor!.SetSelection(new TextRange(at, at));
+        Assert.Null(window.Status.Message);
+        Assert.Equal(2, heard.Count);
+
+        // So does a change to another document.
+        Caret(window, tab, 0, 4);
+        PointerClick(window, language);
+        Assert.Equal(WriteStrings.ReasonSpellNoWord, window.Status.Message);
+        window.Workspace.Select(other);
+        Assert.Null(window.Status.Message);
     }
 
     // A space after a word leaves the caret at no word: the item must not turn grey and back with every word typed.

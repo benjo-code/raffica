@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write.Commands;
@@ -25,6 +26,9 @@ internal sealed partial class WriteWindow
 
     // The language item as it was last known, and the tab it speaks of: a save leaves it as it is.
     private (WriteTab Tab, string Text)? _language;
+
+    // Counts the refusals, so the end of an earlier one does not take a later one away.
+    private int _refusals;
 
     /// <summary>The items of the status bar by name.</summary>
     internal StatusItems StatusItems { get; private set; } = null!;
@@ -55,6 +59,7 @@ internal sealed partial class WriteWindow
         var language = new StatusItem
         {
             Command = choose with { Run = () => ChooseLanguage(choose), Picker = null, EnabledWhen = () => choose.IsEnabled || OnlyTheWordIsMissing() },
+            RefusesWith = () => OnlyTheWordIsMissing() ? choose.CurrentDisabledReason : null,
             IsVisible = false,
         };
         StatusItems = new StatusItems(page, words, language, [ViewButton(WriteCommandIds.PageView), ViewButton(WriteCommandIds.WritingView)]);
@@ -160,15 +165,35 @@ internal sealed partial class WriteWindow
         {
             OpenPicker(choose);
         }
-        else if (choose.CurrentDisabledReason is { } why && ActiveView is { } view)
+        else if (choose.CurrentDisabledReason is { } why)
         {
-            ShowStructureNote(view, why);
+            ShowRefusal(why);
             if (_paneFocus.LastInput == NavigationMethod.Pointer)
             {
                 LeaveForDocument();
             }
         }
     }
+
+    // Says why a click did nothing in the bar's live region, which is read out; the slot is emptied first, or the same words would not be read a second time. It goes with the next move of the caret, with
+    // another document, or after the time of a note.
+    private void ShowRefusal(string why)
+    {
+        Status.Message = null;
+        Status.Message = why;
+        var refusal = ++_refusals;
+        DispatcherTimer.RunOnce(
+            () =>
+            {
+                if (refusal == _refusals)
+                {
+                    ClearRefusal();
+                }
+            },
+            EditHintDuration);
+    }
+
+    private void ClearRefusal() => Status.Message = null;
 
     // A tab closed: the bar does not hold on to it.
     private void ForgetLanguage(WriteTab tab)

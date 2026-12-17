@@ -689,6 +689,28 @@ public sealed class StatusBarTests
 
     // The page field and the bar wired as an app wires them: Enter on the same wrong number twice is told twice, and typing on says nothing.
     [AvaloniaFact]
+    public void AnItemWhoseClickWouldRefuseSaysWhyInItsHelpText()
+    {
+        string? refusal = null;
+        var item = new StatusItem { Text = "German", Command = Command("language", "Proofing language", () => { }), RefusesWith = () => refusal };
+        ToolTip.SetTip(item, "Proofing language");
+        var bar = new StatusBar { Leading = { item } };
+        Show(bar);
+        Assert.Equal("Proofing language", AutomationProperties.GetHelpText(item));
+
+        // The item stays enabled and keeps its tooltip.
+        refusal = "There is no word.";
+        bar.RefreshStates();
+        Assert.Equal("There is no word.", AutomationProperties.GetHelpText(item));
+        Assert.True(item.IsEnabled);
+        Assert.Equal("Proofing language", ToolTip.GetTip(item));
+
+        refusal = null;
+        bar.RefreshStates();
+        Assert.Equal("Proofing language", AutomationProperties.GetHelpText(item));
+    }
+
+    [AvaloniaFact]
     public void TheSameRefusalTwiceIsReadOutTwice()
     {
         var (window, bar) = Show();

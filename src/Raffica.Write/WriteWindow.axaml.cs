@@ -751,6 +751,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             SetCurrentChip(Workspace.Active?.Tab);
         }
 
+        ClearRefusal();
         ShowActiveDocument();
         PlacePanes();
         UpdateWordCount();

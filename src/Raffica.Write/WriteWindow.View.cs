@@ -305,6 +305,7 @@ internal sealed partial class WriteWindow
         {
             if (!_formatClosed && ReferenceEquals(Workspace.Active, tab))
             {
+                ClearRefusal();
                 (_formatRefresh ??= new FormatDisplayRefresh(RefreshCommandStates, FormatDisplayRefresh.DefaultDelay)).Request();
             }
         }
