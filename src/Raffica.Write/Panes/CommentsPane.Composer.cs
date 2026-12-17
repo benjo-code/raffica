@@ -212,11 +212,16 @@ internal sealed partial class CommentsPane
     internal bool IsWaitingForFocus => _focusPending && _composerBox.IsVisible && !IsDisposed && IsEffectivelyVisible;
 
     // A pane that leaves the screen, or the tree (its tab is not the shown one), gives up the wait: a card that closes later must not pull the focus into a composer that never got it.
-    protected override void OnHidden() => _focusPending = false;
+    protected override void OnHidden()
+    {
+        _focusPending = false;
+        CloseMoreMenu();
+    }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         _focusPending = false;
+        CloseMoreMenu();
         base.OnDetachedFromVisualTree(e);
     }
 

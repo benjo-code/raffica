@@ -2815,6 +2815,8 @@
   <data name="CommentsReopen" xml:space="preserve"><value>Wieder öffnen</value></data>
   <data name="CommentsEdit" xml:space="preserve"><value>Bearbeiten</value></data>
   <data name="CommentsDelete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="CommentsMore" xml:space="preserve"><value>Weitere Aktionen für diesen Kommentar</value></data>
+  <data name="CommentsMoreTip" xml:space="preserve"><value>Mehr</value></data>
   <data name="CommentsPost" xml:space="preserve"><value>Senden</value></data>
   <data name="CommentsComposerLabel" xml:space="preserve"><value>Kommentartext</value></data>
   <data name="CommentsComposerAdd" xml:space="preserve"><value>Neuer Kommentar zum markierten Text</value></data>

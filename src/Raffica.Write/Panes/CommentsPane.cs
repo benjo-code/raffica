@@ -304,6 +304,7 @@ internal sealed partial class CommentsPane : RightSlotPane
         if (prefix + suffix != _rows.Count || prefix + suffix != rows.Count)
         {
             Rebuilds++;
+            CloseMoreMenu();
             for (var i = _rows.Count - suffix - 1; i >= prefix; i--)
             {
                 _rows.RemoveAt(i);

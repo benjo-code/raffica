@@ -986,6 +986,8 @@ internal static class WriteStrings
     public static string CommentsReopen => Table.Get("CommentsReopen");
     public static string CommentsEdit => Table.Get("CommentsEdit");
     public static string CommentsDelete => Table.Get("CommentsDelete");
+    public static string CommentsMore => Table.Get("CommentsMore");
+    public static string CommentsMoreTip => Table.Get("CommentsMoreTip");
     public static string CommentsPost => Table.Get("CommentsPost");
     public static string CommentsComposerLabel => Table.Get("CommentsComposerLabel");
     public static string CommentsComposerAdd => Table.Get("CommentsComposerAdd");
