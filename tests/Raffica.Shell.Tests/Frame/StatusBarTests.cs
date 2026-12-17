@@ -773,6 +773,62 @@ public sealed class StatusBarTests
         Assert.True(view.IsFocused);
     }
 
+    // The menu closed without a choice: after a press of the pointer, wherever it was, the keyboard goes back to the document; closed by a key it stays at the value.
+    [AvaloniaTheory]
+    [InlineData(false, "value")]
+    [InlineData(false, "beside")]
+    [InlineData(true, "value")]
+    [InlineData(true, "beside")]
+    [InlineData(false, "escape")]
+    [InlineData(true, "escape")]
+    public void AZoomMenuClosedWithThePointerGivesTheKeyboardBack(bool openedByKey, string closedBy)
+    {
+        var bar = new StatusBar { ZoomText = "100%", ZoomCommands = [Command("z.one", "Actual size", () => { })] };
+        var window = Show(bar);
+        var released = 0;
+        bar.FocusReleased += () => released++;
+        var value = ControlHarness.Part<StatusItem>(bar, "PART_ZoomValue");
+
+        if (openedByKey)
+        {
+            value.Focus(NavigationMethod.Tab);
+            Press(window, PhysicalKey.Enter);
+            ControlHarness.Settle(window);
+        }
+        else
+        {
+            PointerClick(window, value);
+        }
+
+        Assert.True(bar.ZoomMenu!.IsOpen);
+        Assert.Equal(0, released);
+
+        switch (closedBy)
+        {
+            case "value":
+                PointerClick(window, value);
+                break;
+            case "beside":
+                var at = new Point(4, 4);
+                window.MouseMove(at);
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                ControlHarness.Settle(window);
+                break;
+            default:
+                Press(window, PhysicalKey.Escape);
+                ControlHarness.Settle(window);
+                break;
+        }
+
+        Assert.False(bar.ZoomMenu.IsOpen);
+        Assert.Equal(closedBy == "escape" ? 0 : 1, released);
+        if (closedBy == "escape")
+        {
+            Assert.True(value.IsFocused);
+        }
+    }
+
     [AvaloniaFact]
     public void TheZoomMenuOpensAtAnItemOfTheAppAndGivesTheKeyboardBackAfterAClick()
     {

@@ -542,6 +542,17 @@ public sealed class WriteStatusBarTests
         Assert.False(menu.IsOpen);
         Assert.Equal(ZoomMode.FitWidth, window.ActiveView!.ZoomMode);
         Assert.True(window.ActiveView.IsFocused);
+
+        // And a second click on the value, which lands on the layer of the open menu and only closes it.
+        PointerClick(window, ZoomValue(window));
+        Assert.True(menu.IsOpen);
+        var value = CentreOf(window, ZoomValue(window));
+        window.MouseDown(value, MouseButton.Left);
+        window.MouseUp(value, MouseButton.Left);
+        await Task.Delay(50);
+        Layout(window);
+        Assert.False(menu.IsOpen);
+        Assert.True(window.ActiveView.IsFocused);
     }
 
     [AvaloniaTheory]

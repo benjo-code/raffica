@@ -401,6 +401,16 @@ public sealed class PdfStatusBarTests
         window.MouseUp(at, MouseButton.Left);
         await PageHasFocusAsync(window);
 
+        // And a second click on the zoom value, which lands on the layer of the open menu and only closes it.
+        var value = Part<StatusItem>(window.Status, "PART_ZoomValue");
+        PointerClick(window, value);
+        Assert.True(window.Status.ZoomMenu!.IsOpen);
+        at = CentreOf(window, value);
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Assert.False(window.Status.ZoomMenu.IsOpen);
+        await PageHasFocusAsync(window);
+
         // Reached with the keyboard, the bar keeps it.
         PressKey(window, PhysicalKey.F6, RawInputModifiers.Shift);
         var plus = Part<Button>(window.Status, "PART_ZoomIn");

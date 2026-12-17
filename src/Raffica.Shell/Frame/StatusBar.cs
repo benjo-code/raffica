@@ -75,6 +75,7 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     // Whether the user used the bar with the pointer last, not with a key, and whether the part that was pressed does its work in place.
     private bool _byPointer;
+    private TopLevel? _menuWindow;
     private bool _pressedInPlace;
 
     static StatusBar()
@@ -96,8 +97,8 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     /// <summary>
     /// Raised when the pointer is done in the bar and left the keyboard focus there: after a click on a part that does its work in place (the slider, an item of the class <c>switch</c> or
-    /// <c>step</c>) and after an entry of the zoom menu. The app gives the focus to its document, or the next keys would go to a button. An item that opens something, the number of the
-    /// page field and a focus that came by a key keep it.
+    /// <c>step</c>) and after a press that closed the zoom menu, on an entry or beside it. The app gives the focus to its document, or the next keys would go to a button. An item that
+    /// opens something, the number of the page field, a menu that a key closed and a focus that came by a key keep it.
     /// </summary>
     public event Action? FocusReleased;
 
@@ -199,7 +200,9 @@ public class StatusBar : TemplatedControl, IPaneStop
 
         if (ZoomMenu is null)
         {
-            ZoomMenu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedRight };
+            ZoomMenu = new InputMenu(byPointer => _byPointer = byPointer) { Placement = PlacementMode.TopEdgeAlignedRight };
+            ZoomMenu.Opened += (_, _) => WatchPresses(true);
+            ZoomMenu.Closed += (_, _) => OnZoomMenuClosed();
             foreach (var command in _zoomCommands)
             {
                 ZoomMenu.Items.Add(RibbonButton.CreateMenuItem(command, RunZoomCommand));
@@ -426,11 +429,26 @@ public class StatusBar : TemplatedControl, IPaneStop
         {
             command.Run?.Invoke();
             NotifyInvoked(command);
-            if (_byPointer)
-            {
-                // The menu closes and gives the focus back to the item it was opened from, which is done now.
-                Dispatcher.Post(ReleaseFocus, DispatcherPriority.Input);
-            }
+        }
+    }
+
+    // A press beside the open menu closes it and does not reach the bar: the window says that it was one.
+    private void WatchPresses(bool watch)
+    {
+        _menuWindow?.RemoveHandler(PointerPressedEvent, OnPressedWithMenu);
+        _menuWindow = watch ? TopLevel.GetTopLevel(this) : null;
+        _menuWindow?.AddHandler(PointerPressedEvent, OnPressedWithMenu, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    private void OnPressedWithMenu(object? sender, PointerPressedEventArgs e) => _byPointer = true;
+
+    private void OnZoomMenuClosed()
+    {
+        WatchPresses(false);
+        if (_byPointer)
+        {
+            // The menu gives the focus back to the item it was opened from, which is done now.
+            Dispatcher.Post(ReleaseFocus, DispatcherPriority.Input);
         }
     }
 
@@ -444,5 +462,17 @@ public class StatusBar : TemplatedControl, IPaneStop
         _syncing = true;
         _slider.Value = Zoom;
         _syncing = false;
+    }
+
+    // A menu that says how the user acts in it: it stands in a window of its own, so its keys and presses do not reach the bar.
+    private sealed class InputMenu(Action<bool> acted) : MenuFlyout
+    {
+        protected override Control CreatePresenter()
+        {
+            var presenter = base.CreatePresenter();
+            presenter.AddHandler(PointerPressedEvent, (_, _) => acted(true), RoutingStrategies.Tunnel, handledEventsToo: true);
+            presenter.AddHandler(KeyDownEvent, (_, _) => acted(false), RoutingStrategies.Tunnel, handledEventsToo: true);
+            return presenter;
+        }
     }
 }
