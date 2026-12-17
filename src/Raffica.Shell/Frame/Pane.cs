@@ -209,6 +209,13 @@ public class Pane : ContentControl, IPaneStop
     {
         protected override string? GetNameCore() => NameWith(owner.Title, owner.Count);
 
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+
+        // A plain content control is in the raw view only, where no reader looks: the pane is a group that has a name.
+        protected override bool IsControlElementCore() => true;
+
+        protected override bool IsContentElementCore() => true;
+
         internal void CountChanged(int? old) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, NameWith(owner.Title, old), NameWith(owner.Title, owner.Count));
 
         internal void TitleChanged(string? old) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, NameWith(old, owner.Count), NameWith(owner.Title, owner.Count));

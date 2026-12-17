@@ -424,4 +424,42 @@ public sealed class PaneTests
         Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(number));
         Assert.False(ControlAutomationPeer.CreatePeerForElement(number).IsControlElement());
     }
+
+    // A screen reader that walks the controls of the window finds the pane by its name, with its count, and its buttons below it.
+    [AvaloniaFact]
+    public void APaneIsANamedGroupInTheControlView()
+    {
+        var (_, pane) = ShowPane(new Pane { Title = "Comments", Content = new Sheet { Count = 2 }, CloseCommand = new CloseState().Command });
+        var peer = ControlAutomationPeer.CreatePeerForElement(pane);
+
+        Assert.True(peer.IsControlElement());
+        Assert.True(peer.IsContentElement());
+        Assert.Equal(AutomationControlType.Group, peer.GetAutomationControlType());
+        Assert.Equal("Comments, 2", peer.GetName());
+        Assert.True(ControlAutomationPeer.CreatePeerForElement(CloseOf(pane)!).IsControlElement());
+    }
+
+    [AvaloniaFact]
+    public void TheDocumentPaneIsAGroupNamedByItsPaneName()
+    {
+        var (_, pane) = ShowPane(new Pane { PaneName = "Document", IsDocument = true, Content = new Button { Content = "Page" } });
+        var peer = ControlAutomationPeer.CreatePeerForElement(pane);
+
+        Assert.True(peer.IsControlElement());
+        Assert.Equal(AutomationControlType.Group, peer.GetAutomationControlType());
+        Assert.Equal("Document", peer.GetName());
+    }
+
+    // The name of the group says the title and the count: neither is a text of its own beside it.
+    [AvaloniaFact]
+    public void TheTitleIsNotReadASecondTimeAsItsOwnText()
+    {
+        var (_, pane) = ShowPane(new Pane { Title = "Outline", Content = new Sheet { Count = 3 } });
+        var title = ControlHarness.Part<TextBlock>(pane, "PART_Title");
+
+        Assert.False(ControlAutomationPeer.CreatePeerForElement(title).IsControlElement());
+        Assert.DoesNotContain(
+            ControlAutomationPeer.CreatePeerForElement(pane).GetChildren(),
+            c => c.IsControlElement() && c.GetName() is "Outline" or "3");
+    }
 }
