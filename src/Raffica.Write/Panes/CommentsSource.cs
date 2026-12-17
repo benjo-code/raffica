@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 
@@ -64,6 +65,7 @@ internal sealed record CommentPost(CommentPostKind Kind, string Text, Comment? T
 /// <param name="EnsureAuthorAsync">Asks for the author's name once if there is none; true when there is one (false: the user cancelled and nothing may be written).</param>
 /// <param name="Note">Shows a short note in the window; null in a pane without a window.</param>
 /// <param name="FocusPage">Puts the keyboard focus on the page, where the composer's focus goes when no list is shown; null in a pane without a window.</param>
+/// <param name="LastInput">How the user acted last, with the pointer or the keyboard: a focus the pane moves shows its ring for the keyboard only. Null in a pane without a window (then the keyboard).</param>
 internal sealed record CommentsPaneActions(
     Func<string?> BlockedReason,
     Func<string?> AddReason,
@@ -73,7 +75,8 @@ internal sealed record CommentsPaneActions(
     Func<Comment?> CommentAtCaret,
     Func<Task<bool>> EnsureAuthorAsync,
     Action<string>? Note = null,
-    Action? FocusPage = null);
+    Action? FocusPage = null,
+    Func<NavigationMethod>? LastInput = null);
 
 /// <summary>
 /// Reads the comments of a document for the comments pane, the way the revisions pane reads revisions: on the UI thread where the model is edited, remembered for the model and its edit moves (an undo restores an old stamp

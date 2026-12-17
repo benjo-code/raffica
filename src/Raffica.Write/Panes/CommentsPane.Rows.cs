@@ -379,6 +379,8 @@ internal sealed partial class CommentsPane
         Dispatcher.Post(() => FocusIfLost(place), DispatcherPriority.Background);
     }
 
+    private NavigationMethod LastInput => _actions.LastInput?.Invoke() ?? NavigationMethod.Tab;
+
     private void FocusIfLost(int place)
     {
         if (IsDisposed || !IsEffectivelyVisible)
@@ -394,7 +396,7 @@ internal sealed partial class CommentsPane
         if (place >= 0 && _rows.Count > 0)
         {
             _list.UpdateLayout();
-            if (_list.ContainerFromIndex(Math.Min(place, _rows.Count - 1)) is { } item && item.Focus(NavigationMethod.Tab))
+            if (_list.ContainerFromIndex(Math.Min(place, _rows.Count - 1)) is { } item && item.Focus(LastInput))
             {
                 return;
             }

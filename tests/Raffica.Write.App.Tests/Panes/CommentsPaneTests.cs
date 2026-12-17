@@ -22,6 +22,7 @@ using Raffica.Write.Model;
 using Raffica.Write.Panes;
 using Raffica.Write.Settings;
 using Raffica.WriteApp.Tests.Commands;
+using Raffica.WriteApp.Tests.Frame;
 using Xunit;
 
 namespace Raffica.WriteApp.Tests.Panes;
@@ -1254,6 +1255,34 @@ public sealed class CommentsPaneTests
         Assert.Equal(15, Assert.Single(Assert.IsAssignableFrom<Panel>(reopen.Content).Children.OfType<StrokeIcon>()).Size);
         Assert.StartsWith(WriteStrings.CommentsReopen + ", ", AutomationProperties.GetName(reopen), StringComparison.Ordinal);
         Assert.Empty(Buttons(pane, WriteStrings.CommentsResolve));
+    }
+
+    // Resolve and Reopen rebuild the row under their button; the keyboard stays at its place, with a ring only for the user who works with the keyboard.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResolveAndReopenLeaveTheKeyboardInTheRowTheWayTheUserWorks(bool clicked)
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        foreach (var label in new[] { WriteStrings.CommentsResolve, WriteStrings.CommentsReopen })
+        {
+            var button = Buttons(pane, label).First();
+            if (clicked)
+            {
+                WriteFrameHelpers.PointerClick(window, button);
+            }
+            else
+            {
+                Assert.True(button.Focus(NavigationMethod.Tab));
+                PressKey(window, Key.Space, PhysicalKey.Space);
+            }
+
+            Settle(window, pane);
+            var row = Assert.IsType<ListBoxItem>(Focused(window));
+            Assert.Equal("first", Assert.IsType<CommentRow>(row.DataContext).Text);
+            Assert.Equal(!clicked, row.Classes.Contains(":focus-visible"));
+        }
     }
 
     [AvaloniaFact]

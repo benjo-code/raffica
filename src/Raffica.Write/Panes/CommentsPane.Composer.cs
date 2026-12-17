@@ -248,7 +248,7 @@ internal sealed partial class CommentsPane
     // The composer is gone with the focus that was in it: the list takes it when it is shown and accepts it, else the page (a hidden control takes none).
     private void FocusAfterComposer()
     {
-        if (_list.IsVisible && _list.Focus(NavigationMethod.Tab))
+        if (_list.IsVisible && _list.Focus(LastInput))
         {
             return;
         }

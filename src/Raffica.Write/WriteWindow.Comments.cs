@@ -99,7 +99,8 @@ internal sealed partial class WriteWindow
                     ShowStructureNote(view, text);
                 }
             },
-            () => ViewOf(tab)?.Focus());
+            () => ViewOf(tab)?.Focus(),
+            () => _paneFocus.LastInput);
         return new CommentsPane(tab, actions);
     }
 }
