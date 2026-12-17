@@ -430,12 +430,12 @@ public sealed class FrameDemoTests
         switch (how)
         {
             case "f6":
-                // The first F6 goes to the left index and ends the mode; Alt and F6 again reach the left pane, and one more the document page with its text box.
-                demo.Press(PhysicalKey.F6);
+                // Shift+F6 goes from the page to the left pane and ends the mode; Alt and F6 go back to the document page with its text box.
+                demo.Press(PhysicalKey.F6, RawInputModifiers.Shift);
+                Assert.True(window.NavigationPane.IsPaneFocused);
                 Assert.False(window.Ribbon.ShowFieldCodes);
                 demo.BareAlt();
                 Assert.True(window.Ribbon.ShowFieldCodes);
-                demo.Press(PhysicalKey.F6);
                 demo.Press(PhysicalKey.F6);
                 break;
             case "ctrlk":
@@ -494,10 +494,7 @@ public sealed class FrameDemoTests
         demo.Click(Demo.TabOf(window.LeftIndex, "Outline"));
         Assert.False(window.NavigationPane.IsOpen);
 
-        // The click ended the navigation: it starts again at the first stop, and the closed pane is passed over.
-        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
-        demo.Settle();
-        Assert.True(window.LeftIndex.IsPaneFocused);
+        // The click ended the navigation: it goes on from the index that was clicked, and the closed pane is passed over.
         window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
         demo.Settle();
         Assert.False(window.NavigationPane.IsPaneFocused);
