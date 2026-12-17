@@ -75,8 +75,10 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     // Whether the user used the bar with the pointer last, not with a key, and whether the part that was pressed does its work in place.
     private bool _byPointer;
-    private TopLevel? _menuWindow;
     private bool _pressedInPlace;
+
+    // The window that is asked for presses while the zoom menu is open.
+    private TopLevel? _menuWindow;
 
     static StatusBar()
     {
