@@ -30,7 +30,7 @@ internal static class SectionPopover
     /// <summary>The name of the first-page switch of the popover (tests).</summary>
     internal const string FirstName = "PART_Chip_First";
 
-    /// <summary>The width of the popover in DIPs (the pane's 256 px column, so the words of the row wrap the same way).</summary>
+    /// <summary>The width of the popover in DIPs, its own and narrower than the Sections pane: it covers the page at its marker, and the words of the row wrap in it.</summary>
     internal const double Width = 256;
 
     /// <summary>Builds the content for a row. <paramref name="blocked"/> is why nothing can change now (null when something can); <paramref name="run"/> runs a request and <paramref name="close"/> closes the popover before it does.</summary>
