@@ -707,7 +707,7 @@
             {
               "text": "F6, every pane command and every status item work by keyboard and have automation names; rotated tabs hit-test and focus correctly (tests)",
               "done": true,
-              "evidence": "tests, green in the full run of the last code commit 31e03762 with `RAFFICA_REQUIRE_OCR=1` on the Windows PC (13,621 tests, 13,399 passed, 222 skipped, 0 failed; build 0 warnings, `dotnet format --verify-no-changes` clean): `F6RunsThroughIndexesPanesAndTheStatusBar`, `TheIndexIsOneTabStop`, `ARotatedTabIsHitAndFocusedAtItsOwnBounds`, `TheTabsReadInOrderUnrotated`, `TheStatusBarIsAnF6Stop`, `StatusItemTests`, `StatusPageFieldTests`, `TheFieldCodeFocusesThePaneOrItsIndex` (shell), `TheTabsAreTheTable`, `TheItemsAreTheTable`, `F6ReachesBothIndexesAndTheStatusBar` (Write and PDF), `EndingTheRedactModeMovesTheFocusToMarks` (PDF), `TheMenuKeysOpenTheMenuOfTheRowThatHasTheKeyboard` and `WriteAutomationNameTests` (Write); the Native AOT apps on the Windows PC with real keys and UI Automation on 2026-12-17 (94e4f243, its findings fixed and pinned by tests, and a second look at 31e03762). Open: F6 on a real Mac (no visible effect on the hosted Intel Mac, cause unknown) and a screen reader; decision \"Raffica shell: side index, panes and status bar (M1.3.3)\""
+              "evidence": "tests, green in the full run of 31e03762 (the later code commits are small fixes and tests, checked by CI on Windows, Linux and macOS) with `RAFFICA_REQUIRE_OCR=1` on the Windows PC (13,621 tests, 13,399 passed, 222 skipped, 0 failed; build 0 warnings, `dotnet format --verify-no-changes` clean): `F6RunsThroughIndexesPanesAndTheStatusBar`, `TheIndexIsOneTabStop`, `ARotatedTabIsHitAndFocusedAtItsOwnBounds`, `TheTabsReadInOrderUnrotated`, `TheStatusBarIsAnF6Stop`, `StatusItemTests`, `StatusPageFieldTests`, `TheFieldCodeFocusesThePaneOrItsIndex` (shell), `TheTabsAreTheTable`, `TheItemsAreTheTable`, `F6ReachesBothIndexesAndTheStatusBar` (Write and PDF), `EndingTheRedactModeMovesTheFocusToMarks` (PDF), `TheMenuKeysOpenTheMenuOfTheRowThatHasTheKeyboard` and `WriteAutomationNameTests` (Write); the Native AOT apps on the Windows PC with real keys and UI Automation on 2026-12-17 (94e4f243, its findings fixed and pinned by tests, and a second look at 31e03762). Open: F6 on a real Mac (no visible effect on the hosted Intel Mac, cause unknown) and a screen reader; decision \"Raffica shell: side index, panes and status bar (M1.3.3)\""
             },
             {
               "text": "Pane and status bar tests pass in English and German; startup shows no regression, or the owner has the numbers",
@@ -1937,6 +1937,10 @@
     {
       "title": "Flaky PDF split test on macOS (4.9)",
       "text": "`SplitFlowTests.ResultListShowsAtMostTenFilesAndTheCount` failed once on the hosted Apple-silicon runner (2026-12-08, pull request 170, a documents-only change): the result card of a split of the thousand-page file did not appear within the 10 s of `PrintHost.UntilAsync` (the test took 13.8 s). Probably a slow runner, not verified; the bound is unchanged."
+    },
+    {
+      "title": "Raffica Write: the page takes the keyboard when its first page is drawn (4.2)",
+      "text": "Somebody who goes to the ribbon, a document chip or the status bar by keyboard before the first page of a document is drawn loses the keyboard to the page once. Already so since 4.2, found on 2026-12-17 by a test on a hosted Mac. Possible fix: skip the request of `WriteWindow` when the page has had the focus before."
     }
   ]
 }

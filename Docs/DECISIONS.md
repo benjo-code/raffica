@@ -74,7 +74,7 @@ The zoom group is two step buttons, the slider and the value, which opens a menu
 - Write: the composer of the comments pane shows only while a comment is written; hints stay at the top of a pane; the footers use the icons of the ribbon; the outline has no fold arrows; the bar has no Spelling item; "More" is 24 px, the project's minimum target.
 - Grouping, a Find tab and fold arrows are features, not tasks of this milestone.
 
-**Measured on the Windows PC.** Native AOT, the last code commit `31e03762` against the branch point `16425325`, 3 interleaved rounds of 10, n = 30 per side, medians in ms.
+**Measured on the Windows PC.** Native AOT, `31e03762` against the branch point `16425325` (the code commits after it are small focus and naming fixes and tests, found by CI, and were not measured), 3 interleaved rounds of 10, n = 30 per side, medians in ms.
 
 | Case | Before | After | Difference | Limit |
 |---|---|---|---|---|
