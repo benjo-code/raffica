@@ -58,11 +58,7 @@ internal sealed partial class WriteWindow
     private void EnterPane(Pane host, Action focusContent)
     {
         Frame.UpdateLayout();
-        if (_paneFocus.IsNavigating && !_paneFocus.Focus(host))
-        {
-            _paneFocus.End();
-        }
-
+        _paneFocus.Follow(host);
         focusContent();
     }
 
@@ -71,11 +67,7 @@ internal sealed partial class WriteWindow
     private void LeaveForDocument()
     {
         var leaving = FocusedElement();
-        if (_paneFocus.IsNavigating && !_paneFocus.Focus(DocumentPane))
-        {
-            _paneFocus.End();
-        }
-
+        _paneFocus.Follow(DocumentPane);
         FocusActiveView(leaving: leaving);
     }
 }

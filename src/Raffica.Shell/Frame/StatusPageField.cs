@@ -39,6 +39,9 @@ public sealed class StatusPageField : TemplatedControl
     // The user changed the number and has neither gone there nor given up.
     private bool _editing;
 
+    // What was typed was refused, and the reason still holds.
+    private bool _refused;
+
     // The press that brought the focus into the field is still down.
     private bool _entering;
 
@@ -51,8 +54,11 @@ public sealed class StatusPageField : TemplatedControl
     /// <summary>Raised with the page (from 1 to <see cref="PageCount"/>) the user typed and confirmed. The app goes there and sets <see cref="Page"/>.</summary>
     public event Action<int>? PageRequested;
 
-    /// <summary>Raised with the reason, in the UI language, when what the user typed is not a page of the document.</summary>
+    /// <summary>Raised with the reason, in the UI language, when what the user typed is not a page of the document. The reason is the help text of the field while it holds.</summary>
     public event Action<string>? Refused;
+
+    /// <summary>Raised when the reason of the last <see cref="Refused"/> no longer holds: the user typed on, gave up, left the field or went to a page, or the page changed.</summary>
+    public event Action? RefusalEnded;
 
     public int Page { get => GetValue(PageProperty); set => SetValue(PageProperty, value); }
 
@@ -166,17 +172,13 @@ public sealed class StatusPageField : TemplatedControl
             _digits.Text = new string('0', Math.Max(MinDigits, PageCount.ToString(CultureInfo.InvariantCulture).Length));
         }
 
-        var after = ShellStrings.StatusPageAfter(PageCount);
         if (_after is not null)
         {
-            _after.Text = after;
+            _after.Text = ShellStrings.StatusPageAfter(PageCount);
         }
 
-        if (_field is not null)
-        {
-            AutomationProperties.SetHelpText(_field, after);
-        }
-
+        EndRefusal();
+        UpdateHelp(null);
         if (!_editing)
         {
             ShowPage();
@@ -185,9 +187,29 @@ public sealed class StatusPageField : TemplatedControl
         RefreshStates();
     }
 
+    // The field tells its reader how many pages there are, or why what was typed is none of them.
+    private void UpdateHelp(string? refusal)
+    {
+        if (_field is not null)
+        {
+            AutomationProperties.SetHelpText(_field, refusal ?? ShellStrings.StatusPageAfter(PageCount));
+        }
+    }
+
+    private void EndRefusal()
+    {
+        if (_refused)
+        {
+            _refused = false;
+            UpdateHelp(null);
+            RefusalEnded?.Invoke();
+        }
+    }
+
     private void ShowPage()
     {
         _editing = false;
+        EndRefusal();
         if (_field is null)
         {
             return;
@@ -208,6 +230,7 @@ public sealed class StatusPageField : TemplatedControl
         if (e.Property == TextBox.TextProperty && !_syncing)
         {
             _editing = true;
+            EndRefusal();
         }
     }
 
@@ -265,9 +288,13 @@ public sealed class StatusPageField : TemplatedControl
         }
 
         // What was typed stays, so the user sees what was refused; it counts as typed until Esc or another number.
+        EndRefusal();
         _editing = true;
+        _refused = true;
         _field?.SelectAll();
-        Refused?.Invoke(ShellStrings.StatusPageRefused(PageCount));
+        var reason = ShellStrings.StatusPageRefused(PageCount);
+        UpdateHelp(reason);
+        Refused?.Invoke(reason);
     }
 }
 

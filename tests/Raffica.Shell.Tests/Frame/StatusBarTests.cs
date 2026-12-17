@@ -631,4 +631,130 @@ public sealed class StatusBarTests
             Assert.Equal(expected, AutomationProperties.GetName(Part(bar, name)));
         }
     }
+
+    // A left click of the pointer in the middle of a part of the window.
+    private static void PointerClick(Window window, Visual part, double share = 0.5)
+    {
+        ControlHarness.SettleFrame(window);
+        var at = part.TranslatePoint(new Point(part.Bounds.Width * share, part.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(at);
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        ControlHarness.Settle(window);
+    }
+
+    [AvaloniaFact]
+    public void AMessageStandsBeforeEveryNoteAndIsReadOut()
+    {
+        var (window, bar) = Show();
+        bar.Hint = "Hint";
+        bar.Context = "Body";
+        var message = ControlHarness.Part<TextBlock>(bar, "PART_MessageText");
+        var hint = ControlHarness.Part<TextBlock>(bar, "PART_HintText");
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(message));
+        ControlHarness.AssertToken("Raffica.Brush.Danger", message.Foreground);
+        Assert.True(hint.IsVisible);
+
+        var peer = ControlAutomationPeer.CreatePeerForElement(message);
+        Assert.True(peer.IsControlElement());
+        var names = new List<string?>();
+        peer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutomationElementIdentifiers.NameProperty)
+            {
+                names.Add(e.NewValue as string);
+            }
+        };
+
+        bar.Message = "There is no page 99.";
+        ControlHarness.Settle(window);
+        Assert.Equal("There is no page 99.", message.Text);
+        Assert.Equal("There is no page 99.", peer.GetName());
+        Assert.False(hint.IsVisible);
+        bar.Hint = null;
+        bar.FocusPane = "Focus: Pages";
+        Assert.False(bar.IsFocusTextShown);
+        Assert.False(bar.IsContextShown);
+
+        bar.Message = null;
+        Assert.True(bar.IsFocusTextShown);
+        bar.FocusPane = null;
+        Assert.True(bar.IsContextShown);
+
+        // The same words said again are read again.
+        bar.Message = "There is no page 99.";
+        Assert.Equal(["There is no page 99.", string.Empty, "There is no page 99."], names.Select(n => n ?? string.Empty));
+    }
+
+    [AvaloniaFact]
+    public void WhatActsInPlaceGivesTheKeyboardBackAfterAClickOfThePointer()
+    {
+        var bar = new StatusBar { ZoomText = "100%" };
+        var opens = new StatusItem { Text = "Page 1 of 3", Command = Command("opens", "Opens a pane", () => { }) };
+        var view = new StatusItem { Classes = { "switch" }, IconKey = "Raffica.Icon.Save", Command = Command("view", "Page view", () => { }) };
+        bar.Leading.Add(opens);
+        bar.Trailing.Add(view);
+        var window = Show(bar);
+        var released = 0;
+        bar.FocusReleased += () => released++;
+
+        PointerClick(window, view);
+        Assert.Equal(1, released);
+        PointerClick(window, Part(bar, "PART_ZoomOut"));
+        Assert.Equal(2, released);
+        Assert.Equal(90, bar.Zoom);
+        PointerClick(window, Part(bar, "PART_ZoomSlider"), 0.9);
+        Assert.Equal(3, released);
+
+        // An item that opens something keeps the keyboard, or what it opened has it.
+        PointerClick(window, opens);
+        Assert.Equal(3, released);
+
+        // The keyboard that went to the bar stays there, whatever it presses.
+        view.Focus(NavigationMethod.Tab);
+        Press(window, PhysicalKey.Enter);
+        ControlHarness.Settle(window);
+        Assert.Equal(3, released);
+        Assert.True(view.IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void TheZoomMenuOpensAtAnItemOfTheAppAndGivesTheKeyboardBackAfterAClick()
+    {
+        var bar = new StatusBar { ZoomText = "100%" };
+        var ran = new List<string>();
+        bar.ZoomCommands = [Command("z.one", "Actual size", () => ran.Add("one")), Command("z.two", "Fit width", () => ran.Add("two"))];
+        var fit = new StatusItem { Text = "Fit width" };
+        fit.Click += (_, _) => bar.OpenZoomMenu(fit);
+        bar.Trailing.Add(fit);
+        var window = Show(bar);
+        var released = 0;
+        bar.FocusReleased += () => released++;
+
+        PointerClick(window, fit);
+        var menu = bar.ZoomMenu!;
+        Assert.True(menu.IsOpen);
+        Assert.Same(fit, menu.Target);
+        Assert.Equal(0, released);
+
+        var entry = menu.Items.OfType<MenuItem>().ElementAt(1);
+        var root = TopLevel.GetTopLevel(entry)!;
+        var at = entry.TranslatePoint(new Point(entry.Bounds.Width / 2, entry.Bounds.Height / 2), root)!.Value;
+        root.MouseMove(at);
+        root.MouseDown(at, MouseButton.Left);
+        root.MouseUp(at, MouseButton.Left);
+        ControlHarness.Settle(window);
+        Assert.Equal(["two"], ran);
+        Assert.False(menu.IsOpen);
+        Assert.Equal(1, released);
+
+        // The value opens the same menu at its own place; without commands nothing opens.
+        Click(ControlHarness.Part<StatusItem>(bar, "PART_ZoomValue"));
+        Assert.Same(menu, bar.ZoomMenu);
+        Assert.Equal("PART_ZoomValue", menu.Target!.Name);
+        menu.Hide();
+        bar.ZoomCommands = [];
+        bar.OpenZoomMenu(fit);
+        Assert.Null(bar.ZoomMenu);
+    }
 }

@@ -1,8 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write.Commands;
@@ -28,9 +24,6 @@ internal sealed partial class WriteWindow
 
     // The language item as it was last known, and the tab it speaks of: a save leaves it as it is.
     private (WriteTab Tab, string Text)? _language;
-
-    // Whether the user used the bar with the pointer last, not with a key.
-    private bool _statusByPointer;
 
     /// <summary>The items of the status bar by name.</summary>
     internal StatusItems StatusItems { get; private set; } = null!;
@@ -66,43 +59,13 @@ internal sealed partial class WriteWindow
             ZoomCommands = [DefinitionOf(WriteCommandIds.ActualSize), DefinitionOf(WriteCommandIds.FitWidth), DefinitionOf(WriteCommandIds.FitPage)],
         };
         bar.Trailing.AddRange(StatusItems.View);
-        bar.AddHandler(PointerPressedEvent, (_, _) => _statusByPointer = true, RoutingStrategies.Tunnel, handledEventsToo: true);
-        bar.AddHandler(KeyDownEvent, (_, _) => _statusByPointer = false, RoutingStrategies.Tunnel, handledEventsToo: true);
-        bar.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(LeaveStatusBar, DispatcherPriority.Input), RoutingStrategies.Bubble, handledEventsToo: true);
-
-        // An entry of the zoom menu ran: the menu is closed and gave the focus back to the value it was opened from, which is done now.
-        bar.CommandInvoked += command =>
-        {
-            if (_statusByPointer && bar.ZoomCommands.Contains(command))
-            {
-                Dispatcher.UIThread.Post(
-                    () =>
-                    {
-                        if (IsInside(Status, FocusedElement()))
-                        {
-                            LeaveForDocument();
-                        }
-                    },
-                    DispatcherPriority.Input);
-            }
-        };
+        bar.FocusReleased += LeaveForDocument;
         return bar;
 
         StatusItem ViewButton(string id)
         {
             var command = DefinitionOf(id);
             return new StatusItem { IconKey = command.IconKey, Command = command, Classes = { "switch" } };
-        }
-    }
-
-    // The pointer is done in the bar: the keys belong to the page again, or the next ones would be typed into a button. Only what acts in place does so, the slider and the
-    // buttons of the classes switch and step; any other item may open a menu, a flyout or a list on a click, and the page must not take the keyboard from that.
-    private void LeaveStatusBar()
-    {
-        var focused = FocusedElement();
-        if (IsInside(Status, focused) && (focused is not StatusItem item || item.Classes.Contains("switch") || item.Classes.Contains("step")))
-        {
-            LeaveForDocument();
         }
     }
 

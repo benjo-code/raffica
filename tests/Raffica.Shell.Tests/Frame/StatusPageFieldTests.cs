@@ -334,4 +334,85 @@ public sealed class StatusPageFieldTests
         Assert.True(host.Box.IsFocused);
         Assert.Equal("12", host.Box.Text);
     }
+
+    [AvaloniaFact]
+    public void ARefusalEndsWithTheNextEntryAPageChangeAndLeaving()
+    {
+        var host = new Host();
+        var ended = 0;
+        host.Field.RefusalEnded += () => ended++;
+        var reason = ShellStrings.StatusPageRefused(12);
+
+        void Refuse()
+        {
+            host.Type("99");
+            host.Press(PhysicalKey.Enter);
+            Assert.Equal(reason, host.Refused[^1]);
+            Assert.Equal(reason, AutomationProperties.GetHelpText(host.Box));
+        }
+
+        void AssertEnded(int times)
+        {
+            Assert.Equal(times, ended);
+            Assert.Equal(ShellStrings.StatusPageAfter(12), AutomationProperties.GetHelpText(host.Box));
+        }
+
+        // Nothing was refused yet, so nothing ends.
+        host.Type("5");
+        host.Press(PhysicalKey.Enter);
+        Assert.Equal(0, ended);
+
+        Refuse();
+        Assert.Equal(0, ended);
+        host.Window.KeyTextInput("4");
+        ControlHarness.Settle(host.Window);
+        AssertEnded(1);
+
+        Refuse();
+        host.Press(PhysicalKey.Escape);
+        AssertEnded(2);
+
+        Refuse();
+        host.After.Focus();
+        ControlHarness.Settle(host.Window);
+        AssertEnded(3);
+
+        Refuse();
+        host.Field.Page = 8;
+        AssertEnded(4);
+
+        // The same number refused again: the first refusal ends, so the second one is told anew.
+        Refuse();
+        host.Press(PhysicalKey.Enter);
+        Assert.Equal(5, ended);
+        Assert.Equal(reason, AutomationProperties.GetHelpText(host.Box));
+    }
+
+    [AvaloniaFact]
+    public void AClickOnAPageButtonGivesTheKeyboardBackAlsoWhenItTurnsOff()
+    {
+        var host = new Host(page: 11);
+        var released = 0;
+        host.Bar.FocusReleased += () => released++;
+
+        void ClickNext()
+        {
+            ControlHarness.SettleFrame(host.Window);
+            var at = host.Next.TranslatePoint(new Point(host.Next.Bounds.Width / 2, host.Next.Bounds.Height / 2), host.Window)!.Value;
+            host.Window.MouseDown(at, MouseButton.Left);
+            host.Window.MouseUp(at, MouseButton.Left);
+            ControlHarness.Settle(host.Window);
+        }
+
+        // The click reaches the last page, which turns the button off: its focus goes to the number first, and is the document's all the same.
+        ClickNext();
+        Assert.Equal(12, host.Field.Page);
+        Assert.False(host.Next.IsEnabled);
+        Assert.Equal(1, released);
+
+        // The number keeps the keyboard the pointer gave it.
+        host.ClickBox(0.5);
+        Assert.True(host.Box.IsFocused);
+        Assert.Equal(1, released);
+    }
 }

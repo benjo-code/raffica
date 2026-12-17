@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
@@ -14,7 +15,7 @@ namespace Raffica.Shell.Frame;
 /// <summary>
 /// The status bar of an app, left to right: the <see cref="Leading"/> items, a note, the <see cref="Trailing"/> items and the zoom cluster (minus, slider,
 /// plus and the value). The app fills the two live lists, usually with <see cref="StatusItem"/>s; the bar sets the separators between them. An item always
-/// has the width it asks for; the note takes the free room, shrinks first and then ends in an ellipsis. It shows <see cref="Hint"/>, else
+/// has the width it asks for; the note takes the free room, shrinks first and then ends in an ellipsis. It shows <see cref="Message"/>, else <see cref="Hint"/>, else
 /// <see cref="FocusPane"/>, else <see cref="Context"/>. The value opens a menu of the <see cref="ZoomCommands"/>. The bar is one stop of the F6 ring while
 /// it is on screen; inside it Tab and the left and right arrow keys move between the buttons.
 /// </summary>
@@ -30,7 +31,10 @@ public class StatusBar : TemplatedControl, IPaneStop
     /// <summary>The stop of the F6 navigation, for example "Focus: Comments"; set only while pane navigation is active.</summary>
     public static readonly StyledProperty<string?> FocusPaneProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(FocusPane));
 
-    /// <summary>The most urgent note: the hint of the field codes while Alt mode is on, or a message of the app.</summary>
+    /// <summary>Why something the user did in the bar was refused, for example a page number that does not exist; the most urgent note, drawn in the danger colour and read out by a screen reader.</summary>
+    public static readonly StyledProperty<string?> MessageProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Message));
+
+    /// <summary>The hint of the field codes while Alt mode is on, or one of the app.</summary>
     public static readonly StyledProperty<string?> HintProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Hint));
 
     /// <summary>The zoom value as text, for example "100%".</summary>
@@ -40,8 +44,12 @@ public class StatusBar : TemplatedControl, IPaneStop
     public static readonly StyledProperty<double> ZoomProperty =
         AvaloniaProperty.Register<StatusBar, double>(nameof(Zoom), 100, coerce: (_, v) => Math.Clamp(v, ZoomMinimum, ZoomMaximum));
 
+    /// <summary>Whether <see cref="Hint"/> is on show: it is set and <see cref="Message"/> is not.</summary>
+    public static readonly DirectProperty<StatusBar, bool> IsHintShownProperty =
+        AvaloniaProperty.RegisterDirect<StatusBar, bool>(nameof(IsHintShown), b => b._isHintShown);
+
     /// <summary>
-    /// Whether the focus text is on show: <see cref="FocusPane"/> is set and <see cref="Hint"/> is not. They share one slot, and
+    /// Whether the focus text is on show: <see cref="FocusPane"/> is set, <see cref="Hint"/> and <see cref="Message"/> are not. They share one slot, and
     /// when F6 navigation and the field-code hint coexist briefly the hint wins (it is the more transient and more urgent one).
     /// </summary>
     public static readonly DirectProperty<StatusBar, bool> IsFocusTextShownProperty =
@@ -59,19 +67,39 @@ public class StatusBar : TemplatedControl, IPaneStop
     private Border? _trailingHost;
     private StatusItem? _zoomValue;
     private IReadOnlyList<CommandDefinition> _zoomCommands = [];
+    private bool _isHintShown;
     private bool _isContextShown;
     private Slider? _slider;
     private bool _syncing;
     private bool _isFocusTextShown;
+
+    // Whether the user used the bar with the pointer last, not with a key, and whether the part that was pressed does its work in place.
+    private bool _byPointer;
+    private bool _pressedInPlace;
 
     static StatusBar()
     {
         ZoomProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.SyncSlider());
         ZoomTextProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateZoomValue());
         FocusPaneProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
+        MessageProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
         HintProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
         ContextProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
     }
+
+    public StatusBar()
+    {
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, _) => _byPointer = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => OnReleased(), RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>
+    /// Raised when the pointer is done in the bar and left the keyboard focus there: after a click on a part that does its work in place (the slider, an item of the class <c>switch</c> or
+    /// <c>step</c>) and after an entry of the zoom menu. The app gives the focus to its document, or the next keys would go to a button. An item that opens something, the number of the
+    /// page field and a focus that came by a key keep it.
+    /// </summary>
+    public event Action? FocusReleased;
 
     /// <summary>Raised when the user changes the zoom with the slider or the buttons (not when the app sets <see cref="Zoom"/>).</summary>
     public event EventHandler<double>? ZoomChanged;
@@ -89,7 +117,11 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     public string? FocusPane { get => GetValue(FocusPaneProperty); set => SetValue(FocusPaneProperty, value); }
 
+    public string? Message { get => GetValue(MessageProperty); set => SetValue(MessageProperty, value); }
+
     public string? Hint { get => GetValue(HintProperty); set => SetValue(HintProperty, value); }
+
+    public bool IsHintShown => _isHintShown;
 
     public bool IsFocusTextShown => _isFocusTextShown;
 
@@ -151,6 +183,33 @@ public class StatusBar : TemplatedControl, IPaneStop
         {
             RefreshZoomMenu();
         }
+    }
+
+    /// <summary>
+    /// Opens the menu of the <see cref="ZoomCommands"/> at <paramref name="at"/>, an item of the app that names the zoom; a click on the zoom value opens it there. The menu is made when it first
+    /// opens; without commands nothing happens.
+    /// </summary>
+    public void OpenZoomMenu(Control at)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+        if (_zoomCommands.Count == 0)
+        {
+            return;
+        }
+
+        if (ZoomMenu is null)
+        {
+            ZoomMenu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedRight };
+            foreach (var command in _zoomCommands)
+            {
+                ZoomMenu.Items.Add(RibbonButton.CreateMenuItem(command, RunZoomCommand));
+            }
+
+            ZoomMenuBuildCount++;
+        }
+
+        RefreshZoomMenu();
+        ZoomMenu.ShowAt(at);
     }
 
     /// <summary>Raises <see cref="CommandInvoked"/> for a command an item of the bar ran.</summary>
@@ -290,10 +349,12 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     private void UpdateNote()
     {
-        var hint = !string.IsNullOrEmpty(Hint);
-        var focus = !hint && !string.IsNullOrEmpty(FocusPane);
+        var message = !string.IsNullOrEmpty(Message);
+        var hint = !message && !string.IsNullOrEmpty(Hint);
+        var focus = !message && !hint && !string.IsNullOrEmpty(FocusPane);
+        SetAndRaise(IsHintShownProperty, ref _isHintShown, hint);
         SetAndRaise(IsFocusTextShownProperty, ref _isFocusTextShown, focus);
-        SetAndRaise(IsContextShownProperty, ref _isContextShown, !hint && !focus && !string.IsNullOrEmpty(Context));
+        SetAndRaise(IsContextShownProperty, ref _isContextShown, !message && !hint && !focus && !string.IsNullOrEmpty(Context));
     }
 
     // The value is a button only while it has a menu to open.
@@ -309,24 +370,42 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     private void OnZoomValueClick(object? sender, RoutedEventArgs e)
     {
-        if (_zoomValue is null || _zoomCommands.Count == 0)
+        if (_zoomValue is not null)
         {
-            return;
+            OpenZoomMenu(_zoomValue);
         }
+    }
 
-        if (ZoomMenu is null)
+    // What is pressed decides, not what has the focus afterwards: a button that its own click turns off has handed the focus on by then.
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _byPointer = true;
+        _pressedInPlace = false;
+        foreach (var part in (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(v => !ReferenceEquals(v, this)) ?? [])
         {
-            ZoomMenu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedRight };
-            foreach (var command in _zoomCommands)
+            if (part is Slider || (part is StatusItem item && (item.Classes.Contains("switch") || item.Classes.Contains("step"))))
             {
-                ZoomMenu.Items.Add(RibbonButton.CreateMenuItem(command, RunZoomCommand));
+                _pressedInPlace = true;
+                return;
             }
-
-            ZoomMenuBuildCount++;
         }
+    }
 
-        RefreshZoomMenu();
-        ZoomMenu.ShowAt(_zoomValue);
+    private void OnReleased()
+    {
+        if (_pressedInPlace)
+        {
+            _pressedInPlace = false;
+            Dispatcher.Post(ReleaseFocus, DispatcherPriority.Input);
+        }
+    }
+
+    private void ReleaseFocus()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused && this.IsVisualAncestorOf(focused))
+        {
+            FocusReleased?.Invoke();
+        }
     }
 
     private void RefreshZoomMenu()
@@ -347,6 +426,11 @@ public class StatusBar : TemplatedControl, IPaneStop
         {
             command.Run?.Invoke();
             NotifyInvoked(command);
+            if (_byPointer)
+            {
+                // The menu closes and gives the focus back to the item it was opened from, which is done now.
+                Dispatcher.Post(ReleaseFocus, DispatcherPriority.Input);
+            }
         }
     }
 

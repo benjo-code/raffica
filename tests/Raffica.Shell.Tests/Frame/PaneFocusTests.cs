@@ -735,4 +735,31 @@ public sealed class PaneFocusTests
         ControlHarness.Settle(f.Window);
         Assert.False(f.Focus.Focus(f.Comments));
     }
+
+    [AvaloniaFact]
+    public void ANavigationFollowsTheFocusThatTheAppPlaces()
+    {
+        var f = CreateFrame();
+
+        // With no navigation nothing is marked and no focus moves.
+        Assert.True(((Control)f.Left.Content!).Focus());
+        f.Focus.Follow(f.Document);
+        Assert.False(f.Focus.IsNavigating);
+        Assert.True(f.FocusIsIn(f.Left));
+
+        Assert.True(f.Focus.Focus(f.LeftIndex));
+        f.Focus.Follow(f.Document);
+        Assert.True(f.Document.IsPaneFocused);
+        Assert.False(f.LeftIndex.IsPaneFocused);
+        Assert.Equal(ShellStrings.FocusPane(ShellStrings.PaneDocument), f.Status.FocusPane);
+        Assert.True(f.FocusIsIn(f.Document));
+
+        // A part that can take no focus ends the navigation: the old name must not stay.
+        f.Document.Content = new TextBlock { Text = "Nothing to focus" };
+        ControlHarness.Settle(f.Window);
+        Assert.True(f.Focus.Focus(f.LeftIndex));
+        f.Focus.Follow(f.Document);
+        Assert.False(f.Focus.IsNavigating);
+        Assert.Null(f.Status.FocusPane);
+    }
 }

@@ -21,9 +21,11 @@
           <Grid ColumnDefinitions="Auto,*,Auto,Auto">
             <Border x:Name="PART_Leading" Grid.Column="0" />
             <Panel x:Name="PART_Note" Grid.Column="1" Margin="9,0" ClipToBounds="True">
+              <frame:LiveText x:Name="PART_MessageText" Classes="index-figure" Text="{TemplateBinding Message}"
+                              Foreground="{DynamicResource Raffica.Brush.Danger}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
               <TextBlock x:Name="PART_HintText" Classes="index-figure" Text="{TemplateBinding Hint}"
                          Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                         IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                         IsVisible="{TemplateBinding IsHintShown}" />
               <TextBlock x:Name="PART_FocusText" Classes="index-figure" Text="{TemplateBinding FocusPane}"
                          Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                          IsVisible="{TemplateBinding IsFocusTextShown}" />

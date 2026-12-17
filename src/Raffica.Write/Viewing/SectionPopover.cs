@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Raffica.Shell.Frame;
 using Raffica.Write.Panes;
 
 namespace Raffica.Write.Viewing;

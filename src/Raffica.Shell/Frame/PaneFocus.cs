@@ -145,6 +145,19 @@ public sealed class PaneFocus
         return index >= 0 && !IsDialogOpen() && FocusStop(index);
     }
 
+    /// <summary>
+    /// The app moves the keyboard focus to <paramref name="stop"/> itself (a pane it opened, the document after a pane closed): a running navigation goes there with it, or ends when the stop has
+    /// nothing to focus, so the status bar never names the stop the focus has left. Does nothing while no navigation runs.
+    /// </summary>
+    public void Follow(IPaneStop stop)
+    {
+        ArgumentNullException.ThrowIfNull(stop);
+        if (IsNavigating && !Focus(stop))
+        {
+            End();
+        }
+    }
+
     /// <summary>Ends the navigation: no stop is marked and the status bar names none. The keyboard focus stays where it is.</summary>
     public void End()
     {

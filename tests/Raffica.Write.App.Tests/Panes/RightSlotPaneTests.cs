@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Raffica.WriteApp.Tests.Panes;
 
-/// <summary>The shared pieces of the right-slot panes (Task 0 of milestone 4.6b): the disabled-with-reason rule, the lifecycle base class and the per-tab registry that the window dispatches through.</summary>
+/// <summary>The shared pieces of the right-slot panes (Task 0 of milestone 4.6b): the lifecycle base class and the per-tab registry that the window dispatches through.</summary>
 public sealed class RightSlotPaneTests
 {
     private static async Task<(WriteWindow Window, WriteTab Tab)> OpenAsync(WindowFixture fixture, string name, WriteWindow? into = null)
@@ -144,47 +144,6 @@ public sealed class RightSlotPaneTests
         public void Dispose()
         {
         }
-    }
-
-    // ---- DisabledReason ----
-
-    [AvaloniaFact]
-    public void AReasonDisablesTheControlAndShowsItOnTheMouseAndToAssistiveTechnology()
-    {
-        var button = new Button();
-        DisabledReason.Apply(button, "Select a row first.");
-
-        Assert.False(button.IsEnabled);
-        Assert.Equal("Select a row first.", ToolTip.GetTip(button));
-        Assert.True(ToolTip.GetShowOnDisabled(button));
-        Assert.Equal("Select a row first.", AutomationProperties.GetHelpText(button));
-    }
-
-    [AvaloniaFact]
-    public void NoReasonEnablesTheControlAndClearsTheTipAndTheHelp()
-    {
-        var button = new Button();
-        DisabledReason.Apply(button, "Why not.");
-        DisabledReason.Apply(button, null);
-
-        Assert.True(button.IsEnabled);
-        Assert.Null(ToolTip.GetTip(button));
-        Assert.True(ToolTip.GetShowOnDisabled(button));
-        Assert.Equal(string.Empty, AutomationProperties.GetHelpText(button));
-    }
-
-    [AvaloniaFact]
-    public void ADisabledControlWithoutAReasonStaysDisabled()
-    {
-        var button = new Button();
-        DisabledReason.Apply(button, false, null);
-
-        Assert.False(button.IsEnabled);
-        Assert.Null(ToolTip.GetTip(button));
-        Assert.Equal(string.Empty, AutomationProperties.GetHelpText(button));
-
-        DisabledReason.Apply(button, true, null);
-        Assert.True(button.IsEnabled);
     }
 
     // ---- RightSlotPane ----

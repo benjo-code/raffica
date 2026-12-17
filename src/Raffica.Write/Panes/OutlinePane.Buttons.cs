@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
 
 namespace Raffica.Write.Panes;

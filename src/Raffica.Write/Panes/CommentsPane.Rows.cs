@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 using Raffica.Write.Layout;
 
 namespace Raffica.Write.Panes;

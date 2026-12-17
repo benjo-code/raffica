@@ -5,12 +5,12 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Shell.Controls;
 
-namespace Raffica.Write.Panes;
+namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The parts of a pane's footer (<see cref="Raffica.Shell.Frame.IPaneSheet.Footer"/>): what the commands act on at the left and flat buttons, 26 px wide with an icon alone, at the right.
+/// The parts of a pane's footer (<see cref="IPaneSheet.Footer"/>): what the commands act on at the left and flat buttons, 26 px wide with an icon alone, at the right.
 /// </summary>
-internal static class PaneFooter
+public static class PaneFooter
 {
     private const int IconSize = 15;
 
@@ -40,9 +40,11 @@ internal static class PaneFooter
         return group;
     }
 
-    /// <summary>A flat button with an icon alone; its name is the tooltip and the name for assistive technology.</summary>
+    /// <summary>A flat button with an icon alone (<paramref name="icon"/> without <c>Raffica.Icon.</c>); its name is the tooltip and the name for assistive technology.</summary>
     public static Button IconButton(string icon, string name, Action click)
     {
+        ArgumentNullException.ThrowIfNull(icon);
+        ArgumentNullException.ThrowIfNull(click);
         var button = Quiet(Icon(icon), name, click);
         button.Width = 26;
         button.Padding = new Thickness(0);
@@ -53,6 +55,8 @@ internal static class PaneFooter
     /// <summary>A flat button with an icon and its name.</summary>
     public static Button TextButton(string icon, string name, Action click)
     {
+        ArgumentNullException.ThrowIfNull(icon);
+        ArgumentNullException.ThrowIfNull(click);
         var text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
         return Quiet(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon(icon), text } }, name, click);
     }
