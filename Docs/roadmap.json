@@ -1927,6 +1927,10 @@
       "text": "The update check asks `api.github.com` without a token, which GitHub limits to 60 requests an hour per address. On a shared address (company, VPN, hosted runner) the limit can be used up by others, and the app then says \"Could not check for updates. Check your connection and try again later.\", which points at the wrong cause. Seen once on a hosted Mac on 2026-12-08 (run 48117519714). Word the limit as what it is, or find a way to ask that does not count against it."
     },
     {
+      "title": "CI: build-windows is close to its time limit",
+      "text": "The job `build-windows` of `ci.yml` took 41 to 42.5 minutes of its 45 on 2026-12-17, and one run (50158850114, pull request 177) was cancelled at the limit during the last publish steps after its tests had passed; the re-run was green in 41 minutes. The test step alone takes 27 to 30.5 minutes. Shorten the job, split it, or raise the limit with a reason."
+    },
+    {
       "title": "CI: build-linux is close to its time limit",
       "text": "The job `build-linux` of `ci.yml` takes about 37 of its 45 minutes, so a slow Ubuntu mirror makes it time out: on 2026-12-08 the apt install of the virtual CUPS queue took 31 minutes (pull request 168) and 25 minutes (push run of `main`), and both runs were green only on a re-run. Shorten the job or make the install independent of the mirror."
     },
