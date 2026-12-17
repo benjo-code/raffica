@@ -204,7 +204,7 @@ public class Pane : ContentControl, IPaneStop
         }
     }
 
-    /// <summary>The pane as an automation pane named after its title and its count, so the count is read with the name.</summary>
+    /// <summary>The pane as a group for assistive technology, named after its title and its count, so the count is read with the name.</summary>
     private sealed class PaneAutomationPeer(Pane owner) : ContentControlAutomationPeer(owner)
     {
         protected override string? GetNameCore() => NameWith(owner.Title, owner.Count);
