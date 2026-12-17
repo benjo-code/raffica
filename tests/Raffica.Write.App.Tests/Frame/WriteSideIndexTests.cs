@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
+using Raffica.Shell.Tests.Frame;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -507,6 +508,40 @@ public sealed class WriteSideIndexTests
         Tap(PhysicalKey.Digit7);
         Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
     }
+
+    // The code of a side stands at the top of its pane or index, over no text, icon or button, in both languages and with every pane of the side.
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task TheCodesOfTheSidesStandAtTheTopAndCoverNothing(string language) => await InLanguageAsync(language, async () =>
+    {
+        using var fixture = new WindowFixture { KeyTips = true };
+        var (window, _) = await OpenAsync(fixture);
+
+        void Check()
+        {
+            window.ActiveView!.Focus();
+            WindowFixture.Pump();
+            window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+            window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            Layout(window);
+            Assert.Empty(BadgeFit.FindOnSide(window, window.OutlineHost, window.LeftIndex));
+            Assert.Empty(BadgeFit.FindOnSide(window, window.FormattingHost, window.RightIndex));
+            Press(window, PhysicalKey.Escape);
+        }
+
+        Check();
+        foreach (var definition in window.LeftIndex.Tabs.Concat(window.RightIndex.Tabs))
+        {
+            if (definition.Command.EnabledWhen?.Invoke() is false)
+            {
+                continue;
+            }
+
+            ClickTab(window, definition.Command.Id);
+            Check();
+        }
+    });
 
     [AvaloniaFact]
     public async Task HomeAndEndInAnIndexStayInTheIndex()

@@ -409,12 +409,20 @@ public sealed class FieldCodeInput : IDisposable
         foreach (var control in _window.GetVisualDescendants().OfType<Control>())
         {
             if (FieldCodeBadge.GetCode(control) is { Length: 1 } code && _targets.ContainsKey(code[0]) && control.IsEffectivelyVisible
-                && FieldCodeBadge.Show(control, code) is { } badge)
+                && FieldCodeBadge.Show(control, code, PlacementOn(control)) is { } badge)
             {
                 _badges.Add(badge);
             }
         }
     }
+
+    // The bottom corner of a pane or an index lies on the status bar and on the footer, so their codes stand at the top.
+    private static BadgePlacement PlacementOn(Control control) => control switch
+    {
+        Pane => BadgePlacement.PaneHeader,
+        SideIndex => BadgePlacement.IndexTop,
+        _ => BadgePlacement.BottomRight,
+    };
 
     /// <summary>The target of a code, but only while a visible control carries that code (the badge is shown exactly then).</summary>
     private bool IsActiveTarget(char code, out Action invoke)

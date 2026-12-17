@@ -16,6 +16,7 @@ using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
+using Raffica.Shell.Tests.Frame;
 using Xunit;
 using static Raffica.Pdf.Tests.Frame.PdfFrameHelpers;
 
@@ -437,6 +438,41 @@ public sealed class PdfSideIndexTests
         Tap(PhysicalKey.Digit7);
         Assert.True(window.CommentsPane.IsKeyboardFocusWithin);
     }
+
+    // The code of a side stands at the top of its pane or index, over no text, icon or button, in both languages and with every pane of the side.
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task TheCodesOfTheSidesStandAtTheTopAndCoverNothing(string language) => await InLanguageAsync(language, async () =>
+    {
+        using var fixture = WindowFixture.Create(keyTips: true);
+        var window = fixture.Window;
+        await OpenAsync(fixture);
+
+        void Check()
+        {
+            window.ActiveView!.Focus();
+            ViewFixture.Pump();
+            window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+            window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            Layout(window);
+            Assert.Empty(BadgeFit.FindOnSide(window, window.NavigationPane, window.LeftIndex));
+            Assert.Empty(BadgeFit.FindOnSide(window, window.CommentsPane, window.RightIndex));
+            PressKey(window, PhysicalKey.Escape);
+        }
+
+        Check();
+        foreach (var definition in window.LeftIndex.Tabs.Concat(window.RightIndex.Tabs))
+        {
+            if (definition.Command.EnabledWhen?.Invoke() is false)
+            {
+                continue;
+            }
+
+            ClickTab(window, definition.Command.Id);
+            Check();
+        }
+    });
 
     private static Control Focused(PdfWindow window) => Assert.IsType<Control>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
 
