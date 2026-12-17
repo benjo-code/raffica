@@ -15,6 +15,107 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-17 – Raffica shell: side index, panes and status bar (M1.3.3)
+**Context:** Milestone 1.3.3 gives Raffica Write and Raffica PDF the side indexes of B1 (named tabs turned by 90 degrees at both window edges), panes as sheets with header, rows and footer, and a status bar whose items are buttons; Write also gets a word count and quiet comment actions. The plan is `Docs/superpowers/plans/2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md`; the spec is `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md` (sections 4.2, 4.3, 5, 6, 7 and 10), with the boards in `Docs/design/direction-b1/`. As in 1.3.2, everything is built once in `src/Raffica.Shell/Frame` and filled by the apps. The branch point is `16425325`. Start is still today's `StartView`; the new Start is 1.3.4.
+
+**Decision: the calls made while planning (the author's calls; the owner can overturn them).**
+1. **The current side tab stays 14 / 500.** At 14 / 600 macOS merges the dot of the i at 1x. The current tab is told apart by its sheet fill, its edge, the accent line at its outer edge, its accent icon and its text in `Text.Primary`.
+2. **One pane per side; the current tab closes it.** The tabs run the existing pane commands. PDF's "Outline" pane becomes "Bookmarks" (German "Lesezeichen"): it lists the bookmarks of the file, and Write's Outline is another thing.
+3. **Keyboard:** a side index is one Tab stop, the status bar one F6 stop. F6 runs left index, left pane, document, right pane, right index, status bar. The key tips `6` and `7` go to the open pane of their side, otherwise to the index.
+4. **The content of a pane gives its count and footer** (`IPaneSheet`); the host only draws them.
+5. **Every status item is a button that runs an existing command or opens a menu.** The PDF page position is a field in the bar. What is unsaved is the dot of the document chip since 1.3.2, so the save state leaves the bar.
+6. **Write counts words** per block and only again where an edit was made, in turns of at most 4 ms.
+7. **Reply and Resolve of a comment are quiet buttons;** Edit and Delete move into a "More" menu.
+
+**The side tabs** (`WriteWindow.SideIndexes.cs`, `PdfWindow.SideIndexes.cs`)
+
+| App | Side | Tabs (command), top to bottom |
+|---|---|---|
+| Write | Left | Outline (`view.outline`) |
+| Write | Right | Comments (`comment.pane`), Changes (`review.revisionsPane`), Sections (`view.sections`), Formatting (`view.formatting`) |
+| PDF | Left | Pages (`panes.pages`), Bookmarks (`panes.outline`) |
+| PDF | Right | Marks (`annotate.marks`); in the redact mode also Redact (`redact.mode`), which is then the current tab, and Marks is off with its reason |
+
+**The status items** (`WriteWindow.Status.cs`, `PdfWindow.Status.cs`)
+
+| App | Start of the bar | End of the bar |
+|---|---|---|
+| Write | Page (`view.outline`), words (opens the counts), language (opens the list of `spell.language`) | Page view and writing view (`view.page`, `view.writing`), zoom |
+| PDF | Page field with previous and next (`pages.previous`, `pages.next`), page size (`doc.info`), marks (`annotate.marks`) | Fit mode (opens the zoom menu), zoom |
+
+The zoom group is two step buttons, the slider and the value, which opens a menu (Actual size, Fit width, Fit page). The note slot stands between the two groups and gives way first in a narrow window.
+
+**Decision: what was built.**
+- **Side index** (`SideIndex`, `SideTab`): a 28 px strip; a tab is 25 px wide, the tabs stand 2 px apart and the first one 6 px below the top. Icon 15 px, name in Barlow Semi Condensed 14 / 500. The shape is the clipped geometry of the command tabs (`IndexTabShape`, now with a side): the upper corner at the window edge is cut, the side towards the pane is open, and the current tab reaches 1 px over the edge of the pane. Only the name inside the tab is turned (90 degrees against the clock on the left, with it on the right), never the tab, so hit test, focus ring and automation bounds are the upright rectangle.
+- **Pane** (`Pane`): 232 px on the left, 300 px on the right (`Raffica.Size.PaneLeft`, `PaneRight`; before 240 in Write, 204 and 256 in PDF). Header 38 px with title, count and close button, footer 38 px, edge left, top and right. Rows are 28 px and run from edge to edge (`ListBox.pane-rows`); the selected row is the tint with the accent text, without the 2 px bar of design D.
+- **Status bar** (`StatusBar`): 26 px with its edge, figures in the index face. `StatusItem` is a button, `StatusPageField` the page field. An item keeps a minimum width for its figures, so a changing number moves no neighbour.
+- **Focus** (`PaneFocus`): the F6 ring, the key tips of the sides, and the rule that a control which disappears hands the keyboard on and never leaves the window without a focused element.
+
+**The word count follows Word** (`WordCount`, `WordCountRunner`).
+- **Counted:** the body with its tables and content controls. **Not counted:** footnotes, endnotes, headers, footers, comments, deleted text and hidden text. A field counts with its stored result. The count is the same in the page view and the writing view.
+- **Two probes of Word** (`ComputeStatistics`, Windows PC, 2026-12-17) settled the details. A picture is no character and does not split a word ("ab", picture, "cd" is 1 word and 4 characters). An emoji is 1 character. A note reference is 1 character and no word of its own. A soft hyphen is a character. A paragraph counts as a paragraph only when it holds a word, but its spaces count as characters.
+- **Turns:** the count runs on the UI thread in background turns. 4 ms is the limit for the work of one turn, so that the program yields to input. A pause of the garbage collector is not work of the turn: `TheFirstCountIsInBudgetedTurns` subtracts it and prints it. One very large paragraph is one turn.
+- **Cost on the thesis:** 0.009 ms per key and 0.33 ms per counting pass after an edit. It counts 300 ms after the last edit, waits while a save or a print reads the model, and does not exist in a measurement run.
+- The thesis has 91,446 words as stored. The app shows 91,456, because it refreshes the stale table of contents of that file after opening.
+
+**Decision: calls made while building (rulings of the controller, not of the owner).**
+- **The corners of a pane are 3, 3, 0, 0:** the sheet stands on the status bar, so only its upper corners are round.
+- **Only a status item with the class `switch` shows an on state.** "Page 1 of 12, on" is wrong for a screen reader, though the command of the item is a pane switch.
+- **The F6 ring starts where the user is:** at the stop of the last press, else at the stop that has the keyboard, else at the last one it went to. From the page the first F6 therefore goes to the right and Shift+F6 to the left.
+- **A pane opened with the mouse shows no focus ring,** one opened with the keyboard does (`PaneFocus.LastInput`).
+- **Pages pane in the organize mode:** from the header only Ctrl+A reaches the list, from the footer every key of the list, Delete included. Delete on the close button of the header deleted pages before this rule.
+- **Apply of the redact mode always stands in the footer,** off with its reason until a mark exists, so that the footer does not jump. The redact pane has no close button: the mode ends through its tab, its command or Esc.
+- **The language item is always there while the document has an editing session.** It names the language of the selection, says so when the selection has several, and names the language at its start where no word of the selection gives one. A caret that touches no word leaves it on, because an item that turns grey with every space distracts; a click then says why in the note slot, which a screen reader reads out (`StatusBar.Message`), and its help text says it beforehand (`StatusItem.RefusesWith`).
+- **The More menu of a comment also opens with the Menu key, Shift+F10 and a right click on the row** and starts with Resolve or Reopen, so every action of the row has a keyboard path.
+- **The commands of the side tabs over Start:** a pane command returns to the document and enters an open pane; `redact.mode` ends a mode that is on, as before.
+
+**Accepted differences from the boards.**
+- PDF: the thumbnails stay in one column; the marks are not grouped by page (each row names its page); there is no Find tab; the organize list keeps its own "4 pages" line, which is a live region.
+- Write: the composer of the comments pane shows only while a comment is written; hints stay at the top of a pane; the footers use the icons of the ribbon; the outline has no fold arrows; the bar has no Spelling item; "More" is 24 px, the project's minimum target.
+- Grouping, a Find tab and fold arrows are features, not tasks of this milestone.
+
+**Measured on the Windows PC.** Native AOT, `94e4f243` against `16425325`, 3 interleaved rounds of 10, n = 30 per side, medians in ms. **The numbers were taken before the fixes that followed the looks** (25 commits came after `94e4f243`); the start was not measured again.
+
+| Case | Before | After | Difference | Limit |
+|---|---|---|---|---|
+| Write cold | 235.4 | 236.4 | +1.0 | 337.5 |
+| Write warm | 235.9 | 236.0 | +0.1 | 337.5 |
+| Write thesis | 251.3 | 251.6 | +0.3 | 350 |
+| PDF cold | 253.1 | 266.9 | +13.8 | 250 |
+| PDF warm | 253.9 | 266.7 | +12.8 | 262.5 |
+| Gallery cold | 311.3 | 327.9 | +16.6 | 537.5 |
+| Gallery warm | 313.0 | 327.0 | +14.0 | 525 |
+
+- **Raffica PDF starts slower.** Both PDF rows are over their limits in this session; cold was over it before the change too. Write did not change. The gallery is slower and far below its limits.
+- **The cause:** the new frame costs 8.4 ms more work on the UI thread up to the first sharp page (95 % interval 6.4 to 10.4, of 180.1 ms). The page appears in steps of the 60 Hz display (16.7 ms), so it reads as 13 ms. The status bar is about 4 ms of it (the page field alone 3.0), the side indexes 2 to 4 (about 1.3 for the first use of Barlow), the rest 1 to 2. Ruled out: the turned text, the wider thumbnails, a second layout pass, the questions to the commands, and work after the page.
+- **Why nothing was changed:** no part is wasted work. A smaller template for the number box would save 1.4 ms. A larger gen0 budget saves 16.9 ms, but only as an environment variable, and it was declined in M1.3.2. The gallery has no single cause: its demo window makes more content at start.
+- **Ruling:** the cost is accepted and no limit is changed. This was decided while building, not by the owner, who has the numbers here and can overturn it (backlog "Raffica PDF: the start time of the new frame").
+- **Memory of PDF:** 47.2 to 48.4 MB (limit 52.4 MB, which is 50 MiB).
+- **Typing in Write:** equal within the noise, except `section-break-page`: median 2.0 to 2.7 ms and p95 3.2 to 5.2 ms of 16. Probably one more page is in view, because the document area has another height.
+- **Published size:** gallery 42.38, PDF 71.09, Write 88.05 MiB (limit of Write 91.25).
+
+**The look.**
+- **Windows PC:** the Native AOT apps of `94e4f243` in light English, dark German and high contrast, at 1920 x 1080 and 100 %, with real keys and mouse and read through UI Automation. Nothing blocking.
+- **Hosted machines:** runs 50013984922 and 50017053985 on ubuntu-24.04, macos-15 and macos-15-intel. The side indexes are clean and readable at 1x on all three.
+- **Found and fixed afterwards:** the zoom menu showed wrong shortcuts ("Ctrl+Back" for Ctrl+2, for example: Avalonia's `KeyGesture.Parse` reads a digit as the number of a `Key`; `KeyNames.Parse` is the replacement); a focus ring after opening a pane with the mouse; the key tips `6` and `7` covered buttons and stand at the top of their side now; the name and count of a pane were missing in the control view of UI Automation; a disabled side tab had no help text; the language item turned grey while typing; F6 started from an old stop after a click; the comment actions had no key; the ring of a row lay over the side tabs; the marks count flickered after a save; the list of redaction marks lost the keyboard; and the zoom slider had a track of no width, in the old bar too.
+- **These fixes were checked by tests and only partly on screen;** the last ones (after `d5c801f0`) were not looked at in a Native AOT build.
+
+**Not checked:** 125 % and 150 % scaling; F6 on a real Mac (on the hosted Intel Mac it had no visible effect, cause unknown); a screen reader (only the automation tree and the live-region event were read); a real Linux desktop and a real Mac; IME.
+
+**Known limits** are backlog items: "Shell: leftovers of the side index, panes and status bar (1.3.3)", "PDF and Write: polish found in the look of 1.3.3" and "Write spelling: marks after a style update with hidden text".
+
+**Rationale:**
+- A named tab at the edge shows which panes exist and which one is open without a ribbon tab, and both apps get the same places and the same keys.
+- Items that run catalog commands need no second set of rules: the name, the reason for being off and the on state come from the command.
+- Word is the rule for the count, as for fields and changes: a user compares the two numbers.
+
+**Rejected alternatives:**
+- Turning the whole tab: hit test, focus ring and automation bounds would then be those of the turned box.
+- A count on a pool thread: the model is read on the UI thread only. A count of the whole document after every edit: it grows with the document.
+- A page field that opens the "Go to page" card: the field is the shorter way, and Ctrl+G keeps the card.
+
+**Open (owner):** `measure.yml` for both apps on the Linux laptop (on mains) and the Intel Mac after the merge; a look at both apps on the owner's machines at their own scaling.
+
 ## 2026-12-11 – Raffica shell: the B1 title bar, index tabs and band (M1.3.2)
 **Context:** Milestone 1.3.2 gives Raffica Write and Raffica PDF the B1 title bar (spine label, quick access, document chips, the search field), the clipped command tabs with File and the tabs-only chevron, and the band as a sheet with group names and corner arrows. The plan is `Docs/superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md`; the spec is `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md` (sections 3, 4.2, 4.3, 5, 7 and 8), with the boards in `Docs/design/direction-b1/`. Everything is built once in the shell (`src/Raffica.Shell/Frame`) and placed by the apps, so the two apps cannot differ in where things are. The branch point is `e08e9a5c`. Field codes, F6, compact mode and the command search stay as decided for design D. Side indexes, panes as sheets and the status bar are 1.3.3; the new Start is 1.3.4, so Start is still today's `StartView`.
 
