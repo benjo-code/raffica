@@ -154,6 +154,8 @@ public sealed class CommentsPaneTests
 
     private static MenuItem ItemOf(MenuFlyout menu, string header) => menu.Items.OfType<MenuItem>().Single(i => i.Header as string == header);
 
+    private static string[] Headers(MenuFlyout menu) => [.. menu.Items.OfType<MenuItem>().Select(i => (string)i.Header!)];
+
     private static void Click(MenuItem item)
     {
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -1275,7 +1277,7 @@ public sealed class CommentsPaneTests
 
         var menu = OpenMore(pane, more[0]);
         Assert.Equal(1, pane.MoreMenusMade);
-        Assert.Equal([WriteStrings.CommentsEdit, WriteStrings.CommentsDelete], menu.Items.OfType<MenuItem>().Select(i => (string)i.Header!).ToArray());
+        Assert.Equal([WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), i => Assert.True(i.IsEnabled));
 
         // Edit opens the composer on the comment.
@@ -1345,6 +1347,91 @@ public sealed class CommentsPaneTests
         Assert.Equal(1, pane.MoreMenusMade);
     }
 
+    // The list item has the keyboard (the arrow keys move between the rows), not one of its buttons: the menu of the row is there for it too, and Esc goes back to the row.
+    [AvaloniaTheory]
+    [InlineData(Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None)]
+    [InlineData(Key.F10, PhysicalKey.F10, RawInputModifiers.Shift)]
+    public async Task TheMenuKeysOpenTheMenuOfTheRowThatHasTheKeyboard(Key key, PhysicalKey physical, RawInputModifiers modifiers)
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        var more = MoreButtons(pane).ToList();
+        string[][] expected =
+        [
+            [WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete],
+            [WriteStrings.CommentsEdit, WriteStrings.CommentsDelete],
+            [WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete],
+        ];
+        for (var i = 0; i < 3; i++)
+        {
+            var item = RowBorders(pane)[i].FindAncestorOfType<ListBoxItem>()!;
+            Assert.True(item.Focus(NavigationMethod.Directional));
+            WindowFixture.Pump();
+            PressKey(window, key, physical, modifiers);
+
+            var menu = pane.MoreMenuOf(more[i]);
+            Assert.True(menu is { IsOpen: true }, $"row {i}");
+            Assert.Equal(expected[i], Headers(menu!));
+            Assert.Equal(expected[i][0], ((MenuItem)Focused(window)!).Header);
+            Assert.Equal(i + 1, pane.MoreMenusMade);
+
+            // A platform that raises the request as well finds the menu open and opens no second one.
+            item.RaiseEvent(new ContextRequestedEventArgs());
+            WindowFixture.Pump();
+            Assert.True(menu!.IsOpen);
+            Assert.Equal(i + 1, pane.MoreMenusMade);
+
+            PressKey(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(menu.IsOpen);
+            Assert.Same(item, Focused(window));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ARightClickOnARowOpensItsMenu()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        Frame.WriteFrameHelpers.SettleFrame(window);
+        var row = RowBorders(pane)[1];
+        var at = row.TranslatePoint(new Point(40, 8), window)!.Value;
+        window.MouseDown(at, MouseButton.Right);
+        window.MouseUp(at, MouseButton.Right);
+        Frame.WriteFrameHelpers.Layout(window);
+
+        var menu = pane.MoreMenuOf(MoreButtons(pane).ElementAt(1));
+        Assert.True(menu is { IsOpen: true });
+        Assert.Equal([WriteStrings.CommentsEdit, WriteStrings.CommentsDelete], Headers(menu!));
+        PressKey(window, Key.Escape, PhysicalKey.Escape);
+        Assert.False(menu!.IsOpen);
+        Assert.True(pane.IsVisualAncestorOf(Assert.IsAssignableFrom<Visual>(Focused(window))));
+    }
+
+    // Resolve and Reopen from the menu do what the button of the row does, and the keyboard stays on the row.
+    [AvaloniaFact]
+    public async Task ResolveAndReopenAreTheFirstItemOfTheMenu()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, _, pane) = await OpenThreadAsync(fixture);
+        ListBoxItem Row(int i) => (ListBoxItem)((ListBox)pane.ControlOf("PART_List")!).ContainerFromIndex(i)!;
+        Assert.True(Row(0).Focus(NavigationMethod.Directional));
+        WindowFixture.Pump();
+
+        PressKey(window, Key.Apps, PhysicalKey.ContextMenu);
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Settle(window, pane);
+        await WindowFixture.WaitAsync(() => pane.Rows[0].Done);
+        Assert.Same(Row(0), Focused(window));
+
+        PressKey(window, Key.Apps, PhysicalKey.ContextMenu);
+        Assert.Equal(WriteStrings.CommentsReopen, ((MenuItem)Focused(window)!).Header);
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Settle(window, pane);
+        await WindowFixture.WaitAsync(() => !pane.Rows[0].Done);
+        Assert.Same(Row(0), Focused(window));
+        Assert.Equal(3, Comments(tab).Count);
+    }
+
     [AvaloniaFact]
     public async Task EditFromTheMenuGivesTheComposerTheKeyboardWithRealKeys()
     {
@@ -1355,6 +1442,8 @@ public sealed class CommentsPaneTests
         WindowFixture.Pump();
 
         PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Assert.Equal(WriteStrings.CommentsResolve, ((MenuItem)Focused(window)!).Header);
+        PressKey(window, Key.Down, PhysicalKey.ArrowDown);
         Assert.Equal(WriteStrings.CommentsEdit, ((MenuItem)Focused(window)!).Header);
         PressKey(window, Key.Enter, PhysicalKey.Enter);
         await WindowFixture.WaitAsync(() => pane.IsComposerOpen && pane.ControlOf("PART_Composer")!.IsFocused);
@@ -1374,6 +1463,7 @@ public sealed class CommentsPaneTests
         WindowFixture.Pump();
 
         PressKey(window, Key.Enter, PhysicalKey.Enter);
+        PressKey(window, Key.Down, PhysicalKey.ArrowDown);
         PressKey(window, Key.Down, PhysicalKey.ArrowDown);
         Assert.Equal(WriteStrings.CommentsDelete, ((MenuItem)Focused(window)!).Header);
         PressKey(window, Key.Enter, PhysicalKey.Enter);

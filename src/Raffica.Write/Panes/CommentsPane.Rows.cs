@@ -16,7 +16,7 @@ namespace Raffica.Write.Panes;
 
 internal sealed partial class CommentsPane
 {
-    // The buttons of a row carry their kind in the tag; the row is their data context. Edit and Delete are the actions of the More menu, not buttons.
+    // The buttons of a row carry their kind in the tag; the row is their data context. Edit and Delete are in the More menu alone, Resolve is a button and an item of the menu.
     private enum RowButton
     {
         Reply,
@@ -141,7 +141,7 @@ internal sealed partial class CommentsPane
         return button;
     }
 
-    // The 24 px icon button at the end of a row: it opens the menu of the comment (Click covers Enter and Space; the Menu key, Shift+F10 and a right click ask for the menu too).
+    // The 24 px icon button at the end of a row: it opens the menu of the comment (Click covers Enter and Space; the Menu key, Shift+F10 and a right click anywhere on the row ask for the menu too).
     private Button MoreButtonOf(string author, CommentRow row)
     {
         var button = new Button
@@ -160,20 +160,32 @@ internal sealed partial class CommentsPane
         AutomationProperties.SetName(button, $"{WriteStrings.CommentsMore}, {author}");
         ToolTip.SetTip(button, WriteStrings.CommentsMoreTip);
         button.Click += (_, _) => ShowMore(button, row);
-        button.ContextRequested += (_, e) =>
-        {
-            ShowMore(button, row);
-            e.Handled = true;
-        };
-        button.KeyDown += (_, e) =>
+        return button;
+    }
+
+    // The menu keys and a right click mean the row they come from, whether the row itself or one of its buttons has the keyboard. A platform that raises the request for the keys as well finds the menu open.
+    private void AskForMenus()
+    {
+        _list.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift))
             {
-                ShowMore(button, row);
-                e.Handled = true;
+                e.Handled = ShowMenuOf(e.Source, atPointer: false);
             }
         };
-        return button;
+        _list.ContextRequested += (_, e) => e.Handled = ShowMenuOf(e.Source, atPointer: e.TryGetPosition(_list, out Point _));
+    }
+
+    private bool ShowMenuOf(object? source, bool atPointer)
+    {
+        if ((source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { DataContext: CommentRow row } item
+            || item.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Tag is RowButton.More) is not { } more)
+        {
+            return false;
+        }
+
+        ShowMore(more, row, atPointer);
+        return true;
     }
 
     private static StrokeIcon Icon(string name)
@@ -200,10 +212,15 @@ internal sealed partial class CommentsPane
         DisabledReason.Apply(button, _actions.BlockedReason());
     }
 
-    // The items of a menu: a block holds both, and a comment that is not plain cannot be edited; the reason is the tooltip and the help text (a screen reader finds it on the item), never silence.
+    // The items of a menu: a block holds all of them, and a comment that is not plain cannot be edited; the reason is the tooltip and the help text (a screen reader finds it on the item), never silence.
     private void ApplyMenu(RowMenu menu)
     {
         var blocked = _actions.BlockedReason();
+        if (menu.Resolve is { } resolve)
+        {
+            DisabledReason.Apply(resolve, blocked);
+        }
+
         DisabledReason.Apply(menu.Edit, blocked ?? (menu.Row.IsPlain ? null : WriteStrings.ReasonCommentNotPlain));
         DisabledReason.Apply(menu.Delete, blocked);
     }
@@ -220,8 +237,8 @@ internal sealed partial class CommentsPane
         }
     }
 
-    // The menu of the row, made on its first open. Its items act on the row the button was made for.
-    private void ShowMore(Button button, CommentRow row)
+    // The menu of the row, made on its first open. Its items act on the row the button was made for. It stands below the button, or at the pointer that asked for it.
+    private void ShowMore(Button button, CommentRow row, bool atPointer = false)
     {
         if (IsDisposed)
         {
@@ -243,7 +260,7 @@ internal sealed partial class CommentsPane
         CloseMoreMenu();
         ApplyMenu(menu);
         _openMenu = menu;
-        menu.Flyout.ShowAt(button);
+        menu.Flyout.ShowAt(button, atPointer);
     }
 
     private RowMenu MakeMenu(CommentRow row)
@@ -251,9 +268,17 @@ internal sealed partial class CommentsPane
         var edit = new MenuItem { Header = WriteStrings.CommentsEdit };
         var delete = new MenuItem { Header = WriteStrings.CommentsDelete };
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        MenuItem? resolve = null;
+        if (!row.IsReply)
+        {
+            resolve = new MenuItem { Header = row.Done ? WriteStrings.CommentsReopen : WriteStrings.CommentsResolve };
+            resolve.Click += (_, _) => RunFromMenu(RowButton.Resolve, row);
+            flyout.Items.Add(resolve);
+        }
+
         flyout.Items.Add(edit);
         flyout.Items.Add(delete);
-        var menu = new RowMenu(row, flyout, edit, delete);
+        var menu = new RowMenu(row, flyout, resolve, edit, delete);
         edit.Click += (_, _) => RunFromMenu(RowButton.Edit, row);
         delete.Click += (_, _) => RunFromMenu(RowButton.Delete, row);
         flyout.Closed += (_, _) =>
@@ -324,9 +349,10 @@ internal sealed partial class CommentsPane
                 OpenComposer(CommentPostKind.Edit, comment, row);
                 break;
             case RowButton.Resolve:
+                var place = IndexOfRow(row);
                 _ = _actions.Run(new CommentRowAction(row.Done ? CommentRowCommand.Reopen : CommentRowCommand.Resolve, comment));
                 ForceRefresh();
-                KeepTheFocus();
+                KeepTheFocus(place);
                 break;
             case RowButton.Delete:
                 _ = _actions.Run(new CommentRowAction(CommentRowCommand.Delete, comment));
@@ -339,14 +365,15 @@ internal sealed partial class CommentsPane
         }
     }
 
-    // The row of the action was rebuilt or removed, and the button the focus was on went with it: the focus goes to the list (or the page) at once and is checked once more after the menu has closed.
-    private void KeepTheFocus()
+    // The row of the action was rebuilt or removed, and the focus on it or on its button went with it: the focus goes to the row at its place (when one is asked for), else to the list or the page,
+    // at once, and is checked once more after the menu has closed.
+    private void KeepTheFocus(int place = -1)
     {
-        FocusIfLost();
-        Dispatcher.Post(FocusIfLost, DispatcherPriority.Background);
+        FocusIfLost(place);
+        Dispatcher.Post(() => FocusIfLost(place), DispatcherPriority.Background);
     }
 
-    private void FocusIfLost()
+    private void FocusIfLost(int place)
     {
         if (IsDisposed || !IsEffectivelyVisible)
         {
@@ -356,6 +383,15 @@ internal sealed partial class CommentsPane
         if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused && focused.IsAttachedToVisualTree())
         {
             return;
+        }
+
+        if (place >= 0 && _rows.Count > 0)
+        {
+            _list.UpdateLayout();
+            if (_list.ContainerFromIndex(Math.Min(place, _rows.Count - 1)) is { } item && item.Focus(NavigationMethod.Tab))
+            {
+                return;
+            }
         }
 
         FocusAfterComposer();
@@ -369,11 +405,14 @@ internal sealed partial class CommentsPane
     }
 
     // The menu of one row with the items the rules switch.
-    private sealed class RowMenu(CommentRow row, MenuFlyout flyout, MenuItem edit, MenuItem delete)
+    private sealed class RowMenu(CommentRow row, MenuFlyout flyout, MenuItem? resolve, MenuItem edit, MenuItem delete)
     {
         public CommentRow Row { get; } = row;
 
         public MenuFlyout Flyout { get; } = flyout;
+
+        /// <summary>Resolve or Reopen; null for a reply, which follows its thread.</summary>
+        public MenuItem? Resolve { get; } = resolve;
 
         public MenuItem Edit { get; } = edit;
 

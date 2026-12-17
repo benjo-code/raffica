@@ -12,7 +12,7 @@ namespace Raffica.Write.Panes;
 
 /// <summary>
 /// The comments pane of one document tab (300 px, the right slot of the frame, shared with the formatting, Sections and revisions panes): the comments of the document in the order of the text, every reply right under the root of
-/// its thread, each with its author (and the colour the layout gives that name), its date as the file has it, its text, and the buttons Reply, Resolve or Reopen, Edit and Delete; a "Show resolved" filter (on at the start, resolved
+/// its thread, each with its author (and the colour the layout gives that name), its date as the file has it, its text, and the buttons Reply, Resolve or Reopen and More (the menu of the row, which the menu keys and a right click open too: Resolve or Reopen, Edit, Delete); a "Show resolved" filter (on at the start, resolved
 /// threads dimmed and marked); and one composer in the footer, there while it is open, for a new comment, a reply or an edit (Post, Cancel, Esc cancels and keeps the text for next time, Ctrl or Command with Enter posts). Selecting a row selects its range
 /// in the text and scrolls there, and a caret inside a range selects that comment's row after a pause. A row names its comment by its position in the read of the moment and acts only when the document, read again after the pending
 /// refresh, still holds an equal row there; the action then checks the identity of the live comment itself (two comments with one number are told apart by object, never by number). Like the other panes it is made when first
@@ -66,6 +66,7 @@ internal sealed partial class CommentsPane : RightSlotPane
         _list.Classes.Add("cards");
         AutomationProperties.SetName(_list, WriteStrings.CommentsTitle);
         _list.SelectionChanged += OnRowSelected;
+        AskForMenus();
 
         BuildComposer();
         var top = new StackPanel { Spacing = 6, Margin = new Thickness(12, 6, 12, 8) };
