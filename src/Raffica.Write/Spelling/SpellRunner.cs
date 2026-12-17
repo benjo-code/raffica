@@ -75,15 +75,13 @@ internal sealed class SpellRunner : IDisposable
     private (int First, int Last)? _sweepView;
     private Batch? _flight;
     private bool _retryNeeded;
-    private EditTracker? _tracker;
-    private EditTracker? _recTracker;
+    private BodyEditReader? _sweepEdits;
+    private BodyEditReader? _recEdits;
     private EditStamp _recStamp;
     private long _recMoves;
     private int _serial;
     private bool _serialDirty;
     private bool _serialForcesFull;
-    private (int Footnotes, int Endnotes) _recNotes;
-    private (int Footnotes, int Endnotes) _sweepNotes;
     private WordDocument? _trackedModel;
     private readonly HashSet<Block> _dirty = new(ReferenceEqualityComparer.Instance);
     private bool _dirtyNested;
@@ -92,7 +90,6 @@ internal sealed class SpellRunner : IDisposable
     private bool _sweepFull;
     private bool _noteDirty = true;
     private int _epoch;
-    private long _seenMoves;
     private (int First, int Last)? _noteView;
     private LayoutEffectiveFormat? _format;
     private (WordDocument Model, EditStamp Stamp)? _formatKey;
@@ -321,7 +318,7 @@ internal sealed class SpellRunner : IDisposable
     public void Reconcile()
     {
         var model = _tab.Docx.Model;
-        if (_disposed || _recTracker is null || !ReferenceEquals(_trackedModel, model))
+        if (_disposed || _recEdits is null || !ReferenceEquals(_trackedModel, model))
         {
             return;
         }
@@ -333,8 +330,7 @@ internal sealed class SpellRunner : IDisposable
             return;
         }
 
-        var changes = _recTracker.Take();
-        if (UnplaceableChange(model, changes, moves, _recMoves, ref _recNotes))
+        if (!_recEdits.TryTake(out var changes))
         {
             _serial++;
             _serialDirty = true;
@@ -365,19 +361,6 @@ internal sealed class SpellRunner : IDisposable
         _recStamp = stamp;
         _recMoves = moves;
     }
-
-    // The one rule of an edit the runner cannot place: the edit record is incomplete, the notes were added or removed (every later note reference is renumbered, and the mark text of a reference is part of the text of its paragraph,
-    // which no tracker lists as changed), or the revision moved with nothing in the body to show for it (a style change, an undo that put other paragraphs in). An edit of another story (a note, a header, a comment) places itself:
-    // no text of the body changed. Page numbers: the result of a PAGE or NUMPAGES field is the layout's and changes with the pagination, not with an edit of its paragraph; that is not covered (see the known limits).
-    private static bool UnplaceableChange(WordDocument model, EditTracker.Changes changes, long moves, long previousMoves, ref (int Footnotes, int Endnotes) notes)
-    {
-        var now = NoteCounts(model);
-        var notesChanged = now != notes;
-        notes = now;
-        return notesChanged || !changes.Complete || (changes.Dirty.Count == 0 && !changes.NestedChanged && !changes.OtherStoryChanged && moves != previousMoves);
-    }
-
-    private static (int Footnotes, int Endnotes) NoteCounts(WordDocument model) => (model.Footnotes?.Notes.Count ?? 0, model.Endnotes?.Notes.Count ?? 0);
 
     // An entry of a paragraph an edit changed: read once (the edited one), or waiting when the layout has not reached it.
     private void ReconcileParagraph(Paragraph paragraph, DocumentLayout layout, EditStamp stamp, long moves)
@@ -535,8 +518,8 @@ internal sealed class SpellRunner : IDisposable
         _sweep = null;
         _results.Clear();
         _dirty.Clear();
-        _tracker = null;
-        _recTracker = null;
+        _sweepEdits = null;
+        _recEdits = null;
         _trackedModel = null;
         _format = null;
     }
@@ -873,18 +856,15 @@ internal sealed class SpellRunner : IDisposable
     // What the edits since the last sweep changed, from the tracker the model keeps (asked once per sweep, never per key). A change nobody can place (a raise that was not attributed, or one that touches no block, like a style) makes the next sweep a full one.
     private void TakeChanges(WordDocument model)
     {
-        if (_tracker is null || !ReferenceEquals(_trackedModel, model))
+        if (_sweepEdits is null || !ReferenceEquals(_trackedModel, model))
         {
             // A first look at this model: everything is read, and the tracker sees what changes from now on.
-            _tracker = model.Edits.Track(model.Body.Blocks);
-            _recTracker = model.Edits.Track(model.Body.Blocks);
+            _sweepEdits = new BodyEditReader(model);
+            _recEdits = new BodyEditReader(model);
             _recStamp = model.Edits.Stamp;
             _recMoves = model.Edits.Moves;
-            _recNotes = NoteCounts(model);
-            _sweepNotes = _recNotes;
             _trackedModel = model;
             _editPending = false;
-            _seenMoves = model.Edits.Moves;
             _serialForcesFull = false;
             StartOver();
             return;
@@ -896,12 +876,10 @@ internal sealed class SpellRunner : IDisposable
         }
 
         _editPending = false;
-        var changes = _tracker.Take();
-        var moves = model.Edits.Moves;
-        var unplaceable = UnplaceableChange(model, changes, moves, _seenMoves, ref _sweepNotes);
+        var placeable = _sweepEdits.TryTake(out var changes);
 
         // The edits of one burst are taken together here: an edit the reconciling could not place (a style step beside a typed key) raised the serial and hid every entry that no read since has made current, so the whole body is read, not only the blocks the key changed.
-        if (unplaceable || _serialForcesFull)
+        if (!placeable || _serialForcesFull)
         {
             _serialForcesFull = false;
             StartOver();
@@ -911,8 +889,6 @@ internal sealed class SpellRunner : IDisposable
             _dirty.UnionWith(changes.Dirty);
             _dirtyNested |= changes.NestedChanged;
         }
-
-        _seenMoves = moves;
     }
 
     // Every paragraph is read again, whatever its entry says.
