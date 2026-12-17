@@ -682,7 +682,7 @@ public sealed class StatusBarTests
         bar.FocusPane = null;
         Assert.True(bar.IsContextShown);
 
-        // The same words said again are read again. A message that goes is no event: an empty name is nothing to read, and some screen readers say "blank" for it.
+        // The same words said again are read again. A message that goes is no event: an empty name is nothing to read out.
         bar.Message = "There is no page 99.";
         Assert.Equal(["There is no page 99.", "There is no page 99."], names);
     }
