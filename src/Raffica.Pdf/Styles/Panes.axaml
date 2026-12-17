@@ -17,6 +17,10 @@
   <Style Selector="ListBox.pane-rows > ListBoxItem:selected TextBlock.thumbnail-number, ListBox.pane-rows > ListBoxItem:selected TextBlock.outline-title, ListBox.pane-rows > ListBoxItem:selected TextBlock.ui, ListBox.pane-rows > ListBoxItem:selected TextBlock.ui-emphasis, ListBox.pane-rows > ListBoxItem:selected TextBlock.index-small">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
+  <!-- A hit of the Find panel is a check box, which has a text colour of its own. One that is off keeps the disabled colour (its template sets it nearer to the text). -->
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
   <!-- The swatch of a mark's colour has a border of the control token so that a pale colour still shows. -->
   <Style Selector="Border.mark-swatch">
     <Setter Property="BorderThickness" Value="1" />
