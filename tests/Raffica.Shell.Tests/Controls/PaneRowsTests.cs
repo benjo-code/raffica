@@ -41,6 +41,25 @@ public sealed class PaneRowsTests
         Assert.Equal(28, items[1].Bounds.Y - items[0].Bounds.Y, 0.01);
     }
 
+    [AvaloniaFact]
+    public void CardsAreAsHighAsTheirContentAndFlush()
+    {
+        var list = new ListBox { Width = 300, HorizontalAlignment = HorizontalAlignment.Left, ItemsSource = new[] { new Border { Height = 70 }, new Border { Height = 44 } } };
+        list.Classes.Add("pane-rows");
+        list.Classes.Add("cards");
+        var window = ControlHarness.Show(list, ThemeMode.Light);
+        ControlHarness.Settle(window);
+        var items = list.GetRealizedContainers().OfType<ListBoxItem>().ToArray();
+
+        Assert.Equal([70.0, 44.0], items.Select(i => i.Bounds.Height));
+        Assert.All(items, i => Assert.Equal(300, ((Border)i.Content!).Bounds.Width, 0.01));
+
+        // They keep the looks of the rows.
+        list.SelectedIndex = 1;
+        ControlHarness.Settle(window);
+        ControlHarness.AssertToken("Raffica.Brush.Tint", ControlHarness.Presenter(items[1]).Background);
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]
