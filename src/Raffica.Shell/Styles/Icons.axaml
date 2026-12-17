@@ -8,6 +8,7 @@
     Align left, center and right are text-align-start, text-align-center and text-align-end in Lucide.
   -->
   <StreamGeometry x:Key="Raffica.Icon.Check">M20 6 9 17l-5-5</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.Ellipsis">M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ChevronDown">M6 9l 6 6 6-6</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ChevronUp">M18 15l-6-6-6 6</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.TextSearch">M21 5H3 M10 12H3 M10 19H3 M14 15a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M21 19l-1.9-1.9</StreamGeometry>
