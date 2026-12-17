@@ -73,7 +73,7 @@ public sealed class SideTab : Button
     internal void RefreshState()
     {
         var command = Definition.Command;
-        CommandReasonTip.Apply(this, command, Definition.Label);
+        DisabledReason.ApplyTitled(this, command, Definition.Label);
 
         var current = command.IsChecked;
         if (current != IsCurrent)

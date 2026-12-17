@@ -1,11 +1,14 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Raffica.Shell.Controls;
 
 namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// The one rule for a control that may be disabled: it says why. The reason is the tooltip (shown on a disabled control too, so it reaches the mouse user) and the help text (so it reaches the keyboard and
 /// screen reader user); a control with no reason carries neither, except that one with an icon alone keeps its name as the tooltip.
+/// The parts of the frame that run a command (a side tab, the close button of a pane, the zoom menu) show the reason below a heading (<see cref="ApplyTitled"/>), the controls of a pane and its footer
+/// show it alone. <see cref="StatusItem"/> follows the same rule itself, because its tooltip stands in for one the app has set.
 /// </summary>
 public static class DisabledReason
 {
@@ -23,6 +26,32 @@ public static class DisabledReason
     {
         ArgumentNullException.ThrowIfNull(command);
         Apply(control, command.IsEnabled, command.CurrentDisabledReason, command.Name);
+    }
+
+    /// <summary>
+    /// Takes over the enabled state of <paramref name="command"/>; while it is disabled the tooltip is its reason below the heading <paramref name="title"/>. An enabled control, whose label is on show, has no
+    /// tooltip (none is built); one without a label asks for <paramref name="nameWhenEnabled"/> and keeps the heading.
+    /// </summary>
+    internal static void ApplyTitled(Control control, CommandDefinition command, string title, bool nameWhenEnabled = false)
+    {
+        var enabled = command.IsEnabled;
+        var why = enabled ? null : command.CurrentDisabledReason;
+        control.IsEnabled = enabled;
+        AutomationProperties.SetHelpText(control, why ?? string.Empty);
+        if (enabled && !nameWhenEnabled)
+        {
+            ToolTip.SetTip(control, null);
+        }
+        else if (ToolTip.GetTip(control) is TooltipContent tip)
+        {
+            tip.Title = title;
+            tip.Description = why;
+        }
+        else
+        {
+            ToolTip.SetTip(control, new TooltipContent { Title = title, Description = why });
+            ToolTip.SetShowOnDisabled(control, true);
+        }
     }
 
     private static void Apply(Control control, bool enabled, string? why, string? name)

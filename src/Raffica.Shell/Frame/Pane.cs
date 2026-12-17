@@ -112,7 +112,7 @@ public class Pane : ContentControl, IPaneStop
     {
         if (CloseCommand is { } command && _closeHost?.Children.FirstOrDefault() is Button close)
         {
-            CommandReasonTip.Apply(close, command, CloseName, nameWhenEnabled: true);
+            DisabledReason.ApplyTitled(close, command, CloseName, nameWhenEnabled: true);
         }
     }
 

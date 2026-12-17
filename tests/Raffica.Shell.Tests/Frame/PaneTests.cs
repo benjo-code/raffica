@@ -254,6 +254,7 @@ public sealed class PaneTests
         ControlHarness.Settle(window);
         Assert.False(close.IsEnabled);
         Assert.Equal("Nothing to close.", Assert.IsType<TooltipContent>(ToolTip.GetTip(close)).Description);
+        Assert.Equal("Nothing to close.", AutomationProperties.GetHelpText(close));
         Assert.True(ToolTip.GetShowOnDisabled(close));
         close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(1, state.Ran);

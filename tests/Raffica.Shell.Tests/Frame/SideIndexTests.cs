@@ -407,6 +407,7 @@ public sealed class SideIndexTests
         var tip = Assert.IsType<TooltipContent>(ToolTip.GetTip(tabs[1]));
         Assert.Equal("Comments", tip.Title);
         Assert.Equal("There is no comment pane here.", tip.Description);
+        Assert.Equal("There is no comment pane here.", AutomationProperties.GetHelpText(tabs[1]));
         Assert.Empty(invoked);
 
         state.CommentsEnabled = true;
@@ -414,6 +415,7 @@ public sealed class SideIndexTests
 
         Assert.True(tabs[1].IsEnabled);
         Assert.Null(ToolTip.GetTip(tabs[1]));
+        Assert.Equal(string.Empty, AutomationProperties.GetHelpText(tabs[1]));
     }
 
     [AvaloniaFact]

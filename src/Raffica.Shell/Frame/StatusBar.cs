@@ -415,7 +415,7 @@ public class StatusBar : TemplatedControl, IPaneStop
         {
             if (item.Tag is CommandDefinition command)
             {
-                CommandReasonTip.Apply(item, command, command.Name);
+                DisabledReason.ApplyTitled(item, command, command.Name);
             }
         }
     }

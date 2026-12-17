@@ -338,6 +338,7 @@ public sealed class StatusBarTests
         Assert.Equal([false, true, false], items.Select(i => i.IsChecked));
         Assert.Equal([true, true, false], items.Select(i => i.IsEnabled));
         Assert.Equal("There is no page.", Assert.IsType<TooltipContent>(ToolTip.GetTip(items[2])).Description);
+        Assert.Equal("There is no page.", AutomationProperties.GetHelpText(items[2]));
         Assert.All(items, AssertOnScreen);
 
         Press(window, PhysicalKey.Escape);
