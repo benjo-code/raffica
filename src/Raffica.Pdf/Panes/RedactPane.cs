@@ -278,6 +278,7 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
         if (_builtVersion != _session.Version)
         {
             _builtVersion = _session.Version;
+            var hadKeyboard = _list.IsKeyboardFocusWithin;
             _rows = BuildRows(plan);
             _syncing = true;
             try
@@ -287,6 +288,12 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
             finally
             {
                 _syncing = false;
+            }
+
+            if (hadKeyboard)
+            {
+                // The row that has the keyboard may go with its mark.
+                PaneFooter.PassKeyboardOn(_list, () => FocusFirst(NavigationMethod.Tab));
             }
 
             SheetChanged?.Invoke();

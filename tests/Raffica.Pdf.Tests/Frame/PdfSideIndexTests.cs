@@ -825,6 +825,56 @@ public sealed class PdfSideIndexTests
         Assert.True(HasRing(pane.LookToggle));
     }
 
+    // Deleted in the list itself, the marks leave the keyboard in the pane as well: on a mark that is left, else on the first control, never on the page behind it.
+    [AvaloniaTheory]
+    [InlineData(1, 0)]
+    [InlineData(3, 0)]
+    [InlineData(3, 2)]
+    [InlineData(3, 3)]
+    public async Task DeletingMarksInTheListKeepsTheKeyboardInTheRedactPane(int count, int which)
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = await RedactingAsync(fixture);
+        for (var i = 0; i < count; i++)
+        {
+            Assert.True(tab.Redact.AddArea(i / 2, new PageRect(50, 100 + (100 * i), 150, 120 + (100 * i))).IsDone);
+        }
+
+        Layout(window);
+        var pane = Assert.IsType<RedactPane>(window.CommentsPane.Content);
+        var rows = pane.List.GetRealizedContainers().Where(c => c.IsEnabled).ToList();
+        Assert.Equal(count, rows.Count);
+        Assert.True(rows[Math.Min(which, count - 1)].Focus(NavigationMethod.Tab));
+        if (which == count)
+        {
+            tab.Redact.Selection.Set(tab.Redact.Plan.Marks.Select(m => m.Id));
+            ViewFixture.Pump();
+        }
+        else
+        {
+            PressKey(window, PhysicalKey.Space);
+        }
+
+        PressKey(window, PhysicalKey.Delete);
+        await Task.Delay(100);
+        Layout(window);
+
+        var left = which == count ? 0 : count - 1;
+        Assert.Equal(left, tab.Redact.Plan.Marks.Count);
+        var focused = Focused(window);
+        if (left == 0)
+        {
+            Assert.Same(pane.LookToggle, focused);
+        }
+        else
+        {
+            Assert.True(Assert.IsType<ListBoxItem>(focused).IsEnabled);
+        }
+
+        Assert.True(HasRing(focused));
+    }
+
     // Apply can turn off for another reason while marks are there (a job runs): the keyboard goes to the first mark.
     [AvaloniaFact]
     public async Task ApplyThatTurnsOffWithMarksLeftGivesTheKeyboardToTheList()

@@ -63,17 +63,17 @@ public static class PaneFooter
     }
 
     /// <summary>
-    /// The button of <paramref name="footer"/> that has the keyboard turned off: once the window has settled, <paramref name="place"/> puts the keyboard elsewhere in the pane.
+    /// The button of <paramref name="part"/> (the footer, a list of the pane) that has the keyboard turned off, or the row that has it goes: once the window has settled, <paramref name="place"/> puts the keyboard elsewhere in the pane.
     /// It is not asked when something else took the keyboard meanwhile (a card, the document).
     /// </summary>
-    public static void PassKeyboardOn(Control footer, Action place)
+    public static void PassKeyboardOn(Control part, Action place)
     {
-        ArgumentNullException.ThrowIfNull(footer);
+        ArgumentNullException.ThrowIfNull(part);
         ArgumentNullException.ThrowIfNull(place);
-        footer.Dispatcher.Post(
+        part.Dispatcher.Post(
             () =>
             {
-                if (TopLevel.GetTopLevel(footer)?.FocusManager is { } manager && manager.GetFocusedElement() is null or Control { IsEffectivelyEnabled: false })
+                if (TopLevel.GetTopLevel(part)?.FocusManager is { } manager && manager.GetFocusedElement() is null or Control { IsEffectivelyEnabled: false })
                 {
                     place();
                 }
