@@ -297,7 +297,9 @@ public sealed class PdfStatusBarTests
             }
         };
         var (document, reads) = (tab.Session.Document, model.ReadCount);
-        PressKey(window, PhysicalKey.S, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+
+        // The window asks the platform for the key of its commands, and the headless one says Control on macOS too.
+        PressKey(window, PhysicalKey.S, (RawInputModifiers)(int)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers);
         await ViewFixture.WaitAsync(() => !tab.IsDirty && !ReferenceEquals(document, tab.Session.Document) && model.ReadCount >= reads + tab.Session.Document!.PageCount && model.IsLoaded);
         ViewFixture.Pump();
         Assert.Empty(shown);

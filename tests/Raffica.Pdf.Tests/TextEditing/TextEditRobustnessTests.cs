@@ -203,6 +203,7 @@ public sealed class TextEditRobustnessTests
         rig.Command("text.editDone").Run!();
         await Task.Delay(300, TestContext.Current.CancellationToken);
         ViewFixture.Pump();
+        await ViewFixture.WaitAsync(() => rig.Session.Note is not null);
         Assert.True(rig.Session.IsActive);
         Assert.True(rig.Session.HasDraft);
         Assert.Contains("\u2192", rig.Session.Note, StringComparison.Ordinal);
@@ -261,8 +262,9 @@ public sealed class TextEditRobustnessTests
         await rig.EnterModeAsync();
         var field = await OpenAsync(rig, "Quarterly report 2026");
         TextEditRig.Type(field, string.Empty);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-        ViewFixture.Pump();
+
+        // The decision comes after the quiet time and a question to the document, so on a slow machine not within a fixed time.
+        await ViewFixture.WaitAsync(() => rig.Session.Note is not null);
         Assert.Equal(PdfStrings.TextEditNoteEmpty, rig.Session.Note);
 
         rig.Press(PhysicalKey.Enter);
