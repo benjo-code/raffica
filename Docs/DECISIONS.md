@@ -74,31 +74,40 @@ The zoom group is two step buttons, the slider and the value, which opens a menu
 - Write: the composer of the comments pane shows only while a comment is written; hints stay at the top of a pane; the footers use the icons of the ribbon; the outline has no fold arrows; the bar has no Spelling item; "More" is 24 px, the project's minimum target.
 - Grouping, a Find tab and fold arrows are features, not tasks of this milestone.
 
-**Measured on the Windows PC.** Native AOT, `94e4f243` against `16425325`, 3 interleaved rounds of 10, n = 30 per side, medians in ms. **The numbers were taken before the fixes that followed the looks** (25 commits came after `94e4f243`); the start was not measured again.
+**Measured on the Windows PC.** Native AOT, the last code commit `31e03762` against the branch point `16425325`, 3 interleaved rounds of 10, n = 30 per side, medians in ms.
 
 | Case | Before | After | Difference | Limit |
 |---|---|---|---|---|
-| Write cold | 235.4 | 236.4 | +1.0 | 337.5 |
-| Write warm | 235.9 | 236.0 | +0.1 | 337.5 |
-| Write thesis | 251.3 | 251.6 | +0.3 | 350 |
-| PDF cold | 253.1 | 266.9 | +13.8 | 250 |
-| PDF warm | 253.9 | 266.7 | +12.8 | 262.5 |
-| Gallery cold | 311.3 | 327.9 | +16.6 | 537.5 |
-| Gallery warm | 313.0 | 327.0 | +14.0 | 525 |
+| Write cold | 234.6 | 237.9 | +3.3 | 337.5 |
+| Write warm | 233.2 | 241.3 | +8.1 | 337.5 |
+| Write thesis | 240.5 | 254.7 | +14.2 | 350 |
+| PDF cold | 254.8 | 260.1 | +5.3 | 250 |
+| PDF warm | 254.5 | 255.9 | +1.4 | 262.5 |
+| Gallery cold | 307.3 | 330.2 | +22.9 | 537.5 |
+| Gallery warm | 305.4 | 327.3 | +21.9 | 525 |
 
-- **Raffica PDF starts slower.** Both PDF rows are over their limits in this session; cold was over it before the change too. Write did not change. The gallery is slower and far below its limits.
-- **The cause:** the new frame costs 8.4 ms more work on the UI thread up to the first sharp page (95 % interval 6.4 to 10.4, of 180.1 ms). The page appears in steps of the 60 Hz display (16.7 ms), so it reads as 13 ms. The status bar is about 4 ms of it (the page field alone 3.0), the side indexes 2 to 4 (about 1.3 for the first use of Barlow), the rest 1 to 2. Ruled out: the turned text, the wider thumbnails, a second layout pass, the questions to the commands, and work after the page.
+The medians jump between frames of the display, so three cases were measured again the same day in 12 rounds of 5, with the first build `94e4f243` as the third side (n = 60; mean of the paired rounds, 95 % interval):
+
+| Case | Branch point to `31e03762` | `94e4f243` to `31e03762` | Medians before and after |
+|---|---|---|---|
+| Write thesis | +7.5 [3.0, 11.8] | +1.5 [-3.4, 7.7] | 249.5, 251.9 |
+| Write warm | +13.1 [5.8, 19.6] | +4.1 [-1.6, 9.7] | 230.2, 245.0 |
+| PDF warm | +7.6 [1.9, 12.3] | 0.0 [-5.2, 4.8] | 251.9, 257.8 |
+
+- **Both apps start about 8 to 13 ms slower.** Write stays far below its limits. PDF cold is over its limit, as the branch point was in the same session; PDF warm kept its limit on this run. An earlier run of `94e4f243` had PDF cold at 266.9 and warm at 266.7 (over 262.5) and showed no difference for Write: one run of 30 does not settle a few milliseconds here.
+- **The fixes after the looks show no cost** (middle column).
+- **The cause (studied in Raffica PDF):** the new frame costs 8.4 ms more work on the UI thread up to the first sharp page (95 % interval 6.4 to 10.4, of 180.1 ms). The page appears in steps of the 60 Hz display (16.7 ms), so it can read as 0 or 16 ms in a single start. The status bar is about 4 ms of it (the page field alone 3.0), the side indexes 2 to 4 (about 1.3 for the first use of Barlow), the rest 1 to 2. Ruled out: the turned text, the wider thumbnails, a second layout pass, the questions to the commands, and work after the page.
 - **Why nothing was changed:** no part is wasted work. A smaller template for the number box would save 1.4 ms. A larger gen0 budget saves 16.9 ms, but only as an environment variable, and it was declined in M1.3.2. The gallery has no single cause: its demo window makes more content at start.
 - **Ruling:** the cost is accepted and no limit is changed. This was decided while building, not by the owner, who has the numbers here and can overturn it (backlog "Raffica PDF: the start time of the new frame").
-- **Memory of PDF:** 47.2 to 48.4 MB (limit 52.4 MB, which is 50 MiB).
-- **Typing in Write:** equal within the noise, except `section-break-page`: median 2.0 to 2.7 ms and p95 3.2 to 5.2 ms of 16. Probably one more page is in view, because the document area has another height.
-- **Published size:** gallery 42.38, PDF 71.09, Write 88.05 MiB (limit of Write 91.25).
+- **Memory of PDF:** 47.4 to 48.5 MB (limit 52.4 MB, which is 50 MiB).
+- **Typing in Write:** equal within the noise, except `section-break-page`: median 2.0 to 2.7 ms and p95 3.3 to 5.2 ms of 16. Probably one more page is in view, because the document area has another height.
+- **Published size:** gallery 42.39, PDF 71.11, Write 88.07 MiB (limit of Write 91.25).
 
 **The look.**
 - **Windows PC:** the Native AOT apps of `94e4f243` in light English, dark German and high contrast, at 1920 x 1080 and 100 %, with real keys and mouse and read through UI Automation. Nothing blocking.
 - **Hosted machines:** runs 50013984922 and 50017053985 on ubuntu-24.04, macos-15 and macos-15-intel. The side indexes are clean and readable at 1x on all three.
 - **Found and fixed afterwards:** the zoom menu showed wrong shortcuts ("Ctrl+Back" for Ctrl+2, for example: Avalonia's `KeyGesture.Parse` reads a digit as the number of a `Key`; `KeyNames.Parse` is the replacement); a focus ring after opening a pane with the mouse; the key tips `6` and `7` covered buttons and stand at the top of their side now; the name and count of a pane were missing in the control view of UI Automation; a disabled side tab had no help text; the language item turned grey while typing; F6 started from an old stop after a click; the comment actions had no key; the ring of a row lay over the side tabs; the marks count flickered after a save; the list of redaction marks lost the keyboard; and the zoom slider had a track of no width, in the old bar too.
-- **These fixes were checked by tests and only partly on screen;** the last ones (after `d5c801f0`) were not looked at in a Native AOT build.
+- **Second look on the Windows PC** at `31e03762`, the same day, with real keys and mouse: the zoom menus, the find bar with a closing pane, the language item, Resolve and the list of redaction marks behave as described. A press beside an open zoom menu only closes it; the next one acts. Left over: an item of the status bar whose menu was opened by the keyboard shows no focus ring after Esc, though it has the keyboard (backlog).
 
 **Not checked:** 125 % and 150 % scaling; F6 on a real Mac (on the hosted Intel Mac it had no visible effect, cause unknown); a screen reader (only the automation tree and the live-region event were read); a real Linux desktop and a real Mac; IME.
 
