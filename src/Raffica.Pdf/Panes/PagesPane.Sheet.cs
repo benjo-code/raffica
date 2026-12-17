@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Organizing;
 using Raffica.Shell.Frame;
@@ -45,9 +44,10 @@ internal sealed partial class PagesPane
             DisabledReason.ApplyToIcon(button, command);
         }
 
-        if (hadKeyboard)
+        if (hadKeyboard && _footer is { } footer)
         {
-            KeepKeyboard();
+            // Nothing is selected any more, for example: the keyboard goes to the page list instead of the document.
+            PaneFooter.PassKeyboardOn(footer, () => _organize?.FocusSelected());
         }
     }
 
@@ -86,16 +86,4 @@ internal sealed partial class PagesPane
             list.HandleKeyFromOutside(e);
         }
     }
-
-    // The button that was used is off now (nothing is selected any more): the keyboard goes to the page list instead of nowhere.
-    private void KeepKeyboard() =>
-        Dispatcher.Post(
-            () =>
-            {
-                if (_organize is { } list && _topLevel?.FocusManager?.GetFocusedElement() is null or Control { IsEffectivelyEnabled: false })
-                {
-                    list.FocusSelected();
-                }
-            },
-            DispatcherPriority.Input);
 }

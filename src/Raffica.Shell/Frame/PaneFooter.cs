@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Raffica.Shell.Controls;
 
 namespace Raffica.Shell.Frame;
@@ -59,6 +60,25 @@ public static class PaneFooter
         ArgumentNullException.ThrowIfNull(click);
         var text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
         return Quiet(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon(icon), text } }, name, click);
+    }
+
+    /// <summary>
+    /// The button of <paramref name="footer"/> that has the keyboard turned off: once the window has settled, <paramref name="place"/> puts the keyboard elsewhere in the pane.
+    /// It is not asked when something else took the keyboard meanwhile (a card, the document).
+    /// </summary>
+    public static void PassKeyboardOn(Control footer, Action place)
+    {
+        ArgumentNullException.ThrowIfNull(footer);
+        ArgumentNullException.ThrowIfNull(place);
+        footer.Dispatcher.Post(
+            () =>
+            {
+                if (TopLevel.GetTopLevel(footer)?.FocusManager is { } manager && manager.GetFocusedElement() is null or Control { IsEffectivelyEnabled: false })
+                {
+                    place();
+                }
+            },
+            DispatcherPriority.Input);
     }
 
     private static Button Quiet(Control content, string name, Action click)

@@ -802,6 +802,48 @@ public sealed class PdfSideIndexTests
         Assert.Equal(1, window.CommentsPane.Count);
     }
 
+    // Deleting the last mark turns Apply off under the keyboard: it stays in the pane, on the first control there, never on the page behind it.
+    [AvaloniaFact]
+    public async Task ApplyThatTurnsOffKeepsTheKeyboardInTheRedactPane()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = await RedactingAsync(fixture);
+        Assert.True(tab.Redact.AddArea(0, new PageRect(50, 100, 150, 120)).IsDone);
+        tab.Redact.Selection.Set(tab.Redact.Plan.Marks.Select(m => m.Id));
+        ViewFixture.Pump();
+        var pane = Assert.IsType<RedactPane>(window.CommentsPane.Content);
+        Assert.True(pane.ApplyButton.Focus(NavigationMethod.Tab));
+
+        PressKey(window, PhysicalKey.Delete);
+        await Task.Delay(100);
+        Layout(window);
+
+        Assert.Empty(tab.Redact.Plan.Marks);
+        Assert.False(pane.ApplyButton.IsEnabled);
+        Assert.Same(pane.LookToggle, Focused(window));
+        Assert.True(HasRing(pane.LookToggle));
+    }
+
+    // Apply can turn off for another reason while marks are there (a job runs): the keyboard goes to the first mark.
+    [AvaloniaFact]
+    public async Task ApplyThatTurnsOffWithMarksLeftGivesTheKeyboardToTheList()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var tab = await RedactingAsync(fixture);
+        Assert.True(tab.Redact.AddArea(0, new PageRect(50, 100, 150, 120)).IsDone);
+        Layout(window);
+        var pane = Assert.IsType<RedactPane>(window.CommentsPane.Content);
+        Assert.True(pane.ApplyButton.Focus(NavigationMethod.Tab));
+
+        var apply = pane.ApplyCommand!()!;
+        pane.ApplyCommand = () => apply with { EnabledWhen = () => false };
+        pane.RefreshFooter();
+        await ViewFixture.WaitAsync(() => pane.List.IsKeyboardFocusWithin);
+        Assert.IsType<ListBoxItem>(Focused(window));
+    }
+
     // A document in the redact mode beside one that is not: the right side follows the document that shows.
     [AvaloniaFact]
     public async Task TheRightSideFollowsTheDocument()

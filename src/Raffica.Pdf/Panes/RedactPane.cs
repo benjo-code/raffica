@@ -123,6 +123,8 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
     /// <summary>The button of the footer asks its command again: whether it can run, and why not.</summary>
     public void RefreshFooter()
     {
+        var hadKeyboard = ApplyButton.IsFocused;
+        var method = ApplyButton.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Unspecified;
         if (ApplyCommand?.Invoke() is { } command)
         {
             DisabledReason.Apply(ApplyButton, command.IsEnabled, command.CurrentDisabledReason);
@@ -131,6 +133,18 @@ internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
         {
             DisabledReason.Apply(ApplyButton, _session.Plan.IsEmpty ? PdfStrings.ReasonNothingMarkedToRedact : null);
         }
+
+        if (hadKeyboard && !ApplyButton.IsEnabled)
+        {
+            PaneFooter.PassKeyboardOn(Footer, () => FocusFirst(method));
+        }
+    }
+
+    // The first mark in the list, or the first control of the pane when there is none.
+    private void FocusFirst(NavigationMethod method)
+    {
+        Control target = _list.GetRealizedContainers().FirstOrDefault(c => c is { Focusable: true, IsEnabled: true }) ?? (Control)_lookToggle;
+        target.Focus(method);
     }
 
     /// <summary>Whether the Find panel is open.</summary>
