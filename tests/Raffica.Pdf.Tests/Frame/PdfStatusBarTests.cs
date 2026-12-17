@@ -317,6 +317,23 @@ public sealed class PdfStatusBarTests
         Assert.False(menu.IsOpen);
     }
 
+    [AvaloniaTheory]
+    [InlineData("en", "Ctrl+")]
+    [InlineData("de", "Strg+")]
+    public async Task TheZoomMenuShowsTheShortcuts(string language, string command) => await InLanguageAsync(language, async () =>
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        await OpenAsync(fixture);
+        PointerClick(window, window.StatusItems.Fit);
+        Layout(window);
+        var modifier = OperatingSystem.IsMacOS() ? "⌘" : command;
+        Assert.Equal(
+            [modifier + "0", modifier + "1", modifier + "2"],
+            window.Status.ZoomMenu!.Items.OfType<MenuItem>().Select(i => Part<TextBlock>(i, "PART_InputGestureText").Text));
+        window.Status.ZoomMenu.Hide();
+    });
+
     [AvaloniaFact]
     public async Task AClickInTheBarGivesTheKeyboardBackToThePage()
     {

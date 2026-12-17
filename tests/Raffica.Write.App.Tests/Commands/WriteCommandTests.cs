@@ -36,6 +36,38 @@ public sealed class WriteCommandTests
         Assert.Equal([WriteRibbon.HomeLetter, WriteRibbon.InsertLetter, WriteRibbon.TableLetter, WriteRibbon.LayoutLetter, WriteRibbon.ReferencesLetter, WriteRibbon.ReviewLetter, WriteRibbon.ViewLetter], WriteCommandCatalog.Tabs.Select(t => t.Letter).ToArray());
     }
 
+    // The menu of a command (the zoom menu, the overflow menu of a narrow ribbon) writes a shortcut as the tooltips and the help do, on every system.
+    [AvaloniaTheory]
+    [InlineData("en", false)]
+    [InlineData("de", false)]
+    [InlineData("en", true)]
+    [InlineData("de", true)]
+    public void AMenuShowsTheShortcutOfEveryCommandAsItIsWrittenElsewhere(string language, bool macOs)
+    {
+        var ui = CultureInfo.GetCultureInfo(language);
+        var checkedCommands = 0;
+        var wrong = new List<string>();
+        foreach (var command in WriteCommandCatalog.Commands)
+        {
+            if (command.ShortcutFor(macOs)?.Text(macOs) is not { } text)
+            {
+                continue;
+            }
+
+            var item = RibbonButton.CreateMenuItem(new CommandDefinition(command.Id, command.Name, "Raffica.Icon." + command.Icon, command.FieldCode, Shortcut: text), _ => { });
+            var shown = item.InputGesture is { } gesture ? KeyNames.Format(gesture, ui, macOs) : null;
+            if (shown != KeyNames.Format(text, ui, macOs))
+            {
+                wrong.Add($"{command.Id}: {shown} instead of {KeyNames.Format(text, ui, macOs)}");
+            }
+
+            checkedCommands++;
+        }
+
+        Assert.True(checkedCommands > 20);
+        Assert.Empty(wrong);
+    }
+
     [AvaloniaFact]
     public void EveryCommandHasItsOwnIcon()
     {

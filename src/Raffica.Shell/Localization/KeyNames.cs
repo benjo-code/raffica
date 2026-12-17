@@ -67,15 +67,52 @@ public static class KeyNames
             return string.Empty;
         }
 
+        return Join(Tokens(shortcut), ui, macOs);
+    }
+
+    /// <summary>
+    /// A shortcut written with English names as a gesture, which <see cref="Format(KeyGesture, CultureInfo)"/> writes like the text itself; null when it names no key or one that is not known. A digit is the key of that
+    /// digit (<see cref="KeyGesture.Parse"/> reads it as the number of a key).
+    /// </summary>
+    public static KeyGesture? Parse(string shortcut)
+    {
+        ArgumentNullException.ThrowIfNull(shortcut);
+        var modifiers = KeyModifiers.None;
+        var key = Key.None;
+        foreach (var token in Tokens(shortcut))
+        {
+            var modifier = MacPlace(token) switch
+            {
+                0 => KeyModifiers.Control,
+                1 => KeyModifiers.Alt,
+                2 => KeyModifiers.Shift,
+                3 => KeyModifiers.Meta,
+                _ => KeyModifiers.None,
+            };
+            if (modifier != KeyModifiers.None)
+            {
+                modifiers |= modifier;
+            }
+            else if (key != Key.None || (key = KeyOf(token)) == Key.None)
+            {
+                return null;
+            }
+        }
+
+        return key == Key.None ? null : new KeyGesture(key, modifiers);
+    }
+
+    private static List<string> Tokens(string shortcut)
+    {
         // "Ctrl++" ends in the plus key itself.
-        var plusKey = shortcut.Length > 1 && shortcut.EndsWith('+');
+        var plusKey = shortcut.EndsWith('+');
         var parts = (plusKey ? shortcut[..^1] : shortcut).Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
         if (plusKey)
         {
             parts.Add("+");
         }
 
-        return Join(parts, ui, macOs);
+        return parts;
     }
 
     private static string Join(List<string> parts, CultureInfo ui, bool macOs)
@@ -121,6 +158,30 @@ public static class KeyNames
         >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
         Key.OemPlus => "+",
         Key.OemMinus => "-",
+        Key.OemComma => ",",
+        Key.OemPeriod => ".",
+        Key.OemOpenBrackets => "[",
+        Key.OemCloseBrackets => "]",
+
+        // These keys have two names in the enumeration; which one ToString takes is open.
+        Key.PageUp => "PageUp",
+        Key.PageDown => "PageDown",
+        Key.Enter => "Enter",
         _ => key.ToString(),
+    };
+
+    // The key a token of a shortcut text names: the reverse of KeyToken, with the other names of the keys that Name knows.
+    private static Key KeyOf(string token) => token.ToLowerInvariant() switch
+    {
+        [>= '0' and <= '9' and var digit] => Key.D0 + (digit - '0'),
+        "+" => Key.OemPlus,
+        "-" => Key.OemMinus,
+        "," => Key.OemComma,
+        "." => Key.OemPeriod,
+        "[" => Key.OemOpenBrackets,
+        "]" => Key.OemCloseBrackets,
+        "esc" => Key.Escape,
+        "del" => Key.Delete,
+        _ => !char.IsAsciiDigit(token[0]) && Enum.TryParse<Key>(token, ignoreCase: true, out var key) ? key : Key.None,
     };
 }

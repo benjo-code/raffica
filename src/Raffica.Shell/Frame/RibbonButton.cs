@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
 
@@ -158,17 +159,9 @@ public class RibbonButton : Button
         }
 
         AutomationProperties.SetName(item, command.Name);
-        if (!string.IsNullOrEmpty(command.Shortcut))
-        {
-            try
-            {
-                item.InputGesture = KeyGesture.Parse(command.Shortcut);
-            }
-            catch (FormatException)
-            {
-                // A shortcut that is not a key gesture stays visible in the tooltip only.
-            }
-        }
+
+        // A shortcut that names no key stays visible in the tooltip only.
+        item.InputGesture = command.Shortcut is { } shortcut ? KeyNames.Parse(shortcut) : null;
 
         if (command.Items is { Count: > 0 } children)
         {
