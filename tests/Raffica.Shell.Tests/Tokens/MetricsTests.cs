@@ -37,7 +37,7 @@ public sealed class MetricsTests
         { "Raffica.Size.TabRow", "Double", "32" },
         { "Raffica.Size.Ribbon", "Double", "92" },
         { "Raffica.Size.RibbonCompact", "Double", "40" },
-        { "Raffica.Size.StatusBar", "Double", "30" },
+        { "Raffica.Size.StatusBar", "Double", "26" },
         { "Raffica.Size.PanelHeader", "Double", "38" },
         { "Raffica.Size.SearchField", "Double", "26" },
         { "Raffica.Size.CaptionButton", "Double", "46" },
@@ -53,10 +53,14 @@ public sealed class MetricsTests
         { "Raffica.Size.TileLarge", "Double", "60" },
         { "Raffica.Size.TileLargeMin", "Double", "54" },
         { "Raffica.Size.FieldCode", "Double", "18" },
-        { "Raffica.Size.StatusCell", "Double", "20" },
-        { "Raffica.Size.ZoomButton", "Double", "24" },
+        { "Raffica.Size.StatusCell", "Double", "25" },
+        { "Raffica.Size.ZoomButton", "Double", "26" },
+        { "Raffica.Size.ZoomButtonHeight", "Double", "20" },
         { "Raffica.Size.ZoomSlider", "Double", "96" },
-        { "Raffica.Size.StatusCellGap", "Double", "16" },
+        { "Raffica.Size.SideIndex", "Double", "28" },
+        { "Raffica.Size.SideTab", "Double", "25" },
+        { "Raffica.Size.PaneLeft", "Double", "232" },
+        { "Raffica.Size.PaneRight", "Double", "300" },
         { "Raffica.Rule.Width", "Double", "1" },
         { "Raffica.Focus.RingWidth", "Double", "2" },
         { "Raffica.Focus.RingOffset", "Double", "2" },
@@ -84,10 +88,22 @@ public sealed class MetricsTests
         Assert.Equal(value, double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture));
     }
 
+    // The windows set the widths of the panes with the constants of PaneMetrics: one value with the tokens.
+    [Theory]
+    [InlineData("Raffica.Size.PaneLeft", Raffica.Shell.Frame.PaneMetrics.LeftWidth)]
+    [InlineData("Raffica.Size.PaneRight", Raffica.Shell.Frame.PaneMetrics.RightWidth)]
+    public void ThePaneTokensAreTheConstantsOfThePanes(string key, double value)
+    {
+        var element = Load().Elements().Single(e => (string?)e.Attribute(X + "Key") == key);
+
+        Assert.Equal(value, double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     [Theory]
     [InlineData("Raffica.Size.RibbonButton")]
     [InlineData("Raffica.Size.DocumentTab")]
     [InlineData("Raffica.Size.DocumentTabMax")]
+    [InlineData("Raffica.Size.StatusCellGap")]
     public void TheMetricsOfTheOldFrameAreGone(string key)
     {
         Assert.DoesNotContain(Load().Elements(), e => (string?)e.Attribute(X + "Key") == key);

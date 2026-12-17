@@ -48,9 +48,11 @@ internal static class FrameDemoSettings
 
 /// <summary>
 /// The demo window of the app frame (<c>--view frame</c>): the shared frame with the drawn title bar (mark, three document tabs, search
-/// over the ribbon), the sample Write ribbon, a navigation pane, the document page, a comments pane, the notification bar and the
-/// status bar. F6, the Alt field codes (with Q for the search field and 6 and 7 for the side panes) and Ctrl+K work. Without any document tab it shows the start view; the File tab shows it too. The
-/// start tiles and the recent files only record their request in the notification bar, nothing is opened.
+/// over the ribbon), the sample Write ribbon, a side index at each window edge with two panes behind it (Outline and Pages at the left,
+/// Comments and Changes at the right; the tab of the open pane is current and closes it, another tab swaps the pane), the document page, the
+/// notification bar and a status bar of buttons. F6 (left index, left pane, document, right pane, right index, status bar), the Alt field codes
+/// (Q for the search field, 6 and 7 for the side panes or their indexes) and Ctrl+K work. Without any document tab it shows the start view, which has
+/// no index; the File tab shows it too. The start tiles and the recent files only record their request in the notification bar, nothing is opened.
 /// </summary>
 internal sealed partial class FrameDemoWindow : Window
 {
@@ -60,6 +62,7 @@ internal sealed partial class FrameDemoWindow : Window
     private readonly IDisposable _fieldCodes;
     private readonly RibbonTabDefinition _homeTab;
     private readonly StartView _start;
+    private readonly DemoPaneSet _panes;
     private ShellSettings _settings;
     private bool _startShown;
     private int _untitled;
@@ -85,7 +88,8 @@ internal sealed partial class FrameDemoWindow : Window
         Title = GalleryStrings.FrameWindowTitle;
 
         Frame = new AppFrame();
-        var definition = DemoRibbon.Create(name => Notify(GalleryStrings.RanCommand(name)), () => SetCompact(!Frame.IsCompact), OpenSettings);
+        _panes = new DemoPaneSet(name => Notify(GalleryStrings.RanCommand(name)), RefreshCommandStates);
+        var definition = DemoRibbon.Create(name => Notify(GalleryStrings.RanCommand(name)), () => SetCompact(!Frame.IsCompact), OpenSettings, _panes.Commands);
         _homeTab = definition.Tabs.Single(t => t.Letter == "H");
         Ribbon = new RibbonView { Definition = definition, ActiveTab = _homeTab, FileTabName = ShellStrings.RibbonFile, IsTabsOnly = _settings.TabsOnly };
         Ribbon.FileRequested += () => ShowStart();
@@ -124,21 +128,10 @@ internal sealed partial class FrameDemoWindow : Window
             }
         };
 
-        NavigationPane = new Pane { Title = ShellStrings.PaneNavigation, Width = 240, Content = CreateOutline() };
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument, Content = DemoDocument.Create(out var input) };
-        CommentsPane = new Pane { Title = ShellStrings.PaneComments, Width = 280, Content = CreateComments() };
         InputTarget = input;
-        FieldCodeBadge.SetCode(NavigationPane, "6");
-        FieldCodeBadge.SetCode(CommentsPane, "7");
 
-        Status = new StatusBar
-        {
-            SaveState = GalleryStrings.StatusSaved,
-            Position = GalleryStrings.StatusPosition,
-            Count = GalleryStrings.StatusCount,
-            ZoomText = GalleryStrings.StatusZoom,
-        };
-        Status.ZoomChanged += (_, zoom) => Status.ZoomText = string.Create(CultureInfo.InvariantCulture, $"{zoom:0}%");
+        Status = new DemoStatus(name => Notify(GalleryStrings.RanCommand(name)), _panes.Commands[(int)DemoPane.Outline]).Bar;
 
         _start = new StartView { Tiles = StartTile.Standard(), Recent = CreateRecent(), OwnApp = StartApp.Write };
         _start.NewRequested += app => Notify(app == StartApp.Pdf ? GalleryStrings.RequestedOpenPdf : GalleryStrings.RequestedNew(app.ToString()));
@@ -153,12 +146,12 @@ internal sealed partial class FrameDemoWindow : Window
 
         // Window-wide keys: Ctrl+K, F6 / Shift+F6 and the Alt field codes.
         FrameKeys.Attach(this, TitleSearch);
-        var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane], Status);
+        _ = new PaneFocus(this, [LeftIndex, NavigationPane, DocumentPane, CommentsPane, RightIndex, Status], Status);
         FieldCodeTarget[] targets =
         [
             new("Q", TitleSearch.FocusAndSelect),
-            new("6", () => paneFocus.Focus(NavigationPane)),
-            new("7", () => paneFocus.Focus(CommentsPane)),
+            PaneFocus.SideTarget("6", NavigationPane, LeftIndex),
+            PaneFocus.SideTarget("7", CommentsPane, RightIndex),
         ];
         _fieldCodes = FieldCodeInput.Attach(this, new FieldCodeSession(definition), Ribbon, Status, targets);
         Closed += (_, _) => _fieldCodes.Dispose();
@@ -176,11 +169,19 @@ internal sealed partial class FrameDemoWindow : Window
 
     public StatusBar Status { get; }
 
-    public Pane NavigationPane { get; }
+    /// <summary>The index at the left window edge: the tabs of the outline and the pages.</summary>
+    public SideIndex LeftIndex => _panes.LeftIndex;
+
+    /// <summary>The index at the right window edge: the tabs of the comments and the changes.</summary>
+    public SideIndex RightIndex => _panes.RightIndex;
+
+    /// <summary>The pane at the left: the outline or the pages, while one of them is open.</summary>
+    public Pane NavigationPane => _panes.LeftPane;
 
     public Pane DocumentPane { get; }
 
-    public Pane CommentsPane { get; }
+    /// <summary>The pane at the right: the comments or the changes, while one of them is open.</summary>
+    public Pane CommentsPane => _panes.RightPane;
 
     /// <summary>The text box on the page that the input measurement types into.</summary>
     public TextBox InputTarget { get; }
@@ -218,45 +219,11 @@ internal sealed partial class FrameDemoWindow : Window
     internal void Notify(string message) =>
         Frame.Notification = new NotificationBar { Message = message };
 
-    private static ListBox CreateOutline()
+    /// <summary>Asks the ribbon and the status bar for the state of their commands again (the indexes and panes do it themselves).</summary>
+    private void RefreshCommandStates()
     {
-        var outline = new ListBox
-        {
-            ItemsSource = new[] { GalleryStrings.Outline1, GalleryStrings.Outline2, GalleryStrings.Outline3, GalleryStrings.Outline4 },
-            SelectedIndex = 0,
-        };
-        outline.Classes.Add("outline");
-        AutomationProperties.SetName(outline, GalleryStrings.OutlineName);
-        return outline;
-    }
-
-    private StackPanel CreateComments()
-    {
-        static Border Comment(string author, string text)
-        {
-            var name = new TextBlock { Text = author };
-            name.Classes.Add("comment-author");
-            var body = new TextBlock { Text = text };
-            body.Classes.Add("comment-text");
-            var card = new Border { Child = new StackPanel { Spacing = 2, Children = { name, body } } };
-            card.Classes.Add("comment");
-            return card;
-        }
-
-        // The button gives F6 something to focus in this pane.
-        var add = new Button { Content = GalleryStrings.CmdNewComment, HorizontalAlignment = HorizontalAlignment.Left };
-        add.Classes.Add("boxed");
-        add.Click += (_, _) => Notify(GalleryStrings.RanCommand(GalleryStrings.CmdNewComment));
-
-        return new StackPanel
-        {
-            Children =
-            {
-                Comment(GalleryStrings.CommentAuthor1, GalleryStrings.Comment1),
-                Comment(GalleryStrings.CommentAuthor2, GalleryStrings.Comment2),
-                add,
-            },
-        };
+        Ribbon.RefreshCommandStates();
+        Status.RefreshStates();
     }
 
     private void OnSettingsOk(ShellSettings settings)
@@ -294,10 +261,11 @@ internal sealed partial class FrameDemoWindow : Window
     private void ShowStart()
     {
         _startShown = true;
-        NavigationPane.IsOpen = false;
-        CommentsPane.IsOpen = false;
+        _panes.IsHidden = true;
         DocumentPane.IsOpen = false;
         TitleBarOf().ShowQuickAccess = false;
+        Frame.LeftIndex = null;
+        Frame.RightIndex = null;
         Frame.LeftPane = null;
         Frame.RightPane = null;
         Frame.StatusBar = null;
@@ -313,12 +281,13 @@ internal sealed partial class FrameDemoWindow : Window
         TitleBarOf().ShowQuickAccess = true;
         Frame.TabRow = Ribbon.TabRow;
         Frame.Band = Ribbon.Band;
+        Frame.LeftIndex = LeftIndex;
+        Frame.RightIndex = RightIndex;
         Frame.LeftPane = NavigationPane;
         Frame.RightPane = CommentsPane;
         Frame.Document = DocumentPane;
         Frame.StatusBar = Status;
-        NavigationPane.IsOpen = true;
-        CommentsPane.IsOpen = true;
+        _panes.IsHidden = false;
         DocumentPane.IsOpen = true;
     }
 

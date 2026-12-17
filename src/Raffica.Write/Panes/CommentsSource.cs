@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 
@@ -23,8 +24,9 @@ internal sealed record CommentRow(int Id, string Author, DateTimeOffset? Date, s
 /// <param name="Comments">The live comment of each row, at the same index (what the actions check; never kept across a refresh).</param>
 /// <param name="Total">How many comments the document has.</param>
 /// <param name="Matching">How many rows pass the filter (before the limit).</param>
+/// <param name="Threads">How many threads pass the filter.</param>
 /// <param name="Unreadable">The file has a comments part that could not be read (no row, and no comment can be made).</param>
-internal sealed record CommentsView(IReadOnlyList<CommentRow> Rows, IReadOnlyList<Comment> Comments, int Total, int Matching, bool Unreadable = false);
+internal sealed record CommentsView(IReadOnlyList<CommentRow> Rows, IReadOnlyList<Comment> Comments, int Total, int Matching, int Threads, bool Unreadable = false);
 
 /// <summary>What a button of a row asks: resolve or reopen the thread, or delete the comment (and the replies of a root).</summary>
 internal enum CommentRowCommand
@@ -63,6 +65,7 @@ internal sealed record CommentPost(CommentPostKind Kind, string Text, Comment? T
 /// <param name="EnsureAuthorAsync">Asks for the author's name once if there is none; true when there is one (false: the user cancelled and nothing may be written).</param>
 /// <param name="Note">Shows a short note in the window; null in a pane without a window.</param>
 /// <param name="FocusPage">Puts the keyboard focus on the page, where the composer's focus goes when no list is shown; null in a pane without a window.</param>
+/// <param name="LastInput">How the user acted last, with the pointer or the keyboard: a focus the pane moves shows its ring for the keyboard only. Null in a pane without a window (then the keyboard).</param>
 internal sealed record CommentsPaneActions(
     Func<string?> BlockedReason,
     Func<string?> AddReason,
@@ -72,7 +75,8 @@ internal sealed record CommentsPaneActions(
     Func<Comment?> CommentAtCaret,
     Func<Task<bool>> EnsureAuthorAsync,
     Action<string>? Note = null,
-    Action? FocusPage = null);
+    Action? FocusPage = null,
+    Func<NavigationMethod>? LastInput = null);
 
 /// <summary>
 /// Reads the comments of a document for the comments pane, the way the revisions pane reads revisions: on the UI thread where the model is edited, remembered for the model and its edit moves (an undo restores an old stamp
@@ -106,6 +110,7 @@ internal sealed class CommentsSource
         var rows = new List<CommentRow>();
         var comments = new List<Comment>();
         var matching = 0;
+        var threads = 0;
         foreach (var thread in view.Threads)
         {
             if (!showResolved && thread.Root.Done)
@@ -113,6 +118,7 @@ internal sealed class CommentsSource
                 continue;
             }
 
+            threads++;
             matching += 1 + thread.Replies.Count;
             if (rows.Count >= MaximumRows)
             {
@@ -129,7 +135,7 @@ internal sealed class CommentsSource
             }
         }
 
-        var result = new CommentsView(rows, comments, model.Comments?.Comments.Count ?? 0, matching, model.CommentsUnreadable);
+        var result = new CommentsView(rows, comments, model.Comments?.Comments.Count ?? 0, matching, threads, model.CommentsUnreadable);
         _result = (view, showResolved, result);
         return result;
     }

@@ -92,7 +92,7 @@ internal sealed partial class WriteWindow
     // The buttons of the active tab's outline pane follow the rules again (the ribbon's states were refreshed).
     private void RefreshOutlineButtons()
     {
-        if (_outlineHost is { IsOpen: true } && Workspace.Active is { } tab && _outlines.TryGetValue(tab, out var pane))
+        if (OutlineHost.IsOpen && Workspace.Active is { } tab && _outlines.TryGetValue(tab, out var pane))
         {
             pane.RefreshButtons();
         }
@@ -119,7 +119,7 @@ internal sealed partial class WriteWindow
             return false;
         }
 
-        var inPane = _outlineActing is not null || _outlines.Values.Any(p => p.IsKeyboardFocusWithin);
+        var inPane = _outlineActing is not null || InOutline(FocusedElement());
         var taken = view.RunStructureCommand(id);
         if (!inPane && !view.IsFocused)
         {
@@ -129,10 +129,10 @@ internal sealed partial class WriteWindow
         return taken;
     }
 
-    // The keys of the outline commands in the outline pane: the page view owns them while it has the focus, the window forwards them when the focus is in the pane's list.
+    // The keys of the outline commands in the outline pane: the page view owns them while it has the focus, the window forwards them when the focus is anywhere in the pane (its list, its footer, its header).
     private bool ForwardStructureKey(KeyEventArgs e, bool repeat)
     {
-        if (!_outlines.Values.Any(p => p.IsKeyboardFocusWithin) || EditingKeys.StructureCommandFor(e.Key, e.KeyModifiers, MacOsKeys) is not { } id)
+        if (!InOutline(FocusedElement()) || EditingKeys.StructureCommandFor(e.Key, e.KeyModifiers, MacOsKeys) is not { } id)
         {
             return false;
         }

@@ -25,7 +25,7 @@ public sealed class CardFocusTests
         var fixture = new WindowFixture();
         var window = fixture.Show();
         _ = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Poi)).Tab;
-        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
+        await WindowFixture.AtRestAsync(window);
         return (fixture, window);
     }
 
@@ -103,13 +103,13 @@ public sealed class CardFocusTests
         Assert.True(window.RunCommand(WriteCommandIds.SectionsPane));
         WindowFixture.Pump();
         window.UpdateLayout();
-        var inPane = window.FormattingHost!.GetVisualDescendants().OfType<InputElement>().First(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible);
+        var inPane = window.FormattingHost.GetVisualDescendants().OfType<InputElement>().First(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible);
         inPane.Focus(NavigationMethod.Tab);
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
 
         Assert.True(window.RunCommand(WriteCommandIds.Settings));
         await CancelCardAsync(window);
 
-        Assert.True(window.FormattingHost!.IsKeyboardFocusWithin);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
     }
 }

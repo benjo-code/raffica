@@ -367,7 +367,7 @@ public sealed class WriteWindowSectionTests
         await EnterFooterAsync(window, view, 1);
         Assert.Equal(StoryKind.HeaderFooter, view.ActiveStory?.Kind);
         const string Shared = "Footer, section 2, shared with sections 3 and 4";
-        Assert.Equal(Shared, window.Status.Count);
+        Assert.Equal(Shared, window.Status.Context);
         var reads = window.StoryStatusReads;
         Assert.True(reads >= 1);
         var epoch = session.SectionEpoch;
@@ -378,7 +378,7 @@ public sealed class WriteWindowSectionTests
         {
             window.KeyTextInput("x");
             WindowFixture.Pump();
-            Assert.Equal(Shared, window.Status.Count);
+            Assert.Equal(Shared, window.Status.Context);
         }
 
         Assert.True(tab.Docx.Model.Edits.Revision > revision);
@@ -393,14 +393,14 @@ public sealed class WriteWindowSectionTests
         Assert.NotEqual(epoch, session.SectionEpoch);
         Assert.Equal("Footer, section 2", window.StoryStatusText(view));
         Assert.Equal(reads + 1, window.StoryStatusReads);
-        Assert.Equal("Footer, section 2", window.Status.Count);
+        Assert.Equal("Footer, section 2", window.Status.Context);
         Assert.Equal(reads + 1, window.StoryStatusReads);
 
         // Same as previous again (undo is the same step): the sharing is back.
         Assert.True(window.RunCommand(WriteCommandIds.Undo));
         WindowFixture.Pump();
         Assert.Equal(Shared, window.StoryStatusText(view));
-        Assert.Equal(Shared, window.Status.Count);
+        Assert.Equal(Shared, window.Status.Context);
     }
 
     [AvaloniaFact]
@@ -468,20 +468,20 @@ public sealed class WriteWindowSectionTests
         Assert.Null(FooterReference(tab, 0));
         Assert.NotNull(FooterReference(tab, 1));
         Assert.Null(FooterReference(tab, 2));
-        Assert.Empty(window.Status.Count ?? string.Empty);
+        Assert.Empty(window.Status.Context ?? string.Empty);
 
         // A double click in the footer of page 2 enters it, and the status line says whose it is and with whom it is shared.
         var view = window.ActiveView!;
         await EnterFooterAsync(window, view, 1);
         Assert.Equal(StoryKind.HeaderFooter, view.ActiveStory?.Kind);
-        Assert.Equal("Footer, section 2, shared with sections 3 and 4", window.Status.Count);
+        Assert.Equal("Footer, section 2, shared with sections 3 and 4", window.Status.Context);
         Assert.Equal("Footer, section 2, shared with sections 3 and 4", window.StoryStatusText(view));
 
         // Esc leaves it and the words go.
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         WindowFixture.Pump();
         Assert.Null(view.ActiveStory);
-        Assert.True(string.IsNullOrEmpty(window.Status.Count));
+        Assert.True(string.IsNullOrEmpty(window.Status.Context));
     }
 
 

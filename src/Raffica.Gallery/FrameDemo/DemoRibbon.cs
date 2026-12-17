@@ -3,6 +3,22 @@ using Raffica.Shell.Localization;
 
 namespace Raffica.Gallery.FrameDemo;
 
+/// <summary>The panes of the frame demo: two at each side of the window, one of them open at a time.</summary>
+public enum DemoPane
+{
+    /// <summary>The outline of the headings, left.</summary>
+    Outline,
+
+    /// <summary>The pages, left.</summary>
+    Pages,
+
+    /// <summary>The comments, right.</summary>
+    Comments,
+
+    /// <summary>The tracked changes, right.</summary>
+    Changes,
+}
+
 /// <summary>
 /// The sample Write ribbon of the frame demo: the tabs Home, Insert, Review and View with about fifty commands (the File tab is the
 /// ribbon view's own, <see cref="RibbonView.FileTabName"/>). The History group of Home holds the three commands of the quick-access
@@ -10,7 +26,7 @@ namespace Raffica.Gallery.FrameDemo;
 /// language, so the German layout test sees real German lengths. Every command does something small and harmless: it reports
 /// "Ran: name" through <c>ran</c>. The field codes follow the scheme of the design spec: the digit of the group plus the position in
 /// the group (13 is the third command of group 1), so the codes of a tab never begin one another; the items of the paste menu carry
-/// the letters K and T.
+/// the letters K and T. The View tab holds the four pane commands (<see cref="PaneCommands"/>), the very commands the side tabs run.
 /// </summary>
 public static class DemoRibbon
 {
@@ -24,14 +40,47 @@ public static class DemoRibbon
         return definition.Tabs.Single(t => t.Letter == "H").Groups[0].Commands;
     }
 
+    /// <summary>The title of a pane in the running language.</summary>
+    public static string PaneTitle(DemoPane pane) => pane switch
+    {
+        DemoPane.Outline => GalleryStrings.OutlineName,
+        DemoPane.Pages => GalleryStrings.PanePages,
+        DemoPane.Comments => ShellStrings.PaneComments,
+        _ => GalleryStrings.PaneChanges,
+    };
+
+    /// <summary>
+    /// The four pane commands, in the order of <see cref="DemoPane"/>: each is a switch (checked while its pane is open) that runs <paramref name="toggle"/>.
+    /// The ribbon's View tab and the tabs of the side indexes hold these instances.
+    /// </summary>
+    /// <param name="isOpen">Whether a pane is the open one of its side.</param>
+    /// <param name="toggle">Opens a pane, or closes it when it is the open one.</param>
+    public static IReadOnlyList<CommandDefinition> PaneCommands(Func<DemoPane, bool> isOpen, Action<DemoPane> toggle)
+    {
+        ArgumentNullException.ThrowIfNull(isOpen);
+        ArgumentNullException.ThrowIfNull(toggle);
+        return
+        [
+            Pane(DemoPane.Outline, "ListTree", "41"),
+            Pane(DemoPane.Pages, "LayoutGrid", "42"),
+            Pane(DemoPane.Comments, "MessageSquareText", "43"),
+            Pane(DemoPane.Changes, "FileDiff", "44"),
+        ];
+
+        CommandDefinition Pane(DemoPane pane, string icon, string code) =>
+            new("pane." + pane.ToString().ToLowerInvariant(), PaneTitle(pane), "Raffica.Icon." + icon, code, () => toggle(pane), CheckedWhen: () => isOpen(pane));
+    }
+
     /// <param name="ran">Called with the name of a command that ran.</param>
     /// <param name="toggleCompact">Called by the "Compact command bar" command of the View tab.</param>
     /// <param name="openSettings">Called by the "Settings" command of the View tab (the gallery has no Start with a settings entry).</param>
-    public static RibbonDefinition Create(Action<string> ran, Action toggleCompact, Action openSettings)
+    /// <param name="panes">The four pane commands (<see cref="PaneCommands"/>), shown in the Panes group of the View tab.</param>
+    public static RibbonDefinition Create(Action<string> ran, Action toggleCompact, Action openSettings, IReadOnlyList<CommandDefinition> panes)
     {
         ArgumentNullException.ThrowIfNull(ran);
         ArgumentNullException.ThrowIfNull(toggleCompact);
         ArgumentNullException.ThrowIfNull(openSettings);
+        ArgumentNullException.ThrowIfNull(panes);
 
         CommandDefinition Cmd(
             string id,
@@ -171,8 +220,8 @@ public static class DemoRibbon
             [
                 Cmd("ruler", GalleryStrings.CmdRuler, "AlignLeft", "21"),
                 Cmd("grid", GalleryStrings.CmdGridlines, "AlignCenter", "22"),
-                Cmd("nav", GalleryStrings.CmdNavigationPane, "ChevronRight", "23"),
             ]),
+            new RibbonGroupDefinition(GalleryStrings.GroupPanes, "4", panes),
             new RibbonGroupDefinition(GalleryStrings.GroupLayout, "3",
             [
                 Cmd("compact", GalleryStrings.CmdCompact, "Minus", "31", Large, run: toggleCompact),

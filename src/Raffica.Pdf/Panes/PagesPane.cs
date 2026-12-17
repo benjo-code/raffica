@@ -14,6 +14,7 @@ using Raffica.Core.Viewing;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Organizing;
 using Raffica.Pdf.Viewing;
+using Raffica.Shell.Frame;
 
 namespace Raffica.Pdf.Panes;
 
@@ -23,9 +24,10 @@ namespace Raffica.Pdf.Panes;
 /// background priority) and are requested only for the items the list has realised, only after the page view drew its first sharp page,
 /// and only while the pane is on screen: a pane that is not shown (another tab, the outline) cancels its requests and lets go of its
 /// bitmaps. The converted bitmaps come from the same bridge as the page view (<see cref="TileBitmaps"/>). While the tab's page plan is open
-/// (<see cref="OrganizeSession.IsActive"/>) the pane shows the <see cref="OrganizeList"/> instead and requests nothing of its own.
+/// (<see cref="OrganizeSession.IsActive"/>) the pane shows the <see cref="OrganizeList"/> instead and requests nothing of its own, and has the
+/// footer with the commands of the selected pages; the count in the header is the number of pages, while the plan is open that of the plan.
 /// </summary>
-internal sealed class PagesPane : UserControl, IDisposable
+internal sealed partial class PagesPane : UserControl, IPaneSheet, INavPane, IDisposable
 {
     // The stand-in for the size of a page that is not known yet (A4 in points).
     private static readonly PdfPageSize FallbackPageSize = new(595.28, 841.89);
@@ -71,7 +73,8 @@ internal sealed class PagesPane : UserControl, IDisposable
             ItemTemplate = new FuncDataTemplate<int>((page, _) => new ThumbnailItem(this, page)),
             SelectedIndex = _pages.Length > 0 ? _marked : -1,
         };
-        _list.Classes.Add("nav-list");
+        _list.Classes.Add("pane-rows");
+        _list.Classes.Add("cards");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, PdfStrings.PanePages);
         _list.ContainerPrepared += (_, e) =>
@@ -129,6 +132,9 @@ internal sealed class PagesPane : UserControl, IDisposable
 
     /// <summary>The list item of a page, or <see langword="null"/> when it is not realised.</summary>
     internal ListBoxItem? ContainerOf(int page) => _list.ContainerFromIndex(page) as ListBoxItem;
+
+    /// <inheritdoc/>
+    public void EnterList(NavigationMethod method) => NavList.MoveTo(_list, _marked, method);
 
     /// <summary>Goes to a page (a click or Enter on its thumbnail).</summary>
     internal void Choose(int page)
@@ -191,6 +197,7 @@ internal sealed class PagesPane : UserControl, IDisposable
 
         _organize?.Dispose();
         _organize = null;
+        _footer = null;
         StopRequesting();
         ReleaseSource();
     }
@@ -242,6 +249,8 @@ internal sealed class PagesPane : UserControl, IDisposable
             Content = _list;
             RequestReplan();
         }
+
+        UpdateSheet();
     }
 
     private void Decorate(Control container, int index)
@@ -505,6 +514,7 @@ internal sealed class PagesPane : UserControl, IDisposable
         {
             Orientation = Orientation.Vertical;
             Spacing = 4;
+            Margin = new Thickness(0, 8, 0, 6);
             HorizontalAlignment = HorizontalAlignment.Center;
             Children.Add(new ThumbnailImage(owner, page));
             var number = new TextBlock { Text = PdfStrings.Fill("{0}", page + 1), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12 };
@@ -558,7 +568,7 @@ internal sealed class ThumbnailImage : Control
         var brush = Brush(current ? "Raffica.Brush.Ink" : "Raffica.Brush.Rule");
         if (brush is not null)
         {
-            var thickness = current ? 3 : 1;
+            var thickness = current ? 2 : 1;
             context.DrawRectangle(null, new Pen(brush, thickness), rect.Deflate(thickness / 2.0));
         }
     }

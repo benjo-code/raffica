@@ -6,6 +6,13 @@ using Avalonia.VisualTree;
 
 namespace Raffica.Pdf.Panes;
 
+/// <summary>A pane whose list has a row to start at (the current page, the chosen bookmark).</summary>
+internal interface INavPane
+{
+    /// <summary>The pane was opened and the focus put into it the way <paramref name="method"/> says: when that is on the list, it goes on to the row to start at, at once.</summary>
+    void EnterList(NavigationMethod method);
+}
+
 /// <summary>What the list of a navigation pane does with the keyboard focus, shared by the pages pane and the outline pane.</summary>
 internal static class NavList
 {
@@ -48,30 +55,30 @@ internal static class NavList
             return;
         }
 
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                var row = target();
-                var focused = FocusedIndex(list);
-                if (focused < 0 || row < 0 || row >= list.ItemCount)
-                {
-                    return;
-                }
+        Dispatcher.UIThread.Post(() => MoveTo(list, target(), NavigationMethod.Tab), DispatcherPriority.Input);
+    }
 
-                list.SelectedIndex = row;
-                if (focused == row)
-                {
-                    return;
-                }
+    /// <summary>Moves a focus that is on a row of the list to <paramref name="row"/>, selected and scrolled into view; a focus elsewhere stays where it is.</summary>
+    public static void MoveTo(ListBox list, int row, NavigationMethod method)
+    {
+        var focused = FocusedIndex(list);
+        if (focused < 0 || row < 0 || row >= list.ItemCount)
+        {
+            return;
+        }
 
-                list.ScrollIntoView(row);
-                if (list.ContainerFromIndex(row) is null)
-                {
-                    list.UpdateLayout();
-                }
+        list.SelectedIndex = row;
+        if (focused == row)
+        {
+            return;
+        }
 
-                list.ContainerFromIndex(row)?.Focus(NavigationMethod.Tab);
-            },
-            DispatcherPriority.Input);
+        list.ScrollIntoView(row);
+        if (list.ContainerFromIndex(row) is null)
+        {
+            list.UpdateLayout();
+        }
+
+        list.ContainerFromIndex(row)?.Focus(method);
     }
 }

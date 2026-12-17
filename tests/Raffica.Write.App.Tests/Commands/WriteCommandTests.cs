@@ -36,6 +36,38 @@ public sealed class WriteCommandTests
         Assert.Equal([WriteRibbon.HomeLetter, WriteRibbon.InsertLetter, WriteRibbon.TableLetter, WriteRibbon.LayoutLetter, WriteRibbon.ReferencesLetter, WriteRibbon.ReviewLetter, WriteRibbon.ViewLetter], WriteCommandCatalog.Tabs.Select(t => t.Letter).ToArray());
     }
 
+    // The menu of a command (the zoom menu, the overflow menu of a narrow ribbon) writes a shortcut as the tooltips and the help do, on every system.
+    [AvaloniaTheory]
+    [InlineData("en", false)]
+    [InlineData("de", false)]
+    [InlineData("en", true)]
+    [InlineData("de", true)]
+    public void AMenuShowsTheShortcutOfEveryCommandAsItIsWrittenElsewhere(string language, bool macOs)
+    {
+        var ui = CultureInfo.GetCultureInfo(language);
+        var checkedCommands = 0;
+        var wrong = new List<string>();
+        foreach (var command in WriteCommandCatalog.Commands)
+        {
+            if (command.ShortcutFor(macOs)?.Text(macOs) is not { } text)
+            {
+                continue;
+            }
+
+            var item = RibbonButton.CreateMenuItem(new CommandDefinition(command.Id, command.Name, "Raffica.Icon." + command.Icon, command.FieldCode, Shortcut: text), _ => { });
+            var shown = item.InputGesture is { } gesture ? KeyNames.Format(gesture, ui, macOs) : null;
+            if (shown != KeyNames.Format(text, ui, macOs))
+            {
+                wrong.Add($"{command.Id}: {shown} instead of {KeyNames.Format(text, ui, macOs)}");
+            }
+
+            checkedCommands++;
+        }
+
+        Assert.True(checkedCommands > 20);
+        Assert.Empty(wrong);
+    }
+
     [AvaloniaFact]
     public void EveryCommandHasItsOwnIcon()
     {
@@ -487,18 +519,18 @@ public sealed class WriteCommandTests
         var view = window.ViewOf(tab)!;
 
         // Before the rest is laid out the count may still grow: a plus.
-        Assert.Equal("Page 1 of 1+", window.Status.Position);
+        Assert.Equal("Page 1 of 1+", window.StatusItems.Page.Text);
         Assert.Equal(WriteWindow.ZoomText(view.Zoom), window.Status.ZoomText);
         Assert.Equal(view.Zoom * 100, window.Status.Zoom, 6);
 
-        await ViewHarness.WaitAsync(() => view.IsLayoutComplete && window.Status.Position?.EndsWith('+') == false, 40000);
+        await ViewHarness.WaitAsync(() => view.IsLayoutComplete && window.StatusItems.Page.Text?.EndsWith('+') == false, 40000);
         var count = view.PageCount;
         Assert.True(count > 100);
-        Assert.Equal($"Page 1 of {count}", window.Status.Position);
+        Assert.Equal($"Page 1 of {count}", window.StatusItems.Page.Text);
 
         view.ScrollToPage(2);
         ViewHarness.Pump();
-        Assert.Equal($"Page 3 of {count}", window.Status.Position);
+        Assert.Equal($"Page 3 of {count}", window.StatusItems.Page.Text);
 
         // The zoom slider of the status bar zooms the view.
         var slider = window.Status.GetVisualDescendants().OfType<Slider>().Single();

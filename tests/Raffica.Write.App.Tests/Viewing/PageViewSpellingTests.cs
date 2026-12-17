@@ -152,11 +152,10 @@ public sealed class PageViewSpellingTests
     {
         var v = await SpellView.OpenAsync([.. Enumerable.Range(0, count + 1).Select(_ => SpellView.R("Alpha. wrold"))]);
         await v.H.LayOutEverythingAsync();
-        var session = v.H.Tab.EnsureEditor();
         for (var i = 1; i <= count; i++)
         {
             var at = v.At(i, 6);
-            Assert.NotNull(session.Apply(e => e.InsertNote(at, NoteType.Footnote), 0));
+            Assert.NotNull(v.Edit(e => e.InsertNote(at, NoteType.Footnote)));
         }
 
         await v.WaitCompleteAsync();
@@ -186,8 +185,7 @@ public sealed class PageViewSpellingTests
         AssertMarksOnTheirWords(v, all: true);
         Assert.Equal("Alpha.9 wrold", v.TextOf(9));
 
-        var session = v.H.Tab.EnsureEditor();
-        Assert.NotNull(session.Apply(e => e.InsertNote(v.At(0, 6), NoteType.Footnote), 0));
+        Assert.NotNull(v.Edit(e => e.InsertNote(v.At(0, 6), NoteType.Footnote)));
         _ = v.H.Capture();
         Assert.Equal("Alpha.10 wrold", v.TextOf(9));
         AssertMarksOnTheirWords(v, all: false);
@@ -197,12 +195,12 @@ public sealed class PageViewSpellingTests
         AssertMarksOnTheirWords(v, all: true);
 
         // Undo and redo renumber again; the marks are never at the old offsets and come back.
-        Assert.NotNull(v.View.ApplyOperation(e => e.History.Undo()));
+        Assert.NotNull(v.Edit(e => e.History.Undo()));
         Assert.Equal("Alpha.9 wrold", v.TextOf(9));
         AssertMarksOnTheirWords(v, all: false);
         await v.WaitCompleteAsync();
         AssertMarksOnTheirWords(v, all: true);
-        Assert.NotNull(v.View.ApplyOperation(e => e.History.Redo()));
+        Assert.NotNull(v.Edit(e => e.History.Redo()));
         Assert.Equal("Alpha.10 wrold", v.TextOf(9));
         AssertMarksOnTheirWords(v, all: false);
         await v.WaitCompleteAsync();
@@ -216,8 +214,7 @@ public sealed class PageViewSpellingTests
         AssertMarksOnTheirWords(v, all: true);
         Assert.Equal("Alpha.99 wrold", v.TextOf(99));
 
-        var session = v.H.Tab.EnsureEditor();
-        Assert.NotNull(session.Apply(e => e.InsertNote(v.At(0, 6), NoteType.Footnote), 0));
+        Assert.NotNull(v.Edit(e => e.InsertNote(v.At(0, 6), NoteType.Footnote)));
         await v.H.LayOutEverythingAsync();
         Assert.Equal("Alpha.100 wrold", v.TextOf(99));
         AssertMarksOnTheirWords(v, all: false);
@@ -233,19 +230,18 @@ public sealed class PageViewSpellingTests
         AssertMarksOnTheirWords(v, all: true);
 
         // The first reference goes with its note: the tenth becomes the ninth.
-        var session = v.H.Tab.EnsureEditor();
-        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(v.At(1, 6), v.At(1, 7)), string.Empty), 0));
+        Assert.NotNull(v.Edit(e => e.InsertText(new TextRange(v.At(1, 6), v.At(1, 7)), string.Empty)));
         Assert.Equal("Alpha.9 wrold", v.TextOf(10));
         AssertMarksOnTheirWords(v, all: false);
         await v.WaitCompleteAsync();
         AssertMarksOnTheirWords(v, all: true);
 
-        Assert.NotNull(v.View.ApplyOperation(e => e.History.Undo()));
+        Assert.NotNull(v.Edit(e => e.History.Undo()));
         Assert.Equal("Alpha.10 wrold", v.TextOf(10));
         AssertMarksOnTheirWords(v, all: false);
         await v.WaitCompleteAsync();
         AssertMarksOnTheirWords(v, all: true);
-        Assert.NotNull(v.View.ApplyOperation(e => e.History.Redo()));
+        Assert.NotNull(v.Edit(e => e.History.Redo()));
         Assert.Equal("Alpha.9 wrold", v.TextOf(10));
         AssertMarksOnTheirWords(v, all: false);
         await v.WaitCompleteAsync();
@@ -260,12 +256,14 @@ public sealed class PageViewSpellingTests
         Assert.True(v.View.SpellLinesDrawn >= 1);
         Assert.Single(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
 
-        // A note added in the first paragraph renumbers notes everywhere: the runner cannot place the edit, so no mark is drawn until the check has been through the document.
-        var session = v.H.Tab.EnsureEditor();
-        Assert.NotNull(session.Apply(e => e.InsertNote(v.At(0, 3), NoteType.Footnote), 0));
+        // A note added in the first paragraph renumbers notes everywhere: the runner cannot place the edit, so no mark is drawn until the check has been through the document. The check
+        // is held meanwhile: on a slow machine its quiet time is over before the frame is drawn.
+        v.Runner.Pause();
+        Assert.NotNull(v.Edit(e => e.InsertNote(v.At(0, 3), NoteType.Footnote)));
         _ = v.H.Capture();
         Assert.Empty(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
         Assert.Equal(0, v.View.SpellLinesDrawn);
+        v.Runner.Resume();
         await v.WaitCompleteAsync();
         _ = v.H.Capture();
         Assert.Single(v.Runner.MarksForDraw(StoryRef.Body, v.P(1)));
@@ -277,7 +275,6 @@ public sealed class PageViewSpellingTests
     public async Task AnEditOfANoteTextHidesNoMarkOfTheBody()
     {
         using var v = await NotedAsync(2);
-        var session = v.H.Tab.EnsureEditor();
         _ = v.H.Capture();
         var before = v.View.SpellLinesDrawn;
         Assert.True(before >= 2);
@@ -285,7 +282,7 @@ public sealed class PageViewSpellingTests
         var note = v.H.Tab.Docx.Model.Footnotes!.Notes.Last(n => n.Content.Blocks.OfType<Paragraph>().Any());
         var paragraph = note.Content.Blocks.OfType<Paragraph>().First();
         var caret = new TextPosition(new StoryRef(StoryKind.Note, note.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)), paragraph, 0);
-        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(caret, caret), "Q"), 0));
+        Assert.NotNull(v.Edit(e => e.InsertText(new TextRange(caret, caret), "Q")));
         _ = v.H.Capture();
         Assert.Equal(before, v.View.SpellLinesDrawn);
     }
@@ -313,8 +310,7 @@ public sealed class PageViewSpellingTests
         using var v = await SpellView.OpenAsync(ThreePages(), pages: true);
         _ = v.H.Capture();
         var wordStart = v.TextOf(0).IndexOf("wrold", StringComparison.Ordinal);
-        var session = v.H.Tab.EnsureEditor();
-        Assert.NotNull(session.Apply(e => e.InsertText(new TextRange(v.At(0, wordStart), v.At(0, wordStart + 5)), "world"), 0));
+        Assert.NotNull(v.Edit(e => e.InsertText(new TextRange(v.At(0, wordStart), v.At(0, wordStart + 5)), "world")));
         await v.WaitCompleteAsync();
         _ = v.H.Capture();
         Assert.Empty(v.Runner.MarksOf(StoryRef.Body, v.P(0)));

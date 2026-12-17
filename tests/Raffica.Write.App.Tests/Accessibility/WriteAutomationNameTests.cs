@@ -250,6 +250,26 @@ public sealed class WriteAutomationNameTests
         Assert.Contains(SameNameAsASibling(window), p => p.Contains("4 controls", StringComparison.Ordinal));
     }
 
+    // How long the first count of the words takes is the machine's: the walk has to find a name for their item before it, too.
+    [AvaloniaFact]
+    public async Task EveryControlHasANameBeforeTheFirstCountOfTheWords()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var path = StyledDocx.Write(fixture.Folder, "uncounted.docx", StyledDocx.Styles, "<w:r><w:t>one</w:t></w:r>");
+        _ = Assert.IsType<Opened>(await window.Flow.OpenAsync(path));
+        window.UpdateLayout();
+
+        var words = window.StatusItems.Words;
+        Assert.Null(words.Text);
+        Assert.Contains(words, window.GetVisualDescendants());
+        Assert.Empty(Unnamed(window));
+        Assert.Equal(WriteStrings.StatusWordsFlyoutTitle, AutomationProperties.GetName(words));
+
+        await WindowFixture.WaitAsync(() => words.IsVisible);
+        Assert.Equal("1 word", AutomationProperties.GetName(words));
+    }
+
     [AvaloniaFact]
     public void AnIconButtonWithoutAnAutomationNameIsFound()
     {

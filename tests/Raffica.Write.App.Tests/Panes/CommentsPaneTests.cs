@@ -4,11 +4,16 @@ using System.Text;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.VisualTree;
+using Raffica.Shell;
+using Raffica.Shell.Controls;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -17,6 +22,7 @@ using Raffica.Write.Model;
 using Raffica.Write.Panes;
 using Raffica.Write.Settings;
 using Raffica.WriteApp.Tests.Commands;
+using Raffica.WriteApp.Tests.Frame;
 using Xunit;
 
 namespace Raffica.WriteApp.Tests.Panes;
@@ -127,8 +133,44 @@ public sealed class CommentsPaneTests
         WindowFixture.Pump();
     }
 
+    // A row button is a quiet button with an icon and its label in a panel; a plain button (the composer's) has the label as its content.
+    private static bool HasLabel(Button button, string text) =>
+        button.Content is string s ? s == text : button.Content is Panel panel && panel.Children.OfType<TextBlock>().Any(t => t.Text == text);
+
     private static IEnumerable<Button> Buttons(CommentsPane pane, string text) =>
-        pane.GetVisualDescendants().OfType<Button>().Where(b => b.Content is string s && s == text);
+        pane.GetVisualDescendants().OfType<Button>().Where(b => HasLabel(b, text));
+
+    private static IEnumerable<Button> MoreButtons(CommentsPane pane) =>
+        pane.GetVisualDescendants().OfType<Button>().Where(b => AutomationProperties.GetName(b)?.StartsWith(WriteStrings.CommentsMore, StringComparison.Ordinal) == true);
+
+    // The More button opens its menu; the menu is made then and not before.
+    private static MenuFlyout OpenMore(CommentsPane pane, Button more)
+    {
+        Press(more);
+        var menu = pane.MoreMenuOf(more);
+        Assert.NotNull(menu);
+        Assert.True(menu.IsOpen);
+        return menu;
+    }
+
+    private static MenuItem ItemOf(MenuFlyout menu, string header) => menu.Items.OfType<MenuItem>().Single(i => i.Header as string == header);
+
+    private static string[] Headers(MenuFlyout menu) => [.. menu.Items.OfType<MenuItem>().Select(i => (string)i.Header!)];
+
+    private static void Click(MenuItem item)
+    {
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        WindowFixture.Pump();
+    }
+
+    private static void PressKey(WriteWindow window, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPress(key, modifiers, physical, null);
+        window.KeyRelease(key, modifiers, physical, null);
+        WindowFixture.Pump();
+    }
+
+    private static IInputElement? Focused(WriteWindow window) => window.FocusManager!.GetFocusedElement();
 
     private static IReadOnlyList<Border> RowBorders(CommentsPane pane) => [.. pane.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("comments-row"))];
 
@@ -418,12 +460,13 @@ public sealed class CommentsPaneTests
 
         Assert.True(pane.Rows[0].IsPlain);
         Assert.False(pane.Rows[1].IsPlain);
-        var edits = Buttons(pane, WriteStrings.CommentsEdit).ToList();
+        var edits = pane.Rows.Select((_, i) => ItemOf(OpenMore(pane, MoreButtons(pane).ElementAt(i)), WriteStrings.CommentsEdit)).ToList();
         Assert.True(edits[0].IsEnabled);
         Assert.False(edits[1].IsEnabled);
         Assert.Equal(WriteStrings.ReasonCommentNotPlain, AutomationProperties.GetHelpText(edits[1]));
+        Assert.Equal(WriteStrings.ReasonCommentNotPlain, ToolTip.GetTip(edits[1]));
         Assert.Contains(pane.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == WriteStrings.CommentsReadOnly);
-        Press(edits[1]);
+        Click(edits[1]);
         Assert.False(pane.IsComposerOpen);
     }
 
@@ -601,7 +644,7 @@ public sealed class CommentsPaneTests
     // The window's own card and the ribbon as the opener: the host gives the focus back to the button that had it after the card closed, and the composer must still end up with the keyboard.
     private static async Task FocusAButtonOfTheRibbonAsync(WriteWindow window)
     {
-        // The ribbon's band is built two frames after the first page: wait for a button to exist.
+        await WindowFixture.AtRestAsync(window);
         static bool Usable(Button b) => b.Focusable && b.IsEffectivelyVisible && b.IsEffectivelyEnabled;
         await WindowFixture.WaitAsync(() => window.Ribbon.Band.GetVisualDescendants().OfType<Button>().Any(Usable));
         var button = window.Ribbon.Band.GetVisualDescendants().OfType<Button>().First(Usable);
@@ -791,17 +834,20 @@ public sealed class CommentsPaneTests
         window.Settings.SetAuthor("Ann Test", "AT");
         Select(session, tab, 0, 6, 10);
 
-        // Opened without a pump: the pane has not been laid out, so the box cannot have the keyboard yet and the composer waits for it.
+        // The box cannot take the keyboard when it opens (as behind a card), so the composer waits for it.
         window.ShowComments();
         var pane = window.CommentsOf(tab)!;
+        var box = (TextBox)pane.ControlOf("PART_Composer")!;
+        box.Focusable = false;
         Assert.True(pane.BeginAdd());
         Assert.True(pane.IsWaitingForFocus, "the composer waits for the keyboard");
 
         pane.Hidden();
         Assert.False(pane.IsWaitingForFocus);
+        box.Focusable = true;
         WindowFixture.Pump();
         pane.RetryComposerFocus();
-        Assert.False(((TextBox)pane.ControlOf("PART_Composer")!).IsFocused, "a hidden pane takes no focus later");
+        Assert.False(box.IsFocused, "a hidden pane takes no focus later");
     }
 
     [AvaloniaFact]
@@ -973,6 +1019,65 @@ public sealed class CommentsPaneTests
         Assert.False(Comments(tab)[1].Done);
     }
 
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
+    public async Task TheProblemOfASelectedRowCanBeRead(ThemeMode mode)
+    {
+        try
+        {
+            using var fixture = new WindowFixture();
+            var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "lonely")], T("alpha"), "<w:r><w:commentReference w:id=\"1\"/></w:r>");
+            ShellTheme.Apply(Application.Current!, mode, AppInk.Write, forceHighContrast: false);
+
+            // The test app has no styles of the app's own.
+            window.Styles.Add(new StyleInclude((Uri?)null) { Source = new Uri("avares://RafficaWrite/Styles/CommentsPane.axaml") });
+            Caret(session, tab, 0, 0);
+            var pane = Open(window, tab);
+            var list = pane.GetVisualDescendants().OfType<ListBox>().Single();
+            list.SelectedIndex = 0;
+            WindowFixture.Pump();
+            window.UpdateLayout();
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+            Assert.True(row.IsSelected);
+
+            // Before it is selected the line is the colour of a problem.
+            list.SelectedIndex = -1;
+            WindowFixture.Pump();
+            var danger = Solid((IBrush?)Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "Raffica.Brush.Danger"));
+            var problem = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == WriteStrings.CommentProblemNoMarkers);
+
+            Assert.Equal(danger, Solid(problem.Foreground));
+            list.SelectedIndex = 0;
+            WindowFixture.Pump();
+            window.UpdateLayout();
+
+            static Color Solid(IBrush? brush) => Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
+            var tint = Solid((IBrush?)Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "Raffica.Brush.Tint"));
+            Assert.Equal(Application.Current!.ActualThemeVariant, problem.ActualThemeVariant);
+            Assert.Equal(tint, Solid(row.GetVisualDescendants().OfType<ContentPresenter>().First().Background));
+            Assert.InRange(Contrast(Solid(problem.Foreground), tint), 4.5, 21);
+        }
+        finally
+        {
+            ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        }
+    }
+
+    // The contrast ratio of WCAG 2.
+    private static double Contrast(Color a, Color b)
+    {
+        static double Channel(byte value)
+        {
+            var c = value / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        static double Luminance(Color c) => (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
+        var (x, y) = (Luminance(a), Luminance(b));
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
     [AvaloniaFact]
     public async Task ARowWithAProblemShowsItsReasonInBothLanguages()
     {
@@ -1020,11 +1125,24 @@ public sealed class CommentsPaneTests
         using (session.BeginSave())
         {
             pane.RefreshButtons();
-            foreach (var button in new[] { WriteStrings.CommentsReply, WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete }.SelectMany(t => Buttons(pane, t)))
+            foreach (var button in new[] { WriteStrings.CommentsReply, WriteStrings.CommentsResolve }.SelectMany(t => Buttons(pane, t)))
             {
-                Assert.False(button.IsEnabled, (string?)button.Content);
+                Assert.False(button.IsEnabled, button.Content?.ToString());
                 Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetHelpText(button));
+                Assert.Equal(WriteStrings.ReasonEditSaving, ToolTip.GetTip(button));
             }
+
+            // More stays reachable so that the reasons can be read: its items are off, each with the reason.
+            var more = Assert.Single(MoreButtons(pane));
+            Assert.True(more.IsEnabled);
+            var menu = OpenMore(pane, more);
+            Assert.All(menu.Items.OfType<MenuItem>(), item =>
+            {
+                Assert.False(item.IsEnabled, item.Header?.ToString());
+                Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetHelpText(item));
+                Assert.Equal(WriteStrings.ReasonEditSaving, ToolTip.GetTip(item));
+            });
+            menu.Hide();
 
             var post = (Button)pane.ControlOf("PART_Post")!;
             Assert.False(post.IsEnabled);
@@ -1075,13 +1193,13 @@ public sealed class CommentsPaneTests
         var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
         Caret(session, tab, 1, 0);
         var pane = Open(window, tab);
-        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost.Title);
         Assert.Equal(WriteStrings.CommentsTitle, AutomationProperties.GetName(pane.ControlOf("PART_List")!));
         Assert.Equal(WriteStrings.CommentsShowResolved, AutomationProperties.GetName(pane.ControlOf("PART_ShowResolved")!));
         Assert.Equal(WriteStrings.CommentsComposerLabel, AutomationProperties.GetName(pane.ControlOf("PART_Composer")!));
         Assert.Equal(WriteStrings.CommentsPost, AutomationProperties.GetName(pane.ControlOf("PART_Post")!));
         var buttons = pane.GetVisualDescendants().OfType<Button>().Where(b => b.Tag is not null).ToList();
-        Assert.Equal(4, buttons.Count);
+        Assert.Equal(3, buttons.Count);
         Assert.All(buttons, b => Assert.Contains("Ann", AutomationProperties.GetName(b), StringComparison.Ordinal));
         Assert.All(RowBorders(pane), b => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(b))));
 
@@ -1096,5 +1214,417 @@ public sealed class CommentsPaneTests
 
         Assert.True(window.FormattingHost.IsPaneFocused);
         Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
+    }
+
+    // A thread with a reply (the second row) and a second thread.
+    private static async Task<(WriteWindow Window, WriteTab Tab, EditSession Session, CommentsPane Pane)> OpenThreadAsync(WindowFixture fixture)
+    {
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await WindowFixture.AtRestAsync(window);
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        await AddAsync(window, session, tab, 2, 0, 7, "second");
+        var firstId = Comments(tab).Single(c => CommentText.PlainText(c) == "first").Id;
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.ReplyToComment(firstId, "answer", new CommentAuthor("Bob", "B"))));
+        return (window, tab, session, Open(window, tab));
+    }
+
+    [AvaloniaFact]
+    public async Task ReplyAndResolveAreQuietButtonsWithIcons()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        var pane = Open(window, tab);
+
+        foreach (var (text, icon) in new[] { (WriteStrings.CommentsReply, "Reply"), (WriteStrings.CommentsResolve, "Check") })
+        {
+            var button = Assert.Single(Buttons(pane, text));
+            Assert.Contains("quiet", button.Classes);
+            Assert.DoesNotContain("boxed", button.Classes);
+            var glyph = Assert.Single(Assert.IsAssignableFrom<Panel>(button.Content).Children.OfType<StrokeIcon>());
+            Assert.Equal(15, glyph.Size);
+            Assert.True(Application.Current!.TryGetResource("Raffica.Icon." + icon, Application.Current.ActualThemeVariant, out var geometry));
+            Assert.Same(geometry, glyph.Data);
+            Assert.Equal($"{text}, Ann Test", AutomationProperties.GetName(button), ignoreCase: false);
+        }
+
+        // Reopen has its own wording and icon; the name keeps its form.
+        Press(Buttons(pane, WriteStrings.CommentsResolve).First());
+        Settle(window, pane);
+        var reopen = Assert.Single(Buttons(pane, WriteStrings.CommentsReopen));
+        Assert.Contains("quiet", reopen.Classes);
+        Assert.Equal(15, Assert.Single(Assert.IsAssignableFrom<Panel>(reopen.Content).Children.OfType<StrokeIcon>()).Size);
+        Assert.StartsWith(WriteStrings.CommentsReopen + ", ", AutomationProperties.GetName(reopen), StringComparison.Ordinal);
+        Assert.Empty(Buttons(pane, WriteStrings.CommentsResolve));
+    }
+
+    // Resolve and Reopen rebuild the row under their button; the keyboard stays at its place, with a ring only for the user who works with the keyboard.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResolveAndReopenLeaveTheKeyboardInTheRowTheWayTheUserWorks(bool clicked)
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        foreach (var label in new[] { WriteStrings.CommentsResolve, WriteStrings.CommentsReopen })
+        {
+            var button = Buttons(pane, label).First();
+            if (clicked)
+            {
+                WriteFrameHelpers.PointerClick(window, button);
+            }
+            else
+            {
+                Assert.True(button.Focus(NavigationMethod.Tab));
+                PressKey(window, Key.Space, PhysicalKey.Space);
+            }
+
+            Settle(window, pane);
+            var row = Assert.IsType<ListBoxItem>(Focused(window));
+            Assert.Equal("first", Assert.IsType<CommentRow>(row.DataContext).Text);
+            Assert.Equal(!clicked, row.Classes.Contains(":focus-visible"));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task EditAndDeleteAreInTheMoreMenu()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        await AddAsync(window, session, tab, 1, 0, 5, "second");
+        var pane = Open(window, tab);
+
+        // No button of the row says Edit or Delete, and no menu exists before the first open.
+        Assert.Empty(Buttons(pane, WriteStrings.CommentsEdit));
+        Assert.Empty(Buttons(pane, WriteStrings.CommentsDelete));
+        Assert.Equal(0, pane.MoreMenusMade);
+        var more = MoreButtons(pane).ToList();
+        Assert.Equal(2, more.Count);
+        Assert.Equal($"{WriteStrings.CommentsMore}, Ann Test", AutomationProperties.GetName(more[0]));
+        Assert.Equal(WriteStrings.CommentsMoreTip, ToolTip.GetTip(more[0]));
+        Assert.Equal(15, Assert.IsType<StrokeIcon>(more[0].Content).Size);
+
+        var menu = OpenMore(pane, more[0]);
+        Assert.Equal(1, pane.MoreMenusMade);
+        Assert.Equal([WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete], Headers(menu));
+        Assert.All(menu.Items.OfType<MenuItem>(), i => Assert.True(i.IsEnabled));
+
+        // Edit opens the composer on the comment.
+        Click(ItemOf(menu, WriteStrings.CommentsEdit));
+        Settle(window, pane);
+        Assert.True(pane.IsComposerOpen);
+        Assert.Equal("first", pane.ComposerText);
+
+        // Delete runs as the button did: one undoable step.
+        var again = OpenMore(pane, MoreButtons(pane).First());
+        Click(ItemOf(again, WriteStrings.CommentsDelete));
+        Settle(window, pane);
+        Assert.Equal(["second"], Comments(tab).Select(CommentText.PlainText).ToArray());
+        Assert.Equal(1, pane.MoreMenusMade);
+    }
+
+    [AvaloniaFact]
+    public async Task TheRowButtonsKeepTheirKeyboardOrder()
+    {
+        using var fixture = new WindowFixture();
+        var (_, _, _, pane) = await OpenThreadAsync(fixture);
+        var rows = RowBorders(pane);
+        Assert.Equal(3, rows.Count);
+
+        string[] Order(Border row) => [.. row.GetVisualDescendants().OfType<Button>().Where(b => b.Focusable && b.IsTabStop).Select(b => AutomationProperties.GetName(b)!.Split(',')[0])];
+
+        // A thread: Reply, Resolve, More. A reply has only More (it can be neither answered nor resolved).
+        Assert.Equal([WriteStrings.CommentsReply, WriteStrings.CommentsResolve, WriteStrings.CommentsMore], Order(rows[0]));
+        Assert.Equal([WriteStrings.CommentsMore], Order(rows[1]));
+        Assert.Equal([WriteStrings.CommentsReply, WriteStrings.CommentsResolve, WriteStrings.CommentsMore], Order(rows[2]));
+
+        // More stands at the right end of the row, after the others and apart from them.
+        var buttons = rows[0].GetVisualDescendants().OfType<Button>().ToList();
+        var edges = buttons.Select(b => (b, left: b.TranslatePoint(default, rows[0])!.Value.X, right: b.TranslatePoint(new Point(b.Bounds.Width, 0), rows[0])!.Value.X)).ToList();
+        Assert.True(edges[0].right <= edges[1].left + 0.5 && edges[1].right <= edges[2].left + 0.5);
+        Assert.True(rows[0].Bounds.Width - edges[2].right <= 14, $"the right inset of More is {rows[0].Bounds.Width - edges[2].right}");
+        Assert.True(edges[2].left - edges[1].right > 20, "a gap stands before More");
+    }
+
+    [AvaloniaFact]
+    public async Task MoreOpensWithEnterSpaceTheMenuKeyAndShiftF10AndEscReturnsTheFocusToIt()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        var more = MoreButtons(pane).First();
+
+        foreach (var (key, physical, modifiers) in new[]
+        {
+            (Key.Enter, PhysicalKey.Enter, RawInputModifiers.None),
+            (Key.Space, PhysicalKey.Space, RawInputModifiers.None),
+            (Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None),
+            (Key.F10, PhysicalKey.F10, RawInputModifiers.Shift),
+        })
+        {
+            Assert.True(more.Focus(NavigationMethod.Tab));
+            WindowFixture.Pump();
+            Assert.Same(more, Focused(window));
+            PressKey(window, key, physical, modifiers);
+            var menu = pane.MoreMenuOf(more);
+            Assert.True(menu is { IsOpen: true }, $"{key} opens the menu");
+
+            PressKey(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(menu.IsOpen, $"Esc closes the menu opened with {key}");
+            Assert.Same(more, Focused(window));
+        }
+
+        Assert.Equal(1, pane.MoreMenusMade);
+    }
+
+    // The list item has the keyboard (the arrow keys move between the rows), not one of its buttons: the menu of the row is there for it too, and Esc goes back to the row.
+    [AvaloniaTheory]
+    [InlineData(Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None)]
+    [InlineData(Key.F10, PhysicalKey.F10, RawInputModifiers.Shift)]
+    public async Task TheMenuKeysOpenTheMenuOfTheRowThatHasTheKeyboard(Key key, PhysicalKey physical, RawInputModifiers modifiers)
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        var more = MoreButtons(pane).ToList();
+        string[][] expected =
+        [
+            [WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete],
+            [WriteStrings.CommentsEdit, WriteStrings.CommentsDelete],
+            [WriteStrings.CommentsResolve, WriteStrings.CommentsEdit, WriteStrings.CommentsDelete],
+        ];
+        for (var i = 0; i < 3; i++)
+        {
+            var item = RowBorders(pane)[i].FindAncestorOfType<ListBoxItem>()!;
+            Assert.True(item.Focus(NavigationMethod.Directional));
+            WindowFixture.Pump();
+            PressKey(window, key, physical, modifiers);
+
+            var menu = pane.MoreMenuOf(more[i]);
+            Assert.True(menu is { IsOpen: true }, $"row {i}");
+            Assert.Equal(expected[i], Headers(menu!));
+            Assert.Equal(expected[i][0], ((MenuItem)Focused(window)!).Header);
+            Assert.Equal(i + 1, pane.MoreMenusMade);
+
+            // A platform that raises the request as well finds the menu open and opens no second one.
+            item.RaiseEvent(new ContextRequestedEventArgs());
+            WindowFixture.Pump();
+            Assert.True(menu!.IsOpen);
+            Assert.Equal(i + 1, pane.MoreMenusMade);
+
+            PressKey(window, Key.Escape, PhysicalKey.Escape);
+            Assert.False(menu.IsOpen);
+            Assert.Same(item, Focused(window));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ARightClickOnARowOpensItsMenu()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        Frame.WriteFrameHelpers.SettleFrame(window);
+        ListBoxItem Row(int i) => (ListBoxItem)((ListBox)pane.ControlOf("PART_List")!).ContainerFromIndex(i)!;
+        Assert.True(Row(0).Focus(NavigationMethod.Directional));
+        var row = RowBorders(pane)[1];
+        var at = row.TranslatePoint(new Point(40, 8), window)!.Value;
+        window.MouseDown(at, MouseButton.Right);
+        window.MouseUp(at, MouseButton.Right);
+        Frame.WriteFrameHelpers.Layout(window);
+
+        var menu = pane.MoreMenuOf(MoreButtons(pane).ElementAt(1));
+        Assert.True(menu is { IsOpen: true });
+        Assert.Equal([WriteStrings.CommentsEdit, WriteStrings.CommentsDelete], Headers(menu!));
+        PressKey(window, Key.Escape, PhysicalKey.Escape);
+        Assert.False(menu!.IsOpen);
+        Assert.Same(Row(1), Focused(window));
+    }
+
+    // Resolve and Reopen from the menu do what the button of the row does, and the keyboard stays on the row.
+    [AvaloniaFact]
+    public async Task ResolveAndReopenAreTheFirstItemOfTheMenu()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, _, pane) = await OpenThreadAsync(fixture);
+        ListBoxItem Row(int i) => (ListBoxItem)((ListBox)pane.ControlOf("PART_List")!).ContainerFromIndex(i)!;
+        Assert.True(Row(0).Focus(NavigationMethod.Directional));
+        WindowFixture.Pump();
+
+        PressKey(window, Key.Apps, PhysicalKey.ContextMenu);
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Settle(window, pane);
+        await WindowFixture.WaitAsync(() => pane.Rows[0].Done);
+        Assert.Same(Row(0), Focused(window));
+
+        PressKey(window, Key.Apps, PhysicalKey.ContextMenu);
+        Assert.Equal(WriteStrings.CommentsReopen, ((MenuItem)Focused(window)!).Header);
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Settle(window, pane);
+        await WindowFixture.WaitAsync(() => !pane.Rows[0].Done);
+        Assert.Same(Row(0), Focused(window));
+        Assert.Equal(3, Comments(tab).Count);
+    }
+
+    [AvaloniaFact]
+    public async Task EditFromTheMenuGivesTheComposerTheKeyboardWithRealKeys()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _, _, pane) = await OpenThreadAsync(fixture);
+        var more = MoreButtons(pane).First();
+        Assert.True(more.Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Assert.Equal(WriteStrings.CommentsResolve, ((MenuItem)Focused(window)!).Header);
+        PressKey(window, Key.Down, PhysicalKey.ArrowDown);
+        Assert.Equal(WriteStrings.CommentsEdit, ((MenuItem)Focused(window)!).Header);
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        await WindowFixture.WaitAsync(() => pane.IsComposerOpen && pane.ControlOf("PART_Composer")!.IsFocused);
+
+        Assert.Same(pane.ControlOf("PART_Composer"), Focused(window));
+        Assert.False(pane.MoreMenuOf(more)!.IsOpen);
+        Assert.Equal("first", pane.ComposerText);
+    }
+
+    [AvaloniaFact]
+    public async Task DeleteFromTheMenuLeavesTheFocusInThePane()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, _, pane) = await OpenThreadAsync(fixture);
+        var more = MoreButtons(pane).Last();
+        Assert.True(more.Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        PressKey(window, Key.Down, PhysicalKey.ArrowDown);
+        PressKey(window, Key.Down, PhysicalKey.ArrowDown);
+        Assert.Equal(WriteStrings.CommentsDelete, ((MenuItem)Focused(window)!).Header);
+        PressKey(window, Key.Enter, PhysicalKey.Enter);
+        Settle(window, pane);
+        await WindowFixture.WaitAsync(() => Comments(tab).Count == 2);
+
+        Assert.Equal(["first", "answer"], Comments(tab).Select(CommentText.PlainText).ToArray());
+        var focused = Assert.IsAssignableFrom<Visual>(Focused(window));
+        Assert.True(focused.IsAttachedToVisualTree() && focused.IsEffectivelyVisible, "the focus is on a control that is shown");
+        // The delete command hands the keyboard back to the page (as it did from the button); the pane would do as well: never a control that has gone.
+        Assert.True(focused is Raffica.Write.Viewing.PageView || pane.IsVisualAncestorOf(focused) || ReferenceEquals(pane, focused), $"the focus is on {focused.GetType().Name}");
+    }
+
+    [AvaloniaFact]
+    public async Task AMenuOpenedForARowThatChangedBehindItActsOnNothingAndSaysSo()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        var menu = OpenMore(pane, MoreButtons(pane).First());
+        var delete = ItemOf(menu, WriteStrings.CommentsDelete);
+
+        // The comment is deleted behind the pane's back, with no refresh in between: the item does nothing but say why.
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.DeleteComment(1)));
+        Click(delete);
+        await WindowFixture.WaitAsync(() => window.Status.Hint == WriteStrings.NoteCommentRowStale);
+        Assert.Empty(Comments(tab));
+        Assert.Empty(pane.Rows);
+        Assert.False(menu.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task ASaveThatStartsWhileTheMenuIsOpenTurnsItsItemsOffAndRunsNothing()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "one")], Marked(1, "a ", "word"), T("two"));
+        Caret(session, tab, 1, 0);
+        var pane = Open(window, tab);
+        var menu = OpenMore(pane, MoreButtons(pane).First());
+        var delete = ItemOf(menu, WriteStrings.CommentsDelete);
+        Assert.True(delete.IsEnabled);
+
+        using (session.BeginSave())
+        {
+            pane.RefreshButtons();
+            Assert.False(delete.IsEnabled);
+            Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetHelpText(delete));
+            Click(delete);
+            Assert.Equal(WriteStrings.ReasonEditSaving, window.Status.Hint);
+            Assert.Single(Comments(tab));
+        }
+
+        // After the save the item is on again (the menu is the same one) and runs.
+        pane.RefreshButtons();
+        Assert.True(delete.IsEnabled);
+        Assert.Equal(string.Empty, AutomationProperties.GetHelpText(delete));
+    }
+
+    [AvaloniaFact]
+    public async Task TheMenuOfARowThatIsRebuiltClosesAndNoOldMenuActsOnANewRow()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+        await AddAsync(window, session, tab, 0, 0, 5, "first");
+        await AddAsync(window, session, tab, 1, 0, 5, "second");
+        var pane = Open(window, tab);
+        var menu = OpenMore(pane, MoreButtons(pane).First());
+
+        // The first comment goes away: the list is rebuilt, its row (and the menu of it) with it.
+        Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.DeleteComment(Comments(tab).Single(c => CommentText.PlainText(c) == "first").Id)));
+        Settle(window, pane);
+        Assert.False(menu.IsOpen);
+        Assert.Equal(["second"], pane.Rows.Select(r => r.Text).ToArray());
+
+        // The remaining row has a menu of its own, which acts on "second".
+        var other = OpenMore(pane, MoreButtons(pane).Single());
+        Assert.NotSame(menu, other);
+        Click(ItemOf(other, WriteStrings.CommentsEdit));
+        Settle(window, pane);
+        Assert.Equal("second", pane.ComposerText);
+    }
+
+    [AvaloniaFact]
+    public async Task TheGermanWordsAndTheMoreButtonFitThe300PixelPane()
+    {
+        var previous = WriteStrings.Culture;
+        try
+        {
+            foreach (var culture in new[] { CultureInfo.GetCultureInfo("en"), CultureInfo.GetCultureInfo("de") })
+            {
+                WriteStrings.Culture = culture;
+                using var fixture = new WindowFixture();
+                var (window, tab, session) = await OpenAsync(fixture, null, ThreeParagraphs());
+                await AddAsync(window, session, tab, 0, 0, 5, "first");
+                await AddAsync(window, session, tab, 2, 0, 7, "second");
+                var firstId = Comments(tab).Single(c => CommentText.PlainText(c) == "first").Id;
+                Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.ReplyToComment(firstId, "answer", new CommentAuthor("Bob", "B"))));
+                Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.SetCommentResolved(Comments(tab).Single(c => CommentText.PlainText(c) == "second").Id, true)));
+                // The test app has no styles of the app's own.
+                window.Styles.Add(new StyleInclude((Uri?)null) { Source = new Uri("avares://RafficaWrite/Styles/CommentsPane.axaml") });
+                var pane = Open(window, tab);
+
+                // The root has Reply, Resolve and More; the resolved thread has Reopen: each fits inside its row with More at the right end.
+                Assert.InRange(pane.Bounds.Width, 200, 300.5);
+                var rows = RowBorders(pane);
+                Assert.Equal(3, rows.Count);
+                Assert.Single(Buttons(pane, WriteStrings.CommentsReopen));
+                foreach (var row in rows)
+                {
+                    var buttons = row.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+                    Assert.NotEmpty(buttons);
+                    double last = -1;
+                    foreach (var button in buttons)
+                    {
+                        var left = button.TranslatePoint(default, row)!.Value.X;
+                        var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), row)!.Value.X;
+                        Assert.True(left >= last - 0.5, $"{culture.Name}: {AutomationProperties.GetName(button)} overlaps its neighbour: {left} after {last}, row {row.Bounds.Width}");
+                        Assert.True(right <= row.Bounds.Width - (row.Classes.Contains("reply") ? 0 : 12) + 0.5, $"{culture.Name}: {AutomationProperties.GetName(button)} ends at {right} in a row {row.Bounds.Width} wide");
+                        Assert.All(button.GetVisualDescendants().OfType<TextBlock>(), t => Assert.True(t.Bounds.Width >= t.DesiredSize.Width - 0.5, $"{culture.Name}: {t.Text} is cut"));
+                        last = right;
+                    }
+                }
+
+            }
+        }
+        finally
+        {
+            WriteStrings.Culture = previous;
+        }
     }
 }

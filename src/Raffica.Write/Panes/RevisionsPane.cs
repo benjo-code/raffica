@@ -6,6 +6,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
+using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
@@ -15,7 +16,7 @@ using Raffica.Write.Viewing;
 namespace Raffica.Write.Panes;
 
 /// <summary>
-/// The revisions pane of one document tab (256 px, the right slot of the frame, shared with the formatting and the Sections pane): the tracked changes of the document in document order, each with what happened, who did it,
+/// The revisions pane of one document tab (300 px, the right slot of the frame, shared with the formatting and the Sections pane): the tracked changes of the document in document order, each with what happened, who did it,
 /// when and an excerpt of the text; a filter by author and one by kind (changes of formatting are hidden until the kind filter shows them, and the pane says how many it hides); the buttons Accept, Reject, Next and Previous.
 /// Selecting a row moves the caret to the change and scrolls there. A row names its revision by its index in the scan and its value, and acts only when the document, read again after the pending refresh, still holds an
 /// equal row at that index: a row that no longer belongs to the document does nothing and says so. A row whose change Write cannot resolve shows the reason as its tooltip and the editor leaves it when asked (the pane never
@@ -39,6 +40,7 @@ internal sealed class RevisionsPane : RightSlotPane
     private readonly Button _reject;
     private readonly Button _next;
     private readonly Button _previous;
+    private readonly Control _footer;
     private readonly ObservableCollection<RevisionRow> _rows = [];
     private readonly List<(string Text, string? Author)> _authorChoices = [];
     private RevisionFilter _filter = RevisionFilter.Default;
@@ -78,37 +80,32 @@ internal sealed class RevisionsPane : RightSlotPane
             ItemTemplate = new FuncDataTemplate<RevisionRow>((row, _) => row is null ? null : CreateRow(row)),
             IsVisible = false,
         };
+        _list.Classes.Add("pane-rows");
+        _list.Classes.Add("cards");
         AutomationProperties.SetName(_list, WriteStrings.RevisionsTitle);
         _list.SelectionChanged += OnRowSelected;
 
-        _accept = ActionButton("PART_Accept", WriteStrings.CmdAcceptChange, () => Act(RevisionAction.Accept));
-        _reject = ActionButton("PART_Reject", WriteStrings.CmdRejectChange, () => Act(RevisionAction.Reject));
-        _next = ActionButton("PART_Next", WriteStrings.CmdNextChange, () => Step(forward: true));
-        _previous = ActionButton("PART_Previous", WriteStrings.CmdPreviousChange, () => Step(forward: false));
+        _accept = Named("PART_Accept", PaneFooter.TextButton("Check", WriteStrings.CmdAcceptChange, () => Act(RevisionAction.Accept)));
+        _reject = Named("PART_Reject", PaneFooter.TextButton("CircleX", WriteStrings.CmdRejectChange, () => Act(RevisionAction.Reject)));
+        _previous = Named("PART_Previous", PaneFooter.IconButton("SkipBack", WriteStrings.CmdPreviousChange, () => Step(forward: false)));
+        _next = Named("PART_Next", PaneFooter.IconButton("SkipForward", WriteStrings.CmdNextChange, () => Step(forward: true)));
+        _footer = PaneFooter.Row(PaneFooter.Group(_accept, _reject), PaneFooter.Group(_previous, _next));
 
-        // The label stands above its box, not beside it: a 256 px pane leaves a box beside a label too narrow for "Alle außer Formatierung" and "Formatierungsänderungen" in German.
+        // The label stands above its box, not beside it: a 300 px pane leaves a box beside a label too narrow for "Alle außer Formatierung" and "Formatierungsänderungen" in German.
         var filters = new StackPanel { Spacing = 6 };
         filters.Children.Add(Filter(WriteStrings.RevisionsAuthorLabel, _author));
         filters.Children.Add(Filter(WriteStrings.RevisionsKindLabel, _kind));
 
-        var top = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 6) };
+        var top = new StackPanel { Spacing = 6, Margin = new Thickness(12, 6, 12, 10) };
         top.Children.Add(_hint);
         top.Children.Add(filters);
         top.Children.Add(_hiddenLine);
         top.Children.Add(_notice);
 
-        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 4, RowSpacing = 4, Margin = new Thickness(0, 6, 0, 0) };
-        Place(buttons, _accept, 0, 0);
-        Place(buttons, _reject, 0, 1);
-        Place(buttons, _next, 1, 0);
-        Place(buttons, _previous, 1, 1);
-
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         root.Children.Add(top);
         Grid.SetRow(_list, 1);
         root.Children.Add(_list);
-        Grid.SetRow(buttons, 2);
-        root.Children.Add(buttons);
         Content = root;
 
         Start();
@@ -116,6 +113,12 @@ internal sealed class RevisionsPane : RightSlotPane
 
     /// <summary>How long the edits must pause before the pane reads again.</summary>
     internal static TimeSpan RefreshDelay { get; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>The number of changes that pass the filters; null while they cannot be read.</summary>
+    public override int? Count => _view?.Matching;
+
+    /// <summary>Accept and Reject for the selected change, and the steps to the previous and the next one.</summary>
+    public override Control? Footer => _footer;
 
     /// <summary>The source the pane reads through (tests count its reads).</summary>
     internal RevisionsSource Source => _source;
@@ -203,6 +206,7 @@ internal sealed class RevisionsPane : RightSlotPane
             _syncing = false;
         }
 
+        RaiseSheetChanged();
         UpdateControls();
     }
 
@@ -225,6 +229,7 @@ internal sealed class RevisionsPane : RightSlotPane
         _hiddenLine.IsVisible = false;
         _list.IsVisible = false;
         SetNotice(text);
+        RaiseSheetChanged();
         UpdateControls();
     }
 
@@ -393,8 +398,8 @@ internal sealed class RevisionsPane : RightSlotPane
         var walk = _view is { Navigable: 0 } ? WriteStrings.ReasonReviewNone : null;
         DisabledReason.Apply(_accept, blocked ?? needRow);
         DisabledReason.Apply(_reject, blocked ?? needRow);
-        DisabledReason.Apply(_next, blocked ?? walk);
-        DisabledReason.Apply(_previous, blocked ?? walk);
+        DisabledReason.ApplyToIcon(_next, WriteStrings.CmdNextChange, blocked ?? walk);
+        DisabledReason.ApplyToIcon(_previous, WriteStrings.CmdPreviousChange, blocked ?? walk);
     }
 
     private Border CreateRow(RevisionRow row)
@@ -419,7 +424,7 @@ internal sealed class RevisionsPane : RightSlotPane
         }
 
         var reason = RevisionRowWording.SupportReason(row.Support);
-        var border = new Border { Child = lines, Padding = new Thickness(8, 6) };
+        var border = new Border { Child = lines };
         border.Classes.Add("revisions-row");
         ToolTip.SetTip(border, reason);
         AutomationProperties.SetName(border, date.Length > 0 ? $"{title}, {date}" : title);
@@ -427,13 +432,9 @@ internal sealed class RevisionsPane : RightSlotPane
         return border;
     }
 
-    private static Button ActionButton(string name, string text, Action click)
+    private static Button Named(string name, Button button)
     {
-        var button = new Button { Name = name, Content = text, HorizontalAlignment = HorizontalAlignment.Stretch };
-        button.Classes.Add("boxed");
-        button.Classes.Add("wrap");
-        AutomationProperties.SetName(button, text);
-        button.Click += (_, _) => click();
+        button.Name = name;
         return button;
     }
 
@@ -458,13 +459,6 @@ internal sealed class RevisionsPane : RightSlotPane
         pair.Children.Add(text);
         pair.Children.Add(box);
         return pair;
-    }
-
-    private static void Place(Grid grid, Control control, int row, int column)
-    {
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, column);
-        grid.Children.Add(control);
     }
 
     private static TextBlock Line(string text)

@@ -2815,6 +2815,8 @@
   <data name="CommentsReopen" xml:space="preserve"><value>Wieder öffnen</value></data>
   <data name="CommentsEdit" xml:space="preserve"><value>Bearbeiten</value></data>
   <data name="CommentsDelete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="CommentsMore" xml:space="preserve"><value>Weitere Aktionen für diesen Kommentar</value></data>
+  <data name="CommentsMoreTip" xml:space="preserve"><value>Mehr</value></data>
   <data name="CommentsPost" xml:space="preserve"><value>Senden</value></data>
   <data name="CommentsComposerLabel" xml:space="preserve"><value>Kommentartext</value></data>
   <data name="CommentsComposerAdd" xml:space="preserve"><value>Neuer Kommentar zum markierten Text</value></data>
@@ -2881,6 +2883,7 @@
   <data name="SpellLanguageEnUs" xml:space="preserve"><value>Englisch (USA)</value></data>
   <data name="SpellLanguageEnGb" xml:space="preserve"><value>Englisch (Vereinigtes Königreich)</value></data>
   <data name="SpellLanguageDe" xml:space="preserve"><value>Deutsch</value></data>
+  <data name="SpellLanguageUnknown" xml:space="preserve"><value>Unbekannte Sprache</value></data>
   <data name="ReasonSpellOff" xml:space="preserve"><value>Schalten Sie zuerst „Rechtschreibung prüfen“ ein.</value></data>
   <data name="ReasonSpellPrefix" xml:space="preserve"><value>Nur der Anfang des Dokuments ist geöffnet, die Rechtschreibung steht noch nicht zur Verfügung.</value></data>
   <data name="ReasonSpellNoWord" xml:space="preserve"><value>Setzen Sie die Einfügemarke in ein Wort oder markieren Sie Text.</value></data>
@@ -2935,4 +2938,12 @@
   <data name="SettingsUpdateCheck" xml:space="preserve">
     <value>Automatisch nach Updates suchen</value>
   </data>
+  <data name="StatusWordsFormat" xml:space="preserve"><value>{0} Wörter</value></data>
+  <data name="StatusWordsOne" xml:space="preserve"><value>{0} Wort</value></data>
+  <data name="StatusWordsFlyoutTitle" xml:space="preserve"><value>Wörter zählen</value></data>
+  <data name="StatusWordsFlyoutWords" xml:space="preserve"><value>Wörter</value></data>
+  <data name="StatusWordsFlyoutCharacters" xml:space="preserve"><value>Zeichen (ohne Leerzeichen)</value></data>
+  <data name="StatusWordsFlyoutCharactersWithSpaces" xml:space="preserve"><value>Zeichen (mit Leerzeichen)</value></data>
+  <data name="StatusWordsFlyoutParagraphs" xml:space="preserve"><value>Absätze</value></data>
+  <data name="OutlineFooterLabel" xml:space="preserve"><value>Überschrift</value></data>
 </root>

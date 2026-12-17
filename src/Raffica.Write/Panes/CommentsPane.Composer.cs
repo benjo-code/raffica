@@ -4,13 +4,14 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
 
 namespace Raffica.Write.Panes;
 
-// The composer under the list: one text box for a new comment, a reply or an edit.
+// The composer in the footer of the pane: one text box for a new comment, a reply or an edit.
 internal sealed partial class CommentsPane
 {
     private Border _composerBox = null!;
@@ -112,7 +113,7 @@ internal sealed partial class CommentsPane
         return -1;
     }
 
-    private Border BuildComposer()
+    private void BuildComposer()
     {
         _composerTitle = Text("comments-line");
         _composerText = new TextBox
@@ -130,6 +131,8 @@ internal sealed partial class CommentsPane
         _composerText.AddHandler(KeyDownEvent, OnComposerKey, RoutingStrategies.Tunnel);
 
         _post = ActionButton("PART_Post", WriteStrings.CommentsPost, PostNow);
+        _post.Classes.Remove("boxed");
+        _post.Classes.Add("primary");
         _cancel = ActionButton("PART_CancelComposer", ShellStrings.Cancel, CloseComposer);
         var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 4, Margin = new Thickness(0, 6, 0, 0) };
         Grid.SetColumn(_cancel, 1);
@@ -142,7 +145,6 @@ internal sealed partial class CommentsPane
         stack.Children.Add(buttons);
         _composerBox = new Border { Name = "PART_ComposerBox", Child = stack, IsVisible = false };
         _composerBox.Classes.Add("comments-composer");
-        return _composerBox;
     }
 
     // The first Add or Reply with no author name asks for it once (the window shows the card and saves the answer); on Cancel nothing opens and nothing is written.
@@ -173,7 +175,7 @@ internal sealed partial class CommentsPane
             _ => WriteStrings.CommentsComposerEdit,
         };
         _composerText.Text = kind == CommentPostKind.Edit && target is not null ? CommentText.PlainText(target) : _draft;
-        _composerBox.IsVisible = true;
+        ShowComposer(true);
         UpdateControls();
         _focusPending = true;
         RetryComposerFocus();
@@ -182,6 +184,13 @@ internal sealed partial class CommentsPane
         // opener): the focus is asked for again at the later priorities, and by the window when the card has closed, until the box has it once. A key typed meanwhile must never reach the document.
         Dispatcher.Post(RetryComposerFocus, DispatcherPriority.Loaded);
         Dispatcher.Post(RetryComposerFocus, DispatcherPriority.Background);
+    }
+
+    // The composer is the footer of the pane while it is open; the slot hears of it at once, so it stands there before the focus is asked for.
+    private void ShowComposer(bool open)
+    {
+        _composerBox.IsVisible = open;
+        RaiseSheetChanged();
     }
 
     /// <summary>
@@ -204,11 +213,16 @@ internal sealed partial class CommentsPane
     internal bool IsWaitingForFocus => _focusPending && _composerBox.IsVisible && !IsDisposed && IsEffectivelyVisible;
 
     // A pane that leaves the screen, or the tree (its tab is not the shown one), gives up the wait: a card that closes later must not pull the focus into a composer that never got it.
-    protected override void OnHidden() => _focusPending = false;
+    protected override void OnHidden()
+    {
+        _focusPending = false;
+        CloseMoreMenu();
+    }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         _focusPending = false;
+        CloseMoreMenu();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -221,7 +235,7 @@ internal sealed partial class CommentsPane
         }
 
         _focusPending = false;
-        _composerBox.IsVisible = false;
+        ShowComposer(false);
         _postTarget = null;
         if (_postKind != CommentPostKind.Edit)
         {
@@ -234,7 +248,7 @@ internal sealed partial class CommentsPane
     // The composer is gone with the focus that was in it: the list takes it when it is shown and accepts it, else the page (a hidden control takes none).
     private void FocusAfterComposer()
     {
-        if (_list.IsVisible && _list.Focus(NavigationMethod.Tab))
+        if (_list.IsVisible && _list.Focus(LastInput))
         {
             return;
         }
@@ -299,7 +313,7 @@ internal sealed partial class CommentsPane
         }
 
         _focusPending = false;
-        _composerBox.IsVisible = false;
+        ShowComposer(false);
         _postTarget = null;
         ForceRefresh();
         FocusAfterComposer();

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Raffica.Gallery;
 using Raffica.Gallery.FrameDemo;
+using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Shell.Tests.Controls;
 using Xunit;
@@ -12,7 +13,7 @@ namespace Raffica.Shell.Tests.Frame;
 
 /// <summary>
 /// The frame in German at the full width (1440 px, full ribbon) and at the compact width (1024 px, compact command bar): no ribbon
-/// label, document tab or status cell text may be clipped (design spec: the layout holds for the longest language, German).
+/// label, document tab or status item text may be clipped (design spec: the layout holds for the longest language, German).
 /// </summary>
 public sealed class GermanLayoutTests
 {
@@ -103,11 +104,11 @@ public sealed class GermanLayoutTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Sizes))]
-    public void NoDocumentTabOrStatusCellIsClippedInGerman(int width, bool compact) => AssertTabsAndStatusFit("de", width, compact);
+    public void NoDocumentTabOrStatusItemIsClippedInGerman(int width, bool compact) => AssertTabsAndStatusFit("de", width, compact);
 
     [AvaloniaTheory]
     [MemberData(nameof(Sizes))]
-    public void TabsAndStatusCellsFitInEnglishToo(int width, bool compact) => AssertTabsAndStatusFit("en", width, compact);
+    public void TabsAndStatusItemsFitInEnglishToo(int width, bool compact) => AssertTabsAndStatusFit("en", width, compact);
 
     private static void AssertTabsAndStatusFit(string lang, int width, bool compact)
     {
@@ -115,20 +116,21 @@ public sealed class GermanLayoutTests
         var status = demo.Window.Status;
         var texts = new List<string>();
 
-        // The long cells of a real document: the shortened save state, a three-digit page count with a page size and the largest
-        // position, together with the language and the F6 text (which takes what the other cells leave over).
-        status.SaveState = ShellStrings.StatusUnsaved;
-        status.Position = lang == "de" ? "Seite 1000 von 1000" : "Page 1000 of 1000";
-        status.Count = lang == "de" ? "128 Seiten · 210 × 297 mm" : "128 pages · 210 × 297 mm";
-        status.Language = lang == "de" ? "Englisch (US)" : "German (DE)";
+        // The long items of a real document: the largest page, a three-digit page count with a page size and a language, together
+        // with the F6 text (which takes what the items leave over).
+        status.Leading.Clear();
+        var page = new StatusItem { Text = lang == "de" ? "Seite 1000 von 1000" : "Page 1000 of 1000" };
+        var count = new StatusItem { Text = lang == "de" ? "128 Seiten · 210 × 297 mm" : "128 pages · 210 × 297 mm" };
+        status.Leading.AddRange([page, count]);
+        status.Trailing.Add(new StatusItem { Text = lang == "de" ? "Englisch (US)" : "German (DE)" });
         status.FocusPane = ShellStrings.FocusPane(ShellStrings.PaneComments);
         ControlHarness.Settle(demo.Window);
         texts.AddRange(LabelFit.FindClipped(demo.Window));
 
-        // The Alt hint takes the slot of the focus cell; at the minimum width it is checked with ordinary position and count texts
-        // (the longest ones plus the language leave it less than its text, which only the gallery's all-cells case can show).
-        status.Position = lang == "de" ? "Seite 3 von 12" : "Page 3 of 12";
-        status.Count = lang == "de" ? "12 Seiten" : "12 pages";
+        // The Alt hint takes the slot of the F6 text; at the minimum width it is checked with ordinary page and count texts (the
+        // longest ones plus the language leave it less than its text).
+        page.Text = lang == "de" ? "Seite 3 von 12" : "Page 3 of 12";
+        count.Text = lang == "de" ? "12 Seiten" : "12 pages";
         status.Hint = ShellStrings.FieldCodeHint;
         ControlHarness.Settle(demo.Window);
         texts.AddRange(LabelFit.FindClipped(demo.Window));

@@ -670,7 +670,8 @@ public sealed class ShortcutTests
         var view = window.ViewOf(tab)!;
         await ViewFixture.WaitAsync(() => view.FirstSharpPageShown);
 
-        Press(window, Key.F6, PhysicalKey.F6);
+        window.KeyPress(Key.F6, RawInputModifiers.Shift, PhysicalKey.F6, null);
+        ViewFixture.Pump();
         Assert.True(window.NavigationPane.IsPaneFocused);
 
         window.CloseLeftPane();
@@ -681,6 +682,11 @@ public sealed class ShortcutTests
         // Switching from one pane to the other keeps the focus out of the pane that left.
         window.ShowPagesPane();
         ViewFixture.Pump();
+        Press(window, Key.F6, PhysicalKey.F6);
+        Assert.True(window.RightIndex.IsKeyboardFocusWithin);
+        Press(window, Key.F6, PhysicalKey.F6);
+        Assert.True(window.Status.IsPaneFocused);
+        Press(window, Key.F6, PhysicalKey.F6);
         Press(window, Key.F6, PhysicalKey.F6);
         Assert.True(window.NavigationPane.IsPaneFocused);
         window.ShowOutlinePane();

@@ -99,8 +99,9 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         Workspace.ActiveChanged += OnWorkspaceActiveChanged;
 
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
-        Status = new StatusBar();
-        _paneFocus = new PaneFocus(this, [DocumentPane], Status);
+        CreateSides();
+        Status = CreateStatusBar();
+        _paneFocus = new PaneFocus(this, [LeftIndex, OutlineHost, DocumentPane, FormattingHost, RightIndex, Status], Status);
         Start = new StartView { Tiles = StartTile.OpenDocumentOnly(), Recent = [], OwnApp = StartApp.Write };
 
         Frame.TitleBar = Bar;
@@ -723,6 +724,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             ForgetReading(tab);
             ForgetFields(tab);
             ForgetFind(tab);
+            ForgetLanguage(tab);
 
             // Closing the last document while Start shows keeps Start, now as the view of a window without documents.
             if (Workspace.Tabs.Count == 0)
@@ -749,10 +751,20 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             SetCurrentChip(Workspace.Active?.Tab);
         }
 
+        ClearRefusal();
         ShowActiveDocument();
         PlacePanes();
+        UpdateWordCount();
         UpdateViewStatus();
-        FocusActiveView();
+        if (InMarkedStop(FocusedElement()))
+        {
+            LeaveForDocument();
+        }
+        else
+        {
+            FocusActiveView();
+        }
+
         StatesChanged?.Invoke();
     }
 
@@ -787,6 +799,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             Frame.TabRow = null;
             Frame.Band = null;
             Frame.Notification = null;
+            Frame.LeftIndex = null;
+            Frame.RightIndex = null;
             PlacePanes();
             Frame.Document = Start;
             return;
@@ -797,6 +811,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         StartRibbonReleaseTimer();
         Frame.Document = DocumentPane;
         Frame.StatusBar = Status;
+        Frame.LeftIndex = LeftIndex;
+        Frame.RightIndex = RightIndex;
         PlacePanes();
         DocumentPane.IsOpen = true;
     }

@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
+using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
@@ -47,7 +48,7 @@ internal sealed record SectionRowAction(SectionRowKind Kind, int Section, Sectio
 internal sealed record SectionsPaneActions(Func<int, int> PageOfBlock, Func<int?> ActiveSection, Func<string?> BlockedReason, Func<SectionRowAction, bool> Run, Action<string>? Note = null);
 
 /// <summary>
-/// The Sections pane of one document tab (256 px, the right slot of the frame, shared with the formatting pane): one row for each section (where it starts, how its pages are numbered, whether its first page
+/// The Sections pane of one document tab (300 px, the right slot of the frame, shared with the formatting pane): one row for each section (where it starts, how its pages are numbered, whether its first page
 /// differs, whether its header and footer are its own or the same as the section before, its page setup in one line, and the buttons Number from here and Remove marker), the row of the section the caret (or the
 /// active header or footer) belongs to marked, and the document row "Different left and right pages". A row names its section by index and properties object and acts on that section only, after the pending refresh
 /// has run: a row that no longer belongs to the document does nothing. The header and footer switches show and change the default part; the first-page and even parts follow the first-page and left-right switches.
@@ -69,6 +70,7 @@ internal sealed class SectionsPane : RightSlotPane
     private readonly List<RowItem> _items = [];
     private readonly List<(Control Control, Func<string?> Disabled)> _controls = [];
     private SectionsView? _view;
+    private int? _count;
     private int? _shownActive;
     private EditSession? _session;
     private LayoutRunner? _runner;
@@ -111,7 +113,7 @@ internal sealed class SectionsPane : RightSlotPane
         _details.Children.Add(documentHeading);
         _details.Children.Add(_leftRight);
 
-        var content = new StackPanel { Spacing = 6 };
+        var content = new StackPanel { Spacing = 6, Margin = new Thickness(12, 6, 12, 12) };
         content.Children.Add(_hint);
         content.Children.Add(_defaultsHint);
         content.Children.Add(_notice);
@@ -124,6 +126,9 @@ internal sealed class SectionsPane : RightSlotPane
 
     /// <summary>How long typing and selecting must pause before the pane reads again.</summary>
     internal static TimeSpan RefreshDelay => FormatDisplayRefresh.DefaultDelay;
+
+    /// <summary>The number of sections of the document, also when they are too many to list; null while they cannot be read.</summary>
+    public override int? Count => _count;
 
     /// <summary>The source the pane reads through (tests count its reads).</summary>
     internal SectionsSource Source => _source;
@@ -185,6 +190,7 @@ internal sealed class SectionsPane : RightSlotPane
     {
         if (Tab.Docx.IsPrefix)
         {
+            ShowCount(null);
             ShowNotice(WriteStrings.ReasonEditOpening);
             return;
         }
@@ -197,6 +203,7 @@ internal sealed class SectionsPane : RightSlotPane
         }
 
         var view = _source.Read(Tab.Docx.Model, _actions.PageOfBlock);
+        ShowCount(view.SectionCount);
         if (view.TooMany)
         {
             ShowNotice(WriteStrings.SectionsTooMany);
@@ -231,6 +238,15 @@ internal sealed class SectionsPane : RightSlotPane
 
         _leftRight.IsChecked = view.LeftRight;
         UpdateControls();
+    }
+
+    private void ShowCount(int? count)
+    {
+        if (_count != count)
+        {
+            _count = count;
+            RaiseSheetChanged();
+        }
     }
 
     private int? ActiveSectionOrNull()

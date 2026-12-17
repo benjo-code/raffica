@@ -1,0 +1,68 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    The rows of a pane (B1 spec 5.6): a ListBox with the class pane-rows has flush rows of 28 (Raffica.Size.RowList) with no edge, no inset
+    and no radius. Rest is transparent with Text.Primary, hover is State.Hover, and selected is the app's tint with the ink text; no state
+    draws a border, the selection never rests on an ink bar. With the class cards as well the rows are as high as their content, which brings its own
+    inset: the threads of the comments, the changes. The keyboard ring is the shared one (Focus.axaml) drawn inside the row: the rows are
+    flush with the edge of the pane, where a ring around them would lie over the side tabs. A quiet button in a row takes the colour of the
+    sheet under the pointer, because the row it stands in has the hover fill (or the tint) itself then.
+  -->
+  <Style Selector="ListBox.pane-rows">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem">
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RowList}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="7,0,10,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False"
+                BorderThickness="2"
+                Margin="1"
+                CornerRadius="3"
+                BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.pane-rows.cards > ListBoxItem">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
+  <Style Selector="ListBox.pane-rows > ListBoxItem Button.quiet:pointerover:not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+  </Style>
+  <!-- A row that is off reads in the disabled text colour, also while it is selected or under the pointer; this comes last so that it wins. -->
+  <Style Selector="ListBox.pane-rows > ListBoxItem:disabled /template/ ContentPresenter#PART_ContentPresenter, ListBox.pane-rows > ListBoxItem:selected:disabled /template/ ContentPresenter#PART_ContentPresenter, ListBox.pane-rows > ListBoxItem:pointerover:disabled /template/ ContentPresenter#PART_ContentPresenter, ListBox.pane-rows > ListBoxItem:selected:pointerover:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
+  </Style>
+</Styles>

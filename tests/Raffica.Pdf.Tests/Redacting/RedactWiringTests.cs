@@ -62,7 +62,7 @@ public sealed class RedactWiringTests
         Assert.Equal("Redact", window.CommentsPane.Title);
         Assert.Equal("Nothing is removed until you apply the marks.", pane.HintText);
         Assert.Equal("No marks yet", pane.CounterText);
-        Assert.False(pane.ApplyButton.IsVisible, "Apply… appears with the first mark");
+        Assert.False(pane.ApplyButton.IsEnabled, "Apply… waits for the first mark");
 
         Mark(tab.Redact, 0, 100);
         Mark(tab.Redact, 0, 200);
@@ -71,7 +71,7 @@ public sealed class RedactWiringTests
         ViewFixture.Pump();
 
         Assert.Equal("4 marks on 2 pages", pane.CounterText);
-        Assert.True(pane.ApplyButton.IsVisible);
+        Assert.True(pane.ApplyButton.IsEnabled);
         Assert.Equal("Apply…", pane.ApplyButton.Content);
 
         tab.Redact.Selection.Set(tab.Redact.Plan.Marks.Take(1).Select(m => m.Id));

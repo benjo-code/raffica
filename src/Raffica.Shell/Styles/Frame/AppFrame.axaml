@@ -4,8 +4,12 @@
   <!--
     The app frame (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, B1 spec 4.3 and 5): rows of 36 (title bar, surface.desk (the board),
     with no line below it: the tab row is the same board, as on the boards), 32 (command tab row), the band (a sheet: 92 high with its 1 px Edge.Sheet and radius 3, 40 compact, 6 px from
-    the window edges and 6 px above the document, so the chrome above the document is 166), the document row, the optional notification and 30
-    (status bar, which draws its own 1 px rule above). Panels left and right of the document row are surface.band with a 1 px rule on the inner edge; a slot without a pane or with a closed (invisible) pane collapses with its rule.
+    the window edges and 6 px above the document, so the chrome above the document is 166), the document row, the optional notification and 26
+    (status bar, which draws its own 1 px top edge).
+    The document row has five columns: the left index, the left pane, the document, the right pane and the right index. The panes are sheets with their own edge and
+    stand directly beside the index and the document; a slot without a pane or with a closed (invisible) pane collapses. A side index is 28 wide; a side without one
+    keeps 6 px (Raffica.Size.SheetGap) of board to the window edge. The index slots are drawn over the panes, because a side tab reaches 1 px over the edge of its
+    pane. Start has no tab row: there the index slots are gone and the document slot reaches the window edges.
     Nothing has a shadow. The fixed rows are wrappers with a height; the grid rows are Auto, so a row whose
     slot is empty collapses by hiding its wrapper (the title bar row keeps its height; the start view of an app has no tab row and no band).
     With tabs only (:tabs-only, set by the ribbon) the band row is hidden; a peek (:peeking) shows it again in the document row, on top of the
@@ -17,15 +21,15 @@
       <ControlTemplate>
         <Grid Background="{TemplateBinding Background}"
               RowDefinitions="Auto,Auto,Auto,*,Auto,Auto"
-              ColumnDefinitions="Auto,*,Auto">
+              ColumnDefinitions="Auto,Auto,*,Auto,Auto">
           <Border x:Name="PART_TitleBarRow"
-                  Grid.Row="0" Grid.ColumnSpan="3"
+                  Grid.Row="0" Grid.ColumnSpan="5"
                   Height="{DynamicResource Raffica.Size.TitleBar}"
                   Background="{DynamicResource Raffica.Brush.Surface.Desk}">
             <ContentPresenter Content="{TemplateBinding TitleBar}" />
           </Border>
           <Border x:Name="PART_TabRowRow"
-                  Grid.Row="1" Grid.ColumnSpan="3"
+                  Grid.Row="1" Grid.ColumnSpan="5"
                   Height="{DynamicResource Raffica.Size.TabRow}"
                   ZIndex="3"
                   Background="{DynamicResource Raffica.Brush.Surface.Desk}"
@@ -34,7 +38,7 @@
           </Border>
           <!-- The band is a sheet: 6 px (Raffica.Size.SheetGap) in from the window edges and above the document, its 1 px edge inside its height. -->
           <Border x:Name="PART_BandRow"
-                  Grid.Row="2" Grid.ColumnSpan="3"
+                  Grid.Row="2" Grid.ColumnSpan="5"
                   Height="{DynamicResource Raffica.Size.Ribbon}"
                   Margin="6,0,6,6"
                   Background="{DynamicResource Raffica.Brush.Surface.Band}"
@@ -45,31 +49,39 @@
                   IsVisible="{TemplateBinding Band, Converter={x:Static ObjectConverters.IsNotNull}}">
             <ContentPresenter Content="{TemplateBinding Band}" />
           </Border>
-          <Border x:Name="PART_LeftPaneRow"
+          <Border x:Name="PART_LeftIndexRow"
                   Grid.Row="3" Grid.Column="0"
-                  Background="{DynamicResource Raffica.Brush.Surface.Band}"
-                  BorderBrush="{DynamicResource Raffica.Brush.Rule}"
-                  BorderThickness="0,0,1,0"
+                  MinWidth="{DynamicResource Raffica.Size.SheetGap}"
+                  ZIndex="1"
+                  IsVisible="{TemplateBinding TabRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentPresenter Content="{TemplateBinding LeftIndex}" />
+          </Border>
+          <Border x:Name="PART_LeftPaneRow"
+                  Grid.Row="3" Grid.Column="1"
                   IsVisible="{TemplateBinding IsLeftPaneShown}">
             <ContentPresenter Content="{TemplateBinding LeftPane}" />
           </Border>
           <ContentPresenter x:Name="PART_Document"
-                            Grid.Row="3" Grid.Column="1"
+                            Grid.Row="3" Grid.Column="2"
                             Content="{TemplateBinding Document}" />
           <Border x:Name="PART_RightPaneRow"
-                  Grid.Row="3" Grid.Column="2"
-                  Background="{DynamicResource Raffica.Brush.Surface.Band}"
-                  BorderBrush="{DynamicResource Raffica.Brush.Rule}"
-                  BorderThickness="1,0,0,0"
+                  Grid.Row="3" Grid.Column="3"
                   IsVisible="{TemplateBinding IsRightPaneShown}">
             <ContentPresenter Content="{TemplateBinding RightPane}" />
           </Border>
+          <Border x:Name="PART_RightIndexRow"
+                  Grid.Row="3" Grid.Column="4"
+                  MinWidth="{DynamicResource Raffica.Size.SheetGap}"
+                  ZIndex="1"
+                  IsVisible="{TemplateBinding TabRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentPresenter Content="{TemplateBinding RightIndex}" />
+          </Border>
           <ContentPresenter x:Name="PART_NotificationRow"
-                            Grid.Row="4" Grid.ColumnSpan="3"
+                            Grid.Row="4" Grid.ColumnSpan="5"
                             Content="{TemplateBinding Notification}"
                             IsVisible="{TemplateBinding Notification, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Border x:Name="PART_StatusBarRow"
-                  Grid.Row="5" Grid.ColumnSpan="3"
+                  Grid.Row="5" Grid.ColumnSpan="5"
                   Height="{DynamicResource Raffica.Size.StatusBar}"
                   Background="{DynamicResource Raffica.Brush.Surface.Band}"
                   IsVisible="{TemplateBinding StatusBar, Converter={x:Static ObjectConverters.IsNotNull}}">

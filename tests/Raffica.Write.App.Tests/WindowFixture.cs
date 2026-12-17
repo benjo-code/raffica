@@ -90,6 +90,20 @@ internal sealed class WindowFixture : IDisposable
         Assert.True(condition(), "the condition was not met in time");
     }
 
+    /// <summary>
+    /// Waits until the window has come to rest after a document was opened: its first page is drawn and has the focus. The window asks for that focus when the document becomes active, when the view comes on screen and
+    /// again when the first page is drawn, so a test that puts the focus on a control the page does not spare (a button of the ribbon, a chip, the status bar) does it after this.
+    /// </summary>
+    public static async Task AtRestAsync(WriteWindow window)
+    {
+        Pump();
+        await WaitAsync(() => window.ActiveView is { FirstSharpPageShown: true, IsFocused: true });
+
+        // A try that did not take is made again after 50 ms, at most five times.
+        await Task.Delay(350);
+        Pump();
+    }
+
     /// <summary>The texts of the card that is open.</summary>
     public static List<string> CardTexts(WriteWindow window) =>
         [.. window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? string.Empty)];

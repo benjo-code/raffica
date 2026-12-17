@@ -23,9 +23,9 @@ public sealed class MarksWindowTests
         ViewFixture.Pump();
         await ViewFixture.WaitAsync(() => window.ViewOf(first)!.FirstSharpPageShown);
 
-        // Closed until asked for; 256 px wide.
+        // Closed until asked for; 300 px wide.
         Assert.False(window.CommentsPane.IsOpen);
-        Assert.Equal(256, window.CommentsPane.Width);
+        Assert.Equal(300, window.CommentsPane.Width);
         window.ToggleMarksPane();
         ViewFixture.Pump();
         Assert.True(window.CommentsPane.IsOpen);

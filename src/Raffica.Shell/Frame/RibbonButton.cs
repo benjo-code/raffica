@@ -1,12 +1,12 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
-using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
 
@@ -82,16 +82,7 @@ public class RibbonButton : Button
     /// <summary>Whether a switch or choice command is on (drawn pressed, exposed as a toggle); always false for a plain command.</summary>
     internal bool IsOn { get; private set; }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => Definition.IsToggle ? new RibbonToggleAutomationPeer(this) : base.OnCreateAutomationPeer();
-
-    /// <summary>Runs the command as a click does (the toggle pattern of assistive technology).</summary>
-    internal void Activate()
-    {
-        if (IsEnabled)
-        {
-            RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(ClickEvent));
-        }
-    }
+    protected override AutomationPeer OnCreateAutomationPeer() => Definition.IsToggle ? new CommandToggleAutomationPeer(this, () => IsOn) : base.OnCreateAutomationPeer();
 
     /// <summary>Takes over the enabled and the checked state of the definition: the button is dimmed and inert while it is disabled, and the tooltip names the reason; a command that is on is drawn pressed.</summary>
     internal void RefreshState()
@@ -105,7 +96,7 @@ public class RibbonButton : Button
             {
                 IsOn = on;
                 Classes.Set("checked", on);
-                (ControlAutomationPeer.FromElement(this) as RibbonToggleAutomationPeer)?.StateChanged(!on, on);
+                CommandToggleAutomationPeer.NotifyChanged(this, on);
             }
         }
 
@@ -168,17 +159,9 @@ public class RibbonButton : Button
         }
 
         AutomationProperties.SetName(item, command.Name);
-        if (!string.IsNullOrEmpty(command.Shortcut))
-        {
-            try
-            {
-                item.InputGesture = KeyGesture.Parse(command.Shortcut);
-            }
-            catch (FormatException)
-            {
-                // A shortcut that is not a key gesture stays visible in the tooltip only.
-            }
-        }
+
+        // A shortcut that names no key stays visible in the tooltip only.
+        item.InputGesture = command.Shortcut is { } shortcut ? KeyNames.Parse(shortcut) : null;
 
         if (command.Items is { Count: > 0 } children)
         {
@@ -254,19 +237,6 @@ public class RibbonButton : Button
         }
 
         return label;
-    }
-
-    /// <summary>The button of a switch or choice command as an automation button with the toggle pattern, so assistive technology hears whether it is on.</summary>
-    private sealed class RibbonToggleAutomationPeer(RibbonButton owner) : ControlAutomationPeer(owner), IToggleProvider
-    {
-        public ToggleState ToggleState => owner.IsOn ? ToggleState.On : ToggleState.Off;
-
-        public void Toggle() => owner.Activate();
-
-        public void StateChanged(bool oldValue, bool newValue) =>
-            RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, oldValue ? ToggleState.On : ToggleState.Off, newValue ? ToggleState.On : ToggleState.Off);
-
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
     }
 
     /// <summary>

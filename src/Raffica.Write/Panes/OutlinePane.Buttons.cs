@@ -1,14 +1,11 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
-using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
 
 namespace Raffica.Write.Panes;
 
-/// <summary>The header of the outline pane: the four outline commands (move up, move down, promote, demote) as icon buttons that act on the selected row.</summary>
+/// <summary>The footer of the outline pane: the four outline commands (move up, move down, promote, demote) as icon buttons that act on the selected row.</summary>
 internal sealed partial class OutlinePane
 {
     private static readonly string[] ButtonIds = [WriteCommandIds.MoveUp, WriteCommandIds.MoveDown, WriteCommandIds.Promote, WriteCommandIds.Demote];
@@ -27,7 +24,7 @@ internal sealed partial class OutlinePane
         }
     }
 
-    /// <summary>The header button of an outline command (for tests).</summary>
+    /// <summary>The footer button of an outline command (for tests).</summary>
     internal Button ButtonOf(string id) => _buttons[id];
 
     /// <summary>
@@ -69,26 +66,18 @@ internal sealed partial class OutlinePane
         }
     }
 
-    private StackPanel CreateHeader()
+    private Grid CreateFooter()
     {
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(4, 4, 4, 2) };
-        header.Classes.Add("outline-actions");
-        AutomationProperties.SetName(header, WriteStrings.OutlineActionsName);
         foreach (var id in ButtonIds)
         {
             var command = WriteCommandCatalog.Commands.First(c => c.Id == id);
-            var icon = new StrokeIcon { Size = 16 };
-            icon.Bind(StrokeIcon.DataProperty, icon.GetResourceObservable("Raffica.Icon." + command.Icon, value => value as Geometry));
-            var button = new Button { Content = icon, Width = 32 };
-            button.Classes.Add("icon");
-            ToolTip.SetShowOnDisabled(button, true);
-            var commandId = id;
-            button.Click += (_, _) => RunButton(commandId);
-            _buttons[id] = button;
-            header.Children.Add(button);
+            _buttons[id] = PaneFooter.IconButton(command.Icon, command.Name, () => RunButton(id));
         }
 
-        return header;
+        var actions = PaneFooter.Group([.. ButtonIds.Select(id => _buttons[id])]);
+        actions.Classes.Add("outline-actions");
+        AutomationProperties.SetName(actions, WriteStrings.OutlineActionsName);
+        return PaneFooter.Row(PaneFooter.Label(WriteStrings.OutlineFooterLabel), actions);
     }
 
     // A click: the window runs the command for the selected row and shows the reason when the rules refuse it.

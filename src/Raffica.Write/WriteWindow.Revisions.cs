@@ -12,7 +12,7 @@ namespace Raffica.Write;
 internal sealed partial class WriteWindow
 {
     /// <summary>Whether the revisions pane is on (the user asked for it and a document is open).</summary>
-    internal bool IsRevisionsOpen => _rightPane == RightPane.Revisions && _formattingHost is { IsOpen: true };
+    internal bool IsRevisionsOpen => _rightPane == RightPane.Revisions && FormattingHost.IsOpen;
 
     /// <summary>The revisions pane of a tab, or null while none was made (tests).</summary>
     internal RevisionsPane? RevisionsOf(WriteTab tab) => _rightPanes?.Find<RevisionsPane>(RightPane.Revisions, tab);

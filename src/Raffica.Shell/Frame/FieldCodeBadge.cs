@@ -8,7 +8,7 @@ namespace Raffica.Shell.Frame;
 /// <summary>
 /// The small ink label that shows a field code while the Alt mode is on (18 px high, at least 18 px wide, 3 px radius, ink fill with
 /// on-ink text). A badge lives in the adorner layer of the window and sits at the bottom right of the control it names (4 px
-/// beyond its right edge, 6 px below its bottom edge), so it never takes part in the layout of the frame; at rest there are none.
+/// beyond its right edge, 6 px below its bottom edge; a pane and a side index carry it at their top), so it never takes part in the layout of the frame; at rest there are none.
 /// Controls that name a code without the ribbon (the search field, the panes) carry it as <see cref="CodeProperty"/>.
 /// </summary>
 public class FieldCodeBadge : TemplatedControl
@@ -70,12 +70,23 @@ public class FieldCodeBadge : TemplatedControl
 
             // Over the drop-down arrow of a picker, inside its right edge: pickers stand 2 px apart and the text of the next one starts 8 px in, so a badge beside one would cover it; the arrow is no text.
             BadgePlacement.OverPicker => (VerticalAlignment.Center, new Thickness(0, 0, 2, 0)),
+
+            // In the header of a pane (38 high inside a 1 px edge), vertically centred, left of the close button (28 wide, 5 from the edge) with 4 px between.
+            BadgePlacement.PaneHeader => (VerticalAlignment.Top, new Thickness(0, 10, 38, 0)),
+
+            // At the top edge of a side index, centred on the strip: the first tab starts 6 px down and its icon 12 px further, so the badge ends where the icon starts.
+            BadgePlacement.IndexTop => (VerticalAlignment.Top, default),
             _ => (VerticalAlignment.Bottom, new Thickness(0, 0, -4, -6)),
         };
         var badge = new FieldCodeBadge
         {
             Text = text,
-            HorizontalAlignment = placement == BadgePlacement.OverIcon ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+            HorizontalAlignment = placement switch
+            {
+                BadgePlacement.OverIcon => HorizontalAlignment.Left,
+                BadgePlacement.IndexTop => HorizontalAlignment.Center,
+                _ => HorizontalAlignment.Right,
+            },
             VerticalAlignment = vertical,
             Margin = margin,
         };
@@ -110,7 +121,7 @@ public class FieldCodeBadge : TemplatedControl
 /// <summary>Where <see cref="FieldCodeBadge"/> puts a badge on its control.</summary>
 internal enum BadgePlacement
 {
-    /// <summary>4 px beyond the right edge, 6 px below the bottom edge (the spec's place, for tabs, the search field and the panes).</summary>
+    /// <summary>4 px beyond the right edge, 6 px below the bottom edge (the spec's place, for tabs and the search field).</summary>
     BottomRight,
 
     /// <summary>Inside the right edge, vertically centred.</summary>
@@ -133,4 +144,10 @@ internal enum BadgePlacement
 
     /// <summary>Inside the right edge of a picker, over its arrow, vertically centred.</summary>
     OverPicker,
+
+    /// <summary>In the header of a pane, left of its close button.</summary>
+    PaneHeader,
+
+    /// <summary>At the top edge of a side index, above the icon of its first tab.</summary>
+    IndexTop,
 }

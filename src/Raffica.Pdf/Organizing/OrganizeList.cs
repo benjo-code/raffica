@@ -71,7 +71,7 @@ internal sealed class OrganizeList : UserControl, IDisposable
         _gone.Classes.Add("thumbnail-number");
         _notice = new TextBlock { FontSize = 11, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
         AutomationProperties.SetLiveSetting(_notice, AutomationLiveSetting.Polite);
-        var header = new StackPanel { Spacing = 2, Margin = new Thickness(8, 6, 8, 6) };
+        var header = new StackPanel { Spacing = 2, Margin = new Thickness(12, 8, 12, 6) };
         header.Children.Add(_counter);
         header.Children.Add(_gone);
         header.Children.Add(_notice);
@@ -83,7 +83,8 @@ internal sealed class OrganizeList : UserControl, IDisposable
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<OrganizeItem>((item, _) => item is null ? new Panel() : new OrganizeItemView(_thumbnails, item)),
         };
-        _list.Classes.Add("nav-list");
+        _list.Classes.Add("pane-rows");
+        _list.Classes.Add("cards");
         KeyboardNavigation.SetTabNavigation(_list, KeyboardNavigationMode.Once);
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, PdfStrings.OrganizeListName);
@@ -588,33 +589,54 @@ internal sealed class OrganizeList : UserControl, IDisposable
         }
 
         var wasFocused = NavList.FocusedIndex(_list);
-        if (BracketTurn(e) is { } turn)
-        {
-            e.Handled = Edit(() => _session.Rotate(turn));
-        }
-        else
-        {
-            HandleKey(e, wasFocused);
-        }
-
+        HandleKey(e, wasFocused);
         if (e.Handled && wasFocused >= 0)
         {
             KeepFocus(wasFocused);
         }
     }
 
+    /// <summary>
+    /// A key pressed in the pane but outside the list. On a control that acts on the selected pages (the footer) every key of the list works; elsewhere (<paramref name="mayChange"/> false, the close button) only
+    /// the ones that leave the pages as they are. The keyboard stays where it is.
+    /// </summary>
+    internal void HandleKeyFromOutside(KeyEventArgs e, bool mayChange)
+    {
+        if (!_disposed && _session.IsActive && (mayChange || IsSelectAll(e)))
+        {
+            HandleKey(e, wasFocused: -1);
+        }
+    }
+
+    /// <summary>Puts the keyboard on the first selected page, or on the first page when none is selected.</summary>
+    internal void FocusSelected()
+    {
+        if (!_disposed && _items.Count > 0)
+        {
+            FocusRow(_session.Selection.Positions is { Count: > 0 } positions ? Math.Min(positions[0], _items.Count - 1) : 0);
+        }
+    }
+
     /// <summary>The modifier of the page list's everyday keys (duplicate, select all): Ctrl, Cmd on macOS; settable for tests.</summary>
     internal KeyModifiers CommandModifier { get; set; } = KeyNames.CommandModifier;
 
+    private bool IsSelectAll(KeyEventArgs e) => e.Key == Key.A && e.KeyModifiers == CommandModifier;
+
     private void HandleKey(KeyEventArgs e, int wasFocused)
     {
+        if (BracketTurn(e) is { } turn)
+        {
+            e.Handled = Edit(() => _session.Rotate(turn));
+            return;
+        }
+
         if (e.KeyModifiers == CommandModifier)
         {
             if (e.Key == Key.D)
             {
                 e.Handled = Edit(_session.Duplicate);
             }
-            else if (e.Key == Key.A)
+            else if (IsSelectAll(e))
             {
                 e.Handled = true;
                 _session.Selection.SelectAll();
@@ -687,15 +709,20 @@ internal sealed class OrganizeList : UserControl, IDisposable
                 var row = selection.Count == 0 || selection.Contains(was)
                     ? Math.Min(was, _items.Count - 1)
                     : selection.Positions.MinBy(p => Math.Abs(p - was));
-                _list.ScrollIntoView(row);
-                if (ContainerOf(row) is null)
-                {
-                    _list.UpdateLayout();
-                }
-
-                ContainerOf(row)?.Focus(NavigationMethod.Directional);
+                FocusRow(row);
             },
             DispatcherPriority.Input);
+    }
+
+    private void FocusRow(int row)
+    {
+        _list.ScrollIntoView(row);
+        if (ContainerOf(row) is null)
+        {
+            _list.UpdateLayout();
+        }
+
+        ContainerOf(row)?.Focus(NavigationMethod.Directional);
     }
 
     private IEnumerable<OrganizeThumbnail> ThumbnailControls() =>

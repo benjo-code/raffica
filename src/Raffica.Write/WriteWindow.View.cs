@@ -14,11 +14,12 @@ using Raffica.Write.Viewing;
 
 namespace Raffica.Write;
 
-/// <summary>The part of the window that shows the documents: the page view of each tab, the ribbon with its commands and the status bar cells that follow the view.</summary>
+/// <summary>The part of the window that shows the documents: the page view of each tab, the ribbon with its commands and the status bar items that follow the view.</summary>
 internal sealed partial class WriteWindow
 {
     private WriteCommandRules _rules = null!;
     private Dictionary<string, Action> _actions = null!;
+    private readonly Dictionary<string, CommandDefinition> _definitions = [];
     private readonly HashSet<WriteTab> _faultShown = [];
     private FormatPickers _pickers = null!;
     private FormatDisplayRefresh? _formatRefresh;
@@ -69,6 +70,11 @@ internal sealed partial class WriteWindow
             Ribbon.HoldBand();
         }
 
+        foreach (var command in definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands))
+        {
+            _definitions.TryAdd(command.Id, command);
+        }
+
         TitleSearch.Source = definition;
         TitleSearch.CommandChosen += ChooseFromSearch;
     }
@@ -108,13 +114,28 @@ internal sealed partial class WriteWindow
         LeaveStartFor(command.Id);
         if (command.Picker is not null)
         {
-            Ribbon.OpenPicker(command);
+            OpenPicker(command);
         }
         else
         {
             command.Run?.Invoke();
         }
     }
+
+    // Drops the list of a picker down. With "tabs only" the band is out of the window, so it peeks first (it stays until the choice was made or the focus goes elsewhere).
+    private void OpenPicker(CommandDefinition command)
+    {
+        if (Ribbon.IsTabsOnly && command.IsEnabled && Ribbon.Definition?.Tabs.FirstOrDefault(t => t.Groups.Any(g => g.Commands.Contains(command))) is { } tab)
+        {
+            Ribbon.ActiveTab = tab;
+            Ribbon.Peek();
+        }
+
+        Ribbon.OpenPicker(command);
+    }
+
+    // The definition the ribbon made for a command of the catalog: the side tabs, the close buttons of the panes and the status items run the same one.
+    private CommandDefinition DefinitionOf(string id) => _definitions[id];
 
     // What each command does.
     private Dictionary<string, Action> CreateActions() => new()
@@ -284,6 +305,7 @@ internal sealed partial class WriteWindow
         {
             if (!_formatClosed && ReferenceEquals(Workspace.Active, tab))
             {
+                ClearRefusal();
                 (_formatRefresh ??= new FormatDisplayRefresh(RefreshCommandStates, FormatDisplayRefresh.DefaultDelay)).Request();
             }
         }
@@ -384,7 +406,7 @@ internal sealed partial class WriteWindow
         {
             if (ReferenceEquals(ActiveView, view))
             {
-                Status.Count = StatusCountText(view);
+                Status.Context = StatusCountText(view);
             }
         };
         view.SelectionStateChanged += () =>
@@ -404,6 +426,7 @@ internal sealed partial class WriteWindow
             tab.Runner.Start();
             if (ReferenceEquals(ActiveView, view))
             {
+                UpdateWordCount();
                 FocusActiveView();
             }
         };
@@ -514,8 +537,8 @@ internal sealed partial class WriteWindow
     }
 
     // Puts the focus on the page view of the active tab so the keys scroll it. A focus that does not take (the view is not on screen yet) is tried again a few times; a
-    // text box that has the focus (the command search) and the outline list keep it.
-    private void FocusActiveView(int attempts = 6)
+    // text box that has the focus (the command search), a pane and a stop the user went to keep it. With a control the focus is to leave (see LeaveForDocument) every other one that has it by then keeps it.
+    private void FocusActiveView(int attempts = 6, IInputElement? leaving = null)
     {
         if (_startShown || ActiveView is not { } view)
         {
@@ -525,30 +548,40 @@ internal sealed partial class WriteWindow
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || FocusedElement() is TextBox || InOutline(FocusedElement()) || InFormatting(FocusedElement()) || InFindBar(FocusedElement()))
+                var focused = FocusedElement();
+                var stays = focused is not null && !ReferenceEquals(focused, this) && !ReferenceEquals(focused, leaving)
+                    && (leaving is not null || focused is TextBox || InOutline(focused) || InFormatting(focused) || InFindBar(focused) || InMarkedStop(focused));
+                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || stays)
                 {
                     return;
                 }
 
                 if (!(view.IsEffectivelyVisible && view.Focus()) && attempts > 1)
                 {
-                    DispatcherTimer.RunOnce(() => FocusActiveView(attempts - 1), TimeSpan.FromMilliseconds(50));
+                    DispatcherTimer.RunOnce(() => FocusActiveView(attempts - 1, leaving), TimeSpan.FromMilliseconds(50));
                 }
             },
             DispatcherPriority.Background);
     }
 
-    // Whether the focus is inside the outline pane: its list keeps the focus (and its keys) until the user chooses a heading or leaves it.
-    private bool InOutline(IInputElement? focused) => _outlineHost is { } host && focused is Avalonia.Visual visual && host.IsVisualAncestorOf(visual);
+    // Whether the focus is inside the outline pane, its header and its footer included: the pane keeps the focus (and its keys) until the user chooses a heading or leaves it.
+    private bool InOutline(IInputElement? focused) => IsInside(OutlineHost, focused);
 
     // Whether the focus is inside the formatting pane: it keeps the focus like the outline list. A retry or a re-activation that was queued before the user went into the pane
     // must not pull the focus back to the page (the pane gives it back itself when it closes or a command ran).
-    private bool InFormatting(IInputElement? focused) => _formattingHost is { } host && focused is Avalonia.Visual visual && host.IsVisualAncestorOf(visual);
+    private bool InFormatting(IInputElement? focused) => IsInside(FormattingHost, focused);
+
+    // Whether the user went by F6 or a field code to a side index or the status bar: a focus that was asked for the page earlier must not take it from there.
+    private bool InMarkedStop(IInputElement? focused) => _paneFocus.IsNavigating && (InSideIndex(focused) || IsInside(Status, focused));
+
+    private bool InSideIndex(IInputElement? focused) => IsInside(LeftIndex, focused) || IsInside(RightIndex, focused);
+
+    private static bool IsInside(Control part, IInputElement? focused) => focused is Avalonia.Visual visual && part.IsVisualAncestorOf(visual);
 
     private IInputElement? FocusedElement() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
 
     // Navigation keys that reach the window while the page view does not have the focus: they scroll the active view, so a lost focus cannot swallow them. The arrows
-    // only when nothing has the focus (they move inside the ribbon and the tabs); PageUp, PageDown, Home and End also when a button or tab has it, never a text box, a slider or the outline list (they are its own keys).
+    // only when nothing has the focus (they move inside the ribbon and the tabs); PageUp, PageDown, Home and End also when a button or tab has it, never a text box, a slider or the outline list, and Home and End not in a side index (they are its own keys).
     private bool ForwardNavigationKey(KeyEventArgs e)
     {
         if (!DocumentsShown || ActiveView is not { IsFocused: false } view || !PageView.IsNavigationKey(e.Key, e.KeyModifiers) || InFindBar(FocusedElement()))
@@ -559,26 +592,28 @@ internal sealed partial class WriteWindow
         var focused = FocusedElement();
         var arrow = e.Key is Key.Up or Key.Down or Key.Left or Key.Right;
         var inOutline = InOutline(focused);
-        var allowed = focused is null || ReferenceEquals(focused, this) || (!arrow && !inOutline && focused is not TextBox and not ComboBox and not Slider);
+        var ofIndex = e.Key is Key.Home or Key.End && InSideIndex(focused);
+        var allowed = focused is null || ReferenceEquals(focused, this) || (!arrow && !inOutline && !ofIndex && focused is not TextBox and not ComboBox and not Slider);
         return allowed && view.HandleNavigationKey(e.Key, e.KeyModifiers);
     }
 
-    /// <summary>The cells of the status bar follow the view of the active tab: the page (with a plus while the count may still grow) and the zoom.</summary>
+    /// <summary>The status bar follows the view of the active tab: the page (with a plus while the count may still grow) and the zoom.</summary>
     private void UpdateViewStatus(bool refreshStatesNow = true)
     {
-        Status.Count = ActiveView is { } active ? StatusCountText(active) : null;
-        UpdateSpellStatus();
+        Status.Context = ActiveView is { } active ? StatusCountText(active) : null;
         if (ActiveView is { PageCount: > 0 } view)
         {
             var format = view.IsLayoutComplete ? WriteStrings.StatusPositionFormat : WriteStrings.StatusPositionMoreFormat;
-            Status.Position = WriteStrings.Fill(format, view.CurrentPage + 1, view.PageCount);
+            StatusItems.Page.Text = WriteStrings.Fill(format, view.CurrentPage + 1, view.PageCount);
             Status.ZoomText = ZoomText(view.Zoom);
             Status.Zoom = view.Zoom * 100;
         }
         else
         {
-            Status.Position = null;
+            StatusItems.Page.Text = null;
         }
+
+        StatusItems.Page.IsVisible = StatusItems.Page.Text is not null;
 
         if (refreshStatesNow)
         {
@@ -594,13 +629,19 @@ internal sealed partial class WriteWindow
     internal static string ZoomText(double zoom) =>
         (double.IsFinite(zoom) ? Math.Round(zoom * 100, MidpointRounding.AwayFromZero) : 100).ToString("0", WriteStrings.Culture) + "%";
 
-    /// <summary>Asks every command of the ribbon again whether it may run, and the macOS menu to read its states.</summary>
+    /// <summary>Asks every command of the ribbon, the side tabs, the panes and the status bar again whether it may run, and the macOS menu to read its states.</summary>
     private void RefreshCommandStates()
     {
         Ribbon.RefreshCommandStates();
         Bar.RefreshCommandStates();
         RefreshOutlineButtons();
         FormattingStatesChanged();
+        LeftIndex.RefreshStates();
+        RightIndex.RefreshStates();
+        OutlineHost.RefreshStates();
+        FormattingHost.RefreshStates();
+        UpdateLanguageItem();
+        Status.RefreshStates();
         ActiveFind?.Bar.Refresh();
         StatesChanged?.Invoke();
     }

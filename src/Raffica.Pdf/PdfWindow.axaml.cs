@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -33,18 +34,13 @@ using Raffica.Shell.Localization;
 namespace Raffica.Pdf;
 
 /// <summary>
-/// The window of the PDF app: the shared frame with the drawn title bar (mark, document tabs, search over the ribbon), the ribbon, the
-/// pages pane on the left (204 px), the marks pane on the right (256 px, closed until asked for), the document slot and the status bar. Without
-/// a document tab it shows the start view (no panes, no status bar). The document slot shows the page view of the active tab.
+/// The window of the PDF app: the shared frame with the drawn title bar (mark, document tabs, search over the ribbon), the ribbon, the side
+/// indexes at both edges with the pages pane on the left and the marks pane on the right (closed until asked for), the document slot and the
+/// status bar. Without a document tab it shows the start view (no indexes, no panes, no status bar). The document slot shows the page view of
+/// the active tab.
 /// </summary>
 internal sealed partial class PdfWindow : Window, IHostedWindow
 {
-    /// <summary>Width of the pages pane in device-independent pixels.</summary>
-    internal const double PagesPaneWidth = 204;
-
-    /// <summary>Width of the marks pane (the right slot).</summary>
-    internal const double MarksPaneWidth = 256;
-
     /// <summary>How many recent files the start view shows.</summary>
     internal const int RecentOnStartView = 5;
 
@@ -85,6 +81,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     private readonly Action<Uri>? _launcher;
     private readonly TimeProvider? _time;
     private SearchBar? _searchBar;
+    private readonly PaneFocus? _paneFocus; // made last in the constructor, from the stops
     private LeftPaneKind _leftPane = LeftPaneKind.Pages;
     private DispatcherTimer? _firstSharpFallback;
     private bool _firstSharpWorkStarted;
@@ -132,6 +129,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Bar = new TitleBar();
         _rules = CreateRules();
         var definition = PdfRibbon.Create(CreateCommands(), _rules, IsCommandOn);
+        _commandsById = definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToDictionary(c => c.Id, StringComparer.Ordinal);
         Ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs.Single(t => t.Letter == PdfRibbon.HomeLetter) };
 
         TitleSearch = Bar.Search;
@@ -146,16 +144,12 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Workspace.TabsChanged += OnWorkspaceTabsChanged;
         Workspace.ActiveChanged += OnWorkspaceActiveChanged;
 
-        NavigationPane = new Pane { Title = PdfStrings.PanePages, Width = PagesPaneWidth };
+        CreateSides();
+        NavigationPane = new Pane { Title = PdfStrings.PanePages, Width = PaneMetrics.LeftWidth };
+        NavigationPane.AddHandler(KeyDownEvent, (_, e) => (NavigationPane.Content as PagesPane)?.HandleSheetKey(e), RoutingStrategies.Tunnel);
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
-        CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = MarksPaneWidth, IsOpen = false };
-        if (HasKeyTips)
-        {
-            FieldCodeBadge.SetCode(NavigationPane, "6");
-            FieldCodeBadge.SetCode(CommentsPane, "7");
-        }
-
-        Status = new StatusBar();
+        CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = PaneMetrics.RightWidth, IsOpen = false };
+        Status = CreateStatusBar();
         Start = new StartView { Tiles = StartTile.OpenPdfOnly(), Recent = [], OwnApp = StartApp.Pdf };
 
         Frame.TitleBar = Bar;
@@ -208,18 +202,18 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         Refresh();
 
-        // Window-wide keys: Ctrl+K, F6 / Shift+F6, the shortcuts of the command catalog and the Alt field codes (Q the search field, 6 the pages pane, 7 the marks pane, S File (Start),
-        // 1, 2 and 3 Save, Undo and Redo of quick access).
+        // Window-wide keys: Ctrl+K, F6 / Shift+F6, the shortcuts of the command catalog and the Alt field codes (Q the search field, 6 and 7 the left and the right pane or, while that is closed,
+        // its side index, S File (Start), 1, 2 and 3 Save, Undo and Redo of quick access).
         FrameKeys.Attach(this, TitleSearch);
-        AttachShortcuts(definition);
-        var paneFocus = new PaneFocus(this, [NavigationPane, DocumentPane, CommentsPane], Status);
+        AttachShortcuts();
+        _paneFocus = new PaneFocus(this, [LeftIndex, NavigationPane, DocumentPane, CommentsPane, RightIndex, Status], Status);
         if (HasKeyTips)
         {
             FieldCodeTarget[] targets =
             [
                 new("Q", TitleSearch.FocusAndSelect),
-                new("6", () => paneFocus.Focus(NavigationPane)),
-                new("7", () => paneFocus.Focus(CommentsPane)),
+                PaneFocus.SideTarget("6", NavigationPane, LeftIndex),
+                PaneFocus.SideTarget("7", CommentsPane, RightIndex),
                 .. TitleBarKeyTips(),
             ];
             _fieldCodes = FieldCodeInput.Attach(this, new FieldCodeSession(definition), Ribbon, Status, targets);
@@ -444,14 +438,14 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     public StatusBar Status { get; }
 
     /// <summary>
-    /// The left slot of the frame (204 px): the thumbnails of the pages or the outline of the active tab, one at a time. It is closed while
+    /// The left slot of the frame: the thumbnails of the pages or the bookmarks of the active tab, one at a time. It is closed while
     /// no document is open and after <see cref="CloseLeftPane"/>; it takes part in the F6 ring.
     /// </summary>
     public Pane NavigationPane { get; }
 
     public Pane DocumentPane { get; }
 
-    /// <summary>The right slot of the frame (256 px): the marks pane of the active tab. Closed until the marks command opens it; it takes part in the F6 ring (field code 7).</summary>
+    /// <summary>The right slot of the frame: the marks pane of the active tab, or the redact pane while that mode is on. Closed until the marks command opens it; it takes part in the F6 ring (field code 7).</summary>
     public Pane CommentsPane { get; }
 
     public StartView Start { get; }
@@ -959,7 +953,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         if (e.Action == NotifyCollectionChangedAction.Add)
         {
             var tab = (PdfTab)e.NewItems![0]!;
-            tab.DirtyChanged += UpdateSaveState;
+            tab.DirtyChanged += ClearTextEditHint;
             tab.Annotations.StateChanged += RefreshCommandStates;
             tab.OrganizeCreated += OnOrganizeCreated;
             if (tab.Path is { } opened)
@@ -974,7 +968,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         else if (e.Action == NotifyCollectionChangedAction.Remove)
         {
             var tab = (PdfTab)e.OldItems![0]!;
-            tab.DirtyChanged -= UpdateSaveState;
+            tab.DirtyChanged -= ClearTextEditHint;
             tab.Annotations.StateChanged -= RefreshCommandStates;
             tab.OrganizeCreated -= OnOrganizeCreated;
             _printInfo.Remove(tab);
@@ -1117,7 +1111,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             EnforceAnnotatePermission(showCard: false);
         }
 
-        UpdateSaveState();
+        ClearTextEditHint();
         RefreshCommandStates();
     }
 
@@ -1131,7 +1125,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         // The tool is the window's, not the tab's: a tool left over from another tab does not run beside a mode of this one.
         EndToolAgainstTheModes();
-        UpdateSaveState();
         ShowActiveView();
         EnforceAnnotatePermission(showCard: false);
         RefreshCommandStates();
@@ -1148,6 +1141,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             CloseSearchBar();
             UpdateLeftPane();
             UpdateMarksPane();
+            UpdateViewStatus();
+            UpdateMarksItem();
             return;
         }
 
@@ -1221,15 +1216,18 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         UpdateLeftPane();
         UpdateMarksPane();
         UpdateViewStatus();
+        UpdateMarksItem();
+        var entered = _panesEntered;
 
         // A card that is open owns the focus (a file that arrives behind it must not pull the focus away); when the host closes it gives the focus back to the control that
         // had it before the card (not necessarily this view).
         Dispatcher.UIThread.Post(
             () =>
             {
-                // Nor does a view made active behind Start take the focus from it (as in Write).
-                if (!Host.IsOpen && !_startShown)
+                // Nor does a view made active behind Start take the focus from it (as in Write), nor from a pane that was opened meanwhile.
+                if (!Host.IsOpen && !_startShown && entered == _panesEntered)
                 {
+                    _paneFocus?.Follow(DocumentPane);
                     view.Focus();
                 }
             },
@@ -1319,6 +1317,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         }
 
         UpdateMarksPane();
+        UpdateCheckedStates();
     }
 
     /// <summary>
@@ -1331,14 +1330,18 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         var active = Workspace.Active;
         if (active is not null && Tabs.Items.Count > 0 && _redacts.TryGetValue(active, out var redacting) && active.RedactIfCreated is { IsActive: true })
         {
-            // The redact mode takes the right slot from the marks pane while it is on; the marks pane comes back with the mode's end.
+            // The redact mode takes the right slot from the marks pane while it is on; the marks pane comes back with the mode's end. Its pane has no close button: it goes with the mode.
+            ShowRightTabs(redacting: true);
             CommentsPane.Title = PdfStrings.PaneRedact;
+            CommentsPane.CloseCommand = null;
             CommentsPane.Content = redacting.Pane;
             CommentsPane.IsOpen = true;
             return;
         }
 
+        ShowRightTabs(redacting: false);
         CommentsPane.Title = PdfStrings.PaneMarks;
+        CommentsPane.CloseCommand = CommandOf(PdfCommandIds.MarksPane);
         if (active is null || Tabs.Items.Count == 0 || !_marksOpen.Contains(active) || !_views.TryGetValue(active, out var view) || !_annotates.TryGetValue(active, out var annotate))
         {
             CommentsPane.IsOpen = false;
@@ -1350,14 +1353,16 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         {
             var shown = active;
             _marks[active] = marks = new MarksPane(new MarksModel(active, view), active, view, Tools, annotate.Select, Dialogs, () => AnnotateAllowedOf(shown) != false, () => new ModeExclusion(mode => ModeIsOnFor(shown, mode)).ReasonWhileActive(PdfMode.TextEdit));
+            marks.SheetChanged += UpdateMarksItem;
         }
 
         CommentsPane.Content = marks;
         CommentsPane.IsOpen = true;
     }
 
-    private static void DisposeMarks(MarksPane marks)
+    private void DisposeMarks(MarksPane marks)
     {
+        marks.SheetChanged -= UpdateMarksItem;
         marks.Dispose();
         marks.Model.Dispose();
     }
@@ -1368,10 +1373,10 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     /// <summary>Opens the left slot with the thumbnails of the pages.</summary>
     internal void ShowPagesPane() => ShowLeftPane(LeftPaneKind.Pages);
 
-    /// <summary>Opens the left slot with the outline of the document.</summary>
+    /// <summary>Opens the left slot with the bookmarks of the document.</summary>
     internal void ShowOutlinePane() => ShowLeftPane(LeftPaneKind.Outline);
 
-    /// <summary>Closes the left slot (the pages and the outline); the document takes the room.</summary>
+    /// <summary>Closes the left slot (the pages and the bookmarks); the document takes the room.</summary>
     internal void CloseLeftPane() => ShowLeftPane(LeftPaneKind.None);
 
     private void ShowLeftPane(LeftPaneKind kind)
@@ -1388,11 +1393,12 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     private void UpdateLeftPane()
     {
         // A pane that leaves while the keyboard focus is inside it must not take the focus down with it: the document gets it.
-        var focusWasInside = FocusIsInNavigationPane();
+        var focusWasInside = NavigationPane.IsKeyboardFocusWithin;
         var before = NavigationPane.Content;
         PlaceLeftPane();
         if (focusWasInside && (!NavigationPane.IsOpen || !ReferenceEquals(before, NavigationPane.Content)))
         {
+            _paneFocus?.Follow(DocumentPane);
             ActiveView?.Focus();
         }
     }
@@ -1409,28 +1415,30 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         if (!_panes.TryGetValue(active, out var panes))
         {
-            _panes[active] = panes = new TabPanes(active, view, _outlines[active]);
+            _panes[active] = panes = new TabPanes(active, view, _outlines[active], CommandOf);
         }
 
         if (_leftPane == LeftPaneKind.Pages)
         {
             NavigationPane.Title = PdfStrings.PanePages;
+            NavigationPane.CloseCommand = CommandOf(PdfCommandIds.PagesPane);
             NavigationPane.Content = panes.Pages;
         }
         else
         {
             NavigationPane.Title = PdfStrings.PaneOutline;
+            NavigationPane.CloseCommand = CommandOf(PdfCommandIds.OutlinePane);
             NavigationPane.Content = panes.Outline;
         }
     }
 
     /// <summary>The panes of one tab; each is made when first shown and disposed with the tab.</summary>
-    private sealed class TabPanes(PdfTab tab, PageView view, OutlineSource outline) : IDisposable
+    private sealed class TabPanes(PdfTab tab, PageView view, OutlineSource outline, Func<string, CommandDefinition?> commandOf) : IDisposable
     {
         private PagesPane? _pages;
         private OutlinePane? _outline;
 
-        public PagesPane Pages => _pages ??= new PagesPane(tab, view);
+        public PagesPane Pages => _pages ??= new PagesPane(tab, view) { CommandOf = commandOf };
 
         public OutlinePane Outline => _outline ??= new OutlinePane(view, outline.ReadAsync);
 
@@ -1589,22 +1597,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         }
     }
 
-    /// <summary>The position, count and zoom cells follow the page view of the active tab (and are empty without one).</summary>
-    private void UpdateViewStatus()
-    {
-        if (ActiveView is not { PageCount: > 0 } view)
-        {
-            Status.Position = null;
-            Status.Count = null;
-            return;
-        }
-
-        Status.Position = ViewCommands.PositionText(view.CurrentPage + 1, view.PageCount);
-        Status.Count = ViewCommands.CountText(view.PageCount, view.CurrentPageSize);
-        Status.ZoomText = ViewCommands.ZoomText(view.Zoom);
-        Status.Zoom = view.Zoom * 100;
-    }
-
     /// <summary>
     /// Asks for a page number (the card of Ctrl+G) and goes to the page. Does nothing without a document. The command catalog calls this.
     /// </summary>
@@ -1619,14 +1611,16 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         var page = await Dialogs.ShowAsync<int?>(done => GoToPageCard.Create(count, view.CurrentPage + 1, done));
         if (page is { } chosen)
         {
-            view.GoToPage(chosen - 1);
+            GoToPageNumber(view, chosen);
         }
     }
 
+    // The one way from a page number the user typed (the card, the page field of the status bar) to the page; the number is one of the document's.
+    private static void GoToPageNumber(PageView view, int number) => view.GoToPage(number - 1);
+
     /// <summary>
     /// Shows the facts about the active document (Core's <see cref="DocumentInfoReader"/>) in a card and returns when it is closed. Does nothing
-    /// without a document. The count cell of the status bar is plain text in the shell, so the command catalog (the palette entry
-    /// "Document info") is the way in.
+    /// without a document. The size item of the status bar and the command "Document info" open it.
     /// </summary>
     internal async Task ShowDocumentInfoAsync()
     {
@@ -1701,15 +1695,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             Workspace.Select(document);
         }
     }
-
-    /// <summary>The save cell of the status bar shows "Unsaved changes" while the active document is dirty, else nothing.</summary>
-    private void UpdateSaveState()
-    {
-        ClearTextEditHint();
-        UpdateSaveStateCore();
-    }
-
-    private void UpdateSaveStateCore() => Status.SaveState = Workspace.Active is { IsDirty: true } ? ShellStrings.StatusUnsaved : null;
 
     // The card about empty required fields; "go to first empty field" takes the same path as the ribbon command and the badge counter.
     private async Task<RequiredChoice> AskRequiredAsync(PdfTab tab, IReadOnlyList<string> names)
@@ -1891,7 +1876,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     }
 
     /// <summary>
-    /// The start view while no tab is open or Start is chosen (no panes, no status bar, no ribbon, no notification, no quick access), else the document view with every frame part (the
+    /// The start view while no tab is open or Start is chosen (no side indexes, no panes, no status bar, no ribbon, no notification, no quick access), else the document view with every frame part (the
     /// find bar that left with Start comes back).
     /// </summary>
     private void Refresh()
@@ -1903,9 +1888,12 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             _searchBehindStart |= _startShown && ShownSearchBar is not null;
             NavigationPane.IsOpen = false;
             DocumentPane.IsOpen = false;
+            Frame.LeftIndex = null;
+            Frame.RightIndex = null;
             Frame.LeftPane = null;
             Frame.RightPane = null;
             Frame.StatusBar = null;
+            Status.Message = null;
             Frame.TabRow = null;
             Frame.Band = null;
             Frame.Notification = null;
@@ -1915,6 +1903,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         Frame.TabRow = Ribbon.TabRow;
         Frame.Band = Ribbon.Band;
+        Frame.LeftIndex = LeftIndex;
+        Frame.RightIndex = RightIndex;
         Frame.LeftPane = NavigationPane;
         Frame.RightPane = CommentsPane;
         Frame.Document = DocumentPane;

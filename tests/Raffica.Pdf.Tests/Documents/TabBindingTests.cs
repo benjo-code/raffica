@@ -1,11 +1,14 @@
 using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Raffica.Core.Pdf;
 using Raffica.Core.Viewing;
 using Raffica.Pdf.Documents;
+using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
@@ -32,26 +35,32 @@ public sealed class TabBindingTests
         return window.Workspace.Add(session, TestData.Pdf("hello_world.pdf"));
     }
 
+    private static string? ChipName(PdfWindow window, PdfTab tab)
+    {
+        ViewFixture.Pump();
+        return AutomationProperties.GetName(window.Tabs.GetVisualDescendants().OfType<DocumentTabItem>().Single(c => ReferenceEquals(c.Model, tab.Tab)));
+    }
+
     [AvaloniaFact]
-    public async Task DirtyStateShowsOnTheTabAndInTheStatusBar()
+    public async Task DirtyStateShowsOnTheTabAndInItsName()
     {
         var window = Show();
         var tab = await AddAsync(window, new PdfEngine());
         Assert.Contains(tab.Tab, window.Tabs.Items);
         Assert.Same(tab.Tab, window.Tabs.Selected);
-        Assert.Null(window.Status.SaveState);
+        Assert.Equal("hello_world.pdf", ChipName(window, tab));
 
         tab.MarkDirty();
         Assert.True(tab.Tab.IsDirty);
-        Assert.Equal("Unsaved", window.Status.SaveState);
+        Assert.Equal("hello_world.pdf, unsaved changes", ChipName(window, tab));
 
         tab.MarkClean();
         Assert.False(tab.Tab.IsDirty);
-        Assert.Null(window.Status.SaveState);
+        Assert.Equal("hello_world.pdf", ChipName(window, tab));
     }
 
     [AvaloniaFact]
-    public async Task TheStatusBarFollowsTheGermanTextAndTheActiveTab()
+    public async Task TheUnsavedNameIsGermanAndStaysWithItsDocument()
     {
         ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
         var window = Show();
@@ -59,17 +68,18 @@ public sealed class TabBindingTests
         var first = await AddAsync(window, engine);
         var second = await AddAsync(window, engine);
 
+        // A document in the background shows its state too, and choosing another one changes neither.
         first.MarkDirty();
-        Assert.Null(window.Status.SaveState);
+        Assert.Equal(ShellStrings.TabUnsavedName("hello_world.pdf"), ChipName(window, first));
+        Assert.Equal("hello_world.pdf, ungespeicherte Änderungen", ChipName(window, first));
+        Assert.Equal("hello_world.pdf", ChipName(window, second));
 
         window.Tabs.Selected = first.Tab;
         Assert.Same(first, window.Workspace.Active);
-        Assert.Equal(ShellStrings.StatusUnsaved, window.Status.SaveState);
-        Assert.Equal("Nicht gespeichert", window.Status.SaveState);
-        Assert.NotEqual("Unsaved", window.Status.SaveState);
+        Assert.Equal("hello_world.pdf, ungespeicherte Änderungen", ChipName(window, first));
 
         window.Tabs.Selected = second.Tab;
-        Assert.Null(window.Status.SaveState);
+        Assert.Equal("hello_world.pdf", ChipName(window, second));
     }
 
     [AvaloniaFact]

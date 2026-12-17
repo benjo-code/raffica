@@ -1,6 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -56,7 +57,7 @@ public sealed class RightPaneTests
         using var fixture = new WindowFixture();
         var (window, _) = await OpenAsync(fixture, "doc.docx");
         Run(window, WriteCommandIds.SectionsPane);
-        Assert.True(window.FormattingHost!.IsOpen);
+        Assert.True(window.FormattingHost.IsOpen);
 
         Run(window, WriteCommandIds.SectionsPane);
         Assert.False(window.FormattingHost.IsOpen);
@@ -95,7 +96,7 @@ public sealed class RightPaneTests
         using var fixture = new WindowFixture();
         var (window, _) = await OpenAsync(fixture, "doc.docx");
         Run(window, WriteCommandIds.FormattingPane);
-        Assert.Equal(WriteStrings.CmdFormatting, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.CmdFormatting, window.FormattingHost.Title);
 
         Run(window, WriteCommandIds.SectionsPane);
         Assert.Equal(WriteStrings.CmdSections, window.FormattingHost.Title);
@@ -113,13 +114,13 @@ public sealed class RightPaneTests
         Run(window, WriteCommandIds.SectionsPane);
         window.ActiveView!.Focus();
         WindowFixture.Pump();
-        for (var i = 0; i < 3 && !window.FormattingHost!.IsPaneFocused; i++)
+        for (var i = 0; i < 3 && !window.FormattingHost.IsPaneFocused; i++)
         {
             window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
             WindowFixture.Pump();
         }
 
-        Assert.True(window.FormattingHost!.IsPaneFocused);
+        Assert.True(window.FormattingHost.IsPaneFocused);
 
         Run(window, WriteCommandIds.SectionsPane);
         window.ActiveView!.Focus();
@@ -131,6 +132,40 @@ public sealed class RightPaneTests
             Assert.False(window.FormattingHost.IsPaneFocused);
             Assert.False(window.FormattingHost.IsKeyboardFocusWithin);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task F6RunsOutlineDocumentRightPaneAndStatusBar(bool outlineFirst)
+    {
+        using var fixture = new WindowFixture();
+        var path = StyledDocx.Write(fixture.Folder, "headed.docx", StyledDocx.StylesWithHeading2, "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>One</w:t></w:r>", "<w:r><w:t>two</w:t></w:r>");
+        var window = fixture.Show();
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        await WindowFixture.WaitAsync(() => tab.Runner.FullModelReady && window.ActiveView is { IsEffectivelyVisible: true });
+        string[] panes = outlineFirst ? [WriteCommandIds.Outline, WriteCommandIds.SectionsPane] : [WriteCommandIds.SectionsPane, WriteCommandIds.Outline];
+        foreach (var pane in panes)
+        {
+            Run(window, pane);
+        }
+
+        await window.OutlineOf(tab)!.LoadTask;
+        window.ActiveView!.Focus();
+        WindowFixture.Pump();
+
+        // Two rounds, in the order of the window from left to right, whichever pane was made first.
+        var visited = new List<string?>();
+        for (var i = 0; i < 12; i++)
+        {
+            window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            WindowFixture.Pump();
+            visited.Add(window.Status.FocusPane);
+        }
+
+        string[] ring = [.. new[] { ShellStrings.SideIndexLeft, WriteStrings.PaneOutline, ShellStrings.PaneDocument, WriteStrings.CmdSections, ShellStrings.SideIndexRight, ShellStrings.PaneStatusBar }.Select(ShellStrings.FocusPane)];
+        var start = Array.IndexOf(ring, visited[0]);
+        Assert.Equal(Enumerable.Range(start, 12).Select(i => ring[i % 6]), visited);
     }
 
     [AvaloniaFact]
@@ -146,7 +181,7 @@ public sealed class RightPaneTests
         Assert.True(window.IsRevisionsOpen);
         Assert.False(window.IsFormattingOpen);
         Assert.False(window.IsSectionsOpen);
-        Assert.Equal(WriteStrings.RevisionsTitle, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.RevisionsTitle, window.FormattingHost.Title);
 
         window.ToggleRightPane(RightPane.Revisions);
         WindowFixture.Pump();
@@ -174,7 +209,7 @@ public sealed class RightPaneTests
         Assert.Throws<NotSupportedException>(() => window.ShowRightPane((RightPane)99));
         Assert.Equal(RightPane.Sections, window.Current);
         Assert.True(window.IsSectionsOpen);
-        Assert.True(window.FormattingHost!.IsOpen);
+        Assert.True(window.FormattingHost.IsOpen);
         Assert.Equal(WriteStrings.CmdSections, window.FormattingHost.Title);
 
         // Nothing is left unbuildable: the next valid choice works.
@@ -202,7 +237,7 @@ public sealed class RightPaneTests
         Assert.True(window.IsCommentsOpen);
         Assert.False(window.IsRevisionsOpen);
         Assert.Equal(RightPane.Comments, window.Current);
-        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost!.Title);
+        Assert.Equal(WriteStrings.CommentsTitle, window.FormattingHost.Title);
         Assert.Same(window.CommentsOf(tab), window.FormattingHost.Content);
 
         window.ToggleRightPane(RightPane.Comments);
@@ -237,7 +272,7 @@ public sealed class RightPaneTests
         window.ShowRightPane(RightPane.Revisions);
         WindowFixture.Pump();
         var firstPane = window.RevisionsOf(first)!;
-        Assert.Same(firstPane, window.FormattingHost!.Content);
+        Assert.Same(firstPane, window.FormattingHost.Content);
 
         // A second tab takes the same choice: its own pane fills the slot and the first one lets go.
         var (_, second) = await OpenAsync(fixture, "second.docx", window);

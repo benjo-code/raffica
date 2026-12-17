@@ -17,13 +17,12 @@ internal sealed class TypeSpecimen : StackPanel
     /// <summary>The words of every row: i, j, l and 1 next to each other, an ä, figures with an en dash.</summary>
     internal const string Words = "Einfügen · Inhaltsverzeichnis · Seitenränder · Objekt · Zeilen 1–12 · Seite 11 von 111 · Insert · Find in file · jump list · Lines 1–12 · Page 11 of 111";
 
-    /// <summary>The styles shown, in the order of the scale; <c>current</c> is the 600 form of a tab or side entry.</summary>
+    /// <summary>The styles shown, in the order of the scale; <c>current</c> is the 600 form of a command tab (the current side tab stays 14 / 500).</summary>
     internal static IReadOnlyList<string[]> TypeClasses { get; } =
     [
         ["index-tab"],
         ["index-tab", "current"],
         ["index-side"],
-        ["index-side", "current"],
         ["index-figure"],
         ["index-small"],
         ["label"],

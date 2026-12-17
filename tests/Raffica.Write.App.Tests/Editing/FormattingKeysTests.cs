@@ -290,11 +290,12 @@ public sealed class FormattingKeysTests : IDisposable
         view.Focus();
         WindowFixture.Pump();
 
-        // F6 puts the focus in the pane; Ctrl+B there is the list's key: nothing is formatted and no editing session is even made.
-        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
-        window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        // Shift+F6 goes from the page into the pane; Ctrl+B there is the list's key: nothing is formatted and no editing session is even made.
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.Shift);
+        window.KeyReleaseQwerty(PhysicalKey.F6, RawInputModifiers.Shift);
         WindowFixture.Pump();
-        Assert.True(window.OutlineHost!.IsPaneFocused);
+
+        Assert.True(window.OutlineHost.IsPaneFocused);
         var revision = view.Tab.Docx.Model.Edits.Revision;
 
         window.KeyPressQwerty(PhysicalKey.B, Command);

@@ -5,6 +5,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Raffica.Shell;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -14,10 +16,11 @@ using Raffica.Write.Panes;
 using Raffica.WriteApp.Tests.Commands;
 using Raffica.WriteApp.Tests.Viewing;
 using Xunit;
+using static Raffica.WriteApp.Tests.Frame.WriteFrameHelpers;
 
 namespace Raffica.WriteApp.Tests.Panes;
 
-/// <summary>The outline pane moves, promotes and demotes chapters: the header buttons, the pointer drag with its drop line and the Alt and Shift keys typed in the list (Task 12 of milestone 4.4a).</summary>
+/// <summary>The outline pane moves, promotes and demotes chapters: the footer buttons, the pointer drag with its drop line and the Alt and Shift keys typed in the list (Task 12 of milestone 4.4a).</summary>
 public sealed class OutlinePaneMoveTests
 {
     private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(40);
@@ -42,11 +45,14 @@ public sealed class OutlinePaneMoveTests
 
     private static async Task<Setup> OpenAsync(WindowFixture fixture, string path)
     {
+        // The tint of the selected row is a brush of the app's ink; without it the pointer finds nothing to press there.
+        ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
         var window = fixture.Show();
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(60);
         tab.Runner.Start();
         await ViewHarness.WaitAsync(() => tab.Runner.FullModelReady, 30000);
+        await WindowFixture.AtRestAsync(window);
         var session = tab.EnsureEditor();
         _ = session.Selection;
         Assert.True(window.RunCommand(WriteCommandIds.Outline));
@@ -271,6 +277,77 @@ public sealed class OutlinePaneMoveTests
         AltShift(s, Key.Up, PhysicalKey.ArrowUp);
         Assert.Equal(["A", "under a", "A1", "under a1", "B", "under b", "C", "under c"], Order(s.Tab));
         Assert.Equal(2, s.Session.Editor.History.UndoCount);
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeysGoOnAfterAClickOnAButtonOfTheFooter()
+    {
+        using var fixture = new WindowFixture();
+        var s = await OpenStandardAsync(fixture);
+        UseKeysOf(s, macOs: false);
+        s.Pane.List.SelectedIndex = 0;
+
+        // The user was in the text before the click, so the list itself never had the keyboard since.
+        s.Window.ViewOf(s.Tab)!.Focus();
+        WindowFixture.Pump();
+        Assert.False(s.Pane.Engaged);
+        var down = s.Pane.ButtonOf(WriteCommandIds.MoveDown);
+        PointerClick(s.Window, down);
+        Assert.Equal(["B", "under b", "A", "under a", "A1", "under a1", "C", "under c"], Order(s.Tab));
+        await SettleAsync(s, 2);
+        Assert.True(down.IsFocused);
+
+        // The caret is elsewhere: the keys act on the selected row, as the button did.
+        var last = P(s.Tab, 7);
+        s.Session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, last, 0), new TextPosition(StoryRef.Body, last, 0)));
+        AltShift(s, Key.Up, PhysicalKey.ArrowUp);
+        Assert.Equal(["A", "under a", "A1", "under a1", "B", "under b", "C", "under c"], Order(s.Tab));
+        Assert.Equal(2, s.Session.Editor.History.UndoCount);
+
+        // A key the rules refuse says why, also from here.
+        await SettleAsync(s, 3);
+        Assert.True(s.Window.OutlineHost.IsKeyboardFocusWithin);
+        AltShift(s, Key.Up, PhysicalKey.ArrowUp);
+        Assert.Equal(2, s.Session.Editor.History.UndoCount);
+        Assert.False(string.IsNullOrEmpty(s.Window.Status.Hint));
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeysActOnTheSelectedRowFromTheHeader()
+    {
+        using var fixture = new WindowFixture();
+        var s = await OpenStandardAsync(fixture);
+        UseKeysOf(s, macOs: false);
+        s.Pane.List.SelectedIndex = 0;
+        s.Window.ViewOf(s.Tab)!.Focus();
+        WindowFixture.Pump();
+        var last = P(s.Tab, 7);
+        s.Session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, last, 0), new TextPosition(StoryRef.Body, last, 0)));
+        var close = s.Window.OutlineHost.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Close");
+        Assert.True(close.Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+
+        AltShift(s, Key.Down, PhysicalKey.ArrowDown);
+
+        Assert.Equal(["B", "under b", "A", "under a", "A1", "under a1", "C", "under c"], Order(s.Tab));
+        Assert.True(close.IsFocused);
+    }
+
+    [AvaloniaFact]
+    public async Task ACommandFromElsewhereLeavesTheKeyboardInTheFooter()
+    {
+        using var fixture = new WindowFixture();
+        var s = await OpenStandardAsync(fixture);
+        s.Pane.List.SelectedIndex = 0;
+        var down = s.Pane.ButtonOf(WriteCommandIds.MoveDown);
+        Assert.True(down.Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+
+        Assert.True(s.Window.RunCommand(WriteCommandIds.MoveDown));
+        WindowFixture.Pump();
+
+        Assert.Equal(["B", "under b", "A", "under a", "A1", "under a1", "C", "under c"], Order(s.Tab));
+        Assert.True(down.IsFocused);
     }
 
     [AvaloniaFact]
@@ -523,7 +600,7 @@ public sealed class OutlinePaneMoveTests
 
         // No pane, so no tree, no buttons, no drop line and no read of the headings.
         Assert.Null(window.OutlineOf(tab));
-        Assert.Null(window.OutlineHost);
+        Assert.Null(window.OutlineHost.Content);
         var reads = window.StructureHeadingReads;
 
         // The pane exists once asked for; a drag was never started, so no line was made and no tree was read for it.

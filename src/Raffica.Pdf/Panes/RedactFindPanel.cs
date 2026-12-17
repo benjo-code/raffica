@@ -102,7 +102,8 @@ internal sealed class RedactFindPanel : UserControl, IDisposable
             SelectionMode = SelectionMode.Single,
             ItemTemplate = new FuncDataTemplate<FindRow>((row, _) => RowView(row)),
         };
-        _list.Classes.Add("nav-list");
+        _list.Classes.Add("pane-rows");
+        _list.Classes.Add("cards");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, PdfStrings.FindListName);
         _list.ContainerPrepared += (_, e) =>
@@ -250,7 +251,7 @@ internal sealed class RedactFindPanel : UserControl, IDisposable
 
         if (row.IsHeader)
         {
-            var header = new TextBlock { Text = row.Text, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+            var header = new TextBlock { Text = row.Text, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(7, 6, 10, 4) };
             header.Classes.Add("nav-hint");
             return header;
         }
@@ -259,6 +260,7 @@ internal sealed class RedactFindPanel : UserControl, IDisposable
         {
             Content = new TextBlock { Text = row.Text, TextWrapping = TextWrapping.Wrap },
             IsChecked = _find.IsTicked(row.Index),
+            Margin = new Thickness(7, 2, 10, 2),
             IsEnabled = row.CanTick,
         };
         AutomationProperties.SetName(box, row.Name);

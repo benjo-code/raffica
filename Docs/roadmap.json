@@ -678,7 +678,9 @@
         {
           "id": "1.3.3",
           "title": "Shell redesign B1: side index, panes and status bar",
-          "status": "open",
+          "status": "done",
+          "completedOn": "2026-12-17",
+          "plan": "superpowers/plans/2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md",
           "prerequisites": [
             "1.3.2"
           ],
@@ -686,29 +688,31 @@
           "tasks": [
             {
               "text": "Side indexes with rotated tabs on both sides, one pane per side, the current tab closes it",
-              "done": false
+              "done": true
             },
             {
               "text": "Panes as sheets (header with name, count and close; rows of 28; footer), Write and PDF panes moved behind the indexes",
-              "done": false
+              "done": true
             },
             {
               "text": "Status bar of buttons with figures in the index face",
-              "done": false
+              "done": true
             },
             {
               "text": "Write: quiet Reply and Resolve buttons in the comments pane",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "text": "F6, every pane command and every status item work by keyboard and have automation names; rotated tabs hit-test and focus correctly (tests)",
-              "done": false
+              "done": true,
+              "evidence": "tests, green in the full run of 31e03762 (the later code commits are small fixes and tests, checked by CI on Windows, Linux and macOS) with `RAFFICA_REQUIRE_OCR=1` on the Windows PC (13,621 tests, 13,399 passed, 222 skipped, 0 failed; build 0 warnings, `dotnet format --verify-no-changes` clean): `F6RunsThroughIndexesPanesAndTheStatusBar`, `TheIndexIsOneTabStop`, `ARotatedTabIsHitAndFocusedAtItsOwnBounds`, `TheTabsReadInOrderUnrotated`, `TheStatusBarIsAnF6Stop`, `StatusItemTests`, `StatusPageFieldTests`, `TheFieldCodeFocusesThePaneOrItsIndex` (shell), `TheTabsAreTheTable`, `TheItemsAreTheTable`, `F6ReachesBothIndexesAndTheStatusBar` (Write and PDF), `EndingTheRedactModeMovesTheFocusToMarks` (PDF), `TheMenuKeysOpenTheMenuOfTheRowThatHasTheKeyboard` and `WriteAutomationNameTests` (Write); the Native AOT apps on the Windows PC with real keys and UI Automation on 2026-12-17 (94e4f243, its findings fixed and pinned by tests, and a second look at 31e03762). Open: F6 on a real Mac (no visible effect on the hosted Intel Mac, cause unknown) and a screen reader; decision \"Raffica shell: side index, panes and status bar (M1.3.3)\""
             },
             {
               "text": "Pane and status bar tests pass in English and German; startup shows no regression, or the owner has the numbers",
-              "done": false
+              "done": true,
+              "evidence": "`PaneTests`, `StatusBarTests`, `GermanLayoutTests`, `TheStatusBarFitsA1024WindowInGerman` (shell) and the pane, side index and status bar tests of both apps (`WriteSideIndexTests`, `PdfSideIndexTests`, `WriteStatusBarTests`, `PdfStatusBarTests`, English and German) in the runs named above; Native AOT start on the Windows PC, 31e03762 against 16425325, medians of 30: Write cold 234.6 to 237.9, warm 233.2 to 241.3, thesis 240.5 to 254.7 ms (limits 337.5, 337.5, 350); Raffica PDF cold 254.8 to 260.1 ms (over its limit of 250 before and after), warm 254.5 to 255.9 ms (limit 262.5); the gallery 22 ms slower; a finer comparison (n = 60) puts the cost at 8 to 13 ms in both apps; accepted by a ruling made while building (not by the owner, who has the numbers and can overturn it), decision \"Raffica shell: side index, panes and status bar (M1.3.3)\""
             }
           ]
         },
@@ -1566,8 +1570,24 @@
   ],
   "backlog": [
     {
+      "title": "Shell: leftovers of the side index, panes and status bar (1.3.3)",
+      "text": "Small things left by milestone 1.3.3 (`Docs/DECISIONS.md`, \"Raffica shell: side index, panes and status bar (M1.3.3)\"), none blocking. **Automation:** `SideIndex` has no `ISelectionProvider`, so the selection container of a side tab is null. **Focus:** a side tab that turns off, or a pane whose content changes, while the window is inactive is noticed only at the next focus change; `PaneFocus` keeps the last focused control of a stop in memory after the focus has left. `FormattingPane` and `SectionsPane` of Write always focus the keyboard way, so a mouse click there can leave a focus ring. An item of the status bar whose menu was opened by the keyboard (zoom value, fit mode, word count) has the keyboard but no focus ring after Esc. **Gallery:** the frame demo shows a Spelling item the apps do not have, and the compact bar together with indexes and panes has no test. **Parallel code:** `CommentsPane`, `PaneFooter`, `RibbonButton` and the gallery each make their icon themselves (one icon helper in the shell); `EnterPane` and `LeaveForDocument` are nearly the same in `WriteWindow` and `PdfWindow`. **Missing tests:** the contrast of `Text.Secondary` icons on `Tint.Strong` and on a hovered selected row; resolving, editing or an undo behind an open More menu of a comment; the end of a refusal in the note slot after its time. **Not looked at:** F6 on a real Mac (it had no visible effect on the hosted Intel Mac, cause unknown), 125 and 150 % scaling, a screen reader."
+    },
+    {
+      "title": "PDF and Write: polish found in the look of 1.3.3",
+      "text": "Seen in the Native AOT apps and on the hosted machines in milestone 1.3.3, most of it older (`Docs/DECISIONS.md`, \"Raffica shell: side index, panes and status bar (M1.3.3)\"). **PDF:** the status bar says 210 mm where Document info says 209.9; the pane header \"Pages 4\" stands above the list's own \"4 pages\"; two redaction rows of one page have the same automation name; the organize list gives its pages to UI Automation out of order after a rotation; Ctrl+A in the list of redaction marks selects the text of the document; the last closed `PdfTab` stays in memory until another file is opened. **Write:** Ctrl+Z with the keyboard in the comments pane undoes nothing after Resolve (older than 1.3.3; the Undo button works); a section chip lies under the scroll bar at Fit width; `AnnouncerBlock` of the page view does the same job as the shell's `LiveText`; the language item reads its start from the anchor when a selection across containers was made upward, and it never says \"mixed\" over 200 blocks. **Both:** the German texts show \"100%\" where German typography has \"100 %\"; the keyboard stays in the search field after a command was run from it."
+    },
+    {
+      "title": "Write spelling: marks after a style update with hidden text",
+      "text": "Read in the code in milestone 1.3.3, not reproduced: `SpellRunner` probably keeps stale marks after \"Update style to match\" when the change of the style shows or hides text, because its sweep then reads only the block the edit touched and not the other paragraphs of the style. `WordCountRunner` recounts everything when a style changed (`AStyleUndoneBesideATypedKeyWhileASaveRunsIsCounted`); write a failing test for the spell check first, then give it the same rule."
+    },
+    {
+      "title": "Raffica PDF: the start time of the new frame",
+      "text": "Since milestone 1.3.3 Raffica PDF starts about 8 ms later on the Windows PC (cold 254.8 to 260.1 ms against a limit of 250, warm 251.9 to 257.8 against 262.5; one earlier run had 266.9 and 266.7): 8.4 ms more work on the UI thread (`Docs/DECISIONS.md`, \"Raffica shell: side index, panes and status bar (M1.3.3)\"). Raffica Write is 8 to 13 ms slower too, far below its limits. About 4 ms are the status bar (the page field alone 3), 2 to 4 the side indexes. Milestone 1.3.2 had added about 16 ms. Untried idea: make the page field after the first sharp page. A larger gen0 budget saves 16.9 ms but was declined in 1.3.2 and cannot be built into the exe. Measure again first, with a control run of the same day."
+    },
+    {
       "title": "Shell: test gaps left by 1.3.2",
-      "text": "Found by the final review of milestone 1.3.2 (no known defect behind them; `Docs/DECISIONS.md`, \"Raffica shell: the B1 title bar, index tabs and band (M1.3.2)\"). Untested: that the panes and the notices come back after leaving Start (`HideStart` restores them); that the chevron writes `TabsOnly` at once (`TabsOnlyIsSavedAndRestored` reads the file only after Close); where a right click opens the chip menu (the test asserts the keyboard placement only); a File click while the band peeks; a peek in the held band through field codes; the peek ending when a command run opens a card; and that a focused chip redirects the ribbon's Close tab button. `WriteFrameHelpers.OpenCopiesAsync` waits a fixed `Task.Delay(350)`, a flake risk: wait on a condition when the helper is next touched. Also check before 1.3.3 whether `S`, `1`, `2` and `3` still act at the command level of the key tips, where their badges are gone."
+      "text": "Found by the final review of milestone 1.3.2 (no known defect behind them; `Docs/DECISIONS.md`, \"Raffica shell: the B1 title bar, index tabs and band (M1.3.2)\"). Untested: that the notices come back after leaving Start (`HideStart` restores them; the panes and side indexes are pinned since 1.3.3 by `LeavingStartBringsBackTheIndexesAndPanes` in both apps); that the chevron writes `TabsOnly` at once (`TabsOnlyIsSavedAndRestored` reads the file only after Close); where a right click opens the chip menu (the test asserts the keyboard placement only); a File click while the band peeks; a peek in the held band through field codes; the peek ending when a command run opens a card; and that a focused chip redirects the ribbon's Close tab button. `WriteFrameHelpers.OpenCopiesAsync` waits a fixed `Task.Delay(350)`, a flake risk: wait on a condition when the helper is next touched. Answered in 1.3.3: `S`, `1`, `2` and `3` still act at the command level of the key tips, where their badges are gone (`TheTitleBarCodesActAtTheCommandLevel`)."
     },
     {
       "title": "Write: the orphan-field restarts of `FieldRanges.In` sit at their time bound",
@@ -1760,7 +1780,7 @@
     },
     {
       "title": "PDF app: pane and print card accessibility",
-      "text": "The outline is a flat list with depth in the automation name, not a tree with levels in the accessibility tree; there is no visible pane switcher (ribbon group and shortcuts switch); the print job card has no live region or real progress element."
+      "text": "The outline is a flat list with depth in the automation name, not a tree with levels in the accessibility tree; the print job card has no live region or real progress element."
     },
     {
       "title": "Print follow-ups",
@@ -1917,6 +1937,10 @@
     {
       "title": "Flaky PDF split test on macOS (4.9)",
       "text": "`SplitFlowTests.ResultListShowsAtMostTenFilesAndTheCount` failed once on the hosted Apple-silicon runner (2026-12-08, pull request 170, a documents-only change): the result card of a split of the thousand-page file did not appear within the 10 s of `PrintHost.UntilAsync` (the test took 13.8 s). Probably a slow runner, not verified; the bound is unchanged."
+    },
+    {
+      "title": "Raffica Write: the page takes the keyboard when its first page is drawn (4.2)",
+      "text": "Somebody who goes to the ribbon, a document chip or the status bar by keyboard before the first page of a document is drawn loses the keyboard to the page once. Already so since 4.2, found on 2026-12-17 by a test on a hosted Mac. Possible fix: skip the request of `WriteWindow` when the page has had the focus before."
     }
   ]
 }

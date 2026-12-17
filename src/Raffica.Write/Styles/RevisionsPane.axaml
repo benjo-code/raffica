@@ -16,7 +16,12 @@
   <Style Selector="TextBlock.revisions-excerpt">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
   </Style>
+  <Style Selector="ListBoxItem:selected TextBlock.revisions-title, ListBoxItem:selected TextBlock.revisions-excerpt">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+  </Style>
   <Style Selector="Border.revisions-row">
-    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
+    <Setter Property="Padding" Value="12,8,12,9" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Rule}" />
   </Style>
 </Styles>

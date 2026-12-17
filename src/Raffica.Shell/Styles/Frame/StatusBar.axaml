@@ -1,87 +1,163 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:frame="clr-namespace:Raffica.Shell.Frame"
-                    xmlns:controls="clr-namespace:Raffica.Shell.Controls">
+                    xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The status bar (sections 4.4 and 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md): 30 px, surface.band,
-    cells 20 px high in the index face, 13.5 px 500 with tabular figures (B1 spec 4.2), 16 px between cells. The save state column has a fixed width (112) and the language cell 96, and a
-    text that is too long ends in an ellipsis there; the language cell is there only while it has a text (it and its gap leave the free room to the hint column otherwise); the position and count columns size to their text with a
-    minimum (128, 144, M2.7), so "Page 1000 of 1000" and "128 pages · 210 × 297 mm" are never cut and the cells stay in place while
-    the text fits the minimum. The focus or hint column takes the rest (the free room of a wide window, and the shortfall of a narrow
-    one: its text then ends in an ellipsis before any other cell is cut); the language and the zoom cluster sit at the right edge. The zoom cluster on the right: 24 px buttons, a 96 px slider and the value in a 48 px cell.
+    The status bar (the boards Docs/design/direction-b1/B1-Write-light.html and B1-Pdf-light.html, classes sb, sbi, vb and zoom): a sheet 26 px high with
+    its 1 px top edge (Raffica.Size.StatusBar), Surface.Band, 4 px in from both window edges. The items of the app stand in two rows
+    (StatusItemRow, which sets the separators); the note between them takes the free room and ends in an ellipsis when that is too little. The
+    zoom cluster ends the bar: the two 26 x 20 buttons, the 96 px slider and the value, at least 54 px wide and right-aligned, 3 px apart.
   -->
   <ControlTheme x:Key="{x:Type frame:StatusBar}" TargetType="frame:StatusBar">
     <Setter Property="Height" Value="{DynamicResource Raffica.Size.StatusBar}" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
     <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
-                BorderBrush="{DynamicResource Raffica.Brush.Rule}"
-                BorderThickness="0,1,0,0">
-        <Grid
-              Margin="12,0"
-              ColumnSpacing="{DynamicResource Raffica.Size.StatusCellGap}">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="112" />
-            <ColumnDefinition Width="Auto" MinWidth="128" />
-            <ColumnDefinition Width="Auto" MinWidth="144" />
-            <ColumnDefinition Width="*" MinWidth="0" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <TextBlock x:Name="PART_SaveState" Grid.Column="0" Classes="index-figure" Text="{TemplateBinding SaveState}"
-                     Height="{DynamicResource Raffica.Size.StatusCell}" LineHeight="20" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-          <TextBlock x:Name="PART_Position" Grid.Column="1" Classes="index-figure" Text="{TemplateBinding Position}"
-                     Height="{DynamicResource Raffica.Size.StatusCell}" LineHeight="20" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-          <TextBlock x:Name="PART_Count" Grid.Column="2" Classes="index-figure" Text="{TemplateBinding Count}"
-                     Height="{DynamicResource Raffica.Size.StatusCell}" LineHeight="20" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-          <Panel x:Name="PART_Focus" Grid.Column="3" Height="{DynamicResource Raffica.Size.StatusCell}" VerticalAlignment="Center">
-            <TextBlock x:Name="PART_FocusText" Classes="index-figure" Text="{TemplateBinding FocusPane}"
-                       LineHeight="20" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                       IsVisible="{TemplateBinding IsFocusTextShown}" />
-            <TextBlock x:Name="PART_HintText" Classes="index-figure" Text="{TemplateBinding Hint}"
-                       LineHeight="20" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                       IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          </Panel>
-          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{DynamicResource Raffica.Size.StatusCellGap}" VerticalAlignment="Center">
-          <Panel x:Name="PART_Language" Width="96" Height="{DynamicResource Raffica.Size.StatusCell}" VerticalAlignment="Center"
-                 IsVisible="{TemplateBinding Language, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock x:Name="PART_LanguageText" Classes="index-figure" Text="{TemplateBinding Language}"
-                       LineHeight="20" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                       IsVisible="{TemplateBinding Language, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          </Panel>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Button x:Name="PART_ZoomOut" Classes="icon"
-                    Width="{DynamicResource Raffica.Size.ZoomButton}" Height="{DynamicResource Raffica.Size.ZoomButton}"
-                    MinWidth="{DynamicResource Raffica.Size.ZoomButton}" MinHeight="{DynamicResource Raffica.Size.ZoomButton}">
-              <controls:StrokeIcon Size="16" Data="{DynamicResource Raffica.Icon.Minus}" />
-            </Button>
-            <Slider x:Name="PART_ZoomSlider" Theme="{DynamicResource Raffica.Theme.StatusZoomSlider}" Width="{DynamicResource Raffica.Size.ZoomSlider}"
-                    Height="{DynamicResource Raffica.Size.ZoomButton}" MinHeight="0" VerticalAlignment="Center" />
-            <Button x:Name="PART_ZoomIn" Classes="icon"
-                    Width="{DynamicResource Raffica.Size.ZoomButton}" Height="{DynamicResource Raffica.Size.ZoomButton}"
-                    MinWidth="{DynamicResource Raffica.Size.ZoomButton}" MinHeight="{DynamicResource Raffica.Size.ZoomButton}">
-              <controls:StrokeIcon Size="16" Data="{DynamicResource Raffica.Icon.Plus}" />
-            </Button>
-            <TextBlock x:Name="PART_Zoom" Classes="index-figure" Text="{TemplateBinding ZoomText}" Width="48" Margin="8,0,0,0"
-                       Height="{DynamicResource Raffica.Size.StatusCell}" LineHeight="20" VerticalAlignment="Center"
-                       TextAlignment="Right" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-          </StackPanel>
-          </StackPanel>
-        </Grid>
+        <Border x:Name="PART_Sheet"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{DynamicResource Raffica.Brush.Edge.Sheet}"
+                BorderThickness="0,1,0,0"
+                Padding="4,0">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <Border x:Name="PART_Leading" Grid.Column="0" />
+            <Panel x:Name="PART_Note" Grid.Column="1" Margin="9,0" ClipToBounds="True">
+              <frame:LiveText x:Name="PART_MessageText" Classes="index-figure" Text="{TemplateBinding Message}"
+                              Foreground="{DynamicResource Raffica.Brush.Danger}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+              <TextBlock x:Name="PART_HintText" Classes="index-figure" Text="{TemplateBinding Hint}"
+                         Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                         IsVisible="{TemplateBinding IsHintShown}" />
+              <TextBlock x:Name="PART_FocusText" Classes="index-figure" Text="{TemplateBinding FocusPane}"
+                         Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                         IsVisible="{TemplateBinding IsFocusTextShown}" />
+              <TextBlock x:Name="PART_ContextText" Classes="index-figure" Text="{TemplateBinding Context}"
+                         Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                         IsVisible="{TemplateBinding IsContextShown}" />
+            </Panel>
+            <Border x:Name="PART_Trailing" Grid.Column="2" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="3" Margin="4,0,0,0">
+              <frame:StatusItem x:Name="PART_ZoomOut" Classes="step" IconKey="Raffica.Icon.Minus" />
+              <Slider x:Name="PART_ZoomSlider" Theme="{DynamicResource Raffica.Theme.StatusZoomSlider}" Width="{DynamicResource Raffica.Size.ZoomSlider}"
+                      Height="{DynamicResource Raffica.Size.ZoomButtonHeight}" MinHeight="0" VerticalAlignment="Center" />
+              <frame:StatusItem x:Name="PART_ZoomIn" Classes="step" IconKey="Raffica.Icon.Plus" />
+              <frame:StatusItem x:Name="PART_ZoomValue" Text="{TemplateBinding ZoomText}" MinWidth="54" HorizontalContentAlignment="Right" />
+            </StackPanel>
+          </Grid>
         </Border>
       </ControlTemplate>
     </Setter>
   </ControlTheme>
 
   <!--
-    The zoom slider of the status bar is neutral: a 2 px track (Border.Control, the part before the thumb in Text.Secondary) and a
-    12 px round thumb in Text.Primary, no accent. Its focus ring is the shared one; it snaps to 10 (set in code).
+    One item: 25 px high, 9 px padding, the figure text and the 14 px icon in Text.Secondary; under the pointer State.Hover with Text.Primary, pressed
+    Tint.Strong, on (class checked) Tint with the ink, disabled Text.Disabled. The classes switch (the buttons of a view switch) and step (zoom and page
+    buttons) make the 26 x 20 button around an icon. The bar ends at the window edge, so the focus ring lies inside the item; around the lower
+    buttons it keeps 2 px of room.
+  -->
+  <ControlTheme x:Key="{x:Type frame:StatusItem}" TargetType="frame:StatusItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.StatusCell}" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter x:Name="PART_ContentPresenter"
+                          Background="{TemplateBinding Background}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Padding="{TemplateBinding Padding}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^.switch, ^.step">
+      <Setter Property="Width" Value="{DynamicResource Raffica.Size.ZoomButton}" />
+      <Setter Property="Height" Value="{DynamicResource Raffica.Size.ZoomButtonHeight}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border AdornerLayer.IsClipEnabled="False" Margin="-2" CornerRadius="4" BorderThickness="2" BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+
+    <!-- The order matters: an item that is on keeps its tint under the pointer. -->
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    </Style>
+    <Style Selector="^.checked">
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Tint.Strong}" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Disabled}" />
+    </Style>
+  </ControlTheme>
+
+  <!--
+    The page field: the two page buttons around "Page [n] of N". The box is 20 px high in the index face, as wide as the largest page number
+    (PART_Digits, measured and never drawn) with 5 px beside it, at least 30 px.
+  -->
+  <ControlTheme x:Key="{x:Type frame:StatusPageField}" TargetType="frame:StatusPageField">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal">
+          <frame:StatusItem x:Name="PART_Previous" Classes="step" />
+          <TextBlock x:Name="PART_Before" Classes="index-figure" Foreground="{TemplateBinding Foreground}" Margin="4,0" VerticalAlignment="Center" />
+          <frame:StatusPageBox VerticalAlignment="Center">
+            <TextBlock x:Name="PART_Digits" Classes="index-figure" Margin="6,0" MinWidth="18" Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+            <TextBox x:Name="PART_Field"
+                     Height="{DynamicResource Raffica.Size.ZoomButtonHeight}"
+                     MinHeight="0"
+                     MinWidth="0"
+                     Padding="5,0"
+                     CornerRadius="2"
+                     FontFamily="{DynamicResource Raffica.Font.Index}"
+                     FontSize="13.5"
+                     FontWeight="500"
+                     FontFeatures="tnum"
+                     TextAlignment="Center">
+              <TextBox.FocusAdorner>
+                <FocusAdornerTemplate>
+                  <Border AdornerLayer.IsClipEnabled="False" Margin="-2" CornerRadius="4" BorderThickness="2" BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+                </FocusAdornerTemplate>
+              </TextBox.FocusAdorner>
+            </TextBox>
+          </frame:StatusPageBox>
+          <TextBlock x:Name="PART_After" Classes="index-figure" Foreground="{TemplateBinding Foreground}" Margin="4,0" VerticalAlignment="Center" />
+          <frame:StatusItem x:Name="PART_Next" Classes="step" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!--
+    The zoom slider of the status bar is neutral: a 2 px track (Border.Control, the part before the thumb in Text.Secondary) and a thumb of
+    6 x 14 with a radius of 2 in Text.Primary, no accent. It snaps to 10 (set in code).
   -->
   <ControlTheme x:Key="Raffica.Theme.StatusZoomSlider" TargetType="Slider">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" Margin="-2" CornerRadius="4" BorderThickness="2" BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+      </FocusAdornerTemplate>
+    </Setter>
     <Setter Property="Template">
       <ControlTemplate>
         <Grid Height="{TemplateBinding Height}" Background="Transparent">
@@ -91,7 +167,7 @@
                  Maximum="{TemplateBinding Maximum}"
                  Value="{TemplateBinding Value, Mode=TwoWay}">
             <Track.DecreaseButton>
-              <RepeatButton x:Name="PART_DecreaseButton" Focusable="False">
+              <RepeatButton x:Name="PART_DecreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                 <RepeatButton.Template>
                   <ControlTemplate>
                     <Grid Background="Transparent">
@@ -102,7 +178,7 @@
               </RepeatButton>
             </Track.DecreaseButton>
             <Track.IncreaseButton>
-              <RepeatButton x:Name="PART_IncreaseButton" Focusable="False">
+              <RepeatButton x:Name="PART_IncreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                 <RepeatButton.Template>
                   <ControlTemplate>
                     <Grid Background="Transparent">
@@ -112,10 +188,10 @@
                 </RepeatButton.Template>
               </RepeatButton>
             </Track.IncreaseButton>
-            <Thumb x:Name="PART_ZoomThumb" Width="12" Height="12" VerticalAlignment="Center">
+            <Thumb x:Name="PART_ZoomThumb" Width="6" Height="14" VerticalAlignment="Center">
               <Thumb.Template>
                 <ControlTemplate>
-                  <Ellipse x:Name="PART_ThumbShape" Fill="{DynamicResource Raffica.Brush.Text.Primary}" />
+                  <Border x:Name="PART_ThumbShape" CornerRadius="2" Background="{DynamicResource Raffica.Brush.Text.Primary}" />
                 </ControlTemplate>
               </Thumb.Template>
             </Thumb>

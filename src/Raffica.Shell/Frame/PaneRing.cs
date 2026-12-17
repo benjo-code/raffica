@@ -11,6 +11,19 @@ public interface IPaneItem
 }
 
 /// <summary>
+/// A stop of the F6 ring of <see cref="PaneFocus"/>: a <see cref="Pane"/>, a <see cref="SideIndex"/> or the <see cref="StatusBar"/>. It is available while it is
+/// on screen and has something to offer.
+/// </summary>
+public interface IPaneStop : IPaneItem
+{
+    /// <summary>Whether the stop holds the focus of the F6 navigation; set by <see cref="PaneFocus"/>.</summary>
+    bool IsPaneFocused { get; set; }
+
+    /// <summary>Moves the keyboard focus to the first control of the stop that can take it. False when there is none.</summary>
+    bool FocusFirst();
+}
+
+/// <summary>
 /// The order of F6 pane navigation, pure logic without Avalonia types. The ring runs through the list in order and wraps around;
 /// panes that are not available are skipped. Both methods return the index of the next stop, or null when no pane is available.
 /// </summary>

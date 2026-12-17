@@ -143,7 +143,7 @@ public sealed class PdfRibbonStateTests
         using var f = WindowFixture.Create(width: 1920, height: 700);
 
         var toggles = f.Window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Where(c => c.IsToggle).ToList();
-        Assert.Equal(10, toggles.Count);
+        Assert.Equal(12, toggles.Count);
         Assert.DoesNotContain(toggles, c => c.IsChecked);
     }
 }

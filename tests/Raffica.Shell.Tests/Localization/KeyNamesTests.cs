@@ -105,6 +105,55 @@ public sealed class KeyNamesTests
         Assert.Equal("", KeyNames.Format("", De, macOs: false));
     }
 
+    // What a catalog may hold: the gesture of a menu item must be written as the text of the tooltip is.
+    [Theory]
+    [InlineData("Ctrl+0", Key.D0, KeyModifiers.Control, "Strg+0")]
+    [InlineData("Ctrl+1", Key.D1, KeyModifiers.Control, "Strg+1")]
+    [InlineData("Ctrl+2", Key.D2, KeyModifiers.Control, "Strg+2")]
+    [InlineData("Ctrl+Shift+9", Key.D9, KeyModifiers.Control | KeyModifiers.Shift, "Strg+Umschalt+9")]
+    [InlineData("Ctrl++", Key.OemPlus, KeyModifiers.Control, "Strg++")]
+    [InlineData("Ctrl+-", Key.OemMinus, KeyModifiers.Control, "Strg+-")]
+    [InlineData("Ctrl+,", Key.OemComma, KeyModifiers.Control, "Strg+,")]
+    [InlineData("Ctrl+.", Key.OemPeriod, KeyModifiers.Control, "Strg+.")]
+    [InlineData("Ctrl+[", Key.OemOpenBrackets, KeyModifiers.Control, "Strg+[")]
+    [InlineData("Ctrl+]", Key.OemCloseBrackets, KeyModifiers.Control, "Strg+]")]
+    [InlineData("Alt+Shift+Up", Key.Up, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Umschalt+Up")]
+    [InlineData("Alt+Shift+Left", Key.Left, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Umschalt+Left")]
+    [InlineData("Ctrl+PageUp", Key.PageUp, KeyModifiers.Control, "Strg+PageUp")]
+    [InlineData("Ctrl+PageDown", Key.PageDown, KeyModifiers.Control, "Strg+PageDown")]
+    [InlineData("Ctrl+Enter", Key.Enter, KeyModifiers.Control, "Strg+Eingabe")]
+    [InlineData("Shift+Delete", Key.Delete, KeyModifiers.Shift, "Umschalt+Entf")]
+    [InlineData("Ctrl+Tab", Key.Tab, KeyModifiers.Control, "Strg+Tab")]
+    [InlineData("F3", Key.F3, KeyModifiers.None, "F3")]
+    [InlineData("F12", Key.F12, KeyModifiers.None, "F12")]
+    [InlineData("Esc", Key.Escape, KeyModifiers.None, "Esc")]
+    public void AGestureReadFromATextIsWrittenLikeTheText(string shortcut, Key key, KeyModifiers modifiers, string german)
+    {
+        var gesture = KeyNames.Parse(shortcut);
+        Assert.Equal(new KeyGesture(key, modifiers), gesture);
+        Assert.Equal(german, KeyNames.Format(gesture!, De, macOs: false));
+        Assert.Equal(KeyNames.Format(shortcut, En, macOs: false), KeyNames.Format(gesture!, En, macOs: false));
+        Assert.Equal(KeyNames.Format(shortcut, De, macOs: true), KeyNames.Format(gesture!, De, macOs: true));
+    }
+
+    [Theory]
+    [InlineData("Meta+0", "⌘0")]
+    [InlineData("Meta+1", "⌘1")]
+    [InlineData("Meta+2", "⌘2")]
+    [InlineData("Meta++", "⌘+")]
+    [InlineData("Meta+Alt+F", "⌥⌘F")]
+    [InlineData("Meta+Shift+R", "⇧⌘R")]
+    public void AGestureReadFromAMacTextIsWrittenLikeTheText(string shortcut, string expected) =>
+        Assert.Equal(expected, KeyNames.Format(KeyNames.Parse(shortcut)!, De, macOs: true));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Ctrl")]
+    [InlineData("Ctrl+Banane")]
+    [InlineData("Ctrl+12")]
+    [InlineData("Ctrl+A+B")]
+    public void ATextThatNamesNoKeyIsNoGesture(string shortcut) => Assert.Null(KeyNames.Parse(shortcut));
+
     [Fact]
     public void ThePublicOverloadsUseThePlatformOfTheProcess()
     {

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Shell.Tests.Frame;
@@ -109,6 +110,46 @@ internal static class BadgeFit
 
         return offenders;
     }
+
+    /// <summary>
+    /// What is wrong with the key tip of one side of the frame: with the pane open it must stand in the header of the pane, over neither the title, the count nor
+    /// the close button; with the pane closed at the top of the index, over neither the icon nor the name of a tab.
+    /// </summary>
+    public static IReadOnlyList<string> FindOnSide(Window window, Pane pane, SideIndex index)
+    {
+        Control target = pane.IsOpen ? pane : index;
+        Control area = pane.IsOpen
+            ? pane.GetVisualDescendants().OfType<Border>().First(b => b.Name == "PART_Header")
+            : index.GetVisualDescendants().OfType<SideTab>().First();
+        if (window.GetVisualDescendants().OfType<FieldCodeBadge>().SingleOrDefault(b => ReferenceEquals(AdornerLayer.GetAdornedElement(b), target)) is not { } badge)
+        {
+            return [$"no badge on {target}"];
+        }
+
+        var offenders = FindOn(window, target).ToList();
+        var rect = RectOf(window, badge);
+        var top = RectOf(window, target).Top;
+        var place = RectOf(window, area);
+        if (rect.Top < top - Tolerance || rect.Bottom > place.Bottom + Tolerance || rect.Left < place.Left - BesideIndex || rect.Right > place.Right + BesideIndex)
+        {
+            offenders.Add($"badge '{badge.Text}' {rect} does not stand at the top of {target} {place}");
+        }
+
+        foreach (var control in target.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is StrokeIcon || (pane.IsOpen && c is Button))))
+        {
+            if (rect.Inflate(-Tolerance).Intersects(RectOf(window, control)))
+            {
+                offenders.Add($"badge '{badge.Text}' {rect} covers {control} {RectOf(window, control)}");
+            }
+        }
+
+        return offenders;
+    }
+
+    // A tab is 25 wide in a strip of 28: a badge centred on the strip may stand this far beside the tab.
+    private const double BesideIndex = 3;
+
+    private static Rect RectOf(Window window, Control control) => new(control.TranslatePoint(default, window) ?? default, control.Bounds.Size);
 
     // The rectangle of the text a block draws: as wide as its laid-out text, placed by its alignment inside its padding.
     private static Rect DrawnText(Window window, TextBlock block)

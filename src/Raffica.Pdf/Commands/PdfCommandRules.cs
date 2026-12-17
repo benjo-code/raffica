@@ -112,6 +112,7 @@ internal sealed class PdfCommandRules(
         PdfCommandIds.ApplyPages => hasDocument() && PlanOpen() && Ask(planChanged, false) && !Ask(saveRunning, false),
         PdfCommandIds.DiscardPages => hasDocument() && PlanOpen(),
         _ when PageOutputs.Contains(id) => hasDocument() && !PlanOpen() && OutputModeReason() is null && !Ask(marksUnsaved, false) && !Ask(saveRunning, false),
+        PdfCommandIds.MarksPane => hasDocument() && !_modes.IsActive(PdfMode.Redact),
         _ when Tools.Contains(id) => hasDocument() && _modes.CanEnter(PdfMode.Annotate, out _) && Ask(annotateAllowed, true),
         PdfCommandIds.FormsNextRequired => hasDocument() && _modes.CanEnter(PdfMode.Forms, out _) && FormsReady() && Ask(hasEmptyRequired, true),
         _ when FormCommands.Contains(id) => hasDocument() && _modes.CanEnter(PdfMode.Forms, out _) && FormsReady(),
@@ -196,6 +197,12 @@ internal sealed class PdfCommandRules(
 
     private string? LockReason(string id)
     {
+        // The pane of the redact mode stands in the place of the marks.
+        if (id == PdfCommandIds.MarksPane)
+        {
+            return _modes.ReasonWhileActive(PdfMode.Redact);
+        }
+
         // While a plan is open the tools, Sign, the forms and the output commands are locked: the page view shows the document as it is, not
         // as the plan will leave it.
         if (PageOutputs.Contains(id) && PlanOpen())

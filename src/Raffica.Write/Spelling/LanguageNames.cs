@@ -41,13 +41,13 @@ internal static class LanguageNames
         return cut ? cleaned + "\u2026" : cleaned;
     }
 
-    /// <summary>The name of the language of <paramref name="tag"/> in <paramref name="ui"/> (its primary subtag: "French" or "Französisch"), or the cleaned tag when the system does not know it. Never throws. UI thread (it sets the thread's UI culture for the length of the look-up).</summary>
+    /// <summary>The name of the language of <paramref name="tag"/> in <paramref name="ui"/> (its primary subtag: "French" or "Französisch"), the cleaned tag when the system does not know it, or "Unknown language" when nothing of the tag can be shown. Never throws. UI thread (it sets the thread's UI culture for the length of the look-up).</summary>
     public static string Name(string? tag, CultureInfo ui)
     {
         var shown = Clean(tag);
         if (shown.Length == 0)
         {
-            return shown;
+            return WriteStrings.SpellLanguageUnknown;
         }
 
         var primary = shown.Split('-', '_')[0];

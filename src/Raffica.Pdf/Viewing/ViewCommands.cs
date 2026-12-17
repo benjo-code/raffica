@@ -5,7 +5,7 @@ using Raffica.Core.Viewing;
 namespace Raffica.Pdf.Viewing;
 
 /// <summary>
-/// The pure parts of the view commands: how the mouse wheel moves the zoom and the texts of the status bar cells (position, count, zoom)
+/// The pure parts of the view commands: how the mouse wheel moves the zoom, and the texts of the zoom
 /// and of the page size. Numbers follow the UI language (<see cref="PdfStrings.Culture"/>).
 /// </summary>
 internal static class ViewCommands
@@ -44,22 +44,9 @@ internal static class ViewCommands
     public static double ZoomByMagnify(double zoom, double magnification) =>
         double.IsFinite(magnification) ? ZoomSteps.Clamp(zoom * (1 + magnification)) : zoom;
 
-    /// <summary>The zoom cell: the zoom as a whole percentage, for example <c>125%</c>.</summary>
+    /// <summary>The zoom as a whole percentage, for example <c>125%</c>.</summary>
     public static string ZoomText(double zoom) =>
         (double.IsFinite(zoom) ? Math.Round(zoom * 100, MidpointRounding.AwayFromZero) : 100).ToString("0", PdfStrings.Culture) + "%";
-
-    /// <summary>The position cell: <c>Page 3 of 12</c> (the page is the number the user sees, counted from 1).</summary>
-    public static string PositionText(int page, int pageCount) =>
-        PdfStrings.Fill(PdfStrings.StatusPositionFormat, page, pageCount);
-
-    /// <summary>The count cell: the number of pages and, when it is known, the size of the current page.</summary>
-    public static string CountText(int pageCount, PdfPageSize? size)
-    {
-        var pages = pageCount == 1
-            ? PdfStrings.StatusPageCountOne
-            : PdfStrings.Fill(PdfStrings.StatusPageCountFormat, pageCount);
-        return size is { } known ? PdfStrings.Fill(PdfStrings.StatusCountWithSizeFormat, pages, PageSizeText(known, precise: false)) : pages;
-    }
 
     /// <summary>The size of a page in millimetres, <c>210 × 297 mm</c>; <paramref name="precise"/> keeps one decimal (<c>215.9 × 279.4 mm</c>).</summary>
     public static string PageSizeText(PdfPageSize size, bool precise)

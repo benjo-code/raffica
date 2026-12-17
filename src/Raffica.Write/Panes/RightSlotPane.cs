@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -47,14 +49,27 @@ internal abstract class RightSlotPane : UserControl, IRightSlotPane
     /// <summary>Whether the pane is on screen and not disposed (a pane that is not live reads nothing).</summary>
     protected bool IsLive => !_disposed && _active;
 
-    /// <summary>A control of the pane by its name (<c>PART_List</c> and so on); null when there is none.</summary>
-    internal Control? ControlOf(string name) => this.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name);
+    /// <inheritdoc />
+    public virtual int? Count => null;
 
-    /// <summary>Puts the keyboard focus on the first control of the pane that can take it.</summary>
-    public void FocusContent()
+    /// <inheritdoc />
+    public virtual Control? Footer => null;
+
+    /// <inheritdoc />
+    public event Action? SheetChanged;
+
+    /// <summary>A control of the pane by its name (<c>PART_List</c> and so on), in the pane or in its footer; null when there is none.</summary>
+    internal Control? ControlOf(string name) =>
+        this.GetVisualDescendants().Concat(FooterPart?.GetSelfAndVisualDescendants() ?? []).Concat(FooterPart?.GetLogicalDescendants().OfType<Visual>() ?? []).OfType<Control>().FirstOrDefault(c => c.Name == name);
+
+    /// <summary>What the pane made for its footer, also while <see cref="Footer"/> does not offer it.</summary>
+    protected virtual Control? FooterPart => Footer;
+
+    /// <inheritdoc />
+    public void FocusContent(NavigationMethod method = NavigationMethod.Tab)
     {
         var target = this.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsTabStop && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
-        target?.Focus(NavigationMethod.Tab);
+        target?.Focus(method);
     }
 
     /// <summary>The pane left the screen: nothing is followed or read until it is shown again.</summary>
@@ -171,6 +186,9 @@ internal abstract class RightSlotPane : UserControl, IRightSlotPane
     protected virtual void OnHidden()
     {
     }
+
+    /// <summary>Tells the slot that <see cref="Count"/> or <see cref="Footer"/> changed.</summary>
+    protected void RaiseSheetChanged() => SheetChanged?.Invoke();
 
     /// <summary>Reads and shows now (the refresh the pause runs, and a read a control asks for); does nothing while the pane is hidden or disposed.</summary>
     protected void RefreshNow()

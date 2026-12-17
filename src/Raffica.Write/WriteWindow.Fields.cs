@@ -403,7 +403,7 @@ internal sealed partial class WriteWindow
         SyncNotices();
     }
 
-    // The status cell: "not updated" while the selection touches a field Write does not update (a field result is atomic, so a caret touches the field at either edge); nothing before the first caret.
+    // The note of the status bar: "not updated" while the selection touches a field Write does not update (a field result is atomic, so a caret touches the field at either edge); nothing before the first caret.
     private static string? FieldStatusText(PageView view)
     {
         if (view.Tab.Editor is not { CanEdit: true } session || session.Selection is not { } selection || !selection.Start.Story.Equals(StoryRef.Body) || !ReferenceEquals(selection.Start.Paragraph, selection.End.Paragraph))

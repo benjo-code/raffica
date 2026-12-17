@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Headless;
@@ -101,6 +102,12 @@ public sealed class FrameDemoTests
 
         public Visual? Focused => (Visual?)Window.FocusManager!.GetFocusedElement();
 
+        /// <summary>The side tab with the given name of an index.</summary>
+        public static SideTab TabOf(SideIndex index, string name) =>
+            ControlHarness.Descendants(index).OfType<SideTab>().Single(t => AutomationProperties.GetName(t) == name);
+
+        public static List<SideTab> TabsOf(SideIndex index) => ControlHarness.Descendants(index).OfType<SideTab>().ToList();
+
         public List<Button> Tiles() =>
             Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("start-tile")).ToList();
 
@@ -123,7 +130,7 @@ public sealed class FrameDemoTests
         Assert.Equal(36, frame.TitleBar!.Bounds.Height, 0.01);
         Assert.Equal(32, frame.TabRow!.Bounds.Height, 0.01);
         Assert.Equal(92, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
-        Assert.Equal(30, frame.StatusBar!.Bounds.Height, 0.01);
+        Assert.Equal(26, frame.StatusBar!.Bounds.Height, 0.01);
         Assert.Equal(3, window.Tabs.Items.Count);
         Assert.NotNull(frame.LeftPane);
         Assert.NotNull(frame.RightPane);
@@ -304,7 +311,7 @@ public sealed class FrameDemoTests
         demo.Click(ControlHarness.Part<Button>(demo.Window.Tabs, "PART_New"));
         Assert.IsNotType<StartView>(frame.Document);
         Assert.NotNull(frame.StatusBar);
-        Assert.Equal(30, frame.StatusBar!.Bounds.Height, 0.01);
+        Assert.Equal(26, frame.StatusBar!.Bounds.Height, 0.01);
         Assert.Single(demo.Window.Tabs.Items);
     }
 
@@ -423,8 +430,9 @@ public sealed class FrameDemoTests
         switch (how)
         {
             case "f6":
-                // The first F6 goes to the navigation pane and ends the mode; Alt and F6 again reach the document page with its text box.
-                demo.Press(PhysicalKey.F6);
+                // Shift+F6 goes from the page to the left pane and ends the mode; Alt and F6 go back to the document page with its text box.
+                demo.Press(PhysicalKey.F6, RawInputModifiers.Shift);
+                Assert.True(window.NavigationPane.IsPaneFocused);
                 Assert.False(window.Ribbon.ShowFieldCodes);
                 demo.BareAlt();
                 Assert.True(window.Ribbon.ShowFieldCodes);
@@ -462,21 +470,35 @@ public sealed class FrameDemoTests
     }
 
     [AvaloniaFact]
-    public void F6WalksTheThreePanesAndMarksThem()
+    public void F6WalksTheIndexesThePanesTheDocumentAndTheStatusBarAndMarksThem()
     {
         using var demo = new Demo();
-        var panes = new[] { demo.Window.NavigationPane, demo.Window.DocumentPane, demo.Window.CommentsPane };
+        var window = demo.Window;
+        IPaneStop[] ring = [window.LeftIndex, window.NavigationPane, window.DocumentPane, window.CommentsPane, window.RightIndex, window.Status];
 
         var visited = new List<int>();
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < ring.Length; i++)
         {
-            demo.Window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
             demo.Settle();
-            visited.Add(Array.FindIndex(panes, p => p.IsPaneFocused));
+            visited.Add(Array.FindIndex(ring, s => s.IsPaneFocused));
         }
 
-        Assert.Equal([0, 1, 2], visited);
-        Assert.Equal("Focus: Comments", demo.Window.Status.FocusPane);
+        Assert.Equal([0, 1, 2, 3, 4, 5], visited);
+        Assert.Equal(ShellStrings.FocusPane(ShellStrings.PaneStatusBar), window.Status.FocusPane);
+
+        // The ring wraps, and a closed pane leaves it.
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        demo.Settle();
+        Assert.True(window.LeftIndex.IsPaneFocused);
+        demo.Click(Demo.TabOf(window.LeftIndex, "Outline"));
+        Assert.False(window.NavigationPane.IsOpen);
+
+        // The click ended the navigation: it goes on from the index that was clicked, and the closed pane is passed over.
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        demo.Settle();
+        Assert.False(window.NavigationPane.IsPaneFocused);
+        Assert.True(window.DocumentPane.IsPaneFocused);
     }
 
     [AvaloniaFact]
@@ -493,6 +515,218 @@ public sealed class FrameDemoTests
 
         Assert.True(demo.Window.Ribbon.ShowFieldCodes);
         Assert.Equal(ShellStrings.FieldCodeHint, demo.Window.Status.Hint);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Outline", "Pages", "Comments", "Changes")]
+    [InlineData("de", "Gliederung", "Seiten", "Kommentare", "Änderungen")]
+    public void BothSideIndexesStandAtTheWindowEdgesWithTheTabsOfTheirPanes(string lang, string outline, string pages, string comments, string changes)
+    {
+        using var demo = new Demo(lang);
+        var window = demo.Window;
+        var frame = window.Frame;
+
+        Assert.Same(window.LeftIndex, frame.LeftIndex);
+        Assert.Same(window.RightIndex, frame.RightIndex);
+        Assert.Equal(PaneSide.Left, window.LeftIndex.Side);
+        Assert.Equal(PaneSide.Right, window.RightIndex.Side);
+        Assert.Equal(28, window.LeftIndex.Bounds.Width, 0.01);
+        Assert.Equal(28, window.RightIndex.Bounds.Width, 0.01);
+        Assert.Equal(0, window.LeftIndex.TranslatePoint(default, window)!.Value.X, 0.01);
+        Assert.Equal(window.Bounds.Width, window.RightIndex.TranslatePoint(new Point(window.RightIndex.Bounds.Width, 0), window)!.Value.X, 0.01);
+
+        // The panes stand next to their index, 232 and 300 wide.
+        Assert.Equal(28, window.NavigationPane.TranslatePoint(default, window)!.Value.X, 0.01);
+        Assert.Equal(232, window.NavigationPane.Bounds.Width, 0.01);
+        Assert.Equal(300, window.CommentsPane.Bounds.Width, 0.01);
+        Assert.Equal(window.RightIndex.TranslatePoint(default, window)!.Value.X, window.CommentsPane.TranslatePoint(new Point(300, 0), window)!.Value.X, 0.01);
+
+        Assert.Equal([outline, pages], Demo.TabsOf(window.LeftIndex).Select(AutomationProperties.GetName));
+        Assert.Equal([comments, changes], Demo.TabsOf(window.RightIndex).Select(AutomationProperties.GetName));
+        Assert.All(Demo.TabsOf(window.LeftIndex).Concat(Demo.TabsOf(window.RightIndex)), t =>
+        {
+            Assert.Equal(25, t.Bounds.Width, 0.01);
+            Assert.True(t.IsEffectivelyVisible);
+        });
+
+        // The pane that is open is the current tab of its side.
+        Assert.Equal([true, false], Demo.TabsOf(window.LeftIndex).Select(t => t.IsCurrent));
+        Assert.Equal([true, false], Demo.TabsOf(window.RightIndex).Select(t => t.IsCurrent));
+    }
+
+    [AvaloniaFact]
+    public void AnOpenPaneOnEachSideShowsItsCountItsRowsAndItsFooter()
+    {
+        using var demo = new Demo();
+        var window = demo.Window;
+
+        foreach (var (pane, title, count) in new[] { (window.NavigationPane, "Outline", 4), (window.CommentsPane, "Comments", 2) })
+        {
+            Assert.True(pane.IsOpen);
+            Assert.Equal(title, pane.Title);
+            var sheet = Assert.IsAssignableFrom<IPaneSheet>(pane.Content);
+            Assert.Equal(count, sheet.Count);
+            Assert.Equal(count, pane.Count);
+            Assert.Equal(count.ToString(CultureInfo.CurrentCulture), ControlHarness.Part<TextBlock>(pane, "PART_CountText").Text);
+            Assert.NotNull(pane.Footer);
+            Assert.Equal(38, ControlHarness.Part<Border>(pane, "PART_Header").Bounds.Height, 0.01);
+            Assert.Equal(38, ControlHarness.Part<Border>(pane, "PART_Footer").Bounds.Height, 0.01);
+            Assert.True(ControlHarness.Part<Border>(pane, "PART_Footer").IsEffectivelyVisible);
+            Assert.Equal($"{title}, {count}", ControlAutomationPeer.CreatePeerForElement(pane).GetName());
+        }
+
+        // The outline is a list of rows of 28 and its footer has the four heading buttons; the comments footer is the composer.
+        var rows = window.NavigationPane.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+        Assert.Equal(4, rows.Count);
+        Assert.All(rows, r => Assert.Equal(28, r.Bounds.Height, 0.01));
+        Assert.Equal(4, window.NavigationPane.Footer!.GetVisualDescendants().OfType<Button>().Count());
+        Assert.NotNull(window.CommentsPane.Footer!.GetVisualDescendants().OfType<TextBox>().SingleOrDefault());
+    }
+
+    [AvaloniaFact]
+    public void ATabRunsTheCommandOfItsPaneAndTheCurrentTabClosesIt()
+    {
+        using var demo = new Demo();
+        var window = demo.Window;
+
+        // Another tab of the side swaps the pane: title, count and footer follow, the tabs show which one is current.
+        demo.Click(Demo.TabOf(window.LeftIndex, "Pages"));
+        Assert.True(window.NavigationPane.IsOpen);
+        Assert.Equal("Pages", window.NavigationPane.Title);
+        Assert.NotNull(window.NavigationPane.Count);
+        Assert.Null(window.NavigationPane.Footer);
+        Assert.False(ControlHarness.Part<Border>(window.NavigationPane, "PART_Footer").IsVisible);
+        Assert.Equal([false, true], Demo.TabsOf(window.LeftIndex).Select(t => t.IsCurrent));
+
+        // The current tab closes the pane and the slot with it; no tab is current then.
+        demo.Click(Demo.TabOf(window.LeftIndex, "Pages"));
+        Assert.False(window.NavigationPane.IsOpen);
+        Assert.False(window.Frame.IsLeftPaneShown);
+        Assert.All(Demo.TabsOf(window.LeftIndex), t => Assert.False(t.IsCurrent));
+        Assert.All(Demo.TabsOf(window.LeftIndex), t => Assert.True(t.IsEffectivelyVisible));
+
+        // The header's close button runs the command of the pane that is open, as its tab does.
+        demo.Click(Demo.TabOf(window.RightIndex, "Changes"));
+        Assert.Equal("Changes", window.CommentsPane.Title);
+        Assert.Equal([false, true], Demo.TabsOf(window.RightIndex).Select(t => t.IsCurrent));
+        demo.Click(ControlHarness.Part<Button>(window.CommentsPane, "PART_Close"));
+        Assert.False(window.CommentsPane.IsOpen);
+        Assert.All(Demo.TabsOf(window.RightIndex), t => Assert.False(t.IsCurrent));
+    }
+
+    [AvaloniaFact]
+    public void TheTabsRunTheVeryCommandsOfThePanesGroupOfTheViewTab()
+    {
+        using var demo = new Demo();
+        var window = demo.Window;
+        var view = window.Ribbon.Definition!.Tabs.Single(t => t.Letter == "W").Groups.SelectMany(g => g.Commands).Where(c => c.Id.StartsWith("pane.", StringComparison.Ordinal)).ToList();
+
+        var tabs = window.LeftIndex.Tabs.Concat(window.RightIndex.Tabs).ToList();
+        Assert.Equal(4, tabs.Count);
+        Assert.Equal(view.Select(c => c.Id), tabs.Select(t => t.Command.Id));
+        for (var i = 0; i < tabs.Count; i++)
+        {
+            Assert.Same(view[i], tabs[i].Command);
+        }
+
+        // Running the command from the ribbon does what the tab does, and the tab follows.
+        view[1].Run!();
+        demo.Settle();
+        Assert.Equal("Pages", window.NavigationPane.Title);
+        Assert.True(Demo.TabOf(window.LeftIndex, "Pages").IsCurrent);
+        Assert.True(view[1].IsChecked);
+        Assert.False(view[0].IsChecked);
+    }
+
+    [AvaloniaFact]
+    public void TheStatusBarHasAnItemThatActsASwitchTrailingItemsAndTheZoomCluster()
+    {
+        using var demo = new Demo();
+        var window = demo.Window;
+        var bar = window.Status;
+        Assert.Equal(26, bar.Bounds.Height, 0.01);
+
+        // Leading: items with a command, as text.
+        var leading = bar.Leading.OfType<StatusItem>().ToList();
+        Assert.NotEmpty(leading);
+        Assert.Equal("Page 1 of 3", leading[0].Text);
+        Assert.All(leading, i => Assert.NotNull(i.Command));
+        demo.Click(leading[1]);
+        Assert.Equal("Ran: " + leading[1].Command!.Name, Assert.IsType<NotificationBar>(window.Frame.Notification).Message);
+
+        // The page item runs the outline command: it opens the pane that is closed, and closes it again.
+        demo.Click(Demo.TabOf(window.LeftIndex, "Outline"));
+        Assert.False(window.NavigationPane.IsOpen);
+        demo.Click(leading[0]);
+        Assert.True(window.NavigationPane.IsOpen);
+        Assert.Equal("Outline", window.NavigationPane.Title);
+
+        // The open pane is shown by its tab; the information stays plain.
+        Assert.True(leading[0].Command!.IsChecked);
+        Assert.All(leading, i => Assert.DoesNotContain("checked", i.Classes));
+
+        // Trailing: the two buttons of a view switch stand together; the one on is the page view.
+        var switches = bar.Trailing.OfType<StatusItem>().Where(i => i.Classes.Contains("switch")).ToList();
+        Assert.Equal(2, switches.Count);
+        Assert.Equal([26, 26], switches.Select(i => i.Bounds.Width));
+        Assert.Equal([20, 20], switches.Select(i => i.Bounds.Height));
+        Assert.Equal(["Page view", "Writing view"], switches.Select(AutomationProperties.GetName));
+        Assert.Equal([true, false], switches.Select(i => i.Classes.Contains("checked")));
+        demo.Click(switches[1]);
+        Assert.Equal([false, true], switches.Select(i => i.Classes.Contains("checked")));
+
+        // The zoom cluster: the value opens the menu of the app's three commands, and a choice sets the zoom.
+        var value = ControlHarness.Part<StatusItem>(bar, "PART_ZoomValue");
+        Assert.Equal("100%", value.Text);
+        demo.Click(value);
+        Assert.Equal(["Actual size", "Fit width", "Fit page"], bar.ZoomMenu!.Items.OfType<MenuItem>().Select(i => i.Header));
+        bar.ZoomMenu.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "Fit width").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        demo.Settle();
+        Assert.NotEqual("100%", bar.ZoomText);
+        Assert.Equal(bar.ZoomText, value.Text);
+    }
+
+    [AvaloniaFact]
+    public void StartShowsNoIndexAndTheDocumentBringsTheIndexesAndPanesBack()
+    {
+        using var demo = new Demo();
+        var window = demo.Window;
+        demo.Click(Demo.TabOf(window.RightIndex, "Changes"));
+        demo.Click(Demo.TabOf(window.LeftIndex, "Pages"));
+
+        demo.Click(((TitleBar)window.Frame.TitleBar!).Spine);
+        Assert.Null(window.Frame.LeftIndex);
+        Assert.Null(window.Frame.RightIndex);
+        Assert.Null(window.Frame.StatusBar);
+
+        window.Tabs.Selected = window.Tabs.Items[1];
+        demo.Settle();
+        Assert.Same(window.LeftIndex, window.Frame.LeftIndex);
+        Assert.Same(window.RightIndex, window.Frame.RightIndex);
+        Assert.True(window.NavigationPane.IsOpen);
+        Assert.Equal("Pages", window.NavigationPane.Title);
+        Assert.Equal("Changes", window.CommentsPane.Title);
+        Assert.True(window.LeftIndex.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public void TheSideFieldCodesFocusTheIndexWhileThePaneIsClosed()
+    {
+        using var demo = new Demo();
+        var window = demo.Window;
+        demo.Click(Demo.TabOf(window.LeftIndex, "Outline"));
+        Assert.False(window.NavigationPane.IsOpen);
+        window.InputTarget.Focus();
+        demo.Settle();
+
+        demo.BareAlt();
+        Assert.Equal("6", FieldCodeBadge.GetCode(window.LeftIndex));
+        window.KeyPressQwerty(PhysicalKey.Digit6, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Digit6, RawInputModifiers.None);
+        demo.Settle();
+
+        Assert.True(window.LeftIndex.IsPaneFocused);
+        Assert.True(window.LeftIndex.IsVisualAncestorOf(demo.Focused));
     }
 
     [AvaloniaTheory]

@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
@@ -29,6 +31,18 @@ internal static class WriteFrameHelpers
         WindowFixture.Pump();
     }
 
+    /// <summary>A left click of the pointer in the middle of <paramref name="control"/>, which must be what the pointer finds there.</summary>
+    public static void PointerClick(WriteWindow window, Control control)
+    {
+        SettleFrame(window);
+        var at = CentreOf(window, control);
+        var hit = window.InputHitTest(at) as Visual;
+        Assert.True(hit is not null && (ReferenceEquals(hit, control) || control.IsVisualAncestorOf(hit)), $"the pointer finds {hit} in place of {control}");
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Layout(window);
+    }
+
     /// <summary>The centre of <paramref name="control"/> in window coordinates.</summary>
     public static Point CentreOf(WriteWindow window, Control control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
@@ -39,6 +53,18 @@ internal static class WriteFrameHelpers
         window.UpdateLayout();
         WindowFixture.Pump();
         window.UpdateLayout();
+    }
+
+    /// <summary>
+    /// Settles the layout and renders it, for the pointer, which meets the rendered scene and not the layout. The compositor has one commit in flight, so the first tick may still render an
+    /// earlier layout and the second one renders this one.
+    /// </summary>
+    public static void SettleFrame(WriteWindow window)
+    {
+        Layout(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Layout(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     }
 
     /// <summary>Runs <paramref name="body"/> with the UI language <paramref name="language"/> and puts the language back afterwards.</summary>
@@ -69,13 +95,7 @@ internal static class WriteFrameHelpers
             tabs.Add(Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, name))).Tab);
         }
 
-        WindowFixture.Pump();
-
-        // The page of the last one takes the focus a few turns later (FocusActiveView, which tries again every 50 ms up to six times while the page is not
-        // shown yet); a test that moves the focus elsewhere does so after the last of those tries.
-        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
-        await Task.Delay(350);
-        WindowFixture.Pump();
+        await WindowFixture.AtRestAsync(window);
         return tabs;
     }
 }

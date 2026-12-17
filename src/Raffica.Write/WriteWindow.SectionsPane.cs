@@ -14,7 +14,7 @@ namespace Raffica.Write;
 internal sealed partial class WriteWindow
 {
     /// <summary>Whether the Sections pane is on (the user asked for it and a document is open).</summary>
-    internal bool IsSectionsOpen => _rightPane == RightPane.Sections && _formattingHost is { IsOpen: true };
+    internal bool IsSectionsOpen => _rightPane == RightPane.Sections && FormattingHost.IsOpen;
 
     /// <summary>The Sections pane of a tab, or null while none was made (tests).</summary>
     internal SectionsPane? SectionsOf(WriteTab tab) => _rightPanes?.Find<SectionsPane>(RightPane.Sections, tab);

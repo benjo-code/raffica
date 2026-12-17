@@ -184,8 +184,8 @@ public sealed class OutlinePaneTests
         using var f = await OpenAsync("text-basic.pdf");
         Assert.True(f.Pane.IsEmptyHintShown);
         Assert.Equal(0, f.Pane.RowCount);
-        Assert.Equal("This document has no outline.", f.Pane.Hint.Text);
-        Assert.Equal("This document has no outline.", AutomationProperties.GetName(f.Pane.Hint));
+        Assert.Equal("This document has no bookmarks.", f.Pane.Hint.Text);
+        Assert.Equal("This document has no bookmarks.", AutomationProperties.GetName(f.Pane.Hint));
     }
 
     [AvaloniaFact]

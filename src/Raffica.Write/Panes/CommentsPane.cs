@@ -11,13 +11,13 @@ using Raffica.Write.Editing;
 namespace Raffica.Write.Panes;
 
 /// <summary>
-/// The comments pane of one document tab (256 px, the right slot of the frame, shared with the formatting, Sections and revisions panes): the comments of the document in the order of the text, every reply right under the root of
-/// its thread, each with its author (and the colour the layout gives that name), its date as the file has it, its text, and the buttons Reply, Resolve or Reopen, Edit and Delete; a "Show resolved" filter (on at the start, resolved
-/// threads dimmed and marked); and one composer under the list for a new comment, a reply or an edit (Post, Cancel, Esc cancels and keeps the text for next time, Ctrl or Command with Enter posts). Selecting a row selects its range
+/// The comments pane of one document tab (300 px, the right slot of the frame, shared with the formatting, Sections and revisions panes): the comments of the document in the order of the text, every reply right under the root of
+/// its thread, each with its author (and the colour the layout gives that name), its date as the file has it, its text, and the buttons Reply, Resolve or Reopen and More (the menu of the row, which the menu keys and a right click open too: Resolve or Reopen, Edit, Delete); a "Show resolved" filter (on at the start, resolved
+/// threads dimmed and marked); and one composer in the footer, there while it is open, for a new comment, a reply or an edit (Post, Cancel, Esc cancels and keeps the text for next time, Ctrl or Command with Enter posts). Selecting a row selects its range
 /// in the text and scrolls there, and a caret inside a range selects that comment's row after a pause. A row names its comment by its position in the read of the moment and acts only when the document, read again after the pending
 /// refresh, still holds an equal row there; the action then checks the identity of the live comment itself (two comments with one number are told apart by object, never by number). Like the other panes it is made when first
 /// opened and kept until the tab closes (nothing exists before), follows the tab's edits through one debounced refresh (never a read per key), reads on the UI thread, reads nothing while a save runs, lists at most
-/// <see cref="CommentsSource.MaximumRows"/> rows and lets go of everything while hidden. The rows are compared by value: a refresh that finds them as they were makes none again, which keeps the selection, the focus and the scroll.
+/// <see cref="CommentsSource.MaximumRows"/> rows and lets go of everything while hidden. The slot shows the number of threads that pass the filter. The rows are compared by value: a refresh that finds them as they were makes none again, which keeps the selection, the focus and the scroll.
 /// </summary>
 internal sealed partial class CommentsPane : RightSlotPane
 {
@@ -62,21 +62,22 @@ internal sealed partial class CommentsPane : RightSlotPane
             ItemTemplate = new FuncDataTemplate<CommentRow>((row, _) => row is null ? null : CreateRow(row)),
             IsVisible = false,
         };
+        _list.Classes.Add("pane-rows");
+        _list.Classes.Add("cards");
         AutomationProperties.SetName(_list, WriteStrings.CommentsTitle);
         _list.SelectionChanged += OnRowSelected;
+        AskForMenus();
 
-        var top = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 6) };
+        BuildComposer();
+        var top = new StackPanel { Spacing = 6, Margin = new Thickness(12, 6, 12, 8) };
         top.Children.Add(_hint);
         top.Children.Add(_showResolved);
         top.Children.Add(_notice);
 
-        var composer = BuildComposer();
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         root.Children.Add(top);
         Grid.SetRow(_list, 1);
         root.Children.Add(_list);
-        Grid.SetRow(composer, 2);
-        root.Children.Add(composer);
         Content = root;
 
         Start();
@@ -84,6 +85,15 @@ internal sealed partial class CommentsPane : RightSlotPane
 
     /// <summary>How long the edits must pause before the pane reads again (and before the caret's comment is selected).</summary>
     internal static TimeSpan RefreshDelay { get; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>The number of threads that pass the filter; null while the comments cannot be read.</summary>
+    public override int? Count => _view?.Threads;
+
+    /// <summary>The composer while it is open.</summary>
+    public override Control? Footer => IsComposerOpen ? _composerBox : null;
+
+    /// <inheritdoc />
+    protected override Control? FooterPart => _composerBox;
 
     /// <summary>The source the pane reads through (tests count its reads).</summary>
     internal CommentsSource Source => _source;
@@ -234,6 +244,7 @@ internal sealed partial class CommentsPane : RightSlotPane
             _syncing = false;
         }
 
+        RaiseSheetChanged();
         UpdateControls();
     }
 
@@ -252,6 +263,7 @@ internal sealed partial class CommentsPane : RightSlotPane
 
         _list.IsVisible = false;
         SetNotice(text);
+        RaiseSheetChanged();
         UpdateControls();
     }
 
@@ -293,6 +305,7 @@ internal sealed partial class CommentsPane : RightSlotPane
         if (prefix + suffix != _rows.Count || prefix + suffix != rows.Count)
         {
             Rebuilds++;
+            CloseMoreMenu();
             for (var i = _rows.Count - suffix - 1; i >= prefix; i--)
             {
                 _rows.RemoveAt(i);

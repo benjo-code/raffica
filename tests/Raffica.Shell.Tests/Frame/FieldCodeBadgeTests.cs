@@ -67,8 +67,18 @@ public sealed class FieldCodeBadgeTests
         Assert.Equal(targetOrigin.Y + target.Bounds.Height + 6, badgeOrigin.Y + badge.Bounds.Height, 0.51);
     }
 
+    // The code of a pane stands in its header, 38 px in from the right edge (left of the close button) and 10 px down; its bottom corner lies on the status bar.
+    private static void AssertInHeader(FieldCodeFixture f, Pane pane)
+    {
+        var badge = FieldCodeFixture.BadgeFor(pane);
+        var origin = pane.TranslatePoint(default, f.Window)!.Value;
+        var badgeOrigin = badge.TranslatePoint(default, f.Window)!.Value;
+        Assert.Equal(origin.X + pane.Bounds.Width - 38, badgeOrigin.X + badge.Bounds.Width, 0.51);
+        Assert.Equal(origin.Y + 10, badgeOrigin.Y, 0.51);
+    }
+
     [AvaloniaFact]
-    public void TabsSearchAndPanesHaveTheirBadgeAtTheBottomRight()
+    public void TabsAndSearchHaveTheirBadgeAtTheBottomRightAndPanesInTheirHeader()
     {
         var f = FieldCodeFixture.Create();
         f.Alt();
@@ -76,8 +86,8 @@ public sealed class FieldCodeBadgeTests
         AssertBottomRight(f, f.TabButton("H"));
         AssertBottomRight(f, f.TabButton("W"));
         AssertBottomRight(f, f.Search);
-        AssertBottomRight(f, f.Left);
-        AssertBottomRight(f, f.Right);
+        AssertInHeader(f, f.Left);
+        AssertInHeader(f, f.Right);
 
         f.TypeCode("H");
 
@@ -96,7 +106,7 @@ public sealed class FieldCodeBadgeTests
         f.Window.Width = 1000;
         ControlHarness.Settle(f.Window);
 
-        AssertBottomRight(f, f.Right);
+        AssertInHeader(f, f.Right);
     }
 
     [AvaloniaFact]

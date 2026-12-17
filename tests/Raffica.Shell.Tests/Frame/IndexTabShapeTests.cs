@@ -57,6 +57,54 @@ public sealed class IndexTabShapeTests
         Assert.Equal([new Point(0, 20), new Point(0, 0), new Point(36, 0), new Point(40, 4), new Point(40, 20)], Points(figure));
     }
 
+    [Fact]
+    public void TheOutlineOfASideTab()
+    {
+        var size = new Size(25, 100);
+
+        var leftFill = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Fill, IndexTabSide.Left));
+        Assert.True(leftFill.IsClosed);
+        Assert.Equal([new Point(10, 0), new Point(25, 0), new Point(25, 100), new Point(0, 100), new Point(0, 10)], Points(leftFill));
+
+        var leftEdge = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Edge, IndexTabSide.Left));
+        Assert.False(leftEdge.IsClosed);
+        Assert.Equal([new Point(25, 100), new Point(0, 100), new Point(0, 10), new Point(10, 0), new Point(25, 0)], Points(leftEdge));
+
+        var leftTop = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Top, IndexTabSide.Left));
+        Assert.False(leftTop.IsClosed);
+        Assert.Equal([new Point(1, 10), new Point(1, 100)], Points(leftTop));
+
+        var rightFill = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Fill, IndexTabSide.Right));
+        Assert.True(rightFill.IsClosed);
+        Assert.Equal([new Point(0, 0), new Point(15, 0), new Point(25, 10), new Point(25, 100), new Point(0, 100)], Points(rightFill));
+
+        var rightEdge = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Edge, IndexTabSide.Right));
+        Assert.False(rightEdge.IsClosed);
+        Assert.Equal([new Point(0, 0), new Point(15, 0), new Point(25, 10), new Point(25, 100), new Point(0, 100)], Points(rightEdge));
+
+        var rightTop = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Top, IndexTabSide.Right));
+        Assert.False(rightTop.IsClosed);
+        Assert.Equal([new Point(24, 10), new Point(24, 100)], Points(rightTop));
+    }
+
+    [Fact]
+    public void TheSideDefaultsToTop()
+    {
+        Assert.Equal(IndexTabSide.Top, new IndexTabShape().Side);
+    }
+
+    [AvaloniaFact]
+    public void ARenderedSideShapeFollowsItsSide()
+    {
+        var shape = new IndexTabShape { Clip = 4, Part = IndexTabPart.Fill, Side = IndexTabSide.Left };
+        var host = new Border { Width = 25, Height = 40, Child = shape };
+        host.Measure(new Size(100, 100));
+        host.Arrange(new Rect(0, 0, 25, 40));
+
+        var figure = Figure(shape.DefiningGeometry!);
+        Assert.Equal([new Point(4, 0), new Point(25, 0), new Point(25, 40), new Point(0, 40), new Point(0, 4)], Points(figure));
+    }
+
     private static PathFigure Figure(Geometry geometry) => Assert.Single(Assert.IsType<PathGeometry>(geometry).Figures!);
 
     private static IReadOnlyList<Point> Points(PathFigure figure) =>

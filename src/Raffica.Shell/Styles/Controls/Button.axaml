@@ -74,6 +74,13 @@
     <Style Selector="^.icon">
       <Setter Property="Padding" Value="0" />
     </Style>
+    <!-- quiet: an action inside a sheet (a comment's Reply, a pane's close button); text colour, no edge, 26 high, the hover and pressed fills of the plain button -->
+    <Style Selector="^.quiet">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinWidth" Value="26" />
+      <Setter Property="Padding" Value="6,0" />
+    </Style>
     <!-- link: an address or name that opens something; the ink colour, no fill, as high as its text. Its content is a TextBlock with the class link (Typography.axaml): the underline -->
     <Style Selector="^.link">
       <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />

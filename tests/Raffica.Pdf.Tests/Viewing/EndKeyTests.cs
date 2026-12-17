@@ -16,12 +16,12 @@ public sealed class EndKeyTests
         var view = windows.Window.ViewOf(tab)!;
         Assert.Equal(1000, view.PageCount);
         view.Focus();
-        Assert.Equal("Page 1 of 1000", windows.Window.Status.Position);
+        Assert.Equal((1, 1000), (windows.Window.StatusItems.Page.Page, windows.Window.StatusItems.Page.PageCount));
 
         windows.Window.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
         ViewFixture.Pump();
 
-        Assert.Equal("Page 1000 of 1000", windows.Window.Status.Position);
+        Assert.Equal(1000, windows.Window.StatusItems.Page.Page);
         Assert.Equal(999, view.CurrentPage);
     }
 
@@ -37,7 +37,7 @@ public sealed class EndKeyTests
         ViewFixture.Pump();
 
         Assert.Equal(999, view.CurrentPage);
-        Assert.Equal("Page 1000 of 1000", windows.Window.Status.Position);
+        Assert.Equal(1000, windows.Window.StatusItems.Page.Page);
 
         // One step back up leaves the end: the page is the most visible one again, not forced.
         view.Offset = new Avalonia.Vector(0, view.MaxOffsetY - 300);
@@ -61,7 +61,6 @@ public sealed class EndKeyTests
         ViewFixture.Pump();
 
         Assert.Equal(2, view.CurrentPage);
-        Assert.Equal($"Page 3 of {view.PageCount}", Raffica.Pdf.Viewing.ViewCommands.PositionText(view.CurrentPage + 1, view.PageCount));
     }
 
     [AvaloniaFact]

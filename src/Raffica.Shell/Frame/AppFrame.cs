@@ -6,7 +6,9 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// The container of the app frame (section 6 of the design spec): title bar 36, command tab row 32, ribbon band 92 (40 when
-/// <see cref="IsCompact"/>), the document row with an optional pane on each side, an optional notification and the status bar 30.
+/// <see cref="IsCompact"/>), the document row, an optional notification and the status bar 26. The document row is, from the left, the left index,
+/// the left pane, the document, the right pane and the right index. A side with no index (or a hidden one) keeps 6 px of board to the window edge;
+/// on Start, which has no tab row, no index shows and the document slot reaches the window edges.
 /// It only places the slots; what goes into them is the job of the app and of the later frame controls. A slot that is null
 /// collapses (tab row, band, panes, notification and status bar); only the title bar row keeps its height. The tab row is drawn above the
 /// band row (the current tab reaches one pixel into the band); with <see cref="IsTabsOnly"/> the band row is hidden, and while
@@ -17,8 +19,10 @@ public class AppFrame : TemplatedControl
     public static readonly StyledProperty<Control?> TitleBarProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(TitleBar));
     public static readonly StyledProperty<Control?> TabRowProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(TabRow));
     public static readonly StyledProperty<Control?> BandProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(Band));
+    public static readonly StyledProperty<Control?> LeftIndexProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(LeftIndex));
     public static readonly StyledProperty<Control?> LeftPaneProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(LeftPane));
     public static readonly StyledProperty<Control?> RightPaneProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(RightPane));
+    public static readonly StyledProperty<Control?> RightIndexProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(RightIndex));
     public static readonly StyledProperty<Control?> DocumentProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(Document));
     public static readonly StyledProperty<Control?> NotificationProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(Notification));
     public static readonly StyledProperty<Control?> StatusBarProperty = AvaloniaProperty.Register<AppFrame, Control?>(nameof(StatusBar));
@@ -71,9 +75,15 @@ public class AppFrame : TemplatedControl
 
     public Control? Band { get => GetValue(BandProperty); set => SetValue(BandProperty, value); }
 
+    /// <summary>The index at the left window edge (a <see cref="SideIndex"/>); null leaves 6 px of board there.</summary>
+    public Control? LeftIndex { get => GetValue(LeftIndexProperty); set => SetValue(LeftIndexProperty, value); }
+
     public Control? LeftPane { get => GetValue(LeftPaneProperty); set => SetValue(LeftPaneProperty, value); }
 
     public Control? RightPane { get => GetValue(RightPaneProperty); set => SetValue(RightPaneProperty, value); }
+
+    /// <summary>The index at the right window edge (a <see cref="SideIndex"/>); null leaves 6 px of board there.</summary>
+    public Control? RightIndex { get => GetValue(RightIndexProperty); set => SetValue(RightIndexProperty, value); }
 
     public Control? Document { get => GetValue(DocumentProperty); set => SetValue(DocumentProperty, value); }
 

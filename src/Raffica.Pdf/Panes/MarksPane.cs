@@ -20,18 +20,19 @@ using Raffica.Pdf.Ocr;
 using Raffica.Pdf.Organizing;
 using Raffica.Pdf.Viewing;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 
 namespace Raffica.Pdf.Panes;
 
 /// <summary>
-/// The marks pane of one document tab (256 px, the right slot of the frame): a filter, the list of the marks, a summary line and, below
+/// The marks pane of one document tab (in the right slot of the frame; the count in the header is that of the filter): a filter, the list of the marks, a summary line and, below
 /// the list, the comment of the selected mark. Click or Enter on an entry reveals the mark in the document and selects it there (it enters
 /// the Select tool when the annotate mode is off, as long as the document allows changing annotations); Delete inside the mode deletes
 /// the mark of the entry. The comment is a plain-text field: Ctrl+Enter applies it (an empty text removes the comment), Esc discards the
 /// edit, Ctrl+Z undoes typing inside the field. A mark that cannot be changed shows the reason instead of the field. Enter or Space on a
 /// group row of many freehand strokes opens or closes the group.
 /// </summary>
-internal sealed class MarksPane : UserControl, IDisposable
+internal sealed class MarksPane : UserControl, IPaneSheet, IDisposable
 {
     private readonly MarksModel _model;
     private readonly PdfTab _tab;
@@ -93,7 +94,7 @@ internal sealed class MarksPane : UserControl, IDisposable
             },
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 0, 0, 8),
+            Margin = new Thickness(12, 10, 12, 8),
         };
         AutomationProperties.SetName(_filter, PdfStrings.MarkFilterName);
         _filter.SelectionChanged += (_, _) => Rebuild();
@@ -104,8 +105,8 @@ internal sealed class MarksPane : UserControl, IDisposable
             ItemsSource = _rows,
             ItemTemplate = new FuncDataTemplate<MarkRow>((row, _) => Build(row)),
         };
-        _list.Classes.Add("nav-list");
-        _list.Classes.Add("marks-list");
+        _list.Classes.Add("pane-rows");
+        _list.Classes.Add("cards");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, PdfStrings.PaneMarks);
         _list.SelectionChanged += (_, _) => OnListSelectionChanged();
@@ -130,14 +131,14 @@ internal sealed class MarksPane : UserControl, IDisposable
         {
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
-            Margin = new Thickness(4),
+            Margin = new Thickness(12, 4),
             VerticalAlignment = VerticalAlignment.Top,
             Focusable = true,
             IsTabStop = true,
         };
         _empty.Classes.Add("nav-hint");
 
-        _summary = new TextBlock { Margin = new Thickness(0, 6, 0, 6), TextWrapping = TextWrapping.Wrap };
+        _summary = new TextBlock { Margin = new Thickness(12, 6), TextWrapping = TextWrapping.Wrap };
         _summary.Classes.Add("secondary");
         _summary.Classes.Add("small");
 
@@ -166,7 +167,7 @@ internal sealed class MarksPane : UserControl, IDisposable
         _commentHint.Classes.Add("secondary");
         _commentHint.Classes.Add("small");
 
-        _help = new TextBlock { Text = PdfStrings.MarksHelp, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        _help = new TextBlock { Text = PdfStrings.MarksHelp, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 8, 12, 12) };
         _help.Classes.Add("secondary");
         _help.Classes.Add("small");
 
@@ -174,7 +175,7 @@ internal sealed class MarksPane : UserControl, IDisposable
         listArea.Children.Add(_list);
         listArea.Children.Add(_empty);
 
-        var editor = new StackPanel { Children = { _note, _comment, _commentHint } };
+        var editor = new StackPanel { Margin = new Thickness(12, 0), Children = { _note, _comment, _commentHint } };
 
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,Auto") };
         grid.Children.Add(_filter);
@@ -240,6 +241,15 @@ internal sealed class MarksPane : UserControl, IDisposable
             UpdateEditor();
         }
     }
+
+    /// <inheritdoc/>
+    public event Action? SheetChanged;
+
+    /// <summary>The number of marks the filter shows, or null until the marks of the document were read (<see cref="MarksModel.KnownCount"/>).</summary>
+    public int? Count => _model.KnownCount(CurrentFilter);
+
+    /// <inheritdoc/>
+    public Control? Footer => null;
 
     /// <summary>The list of marks (for tests).</summary>
     internal ListBox List => _list;
@@ -621,6 +631,7 @@ internal sealed class MarksPane : UserControl, IDisposable
         }
 
         UpdateEditor();
+        SheetChanged?.Invoke();
     }
 
     // Brings the rows in line with the new ones by replacing only what differs, so that the list keeps its scroll position.
@@ -876,24 +887,23 @@ internal sealed class MarksPane : UserControl, IDisposable
         }
     }
 
-    // One row of the list: the edge that marks the selected row by its shape (the tint comes from the style), then the lines of the entry.
-    private static Control Build(MarkRow row) => row switch
+    private static Border Build(MarkRow row) => row switch
     {
         GroupRow group => BuildGroup(group),
         EntryRow entry => BuildEntry(entry),
         _ => new Border(),
     };
 
-    private static Grid BuildGroup(GroupRow group)
+    private static Border BuildGroup(GroupRow group)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         line.Children.Add(Icon(group.Expanded ? "ChevronDown" : "ChevronRight"));
         line.Children.Add(PageTag(group.Page));
         line.Children.Add(new TextBlock { Text = group.Text, VerticalAlignment = VerticalAlignment.Center, Classes = { "ui" } });
-        return WithEdge(line, inGroup: false);
+        return Inset(line, inGroup: false);
     }
 
-    private static Grid BuildEntry(EntryRow row)
+    private static Border BuildEntry(EntryRow row)
     {
         var entry = row.Entry;
         var stack = new StackPanel { Spacing = 2 };
@@ -941,18 +951,11 @@ internal sealed class MarksPane : UserControl, IDisposable
             });
         }
 
-        return WithEdge(stack, row.InGroup);
+        return Inset(stack, row.InGroup);
     }
 
-    private static Grid WithEdge(Control content, bool inGroup)
-    {
-        var edge = new Border { Width = 3, Margin = new Thickness(0, 0, 6, 0), Classes = { "mark-edge" } };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(inGroup ? 16 : 0, 0, 0, 0) };
-        grid.Children.Add(edge);
-        grid.Children.Add(content);
-        Grid.SetColumn(content, 1);
-        return grid;
-    }
+    // The row itself is flush; an entry of a group stands further in than its group.
+    private static Border Inset(Control content, bool inGroup) => new() { Padding = new Thickness(inGroup ? 28 : 12, 7, 10, 7), Child = content };
 
     private static TextBlock PageTag(int page)
     {

@@ -51,7 +51,6 @@ public static class ShellStrings
     public static string ChipClose => Table.Get("ChipClose");
     public static string ChipMoveLeft => Table.Get("ChipMoveLeft");
     public static string ChipMoveRight => Table.Get("ChipMoveRight");
-    public static string StatusUnsaved => Table.Get("StatusUnsaved");
     public static string Minimize => Table.Get("Minimize");
     public static string Maximize => Table.Get("Maximize");
     public static string Restore => Table.Get("Restore");
@@ -59,6 +58,34 @@ public static class ShellStrings
     public static string PaneComments => Table.Get("PaneComments");
     public static string PaneFormat => Table.Get("PaneFormat");
     public static string PaneDocument => Table.Get("PaneDocument");
+
+    /// <summary>The name of the status bar as a stop of the F6 ring.</summary>
+    public static string PaneStatusBar => Table.Get("PaneStatusBar");
+
+    /// <summary>The name of the zoom value in the status bar, which opens the menu of the zoom modes.</summary>
+    public static string ZoomMenu(string value) => string.Format(Culture, Table.Get("ZoomMenu"), value);
+
+    /// <summary>The name of the page number field in the status bar.</summary>
+    public static string StatusPageField => Table.Get("StatusPageField");
+
+    /// <summary>The word in front of the page number field.</summary>
+    public static string StatusPageBefore => Table.Get("StatusPageBefore");
+
+    /// <summary>"of {0}": the number of pages behind the page number field.</summary>
+    public static string StatusPageAfter(int count) => string.Format(Culture, Table.Get("StatusPageAfterFormat"), count);
+
+    /// <summary>Why the page number field went nowhere: what was typed is not a page from 1 to <paramref name="count"/>.</summary>
+    public static string StatusPageRefused(int count) => string.Format(Culture, Table.Get("StatusPageRefusedFormat"), count);
+
+    /// <summary>The name of the close button in the header of the pane called <paramref name="pane"/>.</summary>
+    public static string PaneClose(string pane) => string.Format(Culture, Table.Get("PaneClose"), pane);
+
+    /// <summary>The name of the index at the left window edge (its tabs open the panes on that side), for assistive technology and the F6 ring.</summary>
+    public static string SideIndexLeft => Table.Get("SideIndexLeft");
+
+    /// <summary>The name of the index at the right window edge.</summary>
+    public static string SideIndexRight => Table.Get("SideIndexRight");
+
     public static string FieldCodeHint => Table.Get("FieldCodeHint");
     public static string StartNew => Table.Get("StartNew");
     public static string StartOpen => Table.Get("StartOpen");

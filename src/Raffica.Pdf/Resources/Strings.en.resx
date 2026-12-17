@@ -33,7 +33,7 @@
     <value>Pages</value>
   </data>
   <data name="PaneOutline" xml:space="preserve">
-    <value>Outline</value>
+    <value>Bookmarks</value>
   </data>
   <data name="PageThumbnailNameFormat" xml:space="preserve">
     <value>Page {0}</value>
@@ -44,8 +44,8 @@
     <comment>Automation name of the thumbnail of the page shown in the document; {0} is the page number.</comment>
   </data>
   <data name="OutlineEmpty" xml:space="preserve">
-    <value>This document has no outline.</value>
-    <comment>Hint in the outline pane when the document has no bookmarks (or they could not be read).</comment>
+    <value>This document has no bookmarks.</value>
+    <comment>Hint in the bookmarks pane when the document has no bookmarks (or they could not be read).</comment>
   </data>
   <data name="OutlineNoPage" xml:space="preserve">
     <value>no page</value>
@@ -157,7 +157,7 @@
     <value>Pages</value>
   </data>
   <data name="CmdOutlinePane" xml:space="preserve">
-    <value>Outline</value>
+    <value>Bookmarks</value>
   </data>
   <data name="UnsavedTitle" xml:space="preserve">
     <value>Save changes?</value>
@@ -222,19 +222,24 @@
   <data name="OpenFilterPdf" xml:space="preserve">
     <value>PDF documents</value>
   </data>
-  <data name="StatusPositionFormat" xml:space="preserve">
-    <value>Page {0} of {1}</value>
-    <comment>Position cell of the status bar: current page and page count.</comment>
+  <data name="StatusMarks" xml:space="preserve">
+    <value>{0} marks</value>
+    <comment>Status bar: the number of marks of the document.</comment>
   </data>
-  <data name="StatusPageCountOne" xml:space="preserve">
-    <value>1 page</value>
+  <data name="StatusMarksOne" xml:space="preserve">
+    <value>1 mark</value>
   </data>
-  <data name="StatusPageCountFormat" xml:space="preserve">
-    <value>{0} pages</value>
+  <data name="StatusMarksUnknown" xml:space="preserve">
+    <value>Marks</value>
+    <comment>Status bar: the marks item before the marks of the document are read.</comment>
   </data>
-  <data name="StatusCountWithSizeFormat" xml:space="preserve">
-    <value>{0} · {1}</value>
-    <comment>Count cell: the page count, then the page size.</comment>
+  <data name="ZoomModeFree" xml:space="preserve">
+    <value>Free zoom</value>
+    <comment>Tooltip of the fit item of the status bar while the zoom follows neither the width nor the page.</comment>
+  </data>
+  <data name="OrganizeFooterPage" xml:space="preserve">
+    <value>Page</value>
+    <comment>Footer of the pages pane while the pages are organized: what its buttons act on.</comment>
   </data>
   <data name="PageSizeFormat" xml:space="preserve">
     <value>{0} × {1} mm</value>
@@ -337,7 +342,7 @@
     <value>Recent files</value>
   </data>
   <data name="PaletteGroupOutline" xml:space="preserve">
-    <value>Outline</value>
+    <value>Bookmarks</value>
   </data>
   <data name="PaletteOutlinePageFormat" xml:space="preserve">
     <value>Page {0}</value>

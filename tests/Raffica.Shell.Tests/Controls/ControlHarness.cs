@@ -87,6 +87,19 @@ internal static class ControlHarness
         window.UpdateLayout();
     }
 
+    /// <summary>
+    /// Settles the layout and renders it, for <c>InputHitTest</c>, which reads the rendered scene and not the layout. The compositor has one commit in flight: while the scene of an
+    /// earlier layout (that of <see cref="Show"/>) waits for its render tick, a newer one is not committed, so a single tick renders the old scene. The first tick and the jobs after it
+    /// finish the commit in flight and send the current scene, the second tick renders that. (The headless pointer and key methods do this themselves.)
+    /// </summary>
+    public static void SettleFrame(Window window)
+    {
+        Settle(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Settle(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+    }
+
     public static void KeyboardFocus(Window window, Control control)
     {
         control.Focus(NavigationMethod.Tab);
