@@ -266,6 +266,45 @@ public sealed class StatusPageFieldTests
         Assert.Equal("", host.Box.SelectedText);
     }
 
+    // The two commands can only change where the first or the last page is reached or left: a page turned in between asks them nothing.
+    [AvaloniaFact]
+    public void ATurnedPageAsksTheCommandsOnlyAtTheEnds()
+    {
+        var host = new Host(page: 5);
+        var asked = 0;
+        var (previous, next) = (host.Field.Previous!, host.Field.Next!);
+        host.Field.Previous = previous with { EnabledWhen = () => Ask(previous) };
+        host.Field.Next = next with { EnabledWhen = () => Ask(next) };
+        asked = 0;
+
+        foreach (var page in new[] { 6, 7, 2, 11 })
+        {
+            host.Field.Page = page;
+            Assert.Equal($"{page}", host.Box.Text);
+        }
+
+        Assert.Equal(0, asked);
+        host.Field.Page = 12;
+        Assert.NotEqual(0, asked);
+        Assert.False(host.Next.IsEnabled);
+        host.Field.Page = 1;
+        Assert.True(host.Next.IsEnabled);
+        Assert.False(host.Previous.IsEnabled);
+        host.Field.Page = 2;
+        Assert.True(host.Previous.IsEnabled);
+
+        // Another number of pages moves the end.
+        host.Field.Page = 12;
+        host.Field.PageCount = 20;
+        Assert.True(host.Next.IsEnabled);
+
+        bool Ask(CommandDefinition command)
+        {
+            asked++;
+            return command.IsEnabled;
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(true, true)]
     [InlineData(true, false)]

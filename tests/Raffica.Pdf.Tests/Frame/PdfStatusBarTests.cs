@@ -431,14 +431,20 @@ public sealed class PdfStatusBarTests
         Assert.Null(window.CommentsPane.Content);
         Assert.Null(Assert.IsType<PagesPane>(window.NavigationPane.Content).FooterIfCreated);
 
-        // Turning pages asks no command again and reads nothing new.
-        var refreshes = 0;
-        window.StatesChanged += () => refreshes++;
+        // Turning pages between the ends refreshes no command states of the window, asks the two step commands of the page field nothing and reads no marks.
         window.ActiveView!.GoToPage(3);
         ViewFixture.Pump();
+        var (refreshes, asked) = (0, 0);
+        window.StatesChanged += () => refreshes++;
+        var field = window.StatusItems.Page;
+        var previous = field.Previous!;
+        field.Previous = previous with { EnabledWhen = () => { asked++; return previous.IsEnabled; } };
+        Assert.NotEqual(0, asked);
+        asked = 0;
         window.ActiveView.GoToPage(1);
         ViewFixture.Pump();
-        Assert.Equal(0, refreshes);
+        Assert.Equal(2, field.Page);
+        Assert.Equal((0, 0), (refreshes, asked));
         Assert.Null(window.MarksOf(tab));
     }
 }

@@ -15,7 +15,7 @@ namespace Raffica.Shell.Frame;
 /// Enter asks for the typed page (<see cref="PageRequested"/>); a number that is not a page, or no number, goes nowhere and <see cref="Refused"/> tells why.
 /// Esc and leaving the field bring the current page back. The field is as wide as the largest page number (at least three digits), so typing and turning
 /// pages move nothing. A click that brings the focus into the field selects the number, so the next one typed replaces it; a button that is disabled while it
-/// has the focus (the last page is reached) hands it to the field. <see cref="StatusBar.RefreshStates"/> and a change of page ask the two commands for their state again.
+/// has the focus (the last page is reached) hands it to the field. <see cref="StatusBar.RefreshStates"/> asks the two commands for their state again, and so does a page that reaches or leaves the first or the last one.
 /// </summary>
 public sealed class StatusPageField : TemplatedControl
 {
@@ -42,13 +42,20 @@ public sealed class StatusPageField : TemplatedControl
     // What was typed was refused, and the reason still holds.
     private bool _refused;
 
+    // Whether the page was the first and the last one when the two commands were asked last.
+    private (bool First, bool Last) _ends;
+
     // The press that brought the focus into the field is still down.
     private bool _entering;
 
     static StatusPageField()
     {
         PageProperty.Changed.AddClassHandler<StatusPageField>((field, _) => field.OnPageChanged());
-        PageCountProperty.Changed.AddClassHandler<StatusPageField>((field, _) => field.OnPageChanged());
+        PageCountProperty.Changed.AddClassHandler<StatusPageField>((field, _) =>
+        {
+            field.ShowCount();
+            field.OnPageChanged();
+        });
     }
 
     /// <summary>Raised with the page (from 1 to <see cref="PageCount"/>) the user typed and confirmed. The app goes there and sets <see cref="Page"/>.</summary>
@@ -125,6 +132,7 @@ public sealed class StatusPageField : TemplatedControl
         }
 
         _editing = false;
+        ShowCount();
         OnPageChanged();
         if (_field is not null)
         {
@@ -165,7 +173,8 @@ public sealed class StatusPageField : TemplatedControl
         }
     }
 
-    private void OnPageChanged()
+    // What follows the number of pages alone: the width of the field, "of N" and the help text.
+    private void ShowCount()
     {
         if (_digits is not null)
         {
@@ -177,14 +186,24 @@ public sealed class StatusPageField : TemplatedControl
             _after.Text = ShellStrings.StatusPageAfter(PageCount);
         }
 
-        EndRefusal();
         UpdateHelp(null);
+    }
+
+    private void OnPageChanged()
+    {
+        EndRefusal();
         if (!_editing)
         {
             ShowPage();
         }
 
-        RefreshStates();
+        // The steps can only turn on or off where an end of the document is reached or left; the view reports a page of every scrolled stretch.
+        var ends = (Page <= 1, Page >= PageCount);
+        if (ends != _ends)
+        {
+            _ends = ends;
+            RefreshStates();
+        }
     }
 
     // The field tells its reader how many pages there are, or why what was typed is none of them.
