@@ -663,13 +663,97 @@
   <data name="CmdGridlines" xml:space="preserve">
     <value>Gitternetzlinien</value>
   </data>
-  <data name="CmdNavigationPane" xml:space="preserve">
-    <value>Navigationsbereich</value>
-  </data>
   <data name="CmdCompact" xml:space="preserve">
     <value>Kompakte Befehlsleiste</value>
   </data>
   <data name="CmdFullScreen" xml:space="preserve">
     <value>Vollbild</value>
+  </data>
+  <data name="PanePages" xml:space="preserve">
+    <value>Seiten</value>
+  </data>
+  <data name="PaneChanges" xml:space="preserve">
+    <value>Änderungen</value>
+  </data>
+  <data name="PageRowFormat" xml:space="preserve">
+    <value>Seite {0}</value>
+  </data>
+  <data name="ChangeRow1" xml:space="preserve">
+    <value>Eingefügt: „die Region Nord“</value>
+  </data>
+  <data name="ChangeRow2" xml:space="preserve">
+    <value>Gelöscht: „etwa“</value>
+  </data>
+  <data name="ChangeRow3" xml:space="preserve">
+    <value>Formatiert: Absatz</value>
+  </data>
+  <data name="FooterHeading" xml:space="preserve">
+    <value>Überschrift</value>
+  </data>
+  <data name="FooterChange" xml:space="preserve">
+    <value>Änderung</value>
+  </data>
+  <data name="FooterMoveUp" xml:space="preserve">
+    <value>Nach oben</value>
+  </data>
+  <data name="FooterMoveDown" xml:space="preserve">
+    <value>Nach unten</value>
+  </data>
+  <data name="FooterPromote" xml:space="preserve">
+    <value>Höher stufen</value>
+  </data>
+  <data name="FooterDemote" xml:space="preserve">
+    <value>Tiefer stufen</value>
+  </data>
+  <data name="FooterAccept" xml:space="preserve">
+    <value>Annehmen</value>
+  </data>
+  <data name="FooterReject" xml:space="preserve">
+    <value>Ablehnen</value>
+  </data>
+  <data name="FooterNext" xml:space="preserve">
+    <value>Nächste Änderung</value>
+  </data>
+  <data name="ComposerPlaceholder" xml:space="preserve">
+    <value>Kommentar hinzufügen</value>
+  </data>
+  <data name="ComposerSend" xml:space="preserve">
+    <value>Kommentieren</value>
+  </data>
+  <data name="CommentReply" xml:space="preserve">
+    <value>Antworten</value>
+  </data>
+  <data name="CommentResolve" xml:space="preserve">
+    <value>Erledigen</value>
+  </data>
+  <data name="StatusLanguage" xml:space="preserve">
+    <value>Deutsch (Deutschland)</value>
+  </data>
+  <data name="StatusLanguageName" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="StatusViewPage" xml:space="preserve">
+    <value>Seitenansicht</value>
+  </data>
+  <data name="StatusViewWriting" xml:space="preserve">
+    <value>Schreibansicht</value>
+  </data>
+  <data name="StatusActualSize" xml:space="preserve">
+    <value>Originalgröße</value>
+  </data>
+  <data name="StatusFitWidth" xml:space="preserve">
+    <value>Seitenbreite</value>
+  </data>
+  <data name="SectionPanes" xml:space="preserve">
+    <value>Bereiche und Statusleiste</value>
+  </data>
+  <data name="RowPaneSheet" xml:space="preserve">
+    <value>Bereich mit Zeilen und Fußleiste</value>
+  </data>
+  <data name="RowStatusBar" xml:space="preserve">
+    <value>Statusleiste</value>
+  </data>
+  <data name="GroupPanes" xml:space="preserve">
+    <value>Bereiche</value>
   </data>
 </root>

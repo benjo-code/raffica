@@ -31,9 +31,10 @@ public enum IndexTabSide
 }
 
 /// <summary>
-/// The clipped-corner outline of an index tab (a command tab of the ribbon, the current chip of the title bar), one geometry for every
-/// user (spec 7): the top right corner is cut by <see cref="Clip"/> pixels, the other corners are square and the bottom is open in the
-/// <see cref="IndexTabPart.Edge"/> part, so the tab joins the band beneath it. The colours and the stroke are the caller's.
+/// The clipped-corner outline of an index tab (a command tab of the ribbon, the current chip of the title bar, a side tab of a side index), one
+/// geometry for every user (spec 7): the top right corner is cut by <see cref="Clip"/> pixels, the other corners are square and the bottom is open in the
+/// <see cref="IndexTabPart.Edge"/> part, so the tab joins the band beneath it. A side tab (<see cref="Side"/>) is the same outline stood on its side: the
+/// top corner at the window edge is cut and the side towards the pane is open. The colours and the stroke are the caller's.
 /// </summary>
 public sealed class IndexTabShape : Shape
 {

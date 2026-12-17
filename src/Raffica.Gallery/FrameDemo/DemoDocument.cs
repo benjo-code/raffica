@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -40,6 +41,7 @@ internal static class DemoDocument
             Child = content,
         };
         page.Background = Brushes.White; // paper is white in every theme (B1 spec 4.1), never a token
+        TextElement.SetForeground(page, new SolidColorBrush(Color.Parse("#16181B"))); // and its ink is dark in every theme, so the text reads on the dark desk too
         page.Bind(Border.BorderBrushProperty, page.GetResourceObservable("Raffica.Brush.Rule"));
 
         var desk = new Border { Child = new ScrollViewer { Content = page, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };

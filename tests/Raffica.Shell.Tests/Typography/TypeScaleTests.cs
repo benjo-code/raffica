@@ -64,7 +64,7 @@ public sealed class TypeScaleTests
     [Fact]
     public void TheIndexFaceUsesOnlySizesThatWereReadCleanAtEveryScale()
     {
-        (double, string)[] clean = [(13.0, "600"), (13.5, "500"), (14.0, "500"), (14.0, "600"), (16.0, "500"), (16.0, "600")];
+        (double, string)[] clean = [(13.0, "600"), (13.5, "500"), (14.0, "500"), (16.0, "500"), (16.0, "600")];
         var styles = Styles();
         var failures = styles
             .Where(s => s.Family is IndexFace or FieldCodeFace && s.Size is not null)
@@ -92,6 +92,7 @@ public sealed class TypeScaleTests
         var side = styles.Single(s => s.Where.EndsWith("TextBlock.index-side", StringComparison.Ordinal));
         Assert.Equal((14.0, "500"), (side.Size, side.Weight));
     }
+
     [Fact]
     public void TheMediumTextClassIsGone()
     {
