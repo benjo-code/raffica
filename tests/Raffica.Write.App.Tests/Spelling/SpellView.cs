@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using Raffica.Write.Documents;
+using Raffica.Write.Editing;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 using Raffica.Write.Proofing;
@@ -88,6 +89,12 @@ internal sealed class SpellView : IDisposable
         var right = View.CaretBounds(At(paragraph, offset + 1))!.Value;
         return new Avalonia.Point(left.X + ((right.X - left.X) * fraction), left.Center.Y);
     }
+
+    /// <summary>
+    /// An edit the way the app makes it: through the view, which follows the session from its first command on and draws again in the same turn. After an edit of the bare session (<c>Tab.EnsureEditor().Apply</c>) a view that had no
+    /// command yet draws again only when the rest of the layout has gone through the thread pool, which a capture does not wait for.
+    /// </summary>
+    public EditResult? Edit(Func<TextEditor, EditResult?> operation) => View.ApplyOperation(operation);
 
     public void Place(int paragraph, int from, int? to = null)
     {
