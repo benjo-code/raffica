@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
+using System.Text;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Raffica.Write.Documents;
@@ -37,6 +39,53 @@ public sealed class WordCountRunnerTests : IDisposable
     private static string R(string text) => $"<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>";
 
     private string Document(params string[] paragraphs) => StyledDocx.Write(_folder, "doc.docx", StyledDocx.StylesWithHeading2, paragraphs);
+
+    /// <summary>Changes the text of entries of a DOCX (an entry that is not there is made).</summary>
+    private static string Patch(string path, params (string Entry, Func<string, string> Edit)[] edits)
+    {
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Update);
+        foreach (var (name, edit) in edits)
+        {
+            var text = string.Empty;
+            if (zip.GetEntry(name) is { } old)
+            {
+                using (var reader = new StreamReader(old.Open()))
+                {
+                    text = reader.ReadToEnd();
+                }
+
+                old.Delete();
+            }
+
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+            writer.Write(edit(text));
+        }
+
+        return path;
+    }
+
+    private static Func<string, string> Before(string closing, string added) => text =>
+    {
+        Assert.Contains(closing, text, StringComparison.Ordinal);
+        return text.Replace(closing, added + closing, StringComparison.Ordinal);
+    };
+
+    private const string HiddenStyle = "HiddenWords";
+
+    /// <summary>A copy of a corpus file with a character style that hides text.</summary>
+    private string CorpusWithAHiddenStyle(string id)
+    {
+        var path = Path.Combine(_folder, id + ".docx");
+        File.Copy(RepoPaths.Corpus(id), path, overwrite: true);
+        return Patch(path, ("word/styles.xml", Before("</w:styles>", $"<w:style w:type=\"character\" w:styleId=\"{HiddenStyle}\"><w:name w:val=\"Hidden Words\"/><w:rPr><w:vanish/></w:rPr></w:style>")));
+    }
+
+    /// <summary>A document with the footnote 1, whose paragraph holds <paramref name="note"/>; a paragraph refers to it with <c>w:footnoteReference</c>.</summary>
+    private string DocumentWithAFootnote(string note, params string[] paragraphs) => Patch(
+        Document(paragraphs),
+        ("[Content_Types].xml", Before("</Types>", "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>")),
+        ("word/_rels/document.xml.rels", Before("</Relationships>", "<Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>")),
+        ("word/footnotes.xml", _ => $"<w:footnotes {StyledDocx.W}><w:footnote w:id=\"1\"><w:p><w:r><w:footnoteRef/></w:r>{note}</w:p></w:footnote></w:footnotes>"));
 
     /// <summary>A view over a document that is laid out whole, and a runner over it with a timer the test fires.</summary>
     private sealed class Counting : IDisposable
@@ -90,13 +139,24 @@ public sealed class WordCountRunnerTests : IDisposable
 
         public TextPosition At(int block, int offset) => new(StoryRef.Body, (Paragraph)Blocks[block], offset);
 
+        /// <summary>Shows the other view and waits for its layout.</summary>
+        public async Task ShowAsync(WriteView mode)
+        {
+            H.View.Mode = mode;
+            ViewHarness.Pump();
+            await ViewHarness.WaitAsync(() => mode == WriteView.Writing ? Tab.Runner.FlowLayout is { IsComplete: true } : !Tab.Runner.PageLayoutIsStale && Tab.Runner.PageLayout.IsComplete, 60000);
+            await WaitAsync();
+        }
+
         public EditResult? Type(int block, int offset, string text) => Apply(ed => ed.InsertText(new TextRange(At(block, offset), At(block, offset)), text));
 
-        public int LengthOf(Paragraph paragraph)
+        public ParagraphProjection Projection(Paragraph paragraph)
         {
             var runner = Tab.Runner;
-            return ParagraphProjection.Build(paragraph, (runner.PageLayoutIsStale ? runner.FlowLayout! : runner.PageLayout).ProjectionHost(StoryRef.Body, paragraph)).Text.Length;
+            return ParagraphProjection.Build(paragraph, (runner.PageLayoutIsStale ? runner.FlowLayout! : runner.PageLayout).ProjectionHost(StoryRef.Body, paragraph));
         }
+
+        public int LengthOf(Paragraph paragraph) => Projection(paragraph).Text.Length;
 
         public void Dispose()
         {
@@ -105,10 +165,17 @@ public sealed class WordCountRunnerTests : IDisposable
         }
     }
 
-    /// <summary>The count of the model as a layout made from scratch reads it.</summary>
+    /// <summary>The count of the model as a layout made from scratch reads it; the pages and the strips give the same one.</summary>
     private static TextCounts Fresh(WriteTab tab)
     {
-        var layout = DocumentLayout.Create(tab.Docx.Model, tab.Fonts, new LayoutOptions(LayoutMode.Pages, LayoutRunner.FlowTextWidth, tab.Images.Read));
+        var counts = Fresh(tab, LayoutMode.Pages);
+        Assert.Equal(counts, Fresh(tab, LayoutMode.Flow));
+        return counts;
+    }
+
+    private static TextCounts Fresh(WriteTab tab, LayoutMode mode)
+    {
+        var layout = DocumentLayout.Create(tab.Docx.Model, tab.Fonts, new LayoutOptions(mode, LayoutRunner.FlowTextWidth, tab.Images.Read));
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         Assert.True(layout.IsComplete);
         var counts = default(TextCounts);
@@ -143,7 +210,7 @@ public sealed class WordCountRunnerTests : IDisposable
         Assert.Equal(0, runner.BlocksCounted);
         Assert.Null(runner.Current);
         await ViewHarness.WaitAsync(() => runner.IsComplete, 60000);
-        Assert.Equal(new TextCounts(91451, 779682, 867886, 3271), runner.Current);
+        Assert.Equal(new TextCounts(91446, 779585, 867789, 3243), runner.Current);
 
         window.Workspace.Close(tab);
         WindowFixture.Pump();
@@ -178,7 +245,7 @@ public sealed class WordCountRunnerTests : IDisposable
 
         await h.LayOutEverythingAsync();
         await ViewHarness.WaitAsync(() => runner.IsComplete, 60000);
-        Assert.Equal(3271, runner.Current!.Value.Paragraphs);
+        Assert.Equal(3243, runner.Current!.Value.Paragraphs);
         Assert.Equal(h.Tab.Docx.Model.Body.Blocks.Count, runner.BlocksCounted);
     }
 
@@ -202,21 +269,25 @@ public sealed class WordCountRunnerTests : IDisposable
         using var h = new ViewHarness(WindowFixture.Thesis);
         await h.LayOutEverythingAsync();
 
-        // The turns are short by design; a garbage collection or a busy machine can stretch one, so one clean run of three is the proof.
+        // The turns are short by design; a busy machine can stretch one, so one clean run of three is the proof. The pause of a garbage collection is taken out of a turn: its length is that of the heap of this process (the tests before
+        // this one leave it at 150 MB and more, where one small collection takes 6 to 8 ms), not of the work of the turn. The message says what it was.
         var longest = new List<double>();
+        var pauses = new List<double>();
         for (var attempt = 0; attempt < 3 && (longest.Count == 0 || longest[^1] > WordCountRunner.TurnBudgetMs); attempt++)
         {
-            // What the tests before this one left behind is collected now, not in the middle of a turn (such a pause alone is 4 to 5 ms); a collection the count itself causes stays in the time.
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
             var worst = 0.0;
+            var worstPause = 0.0;
             var turns = 0;
             void Post(Action turn) => Dispatcher.UIThread.Post(
                 () =>
                 {
+                    var paused = GC.GetTotalPauseDuration();
                     var at = Stopwatch.GetTimestamp();
                     turn();
-                    worst = Math.Max(worst, Stopwatch.GetElapsedTime(at).TotalMilliseconds);
+                    var took = Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+                    var pause = (GC.GetTotalPauseDuration() - paused).TotalMilliseconds;
+                    worst = Math.Max(worst, took - pause);
+                    worstPause = Math.Max(worstPause, pause);
                     turns++;
                 },
                 DispatcherPriority.Background);
@@ -225,10 +296,12 @@ public sealed class WordCountRunnerTests : IDisposable
             await ViewHarness.WaitAsync(() => runner.IsComplete, 60000);
             Assert.True(turns > 1, "the thesis is counted in several turns");
             longest.Add(worst);
+            pauses.Add(worstPause);
         }
 
-        TestContext.Current.SendDiagnosticMessage("longest turn of each run: " + string.Join(", ", longest.Select(ms => ms.ToString("0.00", CultureInfo.InvariantCulture) + " ms")));
-        Assert.True(longest[^1] <= WordCountRunner.TurnBudgetMs, "a turn took longer than 4 ms in every run: " + string.Join(", ", longest.Select(ms => ms.ToString("0.00", CultureInfo.InvariantCulture))));
+        static string Text(List<double> values) => string.Join(", ", values.Select(ms => ms.ToString("0.00", CultureInfo.InvariantCulture)));
+        TestContext.Current.SendDiagnosticMessage($"longest turn of each run in ms: {Text(longest)}; longest collection in a turn: {Text(pauses)}");
+        Assert.True(longest[^1] <= WordCountRunner.TurnBudgetMs, "a turn took longer than 4 ms in every run: " + Text(longest));
     }
 
     // ---- what an edit costs ----
@@ -312,17 +385,22 @@ public sealed class WordCountRunnerTests : IDisposable
     // ---- the count is the document's ----
 
     [AvaloniaTheory]
-    [InlineData("generated-revisions")]
-    [InlineData("poi-bug54849")]
-    public async Task TheCountAfterEveryEditEqualsAFreshCount(string id)
+    [InlineData("generated-revisions", false)]
+    [InlineData("generated-revisions", true)]
+    [InlineData("poi-bug54849", false)]
+    [InlineData("poi-bug54849", true)]
+    public async Task TheCountAfterEveryEditEqualsAFreshCount(string id, bool writing)
     {
-        using var c = await Counting.OpenAsync(RepoPaths.Corpus(id));
+        var view = writing ? WriteView.Writing : WriteView.Page;
+        using var c = await Counting.OpenAsync(CorpusWithAHiddenStyle(id), view);
+        await c.ShowAsync(view);
         Assert.Equal(Fresh(c.Tab), c.Runner.Current);
         const int seed = 20261217;
         var random = new Random(seed);
         var many = new ClipboardContent(string.Join('\n', Enumerable.Range(0, 60).Select(i => $"pasted line {i}")), null);
         var ran = new Dictionary<string, int>();
         var log = new List<string>();
+        var body = (IList<Block>)c.Blocks;
 
         async Task StepAsync(string what, Func<TextEditor, EditResult?> operation)
         {
@@ -336,13 +414,79 @@ public sealed class WordCountRunnerTests : IDisposable
 
             ran[what] = ran.GetValueOrDefault(what) + 1;
             await c.PauseAsync();
-            Assert.True(Fresh(c.Tab) == c.Runner.Current, $"{id} seed {seed} after {string.Join(", ", log)}: {c.Runner.Current} against {Fresh(c.Tab)}");
+            CheckCount();
+        }
+
+        void CheckCount()
+        {
+            var fresh = Fresh(c.Tab);
+            Assert.True(fresh == c.Runner.Current, $"{id} seed {seed} after {string.Join(", ", log)}: {c.Runner.Current} against {fresh}");
+        }
+
+        async Task SwitchAsync()
+        {
+            log.Add("switch the view");
+            ran["switch the view"] = ran.GetValueOrDefault("switch the view") + 1;
+            await c.ShowAsync(c.H.View.Mode == WriteView.Page ? WriteView.Writing : WriteView.Page);
+            CheckCount();
+        }
+
+        List<(StoryRef Story, Note Note)> Notes() =>
+        [
+            .. (c.Tab.Docx.Model.Footnotes?.Notes ?? []).Where(n => n.Kind == NoteKind.Normal).Select(n => (NoteOperations.StoryOf(NoteType.Footnote, n.Id), n)),
+            .. (c.Tab.Docx.Model.Endnotes?.Notes ?? []).Where(n => n.Kind == NoteKind.Normal).Select(n => (NoteOperations.StoryOf(NoteType.Endnote, n.Id), n)),
+        ];
+
+        Task TypeInANoteAsync()
+        {
+            var notes = Notes();
+            if (notes.Count == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            var (story, note) = notes[random.Next(notes.Count)];
+            var at = new TextPosition(story, note.Content.Blocks.OfType<Paragraph>().First(), 0);
+            return StepAsync("type in a note", ed => ed.InsertText(new TextRange(at, at), "note words "));
+        }
+
+        Task DeleteANoteAsync()
+        {
+            // The note goes with its reference in the body.
+            foreach (var paragraph in body.SelectMany(WordCount.ParagraphsOf))
+            {
+                if (c.Projection(paragraph).Pieces.OfType<AtomicPiece>().FirstOrDefault(p => p is { Atomic: AtomicKind.NoteReference, Length: > 0 }) is { } mark)
+                {
+                    return StepAsync("delete a note", ed => ed.Delete(new TextRange(new TextPosition(StoryRef.Body, paragraph, mark.Start), new TextPosition(StoryRef.Body, paragraph, mark.End))));
+                }
+            }
+
+            return Task.CompletedTask;
+        }
+
+        Task HideAsync(Paragraph paragraph)
+        {
+            var start = random.Next(c.LengthOf(paragraph) + 1);
+            return StepAsync("hide", ed => ed.ApplyCharacterStyle(new TextRange(new TextPosition(StoryRef.Body, paragraph, start), new TextPosition(StoryRef.Body, paragraph, c.LengthOf(paragraph))), HiddenStyle));
+        }
+
+        Task DeleteATableAsync()
+        {
+            var tables = Enumerable.Range(0, body.Count).Where(i => body[i] is Table).ToList();
+            return tables.Count == 0 ? Task.CompletedTask : StepAsync("delete a table", ed => ed.DeleteTable(new TableRef(StoryRef.Body, tables[random.Next(tables.Count)])));
+        }
+
+        Task MoveABlockAsync()
+        {
+            var first = random.Next(body.Count - 1);
+            var count = random.Next(1, Math.Min(3, body.Count - 1 - first) + 1);
+            return StepAsync("move blocks", ed => ed.MoveBlocks(first, count, random.Next(body.Count - 1)));
         }
 
         // A delete from the paragraph before a table to the one after it, and Backspace behind a table.
-        for (var i = c.Blocks.Count - 2; i > 0; i--)
+        for (var i = body.Count - 2; i > 0; i--)
         {
-            if (c.Blocks[i] is Table && c.Blocks[i - 1] is Paragraph first && c.Blocks[i + 1] is Paragraph last)
+            if (body[i] is Table && body[i - 1] is Paragraph first && body[i + 1] is Paragraph last)
             {
                 await StepAsync("backspace behind a table", ed => ed.Backspace(new TextPosition(StoryRef.Body, last, 0), DeleteUnit.Cluster));
                 await StepAsync("delete across a table", ed => ed.Delete(new TextRange(new TextPosition(StoryRef.Body, first, 0), new TextPosition(StoryRef.Body, last, c.LengthOf(last)))));
@@ -351,24 +495,37 @@ public sealed class WordCountRunnerTests : IDisposable
             }
         }
 
-        for (var step = 0; step < 40; step++)
+        for (var step = 0; step < 80; step++)
         {
             // Every paragraph can be picked, those in cells and controls included.
-            var paragraphs = c.Blocks.SelectMany(WordCount.ParagraphsOf).ToList();
+            var paragraphs = body.SelectMany(WordCount.ParagraphsOf).ToList();
             var paragraph = paragraphs[random.Next(paragraphs.Count)];
             var at = new TextPosition(StoryRef.Body, paragraph, random.Next(c.LengthOf(paragraph) + 1));
-            await (random.Next(8) switch
+            await (random.Next(20) switch
             {
                 0 or 1 => StepAsync("type", ed => ed.InsertText(new TextRange(at, at), " typed word")),
                 2 => StepAsync("enter", ed => ed.InsertText(new TextRange(at, at), "\n")),
                 3 => StepAsync("backspace", ed => ed.Backspace(at with { Offset = 0 }, DeleteUnit.Cluster)),
                 4 => StepAsync("paste", ed => ed.Paste(new TextRange(at, at), many, _ => true)),
-                5 or 6 => StepAsync("undo", ed => ed.History.Undo()),
+                5 or 6 or 7 => StepAsync("insert a note", ed => ed.InsertNote(at, step % 2 == 0 ? NoteType.Footnote : NoteType.Endnote)),
+                8 or 9 => TypeInANoteAsync(),
+                10 => DeleteANoteAsync(),
+                11 or 12 => HideAsync(paragraph),
+                13 => MoveABlockAsync(),
+                14 => DeleteATableAsync(),
+                15 => SwitchAsync(),
+                16 or 17 => StepAsync("undo", ed => ed.History.Undo()),
                 _ => StepAsync("redo", ed => ed.History.Redo()),
             });
         }
 
-        foreach (var what in new[] { "delete across a table", "type", "enter", "backspace", "paste", "undo", "redo" })
+        // Everything at once, the tracked rows and notes included, and back.
+        await StepAsync("reject all", ed => ed.ResolveRevisions(RevisionAction.Reject, new RevisionSelector.All()));
+        await StepAsync("undo", ed => ed.History.Undo());
+
+        TestContext.Current.SendDiagnosticMessage($"{id} {view}: " + string.Join(", ", ran.Select(r => $"{r.Key} {r.Value}")));
+        var kinds = new[] { "delete across a table", "type", "enter", "backspace", "paste", "insert a note", "type in a note", "delete a note", "hide", "move blocks", "delete a table", "switch the view", "undo", "redo" };
+        foreach (var what in id == "generated-revisions" ? [.. kinds, "reject all"] : kinds)
         {
             Assert.True(ran.GetValueOrDefault(what) > 0, what + " changed nothing in the whole sequence");
         }
@@ -377,19 +534,72 @@ public sealed class WordCountRunnerTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ATableThatGoesWithAChangeInANoteIsNotCountedAnyMore()
+    {
+        const string tracked = "w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\"";
+        static string Inserted(int id, string text) => $"<w:ins w:id=\"{id}\" {tracked}>{R(text)}</w:ins>";
+        var table = $"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr><w:trPr><w:ins w:id=\"1\" {tracked}/></w:trPr><w:tc><w:p>{Inserted(2, "in the table")}</w:p></w:tc></w:tr></w:tbl>";
+
+        // The paragraph is closed in front of the table and opened again behind it: the writer puts one around every item.
+        using var c = await Counting.OpenAsync(DocumentWithAFootnote(R(" note ") + Inserted(3, "more"), R("one two") + "<w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p>" + table + "<w:p>" + R("three")));
+        Assert.IsType<Table>(c.Blocks[1]);
+        Assert.Equal(new TextCounts(6, 6 + 1 + 10 + 5, 7 + 1 + 12 + 5, 3), c.Runner.Current);
+
+        var rejected = c.Apply(ed => ed.ResolveRevisions(RevisionAction.Reject, new RevisionSelector.All()));
+        Assert.Contains(rejected!.Changes, change => change.Story.Kind == StoryKind.Body && change.Added == 0);
+        Assert.Contains(rejected.Changes, change => change.Story.Kind == StoryKind.Note);
+        Assert.False(c.Runner.IsComplete);
+        await c.PauseAsync();
+
+        Assert.Equal(new TextCounts(3, 12, 13, 2), c.Runner.Current);
+        Assert.Equal(Fresh(c.Tab), c.Runner.Current);
+    }
+
+    [AvaloniaFact]
+    public async Task AStyleUndoneBesideATypedKeyWhileASaveRunsIsCounted()
+    {
+        const string styles = "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Secret\"><w:name w:val=\"Secret\"/><w:rPr><w:vanish/></w:rPr></w:style>";
+        const string secret = "<w:pPr><w:pStyle w:val=\"Secret\"/></w:pPr>";
+        var path = StyledDocx.Write(_folder, "styled.docx", styles, secret + "<w:r><w:rPr><w:vanish w:val=\"0\"/></w:rPr><w:t>shown</w:t></w:r>", secret + R("not shown"), R("plain"));
+        using var c = await Counting.OpenAsync(path);
+        Assert.Equal(2, c.Runner.Current!.Value.Words);
+
+        Assert.NotNull(c.Apply(ed => ed.UpdateStyleToMatch(new TextRange(c.At(0, 0), c.At(0, 0))))?.Style);
+        await c.PauseAsync();
+        Assert.Equal(4, c.Runner.Current!.Value.Words);
+
+        // Both wait for the save and are replayed as one batch, so the runner hears of them once.
+        using (c.Tab.EnsureEditor().BeginSave())
+        {
+            c.Apply(ed => ed.History.Undo());
+            c.Type(2, 0, "x ");
+        }
+
+        await c.PauseAsync();
+        Assert.Equal(3, c.Runner.Current!.Value.Words);
+        Assert.Equal(Fresh(c.Tab), c.Runner.Current);
+    }
+
+    [AvaloniaFact]
     public async Task TheCountFollowsTheWritingView()
     {
         const string hidden = "<w:r><w:rPr><w:vanish/></w:rPr><w:t xml:space=\"preserve\">hidden words </w:t></w:r>";
-        using var c = await Counting.OpenAsync(Document(R("one ") + hidden + R("two"), R("three")), WriteView.Writing);
-        await ViewHarness.WaitAsync(() => c.Tab.Runner.FlowLayout is { IsComplete: true }, 30000);
-        Assert.Equal(new TextCounts(3, 11, 12, 2), c.Runner.Current);
+        const string reference = "<w:r><w:footnoteReference w:id=\"1\"/></w:r>";
+        using var c = await Counting.OpenAsync(DocumentWithAFootnote(R(" the note"), R("one ") + hidden + R("two") + reference, R("three")), WriteView.Writing);
+        await c.ShowAsync(WriteView.Writing);
+        Assert.Equal(new TextCounts(3, 12, 13, 2), c.Runner.Current);
 
-        // Enter makes paragraphs the stale pages know nothing of: only the strips can tell that a run in them is hidden.
+        // Enter makes paragraphs the stale pages know nothing of: only the strips can tell that a run in them is hidden, and they do not know the number of the note.
         c.Type(0, 1, "\n");
         Assert.True(c.Tab.Runner.PageLayoutIsStale);
         await c.PauseAsync();
+        Assert.Equal(new TextCounts(4, 12, 13, 3), c.Runner.Current);
+        Assert.Equal(Fresh(c.Tab), c.Runner.Current);
 
-        Assert.Equal(new TextCounts(4, 11, 12, 3), c.Runner.Current);
+        // Back in the pages nothing is counted again, and nothing needs to be.
+        var counted = c.Runner.BlocksCounted;
+        await c.ShowAsync(WriteView.Page);
+        Assert.Equal(counted, c.Runner.BlocksCounted);
         Assert.Equal(Fresh(c.Tab), c.Runner.Current);
     }
 

@@ -25,8 +25,9 @@ internal sealed class WordCountSeams
 /// </summary>
 /// <remarks>
 /// It works in dispatcher turns on the UI thread below the input, each inside <see cref="TurnBudgetMs"/>. An edit only says which blocks to count again (<see cref="BodyEditReader"/>) and starts the one timer over (<see cref="Debounce"/>);
-/// the next pass counts those blocks and takes the others from the last one. A change nobody can place and a new model count everything. Nothing is read before <see cref="Start"/>, for a document that is open only as a prefix, while a
-/// save or a print reads the model, or after the layout failed; a paragraph the layout has not reached is waited for, because its fields, note marks and hidden text are not known yet. A failure is counted, retried and never shown.
+/// the next pass counts those blocks and takes the others from the last one. A change nobody can place, a changed style (it may hide text anywhere) and a new model count everything. Nothing is read before <see cref="Start"/>, for a document that is open only as a prefix, while a
+/// save or a print reads the model, or after the layout failed; a paragraph the layout has not reached is waited for, because its hidden text is not known yet. A failure is counted, retried and never shown.
+/// A paragraph is read whole, so a very large one is one turn over the budget (the known limit of the spell check, too).
 /// </remarks>
 internal sealed class WordCountRunner : IDisposable
 {
@@ -52,6 +53,9 @@ internal sealed class WordCountRunner : IDisposable
     // Weak, so a block that leaves the document takes its counts with it.
     private readonly ConditionalWeakTable<Block, BlockCounts> _counts = [];
     private BodyEditReader? _edits;
+
+    // The styles the counts were made with. An operation that changes a style also reports the blocks it touched, so the blocks alone do not tell.
+    private Style[] _styles = [];
     private IEnumerator<bool>? _pass;
     private TextCounts _passTotal;
     private IFieldTimer? _timer;
@@ -133,11 +137,8 @@ internal sealed class WordCountRunner : IDisposable
         }
 
         TakeChanges(_edits);
-        if (!_done)
-        {
-            _quiet = true;
-            Arm(Debounce);
-        }
+        _quiet = true;
+        Arm(Debounce);
     }
 
     // More of the document is laid out, or the whole model arrived: a pass that waited for that goes on.
@@ -265,6 +266,7 @@ internal sealed class WordCountRunner : IDisposable
         if (_edits is null || !ReferenceEquals(_edits.Model, model))
         {
             _edits = new BodyEditReader(model);
+            NoteStyles(model);
             CountEverything();
         }
         else if (_edits.HasMoved)
@@ -273,16 +275,13 @@ internal sealed class WordCountRunner : IDisposable
         }
     }
 
+    // Every change asks for a new pass, also one that names no block of the body: a block that was only removed is in no list, and a change of a note in the same operation would hide it. A pass over known blocks costs next to nothing.
     private void TakeChanges(BodyEditReader edits)
     {
-        if (!edits.TryTake(out var changes))
+        var placed = edits.TryTake(out var changes);
+        if (NoteStyles(edits.Model) || !placed)
         {
             CountEverything();
-            return;
-        }
-
-        if (changes.Dirty.Count == 0 && !changes.NestedChanged)
-        {
             return;
         }
 
@@ -299,6 +298,24 @@ internal sealed class WordCountRunner : IDisposable
 
         _done = false;
         DropPass();
+    }
+
+    // Remembers the styles of the model; true when they are not the ones of the last time (a style that changed is another object).
+    private bool NoteStyles(WordDocument model)
+    {
+        var styles = model.Styles?.Styles ?? [];
+        var same = styles.Count == _styles.Length;
+        for (var i = 0; same && i < _styles.Length; i++)
+        {
+            same = ReferenceEquals(styles[i], _styles[i]);
+        }
+
+        if (!same)
+        {
+            _styles = [.. styles];
+        }
+
+        return !same;
     }
 
     private void CountEverything()
@@ -357,8 +374,10 @@ internal sealed class WordCountRunner : IDisposable
             return null;
         }
 
+        // Asked first: a layout that completes in between would turn the answer "not reached yet" into "no host".
+        var complete = layout.IsComplete;
         var host = layout.ProjectionHost(StoryRef.Body, paragraph);
-        return ReferenceEquals(host, ProjectionHost.Plain) && !layout.IsComplete ? null : host;
+        return ReferenceEquals(host, ProjectionHost.Plain) && !complete ? null : host;
     }
 
     // The counts of a block and the epochs they were made in: a change nobody can place starts a new epoch, a change inside some table or control a new nested one.
