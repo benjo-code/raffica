@@ -537,7 +537,7 @@ internal sealed partial class WriteWindow
     }
 
     // Puts the focus on the page view of the active tab so the keys scroll it. A focus that does not take (the view is not on screen yet) is tried again a few times; a
-    // text box that has the focus (the command search), a pane and a stop the user went to keep it, except the control the focus is to leave (see LeaveForDocument).
+    // text box that has the focus (the command search), a pane and a stop the user went to keep it. With a control the focus is to leave (see LeaveForDocument) every other one that has it by then keeps it.
     private void FocusActiveView(int attempts = 6, IInputElement? leaving = null)
     {
         if (_startShown || ActiveView is not { } view)
@@ -549,8 +549,8 @@ internal sealed partial class WriteWindow
             () =>
             {
                 var focused = FocusedElement();
-                var stays = focused is not null && !ReferenceEquals(focused, leaving)
-                    && (focused is TextBox || InOutline(focused) || InFormatting(focused) || InFindBar(focused) || InMarkedStop(focused));
+                var stays = focused is not null && !ReferenceEquals(focused, this) && !ReferenceEquals(focused, leaving)
+                    && (leaving is not null || focused is TextBox || InOutline(focused) || InFormatting(focused) || InFindBar(focused) || InMarkedStop(focused));
                 if (!ReferenceEquals(ActiveView, view) || view.IsFocused || stays)
                 {
                     return;

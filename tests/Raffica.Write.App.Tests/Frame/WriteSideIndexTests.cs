@@ -369,6 +369,33 @@ public sealed class WriteSideIndexTests
         Assert.True(window.DocumentPane.IsPaneFocused);
     }
 
+    // The page is asked to take the focus a turn after the pane closed: a control the user went to in that turn keeps it.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AControlTheUserGoesToRightAfterAPaneClosedKeepsTheKeyboard(bool byKeyboard)
+    {
+        using var fixture = new WindowFixture();
+        var (window, _) = await OpenAsync(fixture);
+        ClickTab(window, WriteCommandIds.SectionsPane);
+        if (byKeyboard)
+        {
+            Press(window, PhysicalKey.F6);
+            Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        }
+
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
+        var button = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>().First(b => b.IsEffectivelyEnabled && b.IsEffectivelyVisible);
+
+        Assert.True(window.RunCommand(WriteCommandIds.SectionsPane));
+        Assert.False(window.FormattingHost.IsOpen);
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        await Task.Delay(100);
+        WindowFixture.Pump();
+
+        Assert.True(button.IsFocused, "the keyboard went to " + Focused(window));
+    }
+
     // The find box is the first control of the document while the find bar is open, so F6 goes there; a pane that closes gives the keyboard to the page all the same.
     [AvaloniaFact]
     public async Task APaneClosedWithTheFindBarOpenGivesTheKeyboardToThePage()

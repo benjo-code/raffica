@@ -74,6 +74,7 @@ internal sealed partial class WriteWindow
             ActiveView?.Focus();
         }
 
-        FocusActiveView(leaving: FocusedElement());
+        // The control that closed may have taken the focus with it: then the window stands for it.
+        FocusActiveView(leaving: FocusedElement() ?? this);
     }
 }
