@@ -74,6 +74,27 @@ public sealed class StatusItemTests
         Assert.True(item.Bounds.Width < 40, $"{item.Bounds.Width}");
     }
 
+    [AvaloniaFact]
+    public void TheHelpTextIsTheReasonWhileTheItemIsOff()
+    {
+        var enabled = true;
+        var item = new StatusItem { Text = "German", Command = Command(enabled: () => enabled) };
+        ToolTip.SetTip(item, "Proofing language");
+        Show(item);
+        Assert.Equal("Proofing language", AutomationProperties.GetHelpText(item));
+
+        enabled = false;
+        item.RefreshState();
+        Assert.Equal("No document is open.", AutomationProperties.GetHelpText(item));
+
+        // A tooltip the app sets meanwhile waits for the item to be on again.
+        ToolTip.SetTip(item, "No dictionary for French");
+        Assert.Equal("No document is open.", AutomationProperties.GetHelpText(item));
+        enabled = true;
+        item.RefreshState();
+        Assert.Equal("No dictionary for French", AutomationProperties.GetHelpText(item));
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light)]
     [InlineData(ThemeMode.Dark)]

@@ -11,7 +11,7 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// One item of the <see cref="StatusBar"/>: a flat button with a text in tabular figures, a 14 px icon or both. With a <see cref="Command"/> a click runs
-/// it and the item follows its enabled state (while it is disabled the tooltip names the reason in place of the app's own);
+/// it and the item follows its enabled state (while it is disabled the tooltip and the help text name the reason in place of the app's own tooltip);
 /// an item without one is the app's own to handle by <see cref="Button.Click"/>. The class <c>switch</c> makes the 26 x 20 button of a view switch: neighbours with it stand together as one group, and only
 /// such an item shows the checked state of its command (an item that informs, the page for one, stays plain while the pane it opens is open). The
 /// accessible name is the text, for an icon alone the name of the command, unless the app sets one.
@@ -153,9 +153,10 @@ public sealed class StatusItem : Button
         }
     }
 
-    // A disabled item shows the reason. Else the tooltip is the app's; without one an icon alone shows the name of its command.
+    // A disabled item shows the reason. Else the tooltip is the app's; without one an icon alone shows the name of its command. Assistive technology hears the reason, or the words of the app, as the help text.
     private void UpdateTip()
     {
+        AutomationProperties.SetHelpText(this, _command is { IsEnabled: false } off ? off.CurrentDisabledReason : _appTip as string);
         var tip = _appTip;
         if (_command is { } command && (!IsEnabled || (tip is null && string.IsNullOrEmpty(Text))))
         {
