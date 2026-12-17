@@ -1,18 +1,22 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
 
 /// <summary>
-/// The cells of the status bar (section 4.4 of the design spec), left to right: save state, position, count, the focus cell (F6
-/// pane navigation; the Alt hint takes the same slot and wins when both are set), the language and, on the right, the zoom cluster
-/// (minus, slider, plus, value). The save state and language cells have a set width and change in place, the focus cell takes the free room; the position and count cells size to their text with a minimum (M2.7). The texts come from the app, the bar only lays
-/// them out. <see cref="Zoom"/> is a percentage. The bar is one stop of the F6 ring while it is on screen.
+/// The status bar of an app, left to right: the <see cref="Leading"/> items, a note, the <see cref="Trailing"/> items and the zoom cluster (minus, slider,
+/// plus and the value). The app fills the two live lists, usually with <see cref="StatusItem"/>s; the bar sets the separators between them. An item always
+/// has the width it asks for; the note takes the free room, shrinks first and then ends in an ellipsis. It shows <see cref="Hint"/>, else
+/// <see cref="FocusPane"/>, else <see cref="Context"/>. The value opens a menu of the <see cref="ZoomCommands"/>. The bar is one stop of the F6 ring while
+/// it is on screen; inside it Tab and the left and right arrow keys move between the buttons.
 /// </summary>
 public class StatusBar : TemplatedControl, IPaneStop
 {
@@ -20,18 +24,14 @@ public class StatusBar : TemplatedControl, IPaneStop
     private const double ZoomMaximum = 800;
     private const double ZoomStep = 10;
 
-    public static readonly StyledProperty<string?> SaveStateProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(SaveState));
-    public static readonly StyledProperty<string?> PositionProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Position));
-    public static readonly StyledProperty<string?> CountProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Count));
+    /// <summary>What the app says about the place of the caret, for example the header or footer it is in; the note while nothing more urgent is shown.</summary>
+    public static readonly StyledProperty<string?> ContextProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Context));
 
-    /// <summary>The focus cell, for example "Focus: Comments"; set only while pane navigation is active.</summary>
+    /// <summary>The stop of the F6 navigation, for example "Focus: Comments"; set only while pane navigation is active.</summary>
     public static readonly StyledProperty<string?> FocusPaneProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(FocusPane));
 
-    /// <summary>The Alt field-code hint; shown in the slot of the focus cell, only while Alt mode is on.</summary>
+    /// <summary>The most urgent note: the hint of the field codes while Alt mode is on, or a message of the app.</summary>
     public static readonly StyledProperty<string?> HintProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Hint));
-
-    /// <summary>The language of the selection; set only when it differs from the language of the document.</summary>
-    public static readonly StyledProperty<string?> LanguageProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(Language));
 
     /// <summary>The zoom value as text, for example "100%".</summary>
     public static readonly StyledProperty<string?> ZoomTextProperty = AvaloniaProperty.Register<StatusBar, string?>(nameof(ZoomText));
@@ -41,15 +41,25 @@ public class StatusBar : TemplatedControl, IPaneStop
         AvaloniaProperty.Register<StatusBar, double>(nameof(Zoom), 100, coerce: (_, v) => Math.Clamp(v, ZoomMinimum, ZoomMaximum));
 
     /// <summary>
-    /// Whether the focus text is on show: <see cref="FocusPane"/> is set and <see cref="Hint"/> is not. Both share one cell, and
+    /// Whether the focus text is on show: <see cref="FocusPane"/> is set and <see cref="Hint"/> is not. They share one slot, and
     /// when F6 navigation and the field-code hint coexist briefly the hint wins (it is the more transient and more urgent one).
     /// </summary>
     public static readonly DirectProperty<StatusBar, bool> IsFocusTextShownProperty =
         AvaloniaProperty.RegisterDirect<StatusBar, bool>(nameof(IsFocusTextShown), b => b._isFocusTextShown);
 
-    private static readonly string[] TextCells =
-        ["PART_SaveState", "PART_Position", "PART_Count", "PART_FocusText", "PART_HintText", "PART_LanguageText", "PART_Zoom"];
+    /// <summary>Whether <see cref="Context"/> is on show: nothing else wants the slot.</summary>
+    public static readonly DirectProperty<StatusBar, bool> IsContextShownProperty =
+        AvaloniaProperty.RegisterDirect<StatusBar, bool>(nameof(IsContextShown), b => b._isContextShown);
 
+    private static readonly string[] Notes = ["PART_HintText", "PART_FocusText", "PART_ContextText"];
+
+    private readonly StatusItemRow _leading = new();
+    private readonly StatusItemRow _trailing = new() { SeparatorAtEnd = true };
+    private Border? _leadingHost;
+    private Border? _trailingHost;
+    private StatusItem? _zoomValue;
+    private IReadOnlyList<CommandDefinition> _zoomCommands = [];
+    private bool _isContextShown;
     private Slider? _slider;
     private bool _syncing;
     private bool _isFocusTextShown;
@@ -57,18 +67,25 @@ public class StatusBar : TemplatedControl, IPaneStop
     static StatusBar()
     {
         ZoomProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.SyncSlider());
-        FocusPaneProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateFocusText());
-        HintProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateFocusText());
+        ZoomTextProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateZoomValue());
+        FocusPaneProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
+        HintProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
+        ContextProperty.Changed.AddClassHandler<StatusBar>((bar, _) => bar.UpdateNote());
     }
 
     /// <summary>Raised when the user changes the zoom with the slider or the buttons (not when the app sets <see cref="Zoom"/>).</summary>
     public event EventHandler<double>? ZoomChanged;
 
-    public string? SaveState { get => GetValue(SaveStateProperty); set => SetValue(SaveStateProperty, value); }
+    /// <summary>Raised after an item of the bar or an entry of the zoom menu ran its command.</summary>
+    public event Action<CommandDefinition>? CommandInvoked;
 
-    public string? Position { get => GetValue(PositionProperty); set => SetValue(PositionProperty, value); }
+    /// <summary>The items at the left edge, in order; a live list.</summary>
+    public AvaloniaList<Control> Leading => _leading.Children;
 
-    public string? Count { get => GetValue(CountProperty); set => SetValue(CountProperty, value); }
+    /// <summary>The items in front of the zoom cluster, in order; a live list.</summary>
+    public AvaloniaList<Control> Trailing => _trailing.Children;
+
+    public string? Context { get => GetValue(ContextProperty); set => SetValue(ContextProperty, value); }
 
     public string? FocusPane { get => GetValue(FocusPaneProperty); set => SetValue(FocusPaneProperty, value); }
 
@@ -76,7 +93,21 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     public bool IsFocusTextShown => _isFocusTextShown;
 
-    public string? Language { get => GetValue(LanguageProperty); set => SetValue(LanguageProperty, value); }
+    public bool IsContextShown => _isContextShown;
+
+    /// <summary>The commands of the menu the zoom value opens. The menu is made when it first opens; without commands the value is plain text.</summary>
+    public IReadOnlyList<CommandDefinition> ZoomCommands
+    {
+        get => _zoomCommands;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _zoomCommands = value;
+            ZoomMenu?.Hide();
+            ZoomMenu = null;
+            UpdateZoomValue();
+        }
+    }
 
     public string? ZoomText { get => GetValue(ZoomTextProperty); set => SetValue(ZoomTextProperty, value); }
 
@@ -93,6 +124,57 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     /// <inheritdoc />
     public bool FocusFirst() => PaneFocus.FirstFocusable(this)?.Focus(NavigationMethod.Tab) ?? false;
+
+    /// <summary>The menu of the zoom value, or null while it was never opened.</summary>
+    internal MenuFlyout? ZoomMenu { get; private set; }
+
+    /// <summary>How often the menu of the zoom value was made (it does not exist before it is first opened).</summary>
+    internal int ZoomMenuBuildCount { get; private set; }
+
+    /// <summary>Asks the commands of all items for their enabled and checked states again.</summary>
+    public void RefreshStates()
+    {
+        foreach (var item in Leading.Concat(Trailing))
+        {
+            switch (item)
+            {
+                case StatusItem button:
+                    button.RefreshState();
+                    break;
+                case StatusPageField page:
+                    page.RefreshStates();
+                    break;
+            }
+        }
+
+        if (ZoomMenu is { IsOpen: true })
+        {
+            RefreshZoomMenu();
+        }
+    }
+
+    /// <summary>Raises <see cref="CommandInvoked"/> for a command an item of the bar ran.</summary>
+    internal void NotifyInvoked(CommandDefinition command) => CommandInvoked?.Invoke(command);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        // The slider and the page number keep the arrow keys; a menu of the bar sends its keys here too and is not below it.
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right) || e.Source is not Button source || !this.IsVisualAncestorOf(source))
+        {
+            return;
+        }
+
+        var buttons = this.GetVisualDescendants().OfType<Button>().Where(b => b.Focusable && b.IsEffectivelyVisible && b.IsEffectivelyEnabled).ToList();
+        var next = buttons.IndexOf(source) + (e.Key == Key.Right ? 1 : -1);
+        if (next >= 0 && next < buttons.Count)
+        {
+            buttons[next].Focus(NavigationMethod.Directional);
+        }
+
+        e.Handled = true;
+    }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -118,26 +200,42 @@ public class StatusBar : TemplatedControl, IPaneStop
             ToolTip.SetTip(_slider, new TooltipContent { Title = ShellStrings.ZoomLevel });
         }
 
-        foreach (var name in TextCells)
+        foreach (var name in Notes)
         {
-            if (e.NameScope.Find<TextBlock>(name) is { } cell)
+            if (e.NameScope.Find<TextBlock>(name) is { } note)
             {
-                ExposeToAssistiveTechnology(cell);
+                ExposeToAssistiveTechnology(note);
             }
         }
+
+        Place(_leading, ref _leadingHost, e.NameScope.Find<Border>("PART_Leading"));
+        Place(_trailing, ref _trailingHost, e.NameScope.Find<Border>("PART_Trailing"));
+
+        if (_zoomValue is not null)
+        {
+            _zoomValue.Click -= OnZoomValueClick;
+        }
+
+        _zoomValue = e.NameScope.Find<StatusItem>("PART_ZoomValue");
+        if (_zoomValue is not null)
+        {
+            _zoomValue.Click += OnZoomValueClick;
+        }
+
+        UpdateZoomValue();
 
         Hook(e, "PART_ZoomOut", ShellStrings.ZoomOut, -ZoomStep);
         Hook(e, "PART_ZoomIn", ShellStrings.ZoomIn, ZoomStep);
     }
 
-    // A TextBlock is plain text for assistive technology and left out of the control view. A cell with a text is a control element named by that
-    // text (the peer of a TextBlock names it by its text), so a screen reader finds the save state, the position, the count and the zoom value;
-    // an empty cell is left out again. The cells change in place and are not live regions: nothing is read out on its own while the user scrolls.
-    private static void ExposeToAssistiveTechnology(TextBlock cell)
+    // A TextBlock is plain text for assistive technology and left out of the control view. A note with a text is a control element named by that text
+    // (the peer of a TextBlock names it by its text), so a screen reader finds it; an empty one is left out again. The notes change in place and are not
+    // live regions: nothing is read out on its own while the user moves about.
+    private static void ExposeToAssistiveTechnology(TextBlock note)
     {
-        AutomationProperties.SetLiveSetting(cell, AutomationLiveSetting.Off);
+        AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Off);
         Sync();
-        cell.PropertyChanged += (_, args) =>
+        note.PropertyChanged += (_, args) =>
         {
             if (args.Property == TextBlock.TextProperty)
             {
@@ -145,7 +243,21 @@ public class StatusBar : TemplatedControl, IPaneStop
             }
         };
 
-        void Sync() => AutomationProperties.SetAccessibilityView(cell, string.IsNullOrEmpty(cell.Text) ? AccessibilityView.Raw : AccessibilityView.Control);
+        void Sync() => AutomationProperties.SetAccessibilityView(note, string.IsNullOrEmpty(note.Text) ? AccessibilityView.Raw : AccessibilityView.Control);
+    }
+
+    private static void Place(StatusItemRow row, ref Border? host, Border? next)
+    {
+        if (host is not null)
+        {
+            host.Child = null;
+        }
+
+        host = next;
+        if (host is not null)
+        {
+            host.Child = row;
+        }
     }
 
     private void Hook(TemplateAppliedEventArgs e, string name, string label, double delta)
@@ -176,8 +288,67 @@ public class StatusBar : TemplatedControl, IPaneStop
         ZoomChanged?.Invoke(this, clamped);
     }
 
-    private void UpdateFocusText() =>
-        SetAndRaise(IsFocusTextShownProperty, ref _isFocusTextShown, !string.IsNullOrEmpty(FocusPane) && string.IsNullOrEmpty(Hint));
+    private void UpdateNote()
+    {
+        var hint = !string.IsNullOrEmpty(Hint);
+        var focus = !hint && !string.IsNullOrEmpty(FocusPane);
+        SetAndRaise(IsFocusTextShownProperty, ref _isFocusTextShown, focus);
+        SetAndRaise(IsContextShownProperty, ref _isContextShown, !hint && !focus && !string.IsNullOrEmpty(Context));
+    }
+
+    // The value is a button only while it has a menu to open.
+    private void UpdateZoomValue()
+    {
+        if (_zoomValue is not null)
+        {
+            AutomationProperties.SetName(_zoomValue, string.IsNullOrEmpty(ZoomText) ? ShellStrings.ZoomLevel : ShellStrings.ZoomMenu(ZoomText));
+            _zoomValue.Focusable = _zoomCommands.Count > 0;
+            _zoomValue.IsHitTestVisible = _zoomCommands.Count > 0;
+        }
+    }
+
+    private void OnZoomValueClick(object? sender, RoutedEventArgs e)
+    {
+        if (_zoomValue is null || _zoomCommands.Count == 0)
+        {
+            return;
+        }
+
+        if (ZoomMenu is null)
+        {
+            ZoomMenu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedRight };
+            foreach (var command in _zoomCommands)
+            {
+                ZoomMenu.Items.Add(RibbonButton.CreateMenuItem(command, RunZoomCommand));
+            }
+
+            ZoomMenuBuildCount++;
+        }
+
+        RefreshZoomMenu();
+        ZoomMenu.ShowAt(_zoomValue);
+    }
+
+    private void RefreshZoomMenu()
+    {
+        RibbonButton.RefreshItems(ZoomMenu!.Items);
+        foreach (var item in ZoomMenu.Items.OfType<MenuItem>())
+        {
+            if (item.Tag is CommandDefinition command)
+            {
+                CommandReasonTip.Apply(item, command, command.Name);
+            }
+        }
+    }
+
+    private void RunZoomCommand(CommandDefinition command)
+    {
+        if (command.IsEnabled)
+        {
+            command.Run?.Invoke();
+            NotifyInvoked(command);
+        }
+    }
 
     private void SyncSlider()
     {

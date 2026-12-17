@@ -144,7 +144,6 @@ public static class GalleryStrings
     public static string Comment1 => Table.Get("Comment1");
     public static string CommentAuthor2 => Table.Get("CommentAuthor2");
     public static string Comment2 => Table.Get("Comment2");
-    public static string StatusSaved => Table.Get("StatusSaved");
     public static string StatusPosition => Table.Get("StatusPosition");
     public static string StatusCount => Table.Get("StatusCount");
     public static string StatusZoom => Table.Get("StatusZoom");

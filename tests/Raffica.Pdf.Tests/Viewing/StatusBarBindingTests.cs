@@ -21,15 +21,15 @@ public sealed class StatusBarBindingTests
         var count = view.PageCount;
         Assert.True(count >= 4);
 
-        Assert.Equal($"Page 1 of {count}", status.Position);
+        Assert.Equal($"Page 1 of {count}", windows.Window.PageItem.Text);
         Assert.Equal("100%", status.ZoomText);
         Assert.Equal(100, status.Zoom);
-        Assert.Contains($"{count} pages", status.Count, StringComparison.Ordinal);
-        Assert.Contains(" mm", status.Count, StringComparison.Ordinal);
+        Assert.Contains($"{count} pages", windows.Window.CountItem.Text, StringComparison.Ordinal);
+        Assert.Contains(" mm", windows.Window.CountItem.Text, StringComparison.Ordinal);
 
         view.GoToPage(3);
         ViewFixture.Pump();
-        Assert.Equal($"Page 4 of {count}", status.Position);
+        Assert.Equal($"Page 4 of {count}", windows.Window.PageItem.Text);
 
         view.ZoomIn();
         ViewFixture.Pump();
@@ -40,10 +40,10 @@ public sealed class StatusBarBindingTests
         ViewFixture.Pump();
         Assert.Equal(ViewCommands.ZoomText(view.Zoom), status.ZoomText);
 
-        // Scrolling by the wheel changes the page of the position cell.
+        // Scrolling by the wheel changes the page of the page item.
         view.Offset = new Vector(0, 0);
         ViewFixture.Pump();
-        Assert.Equal($"Page 1 of {count}", status.Position);
+        Assert.Equal($"Page 1 of {count}", windows.Window.PageItem.Text);
 
         // A resize (fit mode, raised from the arrange pass) reaches the status bar too.
         windows.Window.Width = 1300;
@@ -59,9 +59,9 @@ public sealed class StatusBarBindingTests
         var tab = await windows.OpenAsync("pages-marked.pdf");
         var count = windows.Window.ViewOf(tab)!.PageCount;
 
-        Assert.Equal($"Seite 1 von {count}", windows.Window.Status.Position);
-        Assert.Contains("Seiten", windows.Window.Status.Count, StringComparison.Ordinal);
-        Assert.DoesNotContain("pages", windows.Window.Status.Count, StringComparison.Ordinal);
+        Assert.Equal($"Seite 1 von {count}", windows.Window.PageItem.Text);
+        Assert.Contains("Seiten", windows.Window.CountItem.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("pages", windows.Window.CountItem.Text, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

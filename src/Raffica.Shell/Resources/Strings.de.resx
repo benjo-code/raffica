@@ -105,9 +105,6 @@
   <data name="TabUnsavedNameFormat" xml:space="preserve">
     <value>{0}, ungespeicherte Änderungen</value>
   </data>
-  <data name="StatusUnsaved" xml:space="preserve">
-    <value>Nicht gespeichert</value>
-  </data>
   <data name="Minimize" xml:space="preserve">
     <value>Minimieren</value>
   </data>
@@ -131,6 +128,21 @@
   </data>
   <data name="PaneStatusBar" xml:space="preserve">
     <value>Statusleiste</value>
+  </data>
+  <data name="ZoomMenu" xml:space="preserve">
+    <value>Zoom: {0}</value>
+  </data>
+  <data name="StatusPageField" xml:space="preserve">
+    <value>Seitenzahl</value>
+  </data>
+  <data name="StatusPageBefore" xml:space="preserve">
+    <value>Seite</value>
+  </data>
+  <data name="StatusPageAfterFormat" xml:space="preserve">
+    <value>von {0}</value>
+  </data>
+  <data name="StatusPageRefusedFormat" xml:space="preserve">
+    <value>Geben Sie eine Seitenzahl von 1 bis {0} ein.</value>
   </data>
   <data name="FocusPane" xml:space="preserve">
     <value>Fokus: {0}</value>

@@ -148,6 +148,26 @@ public sealed class SpellCommandTests
     }
 
     [AvaloniaFact]
+    public async Task TheStatusBarNamesALanguageWithoutADictionaryOnlyWhileThereIsOne()
+    {
+        using var fixture = new WindowFixture();
+        var path = StyledDocx.Write(fixture.Folder, "doc.docx", StyledDocx.Styles, ["<w:r><w:rPr><w:lang w:val=\"fr-FR\"/></w:rPr><w:t>bonjour tout le monde</w:t></w:r>"]);
+        fixture.BeforeShow = w => w.SpellCheckerFactory = () => new SpellChecker(new UserDictionary(Path.Combine(fixture.Folder, "user.txt")), new IgnoreList());
+        var window = fixture.ShowWith(Raffica.Write.Settings.WriteSettings.Default with { Spelling = true });
+        Assert.Empty(window.Status.Trailing);
+
+        var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
+        await WindowFixture.WaitAsync(() => window.SpellOf(tab) is { IsComplete: true, UnsupportedLanguageNote: not null });
+        WindowFixture.Pump();
+        Assert.Same(window.SpellNoteItem, Assert.Single(window.Status.Trailing));
+        Assert.Contains("French", window.SpellNoteItem.Text, StringComparison.Ordinal);
+        Assert.True(window.SpellNoteItem.IsEffectivelyVisible);
+
+        Assert.True(window.RunCommand(WriteCommandIds.SpellOn));
+        Assert.Empty(window.Status.Trailing);
+    }
+
+    [AvaloniaFact]
     public void NothingOfTheSpellingCommandsExistsBeforeTheFirstQuestion()
     {
         using var fixture = new WindowFixture();

@@ -44,6 +44,7 @@ public sealed class IconTests
     }
 
     [AvaloniaTheory]
+    [InlineData(14)]
     [InlineData(15)]
     [InlineData(16)]
     [InlineData(20)]

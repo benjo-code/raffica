@@ -123,7 +123,7 @@ public sealed class FrameDemoTests
         Assert.Equal(36, frame.TitleBar!.Bounds.Height, 0.01);
         Assert.Equal(32, frame.TabRow!.Bounds.Height, 0.01);
         Assert.Equal(92, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
-        Assert.Equal(30, frame.StatusBar!.Bounds.Height, 0.01);
+        Assert.Equal(26, frame.StatusBar!.Bounds.Height, 0.01);
         Assert.Equal(3, window.Tabs.Items.Count);
         Assert.NotNull(frame.LeftPane);
         Assert.NotNull(frame.RightPane);
@@ -304,7 +304,7 @@ public sealed class FrameDemoTests
         demo.Click(ControlHarness.Part<Button>(demo.Window.Tabs, "PART_New"));
         Assert.IsNotType<StartView>(frame.Document);
         Assert.NotNull(frame.StatusBar);
-        Assert.Equal(30, frame.StatusBar!.Bounds.Height, 0.01);
+        Assert.Equal(26, frame.StatusBar!.Bounds.Height, 0.01);
         Assert.Single(demo.Window.Tabs.Items);
     }
 

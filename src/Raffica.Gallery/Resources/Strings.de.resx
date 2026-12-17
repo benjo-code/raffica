@@ -399,9 +399,6 @@
   <data name="Comment2" xml:space="preserve">
     <value>Der Druckvertrag braucht eine Quellenangabe.</value>
   </data>
-  <data name="StatusSaved" xml:space="preserve">
-    <value>Gespeichert</value>
-  </data>
   <data name="StatusPosition" xml:space="preserve">
     <value>Seite 1 von 3</value>
   </data>

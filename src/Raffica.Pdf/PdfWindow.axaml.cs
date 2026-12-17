@@ -155,7 +155,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             FieldCodeBadge.SetCode(CommentsPane, "7");
         }
 
-        Status = new StatusBar();
+        Status = new StatusBar { Leading = { PageItem, CountItem } };
         Start = new StartView { Tiles = StartTile.OpenPdfOnly(), Recent = [], OwnApp = StartApp.Pdf };
 
         Frame.TitleBar = Bar;
@@ -442,6 +442,12 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     public SearchField TitleSearch { get; }
 
     public StatusBar Status { get; }
+
+    /// <summary>"Page 3 of 12" in the status bar; hidden without a document.</summary>
+    internal StatusItem PageItem { get; } = new() { FigureMinWidth = 110, Focusable = false, IsHitTestVisible = false, IsVisible = false };
+
+    /// <summary>The number of pages and the size of the current one in the status bar; hidden without a document.</summary>
+    internal StatusItem CountItem { get; } = new() { FigureMinWidth = 126, Focusable = false, IsHitTestVisible = false, IsVisible = false };
 
     /// <summary>
     /// The left slot of the frame (204 px): the thumbnails of the pages or the outline of the active tab, one at a time. It is closed while
@@ -959,7 +965,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         if (e.Action == NotifyCollectionChangedAction.Add)
         {
             var tab = (PdfTab)e.NewItems![0]!;
-            tab.DirtyChanged += UpdateSaveState;
+            tab.DirtyChanged += ClearTextEditHint;
             tab.Annotations.StateChanged += RefreshCommandStates;
             tab.OrganizeCreated += OnOrganizeCreated;
             if (tab.Path is { } opened)
@@ -974,7 +980,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         else if (e.Action == NotifyCollectionChangedAction.Remove)
         {
             var tab = (PdfTab)e.OldItems![0]!;
-            tab.DirtyChanged -= UpdateSaveState;
+            tab.DirtyChanged -= ClearTextEditHint;
             tab.Annotations.StateChanged -= RefreshCommandStates;
             tab.OrganizeCreated -= OnOrganizeCreated;
             _printInfo.Remove(tab);
@@ -1117,7 +1123,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             EnforceAnnotatePermission(showCard: false);
         }
 
-        UpdateSaveState();
+        ClearTextEditHint();
         RefreshCommandStates();
     }
 
@@ -1131,7 +1137,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         // The tool is the window's, not the tab's: a tool left over from another tab does not run beside a mode of this one.
         EndToolAgainstTheModes();
-        UpdateSaveState();
+        ClearTextEditHint();
         ShowActiveView();
         EnforceAnnotatePermission(showCard: false);
         RefreshCommandStates();
@@ -1589,18 +1595,19 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         }
     }
 
-    /// <summary>The position, count and zoom cells follow the page view of the active tab (and are empty without one).</summary>
+    /// <summary>The page, count and zoom items of the status bar follow the page view of the active tab (and are hidden without one).</summary>
     private void UpdateViewStatus()
     {
         if (ActiveView is not { PageCount: > 0 } view)
         {
-            Status.Position = null;
-            Status.Count = null;
+            PageItem.IsVisible = CountItem.IsVisible = false;
+            PageItem.Text = CountItem.Text = null;
             return;
         }
 
-        Status.Position = ViewCommands.PositionText(view.CurrentPage + 1, view.PageCount);
-        Status.Count = ViewCommands.CountText(view.PageCount, view.CurrentPageSize);
+        PageItem.IsVisible = CountItem.IsVisible = true;
+        PageItem.Text = ViewCommands.PositionText(view.CurrentPage + 1, view.PageCount);
+        CountItem.Text = ViewCommands.CountText(view.PageCount, view.CurrentPageSize);
         Status.ZoomText = ViewCommands.ZoomText(view.Zoom);
         Status.Zoom = view.Zoom * 100;
     }
@@ -1701,15 +1708,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             Workspace.Select(document);
         }
     }
-
-    /// <summary>The save cell of the status bar shows "Unsaved changes" while the active document is dirty, else nothing.</summary>
-    private void UpdateSaveState()
-    {
-        ClearTextEditHint();
-        UpdateSaveStateCore();
-    }
-
-    private void UpdateSaveStateCore() => Status.SaveState = Workspace.Active is { IsDirty: true } ? ShellStrings.StatusUnsaved : null;
 
     // The card about empty required fields; "go to first empty field" takes the same path as the ribbon command and the badge counter.
     private async Task<RequiredChoice> AskRequiredAsync(PdfTab tab, IReadOnlyList<string> names)

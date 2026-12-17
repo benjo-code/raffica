@@ -384,7 +384,7 @@ internal sealed partial class WriteWindow
         {
             if (ReferenceEquals(ActiveView, view))
             {
-                Status.Count = StatusCountText(view);
+                Status.Context = StatusCountText(view);
             }
         };
         view.SelectionStateChanged += () =>
@@ -563,22 +563,24 @@ internal sealed partial class WriteWindow
         return allowed && view.HandleNavigationKey(e.Key, e.KeyModifiers);
     }
 
-    /// <summary>The cells of the status bar follow the view of the active tab: the page (with a plus while the count may still grow) and the zoom.</summary>
+    /// <summary>The status bar follows the view of the active tab: the page (with a plus while the count may still grow) and the zoom.</summary>
     private void UpdateViewStatus(bool refreshStatesNow = true)
     {
-        Status.Count = ActiveView is { } active ? StatusCountText(active) : null;
+        Status.Context = ActiveView is { } active ? StatusCountText(active) : null;
         UpdateSpellStatus();
         if (ActiveView is { PageCount: > 0 } view)
         {
             var format = view.IsLayoutComplete ? WriteStrings.StatusPositionFormat : WriteStrings.StatusPositionMoreFormat;
-            Status.Position = WriteStrings.Fill(format, view.CurrentPage + 1, view.PageCount);
+            PageItem.Text = WriteStrings.Fill(format, view.CurrentPage + 1, view.PageCount);
             Status.ZoomText = ZoomText(view.Zoom);
             Status.Zoom = view.Zoom * 100;
         }
         else
         {
-            Status.Position = null;
+            PageItem.Text = null;
         }
+
+        PageItem.IsVisible = PageItem.Text is not null;
 
         if (refreshStatesNow)
         {

@@ -4,8 +4,8 @@
   <!--
     The app frame (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, B1 spec 4.3 and 5): rows of 36 (title bar, surface.desk (the board),
     with no line below it: the tab row is the same board, as on the boards), 32 (command tab row), the band (a sheet: 92 high with its 1 px Edge.Sheet and radius 3, 40 compact, 6 px from
-    the window edges and 6 px above the document, so the chrome above the document is 166), the document row, the optional notification and 30
-    (status bar, which draws its own 1 px rule above).
+    the window edges and 6 px above the document, so the chrome above the document is 166), the document row, the optional notification and 26
+    (status bar, which draws its own 1 px top edge).
     The document row has five columns: the left index, the left pane, the document, the right pane and the right index. The panes are sheets with their own edge and
     stand directly beside the index and the document; a slot without a pane or with a closed (invisible) pane collapses. A side index is 28 wide; a side without one
     keeps 6 px (Raffica.Size.SheetGap) of board to the window edge. The index slots are drawn over the panes, because a side tab reaches 1 px over the edge of its

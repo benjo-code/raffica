@@ -139,7 +139,7 @@ public sealed class PaneFocus
         return index >= 0 && !IsDialogOpen() && FocusStop(index);
     }
 
-    /// <summary>Ends the navigation: no stop is marked and the status cell is empty. The keyboard focus stays where it is.</summary>
+    /// <summary>Ends the navigation: no stop is marked and the status bar names none. The keyboard focus stays where it is.</summary>
     public void End()
     {
         if (_current is { } index)

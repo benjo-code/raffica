@@ -487,18 +487,18 @@ public sealed class WriteCommandTests
         var view = window.ViewOf(tab)!;
 
         // Before the rest is laid out the count may still grow: a plus.
-        Assert.Equal("Page 1 of 1+", window.Status.Position);
+        Assert.Equal("Page 1 of 1+", window.PageItem.Text);
         Assert.Equal(WriteWindow.ZoomText(view.Zoom), window.Status.ZoomText);
         Assert.Equal(view.Zoom * 100, window.Status.Zoom, 6);
 
-        await ViewHarness.WaitAsync(() => view.IsLayoutComplete && window.Status.Position?.EndsWith('+') == false, 40000);
+        await ViewHarness.WaitAsync(() => view.IsLayoutComplete && window.PageItem.Text?.EndsWith('+') == false, 40000);
         var count = view.PageCount;
         Assert.True(count > 100);
-        Assert.Equal($"Page 1 of {count}", window.Status.Position);
+        Assert.Equal($"Page 1 of {count}", window.PageItem.Text);
 
         view.ScrollToPage(2);
         ViewHarness.Pump();
-        Assert.Equal($"Page 3 of {count}", window.Status.Position);
+        Assert.Equal($"Page 3 of {count}", window.PageItem.Text);
 
         // The zoom slider of the status bar zooms the view.
         var slider = window.Status.GetVisualDescendants().OfType<Slider>().Single();

@@ -1,184 +1,461 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
+using Raffica.Shell.Localization;
 using Raffica.Shell.Tests.Controls;
 using Xunit;
 
 namespace Raffica.Shell.Tests.Frame;
 
+/// <summary>The status bar: the item groups of the app, the note between them and the zoom cluster.</summary>
 public sealed class StatusBarTests
 {
+    private static readonly string[] s_notes = ["PART_HintText", "PART_FocusText", "PART_ContextText"];
+
+    private static StatusItem Item(string text, double figure = 0) => new() { Text = text, FigureMinWidth = figure };
+
+    private static CommandDefinition Command(string id, string name, Action? run = null, Func<bool>? enabled = null, string? reason = null, Func<bool>? on = null) =>
+        new(id, name, "Raffica.Icon.Save", "1", run, EnabledWhen: enabled, DisabledReason: () => reason, CheckedWhen: on);
+
+    private static Window Show(StatusBar bar, double width = 1000, ThemeMode mode = ThemeMode.Light)
+    {
+        bar.VerticalAlignment = VerticalAlignment.Bottom;
+        var window = ControlHarness.Show(bar, mode);
+        window.Width = width;
+        ControlHarness.Settle(window);
+        return window;
+    }
+
     private static (Window Window, StatusBar Bar) Show()
     {
-        var bar = new StatusBar { SaveState = "Saved", Position = "Page 1 of 3", Count = "120 words", ZoomText = "100%" };
-        var window = ControlHarness.Show(bar, ThemeMode.Light);
-        return (window, bar);
+        var bar = new StatusBar { ZoomText = "100%" };
+        bar.Leading.Add(Item("Page 1 of 3"));
+        return (Show(bar), bar);
     }
 
     private static Control Part(StatusBar bar, string name) => ControlHarness.Part<Control>(bar, name);
 
-    private static double X(StatusBar bar, string name) =>
-        Part(bar, name).TransformToVisual(bar)!.Value.Transform(default).X;
+    private static Rect Place(StatusBar bar, Visual part) => new(part.TranslatePoint(default, bar)!.Value, part.Bounds.Size);
 
-    private static readonly string[] Cells =
-        ["PART_SaveState", "PART_Position", "PART_Count", "PART_Focus", "PART_Language", "PART_Zoom"];
+    private static void Press(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    private static StatusItemRow Row(StatusBar bar, string host) => (StatusItemRow)ControlHarness.Part<Border>(bar, host).Child!;
+
+    // The separators of a group, in the coordinates of the bar.
+    private static List<Rect> Separators(StatusBar bar, string host)
+    {
+        var row = Row(bar, host);
+        var origin = row.TranslatePoint(default, bar)!.Value;
+        return [.. row.Separators.Select(s => s.Translate(origin))];
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
+    public void TheBarIsASheet(ThemeMode mode)
+    {
+        var bar = new StatusBar { ZoomText = "100%" };
+        bar.Leading.Add(Item("Page 1 of 3"));
+        Show(bar, mode: mode);
+
+        Assert.Equal(26, bar.Bounds.Height, 0.01);
+        var sheet = ControlHarness.Part<Border>(bar, "PART_Sheet");
+        Assert.Equal(bar.Bounds.Size, sheet.Bounds.Size);
+        Assert.Equal(new Thickness(0, 1, 0, 0), sheet.BorderThickness);
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", sheet.BorderBrush);
+        ControlHarness.AssertToken("Raffica.Brush.Surface.Band", sheet.Background);
+        Assert.False(ControlHarness.HasShadow(bar));
+
+        // The items fill the 25 px below the edge.
+        var item = Place(bar, bar.Leading[0]);
+        Assert.Equal(1, item.Top, 0.01);
+        Assert.Equal(26, item.Bottom, 0.01);
+        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", ((StatusItem)bar.Leading[0]).Foreground);
+    }
 
     [AvaloniaFact]
-    public void CellsChangeInPlace()
+    public void ItemsStandLeadingNoteTrailingZoom()
     {
-        var (window, bar) = Show();
-        bar.Language = "German (DE)";
-        ControlHarness.Settle(window);
-        var before = Cells.ToDictionary(n => n, n => X(bar, n));
+        var first = Item("Page 1 of 3");
+        var second = Item("1,234 words");
+        var hidden = Item("hidden");
+        hidden.IsVisible = false;
+        var third = Item("English");
+        var fit = Item("Fit width");
+        var page = new StatusItem { Classes = { "switch" }, IconKey = "Raffica.Icon.Save" };
+        var writing = new StatusItem { Classes = { "switch" }, IconKey = "Raffica.Icon.Undo" };
 
-        // The position and count cells size to their text with a minimum (M2.7): a text that fits the minimum moves nothing.
-        bar.Position = "Page 123 of 999";
-        bar.Count = "1";
-        bar.FocusPane = "Comments, a pane with a rather long name";
-        bar.SaveState = "Not saved";
+        // Items added before the template is applied and after it.
+        var bar = new StatusBar { ZoomText = "100%", Context = "Footer, section 2" };
+        bar.Leading.Add(first);
+        bar.Leading.Add(third);
+        bar.Trailing.Add(page);
+        var window = Show(bar);
+        bar.Leading.Insert(1, second);
+        bar.Leading.Insert(2, hidden);
+        bar.Trailing.Add(writing);
+        bar.Trailing.Insert(0, fit);
         ControlHarness.Settle(window);
 
-        foreach (var name in Cells)
+        // From the left: the leading items, a 1 x 11 separator with 1 px at each side between neighbours (none for a hidden item).
+        Assert.Equal(4, Place(bar, first).Left, 0.01);
+        Assert.Equal(Place(bar, first).Right + 3, Place(bar, second).Left, 0.01);
+        Assert.Equal(Place(bar, second).Right + 3, Place(bar, third).Left, 0.01);
+        var leading = Separators(bar, "PART_Leading");
+        Assert.Equal(2, leading.Count);
+        Assert.Equal(Place(bar, first).Right + 1, leading[0].Left, 0.01);
+        Assert.Equal(Place(bar, second).Right + 1, leading[1].Left, 0.01);
+        Assert.All(leading, s =>
         {
-            Assert.Equal(before[name], X(bar, name), 0.01);
+            Assert.Equal(new Size(1, 11), s.Size);
+            Assert.Equal(8, s.Top, 0.01);
+        });
+        ControlHarness.AssertToken("Raffica.Brush.Edge.Sheet", Row(bar, "PART_Leading").SeparatorBrush);
+
+        // The note takes the room in the middle, then the trailing items and the zoom cluster at the right edge.
+        var note = Place(bar, Part(bar, "PART_Note"));
+        Assert.True(note.Left >= Place(bar, third).Right, "the note follows the leading items");
+        Assert.True(note.Right <= Place(bar, fit).Left, "the trailing items follow the note");
+        Assert.True(note.Width > 200, $"the free room belongs to the note ({note.Width})");
+
+        // The two buttons of a switch are one group without a separator in it; one stands in front of it and one before the zoom cluster.
+        Assert.Equal(Place(bar, page).Right + 1, Place(bar, writing).Left, 0.01);
+        var trailing = Separators(bar, "PART_Trailing");
+        Assert.Equal(2, trailing.Count);
+        Assert.InRange(trailing[0].Left, Place(bar, fit).Right, Place(bar, page).Left);
+        Assert.InRange(trailing[1].Left, Place(bar, writing).Right, Place(bar, Part(bar, "PART_ZoomOut")).Left);
+
+        var value = Place(bar, Part(bar, "PART_ZoomValue"));
+        Assert.Equal(bar.Bounds.Width - 4, value.Right, 0.01);
+        Assert.True(value.Width >= 54, $"{value.Width}");
+        Assert.True(Place(bar, Part(bar, "PART_ZoomSlider")).Right <= Place(bar, Part(bar, "PART_ZoomIn")).Left);
+        Assert.True(Place(bar, Part(bar, "PART_ZoomIn")).Right <= value.Left);
+
+        // The lists are live: an item that goes takes its separator along, one that shows gets one.
+        bar.Leading.Remove(third);
+        hidden.IsVisible = true;
+        ControlHarness.Settle(window);
+        Assert.Equal(2, Separators(bar, "PART_Leading").Count);
+        bar.Leading.Clear();
+        bar.Trailing.Clear();
+        ControlHarness.Settle(window);
+        Assert.Empty(Separators(bar, "PART_Leading"));
+        Assert.Empty(Separators(bar, "PART_Trailing"));
+    }
+
+    [AvaloniaFact]
+    public void AFigureWithinItsMinimumMovesNoNeighbour()
+    {
+        var page = Item("Page 1 of 3", figure: 110);
+        var words = Item("12 words", figure: 80);
+        var language = Item("English");
+        var fit = Item("Fit width", figure: 70);
+        var bar = new StatusBar { ZoomText = "100%" };
+        bar.Leading.AddRange([page, words, language]);
+        bar.Trailing.Add(fit);
+        var window = Show(bar);
+        Control[] parts = [page, words, language, fit, Part(bar, "PART_ZoomOut"), Part(bar, "PART_ZoomValue")];
+        var before = parts.Select(p => Place(bar, p)).ToList();
+
+        page.Text = "Page 123 of 999";
+        words.Text = "1,234 words";
+        fit.Text = "118%";
+        bar.ZoomText = "800%";
+        bar.Context = "Footer, section 2, shared with sections 3 and 4";
+        ControlHarness.Settle(window);
+
+        Assert.Equal(before, parts.Select(p => Place(bar, p)));
+
+        // A longer text is never cut: the item grows and its neighbours move over, the zoom cluster stays.
+        page.Text = "Page 1234567 of 99999999 in a long section";
+        ControlHarness.Settle(window);
+        Assert.True(Place(bar, page).Width > before[0].Width);
+        Assert.Equal(before[4], Place(bar, parts[4]));
+    }
+
+    [AvaloniaFact]
+    public void TheStatusBarFitsA1024WindowInGerman()
+    {
+        ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
+        var write = new StatusBar { ZoomText = "100%" };
+        write.Leading.AddRange([Item("Seite 1000 von 1000"), Item("1.234.567 Wörter"), Item("Englisch (Vereinigtes Königreich)")]);
+        write.Trailing.Add(new StatusItem { Classes = { "switch" }, IconKey = "Raffica.Icon.Save" });
+        write.Trailing.Add(new StatusItem { Classes = { "switch" }, IconKey = "Raffica.Icon.Undo" });
+        AssertFits(write);
+
+        var pdf = new StatusBar { ZoomText = "800%" };
+        pdf.Leading.AddRange(
+        [
+            new StatusPageField { Page = 1000, PageCount = 1000, Previous = Command("pages.previous", "Vorherige Seite"), Next = Command("pages.next", "Nächste Seite") },
+            Item("210 × 297 mm"),
+            Item("128 Markierungen"),
+        ]);
+        pdf.Trailing.Add(Item("Originalgröße"));
+        AssertFits(pdf);
+
+        static void AssertFits(StatusBar bar)
+        {
+            bar.Context = "Fußzeile, Abschnitt 12, gemeinsam mit den Abschnitten 13, 14, 15 und allen folgenden Abschnitten des Dokuments bis zum Ende";
+            var window = Show(bar, 1024);
+            try
+            {
+                Control[] items = [.. bar.Leading, .. bar.Trailing, Part(bar, "PART_ZoomOut"), Part(bar, "PART_ZoomSlider"), Part(bar, "PART_ZoomIn"), Part(bar, "PART_ZoomValue")];
+
+                // Every item has its full width and stands in the bar, in order and without overlap.
+                var right = 0.0;
+                foreach (var item in items)
+                {
+                    var what = (item as StatusItem)?.Text ?? item.Name ?? item.GetType().Name;
+                    var place = Place(bar, item);
+                    Assert.True(place.Left >= right, $"{what} overlaps its neighbour");
+                    var wanted = item.DesiredSize.Width - item.Margin.Left - item.Margin.Right;
+                    Assert.True(place.Width >= wanted - 0.5, $"{what} is narrower than it wants");
+                    right = place.Right;
+                }
+
+                Assert.True(right <= 1024, $"{right}");
+
+                // Only the note gives way: it ends in an ellipsis between the two groups.
+                Assert.StartsWith(bar.Context, Assert.Single(LabelFit.FindClipped(window)), StringComparison.Ordinal);
+                var context = ControlHarness.Part<TextBlock>(bar, "PART_ContextText");
+                Assert.Equal(TextTrimming.CharacterEllipsis, context.TextTrimming);
+                var note = Place(bar, context);
+                Assert.True(note.Width > 0 && note.Left >= Place(bar, bar.Leading[^1]).Right && note.Right <= Place(bar, bar.Trailing[0]).Left, $"the note stands in the free room ({note})");
+            }
+            finally
+            {
+                window.Close();
+            }
         }
     }
 
-    // The language cell is there only while it has a text (the PDF app never sets one): without it no 96 px and no gap are kept free, the room goes to the hint column.
     [AvaloniaFact]
-    public void TheLanguageCellTakesNoRoomWhileItIsEmpty()
+    public void TheNoteSlotShowsHintThenFocusThenContext()
     {
         var (window, bar) = Show();
-        window.Width = 1000;
-        bar.FocusPane = "Navigation";
-        ControlHarness.Settle(window);
-        var focusWithout = Part(bar, "PART_Focus").Bounds.Width;
-        var zoomRight = Part(bar, "PART_Zoom").Bounds.Right;
-        Assert.False(Part(bar, "PART_Language").IsVisible);
-
-        bar.Language = "German (DE)";
-        ControlHarness.Settle(window);
-        var language = Part(bar, "PART_Language");
-        Assert.True(language.IsVisible);
-        Assert.Equal(96, language.Bounds.Width, 0.01);
-        Assert.Equal(focusWithout - 96 - 16, Part(bar, "PART_Focus").Bounds.Width, 0.5);
-        Assert.Equal(zoomRight, Part(bar, "PART_Zoom").Bounds.Right, 0.01);
-        Assert.True(X(bar, "PART_Language") + 96 + 16 <= X(bar, "PART_Zoom") + 0.01, "the zoom cluster follows the language cell");
-
-        bar.Language = null;
-        ControlHarness.Settle(window);
-        Assert.False(Part(bar, "PART_Language").IsVisible);
-        Assert.Equal(focusWithout, Part(bar, "PART_Focus").Bounds.Width, 0.5);
-        Assert.Equal(zoomRight, Part(bar, "PART_Zoom").Bounds.Right, 0.01);
-    }
-
-    [AvaloniaFact]
-    public void PositionAndCountGrowWithTheirTextAndTakeTheRoomFromTheFreeColumn()
-    {
-        var (window, bar) = Show();
-        var before = Cells.ToDictionary(n => n, n => X(bar, n));
-        var zoomRight = Part(bar, "PART_Zoom").Bounds.Right;
-
-        bar.Position = "Page 1234567 of 99999999 in a very long section name";
-        ControlHarness.Settle(window);
-
-        Assert.True(Part(bar, "PART_Position").Bounds.Width > 128, "the position cell grows past its minimum");
-        Assert.Equal(Part(bar, "PART_Position").Bounds.Width, ControlHarness.Part<TextBlock>(bar, "PART_Position").DesiredSize.Width, 0.5);
-        Assert.Equal(before["PART_SaveState"], X(bar, "PART_SaveState"), 0.01);
-        Assert.Equal(before["PART_Position"], X(bar, "PART_Position"), 0.01);
-        Assert.True(X(bar, "PART_Count") > before["PART_Count"], "the cells right of it move over");
-        Assert.Equal(zoomRight, Part(bar, "PART_Zoom").Bounds.Right, 0.01);
-
-        bar.Position = "Page 1 of 3";
-        ControlHarness.Settle(window);
-        Assert.Equal(128, Part(bar, "PART_Position").Bounds.Width, 0.01);
-        Assert.Equal(144, Part(bar, "PART_Count").Bounds.Width, 0.01);
-    }
-
-    [AvaloniaFact]
-    public void TheCellsWithATextAreControlElementsNamedByTheirText()
-    {
-        var (window, bar) = Show();
-        bar.FocusPane = "Focus: Comments";
-        bar.Language = "German (DE)";
-        ControlHarness.Settle(window);
-
-        foreach (var (name, text) in new[]
+        void AssertShown(string? name, string? text)
         {
-            ("PART_SaveState", "Saved"), ("PART_Position", "Page 1 of 3"), ("PART_Count", "120 words"), ("PART_FocusText", "Focus: Comments"),
-            ("PART_LanguageText", "German (DE)"), ("PART_Zoom", "100%"),
-        })
-        {
-            var cell = ControlHarness.Part<TextBlock>(bar, name);
-            var peer = ControlAutomationPeer.CreatePeerForElement(cell);
-            Assert.True(peer.IsControlElement(), $"{name} is a control element");
-            Assert.Equal(text, peer.GetName());
-            Assert.Equal(AutomationControlType.Text, peer.GetAutomationControlType());
-
-            // A cell that changes in place is not announced on its own: a screen reader reads it when the user goes there.
-            Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(cell));
+            ControlHarness.Settle(window);
+            Assert.Equal(name is null ? [] : [name], s_notes.Where(n => Part(bar, n).IsVisible));
+            if (name is not null)
+            {
+                Assert.Equal(text, ControlHarness.Part<TextBlock>(bar, name).Text);
+            }
         }
 
-        // The name follows the text.
-        bar.Position = "Page 2 of 3";
-        ControlHarness.Settle(window);
-        Assert.Equal("Page 2 of 3", ControlAutomationPeer.CreatePeerForElement(ControlHarness.Part<TextBlock>(bar, "PART_Position")).GetName());
-    }
+        AssertShown(null, null);
 
-    [AvaloniaFact]
-    public void AnEmptyCellIsNotAControlElement()
-    {
-        var (window, bar) = Show();
-        bar.SaveState = null;
-        ControlHarness.Settle(window);
-
-        var peer = ControlAutomationPeer.CreatePeerForElement(ControlHarness.Part<TextBlock>(bar, "PART_SaveState"));
-        Assert.False(peer.IsControlElement(), "an empty cell would be an unnamed element");
-    }
-
-    [AvaloniaFact]
-    public void FocusAndHintCellsAreCollapsedAtRest()
-    {
-        var (window, bar) = Show();
-        Assert.False(Part(bar, "PART_FocusText").IsVisible);
-        Assert.False(Part(bar, "PART_HintText").IsVisible);
-        Assert.False(Part(bar, "PART_LanguageText").IsVisible);
-
-        bar.Hint = "Type a field code";
-        ControlHarness.Settle(window);
-        Assert.True(Part(bar, "PART_HintText").IsVisible);
-        Assert.False(Part(bar, "PART_FocusText").IsVisible);
-        Assert.Equal(X(bar, "PART_FocusText"), X(bar, "PART_HintText"), 0.01);
-
-        bar.Hint = null;
-        bar.FocusPane = "Navigation";
-        bar.Language = "German";
-        ControlHarness.Settle(window);
-        Assert.True(Part(bar, "PART_FocusText").IsVisible);
-        Assert.True(Part(bar, "PART_LanguageText").IsVisible);
-    }
-
-    [AvaloniaFact]
-    public void TheHintWinsWhenFocusAndHintAreBothSet()
-    {
-        var (window, bar) = Show();
+        bar.Context = "Footer, section 2";
+        AssertShown("PART_ContextText", "Footer, section 2");
         bar.FocusPane = "Focus: Comments";
+        AssertShown("PART_FocusText", "Focus: Comments");
+        Assert.True(bar.IsFocusTextShown);
         bar.Hint = "Type a field code";
-        ControlHarness.Settle(window);
-        Assert.True(Part(bar, "PART_HintText").IsVisible);
-        Assert.False(Part(bar, "PART_FocusText").IsVisible);
+        AssertShown("PART_HintText", "Type a field code");
+        Assert.False(bar.IsFocusTextShown);
+
+        // All three stand at the start of the slot.
+        Assert.Equal(Place(bar, Part(bar, "PART_Note")).Left, Place(bar, Part(bar, "PART_HintText")).Left, 0.01);
 
         bar.Hint = null;
+        AssertShown("PART_FocusText", "Focus: Comments");
+        bar.FocusPane = null;
+        AssertShown("PART_ContextText", "Footer, section 2");
+        bar.Context = null;
+        AssertShown(null, null);
+    }
+
+    [AvaloniaFact]
+    public void ANoteIsAControlElementNamedByItsTextAndAnEmptyOneIsNot()
+    {
+        var (window, bar) = Show();
+        bar.Context = "Footer, section 2";
         ControlHarness.Settle(window);
-        Assert.True(Part(bar, "PART_FocusText").IsVisible);
-        Assert.False(Part(bar, "PART_HintText").IsVisible);
+
+        var note = ControlHarness.Part<TextBlock>(bar, "PART_ContextText");
+        var peer = ControlAutomationPeer.CreatePeerForElement(note);
+        Assert.True(peer.IsControlElement());
+        Assert.Equal("Footer, section 2", peer.GetName());
+        Assert.Equal(AutomationControlType.Text, peer.GetAutomationControlType());
+        ControlHarness.AssertToken("Raffica.Brush.Text.Secondary", note.Foreground);
+
+        // It changes in place and is not read out on its own.
+        Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(note));
+
+        bar.Context = null;
+        ControlHarness.Settle(window);
+        Assert.False(peer.IsControlElement(), "an empty note would be an unnamed element");
+    }
+
+    [AvaloniaFact]
+    public void TheZoomValueOpensTheZoomMenu()
+    {
+        var mode = "width";
+        var ran = new List<string>();
+        var canFitPage = false;
+        var bar = new StatusBar
+        {
+            ZoomText = "118%",
+            ZoomCommands =
+            [
+                Command("view.actualSize", "Actual size", () => ran.Add("actual"), on: () => mode == "actual"),
+                Command("view.fitWidth", "Fit width", () => ran.Add("width"), on: () => mode == "width"),
+                Command("view.fitPage", "Fit page", () => ran.Add("page"), () => canFitPage, "There is no page."),
+            ],
+        };
+        var invoked = new List<string>();
+        bar.CommandInvoked += c => invoked.Add(c.Id);
+        var window = Show(bar);
+        var value = ControlHarness.Part<StatusItem>(bar, "PART_ZoomValue");
+        Assert.Equal("118%", value.Text);
+        Assert.Equal("Zoom: 118%", ControlAutomationPeer.CreatePeerForElement(value).GetName());
+        Assert.Equal(0, bar.ZoomMenuBuildCount);
+        Assert.Null(bar.ZoomMenu);
+
+        Assert.True(value.Focus(NavigationMethod.Tab));
+        Press(window, PhysicalKey.Enter);
+        ControlHarness.Settle(window);
+
+        Assert.Equal(1, bar.ZoomMenuBuildCount);
+        var items = bar.ZoomMenu!.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["Actual size", "Fit width", "Fit page"], items.Select(i => i.Header));
+        Assert.Equal([false, true, false], items.Select(i => i.IsChecked));
+        Assert.Equal([true, true, false], items.Select(i => i.IsEnabled));
+        Assert.Equal("There is no page.", Assert.IsType<TooltipContent>(ToolTip.GetTip(items[2])).Description);
+        Assert.All(items, AssertOnScreen);
+
+        Press(window, PhysicalKey.Escape);
+        ControlHarness.Settle(window);
+        Assert.False(bar.ZoomMenu.IsOpen);
+
+        // The second time the same menu opens with the states of now, and a choice runs the command.
+        mode = "actual";
+        canFitPage = true;
+        Click(value);
+        ControlHarness.Settle(window);
+        Assert.Equal(1, bar.ZoomMenuBuildCount);
+        Assert.Equal([true, false, false], items.Select(i => i.IsChecked));
+        Assert.True(items[2].IsEnabled);
+        Assert.Null(ToolTip.GetTip(items[2]));
+        items[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(["page"], ran);
+        Assert.Equal(["view.fitPage"], invoked);
+
+        static void AssertOnScreen(MenuItem item)
+        {
+            Assert.NotNull(TopLevel.GetTopLevel(item));
+            Assert.True(item.IsLoaded, "the entry is loaded");
+            Assert.True(item.IsEffectivelyVisible);
+            Assert.True(item.Bounds is { Width: > 0, Height: > 0 }, $"{item.Bounds}");
+        }
+    }
+
+    [AvaloniaFact]
+    public void WithoutZoomCommandsTheValueOpensNothing()
+    {
+        var (window, bar) = Show();
+        var value = ControlHarness.Part<StatusItem>(bar, "PART_ZoomValue");
+
+        Assert.False(value.Focusable);
+        Assert.False(value.IsHitTestVisible);
+        Click(value);
+        ControlHarness.Settle(window);
+        Assert.Null(bar.ZoomMenu);
+        Assert.Equal(0, bar.ZoomMenuBuildCount);
+
+        // Commands that come later make it the button.
+        bar.ZoomCommands = [Command("view.fitPage", "Fit page")];
+        Assert.True(value.Focusable);
+        Assert.True(value.IsHitTestVisible);
+    }
+
+    [AvaloniaFact]
+    public void TheStatusBarIsAnF6Stop()
+    {
+        var off = new StatusItem { Text = "Page 1 of 3", Command = Command("view.outline", "Outline", enabled: () => false) };
+        var words = Item("12 words");
+        var fit = Item("Fit width");
+        var bar = new StatusBar { ZoomText = "100%", ZoomCommands = [Command("view.fitPage", "Fit page")] };
+        bar.Leading.AddRange([off, words]);
+        bar.Trailing.Add(fit);
+        var window = Show(bar);
+        IPaneStop stop = bar;
+        object? Focused() => window.FocusManager!.GetFocusedElement();
+
+        Assert.Equal("Status bar", stop.Name);
+        Assert.True(stop.IsAvailable);
+        Assert.True(stop.FocusFirst());
+        Assert.Same(words, Focused());
+
+        // Right and Left move between the buttons and stop at the ends.
+        Control[] order = [words, fit, Part(bar, "PART_ZoomOut"), Part(bar, "PART_ZoomIn"), Part(bar, "PART_ZoomValue")];
+        foreach (var next in order.Skip(1).Append(order[^1]))
+        {
+            Press(window, PhysicalKey.ArrowRight);
+            Assert.Same(next, Focused());
+        }
+
+        foreach (var previous in order.Reverse().Skip(1).Append(order[0]))
+        {
+            Press(window, PhysicalKey.ArrowLeft);
+            Assert.Same(previous, Focused());
+        }
+
+        // Tab reaches the slider too, which keeps the arrows for the zoom.
+        Control[] tabs = [fit, Part(bar, "PART_ZoomOut"), Part(bar, "PART_ZoomSlider"), Part(bar, "PART_ZoomIn"), Part(bar, "PART_ZoomValue")];
+        foreach (var next in tabs)
+        {
+            Press(window, PhysicalKey.Tab);
+            Assert.Same(next, Focused());
+        }
+
+        Part(bar, "PART_ZoomSlider").Focus(NavigationMethod.Tab);
+        Press(window, PhysicalKey.ArrowRight);
+        Assert.Same(Part(bar, "PART_ZoomSlider"), Focused());
+        Assert.Equal(110, bar.Zoom);
+
+        ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
+        Assert.Equal("Statusleiste", stop.Name);
+    }
+
+    [AvaloniaFact]
+    public void AnItemRunsItsCommandAndTheBarSaysSo()
+    {
+        var log = new List<string>();
+        var enabled = true;
+        var on = false;
+        var item = new StatusItem { Text = "4 marks", Command = Command("annotate.marks", "Marks", () => log.Add("ran"), () => enabled, "No document.", () => on) };
+        var bar = new StatusBar { ZoomText = "100%" };
+        bar.Trailing.Add(item);
+        bar.CommandInvoked += c => log.Add("invoked " + c.Id);
+        Show(bar);
+
+        Click(item);
+        Assert.Equal(["ran", "invoked annotate.marks"], log);
+
+        // The bar asks every item again.
+        on = true;
+        enabled = false;
+        Assert.True(item.IsEnabled);
+        bar.RefreshStates();
+        Assert.False(item.IsEnabled);
+        Assert.True(item.IsOn);
     }
 
     [AvaloniaFact]
@@ -229,8 +506,8 @@ public sealed class StatusBarTests
         Assert.Equal(800, bar.Zoom);
 
         // From 800 the plus button cannot go further, and the minus button steps down by ten from the real value.
-        ControlHarness.Part<Button>(bar, "PART_ZoomIn").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        ControlHarness.Part<Button>(bar, "PART_ZoomOut").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomIn"));
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomOut"));
         Assert.Equal([800d, 790d], raised);
     }
 
@@ -246,15 +523,16 @@ public sealed class StatusBarTests
             ShellTheme.Apply(Application.Current!, mode, AppInk.Write, highContrast);
             ControlHarness.Settle(window);
             var slider = ControlHarness.Part<Slider>(bar, "PART_ZoomSlider");
-            var thumb = ControlHarness.Part<Avalonia.Controls.Shapes.Ellipse>(slider, "PART_ThumbShape");
-            ControlHarness.AssertToken("Raffica.Brush.Text.Primary", thumb.Fill, "slider thumb");
+            var thumb = ControlHarness.Part<Border>(slider, "PART_ThumbShape");
+            ControlHarness.AssertToken("Raffica.Brush.Text.Primary", thumb.Background, "slider thumb");
             var app = Application.Current!;
             Assert.True(app.TryGetResource("SystemAccentColor", app.ActualThemeVariant, out var accent), "Fluent accent not found");
-            Assert.NotEqual((Color)accent!, ControlHarness.Strict(thumb.Fill));
+            Assert.NotEqual((Color)accent!, ControlHarness.Strict(thumb.Background));
 
-            // The thumb is fully inside the 24 px high slider (no half-clipped edge) and 12 px wide.
+            // The thumb is 6 x 14 with a radius of 2 and fully inside the slider (no half-clipped edge).
             var shape = new Rect(thumb.TranslatePoint(default, slider)!.Value, thumb.Bounds.Size);
-            Assert.Equal(12, thumb.Bounds.Width, 0.01);
+            Assert.Equal(new Size(6, 14), thumb.Bounds.Size);
+            Assert.Equal(new CornerRadius(2), thumb.CornerRadius);
             Assert.True(shape.Top >= 0 && shape.Bottom <= slider.Bounds.Height, $"thumb {shape} in slider {slider.Bounds}");
         }
         finally
@@ -264,32 +542,69 @@ public sealed class StatusBarTests
     }
 
     [AvaloniaFact]
-    public void NumbersUseTabularFiguresOfTheIndexFace()
+    public void TheZoomTrackIsALineAcrossTheSliderThatTakesClicks()
     {
-        var (_, bar) = Show();
-        Assert.True(Application.Current!.TryGetResource("Raffica.Font.Index", Application.Current!.ActualThemeVariant, out var index));
-        foreach (var name in new[] { "PART_SaveState", "PART_Position", "PART_Count", "PART_FocusText", "PART_HintText", "PART_LanguageText", "PART_Zoom" })
+        var (window, bar) = Show();
+        var slider = ControlHarness.Part<Slider>(bar, "PART_ZoomSlider");
+        bar.Zoom = 400;
+        ControlHarness.Settle(window);
+
+        // The two lines and the thumb between them fill the 96 px (each line ends on a whole pixel, so together they can be 1 px longer).
+        Assert.InRange(Line("PART_DecreaseButton", "Raffica.Brush.Text.Secondary") + Line("PART_IncreaseButton", "Raffica.Brush.Border.Control"), 96 - 6, 96 - 6 + 1);
+
+        // A click on the track beside the thumb zooms.
+        var left = slider.TranslatePoint(new Point(4, slider.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(left, MouseButton.Left);
+        window.MouseUp(left, MouseButton.Left);
+        ControlHarness.Settle(window);
+        Assert.True(bar.Zoom < 400, $"{bar.Zoom}");
+
+        double Line(string name, string token)
         {
-            var text = ControlHarness.Part<TextBlock>(bar, name);
-            Assert.Contains("index-figure", text.Classes);
-            Assert.Contains(text.FontFeatures!, f => f.Tag == "tnum");
-            Assert.Equal(((Avalonia.Media.FontFamily)index!).Name, text.FontFamily.Name);
+            var button = ControlHarness.Part<Control>(slider, name);
+            Assert.Equal(slider.Bounds.Height, button.Bounds.Height, 0.01);
+            var line = ControlHarness.Descendants(button).OfType<Border>().Single();
+            Assert.Equal(2, line.Bounds.Height);
+            ControlHarness.AssertToken(token, line.Background);
+            return line.Bounds.Width;
         }
     }
 
     [AvaloniaFact]
-    public void CellHeightIs20()
+    public void NumbersUseTabularFiguresOfTheIndexFace()
     {
         var (_, bar) = Show();
-        foreach (var name in new[] { "PART_SaveState", "PART_Position", "PART_Count", "PART_Zoom" })
+        Assert.True(Application.Current!.TryGetResource("Raffica.Font.Index", Application.Current!.ActualThemeVariant, out var index));
+
+        // The item, the three notes and the zoom value.
+        var texts = s_notes.Select(n => ControlHarness.Part<TextBlock>(bar, n))
+            .Concat(ControlHarness.Descendants(bar).OfType<StatusItem>().Where(i => i.Text is not null).Select(i => ControlHarness.Descendants(i).OfType<TextBlock>().Single()))
+            .ToList();
+        Assert.Equal(5, texts.Count);
+        foreach (var text in texts)
         {
-            Assert.Equal(20, Part(bar, name).Bounds.Height, 0.01);
+            Assert.Contains("index-figure", text.Classes);
+            Assert.Contains(text.FontFeatures!, f => f.Tag == "tnum");
+            Assert.Equal(((FontFamily)index!).Name, text.FontFamily.Name);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheZoomClusterHasTheSizesOfTheBoard()
+    {
+        var (_, bar) = Show();
+        foreach (var name in new[] { "PART_ZoomOut", "PART_ZoomIn" })
+        {
+            Assert.Equal(new Size(26, 20), Part(bar, name).Bounds.Size);
         }
 
-        Assert.Equal(30, bar.Bounds.Height, 0.01);
-        Assert.Equal(24, Part(bar, "PART_ZoomOut").Bounds.Width, 0.01);
-        Assert.Equal(24, Part(bar, "PART_ZoomOut").Bounds.Height, 0.01);
         Assert.Equal(96, Part(bar, "PART_ZoomSlider").Bounds.Width, 0.01);
+        var value = ControlHarness.Part<StatusItem>(bar, "PART_ZoomValue");
+        Assert.Equal(new Size(54, 25), value.Bounds.Size);
+
+        // The value is right-aligned: its text ends at the padding.
+        var text = ControlHarness.Descendants(value).OfType<TextBlock>().Single();
+        Assert.Equal(54 - 9, text.TranslatePoint(new Point(text.Bounds.Width, 0), value)!.Value.X, 0.5);
     }
 
     [AvaloniaTheory]
@@ -297,27 +612,20 @@ public sealed class StatusBarTests
     [InlineData("de")]
     public void TheZoomButtonsAndTheSliderHaveTooltipsInTheUiLanguage(string lang)
     {
-        var previous = Raffica.Shell.Localization.ShellStrings.Culture;
-        try
-        {
-            Raffica.Shell.Localization.ShellStrings.Culture = System.Globalization.CultureInfo.GetCultureInfo(lang);
-            var (_, bar) = Show();
+        ShellStrings.Culture = CultureInfo.GetCultureInfo(lang);
+        var (_, bar) = Show();
 
-            foreach (var (name, expected) in new[]
-            {
-                ("PART_ZoomOut", Raffica.Shell.Localization.ShellStrings.ZoomOut),
-                ("PART_ZoomIn", Raffica.Shell.Localization.ShellStrings.ZoomIn),
-                ("PART_ZoomSlider", Raffica.Shell.Localization.ShellStrings.ZoomLevel),
-            })
-            {
-                var tip = Assert.IsType<TooltipContent>(ToolTip.GetTip(Part(bar, name)));
-                Assert.Equal(expected, tip.Title);
-                Assert.False(string.IsNullOrWhiteSpace(tip.Title));
-            }
-        }
-        finally
+        foreach (var (name, expected) in new[]
         {
-            Raffica.Shell.Localization.ShellStrings.Culture = previous;
+            ("PART_ZoomOut", ShellStrings.ZoomOut),
+            ("PART_ZoomIn", ShellStrings.ZoomIn),
+            ("PART_ZoomSlider", ShellStrings.ZoomLevel),
+        })
+        {
+            var tip = Assert.IsType<TooltipContent>(ToolTip.GetTip(Part(bar, name)));
+            Assert.Equal(expected, tip.Title);
+            Assert.False(string.IsNullOrWhiteSpace(tip.Title));
+            Assert.Equal(expected, AutomationProperties.GetName(Part(bar, name)));
         }
     }
 }

@@ -141,7 +141,12 @@ internal sealed partial class WriteWindow
         }
 
         _spellStatus = note;
-        Status.Language = note is null ? null : WriteStrings.Fill(WriteStrings.NoteSpellNoDictionaryFormat, note);
+        SpellNoteItem.Text = note is null ? null : WriteStrings.Fill(WriteStrings.NoteSpellNoDictionaryFormat, note);
+        Status.Trailing.Remove(SpellNoteItem);
+        if (note is not null)
+        {
+            Status.Trailing.Add(SpellNoteItem);
+        }
     }
 
     // ---- the commands ----

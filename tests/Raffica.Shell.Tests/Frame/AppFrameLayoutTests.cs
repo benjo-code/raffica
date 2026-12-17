@@ -44,8 +44,8 @@ public sealed class AppFrameLayoutTests
         Assert.Equal(36, Row(title).Height, 0.01);
         Assert.Equal(32, Row(tabs).Height, 0.01);
         Assert.Equal(92, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
-        Assert.Equal(30, Row(status).Height, 0.01);
-        Assert.Equal(320 - 36 - 32 - 92 - 6 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(26, Row(status).Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 26, doc.Bounds.Height, 0.01);
         Assert.Equal(320, frame.Bounds.Height, 0.01);
 
         frame.IsCompact = true;
@@ -172,7 +172,7 @@ public sealed class AppFrameLayoutTests
     public void NotificationAndStatusCollapseWhenNull()
     {
         var (window, frame, _, _, _, doc, status) = Show();
-        Assert.Equal(320 - 36 - 32 - 92 - 6 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 26, doc.Bounds.Height, 0.01);
 
         frame.StatusBar = null;
         ControlHarness.Settle(window);
@@ -186,7 +186,7 @@ public sealed class AppFrameLayoutTests
         frame.Notification = null;
         frame.StatusBar = status;
         ControlHarness.Settle(window);
-        Assert.Equal(320 - 36 - 32 - 92 - 6 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 92 - 6 - 26, doc.Bounds.Height, 0.01);
     }
 
     [AvaloniaFact]
@@ -200,7 +200,7 @@ public sealed class AppFrameLayoutTests
 
         // The start view of an app has no tab row and no band: the document row starts right under the 36 px title bar.
         Assert.Equal(36, doc.TranslatePoint(new Point(0, 0), window)!.Value.Y, 0.01);
-        Assert.Equal(320 - 36 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 26, doc.Bounds.Height, 0.01);
 
         frame.TabRow = tabs;
         frame.Band = band;
@@ -220,7 +220,7 @@ public sealed class AppFrameLayoutTests
         ControlHarness.Settle(window);
         Assert.False(bandRow.IsEffectivelyVisible);
         Assert.Equal(36 + 32, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
-        Assert.Equal(320 - 36 - 32 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 26, doc.Bounds.Height, 0.01);
 
         frame.IsBandPeeking = true;
         ControlHarness.Settle(window);
@@ -228,7 +228,7 @@ public sealed class AppFrameLayoutTests
         Assert.Equal(36 + 32, bandRow.TranslatePoint(default, window)!.Value.Y, 0.01);
         Assert.Equal(92, bandRow.Bounds.Height, 0.01);
         Assert.Equal(36 + 32, doc.TranslatePoint(default, window)!.Value.Y, 0.01);
-        Assert.Equal(320 - 36 - 32 - 30, doc.Bounds.Height, 0.01);
+        Assert.Equal(320 - 36 - 32 - 26, doc.Bounds.Height, 0.01);
         Assert.True(bandRow.ZIndex > ControlHarness.Part<ContentPresenter>(frame, "PART_Document").ZIndex, "the peeking band lies over the document");
         Assert.True(tabRow.ZIndex > bandRow.ZIndex, "the tab row stays above the peeking band");
         Assert.True(band.IsEffectivelyVisible);

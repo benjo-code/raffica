@@ -31,7 +31,7 @@ public sealed class WindowCommandTests
 
         Assert.False(windows.Window.Host.IsOpen);
         Assert.Equal(3, view.CurrentPage);
-        Assert.Equal($"Page 4 of {view.PageCount}", windows.Window.Status.Position);
+        Assert.Equal($"Page 4 of {view.PageCount}", windows.Window.PageItem.Text);
 
         // Cancel leaves the view where it is.
         asking = windows.Window.GoToPageAsync();

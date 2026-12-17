@@ -131,13 +131,9 @@ internal sealed partial class FrameDemoWindow : Window
         FieldCodeBadge.SetCode(NavigationPane, "6");
         FieldCodeBadge.SetCode(CommentsPane, "7");
 
-        Status = new StatusBar
-        {
-            SaveState = GalleryStrings.StatusSaved,
-            Position = GalleryStrings.StatusPosition,
-            Count = GalleryStrings.StatusCount,
-            ZoomText = GalleryStrings.StatusZoom,
-        };
+        Status = new StatusBar { ZoomText = GalleryStrings.StatusZoom };
+        Status.Leading.Add(new StatusItem { Text = GalleryStrings.StatusPosition });
+        Status.Leading.Add(new StatusItem { Text = GalleryStrings.StatusCount });
         Status.ZoomChanged += (_, zoom) => Status.ZoomText = string.Create(CultureInfo.InvariantCulture, $"{zoom:0}%");
 
         _start = new StartView { Tiles = StartTile.Standard(), Recent = CreateRecent(), OwnApp = StartApp.Write };

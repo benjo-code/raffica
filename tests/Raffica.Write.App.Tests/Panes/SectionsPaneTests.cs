@@ -282,7 +282,7 @@ public sealed class SectionsPaneTests
         // The footer of the third page is section 2's (shared with sections 3 and 4, the status line says so): that row is marked, by a state line as well as by its look.
         await EnterFooterAsync(window, view, 2);
         Assert.Equal(StoryKind.HeaderFooter, view.ActiveStory?.Kind);
-        Assert.StartsWith("Footer, section 2", window.Status.Count, StringComparison.Ordinal);
+        Assert.StartsWith("Footer, section 2", window.Status.Context, StringComparison.Ordinal);
         Settle(window, pane);
         var active = Assert.Single(pane.Rows, r => r.IsActive);
         Assert.Equal(1, active.Row.Index);

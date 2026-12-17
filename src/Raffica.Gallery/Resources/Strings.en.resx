@@ -399,9 +399,6 @@
   <data name="Comment2" xml:space="preserve">
     <value>The print contract needs a source.</value>
   </data>
-  <data name="StatusSaved" xml:space="preserve">
-    <value>Saved</value>
-  </data>
   <data name="StatusPosition" xml:space="preserve">
     <value>Page 1 of 3</value>
   </data>

@@ -99,7 +99,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         Workspace.ActiveChanged += OnWorkspaceActiveChanged;
 
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
-        Status = new StatusBar();
+        Status = new StatusBar { Leading = { PageItem } };
         _paneFocus = new PaneFocus(this, [DocumentPane, Status], Status);
         Start = new StartView { Tiles = StartTile.OpenDocumentOnly(), Recent = [], OwnApp = StartApp.Write };
 
@@ -187,6 +187,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     public SearchField TitleSearch { get; }
 
     public StatusBar Status { get; }
+
+    /// <summary>"Page 3 of 12" in the status bar; hidden without a document.</summary>
+    internal StatusItem PageItem { get; } = new() { FigureMinWidth = 110, Focusable = false, IsHitTestVisible = false, IsVisible = false };
+
+    /// <summary>Names the language in view that has no dictionary; it stands in the status bar only while there is one.</summary>
+    internal StatusItem SpellNoteItem { get; } = new() { Focusable = false, IsHitTestVisible = false };
 
     /// <summary>The document slot of the frame: the area of the active tab.</summary>
     public Pane DocumentPane { get; }

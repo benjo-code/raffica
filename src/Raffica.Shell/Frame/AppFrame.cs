@@ -6,7 +6,7 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// The container of the app frame (section 6 of the design spec): title bar 36, command tab row 32, ribbon band 92 (40 when
-/// <see cref="IsCompact"/>), the document row, an optional notification and the status bar 30. The document row is, from the left, the left index,
+/// <see cref="IsCompact"/>), the document row, an optional notification and the status bar 26. The document row is, from the left, the left index,
 /// the left pane, the document, the right pane and the right index. A side with no index (or a hidden one) keeps 6 px of board to the window edge;
 /// on Start, which has no tab row, no index shows and the document slot reaches the window edges.
 /// It only places the slots; what goes into them is the job of the app and of the later frame controls. A slot that is null

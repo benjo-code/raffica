@@ -55,7 +55,7 @@ public sealed class FaultAndFocusTests
             // The tab stays open on what is laid out: it scrolls, and the status no longer promises more pages.
             Assert.False(tab.IsDisposed);
             Assert.True(view.IsLayoutComplete);
-            Assert.Equal("Page 1 of 1", window.Status.Position);
+            Assert.Equal("Page 1 of 1", window.PageItem.Text);
             Assert.True(view.ScrollByWheel(-3));
             Assert.True(view.OffsetY > 0);
             GC.Collect();
