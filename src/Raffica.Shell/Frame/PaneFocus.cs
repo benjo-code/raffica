@@ -102,17 +102,6 @@ public sealed class PaneFocus
     }
 
     /// <summary>
-    /// Adds a stop to the ring at <paramref name="index"/> (an app that makes a pane only when it is first needed). A running navigation ends first, because its position in the ring would shift.
-    /// </summary>
-    public void Insert(int index, IPaneStop stop)
-    {
-        ArgumentNullException.ThrowIfNull(stop);
-        End();
-        _stops.Insert(Math.Clamp(index, 0, _stops.Count), stop);
-        Watch(stop);
-    }
-
-    /// <summary>
     /// Moves to the next stop (the previous one when <paramref name="backwards"/>) and focuses its first control.
     /// Returns false while a dialog is open or when no stop can take the focus.
     /// </summary>
