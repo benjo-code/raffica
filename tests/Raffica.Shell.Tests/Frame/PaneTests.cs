@@ -333,6 +333,14 @@ public sealed class PaneTests
     }
 
     [AvaloniaFact]
+    public void AFooterHigherThanTheRowGrowsAndTheBodyGivesTheRoom()
+    {
+        var (_, pane) = ShowPane(new Pane { Title = "Comments", Content = new Sheet { Footer = new Border { Height = 120 } } });
+        Assert.Equal(121, ControlHarness.Part<Border>(pane, "PART_Footer").Bounds.Height, 0.01);
+        Assert.Equal(pane.Bounds.Height, ControlHarness.Part<Border>(pane, "PART_Body").Bounds.Height + 38 + 121 + 1, 0.01);
+    }
+
+    [AvaloniaFact]
     public void TheFooterHoldsButtonsAtTheirFullHeight()
     {
         var tall = new Button { Content = "Rotate", Height = 28 };
