@@ -1,7 +1,8 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write.Commands;
@@ -25,8 +26,11 @@ internal sealed partial class WriteWindow
 
     private WordCountFlyout? _wordCountFlyout;
 
-    // The language item as it was last known, and the tab it speaks of: a save or a selection too large to read leaves it as it is.
+    // The language item as it was last known, and the tab it speaks of: a save leaves it as it is.
     private (WriteTab Tab, string Text)? _language;
+
+    // Whether the user used the bar with the pointer last, not with a key.
+    private bool _statusByPointer;
 
     /// <summary>The items of the status bar by name.</summary>
     internal StatusItems StatusItems { get; private set; } = null!;
@@ -36,6 +40,9 @@ internal sealed partial class WriteWindow
 
     /// <summary>How many times the language of the selection was asked for the status bar (tests).</summary>
     internal int LanguageReads { get; private set; }
+
+    /// <summary>The tab the remembered language belongs to, or null (tests).</summary>
+    internal WriteTab? LanguageTab => _language?.Tab;
 
     /// <summary>The text of the words item, for example "12,345 words".</summary>
     internal static string WordCountText(int words) =>
@@ -59,12 +66,37 @@ internal sealed partial class WriteWindow
             ZoomCommands = [DefinitionOf(WriteCommandIds.ActualSize), DefinitionOf(WriteCommandIds.FitWidth), DefinitionOf(WriteCommandIds.FitPage)],
         };
         bar.Trailing.AddRange(StatusItems.View);
+        bar.AddHandler(PointerPressedEvent, (_, _) => _statusByPointer = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        bar.AddHandler(KeyDownEvent, (_, _) => _statusByPointer = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+        bar.AddHandler(PointerReleasedEvent, (_, _) => PostLeave(), RoutingStrategies.Bubble, handledEventsToo: true);
+
+        // An entry of the zoom menu: the menu gives the focus back to the value it was opened from.
+        bar.CommandInvoked += _ =>
+        {
+            if (_statusByPointer)
+            {
+                PostLeave();
+            }
+        };
         return bar;
+
+        void PostLeave() => Dispatcher.UIThread.Post(LeaveStatusBar, DispatcherPriority.Input);
 
         StatusItem ViewButton(string id)
         {
             var command = DefinitionOf(id);
             return new StatusItem { IconKey = command.IconKey, Command = command, Classes = { "switch" } };
+        }
+    }
+
+    // The pointer is done in the bar: the keys belong to the page again, or the next ones would be typed into a button. The items that open a list keep the focus for it, and so does the bar for a
+    // user who went there with the keyboard.
+    private void LeaveStatusBar()
+    {
+        var focused = FocusedElement();
+        if (IsInside(Status, focused) && !ReferenceEquals(focused, StatusItems.Words) && !ReferenceEquals(focused, StatusItems.Language))
+        {
+            LeaveForDocument();
         }
     }
 
@@ -117,11 +149,12 @@ internal sealed partial class WriteWindow
         {
             LanguageReads++;
             var facts = EditCommandState.FactsOf(tab);
+
+            // A longer selection without a language may be one that is not read at all: the item is then as empty as the value of the command's own list.
             var onePlace = ReferenceEquals(range.Start.Paragraph, range.End.Paragraph);
-            if (facts.Language is not null || facts.LanguageMixed || onePlace)
-            {
-                _language = (tab, facts.LanguageMixed ? ShellStrings.PickerMixed : LanguageText(facts.Language));
-            }
+            _language = facts.LanguageMixed ? (tab, ShellStrings.PickerMixed)
+                : facts.Language is not null || onePlace ? (tab, LanguageText(facts.Language))
+                : null;
         }
 
         if (_language is not { } known || !ReferenceEquals(known.Tab, tab))
@@ -137,10 +170,18 @@ internal sealed partial class WriteWindow
         if (ToolTip.GetTip(item) as string != tip)
         {
             ToolTip.SetTip(item, tip);
-            AutomationProperties.SetHelpText(item, tip);
         }
 
         item.IsVisible = true;
+    }
+
+    // A tab closed: the bar does not hold on to it.
+    private void ForgetLanguage(WriteTab tab)
+    {
+        if (ReferenceEquals(LanguageTab, tab))
+        {
+            _language = null;
+        }
     }
 
     // The dictionary a run in the language is checked with, or the name of a language that has none; text without a language is checked in the language of the app.

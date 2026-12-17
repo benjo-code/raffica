@@ -65,14 +65,16 @@ internal sealed partial class WriteWindow
         focusContent();
     }
 
-    // A pane closed or changed under the keyboard: the document takes the focus, and a running F6 navigation goes on there.
+    // A pane closed or changed under the keyboard, another tab was chosen, or the pointer is done in the status bar: the document takes the focus, also from a control that is still there
+    // (the close button of a pane), and a running F6 navigation goes on there. A control the user goes to meanwhile keeps the focus.
     private void LeaveForDocument()
     {
+        var leaving = FocusedElement();
         if (_paneFocus.IsNavigating && !_paneFocus.Focus(DocumentPane))
         {
             _paneFocus.End();
         }
 
-        FocusActiveView();
+        FocusActiveView(leaving: leaving);
     }
 }

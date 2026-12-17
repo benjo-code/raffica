@@ -73,7 +73,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         _list.PointerCaptureLost += OnPointerCaptureLost;
         _list.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         _list.SelectionChanged += (_, _) => RefreshButtons();
-        _list.GotFocus += OnListFocused;
+        _list.GotFocus += OnPaneFocused;
         view.GotFocus += OnViewFocused;
         DetachedFromVisualTree += (_, _) => CancelDrag();
 
@@ -93,6 +93,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         _body.Children.Add(_hint);
         Content = _body;
         _footer = CreateFooter();
+        _footer.GotFocus += OnPaneFocused;
 
         view.Runner.Changed += OnRunnerChanged;
         tab.ModelEdited += OnModelEdited;
@@ -200,7 +201,8 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         CancelDrag();
         _disposed = true;
         _view.Runner.Changed -= OnRunnerChanged;
-        _list.GotFocus -= OnListFocused;
+        _list.GotFocus -= OnPaneFocused;
+        _footer.GotFocus -= OnPaneFocused;
         _view.GotFocus -= OnViewFocused;
         _tab.ModelEdited -= OnModelEdited;
         _tab.Disposing -= Dispose;
@@ -395,7 +397,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         }
     }
 
-    private void OnListFocused(object? sender, RoutedEventArgs e) => Engaged = true;
+    private void OnPaneFocused(object? sender, RoutedEventArgs e) => Engaged = true;
 
     private void OnViewFocused(object? sender, RoutedEventArgs e) => Engaged = false;
 

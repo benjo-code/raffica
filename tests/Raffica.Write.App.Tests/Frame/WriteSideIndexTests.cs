@@ -65,17 +65,7 @@ public sealed class WriteSideIndexTests
         WindowFixture.Pump();
     }
 
-    private static void ClickTab(WriteWindow window, string id)
-    {
-        SettleFrame(window);
-        var tab = TabOf(window, id);
-        var at = CentreOf(window, tab);
-        var hit = window.InputHitTest(at) as Visual;
-        Assert.True(hit is not null && (ReferenceEquals(hit, tab) || tab.IsVisualAncestorOf(hit)), $"the pointer finds {hit} in place of the tab {id}");
-        window.MouseDown(at, MouseButton.Left);
-        window.MouseUp(at, MouseButton.Left);
-        Layout(window);
-    }
+    private static void ClickTab(WriteWindow window, string id) => PointerClick(window, TabOf(window, id));
 
     private static Button CloseButton(Pane pane) => pane.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Close");
 
@@ -127,6 +117,22 @@ public sealed class WriteSideIndexTests
             Assert.Equal(Command(window, id).IsEnabled, TabOf(window, id).IsEnabled);
         }
 
+        // With a document open the outline is the one pane the rules can hold back; its tab is off then and says why.
+        var off = WriteRibbon.Create(new Dictionary<string, Action>(), new WriteCommandRules(() => true, () => 1, outlineAvailable: () => false))
+            .Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).First(c => c.Id == WriteCommandIds.Outline);
+        var tabs = window.LeftIndex.Tabs;
+        window.LeftIndex.Tabs = [new SideTabDefinition(WriteStrings.PaneOutline, off.IconKey, off)];
+        Layout(window);
+        var outline = window.LeftIndex.GetVisualDescendants().OfType<SideTab>().Single();
+        Assert.False(outline.IsEnabled);
+        var tip = Assert.IsType<Raffica.Shell.Controls.TooltipContent>(ToolTip.GetTip(outline));
+        Assert.Equal(WriteStrings.PaneOutline, tip.Title);
+        Assert.Equal(WriteStrings.ReasonOutlineSoon, tip.Description);
+        Assert.True(ToolTip.GetShowOnDisabled(outline));
+        window.LeftIndex.Tabs = tabs;
+        Layout(window);
+
+        // The tabs leave the frame with the last document.
         window.Workspace.Close(tab);
         WindowFixture.Pump();
         Assert.All(s_left.Concat(s_right), id => Assert.False(Command(window, id).IsEnabled));
@@ -353,6 +359,50 @@ public sealed class WriteSideIndexTests
         Assert.False(window.OutlineHost.IsPaneFocused);
         Assert.NotEqual(ShellStrings.FocusPane("Outline"), window.Status.FocusPane);
         Assert.NotSame(second, window.Workspace.Active);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(WriteCommandIds.Outline)]
+    [InlineData(WriteCommandIds.SectionsPane)]
+    public async Task ATabChangeFromTheCloseButtonOfAPaneGivesTheKeyboardToTheDocument(string id)
+    {
+        using var fixture = new WindowFixture();
+        var (window, first) = await OpenAsync(fixture);
+        Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx")));
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
+        await Task.Delay(350);
+        ClickTab(window, id);
+        var host = id == WriteCommandIds.Outline ? window.OutlineHost : window.FormattingHost;
+        Assert.True(CloseButton(host).Focus(NavigationMethod.Tab));
+
+        window.Workspace.Select(first);
+        await Task.Delay(100);
+        Layout(window);
+
+        Assert.True(window.ActiveView is { IsFocused: true } view && ReferenceEquals(view.Tab, first));
+
+        // Enter belongs to the document now and closes no pane.
+        Press(window, PhysicalKey.Enter);
+        Assert.True(host.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task ATabChangeFromASideIndexGivesTheKeyboardToTheDocument()
+    {
+        using var fixture = new WindowFixture();
+        var (window, first) = await OpenAsync(fixture);
+        Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx")));
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
+        await Task.Delay(350);
+        Press(window, PhysicalKey.F6);
+        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
+
+        window.Workspace.Select(first);
+        await Task.Delay(100);
+        Layout(window);
+
+        Assert.True(window.ActiveView is { IsFocused: true } view && ReferenceEquals(view.Tab, first));
+        Assert.Equal(ShellStrings.FocusPane(ShellStrings.PaneDocument), window.Status.FocusPane);
     }
 
     [AvaloniaFact]

@@ -2,9 +2,12 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Core.Viewing;
+using Raffica.Shell;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write;
@@ -133,6 +136,40 @@ public sealed class WriteStatusBarTests
         flyout.Hide();
     }
 
+    [AvaloniaFact]
+    public async Task AnOpenCountListNeverSpeaksOfAnotherDocument()
+    {
+        using var fixture = new WindowFixture();
+        var (window, first) = await OpenAsync(fixture, Document(fixture, T("one two three")));
+        await WindowFixture.WaitAsync(() => window.StatusItems.Words.IsVisible);
+        var second = Assert.IsType<Opened>(await window.Flow.OpenAsync(StyledDocx.Write(fixture.Folder, "other.docx", StyledDocx.Styles, T("one two three four five")))).Tab;
+        await WindowFixture.WaitAsync(() => window.StatusItems.Words.Text == "5 words");
+
+        Click(window.StatusItems.Words);
+        Layout(window);
+        var flyout = window.WordCountFlyout!;
+        Assert.True(flyout.IsOpen);
+        var content = Assert.IsType<Control>(flyout.Content, exactMatch: false);
+        string Words() => content.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text!).SkipWhile(t => t != WriteStrings.StatusWordsFlyoutWords).ElementAt(1);
+        Assert.Equal("5", Words());
+
+        window.Workspace.Select(first);
+        Layout(window);
+        Assert.Equal("3 words", window.StatusItems.Words.Text);
+        Assert.True(!flyout.IsOpen || Words() == "3", "the open list shows the counts of the document in front");
+
+        Click(window.StatusItems.Words);
+        Layout(window);
+        Assert.True(flyout.IsOpen);
+        Assert.Equal("3", Words());
+        window.Workspace.Close(second);
+        window.Workspace.Close(first);
+        Layout(window);
+        Assert.Null(window.Workspace.Active);
+        Assert.False(flyout.IsOpen);
+        Assert.False(window.StatusItems.Words.IsVisible);
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "1 word", "12,345 words")]
     [InlineData("de", "1 Wort", "12.345 Wörter")]
@@ -219,6 +256,60 @@ public sealed class WriteStatusBarTests
         Assert.False(command.IsEnabled);
         Assert.False(window.StatusItems.Language.IsEnabled);
         Assert.Equal(WriteStrings.ReasonSpellNoWord, Assert.IsType<Raffica.Shell.Controls.TooltipContent>(ToolTip.GetTip(window.StatusItems.Language)).Description);
+        Assert.Equal(WriteStrings.ReasonSpellNoWord, AutomationProperties.GetHelpText(window.StatusItems.Language));
+
+        // On again, it says what it does.
+        Caret(window, tab, 0, 1);
+        Assert.True(window.StatusItems.Language.IsEnabled);
+        Assert.Equal(command.Name, AutomationProperties.GetHelpText(window.StatusItems.Language));
+    }
+
+    [AvaloniaFact]
+    public async Task ASelectionTooLongToReadNamesNoLanguage()
+    {
+        using var fixture = new WindowFixture();
+        var paragraphs = Enumerable.Range(0, TextEditor.MaxFactBlocks + 1).Select(i => T("Guten Tag", i % 2 == 0 ? "de-DE" : "en-GB")).ToArray();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, paragraphs));
+        var language = window.StatusItems.Language;
+        Caret(window, tab, 0, 2);
+        Assert.Equal("German", language.Text);
+        Assert.True(language.IsVisible);
+
+        void Select(int last)
+        {
+            var blocks = tab.Docx.Model.Body.Blocks;
+            tab.Editor!.SetSelection(new TextRange(new TextPosition(StoryRef.Body, (Paragraph)blocks[0], 0), new TextPosition(StoryRef.Body, (Paragraph)blocks[last], 5)));
+            window.FormatRefresh?.Flush();
+            WindowFixture.Pump();
+        }
+
+        // Like the list of the command, which shows no value for a selection that is not read.
+        Select(TextEditor.MaxFactBlocks);
+        Assert.False(language.IsVisible);
+
+        Select(TextEditor.MaxFactBlocks - 1);
+        Assert.True(language.IsVisible);
+        Assert.Equal(ShellStrings.PickerMixed, language.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task TheBarForgetsTheLanguageOfAClosedDocument()
+    {
+        using var fixture = new WindowFixture();
+        var (window, first) = await OpenAsync(fixture, Document(fixture, T("Guten Tag", "de-DE")));
+        var second = Assert.IsType<Opened>(await window.Flow.OpenAsync(fixture.Copy(WindowFixture.Poi, "b.docx"))).Tab;
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsLayoutComplete: true } && second.Runner.FullModelReady);
+        var save = second.EnsureEditor().BeginSave();
+        window.Workspace.Select(first);
+        Caret(window, first, 0, 1);
+        Assert.Same(first, window.LanguageTab);
+
+        // The document that comes to the front is being saved, so its own language is not read now.
+        window.Workspace.Close(first);
+        WindowFixture.Pump();
+        Assert.NotSame(first, window.LanguageTab);
+        Assert.False(window.StatusItems.Language.IsVisible);
+        save.Dispose();
     }
 
     [AvaloniaFact]
@@ -242,6 +333,86 @@ public sealed class WriteStatusBarTests
         Layout(window);
         Assert.Contains("checked", page.Classes);
         Assert.DoesNotContain("checked", writing.Classes);
+    }
+
+    [AvaloniaFact]
+    public async Task AClickInTheBarGivesTheKeyboardBackToThePage()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two")));
+
+        // The fill of the view that is on is a brush of the app's ink; without it the pointer finds nothing there.
+        ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        Caret(window, tab, 0, 0);
+        var minus = window.Status.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ZoomOut");
+        var plus = window.Status.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ZoomIn");
+        foreach (var (button, typed) in new (Control, string)[] { (window.StatusItems.View[1], "a"), (window.StatusItems.View[0], "b"), (minus, "c"), (plus, "d") })
+        {
+            PointerClick(window, button);
+            await Task.Delay(50);
+            WindowFixture.Pump();
+            Assert.True(window.ActiveView!.IsFocused, $"after a click on {button.Name ?? AutomationProperties.GetName(button)}");
+            window.KeyTextInput(typed);
+            WindowFixture.Pump();
+        }
+
+        var paragraph = (Paragraph)tab.Docx.Model.Body.Blocks[0];
+        Assert.Equal("abcdone two", ParagraphProjection.Build(paragraph, ProjectionHost.Plain).Text);
+
+        // An entry of the zoom menu chosen with the pointer, too.
+        PointerClick(window, ZoomValue(window));
+        await Task.Delay(50);
+        Layout(window);
+        var menu = window.Status.ZoomMenu!;
+        Assert.True(menu.IsOpen);
+        var entry = menu.Items.OfType<MenuItem>().ElementAt(1);
+        var root = TopLevel.GetTopLevel(entry)!;
+        var at = entry.TranslatePoint(new Point(entry.Bounds.Width / 2, entry.Bounds.Height / 2), root)!.Value;
+        root.MouseMove(at);
+        root.MouseDown(at, MouseButton.Left);
+        root.MouseUp(at, MouseButton.Left);
+        await Task.Delay(50);
+        Layout(window);
+        Assert.False(menu.IsOpen);
+        Assert.Equal(ZoomMode.FitWidth, window.ActiveView!.ZoomMode);
+        Assert.True(window.ActiveView.IsFocused);
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeyboardStaysInTheBarItWentTo()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two")));
+        Caret(window, tab, 0, 0);
+        await Task.Delay(350);
+        WindowFixture.Pump();
+
+        void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPressQwerty(key, modifiers);
+            window.KeyReleaseQwerty(key, modifiers);
+            WindowFixture.Pump();
+        }
+
+        Press(PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(window.Status.IsKeyboardFocusWithin);
+        for (var i = 0; i < 12 && !window.StatusItems.View[1].IsFocused; i++)
+        {
+            Press(PhysicalKey.Tab);
+        }
+
+        Assert.True(window.StatusItems.View[1].IsFocused);
+        Press(PhysicalKey.Enter);
+        await Task.Delay(50);
+        WindowFixture.Pump();
+        Assert.Equal(WriteView.Writing, window.ActiveView!.Mode);
+        Assert.True(window.StatusItems.View[1].IsFocused);
+
+        Press(PhysicalKey.Tab);
+        Press(PhysicalKey.Enter);
+        await Task.Delay(50);
+        WindowFixture.Pump();
+        Assert.True(window.Status.IsKeyboardFocusWithin);
     }
 
     [AvaloniaFact]
@@ -380,22 +551,34 @@ public sealed class WriteStatusBarTests
     {
         using var fixture = new WindowFixture();
         var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two")));
+        Assert.True(window.ActiveView!.Focus());
+
+        // The view takes the session (and with it a caret of its own) with the first operation.
+        window.ActiveView.ApplyOperation(_ => null);
+        WindowFixture.Pump();
         Caret(window, tab, 0, 1);
         await WindowFixture.WaitAsync(() => window.WordCountOf(tab) is { IsComplete: true });
         WindowFixture.Pump();
         window.FormatRefresh!.Flush();
         window.ViewStatesRefresh?.Flush();
         var reads = window.LanguageReads;
+        var counter = window.WordCountOf(tab)!;
+        var counted = counter.BlocksCounted;
+        var changes = 0;
+        var counts = counter.Current;
+        counter.Changed += () => changes++;
 
-        var paragraph = (Paragraph)tab.Docx.Model.Body.Blocks[0];
         for (var i = 0; i < 20; i++)
         {
-            var at = new TextPosition(StoryRef.Body, paragraph, i);
-            Assert.NotNull(window.ActiveView!.ApplyOperation(ed => ed.InsertText(new TextRange(at, at), "x")));
-            paragraph = (Paragraph)tab.Docx.Model.Body.Blocks[0];
+            window.KeyTextInput("x");
         }
 
+        Assert.Equal("o" + new string('x', 20) + "ne two", ParagraphProjection.Build((Paragraph)tab.Docx.Model.Body.Blocks[0], ProjectionHost.Plain).Text);
         Assert.Equal(reads, window.LanguageReads);
+        Assert.Equal(counted, counter.BlocksCounted);
+        Assert.Equal(0, changes);
+        Assert.Equal(counts, counter.Current);
+        Assert.Equal("2 words", window.StatusItems.Words.Text);
         window.FormatRefresh.Flush();
         Assert.True(window.LanguageReads > reads);
     }

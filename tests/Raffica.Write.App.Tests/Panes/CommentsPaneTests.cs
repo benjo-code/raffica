@@ -4,11 +4,15 @@ using System.Text;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.VisualTree;
+using Raffica.Shell;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -974,6 +978,65 @@ public sealed class CommentsPaneTests
         Settle(window, pane);
         Assert.True(Comments(tab)[0].Done);
         Assert.False(Comments(tab)[1].Done);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
+    public async Task TheProblemOfASelectedRowCanBeRead(ThemeMode mode)
+    {
+        try
+        {
+            using var fixture = new WindowFixture();
+            var (window, tab, session) = await OpenAsync(fixture, [CommentXml(1, "lonely")], T("alpha"), "<w:r><w:commentReference w:id=\"1\"/></w:r>");
+            ShellTheme.Apply(Application.Current!, mode, AppInk.Write, forceHighContrast: false);
+
+            // The test app has no styles of the app's own.
+            window.Styles.Add(new StyleInclude((Uri?)null) { Source = new Uri("avares://RafficaWrite/Styles/CommentsPane.axaml") });
+            Caret(session, tab, 0, 0);
+            var pane = Open(window, tab);
+            var list = pane.GetVisualDescendants().OfType<ListBox>().Single();
+            list.SelectedIndex = 0;
+            WindowFixture.Pump();
+            window.UpdateLayout();
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+            Assert.True(row.IsSelected);
+
+            // Before it is selected the line is the colour of a problem.
+            list.SelectedIndex = -1;
+            WindowFixture.Pump();
+            var danger = Solid((IBrush?)Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "Raffica.Brush.Danger"));
+            var problem = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == WriteStrings.CommentProblemNoMarkers);
+
+            Assert.Equal(danger, Solid(problem.Foreground));
+            list.SelectedIndex = 0;
+            WindowFixture.Pump();
+            window.UpdateLayout();
+
+            static Color Solid(IBrush? brush) => Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
+            var tint = Solid((IBrush?)Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "Raffica.Brush.Tint"));
+            Assert.Equal(Application.Current!.ActualThemeVariant, problem.ActualThemeVariant);
+            Assert.Equal(tint, Solid(row.GetVisualDescendants().OfType<ContentPresenter>().First().Background));
+            Assert.InRange(Contrast(Solid(problem.Foreground), tint), 4.5, 21);
+        }
+        finally
+        {
+            ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        }
+    }
+
+    // The contrast ratio of WCAG 2.
+    private static double Contrast(Color a, Color b)
+    {
+        static double Channel(byte value)
+        {
+            var c = value / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        static double Luminance(Color c) => (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
+        var (x, y) = (Luminance(a), Luminance(b));
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
     [AvaloniaFact]

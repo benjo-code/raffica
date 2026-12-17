@@ -15,6 +15,7 @@ using Raffica.Write.Panes;
 using Raffica.WriteApp.Tests.Commands;
 using Raffica.WriteApp.Tests.Viewing;
 using Xunit;
+using static Raffica.WriteApp.Tests.Frame.WriteFrameHelpers;
 
 namespace Raffica.WriteApp.Tests.Panes;
 
@@ -274,6 +275,56 @@ public sealed class OutlinePaneMoveTests
         AltShift(s, Key.Up, PhysicalKey.ArrowUp);
         Assert.Equal(["A", "under a", "A1", "under a1", "B", "under b", "C", "under c"], Order(s.Tab));
         Assert.Equal(2, s.Session.Editor.History.UndoCount);
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeysGoOnAfterAClickOnAButtonOfTheFooter()
+    {
+        using var fixture = new WindowFixture();
+        var s = await OpenStandardAsync(fixture);
+        UseKeysOf(s, macOs: false);
+        s.Pane.List.SelectedIndex = 0;
+
+        // The user was in the text before the click, so the list itself never had the keyboard since.
+        s.Window.ViewOf(s.Tab)!.Focus();
+        WindowFixture.Pump();
+        Assert.False(s.Pane.Engaged);
+        var down = s.Pane.ButtonOf(WriteCommandIds.MoveDown);
+        PointerClick(s.Window, down);
+        Assert.Equal(["B", "under b", "A", "under a", "A1", "under a1", "C", "under c"], Order(s.Tab));
+        await SettleAsync(s, 2);
+        Assert.True(down.IsFocused);
+
+        // The caret is elsewhere: the keys act on the selected row, as the button did.
+        var last = P(s.Tab, 7);
+        s.Session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, last, 0), new TextPosition(StoryRef.Body, last, 0)));
+        AltShift(s, Key.Up, PhysicalKey.ArrowUp);
+        Assert.Equal(["A", "under a", "A1", "under a1", "B", "under b", "C", "under c"], Order(s.Tab));
+        Assert.Equal(2, s.Session.Editor.History.UndoCount);
+
+        // A key the rules refuse says why, also from here.
+        await SettleAsync(s, 3);
+        Assert.True(s.Window.OutlineHost.IsKeyboardFocusWithin);
+        AltShift(s, Key.Up, PhysicalKey.ArrowUp);
+        Assert.Equal(2, s.Session.Editor.History.UndoCount);
+        Assert.False(string.IsNullOrEmpty(s.Window.Status.Hint));
+    }
+
+    [AvaloniaFact]
+    public async Task ACommandFromElsewhereLeavesTheKeyboardInTheFooter()
+    {
+        using var fixture = new WindowFixture();
+        var s = await OpenStandardAsync(fixture);
+        s.Pane.List.SelectedIndex = 0;
+        var down = s.Pane.ButtonOf(WriteCommandIds.MoveDown);
+        Assert.True(down.Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+
+        Assert.True(s.Window.RunCommand(WriteCommandIds.MoveDown));
+        WindowFixture.Pump();
+
+        Assert.Equal(["B", "under b", "A", "under a", "A1", "under a1", "C", "under c"], Order(s.Tab));
+        Assert.True(down.IsFocused);
     }
 
     [AvaloniaFact]

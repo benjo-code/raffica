@@ -724,6 +724,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
             ForgetReading(tab);
             ForgetFields(tab);
             ForgetFind(tab);
+            ForgetLanguage(tab);
 
             // Closing the last document while Start shows keeps Start, now as the view of a window without documents.
             if (Workspace.Tabs.Count == 0)
@@ -754,7 +755,15 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         PlacePanes();
         UpdateWordCount();
         UpdateViewStatus();
-        FocusActiveView();
+        if (InMarkedStop(FocusedElement()))
+        {
+            LeaveForDocument();
+        }
+        else
+        {
+            FocusActiveView();
+        }
+
         StatesChanged?.Invoke();
     }
 

@@ -536,8 +536,8 @@ internal sealed partial class WriteWindow
     }
 
     // Puts the focus on the page view of the active tab so the keys scroll it. A focus that does not take (the view is not on screen yet) is tried again a few times; a
-    // text box that has the focus (the command search) and the outline list keep it.
-    private void FocusActiveView(int attempts = 6)
+    // text box that has the focus (the command search), a pane and a stop the user went to keep it, except the control the focus is to leave (see LeaveForDocument).
+    private void FocusActiveView(int attempts = 6, IInputElement? leaving = null)
     {
         if (_startShown || ActiveView is not { } view)
         {
@@ -547,20 +547,23 @@ internal sealed partial class WriteWindow
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || FocusedElement() is TextBox || InOutline(FocusedElement()) || InFormatting(FocusedElement()) || InFindBar(FocusedElement()) || InMarkedStop(FocusedElement()))
+                var focused = FocusedElement();
+                var stays = focused is not null && !ReferenceEquals(focused, leaving)
+                    && (focused is TextBox || InOutline(focused) || InFormatting(focused) || InFindBar(focused) || InMarkedStop(focused));
+                if (!ReferenceEquals(ActiveView, view) || view.IsFocused || stays)
                 {
                     return;
                 }
 
                 if (!(view.IsEffectivelyVisible && view.Focus()) && attempts > 1)
                 {
-                    DispatcherTimer.RunOnce(() => FocusActiveView(attempts - 1), TimeSpan.FromMilliseconds(50));
+                    DispatcherTimer.RunOnce(() => FocusActiveView(attempts - 1, leaving), TimeSpan.FromMilliseconds(50));
                 }
             },
             DispatcherPriority.Background);
     }
 
-    // Whether the focus is inside the outline pane: its list keeps the focus (and its keys) until the user chooses a heading or leaves it.
+    // Whether the focus is inside the outline pane, its header and its footer included: the pane keeps the focus (and its keys) until the user chooses a heading or leaves it.
     private bool InOutline(IInputElement? focused) => IsInside(OutlineHost, focused);
 
     // Whether the focus is inside the formatting pane: it keeps the focus like the outline list. A retry or a re-activation that was queued before the user went into the pane

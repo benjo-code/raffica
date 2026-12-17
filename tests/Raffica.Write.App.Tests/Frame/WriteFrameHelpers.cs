@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
@@ -28,6 +29,18 @@ internal static class WriteFrameHelpers
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         WindowFixture.Pump();
+    }
+
+    /// <summary>A left click of the pointer in the middle of <paramref name="control"/>, which must be what the pointer finds there.</summary>
+    public static void PointerClick(WriteWindow window, Control control)
+    {
+        SettleFrame(window);
+        var at = CentreOf(window, control);
+        var hit = window.InputHitTest(at) as Visual;
+        Assert.True(hit is not null && (ReferenceEquals(hit, control) || control.IsVisualAncestorOf(hit)), $"the pointer finds {hit} in place of {control}");
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Layout(window);
     }
 
     /// <summary>The centre of <paramref name="control"/> in window coordinates.</summary>
