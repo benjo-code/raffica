@@ -204,6 +204,30 @@ public sealed class StatusItemTests
     }
 
     [AvaloniaFact]
+    public void AnItemWithoutATextOrACommandIsNamedByItsTooltip()
+    {
+        var item = new StatusItem();
+        ToolTip.SetTip(item, "Word count");
+        Show(item);
+        var peer = ControlAutomationPeer.CreatePeerForElement(item);
+        Assert.Equal("Word count", peer.GetName());
+
+        item.Text = "12 words";
+        Assert.Equal("12 words", peer.GetName());
+
+        // The text names it whatever the tooltip says.
+        ToolTip.SetTip(item, "Count of the words");
+        Assert.Equal("12 words", peer.GetName());
+
+        item.Text = null;
+        Assert.Equal("Count of the words", peer.GetName());
+
+        // So does the command, which stands before the tooltip.
+        item.Command = Command();
+        Assert.Equal("Outline", peer.GetName());
+    }
+
+    [AvaloniaFact]
     public void AClickRunsTheCommand()
     {
         var ran = 0;

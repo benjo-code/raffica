@@ -31,6 +31,7 @@ internal sealed partial class PdfWindow
     {
         var page = new StatusPageField { Previous = _commandsById[PdfCommandIds.PreviousPage], Next = _commandsById[PdfCommandIds.NextPage], IsVisible = false };
         var fit = new StatusItem { FigureMinWidth = FitFigureWidth, IsVisible = false };
+        ToolTip.SetTip(fit, ShellStrings.ZoomLevel);
         StatusItems = new StatusItems(page, ItemOf(PdfCommandIds.DocumentInfo), ItemOf(PdfCommandIds.MarksPane), fit);
         var bar = new StatusBar
         {

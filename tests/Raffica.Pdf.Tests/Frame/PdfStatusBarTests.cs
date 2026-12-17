@@ -59,6 +59,16 @@ public sealed class PdfStatusBarTests
         Assert.Equal(digits, field.Text);
     }
 
+    [AvaloniaFact]
+    public void EveryItemHasANameBeforeADocument()
+    {
+        using var fixture = WindowFixture.Create();
+        var items = fixture.Window.StatusItems;
+
+        Assert.All([items.Size, items.Marks, items.Fit], item => Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(item))));
+        Assert.Equal(ShellStrings.ZoomLevel, AutomationProperties.GetName(items.Fit));
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "210 × 297 mm", "Marks", "Actual size")]
     [InlineData("de", "210 × 297 mm", "Markierungen", "Originalgröße")]

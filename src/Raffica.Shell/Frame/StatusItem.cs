@@ -14,7 +14,7 @@ namespace Raffica.Shell.Frame;
 /// it and the item follows its enabled state (while it is disabled the tooltip and the help text name the reason in place of the app's own tooltip);
 /// an item without one is the app's own to handle by <see cref="Button.Click"/>. The class <c>switch</c> makes the 26 x 20 button of a view switch: neighbours with it stand together as one group, and only
 /// such an item shows the checked state of its command (an item that informs, the page for one, stays plain while the pane it opens is open). The
-/// accessible name is the text, for an icon alone the name of the command, unless the app sets one.
+/// accessible name is the text, for an icon alone the name of the command, and the app's tooltip while there is neither, unless the app sets one.
 /// </summary>
 public sealed class StatusItem : Button
 {
@@ -156,6 +156,7 @@ public sealed class StatusItem : Button
         {
             _appTip = tip;
             UpdateTip();
+            UpdateName();
         }
     }
 
@@ -216,7 +217,7 @@ public sealed class StatusItem : Button
             return;
         }
 
-        _ownName = string.IsNullOrEmpty(Text) ? _command?.Name : Text;
+        _ownName = string.IsNullOrEmpty(Text) ? _command?.Name ?? _appTip as string : Text;
         AutomationProperties.SetName(this, _ownName);
     }
 }
