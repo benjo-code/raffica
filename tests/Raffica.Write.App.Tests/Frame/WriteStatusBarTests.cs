@@ -20,6 +20,7 @@ using Raffica.Write.Editing;
 using Raffica.Write.Model;
 using Raffica.Write.Proofing;
 using Raffica.Write.Settings;
+using Raffica.WriteApp.Tests.Accessibility;
 using Raffica.WriteApp.Tests.Commands;
 using Raffica.WriteApp.Tests.Panes;
 using Xunit;
@@ -427,6 +428,35 @@ public sealed class WriteStatusBarTests
         Assert.True(window.StatusItems.Language.IsVisible);
         Assert.Equal("English (United States)", window.StatusItems.Language.Text);
     }
+
+    // A file can fill the language of a text with anything: a character nobody sees is no name.
+    [AvaloniaTheory]
+    [InlineData("en", "Unknown language")]
+    [InlineData("de", "Unbekannte Sprache")]
+    public async Task ALanguageThatCannotBeShownIsUnknownAndNotBlank(string ui, string expected) => await InLanguageAsync(ui, async () =>
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two", "\u200B")));
+        Caret(window, tab, 0, 1);
+
+        Assert.True(window.StatusItems.Language.IsVisible);
+        Assert.Equal(expected, window.StatusItems.Language.Text);
+        var picker = Command(window, WriteCommandIds.SpellLanguage).Picker!;
+        Assert.Equal(expected, picker.SelectedLabel!());
+    });
+
+    // The UI language of a system without a language of its own (LANG=C) has no name either.
+    [AvaloniaFact]
+    public async Task ATextWithoutALanguageHasALanguageToShowUnderTheInvariantCulture() => await InLanguageAsync(string.Empty, async () =>
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two")));
+        Caret(window, tab, 0, 1);
+
+        Assert.True(window.StatusItems.Language.IsVisible);
+        Assert.Equal("Unknown language", window.StatusItems.Language.Text);
+        Assert.Empty(WriteAutomationNameTests.Unnamed(window));
+    });
 
     [AvaloniaFact]
     public async Task ASelectionWithoutALanguageOfItsOwnShowsTheOneAtItsStartAndReadsOnce()

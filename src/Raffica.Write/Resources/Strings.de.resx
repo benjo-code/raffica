@@ -2883,6 +2883,7 @@
   <data name="SpellLanguageEnUs" xml:space="preserve"><value>Englisch (USA)</value></data>
   <data name="SpellLanguageEnGb" xml:space="preserve"><value>Englisch (Vereinigtes Königreich)</value></data>
   <data name="SpellLanguageDe" xml:space="preserve"><value>Deutsch</value></data>
+  <data name="SpellLanguageUnknown" xml:space="preserve"><value>Unbekannte Sprache</value></data>
   <data name="ReasonSpellOff" xml:space="preserve"><value>Schalten Sie zuerst „Rechtschreibung prüfen“ ein.</value></data>
   <data name="ReasonSpellPrefix" xml:space="preserve"><value>Nur der Anfang des Dokuments ist geöffnet, die Rechtschreibung steht noch nicht zur Verfügung.</value></data>
   <data name="ReasonSpellNoWord" xml:space="preserve"><value>Setzen Sie die Einfügemarke in ein Wort oder markieren Sie Text.</value></data>

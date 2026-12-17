@@ -25,6 +25,18 @@ internal static class SpellLanguageChoices
         _ => tag,
     };
 
+    /// <summary>What the picker shows for the language of a run: the name of the choice, the tag of a language without a dictionary, or "Unknown language" when nothing of the tag can be shown.</summary>
+    public static string ShownFor(string runLanguage)
+    {
+        if (TagOf(runLanguage) is { } tag)
+        {
+            return LabelOf(tag);
+        }
+
+        var shown = Spelling.LanguageNames.Clean(runLanguage);
+        return shown.Length > 0 ? shown : WriteStrings.SpellLanguageUnknown;
+    }
+
     /// <summary>The tag of the dictionary that checks a run in <paramref name="runLanguage"/>, or null when that language has no dictionary or none is given.</summary>
     public static string? TagOf(string? runLanguage)
     {
@@ -66,7 +78,7 @@ internal sealed class SpellPickers(Func<FormatFacts> facts, Func<string, object?
             id => run(WriteCommandIds.SpellLanguage, id),
             () => facts() is { LanguageMixed: false } f ? SpellLanguageChoices.TagOf(f.Language) : null,
             () => facts().LanguageMixed,
-            () => facts() is { LanguageMixed: false, Language: { Length: > 0 } language } ? SpellLanguageChoices.TagOf(language) is { } tag ? SpellLanguageChoices.LabelOf(tag) : Spelling.LanguageNames.Clean(language) : null,
+            () => facts() is { LanguageMixed: false, Language: { Length: > 0 } language } ? SpellLanguageChoices.ShownFor(language) : null,
             Width: 190)
         : null;
 }

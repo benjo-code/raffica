@@ -1055,6 +1055,7 @@ internal static class WriteStrings
     public static string SpellLanguageEnUs => Table.Get("SpellLanguageEnUs");
     public static string SpellLanguageEnGb => Table.Get("SpellLanguageEnGb");
     public static string SpellLanguageDe => Table.Get("SpellLanguageDe");
+    public static string SpellLanguageUnknown => Table.Get("SpellLanguageUnknown");
     public static string ReasonSpellOff => Table.Get("ReasonSpellOff");
     public static string ReasonSpellPrefix => Table.Get("ReasonSpellPrefix");
     public static string ReasonSpellNoWord => Table.Get("ReasonSpellNoWord");

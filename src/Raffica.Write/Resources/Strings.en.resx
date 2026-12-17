@@ -2883,6 +2883,7 @@
   <data name="SpellLanguageEnUs" xml:space="preserve"><value>English (United States)</value></data>
   <data name="SpellLanguageEnGb" xml:space="preserve"><value>English (United Kingdom)</value></data>
   <data name="SpellLanguageDe" xml:space="preserve"><value>German</value></data>
+  <data name="SpellLanguageUnknown" xml:space="preserve"><value>Unknown language</value></data>
   <data name="ReasonSpellOff" xml:space="preserve"><value>Turn on Check spelling first.</value></data>
   <data name="ReasonSpellPrefix" xml:space="preserve"><value>Only the start of the document is open, so spelling is not available yet.</value></data>
   <data name="ReasonSpellNoWord" xml:space="preserve"><value>Put the caret in a word or select some text first.</value></data>
