@@ -175,7 +175,7 @@ public sealed class SideIndexTests
         Assert.Null(index.RenderTransform);
 
         var center = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        ControlHarness.SettleFrame(window);
         var hit = Assert.IsAssignableFrom<Visual>(window.InputHitTest(center));
         Assert.Same(tab, hit.FindAncestorOfType<SideTab>(includeSelf: true));
 

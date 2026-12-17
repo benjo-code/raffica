@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -91,7 +90,7 @@ public sealed class AppFrameLayoutTests
         var sheet = ControlHarness.Part<Border>(frame, "PART_BandRow");
         var top = sheet.TranslatePoint(new Point(0, sheet.Bounds.Height), window)!.Value.Y + 6;
         Assert.All(new Control[] { leftIndex, left, doc, right, rightIndex }, part => Assert.Equal(top, part.TranslatePoint(default, window)!.Value.Y, 0.01));
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        ControlHarness.SettleFrame(window);
         foreach (var index in new[] { leftIndex, rightIndex })
         {
             var tab = ControlHarness.Descendants(index).OfType<SideTab>().First();
