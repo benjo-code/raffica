@@ -258,6 +258,12 @@ internal sealed partial class CommentsPane
         }
 
         CloseMoreMenu();
+        if (atPointer && button.FindAncestorOfType<ListBoxItem>() is { IsKeyboardFocusWithin: false } item)
+        {
+            // A right click moves no focus by itself: the closing menu gives the keyboard to its own row, not to the row that had it before.
+            item.Focus(NavigationMethod.Pointer);
+        }
+
         ApplyMenu(menu);
         _openMenu = menu;
         menu.Flyout.ShowAt(button, atPointer);

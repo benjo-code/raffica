@@ -1393,6 +1393,8 @@ public sealed class CommentsPaneTests
         using var fixture = new WindowFixture();
         var (window, _, _, pane) = await OpenThreadAsync(fixture);
         Frame.WriteFrameHelpers.SettleFrame(window);
+        ListBoxItem Row(int i) => (ListBoxItem)((ListBox)pane.ControlOf("PART_List")!).ContainerFromIndex(i)!;
+        Assert.True(Row(0).Focus(NavigationMethod.Directional));
         var row = RowBorders(pane)[1];
         var at = row.TranslatePoint(new Point(40, 8), window)!.Value;
         window.MouseDown(at, MouseButton.Right);
@@ -1404,7 +1406,7 @@ public sealed class CommentsPaneTests
         Assert.Equal([WriteStrings.CommentsEdit, WriteStrings.CommentsDelete], Headers(menu!));
         PressKey(window, Key.Escape, PhysicalKey.Escape);
         Assert.False(menu!.IsOpen);
-        Assert.True(pane.IsVisualAncestorOf(Assert.IsAssignableFrom<Visual>(Focused(window))));
+        Assert.Same(Row(1), Focused(window));
     }
 
     // Resolve and Reopen from the menu do what the button of the row does, and the keyboard stays on the row.
