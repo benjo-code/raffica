@@ -240,7 +240,7 @@ public sealed class WriteStatusBarTests
     }
 
     [AvaloniaFact]
-    public async Task TheLanguageItemSaysWhenTheSelectionMixesLanguagesAndWhyItIsOff()
+    public async Task TheLanguageItemSaysWhenTheSelectionMixesLanguagesAndWhyItHasNoWord()
     {
         using var fixture = new WindowFixture();
         var (window, tab) = await OpenAsync(fixture, Document(fixture, T("Guten ", "de-DE") + T("day  x", "en-GB")));
@@ -252,18 +252,61 @@ public sealed class WriteStatusBarTests
         WindowFixture.Pump();
         Assert.Equal(ShellStrings.PickerMixed, window.StatusItems.Language.Text);
 
-        // Between two spaces the caret touches no word, which is the command's own reason.
+        // Between two spaces the caret touches no word, which is the command's own reason. The item stays on; a click says the reason and opens no list.
         Caret(window, tab, 0, 10);
         var command = Command(window, WriteCommandIds.SpellLanguage);
+        var language = window.StatusItems.Language;
         Assert.False(command.IsEnabled);
-        Assert.False(window.StatusItems.Language.IsEnabled);
-        Assert.Equal(WriteStrings.ReasonSpellNoWord, Assert.IsType<Raffica.Shell.Controls.TooltipContent>(ToolTip.GetTip(window.StatusItems.Language)).Description);
-        Assert.Equal(WriteStrings.ReasonSpellNoWord, AutomationProperties.GetHelpText(window.StatusItems.Language));
+        Assert.Equal(WriteStrings.ReasonSpellNoWord, command.CurrentDisabledReason);
+        Assert.True(language.IsEnabled);
+        Assert.Equal(command.Name, AutomationProperties.GetHelpText(language));
+        var picker = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().SingleOrDefault(p => p.Command.Id == WriteCommandIds.SpellLanguage);
+        PointerClick(window, language);
+        Assert.Equal(WriteStrings.ReasonSpellNoWord, window.Status.Hint);
+        Assert.NotEqual(true, picker?.IsDropDownOpen);
+        Assert.True(window.ActiveView!.IsFocused);
 
-        // On again, it says what it does.
+        // Every other reason still switches it off and is said by it.
+        var save = tab.Editor.BeginSave();
+        window.FormatRefresh?.Flush();
+        WindowFixture.Pump();
+        Assert.False(language.IsEnabled);
+        Assert.Equal(WriteStrings.ReasonEditSaving, AutomationProperties.GetHelpText(language));
+        save.Dispose();
         Caret(window, tab, 0, 1);
-        Assert.True(window.StatusItems.Language.IsEnabled);
-        Assert.Equal(command.Name, AutomationProperties.GetHelpText(window.StatusItems.Language));
+        Assert.True(language.IsEnabled);
+    }
+
+    // A space after a word leaves the caret at no word: the item must not turn grey and back with every word typed.
+    [AvaloniaFact]
+    public async Task TypingWordsNeverChangesTheLanguageItem()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("x")));
+        Assert.True(window.ActiveView!.Focus());
+
+        // The first edit gives the view its session; the caret is set after that.
+        _ = window.ActiveView.ApplyOperation(_ => null);
+        Caret(window, tab, 0, 1);
+        var language = window.StatusItems.Language;
+        Assert.True(language.IsEnabled);
+        var changes = 0;
+        language.PropertyChanged += (_, e) => changes += e.Property == InputElement.IsEnabledProperty ? 1 : 0;
+
+        var noWord = 0;
+        foreach (var letter in "word word ")
+        {
+            window.KeyTextInput(letter.ToString());
+            window.FormatRefresh?.Flush();
+            window.ViewStatesRefresh?.Flush();
+            WindowFixture.Pump();
+            Assert.True(language.IsEnabled);
+            noWord += Command(window, WriteCommandIds.SpellLanguage).IsEnabled ? 0 : 1;
+        }
+
+        Assert.Equal("xword word ", ParagraphProjection.Build((Paragraph)tab.Docx.Model.Body.Blocks[0], ProjectionHost.Plain).Text);
+        Assert.Equal(2, noWord);
+        Assert.Equal(0, changes);
     }
 
     [AvaloniaFact]

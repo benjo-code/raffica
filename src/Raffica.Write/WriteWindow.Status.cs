@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write.Commands;
@@ -49,9 +50,13 @@ internal sealed partial class WriteWindow
         ToolTip.SetTip(words, WriteStrings.StatusWordsFlyoutTitle);
         words.Click += (_, _) => OpenWordCounts();
 
-        // The command of the ribbon is a list; the item has none of its own and opens that one.
+        // The command of the ribbon is a list; the item has none of its own and opens that one. It stays on at a caret that touches no word, or it would turn grey with every space typed.
         var choose = DefinitionOf(WriteCommandIds.SpellLanguage);
-        var language = new StatusItem { Command = choose with { Run = () => OpenPicker(choose), Picker = null }, IsVisible = false };
+        var language = new StatusItem
+        {
+            Command = choose with { Run = () => ChooseLanguage(choose), Picker = null, EnabledWhen = () => choose.IsEnabled || OnlyTheWordIsMissing() },
+            IsVisible = false,
+        };
         StatusItems = new StatusItems(page, words, language, [ViewButton(WriteCommandIds.PageView), ViewButton(WriteCommandIds.WritingView)]);
         var bar = new StatusBar
         {
@@ -142,6 +147,27 @@ internal sealed partial class WriteWindow
         }
 
         item.IsVisible = true;
+    }
+
+    // The language command is off and nothing but the place of the caret stands in its way (the answer is remembered for the selection, see SpellFactsSource).
+    private bool OnlyTheWordIsMissing() =>
+        Workspace.Active is { Editor: { BlockedReason: null } } && ReadSpellFacts(WriteCommandIds.SpellLanguage) == SpellRefusal.NoWord;
+
+    // The list of the command, or the reason why there is nothing to choose a language for; then a click of the pointer opened nothing and leaves the keyboard to the page.
+    private void ChooseLanguage(CommandDefinition choose)
+    {
+        if (choose.IsEnabled)
+        {
+            OpenPicker(choose);
+        }
+        else if (choose.CurrentDisabledReason is { } why && ActiveView is { } view)
+        {
+            ShowStructureNote(view, why);
+            if (_paneFocus.LastInput == NavigationMethod.Pointer)
+            {
+                LeaveForDocument();
+            }
+        }
     }
 
     // A tab closed: the bar does not hold on to it.
