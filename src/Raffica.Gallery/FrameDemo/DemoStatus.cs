@@ -7,7 +7,7 @@ namespace Raffica.Gallery.FrameDemo;
 /// <summary>
 /// The status bar of the frame demo, filled as Write's is: the page, the word count and the language as items that run a command, a view switch of
 /// two buttons, and the zoom cluster whose value opens a menu of Actual size, Fit width and Fit page. The page item runs the command given to it (the
-/// demo gives it the outline pane command); every other command reports "Ran: name" through <c>ran</c>, the switch and the zoom menu act on the bar.
+/// demo gives it the outline pane command, whose on state only the pane's tab shows); every other command reports "Ran: name" through <c>ran</c>, the switch and the zoom menu act on the bar.
 /// </summary>
 internal sealed class DemoStatus
 {

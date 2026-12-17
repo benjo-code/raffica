@@ -442,7 +442,9 @@ public sealed class StatusBarTests
         var on = false;
         var item = new StatusItem { Text = "4 marks", Command = Command("annotate.marks", "Marks", () => log.Add("ran"), () => enabled, "No document.", () => on) };
         var bar = new StatusBar { ZoomText = "100%" };
+        var view = new StatusItem { Classes = { "switch" }, IconKey = "Raffica.Icon.Save", Command = item.Command };
         bar.Trailing.Add(item);
+        bar.Trailing.Add(view);
         bar.CommandInvoked += c => log.Add("invoked " + c.Id);
         Show(bar);
 
@@ -455,7 +457,8 @@ public sealed class StatusBarTests
         Assert.True(item.IsEnabled);
         bar.RefreshStates();
         Assert.False(item.IsEnabled);
-        Assert.True(item.IsOn);
+        Assert.True(view.IsOn);
+        Assert.False(item.IsOn);
     }
 
     [AvaloniaFact]

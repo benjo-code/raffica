@@ -11,8 +11,9 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// One item of the <see cref="StatusBar"/>: a flat button with a text in tabular figures, a 14 px icon or both. With a <see cref="Command"/> a click runs
-/// it and the item follows its enabled state (while it is disabled the tooltip names the reason in place of the app's own) and its checked state;
-/// an item without one is the app's own to handle by <see cref="Button.Click"/>. The class <c>switch</c> makes the 26 x 20 button of a view switch: neighbours with it stand together as one group. The
+/// it and the item follows its enabled state (while it is disabled the tooltip names the reason in place of the app's own);
+/// an item without one is the app's own to handle by <see cref="Button.Click"/>. The class <c>switch</c> makes the 26 x 20 button of a view switch: neighbours with it stand together as one group, and only
+/// such an item shows the checked state of its command (an item that informs, the page for one, stays plain while the pane it opens is open). The
 /// accessible name is the text, for an icon alone the name of the command, unless the app sets one.
 /// </summary>
 public sealed class StatusItem : Button
@@ -26,6 +27,7 @@ public sealed class StatusItem : Button
     /// <summary>The least width of the text: a figure that stays within it changes without moving the items beside it.</summary>
     public static readonly StyledProperty<double> FigureMinWidthProperty = AvaloniaProperty.Register<StatusItem, double>(nameof(FigureMinWidth));
 
+    private const string SwitchClass = "switch";
     private const int IconSize = 14;
     private const double IconGap = 5;
 
@@ -34,6 +36,7 @@ public sealed class StatusItem : Button
     private StrokeIcon? _icon;
     private CommandDefinition? _command;
     private string? _ownName;
+    private bool _isSwitch;
 
     // The tooltip with the reason (or the name of an icon alone), and what the app set, which it stands in for.
     private TooltipContent? _ownTip;
@@ -55,6 +58,14 @@ public sealed class StatusItem : Button
         _content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = IconGap, VerticalAlignment = VerticalAlignment.Center, Children = { _text } };
         Content = _content;
         Click += OnClick;
+        Classes.CollectionChanged += (_, _) =>
+        {
+            if (Classes.Contains(SwitchClass) != _isSwitch)
+            {
+                _isSwitch = !_isSwitch;
+                SetOn(_isSwitch && _command is { IsChecked: true });
+            }
+        };
     }
 
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
@@ -87,12 +98,12 @@ public sealed class StatusItem : Button
         }
     }
 
-    /// <summary>Whether the command is a switch or a choice that is on.</summary>
+    /// <summary>Whether the item is a switch button whose command is on.</summary>
     internal bool IsOn { get; private set; }
 
     protected override Type StyleKeyOverride => typeof(StatusItem);
 
-    /// <summary>Takes over the enabled and the checked state of the command.</summary>
+    /// <summary>Takes over the enabled state of the command, and of a switch button its checked state.</summary>
     internal void RefreshState()
     {
         if (_command is not { } command)
@@ -102,11 +113,11 @@ public sealed class StatusItem : Button
 
         IsEnabled = command.IsEnabled;
         UpdateTip();
-        SetOn(command.IsChecked);
+        SetOn(_isSwitch && command.IsChecked);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() =>
-        _command is { IsToggle: true } ? new CommandToggleAutomationPeer(this, () => IsOn) : base.OnCreateAutomationPeer();
+        _isSwitch && _command is { IsToggle: true } ? new CommandToggleAutomationPeer(this, () => IsOn) : base.OnCreateAutomationPeer();
 
     private void OnClick(object? sender, RoutedEventArgs e)
     {

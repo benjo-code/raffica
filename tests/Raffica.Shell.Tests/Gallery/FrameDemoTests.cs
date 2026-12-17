@@ -664,6 +664,10 @@ public sealed class FrameDemoTests
         Assert.True(window.NavigationPane.IsOpen);
         Assert.Equal("Outline", window.NavigationPane.Title);
 
+        // The open pane is shown by its tab; the information stays plain.
+        Assert.True(leading[0].Command!.IsChecked);
+        Assert.All(leading, i => Assert.DoesNotContain("checked", i.Classes));
+
         // Trailing: the two buttons of a view switch stand together; the one on is the page view.
         var switches = bar.Trailing.OfType<StatusItem>().Where(i => i.Classes.Contains("switch")).ToList();
         Assert.Equal(2, switches.Count);

@@ -80,7 +80,7 @@ public sealed class StatusItemTests
     public void TheColoursFollowTheState(ThemeMode mode)
     {
         var on = false;
-        var item = new StatusItem { Text = "Outline", IconKey = "Raffica.Icon.Save", Command = Command(on: () => on) };
+        var item = new StatusItem { Classes = { "switch" }, Text = "Outline", IconKey = "Raffica.Icon.Save", Command = Command(on: () => on) };
         var window = Show(item, mode);
         var icon = ControlHarness.Descendants(item).OfType<StrokeIcon>().Single();
 
@@ -131,6 +131,34 @@ public sealed class StatusItemTests
 
         // It has no text on show, so its tooltip names it.
         Assert.Equal("Outline", Assert.IsType<TooltipContent>(ToolTip.GetTip(item)).Title);
+    }
+
+    [AvaloniaFact]
+    public void OnlyASwitchItemShowsTheOnState()
+    {
+        // The page item opens a pane: the pane shows that it is open, the information stays plain.
+        var on = true;
+        var command = Command(on: () => on);
+        var item = new StatusItem { Text = "Page 1 of 12", IconKey = "Raffica.Icon.Save", Command = command };
+        var window = Show(item);
+        Assert.True(command.IsChecked);
+        Assert.False(item.IsOn);
+        Assert.DoesNotContain("checked", item.Classes);
+        Assert.Equal(Colors.Transparent, ControlHarness.ColorOf(ControlHarness.Presenter(item).Background));
+        Assert.IsNotAssignableFrom<IToggleProvider>(ControlAutomationPeer.CreatePeerForElement(item));
+
+        // The class counts whenever the app sets it.
+        var button = new StatusItem { IconKey = "Raffica.Icon.Save", Command = command };
+        button.Classes.Add("switch");
+        Assert.True(button.IsOn);
+        Assert.IsAssignableFrom<IToggleProvider>(ControlAutomationPeer.CreatePeerForElement(button));
+        button.Classes.Remove("switch");
+        Assert.False(button.IsOn);
+
+        on = false;
+        item.RefreshState();
+        ControlHarness.Settle(window);
+        Assert.False(item.IsOn);
     }
 
     [AvaloniaFact]
