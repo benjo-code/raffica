@@ -438,6 +438,117 @@ public sealed class PdfSideIndexTests
         Assert.True(window.CommentsPane.IsKeyboardFocusWithin);
     }
 
+    private static Control Focused(PdfWindow window) => Assert.IsType<Control>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
+
+    private static bool HasRing(Control control) => control.Classes.Contains(":focus-visible");
+
+    // A pane that a click opens takes the keyboard without the ring; the next key that moves the focus shows it. Opened with the keyboard, the ring is there at once.
+    [AvaloniaTheory]
+    [InlineData(PdfCommandIds.PagesPane)]
+    [InlineData(PdfCommandIds.OutlinePane)]
+    [InlineData(PdfCommandIds.MarksPane)]
+    public async Task APaneOpenedByAClickShowsNoRing(string id)
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        await OpenAsync(fixture);
+        window.CloseLeftPane();
+        Layout(window);
+        var pane = HostOf(window, id);
+
+        ClickTab(window, id);
+        await ReadAsync();
+        Assert.False(HasRing(Focused(window)), Focused(window).ToString());
+        PressKey(window, PhysicalKey.Tab);
+        Assert.True(HasRing(Focused(window)), Focused(window).ToString());
+
+        // With the keyboard: Enter on the tab, reached by F6.
+        ClickTab(window, id);
+        await PageHasFocusAsync(window);
+        while (!TabOf(window, id).IsFocused)
+        {
+            PressKey(window, id == PdfCommandIds.OutlinePane && window.LeftIndex.IsKeyboardFocusWithin ? PhysicalKey.ArrowDown : PhysicalKey.F6);
+        }
+
+        PressKey(window, PhysicalKey.Enter);
+        Layout(window);
+        await ReadAsync();
+        Assert.True(HasRing(Focused(window)), Focused(window).ToString());
+
+        async Task ReadAsync()
+        {
+            Assert.True(pane.IsOpen);
+            if (pane.Content is OutlinePane bookmarks)
+            {
+                await ViewFixture.WaitAsync(() => bookmarks.List.IsKeyboardFocusWithin);
+            }
+
+            Assert.True(pane.IsKeyboardFocusWithin);
+        }
+    }
+
+    // The item of the status bar and the button of the ribbon are clicked, the shortcut is typed.
+    [AvaloniaFact]
+    public async Task TheRingFollowsTheWayAPaneWasOpenedElsewhere()
+    {
+        using var fixture = WindowFixture.Create(width: 1920);
+        var window = fixture.Window;
+        await OpenAsync(fixture);
+        PointerClick(window, window.StatusItems.Marks);
+        Assert.True(window.CommentsPane.IsKeyboardFocusWithin);
+        Assert.False(HasRing(Focused(window)));
+        PointerClick(window, window.StatusItems.Marks);
+        await PageHasFocusAsync(window);
+
+        window.Ribbon.ActiveTab = window.Ribbon.Definition!.Tabs.Single(t => t.Letter == "V");
+        Layout(window);
+        var button = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>().Single(b => b.Definition.Id == PdfCommandIds.OutlinePane);
+        PointerClick(window, button);
+        await ViewFixture.WaitAsync(() => window.NavigationPane.Content is OutlinePane { List.IsKeyboardFocusWithin: true });
+        Assert.False(HasRing(Focused(window)));
+
+        // The pages pane with its shortcut: the keyboard asked.
+        PressKey(window, PhysicalKey.Digit1, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.IsType<PagesPane>(window.NavigationPane.Content);
+        Assert.True(window.NavigationPane.IsKeyboardFocusWithin);
+        Assert.True(HasRing(Focused(window)));
+    }
+
+    // The row the list starts at is the current page, whichever way the pane was opened.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePagesStartAtTheCurrentPage(bool byPointer)
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        await OpenAsync(fixture, file: "text-dense.pdf");
+        window.CloseLeftPane();
+        window.ActiveView!.GoToPage(3);
+        Layout(window);
+
+        if (byPointer)
+        {
+            ClickTab(window, PdfCommandIds.PagesPane);
+        }
+        else
+        {
+            PressKey(window, PhysicalKey.F6, RawInputModifiers.None);
+            while (!TabOf(window, PdfCommandIds.PagesPane).IsFocused)
+            {
+                PressKey(window, PhysicalKey.F6);
+            }
+
+            PressKey(window, PhysicalKey.Enter);
+            Layout(window);
+        }
+
+        var pane = Assert.IsType<PagesPane>(window.NavigationPane.Content);
+        Assert.Equal(3, pane.List.SelectedIndex);
+        Assert.Same(pane.ContainerOf(3), Focused(window));
+        Assert.Equal(!byPointer, HasRing(Focused(window)));
+    }
+
     // The ribbon's button is the same switch: it gives the keyboard to the pane it opens, and to the document when it closes it.
     [AvaloniaFact]
     public async Task TheRibbonCommandMovesTheKeyboardAsTheTabDoes()

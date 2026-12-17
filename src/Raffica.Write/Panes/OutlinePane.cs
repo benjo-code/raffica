@@ -43,6 +43,9 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
     private readonly Control _footer;
     private List<OutlineRow> _rows = [];
     private bool _restoreFocus;
+
+    // How the list, or the hint in its place, got the keyboard last: the rows that are read afterwards take it the same way.
+    private NavigationMethod _focusMethod = NavigationMethod.Tab;
     private DispatcherTimer? _refresh;
     private bool _readStarted;
     private bool _disposed;
@@ -87,6 +90,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         };
         _hint.Classes.Add("outline-hint");
         AutomationProperties.SetName(_hint, WriteStrings.OutlineLoading);
+        _hint.GotFocus += (_, e) => _focusMethod = e.NavigationMethod;
 
         _body = new Grid();
         _body.Children.Add(_list);
@@ -154,12 +158,12 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
     /// <summary>The paragraph of the selected row, or null when no row is selected.</summary>
     internal Paragraph? SelectedParagraph => _list.SelectedItem is OutlineRow row ? row.Paragraph : null;
 
-    /// <summary>Puts the keyboard focus on the list (its selected row, or the first), or on the hint while there is no list.</summary>
-    public void FocusContent()
+    /// <summary>Puts the keyboard focus on the list (its selected row, or the first), or on the hint while there is no list; <paramref name="method"/> is how the user acted (only the keyboard shows a ring).</summary>
+    public void FocusContent(NavigationMethod method = NavigationMethod.Tab)
     {
         if (!_list.IsVisible)
         {
-            _hint.Focus();
+            _hint.Focus(method);
             return;
         }
 
@@ -174,7 +178,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
             _list.UpdateLayout();
         }
 
-        (_list.ContainerFromIndex(_list.SelectedIndex) ?? _list).Focus(NavigationMethod.Tab);
+        (_list.ContainerFromIndex(_list.SelectedIndex) ?? _list).Focus(method);
     }
 
     /// <summary>Raises <see cref="Navigate"/> for the row (a no-op for a row that does not exist).</summary>
@@ -322,7 +326,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
                 {
                     if (!_disposed && _list.IsVisible && (fromHint || _list.SelectedIndex >= 0))
                     {
-                        FocusContent();
+                        FocusContent(_focusMethod);
                     }
                 },
                 DispatcherPriority.Loaded);
@@ -398,7 +402,11 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         }
     }
 
-    private void OnListFocused(object? sender, RoutedEventArgs e) => Engage();
+    private void OnListFocused(object? sender, FocusChangedEventArgs e)
+    {
+        _focusMethod = e.NavigationMethod;
+        Engage();
+    }
 
     private void OnViewFocused(object? sender, RoutedEventArgs e) => Engaged = false;
 

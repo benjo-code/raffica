@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Raffica.Shell.Frame;
 using Raffica.Write.Commands;
 using Raffica.Write.Panes;
@@ -54,12 +55,12 @@ internal sealed partial class WriteWindow
     };
 
     // A pane was opened: it takes the keyboard. A pane that has just come into the frame is laid out first, or nothing in it could take the focus. A running F6 navigation goes to it
-    // (opened from a side tab by the keyboard), so the status bar never names the part the focus has left.
-    private void EnterPane(Pane host, Action focusContent)
+    // (opened from a side tab by the keyboard), so the status bar never names the part the focus has left. The content takes the focus the way the user acted: a click leaves no ring.
+    private void EnterPane(Pane host, Action<NavigationMethod> focusContent)
     {
         Frame.UpdateLayout();
         _paneFocus.Follow(host);
-        focusContent();
+        focusContent(_paneFocus.LastInput);
     }
 
     // A pane closed or changed under the keyboard, another tab was chosen, or the pointer is done in the status bar: the document takes the focus, also from a control that is still there

@@ -340,6 +340,77 @@ public sealed class WriteSideIndexTests
         Assert.True(window.DocumentPane.IsPaneFocused);
     }
 
+    private static Control Focused(WriteWindow window) => Assert.IsType<Control>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
+
+    private static bool HasRing(Control control) => control.Classes.Contains(":focus-visible");
+
+    // A pane that a click opens takes the keyboard without the ring; the next key that moves the focus shows it. Opened with the keyboard, the ring is there at once.
+    [AvaloniaTheory]
+    [InlineData(WriteCommandIds.Outline)]
+    [InlineData(WriteCommandIds.CommentPane)]
+    [InlineData(WriteCommandIds.RevisionsPane)]
+    [InlineData(WriteCommandIds.SectionsPane)]
+    [InlineData(WriteCommandIds.FormattingPane)]
+    public async Task APaneOpenedByAClickShowsNoRing(string id)
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture);
+        var pane = s_left.Contains(id) ? window.OutlineHost : window.FormattingHost;
+
+        ClickTab(window, id);
+        await ReadAsync();
+        Assert.False(HasRing(Focused(window)), Focused(window).ToString());
+        Press(window, PhysicalKey.Tab);
+        Assert.True(HasRing(Focused(window)), Focused(window).ToString());
+
+        // With the keyboard: Enter on the tab, reached by F6 and the arrow keys.
+        ClickTab(window, id);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
+        while (!TabOf(window, id).IsFocused)
+        {
+            Press(window, window.RightIndex.IsKeyboardFocusWithin ? PhysicalKey.ArrowDown : PhysicalKey.F6);
+        }
+
+        Press(window, PhysicalKey.Enter);
+        Layout(window);
+        await ReadAsync();
+        Assert.True(HasRing(Focused(window)), Focused(window).ToString());
+
+        async Task ReadAsync()
+        {
+            Assert.True(pane.IsOpen);
+            if (window.OutlineOf(tab) is { } outline && s_left.Contains(id))
+            {
+                await outline.LoadTask;
+                Layout(window);
+            }
+
+            Assert.True(pane.IsKeyboardFocusWithin);
+        }
+    }
+
+    // The button of the ribbon, with the pointer and with Enter.
+    [AvaloniaFact]
+    public async Task TheRingFollowsTheWayAPaneWasOpenedElsewhere()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _) = await OpenAsync(fixture);
+        window.Ribbon.ActiveTab = window.Ribbon.Definition!.Tabs.Single(t => t.Letter == WriteRibbon.ViewLetter);
+        Layout(window);
+        var button = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>().Single(b => b.Definition.Id == WriteCommandIds.SectionsPane);
+        PointerClick(window, button);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
+        Assert.False(HasRing(Focused(window)));
+
+        PointerClick(window, button);
+        await WindowFixture.WaitAsync(() => window.ActiveView is { IsFocused: true });
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        Press(window, PhysicalKey.Enter);
+        Layout(window);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
+        Assert.True(HasRing(Focused(window)));
+    }
+
     [AvaloniaFact]
     public async Task ATabChangeFromAPaneGivesTheKeyboardToTheDocument()
     {

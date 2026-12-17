@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Write.Panes;
@@ -11,8 +12,8 @@ internal interface IRightSlotPane : IPaneSheet, IDisposable
     /// <summary>The pane is on screen again: it follows the session again and shows the state now.</summary>
     void Shown();
 
-    /// <summary>Puts the keyboard focus on the first control of the pane that can take it.</summary>
-    void FocusContent();
+    /// <summary>Puts the keyboard focus on the first control of the pane that can take it; <paramref name="method"/> is how the user acted (only the keyboard shows a ring).</summary>
+    void FocusContent(NavigationMethod method = NavigationMethod.Tab);
 
     /// <summary>Asks for a refresh once typing and selecting pause.</summary>
     void RequestRefresh();

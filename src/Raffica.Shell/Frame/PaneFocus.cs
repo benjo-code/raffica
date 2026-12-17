@@ -17,7 +17,7 @@ namespace Raffica.Shell.Frame;
 /// navigation. A stop that loses its focused control (it closes, its content or its tabs are replaced, the control is disabled)
 /// hands the focus on, whether a navigation runs or not: an index to another of its tabs, else to the document pane, unless the app
 /// places the focus itself. A control that is usable again by then (disabled and enabled in one turn) gets the focus back. While a
-/// <see cref="DialogHost"/> of the window shows a dialog F6 is consumed and does nothing.
+/// <see cref="DialogHost"/> of the window shows a dialog F6 is consumed and does nothing. It also knows how the user acted last in the window (<see cref="LastInput"/>).
 /// </summary>
 public sealed class PaneFocus
 {
@@ -52,7 +52,7 @@ public sealed class PaneFocus
         _status = status;
         window.SetValue(RingProperty, this);
 
-        window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         window.Activated += (_, _) => OnActivated();
         foreach (var stop in stops)
@@ -63,6 +63,12 @@ public sealed class PaneFocus
 
     /// <summary>Whether F6 navigation is active (a stop is marked and the status bar shows it).</summary>
     public bool IsNavigating => _current is not null;
+
+    /// <summary>
+    /// How the user acted last in the window: <see cref="NavigationMethod.Pointer"/> after a press of the pointer, else <see cref="NavigationMethod.Tab"/>. A focus that a command moves (into the pane it opened) goes
+    /// the same way, so it shows the ring of the keyboard only to who works with the keyboard.
+    /// </summary>
+    public NavigationMethod LastInput { get; private set; } = NavigationMethod.Tab;
 
     /// <summary>
     /// The field code of one side of the window (6 on the left, 7 on the right): it focuses <paramref name="pane"/> while that is open (and has something to focus)
@@ -253,6 +259,13 @@ public sealed class PaneFocus
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        // The key tips take their keys before this handler sees them: they count as well.
+        LastInput = NavigationMethod.Tab;
+        if (e.Handled)
+        {
+            return;
+        }
+
         if (e.Key == Key.F6 && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
         {
             e.Handled = true;
@@ -266,6 +279,7 @@ public sealed class PaneFocus
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        LastInput = NavigationMethod.Pointer;
         if (IsNavigating)
         {
             End();

@@ -28,7 +28,7 @@ namespace Raffica.Pdf.Panes;
 /// cuts the cycles of a file, but this class does not rely on it) ends after one round; the number of rows is limited to what Core
 /// returns at most.
 /// </remarks>
-internal sealed class OutlinePane : UserControl, IPaneSheet, IDisposable
+internal sealed class OutlinePane : UserControl, IPaneSheet, INavPane, IDisposable
 {
     // The most rows the list ever holds (the most bookmarks Core returns).
     private const int MaxRows = PdfDocument.MaxOutlineItems;
@@ -140,6 +140,9 @@ internal sealed class OutlinePane : UserControl, IPaneSheet, IDisposable
 
     /// <summary>The list item of a row, or <see langword="null"/> when it is not realised.</summary>
     internal ListBoxItem? ContainerOf(int row) => _list.ContainerFromIndex(row) as ListBoxItem;
+
+    /// <inheritdoc/>
+    public void EnterList(NavigationMethod method) => NavList.MoveTo(_list, Math.Max(0, _list.SelectedIndex), method);
 
     /// <summary>Whether Enter or a click on the row goes to a page.</summary>
     internal bool CanJump(int row) => row >= 0 && row < _rows.Count && IsJumpable(_rows[row]);

@@ -105,33 +105,41 @@ internal sealed partial class PdfWindow
     }
 
     // A pane was opened: it takes the keyboard. A pane that has just come into the frame is laid out first, or nothing in it could take the focus. A running F6 navigation goes to it, so the
-    // status bar never names the part the focus has left.
+    // status bar never names the part the focus has left. The focus moves the way the user acted: a click leaves no ring.
     private void EnterPane(Pane host)
     {
         _panesEntered++;
+        var method = _paneFocus?.LastInput ?? NavigationMethod.Tab;
         Frame.UpdateLayout();
-        _paneFocus?.Follow(host);
-        if (!host.IsKeyboardFocusWithin)
-        {
-            host.FocusFirst();
-        }
+        FocusPane(host, method);
 
         if (host.Content is OutlinePane { LoadTask.IsCompleted: false } bookmarks)
         {
-            _ = GuardAsync(() => EnterBookmarksAsync(host, bookmarks));
+            _ = GuardAsync(() => EnterBookmarksAsync(host, bookmarks, method));
         }
     }
 
+    // The list of a navigation pane goes to the row it starts at in the same turn: it scrolls there by itself when it is first shown, and the first row would take the focus with it.
+    private void FocusPane(Pane host, NavigationMethod method)
+    {
+        _paneFocus?.Follow(host);
+        if (!host.IsKeyboardFocusWithin)
+        {
+            host.FocusFirst(method);
+        }
+
+        (host.Content as INavPane)?.EnterList(method);
+    }
+
     // The bookmarks are still being read: the keyboard waits at the header of the pane and goes to the rows when they are there, unless the user went on meanwhile.
-    private async Task EnterBookmarksAsync(Pane host, OutlinePane bookmarks)
+    private async Task EnterBookmarksAsync(Pane host, OutlinePane bookmarks, NavigationMethod method)
     {
         var waiting = FocusManager?.GetFocusedElement();
         await bookmarks.LoadTask;
         if (waiting is not null && ReferenceEquals(host.Content, bookmarks) && host.IsKeyboardFocusWithin && ReferenceEquals(FocusManager?.GetFocusedElement(), waiting))
         {
             Frame.UpdateLayout();
-            _paneFocus?.Follow(host);
-            host.FocusFirst();
+            FocusPane(host, method);
         }
     }
 

@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Raffica.Write;
 using Raffica.Write.Documents;
 using Raffica.Write.Panes;
@@ -94,7 +95,7 @@ public sealed class RightSlotPaneTests
         {
         }
 
-        public void FocusContent()
+        public void FocusContent(NavigationMethod method)
         {
         }
 
@@ -129,7 +130,7 @@ public sealed class RightSlotPaneTests
         {
         }
 
-        public void FocusContent()
+        public void FocusContent(NavigationMethod method)
         {
         }
 

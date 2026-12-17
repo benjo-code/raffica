@@ -27,7 +27,7 @@ namespace Raffica.Pdf.Panes;
 /// (<see cref="OrganizeSession.IsActive"/>) the pane shows the <see cref="OrganizeList"/> instead and requests nothing of its own, and has the
 /// footer with the commands of the selected pages; the count in the header is the number of pages, while the plan is open that of the plan.
 /// </summary>
-internal sealed partial class PagesPane : UserControl, IPaneSheet, IDisposable
+internal sealed partial class PagesPane : UserControl, IPaneSheet, INavPane, IDisposable
 {
     // The stand-in for the size of a page that is not known yet (A4 in points).
     private static readonly PdfPageSize FallbackPageSize = new(595.28, 841.89);
@@ -132,6 +132,9 @@ internal sealed partial class PagesPane : UserControl, IPaneSheet, IDisposable
 
     /// <summary>The list item of a page, or <see langword="null"/> when it is not realised.</summary>
     internal ListBoxItem? ContainerOf(int page) => _list.ContainerFromIndex(page) as ListBoxItem;
+
+    /// <inheritdoc/>
+    public void EnterList(NavigationMethod method) => NavList.MoveTo(_list, _marked, method);
 
     /// <summary>Goes to a page (a click or Enter on its thumbnail).</summary>
     internal void Choose(int page)

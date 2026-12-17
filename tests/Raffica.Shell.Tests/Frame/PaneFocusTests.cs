@@ -83,6 +83,33 @@ public sealed class PaneFocusTests
     private static SideTabDefinition TabOf(Pane pane) =>
         new(pane.Title!, "Raffica.Icon.Save", new CommandDefinition("pane." + pane.Title, pane.Title!, "Raffica.Icon.Save", "8", () => pane.IsOpen = !pane.IsOpen, CheckedWhen: () => pane.IsOpen));
 
+    // A focus that a command moves shows the ring of the keyboard only when the keyboard asked for it, also with a key or a press that another part took.
+    [AvaloniaFact]
+    public void TheLastInputIsTheWayTheUserActedLast()
+    {
+        var f = CreateFrame();
+        Assert.Equal(NavigationMethod.Tab, f.Focus.LastInput);
+
+        f.Window.AddHandler(InputElement.KeyDownEvent, (_, e) => e.Handled = true, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        var at = f.Document.TranslatePoint(new Point(40, 40), f.Window)!.Value;
+        f.Window.MouseDown(at, MouseButton.Left);
+        f.Window.MouseUp(at, MouseButton.Left);
+        Assert.Equal(NavigationMethod.Pointer, f.Focus.LastInput);
+
+        Press(f.Window, PhysicalKey.A);
+        Assert.Equal(NavigationMethod.Tab, f.Focus.LastInput);
+        f.Window.MouseDown(at, MouseButton.Left);
+        Assert.Equal(NavigationMethod.Pointer, f.Focus.LastInput);
+
+        Assert.True(f.Left.FocusFirst(f.Focus.LastInput));
+        Assert.True(f.FocusIsIn(f.Left));
+        Assert.DoesNotContain(":focus-visible", ((Control)f.Focused!).Classes);
+        Press(f.Window, PhysicalKey.A);
+        Assert.True(f.Right.FocusFirst(f.Focus.LastInput));
+        Assert.Contains(":focus-visible", ((Control)f.Focused!).Classes);
+        f.Window.Close();
+    }
+
     private static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPressQwerty(key, modifiers);

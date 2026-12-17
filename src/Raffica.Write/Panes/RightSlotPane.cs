@@ -65,11 +65,11 @@ internal abstract class RightSlotPane : UserControl, IRightSlotPane
     /// <summary>What the pane made for its footer, also while <see cref="Footer"/> does not offer it.</summary>
     protected virtual Control? FooterPart => Footer;
 
-    /// <summary>Puts the keyboard focus on the first control of the pane that can take it.</summary>
-    public void FocusContent()
+    /// <inheritdoc />
+    public void FocusContent(NavigationMethod method = NavigationMethod.Tab)
     {
         var target = this.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsTabStop && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
-        target?.Focus(NavigationMethod.Tab);
+        target?.Focus(method);
     }
 
     /// <summary>The pane left the screen: nothing is followed or read until it is shown again.</summary>

@@ -98,7 +98,8 @@ public class Pane : ContentControl, IPaneStop
     /// </summary>
     public bool FocusFirst() => FocusFirst(NavigationMethod.Tab);
 
-    internal bool FocusFirst(NavigationMethod method)
+    /// <summary>As <see cref="FocusFirst()"/>, with the way the focus moves (<see cref="PaneFocus.LastInput"/>): only the keyboard shows a ring.</summary>
+    public bool FocusFirst(NavigationMethod method)
     {
         var target = (_body is null ? null : PaneFocus.FirstFocusable(_body))
             ?? PaneFocus.FirstFocusable(this)
