@@ -15,12 +15,12 @@ namespace Raffica.Pdf.Panes;
 /// <summary>
 /// The pane of the redact mode, in the right slot instead of the marks pane while the mode is on: the counter ("4 marks on 2 pages"), the
 /// hint that nothing is removed until the marks are applied, the marks grouped by page (kind and term for the user, but the name for assistive
-/// technology is the page alone, never the marked text), a note for what was refused, and the primary button "Apply…" that appears with the
-/// first mark. A click, Enter or Space on a row selects the mark and shows it on the page; Delete removes the selected marks. The Find panel
+/// technology is the page alone, never the marked text) and a note for what was refused. The count in the header is the number of marks and the
+/// footer holds the primary button "Apply…", off with its reason until there is a mark. A click, Enter or Space on a row selects the mark and shows it on the page; Delete removes the selected marks. The Find panel
 /// (<see cref="RedactFindPanel"/>) is made when it is first opened by <see cref="ToggleFind"/> and dropped, with its search, when it is closed or
 /// the pane goes. The Look rows (fill, pictures, text on the marks, pages as images) are in <c>RedactPane.Look.cs</c>. Used on the UI thread only.
 /// </summary>
-internal sealed partial class RedactPane : UserControl, IDisposable
+internal sealed partial class RedactPane : UserControl, IPaneSheet, IDisposable
 {
     private const int TermPreviewLength = 40;
 
@@ -49,7 +49,7 @@ internal sealed partial class RedactPane : UserControl, IDisposable
         AutomationProperties.SetLiveSetting(_counter, AutomationLiveSetting.Polite);
         _hint = new TextBlock { Name = "PART_Hint", Text = PdfStrings.RedactHint, TextWrapping = TextWrapping.Wrap };
         _hint.Classes.Add("nav-hint");
-        _note = new TextBlock { Name = "PART_Note", TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        _note = new TextBlock { Name = "PART_Note", TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12, 8, 12, 12) };
         AutomationProperties.SetLiveSetting(_note, AutomationLiveSetting.Polite);
         _list = new ListBox
         {
@@ -57,7 +57,7 @@ internal sealed partial class RedactPane : UserControl, IDisposable
             SelectionMode = SelectionMode.Multiple,
             ItemTemplate = new FuncDataTemplate<Row>((row, _) => RowView(row)),
         };
-        _list.Classes.Add("nav-list");
+        _list.Classes.Add("pane-rows");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, PdfStrings.RedactListName);
         _list.ContainerPrepared += (_, e) =>
@@ -71,25 +71,25 @@ internal sealed partial class RedactPane : UserControl, IDisposable
         };
         _list.SelectionChanged += OnListSelectionChanged;
         _list.AddHandler(KeyDownEvent, OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        ApplyButton = new Button { Name = "PART_Apply", Content = PdfStrings.RedactApplyButton, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Classes = { "wrap" } };
-        ApplyButton.Classes.Add("primary");
+        ApplyButton = new Button { Name = "PART_Apply", Content = PdfStrings.RedactApplyButton, Classes = { "primary" } };
         ApplyButton.Click += (_, _) => ApplyRequested?.Invoke();
+        Footer = PaneFooter.Row(new Panel(), ApplyButton);
+        Footer.AddHandler(KeyDownEvent, OnFooterKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         BuildLook();
         var top = new StackPanel { Spacing = 6, Margin = new Thickness(12, 12, 12, 8), Children = { _counter, _hint, _lookToggle } };
-        var bottom = new StackPanel { Spacing = 8, Margin = new Thickness(12, 8, 12, 12), Children = { _note, ApplyButton } };
         _findHost = new ScrollViewer { Name = "PART_FindHost", MaxHeight = 460, IsVisible = false, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
         Grid.SetRow(top, 0);
         Grid.SetRow(_findHost, 1);
         Grid.SetRow(_lookScroll, 2);
         Grid.SetRow(_list, 3);
-        Grid.SetRow(bottom, 4);
+        Grid.SetRow(_note, 4);
         grid.Children.Add(top);
         grid.Children.Add(_findHost);
         grid.Children.Add(_lookScroll);
         grid.Children.Add(_list);
-        grid.Children.Add(bottom);
+        grid.Children.Add(_note);
         Content = grid;
 
         _note.Bind(TextBlock.ForegroundProperty, _note.GetResourceObservable("Raffica.Brush.Text.Primary"));
@@ -107,6 +107,31 @@ internal sealed partial class RedactPane : UserControl, IDisposable
     /// wired and allowed, and the panel never starts it by itself.
     /// </summary>
     public Func<CommandDefinition?>? OcrCommand { get; set; }
+
+    /// <summary>The command "Apply redactions…" of the ribbon, given by the window: the button of the footer is on and off with it and gives its reason.</summary>
+    public Func<CommandDefinition?>? ApplyCommand { get; set; }
+
+    /// <inheritdoc/>
+    public event Action? SheetChanged;
+
+    /// <summary>The number of marks of the plan.</summary>
+    public int? Count => _session.Plan.Marks.Count;
+
+    /// <inheritdoc/>
+    public Control Footer { get; }
+
+    /// <summary>The button of the footer asks its command again: whether it can run, and why not.</summary>
+    public void RefreshFooter()
+    {
+        if (ApplyCommand?.Invoke() is { } command)
+        {
+            DisabledReason.Apply(ApplyButton, command.IsEnabled, command.CurrentDisabledReason);
+        }
+        else
+        {
+            DisabledReason.Apply(ApplyButton, _session.Plan.IsEmpty ? PdfStrings.ReasonNothingMarkedToRedact : null);
+        }
+    }
 
     /// <summary>Whether the Find panel is open.</summary>
     public bool IsFindOpen => _findPanel is not null;
@@ -145,7 +170,7 @@ internal sealed partial class RedactPane : UserControl, IDisposable
         find.Dispose();
     }
 
-    /// <summary>The primary button; visible once the plan has a mark.</summary>
+    /// <summary>The primary button in the footer; on once the plan has a mark.</summary>
     public Button ApplyButton { get; }
 
     /// <summary>The list of the marks (for tests).</summary>
@@ -211,7 +236,7 @@ internal sealed partial class RedactPane : UserControl, IDisposable
 
     private static TextBlock RowView(Row? row)
     {
-        var text = new TextBlock { Text = row?.Text ?? string.Empty, TextTrimming = TextTrimming.CharacterEllipsis };
+        var text = new TextBlock { Text = row?.Text ?? string.Empty, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(5, 0, 0, 0) };
         if (row?.IsHeader == true)
         {
             text.FontWeight = FontWeight.SemiBold;
@@ -235,7 +260,7 @@ internal sealed partial class RedactPane : UserControl, IDisposable
     {
         var plan = _session.Plan;
         _counter.Text = PdfStrings.RedactCounter(plan.Marks.Count, plan.Pages.Count);
-        ApplyButton.IsVisible = !plan.IsEmpty;
+        RefreshFooter();
         if (_builtVersion != _session.Version)
         {
             _builtVersion = _session.Version;
@@ -249,6 +274,8 @@ internal sealed partial class RedactPane : UserControl, IDisposable
             {
                 _syncing = false;
             }
+
+            SheetChanged?.Invoke();
         }
 
         SyncSelection();
@@ -342,6 +369,15 @@ internal sealed partial class RedactPane : UserControl, IDisposable
         {
             RevealPrimary();
             e.Handled = true;
+        }
+    }
+
+    // The Delete key removes the selected marks from the footer too; Enter and Space belong to the button there.
+    private void OnFooterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Delete or Key.Back)
+        {
+            OnKeyDown(sender, e);
         }
     }
 

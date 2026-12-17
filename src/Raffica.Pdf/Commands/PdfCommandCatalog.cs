@@ -181,7 +181,7 @@ internal sealed class CatalogCommand(CatalogGroup group, string id, string nameK
 
     /// <summary>
     /// Whether the command is a switch or a choice that shows its state (pressed and the UIA Toggle state): the zoom fit modes, the page
-    /// layouts, the dark page and the panes. The window tells which of them is on (<see cref="PdfRibbon.Create"/>).
+    /// layouts, the dark page, the panes and the redact mode. The window tells which of them is on (<see cref="PdfRibbon.Create"/>).
     /// </summary>
     public bool Toggle { get; } = toggle;
 
@@ -253,7 +253,7 @@ internal static class PdfCommandCatalog
             .Add(PdfCommandIds.AnnotateMode, "CmdAnnotateMode", "PenLine", "31", Cmd(Key.K, "K", shift: true), CommandSize.Large, describe: true)
             .Add(PdfCommandIds.SelectMark, "CmdSelectMark", "MousePointer", "32", Cmd(Key.M, "M", shift: true))
             .Add(PdfCommandIds.AnnotateDone, "CmdAnnotateDone", "LogOut", "33")
-            .Add(PdfCommandIds.MarksPane, "CmdMarksPane", "PanelRight", "34")
+            .Add(PdfCommandIds.MarksPane, "CmdMarksPane", "PanelRight", "34", toggle: true)
             .Launcher(PdfCommandIds.MarksPane);
         // The Sign group sits before the destructive one so that group stays last; its digit is 5 because 4 is taken by Delete.
         annotate.Group("GroupSign", "5")
@@ -301,7 +301,7 @@ internal static class PdfCommandCatalog
         // The Delete group (digit 5) holds the one command that removes marks and stays last.
         var redact = new CatalogTab("TabRedact", "R");
         redact.Group("GroupMark", "1")
-            .Add(PdfCommandIds.RedactMode, "CmdRedactMode", "EyeOff", "11", Cmd(Key.P, "P", shift: true), CommandSize.Large)
+            .Add(PdfCommandIds.RedactMode, "CmdRedactMode", "EyeOff", "11", Cmd(Key.P, "P", shift: true), CommandSize.Large, toggle: true)
             .Add(PdfCommandIds.RedactMarkSelection, "CmdRedactMarkSelection", "SquareDashed", "12");
         redact.Group("GroupFind", "2")
             .Add(PdfCommandIds.RedactFind, "CmdRedactFind", "ScanSearch", "21");

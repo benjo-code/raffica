@@ -18,7 +18,7 @@ internal sealed partial class PdfWindow : IMenuWindow
 
     public bool DialogOpen => Host.IsOpen;
 
-    public bool OwnsEditKeys => FocusIsInOrganizeList();
+    public bool OwnsEditKeys => FocusIsInOrganizePane();
 
     public IReadOnlyList<RecentFile> RecentFiles => Start.Recent;
 

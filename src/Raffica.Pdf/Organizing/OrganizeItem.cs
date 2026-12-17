@@ -63,6 +63,7 @@ internal sealed class OrganizeItemView : StackPanel
     {
         Orientation = Orientation.Vertical;
         Spacing = 4;
+        Margin = new Thickness(0, 8, 0, 6);
         HorizontalAlignment = HorizontalAlignment.Center;
         Children.Add(new OrganizeThumbnail(thumbnails, item.Slot));
         var number = new TextBlock { Text = PdfStrings.Fill("{0}", item.Position + 1), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12 };

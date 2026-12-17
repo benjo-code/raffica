@@ -105,9 +105,17 @@ internal sealed partial class PdfWindow
     internal void RunOverStart(CommandDefinition command)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var startShowed = _startShown;
         if (!KeepsStart(command.Id))
         {
             HideStart();
+        }
+
+        // The pane of the command came back with the document: the choice asked for it, so the switch is not turned off.
+        if (startShowed && PaneOf(command.Id) is { } pane && command.IsChecked)
+        {
+            EnterPane(pane);
+            return;
         }
 
         command.Run?.Invoke();

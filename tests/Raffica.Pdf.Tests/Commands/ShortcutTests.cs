@@ -671,6 +671,8 @@ public sealed class ShortcutTests
         await ViewFixture.WaitAsync(() => view.FirstSharpPageShown);
 
         Press(window, Key.F6, PhysicalKey.F6);
+        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
+        Press(window, Key.F6, PhysicalKey.F6);
         Assert.True(window.NavigationPane.IsPaneFocused);
 
         window.CloseLeftPane();
@@ -682,7 +684,10 @@ public sealed class ShortcutTests
         window.ShowPagesPane();
         ViewFixture.Pump();
         Press(window, Key.F6, PhysicalKey.F6);
+        Assert.True(window.RightIndex.IsKeyboardFocusWithin);
+        Press(window, Key.F6, PhysicalKey.F6);
         Assert.True(window.Status.IsPaneFocused);
+        Press(window, Key.F6, PhysicalKey.F6);
         Press(window, Key.F6, PhysicalKey.F6);
         Assert.True(window.NavigationPane.IsPaneFocused);
         window.ShowOutlinePane();

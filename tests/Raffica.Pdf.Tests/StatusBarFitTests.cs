@@ -6,15 +6,16 @@ using Xunit;
 namespace Raffica.Pdf.Tests;
 
 /// <summary>
-/// M2.7 Task 11 step 1: the status bar of the real window never cuts an item. The page count with the page size and the
-/// largest page text show in full at the default width and at 1920, in both languages (the ribbon labels are Task 10's tests).
+/// The status bar of the real window never cuts an item: the page field, the size and the marks show in full in a narrow window, at the default width and at 1920, in both languages.
 /// </summary>
 public sealed class StatusBarFitTests
 {
     public static TheoryData<string, int> LanguagesAndWidths => new()
     {
+        { "en", 1024 },
         { "en", 1280 },
         { "en", 1920 },
+        { "de", 1024 },
         { "de", 1280 },
         { "de", 1920 },
     };
@@ -26,12 +27,14 @@ public sealed class StatusBarFitTests
         using var f = await PdfRibbonLayoutTests.ShowWithDocumentAsync(language, width);
         var window = f.Window;
         PdfRibbonLayoutTests.Layout(window);
-        Assert.True(window.PageItem.IsEffectivelyVisible && window.CountItem.IsEffectivelyVisible);
+        Assert.True(window.StatusItems.Page.IsEffectivelyVisible && window.StatusItems.Size.IsEffectivelyVisible && window.StatusItems.Marks.IsEffectivelyVisible);
         var clipped = Clipped(window);
 
-        // The longest texts the items can show: a page count and size of a long document and the last of a thousand pages.
-        window.PageItem.Text = language == "de" ? "Seite 1000 von 1000" : "Page 1000 of 1000";
-        window.CountItem.Text = language == "de" ? "128 Seiten · 210 × 297 mm" : "128 pages · 210 × 297 mm";
+        // The longest texts the items can show: the last of a thousand pages, a large page and the marks of a long document.
+        window.StatusItems.Page.PageCount = 1000;
+        window.StatusItems.Page.Page = 1000;
+        window.StatusItems.Size.Text = "1189 × 1682 mm";
+        window.StatusItems.Marks.Text = PdfStrings.Fill(PdfStrings.StatusMarks, 1234);
         PdfRibbonLayoutTests.Layout(window);
         clipped.AddRange(Clipped(window));
 

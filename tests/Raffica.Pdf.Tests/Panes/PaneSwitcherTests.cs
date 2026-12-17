@@ -17,7 +17,7 @@ public sealed class PaneSwitcherTests
         var view = window.ViewOf(tab)!;
         await ViewFixture.WaitAsync(() => view.FirstSharpPageShown);
 
-        Assert.Equal(204, window.NavigationPane.Width);
+        Assert.Equal(232, window.NavigationPane.Width);
         Assert.Equal(LeftPaneKind.Pages, window.LeftPane);
         Assert.IsType<PagesPane>(window.NavigationPane.Content);
         Assert.Equal("Pages", window.NavigationPane.Title);
@@ -25,8 +25,8 @@ public sealed class PaneSwitcherTests
         window.ShowOutlinePane();
         ViewFixture.Pump();
         Assert.IsType<OutlinePane>(window.NavigationPane.Content);
-        Assert.Equal("Outline", window.NavigationPane.Title);
-        Assert.Equal(204, window.NavigationPane.Width);
+        Assert.Equal("Bookmarks", window.NavigationPane.Title);
+        Assert.Equal(232, window.NavigationPane.Width);
 
         window.ShowPagesPane();
         Assert.IsType<PagesPane>(window.NavigationPane.Content);

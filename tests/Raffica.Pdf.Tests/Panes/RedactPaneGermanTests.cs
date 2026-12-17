@@ -14,10 +14,10 @@ using Xunit;
 
 namespace Raffica.Pdf.Tests.Panes;
 
-/// <summary>The redact pane is 256 px wide (field code 7): in German no text of a check box, button or toggle may be wider than its control or cut off (07-UI-11).</summary>
+/// <summary>The redact pane is 300 px wide (field code 7): in German no text of a check box, button or toggle may be wider than its control or cut off (07-UI-11).</summary>
 public sealed class RedactPaneGermanTests : IDisposable
 {
-    private const double PaneWidth = 256;
+    private const double PaneWidth = PdfWindow.MarksPaneWidth;
 
     private readonly CultureInfo _pdf = PdfStrings.Culture;
     private readonly CultureInfo _shell = ShellStrings.Culture;
@@ -28,9 +28,10 @@ public sealed class RedactPaneGermanTests : IDisposable
         ShellStrings.Culture = _shell;
     }
 
+    // The pane with its header and its footer, as the window shows it.
     private static Window Host(RedactPane pane)
     {
-        var window = new Window { Width = PaneWidth, Height = 6000, Content = pane };
+        var window = new Window { Width = PaneWidth, Height = 6000, Content = new Raffica.Shell.Frame.Pane { Title = PdfStrings.PaneRedact, Width = PaneWidth, Content = pane } };
         window.Show();
         ViewFixture.Pump();
         window.UpdateLayout();
@@ -113,7 +114,8 @@ public sealed class RedactPaneGermanTests : IDisposable
         panel.MarkAllButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         ViewFixture.Pump();
         Unclip(window.Value);
-        Assert.True(pane.ApplyButton.IsVisible);
+        Assert.True(pane.ApplyButton.IsEffectivelyVisible);
+        Assert.True(pane.ApplyButton.IsEnabled);
         offenders = Offenders(window.Value).ToList();
         Assert.True(offenders.Count == 0, string.Join(" | ", offenders));
 

@@ -98,10 +98,11 @@ internal static class PdfStrings
     public static string ErrorUnknown => Table.Get("ErrorUnknown");
     public static string OpenDialogTitle => Table.Get("OpenDialogTitle");
     public static string OpenFilterPdf => Table.Get("OpenFilterPdf");
-    public static string StatusPositionFormat => Table.Get("StatusPositionFormat");
-    public static string StatusPageCountOne => Table.Get("StatusPageCountOne");
-    public static string StatusPageCountFormat => Table.Get("StatusPageCountFormat");
-    public static string StatusCountWithSizeFormat => Table.Get("StatusCountWithSizeFormat");
+    public static string StatusMarks => Table.Get("StatusMarks");
+    public static string StatusMarksOne => Table.Get("StatusMarksOne");
+    public static string StatusMarksUnknown => Table.Get("StatusMarksUnknown");
+    public static string ZoomModeFree => Table.Get("ZoomModeFree");
+    public static string OrganizeFooterPage => Table.Get("OrganizeFooterPage");
     public static string PageSizeFormat => Table.Get("PageSizeFormat");
     public static string GoToPageTitle => Table.Get("GoToPageTitle");
     public static string GoToPageLabelFormat => Table.Get("GoToPageLabelFormat");

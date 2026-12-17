@@ -89,6 +89,7 @@ internal sealed partial class PdfWindow
 
         // The sign says "Esc to finish", and the keys of the marks work on the page view: it gets the keyboard now (not a window-wide key capture).
         // The click on the ribbon button may take the focus after this runs, so it is asked once more when the click is over.
+        _paneFocus?.Follow(DocumentPane);
         view.Focus();
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
@@ -109,6 +110,8 @@ internal sealed partial class PdfWindow
     // Discard ends it, Cancel keeps mode and marks.
     private async Task LeaveRedactAsync(PdfTab tab, RedactSession session)
     {
+        // The tab of the mode goes with it. When it was used to end the mode, the keyboard stays in the index (the F6 ring moves it to Marks).
+        var fromItsTab = RightIndex.IsKeyboardFocusWithin;
         if (!session.Plan.IsEmpty)
         {
             switch (await AskRedactAsync(tab))
@@ -126,7 +129,7 @@ internal sealed partial class PdfWindow
 
         if (Workspace.Tabs.Contains(tab) && session.IsActive)
         {
-            EndRedact(tab, session);
+            EndRedact(tab, session, fromItsTab);
         }
     }
 
@@ -159,7 +162,7 @@ internal sealed partial class PdfWindow
 
     internal Task<bool> ApplyRedactAsync() => Workspace.Active is { } tab ? Redacting.RunAsync(tab) : Task.FromResult(false);
 
-    private void EndRedact(PdfTab tab, RedactSession session)
+    private void EndRedact(PdfTab tab, RedactSession session, bool keepInIndex)
     {
         // The pieces go first (the session raises Ending while it is still on), the right slot follows the end.
         if (_redacts.Remove(tab, out var parts))
@@ -170,8 +173,9 @@ internal sealed partial class PdfWindow
         session.End();
         UpdateMarksPane();
         RefreshCommandStates();
-        if (_views.TryGetValue(tab, out var view))
+        if (!keepInIndex && _views.TryGetValue(tab, out var view))
         {
+            _paneFocus?.Follow(DocumentPane);
             view.Focus();
         }
     }
@@ -201,10 +205,6 @@ internal sealed partial class PdfWindow
         }
     }
 
-    /// <summary>The ribbon command with an id (for the offers of the panes); null when the ribbon is not built.</summary>
-    private CommandDefinition? RibbonCommand(string id) =>
-        Ribbon.Definition?.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).FirstOrDefault(c => c.Id == id);
-
     /// <summary>Removes the selected marks of the active tab (the Delete marks command).</summary>
     internal void DeleteRedactMarks()
     {
@@ -220,7 +220,7 @@ internal sealed partial class PdfWindow
         var interaction = new RedactInteraction(tab, view, session, text.Selection, _time);
         var overlay = new RedactOverlay(session);
         var badge = new RedactModeBadge(session);
-        var pane = new RedactPane(session, view) { OcrCommand = () => RibbonCommand(PdfCommandIds.OcrRun) };
+        var pane = new RedactPane(session, view) { OcrCommand = () => CommandOf(PdfCommandIds.OcrRun), ApplyCommand = () => CommandOf(PdfCommandIds.RedactApply) };
         view.ModeOverlay = overlay;
         if (_hosts.TryGetValue(tab, out var host))
         {

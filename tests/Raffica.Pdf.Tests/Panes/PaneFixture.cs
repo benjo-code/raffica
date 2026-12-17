@@ -10,7 +10,7 @@ using Raffica.Shell.Frame;
 
 namespace Raffica.Pdf.Tests.Panes;
 
-/// <summary>An opened document with its page view and a pane next to it (204 px wide) in one headless window.</summary>
+/// <summary>An opened document with its page view and a pane next to it (232 px wide) in one headless window.</summary>
 internal sealed class PaneFixture<TPane> : IDisposable
     where TPane : Control
 {
@@ -41,7 +41,7 @@ internal sealed class PaneFixture<TPane> : IDisposable
         // The view is made off screen first so that the pane exists before the view is shown (or never shown).
         var inner = await ViewFixture.OpenAsync(file, 1000, 700, show: false);
         var pane = make(inner.Tab, inner.View);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("204,*") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("232,*") };
         var left = new Pane { Title = "Navigation", Content = pane };
         grid.Children.Add(left);
         Grid.SetColumn(left, 0);

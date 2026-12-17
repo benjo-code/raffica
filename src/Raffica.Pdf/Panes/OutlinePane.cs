@@ -11,11 +11,12 @@ using Raffica.Core.Pdf;
 using Raffica.Pdf.Documents;
 using Raffica.Pdf.Viewing;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 
 namespace Raffica.Pdf.Panes;
 
 /// <summary>
-/// The outline pane of one document tab: the bookmarks as a tree. The tree is kept as a flat list of the rows that are visible (an
+/// The bookmarks pane of one document tab: the bookmarks as a tree. The count in the header is the number of rows that are shown. The tree is kept as a flat list of the rows that are visible (an
 /// entry, its depth, whether it is open) in a virtualised list, so a very large outline costs only the rows on screen and opening or
 /// closing an entry inserts or removes one block of rows. Up and Down move through the rows, Right opens an entry (or goes to its first
 /// child), Left closes it (or goes to its parent), Enter and a click go to the page of an entry. An entry without a page, or whose page the
@@ -27,7 +28,7 @@ namespace Raffica.Pdf.Panes;
 /// cuts the cycles of a file, but this class does not rely on it) ends after one round; the number of rows is limited to what Core
 /// returns at most.
 /// </remarks>
-internal sealed class OutlinePane : UserControl, IDisposable
+internal sealed class OutlinePane : UserControl, IPaneSheet, IDisposable
 {
     // The most rows the list ever holds (the most bookmarks Core returns).
     private const int MaxRows = PdfDocument.MaxOutlineItems;
@@ -68,7 +69,7 @@ internal sealed class OutlinePane : UserControl, IDisposable
             ItemTemplate = new FuncDataTemplate<OutlineRow>((row, _) => row is null ? null : new OutlineRowView(row, IsJumpable(row))),
             IsVisible = false,
         };
-        _list.Classes.Add("nav-list");
+        _list.Classes.Add("pane-rows");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_list, PdfStrings.PaneOutline);
         _list.ContainerPrepared += (_, e) => Decorate(e.Container, e.Index);
@@ -83,7 +84,8 @@ internal sealed class OutlinePane : UserControl, IDisposable
             IsVisible = false,
             Focusable = true,
             IsTabStop = true,
-            Margin = new Thickness(4),
+            Margin = new Thickness(12),
+            VerticalAlignment = VerticalAlignment.Top,
         };
         _hint.Classes.Add("nav-hint");
         AutomationProperties.SetName(_hint, PdfStrings.OutlineEmpty);
@@ -99,6 +101,15 @@ internal sealed class OutlinePane : UserControl, IDisposable
             StartReading();
         }
     }
+
+    /// <inheritdoc/>
+    public event Action? SheetChanged;
+
+    /// <summary>The number of rows, or null until the bookmarks were read.</summary>
+    public int? Count => _hint.IsVisible || _list.IsVisible ? _rows.Count : null;
+
+    /// <inheritdoc/>
+    public Control? Footer => null;
 
     /// <summary>The list of entries (for tests).</summary>
     internal ListBox List => _list;
@@ -190,6 +201,7 @@ internal sealed class OutlinePane : UserControl, IDisposable
             _rows.AddRange(Visible(items, parent: null, depth: 0));
             _hint.IsVisible = _rows.Count == 0;
             _list.IsVisible = _rows.Count > 0;
+            SheetChanged?.Invoke();
         }
 
         _loaded.TrySetResult();
@@ -247,6 +259,7 @@ internal sealed class OutlinePane : UserControl, IDisposable
         if (children.Count > 0)
         {
             _rows.InsertRange(index + 1, children);
+            SheetChanged?.Invoke();
         }
 
         Refresh(index);
@@ -265,6 +278,7 @@ internal sealed class OutlinePane : UserControl, IDisposable
         if (end > index + 1)
         {
             _rows.RemoveRange(index + 1, end - index - 1);
+            SheetChanged?.Invoke();
         }
 
         Refresh(index);

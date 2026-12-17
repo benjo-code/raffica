@@ -39,7 +39,7 @@ internal sealed partial class PdfWindow
     private readonly HashSet<Key> _keysDown = [];
     private SignaturePlacer? _signaturePlacer;
     private bool _signRunning;
-    private Dictionary<string, CommandDefinition> _commandsById = [];
+    private readonly Dictionary<string, CommandDefinition> _commandsById;
 
     /// <summary>The command modifier of the platform: Cmd on macOS, Ctrl elsewhere (what the frame uses for Ctrl+K).</summary>
     private static KeyModifiers CommandModifier =>
@@ -181,8 +181,8 @@ internal sealed partial class PdfWindow
         TwoPagesCover: () => ActiveView?.SetLayout(PageLayoutMode.TwoPagesWithCover),
         Settings: () => Settings.Open(),
         DarkPage: ToggleDarkPage,
-        PagesPane: ShowPagesPane,
-        OutlinePane: ShowOutlinePane,
+        PagesPane: () => SwitchLeftPane(LeftPaneKind.Pages),
+        OutlinePane: () => SwitchLeftPane(LeftPaneKind.Outline),
         Save: () =>
         {
             SaveRequested?.Invoke();
@@ -217,7 +217,7 @@ internal sealed partial class PdfWindow
         Arrow: () => Tools.Choose(AnnotateTool.Arrow),
         TextBox: () => Tools.Choose(AnnotateTool.TextBox),
         AnnotateDone: () => Tools.End(),
-        MarksPane: ToggleMarksPane,
+        MarksPane: SwitchMarksPane,
         DeleteMark: () =>
         {
             if (Workspace.Active is { } active && AnnotateOf(active) is { } interaction)
@@ -413,11 +413,9 @@ internal sealed partial class PdfWindow
         return Workspace.Active is { } tab ? tab.Annotations.RedoAsync() : Task.CompletedTask;
     }
 
-    /// <summary>Indexes the commands of the ribbon by id and attaches the window-wide shortcuts. Called once, after the ribbon exists.</summary>
-    private void AttachShortcuts(RibbonDefinition definition)
+    /// <summary>Attaches the window-wide shortcuts. Called once, after the ribbon exists.</summary>
+    private void AttachShortcuts()
     {
-        _commandsById = definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToDictionary(c => c.Id, StringComparer.Ordinal);
-
         // Avalonia does not say whether a key down is the repeat of a held key, so the window keeps the keys that are down: a key down for a
         // key that is already down is a repeat. Handled events count too, or a key taken by another handler would look new next time.
         AddHandler(KeyDownEvent, OnShortcutKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -466,9 +464,9 @@ internal sealed partial class PdfWindow
             return;
         }
 
-        // Select all and Copy belong to the list of the organize mode while the focus is in it: Ctrl+A selects the pages there (the catalog command
-        // would select the text of the page view behind it). Undo and Redo stay with the window, which sends them to the plan.
-        if (entry.Id is PdfCommandIds.Copy or PdfCommandIds.SelectAll && FocusIsInOrganizeList())
+        // Select all and Copy belong to the pages pane of the organize mode while the focus is in it, its header and footer included: Ctrl+A selects the pages there (the catalog
+        // command would select the text of the page view behind it). Undo and Redo stay with the window, which sends them to the plan.
+        if (entry.Id is PdfCommandIds.Copy or PdfCommandIds.SelectAll && FocusIsInOrganizePane())
         {
             return;
         }
@@ -487,10 +485,9 @@ internal sealed partial class PdfWindow
         }
     }
 
-    // True while a plan is open and the focus is on the organize list of the active tab's pages pane or inside it.
-    private bool FocusIsInOrganizeList() =>
-        OpenPlan is not null && NavigationPane.Content is PagesPane { Organize: { } list }
-        && FocusManager?.GetFocusedElement() is Visual focused && (ReferenceEquals(list, focused) || list.IsVisualAncestorOf(focused));
+    // True while a plan is open and the focus is anywhere in the pages pane of the active tab (its header and footer stand outside the list).
+    private bool FocusIsInOrganizePane() =>
+        OpenPlan is not null && NavigationPane is { Content: PagesPane { Organize: not null }, IsKeyboardFocusWithin: true };
 
     // A text field (the comment, a text box editor, the search field) or anything in the search bar keeps its keys, Esc included.
     private bool KeyBelongsToTextOrSearch()
@@ -599,25 +596,27 @@ internal sealed partial class PdfWindow
         }
     }
 
-    /// <summary>The ribbon, the field codes and the search ask the commands again: the tabs, the active document or its permissions changed.</summary>
+    /// <summary>The ribbon, the field codes, the search, the side indexes, the panes and the status bar ask the commands again: the tabs, the active document or its permissions changed.</summary>
     private void RefreshCommandStates()
     {
         _checkedStates = CheckedStates();
         Ribbon.RefreshCommandStates();
         Bar.RefreshCommandStates();
+        RefreshSides();
+        Status.RefreshStates();
         StatesChanged?.Invoke();
     }
 
-    // What the switch and choice commands of the View tab show, as one value: the ribbon is asked again only when it changes (the view
+    // What the switch and choice commands show, as one value: the ribbon is asked again only when it changes (the view
     // reports every scroll, which changes nothing here).
-    private (ZoomMode Zoom, PageLayoutMode Layout, PageTheme Theme, LeftPaneKind Pane, bool HasTab) _checkedStates;
+    private (ZoomMode Zoom, PageLayoutMode Layout, PageTheme Theme, LeftPaneKind Pane, bool Marks, bool Redact, bool HasTab) _checkedStates;
 
-    private (ZoomMode Zoom, PageLayoutMode Layout, PageTheme Theme, LeftPaneKind Pane, bool HasTab) CheckedStates() =>
+    private (ZoomMode Zoom, PageLayoutMode Layout, PageTheme Theme, LeftPaneKind Pane, bool Marks, bool Redact, bool HasTab) CheckedStates() =>
         ActiveView is { } view
-            ? (view.ZoomMode, view.Layout, view.PageTheme, _leftPane, true)
-            : (ZoomMode.Free, PageLayoutMode.Continuous, PageTheme.Light, LeftPaneKind.None, false);
+            ? (view.ZoomMode, view.Layout, view.PageTheme, _leftPane, MarksPaneIsOpen, OpenRedact is not null, true)
+            : (ZoomMode.Free, PageLayoutMode.Continuous, PageTheme.Light, LeftPaneKind.None, false, false, false);
 
-    /// <summary>The ribbon asks the buttons again when the zoom fit mode, the layout, the page theme or the open pane changed.</summary>
+    /// <summary>The ribbon asks the buttons again when the zoom fit mode, the layout, the page theme or an open pane changed.</summary>
     private void UpdateCheckedStates()
     {
         if (CheckedStates() != _checkedStates)
@@ -629,7 +628,7 @@ internal sealed partial class PdfWindow
     /// <summary>Whether a switch or choice command is on now (the pressed state of its button), read from the active tab and the window.</summary>
     private bool IsCommandOn(string id)
     {
-        var (zoom, layout, theme, pane, hasTab) = CheckedStates();
+        var (zoom, layout, theme, pane, marks, redact, hasTab) = CheckedStates();
         return hasTab && id switch
         {
             PdfCommandIds.FitWidth => zoom == ZoomMode.FitWidth,
@@ -642,6 +641,8 @@ internal sealed partial class PdfWindow
             PdfCommandIds.DarkPage => theme == PageTheme.Dark,
             PdfCommandIds.PagesPane => pane == LeftPaneKind.Pages,
             PdfCommandIds.OutlinePane => pane == LeftPaneKind.Outline,
+            PdfCommandIds.MarksPane => marks,
+            PdfCommandIds.RedactMode => redact,
             _ => false,
         };
     }
@@ -714,7 +715,4 @@ internal sealed partial class PdfWindow
             // A document that went away meanwhile has no permissions to show; print stays as it was.
         }
     }
-
-    private bool FocusIsInNavigationPane() =>
-        FocusManager?.GetFocusedElement() is Visual focused && (ReferenceEquals(focused, NavigationPane) || focused.GetVisualAncestors().Contains(NavigationPane));
 }

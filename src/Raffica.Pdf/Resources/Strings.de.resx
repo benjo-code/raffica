@@ -32,7 +32,7 @@
     <value>Seiten</value>
   </data>
   <data name="PaneOutline" xml:space="preserve">
-    <value>Gliederung</value>
+    <value>Lesezeichen</value>
   </data>
   <data name="PageThumbnailNameFormat" xml:space="preserve">
     <value>Seite {0}</value>
@@ -43,7 +43,7 @@
     <comment>Automation name of the thumbnail of the page shown in the document; {0} is the page number.</comment>
   </data>
   <data name="OutlineEmpty" xml:space="preserve">
-    <value>Dieses Dokument hat keine Gliederung.</value>
+    <value>Dieses Dokument hat keine Lesezeichen.</value>
     <comment>Hint in the outline pane when the document has no bookmarks (or they could not be read).</comment>
   </data>
   <data name="OutlineNoPage" xml:space="preserve">
@@ -156,7 +156,7 @@
     <value>Seiten</value>
   </data>
   <data name="CmdOutlinePane" xml:space="preserve">
-    <value>Gliederung</value>
+    <value>Lesezeichen</value>
   </data>
   <data name="UnsavedTitle" xml:space="preserve">
     <value>Änderungen speichern?</value>
@@ -221,17 +221,20 @@
   <data name="OpenFilterPdf" xml:space="preserve">
     <value>PDF-Dokumente</value>
   </data>
-  <data name="StatusPositionFormat" xml:space="preserve">
-    <value>Seite {0} von {1}</value>
+  <data name="StatusMarks" xml:space="preserve">
+    <value>{0} Markierungen</value>
   </data>
-  <data name="StatusPageCountOne" xml:space="preserve">
-    <value>1 Seite</value>
+  <data name="StatusMarksOne" xml:space="preserve">
+    <value>1 Markierung</value>
   </data>
-  <data name="StatusPageCountFormat" xml:space="preserve">
-    <value>{0} Seiten</value>
+  <data name="StatusMarksUnknown" xml:space="preserve">
+    <value>Markierungen</value>
   </data>
-  <data name="StatusCountWithSizeFormat" xml:space="preserve">
-    <value>{0} · {1}</value>
+  <data name="ZoomModeFree" xml:space="preserve">
+    <value>Freier Zoom</value>
+  </data>
+  <data name="OrganizeFooterPage" xml:space="preserve">
+    <value>Seite</value>
   </data>
   <data name="PageSizeFormat" xml:space="preserve">
     <value>{0} × {1} mm</value>
@@ -333,7 +336,7 @@
     <value>Zuletzt geöffnet</value>
   </data>
   <data name="PaletteGroupOutline" xml:space="preserve">
-    <value>Gliederung</value>
+    <value>Lesezeichen</value>
   </data>
   <data name="PaletteOutlinePageFormat" xml:space="preserve">
     <value>Seite {0}</value>
