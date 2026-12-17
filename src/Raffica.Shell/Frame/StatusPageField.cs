@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
@@ -13,7 +14,8 @@ namespace Raffica.Shell.Frame;
 /// The page field of the <see cref="StatusBar"/>: the previous page button, "Page [n] of N" with a field to type the number in, and the next page button.
 /// Enter asks for the typed page (<see cref="PageRequested"/>); a number that is not a page, or no number, goes nowhere and <see cref="Refused"/> tells why.
 /// Esc and leaving the field bring the current page back. The field is as wide as the largest page number (at least three digits), so typing and turning
-/// pages move nothing. <see cref="StatusBar.RefreshStates"/> and a change of page ask the two commands for their state again.
+/// pages move nothing. A click that brings the focus into the field selects the number, so the next one typed replaces it; a button that is disabled while it
+/// has the focus (the last page is reached) hands it to the field. <see cref="StatusBar.RefreshStates"/> and a change of page ask the two commands for their state again.
 /// </summary>
 public sealed class StatusPageField : TemplatedControl
 {
@@ -36,6 +38,9 @@ public sealed class StatusPageField : TemplatedControl
 
     // The user changed the number and has neither gone there nor given up.
     private bool _editing;
+
+    // The press that brought the focus into the field is still down.
+    private bool _entering;
 
     static StatusPageField()
     {
@@ -78,8 +83,15 @@ public sealed class StatusPageField : TemplatedControl
     /// <summary>Asks the two commands for their state again.</summary>
     internal void RefreshStates()
     {
+        var focused = _previousButton is { IsFocused: true } ? _previousButton : _nextButton is { IsFocused: true } ? _nextButton : null;
+        var method = focused?.Classes.Contains(":focus-visible") is true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
         _previousButton?.RefreshState();
         _nextButton?.RefreshState();
+        if (focused is { IsEnabled: false })
+        {
+            // A new page and a new number of pages come one after the other: the button may be enabled again before the turn ends.
+            Dispatcher.Post(() => KeepFocus(focused, method), DispatcherPriority.Input);
+        }
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -89,7 +101,9 @@ public sealed class StatusPageField : TemplatedControl
         {
             _field.KeyDown -= OnFieldKeyDown;
             _field.PropertyChanged -= OnFieldPropertyChanged;
+            _field.GotFocus -= OnFieldGotFocus;
             _field.LostFocus -= OnFieldLostFocus;
+            _field.RemoveHandler(PointerReleasedEvent, OnFieldPointerReleased);
         }
 
         _previousButton = e.NameScope.Find<StatusItem>("PART_Previous");
@@ -111,7 +125,9 @@ public sealed class StatusPageField : TemplatedControl
             AutomationProperties.SetName(_field, ShellStrings.StatusPageField);
             _field.KeyDown += OnFieldKeyDown;
             _field.PropertyChanged += OnFieldPropertyChanged;
+            _field.GotFocus += OnFieldGotFocus;
             _field.LostFocus += OnFieldLostFocus;
+            _field.AddHandler(PointerReleasedEvent, OnFieldPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         }
     }
 
@@ -122,6 +138,24 @@ public sealed class StatusPageField : TemplatedControl
             button.IconKey = command?.IconKey;
             button.Command = command;
             button.IsVisible = command is not null;
+        }
+    }
+
+    // The button lost the focus because it was disabled. It gets it back when it can take it, else the field does, so the keyboard stays in the bar.
+    private void KeepFocus(StatusItem button, NavigationMethod method)
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not null)
+        {
+            return;
+        }
+
+        if (button.IsEffectivelyEnabled)
+        {
+            button.Focus(method);
+        }
+        else if (_field?.Focus(method) is true)
+        {
+            _field.SelectAll();
         }
     }
 
@@ -177,8 +211,23 @@ public sealed class StatusPageField : TemplatedControl
         }
     }
 
+    private void OnFieldGotFocus(object? sender, FocusChangedEventArgs e) => _entering = e.NavigationMethod == NavigationMethod.Pointer;
+
+    private void OnFieldPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        // Only now: the press places the caret. Digits the user dragged over stay selected.
+        if (_entering && _field is { SelectedText.Length: 0 } field)
+        {
+            field.SelectAll();
+        }
+
+        _entering = false;
+    }
+
     private void OnFieldLostFocus(object? sender, RoutedEventArgs e)
     {
+        _entering = false;
+
         // The context menu of the field takes the focus and gives it back.
         if (_field?.ContextFlyout is not { IsOpen: true })
         {

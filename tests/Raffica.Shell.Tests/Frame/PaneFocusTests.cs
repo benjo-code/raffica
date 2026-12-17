@@ -355,6 +355,85 @@ public sealed class PaneFocusTests
         AssertMark(f, navigating ? f.Right : null);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AControlThatIsOffAndOnAgainInOneTurnKeepsTheFocus(bool navigating)
+    {
+        var f = CreateFrame();
+        var enabled = true;
+        var item = new StatusItem { Text = "English", Command = new CommandDefinition("language", "Language", "Raffica.Icon.Save", "1", () => { }, EnabledWhen: () => enabled) };
+        f.Status.Leading.Add(item);
+        ControlHarness.Settle(f.Window);
+        Assert.True(navigating ? f.Focus.Focus(f.Status) : item.Focus());
+        Assert.Same(item, f.Focused);
+        Assert.Equal(navigating, item.Classes.Contains(":focus-visible"));
+
+        enabled = false;
+        f.Status.RefreshStates();
+        enabled = true;
+        f.Status.RefreshStates();
+        Assert.Null(f.Focused);
+        ControlHarness.Settle(f.Window);
+
+        // The same control, with the ring it had.
+        Assert.Same(item, f.Focused);
+        Assert.Equal(navigating, item.Classes.Contains(":focus-visible"));
+        AssertMark(f, navigating ? f.Status : null);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("the app")]
+    [InlineData("a popup")]
+    public void AControlThatIsOffAndOnAgainLeavesAFocusThatIsElsewhereAlone(string who)
+    {
+        var f = CreateFrame();
+        var item = (Button)f.Right.Content!;
+        Assert.True(item.Focus());
+        var entry = new MenuItem { Header = "Entry" };
+        if (who == "a popup")
+        {
+            new MenuFlyout { Items = { entry } }.ShowAt(item);
+            ControlHarness.Settle(f.Window);
+        }
+
+        item.IsEnabled = false;
+        item.IsEnabled = true;
+        if (who == "the app")
+        {
+            Assert.True(((Button)f.Left.Content!).Focus());
+        }
+
+        ControlHarness.Settle(f.Window);
+        Assert.Same(who == "a popup" ? entry : f.Left.Content, f.Focused);
+    }
+
+    [AvaloniaFact]
+    public void AWindowInTheBackgroundGivesTheFocusBackWhenItIsActivated()
+    {
+        var f = CreateFrame();
+        var item = (Button)f.Right.Content!;
+        Assert.True(item.Focus());
+        item.IsEnabled = false;
+        item.IsEnabled = true;
+        SetActive(f.Window, false);
+        ControlHarness.Settle(f.Window);
+        Assert.False(f.Window.IsActive);
+        Assert.Null(f.Focused);
+
+        SetActive(f.Window, true);
+        ControlHarness.Settle(f.Window);
+        Assert.True(f.Window.IsActive);
+        Assert.Same(item, f.Focused);
+    }
+
+    // A headless window is never deactivated by another one, so the callback of its platform window is called as the system would.
+    private static void SetActive(Window window, bool active)
+    {
+        var platform = window.PlatformImpl!;
+        ((Action?)platform.GetType().GetProperty(active ? "Activated" : "Deactivated")!.GetValue(platform))!();
+    }
+
     [AvaloniaFact]
     public void ClosingAPaneBehindADialogDuringANavigationLeavesTheFocusInTheDialog()
     {

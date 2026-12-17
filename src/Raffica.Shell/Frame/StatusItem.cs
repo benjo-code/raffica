@@ -11,8 +11,8 @@ namespace Raffica.Shell.Frame;
 
 /// <summary>
 /// One item of the <see cref="StatusBar"/>: a flat button with a text in tabular figures, a 14 px icon or both. With a <see cref="Command"/> a click runs
-/// it and the item follows its enabled state (the tooltip then names the reason) and its checked state; an item without one is the app's own to handle by
-/// <see cref="Button.Click"/>. The class <c>switch</c> makes the 26 x 20 button of a view switch: neighbours with it stand together as one group. The
+/// it and the item follows its enabled state (while it is disabled the tooltip names the reason in place of the app's own) and its checked state;
+/// an item without one is the app's own to handle by <see cref="Button.Click"/>. The class <c>switch</c> makes the 26 x 20 button of a view switch: neighbours with it stand together as one group. The
 /// accessible name is the text, for an icon alone the name of the command, unless the app sets one.
 /// </summary>
 public sealed class StatusItem : Button
@@ -34,13 +34,18 @@ public sealed class StatusItem : Button
     private StrokeIcon? _icon;
     private CommandDefinition? _command;
     private string? _ownName;
-    private bool _hasTip;
+
+    // The tooltip with the reason (or the name of an icon alone), and what the app set, which it stands in for.
+    private TooltipContent? _ownTip;
+    private object? _appTip;
+    private bool _settingTip;
 
     static StatusItem()
     {
         TextProperty.Changed.AddClassHandler<StatusItem>((item, _) => item.UpdateText());
         IconKeyProperty.Changed.AddClassHandler<StatusItem>((item, _) => item.UpdateIcon());
         FigureMinWidthProperty.Changed.AddClassHandler<StatusItem>((item, _) => item._text.MinWidth = item.FigureMinWidth);
+        ToolTip.TipProperty.Changed.AddClassHandler<StatusItem>((item, e) => item.OnTipChanged(e.NewValue));
     }
 
     public StatusItem()
@@ -73,7 +78,7 @@ public sealed class StatusItem : Button
             if (value is null)
             {
                 IsEnabled = true;
-                ClearTip();
+                UpdateTip();
                 SetOn(false);
             }
 
@@ -95,19 +100,8 @@ public sealed class StatusItem : Button
             return;
         }
 
-        // An icon alone keeps a tooltip with the name; a text needs one only for the reason, and a tooltip the app gave an enabled item stays.
-        var iconOnly = string.IsNullOrEmpty(Text);
-        if (iconOnly || !command.IsEnabled)
-        {
-            CommandReasonTip.Apply(this, command, command.Name, nameWhenEnabled: true);
-            _hasTip = true;
-        }
-        else
-        {
-            IsEnabled = true;
-            ClearTip();
-        }
-
+        IsEnabled = command.IsEnabled;
+        UpdateTip();
         SetOn(command.IsChecked);
     }
 
@@ -139,12 +133,38 @@ public sealed class StatusItem : Button
         CommandToggleAutomationPeer.NotifyChanged(this, on);
     }
 
-    private void ClearTip()
+    private void OnTipChanged(object? tip)
     {
-        if (_hasTip)
+        if (!_settingTip)
         {
-            _hasTip = false;
-            ToolTip.SetTip(this, null);
+            _appTip = tip;
+            UpdateTip();
+        }
+    }
+
+    // A disabled item shows the reason. Else the tooltip is the app's; without one an icon alone shows the name of its command.
+    private void UpdateTip()
+    {
+        var tip = _appTip;
+        if (_command is { } command && (!IsEnabled || (tip is null && string.IsNullOrEmpty(Text))))
+        {
+            _ownTip ??= new TooltipContent();
+            _ownTip.Title = command.Name;
+            _ownTip.Description = command.CurrentDisabledReason;
+            tip = _ownTip;
+        }
+
+        if (ReferenceEquals(ToolTip.GetTip(this), tip))
+        {
+            return;
+        }
+
+        _settingTip = true;
+        ToolTip.SetTip(this, tip);
+        _settingTip = false;
+        if (tip is not null && ReferenceEquals(tip, _ownTip))
+        {
+            ToolTip.SetShowOnDisabled(this, true);
         }
     }
 

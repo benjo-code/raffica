@@ -32,7 +32,7 @@ public sealed class StatusPageFieldTests
             };
             Field.Refused += Refused.Add;
             After = new Button { Content = "After" };
-            var bar = new StatusBar { ZoomText = "100%" };
+            var bar = Bar = new StatusBar { ZoomText = "100%" };
             bar.Leading.Add(Field);
             bar.CommandInvoked += c => Invoked.Add(c.Id);
             Window = ControlHarness.Show(new StackPanel { Children = { bar, After } }, ThemeMode.Light);
@@ -43,6 +43,8 @@ public sealed class StatusPageFieldTests
         public StatusPageField Field { get; }
 
         public Button After { get; }
+
+        public StatusBar Bar { get; }
 
         public TextBox Box => ControlHarness.Part<TextBox>(Field, "PART_Field");
 
@@ -63,6 +65,26 @@ public sealed class StatusPageFieldTests
             Box.Focus(NavigationMethod.Tab);
             Window.KeyTextInput(text);
             ControlHarness.Settle(Window);
+        }
+
+        // A click at a share of the width of the field; its edges left and right of the text take none.
+        public void ClickBox(double share)
+        {
+            var at = Box.TranslatePoint(new Point(Box.Bounds.Width * share, Box.Bounds.Height / 2), Window)!.Value;
+            Window.MouseMove(at);
+            Window.MouseDown(at, MouseButton.Left);
+            ControlHarness.Settle(Window);
+            Window.MouseUp(at, MouseButton.Left);
+            ControlHarness.Settle(Window);
+        }
+
+        // F6 navigation with a document, as in an app: a focus that the bar loses goes there.
+        public void AttachRing()
+        {
+            var document = new Pane { PaneName = "Document", IsDocument = true, Content = new Button { Content = "Page" } };
+            ((Panel)Window.Content!).Children.Add(document);
+            ControlHarness.Settle(Window);
+            _ = new PaneFocus(Window, [document, Bar], Bar);
         }
 
         public void Press(PhysicalKey key)
@@ -215,6 +237,88 @@ public sealed class StatusPageFieldTests
         host.Field.PageCount = 10000;
         ControlHarness.Settle(host.Window);
         Assert.True(host.Box.Bounds.Width > width, "five digits need more room");
+    }
+
+    [AvaloniaFact]
+    public void AClickThatBringsTheFocusSelectsTheNumber()
+    {
+        var host = new Host(page: 345, count: 999);
+        host.After.Focus();
+        host.ClickBox(0.25);
+        Assert.True(host.Box.IsFocused);
+        Assert.Equal("345", host.Box.SelectedText);
+        host.Window.KeyTextInput("7");
+        Assert.Equal("7", host.Box.Text);
+        host.Press(PhysicalKey.Escape);
+
+        // In the field that has the focus a click places the caret as usual.
+        Assert.Equal("345", host.Box.Text);
+        host.ClickBox(0.75);
+        Assert.Equal("", host.Box.SelectedText);
+        Assert.Equal(3, host.Box.CaretIndex);
+        host.Window.KeyTextInput("6");
+        Assert.Equal("3456", host.Box.Text);
+
+        // The focus comes back by another way, then a click is an ordinary one again (far from the last one, which would make it a double click).
+        host.After.Focus();
+        host.Box.Focus(NavigationMethod.Tab);
+        host.ClickBox(0.25);
+        Assert.Equal("", host.Box.SelectedText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AtTheLastAndTheFirstPageTheFocusGoesToTheNumber(bool next, bool inRing)
+    {
+        var host = new Host(page: 2, count: 3);
+        if (inRing)
+        {
+            host.AttachRing();
+        }
+
+        var button = next ? host.Next : host.Previous;
+        button.Focus(NavigationMethod.Tab);
+        host.Press(PhysicalKey.Enter);
+
+        Assert.False(button.IsEnabled);
+        Assert.True(host.Box.IsFocused);
+        Assert.Equal(next ? "3" : "1", host.Box.SelectedText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AButtonThatIsOffAndOnAgainInOneTurnKeepsTheFocus(bool inRing)
+    {
+        // Another document: its page arrives before its number of pages.
+        var host = new Host(page: 4, count: 5);
+        if (inRing)
+        {
+            host.AttachRing();
+        }
+
+        host.Next.Focus(NavigationMethod.Tab);
+        host.Field.Page = 8;
+        Assert.False(host.Next.IsEnabled);
+        host.Field.PageCount = 20;
+        ControlHarness.Settle(host.Window);
+
+        Assert.True(host.Next.IsFocused);
+        Assert.Contains(":focus-visible", host.Next.Classes);
+    }
+
+    [AvaloniaFact]
+    public void AFocusThatTheAppPlacesMeanwhileIsLeftAlone()
+    {
+        var host = new Host(page: 2, count: 3);
+        host.Next.Focus(NavigationMethod.Tab);
+        host.Field.Page = 3;
+        host.After.Focus();
+        ControlHarness.Settle(host.Window);
+        Assert.True(host.After.IsFocused);
     }
 
     [AvaloniaFact]

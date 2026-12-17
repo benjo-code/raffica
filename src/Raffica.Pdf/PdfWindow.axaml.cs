@@ -1137,7 +1137,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         // The tool is the window's, not the tab's: a tool left over from another tab does not run beside a mode of this one.
         EndToolAgainstTheModes();
-        ClearTextEditHint();
         ShowActiveView();
         EnforceAnnotatePermission(showCard: false);
         RefreshCommandStates();

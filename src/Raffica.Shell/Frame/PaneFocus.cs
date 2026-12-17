@@ -16,7 +16,8 @@ namespace Raffica.Shell.Frame;
 /// (<see cref="IPaneStop.IsPaneFocused"/>) and the status bar shows "Focus: stop". A pointer press anywhere and Esc end the
 /// navigation. A stop that loses its focused control (it closes, its content or its tabs are replaced, the control is disabled)
 /// hands the focus on, whether a navigation runs or not: an index to another of its tabs, else to the document pane, unless the app
-/// places the focus itself. While a <see cref="DialogHost"/> of the window shows a dialog F6 is consumed and does nothing.
+/// places the focus itself. A control that is usable again by then (disabled and enabled in one turn) gets the focus back. While a
+/// <see cref="DialogHost"/> of the window shows a dialog F6 is consumed and does nothing.
 /// </summary>
 public sealed class PaneFocus
 {
@@ -31,6 +32,10 @@ public sealed class PaneFocus
     // The control that had the focus last of all in a stop, and its stop.
     private InputElement? _holder;
     private IPaneStop? _holderStop;
+
+    // How the holder got the focus (its ring shows only for the keyboard), and whether it lost it because it could no longer take it.
+    private NavigationMethod _holderMethod;
+    private bool _holderDropped;
     private bool _checkQueued;
 
     // The host whose dialog holds back the check.
@@ -49,6 +54,7 @@ public sealed class PaneFocus
 
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        window.Activated += (_, _) => OnActivated();
         foreach (var stop in stops)
         {
             Watch(stop);
@@ -171,6 +177,8 @@ public sealed class PaneFocus
                 {
                     _holder = source;
                     _holderStop = stop;
+                    _holderMethod = e.NavigationMethod;
+                    _holderDropped = false;
                 }
             },
             handledEventsToo: true);
@@ -189,6 +197,7 @@ public sealed class PaneFocus
                     EndAt(stop);
                 }
 
+                _holderDropped |= _holder is { } holder && !CanTakeFocus(holder);
                 QueueCheck();
             }
         };
@@ -299,7 +308,7 @@ public sealed class PaneFocus
     }
 
     // Finds the focus a new place when the control of a stop that held it last can no longer take it (closed, removed, disabled) and nothing else has it. A control that still can
-    // is left alone: the window lost the keyboard, or a popup is open, and the control gets the focus back.
+    // gets it back when it could not for a moment; else it is left alone: the window lost the keyboard, or a popup is open, and the control gets the focus back from there.
     private void CheckFocus()
     {
         if (_holder is not { } holder || _holderStop is not { } stop)
@@ -313,8 +322,18 @@ public sealed class PaneFocus
             return;
         }
 
-        if (IsOnScreen(holder) && holder is { Focusable: true, IsEffectivelyEnabled: true })
+        if (CanTakeFocus(holder))
         {
+            // A popup that has the focus counts as well: it shares the focus manager of its window.
+            if (_holderDropped && _window.IsActive)
+            {
+                _holderDropped = false;
+                if (Focused() is null)
+                {
+                    holder.Focus(_holderMethod);
+                }
+            }
+
             return;
         }
 
@@ -337,6 +356,17 @@ public sealed class PaneFocus
             End();
         }
     }
+
+    // A window in the background gets no focus back; what was left open then is done now.
+    private void OnActivated()
+    {
+        if (_holderDropped)
+        {
+            QueueCheck();
+        }
+    }
+
+    private static bool CanTakeFocus(InputElement control) => IsOnScreen(control) && control is { Focusable: true, IsEffectivelyEnabled: true };
 
     private bool Place(int index, bool marked) =>
         marked

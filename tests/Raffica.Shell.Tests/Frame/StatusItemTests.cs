@@ -198,10 +198,67 @@ public sealed class StatusItemTests
         Assert.True(item.IsEnabled);
         Assert.Null(ToolTip.GetTip(item));
 
-        // A tooltip of the app is not touched while the command is enabled.
+        // A tooltip of the app is not touched while the command is enabled, gives way to the reason and comes back, every time.
         ToolTip.SetTip(item, "No dictionary for French");
         item.RefreshState();
         Assert.Equal("No dictionary for French", ToolTip.GetTip(item));
+        for (var cycle = 0; cycle < 2; cycle++)
+        {
+            enabled = false;
+            item.RefreshState();
+            Assert.Equal("No document is open.", Assert.IsType<TooltipContent>(ToolTip.GetTip(item)).Description);
+            enabled = true;
+            item.RefreshState();
+            Assert.Equal("No dictionary for French", ToolTip.GetTip(item));
+        }
+
+        // The app changes its tooltip while the item is disabled: the reason stays until the item is enabled.
+        enabled = false;
+        item.RefreshState();
+        ToolTip.SetTip(item, "No dictionary for Spanish");
+        Assert.Equal("No document is open.", Assert.IsType<TooltipContent>(ToolTip.GetTip(item)).Description);
+        enabled = true;
+        item.RefreshState();
+        Assert.Equal("No dictionary for Spanish", ToolTip.GetTip(item));
+
+        // It takes the tooltip away meanwhile.
+        enabled = false;
+        item.RefreshState();
+        ToolTip.SetTip(item, null);
+        Assert.IsType<TooltipContent>(ToolTip.GetTip(item));
+        enabled = true;
+        item.RefreshState();
+        Assert.Null(ToolTip.GetTip(item));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("French")]
+    [InlineData(null)]
+    public void ATooltipContentOfTheAppIsKeptAndNeverWrittenTo(string? text)
+    {
+        var enabled = true;
+        var own = new TooltipContent { Title = "Language", Description = "No dictionary" };
+        var item = new StatusItem { Text = text, IconKey = "Raffica.Icon.Save", Command = Command(enabled: () => enabled) };
+        ToolTip.SetTip(item, own);
+        Show(item);
+        item.RefreshState();
+        Assert.Same(own, ToolTip.GetTip(item));
+
+        enabled = false;
+        item.RefreshState();
+        Assert.Equal("No document is open.", Assert.IsType<TooltipContent>(ToolTip.GetTip(item)).Description);
+        Assert.Equal(("Language", "No dictionary"), (own.Title, own.Description));
+
+        enabled = true;
+        item.RefreshState();
+        Assert.Same(own, ToolTip.GetTip(item));
+
+        // Without a command the item is the app's again, with its tooltip.
+        enabled = false;
+        item.RefreshState();
+        item.Command = null;
+        Assert.True(item.IsEnabled);
+        Assert.Same(own, ToolTip.GetTip(item));
     }
 
     [AvaloniaFact]
