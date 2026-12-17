@@ -64,11 +64,16 @@ internal sealed partial class WriteWindow
     }
 
     // A pane closed or changed under the keyboard, another tab was chosen, or the pointer is done in the status bar: the document takes the focus, also from a control that is still there
-    // (the close button of a pane), and a running F6 navigation goes on there. A control the user goes to meanwhile keeps the focus.
+    // (the close button of a pane), and a running F6 navigation goes on there. The navigation goes to the first control of the document, which is the find box while the find bar is open: the page takes
+    // the keyboard from it at once. A control the user goes to meanwhile keeps the focus.
     private void LeaveForDocument()
     {
-        var leaving = FocusedElement();
         _paneFocus.Follow(DocumentPane);
-        FocusActiveView(leaving: leaving);
+        if (_paneFocus.IsNavigating)
+        {
+            ActiveView?.Focus();
+        }
+
+        FocusActiveView(leaving: FocusedElement());
     }
 }

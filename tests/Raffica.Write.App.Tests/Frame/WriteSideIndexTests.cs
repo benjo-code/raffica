@@ -369,6 +369,42 @@ public sealed class WriteSideIndexTests
         Assert.True(window.DocumentPane.IsPaneFocused);
     }
 
+    // The find box is the first control of the document while the find bar is open, so F6 goes there; a pane that closes gives the keyboard to the page all the same.
+    [AvaloniaFact]
+    public async Task APaneClosedWithTheFindBarOpenGivesTheKeyboardToThePage()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture);
+        Assert.True(window.RunCommand(WriteCommandIds.FindOpen));
+        Layout(window);
+        var box = window.ActiveFind!.Bar.FindBox;
+        Assert.True(box.IsKeyboardFocusWithin);
+
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.True(window.LeftIndex.IsKeyboardFocusWithin);
+        Press(window, PhysicalKey.Enter);
+        Layout(window);
+        Assert.True(window.OutlineHost.IsKeyboardFocusWithin);
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Press(window, PhysicalKey.Enter);
+        Assert.False(window.OutlineHost.IsOpen);
+        Assert.True(window.ActiveView!.IsFocused, $"{Focused(window)}");
+        await Task.Delay(100);
+        Layout(window);
+        Assert.True(window.ActiveView.IsFocused, $"{Focused(window)}");
+        Assert.True(window.DocumentPane.IsPaneFocused);
+
+        window.KeyTextInput("x");
+        WindowFixture.Pump();
+        Assert.True(string.IsNullOrEmpty(box.Text));
+        Assert.True(tab.IsDirty);
+
+        // F6 itself still goes to the find box.
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
+        Press(window, PhysicalKey.F6);
+        Assert.True(box.IsKeyboardFocusWithin, $"{Focused(window)}");
+    }
+
     private static Control Focused(WriteWindow window) => Assert.IsType<Control>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
 
     private static bool HasRing(Control control) => control.Classes.Contains(":focus-visible");
