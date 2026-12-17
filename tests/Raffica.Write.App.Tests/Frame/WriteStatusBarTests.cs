@@ -2,9 +2,11 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Raffica.Core.Viewing;
 using Raffica.Shell;
@@ -379,6 +381,112 @@ public sealed class WriteStatusBarTests
     }
 
     [AvaloniaFact]
+    public async Task TheZoomMenuKeepsTheKeyboardAfterAClick()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two")));
+        ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        Caret(window, tab, 0, 0);
+        Assert.True(window.ActiveView!.Focus());
+        await Task.Delay(350);
+
+        async Task OpenMenuAsync()
+        {
+            PointerClick(window, ZoomValue(window));
+            await Task.Delay(100);
+            Layout(window);
+            Assert.True(window.Status.ZoomMenu!.IsOpen);
+            Assert.False(window.ActiveView.IsFocused, "the page has not taken the keyboard from the open menu");
+        }
+
+        await OpenMenuAsync();
+        Press(window, PhysicalKey.Escape);
+        Assert.False(window.Status.ZoomMenu!.IsOpen);
+
+        await OpenMenuAsync();
+        var entries = window.Status.ZoomMenu.Items.OfType<MenuItem>().ToList();
+        Press(window, PhysicalKey.ArrowDown);
+        var chosen = entries.FindIndex(e => e.IsSelected || e.IsFocused);
+        Assert.True(chosen >= 0, "Down goes to an entry");
+        for (; chosen < 1; chosen++)
+        {
+            Press(window, PhysicalKey.ArrowDown);
+        }
+
+        Press(window, PhysicalKey.Enter);
+        Assert.False(window.Status.ZoomMenu.IsOpen);
+        Assert.Equal(ZoomMode.FitWidth, window.ActiveView.ZoomMode);
+        Assert.Equal("one two", ParagraphProjection.Build((Paragraph)tab.Docx.Model.Body.Blocks[0], ProjectionHost.Plain).Text);
+    }
+
+    [AvaloniaFact]
+    public async Task TheListsOfTheOtherItemsKeepTheKeyboardAfterAClick()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, Document(fixture, T("one two")));
+        ShellTheme.Apply(Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        await WindowFixture.WaitAsync(() => window.StatusItems.Words.IsVisible);
+        Assert.True(window.ActiveView!.Focus());
+        await Task.Delay(350);
+        Caret(window, tab, 0, 1);
+
+        PointerClick(window, window.StatusItems.Words);
+        await Task.Delay(100);
+        Layout(window);
+        Assert.True(window.WordCountFlyout!.IsOpen);
+        Assert.False(window.ActiveView.IsFocused);
+        Press(window, PhysicalKey.Escape);
+        Assert.False(window.WordCountFlyout.IsOpen);
+
+        PointerClick(window, window.StatusItems.Language);
+        await Task.Delay(100);
+        Layout(window);
+        var picker = window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().Single(p => p.Command.Id == WriteCommandIds.SpellLanguage);
+        Assert.True(picker.IsDropDownOpen);
+        Assert.False(window.ActiveView.IsFocused);
+        Press(window, PhysicalKey.Escape);
+        Assert.False(picker.IsDropDownOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnItemWhoseListTakesNoFocusKeepsItWhileTheListIsOpen(bool byCommand)
+    {
+        using var fixture = new WindowFixture();
+        var (window, _) = await OpenAsync(fixture, WindowFixture.Poi);
+        var item = new StatusItem { Text = "more" };
+        var popup = new Popup { Child = new TextBlock { Text = "nothing to focus" }, PlacementTarget = item, Placement = PlacementMode.Top, IsLightDismissEnabled = true };
+        ((ISetLogicalParent)popup).SetParent(item);
+        if (byCommand)
+        {
+            item.Command = new CommandDefinition("test.more", "More", "Raffica.Icon.Save", "1", () => popup.IsOpen = true);
+        }
+        else
+        {
+            item.Click += (_, _) => popup.IsOpen = true;
+        }
+
+        window.Status.Leading.Add(item);
+        Assert.True(window.ActiveView!.Focus());
+        await Task.Delay(350);
+
+        PointerClick(window, item);
+        await Task.Delay(100);
+        Layout(window);
+        Assert.True(popup.IsOpen);
+        Assert.True(item.IsFocused, "the page has not taken the keyboard from the item of the open list");
+        popup.IsOpen = false;
+    }
+
+    private static void Press(WriteWindow window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        WindowFixture.Pump();
+    }
+
+    [AvaloniaFact]
     public async Task TheKeyboardStaysInTheBarItWentTo()
     {
         using var fixture = new WindowFixture();
@@ -387,29 +495,22 @@ public sealed class WriteStatusBarTests
         await Task.Delay(350);
         WindowFixture.Pump();
 
-        void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
-        {
-            window.KeyPressQwerty(key, modifiers);
-            window.KeyReleaseQwerty(key, modifiers);
-            WindowFixture.Pump();
-        }
-
-        Press(PhysicalKey.F6, RawInputModifiers.Shift);
+        Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
         Assert.True(window.Status.IsKeyboardFocusWithin);
         for (var i = 0; i < 12 && !window.StatusItems.View[1].IsFocused; i++)
         {
-            Press(PhysicalKey.Tab);
+            Press(window, PhysicalKey.Tab);
         }
 
         Assert.True(window.StatusItems.View[1].IsFocused);
-        Press(PhysicalKey.Enter);
+        Press(window, PhysicalKey.Enter);
         await Task.Delay(50);
         WindowFixture.Pump();
         Assert.Equal(WriteView.Writing, window.ActiveView!.Mode);
         Assert.True(window.StatusItems.View[1].IsFocused);
 
-        Press(PhysicalKey.Tab);
-        Press(PhysicalKey.Enter);
+        Press(window, PhysicalKey.Tab);
+        Press(window, PhysicalKey.Enter);
         await Task.Delay(50);
         WindowFixture.Pump();
         Assert.True(window.Status.IsKeyboardFocusWithin);

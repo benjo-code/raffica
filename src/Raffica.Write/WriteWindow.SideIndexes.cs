@@ -33,6 +33,7 @@ internal sealed partial class WriteWindow
             ],
         };
         OutlineHost = new Pane { Title = WriteStrings.PaneOutline, Width = OutlinePaneWidth, IsOpen = false, CloseCommand = DefinitionOf(WriteCommandIds.Outline) };
+        OutlineHost.GotFocus += (_, _) => (OutlineHost.Content as OutlinePane)?.Engage();
         FormattingHost = new Pane { Title = WriteStrings.CmdFormatting, Width = FormattingPaneWidth, IsOpen = false };
 
         SideTabDefinition Tab(string label, string id)

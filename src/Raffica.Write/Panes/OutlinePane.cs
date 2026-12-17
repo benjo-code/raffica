@@ -73,7 +73,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         _list.PointerCaptureLost += OnPointerCaptureLost;
         _list.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         _list.SelectionChanged += (_, _) => RefreshButtons();
-        _list.GotFocus += OnPaneFocused;
+        _list.GotFocus += OnListFocused;
         view.GotFocus += OnViewFocused;
         DetachedFromVisualTree += (_, _) => CancelDrag();
 
@@ -93,7 +93,6 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         _body.Children.Add(_hint);
         Content = _body;
         _footer = CreateFooter();
-        _footer.GotFocus += OnPaneFocused;
 
         view.Runner.Changed += OnRunnerChanged;
         tab.ModelEdited += OnModelEdited;
@@ -144,10 +143,13 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
     internal bool IsDisposed => _disposed;
 
     /// <summary>
-    /// Whether the user is working in this pane: its list took the keyboard focus and the page view has not taken it back since. While it is, the outline commands act on <see cref="SelectedParagraph"/>
+    /// Whether the user is working in this pane: a part of it (the list, or the footer or the header of its slot, see <see cref="Engage"/>) took the keyboard focus and the page view has not taken it back since. While it is, the outline commands act on <see cref="SelectedParagraph"/>
     /// and not on the heading at the caret. A click on a ribbon button changes neither.
     /// </summary>
     internal bool Engaged { get; private set; }
+
+    /// <summary>The user works in the pane now. The window says so for the parts of the slot that are not the pane's own (the header with its close button, the footer).</summary>
+    internal void Engage() => Engaged = true;
 
     /// <summary>The paragraph of the selected row, or null when no row is selected.</summary>
     internal Paragraph? SelectedParagraph => _list.SelectedItem is OutlineRow row ? row.Paragraph : null;
@@ -201,8 +203,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         CancelDrag();
         _disposed = true;
         _view.Runner.Changed -= OnRunnerChanged;
-        _list.GotFocus -= OnPaneFocused;
-        _footer.GotFocus -= OnPaneFocused;
+        _list.GotFocus -= OnListFocused;
         _view.GotFocus -= OnViewFocused;
         _tab.ModelEdited -= OnModelEdited;
         _tab.Disposing -= Dispose;
@@ -397,7 +398,7 @@ internal sealed partial class OutlinePane : UserControl, IPaneSheet, IDisposable
         }
     }
 
-    private void OnPaneFocused(object? sender, RoutedEventArgs e) => Engaged = true;
+    private void OnListFocused(object? sender, RoutedEventArgs e) => Engage();
 
     private void OnViewFocused(object? sender, RoutedEventArgs e) => Engaged = false;
 

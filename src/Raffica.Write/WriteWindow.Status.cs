@@ -68,19 +68,25 @@ internal sealed partial class WriteWindow
         bar.Trailing.AddRange(StatusItems.View);
         bar.AddHandler(PointerPressedEvent, (_, _) => _statusByPointer = true, RoutingStrategies.Tunnel, handledEventsToo: true);
         bar.AddHandler(KeyDownEvent, (_, _) => _statusByPointer = false, RoutingStrategies.Tunnel, handledEventsToo: true);
-        bar.AddHandler(PointerReleasedEvent, (_, _) => PostLeave(), RoutingStrategies.Bubble, handledEventsToo: true);
+        bar.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(LeaveStatusBar, DispatcherPriority.Input), RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // An entry of the zoom menu: the menu gives the focus back to the value it was opened from.
-        bar.CommandInvoked += _ =>
+        // An entry of the zoom menu ran: the menu is closed and gave the focus back to the value it was opened from, which is done now.
+        bar.CommandInvoked += command =>
         {
-            if (_statusByPointer)
+            if (_statusByPointer && bar.ZoomCommands.Contains(command))
             {
-                PostLeave();
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        if (IsInside(Status, FocusedElement()))
+                        {
+                            LeaveForDocument();
+                        }
+                    },
+                    DispatcherPriority.Input);
             }
         };
         return bar;
-
-        void PostLeave() => Dispatcher.UIThread.Post(LeaveStatusBar, DispatcherPriority.Input);
 
         StatusItem ViewButton(string id)
         {
@@ -89,12 +95,12 @@ internal sealed partial class WriteWindow
         }
     }
 
-    // The pointer is done in the bar: the keys belong to the page again, or the next ones would be typed into a button. The items that open a list keep the focus for it, and so does the bar for a
-    // user who went there with the keyboard.
+    // The pointer is done in the bar: the keys belong to the page again, or the next ones would be typed into a button. Only what acts in place does so, the slider and the
+    // buttons of the classes switch and step; any other item may open a menu, a flyout or a list on a click, and the page must not take the keyboard from that.
     private void LeaveStatusBar()
     {
         var focused = FocusedElement();
-        if (IsInside(Status, focused) && !ReferenceEquals(focused, StatusItems.Words) && !ReferenceEquals(focused, StatusItems.Language))
+        if (IsInside(Status, focused) && (focused is not StatusItem item || item.Classes.Contains("switch") || item.Classes.Contains("step")))
         {
             LeaveForDocument();
         }

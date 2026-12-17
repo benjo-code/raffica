@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Raffica.Shell;
 using Raffica.Write;
 using Raffica.Write.Commands;
@@ -308,6 +309,27 @@ public sealed class OutlinePaneMoveTests
         AltShift(s, Key.Up, PhysicalKey.ArrowUp);
         Assert.Equal(2, s.Session.Editor.History.UndoCount);
         Assert.False(string.IsNullOrEmpty(s.Window.Status.Hint));
+    }
+
+    [AvaloniaFact]
+    public async Task TheKeysActOnTheSelectedRowFromTheHeader()
+    {
+        using var fixture = new WindowFixture();
+        var s = await OpenStandardAsync(fixture);
+        UseKeysOf(s, macOs: false);
+        s.Pane.List.SelectedIndex = 0;
+        s.Window.ViewOf(s.Tab)!.Focus();
+        WindowFixture.Pump();
+        var last = P(s.Tab, 7);
+        s.Session.SetSelection(new TextRange(new TextPosition(StoryRef.Body, last, 0), new TextPosition(StoryRef.Body, last, 0)));
+        var close = s.Window.OutlineHost.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Close");
+        Assert.True(close.Focus(NavigationMethod.Tab));
+        WindowFixture.Pump();
+
+        AltShift(s, Key.Down, PhysicalKey.ArrowDown);
+
+        Assert.Equal(["B", "under b", "A", "under a", "A1", "under a1", "C", "under c"], Order(s.Tab));
+        Assert.True(close.IsFocused);
     }
 
     [AvaloniaFact]
