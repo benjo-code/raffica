@@ -687,6 +687,7 @@ public sealed class PdfSideIndexTests
         Assert.False(string.IsNullOrEmpty(reason));
         Assert.Equal(reason, Assert.IsType<TooltipContent>(ToolTip.GetTip(marks)).Description);
         Assert.True(ToolTip.GetShowOnDisabled(marks));
+        Assert.Equal(reason, AutomationProperties.GetHelpText(marks));
 
         // The pane counts the marks and has no close button; its footer holds Apply, off with its reason until there is something to apply.
         var pane = Assert.IsType<RedactPane>(window.CommentsPane.Content);
@@ -1073,9 +1074,10 @@ public sealed class PdfSideIndexTests
         Assert.True(window.NavigationPane.IsKeyboardFocusWithin);
     }
 
-    // The header of the pane (its close button) passes the keys to the list as the footer does; Enter and Space stay with the button. Copy copies no text of the document behind the pane.
+    // From the header of the pane (its close button) only the keys that change nothing go to the list: who presses Delete on "Close" does not mean the selected pages.
+    // Enter and Space stay with the button, and Copy copies no text of the document behind the pane.
     [AvaloniaFact]
-    public async Task TheKeysOfTheOrganizeListWorkFromTheHeader()
+    public async Task OnlyKeysThatChangeNothingGoFromTheHeaderToTheOrganizeList()
     {
         using var fixture = WindowFixture.Create();
         var window = fixture.Window;
@@ -1092,9 +1094,25 @@ public sealed class PdfSideIndexTests
 
         tab.Organize.Selection.Select(1);
         ViewFixture.Pump();
-        PressKey(window, PhysicalKey.ArrowDown, RawInputModifiers.Alt);
-        Assert.Equal([0, 2, 1, 3, 4, 5], Order(tab));
-        Assert.True(close.IsFocused);
+        (PhysicalKey Key, RawInputModifiers Modifiers)[] changing =
+        [
+            (PhysicalKey.Delete, RawInputModifiers.None),
+            (PhysicalKey.ArrowDown, RawInputModifiers.Alt),
+            (PhysicalKey.ArrowUp, RawInputModifiers.Alt),
+            (PhysicalKey.Home, RawInputModifiers.Alt),
+            (PhysicalKey.End, RawInputModifiers.Alt),
+            (PhysicalKey.BracketLeft, RawInputModifiers.None),
+            (PhysicalKey.BracketRight, RawInputModifiers.None),
+            (PhysicalKey.D, command),
+        ];
+        Assert.All(changing, k =>
+        {
+            PressKey(window, k.Key, k.Modifiers);
+            Assert.Equal([0, 1, 2, 3, 4, 5], Order(tab));
+            Assert.All(tab.Organize.Plan.Slots, slot => Assert.Equal(0, slot.ExtraRotation));
+            Assert.Equal([1], tab.Organize.Selection.Positions);
+            Assert.True(close.IsFocused);
+        });
 
         PressKey(window, PhysicalKey.Space);
         Assert.False(window.NavigationPane.IsOpen);

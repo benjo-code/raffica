@@ -596,10 +596,13 @@ internal sealed class OrganizeList : UserControl, IDisposable
         }
     }
 
-    /// <summary>A key pressed on a control that acts on the selected pages but stands outside the list (the header and the footer of the pane): the keys of the list work there too, the keyboard stays where it is.</summary>
-    internal void HandleKeyFromOutside(KeyEventArgs e)
+    /// <summary>
+    /// A key pressed in the pane but outside the list. On a control that acts on the selected pages (the footer) every key of the list works; elsewhere (<paramref name="mayChange"/> false, the close button) only
+    /// the ones that leave the pages as they are. The keyboard stays where it is.
+    /// </summary>
+    internal void HandleKeyFromOutside(KeyEventArgs e, bool mayChange)
     {
-        if (!_disposed && _session.IsActive)
+        if (!_disposed && _session.IsActive && (mayChange || IsSelectAll(e)))
         {
             HandleKey(e, wasFocused: -1);
         }
@@ -617,6 +620,8 @@ internal sealed class OrganizeList : UserControl, IDisposable
     /// <summary>The modifier of the page list's everyday keys (duplicate, select all): Ctrl, Cmd on macOS; settable for tests.</summary>
     internal KeyModifiers CommandModifier { get; set; } = KeyNames.CommandModifier;
 
+    private bool IsSelectAll(KeyEventArgs e) => e.Key == Key.A && e.KeyModifiers == CommandModifier;
+
     private void HandleKey(KeyEventArgs e, int wasFocused)
     {
         if (BracketTurn(e) is { } turn)
@@ -631,7 +636,7 @@ internal sealed class OrganizeList : UserControl, IDisposable
             {
                 e.Handled = Edit(_session.Duplicate);
             }
-            else if (e.Key == Key.A)
+            else if (IsSelectAll(e))
             {
                 e.Handled = true;
                 _session.Selection.SelectAll();
