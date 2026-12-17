@@ -1,6 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Organizing;
 using Raffica.Shell.Frame;
@@ -9,7 +10,7 @@ namespace Raffica.Pdf.Panes;
 
 /// <summary>
 /// What the sheet around the pages pane shows: the number of pages and, only while the page plan is open, the footer with the commands of the selected pages (turn, move up, move down, delete).
-/// The footer is made when the frame first asks for it in the mode. The keys of the page list work from its buttons too, and a button that turns off under the keyboard gives the focus to the list.
+/// The footer is made when the frame first asks for it in the mode. The keys of the page list work from its buttons and from the header too (<see cref="HandleSheetKey"/>), and a button that turns off under the keyboard gives the focus to the list.
 /// </summary>
 internal sealed partial class PagesPane
 {
@@ -74,14 +75,17 @@ internal sealed partial class PagesPane
         }
 
         RefreshFooter();
-        var row = PaneFooter.Row(PaneFooter.Label(PdfStrings.OrganizeFooterPage), PaneFooter.Group([.. _footerButtons.Select(b => b.Button)]));
-        row.AddHandler(KeyDownEvent, OnFooterKeyDown, RoutingStrategies.Tunnel);
-        return row;
+        return PaneFooter.Row(PaneFooter.Label(PdfStrings.OrganizeFooterPage), PaneFooter.Group([.. _footerButtons.Select(b => b.Button)]));
     }
 
-    private void OnFooterKeyDown(object? sender, KeyEventArgs e)
+    /// <summary>
+    /// A key pressed anywhere in the sheet (the window hands it over before the controls see it): on a button of the header or the footer the keys of the page list work as in the list,
+    /// except Enter and Space, which press the button. Does nothing while no page plan is open.
+    /// </summary>
+    public void HandleSheetKey(KeyEventArgs e)
     {
-        if (_organize is { } list && e.Key is not (Key.Enter or Key.Space))
+        ArgumentNullException.ThrowIfNull(e);
+        if (_organize is { } list && e.Key is not (Key.Enter or Key.Space) && e.Source is Visual source && !ReferenceEquals(source, this) && !this.IsVisualAncestorOf(source))
         {
             list.HandleKeyFromOutside(e);
         }

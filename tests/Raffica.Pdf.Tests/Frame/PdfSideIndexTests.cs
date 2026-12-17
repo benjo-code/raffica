@@ -1023,6 +1023,33 @@ public sealed class PdfSideIndexTests
         Assert.True(window.NavigationPane.IsKeyboardFocusWithin);
     }
 
+    // The header of the pane (its close button) passes the keys to the list as the footer does; Enter and Space stay with the button. Copy copies no text of the document behind the pane.
+    [AvaloniaFact]
+    public async Task TheKeysOfTheOrganizeListWorkFromTheHeader()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var (tab, _) = await OrganizingAsync(fixture);
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        var close = CloseButton(window.NavigationPane);
+        Assert.True(close.Focus(NavigationMethod.Tab));
+
+        PressKey(window, PhysicalKey.A, command);
+        Assert.Equal(6, tab.Organize.Selection.Positions.Count);
+        Assert.False(window.TextOf(tab)!.Selection.HasSelection);
+        PressKey(window, PhysicalKey.C, command);
+        Assert.True(close.IsFocused);
+
+        tab.Organize.Selection.Select(1);
+        ViewFixture.Pump();
+        PressKey(window, PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+        Assert.Equal([0, 2, 1, 3, 4, 5], Order(tab));
+        Assert.True(close.IsFocused);
+
+        PressKey(window, PhysicalKey.Space);
+        Assert.False(window.NavigationPane.IsOpen);
+    }
+
     // A button that turns off under the keyboard (its page is the last one now) gives the focus to the list, never to the document.
     [AvaloniaFact]
     public async Task AFooterButtonThatTurnsOffGivesTheKeyboardToTheList()

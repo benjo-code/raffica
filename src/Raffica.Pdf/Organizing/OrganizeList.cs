@@ -596,7 +596,7 @@ internal sealed class OrganizeList : UserControl, IDisposable
         }
     }
 
-    /// <summary>A key pressed on a control that acts on the selected pages but stands outside the list (the footer of the pane): the keys of the list work there too, the keyboard stays where it is.</summary>
+    /// <summary>A key pressed on a control that acts on the selected pages but stands outside the list (the header and the footer of the pane): the keys of the list work there too, the keyboard stays where it is.</summary>
     internal void HandleKeyFromOutside(KeyEventArgs e)
     {
         if (!_disposed && _session.IsActive)

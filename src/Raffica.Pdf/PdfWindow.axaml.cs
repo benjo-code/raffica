@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -151,6 +152,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         CreateSides();
         NavigationPane = new Pane { Title = PdfStrings.PanePages, Width = PagesPaneWidth };
+        NavigationPane.AddHandler(KeyDownEvent, (_, e) => (NavigationPane.Content as PagesPane)?.HandleSheetKey(e), RoutingStrategies.Tunnel);
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
         CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = MarksPaneWidth, IsOpen = false };
         Status = CreateStatusBar();
