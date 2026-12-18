@@ -143,9 +143,13 @@ public sealed class GermanLayoutTests
             window.Height = 700;
             ControlHarness.Settle(window);
 
+            // Names and folders (and the folder names of the left column) are meant to trim: they are checked as trimming text (an ellipsis, inside the window and
+            // every clipping parent), every other text must show whole, and no two cells of a row overlap.
             var clipped = LabelFit.FindClipped(
                 window,
-                block => block.Classes.Contains("start-name") || block.Classes.Contains("start-folder") || block.Classes.Contains("start-nav-name"));
+                _ => false,
+                trims: block => block.Classes.Contains("start-name") || block.Classes.Contains("start-folder") || block.Classes.Contains("start-nav-name"));
+            clipped = [.. clipped, .. StartViewTests.RowCellProblems(view)];
 
             Assert.True(clipped.Count == 0, $"Clipped on Start ({mode}):{Environment.NewLine}{string.Join(Environment.NewLine, clipped)}");
             window.Close();

@@ -166,7 +166,8 @@ public partial class StartView
         {
             task = source.ResolveAsync();
         }
-        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or IOException or UnauthorizedAccessException
+            or System.Runtime.InteropServices.ExternalException)
         {
             ApplyPlaces([]);
             return;
@@ -181,30 +182,30 @@ public partial class StartView
         _placesTask = AwaitPlacesAsync(task);
     }
 
+    // Whatever the source throws (a platform error, any exception of a custom source) leaves the places out; the fault is observed here, so no task is left faulted and unobserved.
     private async Task AwaitPlacesAsync(Task<IReadOnlyList<StartPlace>> task)
     {
-        IReadOnlyList<StartPlace> places;
-        try
-        {
-            places = await task.ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            places = [];
-        }
-
+        await ((Task)task).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        _ = task.Exception;
         _placesTask = null;
-        ApplyPlaces(places);
+        ApplyPlaces(task.IsCompletedSuccessfully ? task.Result : []);
     }
 
     private void ApplyPlaces(IReadOnlyList<StartPlace> places)
     {
         _places = places;
         ApplyPlacesToLocations();
-        if (_filesPart is not null && Recent is { Count: > 0 })
+        if (_filesPart is not null && Recent is { Count: > 0 } && places.Count > 0)
         {
-            // The folder text of the rows names the places now.
-            RebuildRows();
+            // The folder text of the rows names the places now; away, the next show makes the rows.
+            if (ReadyForFiles)
+            {
+                RebuildRows();
+            }
+            else
+            {
+                _filesDirty = true;
+            }
         }
 
         if (_pendingLocation is { } pending)

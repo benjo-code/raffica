@@ -5,7 +5,7 @@
   <!--
     Start in B1 (spec 5, item 10, and the boards Docs/design/direction-b1/B1-Start-light.html and -dark.html). On the desk (Surface.Desk),
     6 px from the window edges and the title bar:
-    - at the left a column 232 px wide (padding 8 / 4 / 10): Open, 34 high, on the band with the control edge, its icon, its name and the keycap of
+    - at the left a column 232 px wide (padding 8 / 4 / 10): Open, 34 high, on the band with the control edge, its 18 px icon, 9 px, its name and the keycap of
       its shortcut (the keycap of the search field), 12 px above the list; the list (one Tab stop) with the headings Locations and Folders of
       recent files in the index face 13 / 600 (10 px in, 8 above and 6 below), a 1 px sheet rule 7 px above and below the folders' heading, the
       items 32 high (padding 10, the 18 px icon slot in Text.Secondary, 10 px to the name, the count at the right), under the pointer the desk
@@ -13,10 +13,11 @@
     - at the right, 6 px beside it, the sheet: the band with the 1 px sheet edge on three sides and a 3 px radius at the top, scrolling as a whole,
       padded 26 at the top and 36 at the sides. New (the view heading, 14 px below) with the tiles (148 wide, padded 10, 6 apart; the preview a
       page of paper 128 x 166 with the clipped corner of 14 and the sheet edge, the caret of a blank page 1.5 x 13 in the brand 16 px down and
-      14 px in), 26 px above Files: the heading and the filter (270 x 28, the search icon), the heads (28, the index face, the control edge
-      below), the groups (34, the name at the bottom, 7 px above the rule) and the rows (36, Raffica.Size.RowFile, a rule below; the file icon
-      in the ink, the name 14 / 600, the folder and the date in Text.Secondary; Pin and More appear under the pointer and with the keyboard
-      in the row, a pinned file's pin always, filled in the ink).
+      14 px in), 26 px above Files: the heading and the filter (270 x 28, the search icon) 8 above the heads (28, the index face, the control
+      edge below), the groups (34, the name at the bottom, 7 px above the rule) and the rows (36, Raffica.Size.RowFile, a rule below; columns
+      2* name, 1.4* folder, 128 date, 76 actions, every cell padded 0, 10; the file icon in the ink, the name 14 / 600, the folder and the date in
+      Text.Secondary; under the pointer and with the keyboard in it a row takes State.Hover and shows Pin and More, a pinned file's pin always,
+      filled in the ink).
     No shadow.
   -->
   <Styles.Resources>
@@ -32,7 +33,7 @@
               <Border x:Name="PART_Nav" Classes="start-nav">
                 <DockPanel>
                   <Button x:Name="PART_Open" DockPanel.Dock="Top" Classes="start-open">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
                       <Border x:Name="PART_OpenIcon" />
                       <TextBlock x:Name="PART_OpenLabel" Grid.Column="1" Classes="ui-emphasis" VerticalAlignment="Center" />
                       <Border x:Name="PART_OpenKeycapBox" Grid.Column="2" Classes="search-keycap start-keycap" VerticalAlignment="Center">
@@ -152,7 +153,7 @@
 
   <!-- Files -->
   <Style Selector="Grid.start-files-top">
-    <Setter Property="Margin" Value="0,0,0,10" />
+    <Setter Property="Margin" Value="0,0,0,8" />
   </Style>
   <Style Selector="TextBox.start-filter">
     <Setter Property="Width" Value="270" />
@@ -167,7 +168,6 @@
   </Style>
   <Style Selector="Border.start-heads">
     <Setter Property="Height" Value="28" />
-    <Setter Property="Padding" Value="10,0" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
@@ -187,7 +187,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Rule}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
-  <Style Selector="Border.start-file:pointerover">
+  <Style Selector="Border.start-file:pointerover, Border.start-file:focus-within">
     <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
   </Style>
   <Style Selector="Button.start-row">
@@ -196,7 +196,7 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Padding" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="FocusAdorner">
@@ -218,9 +218,6 @@
   </Style>
   <Style Selector="TextBlock.start-row-secondary">
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
-  </Style>
-  <Style Selector="StackPanel.start-actions">
-    <Setter Property="Margin" Value="0,0,10,0" />
   </Style>
   <Style Selector="Button.start-act">
     <Setter Property="Width" Value="26" />

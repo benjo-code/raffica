@@ -23,11 +23,15 @@ internal static class LabelFit
     /// <summary>The offenders as <c>"&lt;Text&gt; (&lt;where&gt;)"</c>, in visual order.</summary>
     public static IReadOnlyList<string> FindClipped(Window window) => FindClipped(window, _ => false);
 
-    /// <summary>The offenders, leaving out the blocks <paramref name="mayTrim"/> names (text that is meant to trim, such as a file name in a column).</summary>
-    public static IReadOnlyList<string> FindClipped(Window window, Func<TextBlock, bool> mayTrim)
+    /// <summary>
+    /// The offenders, leaving out the blocks <paramref name="mayTrim"/> names. A block <paramref name="trims"/> names is text meant to trim (a file name in a column):
+    /// it must have an ellipsis and lie inside the window and every clipping parent, but may be narrower than its text.
+    /// </summary>
+    public static IReadOnlyList<string> FindClipped(Window window, Func<TextBlock, bool> mayTrim, Func<TextBlock, bool>? trims = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(mayTrim);
+        trims ??= _ => false;
         var roots = new List<Visual>();
         if (window.GetVisualDescendants().OfType<AppFrame>().FirstOrDefault() is { } frame)
         {
@@ -49,7 +53,8 @@ internal static class LabelFit
 
             foreach (var block in blocks)
             {
-                if (!string.IsNullOrEmpty(block.Text) && block.IsEffectivelyVisible && block.Bounds.Width > 0 && !mayTrim(block) && !Fits(block, window))
+                if (!string.IsNullOrEmpty(block.Text) && block.IsEffectivelyVisible && block.Bounds.Width > 0 && !mayTrim(block)
+                    && !(trims(block) ? block.TextTrimming != TextTrimming.None && Contained(block, window) : Fits(block, window)))
                 {
                     offenders.Add($"{block.Text} ({Where(block, root)})");
                 }

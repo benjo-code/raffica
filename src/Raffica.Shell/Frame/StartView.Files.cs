@@ -17,8 +17,11 @@ namespace Raffica.Shell.Frame;
 /// <summary>The Files part of Start: the heading with the filter and the table of pinned and recent files, with its rows and their menus.</summary>
 public partial class StartView
 {
-    // The columns of the heads and the rows: name, folder, date, the room of the two actions.
-    private const string FileColumns = "2*,1.4*,128,72";
+    // The columns of the heads and the rows: name, folder, date, the room of the two actions (26 + 4 + 26 and the 10 px of the cell on each side, the board's 76).
+    private const string FileColumns = "2*,1.4*,128,76";
+
+    // Every cell of the heads and the rows keeps 10 px on each side (the board's padding 0, 10), so no two texts ever touch.
+    private static readonly Thickness CellPadding = new(10, 0);
 
     private readonly List<FileRow> _rows = [];
     private readonly Dictionary<Button, RowMenu> _menus = [];
@@ -31,6 +34,9 @@ public partial class StartView
     private bool _filesScheduled;
     private string _filterText = string.Empty;
 
+    // The list or the places changed while Start was away (detached or hidden): the rows and folders are made again when it shows, once.
+    private bool _filesDirty;
+
     /// <summary>How many menus of rows were made (each on its first open).</summary>
     internal int MenusMade { get; private set; }
 
@@ -41,8 +47,10 @@ public partial class StartView
 
     private void OnRecentChanged()
     {
-        if (_filesPart is null)
+        if (_filesPart is null || !ReadyForFiles)
         {
+            // Away: nothing is made now (a file opened behind a document must not pay for Start); the next show does it once.
+            _filesDirty = _filesPart is not null;
             ScheduleFiles();
             return;
         }
@@ -54,7 +62,7 @@ public partial class StartView
     // The Files part is made one dispatcher turn after the view is attached, visible and loaded, so the first frame of a window never pays for it.
     private void ScheduleFiles()
     {
-        if (_filesPart is not null || _filesScheduled || !ReadyForFiles)
+        if ((_filesPart is not null && !_filesDirty) || _filesScheduled || !ReadyForFiles)
         {
             return;
         }
@@ -66,8 +74,20 @@ public partial class StartView
     private void BuildFilesIfReady()
     {
         _filesScheduled = false;
-        if (_filesPart is not null || !ReadyForFiles)
+        if (!ReadyForFiles)
         {
+            return;
+        }
+
+        if (_filesPart is not null)
+        {
+            if (_filesDirty)
+            {
+                _filesDirty = false;
+                RebuildFolders();
+                RebuildRows();
+            }
+
             return;
         }
 
@@ -140,11 +160,7 @@ public partial class StartView
             var head = new TextBlock { Text = names[i], VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             head.Classes.Add("index-small");
             head.Classes.Add("start-head");
-            if (i == 0)
-            {
-                // The name stands behind the 18 px icon and its 10 px gap.
-                head.Margin = new Thickness(IconSlot + 10, 0, 0, 0);
-            }
+            head.Margin = CellPadding;
 
             AutomationProperties.SetIsColumnHeader(head, true);
             Grid.SetColumn(head, i);
@@ -165,8 +181,16 @@ public partial class StartView
         }
 
         CloseMenu();
+        _filesDirty = false;
         var focused = FocusedRow(out var focusedIndex);
         RowBuildCount++;
+        if (recent.Count == 0 && !string.IsNullOrEmpty(_filter.Text))
+        {
+            // With no file left the filter hides: it holds no text that would hide the next file. The rows are being made here, so the change makes none.
+            _filterText = string.Empty;
+            _filter.Text = string.Empty;
+        }
+
         _rows.Clear();
         _menus.Clear();
         _table.Children.Clear();
@@ -234,9 +258,15 @@ public partial class StartView
             KeyboardNavigation.SetTabOnceActiveElement(_table!, target.Open);
             target.Open.Focus(_lastInput);
         }
+        else if (_filter is { IsVisible: true } filter)
+        {
+            // The filter left no row: the keyboard goes back to it.
+            filter.Focus(_lastInput);
+        }
         else
         {
-            _filter?.Focus(_lastInput);
+            // The last file is gone and the filter with it: the first tile, else Open.
+            FocusFirst();
         }
     }
 
@@ -268,11 +298,13 @@ public partial class StartView
         var name = new TextBlock { Text = file.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         name.Classes.Add("ui-emphasis");
         name.Classes.Add("start-name");
-        var nameCell = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { icon, name } };
-        var folder = new TextBlock { Text = row.FolderText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        // A grid, not a stack: the name gets the width of its column and trims there.
+        Grid.SetColumn(name, 1);
+        var nameCell = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, Margin = CellPadding, Children = { icon, name } };
+        var folder = new TextBlock { Text = row.FolderText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = CellPadding };
         folder.Classes.Add("start-row-secondary");
         folder.Classes.Add("start-folder");
-        var date = new TextBlock { Text = row.DateText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var date = new TextBlock { Text = row.DateText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = CellPadding };
         date.Classes.Add("index-figure");
         date.Classes.Add("start-row-secondary");
         Grid.SetColumn(folder, 1);
@@ -310,6 +342,7 @@ public partial class StartView
             Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
+            Margin = CellPadding,
             Children = { pin, more },
         };
         actions.Classes.Add("start-actions");

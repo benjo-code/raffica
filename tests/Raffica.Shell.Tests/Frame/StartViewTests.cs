@@ -168,6 +168,18 @@ public sealed class StartViewTests : IDisposable
         // The preview stands under the heading: the tile's padding is outside the column.
         Assert.Equal(At(ControlHarness.Part<TextBlock>(view, "PART_NewHeading"), view).X, At(preview, view).X, 0.01);
 
+        // Open: the 18 px icon, 9 px, the label.
+        var openIcon = ControlHarness.Part<Border>(view, "PART_OpenIcon");
+        Assert.Equal(18, openIcon.Bounds.Width, 0.01);
+        Assert.Equal(9, At(ControlHarness.Part<TextBlock>(view, "PART_OpenLabel"), view).X - (At(openIcon, view).X + openIcon.Bounds.Width), 0.01);
+
+        // Files: the heading and the filter on one line, 8 above the heads of the table.
+        var filter = view.GetVisualDescendants().OfType<TextBox>().Single();
+        var top = filter.GetVisualParent<Grid>()!;
+        var heads = view.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("start-heads"));
+        Assert.Equal(8, At(heads, view).Y - (At(top, view).Y + top.Bounds.Height), 0.01);
+        Assert.Equal(28, heads.Bounds.Height, 0.01);
+
         var rows = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("start-file")).ToList();
         Assert.Equal(Files.Length, rows.Count);
         Assert.All(rows, r => Assert.Equal(36, r.Bounds.Height, 0.01));
@@ -722,32 +734,216 @@ public sealed class StartViewTests : IDisposable
         Assert.All(named, c => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(c)), c.GetType().Name));
     }
 
+    // Review focus 1: 50 entries with long names and deep folders at 800 px in German.
     [AvaloniaFact]
     public void TheFilesTableFitsAn800WindowInGerman()
     {
         ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
-        var (_, view) = Show(width: 800, height: 600);
+        var files = Enumerable.Range(1, 50)
+            .Select(i => new RecentFile(
+                $"Quartalsbericht der Abteilung Forschung und Entwicklung {i:00} mit Anhängen.docx",
+                Path.Combine(Docs, "Projekte", $"Kunde mit einem recht langen Namen {i}", "Verträge und Angebote", "2026", "Entwürfe"),
+                Now.AddHours(-i),
+                Pinned: i <= 3))
+            .ToList();
+        var (window, view) = Show(files, width: 800, height: 600);
         var sheet = ControlHarness.Part<Border>(view, "PART_Sheet");
+        Assert.Equal(50, Rows(view).Count);
 
-        // The heads and the dates show whole; the names and folders may trim.
+        // The heads show whole.
         var heads = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("start-head")).ToList();
         Assert.Equal(["Name", "Ordner", "Zuletzt geöffnet"], heads.Select(h => h.Text));
-        var whole = heads.Concat(view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("index-figure")));
-        foreach (var text in whole)
+        Assert.All(heads, h => Assert.True(NaturalWidth(h) <= h.Bounds.Width + 0.5, $"{h.Text} is cut"));
+
+        // Nothing overlaps, the cells keep their 10 px on each side, names and folders end in an ellipsis, the date and the actions keep their width.
+        Assert.Empty(RowCellProblems(view));
+        foreach (var row in view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("start-file")))
         {
-            var probe = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight, FontFeatures = text.FontFeatures };
-            probe.Measure(Size.Infinity);
-            Assert.True(probe.DesiredSize.Width <= text.Bounds.Width + 0.5, $"{text.Text} is cut");
+            var (name, folder, date, actions) = Cells(row);
+            Assert.Equal(TextTrimming.CharacterEllipsis, name.TextTrimming);
+            Assert.Equal(TextTrimming.CharacterEllipsis, folder.TextTrimming);
+            Assert.True(NaturalWidth(name) > name.Bounds.Width, $"{name.Text} is not trimmed");
+            Assert.True(NaturalWidth(folder) > folder.Bounds.Width, $"{folder.Text} is not trimmed");
+            Assert.True(NaturalWidth(date) <= date.Bounds.Width + 0.5, $"{date.Text} is cut");
+            Assert.Equal(128 - 20, date.Bounds.Width, 0.5);
+            Assert.Equal(26 + 4 + 26, actions.Bounds.Width, 0.5);
+            Assert.All(actions.Children.OfType<Button>(), b => Assert.Equal(new Size(26, 26), b.Bounds.Size));
         }
 
-        // Nothing of the table reaches beyond the sheet, and the actions stand inside it.
-        var right = At(sheet, view).X + sheet.Bounds.Width;
-        foreach (var more in Rows(view).Select(MoreOf))
+        // The focused row keeps its Pin and More visible, inside the sheet.
+        var focused = Rows(view)[10];
+        ControlHarness.KeyboardFocus(window, focused);
+        var right = At(sheet, view).X + sheet.Bounds.Width - 1 - 36;
+        foreach (var act in new[] { PinOf(focused), MoreOf(focused) })
         {
-            Assert.True(At(more, view).X + more.Bounds.Width <= right - 36 + 0.5);
+            Assert.Equal(1, act.Opacity);
+            Assert.True(At(act, view).X + act.Bounds.Width <= right + 0.5, "an action reaches beyond the sheet");
         }
 
         Assert.True(view.GetVisualDescendants().OfType<TextBox>().Single().Bounds.Width >= 270 - 0.5);
+    }
+
+    private static double NaturalWidth(TextBlock block)
+    {
+        var probe = new TextBlock
+        {
+            Text = block.Text,
+            FontFamily = block.FontFamily,
+            FontSize = block.FontSize,
+            FontWeight = block.FontWeight,
+            FontFeatures = block.FontFeatures,
+            LetterSpacing = block.LetterSpacing,
+        };
+        probe.Measure(Size.Infinity);
+        return probe.DesiredSize.Width;
+    }
+
+    private static (TextBlock Name, TextBlock Folder, TextBlock Date, StackPanel Actions) Cells(Border row)
+    {
+        var texts = row.GetVisualDescendants().OfType<TextBlock>().ToList();
+        return (
+            texts.Single(t => t.Classes.Contains("start-name")),
+            texts.Single(t => t.Classes.Contains("start-folder")),
+            texts.Single(t => t.Classes.Contains("index-figure")),
+            row.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Classes.Contains("start-actions")));
+    }
+
+    /// <summary>The rows whose cells overlap or touch: name, folder, date and actions each keep 10 px on both sides (the board's padding 0, 10), so 20 px stand between two of them.</summary>
+    internal static IReadOnlyList<string> RowCellProblems(StartView view)
+    {
+        var problems = new List<string>();
+        foreach (var row in view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("start-file")))
+        {
+            var (name, folder, date, actions) = Cells(row);
+            var cells = new Control[] { name, folder, date, actions };
+            for (var i = 0; i + 1 < cells.Length; i++)
+            {
+                var end = At(cells[i], view).X + cells[i].Bounds.Width;
+                var next = At(cells[i + 1], view).X;
+                if (next - end < 20 - 0.5)
+                {
+                    problems.Add($"{name.Text}: cell {i} ends at {end:0.#}, cell {i + 1} starts at {next:0.#}");
+                }
+            }
+
+            if (At(name, view).X - At(row, view).X < 10 + 18 + 10 - 0.5)
+            {
+                problems.Add($"{name.Text}: the name does not stand behind the icon");
+            }
+        }
+
+        return problems;
+    }
+
+    [AvaloniaFact]
+    public void AFocusedRowShowsTheHoverAndItsActions()
+    {
+        var (window, view) = Show();
+        var row = Row(view, "b.docx");
+        Assert.Equal(0, PinOf(row).Opacity);
+        Assert.NotEqual(ControlHarness.Token("Raffica.Brush.State.Hover"), ControlHarness.ColorOf(RowOf(row).Background));
+
+        ControlHarness.KeyboardFocus(window, row);
+
+        ControlHarness.AssertToken("Raffica.Brush.State.Hover", RowOf(row).Background, "focused row");
+        Assert.Equal(1, PinOf(row).Opacity);
+        Assert.Equal(1, MoreOf(row).Opacity);
+    }
+
+    [AvaloniaFact]
+    public void RowsAreNotRebuiltWhileStartIsDetached()
+    {
+        var (window, view) = Show();
+        Assert.Equal(1, view.RowBuildCount);
+
+        // Start goes behind a document: changes of the list wait.
+        window.Content = null;
+        ControlHarness.Settle(window);
+        view.Recent = [.. Files.Skip(1)];
+        view.Recent = [.. Files.Skip(2)];
+        ControlHarness.Settle(window);
+        Assert.Equal(1, view.RowBuildCount);
+
+        // Hidden counts as away too.
+        view.IsVisible = false;
+        window.Content = view;
+        ControlHarness.Settle(window);
+        view.Recent = [.. Files.Skip(3)];
+        ControlHarness.Settle(window);
+        Assert.Equal(1, view.RowBuildCount);
+
+        // Shown again: exactly one rebuild, with the list of now and its folders.
+        view.IsVisible = true;
+        ControlHarness.Settle(window);
+        Assert.Equal(2, view.RowBuildCount);
+        Assert.Equal(["c.docx", "d.pdf"], Rows(view).Select(r => AutomationProperties.GetName(r)));
+        Assert.Equal(2, ControlHarness.Part<StackPanel>(view, "PART_Folders").Children.Count);
+
+        // Nothing waits: another show builds nothing.
+        window.Content = null;
+        ControlHarness.Settle(window);
+        window.Content = view;
+        ControlHarness.Settle(window);
+        Assert.Equal(2, view.RowBuildCount);
+        Assert.Equal(1, view.FilesBuildCount);
+    }
+
+    [AvaloniaFact]
+    public void RemovingTheLastFileFocusesTheFirstTileAndClearsTheFilter()
+    {
+        var (window, view) = Show([Files[1]]);
+        view.RemoveRequested += file => view.Recent = [.. view.Recent!.Where(f => f != file)];
+        var filter = view.GetVisualDescendants().OfType<TextBox>().Single();
+        filter.Text = "b.";
+        ControlHarness.Settle(window);
+        ControlHarness.KeyboardFocus(window, Row(view, "b.docx"));
+
+        Press(window, Key.Apps, PhysicalKey.ContextMenu);
+        view.OpenMenu!.Items.OfType<MenuItem>().Last().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        view.OpenMenu?.Hide();
+        ControlHarness.Settle(window);
+
+        Assert.Empty(Rows(view));
+        Assert.False(filter.IsVisible);
+        Assert.Equal(string.Empty, filter.Text ?? string.Empty);
+        Assert.Same(Buttons(view, "start-tile").Single(), Focused(window));
+
+        // A new file shows again under an empty filter.
+        view.Recent = [Files[3]];
+        ControlHarness.Settle(window);
+        Assert.Equal(["c.docx"], Rows(view).Select(r => AutomationProperties.GetName(r)));
+    }
+
+    // A source of places that fails (a platform error, any exception of a custom source, at once or later) leaves the locations out and breaks nothing.
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AFailingPlaceSourceLeavesTheLocationsOut(bool external, bool later)
+    {
+        Exception error = external ? new PlatformError() : new FormatException("custom");
+        var source = new FailingPlaces(error, later);
+        var (window, view) = Show(places: source);
+        source.Fail();
+        ControlHarness.Settle(window);
+
+        Assert.True(view.PlacesResolved);
+        Assert.False(ControlHarness.Part<TextBlock>(view, "PART_LocationsHeading").IsVisible);
+        Assert.Equal(Files.Length, Rows(view).Count);
+        Assert.Equal(Garden, Row(view, "b.docx").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("start-folder")).Text);
+    }
+
+    // What a platform look-up throws (COMException and its relatives); the reserved base type itself may not be made.
+    private sealed class PlatformError() : System.Runtime.InteropServices.ExternalException("no shell");
+
+    private sealed class FailingPlaces(Exception error, bool later) : IStartPlaces
+    {
+        private readonly TaskCompletionSource<IReadOnlyList<StartPlace>> _later = new();
+
+        public Task<IReadOnlyList<StartPlace>> ResolveAsync() => later ? _later.Task : Task.FromException<IReadOnlyList<StartPlace>>(error);
+
+        public void Fail() => _later.TrySetException(error);
     }
 
     [AvaloniaTheory]
