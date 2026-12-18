@@ -24,8 +24,8 @@ internal sealed class RecentService(RecentFilesStore store)
     /// <summary>Reads the file off the UI thread, then applies the changes made meanwhile. A second call waits for the first.</summary>
     public Task LoadAsync() => _loading ??= LoadCoreAsync();
 
-    /// <summary>The newest files for the start view (5 in the app); empty until loaded.</summary>
-    public IReadOnlyList<RecentEntry> ForStartView(int count) => Entries(count);
+    /// <summary>Every entry in list order (newest first, a pinned one with its flag set) for the start view; empty until loaded.</summary>
+    public IReadOnlyList<RecentEntry> ForStartView() => Entries(int.MaxValue);
 
     /// <summary>The newest files for the command palette (10 in the app); empty until loaded.</summary>
     public IReadOnlyList<RecentEntry> ForPalette(int count) => Entries(count);
@@ -41,6 +41,29 @@ internal sealed class RecentService(RecentFilesStore store)
     {
         ArgumentNullException.ThrowIfNull(view);
         Change(files => files.Remember(path, view, DateTimeOffset.UtcNow));
+    }
+
+    /// <summary>
+    /// Pins or unpins the file. Returns <c>false</c> (and changes nothing) for a file that is not in the list and for a pin beyond
+    /// <see cref="RecentFiles.MaxPinned"/>. Before the list has loaded the answer cannot be known: the request is kept, applied after the
+    /// load (where it may still be refused, silently) and <c>true</c> is returned.
+    /// </summary>
+    public bool SetPinned(string path, bool pinned)
+    {
+        if (_files is null)
+        {
+            _pending.Add(files => files.SetPinned(path, pinned));
+            return true;
+        }
+
+        if (!_files.SetPinned(path, pinned))
+        {
+            return false;
+        }
+
+        Save(_files);
+        Changed?.Invoke();
+        return true;
     }
 
     /// <summary>Removes the file from the list.</summary>
@@ -98,7 +121,7 @@ internal sealed class RecentService(RecentFilesStore store)
     private IReadOnlyList<RecentEntry> Entries(int count) =>
         _files is null || count <= 0
             ? []
-            : [.. _files.Items.Take(count).Select(item => new RecentEntry(DisplayName(item.Path), FolderOf(item.Path), item.LastOpened))];
+            : [.. _files.Items.Take(count).Select(item => new RecentEntry(DisplayName(item.Path), FolderOf(item.Path), item.LastOpened, item.Pinned))];
 
     private static string DisplayName(string path)
     {
