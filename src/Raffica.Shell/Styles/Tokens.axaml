@@ -7,7 +7,8 @@
     Raffica.Brush.<Group>.<Name> the SolidColorBrush (same value). The spec's names: board is Surface.Desk, board hover
     Surface.DeskHover, sheet Surface.Band, field Surface.Field, fill Surface.Fill, sheet hover State.Hover, sheet edge
     Edge.Sheet, control edge Border.Control, text 2 Text.Secondary. Brand.<App> is the light ink of the app in both themes (the
-    fill of the primary button and the spine label); Ink.<App> is the accent. The document page is never a token: paper is white.
+    fill of the primary button and the spine label); Ink.<App> is the accent. Surface.Paper is the white of a page that the chrome draws (the previews of Start), the same in both
+    themes; the document page itself is drawn by the apps and is white.
     Avalonia reads 8-digit colours as #AARRGGBB, the spec writes CSS alpha: the light scrim is the text colour at 32 %, #521D1B18.
     Not tokens here, because they depend on the app: ShellTheme sets Raffica.Color.Ink, Raffica.Brush.Ink, Raffica.Brush.Focus.Ring,
     Raffica.Color.Brand, Raffica.Brush.Brand, .Brand.Hover, .Brand.Edge, Raffica.Brush.Tint and .Tint.Strong (the selection and
@@ -27,6 +28,8 @@
       <SolidColorBrush x:Key="Raffica.Brush.Surface.Field" Color="#FFFFFF" />
       <Color x:Key="Raffica.Color.Surface.Fill">#F1EEE8</Color>
       <SolidColorBrush x:Key="Raffica.Brush.Surface.Fill" Color="#F1EEE8" />
+      <Color x:Key="Raffica.Color.Surface.Paper">#FFFFFF</Color>
+      <SolidColorBrush x:Key="Raffica.Brush.Surface.Paper" Color="#FFFFFF" />
       <Color x:Key="Raffica.Color.State.Hover">#EBE8E1</Color>
       <SolidColorBrush x:Key="Raffica.Brush.State.Hover" Color="#EBE8E1" />
       <Color x:Key="Raffica.Color.Rule">#DDD9D0</Color>
@@ -95,6 +98,8 @@
       <SolidColorBrush x:Key="Raffica.Brush.Surface.Field" Color="#1B1A17" />
       <Color x:Key="Raffica.Color.Surface.Fill">#32302B</Color>
       <SolidColorBrush x:Key="Raffica.Brush.Surface.Fill" Color="#32302B" />
+      <Color x:Key="Raffica.Color.Surface.Paper">#FFFFFF</Color>
+      <SolidColorBrush x:Key="Raffica.Brush.Surface.Paper" Color="#FFFFFF" />
       <Color x:Key="Raffica.Color.State.Hover">#36342E</Color>
       <SolidColorBrush x:Key="Raffica.Brush.State.Hover" Color="#36342E" />
       <Color x:Key="Raffica.Color.Rule">#3B3933</Color>

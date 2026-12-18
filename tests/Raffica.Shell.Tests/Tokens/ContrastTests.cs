@@ -79,6 +79,9 @@ public sealed class ContrastTests
         foreach (var app in Apps)
         {
             Check("Text.OnBrand", "Brand." + app, 4.5);
+
+            // The caret of the Blank preview on Start is the brand ink on the paper of the preview: a UI part.
+            Check("Brand." + app, "Surface.Paper", 3.0);
         }
 
         Check("Text.Primary", "Review.Tint", 4.5);

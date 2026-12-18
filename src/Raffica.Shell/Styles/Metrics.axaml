@@ -24,7 +24,7 @@
   <x:Double x:Key="Raffica.Size.Dropdown">28</x:Double>
   <x:Double x:Key="Raffica.Size.HitTargetMin">24</x:Double>
   <x:Double x:Key="Raffica.Size.RowList">28</x:Double>
-  <x:Double x:Key="Raffica.Size.RowFile">40</x:Double>
+  <x:Double x:Key="Raffica.Size.RowFile">36</x:Double>
   <x:Double x:Key="Raffica.Size.DialogWidth">520</x:Double>
   <x:Double x:Key="Raffica.Size.DialogHeader">44</x:Double>
   <x:Double x:Key="Raffica.Size.DialogFooter">52</x:Double>

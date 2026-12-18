@@ -89,17 +89,44 @@ public static class ShellStrings
     public static string FieldCodeHint => Table.Get("FieldCodeHint");
     public static string StartNew => Table.Get("StartNew");
     public static string StartOpen => Table.Get("StartOpen");
-    public static string StartRecent => Table.Get("StartRecent");
-    public static string StartBrowse => Table.Get("StartBrowse");
-    public static string StartRecentEmpty => Table.Get("StartRecentEmpty");
     public static string StartBlankDocument => Table.Get("StartBlankDocument");
-    public static string StartBlankSpreadsheet => Table.Get("StartBlankSpreadsheet");
-    public static string StartBlankPresentation => Table.Get("StartBlankPresentation");
-    public static string StartOpenPdf => Table.Get("StartOpenPdf");
-    public static string StartOpenDocument => Table.Get("StartOpenDocument");
     public static string StartDocuments => Table.Get("StartDocuments");
     public static string StartDesktop => Table.Get("StartDesktop");
     public static string StartDownloads => Table.Get("StartDownloads");
+    public static string StartLocations => Table.Get("StartLocations");
+    public static string StartRecentFolders => Table.Get("StartRecentFolders");
+    public static string StartFiles => Table.Get("StartFiles");
+    public static string StartFilter => Table.Get("StartFilter");
+    public static string StartColumnName => Table.Get("StartColumnName");
+    public static string StartColumnFolder => Table.Get("StartColumnFolder");
+    public static string StartColumnOpened => Table.Get("StartColumnOpened");
+    public static string StartGroupPinned => Table.Get("StartGroupPinned");
+    public static string StartGroupToday => Table.Get("StartGroupToday");
+    public static string StartGroupEarlier => Table.Get("StartGroupEarlier");
+
+    /// <summary>The name of the pin button of a row of Start's file table ("Pin a.docx").</summary>
+    public static string StartPin(string file) => string.Format(Culture, Table.Get("StartPin"), file);
+
+    /// <summary>The name of the pin button of a pinned row ("Unpin a.docx").</summary>
+    public static string StartUnpin(string file) => string.Format(Culture, Table.Get("StartUnpin"), file);
+
+    /// <summary>The name of the button that opens the menu of a row ("More for a.docx").</summary>
+    public static string StartMore(string file) => string.Format(Culture, Table.Get("StartMore"), file);
+
+    public static string StartMenuOpen => Table.Get("StartMenuOpen");
+    public static string StartMenuPin => Table.Get("StartMenuPin");
+    public static string StartMenuUnpin => Table.Get("StartMenuUnpin");
+    public static string StartMenuOpenFolder => Table.Get("StartMenuOpenFolder");
+    public static string StartMenuRemove => Table.Get("StartMenuRemove");
+    public static string StartFilesEmpty => Table.Get("StartFilesEmpty");
+    public static string StartFilterEmpty => Table.Get("StartFilterEmpty");
+    public static string StartPinLimit => Table.Get("StartPinLimit");
+
+    /// <summary>The automation name of Start's left column (a navigation landmark).</summary>
+    public static string StartNav => Table.Get("StartNav");
+
+    /// <summary>The automation name of the list of Start's file table.</summary>
+    public static string StartFileList => Table.Get("StartFileList");
     public static string SettingsTitle => Table.Get("SettingsTitle");
     public static string SettingsTheme => Table.Get("SettingsTheme");
     public static string SettingsThemeLight => Table.Get("SettingsThemeLight");

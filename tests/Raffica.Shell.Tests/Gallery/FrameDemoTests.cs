@@ -305,7 +305,7 @@ public sealed class FrameDemoTests
         Assert.Null(frame.RightPane);
         Assert.False(demo.Window.NavigationPane.IsOpen);
         Assert.False(demo.Window.DocumentPane.IsOpen);
-        Assert.Equal(4, demo.Tiles().Count);
+        Assert.Single(demo.Tiles());
 
         // The "+" of the title bar opens a document again: the frame is back.
         demo.Click(ControlHarness.Part<Button>(demo.Window.Tabs, "PART_New"));
@@ -329,9 +329,8 @@ public sealed class FrameDemoTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en", 1, "Requested: new Sheets document")]
-    [InlineData("de", 1, "Angefordert: neues Sheets-Dokument")]
-    [InlineData("en", 3, "Requested: open a PDF file")]
+    [InlineData("en", 0, "Requested: new Write document")]
+    [InlineData("de", 0, "Angefordert: neues Write-Dokument")]
     public void StartTileRecordsItsRequest(string lang, int tile, string expected)
     {
         using var demo = new Demo(lang);
@@ -354,7 +353,7 @@ public sealed class FrameDemoTests
         using var demo = new Demo();
         demo.CloseAllTabs();
 
-        demo.Click(ControlHarness.Part<Button>(demo.Window, "PART_Browse"));
+        demo.Click(ControlHarness.Part<Button>(demo.Window, "PART_Open"));
         Assert.Equal("Requested: file dialog", Assert.IsType<NotificationBar>(demo.Window.Frame.Notification).Message);
 
         var row = demo.Window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("start-row"));

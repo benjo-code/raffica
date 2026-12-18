@@ -19,6 +19,9 @@ public sealed class TokenValuesTests
         { "Surface.Band", "#FCFBF9", "#272521" },
         { "Surface.Field", "#FFFFFF", "#1B1A17" },
         { "Surface.Fill", "#F1EEE8", "#32302B" },
+
+        // The page of a preview on Start (a Blank tile): white in both themes, as the page is (spec 4.1).
+        { "Surface.Paper", "#FFFFFF", "#FFFFFF" },
         { "State.Hover", "#EBE8E1", "#36342E" },
         { "Rule", "#DDD9D0", "#3B3933" },
         { "Grid.Line", "#DDD9D0", "#3B3933" },

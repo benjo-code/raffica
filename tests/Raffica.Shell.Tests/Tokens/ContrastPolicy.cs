@@ -52,6 +52,9 @@ public static class ContrastPolicy
             ["Surface.Fill"] = (ContrastKind.Background, null),
             ["State.Hover"] = (ContrastKind.Background, null),
             ["Review.Tint"] = (ContrastKind.Fill, null),
+
+            // The page of a Start preview: white in both themes (the page is white, spec 4.1); the brand caret on it is checked in FilledPairingsMeetTheirThreshold.
+            ["Surface.Paper"] = (ContrastKind.Fill, null),
             ["Scrim"] = (ContrastKind.Fill, null),
 
             // The brand inks fill the primary button and (from 1.3.2) the spine label; Text.OnBrand is the text on them and on their hover.

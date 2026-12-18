@@ -21,9 +21,13 @@ internal static class LabelFit
     private const double Tolerance = 0.5;
 
     /// <summary>The offenders as <c>"&lt;Text&gt; (&lt;where&gt;)"</c>, in visual order.</summary>
-    public static IReadOnlyList<string> FindClipped(Window window)
+    public static IReadOnlyList<string> FindClipped(Window window) => FindClipped(window, _ => false);
+
+    /// <summary>The offenders, leaving out the blocks <paramref name="mayTrim"/> names (text that is meant to trim, such as a file name in a column).</summary>
+    public static IReadOnlyList<string> FindClipped(Window window, Func<TextBlock, bool> mayTrim)
     {
         ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(mayTrim);
         var roots = new List<Visual>();
         if (window.GetVisualDescendants().OfType<AppFrame>().FirstOrDefault() is { } frame)
         {
@@ -45,7 +49,7 @@ internal static class LabelFit
 
             foreach (var block in blocks)
             {
-                if (!string.IsNullOrEmpty(block.Text) && block.IsEffectivelyVisible && block.Bounds.Width > 0 && !Fits(block, window))
+                if (!string.IsNullOrEmpty(block.Text) && block.IsEffectivelyVisible && block.Bounds.Width > 0 && !mayTrim(block) && !Fits(block, window))
                 {
                     offenders.Add($"{block.Text} ({Where(block, root)})");
                 }

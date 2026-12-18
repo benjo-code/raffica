@@ -110,6 +110,57 @@ public sealed class GermanLayoutTests
     [MemberData(nameof(Sizes))]
     public void TabsAndStatusItemsFitInEnglishToo(int width, bool compact) => AssertTabsAndStatusFit("en", width, compact);
 
+    // Start at the compact width in German: Open, the locations and folders, New and the file table show their text whole (file names, folders and folder names in the
+    // left column trim by design).
+    [AvaloniaTheory]
+    [InlineData(ThemeMode.Light)]
+    [InlineData(ThemeMode.Dark)]
+    public void StartFitsAt1024InGerman(ThemeMode mode)
+    {
+        var previous = ShellStrings.Culture;
+        try
+        {
+            ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
+            var now = DateTimeOffset.Now;
+            var documents = Path.Combine(Path.GetTempPath(), "german-start", "Dokumente");
+            var command = new CommandDefinition("open", ShellStrings.StartOpen, "Raffica.Icon.FolderOpen", "O", () => { }, Shortcut: "Ctrl+O");
+            var view = new StartView
+            {
+                Places = new FixedPlaces(new StartPlace(StartPlaceKind.Documents, documents)),
+                OpenCommand = command,
+                Tiles = [new StartTile(ShellStrings.StartBlankDocument, command with { Id = "new", Shortcut = "Ctrl+N" })],
+                SettingsCommand = command with { Id = "settings", Name = "Einstellungen", Shortcut = null },
+                AboutCommand = command with { Id = "about", Name = "Über Raffica Write", Shortcut = null },
+                Recent =
+                [
+                    new RecentFile("Quartalsbericht mit sehr langem Namen.docx", Path.Combine(documents, "Berichte", "2026"), now, Pinned: true),
+                    new RecentFile("Brief.docx", documents, now.AddHours(-1)),
+                    new RecentFile("Rechnung.pdf", Path.Combine(Path.GetTempPath(), "german-start", "Downloads"), now.AddDays(-40)),
+                ],
+            };
+            var window = ControlHarness.Show(view, mode);
+            window.Width = 1024;
+            window.Height = 700;
+            ControlHarness.Settle(window);
+
+            var clipped = LabelFit.FindClipped(
+                window,
+                block => block.Classes.Contains("start-name") || block.Classes.Contains("start-folder") || block.Classes.Contains("start-nav-name"));
+
+            Assert.True(clipped.Count == 0, $"Clipped on Start ({mode}):{Environment.NewLine}{string.Join(Environment.NewLine, clipped)}");
+            window.Close();
+        }
+        finally
+        {
+            ShellStrings.Culture = previous;
+        }
+    }
+
+    private sealed class FixedPlaces(params StartPlace[] places) : IStartPlaces
+    {
+        public Task<IReadOnlyList<StartPlace>> ResolveAsync() => Task.FromResult<IReadOnlyList<StartPlace>>(places);
+    }
+
     private static void AssertTabsAndStatusFit(string lang, int width, bool compact)
     {
         using var demo = new Demo(lang, width, compact, ThemeMode.Light);

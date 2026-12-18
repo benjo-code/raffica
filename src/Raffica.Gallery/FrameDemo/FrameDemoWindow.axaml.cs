@@ -133,9 +133,17 @@ internal sealed partial class FrameDemoWindow : Window
 
         Status = new DemoStatus(name => Notify(GalleryStrings.RanCommand(name)), _panes.Commands[(int)DemoPane.Outline]).Bar;
 
-        _start = new StartView { Tiles = StartTile.Standard(), Recent = CreateRecent(), OwnApp = StartApp.Write };
-        _start.NewRequested += app => Notify(app == StartApp.Pdf ? GalleryStrings.RequestedOpenPdf : GalleryStrings.RequestedNew(app.ToString()));
-        _start.BrowseRequested += () => Notify(GalleryStrings.RequestedBrowse);
+        _start = new StartView
+        {
+            OpenCommand = new CommandDefinition("demo.open", ShellStrings.StartOpen, "Raffica.Icon.FolderOpen", "O", () => Notify(GalleryStrings.RequestedBrowse), Shortcut: "Ctrl+O"),
+            Tiles =
+            [
+                new StartTile(
+                    ShellStrings.StartBlankDocument,
+                    new CommandDefinition("demo.new", ShellStrings.StartBlankDocument, "Raffica.Icon.File", "N", () => Notify(GalleryStrings.RequestedNew("Write")), Shortcut: "Ctrl+N")),
+            ],
+            Recent = CreateRecent(),
+        };
         _start.OpenRequested += file => Notify(GalleryStrings.RequestedOpen(file.Name));
 
         Frame.TitleBar = titleBar;
@@ -245,7 +253,7 @@ internal sealed partial class FrameDemoWindow : Window
             ShowStart();
 
             // The closed tab held the keyboard focus: hand it to the start view.
-            _start.FocusFirstTile();
+            _start.FocusFirst();
         }
     }
 
