@@ -30,7 +30,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 1.3.1 | Shell redesign B1: tokens, type and the small icons | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-09-milestone-01-3-1-tokens-type-and-small-icons.md) | 2026-12-09 |
 | 1.3.2 | Shell redesign B1: title bar, index tabs and band | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-10-milestone-01-3-2-title-bar-index-tabs-and-band.md) | 2026-12-11 |
 | 1.3.3 | Shell redesign B1: side index, panes and status bar | 2 – Design system and shell | ✅ done | [Plan](superpowers/plans/2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md) | 2026-12-17 |
-| 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | ⬜ open | – | – |
+| 1.3.4 | Shell redesign B1: Start and release check | 2 – Design system and shell | 🟡 planned | [Plan](superpowers/plans/2026-12-18-milestone-01-3-4-start-and-release-check.md) | – |
 | 2 | Create spec for Raffica PDF | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-pdf-spec.md) | 2026-11-04 |
 | 2.1 | Viewer | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-1-viewer.md) | 2026-11-04 |
 | 2.2 | Annotate | 3 – Raffica PDF | ✅ done | [Plan](superpowers/plans/2026-11-04-milestone-02-2-annotate.md) | 2026-11-05 |
@@ -306,7 +306,7 @@ Goal: Panes open from named side tabs, are sheets with header, rows and footer, 
 - [x] Pane and status bar tests pass in English and German; startup shows no regression, or the owner has the numbers – `PaneTests`, `StatusBarTests`, `GermanLayoutTests`, `TheStatusBarFitsA1024WindowInGerman` (shell) and the pane, side index and status bar tests of both apps (`WriteSideIndexTests`, `PdfSideIndexTests`, `WriteStatusBarTests`, `PdfStatusBarTests`, English and German) in the runs named above; Native AOT start on the Windows PC, 31e03762 against 16425325, medians of 30: Write cold 234.6 to 237.9, warm 233.2 to 241.3, thesis 240.5 to 254.7 ms (limits 337.5, 337.5, 350); Raffica PDF cold 254.8 to 260.1 ms (over its limit of 250 before and after), warm 254.5 to 255.9 ms (limit 262.5); the gallery 22 ms slower; a finer comparison (n = 60) puts the cost at 8 to 13 ms in both apps; accepted by a ruling made while building (not by the owner, who has the numbers and can overturn it), decision "Raffica shell: side index, panes and status bar (M1.3.3)"
 
 ## Milestone 1.3.4 – Shell redesign B1: Start and release check
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M1.3.3
+**Status:** 🟡 planned · **Plan:** [2026-12-18-milestone-01-3-4-start-and-release-check.md](superpowers/plans/2026-12-18-milestone-01-3-4-start-and-release-check.md) · **Prerequisites:** M1.3.3
 
 Goal: The new Start is in Write and PDF and the redesign is checked on every machine and ready for a release.
 
