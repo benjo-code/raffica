@@ -97,6 +97,9 @@ public static class ShellStrings
     public static string StartBlankPresentation => Table.Get("StartBlankPresentation");
     public static string StartOpenPdf => Table.Get("StartOpenPdf");
     public static string StartOpenDocument => Table.Get("StartOpenDocument");
+    public static string StartDocuments => Table.Get("StartDocuments");
+    public static string StartDesktop => Table.Get("StartDesktop");
+    public static string StartDownloads => Table.Get("StartDownloads");
     public static string SettingsTitle => Table.Get("SettingsTitle");
     public static string SettingsTheme => Table.Get("SettingsTheme");
     public static string SettingsThemeLight => Table.Get("SettingsThemeLight");

@@ -180,6 +180,15 @@
   <data name="StartOpenDocument" xml:space="preserve">
     <value>Dokument öffnen</value>
   </data>
+  <data name="StartDocuments" xml:space="preserve">
+    <value>Dokumente</value>
+  </data>
+  <data name="StartDesktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="StartDownloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
   <data name="SettingsTitle" xml:space="preserve">
     <value>Einstellungen</value>
   </data>
