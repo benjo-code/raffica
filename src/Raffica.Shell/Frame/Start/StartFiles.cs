@@ -105,7 +105,8 @@ public static class StartFiles
 
     private static bool IsUnder(string path, string root)
     {
-        if (!path.StartsWith(root, StartPaths.Comparison))
+        // A place with no path is no place (every path would start with it).
+        if (root.Length == 0 || !path.StartsWith(root, StartPaths.Comparison))
         {
             return false;
         }

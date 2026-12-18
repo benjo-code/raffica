@@ -127,24 +127,42 @@ public sealed class StartFilesTests
     public void TheFilterMatchesNameOrFolderIgnoringCase()
     {
         var now = At(2026, 12, 18, 12, 0);
+        // The names are matched in folders whose text has no "a" ("Documents", "Desktop", "Desktop › Briefe"), so a match of "ä" can only come from the name;
+        // the folder is matched on its own by "notes.docx", whose name has none of the letters looked for.
         var files = new List<RecentFile>
         {
             File("Bericht.docx", Documents, At(2026, 12, 1)),
-            File("Äpfel.docx", Path.Combine(Documents, "Garden"), At(2026, 12, 2)),
-            File("plan.docx", Path.Combine(Documents, "Garden", "Letters"), At(2026, 12, 3)),
+            File("Äpfel.docx", Desktop, At(2026, 12, 2)),
+            File("plan.docx", Path.Combine(Desktop, "Briefe"), At(2026, 12, 3)),
+            File("notes.docx", Path.Combine(Documents, "Garden", "Letters"), At(2026, 12, 4)),
         };
 
         Assert.Equal(["Bericht.docx"], Names(files, "bericht"));
-        // IgnoreCase | IgnoreNonSpace (call 9): "ä" finds "Ä" and, ignoring the accent, the "a" of "plan.docx" too.
-        Assert.Equal(["Äpfel.docx", "plan.docx"], Names(files, "ä"));
+        // IgnoreCase | IgnoreNonSpace (call 9): "ä" finds the "Ä" of the name and, ignoring the accent, the "a" of the name "plan.docx" too; the folder
+        // "Documents › Garden › Letters" holds an "a" as well and is found by it.
+        Assert.Equal(["Äpfel.docx", "plan.docx", "notes.docx"], Names(files, "ä"));
         Assert.Equal(["Äpfel.docx"], Names(files, "ÄP"));
-        Assert.Equal(["Äpfel.docx", "plan.docx"], Names(files, "garden"));
-        Assert.Equal(["Bericht.docx", "Äpfel.docx", "plan.docx"], Names(files, "  "));
-        Assert.Equal(["Bericht.docx", "Äpfel.docx", "plan.docx"], Names(files, null));
-        Assert.Equal(["plan.docx"], Names(files, "  letters "));
+        Assert.Equal(["plan.docx"], Names(files, "PLAN"));
+
+        // The folder text alone.
+        Assert.Equal(["notes.docx"], Names(files, "garden"));
+        Assert.Equal(["plan.docx"], Names(files, "briefe"));
+        Assert.Equal(["Bericht.docx", "Äpfel.docx", "plan.docx", "notes.docx"], Names(files, "  "));
+        Assert.Equal(["Bericht.docx", "Äpfel.docx", "plan.docx", "notes.docx"], Names(files, null));
+        Assert.Equal(["notes.docx"], Names(files, "  letters "));
 
         string[] Names(List<RecentFile> source, string? filter) =>
             StartFiles.Rows(source, filter, now, Utc, Places, En).Select(r => r.File.Name).ToArray();
+    }
+
+    [Fact]
+    public void APlaceWithAnEmptyPathIsNoPlace()
+    {
+        var folder = Path.Combine(Documents, "Garden");
+        IReadOnlyList<StartPlace> places = [new(StartPlaceKind.Downloads, string.Empty), .. Places];
+
+        Assert.Equal("Documents › Garden", StartFiles.FolderText(folder, places, En));
+        Assert.Equal(folder, StartFiles.FolderText(folder, [new(StartPlaceKind.Downloads, string.Empty)], En));
     }
 
     [Fact]

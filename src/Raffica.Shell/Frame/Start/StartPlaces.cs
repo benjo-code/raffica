@@ -44,14 +44,18 @@ internal sealed class StoragePlaces(TopLevel top) : IStartPlaces
             {
                 found = await provider.TryGetWellKnownFolderAsync(folder);
             }
-            catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or IOException or UnauthorizedAccessException
+                or System.Runtime.InteropServices.ExternalException)
             {
                 continue;
             }
 
-            if (found?.TryGetLocalPath() is { Length: > 0 } path)
+            using (found)
             {
-                places.Add(new StartPlace(kind, path));
+                if (found?.TryGetLocalPath() is { Length: > 0 } path)
+                {
+                    places.Add(new StartPlace(kind, path));
+                }
             }
         }
 
