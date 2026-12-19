@@ -284,7 +284,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     }
 
     /// <summary>Replaces the system file dialog opened at a folder (tests): gets the folder, returns the chosen paths. Null: the system dialog, or <see cref="FilePicker"/> when that is set.</summary>
-    internal Func<string, Task<IReadOnlyList<string>>>? FolderPicker { get; set; }
+    internal Func<string, Task<IReadOnlyList<string>>>? OpenInFolderPicker { get; set; }
 
     /// <summary>
     /// Asks for documents with the system file dialog and opens them. <paramref name="startFolder"/> is the folder the dialog starts in (a location or a folder of recent files on Start); it
@@ -304,7 +304,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _keysDown.Clear();
         try
         {
-            paths = startFolder is not null && FolderPicker is { } folderPicker ? await folderPicker(startFolder)
+            paths = startFolder is not null && OpenInFolderPicker is { } folderPicker ? await folderPicker(startFolder)
                 : FilePicker is { } picker ? await picker()
                 : await PickWithSystemDialogAsync(startFolder);
         }
@@ -319,11 +319,8 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
     private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync(string? startFolder)
     {
-        IStorageFolder? start = null;
-        if (startFolder is { Length: > 0 })
-        {
-            start = await StorageProvider.TryGetFolderFromPathAsync(startFolder);
-        }
+        // A folder that is gone (or on an offline share) gives no start location; the check runs off the UI thread.
+        using var start = await PickerStart.ResolveAsync(StorageProvider, startFolder);
 
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {

@@ -372,7 +372,7 @@ public sealed class WriteStartTests
             fixture.BeforeShow = w => w.Start.Places = new FakePlaces(new StartPlace(StartPlaceKind.Documents, documents));
             var window = fixture.Show();
             string? asked = null;
-            window.FolderPicker = folder =>
+            window.OpenInFolderPicker = folder =>
             {
                 asked = folder;
                 return Task.FromResult<IReadOnlyList<string>>([WindowFixture.Poi]);
@@ -395,7 +395,7 @@ public sealed class WriteStartTests
         fixture.BeforeShow = w => w.Start.Places = new FakePlaces();
         var window = fixture.Show();
         string? asked = null;
-        window.FolderPicker = folder =>
+        window.OpenInFolderPicker = folder =>
         {
             asked = folder;
             return Task.FromResult<IReadOnlyList<string>>([]);

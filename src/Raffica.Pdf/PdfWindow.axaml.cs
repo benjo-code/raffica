@@ -537,11 +537,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
     private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync(string? startFolder)
     {
-        IStorageFolder? start = null;
-        if (startFolder is { Length: > 0 })
-        {
-            start = await StorageProvider.TryGetFolderFromPathAsync(startFolder);
-        }
+        // A folder that is gone (or on an offline share) gives no start location; the check runs off the UI thread.
+        using var start = await PickerStart.ResolveAsync(StorageProvider, startFolder);
 
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
