@@ -13,6 +13,7 @@ using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
+using Raffica.Write.Panes;
 using Raffica.WriteApp.Tests.Commands;
 using Raffica.WriteApp.Tests.Panes;
 using Xunit;
@@ -365,6 +366,27 @@ public sealed class WriteSideIndexTests
         Assert.False(window.OutlineHost.IsOpen);
         Assert.Equal(ShellStrings.FocusPane(ShellStrings.PaneDocument), window.Status.FocusPane);
         Assert.True(window.DocumentPane.IsPaneFocused);
+    }
+
+    // A pane that opens is not laid out yet: the command forces no layout pass of the window (it cost 15 to 25 ms on the thesis) and the pane takes the keyboard in the next pass; a pane that is closed again
+    // before that pass never takes it.
+    [AvaloniaFact]
+    public async Task APaneThatOpensTakesTheKeyboardInTheNextLayoutPassAndNotAfterItClosed()
+    {
+        using var fixture = new WindowFixture();
+        var (window, _) = await OpenAsync(fixture);
+
+        window.ShowRightPane(RightPane.Comments);
+        Assert.False(window.FormattingHost.IsKeyboardFocusWithin);
+        Layout(window);
+        Assert.True(window.FormattingHost.IsKeyboardFocusWithin);
+
+        window.ShowRightPane(RightPane.None);
+        Layout(window);
+        window.ShowRightPane(RightPane.Comments);
+        window.ShowRightPane(RightPane.None);
+        Layout(window);
+        Assert.False(window.FormattingHost.IsKeyboardFocusWithin);
     }
 
     // The page is asked to take the focus a turn after the pane closed: a control the user went to in that turn keeps it.
