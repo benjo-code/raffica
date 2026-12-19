@@ -304,11 +304,20 @@ public sealed class PrintSnapshotTests
         using var fixture = new WindowFixture();
         var window = fixture.Show();
         using var gate = new ManualResetEventSlim();
+
+        // The gate is closed when the first sharp page is drawn, before the window's own handler starts the runner (and with it the full open on a pool thread); a gate set after a pump of the
+        // dispatcher can come after the full open has begun.
+        var startedBeforeTheGate = true;
+        window.FirstSharpPageDrawn += shown =>
+        {
+            startedBeforeTheGate = !shown.Runner.PageTask.IsCompleted;
+            shown.Runner.BeforeFullOpen = () => gate.Wait(Gate);
+        };
         var path = fixture.Copy(WindowFixture.Thesis, "thesis.docx");
         var tab = Assert.IsType<Opened>(await window.Flow.OpenAsync(path)).Tab;
         tab.RefreshesFields = false;
-        WindowFixture.Pump();
-        tab.Runner.BeforeFullOpen = () => gate.Wait(Gate);
+        await WindowFixture.WaitAsync(() => tab.Runner.BeforeFullOpen is not null);
+        Assert.False(startedBeforeTheGate, "the full open had not begun when the gate was closed");
         tab.Runner.Start();
         Task<PrintPages?> task;
         try
