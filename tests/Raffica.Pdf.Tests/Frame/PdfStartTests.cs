@@ -1,8 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Pdf.Annotating;
 using Raffica.Pdf.Documents;
@@ -10,8 +12,12 @@ using Raffica.Pdf.Panes;
 using Raffica.Pdf.Tests.Redacting;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell.Frame;
+using Raffica.Shell.Localization;
+using Raffica.TestSupport;
 using Xunit;
 using static Raffica.Pdf.Tests.Frame.PdfFrameHelpers;
+using RecentFiles = Raffica.Core.Settings.RecentFiles;
+using RecentFilesStore = Raffica.Core.Settings.RecentFilesStore;
 
 namespace Raffica.Pdf.Tests.Frame;
 
@@ -110,7 +116,7 @@ public sealed class PdfStartTests
     }
 
     [AvaloniaTheory]
-    [InlineData("tile")]
+    [InlineData("open")]
     [InlineData("drop")]
     [InlineData("recent")]
     [InlineData("handover")]
@@ -127,9 +133,9 @@ public sealed class PdfStartTests
 
         switch (way)
         {
-            case "tile":
+            case "open":
                 window.FilePicker = () => Task.FromResult<IReadOnlyList<string>>([arriving]);
-                Click(window.Start.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("start-tile")));
+                Click(window.Start.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Open"));
                 break;
             case "drop":
                 // A drop opens its files through OpenFilesAsync (OnDrop, OpenDroppedAsync).
@@ -380,5 +386,399 @@ public sealed class PdfStartTests
         PressKey(window, PhysicalKey.Escape);
         AssertDocument(window, tab);
         Assert.Equal(AnnotateTool.Highlight, window.Tools.Tool);
+    }
+
+    // The B1 Start (milestone 1.3.4, task 6): what Start asks of the PDF app. Raffica PDF makes no document, so the sheet has no New section and Open is the entry.
+
+    private sealed class FakePlaces(params StartPlace[] places) : IStartPlaces
+    {
+        public Task<IReadOnlyList<StartPlace>> ResolveAsync() => Task.FromResult<IReadOnlyList<StartPlace>>(places);
+    }
+
+    // The recent list of a window the fixture makes: copies of a test file in the settings folder, oldest first (the last is the newest), some of them pinned.
+    private static string[] Seed(string folder, string[] names, string[]? pinned = null)
+    {
+        var files = new RecentFiles();
+        var paths = new List<string>();
+        foreach (var name in names)
+        {
+            var path = Path.Combine(folder, name);
+            File.Copy(TestData.Pdf("pages-marked.pdf"), path, overwrite: true);
+            paths.Add(path);
+            files.Touch(path, DateTimeOffset.UtcNow);
+        }
+
+        foreach (var name in pinned ?? [])
+        {
+            Assert.True(files.SetPinned(Path.Combine(folder, name), true));
+        }
+
+        Assert.True(new RecentFilesStore(Path.Combine(folder, "recent.json")).TrySave(files));
+        return [.. paths];
+    }
+
+    private static List<Button> ButtonsIn(Visual root, string cls) =>
+        [.. root.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains(cls))];
+
+    private static Button? RowNamed(PdfWindow window, string name) =>
+        ButtonsIn(window.Start, "start-row").FirstOrDefault(b => AutomationProperties.GetName(b) == name);
+
+    private static async Task<Button> RowAsync(PdfWindow window, string name)
+    {
+        await ViewFixture.WaitAsync(() => RowNamed(window, name) is not null);
+        return RowNamed(window, name)!;
+    }
+
+    private static List<Button> ActsOf(Button row) =>
+        [.. row.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("start-file")).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("start-act"))];
+
+    private static void Raise(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ViewFixture.Pump();
+    }
+
+    // Opens the menu of a row through its More button and runs one item by its header (the item runs after the menu has closed).
+    private static void RunFromMenu(PdfWindow window, Button row, string header)
+    {
+        Raise(ActsOf(row)[^1]);
+        var menu = window.Start.OpenMenu;
+        Assert.NotNull(menu);
+        menu.Items.OfType<MenuItem>().Single(i => i.Header as string == header).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        ViewFixture.Pump();
+    }
+
+    private static Button NavItemNamed(PdfWindow window, string name) =>
+        ButtonsIn(window.Start, "start-nav-item").Single(b => AutomationProperties.GetName(b) == name);
+
+    private static Button OpenButton(PdfWindow window) => window.Start.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Open");
+
+    private static List<string> CardTexts(PdfWindow window) =>
+        [.. window.Host.ActiveDialog!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? string.Empty)];
+
+    [AvaloniaFact]
+    public async Task TheSheetHasNoNewSectionAndStartsWithFiles()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["one.pdf", "two.pdf"]));
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+        await ViewFixture.WaitAsync(() => ButtonsIn(window.Start, "start-row").Count == 2);
+
+        // No tile and no heading "New": Raffica PDF makes no document.
+        Assert.Empty(window.Start.Tiles);
+        Assert.Empty(ButtonsIn(window.Start, "start-tile"));
+        Assert.DoesNotContain(window.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == ShellStrings.StartNew);
+
+        // The sheet starts with the Files part: its heading comes first.
+        var heading = window.Start.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("heading-view") && t.IsEffectivelyVisible);
+        Assert.Equal(ShellStrings.StartFiles, heading.Text);
+
+        // The other frame parts stay away on Start.
+        Assert.Null(window.Frame.StatusBar);
+        Assert.Null(window.Frame.TabRow);
+        Assert.Null(window.Frame.Band);
+        Assert.Null(window.Frame.LeftPane);
+        Assert.Null(window.Frame.RightPane);
+    }
+
+    [AvaloniaFact]
+    public async Task ShowingStartFocusesOpen()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        _ = await OpenCopiesAsync(fixture, "a.pdf");
+
+        window.ShowStart();
+
+        await ViewFixture.WaitAsync(() => window.FocusManager?.GetFocusedElement() is Button { Name: "PART_Open" });
+        Assert.Equal(ShellStrings.StartOpen, AutomationProperties.GetName((Button)window.FocusManager!.GetFocusedElement()!));
+    }
+
+    [AvaloniaFact]
+    public async Task OpenRunsTheOpenCommand()
+    {
+        using var fixture = WindowFixture.Create();
+        var window = fixture.Window;
+        var calls = 0;
+        var gate = new TaskCompletionSource<IReadOnlyList<string>>();
+        window.FilePicker = () =>
+        {
+            calls++;
+            return gate.Task;
+        };
+
+        // The button runs the catalog's Open command, whose shortcut is the keycap.
+        Assert.Same(Command(window, Raffica.Pdf.Commands.PdfCommandIds.Open), window.Start.OpenCommand);
+        Raise(OpenButton(window));
+        Assert.Equal(1, calls);
+
+        // A second request while the picker is showing does nothing.
+        Raise(OpenButton(window));
+        Assert.Equal(1, calls);
+        gate.SetResult([]);
+        ViewFixture.Pump();
+
+        // Ctrl+O is the same command.
+        window.FilePicker = () =>
+        {
+            calls++;
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        };
+        PressKey(window, PhysicalKey.O, RawInputModifiers.Control);
+        await ViewFixture.WaitAsync(() => calls == 2);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task ALocationOpensThePickerInItsFolder(string language)
+    {
+        await InLanguageAsync(language, async () =>
+        {
+            using var fixture = WindowFixture.Create(show: false);
+            var window = fixture.Window;
+            var documents = Path.Combine(fixture.Folder, "Documents");
+            window.Start.Places = new FakePlaces(new StartPlace(StartPlaceKind.Documents, documents));
+            window.Show();
+            ViewFixture.Pump();
+            await fixture.LoadRecentAsync();
+            string? asked = null;
+            window.OpenInFolderPicker = folder =>
+            {
+                asked = folder;
+                return Task.FromResult<IReadOnlyList<string>>([TestData.Pdf("pages-marked.pdf")]);
+            };
+
+            await ViewFixture.WaitAsync(() => ButtonsIn(window.Start, "start-nav-item").Any(b => AutomationProperties.GetName(b) == ShellStrings.StartDocuments));
+            Raise(NavItemNamed(window, ShellStrings.StartDocuments));
+            await ViewFixture.WaitAsync(() => asked is not null);
+
+            // The picker starts there and the files it returns are opened; it filters nothing.
+            Assert.Equal(documents, asked);
+            await ViewFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task AFolderOfRecentFilesOpensThePickerThere()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["one.pdf", "two.pdf"]), show: false);
+        var window = fixture.Window;
+        window.Start.Places = new FakePlaces();
+        window.Show();
+        ViewFixture.Pump();
+        await fixture.LoadRecentAsync();
+        string? asked = null;
+        window.OpenInFolderPicker = folder =>
+        {
+            asked = folder;
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        };
+
+        await ViewFixture.WaitAsync(() => ButtonsIn(window.Start, "start-nav-item").Any(b => AutomationProperties.GetHelpText(b) == fixture.Folder));
+        Raise(ButtonsIn(window.Start, "start-nav-item").First(b => AutomationProperties.GetHelpText(b) == fixture.Folder));
+        await ViewFixture.WaitAsync(() => asked is not null);
+
+        Assert.Equal(fixture.Folder, asked);
+        Assert.Empty(window.Workspace.Tabs);
+    }
+
+    // Settings and About are window commands: they keep Start.
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task SettingsAndAboutKeepStart(string language)
+    {
+        await InLanguageAsync(language, async () =>
+        {
+            using var fixture = WindowFixture.Create();
+            var window = fixture.Window;
+            _ = await OpenCopiesAsync(fixture, "a.pdf");
+            window.ShowStart();
+            PdfRibbonLayoutTests.Layout(window);
+            Assert.Same(Command(window, Raffica.Pdf.Commands.PdfCommandIds.Settings), window.Start.SettingsCommand);
+            Assert.Equal(Raffica.Pdf.Commands.PdfCommandIds.About, window.Start.AboutCommand!.Id);
+            Assert.Equal(PdfStrings.CmdSettings, window.Start.SettingsCommand!.Name);
+            Assert.Equal(PdfStrings.CmdAbout, window.Start.AboutCommand.Name);
+
+            Raise(NavItemNamed(window, window.Start.SettingsCommand.Name));
+            Assert.True(window.Host.IsOpen);
+            AssertStart(window, 1);
+            window.Host.Close();
+            ViewFixture.Pump();
+
+            Raise(NavItemNamed(window, window.Start.AboutCommand.Name));
+            await ViewFixture.WaitAsync(() => window.Host.IsOpen);
+            AssertStart(window, 1);
+            Assert.True(window.IsStartShown);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ARowOpensItsFileAndLeavesStart()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["other.pdf"]));
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+        _ = await OpenCopiesAsync(fixture, "first.pdf");
+        window.ShowStart();
+        AssertStart(window, 1);
+
+        Raise(await RowAsync(window, "other.pdf"));
+
+        await ViewFixture.WaitAsync(() => window.Workspace.Tabs.Count == 2 && !window.IsStartShown);
+        Assert.Equal("other.pdf", window.Workspace.Active!.Title);
+        AssertDocument(window, window.Workspace.Active);
+    }
+
+    // A file that is gone is reported and leaves the list when its row is opened (the PDF app's rule: only a file that is gone, `PdfOpenError.FileNotFound`).
+    [AvaloniaFact]
+    public async Task ARowOfAFileThatIsGoneReportsAndLeavesTheList()
+    {
+        using var fixture = WindowFixture.Create(folder =>
+        {
+            var paths = Seed(folder, ["keep.pdf", "vanishing.pdf"]);
+            File.Delete(paths[1]);
+        });
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+
+        Raise(await RowAsync(window, "vanishing.pdf"));
+        await ViewFixture.WaitAsync(() => window.Host.IsOpen);
+        Assert.Contains(CardTexts(window), t => t.Contains("vanishing.pdf", StringComparison.Ordinal));
+
+        await ViewFixture.WaitAsync(() => RowNamed(window, "vanishing.pdf") is null);
+        Assert.Equal(["keep.pdf"], window.Recent.ForStartView().Select(f => f.Name).ToArray());
+    }
+
+    [AvaloniaFact]
+    public async Task PinningIsSavedAndSurvivesARestart()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["a.pdf", "b.pdf"]));
+        var first = fixture.Window;
+        await fixture.LoadRecentAsync();
+        var row = await RowAsync(first, "a.pdf");
+
+        Raise(ActsOf(row)[0]);
+
+        Assert.True(first.Recent.ForStartView().Single(f => f.Name == "a.pdf").Pinned);
+        await first.Recent.FlushAsync();
+
+        // A second window on the same settings folder lists the pin, in the Pinned group, and the pin button of the row says Unpin.
+        using var restarted = WindowFixture.Create(folder => File.Copy(fixture.RecentPath, Path.Combine(folder, "recent.json")));
+        var second = restarted.Window;
+        await restarted.LoadRecentAsync();
+        var again = await RowAsync(second, "a.pdf");
+        Assert.True(second.Start.Recent!.Single(f => f.Name == "a.pdf").Pinned);
+        Assert.False(second.Start.Recent!.Single(f => f.Name == "b.pdf").Pinned);
+        Assert.Equal(ShellStrings.StartUnpin("a.pdf"), AutomationProperties.GetName(ActsOf(again)[0]));
+        Assert.Contains(second.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("start-group-name") && t.Text == ShellStrings.StartGroupPinned);
+    }
+
+    [AvaloniaFact]
+    public async Task RemoveTakesTheEntryOutOfTheList()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["keep.pdf", "gone.pdf"]));
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+
+        RunFromMenu(window, await RowAsync(window, "gone.pdf"), ShellStrings.StartMenuRemove);
+
+        await ViewFixture.WaitAsync(() => RowNamed(window, "gone.pdf") is null);
+        Assert.Equal(["keep.pdf"], window.Recent.ForStartView().Select(f => f.Name).ToArray());
+
+        // Only the list changes: the file is not touched.
+        Assert.True(File.Exists(Path.Combine(fixture.Folder, "gone.pdf")));
+        Assert.False(window.Host.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task OpenFolderLaunchesTheFolder()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["here.pdf"]));
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+        var launched = new List<string>();
+        window.FolderOpener = folder =>
+        {
+            launched.Add(folder);
+            return Task.FromResult(true);
+        };
+
+        RunFromMenu(window, await RowAsync(window, "here.pdf"), ShellStrings.StartMenuOpenFolder);
+        await ViewFixture.WaitAsync(() => launched.Count == 1);
+
+        Assert.Equal([fixture.Folder], launched);
+        Assert.Single(window.Recent.ForStartView());
+        Assert.False(window.Host.IsOpen);
+    }
+
+    // A folder that is gone is answered as a file that is gone: the open error card and the entry leaves the list. The window's own opener checks the folder off the UI thread and never starts the file manager for a missing one.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenFolderOfAMissingFolderReportsAndRemoves(bool throughTheSeam)
+    {
+        using var fixture = WindowFixture.Create(folder =>
+        {
+            var files = new RecentFiles();
+            files.Touch(Path.Combine(folder, "vanished", "lost.pdf"), DateTimeOffset.UtcNow);
+            Assert.True(new RecentFilesStore(Path.Combine(folder, "recent.json")).TrySave(files));
+        });
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+        if (throughTheSeam)
+        {
+            window.FolderOpener = _ => Task.FromResult(false);
+        }
+
+        RunFromMenu(window, await RowAsync(window, "lost.pdf"), ShellStrings.StartMenuOpenFolder);
+        await ViewFixture.WaitAsync(() => window.Host.IsOpen);
+
+        Assert.Contains(CardTexts(window), t => t.Contains("lost.pdf", StringComparison.Ordinal));
+        Assert.Empty(window.Recent.ForStartView());
+        await ViewFixture.WaitAsync(() => RowNamed(window, "lost.pdf") is null);
+    }
+
+    [AvaloniaFact]
+    public async Task StartupCreatesNoStartTableWork()
+    {
+        // A window with a file at start: the tab arrives before Start is ever shown with a list.
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["one.pdf", "two.pdf"]), file: TestData.Pdf("pages-marked.pdf"));
+        var window = fixture.Window;
+        await ViewFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1 && window.ActiveView is { FirstSharpPageShown: true });
+        await fixture.LoadRecentAsync();
+        ViewFixture.Pump();
+
+        // The list has loaded and Start has a list, but its file table, its folders and its places were never asked for: Start was never shown with a list.
+        Assert.NotNull(window.Start.Recent);
+        Assert.Equal(0, window.Start.FilesBuildCount);
+        Assert.Equal(0, window.Start.RowBuildCount);
+        Assert.False(window.Start.PlacesResolved);
+
+        // File makes them.
+        window.ShowStart();
+        await ViewFixture.WaitAsync(() => window.Start.FilesBuildCount == 1 && window.Start.RowBuildCount >= 1);
+        Assert.NotNull(RowNamed(window, "one.pdf"));
+    }
+
+    [AvaloniaFact]
+    public async Task TheStartOfAWindowWithoutFilesListsTheFiles()
+    {
+        using var fixture = WindowFixture.Create(folder => Seed(folder, ["one.pdf", "two.pdf", "three.pdf"]), show: false);
+        var window = fixture.Window;
+        window.Start.Places = new FakePlaces();
+        window.Show();
+        ViewFixture.Pump();
+        await fixture.LoadRecentAsync();
+
+        await ViewFixture.WaitAsync(() => ButtonsIn(window.Start, "start-row").Count == 3);
+        Assert.Equal(1, window.Start.FilesBuildCount);
+
+        // Newest first, one group (all opened now), and the folder of the files in the left column.
+        Assert.Equal(["three.pdf", "two.pdf", "one.pdf"], ButtonsIn(window.Start, "start-row").Select(b => AutomationProperties.GetName(b)!).ToArray());
+        Assert.Contains(window.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("start-group-name") && t.Text == ShellStrings.StartGroupToday);
+        Assert.Contains(ButtonsIn(window.Start, "start-nav-item"), b => AutomationProperties.GetHelpText(b) == fixture.Folder);
     }
 }

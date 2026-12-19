@@ -20,7 +20,8 @@ internal sealed partial class PdfWindow : IMenuWindow
 
     public bool OwnsEditKeys => FocusIsInOrganizePane();
 
-    public IReadOnlyList<RecentFile> RecentFiles => Start.Recent;
+    // Open Recent reads the service (the newest, pinned or not), never Start's list, which holds every entry and is null until the list has loaded.
+    public IReadOnlyList<RecentFile> RecentFiles => _recent.ForPalette(RecentInMenu);
 
     public void OpenRecent(RecentFile file) => _ = GuardAsync(() => OpenRecentAsync(file));
 

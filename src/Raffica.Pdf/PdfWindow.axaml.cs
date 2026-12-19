@@ -41,8 +41,8 @@ namespace Raffica.Pdf;
 /// </summary>
 internal sealed partial class PdfWindow : Window, IHostedWindow
 {
-    /// <summary>How many recent files the start view shows.</summary>
-    internal const int RecentOnStartView = 5;
+    /// <summary>How many recent files the "Open Recent" menu of macOS shows (the newest, pinned or not).</summary>
+    internal const int RecentInMenu = 5;
 
     /// <summary>How long a file given at the start may take to its first sharp page before the listener opens anyway.</summary>
     private static readonly TimeSpan FirstSharpFallbackDelay = TimeSpan.FromSeconds(3);
@@ -150,7 +150,15 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
         CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = PaneMetrics.RightWidth, IsOpen = false };
         Status = CreateStatusBar();
-        Start = new StartView { Tiles = StartTile.OpenPdfOnly(), Recent = [], OwnApp = StartApp.Pdf };
+
+        // Start runs the catalog's commands (call 1 of milestone 1.3.4): Open (Ctrl+O), Settings and About, and has no tile: Raffica PDF makes no document. Its recent list stays null until the
+        // service has loaded, so nothing of its file table is made before it is shown with a list.
+        Start = new StartView
+        {
+            OpenCommand = _commandsById[PdfCommandIds.Open],
+            SettingsCommand = _commandsById[PdfCommandIds.Settings],
+            AboutCommand = new CommandDefinition(PdfCommandIds.About, PdfStrings.CmdAbout, "Info", "AB", () => _ = GuardAsync(ShowAboutAsync)),
+        };
 
         Frame.TitleBar = Bar;
         // The card of a running print job sits under the frame: it does not take the notification slot of the search bar.
@@ -181,11 +189,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             : Applying.RunAsync(tab, saveAs ? ApplyTarget.SaveAs : ApplyTarget.Choose);
         Flow = new OpenFlow(Workspace, () => _engine ??= new PdfEngine(), AskPasswordAsync, ShowOpenError, ShowOpenFailures);
         AttachTitleBar(settings);
-        Start.NewRequested += OnStartTile;
-        Start.BrowseRequested += () => _ = GuardAsync(OpenFromDialogAsync);
-        Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
+        AttachStartEvents();
         Status.ZoomChanged += (_, percent) => ActiveView?.SetZoom(percent / 100.0);
-        _recent.Changed += () => Start.Recent = _recent.ForStartView(RecentOnStartView);
+        _recent.Changed += () => Start.Recent = _recent.ForStartView();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -467,7 +473,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     internal async Task<PdfTab?> OpenRecentAsync(Raffica.Shell.Frame.RecentFile entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var path = Path.Combine(entry.Folder, entry.Name);
+        var path = entry.Path;
 
         // The open reports what is wrong (the check runs off the UI thread inside it): only a file that is gone leaves the list. A file that is there but cannot
         // be read now (a share that is offline, a file in use, a damaged file) stays, so the entry is there when the problem is over.
@@ -486,14 +492,14 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
     private bool _pickerShowing;
 
-    // The only tile of the start view is "Open PDF" (a single `_` lambda parameter would shadow the discard).
-    private void OnStartTile(StartApp app) => _ = GuardAsync(OpenFromDialogAsync);
+    /// <summary>Replaces the system file dialog opened at a folder (tests): gets the folder, returns the chosen paths. Null: the system dialog, or <see cref="FilePicker"/> when that is set.</summary>
+    internal Func<string, Task<IReadOnlyList<string>>>? OpenInFolderPicker { get; set; }
 
     /// <summary>
-    /// Asks for PDF files with the system file dialog and opens them. While a dialog is already showing, another call does nothing
-    /// (a held Ctrl+O or a double click must not pile up pickers).
+    /// Asks for PDF files with the system file dialog and opens them. <paramref name="startFolder"/> is the folder the dialog starts in (a location or a folder of recent files on Start); it
+    /// filters nothing. While a dialog is already showing, another call does nothing (a held Ctrl+O or a double click must not pile up pickers).
     /// </summary>
-    internal async Task OpenFromDialogAsync()
+    internal async Task OpenFromDialogAsync(string? startFolder = null)
     {
         if (_pickerShowing)
         {
@@ -508,7 +514,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         _keysDown.Clear();
         try
         {
-            paths = FilePicker is { } picker ? await picker() : await PickWithSystemDialogAsync();
+            paths = startFolder is not null && OpenInFolderPicker is { } folderPicker ? await folderPicker(startFolder)
+                : FilePicker is { } picker ? await picker()
+                : await PickWithSystemDialogAsync(startFolder);
         }
         finally
         {
@@ -519,12 +527,19 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         await OpenFilesAsync(paths);
     }
 
-    private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync()
+    private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync(string? startFolder)
     {
+        IStorageFolder? start = null;
+        if (startFolder is { Length: > 0 })
+        {
+            start = await StorageProvider.TryGetFolderFromPathAsync(startFolder);
+        }
+
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = PdfStrings.OpenDialogTitle,
             AllowMultiple = true,
+            SuggestedStartLocation = start,
             FileTypeFilter =
             [
                 new FilePickerFileType(PdfStrings.OpenFilterPdf)

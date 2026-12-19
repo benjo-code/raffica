@@ -24,7 +24,6 @@ public sealed class StartViewTests
     {
         var window = Show();
         var start = Assert.IsType<StartView>(window.Frame.Document);
-        Assert.Equal(StartApp.Pdf, start.OwnApp);
         Assert.Null(window.Frame.StatusBar);
         Assert.Null(window.Frame.LeftPane);
 
@@ -46,11 +45,12 @@ public sealed class StartViewTests
     private static void Click(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
-    public void TheStartViewHasOneTileOpenPdfThatOpensThePicker()
+    public void TheStartViewHasTheOpenButtonAndNoTileAndItOpensThePicker()
     {
         var window = Show();
-        var tile = Assert.Single(ButtonsOf(window.Start, "start-tile"));
-        Assert.Equal(Raffica.Shell.Localization.ShellStrings.StartOpenPdf, Avalonia.Automation.AutomationProperties.GetName(tile));
+        Assert.Empty(ButtonsOf(window.Start, "start-tile"));
+        var open = Assert.Single(ButtonsOf(window.Start, "start-open"));
+        Assert.Equal(Raffica.Shell.Localization.ShellStrings.StartOpen, Avalonia.Automation.AutomationProperties.GetName(open));
 
         var calls = 0;
         var gate = new TaskCompletionSource<IReadOnlyList<string>>();
@@ -59,11 +59,11 @@ public sealed class StartViewTests
             calls++;
             return gate.Task;
         };
-        Click(tile);
+        Click(open);
         Assert.Equal(1, calls);
 
         // A second click while the picker is open does not start another one.
-        Click(tile);
+        Click(open);
         Assert.Equal(1, calls);
         gate.SetResult([]);
         Dispatcher.UIThread.RunJobs();

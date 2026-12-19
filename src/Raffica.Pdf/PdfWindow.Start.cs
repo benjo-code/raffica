@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Raffica.Core.Pdf;
+using Raffica.Hosting.Crash;
 using Raffica.Pdf.Commands;
 using Raffica.Pdf.Documents;
 using Raffica.Shell.Frame;
@@ -30,6 +32,12 @@ internal sealed partial class PdfWindow
     // The find bar was open when Start came: it comes back with the document.
     private bool _searchBehindStart;
 
+    /// <summary>
+    /// Opens a folder in the file manager; true when it was handed over, false when the folder is not there (tests replace it). Null: the system file manager, started on a pool thread after
+    /// the check that the folder exists, so the UI thread does no disk work.
+    /// </summary>
+    internal Func<string, Task<bool>>? FolderOpener { get; set; }
+
     /// <summary>The title bar of the frame: the spine label, quick access, the chips and the command search.</summary>
     internal TitleBar Bar { get; }
 
@@ -52,13 +60,13 @@ internal sealed partial class PdfWindow
         SetCurrentChip(null);
         Refresh();
 
-        // The part that had the focus (the page, the File tab, a pane) left the window: the first tile takes it, so Esc and the keys of Start still reach it.
+        // The part that had the focus (the page, the File tab, a pane) left the window: Open takes it, so Esc and the keys of Start still reach it.
         Dispatcher.UIThread.Post(
             () =>
             {
                 if (_startShown && FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true })
                 {
-                    Start.FocusFirstTile();
+                    Start.FocusFirst();
                 }
             },
             DispatcherPriority.Background);
@@ -139,7 +147,7 @@ internal sealed partial class PdfWindow
 
         // The PDF app has no new document: "+" opens a file and keeps its name "Open file" (call 4).
         Tabs.NewButtonLabel = PdfStrings.OpenFileButton;
-        Tabs.NewRequested += () => _ = GuardAsync(OpenFromDialogAsync);
+        Tabs.NewRequested += () => _ = GuardAsync(() => OpenFromDialogAsync());
         Tabs.MoveRequested += (chip, index) =>
         {
             if (FindDocument(chip) is { } document)
@@ -226,6 +234,39 @@ internal sealed partial class PdfWindow
 
         return false;
     }
+
+    // What Start asks of the app (the commands it runs itself): a file of the list, the picker in a folder, a pin, a removal and "Open folder".
+    private void AttachStartEvents()
+    {
+        Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
+        Start.OpenInRequested += folder => _ = GuardAsync(() => OpenFromDialogAsync(folder));
+        Start.PinRequested += (entry, pinned) => _recent.SetPinned(entry.Path, pinned);
+        Start.RemoveRequested += entry => _recent.Remove(entry.Path);
+        Start.OpenFolderRequested += entry => _ = GuardAsync(() => OpenFolderOfAsync(entry));
+    }
+
+    // "Open folder" of a row. A folder that is gone is answered like a file that is gone (call 7): the open error card names the file and the entry leaves the list.
+    private async Task OpenFolderOfAsync(RecentFile entry)
+    {
+        var opened = await (FolderOpener ?? OpenFolderWithTheSystemAsync)(entry.Folder);
+        if (!opened && !IsClosing)
+        {
+            ShowOpenError(entry.Path, PdfOpenError.FileNotFound);
+            _recent.Remove(entry.Path);
+        }
+    }
+
+    private static Task<bool> OpenFolderWithTheSystemAsync(string folder) =>
+        Task.Run(() =>
+        {
+            if (!Directory.Exists(folder))
+            {
+                return false;
+            }
+
+            FolderLauncher.Open(folder);
+            return true;
+        });
 
     // The current chip follows the workspace; the change is the window's, so OnTabSelected ignores it.
     private void SetCurrentChip(DocumentTab? tab)

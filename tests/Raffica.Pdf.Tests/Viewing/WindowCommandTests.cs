@@ -54,22 +54,22 @@ public sealed class WindowCommandTests
             Assert.True(new RecentFilesStore(Path.Combine(folder, "recent.json")).TrySave(recent));
         });
         await windows.LoadRecentAsync();
-        Assert.Equal(2, windows.Window.Start.Recent.Count);
+        Assert.Equal(2, windows.Window.Start.Recent!.Count);
 
-        await windows.Window.OpenRecentAsync(windows.Window.Start.Recent[0]);
+        await windows.Window.OpenRecentAsync(windows.Window.Start.Recent![0]);
         ViewFixture.Pump();
         Assert.True(windows.Window.Host.IsOpen, "the error card must appear");
         windows.Window.Host.ActiveDialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Ok")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         ViewFixture.Pump();
 
-        Assert.Equal(["text-basic.pdf"], windows.Window.Start.Recent.Select(r => r.Name));
+        Assert.Equal(["text-basic.pdf"], windows.Window.Start.Recent!.Select(r => r.Name));
         await windows.Window.Recent.FlushAsync();
         Assert.Null(new RecentFilesStore(windows.RecentPath).Load().TryGet(gone));
         Assert.NotNull(new RecentFilesStore(windows.RecentPath).Load().TryGet(here));
 
         // A file that exists stays in the list when it is opened.
-        var tab = await windows.Window.OpenRecentAsync(windows.Window.Start.Recent[0]);
+        var tab = await windows.Window.OpenRecentAsync(windows.Window.Start.Recent![0]);
         Assert.NotNull(tab);
         Assert.Equal(PageLayoutMode.Continuous, windows.Window.ViewOf(tab)!.Layout);
     }

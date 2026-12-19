@@ -162,12 +162,12 @@ public sealed class OpenFailuresTests : IDisposable
             Assert.True(new Raffica.Core.Settings.RecentFilesStore(Path.Combine(folder, "recent.json")).TrySave(recent));
         });
         await fixture.LoadRecentAsync();
-        Assert.Equal(2, fixture.Window.Start.Recent.Count);
+        Assert.Equal(2, fixture.Window.Start.Recent!.Count);
 
-        var tab = await fixture.Window.OpenRecentAsync(fixture.Window.Start.Recent[0]);
+        var tab = await fixture.Window.OpenRecentAsync(fixture.Window.Start.Recent![0]);
         ViewFixture.Pump();
 
         Assert.Null(tab);
-        Assert.Equal(2, fixture.Window.Start.Recent.Count);
+        Assert.Equal(2, fixture.Window.Start.Recent!.Count);
     }
 }

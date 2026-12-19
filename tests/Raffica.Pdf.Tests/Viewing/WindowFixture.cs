@@ -29,12 +29,13 @@ internal sealed class WindowFixture : IDisposable
     public string AppSettingsPath => Path.Combine(Folder, "pdf-settings.json");
 
     /// <summary>Makes the window; <paramref name="prepare"/> runs first and may write files into the settings folder.</summary>
+    /// <param name="file">A file the window opens at start, as a file on the command line (null: none, and Start shows).</param>
     /// <param name="readShellSettings">Reads the shell settings from the folder's <c>settings.json</c> as the app does at startup (false: the defaults).</param>
-    public static WindowFixture Create(Action<string>? prepare = null, bool show = true, double width = 1000, double height = 700, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, bool realSave = false, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null, bool readShellSettings = false)
+    public static WindowFixture Create(Action<string>? prepare = null, bool show = true, double width = 1000, double height = 700, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, bool realSave = false, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null, bool readShellSettings = false, string? file = null)
     {
         var folder = Directory.CreateTempSubdirectory("raffica-window-").FullName;
         prepare?.Invoke(folder);
-        var options = PdfOptions.Parse(["--settings-file", Path.Combine(folder, "settings.json")]);
+        var options = PdfOptions.Parse(["--settings-file", Path.Combine(folder, "settings.json"), .. file is null ? (string[])[] : [file]]);
 
         // As the app does at startup: the app settings are read once, before the window, and handed to it.
         var appSettings = new Raffica.Core.Settings.SettingsStore(Path.Combine(folder, "pdf-settings.json")).LoadReadOnly();
