@@ -39,7 +39,7 @@ public sealed class FindCommandTests
 
         // No new command on Home: the width hint of its band stays.
         Assert.DoesNotContain(WriteCommandCatalog.Tabs.Single(t => t.Letter == WriteRibbon.HomeLetter).Groups.SelectMany(g => g.Commands), c => WriteCommandIds.IsFind(c.Id));
-        Assert.Equal(2500, WriteRibbon.HomeFullWidthAtLeast);
+        Assert.Equal(1600, WriteRibbon.HomeFullWidthAtLeast);
     }
 
     [Fact]

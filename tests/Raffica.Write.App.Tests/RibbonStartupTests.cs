@@ -66,6 +66,25 @@ public sealed class RibbonStartupTests
     }
 
     [AvaloniaFact]
+    public async Task TheFullHomeBandFitsAFullHdWindowInEnglishAndGermanWithoutArrows()
+    {
+        foreach (var language in new[] { "en", "de" })
+        {
+            var culture = CultureInfo.GetCultureInfo(language);
+            ShellStrings.Culture = culture;
+            WriteStrings.Culture = culture;
+            using var fixture = new WindowFixture();
+            var window = fixture.Show();
+            window.Width = 1920;
+            _ = Assert.IsType<Opened>(await window.Flow.OpenAsync(WindowFixture.Thesis)).Tab;
+            WindowFixture.Pump();
+            window.UpdateLayout();
+            WindowFixture.Pump();
+            Assert.False(window.Ribbon.IsEffectivelyCompact, $"the full Home band does not fit a 1920 px window ({language})");
+        }
+    }
+
+    [AvaloniaFact]
     public async Task TheDeferredRibbonIsShownAfterTheFirstPageAndItsBandIsEmptyUntilThen()
     {
         using var fixture = new WindowFixture();

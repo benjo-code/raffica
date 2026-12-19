@@ -19,10 +19,10 @@ internal static class WriteRibbon
     public const string ViewLetter = "V";
 
     /// <summary>
-    /// A width in px that the full band of the tab Home is not narrower than, in English and in German (it measures about 3000 px; a test pins this value against the real band): a
+    /// A width in px that the full band of the tab Home is not narrower than, in English and in German (it measures about 1730 px in English and 1810 in German with the icon-only buttons; a test pins this value against the real band): a
     /// window narrower than that starts with the compact band and never measures the full one (<see cref="RibbonTabDefinition.FullWidthAtLeast"/>).
     /// </summary>
-    internal const double HomeFullWidthAtLeast = 2500;
+    internal const double HomeFullWidthAtLeast = 1600;
 
     /// <summary>The ids of the quick-access buttons (Save, Undo, Redo), in order; their key tips are 1, 2 and 3 (call 3 of milestone 1.3.2).</summary>
     internal static readonly string[] QuickAccessIds = [WriteCommandIds.Save, WriteCommandIds.Undo, WriteCommandIds.Redo];
@@ -44,6 +44,17 @@ internal static class WriteRibbon
         ArgumentNullException.ThrowIfNull(actions);
 
         var mac = OperatingSystem.IsMacOS();
+
+        // The small commands of Home show their icon only (the name is the tooltip and the automation name): Home holds about 70 commands and with a label each the full band
+        // was about 3000 px wide, so every window below that fell back to the 40 px compact band and its scroll arrows. A picker keeps its box and a large tile its label.
+        var homeIconOnly = WriteCommandCatalog.Tabs
+            .Where(tab => tab.Letter == HomeLetter)
+            .SelectMany(tab => tab.Groups)
+            .SelectMany(group => group.Commands)
+            .Where(command => command.Size == CommandSize.Small)
+            .Select(command => command.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
         CommandDefinition Cmd(CatalogCommand command)
         {
             var run = actions.GetValueOrDefault(command.Id);
@@ -57,7 +68,7 @@ internal static class WriteRibbon
                 picker is null ? run : null,
                 command.Size,
                 CompactPlacement.Inline,
-                IconOnly: false,
+                IconOnly: picker is null && homeIconOnly.Contains(command.Id),
                 Shortcut: command.ShortcutFor(mac)?.Text(mac),
                 Description: command.Description,
                 EnabledWhen: () => (run is not null || picker is not null) && (rules is null || rules.Allows(command.Id)),
