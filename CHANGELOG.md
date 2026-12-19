@@ -22,7 +22,7 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
   - **On the left:** Open (with its key), the Locations Documents, Desktop and Downloads, and the folders of your recent files with how many files each holds. A click on a location or folder opens the file dialog there. Settings and About are at the bottom.
   - **New (Write only):** "Blank document" (Ctrl+N, ⌘N on a Mac), the same command as "+" in the title bar.
   - **Files:** your pinned and recent files in one table with name, folder and the time you last opened each, grouped into Pinned, Today and Earlier, and a filter by name or folder.
-  - **Pinning:** pin up to 20 files with the pin of a row; pinned files stay in the list however many others you open. The 30 most recent unpinned files are kept, as before. An older version of Raffica keeps your recent files but forgets the pins the next time it writes the list.
+  - **Pinning:** pin up to 20 files with the pin of a row; pinned files stay in the list however many others you open. The 30 most recent unpinned files are kept, as before. An older version of Raffica keeps the 30 newest entries of the list and forgets the pins the next time it writes the list, so a pinned file below position 30 is lost.
   - **The menu of a row** (its "More" button, a right click, Shift+F10 or the Menu key) opens the file, pins or unpins it, opens its folder, or removes it from the list (the file itself is not touched). A file or folder that is gone is reported and leaves the list.
   - **The keyboard** reaches every part with Tab and the arrow keys.
   - **Folder names** follow how the system compares them, so on a Mac a folder written with other capitals, or with accents stored another way, counts as the same folder.
