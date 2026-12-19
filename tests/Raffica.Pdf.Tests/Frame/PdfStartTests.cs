@@ -11,6 +11,7 @@ using Raffica.Pdf.Documents;
 using Raffica.Pdf.Panes;
 using Raffica.Pdf.Tests.Redacting;
 using Raffica.Pdf.Tests.Viewing;
+using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.TestSupport;
@@ -601,6 +602,13 @@ public sealed class PdfStartTests
             Assert.Equal(Raffica.Pdf.Commands.PdfCommandIds.About, window.Start.AboutCommand!.Id);
             Assert.Equal(PdfStrings.CmdSettings, window.Start.SettingsCommand!.Name);
             Assert.Equal(PdfStrings.CmdAbout, window.Start.AboutCommand.Name);
+
+            // Both icons resolved to a geometry: a key that names no resource leaves the icon empty without a word.
+            foreach (var command in new[] { window.Start.SettingsCommand, window.Start.AboutCommand })
+            {
+                var icon = NavItemNamed(window, command.Name).GetVisualDescendants().OfType<StrokeIcon>().Single();
+                Assert.NotNull(icon.Data);
+            }
 
             Raise(NavItemNamed(window, window.Start.SettingsCommand.Name));
             Assert.True(window.Host.IsOpen);

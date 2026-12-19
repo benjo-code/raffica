@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write;
@@ -423,6 +424,13 @@ public sealed class WriteStartTests
             Layout(window);
             Assert.Equal(WriteCommandIds.Settings, window.Start.SettingsCommand!.Id);
             Assert.Equal(WriteCommandIds.About, window.Start.AboutCommand!.Id);
+
+            // Both icons resolved to a geometry: a key that names no resource leaves the icon empty without a word.
+            foreach (var command in new[] { window.Start.SettingsCommand, window.Start.AboutCommand })
+            {
+                var icon = NavItemNamed(window, command.Name).GetVisualDescendants().OfType<StrokeIcon>().Single();
+                Assert.NotNull(icon.Data);
+            }
 
             Raise(NavItemNamed(window, window.Start.SettingsCommand.Name));
             Assert.True(window.Host.IsOpen);

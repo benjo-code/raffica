@@ -157,7 +157,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         {
             OpenCommand = _commandsById[PdfCommandIds.Open],
             SettingsCommand = _commandsById[PdfCommandIds.Settings],
-            AboutCommand = new CommandDefinition(PdfCommandIds.About, PdfStrings.CmdAbout, "Info", "AB", () => _ = GuardAsync(ShowAboutAsync)),
+            AboutCommand = new CommandDefinition(PdfCommandIds.About, PdfStrings.CmdAbout, "Raffica.Icon.Info", "AB", () => _ = GuardAsync(ShowAboutAsync)),
         };
 
         Frame.TitleBar = Bar;
