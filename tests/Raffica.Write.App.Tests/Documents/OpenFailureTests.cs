@@ -184,24 +184,24 @@ public sealed class OpenFailureTests
         var good = fixture.Copy(WindowFixture.Poi, "good.docx");
         fixture.SeedRecent(missing, notDocx, good);
         var window = fixture.Show();
-        await WindowFixture.WaitAsync(() => window.Start.Recent.Count == 3);
+        await WindowFixture.WaitAsync(() => window.Start.Recent is { Count: 3 });
 
         // A file that is not a document stays: it may be a share that is back tomorrow, or a file the user will repair.
-        var entry = window.Start.Recent.Single(r => r.Name == "notes.docx");
+        var entry = window.Start.Recent!.Single(r => r.Name == "notes.docx");
         Assert.Null(await window.OpenRecentAsync(entry));
         WindowFixture.Pump();
         window.Host.Close();
         WindowFixture.Pump();
-        Assert.Equal(3, window.Recent.ForStartView(10).Count);
+        Assert.Equal(3, window.Recent.ForStartView().Count);
 
         // A file that is gone leaves the list.
-        entry = window.Start.Recent.Single(r => r.Name == "gone.docx");
+        entry = window.Start.Recent!.Single(r => r.Name == "gone.docx");
         Assert.Null(await window.OpenRecentAsync(entry));
         WindowFixture.Pump();
-        Assert.Equal(["good.docx", "notes.docx"], window.Recent.ForStartView(10).Select(r => r.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(["good.docx", "notes.docx"], window.Recent.ForStartView().Select(r => r.Name).Order(StringComparer.Ordinal).ToArray());
 
         // A good file opens and moves to the top.
-        entry = window.Start.Recent.Single(r => r.Name == "good.docx");
+        entry = window.Start.Recent!.Single(r => r.Name == "good.docx");
         Assert.NotNull(await window.OpenRecentAsync(entry));
         Assert.Single(window.Workspace.Tabs);
     }

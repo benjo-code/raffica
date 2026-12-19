@@ -315,7 +315,7 @@ public sealed class SaveFlowTests
         Assert.Null(window.Workspace.Find(path));
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Contains("one ", SaveHarness.TextOf(target), StringComparison.Ordinal);
-        await WindowFixture.WaitAsync(() => window.Recent.ForStartView(10).Any(r => Path.Combine(r.Folder, r.Name) == target));
+        await WindowFixture.WaitAsync(() => window.Recent.ForStartView().Any(r => Path.Combine(r.Folder, r.Name) == target));
 
         // The next Save goes to the new file, and the old one is left alone.
         SaveHarness.Edit(tab, "two ");

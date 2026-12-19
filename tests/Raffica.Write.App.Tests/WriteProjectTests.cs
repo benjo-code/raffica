@@ -88,8 +88,8 @@ public sealed class WriteProjectTests
         Assert.Equal("Abbrechen", output.ToString().Trim());
 
         output = new StringWriter();
-        Assert.Equal(0, PrintStringCommand.Run(WriteOptions.Parse(["--print-string", "StartOpenDocument", "--lang", "en"]), output, error));
-        Assert.Equal("Open document", output.ToString().Trim());
+        Assert.Equal(0, PrintStringCommand.Run(WriteOptions.Parse(["--print-string", "StartBlankDocument", "--lang", "en"]), output, error));
+        Assert.Equal("Blank document", output.ToString().Trim());
 
         Assert.Equal(1, PrintStringCommand.Run(WriteOptions.Parse(["--print-string", "NoSuchKey"]), new StringWriter(), error));
         Assert.Contains("NoSuchKey", error.ToString(), StringComparison.Ordinal);

@@ -1,10 +1,15 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Shell.Frame;
+using Raffica.Shell.Localization;
 using Raffica.Write;
+using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Xunit;
 using static Raffica.WriteApp.Tests.Frame.WriteFrameHelpers;
@@ -263,5 +268,334 @@ public sealed class WriteStartTests
         PressKey(window, PhysicalKey.Tab, RawInputModifiers.Control);
 
         AssertDocument(window, tabs[0]);
+    }
+
+    // The B1 Start (milestone 1.3.4, task 5): what Start asks of the Write app.
+
+    private sealed class FakePlaces(params StartPlace[] places) : IStartPlaces
+    {
+        public Task<IReadOnlyList<StartPlace>> ResolveAsync() => Task.FromResult<IReadOnlyList<StartPlace>>(places);
+    }
+
+    private static List<Button> ButtonsIn(Visual root, string cls) =>
+        [.. root.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains(cls))];
+
+    private static Button? RowNamed(WriteWindow window, string name) =>
+        ButtonsIn(window.Start, "start-row").FirstOrDefault(b => AutomationProperties.GetName(b) == name);
+
+    private static async Task<Button> RowAsync(WriteWindow window, string name)
+    {
+        await WindowFixture.WaitAsync(() => RowNamed(window, name) is not null);
+        return RowNamed(window, name)!;
+    }
+
+    private static List<Button> ActsOf(Button row) =>
+        [.. row.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("start-file")).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("start-act"))];
+
+    private static void Raise(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WindowFixture.Pump();
+    }
+
+    // Opens the menu of a row through its More button and runs one item (0 Open, 1 Pin, 2 Open folder, 3 Remove from the list); the item runs after the menu has closed.
+    private static void RunFromMenu(WriteWindow window, Button row, int item)
+    {
+        Raise(ActsOf(row)[^1]);
+        var menu = window.Start.OpenMenu;
+        Assert.NotNull(menu);
+        menu.Items.OfType<MenuItem>().ElementAt(item).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        WindowFixture.Pump();
+    }
+
+    private static Button NavItemNamed(WriteWindow window, string name) =>
+        ButtonsIn(window.Start, "start-nav-item").Single(b => AutomationProperties.GetName(b) == name);
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task TheBlankTileMakesANewDocumentAndShowsCtrlN(string language)
+    {
+        await InLanguageAsync(language, async () =>
+        {
+            using var fixture = new WindowFixture();
+            var window = fixture.Show();
+
+            // One tile, named as the shell says, and the one command of "+" and Ctrl+N: its hint is that command's shortcut.
+            var tile = Assert.Single(ButtonsIn(window.Start, "start-tile"));
+            Assert.Equal(ShellStrings.StartBlankDocument, AutomationProperties.GetName(tile));
+            var definition = Assert.Single(window.Start.Tiles);
+            Assert.Equal(WriteCommandIds.New, definition.Command.Id);
+            var hint = Assert.Single(tile.GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("start-hint"));
+            Assert.Equal(KeyNames.Format(definition.Command.Shortcut!, ShellStrings.Culture), hint.Text);
+            Assert.Contains("N", hint.Text);
+
+            Raise(tile);
+            await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+
+            // An untitled document in a tab, and Start has given way to it.
+            Assert.Null(window.Workspace.Active!.Path);
+            await WindowFixture.WaitAsync(() => !window.IsStartShown && ReferenceEquals(window.Frame.Document, window.DocumentPane));
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task OpenRunsTheOpenCommand()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var calls = 0;
+        window.FilePicker = () =>
+        {
+            calls++;
+            return Task.FromResult<IReadOnlyList<string>>([WindowFixture.Poi]);
+        };
+
+        Assert.Equal(WriteCommandIds.Open, window.Start.OpenCommand!.Id);
+        Raise(window.Start.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Open"));
+        await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+
+        Assert.Equal(1, calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task ALocationOpensThePickerInItsFolder(string language)
+    {
+        await InLanguageAsync(language, async () =>
+        {
+            using var fixture = new WindowFixture();
+            var documents = Path.Combine(fixture.Folder, "Documents");
+            fixture.BeforeShow = w => w.Start.Places = new FakePlaces(new StartPlace(StartPlaceKind.Documents, documents));
+            var window = fixture.Show();
+            string? asked = null;
+            window.FolderPicker = folder =>
+            {
+                asked = folder;
+                return Task.FromResult<IReadOnlyList<string>>([WindowFixture.Poi]);
+            };
+
+            Raise(NavItemNamed(window, ShellStrings.StartDocuments));
+            await WindowFixture.WaitAsync(() => asked is not null);
+
+            // The picker starts there and the files it returns are opened; it filters nothing.
+            Assert.Equal(documents, asked);
+            await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task AFolderOfRecentFilesOpensThePickerThere()
+    {
+        using var fixture = new WindowFixture();
+        fixture.SeedRecent(fixture.Copy(WindowFixture.Poi, "one.docx"), fixture.Copy(WindowFixture.Poi, "two.docx"));
+        fixture.BeforeShow = w => w.Start.Places = new FakePlaces();
+        var window = fixture.Show();
+        string? asked = null;
+        window.FolderPicker = folder =>
+        {
+            asked = folder;
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        };
+
+        await WindowFixture.WaitAsync(() => ButtonsIn(window.Start, "start-nav-item").Any(b => AutomationProperties.GetHelpText(b) == fixture.Folder));
+        Raise(ButtonsIn(window.Start, "start-nav-item").First(b => AutomationProperties.GetHelpText(b) == fixture.Folder));
+        await WindowFixture.WaitAsync(() => asked is not null);
+
+        Assert.Equal(fixture.Folder, asked);
+        Assert.Empty(window.Workspace.Tabs);
+    }
+
+    // Settings and About are window commands: they keep Start.
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task SettingsAndAboutKeepStart(string language)
+    {
+        await InLanguageAsync(language, async () =>
+        {
+            using var fixture = new WindowFixture();
+            var window = fixture.Show();
+            _ = await OpenCopiesAsync(fixture, window, "a.docx");
+            window.ShowStart();
+            Layout(window);
+            Assert.Equal(WriteCommandIds.Settings, window.Start.SettingsCommand!.Id);
+            Assert.Equal(WriteCommandIds.About, window.Start.AboutCommand!.Id);
+
+            Raise(NavItemNamed(window, window.Start.SettingsCommand.Name));
+            Assert.True(window.Host.IsOpen);
+            AssertStart(window, 1);
+            window.Host.Close();
+            WindowFixture.Pump();
+
+            Raise(NavItemNamed(window, window.Start.AboutCommand.Name));
+            await WindowFixture.WaitAsync(() => window.Host.IsOpen);
+            AssertStart(window, 1);
+            Assert.True(window.IsStartShown);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ARowOpensItsFileAndLeavesStart()
+    {
+        using var fixture = new WindowFixture();
+        var other = fixture.Copy(WindowFixture.Poi, "other.docx");
+        fixture.SeedRecent(other);
+        var window = fixture.Show(null, fixture.Copy(WindowFixture.Poi, "first.docx"));
+        await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        await window.LoadRecentAsync();
+        window.ShowStart();
+        AssertStart(window, 1);
+
+        Raise(await RowAsync(window, "other.docx"));
+
+        await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 2 && !window.IsStartShown);
+        Assert.Equal("other.docx", window.Workspace.Active!.Title);
+        AssertDocument(window, window.Workspace.Active);
+    }
+
+    [AvaloniaFact]
+    public async Task PinningIsSavedAndSurvivesARestart()
+    {
+        using var fixture = new WindowFixture();
+        var a = fixture.Copy(WindowFixture.Poi, "a.docx");
+        var b = fixture.Copy(WindowFixture.Poi, "b.docx");
+        fixture.SeedRecent(a, b);
+        var first = fixture.Show();
+        var row = await RowAsync(first, "a.docx");
+
+        Raise(ActsOf(row)[0]);
+
+        Assert.True(first.Recent.ForStartView().Single(f => f.Name == "a.docx").Pinned);
+        await first.Recent.FlushAsync();
+        first.Close();
+        WindowFixture.Pump();
+
+        // A second window on the same settings file lists the pin, in the Pinned group, and the pin button of the row says Unpin.
+        var second = fixture.Show();
+        var again = await RowAsync(second, "a.docx");
+        Assert.True(second.Start.Recent!.Single(f => f.Name == "a.docx").Pinned);
+        Assert.False(second.Start.Recent!.Single(f => f.Name == "b.docx").Pinned);
+        Assert.Equal(ShellStrings.StartUnpin("a.docx"), AutomationProperties.GetName(ActsOf(again)[0]));
+        Assert.Contains(second.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("start-group-name") && t.Text == ShellStrings.StartGroupPinned);
+    }
+
+    [AvaloniaFact]
+    public async Task RemoveTakesTheEntryOutOfTheList()
+    {
+        using var fixture = new WindowFixture();
+        var keep = fixture.Copy(WindowFixture.Poi, "keep.docx");
+        var gone = fixture.Copy(WindowFixture.Poi, "gone.docx");
+        fixture.SeedRecent(keep, gone);
+        var window = fixture.Show();
+
+        RunFromMenu(window, await RowAsync(window, "gone.docx"), 3);
+
+        await WindowFixture.WaitAsync(() => RowNamed(window, "gone.docx") is null);
+        Assert.Equal(["keep.docx"], window.Recent.ForStartView().Select(f => f.Name).ToArray());
+
+        // Only the list changes: the file is not touched.
+        Assert.True(File.Exists(gone));
+        Assert.False(window.Host.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task OpenFolderLaunchesTheFolder()
+    {
+        using var fixture = new WindowFixture();
+        fixture.SeedRecent(fixture.Copy(WindowFixture.Poi, "here.docx"));
+        var window = fixture.Show();
+        var launched = new List<string>();
+        window.FolderOpener = folder =>
+        {
+            launched.Add(folder);
+            return Task.FromResult(true);
+        };
+
+        RunFromMenu(window, await RowAsync(window, "here.docx"), 2);
+        await WindowFixture.WaitAsync(() => launched.Count == 1);
+
+        Assert.Equal([fixture.Folder], launched);
+        Assert.Single(window.Recent.ForStartView());
+        Assert.False(window.Host.IsOpen);
+    }
+
+    // A folder that is gone is answered as a file that is gone: the open error card and the entry leaves the list. The window's own opener checks the folder off the UI thread and never starts the file manager for a missing one.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenFolderOfAMissingFolderReportsAndRemoves(bool throughTheSeam)
+    {
+        using var fixture = new WindowFixture();
+        var missing = Path.Combine(fixture.Folder, "vanished", "lost.docx");
+        fixture.SeedRecent(missing);
+        var window = fixture.Show();
+        if (throughTheSeam)
+        {
+            window.FolderOpener = _ => Task.FromResult(false);
+        }
+
+        RunFromMenu(window, await RowAsync(window, "lost.docx"), 2);
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen);
+
+        Assert.Contains(WindowFixture.CardTexts(window), t => t.Contains("lost.docx", StringComparison.Ordinal));
+        Assert.Empty(window.Recent.ForStartView());
+        await WindowFixture.WaitAsync(() => RowNamed(window, "lost.docx") is null);
+    }
+
+    [AvaloniaFact]
+    public async Task StartupCreatesNoStartTableWork()
+    {
+        using var fixture = new WindowFixture();
+        fixture.SeedRecent(fixture.Copy(WindowFixture.Poi, "one.docx"), fixture.Copy(WindowFixture.Poi, "two.docx"));
+        var window = fixture.Show(null, WindowFixture.Thesis);
+        await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        await window.LoadRecentAsync();
+        await WindowFixture.WaitAsync(() => window.ActiveView is { FirstSharpPageShown: true });
+        WindowFixture.Pump();
+
+        // The list has loaded and Start has a list, but its file table, its folders and its places were never asked for: Start was never shown with a list.
+        Assert.NotNull(window.Start.Recent);
+        Assert.Equal(0, window.Start.FilesBuildCount);
+        Assert.Equal(0, window.Start.RowBuildCount);
+        Assert.False(window.Start.PlacesResolved);
+
+        // File makes them.
+        window.ShowStart();
+        await WindowFixture.WaitAsync(() => window.Start.FilesBuildCount == 1 && window.Start.RowBuildCount >= 1);
+        Assert.NotNull(RowNamed(window, "one.docx"));
+    }
+
+    [AvaloniaFact]
+    public async Task TheStartOfAWindowWithoutFilesListsTheFiles()
+    {
+        using var fixture = new WindowFixture();
+        fixture.SeedRecent(fixture.Copy(WindowFixture.Poi, "one.docx"), fixture.Copy(WindowFixture.Poi, "two.docx"), fixture.Copy(WindowFixture.Poi, "three.docx"));
+        fixture.BeforeShow = w => w.Start.Places = new FakePlaces();
+        var window = fixture.Show();
+
+        await WindowFixture.WaitAsync(() => ButtonsIn(window.Start, "start-row").Count == 3);
+        Assert.Equal(1, window.Start.FilesBuildCount);
+
+        // Newest first, one group (all opened now), and the folder of the files in the left column.
+        Assert.Equal(["three.docx", "two.docx", "one.docx"], ButtonsIn(window.Start, "start-row").Select(b => AutomationProperties.GetName(b)!).ToArray());
+        Assert.Contains(window.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.Classes.Contains("start-group-name") && t.Text == ShellStrings.StartGroupToday);
+        Assert.Contains(ButtonsIn(window.Start, "start-nav-item"), b => AutomationProperties.GetHelpText(b) == fixture.Folder);
+    }
+
+    [AvaloniaFact]
+    public async Task ShowingStartFocusesTheBlankTile()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        _ = await OpenCopiesAsync(fixture, window, "a.docx");
+        await WindowFixture.AtRestAsync(window);
+
+        window.ShowStart();
+
+        await WindowFixture.WaitAsync(() => window.FocusManager?.GetFocusedElement() is Button { } focused && focused.Classes.Contains("start-tile"));
+        Assert.Equal(ShellStrings.StartBlankDocument, AutomationProperties.GetName((Button)window.FocusManager!.GetFocusedElement()!));
     }
 }

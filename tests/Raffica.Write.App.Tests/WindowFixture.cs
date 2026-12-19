@@ -120,6 +120,23 @@ internal sealed class WindowFixture : IDisposable
         Assert.True(new RecentFilesStore(AppFiles.Write.RecentPathFor(SettingsFile)).TrySave(files));
     }
 
+    /// <summary>Seeds the recent list like <see cref="SeedRecent"/>, with the files in <paramref name="pinned"/> pinned (they are among <paramref name="paths"/>).</summary>
+    public void SeedPinned(string[] paths, string[] pinned)
+    {
+        var files = new Raffica.Core.Settings.RecentFiles();
+        foreach (var path in paths)
+        {
+            files.Touch(path, DateTimeOffset.UtcNow);
+        }
+
+        foreach (var path in pinned)
+        {
+            Assert.True(files.SetPinned(path, true));
+        }
+
+        Assert.True(new RecentFilesStore(AppFiles.Write.RecentPathFor(SettingsFile)).TrySave(files));
+    }
+
     public void Dispose()
     {
         foreach (var window in _windows)

@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Raffica.Hosting.Crash;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Write.Commands;
@@ -23,6 +24,12 @@ internal sealed partial class WriteWindow
 
     // The window sets the current chip itself (it follows the workspace); a change it makes is no choice of the user.
     private bool _settingChip;
+
+    /// <summary>
+    /// Opens a folder in the file manager; true when it was handed over, false when the folder is not there (tests replace it). Null: the system file manager, started on a pool thread after
+    /// the check that the folder exists, so the UI thread does no disk work.
+    /// </summary>
+    internal Func<string, Task<bool>>? FolderOpener { get; set; }
 
     /// <summary>The title bar of the frame: the spine label, quick access, the chips and the command search.</summary>
     internal TitleBar Bar { get; }
@@ -53,7 +60,7 @@ internal sealed partial class WriteWindow
             {
                 if (_startShown && FocusedElement() is not Control { IsEffectivelyVisible: true })
                 {
-                    Start.FocusFirstTile();
+                    Start.FocusFirst();
                 }
             },
             DispatcherPriority.Background);
@@ -193,6 +200,39 @@ internal sealed partial class WriteWindow
 
         return false;
     }
+
+    // What Start asks of the app (the commands it runs itself): a file of the list, the picker in a folder, a pin, a removal and "Open folder".
+    private void AttachStartEvents()
+    {
+        Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
+        Start.OpenInRequested += folder => _ = GuardAsync(() => OpenFromDialogAsync(folder));
+        Start.PinRequested += (entry, pinned) => _recent.SetPinned(entry.Path, pinned);
+        Start.RemoveRequested += entry => _recent.Remove(entry.Path);
+        Start.OpenFolderRequested += entry => _ = GuardAsync(() => OpenFolderOfAsync(entry));
+    }
+
+    // "Open folder" of a row. A folder that is gone is answered like a file that is gone (call 7): the open error card names the file and the entry leaves the list.
+    private async Task OpenFolderOfAsync(RecentFile entry)
+    {
+        var opened = await (FolderOpener ?? OpenFolderWithTheSystemAsync)(entry.Folder);
+        if (!opened && !IsClosing)
+        {
+            Flow.Report([new OpenFailure(entry.Path, OpenError.NotFound)]);
+            _recent.Remove(entry.Path);
+        }
+    }
+
+    private static Task<bool> OpenFolderWithTheSystemAsync(string folder) =>
+        Task.Run(() =>
+        {
+            if (!Directory.Exists(folder))
+            {
+                return false;
+            }
+
+            FolderLauncher.Open(folder);
+            return true;
+        });
 
     // The current chip follows the workspace; the change is the window's, so OnTabSelected ignores it.
     private void SetCurrentChip(DocumentTab? tab)

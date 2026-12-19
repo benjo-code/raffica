@@ -46,19 +46,7 @@ public sealed class WriteWindowTests
     }
 
     [AvaloniaFact]
-    public void TheStartViewHasOneTileOpenDocument()
-    {
-        using var fixture = new WindowFixture();
-        var window = fixture.Show();
-        var start = Assert.IsType<StartView>(window.Frame.Document);
-        Assert.Equal(StartApp.Write, start.OwnApp);
-        Assert.Null(window.Frame.StatusBar);
-        var tile = Assert.Single(ButtonsOf(window.Start, "start-tile"));
-        Assert.Equal("Open document", Avalonia.Automation.AutomationProperties.GetName(tile));
-    }
-
-    [AvaloniaFact]
-    public async Task TheTileAndTheBrowseButtonOpenThePickerOnce()
+    public async Task TheOpenButtonOpensThePickerOnce()
     {
         using var fixture = new WindowFixture();
         var window = fixture.Show();
@@ -70,12 +58,13 @@ public sealed class WriteWindowTests
             return gate.Task;
         };
 
-        ButtonsOf(window.Start, "start-tile")[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var open = window.Start.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Open");
+        open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         WindowFixture.Pump();
         Assert.Equal(1, calls);
 
         // A second request while the picker is showing does nothing.
-        ButtonsOf(window.Start, "start-tile")[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         WindowFixture.Pump();
         Assert.Equal(1, calls);
 
@@ -185,7 +174,7 @@ public sealed class WriteWindowTests
         await WindowFixture.WaitAsync(() => window.Workspace.Tabs.Count == 1);
         Assert.Equal("poi-test-document.docx", window.Workspace.Active!.Title);
         await window.LoadRecentAsync();
-        await WindowFixture.WaitAsync(() => window.Start.Recent.Count == 1);
+        await WindowFixture.WaitAsync(() => window.Start.Recent is { Count: 1 });
     }
 
     [AvaloniaFact]
@@ -195,13 +184,13 @@ public sealed class WriteWindowTests
         fixture.SeedRecent(fixture.Copy(WindowFixture.Poi, "older.docx"), fixture.Copy(WindowFixture.Poi, "newer.docx"));
 
         var window = fixture.Show();
-        await WindowFixture.WaitAsync(() => window.Start.Recent.Count == 2);
+        await WindowFixture.WaitAsync(() => window.Start.Recent is { Count: 2 });
 
         // The newest first, name and folder.
-        Assert.Equal(["newer.docx", "older.docx"], window.Start.Recent.Select(r => r.Name).ToArray());
-        Assert.All(window.Start.Recent, r => Assert.Equal(fixture.Folder, r.Folder));
+        Assert.Equal(["newer.docx", "older.docx"], window.Start.Recent!.Select(r => r.Name).ToArray());
+        Assert.All(window.Start.Recent!, r => Assert.Equal(fixture.Folder, r.Folder));
+        await WindowFixture.WaitAsync(() => ButtonsOf(window.Start, "start-row").Length == 2);
         var rows = ButtonsOf(window.Start, "start-row");
-        Assert.Equal(2, rows.Length);
 
         // A click opens the file.
         rows[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -267,7 +256,7 @@ public sealed class WriteWindowTests
         using var fixture = new WindowFixture();
         var window = fixture.Show();
         var input = window.TitleSearch.GetVisualDescendants().OfType<TextBox>().Single();
-        window.Start.FocusFirstTile();
+        window.Start.FocusFirst();
         WindowFixture.Pump();
         Assert.False(input.IsFocused);
 

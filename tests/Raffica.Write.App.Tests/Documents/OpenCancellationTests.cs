@@ -94,7 +94,7 @@ public sealed class OpenCancellationTests
         Assert.Empty(window.Tabs.Items);
         Assert.False(window.Host.IsOpen);
         Assert.Empty(RecentPaths(fixture));
-        Assert.Empty(window.Recent.ForStartView(10));
+        Assert.Empty(window.Recent.ForStartView());
         var made = Assert.Single(opener.Made);
         Assert.True(IsDisposed(made), "the late document is let go");
     }
