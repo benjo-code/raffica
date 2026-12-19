@@ -69,6 +69,9 @@ jobs:
             sleep 3
             out/mac-input screen | tee out/screens/screen-after.txt
           fi
+          out/mac-input mode 1920 1080 | tee out/screens/mode.txt || out/mac-input mode 1600 900 | tee -a out/screens/mode.txt || true
+          sleep 3
+          out/mac-input screen | tee out/screens/screen-used.txt
           bash tools/screens/screens.sh --bin out --out out/screens --scale "${{ matrix.scale }}"
 
       - name: Upload

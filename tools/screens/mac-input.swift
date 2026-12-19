@@ -150,6 +150,14 @@ case "hidpi": // switches the main display to a 2x mode of at least 800 points w
     CGConfigureDisplayWithDisplayMode(config, display, best, nil)
     let result = CGCompleteDisplayConfiguration(config, .forSession)
     print("\(best.width) \(best.height) \(best.pixelWidth) \(best.pixelHeight) result \(result.rawValue)")
+case "mode": // mode <w> <h>: switches the main display to that 1x mode, if it has one
+    let display = CGMainDisplayID()
+    let w = Int(arguments[2]) ?? 0, h = Int(arguments[3]) ?? 0
+    guard let mode = ((CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode]) ?? []).first(where: { $0.width == w && $0.height == h }) else { print("none"); exit(1) }
+    var config: CGDisplayConfigRef?
+    CGBeginDisplayConfiguration(&config)
+    CGConfigureDisplayWithDisplayMode(config, display, mode, nil)
+    print("result \(CGCompleteDisplayConfiguration(config, .forSession).rawValue)")
 case "activate":
     NSRunningApplication(processIdentifier: pid_t(arguments[2]) ?? 0)?.activate(options: [.activateIgnoringOtherApps])
 default:
