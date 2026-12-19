@@ -105,7 +105,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ fromJSON(needs.changes.outputs.hosted == 'true' && format('["{0}"]', matrix.hosted) || format('["self-hosted","{0}"]', matrix.label)) }}
-    timeout-minutes: 45
+    # The hosted Windows job needed 45 minutes of the old 45 on the pull request of M1.3.4 (tests 29, the Native AOT publishes
+    # of the apps after them); 60 leaves room, as for build-macos.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
