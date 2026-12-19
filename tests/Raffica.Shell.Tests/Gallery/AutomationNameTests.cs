@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -83,6 +84,35 @@ public sealed class AutomationNameTests
             Assert.Empty(Unnamed(window));
             window.Close();
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public void EveryPartOfTheFrameSectionHasAName(string lang)
+    {
+        ShellTheme.Apply(Avalonia.Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+        var window = new GalleryWindow(GalleryOptions.Parse(["--lang", lang, "--section", "frame"]));
+        window.Show();
+
+        // The Files part of the Start in the section is made one dispatcher turn after the view is shown: its rows count too.
+        var waited = Stopwatch.StartNew();
+        while (waited.Elapsed < TimeSpan.FromSeconds(10) && !ControlHarness.Descendants(window).OfType<Button>().Any(b => b.Classes.Contains("start-row")))
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Thread.Sleep(20);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+
+        Assert.Contains(ControlHarness.Descendants(window).OfType<Button>(), b => b.Classes.Contains("start-row"));
+        Assert.Empty(Unnamed(window));
+        window.Close();
     }
 
     [AvaloniaFact]

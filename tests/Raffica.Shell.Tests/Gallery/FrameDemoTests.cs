@@ -365,10 +365,192 @@ public sealed class FrameDemoTests
     [AvaloniaFact]
     public void RecentFilesCarryTheLocalOffsetSoTheirDatesAreLocal()
     {
-        var recent = FrameDemoWindow.CreateRecent();
+        var recent = DemoStart.Recent();
 
         Assert.NotEmpty(recent);
         Assert.All(recent, file => Assert.Equal(DateTimeOffset.Now.Offset, file.Modified.Offset));
+    }
+
+    private static string Requested(Demo demo) => Assert.IsType<NotificationBar>(demo.Window.Frame.Notification).Message!;
+
+    private static List<Button> NavItems(Visual root) =>
+        [.. root.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("start-nav-item") && b.IsEffectivelyVisible)];
+
+    private static Button NavItem(Demo demo, string name) =>
+        NavItems(demo.Window).Single(b => AutomationProperties.GetName(b) == name);
+
+    private static Button StartRow(Demo demo, string name) =>
+        demo.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("start-row") && AutomationProperties.GetName(b) == name);
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public void StartShowsTheB1Parts(string lang)
+    {
+        using var demo = new Demo(lang);
+        demo.CloseAllTabs();
+        var start = Assert.IsType<StartView>(demo.Window.Frame.Document);
+        demo.Settle();
+
+        // Open with the keycap of its shortcut, the Blank tile with its hint, Settings and About at the bottom.
+        var open = ControlHarness.Part<Button>(start, "PART_Open");
+        Assert.Equal(ShellStrings.StartOpen, AutomationProperties.GetName(open));
+        Assert.Equal(KeyNames.Format("Ctrl+O", ShellStrings.Culture), ControlHarness.Part<TextBlock>(start, "PART_OpenKeycap").Text);
+        var tile = Assert.Single(demo.Tiles());
+        Assert.Equal(ShellStrings.StartBlankDocument, AutomationProperties.GetName(tile));
+        Assert.Contains(KeyNames.Format("Ctrl+N", ShellStrings.Culture), tile.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        Assert.NotNull(NavItem(demo, ShellStrings.SettingsTitle));
+        Assert.NotNull(NavItem(demo, GalleryStrings.StartAbout));
+
+        // The three locations, then three folders of the recent files with their counts.
+        Assert.Contains(NavItems(start), b => AutomationProperties.GetName(b) == ShellStrings.StartDocuments);
+        Assert.Contains(NavItems(start), b => AutomationProperties.GetName(b) == ShellStrings.StartDesktop);
+        Assert.Contains(NavItems(start), b => AutomationProperties.GetName(b) == ShellStrings.StartDownloads);
+        var folders = NavItems(start).Where(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Classes.Contains("start-count"))).ToList();
+        Assert.Equal(3, folders.Count);
+        Assert.All(folders, f => Assert.Equal("3", f.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("start-count")).Text));
+
+        // The Files table holds the three groups, pinned files first.
+        var groups = start.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("start-group-name")).Select(t => t.Text).ToList();
+        Assert.Equal([ShellStrings.StartGroupPinned, ShellStrings.StartGroupToday, ShellStrings.StartGroupEarlier], groups);
+        Assert.Equal(9, start.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("start-row")));
+    }
+
+    [AvaloniaFact]
+    public void TheDemoListHasTwoPinnedTwoTodayAndFiveEarlierFiles()
+    {
+        var recent = DemoStart.Recent();
+        var today = DateTimeOffset.Now.Date;
+
+        Assert.Equal(9, recent.Count);
+        Assert.Equal(2, recent.Count(f => f.Pinned));
+        Assert.Equal(2, recent.Count(f => !f.Pinned && f.Modified.Date == today));
+        Assert.Equal(5, recent.Count(f => !f.Pinned && f.Modified.Date < today));
+        Assert.Equal(recent.Count, recent.Select(f => f.Path).Distinct().Count());
+    }
+
+    [AvaloniaFact]
+    public void TheDemoPlacesAreTheThreeFoldersAndTheFilesLieUnderThem()
+    {
+        var places = DemoStart.Places.ResolveAsync().GetAwaiter().GetResult();
+
+        Assert.Equal([StartPlaceKind.Documents, StartPlaceKind.Desktop, StartPlaceKind.Downloads], places.Select(p => p.Kind));
+        var recent = DemoStart.Recent();
+        Assert.All(recent, f => Assert.True(places.Any(p => f.Folder.StartsWith(p.Path, StringComparison.Ordinal)), f.Folder));
+    }
+
+    [AvaloniaFact]
+    public void ARowClickAPinTheMenuAndALocationRecordTheirRequestInStart()
+    {
+        using var demo = new Demo();
+        demo.CloseAllTabs();
+        var name = DemoStart.Recent().First(f => !f.Pinned).Name;
+
+        demo.Click(StartRow(demo, name));
+        Assert.Equal(GalleryStrings.RequestedOpen(name), Requested(demo));
+
+        var pin = StartRow(demo, name).GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("start-file")).GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("start-act"));
+        demo.Click(pin);
+        Assert.Equal(GalleryStrings.RequestedPin(name), Requested(demo));
+
+        // The demo does what the app would: the file is pinned now, so it stands in the Pinned group and its pin takes it back.
+        var pinned = StartRow(demo, name).GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("start-file")).GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("start-act"));
+        Assert.Contains("pinned", pinned.Classes);
+
+        demo.Click(NavItem(demo, ShellStrings.StartDocuments));
+        var documents = DemoStart.Places.ResolveAsync().GetAwaiter().GetResult().First(p => p.Kind == StartPlaceKind.Documents).Path;
+        Assert.Equal(GalleryStrings.RequestedOpenIn(documents), Requested(demo));
+        Assert.Empty(demo.Window.Tabs.Items);
+    }
+
+    [AvaloniaFact]
+    public void TheFilterNarrowsTheRowsOfStart()
+    {
+        using var demo = new Demo();
+        demo.CloseAllTabs();
+        var rows = () => demo.Window.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("start-row"));
+        Assert.Equal(9, rows());
+
+        var filter = demo.Window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Classes.Contains("start-filter"));
+        filter.Text = DemoStart.Recent()[0].Name[..5].ToLowerInvariant();
+        demo.Settle();
+
+        Assert.InRange(rows(), 1, 8);
+        filter.Text = "zzzz-nothing";
+        demo.Settle();
+        Assert.Equal(0, rows());
+    }
+
+    [AvaloniaFact]
+    public void SettingsAndAboutOfStartRunTheirCommands()
+    {
+        using var demo = new Demo();
+        demo.CloseAllTabs();
+
+        demo.Click(NavItem(demo, GalleryStrings.StartAbout));
+        Assert.Equal(GalleryStrings.RanCommand(GalleryStrings.StartAbout), Requested(demo));
+
+        demo.Click(NavItem(demo, ShellStrings.SettingsTitle));
+        Assert.True(demo.Window.Host.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void TheStatusBarHasNoSpellingItem()
+    {
+        using var demo = new Demo();
+
+        var items = demo.Window.Status.Leading.OfType<StatusItem>().ToList();
+        Assert.Equal(3, items.Count);
+        Assert.DoesNotContain(items, i => i.Command?.Id == "status.spelling");
+        Assert.DoesNotContain(items, i => i.IconKey == "Raffica.Icon.SpellCheck");
+        Assert.DoesNotContain(items, i => string.Equals(i.Text, GalleryStrings.CmdSpelling, StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void CompactWithIndexesAndPanesKeepsEveryPart()
+    {
+        using var demo = new Demo(extra: "--compact");
+        var window = demo.Window;
+        var frame = window.Frame;
+        Assert.True(window.NavigationPane.IsOpen);
+        Assert.True(window.CommentsPane.IsOpen);
+
+        // The chrome above the document is 166 in the full bar and 114 in the compact one: 36 + 32 + 40 + 6.
+        var document = window.DocumentPane;
+        Assert.Equal(40, ControlHarness.Part<Border>(frame, "PART_BandRow").Bounds.Height, 0.01);
+        Assert.Equal(114, document.TranslatePoint(default, window)!.Value.Y, 0.01);
+
+        // Every part is shown, below the chrome and above the status bar, and the five columns neither overlap nor leave the window.
+        Control[] columns = [window.LeftIndex, window.NavigationPane, document, window.CommentsPane, window.RightIndex];
+        var rects = new List<Rect>();
+        foreach (var part in columns)
+        {
+            Assert.True(part.IsEffectivelyVisible);
+            Assert.True(part.Bounds.Width > 0 && part.Bounds.Height > 0);
+            var at = part.TranslatePoint(default, window)!.Value;
+            rects.Add(new Rect(at, part.Bounds.Size));
+            Assert.Equal(114, at.Y, 0.01);
+        }
+
+        for (var i = 1; i < rects.Count; i++)
+        {
+            Assert.True(rects[i - 1].Right <= rects[i].X + 0.01, $"column {i - 1} overlaps column {i}");
+        }
+
+        Assert.True(rects[^1].Right <= window.Bounds.Width + 0.01);
+        var status = window.Status.TranslatePoint(default, window)!.Value;
+        Assert.All(rects, r => Assert.True(r.Bottom <= status.Y + 0.01));
+        Assert.Equal(26, window.Status.Bounds.Height, 0.01);
+        Assert.Equal(window.ClientSize.Height, status.Y + window.Status.Bounds.Height, 0.01);
+
+        // The title bar, the tab row and the band stand on top of each other without a gap or an overlap.
+        Assert.Equal(36, frame.TitleBar!.Bounds.Height, 0.01);
+        Assert.Equal(36, frame.TabRow!.TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(32, frame.TabRow!.Bounds.Height, 0.01);
+        Assert.Equal(68, ControlHarness.Part<Border>(frame, "PART_BandRow").TranslatePoint(default, window)!.Value.Y, 0.01);
+        Assert.Equal(3, window.Tabs.Items.Count);
+        Assert.NotEmpty(ControlHarness.Descendants(window.LeftIndex).OfType<SideTab>());
+        Assert.NotEmpty(ControlHarness.Descendants(window.RightIndex).OfType<SideTab>());
     }
 
     [AvaloniaFact]

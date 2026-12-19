@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -9,6 +11,7 @@ using Avalonia.VisualTree;
 using Raffica.Gallery;
 using Raffica.Gallery.Sections;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Shell.Tests.Controls;
 using Raffica.Shell.Tests.Tokens;
@@ -188,6 +191,128 @@ public sealed class GalleryTests
             Assert.False(string.IsNullOrWhiteSpace(l.AppName));
         });
         window.Close();
+    }
+
+    private static bool Is(Visual control, string pseudoOrClass) => control is StyledElement e && e.Classes.Contains(pseudoOrClass);
+
+    [AvaloniaTheory]
+    [InlineData("en", "Frame parts")]
+    [InlineData("de", "Rahmenteile")]
+    public void TheFrameSectionShowsEveryB1Part(string lang, string title)
+    {
+        var previous = (GalleryStrings.Culture, ShellStrings.Culture);
+        try
+        {
+            GalleryStrings.Culture = ShellStrings.Culture = Languages.Resolve(lang, CultureInfo.InvariantCulture);
+            ShellTheme.Apply(Avalonia.Application.Current!, ThemeMode.Light, AppInk.Write, forceHighContrast: false);
+            Assert.Contains("frame", GallerySections.Names);
+            var window = Open("--lang", lang, "--section", "frame");
+
+            // The Files part of Start is made one dispatcher turn after the view is shown and the section forces the states of its rows from a short timer,
+            // so the test pumps the dispatcher until a row shows the pointer, or gives up after 10 seconds.
+            var waited = Stopwatch.StartNew();
+            while (waited.Elapsed < TimeSpan.FromSeconds(10)
+                   && !SectionOf(window).GetVisualDescendants().OfType<Border>().Any(b => Is(b, "start-file") && Is(b, ":pointerover")))
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Thread.Sleep(20);
+            }
+
+            Assert.Equal("frame", window.CurrentSection);
+            Assert.Equal(title, GallerySections.Title("frame"));
+            var section = SectionOf(window);
+            Assert.Equal("FrameSection", section.GetType().Name);
+            var all = section.GetVisualDescendants().ToList();
+
+            // The four spine words.
+            Assert.Equal(
+                [SuiteWord.Write, SuiteWord.Sheets, SuiteWord.Pdf, SuiteWord.Slides],
+                all.OfType<SpineLabel>().Select(l => l.Word));
+
+            // Quick access: Save, Undo and Redo.
+            Assert.Equal(["PART_Quick0", "PART_Quick1", "PART_Quick2"], all.OfType<QuickAccessBar>().Single().GetVisualDescendants().OfType<Button>().Where(b => b.Name?.StartsWith("PART_Quick", StringComparison.Ordinal) == true).Select(b => b.Name));
+
+            // Chips at rest, hover, current, unsaved and focused.
+            var chips = all.OfType<DocumentTabItem>().ToList();
+            Assert.True(chips.Count >= 5);
+            Assert.Contains(chips, c => !c.IsSelected && !c.Model.IsDirty && !Is(c, ":pointerover") && !Is(c, ":keyboard-focus"));
+            Assert.Contains(chips, c => Is(c, ":pointerover"));
+            Assert.Contains(chips, c => c.IsSelected);
+            Assert.Contains(chips, c => c.Model.IsDirty);
+            Assert.Contains(chips, c => Is(c, ":keyboard-focus"));
+
+            // The command tabs at rest, hover and current, and File.
+            var tabs = all.OfType<Button>().Where(b => b.GetType().Name == "RibbonTabButton").ToList();
+            Assert.Single(tabs, t => Is(t, "file"));
+            var commandTabs = tabs.Where(t => Is(t, "ribbon-tab")).ToList();
+            Assert.Contains(commandTabs, t => Is(t, "active") && Is(t, "current"));
+            Assert.Contains(commandTabs, t => !Is(t, "active") && Is(t, ":pointerover"));
+            Assert.Contains(commandTabs, t => !Is(t, "active") && !Is(t, ":pointerover"));
+
+            // A corner arrow.
+            Assert.Contains(all.OfType<Button>(), b => Is(b, "ribbon-launcher") && b.IsEffectivelyVisible);
+
+            // Side tabs at the left and at the right: rest, hover, current and disabled.
+            foreach (var side in new[] { PaneSide.Left, PaneSide.Right })
+            {
+                var sideTabs = all.OfType<SideIndex>().Single(i => i.Side == side).GetVisualDescendants().OfType<SideTab>().ToList();
+                Assert.Equal(4, sideTabs.Count);
+                Assert.Single(sideTabs, t => t.IsCurrent);
+                Assert.Single(sideTabs, t => !t.IsEnabled);
+                Assert.Single(sideTabs, t => Is(t, ":pointerover"));
+                Assert.Single(sideTabs, t => t.IsEnabled && !t.IsCurrent && !Is(t, ":pointerover"));
+            }
+
+            // A pane with the count and the close button in its header and a footer; its rows at rest, hover and selected.
+            var panes = all.OfType<Pane>().ToList();
+            Assert.Equal(2, panes.Count);
+            Assert.All(panes, pane =>
+            {
+                Assert.NotNull(pane.Count);
+                Assert.NotNull(pane.CloseCommand);
+                Assert.NotNull(pane.Footer);
+                Assert.Contains(ControlHarness.Descendants(pane).OfType<Button>(), b => b.Name == "PART_Close" && b.IsEffectivelyVisible);
+            });
+            var paneRows = all.OfType<ListBoxItem>().Where(i => i.GetVisualAncestors().OfType<ListBox>().Any(l => Is(l, "pane-rows"))).ToList();
+            Assert.True(paneRows.Count >= 3);
+            Assert.Contains(paneRows, r => r.IsSelected);
+            Assert.Contains(paneRows, r => Is(r, ":pointerover"));
+            Assert.Contains(paneRows, r => !r.IsSelected && !Is(r, ":pointerover"));
+
+            // The quiet button, with its states.
+            Assert.True(all.OfType<Button>().Count(b => Is(b, "quiet") && b.IsEffectivelyVisible && !Is(b, "start-act")) >= 2);
+
+            // Status items at rest, hover, on and disabled, with a switch, and the page field.
+            var items = all.OfType<StatusItem>().Where(i => i.Command is not null || i.Text is not null).ToList();
+            Assert.Contains(items, i => i.IsEnabled && !Is(i, ":pointerover") && !Is(i, "checked"));
+            Assert.Contains(items, i => Is(i, ":pointerover"));
+            Assert.Contains(items, i => Is(i, "switch") && Is(i, "checked"));
+            Assert.Contains(items, i => !i.IsEnabled);
+            Assert.Single(all.OfType<StatusPageField>());
+
+            // The search field with its keycap.
+            var search = all.OfType<SearchField>().Single();
+            var keycap = ControlHarness.Descendants(search).OfType<Border>().Single(b => b.Name == "PART_Keycap");
+            Assert.True(keycap.IsEffectivelyVisible);
+            Assert.False(string.IsNullOrWhiteSpace(ControlHarness.Descendants(keycap).OfType<TextBlock>().Single().Text));
+
+            // A Start tile and file rows at rest, hover, with the keyboard and pinned.
+            Assert.Contains(all.OfType<Button>(), b => Is(b, "start-tile"));
+            var rows = all.OfType<Button>().Where(b => Is(b, "start-row")).ToList();
+            Assert.True(rows.Count >= 4);
+            var rowBoxes = rows.Select(r => r.GetVisualAncestors().OfType<Border>().First(b => Is(b, "start-file"))).ToList();
+            Assert.Contains(rowBoxes, b => Is(b, ":pointerover"));
+            Assert.Contains(rows, r => Is(r, ":focus-visible"));
+            Assert.Contains(rowBoxes, b => !Is(b, ":pointerover") && !Is(b, ":focus-within"));
+            Assert.Contains(all.OfType<Button>(), b => Is(b, "start-act") && Is(b, "pinned"));
+
+            window.Close();
+        }
+        finally
+        {
+            (GalleryStrings.Culture, ShellStrings.Culture) = previous;
+        }
     }
 
     [AvaloniaFact]

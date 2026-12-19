@@ -52,7 +52,7 @@ internal static class FrameDemoSettings
 /// Comments and Changes at the right; the tab of the open pane is current and closes it, another tab swaps the pane), the document page, the
 /// notification bar and a status bar of buttons. F6 (left index, left pane, document, right pane, right index, status bar), the Alt field codes
 /// (Q for the search field, 6 and 7 for the side panes or their indexes) and Ctrl+K work. Without any document tab it shows the start view, which has
-/// no index; the File tab shows it too. The start tiles and the recent files only record their request in the notification bar, nothing is opened.
+/// no index; the File tab shows it too. Start (Open, the Blank tile, the locations, the folders and the rows of the files with their pin and menu) only records its request in the notification bar, nothing is opened; a pin and a removal also change the list it shows.
 /// </summary>
 internal sealed partial class FrameDemoWindow : Window
 {
@@ -62,6 +62,7 @@ internal sealed partial class FrameDemoWindow : Window
     private readonly IDisposable _fieldCodes;
     private readonly RibbonTabDefinition _homeTab;
     private readonly StartView _start;
+    private IReadOnlyList<RecentFile> _recent;
     private readonly DemoPaneSet _panes;
     private ShellSettings _settings;
     private bool _startShown;
@@ -133,8 +134,10 @@ internal sealed partial class FrameDemoWindow : Window
 
         Status = new DemoStatus(name => Notify(GalleryStrings.RanCommand(name)), _panes.Commands[(int)DemoPane.Outline]).Bar;
 
+        _recent = DemoStart.Recent();
         _start = new StartView
         {
+            Places = DemoStart.Places,
             OpenCommand = new CommandDefinition("demo.open", ShellStrings.StartOpen, "Raffica.Icon.FolderOpen", "O", () => Notify(GalleryStrings.RequestedBrowse), Shortcut: "Ctrl+O"),
             Tiles =
             [
@@ -142,9 +145,23 @@ internal sealed partial class FrameDemoWindow : Window
                     ShellStrings.StartBlankDocument,
                     new CommandDefinition("demo.new", ShellStrings.StartBlankDocument, "Raffica.Icon.File", "N", () => Notify(GalleryStrings.RequestedNew("Write")), Shortcut: "Ctrl+N")),
             ],
-            Recent = CreateRecent(),
+            SettingsCommand = new CommandDefinition("demo.settings", ShellStrings.SettingsTitle, "Raffica.Icon.Settings", "S", OpenSettings),
+            AboutCommand = new CommandDefinition("demo.about", GalleryStrings.StartAbout, "Raffica.Icon.Info", "A", () => Notify(GalleryStrings.RanCommand(GalleryStrings.StartAbout))),
+            Recent = _recent,
         };
         _start.OpenRequested += file => Notify(GalleryStrings.RequestedOpen(file.Name));
+        _start.OpenInRequested += folder => Notify(GalleryStrings.RequestedOpenIn(folder));
+        _start.OpenFolderRequested += file => Notify(GalleryStrings.RequestedOpenFolder(file.Name));
+        _start.PinRequested += (file, pin) =>
+        {
+            Notify(pin ? GalleryStrings.RequestedPin(file.Name) : GalleryStrings.RequestedUnpin(file.Name));
+            Change(files => [.. files.Select(f => ReferenceEquals(f, file) || f.Path == file.Path ? f with { Pinned = pin } : f)]);
+        };
+        _start.RemoveRequested += file =>
+        {
+            Notify(GalleryStrings.RequestedRemove(file.Name));
+            Change(files => [.. files.Where(f => f.Path != file.Path)]);
+        };
 
         Frame.TitleBar = titleBar;
         Host = new DialogHost { Content = Frame };
@@ -194,17 +211,11 @@ internal sealed partial class FrameDemoWindow : Window
     /// <summary>The text box on the page that the input measurement types into.</summary>
     public TextBox InputTarget { get; }
 
-    /// <summary>The recent files of the start view; their dates carry the local offset, so they read as local dates.</summary>
-    internal static IReadOnlyList<RecentFile> CreateRecent()
+    // The demo does what the app would after a request: the list changes and Start shows the new one.
+    private void Change(Func<IReadOnlyList<RecentFile>, IReadOnlyList<RecentFile>> change)
     {
-        var now = DateTimeOffset.Now;
-        return
-        [
-            new RecentFile(GalleryStrings.RecentName1, GalleryStrings.RecentFolder1, now.AddDays(-1)),
-            new RecentFile(GalleryStrings.RecentName2, GalleryStrings.RecentFolder2, now.AddDays(-4)),
-            new RecentFile(GalleryStrings.RecentName3, GalleryStrings.RecentFolder3, now.AddDays(-12)),
-            new RecentFile(GalleryStrings.RecentName4, GalleryStrings.RecentFolder4, now.AddDays(-40)),
-        ];
+        _recent = change(_recent);
+        _start.Recent = _recent;
     }
 
     /// <summary>The one place that sets the compact command bar: the frame (band height) and the ribbon (its content) follow together.</summary>

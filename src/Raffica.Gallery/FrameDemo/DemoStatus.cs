@@ -29,12 +29,10 @@ internal sealed class DemoStatus
         CommandDefinition Plain(string id, string name, string icon) => new(id, name, "Raffica.Icon." + icon, "0", () => ran(name));
         var words = Plain("status.words", GalleryStrings.CmdWordCount, "Info");
         var language = Plain("status.language", GalleryStrings.StatusLanguageName, "Languages");
-        var spelling = Plain("status.spelling", GalleryStrings.CmdSpelling, "SpellCheck");
 
         Bar.Leading.Add(new StatusItem { Text = GalleryStrings.StatusPosition, FigureMinWidth = 78, Command = page });
         Bar.Leading.Add(new StatusItem { Text = GalleryStrings.StatusCount, Command = words });
         Bar.Leading.Add(new StatusItem { Text = GalleryStrings.StatusLanguage, Command = language });
-        Bar.Leading.Add(new StatusItem { Text = GalleryStrings.CmdSpelling, IconKey = spelling.IconKey, Command = spelling });
 
         Bar.Trailing.Add(Switch("view.page", GalleryStrings.StatusViewPage, "File", "page"));
         Bar.Trailing.Add(Switch("view.writing", GalleryStrings.StatusViewWriting, "AlignLeft", "writing"));
