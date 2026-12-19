@@ -131,7 +131,8 @@ public sealed class RecentFiles
 
     /// <summary>
     /// Pins or unpins the file; its place in the list does not change. Returns <c>false</c> for an unknown path and for a pin beyond
-    /// <see cref="MaxPinned"/>; pinning a pinned file and unpinning an unpinned one succeed and change nothing.
+    /// <see cref="MaxPinned"/>; pinning a pinned file and unpinning an unpinned one succeed and change nothing. Unpinning counts the file against <see cref="MaxEntries"/> again: with
+    /// <see cref="MaxEntries"/> unpinned entries already there, the oldest unpinned entry falls away (the one just unpinned, when it is the oldest).
     /// </summary>
     public bool SetPinned(string path, bool pinned)
     {

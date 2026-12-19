@@ -173,10 +173,35 @@ public sealed class RecentServiceTests : IDisposable
         await second.LoadAsync();
         Assert.Equal(["a.pdf"], second.ForStartView().Where(f => f.Pinned).Select(f => f.Name));
 
-        // An unknown file and a 21st pin are refused and change nothing.
+        // An unknown file is refused and changes nothing.
         changed = 0;
         Assert.False(first.SetPinned(PathOf("unknown.pdf"), true));
         Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public async Task APinBeyondTheLimitIsRefusedAndChangesNothing()
+    {
+        var service = Create();
+        await service.LoadAsync();
+        for (var i = 0; i <= RecentFiles.MaxPinned; i++)
+        {
+            service.Touch(PathOf($"f{i}.pdf"));
+        }
+
+        for (var i = 0; i < RecentFiles.MaxPinned; i++)
+        {
+            Assert.True(service.SetPinned(PathOf($"f{i}.pdf"), true));
+        }
+
+        var changed = 0;
+        service.Changed += () => changed++;
+
+        Assert.False(service.SetPinned(PathOf($"f{RecentFiles.MaxPinned}.pdf"), true));
+
+        Assert.Equal(0, changed);
+        Assert.Equal(RecentFiles.MaxPinned, service.ForStartView().Count(f => f.Pinned));
+        Assert.DoesNotContain(service.ForStartView(), f => f.Pinned && f.Name == $"f{RecentFiles.MaxPinned}.pdf");
     }
 
     [Fact]
