@@ -239,7 +239,14 @@ internal sealed partial class PdfWindow
     private void AttachStartEvents()
     {
         Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
-        Start.OpenInRequested += folder => _ = GuardAsync(() => OpenFromDialogAsync(folder));
+        Start.OpenInRequested += folder =>
+        {
+            // A click on a location can answer after the window began to close: no picker then.
+            if (!IsClosing)
+            {
+                _ = GuardAsync(() => OpenFromDialogAsync(folder));
+            }
+        };
         Start.PinRequested += (entry, pinned) => _recent.SetPinned(entry.Path, pinned);
         Start.RemoveRequested += entry => _recent.Remove(entry.Path);
         Start.OpenFolderRequested += entry => _ = GuardAsync(() => OpenFolderOfAsync(entry));

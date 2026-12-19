@@ -322,6 +322,61 @@ public sealed class StartViewTests : IDisposable
         Assert.Equal([Docs], asked);
     }
 
+    // The places arrive when the test says so.
+    private sealed class LatePlaces : IStartPlaces
+    {
+        private readonly TaskCompletionSource<IReadOnlyList<StartPlace>> _answer = new();
+
+        public Task<IReadOnlyList<StartPlace>> ResolveAsync() => _answer.Task;
+
+        public void Arrive() => _answer.SetResult(AllPlaces);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ALocationClickedBeforeThePlacesArriveOpensOnlyWhileStartIsOnShow(bool stillShown)
+    {
+        var places = new LatePlaces();
+        var view = NewView(recent: null, places);
+        var window = ControlHarness.Show(view, ThemeMode.Light);
+        var asked = new List<string>();
+        view.OpenInRequested += asked.Add;
+
+        Click(window, NavItem(view, "Documents"));
+        Assert.Empty(asked);
+
+        if (!stillShown)
+        {
+            view.IsVisible = false;
+        }
+
+        places.Arrive();
+        ControlHarness.Settle(window);
+
+        Assert.Equal(stillShown ? [Docs] : [], asked);
+    }
+
+    [AvaloniaFact]
+    public void ALocationClickedBeforeThePlacesArriveIsDroppedWhenTheViewLeavesTheTree()
+    {
+        var places = new LatePlaces();
+        var view = NewView(recent: null, places);
+        var window = ControlHarness.Show(view, ThemeMode.Light);
+        var asked = new List<string>();
+        view.OpenInRequested += asked.Add;
+
+        Click(window, NavItem(view, "Documents"));
+        window.Content = null;
+        ControlHarness.Settle(window);
+        window.Content = view;
+        ControlHarness.Settle(window);
+        places.Arrive();
+        ControlHarness.Settle(window);
+
+        Assert.Empty(asked);
+    }
+
     [AvaloniaFact]
     public void TheFoldersOfRecentFilesShowTheirCounts()
     {

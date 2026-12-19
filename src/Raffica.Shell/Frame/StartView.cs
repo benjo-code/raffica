@@ -209,6 +209,11 @@ public partial class StartView : TemplatedControl
         _openKeycapBox = e.NameScope.Find<Border>("PART_OpenKeycapBox");
         _newSection = e.NameScope.Find<Control>("PART_New");
         _newHeading = e.NameScope.Find<TextBlock>("PART_NewHeading");
+        if (_tiles is not null)
+        {
+            _tiles.KeyDown -= OnTilesKeyDown;
+        }
+
         _tiles = e.NameScope.Find<StackPanel>("PART_Tiles");
         _files = e.NameScope.Find<ContentControl>("PART_Files");
 
@@ -260,6 +265,7 @@ public partial class StartView : TemplatedControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _pendingLocation = null;
         CloseMenu();
     }
 

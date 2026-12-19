@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
@@ -211,7 +212,12 @@ public partial class StartView
         if (_pendingLocation is { } pending)
         {
             _pendingLocation = null;
-            RaiseLocation(pending);
+
+            // A click that waited for the places opens its folder only while Start is still on show: left or closed meanwhile, it is dropped.
+            if (IsVisible && this.IsAttachedToVisualTree())
+            {
+                RaiseLocation(pending);
+            }
         }
     }
 
