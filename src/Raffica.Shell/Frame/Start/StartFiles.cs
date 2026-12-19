@@ -74,12 +74,12 @@ public static class StartFiles
         ArgumentNullException.ThrowIfNull(places);
         ArgumentNullException.ThrowIfNull(ui);
 
-        var path = StartPaths.Trimmed(folder);
+        var path = StartPaths.Key(folder);
         StartPlace? nearest = null;
         var nearestLength = -1;
         foreach (var place in places)
         {
-            var root = StartPaths.Trimmed(place.Path);
+            var root = StartPaths.Key(place.Path);
             if (root.Length > nearestLength && IsUnder(path, root))
             {
                 nearest = place;
@@ -106,7 +106,7 @@ public static class StartFiles
     private static bool IsUnder(string path, string root)
     {
         // A place with no path is no place (every path would start with it).
-        if (root.Length == 0 || !path.StartsWith(root, StartPaths.Comparison))
+        if (root.Length == 0 || !StartPaths.StartsWith(path, root))
         {
             return false;
         }

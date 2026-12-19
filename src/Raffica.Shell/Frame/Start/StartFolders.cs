@@ -48,7 +48,7 @@ public static class StartFolders
         for (var i = 0; i < shown.Count; i++)
         {
             var name = names[i];
-            if (names.Count(n => string.Equals(n, name, StartPaths.Comparison)) > 1 && ParentNameOf(shown[i].Folder) is { Length: > 0 } parent)
+            if (names.Count(n => StartPaths.Comparer.Equals(n, name)) > 1 && ParentNameOf(shown[i].Folder) is { Length: > 0 } parent)
             {
                 name = $"{name} – {parent}";
             }
