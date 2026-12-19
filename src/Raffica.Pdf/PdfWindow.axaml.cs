@@ -94,9 +94,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     private SingleInstance? _instance;
     private PdfEngine? _engine;
     private bool _closeConfirmed;
-
-    // The release timer of a held ribbon band runs once.
-    private bool _ribbonTimerStarted;
+    private bool _ribbonTimerStarted; // the release timer of a held ribbon band runs once
     private SaveController _saves = null!; // made in the constructor, after the dialog queue it needs
     private readonly Func<PdfTab, Task<string?>>? _savePicker;
 

@@ -21,8 +21,6 @@ internal sealed partial class FrameSection : UserControl
 {
     private const int StartTries = 100;
 
-    private static readonly string[] s_stateNames = ["StateRest", "StateHover", "StateCurrent", "StateDisabled"];
-
     public FrameSection()
     {
         InitializeComponent();
