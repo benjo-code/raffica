@@ -54,13 +54,48 @@ internal sealed partial class WriteWindow
         _ => null,
     };
 
-    // A pane was opened: it takes the keyboard. A pane that has just come into the frame is laid out first, or nothing in it could take the focus. A running F6 navigation goes to it
-    // (opened from a side tab by the keyboard), so the status bar never names the part the focus has left. The content takes the focus the way the user acted: a click leaves no ring.
+    private EventHandler? _pendingEnter;
+
+    // A pane was opened: it takes the keyboard. A pane that has just come into the frame is not laid out yet, and nothing in it can take the focus before it is: the focus waits for the
+    // next layout pass of the frame (a forced pass inside the command laid the whole window out, the page view included, 15 to 25 ms of the handler of a pane that opens on the thesis).
+    // A pane that is laid out already (the keyboard went to another part and comes back) takes it at once. A running F6 navigation goes to it (opened from a side tab by the keyboard), so the status
+    // bar never names the part the focus has left. The content takes the focus the way the user acted: a click leaves no ring.
     private void EnterPane(Pane host, Action<NavigationMethod> focusContent)
     {
-        Frame.UpdateLayout();
-        _paneFocus.Follow(host);
-        focusContent(_paneFocus.LastInput);
+        CancelPendingEnter();
+        var input = _paneFocus.LastInput;
+        if (host.IsMeasureValid && host.IsArrangeValid && host.IsEffectivelyVisible)
+        {
+            _paneFocus.Follow(host);
+            focusContent(input);
+            return;
+        }
+
+        EventHandler? handler = null;
+        handler = (_, _) =>
+        {
+            Frame.LayoutUpdated -= handler;
+            if (ReferenceEquals(_pendingEnter, handler))
+            {
+                _pendingEnter = null;
+                if (host.IsOpen)
+                {
+                    _paneFocus.Follow(host);
+                    focusContent(input);
+                }
+            }
+        };
+        _pendingEnter = handler;
+        Frame.LayoutUpdated += handler;
+    }
+
+    private void CancelPendingEnter()
+    {
+        if (_pendingEnter is { } pending)
+        {
+            Frame.LayoutUpdated -= pending;
+            _pendingEnter = null;
+        }
     }
 
     // A pane closed or changed under the keyboard, another tab was chosen, or the pointer is done in the status bar: the document takes the focus, also from a control that is still there
@@ -68,6 +103,7 @@ internal sealed partial class WriteWindow
     // the keyboard from it at once. A control the user goes to meanwhile keeps the focus.
     private void LeaveForDocument()
     {
+        CancelPendingEnter();
         _paneFocus.Follow(DocumentPane);
         if (_paneFocus.IsNavigating)
         {
