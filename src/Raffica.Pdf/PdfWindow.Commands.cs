@@ -154,7 +154,7 @@ internal sealed partial class PdfWindow
     internal PdfPrintInfo? PrintInfoOf(PdfTab tab) => _printInfo.TryGetValue(tab, out var info) ? info : null;
 
     private PdfCommands CreateCommands() => new(
-        Open: () => _ = GuardAsync(OpenFromDialogAsync),
+        Open: () => _ = GuardAsync(() => OpenFromDialogAsync()),
         Print: () => _ = GuardAsync(_print.RunAsync),
         CloseTab: () => _ = GuardAsync(CloseFocusedOrActiveTabAsync),
         Search: ShowSearchBar,
@@ -602,6 +602,7 @@ internal sealed partial class PdfWindow
         _checkedStates = CheckedStates();
         Ribbon.RefreshCommandStates();
         Bar.RefreshCommandStates();
+        Start.RefreshStates();
         RefreshSides();
         Status.RefreshStates();
         StatesChanged?.Invoke();

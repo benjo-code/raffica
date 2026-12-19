@@ -141,7 +141,7 @@ internal sealed partial class WriteWindow
     private Dictionary<string, Action> CreateActions() => new()
     {
         [WriteCommandIds.New] = () => _ = GuardAsync(() => NewDocumentAsync()),
-        [WriteCommandIds.Open] = () => _ = GuardAsync(OpenFromDialogAsync),
+        [WriteCommandIds.Open] = () => _ = GuardAsync(() => OpenFromDialogAsync()),
         [WriteCommandIds.Save] = () => _ = GuardAsync(() => SaveActiveAsync()),
         [WriteCommandIds.SaveAs] = () => _ = GuardAsync(() => SaveAsActiveAsync()),
         [WriteCommandIds.ExportPdf] = () => _ = GuardAsync(() => ExportActiveAsync()),
@@ -634,6 +634,7 @@ internal sealed partial class WriteWindow
     {
         Ribbon.RefreshCommandStates();
         Bar.RefreshCommandStates();
+        Start.RefreshStates();
         RefreshOutlineButtons();
         FormattingStatesChanged();
         LeftIndex.RefreshStates();

@@ -156,29 +156,86 @@
   <data name="StartOpen" xml:space="preserve">
     <value>Öffnen</value>
   </data>
-  <data name="StartRecent" xml:space="preserve">
-    <value>Zuletzt verwendet</value>
-  </data>
-  <data name="StartBrowse" xml:space="preserve">
-    <value>Durchsuchen…</value>
-  </data>
-  <data name="StartRecentEmpty" xml:space="preserve">
-    <value>Noch keine zuletzt verwendeten Dateien.</value>
-  </data>
   <data name="StartBlankDocument" xml:space="preserve">
     <value>Leeres Dokument</value>
   </data>
-  <data name="StartBlankSpreadsheet" xml:space="preserve">
-    <value>Leere Tabelle</value>
+  <data name="StartDocuments" xml:space="preserve">
+    <value>Dokumente</value>
   </data>
-  <data name="StartBlankPresentation" xml:space="preserve">
-    <value>Leere Präsentation</value>
+  <data name="StartDesktop" xml:space="preserve">
+    <value>Desktop</value>
   </data>
-  <data name="StartOpenPdf" xml:space="preserve">
-    <value>PDF öffnen</value>
+  <data name="StartDownloads" xml:space="preserve">
+    <value>Downloads</value>
   </data>
-  <data name="StartOpenDocument" xml:space="preserve">
-    <value>Dokument öffnen</value>
+  <data name="StartLocations" xml:space="preserve">
+    <value>Orte</value>
+  </data>
+  <data name="StartRecentFolders" xml:space="preserve">
+    <value>Ordner zuletzt verwendeter Dateien</value>
+  </data>
+  <data name="StartFiles" xml:space="preserve">
+    <value>Dateien</value>
+  </data>
+  <data name="StartFilter" xml:space="preserve">
+    <value>Nach Name oder Ordner filtern</value>
+  </data>
+  <data name="StartColumnName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="StartColumnFolder" xml:space="preserve">
+    <value>Ordner</value>
+  </data>
+  <data name="StartColumnOpened" xml:space="preserve">
+    <value>Zuletzt geöffnet</value>
+  </data>
+  <data name="StartGroupPinned" xml:space="preserve">
+    <value>Angeheftet</value>
+  </data>
+  <data name="StartGroupToday" xml:space="preserve">
+    <value>Heute</value>
+  </data>
+  <data name="StartGroupEarlier" xml:space="preserve">
+    <value>Früher</value>
+  </data>
+  <data name="StartPin" xml:space="preserve">
+    <value>{0} anheften</value>
+  </data>
+  <data name="StartUnpin" xml:space="preserve">
+    <value>{0} nicht mehr anheften</value>
+  </data>
+  <data name="StartMore" xml:space="preserve">
+    <value>Weitere Aktionen für {0}</value>
+  </data>
+  <data name="StartMenuOpen" xml:space="preserve">
+    <value>Öffnen</value>
+  </data>
+  <data name="StartMenuPin" xml:space="preserve">
+    <value>Anheften</value>
+  </data>
+  <data name="StartMenuUnpin" xml:space="preserve">
+    <value>Nicht mehr anheften</value>
+  </data>
+  <data name="StartMenuOpenFolder" xml:space="preserve">
+    <value>Ordner öffnen</value>
+  </data>
+  <data name="StartMenuRemove" xml:space="preserve">
+    <value>Aus der Liste entfernen</value>
+  </data>
+  <data name="StartFilesEmpty" xml:space="preserve">
+    <value>Hier erscheinen die Dateien, die Sie öffnen.</value>
+  </data>
+  <data name="StartFilterEmpty" xml:space="preserve">
+    <value>Keine Datei passt zum Filter.</value>
+  </data>
+  <data name="StartPinLimit" xml:space="preserve">
+    <value>Es können höchstens 20 Dateien angeheftet werden.</value>
+  </data>
+  <data name="StartNav" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="StartFileList" xml:space="preserve">
+    <value>Dateien</value>
   </data>
   <data name="SettingsTitle" xml:space="preserve">
     <value>Einstellungen</value>

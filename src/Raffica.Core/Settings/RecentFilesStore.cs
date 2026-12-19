@@ -35,8 +35,8 @@ public sealed class RecentFilesStore(string path)
 
     /// <summary>
     /// Loads the list. A missing, empty or unreadable file gives an empty list, a corrupt one too (after it has been
-    /// copied once to <c>&lt;path&gt;.bad</c>). The entries are cleaned up: empty and duplicate paths and everything
-    /// beyond <see cref="RecentFiles.MaxEntries"/> are dropped, an entry whose view is not usable (zoom not finite or
+    /// copied once to <c>&lt;path&gt;.bad</c>). The entries are cleaned up: empty and duplicate paths, the unpinned entries
+    /// beyond <see cref="RecentFiles.MaxEntries"/> are dropped, a pin beyond <see cref="RecentFiles.MaxPinned"/> is cleared (the entry stays as an unpinned one), an entry whose view is not usable (zoom not finite or
     /// outside 0.1 to 8, undefined mode) keeps its place but loses the view.
     /// </summary>
     public RecentFiles Load()

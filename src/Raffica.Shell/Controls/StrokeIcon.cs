@@ -7,7 +7,7 @@ namespace Raffica.Shell.Controls;
 
 /// <summary>
 /// Draws a stroke icon whose geometry lives in a 24-unit space (the Lucide grid) at 14, 15, 16 or 20 device-independent pixels.
-/// The stroke is always 1.5 px on screen, with round caps and joins and no fill.
+/// The stroke is always 1.5 px on screen, with round caps and joins; it has no fill unless <see cref="Fill"/> is set (the pin of a pinned file on Start).
 /// </summary>
 public sealed class StrokeIcon : Control
 {
@@ -23,13 +23,17 @@ public sealed class StrokeIcon : Control
     public static readonly StyledProperty<IBrush?> StrokeProperty =
         AvaloniaProperty.Register<StrokeIcon, IBrush?>(nameof(Stroke));
 
+    /// <summary>The brush the closed shapes of the icon are filled with; unset, the icon is a line drawing.</summary>
+    public static readonly StyledProperty<IBrush?> FillProperty =
+        AvaloniaProperty.Register<StrokeIcon, IBrush?>(nameof(Fill));
+
     private const double GridUnits = 24;
     private const double ScreenThickness = 1.5;
 
     static StrokeIcon()
     {
         AffectsMeasure<StrokeIcon>(SizeProperty);
-        AffectsRender<StrokeIcon>(DataProperty, SizeProperty, StrokeProperty, TextElement.ForegroundProperty);
+        AffectsRender<StrokeIcon>(DataProperty, SizeProperty, StrokeProperty, FillProperty, TextElement.ForegroundProperty);
     }
 
     public Geometry? Data
@@ -49,6 +53,12 @@ public sealed class StrokeIcon : Control
     {
         get => GetValue(StrokeProperty);
         set => SetValue(StrokeProperty, value);
+    }
+
+    public IBrush? Fill
+    {
+        get => GetValue(FillProperty);
+        set => SetValue(FillProperty, value);
     }
 
     /// <summary>The brush the icon is drawn with: its own <see cref="Stroke"/>, else the inherited text colour.</summary>
@@ -73,7 +83,7 @@ public sealed class StrokeIcon : Control
         var scale = Size / GridUnits;
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))
         {
-            context.DrawGeometry(null, pen, data);
+            context.DrawGeometry(Fill, pen, data);
         }
     }
 

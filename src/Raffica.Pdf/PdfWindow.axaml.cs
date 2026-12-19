@@ -41,8 +41,8 @@ namespace Raffica.Pdf;
 /// </summary>
 internal sealed partial class PdfWindow : Window, IHostedWindow
 {
-    /// <summary>How many recent files the start view shows.</summary>
-    internal const int RecentOnStartView = 5;
+    /// <summary>How many recent files the "Open Recent" menu of macOS shows (the newest, pinned or not).</summary>
+    internal const int RecentInMenu = 5;
 
     /// <summary>How long a file given at the start may take to its first sharp page before the listener opens anyway.</summary>
     private static readonly TimeSpan FirstSharpFallbackDelay = TimeSpan.FromSeconds(3);
@@ -94,6 +94,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     private SingleInstance? _instance;
     private PdfEngine? _engine;
     private bool _closeConfirmed;
+    private bool _ribbonTimerStarted; // the release timer of a held ribbon band runs once
     private SaveController _saves = null!; // made in the constructor, after the dialog queue it needs
     private readonly Func<PdfTab, Task<string?>>? _savePicker;
 
@@ -106,7 +107,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     /// <param name="saveRunner">Replaces the save of Core (tests; null: the real save).</param>
     /// <param name="savePicker">Replaces the save dialog of the system (tests; null: the system dialog).</param>
     /// <param name="keyTips">Whether the Alt key tips exist (tests force either; null: every system except macOS).</param>
-    public PdfWindow(PdfOptions options, ShellSettings settings, AppSettings? appSettings = null, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null)
+    /// <param name="deferRibbon">True (the app): the content of the ribbon band is put on screen after the first sharp page of the first file, so the page is not held back by laying out the buttons of the band (the ribbon appears two frames later; the key tips release it at once). False (the tests): the band is there from the start.</param>
+    public PdfWindow(PdfOptions options, ShellSettings settings, AppSettings? appSettings = null, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null, bool deferRibbon = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         HasKeyTips = keyTips ?? KeyTips.Offered(OperatingSystem.IsMacOS());
@@ -131,6 +133,10 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         var definition = PdfRibbon.Create(CreateCommands(), _rules, IsCommandOn);
         _commandsById = definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToDictionary(c => c.Id, StringComparer.Ordinal);
         Ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs.Single(t => t.Letter == PdfRibbon.HomeLetter) };
+        if (deferRibbon)
+        {
+            Ribbon.HoldBand();
+        }
 
         TitleSearch = Bar.Search;
         TitleSearch.Source = definition;
@@ -150,7 +156,15 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
         CommentsPane = new Pane { Title = PdfStrings.PaneMarks, Width = PaneMetrics.RightWidth, IsOpen = false };
         Status = CreateStatusBar();
-        Start = new StartView { Tiles = StartTile.OpenPdfOnly(), Recent = [], OwnApp = StartApp.Pdf };
+
+        // Start runs the catalog's commands (call 1 of milestone 1.3.4): Open (Ctrl+O), Settings and About, and has no tile: Raffica PDF makes no document. Its recent list stays null until the
+        // service has loaded, so nothing of its file table is made before it is shown with a list.
+        Start = new StartView
+        {
+            OpenCommand = _commandsById[PdfCommandIds.Open],
+            SettingsCommand = _commandsById[PdfCommandIds.Settings],
+            AboutCommand = new CommandDefinition(PdfCommandIds.About, PdfStrings.CmdAbout, "Raffica.Icon.Info", "AB", () => _ = GuardAsync(ShowAboutAsync)),
+        };
 
         Frame.TitleBar = Bar;
         // The card of a running print job sits under the frame: it does not take the notification slot of the search bar.
@@ -181,11 +195,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             : Applying.RunAsync(tab, saveAs ? ApplyTarget.SaveAs : ApplyTarget.Choose);
         Flow = new OpenFlow(Workspace, () => _engine ??= new PdfEngine(), AskPasswordAsync, ShowOpenError, ShowOpenFailures);
         AttachTitleBar(settings);
-        Start.NewRequested += OnStartTile;
-        Start.BrowseRequested += () => _ = GuardAsync(OpenFromDialogAsync);
-        Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
+        AttachStartEvents();
         Status.ZoomChanged += (_, percent) => ActiveView?.SetZoom(percent / 100.0);
-        _recent.Changed += () => Start.Recent = _recent.ForStartView(RecentOnStartView);
+        _recent.Changed += () => Start.Recent = _recent.ForStartView();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -467,7 +479,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     internal async Task<PdfTab?> OpenRecentAsync(Raffica.Shell.Frame.RecentFile entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var path = Path.Combine(entry.Folder, entry.Name);
+        var path = entry.Path;
 
         // The open reports what is wrong (the check runs off the UI thread inside it): only a file that is gone leaves the list. A file that is there but cannot
         // be read now (a share that is offline, a file in use, a damaged file) stays, so the entry is there when the problem is over.
@@ -486,14 +498,14 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
     private bool _pickerShowing;
 
-    // The only tile of the start view is "Open PDF" (a single `_` lambda parameter would shadow the discard).
-    private void OnStartTile(StartApp app) => _ = GuardAsync(OpenFromDialogAsync);
+    /// <summary>Replaces the system file dialog opened at a folder (tests): gets the folder, returns the chosen paths. Null: the system dialog, or <see cref="FilePicker"/> when that is set.</summary>
+    internal Func<string, Task<IReadOnlyList<string>>>? OpenInFolderPicker { get; set; }
 
     /// <summary>
-    /// Asks for PDF files with the system file dialog and opens them. While a dialog is already showing, another call does nothing
-    /// (a held Ctrl+O or a double click must not pile up pickers).
+    /// Asks for PDF files with the system file dialog and opens them. <paramref name="startFolder"/> is the folder the dialog starts in (a location or a folder of recent files on Start); it
+    /// filters nothing. While a dialog is already showing, another call does nothing (a held Ctrl+O or a double click must not pile up pickers).
     /// </summary>
-    internal async Task OpenFromDialogAsync()
+    internal async Task OpenFromDialogAsync(string? startFolder = null)
     {
         if (_pickerShowing)
         {
@@ -508,7 +520,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         _keysDown.Clear();
         try
         {
-            paths = FilePicker is { } picker ? await picker() : await PickWithSystemDialogAsync();
+            paths = startFolder is not null && OpenInFolderPicker is { } folderPicker ? await folderPicker(startFolder)
+                : FilePicker is { } picker ? await picker()
+                : await PickWithSystemDialogAsync(startFolder);
         }
         finally
         {
@@ -519,12 +533,16 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         await OpenFilesAsync(paths);
     }
 
-    private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync()
+    private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync(string? startFolder)
     {
+        // A folder that is gone (or on an offline share) gives no start location; the check runs off the UI thread.
+        using var start = await PickerStart.ResolveAsync(StorageProvider, startFolder);
+
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = PdfStrings.OpenDialogTitle,
             AllowMultiple = true,
+            SuggestedStartLocation = start,
             FileTypeFilter =
             [
                 new FilePickerFileType(PdfStrings.OpenFilterPdf)
@@ -710,6 +728,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         {
             _firstSharpWorkStarted = true;
             _firstSharpFallback?.Stop();
+
+            // The page field gets its box and its buttons now that the page is on screen.
+            StatusItems.Page.IsDeferred = false;
 
             // The listener normally runs since the window opened; this covers a window whose Opened never ran.
             StartListening();
@@ -1158,6 +1179,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
             // The Pages commands wait for the first sharp page (nothing of the mode is read before it).
             view.FirstSharpPage += RefreshCommandStates;
+
+            // A held ribbon band follows the first sharp page.
+            view.FirstSharpPage += ReleaseRibbonAfterTheFirstFrames;
 
             // The scan hint is asked once the first page is sharp (and not in a measurement run; OfferScanHintAsync checks).
             view.FirstSharpPage += () => _ = GuardAsync(() => OfferScanHintAsync(shownTab));
@@ -1903,6 +1927,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         Frame.TabRow = Ribbon.TabRow;
         Frame.Band = Ribbon.Band;
+        StartRibbonReleaseTimer();
         Frame.LeftIndex = LeftIndex;
         Frame.RightIndex = RightIndex;
         Frame.LeftPane = NavigationPane;
@@ -1912,5 +1937,31 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         NavigationPane.IsOpen = _leftPane != LeftPaneKind.None;
         DocumentPane.IsOpen = true;
         RestoreSearchBar();
+    }
+
+    /// <summary>How long a held ribbon band waits for the first sharp page before it is shown anyway (a file that never draws, or none that opens); tests make it short.</summary>
+    internal static TimeSpan RibbonReleaseTimeout { get; set; } = TimeSpan.FromSeconds(1);
+
+    // The band was held when the frame of a document first showed: whatever happens to the first page, it is shown after the timeout.
+    private void StartRibbonReleaseTimer()
+    {
+        if (!Ribbon.IsBandHeld || _ribbonTimerStarted)
+        {
+            return;
+        }
+
+        _ribbonTimerStarted = true;
+        DispatcherTimer.RunOnce(Ribbon.ReleaseBand, RibbonReleaseTimeout);
+    }
+
+    // The first page is on screen (and the measurement of the first page has taken its frames): the ribbon follows two frames later, in an idle moment.
+    private void ReleaseRibbonAfterTheFirstFrames()
+    {
+        if (!Ribbon.IsBandHeld)
+        {
+            return;
+        }
+
+        RequestAnimationFrame(_ => RequestAnimationFrame(_ => Dispatcher.Post(Ribbon.ReleaseBand, DispatcherPriority.Background)));
     }
 }

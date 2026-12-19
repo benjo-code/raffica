@@ -20,9 +20,9 @@ public sealed class StatusPageFieldTests
 {
     private sealed class Host
     {
-        public Host(int page = 3, int count = 12)
+        public Host(int page = 3, int count = 12, bool deferred = false)
         {
-            Field = new StatusPageField { Page = page, PageCount = count };
+            Field = new StatusPageField { Page = page, PageCount = count, IsDeferred = deferred };
             Field.Previous = new CommandDefinition("pages.previous", "Previous page", "Raffica.Icon.ChevronLeft", "1", () => Field.Page--, EnabledWhen: () => Field.Page > 1, DisabledReason: () => "This is the first page.");
             Field.Next = new CommandDefinition("pages.next", "Next page", "Raffica.Icon.ChevronRight", "2", () => Field.Page++, EnabledWhen: () => Field.Page < Field.PageCount, DisabledReason: () => "This is the last page.");
             Field.PageRequested += p =>
@@ -237,6 +237,35 @@ public sealed class StatusPageFieldTests
         host.Field.PageCount = 10000;
         ControlHarness.Settle(host.Window);
         Assert.True(host.Box.Bounds.Width > width, "five digits need more room");
+    }
+
+    // Deferred (an app's first frame), the field shows the page as text in the room of the live field and makes neither the box nor the buttons; turning live moves nothing beside it.
+    [AvaloniaTheory]
+    [InlineData("en", 7, 12)]
+    [InlineData("de", 7, 12)]
+    [InlineData("en", 1234, 99999)]
+    public void ADeferredFieldHoldsTheRoomOfTheLiveOneAndMakesNoBox(string lang, int page, int count)
+    {
+        ShellStrings.Culture = CultureInfo.GetCultureInfo(lang);
+        var host = new Host(page, count, deferred: true);
+        var neighbour = new StatusItem { Text = "210 × 297 mm" };
+        host.Bar.Leading.Add(neighbour);
+        ControlHarness.Settle(host.Window);
+
+        var parts = ControlHarness.Descendants(host.Field).ToList();
+        Assert.Empty(parts.OfType<TextBox>());
+        Assert.Empty(parts.OfType<StatusItem>());
+        Assert.Equal(page.ToString(CultureInfo.InvariantCulture), ControlHarness.Part<TextBlock>(host.Field, "PART_Number").Text);
+        var width = host.Field.Bounds.Width;
+        var next = neighbour.TranslatePoint(default, host.Window)!.Value;
+
+        host.Field.IsDeferred = false;
+        ControlHarness.Settle(host.Window);
+
+        Assert.Equal(page.ToString(CultureInfo.InvariantCulture), host.Box.Text);
+        Assert.True(host.Previous.IsVisible && host.Next.IsVisible);
+        Assert.Equal(width, host.Field.Bounds.Width, 0.01);
+        Assert.Equal(next, neighbour.TranslatePoint(default, host.Window)!.Value);
     }
 
     [AvaloniaFact]

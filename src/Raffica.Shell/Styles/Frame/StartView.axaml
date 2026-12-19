@@ -1,44 +1,73 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Raffica.Shell.Controls"
         xmlns:frame="clr-namespace:Raffica.Shell.Frame">
   <!--
-    The start view (section 6 of Docs/superpowers/specs/2026-11-03-design-system-shell-design.md, board
-    Docs/design/direction-d/Start.dc.html): a 336 px column on the band surface with "New" (150 px high tiles, two per row, 12 px
-    between them, the 11 px app mark in the corner of the preview area) and "Open", then the recent files as 40 px rows. The
-    column gap of 24 px (appendix B) is the left padding of the list next to the column rule. 3 px radius on the tiles, no shadow.
+    Start in B1 (spec 5, item 10, and the boards Docs/design/direction-b1/B1-Start-light.html and -dark.html). On the desk (Surface.Desk),
+    6 px from the window edges and the title bar:
+    - at the left a column 232 px wide (padding 8 / 4 / 10): Open, 34 high, on the band with the control edge, its 18 px icon, 9 px, its name and the keycap of
+      its shortcut (the keycap of the search field), 12 px above the list; the list (one Tab stop) with the headings Locations and Folders of
+      recent files in the index face 13 / 600 (10 px in, 8 above and 6 below), a 1 px sheet rule 7 px above and below the folders' heading, the
+      items 32 high (padding 10, the 18 px icon slot in Text.Secondary, 10 px to the name, the count at the right), under the pointer the desk
+      hover; Settings and About at the bottom;
+    - at the right, 6 px beside it, the sheet: the band with the 1 px sheet edge on three sides and a 3 px radius at the top, scrolling as a whole,
+      padded 26 at the top and 36 at the sides. New (the view heading, 14 px below) with the tiles (148 wide, padded 10, 6 apart; the preview a
+      page of paper 128 x 166 with the clipped corner of 14 and the sheet edge, the caret of a blank page 1.5 x 13 in the brand 16 px down and
+      14 px in), 26 px above Files: the heading and the filter (270 x 28, the search icon) 8 above the heads (28, the index face, the control
+      edge below), the groups (34, the name at the bottom, 7 px above the rule) and the rows (36, Raffica.Size.RowFile, a rule below; columns
+      2* name, 1.4* folder, 128 date, 76 actions, every cell padded 0, 10; the file icon in the ink, the name 14 / 600, the folder and the date in
+      Text.Secondary; under the pointer and with the keyboard in it a row takes State.Hover and shows Pin and More, a pinned file's pin always,
+      filled in the ink).
+    No shadow.
   -->
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type frame:StartView}" TargetType="frame:StartView">
-      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Field}" />
+      <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Desk}" />
       <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
       <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
       <Setter Property="FontSize" Value="14" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border Background="{TemplateBinding Background}">
-            <Grid ColumnDefinitions="336,*">
-              <Border Grid.Column="0" Background="{DynamicResource Raffica.Brush.Surface.Band}"
-                      BorderBrush="{DynamicResource Raffica.Brush.Rule}" BorderThickness="0,0,1,0">
+            <Grid ColumnDefinitions="232,*" ColumnSpacing="6" Margin="6,6,6,0">
+              <Border x:Name="PART_Nav" Classes="start-nav">
+                <DockPanel>
+                  <Button x:Name="PART_Open" DockPanel.Dock="Top" Classes="start-open">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                      <Border x:Name="PART_OpenIcon" />
+                      <TextBlock x:Name="PART_OpenLabel" Grid.Column="1" Classes="ui-emphasis" VerticalAlignment="Center" />
+                      <Border x:Name="PART_OpenKeycapBox" Grid.Column="2" Classes="search-keycap start-keycap" VerticalAlignment="Center">
+                        <TextBlock x:Name="PART_OpenKeycap" />
+                      </Border>
+                    </Grid>
+                  </Button>
+                  <Grid x:Name="PART_NavList" RowDefinitions="*,Auto" KeyboardNavigation.TabNavigation="Once">
+                    <StackPanel>
+                      <TextBlock x:Name="PART_LocationsHeading" Classes="index-small start-nav-heading" />
+                      <StackPanel x:Name="PART_Locations" />
+                      <Border x:Name="PART_FoldersRule" Classes="start-nav-rule" />
+                      <TextBlock x:Name="PART_FoldersHeading" Classes="index-small start-nav-heading" />
+                      <StackPanel x:Name="PART_Folders" />
+                    </StackPanel>
+                    <StackPanel x:Name="PART_NavEnd" Grid.Row="1" />
+                  </Grid>
+                </DockPanel>
+              </Border>
+              <Border x:Name="PART_Sheet" Grid.Column="1" Classes="start-sheet">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Margin="12,16" Spacing="{DynamicResource Raffica.Space.24}">
-                    <StackPanel Spacing="{DynamicResource Raffica.Space.12}">
-                      <TextBlock x:Name="PART_NewHeading" Classes="ui-emphasis" />
-                      <Grid x:Name="PART_Tiles" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12" />
+                  <StackPanel Margin="36,26,36,26">
+                    <StackPanel x:Name="PART_New">
+                      <TextBlock x:Name="PART_NewHeading" Classes="heading-view" Margin="0,0,0,14" />
+                      <StackPanel x:Name="PART_Tiles"
+                                  Orientation="Horizontal"
+                                  Spacing="6"
+                                  Margin="-10,0,-10,26"
+                                  KeyboardNavigation.TabNavigation="Once" />
                     </StackPanel>
-                    <StackPanel Spacing="{DynamicResource Raffica.Space.12}">
-                      <TextBlock x:Name="PART_OpenHeading" Classes="ui-emphasis" />
-                      <Button x:Name="PART_Browse" Classes="boxed" />
-                    </StackPanel>
+                    <ContentControl x:Name="PART_Files" HorizontalContentAlignment="Stretch" />
                   </StackPanel>
                 </ScrollViewer>
               </Border>
-              <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="24,16" Spacing="{DynamicResource Raffica.Space.12}">
-                  <TextBlock x:Name="PART_RecentHeading" Classes="start-heading" />
-                  <TextBlock x:Name="PART_RecentEmpty" Classes="secondary" />
-                  <StackPanel x:Name="PART_Recent" />
-                </StackPanel>
-              </ScrollViewer>
             </Grid>
           </Border>
         </ControlTemplate>
@@ -46,61 +75,160 @@
     </ControlTheme>
   </Styles.Resources>
 
-  <Style Selector="TextBlock.start-heading">
-    <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
-    <Setter Property="FontSize" Value="18" />
-    <Setter Property="FontWeight" Value="600" />
-    <Setter Property="LineHeight" Value="23.4" />
+  <!-- The left column -->
+  <Style Selector="Border.start-nav">
+    <Setter Property="Padding" Value="4,8,4,10" />
   </Style>
-
-  <Style Selector="Button.start-tile">
-    <Setter Property="Height" Value="150" />
+  <Style Selector="Button.start-open">
+    <Setter Property="Height" Value="34" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="VerticalContentAlignment" Value="Stretch" />
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Field}" />
+    <Setter Property="Padding" Value="10,0,9,0" />
+    <Setter Property="Margin" Value="0,0,0,12" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Control}" />
-    <Setter Property="Padding" Value="8" />
   </Style>
-  <Style Selector="Border.start-preview">
-    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Desk}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource Raffica.Radius.Checkbox}" />
+  <Style Selector="Border.start-keycap">
+    <Setter Property="Margin" Value="0" />
   </Style>
-  <Style Selector="TextBlock.start-tile-label">
-    <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
-    <Setter Property="FontSize" Value="12.5" />
-    <Setter Property="FontWeight" Value="400" />
-    <Setter Property="LineHeight" Value="16.25" />
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+  <Style Selector="TextBlock.start-nav-heading">
+    <Setter Property="Margin" Value="10,8,10,6" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
   </Style>
-  <Style Selector="TextBlock.start-mark">
-    <Setter Property="FontFamily" Value="{DynamicResource Raffica.Font.Ui}" />
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="FontWeight" Value="600" />
+  <Style Selector="Border.start-nav-rule">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="10,7" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
   </Style>
-  <Style Selector="TextBlock.start-mark.write">
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink.Write}" />
-  </Style>
-  <Style Selector="TextBlock.start-mark.sheets">
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink.Sheets}" />
-  </Style>
-  <Style Selector="TextBlock.start-mark.slides">
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink.Slides}" />
-  </Style>
-  <Style Selector="TextBlock.start-mark.pdf">
-    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink.Pdf}" />
-  </Style>
-
-  <Style Selector="Button.start-row">
-    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RowFile}" />
+  <Style Selector="Button.start-nav-item">
+    <Setter Property="Height" Value="32" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.start-nav-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.DeskHover}" />
+  </Style>
+  <Style Selector="controls|StrokeIcon.start-nav-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
+  <Style Selector="TextBlock.start-count">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
+
+  <!-- The sheet -->
+  <Style Selector="Border.start-sheet">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="CornerRadius" Value="3,3,0,0" />
+  </Style>
+
+  <!-- New: the tiles -->
+  <Style Selector="Button.start-tile">
+    <Setter Property="Width" Value="148" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Panel.start-preview">
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <Style Selector="frame|IndexTabShape.start-page">
+    <Setter Property="Fill" Value="{DynamicResource Raffica.Brush.Surface.Paper}" />
+    <Setter Property="Stroke" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
+  </Style>
+  <Style Selector="Border.start-caret">
+    <Setter Property="Width" Value="1.5" />
+    <!-- The board's 1.5 px: layout rounding would make it 2 at 100 % -->
+    <Setter Property="UseLayoutRounding" Value="False" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Margin" Value="14,16,0,0" />
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Brand}" />
+  </Style>
+
+  <!-- Files -->
+  <Style Selector="Grid.start-files-top">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBox.start-filter">
+    <Setter Property="Width" Value="270" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector="controls|StrokeIcon.start-filter-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
+  <Style Selector="TextBlock.start-empty">
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="Border.start-heads">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Border.Control}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="TextBlock.start-head">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
+  <Style Selector="Border.start-group">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="10,0,10,7" />
+  </Style>
+  <Style Selector="TextBlock.start-group-name">
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
+  <Style Selector="Border.start-file">
+    <Setter Property="Height" Value="{DynamicResource Raffica.Size.RowFile}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Rule}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.start-file:pointerover, Border.start-file:focus-within">
+    <Setter Property="Background" Value="{DynamicResource Raffica.Brush.State.Hover}" />
+  </Style>
+  <Style Selector="Button.start-row">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False"
+                BorderThickness="2"
+                Margin="1"
+                CornerRadius="3"
+                BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <!-- The row as a whole takes the hover, so its open target stays transparent under the pointer -->
+  <Style Selector="Button.start-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="controls|StrokeIcon.start-file-icon">
+    <Setter Property="Stroke" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
   <Style Selector="TextBlock.start-row-secondary">
-    <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+  </Style>
+  <Style Selector="Button.start-act">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Border.start-file:pointerover Button.start-act, Border.start-file:focus-within Button.start-act">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.start-act.pinned">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Ink}" />
   </Style>
 </Styles>

@@ -592,4 +592,47 @@ public sealed class MacMenuBindingTests : IDisposable
         Assert.False(window.OwnsEditKeys);
         Assert.NotNull(window.CommandOf(PdfCommandIds.Print));
     }
+
+    // Call 11 of milestone 1.3.4: Start's list holds every entry (and is null until the list has loaded); the menu reads the service, the newest five, pinned or not.
+    [AvaloniaFact]
+    public async Task OpenRecentReadsTheService()
+    {
+        var paths = new string[7];
+        using var fixture = WindowFixture.Create(folder =>
+        {
+            // f7 is the newest and f1 the oldest, and f1 is pinned (it stays where the list order puts it).
+            var recent = new Raffica.Core.Settings.RecentFiles();
+            for (var i = 0; i < paths.Length; i++)
+            {
+                paths[i] = Path.Combine(folder, $"f{i + 1}.pdf");
+            }
+
+            var start = DateTimeOffset.UtcNow.AddMinutes(-10);
+            for (var i = 0; i < paths.Length; i++)
+            {
+                recent.Touch(paths[i], start.AddMinutes(i));
+            }
+
+            Assert.True(recent.SetPinned(paths[0], true));
+            Assert.True(new Raffica.Core.Settings.RecentFilesStore(Path.Combine(folder, "recent.json")).TrySave(recent));
+        });
+        var window = fixture.Window;
+        await fixture.LoadRecentAsync();
+        await ViewFixture.WaitAsync(() => window.Start.Recent is { Count: 7 });
+
+        string[] newest = ["f7.pdf", "f6.pdf", "f5.pdf", "f4.pdf", "f3.pdf"];
+        Assert.Equal(newest, window.RecentFiles.Select(f => f.Name).ToArray());
+        Assert.Equal(window.Recent.ForPalette(PdfWindow.RecentInMenu), window.RecentFiles);
+        Assert.Equal(7, window.Start.Recent!.Count);
+
+        // The menu shows the same five, and a change of the service shows in it at once.
+        var binder = new MacMenuBinder(() => window, () => Task.CompletedTask);
+        binder.Refresh();
+        var recentMenu = ItemOf(binder, PdfStrings.MenuOpenRecent).Menu!;
+        Assert.Equal(newest, recentMenu.Items.OfType<NativeMenuItem>().Select(i => (string)i.Header!).ToArray());
+        window.Recent.Remove(paths[6]);
+        ViewFixture.Pump();
+        binder.Refresh();
+        Assert.Equal(["f6.pdf", "f5.pdf", "f4.pdf", "f3.pdf", "f2.pdf"], recentMenu.Items.OfType<NativeMenuItem>().Select(i => (string)i.Header!).ToArray());
+    }
 }

@@ -122,6 +122,9 @@ public sealed class ShellThemeTests
 
         ShellTheme.Apply(app, ThemeMode.Light, AppInk.Write, forceHighContrast: true);
         Assert.Equal(Color.Parse("#000000"), Brush(app, "Raffica.Brush.Surface.Field").Color);
+
+        // The paper of a Start preview is the system's window colour of the set, not white (it carries no document there).
+        Assert.Equal(Color.Parse("#000000"), Brush(app, "Raffica.Brush.Surface.Paper").Color);
         Assert.Equal(Color.Parse("#FFFF00"), Brush(app, "Raffica.Brush.Ink").Color);
 
         ShellTheme.Apply(app, ThemeMode.Dark, AppInk.Write, forceHighContrast: false);

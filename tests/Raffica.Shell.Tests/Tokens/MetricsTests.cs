@@ -26,7 +26,7 @@ public sealed class MetricsTests
         { "Raffica.Size.Dropdown", "Double", "28" },
         { "Raffica.Size.HitTargetMin", "Double", "24" },
         { "Raffica.Size.RowList", "Double", "28" },
-        { "Raffica.Size.RowFile", "Double", "40" },
+        { "Raffica.Size.RowFile", "Double", "36" },
         { "Raffica.Size.DialogWidth", "Double", "520" },
         { "Raffica.Size.DialogHeader", "Double", "44" },
         { "Raffica.Size.DialogFooter", "Double", "52" },

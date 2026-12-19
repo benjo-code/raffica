@@ -200,15 +200,34 @@ public sealed class WordCountRunnerTests : IDisposable
         tab.RefreshesFields = false;
 
         // The tab is open and no frame has run: the window makes no count.
-        Assert.False(window.ViewOf(tab)!.FirstSharpPageShown);
+        var view = window.ViewOf(tab)!;
+        Assert.False(view.FirstSharpPageShown);
         Assert.Null(window.WordCountOf(tab));
+        Assert.Equal(0, window.WordCountsMade);
 
-        await WindowFixture.WaitAsync(() => window.ViewOf(tab) is { FirstSharpPageShown: true });
+        // The state is read in the same dispatcher turn as the window's own handler of the first sharp page (subscribed after it, so it runs right after), before any turn the runner posted can run: a wait that
+        // pumps the dispatcher would let a slow machine count blocks before the test looks.
+        var madeAtFirstPage = -1;
+        WordCountRunner? runnerAtFirstPage = null;
+        var countedAtFirstPage = -1;
+        TextCounts? currentAtFirstPage = default(TextCounts);
+        view.FirstSharpPage += () =>
+        {
+            madeAtFirstPage = window.WordCountsMade;
+            runnerAtFirstPage = window.WordCountOf(tab);
+            countedAtFirstPage = runnerAtFirstPage?.BlocksCounted ?? -1;
+            currentAtFirstPage = runnerAtFirstPage?.Current;
+        };
+
+        await WindowFixture.WaitAsync(() => view.FirstSharpPageShown);
+        Assert.Equal(1, madeAtFirstPage);
         var runner = window.WordCountOf(tab);
         Assert.NotNull(runner);
+        Assert.Same(runner, runnerAtFirstPage);
         Assert.Same(runner, window.WordCountOf(tab));
-        Assert.Equal(0, runner.BlocksCounted);
-        Assert.Null(runner.Current);
+        Assert.Equal(1, window.WordCountsMade);
+        Assert.Equal(0, countedAtFirstPage);
+        Assert.Null(currentAtFirstPage);
         await ViewHarness.WaitAsync(() => runner.IsComplete, 60000);
         Assert.Equal(new TextCounts(91446, 779585, 867789, 3243), runner.Current);
 

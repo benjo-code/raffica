@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Raffica.Shell.Frame;
+using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Platform.MacOS;
 using Xunit;
@@ -250,5 +251,33 @@ public sealed class WriteMacMenuTests
         second.Allowed.Add(WriteCommandIds.ZoomIn);
         second.Raise();
         Assert.True(Enabled(zoomIn));
+    }
+
+    // Call 11 of milestone 1.3.4: Start's list holds every entry (and is null until the list has loaded); the menu reads the service, the newest five, pinned or not.
+    [AvaloniaFact]
+    public async Task OpenRecentReadsTheService()
+    {
+        using var fixture = new WindowFixture();
+        var paths = Enumerable.Range(1, 7).Select(i => fixture.Copy(WindowFixture.Poi, $"f{i}.docx")).ToArray();
+
+        // The newest is f7; f1 and f2 are the oldest, and f1 is pinned (it stays where it is in the list).
+        fixture.SeedPinned(paths, [paths[0]]);
+        var window = fixture.Show();
+        await WindowFixture.WaitAsync(() => window.Start.Recent is { Count: 7 });
+
+        var menuWindow = (IWriteMenuWindow)window;
+        Assert.Equal(["f7.docx", "f6.docx", "f5.docx", "f4.docx", "f3.docx"], menuWindow.RecentFiles.Select(f => f.Name).ToArray());
+        Assert.Equal(window.Recent.ForPalette(WriteWindow.RecentInMenu), menuWindow.RecentFiles);
+        Assert.Equal(7, window.Start.Recent!.Count);
+
+        // The menu shows the same five, and a change of the service shows in it at once.
+        var menu = new WriteMacMenu(() => window, () => Task.CompletedTask, WriteMenuPart.Window);
+        menu.Refresh();
+        var recent = Item(Item(menu.Menu, "File").Menu!, "Open Recent").Menu!;
+        Assert.Equal(["f7.docx", "f6.docx", "f5.docx", "f4.docx", "f3.docx"], recent.Items.OfType<NativeMenuItem>().Select(i => i.Header!).ToArray());
+        window.Recent.Remove(paths[6]);
+        WindowFixture.Pump();
+        menu.Refresh();
+        Assert.Equal(["f6.docx", "f5.docx", "f4.docx", "f3.docx", "f2.docx"], recent.Items.OfType<NativeMenuItem>().Select(i => i.Header!).ToArray());
     }
 }

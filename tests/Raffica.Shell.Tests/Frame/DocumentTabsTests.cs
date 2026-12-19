@@ -704,4 +704,19 @@ public sealed class DocumentTabsTests
         Assert.All(Views(tabs), v => Assert.Equal(new CornerRadius(3), v.CornerRadius));
         Assert.All(Views(tabs), v => Assert.False(ControlHarness.HasShadow(v)));
     }
+
+    [AvaloniaFact]
+    public void TheNewButtonLabelDefaultsToNewDocumentAndCanBeChanged()
+    {
+        var tabs = new DocumentTabs();
+        var window = ControlHarness.Show(tabs, ThemeMode.Light);
+        ControlHarness.Settle(window);
+        var plus = ControlHarness.Part<Button>(tabs, "PART_New");
+        Assert.Equal(ShellStrings.NewDocument, AutomationProperties.GetName(plus));
+        Assert.Equal(ShellStrings.NewDocument, Assert.IsType<TooltipContent>(ToolTip.GetTip(plus)).Title);
+
+        tabs.NewButtonLabel = "Open file";
+        Assert.Equal("Open file", AutomationProperties.GetName(plus));
+        Assert.Equal("Open file", Assert.IsType<TooltipContent>(ToolTip.GetTip(plus)).Title);
+    }
 }

@@ -28,6 +28,7 @@ internal sealed partial class FoundationsSection : UserControl
         "ALargeSmall", "AArrowUp", "AArrowDown", "Superscript", "Subscript", "CaseSensitive", "CaseUpper", "RemoveFormatting", "Palette", "AlignJustify", "ListIndentIncrease",
         "ListIndentDecrease", "ListChevronsUpDown", "ArrowUpToLine", "ArrowDownToLine", "Link", "Pin", "FileUp", "FileDown", "ListEnd", "Pilcrow", "Baseline",
         "Ellipsis", "Heading", "List", "ListOrdered", "ListRestart", "ListStart", "ChevronsUp", "ChevronsDown", "ArrowLeftToLine", "ArrowRightToLine",
+        "Folder", "Monitor", "Download",
     ];
 
     public FoundationsSection()
@@ -59,7 +60,7 @@ internal sealed partial class FoundationsSection : UserControl
     /// </summary>
     internal static IReadOnlyList<string> Tokens { get; } =
     [
-        "Surface.Desk", "Surface.DeskHover", "Surface.Band", "Surface.Field", "Surface.Fill", "State.Hover",
+        "Surface.Desk", "Surface.DeskHover", "Surface.Band", "Surface.Field", "Surface.Fill", "Surface.Paper", "State.Hover",
         "Rule", "Grid.Line", "Edge.Sheet", "Border.Control",
         "Text.Primary", "Text.Secondary", "Text.Disabled", "Text.OnInk", "Text.OnBrand", "Scrim",
         "Brand.Write", "Brand.Sheets", "Brand.Pdf", "Brand.Slides",

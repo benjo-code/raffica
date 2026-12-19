@@ -23,13 +23,13 @@ namespace Raffica.Write;
 
 /// <summary>
 /// The window of the Write app: the shared frame with the drawn title bar (mark, document tabs, command search), the document slot and the status bar. Without a
-/// document tab it shows the start view (the one tile "Open document", the recent files, no status bar). The document slot shows the page view of the active tab (<see cref="CreateDocumentArea"/>) and the ribbon sits in <see cref="AppFrame.TabRow"/> and
+/// document tab it shows the start view (Open, the tile for a blank document, the recent files, no status bar). The document slot shows the page view of the active tab (<see cref="CreateDocumentArea"/>) and the ribbon sits in <see cref="AppFrame.TabRow"/> and
 /// <see cref="AppFrame.Band"/> (see <see cref="Refresh"/> and <c>WriteWindow.View.cs</c>). Nothing of the layout, the fonts or a file exists before the first file is opened.
 /// </summary>
 internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWindow, ISaveInteraction
 {
-    /// <summary>How many recent files the start view shows.</summary>
-    internal const int RecentOnStartView = 5;
+    /// <summary>How many recent files the "Open Recent" menu of macOS shows (the newest, pinned or not).</summary>
+    internal const int RecentInMenu = 5;
 
     /// <summary>The longest the window waits for the settings files and the recent list when it closes or the process exits.</summary>
     private static readonly TimeSpan FlushTimeout = TimeSpan.FromSeconds(1);
@@ -102,7 +102,16 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         CreateSides();
         Status = CreateStatusBar();
         _paneFocus = new PaneFocus(this, [LeftIndex, OutlineHost, DocumentPane, FormattingHost, RightIndex, Status], Status);
-        Start = new StartView { Tiles = StartTile.OpenDocumentOnly(), Recent = [], OwnApp = StartApp.Write };
+
+        // Start runs the catalog's commands (call 1 of milestone 1.3.4): Open, one tile for a blank document (the command "+" and Ctrl+N run too), Settings and About. Its recent list stays
+        // null until the service has loaded, so nothing of its file table is made before it is shown with a list.
+        Start = new StartView
+        {
+            OpenCommand = DefinitionOf(WriteCommandIds.Open),
+            Tiles = [new StartTile(ShellStrings.StartBlankDocument, DefinitionOf(WriteCommandIds.New))],
+            SettingsCommand = DefinitionOf(WriteCommandIds.Settings),
+            AboutCommand = DefinitionOf(WriteCommandIds.About),
+        };
 
         Frame.TitleBar = Bar;
         Host = new DialogHost { Content = Frame };
@@ -112,12 +121,10 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         AttachTitleBar(settings);
         Flow = new OpenFlow(Workspace, Work, ShowOpenError, ShowOpenFailures);
         Status.ZoomChanged += (_, percent) => ActiveView?.SetZoom(percent / 100.0);
-        Start.NewRequested += OnStartTile;
-        Start.BrowseRequested += () => _ = GuardAsync(OpenFromDialogAsync);
-        Start.OpenRequested += entry => _ = GuardAsync(() => OpenRecentAsync(entry));
+        AttachStartEvents();
         _recent.Changed += () =>
         {
-            Start.Recent = _recent.ForStartView(RecentOnStartView);
+            Start.Recent = _recent.ForStartView();
             StatesChanged?.Invoke();
         };
         DragDrop.SetAllowDrop(this, true);
@@ -207,9 +214,6 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         Ribbon.IsCompact = compact;
     }
 
-    // The only tile of the start view is "Open document" (a single `_` lambda parameter would shadow the discard).
-    private void OnStartTile(StartApp app) => _ = GuardAsync(OpenFromDialogAsync);
-
     // Opening.
 
     /// <summary>The paper a new document gets: A4, or Letter in the US and Canada (tests set their own).</summary>
@@ -253,7 +257,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
     internal async Task<WriteTab?> OpenRecentAsync(RecentFile entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var path = Path.Combine(entry.Folder, entry.Name);
+        var path = entry.Path;
         OpenResult result;
         try
         {
@@ -279,8 +283,14 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         return ((Opened)result).Tab;
     }
 
-    /// <summary>Asks for documents with the system file dialog and opens them. While a dialog is already showing, another call does nothing.</summary>
-    internal async Task OpenFromDialogAsync()
+    /// <summary>Replaces the system file dialog opened at a folder (tests): gets the folder, returns the chosen paths. Null: the system dialog, or <see cref="FilePicker"/> when that is set.</summary>
+    internal Func<string, Task<IReadOnlyList<string>>>? OpenInFolderPicker { get; set; }
+
+    /// <summary>
+    /// Asks for documents with the system file dialog and opens them. <paramref name="startFolder"/> is the folder the dialog starts in (a location or a folder of recent files on Start); it
+    /// filters nothing. While a dialog is already showing, another call does nothing.
+    /// </summary>
+    internal async Task OpenFromDialogAsync(string? startFolder = null)
     {
         if (_pickerShowing)
         {
@@ -294,7 +304,9 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         _keysDown.Clear();
         try
         {
-            paths = FilePicker is { } picker ? await picker() : await PickWithSystemDialogAsync();
+            paths = startFolder is not null && OpenInFolderPicker is { } folderPicker ? await folderPicker(startFolder)
+                : FilePicker is { } picker ? await picker()
+                : await PickWithSystemDialogAsync(startFolder);
         }
         finally
         {
@@ -305,12 +317,16 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
         await OpenFilesAsync(paths);
     }
 
-    private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync()
+    private async Task<IReadOnlyList<string>> PickWithSystemDialogAsync(string? startFolder)
     {
+        // A folder that is gone (or on an offline share) gives no start location; the check runs off the UI thread.
+        using var start = await PickerStart.ResolveAsync(StorageProvider, startFolder);
+
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = WriteStrings.OpenDialogTitle,
             AllowMultiple = true,
+            SuggestedStartLocation = start,
             FileTypeFilter =
             [
                 new FilePickerFileType(WriteStrings.OpenFilterDocx)
@@ -914,11 +930,12 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IWriteMenuWin
 
     bool IWriteMenuWindow.HasTab => Workspace.Active is not null;
 
-    IReadOnlyList<RecentFile> IWriteMenuWindow.RecentFiles => Start.Recent;
+    // Open Recent reads the service (the newest, pinned or not), never Start's list, which holds every entry and is null until the list has loaded.
+    IReadOnlyList<RecentFile> IWriteMenuWindow.RecentFiles => _recent.ForPalette(RecentInMenu);
 
     void IWriteMenuWindow.NewDocument() => _ = GuardAsync(() => NewDocumentAsync());
 
-    void IWriteMenuWindow.Open() => _ = GuardAsync(OpenFromDialogAsync);
+    void IWriteMenuWindow.Open() => _ = GuardAsync(() => OpenFromDialogAsync());
 
     /// <summary>Closes the active tab after the question about its unsaved changes, if it has any (a clean tab closes at once, before this returns).</summary>
     public void CloseActiveTab()

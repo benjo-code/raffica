@@ -756,4 +756,106 @@
   <data name="GroupPanes" xml:space="preserve">
     <value>Bereiche</value>
   </data>
+  <data name="RecentName5" xml:space="preserve">
+    <value>Gartennotizen.docx</value>
+  </data>
+  <data name="RecentName6" xml:space="preserve">
+    <value>Sitzungsprotokoll.docx</value>
+  </data>
+  <data name="RecentName7" xml:space="preserve">
+    <value>Rechnung 2026-114.pdf</value>
+  </data>
+  <data name="RecentName8" xml:space="preserve">
+    <value>Reiseplan.docx</value>
+  </data>
+  <data name="RecentName9" xml:space="preserve">
+    <value>Abschlussarbeit Entwurf.docx</value>
+  </data>
+  <data name="StartAbout" xml:space="preserve">
+    <value>Über Raffica Write</value>
+  </data>
+  <data name="RequestedPin" xml:space="preserve">
+    <value>Angefordert: {0} anheften</value>
+  </data>
+  <data name="RequestedUnpin" xml:space="preserve">
+    <value>Angefordert: {0} lösen</value>
+  </data>
+  <data name="RequestedRemove" xml:space="preserve">
+    <value>Angefordert: {0} aus der Liste entfernen</value>
+  </data>
+  <data name="RequestedOpenFolder" xml:space="preserve">
+    <value>Angefordert: Ordner von {0} öffnen</value>
+  </data>
+  <data name="RequestedOpenIn" xml:space="preserve">
+    <value>Angefordert: Dateidialog in {0}</value>
+  </data>
+  <data name="SectionFrame" xml:space="preserve">
+    <value>Rahmenteile</value>
+  </data>
+  <data name="StateCurrent" xml:space="preserve">
+    <value>Aktuell</value>
+  </data>
+  <data name="StateUnsaved" xml:space="preserve">
+    <value>Ungespeicherte Änderungen</value>
+  </data>
+  <data name="StateSelected" xml:space="preserve">
+    <value>Ausgewählt</value>
+  </data>
+  <data name="StateOn" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="StatePinned" xml:space="preserve">
+    <value>Angeheftet</value>
+  </data>
+  <data name="RowSpineWords" xml:space="preserve">
+    <value>Rücken, ein Wort je App</value>
+  </data>
+  <data name="RowQuickAccess" xml:space="preserve">
+    <value>Schnellzugriff</value>
+  </data>
+  <data name="RowChips" xml:space="preserve">
+    <value>Dokument-Reiter</value>
+  </data>
+  <data name="RowCommandTabs" xml:space="preserve">
+    <value>Befehlsregister und Datei</value>
+  </data>
+  <data name="RowCornerArrow" xml:space="preserve">
+    <value>Eckpfeil einer Gruppe</value>
+  </data>
+  <data name="RowSideTabsLeft" xml:space="preserve">
+    <value>Seitenreiter links</value>
+  </data>
+  <data name="RowSideTabsRight" xml:space="preserve">
+    <value>Seitenreiter rechts</value>
+  </data>
+  <data name="RowPaneHeader" xml:space="preserve">
+    <value>Bereich mit Anzahl, Schließen und Fußleiste</value>
+  </data>
+  <data name="RowPaneRows" xml:space="preserve">
+    <value>Bereichszeilen</value>
+  </data>
+  <data name="RowQuietButton" xml:space="preserve">
+    <value>Stille Schaltfläche</value>
+  </data>
+  <data name="RowStatusItems" xml:space="preserve">
+    <value>Statusleisten-Elemente und ein Schalter</value>
+  </data>
+  <data name="RowPageField" xml:space="preserve">
+    <value>Seitenfeld</value>
+  </data>
+  <data name="RowSearchField" xml:space="preserve">
+    <value>Suchfeld mit Tastenkappe</value>
+  </data>
+  <data name="RowStartParts" xml:space="preserve">
+    <value>Start: Kachel und Dateizeilen</value>
+  </data>
+  <data name="StatusPrevious" xml:space="preserve">
+    <value>Vorherige Seite</value>
+  </data>
+  <data name="StatusNext" xml:space="preserve">
+    <value>Nächste Seite</value>
+  </data>
+  <data name="ReasonUnavailable" xml:space="preserve">
+    <value>Hier nicht verfügbar</value>
+  </data>
 </root>

@@ -19,6 +19,7 @@ using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Raffica.Shell.Theming;
+using Raffica.TestSupport;
 using Xunit;
 using static Raffica.Pdf.Tests.Frame.PdfFrameHelpers;
 
@@ -514,5 +515,27 @@ public sealed class PdfStatusBarTests
         Assert.Equal(2, field.Page);
         Assert.Equal((0, 0), (refreshes, asked));
         Assert.Null(window.MarksOf(tab));
+    }
+
+    // The frame of the first sharp page shows the page field as text in its own room: its box and its buttons are made after that page (the start time, M1.3.4).
+    [AvaloniaFact]
+    public async Task StartupCreatesNoPageFieldBoxBeforeTheFirstSharpPage()
+    {
+        // As at the start of the app: the file is on the command line.
+        using var fixture = WindowFixture.Create(show: false, file: TestData.Pdf("pages-marked.pdf"));
+        var window = fixture.Window;
+        var field = window.StatusItems.Page;
+        Assert.True(field.IsDeferred);
+        (bool Shown, int Boxes, int Buttons)? atSharpPage = null;
+        window.FirstSharpPageDrawn += _ => atSharpPage ??= (field.IsEffectivelyVisible, field.GetVisualDescendants().OfType<TextBox>().Count(), field.GetVisualDescendants().OfType<StatusItem>().Count());
+
+        window.Show();
+        await ViewFixture.WaitAsync(() => window.ActiveView is { FirstSharpPageShown: true } && atSharpPage is not null);
+        Layout(window);
+
+        Assert.Equal((true, 0, 0), atSharpPage);
+        Assert.False(field.IsDeferred);
+        Assert.Equal("1", Field(window).Text);
+        Assert.Equal(2, field.GetVisualDescendants().OfType<StatusItem>().Count());
     }
 }

@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
+using Raffica.TestSupport;
 using Xunit;
 
 namespace Raffica.Pdf.Tests;
@@ -55,5 +56,80 @@ public sealed class PdfRibbonStartupTests
         }
 
         Assert.All(widths, w => Assert.True(w >= PdfRibbon.HomeFullWidthAtLeast, $"the full Home band measures {w:F0} px, the hint says at least {PdfRibbon.HomeFullWidthAtLeast}"));
+    }
+
+    // The app holds the content of the band until two frames after the first sharp page of the file on its command line (the start time, M1.3.4): that frame lays out no button of the band.
+    [AvaloniaFact]
+    public async Task StartupCreatesNoRibbonBandBeforeTheFirstSharpPage()
+    {
+        // The timeout must not release the band on a slow machine before the page is drawn: this test is about the release by the page.
+        var saved = PdfWindow.RibbonReleaseTimeout;
+        PdfWindow.RibbonReleaseTimeout = TimeSpan.FromMinutes(10);
+        try
+        {
+            using var fixture = WindowFixture.Create(show: false, file: TestData.Pdf("text-rich.pdf"), deferRibbon: true);
+            var window = fixture.Window;
+            Assert.True(window.Ribbon.IsBandHeld);
+            (bool Held, int Buttons)? atSharpPage = null;
+            window.FirstSharpPageDrawn += _ => atSharpPage ??= (window.Ribbon.IsBandHeld, window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>().Count());
+
+            window.Show();
+            await ViewFixture.WaitAsync(() => atSharpPage is not null);
+            Assert.Equal((true, 0), atSharpPage);
+
+            await ViewFixture.WaitAsync(() => !window.Ribbon.IsBandHeld);
+            PdfRibbonLayoutTests.Layout(window);
+            Assert.NotNull(((Border)window.Ribbon.Band).Child);
+            Assert.NotEmpty(window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>());
+            Assert.True(window.Ribbon.IsEffectivelyCompact);
+        }
+        finally
+        {
+            PdfWindow.RibbonReleaseTimeout = saved;
+        }
+    }
+
+    // A first page that is never drawn (here: a window that is not on screen) holds the band no longer than the timeout.
+    [AvaloniaFact]
+    public async Task TheHeldBandShowsAfterTheTimeoutWhenNoPageIsDrawn()
+    {
+        var saved = PdfWindow.RibbonReleaseTimeout;
+        PdfWindow.RibbonReleaseTimeout = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            using var fixture = WindowFixture.Create(show: false, deferRibbon: true);
+            var window = fixture.Window;
+            _ = await fixture.OpenAsync("text-rich.pdf");
+            await ViewFixture.WaitAsync(() => !window.Ribbon.IsBandHeld);
+            Assert.False(window.ActiveView!.FirstSharpPageShown);
+        }
+        finally
+        {
+            PdfWindow.RibbonReleaseTimeout = saved;
+        }
+    }
+
+    // The key tips stand on the buttons of the band, so they release it at once.
+    [AvaloniaFact]
+    public async Task TheKeyTipsReleaseTheHeldBand()
+    {
+        // The timeout must not release the band before the key tips do.
+        var saved = PdfWindow.RibbonReleaseTimeout;
+        PdfWindow.RibbonReleaseTimeout = TimeSpan.FromMinutes(10);
+        try
+        {
+            using var fixture = WindowFixture.Create(show: false, deferRibbon: true);
+            var window = fixture.Window;
+            _ = await fixture.OpenAsync("text-rich.pdf");
+            Assert.True(window.Ribbon.IsBandHeld);
+
+            window.Ribbon.ShowFieldCodes = true;
+
+            Assert.False(window.Ribbon.IsBandHeld);
+        }
+        finally
+        {
+            PdfWindow.RibbonReleaseTimeout = saved;
+        }
     }
 }

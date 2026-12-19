@@ -270,6 +270,141 @@ public sealed class RecentFilesTests : IDisposable
     }
 
     [Fact]
+    public void PinnedEntriesNeverFallAway()
+    {
+        var files = new RecentFiles();
+        files.Touch("pinned.pdf", Start);
+        Assert.True(files.SetPinned("pinned.pdf", true));
+
+        for (var i = 0; i < 40; i++)
+        {
+            files.Touch($"other{i}.pdf", Start.AddMinutes(i + 1));
+        }
+
+        Assert.True(files.TryGet("pinned.pdf")!.Pinned);
+        Assert.Equal(RecentFiles.MaxEntries + 1, files.Items.Count);
+        Assert.Equal(RecentFiles.MaxEntries, files.Items.Count(item => !item.Pinned));
+        Assert.Equal("other39.pdf", files.Items[0].Path);
+        Assert.Equal("other10.pdf", files.Items.Last(item => !item.Pinned).Path);
+    }
+
+    [Fact]
+    public void TouchAndRememberKeepThePin()
+    {
+        var files = new RecentFiles();
+        files.Touch("a.pdf", Start);
+        files.SetPinned("a.pdf", true);
+
+        files.Touch("a.pdf", Start.AddMinutes(1));
+        Assert.True(files.TryGet("a.pdf")!.Pinned);
+
+        files.Remember("a.pdf", View(), Start.AddMinutes(2));
+        var entry = files.TryGet("a.pdf")!;
+        Assert.True(entry.Pinned);
+        Assert.Equal(View(), entry.View);
+        Assert.Equal(Start.AddMinutes(2), entry.LastOpened);
+    }
+
+    [Fact]
+    public void TheTwentyFirstPinIsRefused()
+    {
+        var files = new RecentFiles();
+        for (var i = 0; i < RecentFiles.MaxPinned + 1; i++)
+        {
+            files.Touch($"f{i}.pdf", Start.AddMinutes(i));
+        }
+
+        for (var i = 0; i < RecentFiles.MaxPinned; i++)
+        {
+            Assert.True(files.SetPinned($"f{i}.pdf", true));
+        }
+
+        Assert.False(files.SetPinned($"f{RecentFiles.MaxPinned}.pdf", true));
+        Assert.False(files.TryGet($"f{RecentFiles.MaxPinned}.pdf")!.Pinned);
+        Assert.Equal(RecentFiles.MaxPinned, files.Items.Count(item => item.Pinned));
+
+        // Pinning an entry that is pinned already is no new pin, and unpinning frees a place.
+        Assert.True(files.SetPinned("f0.pdf", true));
+        Assert.True(files.SetPinned("f0.pdf", false));
+        Assert.True(files.SetPinned($"f{RecentFiles.MaxPinned}.pdf", true));
+    }
+
+    [Fact]
+    public void SetPinnedOfAnUnknownPathIsRefused()
+    {
+        var files = new RecentFiles();
+
+        Assert.False(files.SetPinned("nothing.pdf", true));
+        Assert.False(files.SetPinned("", true));
+        Assert.Empty(files.Items);
+    }
+
+    [Fact]
+    public void UnpinnedEntriesBeyondThirtyFallAwayOldestFirst()
+    {
+        var files = new RecentFiles();
+        for (var i = 0; i < 35; i++)
+        {
+            files.Touch($"file{i}.pdf", Start.AddMinutes(i));
+        }
+
+        files.SetPinned("file10.pdf", true);
+        files.Touch("newest.pdf", Start.AddMinutes(100));
+        files.Touch("newer.pdf", Start.AddMinutes(101));
+
+        // 30 unpinned plus the pin; the oldest unpinned (file5) left, the pinned file10 stays although it is older than the cut.
+        Assert.Equal(RecentFiles.MaxEntries + 1, files.Items.Count);
+        Assert.Null(files.TryGet("file5.pdf"));
+        Assert.NotNull(files.TryGet("file6.pdf"));
+        Assert.NotNull(files.TryGet("file10.pdf"));
+        Assert.Equal("newer.pdf", files.Items[0].Path);
+    }
+
+    [Fact]
+    public void TheConstructorKeepsEveryPinAndThirtyUnpinned()
+    {
+        var items = new List<RecentFile>();
+        for (var i = 0; i < 40; i++)
+        {
+            items.Add(new RecentFile($"f{i}.pdf", Start, null, Pinned: i >= 35));
+        }
+
+        var files = new RecentFiles(items);
+
+        Assert.Equal(RecentFiles.MaxEntries, files.Items.Count(item => !item.Pinned));
+        Assert.Equal(5, files.Items.Count(item => item.Pinned));
+        Assert.Equal("f0.pdf", files.Items[0].Path);
+    }
+
+    [Fact]
+    public void ThePinIsWrittenAndRead()
+    {
+        var files = new RecentFiles();
+        files.Touch("a.pdf", Start);
+        files.Touch("b.pdf", Start.AddMinutes(1));
+        files.SetPinned("a.pdf", true);
+
+        Assert.True(new RecentFilesStore(FilePath).TrySave(files));
+
+        var text = File.ReadAllText(FilePath);
+        Assert.Contains("\"pinned\": true", text, StringComparison.Ordinal);
+        var loaded = new RecentFilesStore(FilePath).Load();
+        Assert.True(loaded.TryGet("a.pdf")!.Pinned);
+        Assert.False(loaded.TryGet("b.pdf")!.Pinned);
+    }
+
+    [Fact]
+    public void AFileWithoutPinnedReadsAsUnpinned()
+    {
+        File.WriteAllText(FilePath, """{ "Version": 1, "Items": [ { "Path": "a.pdf", "LastOpened": "2026-10-18T12:00:00+00:00" } ] }""");
+
+        var loaded = new RecentFilesStore(FilePath).Load();
+
+        Assert.False(Assert.Single(loaded.Items).Pinned);
+        Assert.False(File.Exists(FilePath + ".bad"));
+    }
+
+    [Fact]
     public void CorruptFileGivesAnEmptyList()
     {
         File.WriteAllText(FilePath, "{\"Items\": [ {");

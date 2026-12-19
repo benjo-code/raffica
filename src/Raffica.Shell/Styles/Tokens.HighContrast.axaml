@@ -20,6 +20,8 @@
   <SolidColorBrush x:Key="Raffica.Brush.Surface.Field" Color="#000000" />
   <Color x:Key="Raffica.Color.Surface.Fill">#000000</Color>
   <SolidColorBrush x:Key="Raffica.Brush.Surface.Fill" Color="#000000" />
+  <Color x:Key="Raffica.Color.Surface.Paper">#000000</Color>
+  <SolidColorBrush x:Key="Raffica.Brush.Surface.Paper" Color="#000000" />
   <Color x:Key="Raffica.Color.State.Hover">#333333</Color>
   <SolidColorBrush x:Key="Raffica.Brush.State.Hover" Color="#333333" />
   <Color x:Key="Raffica.Color.Rule">#FFFFFF</Color>

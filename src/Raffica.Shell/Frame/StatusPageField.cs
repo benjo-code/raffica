@@ -16,6 +16,7 @@ namespace Raffica.Shell.Frame;
 /// Esc and leaving the field bring the current page back. The field is as wide as the largest page number (at least three digits), so typing and turning
 /// pages move nothing. A click that brings the focus into the field selects the number, so the next one typed replaces it; a button that is disabled while it
 /// has the focus (the last page is reached) hands it to the field. <see cref="StatusBar.RefreshStates"/> asks the two commands for their state again, and so does a page that reaches or leaves the first or the last one.
+/// While <see cref="IsDeferred"/> the field shows "Page n of N" as plain text in exactly the room of the live field and makes neither the box nor the two buttons.
 /// </summary>
 public sealed class StatusPageField : TemplatedControl
 {
@@ -25,6 +26,12 @@ public sealed class StatusPageField : TemplatedControl
     /// <summary>The number of pages.</summary>
     public static readonly StyledProperty<int> PageCountProperty = AvaloniaProperty.Register<StatusPageField, int>(nameof(PageCount), 1);
 
+    /// <summary>
+    /// Whether the field waits to be made (pseudo-class <c>:deferred</c>): it shows the page as plain text in the room the live field takes, so nothing beside it moves when it turns live.
+    /// An app sets it until its first page is drawn, so the frame of that page does not make the box and the buttons.
+    /// </summary>
+    public static readonly StyledProperty<bool> IsDeferredProperty = AvaloniaProperty.Register<StatusPageField, bool>(nameof(IsDeferred));
+
     private const int MinDigits = 3;
 
     private CommandDefinition? _previous;
@@ -32,6 +39,7 @@ public sealed class StatusPageField : TemplatedControl
     private StatusItem? _previousButton;
     private StatusItem? _nextButton;
     private TextBox? _field;
+    private TextBlock? _number;
     private TextBlock? _digits;
     private TextBlock? _after;
     private bool _syncing;
@@ -56,6 +64,7 @@ public sealed class StatusPageField : TemplatedControl
             field.ShowCount();
             field.OnPageChanged();
         });
+        IsDeferredProperty.Changed.AddClassHandler<StatusPageField>((field, e) => field.PseudoClasses.Set(":deferred", e.GetNewValue<bool>()));
     }
 
     /// <summary>Raised with the page (from 1 to <see cref="PageCount"/>) the user typed and confirmed. The app goes there and sets <see cref="Page"/>.</summary>
@@ -70,6 +79,9 @@ public sealed class StatusPageField : TemplatedControl
     public int Page { get => GetValue(PageProperty); set => SetValue(PageProperty, value); }
 
     public int PageCount { get => GetValue(PageCountProperty); set => SetValue(PageCountProperty, value); }
+
+    /// <summary>Whether the field waits to be made: plain text in the room of the live field, no box and no buttons.</summary>
+    public bool IsDeferred { get => GetValue(IsDeferredProperty); set => SetValue(IsDeferredProperty, value); }
 
     /// <summary>The command of the button in front of the field; it brings the name, the icon and the reason while it is disabled.</summary>
     public CommandDefinition? Previous
@@ -124,6 +136,7 @@ public sealed class StatusPageField : TemplatedControl
         _digits = e.NameScope.Find<TextBlock>("PART_Digits");
         _after = e.NameScope.Find<TextBlock>("PART_After");
         _field = e.NameScope.Find<TextBox>("PART_Field");
+        _number = e.NameScope.Find<TextBlock>("PART_Number");
         Assign(_previousButton, _previous);
         Assign(_nextButton, _next);
         if (e.NameScope.Find<TextBlock>("PART_Before") is { } before)
@@ -229,6 +242,11 @@ public sealed class StatusPageField : TemplatedControl
     {
         _editing = false;
         EndRefusal();
+        if (_number is not null)
+        {
+            _number.Text = Page.ToString(CultureInfo.InvariantCulture);
+        }
+
         if (_field is null)
         {
             return;

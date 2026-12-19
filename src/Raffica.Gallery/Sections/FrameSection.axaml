@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Raffica.Gallery.Sections.FrameSection">
+  <StackPanel Spacing="16">
+    <TextBlock x:Name="Title" Classes="heading-dialog" />
+    <StackPanel x:Name="Rows" Spacing="8" MaxWidth="1100" HorizontalAlignment="Left" />
+  </StackPanel>
+</UserControl>
