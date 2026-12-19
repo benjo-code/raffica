@@ -29,7 +29,8 @@ internal sealed partial class PdfWindow
 
     private StatusBar CreateStatusBar()
     {
-        var page = new StatusPageField { Previous = _commandsById[PdfCommandIds.PreviousPage], Next = _commandsById[PdfCommandIds.NextPage], IsVisible = false };
+        // The box and the buttons of the page field are made after the first sharp page (OnFirstSharpPageAsync): until then it holds their room as text, so that frame is not slower.
+        var page = new StatusPageField { Previous = _commandsById[PdfCommandIds.PreviousPage], Next = _commandsById[PdfCommandIds.NextPage], IsVisible = false, IsDeferred = true };
         var fit = new StatusItem { FigureMinWidth = FitFigureWidth, IsVisible = false };
         ToolTip.SetTip(fit, ShellStrings.ZoomLevel);
         StatusItems = new StatusItems(page, ItemOf(PdfCommandIds.DocumentInfo), ItemOf(PdfCommandIds.MarksPane), fit);

@@ -146,6 +146,30 @@
         </StackPanel>
       </ControlTemplate>
     </Setter>
+
+    <!-- Deferred: the same room (the two buttons, the texts and a number as wide as the box) as plain text, without the box and the buttons. -->
+    <Style Selector="^:deferred">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel Orientation="Horizontal">
+            <Panel Width="{DynamicResource Raffica.Size.ZoomButton}" />
+            <TextBlock x:Name="PART_Before" Classes="index-figure" Foreground="{TemplateBinding Foreground}" Margin="4,0" VerticalAlignment="Center" />
+            <frame:StatusPageBox VerticalAlignment="Center">
+              <TextBlock x:Name="PART_Digits" Classes="index-figure" Margin="6,0" MinWidth="18" Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock x:Name="PART_Number"
+                         Foreground="{DynamicResource Raffica.Brush.Text.Primary}"
+                         FontFamily="{DynamicResource Raffica.Font.Index}"
+                         FontSize="13.5"
+                         FontWeight="500"
+                         FontFeatures="tnum"
+                         TextAlignment="Center" />
+            </frame:StatusPageBox>
+            <TextBlock x:Name="PART_After" Classes="index-figure" Foreground="{TemplateBinding Foreground}" Margin="4,0" VerticalAlignment="Center" />
+            <Panel Width="{DynamicResource Raffica.Size.ZoomButton}" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
   </ControlTheme>
 
   <!--

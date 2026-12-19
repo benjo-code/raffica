@@ -726,6 +726,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             _firstSharpWorkStarted = true;
             _firstSharpFallback?.Stop();
 
+            // The page field gets its box and its buttons now that the page is on screen.
+            StatusItems.Page.IsDeferred = false;
+
             // The listener normally runs since the window opened; this covers a window whose Opened never ran.
             StartListening();
             ProbePrint();
