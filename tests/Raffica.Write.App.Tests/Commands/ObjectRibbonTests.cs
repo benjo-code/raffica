@@ -35,10 +35,10 @@ public sealed class ObjectRibbonTests
     [Fact]
     public void TheHomeBandHintIsUnchanged()
     {
-        Assert.Equal(2500, WriteRibbon.HomeFullWidthAtLeast);
+        Assert.Equal(1600, WriteRibbon.HomeFullWidthAtLeast);
         var definition = WriteRibbon.Create(new Dictionary<string, Action>());
         var tabs = definition.Tabs.ToDictionary(t => t.Letter, t => t.FullWidthAtLeast);
-        Assert.Equal(2500, tabs[WriteRibbon.HomeLetter]);
+        Assert.Equal(1600, tabs[WriteRibbon.HomeLetter]);
         Assert.Equal(0, tabs[WriteRibbon.InsertLetter]);
         Assert.Equal(0, tabs[WriteRibbon.TableLetter]);
         Assert.Equal(0, tabs[WriteRibbon.LayoutLetter]);

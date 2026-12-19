@@ -55,7 +55,7 @@ internal sealed class FormatPickers(Func<SelectionFormat?> format, Func<WordDocu
             id => run(WriteCommandIds.Font, id),
             () => Read(f => f.Font.Value),
             () => Read(f => f.Font.Mixed) is true,
-            Width: 150),
+            Width: 140),
         WriteCommandIds.Size => new PickerDefinition(
             () => [.. SizeSteps.Select(s => new PickerItem(PointsId(s), PointsId(s)))],
             text => ChooseNumber(WriteCommandIds.Size, text),
@@ -69,13 +69,13 @@ internal sealed class FormatPickers(Func<SelectionFormat?> format, Func<WordDocu
             id => run(WriteCommandIds.Color, id),
             () => Read(f => ColorChoices.TextIdOf(f.Color.Value)),
             () => Read(f => f.Color.Mixed) is true,
-            Width: 110),
+            Width: 100),
         WriteCommandIds.Highlight => new PickerDefinition(
             ColorChoices.HighlightItems,
             id => run(WriteCommandIds.Highlight, id),
             () => Read(f => ColorChoices.HighlightIdOf(f.Highlight.Value)),
             () => Read(f => f.Highlight.Mixed) is true,
-            Width: 130),
+            Width: 100),
         WriteCommandIds.SpaceBefore => Spacing(WriteCommandIds.SpaceBefore, f => f.SpaceBefore),
         WriteCommandIds.SpaceAfter => Spacing(WriteCommandIds.SpaceAfter, f => f.SpaceAfter),
         WriteCommandIds.LineSpacing => new PickerDefinition(
@@ -84,21 +84,21 @@ internal sealed class FormatPickers(Func<SelectionFormat?> format, Func<WordDocu
             () => Read(f => LineId(f.LineSpacing.Value)),
             () => Read(f => f.LineSpacing.Mixed) is true,
             () => Read(f => LineLabel(f.LineSpacing.Value)),
-            Width: 130),
+            Width: 104),
         WriteCommandIds.ParagraphStyle => new PickerDefinition(
             () => document() is { } model ? StylePickerSource.Paragraph(model) : [],
             id => run(WriteCommandIds.ParagraphStyle, id),
             () => Read(f => f.ParagraphStyle.Value),
             () => Read(f => f.ParagraphStyle.Mixed) is true,
             () => Read(f => StyleLabel(f.ParagraphStyle.Value)),
-            Width: 160),
+            Width: 132),
         WriteCommandIds.CharacterStyle => new PickerDefinition(
             () => [new PickerItem(string.Empty, WriteStrings.Get("StyleNone")), .. document() is { } model ? StylePickerSource.Character(model) : []],
             id => run(WriteCommandIds.CharacterStyle, id.Length == 0 ? null : id),
             () => Read(f => f.CharacterStyle.Value ?? string.Empty),
             () => Read(f => f.CharacterStyle.Mixed) is true,
             () => Read(f => f.CharacterStyle.Value is null ? WriteStrings.Get("StyleNone") : StyleLabel(f.CharacterStyle.Value)),
-            Width: 140),
+            Width: 120),
         _ => null,
     };
 
@@ -148,7 +148,7 @@ internal sealed class FormatPickers(Func<SelectionFormat?> format, Func<WordDocu
         () => Read(f => PointsId(pick(f).Value)),
         () => Read(f => pick(f).Mixed) is true,
         () => Read(f => WriteStrings.Fill(WriteStrings.Get("PointsFormat"), pick(f).Value)),
-        Width: 90);
+        Width: 80);
 
     // A number typed or chosen: the value command validates the range (a refusal changes nothing).
     private void ChooseNumber(string commandId, string text)
