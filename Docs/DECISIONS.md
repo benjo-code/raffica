@@ -15,6 +15,167 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-19 – Raffica shell: Start (M1.3.4)
+**Context:** Milestone 1.3.4 gives Raffica Write and Raffica PDF the B1 Start (spec decision 5 and section 5, item 10). On the board are Open, Locations, Folders of recent files, Settings and About. On a sheet are New (Blank document, Ctrl+N) and Files, which holds the pinned and recent files in one table with a filter. The milestone also makes the gallery show the B1 frame and its parts, and it looks at and measures the redesign for a release. The plan is `Docs/superpowers/plans/2026-12-18-milestone-01-3-4-start-and-release-check.md`. The spec is `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`, with the boards `Docs/design/direction-b1/B1-Start-light.html` and `B1-Start-dark.html`. As in 1.3.2 and 1.3.3, Start is built once in the shell (`src/Raffica.Shell/Frame/StartView*.cs`, `Frame/Start/*`) and filled by the apps. The branch point is `78920410`.
+
+**Decision: the calls made while planning (the author's calls; the owner can overturn them).**
+1. **Raffica PDF has no New section.** The PDF app makes no document, so its sheet starts with Files and Open is the left button, as in Write. The old suite tiles (`StartApp`, `StartTile.Standard`, `OpenPdfOnly`, `OpenDocumentOnly`) and their strings are removed.
+2. **File rows are 36 high** (`Raffica.Size.RowFile`). The board has 37 and pane rows are 28; 36 is the board's height on the 4 px grid.
+3. **Groups and dates.** The groups are Pinned (in list order), Today (opened on the local date of now) and Earlier, and an empty group is not shown. The date of a file opened today is the culture's short time, earlier this year the culture's month and day ("2. Februar"), and in another year the short date ("12.12.2025"). Dates are always in local time.
+4. **Folder text.** A folder is shown relative to the nearest known place, joined with " › " ("Documents › Garden", "Dokumente › Garten"). A folder under no place shows its full path. The help text of a row always holds the full path.
+5. **Locations and folders open the open picker in that folder** (`SuggestedStartLocation`); they filter nothing. Folders of recent files lists the folders of all entries, pinned ones too, compared by exact path. It shows at most 5, ordered by count and then by the newest entry. The count is the number of entries in exactly that folder. Two shown folders with the same name show "name – parent". The heading and the rule go when there is no folder.
+6. **Pinning is a field of Core's `RecentFile`,** so the list keeps one store (see "The pin store").
+7. **The More menu of a row** holds Open, Pin or Unpin, Open folder, and Remove from the list. It is made on first open, and it also opens with the Menu key, Shift+F10 and a right click. Open folder of a folder that is gone is answered like opening a missing file: the open error card shows and the entry leaves the list. Remove asks no question, because the file is not touched.
+8. **The keyboard** goes in Tab order through Open, the nav list, the tiles, the filter and the table.
+   - The nav list, the tiles and the table are one Tab stop each, moved inside by the arrow keys, Home and End.
+   - Enter opens a row; the Menu key and Shift+F10 open its More menu.
+   - Down in the filter goes to the first row; Up on the first row goes back to the filter.
+   - Esc in the filter clears it first. Esc with an empty filter keeps the old Start rule.
+   - Showing Start focuses the first tile, otherwise Open (`FocusFirst`).
+   - After the rows are rebuilt, the focused file keeps the focus (matched by path), otherwise the row in its place.
+9. **The filter** is a substring of the name or of the shown folder text, ignoring case and diacritics (`ShellStrings.Culture.CompareInfo`, `IgnoreCase | IgnoreNonSpace`). White space alone filters nothing, and no match shows one line.
+10. **The places** (Documents, Desktop, Downloads) come from `IStorageProvider.TryGetWellKnownFolderAsync` and `TryGetLocalPath`. They are resolved once per view, at the first build of the Files part or the first click on a location. A place that does not resolve is left out of the nav and of the folder text.
+11. **The macOS menus' Open Recent read the recent service** (`ForPalette(5)`, pinned or not), because `StartView.Recent` now holds every entry.
+
+**Decision: the pin store** (`src/Raffica.Core/Settings/RecentFiles.cs`, `src/Raffica.Hosting/RecentService.cs`).
+- **The record.** `RecentFile(Path, LastOpened, View, bool Pinned = false)` stores the pin as the JSON property `pinned`, lower case. The older fields keep their names. A file without the property reads as unpinned. An older app drops the pins at its next write (accepted).
+- **The limits.** `RecentFiles.MaxPinned` is 20. Pinned entries never fall away and are not counted against `MaxEntries` (30); when the list overflows, the oldest unpinned entry goes. `Touch` and `Remember` keep the pin.
+- **`SetPinned(path, pinned)`.** It is false for an unknown path and for a 21st pin. Setting the state an entry already has is true and changes nothing. The list position never changes.
+- **A hand-edited file** keeps its first 30 unpinned and first 20 pinned entries; a 21st pin is read as unpinned.
+- **`RecentService`.** `ForStartView()` returns every entry with its pin (it took a count before). `ForPalette(int)` is unchanged. `SetPinned` writes through the coalescing writer and raises `Changed`. A pin asked for before the load is queued and answered true; one that is refused when it is applied is dropped without a word.
+- **The shell's limit.** The shell's `RecentFile(Name, Folder, Modified, Pinned)` has a `Path`. `StartView.MaxPinned` is 20, and `StartPinLimitTests.TheShellPinLimitIsTheCoreLimit` (Hosting tests) pins it to Core's.
+- **Unpinning at 30 unpinned** makes the oldest unpinned entry fall away at once, and `SetPinned` still answers true. This is consistent with the spec, which keeps the newest 30 unpinned; it is accepted, though the user loses an entry without a word.
+
+**Decision: what was built.**
+- **Commands in, events out.** `StartView` takes the apps' `CommandDefinition`s (`OpenCommand`, `Tiles` of `StartTile(Label, Command)`, `SettingsCommand`, `AboutCommand`). The label, shortcut keycap, enabled state and disabled reason come from the command, and `RefreshStates` reads them again.
+  - `Recent` is the list and is null until the app's recent service has loaded. `Places` is an `IStartPlaces`; when it is null, the view uses `StoragePlaces` over its top level.
+  - The view raises what only the app can do: `OpenRequested`, `OpenInRequested` (a folder path), `PinRequested`, `RemoveRequested` and `OpenFolderRequested`.
+  - `StartApp`, `OwnApp`, `NewRequested`, `BrowseRequested`, `FocusFirstTile`, `StartTile.Standard`, `OpenPdfOnly`, `OpenDocumentOnly` and `Mark` are removed.
+- **One definition of what Start shows.** `StartFiles` (`Rows`, `FolderText`; `StartRow`, `StartGroup`) and `StartFolders` (`Of`; `StartFolder`) are pure classes, tested without a window (`StartFilesTests`, `StartFoldersTests`).
+- **Paths compare by Core's `PathRules`.** `StartPaths` mirrors it in the shell: Windows ignores the case, Linux keeps it, and macOS ignores the case and takes the NFC and NFD spellings of a name as one (`Key`, `StartsWith`, `Comparer`; the seam `StartPathSystem`).
+  - The plan's ordinal comparison off Windows was caught by the guard `NoSourceFileChoosesPathCaseByWindowsCheck` in the full run of Task 8 and fixed in `4c1e2ebb`. On macOS, a folder in another case or form was not shortened under its place and could be counted twice.
+  - It is mirrored, not shared, because the shell does not reference Core. The same is done for the macOS settings folder in `SettingsStore`. `StartPathsTests` pins the mirror against `PathRules` on the system that runs the test, and the other two systems through the seam.
+- **The Files part waits** until the view is attached and visible and `Recent` is not null. This covers the heading, the filter, the table, the folders of recent files and the resolution of the places. Their build comes one dispatcher turn after that.
+  - A list change while Start is away only marks the part dirty, and the next show rebuilds it once.
+  - The trigger watches the view's own `IsVisible`, not an ancestor's. The apps put Start into the document slot, so attaching covers them.
+  - Pinned by `NothingOfTheFilesPartIsBuiltBeforeItIsShownAndLoaded` and `RowsAreNotRebuiltWhileStartIsDetached` (shell) and `StartupCreatesNoStartTableWork` (Write and PDF: a window started with a file has `FilesBuildCount` and `RowBuildCount` 0 and `PlacesResolved` false after the first sharp page and the recent load).
+  - The three locations show from the first frame with no disk work. A click before the places are known resolves them and then opens.
+- **A row is a `Grid`.** One open `Button` (class `start-row`, automation `ListItem` named by the file, help text with the full folder, the date and "Pinned") spans the four columns. Pin and More are sibling buttons, not Tab stops: buttons cannot nest, and the menu gives the keyboard both actions.
+  - The table is a `List` named "Files" with `TabNavigation Once`. The pin of a pinned file always shows, filled in the ink (the new `StrokeIcon.Fill`). Otherwise Pin and More show on hover and on the row's focus.
+  - The More menu follows the comment rows: it is made on first open, its items act after it has closed, and it closes when the rows are rebuilt.
+- **Tokens and icons.**
+  - The new `Raffica.Color.Surface.Paper` (#FFFFFF in light and dark, #000000 in high contrast) is the page of the Blank preview. It is classified as a fill in the contrast policy and pinned in `TokenValuesTests`, `ContrastTests` (the brand caret on paper, 3:1 for every app ink) and `ShellThemeTests`, and listed in the gallery.
+  - The Lucide icons `Folder`, `Monitor` and `Download` are new. `PinOff` was not added, because nothing uses it.
+- **In the apps.**
+  - Write passes its catalog's Open, one tile (`StartBlankDocument`, running `file.new`, so "+", Ctrl+N and the tile are one command), Settings and About.
+  - PDF passes Open and Settings from its catalog and an About definition made in the window (`app.about` has no catalog entry), and no tile.
+  - Both set `Start.Recent = ForStartView()` on `RecentService.Changed` and answer the events in `AttachStartEvents`. A folder opens through `OpenFromDialogAsync(startFolder)`. Open folder goes through a `FolderOpener` seam that checks the folder and launches the file manager on a pool thread.
+- **The gallery.** The frame demo has a real Start (`DemoStart`: two pinned, two today, five earlier, a fake `IStartPlaces`), and its status bar lost the Spelling item. The new section `frame` ("Frame parts", "Rahmenteile") shows every B1 part in its states, forced with `StateMatrix.Force`. It is tested by `TheFrameSectionShowsEveryB1Part`, `CompactWithIndexesAndPanesKeepsEveryPart` and `AutomationNameTests`.
+
+**The layout at 100 %** (`Styles/Frame/StartView.axaml`, `ThePartsStandAtTheirPlaces`).
+- **Board, left column.** 232 wide, padding 8, 4, 10.
+  - Open is 34 high, with an 18 px icon slot, a 9 px gap, the label and the keycap.
+  - Headings are `index-small`, and nav items are 32 high.
+  - Icons are 16 px `StrokeIcon`s centred in 18 px slots, because `StrokeIcon` takes 14, 15, 16 and 20 only.
+- **The sheet.** It stands 6 px from the title bar and the window edges, with no bottom edge, corners 3, 3, 0, 0 and padding 26, 36, 0.
+- **New.** Tiles are 148 wide with 6 px between. The preview is 128 x 166 with a 14 px clipped corner drawn by `IndexTabShape`. The Blank preview has a 1.5 x 13 caret in `Brand` at 16, 14, with layout rounding off so it stays 1.5.
+- **Files.**
+  - The heading and the 270 x 28 filter stand on one line, 8 above the column heads.
+  - Heads are 28 high, group rows 34, file rows 36.
+  - The columns are `2*`, `1.4*`, 128 and 76, with a 10, 0 padding in every cell.
+  - Names and folders trim with an ellipsis. Pin and More are 26 x 26.
+
+**Decision: calls made while building (rulings of the controller, not of the owner).**
+- **The actions column is 76 px.** The plan's 64 and the first ruling's 72 were both too narrow: two 26 px buttons, 4 between and the 10 px padding on both sides make 76, which is also the board's `td.a`. Found by the review of Task 3, where long names ran over the folder column.
+- **Gaps from the board:** the filter row stands 8 above the heads (10 before) and the Open icon 9 from its label (10 before).
+- **The sheet corners are 3, 3, 0, 0,** as on the board; the plan's "3, 0, 0, 3" was a slip.
+- **A focused row takes `State.Hover`** together with the 2 px ring of its open target.
+- **The filter ignores diacritics** as call 9 says, so "ä" also finds the "a" of "plan.docx". This is flagged for the owner.
+- **The German nav names a recent folder as it is on disk, while the table shows a known place in German.** The folder of `C:\Users\…\Documents` is "Documents" under Folders of recent files, and its files show "Dokumente" in the table. Names on disk are never translated.
+- **The test of the pin limit lives with Task 3** (`StartView.MaxPinned` did not exist in Task 1).
+- **The About entry of PDF's Start** first had the bare icon key "Info", which never resolves. It is `Raffica.Icon.Info` now (`f0510cdb`), and both apps' `SettingsAndAboutKeepStart` assert that the icon has data.
+
+**Raffica PDF's start time (backlog "Raffica PDF: the start time of the new frame").**
+- **Method.** Windows PC (Core i5-9500T, power plan Balanced), Native AOT, `measure.cs --target pdf`, 3 interleaved rounds of 10, n = 30, medians in ms.
+- **Session 1.** All three builds were over both limits: the baseline `8a7426e7` had cold 270.5 and warm 271.2, the head `f0510cdb` 265.2 and 269.0, and `e08e9a5c` (before 1.3.2) 265.1 and 266.0. The day's noise (IQR 15 to 30 ms, in frames of the display) was larger than the differences between the builds.
+- **The profile** of the UI thread (a throwaway probe, never committed) gives about 185 to 203 ms of CPU by the first page and three GC pauses of 25 to 40 ms together. It named two parts worth taking:
+  - **(a) Kept** (`b395e8ea`): the page field of the status bar is a plain text in the room of the live field until the first sharp page (`StatusPageField.IsDeferred`, `:deferred`). It saves 1.8 ms of UI CPU and 0.46 MB. Pinned by `PdfStatusBarTests.StartupCreatesNoPageFieldBoxBeforeTheFirstSharpPage` and `StatusPageFieldTests.ADeferredFieldHoldsTheRoomOfTheLiveOneAndMakesNoBox`. The deferred field has no automation name until it is live.
+  - **(c) Kept** (`986458f1`): the PDF window holds the ribbon band until two frames after the first sharp page (`deferRibbon: true` from `App.CreateWindow`), the mechanism Write has had since 4.3b. A one-shot timer `PdfWindow.RibbonReleaseTimeout` (1 s) releases a band no page arrives for: no document, Start, a failed open. Key tips, the command search and `OpenPicker` release it at once. It is about 15 ms of the first document frame and 4.2 MB. Pinned by `PdfRibbonStartupTests` (`StartupCreatesNoRibbonBandBeforeTheFirstSharpPage`, `TheHeldBandShowsAfterTheTimeoutWhenNoPageIsDrawn`, `TheKeyTipsReleaseTheHeldBand`). **Visible change: the PDF ribbon fills in about two frames after the first page, as Write's does.**
+  - **(b) Rejected:** making the side-index tooltips and icons on first hover saves about 0 ms, even as an upper bound.
+
+| Case | Baseline `8a7426e7` | Head `f0510cdb` | With (a) and (c) | Limit |
+|---|---|---|---|---|
+| PDF cold | 270.5 | 265.2 | 237.7 | 250 |
+| PDF warm | 271.2 | 269.0 | 249.1 | 262.5 |
+
+- **Little room.** The cold Q3 is 254.3, and one round's median was 244.7.
+- **Findings for the owner.**
+  - The software framebuffer induces a blocking gen2 collection of 5 to 14 ms right after `Opened` on every start. It disappears with `RAFFICA_RENDERING=default`; the likely cause is Avalonia's `GC.AddMemoryPressure` for a 1280 x 860 framebuffer of 4.4 MB.
+  - A gen0 collection of 10 to 17 ms falls inside the first layout of the document frame.
+  - Neither is ours to change without touching Avalonia or the window size.
+
+**Startup before and after** (Windows PC, Native AOT of `986458f1` against the baseline `8a7426e7`, 3 interleaved rounds of 10, n = 30, medians in ms; `4c1e2ebb` changes only Start's path comparison, which no case reaches).
+
+| Case | Before | After | Difference | Limit |
+|---|---|---|---|---|
+| Write cold | 236.5 | 250.6 | +14.1 | 337.5 |
+| Write warm | 236.2 | 237.4 | +1.2 | 337.5 |
+| Write thesis | 249.4 | 251.9 | +2.5 | 350 |
+| PDF cold | 253.2 | 236.0 | -17.2 | 250 |
+| PDF warm | 266.7 | 237.7 | -29.0 | 262.5 |
+| Gallery cold | 321.2 | 334.4 | +13.2 | 537.5 |
+| Gallery warm | 326.7 | 327.3 | +0.6 | 525 |
+
+- **Every median after is within its limit.** The baseline was over both PDF limits on this PC that day.
+- **Write cold and gallery cold are 13 to 14 ms slower** at the median, with mixed rounds: Write was faster in round 1. These are findings for the owner; no limit is touched. A same-day control with Pagewing would tell the code from the machine.
+- **The nine `measure.yml` runs** on the three machines, their numbers and the published sizes of the CI size steps are to be added by the closing PR (Task 10).
+
+**The look.**
+- **Windows PC.**
+  - *Method.* The Native AOT apps of `986458f1`, driven with real mouse and keys, read through UI Automation and BitBlt window crops.
+  - *Coverage.* Write and PDF, light, dark and high contrast, English and German, each with: Start with no documents, Start with recents (pinned, today, earlier, a folder under no place, a missing file), the filter, a focused row, the More menu, a document window, and Start over documents.
+  - *Results.* Start matches the boards. Keyboard, filter, pin and unpin, the missing-file card, locations and folders opening the system picker, Ctrl+N and the Blank tile, Settings and About all work. At 1024 px in German with 50 entries, names and folders trim and the actions keep their room. The frame around documents is right, and F6 runs as in 1.3.3.
+  - *Not covered.* A requested 800 px window is held at the 1024 px minimum, so 800 px is pinned headless only (`TheFilesTableFitsAn800WindowInGerman`).
+  - *Scaling.* Avalonia 12.1.6 reads `AVALONIA_GLOBAL_SCALE_FACTOR` in its X11 backend only, so pictures at 1 and 1.5 were identical on Win32. The display scaling was not changed.
+- **Hosted machines** (throwaway branch `tmp/m134-screens`).
+  - Run 50432544033: Ubuntu 24.04 at scale 1, 1.25 and 1.5, 72 pictures each, nothing failed. Start scales cleanly; the runner has no Downloads folder, so that place is left out, as designed.
+  - Run 50433567641: macOS 15 arm64 and Intel at 1x (1920 x 1080), 96 pictures each, nothing failed. Mac keys show (⌘O, ⌘N, ⇧⌘K), and the traffic lights stand left of the spine.
+  - F6 works on the hosted arm64 Mac. On the Intel Mac the first two presses showed no focus and the next three ran as expected; the cause is unknown, maybe keys sent before the window was ready.
+  - The hosted Macs offer no 2x mode.
+- **Findings, none caused by this milestone's code and none fixed:**
+  1. A window that opens on Start has no keyboard focus. The window itself is focused, and `FocusFirst` runs only when Start opens over documents. The baseline does the same.
+  2. The row of an open More menu loses its hover and focus highlight (also on Linux).
+  3. Write's font and style pickers are empty before the first caret (older).
+  4. The caption buttons are Tab stops on Windows (older).
+  5. The gallery's Start demo is 1040 px wide and scrolls in a 1280 px window. The gallery opens at 1520 px.
+- **Found and fixed:** Start's path comparison (above), and the PDF About icon.
+
+**Open (owner):**
+- The look at 125 % and 150 % on the Windows PC (the display scaling has to be changed by hand) and at 2x on a Retina Mac.
+- F6 on the Intel Mac.
+- A person's look at the redesign on the owner's Linux laptop and Intel Mac.
+- Write cold +14 ms and gallery cold +13 ms (within the limits).
+- The room under PDF's cold limit and the induced gen2 collection.
+- Whether a window that opens on Start should focus its first control.
+- Whether the filter should ignore diacritics.
+- Deleting `tmp/m134-screens` and its worktree.
+
+The smaller leftovers are the backlog item "Shell: leftovers of Start (1.3.4)".
+
+**Rationale:**
+- Commands in and events out keep one Start for both apps: the name, keycap and disabled reason of Open or a tile come from the catalog, and only the app knows its picker, its recent service and its open error card.
+- What a row and a folder show is the same code in both apps and the gallery, and pure code is tested without a window.
+- A pin in the one recent list cannot get out of step with a second list, and an older app reads the file as before.
+- Start is the first frame of a window that opens files at start, so its table must cost nothing there.
+
+**Rejected alternatives:**
+- **A separate store of pinned files:** two lists to keep in step, and the folders of recent files would read both.
+- **Rows as `Button`s with Pin and More inside:** buttons cannot nest, and the row would not be a `ListItem`.
+- **A reference from the shell to Core for `PathRules`:** the shell stays free of Core, and the mirror is pinned by tests.
+- **Building the Files part in the template:** it would be built in every window that opens a file.
+- **Lever (b) for PDF:** it saved nothing.
+- **A larger gen0 budget:** it was declined in 1.3.2 and cannot be built into the exe.
+
 ## 2026-12-17 – Raffica shell: side index, panes and status bar (M1.3.3)
 **Context:** Milestone 1.3.3 gives Raffica Write and Raffica PDF the side indexes of B1 (named tabs turned by 90 degrees at both window edges), panes as sheets with header, rows and footer, and a status bar whose items are buttons; Write also gets a word count and quiet comment actions. The plan is `Docs/superpowers/plans/2026-12-16-milestone-01-3-3-side-index-panes-and-status-bar.md`; the spec is `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md` (sections 4.2, 4.3, 5, 6, 7 and 10), with the boards in `Docs/design/direction-b1/`. As in 1.3.2, everything is built once in `src/Raffica.Shell/Frame` and filled by the apps. The branch point is `16425325`. Start is still today's `StartView`; the new Start is 1.3.4.
 
