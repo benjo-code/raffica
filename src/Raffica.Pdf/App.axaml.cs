@@ -123,7 +123,7 @@ internal sealed partial class App : Application
         var options = files is null ? _options : _options.WithFiles(files);
         _settingsSource ??= new WindowSettingsSource<Raffica.Core.Settings.AppSettings>(AppFiles.Pdf, _options.SettingsFile, _settings, _appSettings, file => new Raffica.Core.Settings.SettingsStore(PdfSettingsFiles.PdfSettingsPathFor(file)).LoadReadOnly());
         var (settings, appSettings) = _settingsSource.Next();
-        var window = new PdfWindow(options, settings, appSettings);
+        var window = new PdfWindow(options, settings, appSettings, deferRibbon: true);
         if (_menusOnWindows)
         {
             Platform.MacOS.MacWindowMenu.Attach(window, window);

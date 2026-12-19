@@ -94,6 +94,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     private SingleInstance? _instance;
     private PdfEngine? _engine;
     private bool _closeConfirmed;
+
+    // The release timer of a held ribbon band runs once.
+    private bool _ribbonTimerStarted;
     private SaveController _saves = null!; // made in the constructor, after the dialog queue it needs
     private readonly Func<PdfTab, Task<string?>>? _savePicker;
 
@@ -106,7 +109,8 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     /// <param name="saveRunner">Replaces the save of Core (tests; null: the real save).</param>
     /// <param name="savePicker">Replaces the save dialog of the system (tests; null: the system dialog).</param>
     /// <param name="keyTips">Whether the Alt key tips exist (tests force either; null: every system except macOS).</param>
-    public PdfWindow(PdfOptions options, ShellSettings settings, AppSettings? appSettings = null, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null)
+    /// <param name="deferRibbon">True (the app): the content of the ribbon band is put on screen after the first sharp page of the first file, so the page is not held back by laying out the buttons of the band (the ribbon appears two frames later; the key tips release it at once). False (the tests): the band is there from the start.</param>
+    public PdfWindow(PdfOptions options, ShellSettings settings, AppSettings? appSettings = null, Action<Uri>? launcher = null, TimeProvider? time = null, IPrintService? printService = null, SaveRunner? saveRunner = null, Func<PdfTab, Task<string?>>? savePicker = null, bool? keyTips = null, bool deferRibbon = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         HasKeyTips = keyTips ?? KeyTips.Offered(OperatingSystem.IsMacOS());
@@ -131,6 +135,10 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         var definition = PdfRibbon.Create(CreateCommands(), _rules, IsCommandOn);
         _commandsById = definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).ToDictionary(c => c.Id, StringComparer.Ordinal);
         Ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs.Single(t => t.Letter == PdfRibbon.HomeLetter) };
+        if (deferRibbon)
+        {
+            Ribbon.HoldBand();
+        }
 
         TitleSearch = Bar.Search;
         TitleSearch.Source = definition;
@@ -1177,6 +1185,9 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
             // The Pages commands wait for the first sharp page (nothing of the mode is read before it).
             view.FirstSharpPage += RefreshCommandStates;
 
+            // A held ribbon band follows the first sharp page.
+            view.FirstSharpPage += ReleaseRibbonAfterTheFirstFrames;
+
             // The scan hint is asked once the first page is sharp (and not in a measurement run; OfferScanHintAsync checks).
             view.FirstSharpPage += () => _ = GuardAsync(() => OfferScanHintAsync(shownTab));
 
@@ -1921,6 +1932,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
 
         Frame.TabRow = Ribbon.TabRow;
         Frame.Band = Ribbon.Band;
+        StartRibbonReleaseTimer();
         Frame.LeftIndex = LeftIndex;
         Frame.RightIndex = RightIndex;
         Frame.LeftPane = NavigationPane;
@@ -1930,5 +1942,31 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         NavigationPane.IsOpen = _leftPane != LeftPaneKind.None;
         DocumentPane.IsOpen = true;
         RestoreSearchBar();
+    }
+
+    /// <summary>How long a held ribbon band waits for the first sharp page before it is shown anyway (a file that never draws, or none that opens); tests make it short.</summary>
+    internal static TimeSpan RibbonReleaseTimeout { get; set; } = TimeSpan.FromSeconds(1);
+
+    // The band was held when the frame of a document first showed: whatever happens to the first page, it is shown after the timeout.
+    private void StartRibbonReleaseTimer()
+    {
+        if (!Ribbon.IsBandHeld || _ribbonTimerStarted)
+        {
+            return;
+        }
+
+        _ribbonTimerStarted = true;
+        DispatcherTimer.RunOnce(Ribbon.ReleaseBand, RibbonReleaseTimeout);
+    }
+
+    // The first page is on screen (and the measurement of the first page has taken its frames): the ribbon follows two frames later, in an idle moment.
+    private void ReleaseRibbonAfterTheFirstFrames()
+    {
+        if (!Ribbon.IsBandHeld)
+        {
+            return;
+        }
+
+        RequestAnimationFrame(_ => RequestAnimationFrame(_ => Dispatcher.Post(Ribbon.ReleaseBand, DispatcherPriority.Background)));
     }
 }
