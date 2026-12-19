@@ -183,7 +183,7 @@ run_scene() {
   p_focus; p_origin
   local step verb arg
   IFS=';' read -r -a parts <<< "$steps"
-  for step in "${parts[@]}"; do
+  for step in ${parts[@]+"${parts[@]}"}; do
     step="$(echo "$step" | sed -e 's/^ *//' -e 's/ *$//')"; [ -n "$step" ] || continue
     verb="${step%% *}"; arg=""; [ "$step" != "$verb" ] && arg="${step#* }"
     case "$verb" in

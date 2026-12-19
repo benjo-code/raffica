@@ -20,13 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, scale: '1' }
-          - { runner: ubuntu-24.04, scale: '1.25' }
-          - { runner: ubuntu-24.04, scale: '1.5' }
           - { runner: macos-15, scale: '1' }
-          - { runner: macos-15, scale: '2' }
           - { runner: macos-15-intel, scale: '1' }
-          - { runner: macos-15-intel, scale: '2' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
