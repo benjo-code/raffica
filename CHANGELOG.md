@@ -31,6 +31,10 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 - **Gallery:** a "Frame parts" section shows every part of the new frame (spine label, quick access, chips, tabs, side tabs, panes, status items, search field, the start page) in its states. The frame demo uses the new start page and has lost its Spelling status item.
 - **Small app icons drawn by hand.** At 16 and 24 px (the taskbar, Explorer's small views, the window corner) the icons of both apps have larger letters and sharp edges instead of a shrunk copy of the large icon.
 
+### Fixed
+
+- **Opening the Comments or the Outline pane in Raffica Write is faster.** The pane no longer makes the window lay itself out again before it appears (15 to 25 ms on a Windows PC).
+
 ## [0.3.0] – 2026-12-08
 
 Raffica Write, the word processor of the suite, is released for the first time beside Raffica PDF (Milestones 4.1 to 4.9).
