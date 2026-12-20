@@ -144,7 +144,35 @@ Log of architecture and technology decisions. Newest entries on top.
 
 - **Every median after is within its limit.** The baseline was over both PDF limits on this PC that day.
 - **Write cold and gallery cold are 13 to 14 ms slower** at the median, with mixed rounds: Write was faster in round 1. These are findings for the owner; no limit is touched. A same-day control with Pagewing would tell the code from the machine.
-- **The nine `measure.yml` runs** on the three machines, their numbers and the published sizes of the CI size steps are to be added by the closing PR (Task 10).
+- **The nine `measure.yml` runs** are in "The measurements of the close" below.
+
+**The measurements of the close** (2026-12-19 and 2026-12-20, `dev` at `74d045b6`, the owner's machines; the Windows PC by hand because it has no `raffica-measure` runner: a worktree, the Native AOT publish and the `measure.cs` commands of the workflow steps, balanced power plan, desktop).
+
+| Machine and target | Run | Result |
+|---|---|---|
+| Linux laptop (mains), gallery | 50514592145 | within the limits |
+| Intel Mac, gallery | 50514594770 | within the limits |
+| Intel Mac, PDF | 50515197399 | within the limits |
+| Linux laptop, PDF | 50514976153 | cold 309.18 (limit 287.5), warm 296.06 (287.5), 1000 pages 306.13 (275): over |
+| Linux laptop, Write | 50514602235 | only `comments` over: 40.24 (25) |
+| Intel Mac, Write | 50514604986 | only `comments` over: 33.14 (25) |
+| Windows PC, gallery | by hand | input median 16.78 (12.5): over; cold 338.13 and warm 328.77 within |
+| Windows PC, PDF | by hand | second file 49.81 (25) and scroll p99 36.37 (25): over; cold 236.14, warm 243.32, 1000 pages 235.34 within |
+| Windows PC, Write | by hand | second file 63.24 (25), scroll p99 32.35 (25) and `comments` 25.12 (25): over; typing 7.51 of 16, sections 386, spell 81, review 246.9 within |
+
+- **`comments` was a real regression of 1.3.3 and is fixed** (decision "Raffica Write: a pane that opens forces no layout pass", pull request 181). A/B on the Windows PC: milestone 1.3.2 worst median about 7 ms against 25 to 27 ms on `dev` and on `78920410` (1.3.3); only the `open-pane` case moved. After the fix: Windows about 8.6 ms, the Intel Mac 8.94 (run 50528417580) and the Linux laptop 16.26 (run 50528436647), all within 25.
+- **The Windows rows over their limits are the machine.** The control at `78920410` (the 1.3.3 state) gave gallery input 16.71, PDF second file 50.57 and scroll p99 37.0, the same as `dev`; at the 4.8 gate the same PC was over on the same kind of row (PDF cold, warm and 1000 pages were even higher then). No limit is touched. A run on the PC in its earlier display state is the owner's.
+- **The Linux PDF start is over its limits and is open.** Cold, warm and 1000 pages in ms, limits 287.5, 287.5 and 275:
+
+  | Build | Cold | Warm | 1000 pages |
+  |---|---|---|---|
+  | 1.3.2 (`16425325`) | 259.6 | 263.7 | 283.1 |
+  | 1.3.3 (`78920410`), four runs | 263.2, 261.3, 287.1, 257.6 | 258.8, 278.7, 275.4, 256.7 | 292.8, 279.3, 298.0, 305.1 |
+  | `dev`, five runs | 309.2, 309.2, 298.1, 302.5, 301.9 | 296.1, 291.0, 283.9, 300.5, 297.2 | 306.1, 308.4, 295.9, 300.4, 308.7 |
+
+  In every back-to-back pair `dev` was slower than the control on cold (by 15 to 44 ms) and on warm, so milestone 1.3.4 adds roughly that much to the start on this laptop; the Windows PC does not show it (cold 236 ms) and the Intel Mac is within its limits. The 1000-page case was over at 1.3.2 and 1.3.3 as well, so it is older than this milestone. The laptop itself drifts by up to 30 ms between runs of the same code (the control's cold was 287 and 258 ms in two rounds on one day; governor `powersave` with the `balanced` profile, mains, 61 to 69 C at the start in every run), so one run proves nothing; compare pairs.
+- **Two experiments looked for the cause** (branches `exp/pdf-start-no-styles` and `exp/pdf-start-lazy-styles`, never merged): taking the Start styles out of the bundle gave cold 275.5, 279.2, 286.2 and 275.8, which is 16 and 26 ms under `dev` in the two interleaved rounds; loading the selectors of Start only when the first Start is attached (the controls' theme stays in the bundle) gave 291.1 and 300.1, which is 11 and 2 ms under `dev` and not enough to keep. So the cost is in the Start style file but not in the matching of its selectors alone; what exactly is not known. Backlog item "Raffica PDF: the Linux start after 1.3.4".
+- **The milestone is closed with these open:** the Linux PDF cold and warm start and the Windows rows above (owner's call 2026-12-20, on the recommendation to investigate for a bounded time first). The limits stay as they are.
 
 **The look.**
 - **Windows PC.**

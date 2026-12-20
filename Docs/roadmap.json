@@ -719,7 +719,8 @@
         {
           "id": "1.3.4",
           "title": "Shell redesign B1: Start and release check",
-          "status": "in-progress",
+          "status": "done",
+          "completedOn": "2026-12-20",
           "plan": "superpowers/plans/2026-12-18-milestone-01-3-4-start-and-release-check.md",
           "prerequisites": [
             "1.3.3"
@@ -736,7 +737,7 @@
             },
             {
               "text": "The look on the three machines in both themes, both languages and at 125 and 150 %",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -747,7 +748,8 @@
             },
             {
               "text": "`measure.yml` for gallery, PDF and Write on the Windows PC, the Linux laptop (mains) and the Intel Mac within the limits",
-              "done": false
+              "done": true,
+              "evidence": "Measured on 2026-12-19 and 2026-12-20 (`Docs/DECISIONS.md`, \"Raffica shell: Start (M1.3.4)\", \"The measurements of the close\"): gallery on the Linux laptop 50514592145 and the Intel Mac 50514594770, PDF on the Intel Mac 50515197399, PDF on the Linux laptop 50514976153, Write on the Linux laptop 50514602235 and the Intel Mac 50514604986, and the Windows PC by hand (no runner). The only regression the milestone caused that the limits caught, `comments` of Write (40.24, 33.14 and 25.12 ms against 25), is fixed in pull request 181 and measured within the limit on all three machines (8.6, 8.94 and 16.26 ms). NOT within the limits and left open, not met: the Linux laptop PDF cold, warm and 1000 pages (309.2, 296.1 and 306.1 ms on `dev` against 287.5, 287.5 and 275; the cold start is 15 to 44 ms above the 1.3.3 control in every pair, two experiments did not find the cause, backlog item \"Raffica PDF: the Linux start after 1.3.4\") and the Windows PC rows gallery input, PDF second file and scroll p99, Write second file and scroll p99 (machine: the control at 1.3.3 gave the same numbers). Closed with these open on the owner's call of 2026-12-20."
             }
           ]
         }
@@ -1586,6 +1588,10 @@
     {
       "title": "Shell: leftovers of Start (1.3.4)",
       "text": "Small things left by milestone 1.3.4 (`Docs/DECISIONS.md`, \"Raffica shell: Start (M1.3.4)\"), none blocking. **Behaviour:** a window that opens on Start has no keyboard focus (the window itself is focused; `FocusFirst` runs only when Start opens over documents; older than 1.3.4, owner to decide); the row of an open More menu loses its hover and focus highlight; unpinning while 30 unpinned files exist drops the oldest unpinned file at once without a word; with two windows open (macOS) each has its own `RecentService`, so a pin made in one window is lost when the other window writes its list next (last writer wins); a pin asked for before the recent list has loaded and refused then is dropped without a word; the filter ignores diacritics, so \"ä\" also finds \"a\" (call 9 of the plan, owner to confirm); a custom `IStartPlaces` that throws synchronously from `ResolveAsync` with anything but the platform exceptions is not caught; a slow storage provider can build the rows twice; on macOS the folder text shows the NFC spelling of a name. **Code:** \"Open folder\" ignores a failed launch of the file manager; the About definition of PDF's Start has no `EnabledWhen` or `Description`. **Gallery:** the Start demo is 1040 px wide and scrolls in a 1280 px window; the demo lists Documents both as a place and as a folder; the four `quiet` buttons of the frame section share automation names; forced row states are not forced again after a rebuild. **Tests:** the system picker itself with a start folder is untested in both apps (only the folder choice, `PickerStart`, is); the deferred page field's template can drift from the live one (height and baseline unpinned); `LabelFit`'s trim check proves only the ellipsis and the containment; `WriteStartTests.RunFromMenu` addresses the items of the More menu by index (the PDF tests use the header); `StartPathsTests` checks the other systems through the seam only, not against Core on them."
+    },
+    {
+      "title": "Raffica PDF: the Linux start after 1.3.4",
+      "text": "On the Linux laptop (mains) the PDF cold and warm start are over their limits on `dev` (cold 298 to 309 ms against 287.5, warm 284 to 300 against 287.5) and 15 to 44 ms above the 1.3.3 control in every back-to-back pair; the 1000-page case is over at 1.3.2 and 1.3.3 too. The Windows PC and the Intel Mac are within their limits. Leaving the Start styles out of the bundle gives 16 to 26 ms back, loading their selectors only when Start is attached gives 2 to 11 ms (`Docs/DECISIONS.md`, \"Raffica shell: Start (M1.3.4)\", \"The measurements of the close\"). Untried: the eagerly made `StartView` of `PdfWindow`, the `ControlTheme` of Start in the bundle, the larger string tables, the held ribbon band and the deferred page field on Linux, and a profile on the laptop (`perf` or an event trace). Compare back-to-back pairs against a 1.3.3 control, a single run differs by up to 30 ms."
     },
     {
       "title": "Raffica PDF: the start time of the new frame",
