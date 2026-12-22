@@ -1118,6 +1118,7 @@ Goal: A workbook can be opened, changed in the model and saved, with every part 
 - [ ] Every corpus file opens and saves, and the parts not loaded are byte-identical (decompressed) after a save
 - [ ] A model change saved and read again gives the same model (tests)
 - [ ] Excel opens every saved corpus file without repair (script, recorded)
+- [ ] A save that changes which cells hold formulas drops `calcChain.xml`, and a file Excel saved opens without repair after a formula is removed (script, recorded)
 - [ ] The first-screen limits of section 5 of the spec hold in a headless bench on the Linux laptop
 - [ ] The AOT publish has no IL warnings in the libraries
 
@@ -1149,8 +1150,9 @@ Goal: A workbook can be edited, calculated and saved, with undo and recovery.
 - [ ] Dirty state, Save as XLSX, new workbook, autosave and recovery (the recovery store moved into a shared project)
 
 **Acceptance criteria**
-- [ ] An edit is at most 16 ms on the large corpus workbook and the engine limits of section 5 of the spec hold
-- [ ] Incremental recalculation equals a full one on every corpus file after seeded edits
+- [ ] An edit with few dependents is at most 16 ms on the large corpus workbook, also as the first edit after opening, and the engine limits of section 5 of the spec hold; edits with many dependents are recorded
+- [ ] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded)
+- [ ] Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation
 - [ ] The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC)
 - [ ] Recovery after a killed process restores the workbook (test)
 - [ ] A file Sheets saved after editing opens in Excel without repair (recorded)

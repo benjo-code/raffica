@@ -155,6 +155,20 @@ What follows for Sheets:
 
 **Sheet Views and the checkbox.** A workbook made through the object model (a frozen first row, zoom 120, no grid lines, one named sheet view `probe-view`) and saved by Excel: the classic view is `<sheetViews><sheetView showGridLines="0" tabSelected="1" zoomScale="120" zoomScaleNormal="120" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozenSplit"/><selection pane="bottomLeft"/></sheetView></sheetViews>` in the sheet part (`frozenSplit`, where the generator writes `frozen`); the named sheet view (`Worksheet.NamedSheetViews.Add`) is the part `xl/namedSheetViews/namedSheetView1.xml` (`<namedSheetViews xmlns="http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews" …><namedSheetView name="probe-view" id="{GUID}"/></namedSheetViews>`, content type `application/vnd.ms-excel.namedsheetviews+xml`), tied to the sheet **only by a relationship** of type `http://schemas.microsoft.com/office/2019/04/relationships/namedSheetView` in `xl/worksheets/_rels/sheet1.xml.rels` (no element in the sheet XML names it). A writer that drops the sheet's relationships part loses the named views silently. **Survives the round trip:** `sheets-read probe-roundtrip` (a number written into `B2` through `SheetWriter`) changes only `xl/worksheets/sheet1.xml`, the `<sheetViews>` element is byte-identical, and Excel opens the result without repair, reads `B2` = 4242, still has 1 named sheet view, the frozen pane, zoom 120 and no grid lines. **Checkbox cells: not probed.** The object model has no member for Insert > Checkbox (`Range` has no checkbox property; `CommandBars.GetEnabledMso` knows no identifier for it among 6,071 candidate names; `FormControlCheckBox` is the old form-control checkbox). Writing the XML by hand would test the hand-written XML, not what Excel writes: a checkbox cell must be made by a person in Excel once (Insert > Checkbox on `A1`, save as `excel-saved-checkbox.xlsx`), then `sheets-read probe-roundtrip --file excel-saved-checkbox.xlsx --out <file>` and `excel/excel-open-check.ps1 <file>` answer whether it survives.
 
+## A file Excel saved, changed by another program (`excel-probe-saved.ps1`, 2026-12-23)
+
+Excel 16.0 build 20625 saves a small workbook (`A1:A3` = 1, 2, 3; `B1` = `SUM(A1:A3)`, `C1` = `A1*2`, `D1` = `A2*3`; `fileVersion appName="xl"`, `calcId="191029"`, `calcChain.xml`); the script then changes it and opens each result with no repair.
+
+| Change | Excel's answer |
+|---|---|
+| `A1` set to 10, the cached 999 left in `B1` | **the cache is trusted**: `B1` = 999, `C1` = 2 (both wrong) |
+| the same with `fullCalcOnLoad="1"` | recalculated: 15 and 20 |
+| the same with only the `<v>` of `B1` removed | `B1` calculated (15), `C1` still 2 |
+| the formula of `C1` removed, `calcChain` unchanged | **not opened without repair** |
+| the same with `calcChain` (part, relationship, content type) removed | opened |
+
+So a writer that leaves a formula it could not recalculate sets `fullCalcOnLoad="1"`, and one that changes which cells hold formulas drops `calcChain`.
+
 ## Results
 
 2026-12-21, commit `02bcbfab`, Windows Intel Core i5-9500T, 10 timed runs after 2 warm-ups unless the case says otherwise (`csv-open`: 5 after 1). Read the caveats above and the open points below first.
