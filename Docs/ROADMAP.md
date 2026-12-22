@@ -60,7 +60,17 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.7 | Print and PDF | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | 2026-12-06 |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) | 2026-12-07 |
 | 4.9 | Release | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | 2026-12-08 |
-| 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | – |
+| 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | 2026-12-23 |
+| 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.2 | Sheets as a fast viewer | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.6 | Sheets: cell formatting and number formats | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.7 | Sheets: charts | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.8 | Sheets: print and PDF | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.9 | Sheets: release readiness and security check | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.10 | Sheets: release | 6 – Raffica Sheets | ⬜ open | – | – |
 | 6 | Create spec for Raffica Slides | 7 – Raffica Slides | ⬜ open | – | – |
 
 ## Scope changes
@@ -1066,10 +1076,10 @@ Goal: The first release of Raffica Write is published on the owner's instruction
 
 # Subproject 6 – Raffica Sheets
 
-**Spec:** not written yet (created in its first milestone)
+**Spec:** [2026-12-23-raffica-sheets-design.md](superpowers/specs/2026-12-23-raffica-sheets-design.md) Raffica Sheets design, approved 2026-12-23
 
 ## Milestone 5 – Create spec for Raffica Sheets
-**Status:** 🔵 in progress · **Plan:** [2026-12-21-milestone-05-sheets-spikes-spec.md](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) · **Spec:** [2026-12-21-raffica-sheets-spikes-design.md](superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md) · **Prerequisites:** M4
+**Status:** ✅ done (2026-12-23) · **Plan:** [2026-12-21-milestone-05-sheets-spikes-spec.md](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) · **Spec:** [2026-12-21-raffica-sheets-spikes-design.md](superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md) · **Prerequisites:** M4
 
 Goal: The scope of Sheets and the choice of the formula engine (an own C# engine or a Rust core) are decided on measurements.
 
@@ -1078,11 +1088,11 @@ Goal: The scope of Sheets and the choice of the formula engine (an own C# engine
 - [x] Spike: CSV import and XLSX open (first screen, whole file, round trip)
 - [x] Spike: a self-drawn grid (scroll, sort, filter, colour rules on a million rows)
 - [x] Spike: Excel and LibreOffice as the reference (timings, Excel's CSV import, probes)
-- [ ] Create the spec (brainstorming) and enter its milestones
+- [x] Create the spec (brainstorming) and enter its milestones
 
 **Acceptance criteria**
 - [x] The spike results are recorded and the formula engine decision is in `Docs/DECISIONS.md` – The four entries of 2026-12-22 in `Docs/DECISIONS.md`: "Raffica Sheets: the formula engine (M5)" (the decision: an own C# engine, by the first branch of the rule: both candidates meet every limit on the Linux laptop), "Raffica Sheets: CSV import and XLSX open (M5)", "Raffica Sheets: the grid (M5)" and "Raffica Sheets: what Excel does with Sheets' files (M5)"; the binding CSVs and machine notes in `spikes/sheets/*/results/<machine>/` and `spikes/sheets/machines/`; the temporary `sheets-spikes` target of `measure.yml` removed again
-- [ ] The spec is approved and linked here
+- [x] The spec is approved and linked here – Approved by the owner on 2026-12-23: `Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`; milestones 5.1 to 5.10 entered below
 
 **Spike results and open items**
 The proof of the four spike tasks (ticked on 2026-12-22):
@@ -1092,6 +1102,160 @@ The proof of the four spike tasks (ticked on 2026-12-22):
 4. **Spike: Excel and LibreOffice as the reference (timings, Excel's CSV import, probes):** `Docs/DECISIONS.md`, "Raffica Sheets: what Excel does with Sheets' files (M5)" and "Raffica Sheets: CSV import and XLSX open (M5)"; `spikes/sheets/excel/README.md`, `spikes/sheets/reference/README.md`. LibreOffice open and convert on the three machines (Linux laptop 123.4, 10.0 and 36.0 s); Excel on the Windows PC: timings, the CSV import cell by cell (12.8 % of the cells of the German files change), the probes (Excel recalculates every file that does not say Excel wrote it). Open for the owner: Excel is unlicensed on the PC, so its timings are reference only and the spill-survival probe is not answered; the checkbox cell is not probed (a person has to save `excel-saved-checkbox.xlsx` once).
 
 **Open for the owner (not results):** Excel on the Windows PC is unlicensed, so the spill-survival probe is not answered and the Excel timings are reference only (`pwsh spikes/sheets/excel/excel-probes.ps1` and `excel-times.ps1` after signing in to Office); the checkbox cell is not probed (a person saves `excel-saved-checkbox.xlsx` once, `spikes/sheets/excel/README.md`); real 125 % and 150 % scaling of the grid and its look on the Linux laptop and the Intel Mac (`spikes/sheets/grid/CHECKLIST.md`); LibreOffice on the Windows PC is an unregistered administrative extract; IronCalc and the Excel comparison (MatchesExcel) ran on the Windows PC only. The Windows PC of the spikes is an HP ProDesk 600 G5 Mini with a Core i5-9500T; the spike spec and plan call it a Ryzen 7 7800X3D, which is wrong (labels corrected under `spikes/sheets` on 2026-12-22).
+
+## Milestone 5.1 – Sheets: model and XLSX round trip
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5
+
+Goal: A workbook can be opened, changed in the model and saved, with every part Sheets does not understand kept.
+
+**Tasks**
+- [ ] The UI-free model (workbook, sheets, column-block cell store, shared formula groups, styles, names, tables, validation, conditional formats, unknown content kept)
+- [ ] The XLSX layer: span reader, writer, save guard, package scan and limits
+- [ ] The CSV reader with the one conversion rule
+- [ ] The corpus (`testdata/sheets-corpus`) and its tool (`bench/sheets-corpus`), the project guard
+
+**Acceptance criteria**
+- [ ] Every corpus file opens and saves, and the parts not loaded are byte-identical (decompressed) after a save
+- [ ] A model change saved and read again gives the same model (tests)
+- [ ] Excel opens every saved corpus file without repair (script, recorded)
+- [ ] The first-screen limits of section 5 of the spec hold in a headless bench on the Linux laptop
+- [ ] The AOT publish has no IL warnings in the libraries
+
+## Milestone 5.2 – Sheets as a fast viewer
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.1
+
+Goal: CSV and XLSX files open in the Sheets app and can be read and navigated fast.
+
+**Tasks**
+- [ ] The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)
+- [ ] The self-drawn grid library and view (scroll, selection, frozen panes, zoom, number formats, merges, overflow, colour rules shown)
+- [ ] CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane
+- [ ] The app speed and memory budgets
+
+**Acceptance criteria**
+- [ ] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop
+- [ ] The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml`
+- [ ] The 1,000,000-row CSV opens at once with the fix bar
+- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)
+
+## Milestone 5.3 – Sheets: editing and the formula engine
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2
+
+Goal: A workbook can be edited, calculated and saved, with undo and recovery.
+
+**Tasks**
+- [ ] Cell entry and the formula bar, clipboard (own format and text), fill, insert and delete, undo and redo
+- [ ] The engine core with its function list from the census (about 60 functions) and recalculation with the oracle
+- [ ] Dirty state, Save as XLSX, new workbook, autosave and recovery (the recovery store moved into a shared project)
+
+**Acceptance criteria**
+- [ ] An edit is at most 16 ms on the large corpus workbook and the engine limits of section 5 of the spec hold
+- [ ] Incremental recalculation equals a full one on every corpus file after seeded edits
+- [ ] The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC)
+- [ ] Recovery after a killed process restores the workbook (test)
+- [ ] A file Sheets saved after editing opens in Excel without repair (recorded)
+
+## Milestone 5.4 – Sheets: sort, filter and colour rules
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3
+
+Goal: The owner's everyday work (CSV, colour rules, sort, filter, save as XLSX) can be done in Sheets.
+
+**Tasks**
+- [ ] Sort and auto-filter
+- [ ] Conditional formatting: create, edit, rule manager
+- [ ] Data validation, find and replace, Save as CSV, the cell inspector
+
+**Acceptance criteria**
+- [ ] Sort, filter and rules hold the limits of section 5 of the spec on 1,000,000 rows in the app
+- [ ] The conditional formatting and filter state of a saved file read back the same, and Excel opens it without repair with the same colours and rows (script and a look, recorded)
+- [ ] The owner's own path (CSV, rules, sort, filter, save as XLSX) works end to end (owner, recorded)
+
+## Milestone 5.5 – Sheets: formulas and arrays
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.4
+
+Goal: Modern workbooks with dynamic arrays and tables open and recalculate like Excel.
+
+**Tasks**
+- [ ] The function list to about 150, dynamic arrays and spill, `LET`
+- [ ] Defined names, tables with structured references and calculated columns
+- [ ] Goal Seek, formula auditing, the compatibility pane
+
+**Acceptance criteria**
+- [ ] The function table is generated and every listed function has Excel's expected values in CI
+- [ ] Spills equal Excel's on the generated workbooks (0 unexplained)
+- [ ] A modern file (`XLOOKUP`, `FILTER`, a table) opens and recalculates after an edit like Excel
+- [ ] Lookup indexes and incremental aggregates meet the limit set from their measurement
+
+## Milestone 5.6 – Sheets: cell formatting and number formats
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.5
+
+Goal: Cells can be formatted and shown as Excel shows them.
+
+**Tasks**
+- [ ] Cell formatting, number formats, merges, widths and heights, column styles, clear formatting, format painter
+- [ ] Pasting from Excel through its HTML format and the style set of a blank workbook
+
+**Acceptance criteria**
+- [ ] The number-format oracle against Excel's `Range.Text` has no unexplained difference for the listed formats
+- [ ] A formatted workbook Sheets saved opens in Excel without repair and shows the same formats (script and a look)
+- [ ] Formatting a whole column does not grow the file (test)
+
+## Milestone 5.7 – Sheets: charts
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.6
+
+Goal: Column, bar, line and pie charts can be made and read.
+
+**Tasks**
+- [ ] Basic charts inserted, edited, drawn, saved and read
+- [ ] Placeholders for the other chart types
+
+**Acceptance criteria**
+- [ ] A chart made in Sheets opens in Excel with the same type, data and title (script)
+- [ ] A chart of a basic type from an Excel file is drawn from its data and equals the file's series
+- [ ] An unsupported chart stays byte-identical
+
+## Milestone 5.8 – Sheets: print and PDF
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.7
+
+Goal: A workbook can be printed and exported as PDF.
+
+**Tasks**
+- [ ] Printing through `Raffica.Hosting.Printing` (page setup, print area, titles, fit to pages, page breaks, headers and footers)
+- [ ] PDF export
+
+**Acceptance criteria**
+- [ ] The exported PDF has text on every page (PDFium test)
+- [ ] Real printers on Windows, Linux and the Intel Mac print the corpus workbook's ranges (owner, recorded; virtual printers only with the owner's agreement)
+
+## Milestone 5.9 – Sheets: release readiness and security check
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.8
+
+Goal: Sheets is safe against hostile files and ready to release.
+
+**Tasks**
+- [ ] Hostile XLSX and CSV limits and the fuzzer, the crash guard
+- [ ] The screen-reader announcement of the active cell, the German wording pass, the IME check
+- [ ] The live pass on the Native AOT build, the speed budgets with a control run, the release dry run
+
+**Acceptance criteria**
+- [ ] The fuzzer finds no crash in its run time
+- [ ] Every security rule of section 6 of the spec has a test
+- [ ] The live pass findings are fixed or recorded for the owner
+- [ ] `measure.yml` is within the budgets or the miss is recorded
+- [ ] The release dry run is green
+
+## Milestone 5.10 – Sheets: release
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.9
+
+Goal: Sheets is published in a release.
+
+**Tasks**
+- [ ] Packaging (`SuiteApp.Sheets` in the installers, the default-app offer for `.xlsx`; `.csv` only as an unchecked opt-in)
+- [ ] The update manifest kinds, CHANGELOG, README and the release, on the owner's instruction only
+
+**Acceptance criteria**
+- [ ] The release run is green and the published files are the checked ones
+- [ ] An installed build opens an `.xlsx` and a `.csv` from the file manager on each system
 
 ---
 
@@ -1114,6 +1278,10 @@ Goal: The scope of Slides, reusing the text layout of Write, is written down.
 
 Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, one becomes a milestone.
 
+- **Sheets: German function names and `;` in the formula bar:** Wanted by the owner for certain, after release 1 (2026-12-23): typing and showing `=SUMME(A1;A2)` in a German UI. Only what is typed and shown is translated; the file keeps English names and commas.
+- **Sheets: PivotTables, slicers and timelines:** Release 2 (owner, 2026-12-23). Release 1 keeps them and shows the stored cell values.
+- **Sheets: functions after release 1:** `LAMBDA` and its helpers, `GROUPBY`, `PIVOTBY`, `REGEX*` and the statistical and financial long tail.
+- **Sheets: later features outside release 1:** Chart types other than column, bar, line and pie; sparklines, scenarios, data tables, data connections and external links (kept, never run or fetched); opening password-protected workbooks; inserting pictures; editing comments. See section 3 of the Sheets spec.
 - **Shell: leftovers of the side index, panes and status bar (1.3.3):** Small things left by milestone 1.3.3 (`Docs/DECISIONS.md`, "Raffica shell: side index, panes and status bar (M1.3.3)"), none blocking. **Automation:** `SideIndex` has no `ISelectionProvider`, so the selection container of a side tab is null. **Focus:** a side tab that turns off, or a pane whose content changes, while the window is inactive is noticed only at the next focus change; `PaneFocus` keeps the last focused control of a stop in memory after the focus has left. `FormattingPane` and `SectionsPane` of Write always focus the keyboard way, so a mouse click there can leave a focus ring. An item of the status bar whose menu was opened by the keyboard (zoom value, fit mode, word count) has the keyboard but no focus ring after Esc. **Parallel code:** `CommentsPane`, `PaneFooter`, `RibbonButton` and the gallery each make their icon themselves (one icon helper in the shell); `EnterPane` and `LeaveForDocument` are nearly the same in `WriteWindow` and `PdfWindow`. **Missing tests:** the contrast of `Text.Secondary` icons on `Tint.Strong` and on a hovered selected row; resolving, editing or an undo behind an open More menu of a comment; the end of a refusal in the note slot after its time. **Not looked at:** F6 on a real Mac (in milestone 1.3.4 it works on the hosted Apple-silicon Mac, while on the hosted Intel Mac the first two presses still showed no focus, cause unknown), 125 and 150 % on the Windows PC (looked at on hosted Ubuntu in 1.3.4; Avalonia's Win32 backend ignores `AVALONIA_GLOBAL_SCALE_FACTOR`, so the display scaling has to be changed), a screen reader. Done in 1.3.4: the frame demo lost its Spelling item (`TheStatusBarHasNoSpellingItem`) and the compact bar with indexes and panes is tested (`CompactWithIndexesAndPanesKeepsEveryPart`).
 - **PDF and Write: polish found in the look of 1.3.3:** Seen in the Native AOT apps and on the hosted machines in milestone 1.3.3, most of it older (`Docs/DECISIONS.md`, "Raffica shell: side index, panes and status bar (M1.3.3)"). **PDF:** the status bar says 210 mm where Document info says 209.9; the pane header "Pages 4" stands above the list's own "4 pages"; two redaction rows of one page have the same automation name; the organize list gives its pages to UI Automation out of order after a rotation; Ctrl+A in the list of redaction marks selects the text of the document; the last closed `PdfTab` stays in memory until another file is opened. **Write:** Ctrl+Z with the keyboard in the comments pane undoes nothing after Resolve (older than 1.3.3; the Undo button works); a section chip lies under the scroll bar at Fit width; `AnnouncerBlock` of the page view does the same job as the shell's `LiveText`; the language item reads its start from the anchor when a selection across containers was made upward, and it never says "mixed" over 200 blocks. **Both:** the German texts show "100%" where German typography has "100 %"; the keyboard stays in the search field after a command was run from it.
 - **Write spelling: marks after a style update with hidden text:** Read in the code in milestone 1.3.3, not reproduced: `SpellRunner` probably keeps stale marks after "Update style to match" when the change of the style shows or hides text, because its sweep then reads only the block the edit touched and not the other paragraphs of the style. `WordCountRunner` recounts everything when a style changed (`AStyleUndoneBesideATypedKeyWhileASaveRunsIsCounted`); write a failing test for the spell check first, then give it the same rule.

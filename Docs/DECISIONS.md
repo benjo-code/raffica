@@ -15,6 +15,20 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-23 – Raffica Sheets: the spec and the first release (M5)
+
+**Context:** After the four spikes (entries below) the scope of Sheets was brainstormed with the owner, who mostly opens CSV exports, colours values by rule, sorts and filters, and wants the core of Excel to work. The result is `Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, approved by the owner on 2026-12-23, with milestones 5.1 to 5.10 in the roadmap.
+
+**Decision:** the lasting calls of the spec:
+- Release 1 is a broader small Excel with basic charts (column, bar, line, pie); PivotTables, slicers and other chart types are kept in the file and come later.
+- A CSV opens at once with a conservative guess and a bar to fix it afterwards; a value is converted only when it prints back exactly.
+- Opening an XLSX never recalculates; Sheets never claims to be Excel in the file.
+- Excel's single-chord shortcuts are copied; the Alt-letter key tips stay Raffica's own.
+- Function names are English and the separator is a comma in release 1; **German names and `;` are wanted for certain later**, so function identity stays apart from the spelled name.
+- Build order: layered milestones, the owner's own path (CSV, colour rules, sort, filter, save as XLSX) standing after 5.4.
+
+**Rationale:** the order and scope put the owner's everyday use first and keep the file intact (the spike results show Excel changing data on import and recalculating foreign files). Rejected build orders: engine first, and CSV viewer first.
+
 ## 2026-12-22 – Raffica Sheets: the formula engine (M5)
 
 **Context:** The decision "Stack: .NET and Avalonia for the shell, Write's layout engine decided later" (2026-11-03) left the Sheets formula engine to the Sheets spec (IronCalc against an own engine), and the M5 spike spec (`Docs/superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`, section 5, spike 1) named the candidates: an own C# engine written for the spike and **Formualizer 0.18.0** (Rust, `MIT OR Apache-2.0`, used as released, behind a small C layer, statically linked into the Native AOT executable), with **IronCalc 0.9.1** as a third opinion only (scope change of 2026-12-21: IronCalc owns a whole workbook model and is no plain calc engine). Both candidates sit behind one C# interface (`ISheetEngine`) in `spikes/sheets/engine` and calculate the generated `formulas.xlsx` (50,000 rule rows, a lookup sheet, 510,225 formula cells: `XLOOKUP`, `VLOOKUP`, `INDEX`/`MATCH`, text functions, `COUNTIFS`/`SUMIFS`, a running sum, a 10,000-cell chain, volatile cells, six spills of `FILTER`, `UNIQUE`, `SORT`, `SORTBY`, `SEQUENCE` and `LET`) and `formulas-1m.xlsx` (1,000,000 rows of a shared formula). The limits (spec section 5, binding on the Linux laptop on mains power): an edit with few dependents ≤ 16 ms, a viewport read of 5,000 values ≤ 2 ms, every value equal to Excel's (a difference without an explanation is a missed limit); the rest is recorded. The rule: if both candidates meet every limit, C# wins; Rust wins only if C# misses a limit Rust meets; if neither meets them, the spec decides with the owner. The C# candidate got one optimisation round after its first measurement; Formualizer was not patched.
