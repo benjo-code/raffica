@@ -4,24 +4,23 @@ Excel copy sheet3: 6 cells with cm; V2 cm=1 <f t='array' ref='V2:Y18969'> | AA2 
 Excel copy content type of metadata.xml: application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml
 Excel copy relationship type of metadata.xml: http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata
 Excel copy calcPr: <calcPr calcId="191029"/>
-Excel 16.0 build 20625, caption "Excel (Nicht lizenziertes Produkt)" - EXCEL IS UNLICENSED: read every answer below with that caveat
+Excel 16.0 build 20625, caption "Excel"
 == Probe files: recalculation on open, repair prompt ==
-fullcalc.xlsx: repaired=False; open 139 ms; calc state xlDone after 0,01 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
-novalue.xlsx: repaired=False; open 32 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were absent, results are 6/9/yes)
-stale.xlsx: repaired=False; open 30 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
-stale-nocalcpr.xlsx: repaired=False; open 30 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
-stale-asexcel.xlsx: repaired=False; open 32 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 999 / 999 / stale; per cell: cached,cached,cached (cached values were 999/999/stale, results are 6/9/yes)
+fullcalc.xlsx: repaired=False; open 151 ms; calc state xlDone after 0,01 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
+novalue.xlsx: repaired=False; open 36 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were absent, results are 6/9/yes)
+stale.xlsx: repaired=False; open 34 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
+stale-nocalcpr.xlsx: repaired=False; open 34 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
+stale-asexcel.xlsx: repaired=False; open 35 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
 == spill.xlsx: the dynamic-array cells after the SheetWriter round trip ==
-spill.xlsx: repaired=False; open 14244 ms; calc state xlDone after 0 s; Saved=True
+spill.xlsx: repaired=False; open 13962 ms; calc state xlDone after 0 s; Saved=True
 edited cell Calc!N2 reads "allow" (the round trip wrote "allow")
-Calc!A2 (XLOOKUP) reads #NAME?: this Excel does not know the functions, so a spill cannot be judged
-V2: HasSpill=(no answer), SpillingToRange (no answer) (the file says V2:Y18969), HasArray=True, Formula2 ""; sample V2:Y301 against Excel's copy: 1200 of 1200 cells differ, 1200 are #NAME?
-AA2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AA2:AA1003), HasArray=True, Formula2 ""; sample AA2:AA301 against Excel's copy: 300 of 300 cells differ, 300 are #NAME?
-AC2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AC2:AC11), HasArray=True, Formula2 ""; sample AC2:AC11 against Excel's copy: 10 of 10 cells differ, 10 are #NAME?
-AE2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AE2:AE101), HasArray=True, Formula2 ""; sample AE2:AE101 against Excel's copy: 100 of 100 cells differ, 100 are #NAME?
-AG2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AG2:AI11), HasArray=True, Formula2 ""; sample AG2:AI11 against Excel's copy: 30 of 30 cells differ, 30 are #NAME?
-AK2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AK2:AK11), HasArray=True, Formula2 ""; sample AK2:AK11 against Excel's copy: 10 of 10 cells differ, 10 are #NAME?
-SPILL ANSWER: NOT AVAILABLE on this Excel (unlicensed, functions unknown). Rerun after the owner signs in to Office: pwsh spikes/sheets/excel/excel-probes.ps1
+Calc!A2 (XLOOKUP) reads a value: this Excel calculates the functions of the file
+V2: HasSpill=True, SpillingToRange V2:Y18969 (the file says V2:Y18969), HasArray=False, Formula2 "=FILTER(Rules!$A$2:$D$50001,Rules!$D$2:$"; sample V2:Y301 against Excel's copy: 0 of 1200 cells differ, 0 are #NAME?
+AA2: HasSpill=True, SpillingToRange AA2:AA1003 (the file says AA2:AA1003), HasArray=False, Formula2 "=UNIQUE(Rules!$I$2:$I$50001)"; sample AA2:AA301 against Excel's copy: 0 of 300 cells differ, 0 are #NAME?
+AC2: HasSpill=True, SpillingToRange AC2:AC11 (the file says AC2:AC11), HasArray=False, Formula2 "=SORT(UNIQUE(Rules!$E$2:$E$50001))"; sample AC2:AC11 against Excel's copy: 0 of 10 cells differ, 0 are #NAME?
+AE2: HasSpill=True, SpillingToRange AE2:AE101 (the file says AE2:AE101), HasArray=False, Formula2 "=SORTBY(Rules!$A$2:$A$101,Rules!$M$2:$M$"; sample AE2:AE101 against Excel's copy: 0 of 100 cells differ, 0 are #NAME?
+AG2: HasSpill=True, SpillingToRange AG2:AI11 (the file says AG2:AI11), HasArray=False, Formula2 "=SEQUENCE(10,3,1,1)"; sample AG2:AI11 against Excel's copy: 0 of 30 cells differ, 0 are #NAME?
+AK2: HasSpill=True, SpillingToRange AK2:AK11 (the file says AK2:AK11), HasArray=False, Formula2 "=LET(h,Rules!$M$2:$M$11,w,h*2,w)"; sample AK2:AK11 against Excel's copy: 0 of 10 cells differ, 0 are #NAME?
 == A workbook made by this script through the object model: a Sheet View and a checkbox cell ==
 checkbox cell (Insert > Checkbox): NOT PROBED - the Excel object model has no member for it (Range has no checkbox property; CommandBars.GetEnabledMso knows no id for it among 6,071 tried names; FormControlCheckBox is the old form-control checkbox, another feature)
 (reading the file made by an earlier run: excel-saved-views.xlsx)

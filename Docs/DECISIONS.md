@@ -145,6 +145,10 @@ Recorded: the working set after the first screen 1,118 MiB on the laptop (1,216 
 3. Which attribute of `fileVersion` decides Excel's trust was not probed; whether LibreOffice recalculates only a cache of exactly 0 was not probed.
 4. The Excel timings of spike 4 (open, `CalculateFull`, the edits, sort, filter, save; `spikes/sheets/excel/results/excel-times.csv`) are reference only until rerun with a licensed Excel.
 
+**Amendment, 2026-12-23 (Office signed in again; `excel-probes.ps1` rerun twice, Excel 16.0 build 20625, caption "Excel"):**
+- **Open point 1 is answered:** all six spills of the round-tripped file have `HasSpill` True, spill the ranges the file names, and 0 of the 1,650 sampled cells differ from Excel's copy.
+- **`stale-asexcel.xlsx` is recalculated (6 / 9 / yes).** The kept stale cache of the table above did not reproduce; it was seen only while Excel reported itself as unlicensed. So the licensed Excel recalculates these probe files whether or not they say Excel wrote them, and the sentences above that give `fileVersion` as the deciding property are wrong. The decision stands without that reason: Sheets does not write `appName="xl"` (it is not Excel), and still writes correct cached values for the readers that do not calculate. Open point 3's question about `fileVersion` is moot for these files; how Excel treats other `calcId` values or a file with `calcChain` was not probed.
+
 ## 2026-12-19 – Raffica Write: a pane that opens forces no layout pass (found by the M1.3.4 measurements)
 
 **Context:** The nine `measure.yml` runs of milestone 1.3.4 (2026-12-19, `dev` `74d045b6`) missed `comments` on all three machines (Windows PC 25.12 ms, Intel Mac 33.14, Linux laptop 40.24 ms against 25). A control at the 1.3.2 merge commit on the same Windows PC gave 7 ms for the same run, and a control at `78920410` (the 1.3.3 state) 25 to 27 ms, so the cost came in with milestone 1.3.3. Only the case `open-pane` had moved (7.3 to 27 ms; add, reply, resolve and delete-thread were equal).
