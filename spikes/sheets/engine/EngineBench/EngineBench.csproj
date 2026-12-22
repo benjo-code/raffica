@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EngineBench</RootNamespace>
+    <AssemblyName>sheets-engine</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- -p:SheetsProfile=true builds the evaluation counters of the profile command; the timed build has none -->
+    <DefineConstants Condition="'$(SheetsProfile)' == 'true'">$(DefineConstants);PROFILE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Engine.Common\Engine.Common.csproj" />
+    <ProjectReference Include="..\Engine.CSharp\Engine.CSharp.csproj" />
+    <ProjectReference Include="..\Engine.Rust\Engine.Rust.csproj" />
+  </ItemGroup>
+
+  <!--
+    The Formualizer candidate: the static library of ../formualizer-shim (cargo build -\-release), linked into the Native
+    AOT executable. Only a publish for a runtime identifier links it, and only when the library exists; -p:LinkFormualizer=false
+    publishes without it (the size comparison). Without it the formualizer engine answers "not linked" (exit 2).
+  -->
+  <PropertyGroup>
+    <FormualizerShimDir Condition="'$(FormualizerShimDir)' == ''">$(MSBuildThisFileDirectory)..\formualizer-shim\target\release\</FormualizerShimDir>
+    <FormualizerShimLib Condition="$(RuntimeIdentifier.StartsWith('win-'))">$(FormualizerShimDir)formualizer_shim.lib</FormualizerShimLib>
+    <FormualizerShimLib Condition="!$(RuntimeIdentifier.StartsWith('win-'))">$(FormualizerShimDir)libformualizer_shim.a</FormualizerShimLib>
+    <LinkFormualizer Condition="'$(LinkFormualizer)' == '' and '$(RuntimeIdentifier)' != '' and Exists('$(FormualizerShimLib)')">true</LinkFormualizer>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LinkFormualizer)' == 'true'">
+    <DirectPInvoke Include="formualizer_shim" />
+    <NativeLibrary Include="$(FormualizerShimLib)" />
+  </ItemGroup>
+  <!-- the system libraries the Rust standard library needs (rustc -\-print native-static-libs of the shim, per target;
+       kernel32, msvcrt, libc and libSystem come with the Native AOT link anyway) -->
+  <ItemGroup Condition="'$(LinkFormualizer)' == 'true' and $(RuntimeIdentifier.StartsWith('win-'))">
+    <NativeLibrary Include="ws2_32.lib;userenv.lib;ntdll.lib;dbghelp.lib;synchronization.lib" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LinkFormualizer)' == 'true' and $(RuntimeIdentifier.StartsWith('linux-'))">
+    <LinkerArg Include="-lgcc_s;-lutil;-lrt;-lpthread;-lm;-ldl" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LinkFormualizer)' == 'true' and $(RuntimeIdentifier.StartsWith('osx-'))">
+    <LinkerArg Include="-liconv;-framework CoreFoundation" />
+  </ItemGroup>
+</Project>

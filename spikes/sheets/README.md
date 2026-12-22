@@ -1,0 +1,57 @@
+# Raffica Sheets spikes (milestone 5)
+
+Throwaway spikes that answer the open technical questions before the Sheets spec (design: `Docs/superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`, plan: `Docs/superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md`).
+
+Spike code never becomes product code. This folder is outside `Raffica.slnx`; `spikes/Directory.Build.props` and `spikes/Directory.Packages.props` stop the repository's build settings and central package management from applying. Every spike project pins its package versions itself. `global.json` still applies. `dotnet format` does not run on `spikes/`.
+
+| Folder | Spike | Result |
+|---|---|---|
+| `testdata/` | the generator of every test file (firewall CSVs, three workbooks, `manifest.json`) | deterministic, `verify` ok; see `testdata/README.md` |
+| `excel/` | Excel on the Windows PC as the reference: recalculated copies, timings, CSV import behaviour | see `excel/README.md`; result CSVs in `excel/results/` |
+| `reference/` | spike 4, LibreOffice as the reference: the time to open and convert the test files, headless | LibreOffice opens and converts the 1,000,000-row CSV in 195 s, `formulas.xlsx` in 28 s and `formulas-1m.xlsx` in 67 s on the Windows PC (open and convert, new profile); the Excel probes and their answers are in `excel/README.md` |
+| `engine/` | spike 1, the formula engine: the shared harness (`ISheetEngine`, checks, timed runs) and the C# candidate | C#: the four checks pass, 0 of 607,352 cells differ from Excel; edit with few dependents 3.74 ms on the Windows PC (limit 16 ms on the Linux laptop, open); see `engine/README.md` |
+| `reading/` | spike 2, reading: CSV import (encoding, separator, typing, no formulas), XLSX open with a hand-written `XmlReader` reader against the Open XML SDK and a raw pass, the round-trip save | the six checks pass; first screen CSV 24.7 ms and XLSX 20.5 ms on the Windows PC (limit 100 ms on the Linux laptop, open); span reader 1.84x the raw pass (limit 2x, after one optimisation round); Excel opens the saved files without repair; see `reading/README.md` |
+
+The rows of the spikes themselves (engine, reading, grid, Excel and LibreOffice as the reference) are added by their tasks.
+
+## The binding runs (`measure.yml`, target `sheets-spikes`)
+
+The numbers that bind come from the owner's three machines through a **temporary** target of `.github/workflows/measure.yml` (its own job `sheets-spikes`; the job `measure` is unchanged except for its `if`; the target is removed again when the results are recorded). It builds the commit of the dispatch ref (or of the optional `ref` input, checked by the rules of the other targets: a commit of `main` or `dev`, or a branch of this repository), so the spike code must be merged to `dev` first. `measure.yml` builds only commits on `main` or `dev`.
+
+```
+gh workflow run measure.yml --ref dev -f platform=windows -f target=sheets-spikes -f note="<machine note>"
+gh workflow run measure.yml --ref dev -f platform=linux   -f target=sheets-spikes -f note="<machine note, on mains power>"
+gh workflow run measure.yml --ref dev -f platform=macos   -f target=sheets-spikes -f note="<machine note>"
+gh run download <run id> -n sheets-spikes-<platform>      # then copy the CSVs into spikes/sheets/*/results/<machine>/
+```
+
+One machine at a time (the concurrency group is the one of the other targets). `macos-hosted` is refused with a message: a hosted virtual machine is no measuring machine and the grid spike needs a real display.
+
+What the job does, in order (it stops at the first failing step; a failed check is a finding, not something to skip):
+
+1. Validates `ref`, checks out the commit, writes `machine.txt` (OS, processor, memory, GPU, the power state: on Linux the governor, `Mains power online` and the temperature; **a run on the Linux laptop on battery fails at once**; on Windows a runner that is not in an interactive session fails too, and on Linux one with no `DISPLAY` and no `WAYLAND_DISPLAY`, because the grid opens a window; on macOS nothing checks it, so the runner must be started from the logged-in (Aqua) session), the measured commit and the versions of `dotnet`, `cargo`, `rustc` and the path of `soffice`. A missing tool fails the run naming it.
+2. Generates and verifies the test data (`testdata`, about 340 MB under `out/`, which the next checkout cleans away), runs the tests of the Formualizer shim and builds it with `cargo build --release --locked`.
+3. Publishes with Native AOT for the platform's RID (`win-x64`, `linux-x64`, `osx-x64`): `sheets-engine` twice (`-p:LinkFormualizer=false` for the C# rows and `native-size`, with the shim for the Formualizer rows), `sheets-read`, `sheets-grid` and `sheets-grid` with `-p:SheetsCulture=true`. A trim or AOT warning (`IL2xxx` or `IL3xxx`) in a publish log fails the step. A tracked file that changed since the checkout fails the run (every row names the commit).
+4. Checks: `sheets-engine check` for both engines (without `--excel`: no Excel here, the Excel comparison is the Windows PC's result in `engine/README.md`), `sheets-read check`, `sheets-grid --check` for both builds.
+5. Timed runs (10 runs after 2 warm-ups, `--commit` the first 8 characters of the measured commit, `--machine` `windows-7800x3d`, `linux-hp-probook` or `intel-mac`): the C# engine, the Formualizer engine with `FZ_PARALLEL=0` and with `FZ_PARALLEL=1`, the reading spike, the grid with `--measure all` in Avalonia's default and in the software rendering (one file), the culture build with `--measure sort`, and last `reference/libreoffice-times` (a missing `soffice` fails, with a message).
+6. Uploads one artifact, `sheets-spikes-<platform>` (also after a failed or cut-off run, so what was measured is kept): `machine.txt`, `engine-csharp.csv`, `engine-formualizer.csv`, `engine-formualizer-parallel.csv`, `reading.csv`, `grid.csv`, `grid-culture.csv`, `libreoffice-times.csv` and `engine-check/` (the diff files of the checks).
+
+Not part of the job: Excel (its scripts run on the Windows PC by hand, `excel/`), IronCalc (Python, a third opinion on the Windows PC only), the look at the grid on a real display (`grid/CHECKLIST.md`) and `sheets-read lo-check` (it needs Excel's copy for the comparison). LibreOffice has to be installed on the machine (`reference/README.md`, "Install"), and the Windows runner needs `pwsh` (PowerShell 7) as well as Windows PowerShell. **The job limit is 240 minutes:** the 12 runs of the three LibreOffice cases alone take about an hour on the Windows PC (`reference/README.md`), so a slower machine can be cut off in that last step; the artifact then holds everything before it.
+
+## Licence checks (suite spec, "License guardrails")
+
+- **DocumentFormat.OpenXml 3.5.1** (`testdata/`, used by `verify` to open the packages; the generator writes the parts as XML text itself): MIT.
+- **DocumentFormat.OpenXml 3.5.1** (`engine/Engine.Common`, reading the workbooks for the engine spike): MIT. The C# engine candidate uses nothing but the .NET base library.
+- **DocumentFormat.OpenXml 3.5.1** (`reading/`, the SDK control reader only): MIT; it brings **System.IO.Packaging 10.0.2** (MIT), which the hand-written reader and the raw pass open the package with.
+- **reference/** (a script driving the owner's installed LibreOffice, MPL-2.0, The Document Foundation; only a reference program, no package and nothing of it is linked or shipped).
+- **excel/** (PowerShell scripts driving Excel through COM): no package; Excel is the owner's installed product and only a reference.
+
+## Excel copies (Windows PC)
+
+The copies Excel wrote with `excel/excel-recalc.ps1` (after `CalculateFull`) stay on the PC in the git-ignored `artifacts/spikes/sheets/excel/`. Excel 16.0 build 20625 (16.0.20625.20232), German UI.
+
+| File | SHA-256 |
+|---|---|
+| `rules.xlsx` | `ed83bc2f9e2f9010d470659c13543fae8fcbd5ccfe6a06719fe6ab36a1f3513a` |
+| `formulas.xlsx` | `a73e5216dd588639bcd394e1149d81284d66e46a031a1c2fc57ace776515a955` |
+| `formulas-1m.xlsx` | `875b53ab3b930867207863d5a8613f45a4f62c4eb0d9c7d9235848f195c52922` |

@@ -60,7 +60,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.7 | Print and PDF | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-05-milestone-04-7-print-and-pdf.md) | 2026-12-06 |
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) | 2026-12-07 |
 | 4.9 | Release | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | 2026-12-08 |
-| 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | – |
 | 6 | Create spec for Raffica Slides | 7 – Raffica Slides | ⬜ open | – | – |
 
 ## Scope changes
@@ -154,6 +154,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-07 (Milestone 4.8):** Three deviations from the plan, recorded here and in the decisions of 4.8. (1) The look at the Native AOT app on all three systems was done as in 4.5c to 4.7: a scripted live pass (real key events, screenshots read by Claude) on the Windows PC and on hosted Ubuntu and macOS runners, not on the owner's laptop and Mac; the screen readers, the owner's machines, IME, scaling and the macOS findings L17 and L18 stay owner items with their commands. (2) The per-pull-request fuzz smoke is a fixed seed and 1000 cases on the published binary (about 42 s) instead of 60 seconds of random cases, so a failure reproduces; the long runs are `fuzz.yml` (nightly, 30 minutes, and 60 minute dispatches). (3) The hosted fuzz and live pass runs came from a throwaway branch `tmp/m48-hosted-passes` (a `workflow_dispatch` needs the workflow file on the default branch); the branch is never merged and is deleted only with the owner's yes. The new case `typing-outline` uses 100 keys per case like every typing case, not 200.
 - **2026-12-08 (Milestone 4.9):** The 4.9 spec (section 6) names the Windows PC for opening a `.docx` from the file manager. It was proven on a GitHub-hosted Windows Server 2025 instead (run 48067995610, no other `.docx` program there), because the check on the PC would install there and take `.docx` from Word. This was Claude's call, not the owner's decision; the check on the PC stays open (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)", box j).
 - **2026-12-09 (Subproject 2):** The shell is redesigned after milestone 4.9: the owner chose direction B1 "Register, refined" (canvas "Raffica design directions", spec `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`). Its look replaces direction D (decision "Design direction: D "Formular Neutral"") and keeps its structure. Four milestones 1.3.1 to 1.3.4 are added to subproject 2, which was done.
+- **2026-12-21 (Milestone 5):** Milestone 5 starts with four measured spikes, as milestone 4 did. The Rust candidate of the engine spike is Formualizer, because IronCalc owns a full workbook model that Sheets would have to mirror; IronCalc is read and run as a third opinion on the results. The binding numbers come from a temporary target `sheets-spikes` of `measure.yml`. See the spike design `superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`.
 
 ---
 
@@ -1068,14 +1069,19 @@ Goal: The first release of Raffica Write is published on the owner's instruction
 **Spec:** not written yet (created in its first milestone)
 
 ## Milestone 5 – Create spec for Raffica Sheets
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M4
+**Status:** 🔵 in progress · **Plan:** [2026-12-21-milestone-05-sheets-spikes-spec.md](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) · **Spec:** [2026-12-21-raffica-sheets-spikes-design.md](superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md) · **Prerequisites:** M4
 
-Goal: The scope of Sheets and the choice of the formula engine (IronCalc or an own one) are decided.
+Goal: The scope of Sheets and the choice of the formula engine (an own C# engine or a Rust core) are decided on measurements.
 
 **Tasks**
+- [ ] Spike: formula engine, an own C# engine against Formualizer (Rust), IronCalc as a third opinion
+- [ ] Spike: CSV import and XLSX open (first screen, whole file, round trip)
+- [ ] Spike: a self-drawn grid (scroll, sort, filter, colour rules on a million rows)
+- [ ] Spike: Excel and LibreOffice as the reference (timings, Excel's CSV import, probes)
 - [ ] Create the spec (brainstorming) and enter its milestones
 
 **Acceptance criteria**
+- [ ] The spike results are recorded and the formula engine decision is in `Docs/DECISIONS.md`
 - [ ] The spec is approved and linked here
 
 ---

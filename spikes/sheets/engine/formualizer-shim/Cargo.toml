@@ -1,0 +1,18 @@
+[package]
+name = "formualizer_shim"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Spike: a C ABI over the Formualizer engine for the Raffica Sheets engine spike (throwaway)"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+formualizer = { version = "=0.18.0", default-features = false, features = ["workbook", "eval", "parse", "common", "system-clock"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "unwind"
