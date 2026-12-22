@@ -1,0 +1,10 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,linux-hp-probook,CachyOS,csharp,load/formulas.xlsx,1184.979,1175.514,1206.695,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,full-recalc/formulas.xlsx,2701.911,2691.715,2711.328,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,load/formulas-1m.xlsx,4533.163,4526.907,4558.986,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,full-recalc/formulas-1m.xlsx,320.614,318.758,322.143,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,memory/formulas-1m.xlsx,1326.859,1326.063,1327.605,MiB,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,edit-few,3.661,3.634,3.694,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,edit-many,282.604,281.671,283.178,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,viewport-read,0.0265,0.0262,0.0612,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,csharp,native-size,27.601,27.601,27.601,MiB,a85338f3

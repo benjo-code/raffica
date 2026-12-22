@@ -1,0 +1,16 @@
+Note: HP ProDesk 600 G5 Mini (Intel Core i5-9500T), Windows, run by Claude from a worktree because this machine has no raffica-measure runner
+Target: sheets-spikes
+Platform: windows
+Machine label: windows-i5-9500t
+Date (UTC): 2026-12-22 06:26:46
+Measured commit: a85338f332d8a21e40071ddf5f6b2f6fe487ac63 (a worktree of the merged commit)
+OS: Microsoft Windows 11 Pro, version 10.0.26300, build 26300
+Processor: Intel(R) Core(TM) i5-9500T CPU @ 2.20GHz, 6 logical processors
+RAM: 31.8 GiB
+GPU: USB Mobile Monitor Virtual Display, driver 2.0.0.1,  x  at  Hz
+GPU: Intel(R) UHD Graphics 630, driver 31.0.101.2140, 1920 x 1080 at 59 Hz
+Power plan: GUID des Energieschemas: 381b4222-f694-41f0-9685-ff5bb260df2e  (Ausbalanciert)
+dotnet: 10.0.404
+cargo: cargo 1.100.0 (3acc79c0c 2026-11-05)
+rustc: rustc 1.100.0 (0ef1bc386 2026-11-09)
+soffice: %LOCALAPPDATA%\Programs\LibreOffice-admin\program\soffice.exe (product version 26.8.3.1)

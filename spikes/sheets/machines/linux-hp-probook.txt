@@ -1,0 +1,20 @@
+Note: HP ProBook i5-8265U CachyOS, mains
+Target: sheets-spikes
+Platform: linux
+Machine label: linux-hp-probook
+Date (UTC): 2026-12-22 15:49:24
+Commit: a85338f332d8a21e40071ddf5f6b2f6fe487ac63 (refs/heads/dev)
+OS: CachyOS, kernel 7.3.6-3-cachyos
+Processor: Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz, 8 logical processors
+RAM: 15.4 GiB
+Session: wayland (DISPLAY=':0', WAYLAND_DISPLAY='wayland-1')
+CPU governor: powersave, energy preference: balance_performance
+CPU frequency now: 1700 MHz, at most: 3900 MHz, turbo disabled: 0
+Power profile: balanced
+Mains power online (1 = plugged in): 1
+Temperature at start: 40 C
+Measured commit: a85338f332d8a21e40071ddf5f6b2f6fe487ac63 (from the dispatch ref)
+dotnet: 10.0.405
+cargo: cargo 1.100.0 (3acc79c0c 2026-11-05)
+rustc: rustc 1.100.0 (0ef1bc386 2026-11-09)
+soffice: /usr/bin/soffice

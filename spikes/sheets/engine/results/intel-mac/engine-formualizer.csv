@@ -1,0 +1,10 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,load/formulas.xlsx,734.254,726.718,763.590,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,full-recalc/formulas.xlsx,3070.865,3049.396,3096.702,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,load/formulas-1m.xlsx,6870.465,6837.535,6927.828,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,full-recalc/formulas-1m.xlsx,2472.178,2445.373,2577.570,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,memory/formulas-1m.xlsx,585.033,578.828,595.227,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,edit-few,9.034,8.976,10.197,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,edit-many,162.913,160.222,169.137,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,viewport-read,0.9948,0.9856,9.176,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,formualizer,native-size,41.154,41.154,41.154,MiB,a85338f3

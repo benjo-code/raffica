@@ -1,0 +1,4 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,intel-mac,macOS 15.8.2,libreoffice,soffice-open-convert/firewall-1m.csv->xlsx,220019,216420,236464,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,libreoffice,soffice-open-convert/formulas.xlsx->csv,20122,19926,25702,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,libreoffice,soffice-open-convert/formulas-1m.xlsx->csv,62459,61840,63598,ms,a85338f3

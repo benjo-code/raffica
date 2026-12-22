@@ -1,0 +1,25 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,intel-mac,macOS 15.8.2,csv,csv-first-screen/firewall-1m.csv,83.209,82.597,83.923,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,csv,csv-first-screen-in-process/firewall-1m.csv,80.179,79.521,80.800,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,csv,csv-whole/firewall-1m.csv,3373.087,3287.073,3406.514,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,csv,csv-whole-in-process/firewall-1m.csv,3372.791,3286.829,3406.253,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,csv,memory/firewall-1m.csv,809.289,744.141,811.270,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,xlsx-first-screen/formulas-1m.xlsx,83.194,82.694,85.586,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,xlsx-first-screen-in-process/formulas-1m.xlsx,82.608,82.136,84.944,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,xlsx-whole/formulas-1m.xlsx,12661.837,12637.378,12765.238,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,xlsx-whole-in-process/formulas-1m.xlsx,12661.747,12637.295,12765.242,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,memory/formulas-1m.xlsx,433.508,433.477,433.570,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,sdk,xlsx-first-screen/formulas-1m.xlsx,211.281,208.479,218.154,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,sdk,xlsx-first-screen-in-process/formulas-1m.xlsx,210.701,207.928,217.595,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,sdk,xlsx-whole/formulas-1m.xlsx,58481.939,57517.681,60703.049,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,sdk,xlsx-whole-in-process/formulas-1m.xlsx,58482.292,57518.034,60703.447,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,sdk,memory/formulas-1m.xlsx,460.938,432.582,494.508,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,raw,xlsx-first-screen/formulas-1m.xlsx,82.903,82.412,86.376,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,raw,xlsx-first-screen-in-process/formulas-1m.xlsx,82.335,81.867,85.778,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,raw,xlsx-whole/formulas-1m.xlsx,6620.624,6614.102,6659.512,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,raw,xlsx-whole-in-process/formulas-1m.xlsx,6620.372,6613.874,6659.248,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,raw,memory/formulas-1m.xlsx,26.000,26.000,26.027,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,span-over-raw/formulas-1m.xlsx,1.912,1.912,1.912,ratio,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,span-over-raw-in-process/formulas-1m.xlsx,1.913,1.913,1.913,ratio,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,span,roundtrip-save/rules.xlsx,605.319,593.996,614.274,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,sheets-read,native-size,28.429,28.429,28.429,MiB,a85338f3

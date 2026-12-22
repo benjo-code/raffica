@@ -1,0 +1,17 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,memory/working-set,1228.840,1228.840,1228.840,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,memory/working-set-after,1161.621,1161.621,1161.621,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,load/whole-file,2066.237,2066.237,2066.237,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,native-size,39.389,39.389,39.389,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-latency/firewall-1m.csv,183.587,179.434,197.535,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-permutation/firewall-1m.csv,177.448,169.342,193.116,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-cost/firewall-1m.csv,179.866,171.764,196.202,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-number-latency/firewall-1m.csv,66.301,53.574,67.625,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-number-permutation/firewall-1m.csv,49.216,47.213,62.664,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-number-cost/firewall-1m.csv,52.053,48.789,64.789,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-en-US-latency/firewall-1m.csv,955.930,937.643,994.209,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-en-US-permutation/firewall-1m.csv,952.639,934.762,990.993,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-en-US-cost/firewall-1m.csv,954.827,936.761,992.786,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-de-DE-latency/firewall-1m.csv,948.092,935.323,980.993,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-de-DE-permutation/firewall-1m.csv,944.633,933.073,978.719,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-de-DE-cost/firewall-1m.csv,947.227,934.750,980.396,ms,a85338f3

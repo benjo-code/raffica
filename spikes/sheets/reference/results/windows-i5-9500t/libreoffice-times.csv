@@ -1,0 +1,4 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,windows-i5-9500t,Microsoft Windows 11 Pro 10.0.26300,libreoffice,soffice-open-convert/firewall-1m.csv->xlsx,194807.707,193603.922,196578.788,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 11 Pro 10.0.26300,libreoffice,soffice-open-convert/formulas.xlsx->csv,28309.486,27999.762,28566.64,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 11 Pro 10.0.26300,libreoffice,soffice-open-convert/formulas-1m.xlsx->csv,65492.769,65057.088,66277.075,ms,a85338f3

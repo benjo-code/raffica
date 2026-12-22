@@ -1,0 +1,25 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csv,csv-first-screen/firewall-1m.csv,24.489,19.866,26.561,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csv,csv-first-screen-in-process/firewall-1m.csv,21.318,16.492,23.489,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csv,csv-whole/firewall-1m.csv,2027.058,2009.265,2106.561,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csv,csv-whole-in-process/firewall-1m.csv,2025.613,2008.449,2105.031,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csv,memory/firewall-1m.csv,1133.902,1081.094,1145.695,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,xlsx-first-screen/formulas-1m.xlsx,20.752,20.202,23.719,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,xlsx-first-screen-in-process/formulas-1m.xlsx,19.120,18.599,21.220,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,xlsx-whole/formulas-1m.xlsx,10886.722,10833.918,10919.773,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,xlsx-whole-in-process/formulas-1m.xlsx,10885.884,10833.101,10918.973,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,memory/formulas-1m.xlsx,475.830,475.754,475.969,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,sdk,xlsx-first-screen/formulas-1m.xlsx,128.846,127.295,131.435,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,sdk,xlsx-first-screen-in-process/formulas-1m.xlsx,127.079,125.519,129.640,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,sdk,xlsx-whole/formulas-1m.xlsx,49690.626,49518.816,49837.944,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,sdk,xlsx-whole-in-process/formulas-1m.xlsx,49689.735,49517.925,49837.125,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,sdk,memory/formulas-1m.xlsx,467.439,465.051,491.145,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,raw,xlsx-first-screen/formulas-1m.xlsx,19.623,19.066,20.155,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,raw,xlsx-first-screen-in-process/formulas-1m.xlsx,18.063,17.511,18.552,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,raw,xlsx-whole/formulas-1m.xlsx,5882.581,5855.491,5989.916,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,raw,xlsx-whole-in-process/formulas-1m.xlsx,5881.827,5854.787,5989.220,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,raw,memory/formulas-1m.xlsx,18.020,18.004,18.145,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,span-over-raw/formulas-1m.xlsx,1.851,1.851,1.851,ratio,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,span-over-raw-in-process/formulas-1m.xlsx,1.851,1.851,1.851,ratio,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,span,roundtrip-save/rules.xlsx,515.513,503.960,520.031,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,sheets-read,native-size,31.327,31.327,31.327,MiB,a85338f3
