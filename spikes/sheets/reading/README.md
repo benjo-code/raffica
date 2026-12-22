@@ -82,7 +82,9 @@ The save copies the package entry by entry with `System.IO.Compression.ZipArchiv
 
 ## Results (Windows PC)
 
-Windows PC (AMD Ryzen 7 7800X3D, Windows 11), Native AOT publish of `11542be4` (`results/reading.csv`; the optimisation round is `eb1a93c7`, the 15-digit typing fix after it is `11542be4`), median of 10 runs after 2 warm-ups, each run a fresh child process; `results/reading-first.csv` holds the same run of `d330363f`, before the optimisation round. Limits from the spec (binding on the Linux laptop, not run in this task; here indicative):
+**Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
+
+Windows PC (Intel Core i5-9500T, Windows 11), Native AOT publish of `11542be4` (`results/reading.csv`; the optimisation round is `eb1a93c7`, the 15-digit typing fix after it is `11542be4`), median of 10 runs after 2 warm-ups, each run a fresh child process; `results/reading-first.csv` holds the same run of `d330363f`, before the optimisation round. Limits from the spec (binding on the Linux laptop, not run in this task; here indicative):
 
 | Metric | Reader | Result | Limit |
 |---|---|---|---|

@@ -24,7 +24,7 @@
   Timed runs per case (default 10). -Warmup: dropped runs before them (default 2). A case may set its own (the CSV imports that take
   minutes use 5 and 1; the 1,000,000-row CSV import with all columns General uses 1 and 0 and runs only when named exactly).
 .PARAMETER Machine
-  Machine label of the rows (default "Windows Ryzen 7 7800X3D"). -Commit: commit of the rows (default `git rev-parse --short HEAD`).
+  Machine label of the rows (default "Windows Intel Core i5-9500T"). -Commit: commit of the rows (default `git rev-parse --short HEAD`).
 .PARAMETER List
   Lists the metric names and exits.
 
@@ -38,7 +38,7 @@ param(
     [string]$Cases = '*',
     [int]$Runs = 10,
     [int]$Warmup = 2,
-    [string]$Machine = 'Windows Ryzen 7 7800X3D',
+    [string]$Machine = 'Windows Intel Core i5-9500T',
     [string]$Commit = '',
     [switch]$Append,
     [switch]$List

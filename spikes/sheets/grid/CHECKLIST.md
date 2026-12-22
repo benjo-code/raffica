@@ -1,6 +1,6 @@
 # Grid spike: the look on a real display
 
-Run the Native AOT build: `sheets-grid artifacts/spikes/sheets/firewall-1m.csv` (and `rules.xlsx`), then go through the list. The Windows PC column was done on 2026-12-21 on the owner's PC (Ryzen 7 7800X3D, one 1920 × 1080 display at 100 %, 96 DPI) by `look.ps1`: real input (`SetCursorPos`, `mouse_event`, `SendKeys`) into the AOT app of commit `a4463bb7`, pictures of its window (`BitBlt` with `CAPTUREBLT`) in `artifacts/spikes/sheets-grid/look/` (not committed), read by Claude, no person watching.
+Run the Native AOT build: `sheets-grid artifacts/spikes/sheets/firewall-1m.csv` (and `rules.xlsx`), then go through the list. The Windows PC column was done on 2026-12-21 on the owner's PC (HP ProDesk 600 G5 Mini, Intel Core i5-9500T, one 1920 × 1080 display at 100 %, 96 DPI; an earlier version of this file named it "Ryzen 7 7800X3D", which was wrong) by `look.ps1`: real input (`SetCursorPos`, `mouse_event`, `SendKeys`) into the AOT app of commit `a4463bb7`, pictures of its window (`BitBlt` with `CAPTUREBLT`) in `artifacts/spikes/sheets-grid/look/` (not committed), read by Claude, no person watching.
 
 ```
 pwsh spikes/sheets/grid/look.ps1 -Exe artifacts/spikes/sheets-grid/win-x64/sheets-grid.exe -Data artifacts/spikes/sheets -Out artifacts/spikes/sheets-grid/look

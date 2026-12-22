@@ -18,7 +18,7 @@ How long does LibreOffice take to open the Sheets test files? Recorded as the co
 | `soffice-open-convert/formulas.xlsx->csv` | `--convert-to csv` (the first sheet) |
 | `soffice-open-convert/formulas-1m.xlsx->csv` | `--convert-to csv` (the first sheet) |
 
-The result columns are those of every spike result: `date,machine,os,engine,metric,median,min,max,unit,commit`, engine `libreoffice`, unit `ms`, machine `windows-7800x3d`, `linux-hp-probook` or `intel-mac`. The commit is a clean commit: commit the scripts, then measure (the scripts warn about uncommitted changes), then commit the results. A run longer than 900 s is stopped (that process and its children, by process id) and the case has no row; the exit code is 1. The Linux laptop's rows are valid on mains power only (read `/sys/class/power_supply` and the governor, as the `measure.yml` job does).
+The result columns are those of every spike result: `date,machine,os,engine,metric,median,min,max,unit,commit`, engine `libreoffice`, unit `ms`, machine `windows-i5-9500t`, `linux-hp-probook` or `intel-mac`. The commit is a clean commit: commit the scripts, then measure (the scripts warn about uncommitted changes), then commit the results. A run longer than 900 s is stopped (that process and its children, by process id) and the case has no row; the exit code is 1. The Linux laptop's rows are valid on mains power only (read `/sys/class/power_supply` and the governor, as the `measure.yml` job does).
 
 The CSV filter options are for the speed run, not for fidelity: LibreOffice's default import converts numbers, dates and leading zeros (as Excel does, see `../excel/README.md`); that is not examined here.
 
@@ -31,7 +31,9 @@ A first start of `soffice --headless --version` with the default profile hung on
 
 ## Results (Windows PC, 2026-12-22)
 
-Windows Ryzen 7 7800X3D, Windows 11 Pro 10.0.26300, LibreOffice 26.8.3.1 (administrative extract, see Install), 10 runs after 2 warm-ups per case, commit `dc87e755`, `results/libreoffice-times.csv`. Excel's open of the same files (`../excel/README.md`, Results) was 19.8 s for `formulas-1m.xlsx` and 14.8 s for `formulas.xlsx` (open alone); the two are not the same measurement (below).
+**Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
+
+Windows Intel Core i5-9500T, Windows 11 Pro 10.0.26300, LibreOffice 26.8.3.1 (administrative extract, see Install), 10 runs after 2 warm-ups per case, commit `dc87e755`, `results/libreoffice-times.csv`. Excel's open of the same files (`../excel/README.md`, Results) was 19.8 s for `formulas-1m.xlsx` and 14.8 s for `formulas.xlsx` (open alone); the two are not the same measurement (below).
 
 | Metric | Median | Min | Max | Unit |
 |---|---:|---:|---:|---|

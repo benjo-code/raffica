@@ -103,7 +103,9 @@ The other packages come from spikes 1 and 2 (their READMEs).
 
 ## Results
 
-Windows PC (`windows-7800x3d`: Ryzen 7 7800X3D, Windows 11, one 1920 × 1080 display at 60 Hz and 100 %), Native AOT, `firewall-1m.csv`, 10 runs after 2 warm-ups, the median of the runs (min to max in brackets). The limits are binding on the Linux laptop (mains power); these numbers are indicative. `results/grid-first.csv` is the first version (`6f36ed9c`), `results/grid.csv` the final one (`a4463bb7`: the optimisation round of the text sort, `848e52db`, and the overflow-line fix the real display found, `a4463bb7`, which changes the draw by one cache look-up per overflowing text). `grid-default` is Avalonia's default rendering on Windows (ANGLE, GPU), `grid-software` its software renderer.
+**Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
+
+Windows PC (`windows-i5-9500t`: Intel Core i5-9500T, Windows 11, one 1920 × 1080 display at 60 Hz and 100 %), Native AOT, `firewall-1m.csv`, 10 runs after 2 warm-ups, the median of the runs (min to max in brackets). The limits are binding on the Linux laptop (mains power); these numbers are indicative. `results/grid-first.csv` is the first version (`6f36ed9c`), `results/grid.csv` the final one (`a4463bb7`: the optimisation round of the text sort, `848e52db`, and the overflow-line fix the real display found, `a4463bb7`, which changes the draw by one cache look-up per overflowing text). `grid-default` is Avalonia's default rendering on Windows (ANGLE, GPU), `grid-software` its software renderer.
 
 | Metric | Limit | First, default | Final, default | Final, software |
 |---|---|---|---|---|

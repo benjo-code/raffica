@@ -38,7 +38,7 @@ param(
     [string]$Data = (Join-Path $PSScriptRoot '..\..\..\artifacts\spikes\sheets'),
     [string]$Out = (Join-Path $PSScriptRoot 'results'),
     [int]$PerKind = 200,
-    [string]$Machine = 'Windows Ryzen 7 7800X3D',
+    [string]$Machine = 'Windows Intel Core i5-9500T',
     [string]$Commit = ''
 )
 

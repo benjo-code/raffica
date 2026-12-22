@@ -33,7 +33,7 @@ param(
     [string]$Soffice,
     [int]$Runs = 10,
     [int]$Warmup = 2,
-    [string]$Machine = 'windows-7800x3d',
+    [string]$Machine = 'windows-i5-9500t',
     [string]$Commit,
     [string[]]$Cases,
     [int]$TimeoutSeconds = 900,
