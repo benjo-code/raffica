@@ -15,7 +15,7 @@
 # `libreoffice`. A process that runs longer than $TIMEOUT_SECONDS (default 900) is stopped (that process and its children, by process
 # id) and the case fails: no row, exit code 1. The environment variables SOFFICE (path to soffice), RUNS, WARMUP and TIMEOUT_SECONDS
 # change the defaults. The commit argument defaults to `git rev-parse --short HEAD` (commit before you measure).
-# Written for the Linux laptop (mains power: read /sys/class/power_supply and the governor, as the measure.yml job does) and the Intel
+# Written for the Linux laptop (mains power: read /sys/class/power_supply and the governor, as the former sheets-spikes job of measure.yml did) and the Intel
 # Mac; it was not run on a Mac or on Linux when it was written (only `bash -n` and a run of the logic on Windows with Git Bash).
 set -u
 

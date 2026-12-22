@@ -18,7 +18,7 @@ How long does LibreOffice take to open the Sheets test files? Recorded as the co
 | `soffice-open-convert/formulas.xlsx->csv` | `--convert-to csv` (the first sheet) |
 | `soffice-open-convert/formulas-1m.xlsx->csv` | `--convert-to csv` (the first sheet) |
 
-The result columns are those of every spike result: `date,machine,os,engine,metric,median,min,max,unit,commit`, engine `libreoffice`, unit `ms`, machine `windows-i5-9500t`, `linux-hp-probook` or `intel-mac`. The commit is a clean commit: commit the scripts, then measure (the scripts warn about uncommitted changes), then commit the results. A run longer than 900 s is stopped (that process and its children, by process id) and the case has no row; the exit code is 1. The Linux laptop's rows are valid on mains power only (read `/sys/class/power_supply` and the governor, as the `measure.yml` job does).
+The result columns are those of every spike result: `date,machine,os,engine,metric,median,min,max,unit,commit`, engine `libreoffice`, unit `ms`, machine `windows-i5-9500t`, `linux-hp-probook` or `intel-mac`. The commit is a clean commit: commit the scripts, then measure (the scripts warn about uncommitted changes), then commit the results. A run longer than 900 s is stopped (that process and its children, by process id) and the case has no row; the exit code is 1. The Linux laptop's rows are valid on mains power only (read `/sys/class/power_supply` and the governor, as the former `sheets-spikes` job of `measure.yml` did).
 
 The CSV filter options are for the speed run, not for fidelity: LibreOffice's default import converts numbers, dates and leading zeros (as Excel does, see `../excel/README.md`); that is not examined here.
 

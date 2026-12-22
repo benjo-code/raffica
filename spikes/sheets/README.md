@@ -14,26 +14,27 @@ Spike code never becomes product code. This folder is outside `Raffica.slnx`; `s
 
 The rows of the spikes themselves (engine, reading, grid, Excel and LibreOffice as the reference) are added by their tasks.
 
-## The binding runs (`measure.yml`, target `sheets-spikes`)
+## The binding runs (the former `measure.yml` target `sheets-spikes`)
 
-The numbers that bind come from the owner's three machines through a **temporary** target of `.github/workflows/measure.yml` (its own job `sheets-spikes`; the job `measure` is unchanged except for its `if`; the target is removed again when the results are recorded). It builds the commit of the dispatch ref (or of the optional `ref` input, checked by the rules of the other targets: a commit of `main` or `dev`, or a branch of this repository), so the spike code must be merged to `dev` first. `measure.yml` builds only commits on `main` or `dev`.
+The numbers that bind came from the owner's three machines through a **temporary** target of `.github/workflows/measure.yml` (its own job `sheets-spikes`; the job `measure` was unchanged except for an `if`). The target was added with the spike code (squash commit `a85338f3`, "feat(spikes): Sheets spikes and their measure target (M5)") and **removed again on 2026-12-22** once the results were recorded (commit "ci(measure): remove the Sheets spike target"); the workflow file of `a85338f3` is the history of the job. It built the commit of the dispatch ref (or of the optional `ref` input, checked by the rules of the other targets), so the spike code was merged to `dev` first.
 
-```
-gh workflow run measure.yml --ref dev -f platform=windows -f target=sheets-spikes -f note="<machine note>"
-gh workflow run measure.yml --ref dev -f platform=linux   -f target=sheets-spikes -f note="<machine note, on mains power>"
-gh workflow run measure.yml --ref dev -f platform=macos   -f target=sheets-spikes -f note="<machine note>"
-gh run download <run id> -n sheets-spikes-<platform>      # then copy the CSVs into spikes/sheets/*/results/<machine>/
-```
+The runs that are recorded (all on `a85338f3`; the CSVs are in `*/results/<machine>/`, the machine notes in `machines/<machine>.txt`):
 
-One machine at a time (the concurrency group is the one of the other targets). `macos-hosted` is refused with a message: a hosted virtual machine is no measuring machine and the grid spike needs a real display.
+| Machine | Label | Run |
+|---|---|---|
+| Linux laptop (HP ProBook, Core i5-8265U, CachyOS, on mains power: `Mains power online (1 = plugged in): 1`, governor `powersave` with `balance_performance`) | `linux-hp-probook` | `measure.yml` run [51100752017](https://github.com/benjo-code/raffica/actions/runs/51100752017), green |
+| Intel Mac (Core i5-6360U, 8 GiB, macOS 15.8.2, on AC power) | `intel-mac` | `measure.yml` run [50990162832](https://github.com/benjo-code/raffica/actions/runs/50990162832), green |
+| Windows PC (HP ProDesk 600 G5 Mini, Core i5-9500T, Windows 11 Pro) | `windows-i5-9500t` | **by hand**, the same steps in the same order from a worktree of `a85338f3`: this PC has no `raffica-measure` runner |
 
-What the job does, in order (it stops at the first failing step; a failed check is a finding, not something to skip):
+To run the job again, restore it from `a85338f3` into `measure.yml` on `dev` (the workflow builds only commits of `main` or `dev`) and dispatch it per platform (`-f target=sheets-spikes`), one machine at a time; `macos-hosted` was refused (a hosted virtual machine is no measuring machine and the grid spike needs a real display).
+
+What the job did, in order (it stopped at the first failing step; a failed check is a finding, not something to skip):
 
 1. Validates `ref`, checks out the commit, writes `machine.txt` (OS, processor, memory, GPU, the power state: on Linux the governor, `Mains power online` and the temperature; **a run on the Linux laptop on battery fails at once**; on Windows a runner that is not in an interactive session fails too, and on Linux one with no `DISPLAY` and no `WAYLAND_DISPLAY`, because the grid opens a window; on macOS nothing checks it, so the runner must be started from the logged-in (Aqua) session), the measured commit and the versions of `dotnet`, `cargo`, `rustc` and the path of `soffice`. A missing tool fails the run naming it.
 2. Generates and verifies the test data (`testdata`, about 340 MB under `out/`, which the next checkout cleans away), runs the tests of the Formualizer shim and builds it with `cargo build --release --locked`.
 3. Publishes with Native AOT for the platform's RID (`win-x64`, `linux-x64`, `osx-x64`): `sheets-engine` twice (`-p:LinkFormualizer=false` for the C# rows and `native-size`, with the shim for the Formualizer rows), `sheets-read`, `sheets-grid` and `sheets-grid` with `-p:SheetsCulture=true`. A trim or AOT warning (`IL2xxx` or `IL3xxx`) in a publish log fails the step. A tracked file that changed since the checkout fails the run (every row names the commit).
 4. Checks: `sheets-engine check` for both engines (without `--excel`: no Excel here, the Excel comparison is the Windows PC's result in `engine/README.md`), `sheets-read check`, `sheets-grid --check` for both builds.
-5. Timed runs (10 runs after 2 warm-ups, `--commit` the first 8 characters of the measured commit, `--machine` `windows-i5-9500t`, `linux-hp-probook` or `intel-mac`): the C# engine, the Formualizer engine with `FZ_PARALLEL=0` and with `FZ_PARALLEL=1`, the reading spike, the grid with `--measure all` in Avalonia's default and in the software rendering (one file), the culture build with `--measure sort`, and last `reference/libreoffice-times` (a missing `soffice` fails, with a message).
+5. Timed runs (10 runs after 2 warm-ups, `--commit` the first 8 characters of the measured commit, `--machine` `windows-i5-9500t`, `linux-hp-probook` or `intel-mac`; the job's own map still named the Windows label `windows-7800x3d`, wrong like the other old labels, but the Windows run did not go through the job): the C# engine, the Formualizer engine with `FZ_PARALLEL=0` and with `FZ_PARALLEL=1`, the reading spike, the grid with `--measure all` in Avalonia's default and in the software rendering (one file), the culture build with `--measure sort`, and last `reference/libreoffice-times` (a missing `soffice` fails, with a message).
 6. Uploads one artifact, `sheets-spikes-<platform>` (also after a failed or cut-off run, so what was measured is kept): `machine.txt`, `engine-csharp.csv`, `engine-formualizer.csv`, `engine-formualizer-parallel.csv`, `reading.csv`, `grid.csv`, `grid-culture.csv`, `libreoffice-times.csv` and `engine-check/` (the diff files of the checks).
 
 Not part of the job: Excel (its scripts run on the Windows PC by hand, `excel/`), IronCalc (Python, a third opinion on the Windows PC only), the look at the grid on a real display (`grid/CHECKLIST.md`) and `sheets-read lo-check` (it needs Excel's copy for the comparison). LibreOffice has to be installed on the machine (`reference/README.md`, "Install"), and the Windows runner needs `pwsh` (PowerShell 7) as well as Windows PowerShell. **The job limit is 240 minutes:** the 12 runs of the three LibreOffice cases alone take about an hour on the Windows PC (`reference/README.md`), so a slower machine can be cut off in that last step; the artifact then holds everything before it.
