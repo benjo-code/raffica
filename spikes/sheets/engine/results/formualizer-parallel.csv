@@ -1,10 +1,10 @@
 date,machine,os,engine,metric,median,min,max,unit,commit
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,load/formulas.xlsx,665.580,663.249,698.072,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,full-recalc/formulas.xlsx,1769.626,1746.669,1794.922,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,load/formulas-1m.xlsx,5941.320,5884.083,5989.163,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,full-recalc/formulas-1m.xlsx,1691.954,1681.512,1707.807,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,memory/formulas-1m.xlsx,1008.344,1007.027,1011.207,MiB,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,edit-few,15.405,15.141,16.080,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,edit-many,56.580,55.932,68.459,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,viewport-read,0.8687,0.8581,3.764,ms,14e7104f
-2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,formualizer,native-size,48.298,48.298,48.298,MiB,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,load/formulas.xlsx,665.580,663.249,698.072,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,full-recalc/formulas.xlsx,1769.626,1746.669,1794.922,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,load/formulas-1m.xlsx,5941.320,5884.083,5989.163,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,full-recalc/formulas-1m.xlsx,1691.954,1681.512,1707.807,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,memory/formulas-1m.xlsx,1008.344,1007.027,1011.207,MiB,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,edit-few,15.405,15.141,16.080,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,edit-many,56.580,55.932,68.459,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,viewport-read,0.8687,0.8581,3.764,ms,14e7104f
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,formualizer,native-size,48.298,48.298,48.298,MiB,14e7104f

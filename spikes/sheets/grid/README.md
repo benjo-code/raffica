@@ -75,7 +75,7 @@ Every timed run is a Native AOT publish in a real window (1,280 × 860 DIP) on t
 
 - **Input** is injected the way Write's typing measurement injects keys: an event raised on the grid (`RaiseEvent`, wheel, pointer press, move and release, key down) inside an animation-frame callback, so it takes the control's own input path. The next input follows only after the frame that shows this one was drawn, so frames never overlap.
 - **Frame cost** (the judged number for scrolling, Write's reading of its 16 ms criterion) is the sum of three CPU times taken with `Stopwatch`: the input handler (from the raise to its return), the UI render pass that shows it (`GridControl.Render` only: the snapshot and the colour rules; Avalonia's own layout and composition work on the UI thread is not in it) and the render-thread draw of that snapshot (`GridDrawOperation.Render`). The split is recorded too (`-handler-`, `-render-`, `-draw-p95`).
-- **Latency** (from the raise to the end of the draw) holds the wait for the next display frame (about 16.7 ms on this 60 Hz display) and is recorded apart (`-latency-`). For Ctrl+End, Ctrl+Home, sort and filter the latency is the judged number: input to the next drawn frame. `-permutation` is the time of the sort or filter alone.
+- **Latency** (from the raise to the end of the draw) holds the wait for the next display frame (about 16.7 ms on this 60 Hz display; Windows reports it as 59 Hz in `../machines/windows-i5-9500t.txt`; the two values name the same display) and is recorded apart (`-latency-`). For Ctrl+End, Ctrl+Home, sort and filter the latency is the judged number: input to the next drawn frame. `-permutation` is the time of the sort or filter alone.
 - **What the draw time does not hold:** with the default rendering on Windows (ANGLE, the GPU) the draw time is the time to record the Skia commands; the GPU's own work and the flush and present after the draw are not in it. The software run (`--rendering software`, Avalonia's software renderer) rasterizes inside the draw, so its draw time holds the pixels; both are recorded (engine `grid-default` and `grid-software`).
 - **Scroll:** 1,000 wheel frames (one notch, 3 rows each, from the top) and 1,000 frames of a scroll-bar thumb drag over the whole track (about 1,000 rows a frame on the 1M file, so nearly every frame shows rows never seen before and the text cache misses). Percentiles per run, then the median over runs.
 - **Jump:** Ctrl+End then Ctrl+Home from the top, one frame each.
@@ -101,9 +101,41 @@ Every timed run is a Native AOT publish in a real window (1,280 × 860 DIP) on t
 
 The other packages come from spikes 1 and 2 (their READMEs).
 
-## Results
+## Binding results (three machines, `a85338f3`, 2026-12-22)
 
-Windows PC (`windows-7800x3d`: Ryzen 7 7800X3D, Windows 11, one 1920 × 1080 display at 60 Hz and 100 %), Native AOT, `firewall-1m.csv`, 10 runs after 2 warm-ups, the median of the runs (min to max in brackets). The limits are binding on the Linux laptop (mains power); these numbers are indicative. `results/grid-first.csv` is the first version (`6f36ed9c`), `results/grid.csv` the final one (`a4463bb7`: the optimisation round of the text sort, `848e52db`, and the overflow-line fix the real display found, `a4463bb7`, which changes the draw by one cache look-up per overflowing text). `grid-default` is Avalonia's default rendering on Windows (ANGLE, GPU), `grid-software` its software renderer.
+The binding runs (`../README.md`, "The binding runs"): Native AOT publish of `a85338f3`, `firewall-1m.csv`, the real window on each machine's real display, 2 warm-ups and 10 timed runs, the median of the runs; CSVs `results/<machine>/grid.csv` (engines `grid-default`, Avalonia's default rendering, and `grid-software`) and `grid-culture.csv` (the culture build, `-p:SheetsCulture=true`, default rendering). **The Linux laptop is binding** (on mains power, `../machines/linux-hp-probook.txt`; a Wayland session); the Windows PC (by hand with the job's steps, Intel UHD 630, 1920 × 1080 at 59 Hz) and the Intel Mac are recorded. `sheets-grid --check` passed for both builds on all three before the timed runs. Values in ms unless noted, default / software rendering.
+
+| Metric | Limit | Windows PC | Linux laptop | Intel Mac | Verdict |
+|---|---|---:|---:|---:|---|
+| wheel scroll, frame cost p95 | ≤ 16 | 3.22 / 3.23 | **7.27 / 7.83** | 2.60 / 5.17 | met |
+| wheel scroll, frame cost p99 | ≤ 25 | 4.58 / 4.21 | **10.38 / 12.42** | 3.17 / 5.99 | met |
+| thumb drag, frame cost p95 | ≤ 16 | 5.09 / 4.27 | **13.03 / 12.30** | 5.48 / 6.53 | met (the laptop with 3 to 4 ms of room) |
+| thumb drag, frame cost p99 | ≤ 25 | 10.29 / 10.55 | **20.03 / 23.33** | 9.77 / 10.86 | met (the laptop's software rendering with 1.7 ms of room; its slowest run 24.20) |
+| Ctrl+End, input to drawn frame | ≤ 50 | 16.3 / 15.8 | **15.7 / 16.5** | 16.4 / 32.7 | met |
+| Ctrl+Home, input to drawn frame | ≤ 50 | 16.6 / 15.9 | **16.8 / 16.1** | 16.6 / 32.6 | met |
+| sort 1M rows by text, ordinal ignoring case | ≤ 1,000 | 183.4 / 191.0 | **177.8 / 177.4** | 267.2 / 280.5 | met |
+| sort 1M rows by number | ≤ 1,000 | 66.6 / 63.7 | **48.4 / 61.9** | 99.4 / 97.5 | met |
+| sort 1M rows by text, collation en-US (culture build) | ≤ 1,000 | 955.9 | **872.1** | 1,363.2 | met on the laptop and the Windows PC, **missed on the Mac** |
+| sort 1M rows by text, collation de-DE (culture build) | ≤ 1,000 | 948.1 | **871.7** | 1,339.3 | the same |
+| filter 1M rows (address contains `10.0.`) | ≤ 300 | 116.6 / 111.3 | **113.0 / 129.0** | 151.0 / 146.5 | met |
+| colour rules, visible-cell pass p95 per frame | part of the frame | 0.051 / 0.029 | 0.087 / 0.066 | 0.031 / 0.029 | |
+| duplicate-values pass, whole comment column | recorded | 17.7 / 17.4 | 43.6 / 16.7 | 20.4 / 23.3 | |
+| working set after the first screen (MiB) | recorded | 1,216 / 1,149 | 1,118 / 1,075 | 990 / 1,129 | |
+| working set at the end (MiB) | recorded | 1,720 / 1,615 | 1,714 / 580 | 785 / 923 | |
+| loading the whole file | recorded | 2,037 / 2,043 | 2,156 / 2,181 | 4,452 / 4,207 | |
+| native size (MiB), invariant / culture build | recorded | 39.17 / 39.39 | 38.50 / 38.69 | 35.53 / 35.73 | |
+
+- **Every limit is met on the binding Linux laptop**, the culture sort included (872 ms). The 1 s sort limit holds for an ordinal order on every machine (183 / 177 / 267 ms); with ICU collation (en-US, de-DE) it is 956 / 872 / 1,363 ms on the Windows PC / the Linux laptop / the Intel Mac, so an Excel-like order meets it on two machines and misses it on the Mac. Most of the culture time is making the sort keys (a profile build on the Windows PC: 727 of 925 ms in `CompareInfo.GetSortKey`, see "Culture sort variant" below). The Mac's collation library could not be named by the spike (engine `grid-default-unknown`), the Windows PC and the laptop used ICU.
+- The thumb drag is the hardest scroll case (nearly every frame shows rows never seen before, so their texts are shaped for the first time); on the laptop it is the one row with little room. The slowest single frames of a run (`*-cost-max`) (the median over the runs of each run's slowest frame) were 28 to 60 ms on the laptop (60 ms with the software rendering), 11 to 28 ms on the Windows PC and 7 to 18 ms on the Mac, where one run had a frame of 269 ms; they are one or two frames of 1,000 and are not judged.
+- With the software rendering the Mac's jumps take two display frames (32.7 ms latency at about 5 ms of CPU); the default rendering takes one.
+- The working set at the end can be lower than after the first screen (the laptop's software run 580 MiB, the Mac): why was not looked into; read these rows as recorded, not compared.
+- The look on a real display: done on the Windows PC on 2026-12-21 at 100 % by script (`CHECKLIST.md`); real 125 % and 150 % scaling and the look on the Linux laptop and the Mac are open for the owner (`CHECKLIST.md`). The timed runs did open the window on each machine's display.
+
+## Results (Windows PC, before the binding runs)
+
+**Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
+
+Windows PC (`windows-i5-9500t`: Intel Core i5-9500T, Windows 11, one 1920 × 1080 display at 60 Hz and 100 %), Native AOT, `firewall-1m.csv`, 10 runs after 2 warm-ups, the median of the runs (min to max in brackets). The limits are binding on the Linux laptop (mains power); these numbers are indicative. `results/grid-first.csv` is the first version (`6f36ed9c`), `results/grid.csv` the final one (`a4463bb7`: the optimisation round of the text sort, `848e52db`, and the overflow-line fix the real display found, `a4463bb7`, which changes the draw by one cache look-up per overflowing text). `grid-default` is Avalonia's default rendering on Windows (ANGLE, GPU), `grid-software` its software renderer.
 
 | Metric | Limit | First, default | Final, default | Final, software |
 |---|---|---|---|---|
@@ -131,18 +163,18 @@ The 1 s sort limit is judged on the ordinal reading above (`sort-text-*`), which
 | Sort 1M rows by text, collation en-US (`sort-text-culture-en-US`) | ≤ 1 s | **935.9** (923.8 to 971.5) |
 | Sort 1M rows by text, collation de-DE (`sort-text-culture-de-DE`) | ≤ 1 s | **930.1** (924.8 to 944.0) |
 
-- On the fastest machine the culture sort just meets 1 s (the slowest run 971.5 ms); on the binding Linux laptop it will very likely miss it. A profile build put 727 ms of the 925 in the sort keys (`CompareInfo.GetSortKey`, about 0.8 µs per distinct text, 938,000 texts), 140 ms in ordering the keys and 37 ms in the row radix pass. The one lever left is to make the keys on several cores (not tried: the one optimisation round went to the ordinal sort).
+- On the Windows PC the culture sort just meets 1 s (935.9 ms in this run, the slowest run 971.5 ms; 955.9 ms in the binding run); the binding Linux laptop, expected to miss it, met it with 872.1 ms, and the Intel Mac missed it with 1,363.2 ms ("Binding results" above). A profile build put 727 ms of the 925 in the sort keys (`CompareInfo.GetSortKey`, about 0.8 µs per distinct text, 938,000 texts), 140 ms in ordering the keys and 37 ms in the row radix pass. The one lever left is to make the keys on several cores (not tried: the one optimisation round went to the ordinal sort).
 - For these addresses the two orders barely differ (2 neighbour pairs of 47,197 addresses in `firewall-50k.csv`, check 6), but for text with punctuation, umlauts or mixed scripts they do (3,191 of the 19,348 synthetic pairs).
 - The culture build is 39.2 MiB (39.0 invariant) and publishes with no IL2xxx or IL3xxx warning; on Linux it needs the system's ICU (`libicu`), on Windows it uses the system's `icu.dll` (NLS when .NET falls back to it).
 
 What the numbers say:
 
 - **Scrolling costs little:** the draw on the render thread is most of a frame (wheel p95 2.4 ms of 2.8; drag 3.6 of 4.9: a drag shows rows never seen before, so most texts are shaped for the first time), the render pass (snapshot and colour rules) 0.3 ms, the handler 0.03 ms. The worst single frame of a run was 12 to 22 ms (default) and 11 to 26 ms (software), once or twice in 1,000 frames (the shaping of a screen of new texts, garbage collections); the p99 stays near 10 ms. A frame cost in the default rendering does not hold the GPU's work and the present; the software rendering holds the rasterizing and costs about the same.
-- **Latency** is the next display frame (median 16.5 ms at 60 Hz). With the software renderer the latency p95 is 31 ms: about one frame in ten waits a second display frame, though its CPU cost is 3 to 4 ms (Avalonia's software present, not measured further).
+- **Latency** is the next display frame (median 16.5 ms at 60 Hz, which Windows reports as 59 Hz). With the software renderer the latency p95 is 31 ms: about one frame in ten waits a second display frame, though its CPU cost is 3 to 4 ms (Avalonia's software present, not measured further).
 - **Jumps** are one frame: Ctrl+End costs 2.5 ms of CPU; the latency is the display frame.
 - **Sort (ordinal reading):** the first version ranked the 938,000 distinct addresses with a comparer sort (730 of its 780 ms). The optimisation round orders them by 64-bit prefix keys (see "How the grid works"): 187 ms, of which about 130 ms are the ranks and 40 ms the radix sort of the 1M rows (from a profile build: `-p:SheetsProfile=true`). A number column sorts in 68 ms. Both include the frame.
 - **Filter:** 102 ms for the permutation, almost all of it the "contains" test over the distinct texts of the column (once per pool id) and the row pass.
 - **Colour rules** over the visible cells cost 0.03 to 0.04 ms a frame; the duplicates pass over 1M comments is 16 to 17 ms once (and again after an edit of that column, which the spike does not do).
 - **Memory** (working set after a full collection): 1,220 MiB after the first screen (the store of the whole 1M-row file, spikes 1 and 2), 1,726 MiB at the end (default rendering; permutations, the rank arrays and the text cache of the runs). Loading the whole file takes 2.2 s (spike 2's reader). The native executable is 39.0 MiB.
 
-**Open:** the binding numbers of the Linux laptop (mains) and the Intel Mac, the culture variant included (`-p:SheetsCulture=true`, `--measure sort --out spikes/sheets/grid/results/grid-culture.csv`): `sheets-grid artifacts/spikes/sheets/firewall-1m.csv --measure all --machine <label> --commit <sha> --out spikes/sheets/grid/results/grid.csv` (and `--rendering software`) on each after `dotnet publish spikes/sheets/grid -c Release -r linux-x64` or `osx-x64` and the test data; the look at real 125 % and 150 % and on both machines (`CHECKLIST.md`).
+**Open:** the binding numbers are recorded ("Binding results" above); the look at real 125 % and 150 % and on the Linux laptop and the Intel Mac is open (`CHECKLIST.md`).

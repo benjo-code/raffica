@@ -1,0 +1,17 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,memory/working-set,958.785,958.785,958.785,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,memory/working-set-after,954.332,954.332,954.332,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,load/whole-file,4060.714,4060.714,4060.714,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,native-size,35.727,35.727,35.727,MiB,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-latency/firewall-1m.csv,265.436,222.907,372.593,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-permutation/firewall-1m.csv,236.819,205.994,338.115,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-cost/firewall-1m.csv,246.233,209.575,350.335,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-number-latency/firewall-1m.csv,98.239,85.473,199.215,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-number-permutation/firewall-1m.csv,78.883,72.244,188.313,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-number-cost/firewall-1m.csv,84.848,75.334,191.132,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-culture-en-US-latency/firewall-1m.csv,1363.197,1335.845,1521.370,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-culture-en-US-permutation/firewall-1m.csv,1337.298,1307.296,1498.132,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-culture-en-US-cost/firewall-1m.csv,1342.253,1311.625,1503.778,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-culture-de-DE-latency/firewall-1m.csv,1339.329,1327.552,1455.901,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-culture-de-DE-permutation/firewall-1m.csv,1316.351,1308.930,1427.926,ms,a85338f3
+2026-12-22,intel-mac,macOS 15.8.2,grid-default-unknown,sort-text-culture-de-DE-cost/firewall-1m.csv,1319.924,1312.460,1436.036,ms,a85338f3

@@ -94,7 +94,7 @@ function Release-Com {
     if ($null -ne $Object -and [Runtime.InteropServices.Marshal]::IsComObject($Object)) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($Object) }
 }
 
-function Get-MachineLabel { 'Windows Ryzen 7 7800X3D' }
+function Get-MachineLabel { 'Windows Intel Core i5-9500T' }
 
 function Get-OsLabel {
     $v = Get-CimInstance Win32_OperatingSystem

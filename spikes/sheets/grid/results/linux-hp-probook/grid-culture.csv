@@ -1,0 +1,17 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,memory/working-set,1131.969,1131.969,1131.969,MiB,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,memory/working-set-after,1133.824,1133.824,1133.824,MiB,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,load/whole-file,2178.652,2178.652,2178.652,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,native-size,38.694,38.694,38.694,MiB,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-latency/firewall-1m.csv,169.683,160.776,195.374,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-permutation/firewall-1m.csv,159.734,156.318,192.907,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-cost/firewall-1m.csv,161.803,158.415,195.149,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-number-latency/firewall-1m.csv,48.206,47.830,64.071,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-number-permutation/firewall-1m.csv,41.047,39.534,56.838,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-number-cost/firewall-1m.csv,43.374,41.340,59.135,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-culture-en-US-latency/firewall-1m.csv,872.106,860.662,893.464,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-culture-en-US-permutation/firewall-1m.csv,868.799,858.189,890.071,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-culture-en-US-cost/firewall-1m.csv,871.791,860.450,893.234,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-culture-de-DE-latency/firewall-1m.csv,871.691,863.433,896.862,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-culture-de-DE-permutation/firewall-1m.csv,866.441,859.252,893.077,ms,a85338f3
+2026-12-22,linux-hp-probook,CachyOS,grid-default-icu,sort-text-culture-de-DE-cost/firewall-1m.csv,871.493,863.222,896.470,ms,a85338f3

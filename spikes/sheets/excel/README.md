@@ -2,7 +2,9 @@
 
 Excel's own numbers and behaviour on the Sheets test files: the expected values for the engine spike, the times Sheets has to beat, and what Excel does to the values of the firewall CSV on import. Windows only (needs Microsoft Excel); everything is driven through COM from PowerShell 7, as `tools/word-*.ps1` drives Word. Throwaway spike code (spec: `Docs/superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`, sections 4 and 5).
 
-**Machine:** the owner's Windows PC (Ryzen 7 7800X3D), Windows 11 Pro 10.0.26300, German system settings (list separator `;`, decimal comma). **Excel:** Microsoft 365, version 16.0, build 20625 (16.0.20625.20232), German interface. Rows are labelled `Windows Ryzen 7 7800X3D`, engine `excel`.
+**Machine:** the owner's Windows PC (HP ProDesk 600 G5 Mini, Intel Core i5-9500T), Windows 11 Pro 10.0.26300, German system settings (list separator `;`, decimal comma). **Excel:** Microsoft 365, version 16.0, build 20625 (16.0.20625.20232), German interface. Rows are labelled `Windows Intel Core i5-9500T`, engine `excel`.
+
+**Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
 
 ## The scripts
 
@@ -153,7 +155,7 @@ What follows for Sheets:
 
 ## Results
 
-2026-12-21, commit `02bcbfab`, Windows Ryzen 7 7800X3D, 10 timed runs after 2 warm-ups unless the case says otherwise (`csv-open`: 5 after 1). Read the caveats above and the open points below first.
+2026-12-21, commit `02bcbfab`, Windows Intel Core i5-9500T, 10 timed runs after 2 warm-ups unless the case says otherwise (`csv-open`: 5 after 1). Read the caveats above and the open points below first.
 
 | Metric | Median | Min | Max | Unit |
 |---|---:|---:|---:|---|

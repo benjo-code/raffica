@@ -1,10 +1,10 @@
 date,machine,os,engine,metric,median,min,max,unit,commit
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,load/formulas.xlsx,1287.641,1281.065,1314.584,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas.xlsx,3568.155,3553.733,3604.003,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,load/formulas-1m.xlsx,4935.604,4899.965,5016.191,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas-1m.xlsx,353.069,349.344,364.270,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,memory/formulas-1m.xlsx,1323.271,1323.051,1323.488,MiB,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,edit-few,15.566,15.440,15.914,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,edit-many,293.048,292.186,320.165,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,viewport-read,0.0321,0.0314,0.0673,ms,826f590e-dirty
-2026-12-21,windows-pc,Microsoft Windows 10.0.26300,csharp,native-size,30.572,30.572,30.572,MiB,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,load/formulas.xlsx,1287.641,1281.065,1314.584,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas.xlsx,3568.155,3553.733,3604.003,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,load/formulas-1m.xlsx,4935.604,4899.965,5016.191,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas-1m.xlsx,353.069,349.344,364.270,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,memory/formulas-1m.xlsx,1323.271,1323.051,1323.488,MiB,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,edit-few,15.566,15.440,15.914,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,edit-many,293.048,292.186,320.165,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,viewport-read,0.0321,0.0314,0.0673,ms,826f590e-dirty
+2026-12-21,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,native-size,30.572,30.572,30.572,MiB,826f590e-dirty

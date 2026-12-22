@@ -1,0 +1,10 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,load/formulas.xlsx,1298.488,1291.371,1333.851,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas.xlsx,3303.393,3294.190,3599.431,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,load/formulas-1m.xlsx,4928.410,4896.135,4969.227,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas-1m.xlsx,349.393,346.331,353.319,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,memory/formulas-1m.xlsx,1323.172,1323.086,1323.422,MiB,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,edit-few,3.694,3.666,3.780,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,edit-many,304.561,302.045,311.458,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,viewport-read,0.0307,0.0304,0.0780,ms,a85338f3
+2026-12-22,windows-i5-9500t,Microsoft Windows 10.0.26300,csharp,native-size,30.596,30.596,30.596,MiB,a85338f3
