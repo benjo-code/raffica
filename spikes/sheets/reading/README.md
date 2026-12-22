@@ -80,6 +80,32 @@ The save copies the package entry by entry with `System.IO.Compression.ZipArchiv
 - **System.IO.Packaging 10.0.2** (from the SDK's dependencies): MIT.
 - Nothing else; `System.IO.Compression` and `System.Xml` are part of .NET.
 
+## Binding results (three machines, `a85338f3`, 2026-12-22)
+
+The binding runs (`../README.md`, "The binding runs"): Native AOT publish of `a85338f3`, the generator's files (no Excel copy on the Linux laptop and the Mac, so the `excel/` rows are not in these CSVs), median of 10 runs after 2 warm-ups, each run a fresh child process, CSVs `results/<machine>/reading.csv`. **The Linux laptop is binding** (on mains power, `../machines/linux-hp-probook.txt`); the Windows PC (by hand with the job's steps) and the Intel Mac are recorded. `sheets-read check` (the six checks, without `--excel`) passed on all three before the timed runs.
+
+| Metric | Limit | Reader | Windows PC | Linux laptop | Intel Mac | Verdict |
+|---|---|---|---:|---:|---:|---|
+| CSV first screen, `firewall-1m.csv` (process start to the first 100 rows) | ≤ 100 ms | csv | 24.5 | **8.5** | 83.2 | met (the Mac with 17 ms of room) |
+| XLSX first screen, `formulas-1m.xlsx` | ≤ 100 ms | span | 20.8 | **9.4** | 83.2 | met (the Mac with 17 ms of room) |
+| | (control) | sdk | 128.8 | 60.1 | 211.3 | |
+| | (floor) | raw | 19.6 | 9.3 | 82.9 | |
+| span reader over the raw pass, whole `formulas-1m.xlsx` | ≤ 2 | span | 1.851 | **1.846** | 1.912 | met (the Mac with little room) |
+| CSV fidelity, no formula from a CSV, encodings, column types, round trip, readers agree | every cell equal | | pass | **pass** | pass | met |
+| CSV whole file, `firewall-1m.csv` (ms) | recorded | csv | 2,027 | 2,121 | 3,373 | |
+| XLSX whole active sheet and all shared strings (ms) | recorded | span | 10,887 | 10,043 | 12,662 | |
+| | | sdk | 49,691 | 43,456 | 58,482 | |
+| | | raw | 5,883 | 5,440 | 6,621 | |
+| round-trip save of `rules.xlsx`, three cells (ms) | recorded | span | 516 | 444 | 605 | |
+| working set, `firewall-1m.csv` read whole (MiB) | recorded | csv | 1,134 | 1,049 | 809 | |
+| working set, `formulas-1m.xlsx` read whole (MiB) | recorded | span / sdk / raw | 476 / 467 / 18 | 491 / 494 / 27 | 434 / 461 / 26 | |
+| native size of `sheets-read` (MiB) | recorded | | 31.33 | 28.29 | 28.43 | |
+
+- The Mac (Core i5-6360U, 2 cores, 8 GiB) has its first screens inside the limit but close to it, and both are near the raw floor there (82.9 ms): the time is the process start and the package open, not the reader. Its ratio 1.91 is inside 2 with little room.
+- On the Linux laptop the child's own count from the start time of its process (`*-in-process` rows: 13.3 ms CSV, 15.3 ms span) is higher than the parent's timing from `Process.Start` (8.5 and 9.4 ms) and spreads more (up to 18 and 19 ms); the judged rows are the parent's. Why the in-process count is higher there was not looked into.
+- The Windows rows of this run agree with the earlier ones (`results/reading.csv`, the same PC): first screens 24.5 and 20.8 ms against 24.7 and 20.5 ms, ratio 1.85 against 1.84.
+- Excel opened the saved round-trip files without repair (Windows PC, `excel/excel-open-check.ps1`, on `11542be4`; no Excel elsewhere).
+
 ## Results (Windows PC)
 
 **Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
@@ -143,7 +169,7 @@ All of it is checked cell by cell against `firewall-50k.values.tsv` (`CsvFidelit
 
 ## Limits of this spike
 
-- **Windows PC numbers only.** The 100 ms first-screen limit and the 2x ratio are binding on the Linux laptop, which this task did not run; the ratio on the Windows PC after the optimisation round has little room (see "Results").
+- **The binding numbers** of the Linux laptop are in "Binding results" above (every limit met); the ratio has little room on every machine (1.85 to 1.91 against 2).
 - **Memory:** the 141 MB `firewall-1m.csv` takes about 1.1 GiB of working set when read whole (UTF-16 strings, a string object per text cell, the pooled segment buffers that `ArrayPool` keeps); `formulas-1m.xlsx` about 470 MiB. No memory limit was set; a store that keeps text as UTF-8 or interns per column would be the lever.
 - **CSV:** UTF-16 is refused (above); the separators are `,` `;` tab `|` only; a quoted field with text after its closing quote is read leniently (the quotes are removed, the rest kept, the cell is Text); a file whose first 64 KiB are ASCII and later bytes Windows-1252 is read twice.
 - **XLSX:** only the active sheet is read in the timed runs (other sheets on demand); no defined names, no merged cells, no conditional formats, no rich-text formatting (the runs' text is joined), no 1904 date system, no `t="d"` dates (kept as text); shared strings must be in first-use order for the first screen to stay short (Excel and the generator write them so).

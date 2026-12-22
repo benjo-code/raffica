@@ -1074,15 +1074,24 @@ Goal: The first release of Raffica Write is published on the owner's instruction
 Goal: The scope of Sheets and the choice of the formula engine (an own C# engine or a Rust core) are decided on measurements.
 
 **Tasks**
-- [ ] Spike: formula engine, an own C# engine against Formualizer (Rust), IronCalc as a third opinion
-- [ ] Spike: CSV import and XLSX open (first screen, whole file, round trip)
-- [ ] Spike: a self-drawn grid (scroll, sort, filter, colour rules on a million rows)
-- [ ] Spike: Excel and LibreOffice as the reference (timings, Excel's CSV import, probes)
+- [x] Spike: formula engine, an own C# engine against Formualizer (Rust), IronCalc as a third opinion
+- [x] Spike: CSV import and XLSX open (first screen, whole file, round trip)
+- [x] Spike: a self-drawn grid (scroll, sort, filter, colour rules on a million rows)
+- [x] Spike: Excel and LibreOffice as the reference (timings, Excel's CSV import, probes)
 - [ ] Create the spec (brainstorming) and enter its milestones
 
 **Acceptance criteria**
-- [ ] The spike results are recorded and the formula engine decision is in `Docs/DECISIONS.md`
+- [x] The spike results are recorded and the formula engine decision is in `Docs/DECISIONS.md` – The four entries of 2026-12-22 in `Docs/DECISIONS.md`: "Raffica Sheets: the formula engine (M5)" (the decision: an own C# engine, by the first branch of the rule: both candidates meet every limit on the Linux laptop), "Raffica Sheets: CSV import and XLSX open (M5)", "Raffica Sheets: the grid (M5)" and "Raffica Sheets: what Excel does with Sheets' files (M5)"; the binding CSVs and machine notes in `spikes/sheets/*/results/<machine>/` and `spikes/sheets/machines/`; the temporary `sheets-spikes` target of `measure.yml` removed again
 - [ ] The spec is approved and linked here
+
+**Spike results and open items**
+The proof of the four spike tasks (ticked on 2026-12-22):
+1. **Spike: formula engine, an own C# engine against Formualizer (Rust), IronCalc as a third opinion:** `Docs/DECISIONS.md`, "Raffica Sheets: the formula engine (M5)"; `spikes/sheets/engine/README.md`, "Binding results". Binding runs on `a85338f3` (Linux laptop on mains, `measure.yml` run 51100752017; Intel Mac run 50990162832; the Windows PC, an HP ProDesk 600 G5 Mini with a Core i5-9500T, by hand). On the Linux laptop the edit with few dependents is 3.66 ms for C# and 7.63 / 12.11 ms for Formualizer serial / parallel (limit 16), the viewport read 0.0265 and 0.641 / 0.647 ms (limit 2); `sheets-engine check --excel` on the Windows PC: 0 of 607,352 cells differ from Excel for both; IronCalc 0.9.1 equals Excel in all 587,235 compared cells and recomputes the whole workbook per `evaluate()`. Both meet every limit, so C# wins by the rule. Open: the Excel timings are reference only (Excel unlicensed on the PC).
+2. **Spike: CSV import and XLSX open (first screen, whole file, round trip):** `Docs/DECISIONS.md`, "Raffica Sheets: CSV import and XLSX open (M5)"; `spikes/sheets/reading/README.md`, "Binding results". `sheets-read check` (six checks) passed on the three machines; on the Linux laptop the first screen is 8.5 ms for `firewall-1m.csv` and 9.4 ms for `formulas-1m.xlsx` (limit 100; Intel Mac 83.2 and 83.2), the span reader 1.846 times the raw pass (limit 2; Windows PC 1.851, Mac 1.912); the round trip keeps every other part byte-identical and Excel opens the saved files without repair (`excel-open-check.ps1`, Windows PC).
+3. **Spike: a self-drawn grid (scroll, sort, filter, colour rules on a million rows):** `Docs/DECISIONS.md`, "Raffica Sheets: the grid (M5)"; `spikes/sheets/grid/README.md`, "Binding results". On the Linux laptop every limit is met: wheel p95 / p99 7.27 / 10.38 ms, thumb drag 13.03 / 20.03 ms (software rendering 12.30 / 23.33), Ctrl+End 15.7 ms, sort by text 177.8 ms (ordinal) and 872.1 ms (ICU en-US), by number 48.4 ms, filter 113.0 ms. The culture sort misses 1 s on the Intel Mac (1,363 ms). Open: real 125 % and 150 % scaling and the look on the Linux laptop and the Intel Mac (`spikes/sheets/grid/CHECKLIST.md`).
+4. **Spike: Excel and LibreOffice as the reference (timings, Excel's CSV import, probes):** `Docs/DECISIONS.md`, "Raffica Sheets: what Excel does with Sheets' files (M5)" and "Raffica Sheets: CSV import and XLSX open (M5)"; `spikes/sheets/excel/README.md`, `spikes/sheets/reference/README.md`. LibreOffice open and convert on the three machines (Linux laptop 123.4, 10.0 and 36.0 s); Excel on the Windows PC: timings, the CSV import cell by cell (12.8 % of the cells of the German files change), the probes (Excel recalculates every file that does not say Excel wrote it). Open for the owner: Excel is unlicensed on the PC, so its timings are reference only and the spill-survival probe is not answered; the checkbox cell is not probed (a person has to save `excel-saved-checkbox.xlsx` once).
+
+**Open for the owner (not results):** Excel on the Windows PC is unlicensed, so the spill-survival probe is not answered and the Excel timings are reference only (`pwsh spikes/sheets/excel/excel-probes.ps1` and `excel-times.ps1` after signing in to Office); the checkbox cell is not probed (a person saves `excel-saved-checkbox.xlsx` once, `spikes/sheets/excel/README.md`); real 125 % and 150 % scaling of the grid and its look on the Linux laptop and the Intel Mac (`spikes/sheets/grid/CHECKLIST.md`); LibreOffice on the Windows PC is an unregistered administrative extract; IronCalc and the Excel comparison (MatchesExcel) ran on the Windows PC only. The Windows PC of the spikes is an HP ProDesk 600 G5 Mini with a Core i5-9500T; the spike spec and plan call it a Ryzen 7 7800X3D, which is wrong (labels corrected under `spikes/sheets` on 2026-12-22).
 
 ---
 

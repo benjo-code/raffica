@@ -4,15 +4,17 @@ Throwaway spikes that answer the open technical questions before the Sheets spec
 
 Spike code never becomes product code. This folder is outside `Raffica.slnx`; `spikes/Directory.Build.props` and `spikes/Directory.Packages.props` stop the repository's build settings and central package management from applying. Every spike project pins its package versions itself. `global.json` still applies. `dotnet format` does not run on `spikes/`.
 
-| Folder | Spike | Result |
+| Folder | Spike | Result (binding runs of 2026-12-22 on `a85338f3`; the Linux laptop binds) |
 |---|---|---|
-| `testdata/` | the generator of every test file (firewall CSVs, three workbooks, `manifest.json`) | deterministic, `verify` ok; see `testdata/README.md` |
-| `excel/` | Excel on the Windows PC as the reference: recalculated copies, timings, CSV import behaviour | see `excel/README.md`; result CSVs in `excel/results/` |
-| `reference/` | spike 4, LibreOffice as the reference: the time to open and convert the test files, headless | LibreOffice opens and converts the 1,000,000-row CSV in 195 s, `formulas.xlsx` in 28 s and `formulas-1m.xlsx` in 67 s on the Windows PC (open and convert, new profile); the Excel probes and their answers are in `excel/README.md` |
-| `engine/` | spike 1, the formula engine: the shared harness (`ISheetEngine`, checks, timed runs) and the C# candidate | C#: the four checks pass, 0 of 607,352 cells differ from Excel; edit with few dependents 3.74 ms on the Windows PC (limit 16 ms on the Linux laptop, open); see `engine/README.md` |
-| `reading/` | spike 2, reading: CSV import (encoding, separator, typing, no formulas), XLSX open with a hand-written `XmlReader` reader against the Open XML SDK and a raw pass, the round-trip save | the six checks pass; first screen CSV 24.7 ms and XLSX 20.5 ms on the Windows PC (limit 100 ms on the Linux laptop, open); span reader 1.84x the raw pass (limit 2x, after one optimisation round); Excel opens the saved files without repair; see `reading/README.md` |
+| `testdata/` | the generator of every test file (firewall CSVs, three workbooks, `manifest.json`) | deterministic, `verify` ok on the three machines; see `testdata/README.md` |
+| `engine/` | spike 1, the formula engine: the shared harness (`ISheetEngine`, checks, timed runs), the C# candidate, Formualizer behind a C layer, IronCalc as a third opinion | both candidates meet every limit on the Linux laptop (edit with few dependents C# 3.66 ms, Formualizer 7.63 serial and 12.11 parallel, limit 16; viewport read 0.027 and 0.64 ms, limit 2) and both give 0 of 607,352 cells different from Excel (Windows PC); **C# wins by the rule**; see `engine/README.md` |
+| `reading/` | spike 2, reading: CSV import (encoding, separator, typing, no formulas), XLSX open with a hand-written `XmlReader` reader against the Open XML SDK and a raw pass, the round-trip save | the six checks pass on the three machines; first screen CSV 8.5 ms and XLSX 9.4 ms on the Linux laptop (limit 100; the Mac 83 ms), span reader 1.85x the raw pass (limit 2x; the Mac 1.91x); Excel opens the saved files without repair; see `reading/README.md` |
+| `grid/` | spike 3, a self-drawn Avalonia grid over 1,000,000 rows: scroll, jump, sort, filter, colour rules | every limit met on the Linux laptop (thumb drag p99 20.0 and 23.3 ms against 25 is the closest); sort by text in ICU collation 872 ms on the laptop, 956 ms on the Windows PC and 1,363 ms on the Mac (limit 1 s; missed there), ordinal 177 ms; see `grid/README.md` |
+| `excel/` | spike 4, Excel on the Windows PC as the reference: recalculated copies, timings, CSV import behaviour, probes | Excel changes 12.8 % of the cells of the German CSV files silently and makes formulas of cells starting with `=`; it recalculates every file that does not say Excel wrote it; the spill probe and the checkbox are open (Excel is unlicensed on the PC); see `excel/README.md` |
+| `reference/` | spike 4, LibreOffice as the reference: the time to open and convert the test files, headless | open and convert with a new profile on the Linux laptop: the 1,000,000-row CSV 123 s, `formulas.xlsx` 10 s, `formulas-1m.xlsx` 36 s (Windows PC 195, 28, 65 s; Mac 220, 20, 62 s); see `reference/README.md` |
+| `machines/` | the `machine.txt` of each binding run | the power state, processor, memory and tool versions of each machine |
 
-The rows of the spikes themselves (engine, reading, grid, Excel and LibreOffice as the reference) are added by their tasks.
+The results and the engine decision are the four M5 entries of `Docs/DECISIONS.md` (2026-12-22): "Raffica Sheets: the formula engine (M5)", "... CSV import and XLSX open (M5)", "... the grid (M5)" and "... what Excel does with Sheets' files (M5)".
 
 ## The binding runs (the former `measure.yml` target `sheets-spikes`)
 

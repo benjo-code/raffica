@@ -153,6 +153,48 @@ Checked on the real build graphs of `x86_64-pc-windows-msvc`, `x86_64-unknown-li
 
 In `Cargo.lock` (151 packages) but in none of these build graphs, among others: `tiny-keccak` 2.0.2 (**CC0-1.0**, not on the allowed list; it comes only through `ahash`'s `compile-time-rng` on `wasm32`, via `const-random-macro`, a build-time proc macro; on the targets above `arrow-array` uses `runtime-rng`) and `r-efi` (`MIT OR Apache-2.0 OR LGPL-2.1-or-later`, UEFI only, with allowed options). CC0 is GPL-compatible and is on the project's corpus allow list; a product that takes the Rust core must keep `wasm32` out or decide on CC0.
 
+## Binding results (three machines, `a85338f3`, 2026-12-22)
+
+The binding runs (`../README.md`, "The binding runs"): Native AOT publish of `a85338f3`, median of 10 runs after 2 warm-ups, CSVs in `results/<machine>/`: `engine-csharp.csv` (the publish with `-p:LinkFormualizer=false`, so its `native-size` is the plain executable), `engine-formualizer.csv` (`FZ_PARALLEL` unset) and `engine-formualizer-parallel.csv` (`FZ_PARALLEL=1`). **The Linux laptop is binding** (on mains power: `machines/linux-hp-probook.txt` says `Mains power online (1 = plugged in): 1`, governor `powersave`, energy preference `balance_performance`, turbo on); the Windows PC (`windows-i5-9500t`, run by hand with the job's steps) and the Intel Mac (`intel-mac`) are recorded. Before the timed runs, `sheets-engine check` without `--excel` passed for both engines on all three machines (LoadsEveryCell, IncrementalEqualsFull, CyclesAreErrors); MatchesExcel needs Excel and is the Windows PC's result (below, and "Formualizer against the C# candidate").
+
+**The limits** (judged on the Linux laptop, in bold):
+
+| Metric | Limit | Candidate | Windows PC | Linux laptop | Intel Mac | Verdict |
+|---|---|---|---:|---:|---:|---|
+| edit, few dependents (`Lookup!E4`, 10 `COUNTIFS`) | ≤ 16 ms | C# | 3.69 | **3.66** | 4.53 | met |
+| | | Formualizer serial | 9.02 | **7.63** | 9.03 | met |
+| | | Formualizer parallel | 14.94 | **12.11** | 8.80 | met (on the Mac one of ten runs took 16.45 ms) |
+| viewport read (5,000 values) | ≤ 2 ms | C# | 0.0307 | **0.0265** | 0.0361 | met |
+| | | Formualizer serial | 0.828 | **0.641** | 0.995 | met (slowest single run 3.46 ms on the laptop, 9.18 on the Mac) |
+| | | Formualizer parallel | 0.869 | **0.647** | 0.994 | met (slowest single run 3.49 and 9.62 ms) |
+| every value equal to Excel's (`formulas.xlsx`, 607,352 cells) | 0 unexplained differences | C# | 0 differ | no Excel | no Excel | met (Windows PC, 2026-12-21, `31c6ed35`) |
+| | | Formualizer | 0 differ | no Excel | no Excel | met (Windows PC, 2026-12-21, `14e7104f`) |
+
+**Recorded** (ms unless noted; the sums are of the medians, because the C# load builds the graph and Formualizer builds it in its first recalculation):
+
+| Metric | Candidate | Windows PC | Linux laptop | Intel Mac |
+|---|---|---:|---:|---:|
+| load + full recalc `formulas.xlsx` | C# | 4,602 | 3,887 | 4,979 |
+| | Formualizer serial | 3,122 | 2,008 | 3,805 |
+| | Formualizer parallel | 2,435 | 1,672 | 3,256 |
+| load + full recalc `formulas-1m.xlsx` | C# | 5,278 | 4,854 | 6,475 |
+| | Formualizer serial | 7,970 | 5,816 | 9,343 |
+| | Formualizer parallel | 7,624 | 5,614 | 9,151 |
+| full recalc `formulas-1m.xlsx` alone | C# | 349 | 321 | 419 |
+| | Formualizer serial / parallel | 2,029 / 1,695 | 1,616 / 1,435 | 2,472 / 2,236 |
+| edit, many dependents (`Lookup!E2`, 50,000 `XLOOKUP`) | C# | 304.6 | 282.6 | 336.2 |
+| | Formualizer serial / parallel | 121.7 / 57.0 | 84.1 / 46.2 | 162.9 / 102.1 |
+| memory after load and recalc of `formulas-1m.xlsx` (working set, MiB) | C# | 1,323 | 1,327 | 720 |
+| | Formualizer serial / parallel | 1,013 / 1,008 | 1,545 / 1,572 | 585 / 665 |
+| native size of `sheets-engine` (MiB) | C# (no shim) | 30.60 | 27.60 | 27.73 |
+| | Formualizer (shim linked) | 48.30 | 42.58 | 41.15 |
+| | added by the Rust core | 17.70 | 14.98 | 13.43 |
+
+- The loads and recalculations of `formulas.xlsx` alone: C# 1,298 / 1,185 / 1,579 ms load and 3,303 / 2,702 / 3,400 ms recalc; Formualizer 672 / 420 / 734 ms load and 2,450 / 1,588 / 3,071 ms recalc serial (1,765 / 1,250 / 2,525 parallel), on the Windows PC / the Linux laptop / the Mac (the rows of the CSVs).
+- The memory row is the whole process (the harness's own copy of the input included). On the Windows PC Formualizer uses about 310 MiB less than the C# candidate, on the Linux laptop about 220 MiB more; the Mac's numbers (8 GiB of memory) are lower for both. Why the machines differ was not looked into.
+- The binding Windows rows agree with the earlier Windows rows of `results/*.csv` (the same PC, see "Results" below): C# edit-few 3.69 against 3.74 ms, full recalc of `formulas.xlsx` 3,303 against 3,310 ms.
+- **Decision:** both candidates meet every limit on the Linux laptop, so by the spec's rule the C# engine wins; `Docs/DECISIONS.md`, "Raffica Sheets: the formula engine (M5)".
+
 ## Results (Windows PC, Intel Core i5-9500T, Native AOT, median of 10 runs after 2 warm-ups)
 
 **Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
@@ -175,7 +217,7 @@ Median (min to max) of 10 runs:
 | viewport read (250 × 20 = 5,000 values) | 0.0321 ms (0.0314 to 0.0673) | 0.0327 ms (0.0324 to 0.0944) | ≤ 2 ms | |
 | native size of `sheets-engine.exe` | 30.572 MiB | 30.582 MiB | recorded | |
 
-Load and full recalc run in a fresh child process per run (`measure-file`); the input is read untimed first. The edit cases alternate two values of the edited cell and read the changed values (`Calc!O2:O11`, `Calc!A2:A50001`) inside the timing. The memory includes the string pool of the one million rule rows. The Linux laptop and the Intel Mac runs are open (task of the owner's machines; the laptop is the binding one).
+Load and full recalc run in a fresh child process per run (`measure-file`); the input is read untimed first. The edit cases alternate two values of the edited cell and read the changed values (`Calc!O2:O11`, `Calc!A2:A50001`) inside the timing. The memory includes the string pool of the one million rule rows. The Linux laptop and the Intel Mac runs are recorded in "Binding results" above.
 
 ### The optimisation round
 
@@ -206,7 +248,7 @@ Check of 2026-12-21 on the AOT publish of commit `14e7104f` with the shim linked
 Reading the rows:
 
 - **Load and recalc split differently.** The C# load parses every formula and builds its graph; Formualizer's load row is the push across the interface plus the handover (values into its Arrow store, formula texts staged), and its graph is built in the first recalculation (`FZ_TRACE` on `formulas-1m.xlsx`: handover 2.7 s of the load, then graph 1.34 s and evaluation 0.69 s of the recalc). Compare the sums. On `formulas.xlsx` Formualizer is ahead (3.12 s serial, 2.44 s parallel against 4.60 s); on `formulas-1m.xlsx` the C# candidate is (5.27 s against 7.96 s and 7.63 s), and its full recalculation of the one million `IF(AND(...))` rows is 5.8 times faster.
-- **Limits:** both candidates meet the two binding limits on this PC (edit-few ≤ 16 ms, viewport ≤ 2 ms). Formualizer's edit-few has 7 ms of room serial and none parallel (the median is under the limit, one of the ten parallel runs took 16.08 ms: parallel evaluation makes this small edit slower); its viewport read is 26 times the C# one (one range read across the interface and one more call per text cell) and still under the limit. The binding machine is the Linux laptop, not measured here.
+- **Limits:** both candidates meet the two binding limits on this PC (edit-few ≤ 16 ms, viewport ≤ 2 ms). Formualizer's edit-few has 7 ms of room serial and none parallel (the median is under the limit, one of the ten parallel runs took 16.08 ms: parallel evaluation makes this small edit slower); its viewport read is 26 times the C# one (one range read across the interface and one more call per text cell) and still under the limit. The binding machine is the Linux laptop ("Binding results" above).
 - **Edit-many** (50,000 `XLOOKUP`s): Formualizer is 2.4 times faster serial and 5.2 times parallel than the C# candidate, near Excel's 59.0 ms; the C# candidate's note about an index per lookup range applies.
 - **Memory:** about 311 MiB less than the C# candidate (the C# string pool of the rule rows against Formualizer's Arrow columns); both numbers include the harness's own copy of the input.
 - **Size:** the Rust core adds 17.70 MiB to the Windows executable (13.4 and 15.0 MiB on macOS and Linux).
