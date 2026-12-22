@@ -1,0 +1,17 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,memory/working-set,1223.582,1223.582,1223.582,MiB,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,memory/working-set-after,1163.496,1163.496,1163.496,MiB,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,load/whole-file,2262.461,2262.461,2262.461,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,native-size,39.234,39.234,39.234,MiB,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-latency/firewall-1m.csv,183.613,182.818,212.505,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-permutation/firewall-1m.csv,178.265,169.858,209.794,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-cost/firewall-1m.csv,180.293,171.645,211.617,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-number-latency/firewall-1m.csv,65.884,65.594,83.532,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-number-permutation/firewall-1m.csv,50.583,48.222,64.380,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-number-cost/firewall-1m.csv,53.311,49.684,66.740,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-en-US-latency/firewall-1m.csv,935.872,923.761,971.547,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-en-US-permutation/firewall-1m.csv,932.464,921.532,968.871,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-en-US-cost/firewall-1m.csv,935.270,923.175,970.732,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-de-DE-latency/firewall-1m.csv,930.058,924.793,943.976,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-de-DE-permutation/firewall-1m.csv,926.897,922.592,940.643,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,grid-default-icu,sort-text-culture-de-DE-cost/firewall-1m.csv,929.316,924.235,942.963,ms,3da11b86438c4e19fcb30ef06854fd9be05cf7e0

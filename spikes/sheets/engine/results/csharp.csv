@@ -1,0 +1,10 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,load/formulas.xlsx,1288.571,1283.215,1300.850,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas.xlsx,3310.290,3293.955,3334.154,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,load/formulas-1m.xlsx,4913.341,4898.332,4998.793,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,full-recalc/formulas-1m.xlsx,352.604,346.181,373.383,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,memory/formulas-1m.xlsx,1323.293,1323.098,1323.406,MiB,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,edit-few,3.743,3.726,3.992,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,edit-many,296.338,295.584,299.643,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,viewport-read,0.0327,0.0324,0.0944,ms,31c6ed35
+2026-12-21,windows-7800x3d,Microsoft Windows 10.0.26300,csharp,native-size,30.582,30.582,30.582,MiB,31c6ed35

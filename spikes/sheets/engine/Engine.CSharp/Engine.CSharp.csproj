@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Engine.CSharp</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- -p:SheetsProfile=true builds the evaluation counters of the profile command; the timed build has none -->
+    <DefineConstants Condition="'$(SheetsProfile)' == 'true'">$(DefineConstants);PROFILE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Engine.Common\Engine.Common.csproj" />
+  </ItemGroup>
+</Project>

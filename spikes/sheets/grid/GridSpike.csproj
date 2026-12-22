@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GridSpike</RootNamespace>
+    <AssemblyName>sheets-grid</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <!-- -p:SheetsCulture=true builds with the platform's collation (ICU, or NLS on Windows) for the culture sort variant; the default build is invariant -->
+    <InvariantGlobalization Condition="'$(SheetsCulture)' != 'true'">true</InvariantGlobalization>
+    <InvariantGlobalization Condition="'$(SheetsCulture)' == 'true'">false</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- -p:SheetsProfile=true builds the phase counters of the profile output; the timed build has none -->
+    <DefineConstants Condition="'$(SheetsProfile)' == 'true'">$(DefineConstants);PROFILE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The readers of spike 2 (CsvReader, SpanXlsxReader) and through them ColumnStore of spike 1 (Engine.CSharp); referenced, not changed -->
+    <ProjectReference Include="..\reading\ReadBench.csproj" />
+    <ProjectReference Include="..\engine\Engine.CSharp\Engine.CSharp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Licence check: Avalonia, Avalonia.Desktop, Avalonia.Headless 12.1.6 are MIT; SkiaSharp 3.119.4 is MIT (it comes with Avalonia.Skia
+         at the same version, pinned here so the spike draws with the repo's Skia). -->
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Headless" Version="12.1.6" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+</Project>

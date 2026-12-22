@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ReadBench</RootNamespace>
+    <AssemblyName>sheets-read</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- -p:SheetsProfile=true builds the phase counters of the profile command; the timed build has none -->
+    <DefineConstants Condition="'$(SheetsProfile)' == 'true'">$(DefineConstants);PROFILE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- ColumnStore (the column blocks of spike 1); brings Engine.Common (FormulaShift, CellValue) with it -->
+    <ProjectReference Include="..\engine\Engine.CSharp\Engine.CSharp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Licence check: DocumentFormat.OpenXml 3.5.1 is MIT (the control reader, OpenXmlReader). It brings System.IO.Packaging
+         10.0.2 (MIT, .NET Foundation), the package layer the hand-written reader and the raw pass open the file with. -->
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+  </ItemGroup>
+</Project>

@@ -28,6 +28,13 @@
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=write -f note="<machine note>" -f ref=<branch or 40-hex commit>
 #   gh workflow run measure.yml --ref dev -f platform=macos-hosted -f target=write -f note="hosted record"
 #
+# The target sheets-spikes (TEMPORARY, milestone 5, the Sheets spikes) is its own job (sheets-spikes): it publishes and runs the benches of
+# spikes/sheets (formula engine, reading, grid) and the LibreOffice reference on the owner's machine, and uploads one artifact,
+# sheets-spikes-<platform>, with machine.txt and every result CSV. It builds the whole tree of the checked-out commit (the `ref` input, checked as
+# above, selects it; the workflow file itself is the dispatch ref's). It is removed again when the results are recorded (spikes/sheets/README.md).
+#
+#   gh workflow run measure.yml --ref dev -f platform=linux -f target=sheets-spikes -f note="<machine note>"
+#
 # The platform macos-hosted is the one exception to the owner's runners: it runs on the GitHub-hosted macos-15 runner (Apple silicon, osx-arm64,
 # no raffica-measure label, nothing of the owner's machines), so it needs no runner of the owner and executes the same repository code as ci.yml does
 # on hosted runners. It produces the CSVs, a summary of the medians and the artifact, and has no check step: its numbers are recorded, not judged
@@ -50,10 +57,10 @@ on:
         type: string
         required: true
       target:
-        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
+        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the throwaway shell probe, a reference app (the predecessor, by its own startup protocol) or the Sheets spikes of milestone 5 (temporary)
         type: choice
         default: gallery
-        options: [gallery, probe, pdf, write, reference]
+        options: [gallery, probe, pdf, write, reference, sheets-spikes]
       cases:
         description: all, or cold-reboot (one cold run of the frame, right after a reboot; not for the reference)
         type: choice
@@ -110,6 +117,7 @@ env:
 jobs:
   measure:
     name: measure-${{ inputs.platform }}
+    if: inputs.target != 'sheets-spikes'
     # The owner's runner (labels raffica-measure and the platform), except macos-hosted: the GitHub-hosted macos-15 (Apple silicon).
     runs-on: ${{ fromJSON(inputs.platform == 'macos-hosted' && '["macos-15"]' || format('["self-hosted","raffica-measure","{0}"]', inputs.platform)) }}
     timeout-minutes: 90
@@ -1162,6 +1170,505 @@ jobs:
         if: ${{ !cancelled() && inputs.target == 'reference' }}
         with:
           name: reference-${{ inputs.platform }}-${{ github.run_id }}
+          path: ${{ env.OUT }}
+          retention-days: 30
+          if-no-files-found: error
+
+  # TEMPORARY (milestone 5, the Sheets spikes; removed again when the results are recorded). The spikes of spikes/sheets run published (Native AOT) on
+  # the owner's machine: the formula engine (C# against Formualizer, serial and parallel), the reading spike, the grid spike in a real window (the
+  # default and the software rendering, and the culture build for the collation sort) and the LibreOffice reference. One artifact,
+  # sheets-spikes-<platform>, holds machine.txt and every result CSV. The validation steps are copies of the job measure (the same rules for `ref`); a
+  # run on the Linux laptop on battery fails (its numbers would be invalid), a failed check is a finding and stops the run. Excel runs on the Windows
+  # PC by script only (spikes/sheets/excel), never here, so the engine check runs without --excel.
+  sheets-spikes:
+    name: sheets-spikes-${{ inputs.platform }}
+    if: inputs.target == 'sheets-spikes'
+    # The owner's runner (labels raffica-measure and the platform); macos-hosted is refused by the first step.
+    runs-on: ${{ fromJSON(inputs.platform == 'macos-hosted' && '["macos-15"]' || format('["self-hosted","raffica-measure","{0}"]', inputs.platform)) }}
+    # 240, not 120: the 12 runs of the three LibreOffice cases alone take about an hour on the fastest machine, a slower one needs more.
+    timeout-minutes: 240
+    # The same group as the job measure: two runs must never overlap on one machine; a running measurement is never cancelled.
+    concurrency:
+      group: measure-${{ inputs.platform }}
+      cancel-in-progress: false
+    env:
+      MACHINE: ${{ fromJSON('{"windows":"windows-7800x3d","linux":"linux-hp-probook","macos":"intel-mac","macos-hosted":"macos-hosted"}')[inputs.platform] }}
+      EXT: ${{ inputs.platform == 'windows' && '.exe' || '' }}
+      DATA: out/sheets-data
+    steps:
+      - name: Refuse the hosted macOS record
+        if: inputs.platform == 'macos-hosted'
+        shell: bash
+        run: |
+          echo '::error title=Measure (sheets-spikes)::the target sheets-spikes does not run on macos-hosted: a hosted virtual machine is no measuring machine and the grid spike needs a real display. Use windows, linux or macos.'
+          exit 1
+
+      # The `ref` input is checked before anything is fetched or run, as in the job measure: empty, a 40-hex commit id or a plain branch name, never
+      # pull/N/head or refs/pull/.... The value travels in an environment variable, never inside the script text, and is not echoed.
+      - name: Validate the ref input (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          $r = [string]$env:REF_INPUT
+          $refOk = ($r -eq '') -or ($r -cmatch '^[0-9a-f]{40}$') -or (($r -cmatch '^[A-Za-z0-9._/-]+$') -and -not ($r -cmatch '^pull/') -and -not ($r -cmatch '\.\.') -and (-not ($r -cmatch '^refs/') -or ($r -cmatch '^refs/heads/')))
+          if (-not $refOk) { Write-Host '::error title=Measure::ref is not allowed: only empty, a commit id or a branch name (no pull/..., no refs/pull/...)'; exit 1 }
+          exit 0
+
+      - name: Validate the ref input (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          export LC_ALL=C
+          ref_ok=false
+          if [[ -z "$REF_INPUT" || "$REF_INPUT" =~ ^[0-9a-f]{40}$ ]]; then
+            ref_ok=true
+          elif [[ "$REF_INPUT" =~ ^[A-Za-z0-9._/-]+$ && "$REF_INPUT" != pull/* && "$REF_INPUT" != *..* ]]; then
+            if [[ "$REF_INPUT" != refs/* || "$REF_INPUT" == refs/heads/* ]]; then ref_ok=true; fi
+          fi
+          [[ "$ref_ok" == true ]] || { echo '::error title=Measure::ref is not allowed: only empty, a commit id or a branch name (no pull/..., no refs/pull/...)'; exit 1; }
+
+      # The `ref` input is built and run on the owner's own machine, so it must be code of this repository and never code of a fork or a pull
+      # request: a branch name must exist in this repository, a commit id must be the head of main or dev or an ancestor of it. Refused before
+      # anything is fetched.
+      - name: Check that the ref is code of this repository (Windows)
+        if: inputs.ref != '' && runner.os == 'Windows'
+        shell: powershell
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $r = ([string]$env:REF_INPUT) -replace '^refs/heads/', ''
+          if ($r -cmatch '^[0-9a-f]{40}$') {
+            foreach ($branch in @('main', 'dev')) {
+              try { $status = (Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$env:GH_REPO/compare/$branch...$r").status } catch { $status = '' }
+              if ($status -ceq 'identical' -or $status -ceq 'behind') { Write-Host "Ref is on $branch ($status)"; exit 0 }
+            }
+            Write-Host '::error title=Measure::the commit is on neither main nor dev: only commits of these branches are built on this runner'
+            exit 1
+          }
+          try { $null = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$env:GH_REPO/branches/$r" } catch {
+            Write-Host '::error title=Measure::the ref is not a branch of this repository and not a 40-character commit id'
+            exit 1
+          }
+          Write-Host 'Ref is a branch of this repository'
+          exit 0
+
+      - name: Check that the ref is code of this repository (Linux, macOS)
+        if: inputs.ref != '' && runner.os != 'Windows'
+        shell: bash
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          r="${REF_INPUT#refs/heads/}"
+          api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GH_REPO/$1"; }
+          if [[ "$r" =~ ^[0-9a-f]{40}$ ]]; then
+            for branch in main dev; do
+              status="$(api "compare/$branch...$r" 2>/dev/null | grep -m1 -E '^  "status":' | sed -E 's/.*: *"([a-z]+)".*/\1/' || true)"
+              if [[ "$status" == identical || "$status" == behind ]]; then echo "Ref is on $branch ($status)"; exit 0; fi
+            done
+            echo '::error title=Measure::the commit is on neither main nor dev: only commits of these branches are built on this runner'
+            exit 1
+          fi
+          api "branches/$r" >/dev/null 2>&1 || { echo '::error title=Measure::the ref is not a branch of this repository and not a 40-character commit id'; exit 1; }
+          echo 'Ref is a branch of this repository'
+
+      # The whole tree of the measured commit (the spikes, the scripts, the generator): the `ref` input when given, else the dispatch ref.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # No root on the runner: the SDK goes into the user's folder.
+      - name: Set DOTNET_INSTALL_DIR (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: Add-Content -Path $env:GITHUB_ENV -Value "DOTNET_INSTALL_DIR=$env:USERPROFILE\.dotnet"
+
+      - name: Set DOTNET_INSTALL_DIR (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: echo "DOTNET_INSTALL_DIR=$HOME/.dotnet" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      # The Native AOT linker needs vswhere.exe on PATH; it takes effect from the next step on.
+      - name: Put vswhere on PATH
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: Add-Content -Path $env:GITHUB_PATH -Value "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+
+      # The machine note: what the owner typed, the OS, the processor, the memory and the power state (copies of the job measure).
+      # The note travels in an environment variable, never inside the script text. The grid spike opens a window, so a runner that
+      # is not in the logged-in desktop session makes invalid numbers: that fails here, at the start, not after an hour.
+      - name: Machine notes (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          NOTE: ${{ inputs.note }}
+        run: |
+          New-Item -ItemType Directory -Force "$env:OUT" | Out-Null
+          $os = Get-CimInstance Win32_OperatingSystem
+          $cpu = @(Get-CimInstance Win32_Processor)
+          $lines = @(
+            "Note: $env:NOTE",
+            "Target: sheets-spikes",
+            "Platform: windows",
+            "Machine label: $env:MACHINE",
+            "Date (UTC): $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss'))",
+            "Commit: $env:GITHUB_SHA ($env:GITHUB_REF)",
+            "OS: $($os.Caption), version $($os.Version), build $($os.BuildNumber)",
+            "Processor: $($cpu[0].Name.Trim()), $((($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum)) logical processors",
+            "RAM: $([math]::Round($os.TotalVisibleMemorySize / 1MB, 1)) GiB"
+          )
+          foreach ($gpu in @(Get-CimInstance Win32_VideoController)) {
+            $lines += "GPU: $($gpu.Name), driver $($gpu.DriverVersion), $($gpu.CurrentHorizontalResolution) x $($gpu.CurrentVerticalResolution) at $($gpu.CurrentRefreshRate) Hz"
+          }
+          $lines += "Power plan: " + ((powercfg /getactivescheme) -join ' ')
+          $lines | ForEach-Object { Write-Host $_ }
+          Set-Content -Path "$env:OUT/machine.txt" -Value $lines -Encoding utf8
+          if (-not [Environment]::UserInteractive) {
+            Write-Host '::error title=Measure (sheets-spikes)::The runner does not run in an interactive session (is it a service?). The grid spike gets no desktop and the numbers would be invalid. Start run.cmd in the logged-in session.'
+            exit 1
+          }
+          exit 0
+
+      - name: Machine notes (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NOTE: ${{ inputs.note }}
+        run: |
+          mkdir -p "$OUT"
+          {
+            echo "Note: $NOTE"
+            echo "Target: sheets-spikes"
+            echo "Platform: linux"
+            echo "Machine label: $MACHINE"
+            echo "Date (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "Commit: $GITHUB_SHA ($GITHUB_REF)"
+            echo "OS: $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r)"
+            echo "Processor: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs), $(nproc) logical processors"
+            echo "RAM: $(awk '/MemTotal/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo) GiB"
+            echo "Session: ${XDG_SESSION_TYPE:-unknown} (DISPLAY='${DISPLAY:-}', WAYLAND_DISPLAY='${WAYLAND_DISPLAY:-}')"
+            # The power state that decides a laptop's speed: governor and preference of the first core, frequency now and at most, turbo, the
+            # power profile of power-profiles-daemon, mains or battery, the temperature of the first thermal zone. Each is "unknown" when the machine does not offer it.
+            cpu=/sys/devices/system/cpu/cpu0/cpufreq
+            echo "CPU governor: $(cat $cpu/scaling_governor 2>/dev/null || echo unknown), energy preference: $(cat $cpu/energy_performance_preference 2>/dev/null || echo unknown)"
+            echo "CPU frequency now: $(awk '{ printf "%.0f MHz", $1 / 1000 }' $cpu/scaling_cur_freq 2>/dev/null || echo unknown), at most: $(awk '{ printf "%.0f MHz", $1 / 1000 }' $cpu/cpuinfo_max_freq 2>/dev/null || echo unknown), turbo disabled: $(cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || echo unknown)"
+            echo "Power profile: $(powerprofilesctl get 2>/dev/null || echo unknown)"
+            mains=unknown
+            for ps in /sys/class/power_supply/*; do
+              if [ "$(cat "$ps/type" 2>/dev/null)" = Mains ]; then mains=$(cat "$ps/online" 2>/dev/null || echo unknown); fi
+            done
+            echo "Mains power online (1 = plugged in): $mains"
+            echo "Temperature at start: $(awk '{ printf "%.0f C", $1 / 1000 }' /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo unknown)"
+          } | tee "$OUT/machine.txt"
+          # A row measured on battery is invalid (a laptop on battery is about twice as slow), so the run stops before it starts.
+          mains=$(grep -m1 '^Mains power online' "$OUT/machine.txt" | sed 's/.*: //')
+          if [ "$mains" = 0 ]; then
+            echo '::error title=Measure (sheets-spikes)::The laptop runs on battery (Mains power online = 0): every number would be invalid. Plug it in and run again.'
+            exit 1
+          fi
+          if [ "$mains" != 1 ]; then
+            echo '::warning title=Measure (sheets-spikes)::The power state could not be read (Mains power online = unknown): check machine.txt, a run on battery is invalid.'
+          fi
+          if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+            echo '::error title=Measure (sheets-spikes)::No DISPLAY and no WAYLAND_DISPLAY: the runner was not started in the logged-in desktop session (SSH or a service?). The grid spike cannot open a window.'
+            exit 1
+          fi
+
+      - name: Machine notes (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          NOTE: ${{ inputs.note }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          mkdir -p "$OUT"
+          {
+            echo "Note: $NOTE"
+            echo "Target: sheets-spikes"
+            echo "Platform: $PLATFORM"
+            echo "Machine label: $MACHINE"
+            echo "Date (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "Commit: $GITHUB_SHA ($GITHUB_REF)"
+            echo "OS: $(sw_vers -productName) $(sw_vers -productVersion) (build $(sw_vers -buildVersion)), $(uname -m)"
+            echo "Processor: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.logicalcpu) logical processors"
+            echo "RAM: $(sysctl -n hw.memsize | awk '{ printf "%.1f", $1 / 1073741824 }') GiB"
+            echo "Power source: $(pmset -g batt 2>/dev/null | head -1 | sed -e "s/^Now drawing from //" || echo unknown)"
+          } | tee "$OUT/machine.txt"
+          if grep -q '^Power source: .*Battery' "$OUT/machine.txt"; then
+            echo '::warning title=Measure (sheets-spikes)::The Mac runs on battery: the numbers may be slower than on mains power.'
+          fi
+
+      # The measured commit: the full commit id that was checked out (a branch name moves, so it is recorded), appended to machine.txt. With a
+      # 40-hex `ref` the checkout must be exactly that commit. The first 8 characters are the --commit of every result row.
+      - name: Notes of the measured commit (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          $head = ("$(git rev-parse HEAD)").Trim()
+          if ($head -cnotmatch '^[0-9a-f]{40}$') {
+            Write-Host '::error title=Measure::The checkout has no readable commit id.'
+            exit 1
+          }
+          if ($env:REF_INPUT -cmatch '^[0-9a-f]{40}$' -and $head -ne $env:REF_INPUT) {
+            Write-Host '::error title=Measure::The checkout is not the commit named by ref.'
+            exit 1
+          }
+          $from = if ($env:REF_INPUT) { "ref input $env:REF_INPUT" } else { 'the dispatch ref' }
+          $line = "Measured commit: $head (from $from)"
+          Write-Host $line
+          Add-Content -Path "$env:OUT/machine.txt" -Value $line -Encoding utf8
+          Add-Content -Path $env:GITHUB_ENV -Value "SHEETS_COMMIT=$($head.Substring(0, 8))"
+          exit 0
+
+      - name: Notes of the measured commit (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          head=$(git rev-parse HEAD || true)
+          if ! [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error title=Measure::The checkout has no readable commit id.'
+            exit 1
+          fi
+          if [[ "$REF_INPUT" =~ ^[0-9a-f]{40}$ && "$head" != "$REF_INPUT" ]]; then
+            echo '::error title=Measure::The checkout is not the commit named by ref.'
+            exit 1
+          fi
+          if [ -n "$REF_INPUT" ]; then from="ref input $REF_INPUT"; else from='the dispatch ref'; fi
+          echo "Measured commit: $head (from $from)" | tee -a "$OUT/machine.txt"
+          echo "SHEETS_COMMIT=${head:0:8}" >> "$GITHUB_ENV"
+
+      # The tools the spikes need, each named when it is missing: dotnet (the SDK of global.json), cargo and rustc (the Formualizer shim), git and
+      # LibreOffice (soffice, for the reference times). The cargo folder of the user goes on PATH when it exists. The versions go into machine.txt.
+      - name: Check the tools (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
+          if (Test-Path -LiteralPath $cargoBin) { $env:PATH = "$cargoBin;$env:PATH"; Add-Content -Path $env:GITHUB_PATH -Value $cargoBin }
+          $missing = @()
+          foreach ($t in 'dotnet', 'cargo', 'rustc', 'git') { if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { $missing += $t } }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error title=Measure (sheets-spikes)::missing tool on this machine: $($missing -join ', '). The spikes need the .NET SDK, Rust (cargo and rustc, rustup) and git."
+            exit 1
+          }
+          $soffice = $null
+          $candidates = @($env:RAFFICA_SOFFICE, (Get-Command soffice -ErrorAction SilentlyContinue).Source, "$env:ProgramFiles\LibreOffice\program\soffice.exe", "$env:LOCALAPPDATA\Programs\LibreOffice-admin\program\soffice.exe")
+          foreach ($c in $candidates) { if ($c -and (Test-Path -LiteralPath $c)) { $soffice = (Resolve-Path -LiteralPath $c).Path; break } }
+          if (-not $soffice) {
+            Write-Host '::error title=Measure (sheets-spikes)::missing tool on this machine: soffice (LibreOffice). Install LibreOffice or set RAFFICA_SOFFICE to its soffice.exe.'
+            exit 1
+          }
+          $sofficeVersion = (Get-Item -LiteralPath $soffice).VersionInfo.ProductVersion
+          $lines = @(
+            "dotnet: $((& dotnet --version) -join ' ')",
+            "cargo: $((& cargo --version) -join ' ')",
+            "rustc: $((& rustc --version) -join ' ')",
+            "soffice: $soffice (product version $sofficeVersion)"
+          )
+          $lines | ForEach-Object { Write-Host $_ }
+          Add-Content -Path "$env:OUT/machine.txt" -Value $lines -Encoding utf8
+          Add-Content -Path $env:GITHUB_ENV -Value "RAFFICA_SOFFICE=$soffice"
+          exit 0
+
+      - name: Check the tools (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -d "$HOME/.cargo/bin" ]; then export PATH="$HOME/.cargo/bin:$PATH"; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; fi
+          missing=
+          for t in dotnet cargo rustc git; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done
+          if [ -n "$missing" ]; then
+            echo "::error title=Measure (sheets-spikes)::missing tool on this machine:$missing. The spikes need the .NET SDK, Rust (cargo and rustc, rustup) and git."
+            exit 1
+          fi
+          soffice="${SOFFICE:-}"
+          if [ -z "$soffice" ] || [ ! -x "$soffice" ]; then soffice=$(command -v soffice 2>/dev/null || true); fi
+          if [ -z "$soffice" ] && [ -x /Applications/LibreOffice.app/Contents/MacOS/soffice ]; then soffice=/Applications/LibreOffice.app/Contents/MacOS/soffice; fi
+          if [ -z "$soffice" ]; then
+            echo '::error title=Measure (sheets-spikes)::missing tool on this machine: soffice (LibreOffice). Install LibreOffice (on macOS into /Applications) or set SOFFICE to its soffice.'
+            exit 1
+          fi
+          {
+            echo "dotnet: $(dotnet --version)"
+            echo "cargo: $(cargo --version)"
+            echo "rustc: $(rustc --version)"
+            echo "soffice: $soffice"
+          } | tee -a "$OUT/machine.txt"
+          echo "SOFFICE=$soffice" >> "$GITHUB_ENV"
+
+      # The test files (about 340 MB, in out/, which the next checkout cleans away) and the check of their shape and hashes.
+      - name: Generate the test data
+        run: dotnet run --project spikes/sheets/testdata -c Release -- generate --out ${{ env.DATA }}
+
+      - name: Verify the test data
+        run: dotnet run --project spikes/sheets/testdata -c Release -- verify ${{ env.DATA }}
+
+      # The Formualizer shim as a release build (the bench refuses a debug one); its tests also assert the release profile.
+      - name: Test the Formualizer shim (release)
+        working-directory: spikes/sheets/engine/formualizer-shim
+        run: cargo test --release --locked
+
+      - name: Build the Formualizer shim (release)
+        working-directory: spikes/sheets/engine/formualizer-shim
+        run: cargo build --release --locked
+
+      # Native AOT publishes: the engine bench without the shim (the C# rows, native-size included) and with it (the Formualizer rows), the
+      # reading bench, the grid and the grid with the platform's collation. Any IL2xxx or IL3xxx in a publish log fails the step.
+      - name: Publish the spikes (Native AOT, Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $publishes = @(
+            @{ Name = 'sheets-engine-plain'; Project = 'spikes/sheets/engine/EngineBench'; Props = @('-p:LinkFormualizer=false') },
+            @{ Name = 'sheets-engine-fz'; Project = 'spikes/sheets/engine/EngineBench'; Props = @() },
+            @{ Name = 'sheets-read'; Project = 'spikes/sheets/reading'; Props = @() },
+            @{ Name = 'sheets-grid'; Project = 'spikes/sheets/grid'; Props = @() },
+            @{ Name = 'sheets-grid-culture'; Project = 'spikes/sheets/grid'; Props = @('-p:SheetsCulture=true') }
+          )
+          foreach ($p in $publishes) {
+            $log = "out/$($p.Name)-publish.log"
+            Write-Host "::group::publish $($p.Name)"
+            $props = $p.Props
+            dotnet publish $p.Project -c Release -r $env:RID @props -o "out/$($p.Name)" 2>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            Write-Host '::endgroup::'
+            if ($code -ne 0) { Write-Host "::error title=Measure (sheets-spikes)::dotnet publish of $($p.Name) exited with $code"; exit 1 }
+            if (Select-String -Path $log -Pattern 'IL[23][0-9]{3}' -Quiet) { Write-Host "::error title=Measure (sheets-spikes)::the publish of $($p.Name) has trim or AOT warnings"; exit 1 }
+          }
+          exit 0
+
+      - name: Publish the spikes (Native AOT, Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p out
+          # name|project|extra property
+          for spec in \
+            'sheets-engine-plain|spikes/sheets/engine/EngineBench|-p:LinkFormualizer=false' \
+            'sheets-engine-fz|spikes/sheets/engine/EngineBench|' \
+            'sheets-read|spikes/sheets/reading|' \
+            'sheets-grid|spikes/sheets/grid|' \
+            'sheets-grid-culture|spikes/sheets/grid|-p:SheetsCulture=true'
+          do
+            name=${spec%%|*}
+            rest=${spec#*|}
+            project=${rest%%|*}
+            prop=${rest#*|}
+            log="out/$name-publish.log"
+            echo "::group::publish $name"
+            if [ -n "$prop" ]; then
+              dotnet publish "$project" -c Release -r "$RID" "$prop" -o "out/$name" 2>&1 | tee "$log"
+            else
+              dotnet publish "$project" -c Release -r "$RID" -o "out/$name" 2>&1 | tee "$log"
+            fi
+            echo '::endgroup::'
+            if grep -E 'IL[23][0-9]{3}' "$log"; then echo "::error title=Measure (sheets-spikes)::the publish of $name has trim or AOT warnings"; exit 1; fi
+          done
+
+      # Every row names the commit, so the tree must be the commit: nothing tracked may have changed since the checkout (untracked and ignored files
+      # are the build output).
+      - name: The tree is the measured commit (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $changed = git status --porcelain --untracked-files=no
+          if ($changed) { Write-Host '::error title=Measure (sheets-spikes)::a tracked file changed since the checkout, so the commit of the rows would name a tree this run did not use'; exit 1 }
+          exit 0
+
+      - name: The tree is the measured commit (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo '::error title=Measure (sheets-spikes)::a tracked file changed since the checkout, so the commit of the rows would name a tree this run did not use'
+            exit 1
+          fi
+
+      # The checks: exit 0 when they pass, 1 at the first failure (a finding), 2 for bad input. No Excel here, so the engine check skips
+      # MatchesExcel (the Excel comparison is a result of the Windows PC); the differences of the check are written to engine-check/ in the artifact.
+      - name: Check the C# engine
+        run: ./out/sheets-engine-plain/sheets-engine${{ env.EXT }} check --engine csharp --data ${{ env.DATA }} --results ${{ env.OUT }}/engine-check --explained spikes/sheets/engine/explained.json
+
+      - name: Check the Formualizer engine
+        run: ./out/sheets-engine-fz/sheets-engine${{ env.EXT }} check --engine formualizer --data ${{ env.DATA }} --results ${{ env.OUT }}/engine-check --explained spikes/sheets/engine/explained.json
+
+      - name: Check the reading spike
+        run: ./out/sheets-read/sheets-read${{ env.EXT }} check --data ${{ env.DATA }} --work out/sheets-read-work
+
+      - name: Check the grid spike
+        run: ./out/sheets-grid/sheets-grid${{ env.EXT }} --check --data ${{ env.DATA }}
+
+      - name: Check the grid spike (culture build)
+        run: ./out/sheets-grid-culture/sheets-grid${{ env.EXT }} --check --data ${{ env.DATA }}
+
+      # The timed runs (the median of 10 runs after 2 warm-ups; each binary refuses to time unless it is a Native AOT publish). The C# rows come from the
+      # publish without the shim, the Formualizer rows from the linked one, serial (FZ_PARALLEL=0) and parallel (FZ_PARALLEL=1).
+      - name: Time the C# engine
+        run: ./out/sheets-engine-plain/sheets-engine${{ env.EXT }} run --engine csharp --data ${{ env.DATA }} --runs 10 --warmup 2 --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/engine-csharp.csv
+
+      - name: Time the Formualizer engine (serial)
+        env:
+          FZ_PARALLEL: '0'
+        run: ./out/sheets-engine-fz/sheets-engine${{ env.EXT }} run --engine formualizer --data ${{ env.DATA }} --runs 10 --warmup 2 --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/engine-formualizer.csv
+
+      - name: Time the Formualizer engine (parallel)
+        env:
+          FZ_PARALLEL: '1'
+        run: ./out/sheets-engine-fz/sheets-engine${{ env.EXT }} run --engine formualizer --data ${{ env.DATA }} --runs 10 --warmup 2 --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/engine-formualizer-parallel.csv
+
+      - name: Time the reading spike
+        run: ./out/sheets-read/sheets-read${{ env.EXT }} run --data ${{ env.DATA }} --runs 10 --warmup 2 --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/reading.csv
+
+      # The grid in a real window (the runner is in the logged-in desktop session), Avalonia's default rendering and the software one into the same file.
+      - name: Time the grid (default rendering)
+        run: ./out/sheets-grid/sheets-grid${{ env.EXT }} ${{ env.DATA }}/firewall-1m.csv --measure all --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/grid.csv --rendering default
+
+      - name: Time the grid (software rendering)
+        run: ./out/sheets-grid/sheets-grid${{ env.EXT }} ${{ env.DATA }}/firewall-1m.csv --measure all --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/grid.csv --rendering software
+
+      - name: Time the grid sort with the platform's collation (culture build)
+        run: ./out/sheets-grid-culture/sheets-grid${{ env.EXT }} ${{ env.DATA }}/firewall-1m.csv --measure sort --machine ${{ env.MACHINE }} --commit ${{ env.SHEETS_COMMIT }} --out ${{ env.OUT }}/grid-culture.csv
+
+      # LibreOffice as the reference: open and convert, headless, a new profile per run. Last, because it is the longest (the Windows PC needs about
+      # an hour for the 12 runs of each of the three cases, a slower machine more: the job limit may cut it, the artifact keeps the rest); its script fails
+      # with a message when soffice is missing.
+      - name: LibreOffice reference times (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./spikes/sheets/reference/libreoffice-times.ps1 ${{ env.DATA }} ${{ env.OUT }}/libreoffice-times.csv -Soffice $env:RAFFICA_SOFFICE -Machine ${{ env.MACHINE }} -Commit ${{ env.SHEETS_COMMIT }}
+
+      - name: LibreOffice reference times (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash spikes/sheets/reference/libreoffice-times.sh "$DATA" "$OUT/libreoffice-times.csv" "$MACHINE" "$SHEETS_COMMIT"
+
+      # always(): a timeout or a failed later step still keeps what was measured.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && inputs.platform != 'macos-hosted' }}
+        with:
+          name: sheets-spikes-${{ inputs.platform }}
           path: ${{ env.OUT }}
           retention-days: 30
           if-no-files-found: error

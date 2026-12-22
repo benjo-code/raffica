@@ -1,0 +1,34 @@
+== Dynamic-array storage: Excel's own copy of formulas.xlsx against the generator's ==
+xl/metadata.xml: generator 732 chars, Excel copy 733 chars, identical: False; identical when the line ends are made LF: True
+Excel copy sheet3: 6 cells with cm; V2 cm=1 <f t='array' ref='V2:Y18969'> | AA2 cm=1 <f t='array' ref='AA2:AA1003'> | AC2 cm=1 <f t='array' ref='AC2:AC11'> | AE2 cm=1 <f t='array' ref='AE2:AE101'> | AG2 cm=1 <f t='array' ref='AG2:AI11'> | AK2 cm=1 <f t='array' ref='AK2:AK11'>
+Excel copy content type of metadata.xml: application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml
+Excel copy relationship type of metadata.xml: http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata
+Excel copy calcPr: <calcPr calcId="191029"/>
+Excel 16.0 build 20625, caption "Excel (Nicht lizenziertes Produkt)" - EXCEL IS UNLICENSED: read every answer below with that caveat
+== Probe files: recalculation on open, repair prompt ==
+fullcalc.xlsx: repaired=False; open 139 ms; calc state xlDone after 0,01 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
+novalue.xlsx: repaired=False; open 32 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were absent, results are 6/9/yes)
+stale.xlsx: repaired=False; open 30 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
+stale-nocalcpr.xlsx: repaired=False; open 30 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 6 / 9 / yes; per cell: calculated,calculated,calculated (cached values were 999/999/stale, results are 6/9/yes)
+stale-asexcel.xlsx: repaired=False; open 32 ms; calc state xlDone after 0 s; calcMode -4105; Saved=True; B1,B2,B3 = 999 / 999 / stale; per cell: cached,cached,cached (cached values were 999/999/stale, results are 6/9/yes)
+== spill.xlsx: the dynamic-array cells after the SheetWriter round trip ==
+spill.xlsx: repaired=False; open 14244 ms; calc state xlDone after 0 s; Saved=True
+edited cell Calc!N2 reads "allow" (the round trip wrote "allow")
+Calc!A2 (XLOOKUP) reads #NAME?: this Excel does not know the functions, so a spill cannot be judged
+V2: HasSpill=(no answer), SpillingToRange (no answer) (the file says V2:Y18969), HasArray=True, Formula2 ""; sample V2:Y301 against Excel's copy: 1200 of 1200 cells differ, 1200 are #NAME?
+AA2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AA2:AA1003), HasArray=True, Formula2 ""; sample AA2:AA301 against Excel's copy: 300 of 300 cells differ, 300 are #NAME?
+AC2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AC2:AC11), HasArray=True, Formula2 ""; sample AC2:AC11 against Excel's copy: 10 of 10 cells differ, 10 are #NAME?
+AE2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AE2:AE101), HasArray=True, Formula2 ""; sample AE2:AE101 against Excel's copy: 100 of 100 cells differ, 100 are #NAME?
+AG2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AG2:AI11), HasArray=True, Formula2 ""; sample AG2:AI11 against Excel's copy: 30 of 30 cells differ, 30 are #NAME?
+AK2: HasSpill=(no answer), SpillingToRange (no answer) (the file says AK2:AK11), HasArray=True, Formula2 ""; sample AK2:AK11 against Excel's copy: 10 of 10 cells differ, 10 are #NAME?
+SPILL ANSWER: NOT AVAILABLE on this Excel (unlicensed, functions unknown). Rerun after the owner signs in to Office: pwsh spikes/sheets/excel/excel-probes.ps1
+== A workbook made by this script through the object model: a Sheet View and a checkbox cell ==
+checkbox cell (Insert > Checkbox): NOT PROBED - the Excel object model has no member for it (Range has no checkbox property; CommandBars.GetEnabledMso knows no id for it among 6,071 tried names; FormControlCheckBox is the old form-control checkbox, another feature)
+(reading the file made by an earlier run: excel-saved-views.xlsx)
+Excel wrote 12 parts: [Content_Types].xml, _rels/.rels, xl/workbook.xml, xl/_rels/workbook.xml.rels, xl/worksheets/sheet1.xml, xl/theme/theme1.xml, xl/styles.xml, xl/sharedStrings.xml, xl/worksheets/_rels/sheet1.xml.rels, xl/namedSheetViews/namedSheetView1.xml, docProps/core.xml, docProps/app.xml
+sheetViews of sheet1: <sheetViews><sheetView showGridLines='0' tabSelected='1' zoomScale='120' zoomScaleNormal='120' workbookViewId='0'><pane ySplit='1' topLeftCell='A2' activePane='bottomLeft' state='frozenSplit'/><selection pane='bottomLeft'/></sheetView></sheetViews>
+xl/namedSheetViews/namedSheetView1.xml: 482 chars: <?xml version='1.0' encoding='UTF-8' standalone='yes'?> <namedSheetViews xmlns='http://schemas.microsoft.com/office/spreadsheetml/2019/namedsheetviews' xmlns:x='http://schemas.openxmlformats.org/spreadsheetml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' mc:Ignorable='x14' xmlns:x14='http://schemas.microsoft.com/office/spreadsheetml/2009/9/main'><namedSheetView name='probe-view' id='{C857CAC2-B96A-4555-B128-7A63B9690F41}'/></namedSheetViews>
+content types of those parts: /xl/namedSheetViews/namedSheetView1.xml = application/vnd.ms-excel.namedsheetviews+xml
+relationships to those parts: ../namedSheetViews/namedSheetView1.xml (http://schemas.microsoft.com/office/2019/04/relationships/namedSheetView)
+== The Excel-saved Sheet View file after the round trip (sheets-read probe-roundtrip) ==
+excel-saved-views-roundtrip.xlsx: repaired=False; B2 reads 4242; named sheet views 1; freeze panes True; zoom 120; grid lines False

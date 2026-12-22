@@ -1,0 +1,17 @@
+date,machine,os,engine,metric,median,min,max,unit,commit
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,open/rules.xlsx,1034.992,1025.723,1061.752,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,open/formulas.xlsx,14806.515,14732.106,14915.959,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,open/formulas-1m.xlsx,19775.569,19606.387,22948.111,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,open-excel-copy/rules.xlsx,1145.233,1127.309,1183.927,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,open-excel-copy/formulas.xlsx,13097.147,13046.251,13345.141,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,open-excel-copy/formulas-1m.xlsx,21699.664,21514.906,22149.26,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,calc-full/formulas.xlsx,2427.278,2344.068,2582.922,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,calc-full/formulas-1m.xlsx,112.941,109.776,213.598,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,edit-few/formulas.xlsx,68.6,66.796,72.431,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,edit-many/formulas.xlsx,58.956,46.971,74.897,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,save/formulas.xlsx,2992.486,2973.45,3046.268,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,sort-address/rules-1m,6525.42,6482.345,6592.737,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,sort-hits/rules-1m,5415.688,5290.464,5558.586,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,autofilter-contains-address/rules-1m,1560.889,1555.921,1572.539,ms,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,autofilter-contains-address/rules-1m/visible-rows,1351,1351,1351,rows,02bcbfab
+2026-12-21,Windows Ryzen 7 7800X3D,Microsoft Windows 11 Pro 10.0.26300,excel,csv-open/firewall-50k.csv,521.207,519.057,523.143,ms,02bcbfab

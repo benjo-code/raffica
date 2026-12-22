@@ -1,0 +1,7 @@
+read the generator's workbook: 10.0 s
+read Excel's copy: 10.9 s
+IronCalc's values read from artifacts/spikes/sheets-ironcalc/work/values.pkl
+IronCalc: load 9.5 s, evaluate 226.7 s (one run, informal; from the run that wrote the cache)
+IronCalc 0.9.1; 510,225 formula cells, 77,018 further cells in Excel's spill ranges
+compared 587,235 cells (8 in the volatile cone skipped), 0 not computed, 0 differ
+diff file spikes/sheets/engine/results/diff-ironcalc.csv; not-computed file spikes/sheets/engine/results/diff-ironcalc.not-computed.csv

@@ -1,0 +1,11 @@
+soffice: soffice.exe
+probe files (column B, rows 1 to 3; the results are 6 / 9 / yes):
+  fullcalc.xlsx: 999 / 999 / yes  per cell: cache,cache,calculated  (cached: 999/999/stale)
+  novalue.xlsx: 6 / 9 / yes  per cell: calculated,calculated,calculated  (cached: none)
+  stale.xlsx: 999 / 999 / yes  per cell: cache,cache,calculated  (cached: 999/999/stale)
+  stale-nocalcpr.xlsx: 999 / 999 / yes  per cell: cache,cache,calculated  (cached: 999/999/stale)
+  stale-asexcel.xlsx: 999 / 999 / yes  per cell: cache,cache,calculated  (cached: 999/999/stale)
+  stale-appxml.xlsx: 999 / 999 / yes  per cell: cache,cache,calculated  (cached: 999/999/stale)
+  stale-zerocache.xlsx: 6 / 9 / yes  per cell: calculated,calculated,calculated  (cached: 0/0/0)
+  stale-generatorshape.xlsx: 6 / 9 / yes  per cell: calculated,calculated,calculated  (cached: 0/0/0)
+formulas.xlsx, Calc sheet, A to K, rows 2 to 3000: 32,989 cells compared (11,996 numbers, 20,993 texts and logicals), 0 differ from Excel's copy
