@@ -1,4 +1,4 @@
-# Speed measurement of the shell probe, of the gallery app's frame, of the PDF app, of the Write app and of a reference app (the predecessor,
+# Speed measurement of the shell probe, of the gallery app's frame, of the PDF app, of the Write app, of the Sheets libraries and of a reference app (the predecessor,
 # pinned by commit) on the project owner's own machines (real GPU, active display).
 #
 # SECURITY: This workflow executes repository code on personal machines, with the owner's user rights.
@@ -20,12 +20,13 @@
 #   empty, a 40-hex commit id or a plain branch name, never pull/N/head or refs/pull/... (the check of linux-update-check.yml and
 #   windows-update-check.yml). Only the app comes from `ref`: it is checked out into `measured/` and published from there. The measuring tool
 #   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs, testdata/write-corpus) and this file stay those of the dispatch ref, so the
-#   limits are always the current ones. The target `reference` takes its commit from `reference_ref` and rejects a `ref`.
+#   limits are always the current ones. The exception is the target `sheets`: its bench holds the limits and is built from `ref` too. The target `reference` takes its commit from `reference_ref` and rejects a `ref`.
 # Procedure: bench/shell-probe/RUNNERS.md and bench/shell-probe/README.md; spec section 9.3.
 #
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=pdf -f note="<machine note>"
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=pdf -f note="<machine note>" -f ref=<branch or 40-hex commit>
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=write -f note="<machine note>" -f ref=<branch or 40-hex commit>
+#   gh workflow run measure.yml --ref dev -f platform=linux -f target=sheets -f note="<machine note>"
 #   gh workflow run measure.yml --ref dev -f platform=macos-hosted -f target=write -f note="hosted record"
 #
 # The platform macos-hosted is the one exception to the owner's runners: it runs on the GitHub-hosted macos-15 runner (Apple silicon, osx-arm64,
@@ -50,12 +51,12 @@ on:
         type: string
         required: true
       target:
-        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
+        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the Sheets libraries (headless, two files of 1,000,000 rows; milestone 5.1), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
         type: choice
         default: gallery
-        options: [gallery, probe, pdf, write, reference]
+        options: [gallery, probe, pdf, write, sheets, reference]
       cases:
-        description: all, or cold-reboot (one cold run of the frame, right after a reboot; not for the reference)
+        description: all, or cold-reboot (one cold run of the frame, right after a reboot; not for sheets and the reference)
         type: choice
         default: all
         options: [all, cold-reboot]
@@ -94,8 +95,8 @@ permissions:
 env:
   AVALONIA_TELEMETRY_OPTOUT: '1'
   RID: ${{ fromJSON('{"windows":"win-x64","linux":"linux-x64","macos":"osx-x64","macos-hosted":"osx-arm64"}')[inputs.platform] }}
-  EXE: out/app/${{ inputs.target == 'gallery' && 'RafficaGallery' || inputs.target == 'pdf' && 'RafficaPdf' || inputs.target == 'write' && 'RafficaWrite' || 'ShellProbe' }}${{ inputs.platform == 'windows' && '.exe' || '' }}
-  PROJECT: ${{ inputs.target == 'gallery' && 'src/Raffica.Gallery' || inputs.target == 'pdf' && 'src/Raffica.Pdf' || inputs.target == 'write' && 'src/Raffica.Write' || 'bench/shell-probe/ShellProbe' }}
+  EXE: out/app/${{ inputs.target == 'gallery' && 'RafficaGallery' || inputs.target == 'pdf' && 'RafficaPdf' || inputs.target == 'write' && 'RafficaWrite' || inputs.target == 'sheets' && 'sheets-bench' || 'ShellProbe' }}${{ inputs.platform == 'windows' && '.exe' || '' }}
+  PROJECT: ${{ inputs.target == 'gallery' && 'src/Raffica.Gallery' || inputs.target == 'pdf' && 'src/Raffica.Pdf' || inputs.target == 'write' && 'src/Raffica.Write' || inputs.target == 'sheets' && 'bench/sheets-bench' || 'bench/shell-probe/ShellProbe' }}
   # The engine benchmark of the target write (bench/write-layout, published to out/engine next to the app).
   ENGINE_EXE: out/engine/write-layout-bench${{ inputs.platform == 'windows' && '.exe' || '' }}
   OUT: out/measure-${{ github.run_id }}
@@ -128,11 +129,13 @@ jobs:
         env:
           REF_INPUT: ${{ inputs.ref }}
           TARGET: ${{ inputs.target }}
+          CASES: ${{ inputs.cases }}
         run: |
           $r = [string]$env:REF_INPUT
           $refOk = ($r -eq '') -or ($r -cmatch '^[0-9a-f]{40}$') -or (($r -cmatch '^[A-Za-z0-9._/-]+$') -and -not ($r -cmatch '^pull/') -and -not ($r -cmatch '\.\.') -and (-not ($r -cmatch '^refs/') -or ($r -cmatch '^refs/heads/')))
           if (-not $refOk) { Write-Host '::error title=Measure::ref is not allowed: only empty, a commit id or a branch name (no pull/..., no refs/pull/...)'; exit 1 }
           if ($r -ne '' -and $env:TARGET -eq 'reference') { Write-Host '::error title=Measure::ref is not for the target reference (it takes reference_ref)'; exit 1 }
+          if ($env:TARGET -eq 'sheets' -and $env:CASES -eq 'cold-reboot') { Write-Host '::error title=Measure::cases=cold-reboot is not for the target sheets'; exit 1 }
           exit 0
 
       - name: Validate the ref input (Linux, macOS)
@@ -141,6 +144,7 @@ jobs:
         env:
           REF_INPUT: ${{ inputs.ref }}
           TARGET: ${{ inputs.target }}
+          CASES: ${{ inputs.cases }}
         run: |
           export LC_ALL=C
           ref_ok=false
@@ -151,6 +155,7 @@ jobs:
           fi
           [[ "$ref_ok" == true ]] || { echo '::error title=Measure::ref is not allowed: only empty, a commit id or a branch name (no pull/..., no refs/pull/...)'; exit 1; }
           if [[ -n "$REF_INPUT" && "$TARGET" == reference ]]; then echo '::error title=Measure::ref is not for the target reference (it takes reference_ref)'; exit 1; fi
+          if [[ "$TARGET" == sheets && "$CASES" == cold-reboot ]]; then echo '::error title=Measure::cases=cold-reboot is not for the target sheets'; exit 1; fi
 
       # The `ref` input is built and run on the owner's own machine, so it must be code of this repository and never code of a fork
       # or a pull request (the head commit of a fork's pull request can be fetched by its id): a branch name must exist in this
@@ -304,6 +309,12 @@ jobs:
         if: inputs.target == 'write'
         working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
         run: dotnet publish bench/write-layout -c Release -r ${{ env.RID }} -o "${{ github.workspace }}/out/engine"
+
+      # The corpus tool of the target sheets writes the two large files the bench reads (the "app" of this target is the bench).
+      - name: Publish the corpus tool (Native AOT, sheets)
+        if: inputs.target == 'sheets'
+        working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
+        run: dotnet publish bench/sheets-corpus -c Release -r ${{ env.RID }} -o "${{ github.workspace }}/out/sheets-corpus"
 
       # The reference app, from its own checkout (the SDK picks up that repository's global.json and NuGet.config). The inputs
       # were validated by the first step. Its publish needs nothing else: the native OCR library that its CI fetches is
@@ -1096,6 +1107,40 @@ jobs:
         shell: bash
         run: dotnet run bench/shell-probe/measure.cs -- check --target write --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$GITHUB_STEP_SUMMARY"
 
+      # The Sheets libraries (bench/sheets-bench): both large files are generated (about 300 MB, not uploaded), then 2 warm-ups and 10 runs, each sample a process of its
+      # own. `--check` judges the first screens (100 ms), the span reader over a bare XmlReader (2 times) and a viewport of 5,000 values (2 ms) and fails the job over a
+      # limit; whole files, saves and memory are recorded (Docs/DECISIONS.md, "Raffica Sheets: model and XLSX layer (M5.1)"). On a hosted runner nothing is judged.
+      - name: Generate the large files (sheets)
+        if: inputs.cases == 'all' && inputs.target == 'sheets'
+        run: out/sheets-corpus/sheets-corpus${{ inputs.platform == 'windows' && '.exe' || '' }} generate --large --out out/sheets-data
+
+      - name: Speed of the Sheets libraries (Windows)
+        if: inputs.cases == 'all' && inputs.target == 'sheets' && runner.os == 'Windows'
+        shell: powershell
+        env:
+          MEASURED_DIR: ${{ inputs.ref != '' && 'measured' || '.' }}
+        run: |
+          $commit = ("$(git -C $env:MEASURED_DIR rev-parse HEAD)").Trim()
+          & "$env:EXE" run --data out/sheets-data --runs 10 --warmup 2 --machine windows --commit $commit --out "$env:OUT/sheets.csv" --check | Tee-Object -FilePath "$env:OUT/sheets.txt"
+          $code = $LASTEXITCODE
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value (@('```') + @(Get-Content "$env:OUT/sheets.txt" | Where-Object { $_ -notmatch '^run ' }) + @('```')) -Encoding utf8
+          exit $code
+
+      - name: Speed of the Sheets libraries (Linux, macOS)
+        if: inputs.cases == 'all' && inputs.target == 'sheets' && runner.os != 'Windows'
+        shell: bash
+        env:
+          MEASURED_DIR: ${{ inputs.ref != '' && 'measured' || '.' }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          check=--check
+          if [ "$PLATFORM" = macos-hosted ]; then check=; fi
+          code=0
+          "$EXE" run --data out/sheets-data --runs 10 --warmup 2 --machine "$PLATFORM" --commit "$(git -C "$MEASURED_DIR" rev-parse HEAD)" --out "$OUT/sheets.csv" $check > "$OUT/sheets.txt" || code=$?
+          cat "$OUT/sheets.txt"
+          { echo '```'; grep -v '^run ' "$OUT/sheets.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
       # The verdict against the limits of Docs/DECISIONS.md ("Speed targets of the frame (M1)"), written to the job summary. It
       # fails the job above a limit or with a missing CSV; macOS has no limits and is indicative only. Two steps, because the
       # path of the summary file is a different variable in PowerShell and bash.
@@ -1113,7 +1158,7 @@ jobs:
       # CSVs (the same text is kept as summary.md in the artifact). Recorded, not judged. Written for macOS bash 3.2 and BSD awk: the values
       # are sorted by sort first, awk reads the median per group.
       - name: Summary of the hosted macOS record
-        if: ${{ !cancelled() && inputs.platform == 'macos-hosted' && inputs.target != 'reference' }}
+        if: ${{ !cancelled() && inputs.platform == 'macos-hosted' && inputs.target != 'reference' && inputs.target != 'sheets' }}
         shell: bash
         env:
           TARGET: ${{ inputs.target }}

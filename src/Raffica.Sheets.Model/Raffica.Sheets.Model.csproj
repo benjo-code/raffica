@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The readers fill the cell store directly; for everybody else a cell changes only through the worksheet, so the mutators of the store are internal. -->
+    <InternalsVisibleTo Include="Raffica.Sheets.Csv" />
+    <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+    <InternalsVisibleTo Include="Raffica.Sheets.Xlsx" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,131 @@
+using System.Collections;
+using System.Diagnostics.CodeAnalysis;
+
+namespace Raffica.Sheets.Model;
+
+/// <summary>The extras of a sheet's cells, tracked like a <see cref="TrackedList{T}"/>.</summary>
+internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, CellExtra>
+{
+    private readonly Dictionary<CellRef, CellExtra> _items = [];
+
+    /// <summary>The same cells for reading only.</summary>
+    public IReadOnlyDictionary<CellRef, CellExtra> Items => _items;
+
+    public int Count => _items.Count;
+
+    public bool IsReadOnly => false;
+
+    public ICollection<CellRef> Keys => _items.Keys;
+
+    public ICollection<CellExtra> Values => _items.Values;
+
+    public CellExtra this[CellRef key]
+    {
+        get => _items[key];
+        set
+        {
+            Check(key, value);
+            if (!_items.TryGetValue(key, out var old) || old != value)
+            {
+                _items[key] = value;
+                owner.RaiseChanged();
+            }
+        }
+    }
+
+    /// <summary>Sets an extra for a reader, null removes it: no revision, and allowed while the sheet is not loaded.</summary>
+    public void Fill(CellRef key, CellExtra? value)
+    {
+        if (value is null)
+        {
+            _items.Remove(key);
+        }
+        else
+        {
+            _items[key] = value;
+        }
+    }
+
+    /// <summary>Removes what belongs to the value of a cell (metadata indices, a type or value the model has no form for) without raising the revision; the caller raises it.</summary>
+    public bool DropValue(CellRef key)
+    {
+        if (!_items.TryGetValue(key, out var old))
+        {
+            return false;
+        }
+
+        var kept = old with { CellMetadata = null, ValueMetadata = null, RawType = null, RawValue = null };
+        if (kept == old)
+        {
+            return false;
+        }
+
+        if (kept.Phonetic || kept.ChildXml is not null)
+        {
+            _items[key] = kept;
+        }
+        else
+        {
+            _items.Remove(key);
+        }
+
+        return true;
+    }
+
+    public void Add(CellRef key, CellExtra value)
+    {
+        Check(key, value);
+        _items.Add(key, value);
+        owner.RaiseChanged();
+    }
+
+    public bool Remove(CellRef key)
+    {
+        owner.CheckCanChange();
+        if (!_items.Remove(key))
+        {
+            return false;
+        }
+
+        owner.RaiseChanged();
+        return true;
+    }
+
+    public void Clear()
+    {
+        owner.CheckCanChange();
+        if (_items.Count > 0)
+        {
+            _items.Clear();
+            owner.RaiseChanged();
+        }
+    }
+
+    public bool ContainsKey(CellRef key) => _items.ContainsKey(key);
+
+    public bool TryGetValue(CellRef key, [MaybeNullWhen(false)] out CellExtra value) => _items.TryGetValue(key, out value);
+
+    public IEnumerator<KeyValuePair<CellRef, CellExtra>> GetEnumerator() => _items.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    void ICollection<KeyValuePair<CellRef, CellExtra>>.Add(KeyValuePair<CellRef, CellExtra> item) => Add(item.Key, item.Value);
+
+    bool ICollection<KeyValuePair<CellRef, CellExtra>>.Contains(KeyValuePair<CellRef, CellExtra> item) => _items.Contains(item);
+
+    void ICollection<KeyValuePair<CellRef, CellExtra>>.CopyTo(KeyValuePair<CellRef, CellExtra>[] array, int arrayIndex) =>
+        ((ICollection<KeyValuePair<CellRef, CellExtra>>)_items).CopyTo(array, arrayIndex);
+
+    bool ICollection<KeyValuePair<CellRef, CellExtra>>.Remove(KeyValuePair<CellRef, CellExtra> item)
+    {
+        owner.CheckCanChange();
+        return _items.Contains(item) && Remove(item.Key);
+    }
+
+    private void Check(CellRef key, CellExtra value)
+    {
+        owner.CheckCanChange();
+        CellGrid.CheckCell(key.Row, key.Col);
+        ArgumentNullException.ThrowIfNull(value);
+    }
+}

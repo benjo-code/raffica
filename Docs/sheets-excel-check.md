@@ -1,0 +1,105 @@
+# Raffica Sheets: the check of saved files in Excel
+
+What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workbook that Sheets saved**, with no repair, and shows the values it should. CI proves that a saved file holds the same workbook and that every part a save does not write keeps its bytes; it runs no Excel. These checks were run by script on the Windows PC on 2026-12-23 with **Excel 16.0 build 20625** (Microsoft 365, signed in, German, Windows 11), hidden, with macros off and links not updated. Nobody looked at a rendered sheet, and nothing was checked on a Mac.
+
+## Tools
+
+- `tools/excel-open-check.ps1` opens a copy of each file with `CorruptLoad = xlNormalLoad`, so Excel repairs nothing on its own: a damaged file fails to open. It also fails a file that Excel calls repaired or wrote a repair log for. `-Expect` compares cells with `Range.Value2` after Excel has calculated, `-Baseline` compares the used range and every formula (`Formula2`) and value with a file of the same name; a cell Excel does not give fails the file. The exit code is the number of files that failed, 101 for bad arguments or while another Excel is open.
+- `tools/excel-make-specimens.ps1` makes the corpus files `excel-formulas`, `excel-formats` and `excel-arrays`.
+- `sheets-corpus run --keep <dir>` leaves both saved forms of every workbook of the corpus: `plain/` (nothing changed, so nothing is written anew) and `rewritten/` (every sheet, the styles and the workbook part written from the model, `RewriteAll`).
+- `sheets-corpus edit` makes one change through the library; its sheets count from 0.
+
+`$corpus` below stands for `dotnet run --project bench/sheets-corpus -c Release --`.
+
+## Every workbook of the corpus
+
+```
+$corpus run --root testdata/sheets-corpus --keep artifacts/sheets-corpus/kept
+pwsh tools/excel-open-check.ps1 artifacts/sheets-corpus/kept/plain/*.xls?
+pwsh tools/excel-open-check.ps1 artifacts/sheets-corpus/kept/rewritten/*.xls? -Baseline artifacts/sheets-corpus/kept/plain
+```
+
+| Files | Result |
+|---|---|
+| 43 saved plain (the corpus without its 3 CSV files) | all open without repair, `failed: 0` |
+| the same 43 saved with `RewriteAll` | all open without repair, `failed: 0`; Excel finds the same used ranges, formulas and values as in the plain ones: 79,085 formulas and values read and compared, one cell by its value only (below) |
+
+`generated-values` has a text of 32,767 characters, the longest a cell can hold (`A30` of the second sheet). Excel gives no `Formula2` for it, nor for its whole range, so that range is read row by row and this cell is compared by `HasFormula` (no) and its whole `Value2`. For a text a little over 8,192 characters `Formula2` is cut off without an error; `Value2` is not. The first run recorded 79,023: the script then took the missing table of that range (64 cells) for equal on both sides. Read properly, nothing differs.
+
+The baseline compares formulas and values only. Formats, rules, tables, charts and pivot tables are covered by "opens without repair" here and by the comparison of the model in CI.
+
+## What the check itself is proven to find
+
+| Forced | Result |
+|---|---|
+| a damaged file (the control with the old calculation chain, below) | fails: Excel refuses to open it |
+| a cell with another value, also the one with the long text; a wrong expected value | fails at that cell |
+| a property that Excel does not give (a changed copy of the script) | fails: "cannot be read" |
+| a failed search for the filled cells of a large sheet (a changed copy of the script) | fails: the cells found must be as many as `COUNTA` counts |
+
+**Not proven:** the branch for a file that Excel opened and says it repaired (its name, its title or a repair log). With `xlNormalLoad` the damaged file was refused, and no file here made Excel take that branch.
+
+## The calculation chain
+
+`xl/calcChain.xml` lists the cells with a formula. A save that changed a value or a formula leaves the part out; Excel builds it again.
+
+| File | Command | Result in Excel |
+|---|---|---|
+| `excel-formulas`, a plain formula replaced by its result | `$corpus edit --in <in> --out <out> --clear-formula 0!D2` | opens without repair; `Data!D2=2`, `D12=770` |
+| the same with the master of a shared formula | `... --clear-formula 0!D3` | opens without repair; the followers keep their formula: `Data!D4=18`, `D11=200`, `D12=770` |
+| **control:** the first one with the old chain left in | `... --clear-formula 0!D2 --keep-calc-chain` | **Excel does not open it** (error 0x800A03EC), as expected |
+
+So a chain that names a cell without a formula is damage for Excel, and the check finds such damage.
+
+## An input changed, with results that depend on it
+
+Sheets calculates nothing in 5.1: the file still holds the old results, and `fullCalcOnLoad="1"` asks Excel for new ones.
+
+| File and change | Expected in Excel | Result |
+|---|---|---|
+| `excel-formulas`, not changed | `Data!D2=2`, `D12=770`, `F2=770`; `Summary!B1=770`, `B2=low`, `B3=FALSE`, `B6=#N/A`, `B7=#DIV/0!`, `B8=Total: 770` | ok |
+| `excel-formulas`, `--set 0!B2=100` | `Data!D2=100`, `E2=200` (array formula), `F2=868` (array formula), `D12=868`; `Summary!B1=868`, `B2=high`, `B3=TRUE`, `B8=Total: 868` | ok |
+| **control:** the same file with the old result expected | `Summary!B1=770` | fails, as expected |
+| **control:** the same file with the unchanged one as its baseline | | fails at the changed cell, as expected |
+| `excel-arrays`, `--set 0!E2=7` (the length of a `SEQUENCE`) | the spill grows by two rows: `Spill!J8=7`, `L2=28` (sum of the spill); `A5=K12`, `F4=none`, `H4=South` | ok |
+| `excel-arrays`, `--set 0!C4=31` | `Spill!C2=31` (inside a `FILTER` spill), `J6=5` | ok |
+| `excel-formats`, `--set 0!C4=11.5` | `Report!I7=127` (over a name of the sheet), `I8=12065` (over a constant name), `C16=127` (total row of a table) | ok |
+
+**When Excel keeps an old result.** The file with `B2=100` was changed by hand (a script that was thrown away edited `xl/workbook.xml`; no command of the repository makes these files) to see which of the two safeguards matters:
+
+| `fullCalcOnLoad="1"` | `<fileVersion appName="xl" ...>` | `Summary!B1` in Excel |
+|---|---|---|
+| yes | no (what Sheets writes) | 868, calculated |
+| yes | yes | 868, calculated |
+| no | no | 868, calculated |
+| no | yes | **770, the old result** |
+
+Excel trusts the results of a file that says Excel wrote it. Either safeguard alone is enough, and Sheets has both: it writes the flag and never the `fileVersion`. (Spike 4 saw a file with `appName="xl"` recalculated as well; its other attributes were not the same, and why the two differ was not looked into.)
+
+## A workbook of 1,000,000 rows
+
+`formulas-1m.xlsx` (17 columns, one shared formula over all rows) is not in the corpus and never committed.
+
+```
+$corpus generate --out artifacts/sheets-corpus --large
+$corpus add artifacts/sheets-corpus/formulas-1m.xlsx --root artifacts/sheets-corpus/large-root --id formulas-1m --source generated --license GPL-3.0-or-later --license-file LICENSE
+$corpus run --root artifacts/sheets-corpus/large-root --keep artifacts/sheets-corpus/large-kept
+$corpus edit --in artifacts/sheets-corpus/formulas-1m.xlsx --out artifacts/sheets-corpus/large-kept/edited.xlsx --set 0!M1000000=7
+```
+
+| File | Expected in Excel | Result |
+|---|---|---|
+| as generated, saved plain, saved with `RewriteAll` | `Rules!Q5=838824.75`, `Q1000000=392830`, `Q1000001=0`, `J1000001=25` | all three open without repair and hold the values (61 s for the three) |
+| saved after the change of `M1000000` to 7 | `Rules!M1000000=7`, `Q1000000=7`; `Q5=838824.75`, `J1000001=25` | opens without repair, calculated (23 s) |
+
+These cells were looked at, not all 17,000,000.
+
+## The files made with Excel
+
+```
+pwsh tools/excel-make-specimens.ps1 -Out C:\Users\Public\raffica-specimens
+```
+
+- An Excel that is signed in writes the name of the account into `docProps/core.xml` as the one who saved last, even when `Application.UserName` is something else: the first files the script made held it, and the script's own search refused them. The script therefore also sets `RemovePersonalInformation`. The author and the last author in the files are **empty** (not "Raffica"), `workbookPr` has `filterPrivacy="1"`, and Excel does not write the folder into `xl/workbook.xml`.
+- Every part of the three files was searched for the user name of Office and its words, the name of the Windows user, the name of the computer, a user folder and an e-mail address: nothing was found. The script keeps a file only after this search; what it finds or what an aborted run leaves is deleted, and it does not start when Excel gives no user name (each tried with a changed copy). The user name of Office was put back; the entries `UserInfo` of Office in the registry are the same as before.
+- The file properties hold headings in German ("Arbeitsblätter", "Benannte Bereiche"), and the total row of the table has the label "Ergebnis" in the table part: the language of this Excel.

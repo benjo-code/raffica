@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <ProjectReference Include="..\Raffica.Core\Raffica.Core.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+    <!-- For the calculation chain that is kept on purpose (XlsxFile.KeepCalcChain). -->
+    <InternalsVisibleTo Include="sheets-corpus" />
+  </ItemGroup>
+</Project>

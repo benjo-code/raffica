@@ -1,0 +1,108 @@
+namespace Raffica.Sheets.Model;
+
+/// <summary>A workbook: its sheets and what they share. One thread at a time uses it; other threads read cells through a <see cref="CellSnapshot"/>.</summary>
+public sealed class Workbook : IChangeOwner
+{
+    private readonly List<Worksheet> _sheets = [];
+    private int _activeSheet;
+    private CalcSettings _calc = new(false, false, []);
+    private long _cleanRevision;
+
+    public Workbook()
+    {
+        Names = new TrackedList<DefinedName>(this);
+        Unknown = new UnknownContent(this);
+    }
+
+    public StringPool Strings { get; } = new();
+
+    public StyleTable Styles { get; } = new();
+
+    public IReadOnlyList<Worksheet> Sheets => _sheets;
+
+    public TrackedList<DefinedName> Names { get; }
+
+    /// <summary>The zero-based index of the sheet that is shown.</summary>
+    public int ActiveSheet
+    {
+        get => _activeSheet;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(value, _sheets.Count);
+            if (_activeSheet != value)
+            {
+                _activeSheet = value;
+                Revision++;
+            }
+        }
+    }
+
+    /// <summary>Whether day 0 of the dates is in 1904 and not in 1900. Belongs to the file: a change would move every date.</summary>
+    public bool Date1904 { get; internal set; }
+
+    public CalcSettings Calc
+    {
+        get => _calc;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (_calc != value)
+            {
+                _calc = value;
+                Revision++;
+            }
+        }
+    }
+
+    /// <summary>What the model does not understand of the workbook part.</summary>
+    public UnknownContent Unknown { get; }
+
+    /// <summary>Whether the source had more rows than a sheet holds. Such a workbook is not saved.</summary>
+    public bool IsTruncated { get; internal set; }
+
+    /// <summary>Rises with every change of the workbook itself: names, calculation, active sheet, list of sheets. A sheet and the styles have their own.</summary>
+    public long Revision { get; private set; }
+
+    /// <summary>Whether the workbook itself was changed since it was read or saved. A change of a sheet or of the styles is not one, see <see cref="Worksheet.IsDirty"/> and <see cref="StyleTable.IsDirty"/>.</summary>
+    public bool IsDirty => Revision != _cleanRevision;
+
+    /// <summary>Whether <see cref="Worksheet.SetValue"/> or <see cref="Worksheet.SetFormula"/> changed a cell since the workbook was read or saved.</summary>
+    public bool ChangedCells { get; internal set; }
+
+    /// <summary>Adds an empty, loaded sheet at the end.</summary>
+    public Worksheet AddSheet(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var sheet = new Worksheet(this, _sheets.Count, name);
+        _sheets.Add(sheet);
+        Revision++;
+        return sheet;
+    }
+
+    void IChangeOwner.CheckCanChange()
+    {
+    }
+
+    void IChangeOwner.RaiseChanged() => Revision++;
+
+    /// <summary>Sets the active sheet for a reader, which must keep it inside <see cref="Sheets"/>.</summary>
+    internal void FillActiveSheet(int index) => _activeSheet = index;
+
+    internal void FillCalc(CalcSettings calc) => _calc = calc;
+
+    /// <summary>Puts an empty sheet that is not loaded in the place of one, for a reader that is done with it.</summary>
+    internal void ForgetSheet(int index) => _sheets[index] = new Worksheet(this, index, _sheets[index].Name) { IsLoaded = false };
+
+    /// <summary>Makes the present state the clean one, of the workbook, its styles and every sheet.</summary>
+    internal void MarkClean()
+    {
+        _cleanRevision = Revision;
+        ChangedCells = false;
+        Styles.MarkClean();
+        foreach (var sheet in _sheets)
+        {
+            sheet.MarkClean();
+        }
+    }
+}

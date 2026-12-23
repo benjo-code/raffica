@@ -15,6 +15,8 @@
 *.zip binary
 *.docx binary
 *.docm binary
+*.xlsx binary
+*.xlsm binary
 *.7z binary
 *.gz binary
 *.ttf binary
@@ -26,3 +28,6 @@
 
 # Spell checking dictionaries: the bytes must stay exactly the upstream bytes (their SHA-256 is in third-party/dictionaries/README.md)
 src/Raffica.Write.Proofing/Dictionaries/* -text
+
+# Corpus files: their SHA-256 is in the manifest, and the line ends of a CSV file are a part of what is tested
+testdata/sheets-corpus/**/*.csv -text

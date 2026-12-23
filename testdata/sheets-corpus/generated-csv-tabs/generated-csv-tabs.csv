@@ -1,0 +1,11 @@
+﻿key	value	note
+a	1
+b	2.5	"first line
+second line
+third"	one more
+c		 spaces 
+d	-0	'quoted'
+e	1e3	"a ""quote"""
+f	2024-02-29	2023-02-29
+ä ö ü ß	€ 5	日本語 😀
+h

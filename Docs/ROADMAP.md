@@ -61,7 +61,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.8 | Release readiness and security check | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-06-milestone-04-8-release-readiness.md) | 2026-12-07 |
 | 4.9 | Release | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | 2026-12-08 |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | 2026-12-23 |
-| 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | – |
 | 5.2 | Sheets as a fast viewer | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1104,23 +1104,23 @@ The proof of the four spike tasks (ticked on 2026-12-22):
 **Open for the owner (not results):** the checkbox cell is not probed (a person saves `excel-saved-checkbox.xlsx` once, `spikes/sheets/excel/README.md`); real 125 % and 150 % scaling of the grid and its look on the Linux laptop and the Intel Mac (`spikes/sheets/grid/CHECKLIST.md`); LibreOffice on the Windows PC is an unregistered administrative extract; IronCalc and the Excel comparison (MatchesExcel) ran on the Windows PC only. The Windows PC of the spikes is an HP ProDesk 600 G5 Mini with a Core i5-9500T; the spike spec and plan call it a Ryzen 7 7800X3D, which is wrong (labels corrected under `spikes/sheets` on 2026-12-22).
 
 ## Milestone 5.1 – Sheets: model and XLSX round trip
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5
+**Status:** 🔵 in progress · **Plan:** [2026-12-23-milestone-05-1-sheets-model-xlsx.md](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) · **Prerequisites:** M5
 
 Goal: A workbook can be opened, changed in the model and saved, with every part Sheets does not understand kept.
 
 **Tasks**
-- [ ] The UI-free model (workbook, sheets, column-block cell store, shared formula groups, styles, names, tables, validation, conditional formats, unknown content kept)
-- [ ] The XLSX layer: span reader, writer, save guard, package scan and limits
-- [ ] The CSV reader with the one conversion rule
-- [ ] The corpus (`testdata/sheets-corpus`) and its tool (`bench/sheets-corpus`), the project guard
+- [x] The UI-free model (workbook, sheets, column-block cell store, shared formula groups, styles, names, tables, validation, conditional formats, unknown content kept)
+- [x] The XLSX layer: span reader, writer, save guard, package scan and limits
+- [x] The CSV reader with the one conversion rule
+- [x] The corpus (`testdata/sheets-corpus`) and its tool (`bench/sheets-corpus`), the project guard
 
 **Acceptance criteria**
-- [ ] Every corpus file opens and saves, and the parts not loaded are byte-identical (decompressed) after a save
-- [ ] A model change saved and read again gives the same model (tests)
-- [ ] Excel opens every saved corpus file without repair (script, recorded)
-- [ ] A save that changes which cells hold formulas drops `calcChain.xml`, and a file Excel saved opens without repair after a formula is removed (script, recorded)
+- [x] Every corpus file opens and saves, and the parts not loaded are byte-identical (decompressed) after a save – `CorpusRoundTripTests.EveryCorpusFileOpensSavesKeepsUntouchedPartsAndRewritesEqually` (46 files: 43 workbooks, 3 CSV) and, on the Native AOT tool on the Windows PC, `sheets-corpus check` and `run --root testdata/sheets-corpus` (exit 0, every column true), 2026-12-23.
+- [x] A model change saved and read again gives the same model (tests) – `RoundTripTests.EveryModelChangeSurvivesSaveAndReopen`, `RoundTripTests.RewriteAllGivesAnEqualModel` and the `rewriteEqual` column of `sheets-corpus run`, compared by `WorkbookComparer`; 898 tests of `Raffica.Sheets.Tests`, 897 passed, 1 skipped (a symbolic link that this Windows account cannot make), 2026-12-23.
+- [x] Excel opens every saved corpus file without repair (script, recorded) – `tools/excel-open-check.ps1` on the Windows PC (Excel 16.0 build 20625), 2026-12-23: 43 of 43 workbooks open without repair, saved plain and with every sheet written from the model, 79,085 formulas and values equal (`Docs/sheets-excel-check.md`). The three CSV files are not saved in 5.1.
+- [x] A save that changes which cells hold formulas drops `calcChain.xml`, and a file Excel saved opens without repair after a formula is removed (script, recorded) – `CalcChainTests.ARemovedFormulaDropsCalcChainItsRelationshipAndContentType`; `tools/excel-open-check.ps1` on `excel-formulas` after `sheets-corpus edit --clear-formula` of a plain formula and of a shared master: opens without repair, and the control with the old chain is refused (`Docs/sheets-excel-check.md`), 2026-12-23.
 - [ ] The first-screen limits of section 5 of the spec hold in a headless bench on the Linux laptop
-- [ ] The AOT publish has no IL warnings in the libraries
+- [x] The AOT publish has no IL warnings in the libraries – `dotnet publish` of `bench/sheets-corpus` and `bench/sheets-bench` with `-r win-x64` on the Windows PC: no `IL2xxx` or `IL3xxx` in the logs, both tools run, 2026-12-23. `ci.yml` checks Linux, Windows and both macOS architectures from the pull request on.
 
 ## Milestone 5.2 – Sheets as a fast viewer
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.1
