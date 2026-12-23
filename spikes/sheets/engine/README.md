@@ -207,13 +207,13 @@ Median (min to max) of 10 runs:
 
 | Metric | `results/csharp-first.csv` | `results/csharp.csv` (after the optimisation) | Limit (spec, binding on the Linux laptop) | Excel on the PC |
 |---|---|---|---|---|
-| load `formulas.xlsx` | 1,287.6 ms (1,281.1 to 1,314.6) | 1,288.6 ms (1,283.2 to 1,300.9) | recorded | (open 14,806.5 ms, not comparable) |
-| full recalc `formulas.xlsx` | 3,568.2 ms (3,553.7 to 3,604.0) | **3,310.3 ms** (3,294.0 to 3,334.2) | recorded | 2,427.3 ms |
+| load `formulas.xlsx` | 1,287.6 ms (1,281.1 to 1,314.6) | 1,288.6 ms (1,283.2 to 1,300.9) | recorded | (open 14,845.6 ms, not comparable) |
+| full recalc `formulas.xlsx` | 3,568.2 ms (3,553.7 to 3,604.0) | **3,310.3 ms** (3,294.0 to 3,334.2) | recorded | 2,277.4 ms |
 | load `formulas-1m.xlsx` | 4,935.6 ms (4,900.0 to 5,016.2) | 4,913.3 ms (4,898.3 to 4,998.8) | recorded | |
-| full recalc `formulas-1m.xlsx` | 353.1 ms (349.3 to 364.3) | 352.6 ms (346.2 to 373.4) | recorded | 112.9 ms |
+| full recalc `formulas-1m.xlsx` | 353.1 ms (349.3 to 364.3) | 352.6 ms (346.2 to 373.4) | recorded | 135.7 ms |
 | memory after load and recalc of `formulas-1m.xlsx` (working set) | 1,323.3 MiB (1,323.1 to 1,323.5) | 1,323.3 MiB (1,323.1 to 1,323.4) | recorded | |
-| edit, few dependents (`Lookup!E4`, 10 `COUNTIFS`) | 15.57 ms (15.44 to 15.91) | **3.74 ms** (3.73 to 3.99) | ≤ 16 ms | 68.6 ms |
-| edit, many dependents (`Lookup!E2`, 50,000 `XLOOKUP`) | 293.0 ms (292.2 to 320.2) | 296.3 ms (295.6 to 299.6) | recorded | 59.0 ms |
+| edit, few dependents (`Lookup!E4`, 10 `COUNTIFS`) | 15.57 ms (15.44 to 15.91) | **3.74 ms** (3.73 to 3.99) | ≤ 16 ms | 20.4 ms |
+| edit, many dependents (`Lookup!E2`, 50,000 `XLOOKUP`) | 293.0 ms (292.2 to 320.2) | 296.3 ms (295.6 to 299.6) | recorded | 25.0 ms |
 | viewport read (250 × 20 = 5,000 values) | 0.0321 ms (0.0314 to 0.0673) | 0.0327 ms (0.0324 to 0.0944) | ≤ 2 ms | |
 | native size of `sheets-engine.exe` | 30.572 MiB | 30.582 MiB | recorded | |
 
@@ -234,14 +234,14 @@ Check of 2026-12-21 on the AOT publish of commit `14e7104f` with the shim linked
 | Metric | Formualizer serial | Formualizer parallel | C# (`csharp.csv`) | Limit (spec) | Excel on the PC |
 |---|---|---|---|---|---|
 | load `formulas.xlsx` | 667.2 ms (663.8 to 717.4) | 665.6 ms (663.2 to 698.1) | 1,288.6 ms | recorded | |
-| full recalc `formulas.xlsx` | 2,455.8 ms (2,424.9 to 2,543.6) | **1,769.6 ms** (1,746.7 to 1,794.9) | 3,310.3 ms | recorded | 2,427.3 ms |
+| full recalc `formulas.xlsx` | 2,455.8 ms (2,424.9 to 2,543.6) | **1,769.6 ms** (1,746.7 to 1,794.9) | 3,310.3 ms | recorded | 2,277.4 ms |
 | load + full recalc `formulas.xlsx` (sum of the medians) | 3,123.0 ms | 2,435.2 ms | 4,598.9 ms | | |
 | load `formulas-1m.xlsx` | 5,923.6 ms (5,895.0 to 5,969.0) | 5,941.3 ms (5,884.1 to 5,989.2) | 4,913.3 ms | recorded | |
-| full recalc `formulas-1m.xlsx` | 2,032.4 ms (2,022.7 to 2,082.4) | 1,692.0 ms (1,681.5 to 1,707.8) | **352.6 ms** | recorded | 112.9 ms |
+| full recalc `formulas-1m.xlsx` | 2,032.4 ms (2,022.7 to 2,082.4) | 1,692.0 ms (1,681.5 to 1,707.8) | **352.6 ms** | recorded | 135.7 ms |
 | load + full recalc `formulas-1m.xlsx` (sum of the medians) | 7,956.0 ms | 7,633.3 ms | **5,265.9 ms** | | |
 | memory after load and recalc of `formulas-1m.xlsx` (working set) | **1,012.4 MiB** (1,011.2 to 1,013.2) | 1,008.3 MiB (1,007.0 to 1,011.2) | 1,323.3 MiB | recorded | |
-| edit, few dependents (`Lookup!E4`) | 9.24 ms (9.09 to 9.45) | 15.41 ms (15.14 to 16.08) | **3.74 ms** | ≤ 16 ms | 68.6 ms |
-| edit, many dependents (`Lookup!E2`) | 121.7 ms (120.0 to 137.5) | **56.6 ms** (55.9 to 68.5) | 296.3 ms | recorded | 59.0 ms |
+| edit, few dependents (`Lookup!E4`) | 9.24 ms (9.09 to 9.45) | 15.41 ms (15.14 to 16.08) | **3.74 ms** | ≤ 16 ms | 20.4 ms |
+| edit, many dependents (`Lookup!E2`) | 121.7 ms (120.0 to 137.5) | **56.6 ms** (55.9 to 68.5) | 296.3 ms | recorded | 25.0 ms |
 | viewport read (5,000 values) | 0.844 ms (0.834 to 4.269) | 0.869 ms (0.858 to 3.764) | **0.0327 ms** | ≤ 2 ms | |
 | native size of `sheets-engine.exe` | 48.298 MiB | 48.298 MiB | 30.582 MiB (32,082,432 bytes without the shim in this commit) | recorded | |
 
@@ -249,7 +249,8 @@ Reading the rows:
 
 - **Load and recalc split differently.** The C# load parses every formula and builds its graph; Formualizer's load row is the push across the interface plus the handover (values into its Arrow store, formula texts staged), and its graph is built in the first recalculation (`FZ_TRACE` on `formulas-1m.xlsx`: handover 2.7 s of the load, then graph 1.34 s and evaluation 0.69 s of the recalc). Compare the sums. On `formulas.xlsx` Formualizer is ahead (3.12 s serial, 2.44 s parallel against 4.60 s); on `formulas-1m.xlsx` the C# candidate is (5.27 s against 7.96 s and 7.63 s), and its full recalculation of the one million `IF(AND(...))` rows is 5.8 times faster.
 - **Limits:** both candidates meet the two binding limits on this PC (edit-few ≤ 16 ms, viewport ≤ 2 ms). Formualizer's edit-few has 7 ms of room serial and none parallel (the median is under the limit, one of the ten parallel runs took 16.08 ms: parallel evaluation makes this small edit slower); its viewport read is 26 times the C# one (one range read across the interface and one more call per text cell) and still under the limit. The binding machine is the Linux laptop ("Binding results" above).
-- **Edit-many** (50,000 `XLOOKUP`s): Formualizer is 2.4 times faster serial and 5.2 times parallel than the C# candidate, near Excel's 59.0 ms; the C# candidate's note about an index per lookup range applies.
+- **Excel column:** measured 2026-12-23 with Office signed in (`../excel/README.md`, Results); it replaces the run of 2026-12-21 from the unlicensed state (edits 68.6 and 59.0 ms).
+- **Edit-many** (50,000 `XLOOKUP`s): Formualizer is 2.4 times faster serial and 5.2 times parallel than the C# candidate; Excel takes 25.0 ms, so Formualizer is 2.3 (parallel) to 4.9 (serial) times and the C# candidate 12 times slower than Excel; the C# candidate's note about an index per lookup range applies.
 - **Memory:** about 311 MiB less than the C# candidate (the C# string pool of the rule rows against Formualizer's Arrow columns); both numbers include the harness's own copy of the input.
 - **Size:** the Rust core adds 17.70 MiB to the Windows executable (13.4 and 15.0 MiB on macOS and Linux).
 

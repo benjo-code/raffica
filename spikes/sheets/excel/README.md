@@ -103,22 +103,15 @@ The double click on the comma file (`open`, `firewall-50k.csv`) did not split it
 - **Silent conversions** (every one of them comes with no message): ISO dates and German dates become date serial numbers (56,667 and 33,333 cells; in the comma file only the ISO ones, German dates stay text under US rules); port ranges `1-2` and `10-12` become dates (`01. Feb`, `10. Dez`: 891 cells); `0443` becomes `443` (1,649); version-like values lose their form (`1.10` becomes `1.1` or a date `10. Okt`, `3.4.10` becomes `03.04.2010`: 772 German, 621 US); 48 of the 51 identifiers of 16 digits or more are rounded to 15 significant digits (`52150115831211642` becomes `52150115831211600`).
 - **In the German files 14,601 of 64,697 IPv4 addresses become numbers** (the points read as thousands separators: `172.217.115.204` is stored as `172217115204`, shown with the format `#.##0` and still looking like the address). IPv6, subnets, ranges and lists stay text.
 - **A value starting with `=` becomes a formula and is evaluated** (1,027 cells: `=1+1` shows `2`, `="x"&"y"` shows `xy`); `@SUM(A1)` becomes a formula under US rules only (253 cells, not in the German files, whose function is `SUMME`). Values starting with `+` or `-` stay text. Quotes, commas, semicolons and multi-line comments survive.
-- **Excel needs about 100 s for a 50,000-row CSV that has cells starting with `=`** (single exploratory opens: 85.7 s and 124 s of `Workbooks.Open` and `OpenText` of a German file; a 3,000-row sample: 62 `=` cells cost 2.5 s, 40 ms each, and without them 87 ms). A 1,000,000-row import with every column General (`Workbooks.OpenText`) had not finished after 31 minutes (started 12:42, still working at 13:13; the end was not recorded, so no time is claimed). That is why the sort and filter cases do not start from a CSV import.
+- **Excel needs about 50 s for a 50,000-row CSV with 1,027 cells starting with `=`, about 49 ms per cell** (measured 2026-12-23: the four imports that split the file took 50.1 to 50.3 s; a control on the German UTF-8 file gave 50.2 s with 1,027 formula cells, 25.2 s with 514 and 1.0 s with none, 50,001 rows each). The first, exploratory opens of 2026-12-21 were slower (85.7 s and 124 s of `Workbooks.Open` and `OpenText` of a German file; a 3,000-row sample: 62 `=` cells cost 2.5 s, 40 ms each, and without them 87 ms). A 1,000,000-row import with every column General (`Workbooks.OpenText`) had not finished after 31 minutes (started 12:42, still working at 13:13; the end was not recorded, so no time is claimed). That is why the sort and filter cases do not start from a CSV import.
 - A CSV that is not split (the double click on the comma file) opens in 0.52 s (`csv-open/firewall-50k.csv`, 5 runs).
 
-**Excel's own speed (spike numbers to beat):** `edit-few` 68.6 ms and `edit-many` 59.0 ms (set a value and `Calculate()`, 10 and 50,000 dependents, calculation in all cores), `CalculateFull` 2.4 s on `formulas.xlsx` and 0.11 s on `formulas-1m.xlsx` (one cheap shared formula over 1,000,000 rows), open 1.0 s, 14.8 s (13.1 s for Excel's own copy: the generator's file is recalculated on load, which is most of the difference) and 19.8 s (21.7 s) for `rules.xlsx`, `formulas.xlsx` and `formulas-1m.xlsx`, save of `formulas.xlsx` 3.0 s, sort of 1,000,001 rows 6.5 s by the text column and 5.4 s by the number column, autofilter 1.56 s (1,351 rows stay visible).
+**Excel's own speed (spike numbers to beat, measured 2026-12-23 with Office signed in):** `edit-few` 20.4 ms and `edit-many` 25.0 ms (set a value and `Calculate()`, 10 and 50,000 dependents, calculation in all cores), `CalculateFull` 2.3 s on `formulas.xlsx` and 0.14 s on `formulas-1m.xlsx` (one cheap shared formula over 1,000,000 rows), open 1.1 s, 14.8 s (13.1 s for Excel's own copy: the generator's file is recalculated on load, which is most of the difference) and 20.3 s (22.3 s) for `rules.xlsx`, `formulas.xlsx` and `formulas-1m.xlsx`, save of `formulas.xlsx` 2.7 s, sort of 1,000,001 rows 6.6 s by the text column and 5.4 s by the number column, autofilter 1.59 s (1,351 rows stay visible). The first run of 2026-12-21, taken while Excel reported itself as unlicensed, is in the history of `results/excel-times.csv` (commit `02bcbfab`): its edits were 68.6 and 59.0 ms, the other rows were within about 20 %. Why the edits differ was not established.
 
 **Open points, not run or in doubt (nothing below is invented; each needs the owner's machine):**
 
-1. **Excel on this PC reports itself as unlicensed** (`Application.Caption` is `Excel (Nicht lizenziertes Produkt)` checked after 15:00; a window "Anmelden, um Office einzurichten" showed on instances started from 13:23 on and one visible Excel window with that caption appeared at 14:17). The times were taken between 13:36 and 14:50, the copies at 12:25 and the CSV counts at 13:15 to 13:22; it is **not known when the state began** and whether it changes a time. An early exploratory `edit-few` of 2 runs gave 23 and 30 ms where the 10 recorded runs give 67 to 72 ms; a reason was not found (the unlicensed state is one candidate). **Office is signed in since 2026-12-23; rerun `excel-times.ps1` (about 2 hours) before these times are used as the number to beat;** the expected values (copies) and the import counts do not depend on speed.
-2. **Not run: `csv-open` of the two German files, `csv-open-explicit` of the 50k files, `csv-open` and `csv-open-explicit` of `firewall-1m.csv`.** From about 14:17 on, Excel crashes (a `0xe0000002` exception in `KERNELBASE.dll`, the call returns `0x800706BE`) when it opens any CSV that splits into columns and has cells starting with `=` (the same files opened in 13:15 to 13:22); the first crash was a `Workbooks.OpenText` with a `FieldInfo` array on `firewall-50k.csv`. The double click on a CSV that is not split still works. `Workbooks.Open` of `firewall-1m.csv` by double click fails too ("the Open property cannot be assigned"; the cause was not looked into, probably more physical lines than a sheet has rows). The scripts have these cases. `excel-times.ps1` **overwrites** `results/excel-times.csv` on a full run; a run of fewer cases refuses to overwrite an existing file without `-Append`. To add the missing rows to the recorded ones, run each group on its own, always with `-Append` (the 50k imports take about 2 minutes a run, 6 runs each):
-
-```
-pwsh spikes/sheets/excel/excel-times.ps1 -Append -Cases 'csv-open/firewall-50k-de-*'
-pwsh spikes/sheets/excel/excel-times.ps1 -Append -Cases 'csv-open-explicit/firewall-50k*'
-```
-
-The two 1,000,000-row cases are marked Slow, run only when named exactly and are likely to fail (`csv-open/firewall-1m.csv`: COM error) or to take hours (`csv-open-explicit/firewall-1m.csv`, one run):
+1. **Answered on 2026-12-23: the timings were rerun with Office signed in** (the Results below). The counts and probes of 2026-12-21 that were taken while Excel reported itself as unlicensed do not depend on speed.
+2. **Answered on 2026-12-23 for the 50k files:** all CSV opens ran, the `=` cells no longer crash Excel. **Still not run: `csv-open` and `csv-open-explicit` of `firewall-1m.csv`.** `Workbooks.Open` of it by double click failed on 2026-12-21 ("the Open property cannot be assigned"; the cause was not looked into, probably more physical lines than a sheet has rows). Both cases are marked Slow, run only when named exactly and are likely to fail or to take hours (at 49 ms per `=` cell, `csv-open-explicit`, one run):
 
 ```
 pwsh spikes/sheets/excel/excel-times.ps1 -Append -Cases 'csv-open/firewall-1m.csv'
@@ -171,23 +164,27 @@ So a writer that leaves a formula it could not recalculate sets `fullCalcOnLoad=
 
 ## Results
 
-2026-12-21, commit `02bcbfab`, Windows Intel Core i5-9500T, 10 timed runs after 2 warm-ups unless the case says otherwise (`csv-open`: 5 after 1). Read the caveats above and the open points below first.
+2026-12-23, commit `775534db`, Windows Intel Core i5-9500T, Excel signed in, 10 timed runs after 2 warm-ups unless the case says otherwise (`csv-open` and `csv-open-explicit`: 5 after 1).
 
 | Metric | Median | Min | Max | Unit |
 |---|---:|---:|---:|---|
-| `open/rules.xlsx` | 1,035 | 1,026 | 1,062 | ms |
-| `open/formulas.xlsx` | 14,807 | 14,732 | 14,916 | ms |
-| `open/formulas-1m.xlsx` | 19,776 | 19,606 | 22,948 | ms |
-| `open-excel-copy/rules.xlsx` | 1,145 | 1,127 | 1,184 | ms |
-| `open-excel-copy/formulas.xlsx` | 13,097 | 13,046 | 13,345 | ms |
-| `open-excel-copy/formulas-1m.xlsx` | 21,700 | 21,515 | 22,149 | ms |
-| `calc-full/formulas.xlsx` | 2,427 | 2,344 | 2,583 | ms |
-| `calc-full/formulas-1m.xlsx` | 113 | 110 | 214 | ms |
-| `edit-few/formulas.xlsx` | 68.6 | 66.8 | 72.4 | ms |
-| `edit-many/formulas.xlsx` | 59.0 | 47.0 | 74.9 | ms |
-| `save/formulas.xlsx` | 2,992 | 2,973 | 3,046 | ms |
-| `sort-address/rules-1m` | 6,525 | 6,482 | 6,593 | ms |
-| `sort-hits/rules-1m` | 5,416 | 5,290 | 5,559 | ms |
-| `autofilter-contains-address/rules-1m` | 1,561 | 1,556 | 1,573 | ms |
+| `open/rules.xlsx` | 1,140 | 1,056 | 1,233 | ms |
+| `open-excel-copy/rules.xlsx` | 1,209 | 1,137 | 1,290 | ms |
+| `open/formulas.xlsx` | 14,846 | 14,715 | 15,117 | ms |
+| `open-excel-copy/formulas.xlsx` | 13,135 | 13,110 | 13,273 | ms |
+| `open/formulas-1m.xlsx` | 20,322 | 20,084 | 20,443 | ms |
+| `open-excel-copy/formulas-1m.xlsx` | 22,251 | 22,172 | 22,629 | ms |
+| `csv-open/firewall-50k.csv` | 526 | 524 | 531 | ms |
+| `csv-open/firewall-50k-de-1252.csv` | 50,249 | 50,116 | 50,340 | ms |
+| `csv-open/firewall-50k-de-utf8bom.csv` | 50,142 | 50,106 | 50,261 | ms |
+| `csv-open-explicit/firewall-50k.csv` | 50,164 | 50,134 | 50,270 | ms |
+| `csv-open-explicit/firewall-50k-de-utf8bom.csv` | 50,307 | 50,173 | 50,412 | ms |
+| `calc-full/formulas.xlsx` | 2,277 | 2,252 | 2,363 | ms |
+| `calc-full/formulas-1m.xlsx` | 136 | 114 | 183 | ms |
+| `edit-few/formulas.xlsx` | 20.4 | 19.4 | 20.9 | ms |
+| `edit-many/formulas.xlsx` | 25.0 | 24.2 | 26.0 | ms |
+| `sort-address/rules-1m` | 6,585 | 6,484 | 6,688 | ms |
+| `sort-hits/rules-1m` | 5,378 | 5,298 | 5,516 | ms |
+| `autofilter-contains-address/rules-1m` | 1,585 | 1,581 | 1,592 | ms |
 | `autofilter-contains-address/rules-1m/visible-rows` | 1,351 | 1,351 | 1,351 | rows |
-| `csv-open/firewall-50k.csv` | 521 | 519 | 523 | ms |
+| `save/formulas.xlsx` | 2,664 | 2,658 | 2,706 | ms |
