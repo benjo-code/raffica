@@ -31,13 +31,13 @@ A first start of `soffice --headless --version` with the default profile hung on
 
 ## Binding results of spike 4 (three machines, `a85338f3`, 2026-12-22)
 
-LibreOffice on the three machines through the binding runs (`../README.md`, "The binding runs"; `results/<machine>/libreoffice-times.csv`, 10 runs after 2 warm-ups, "open and convert" with a new profile per run, see "What is timed"); Excel on the Windows PC only (`../excel/README.md`, Results, commit `02bcbfab`, 2026-12-21, **reference only**: that Excel reports itself as unlicensed). Spike 4 has no limits of its own; these are the numbers Sheets is compared with.
+LibreOffice on the three machines through the binding runs (`../README.md`, "The binding runs"; `results/<machine>/libreoffice-times.csv`, 10 runs after 2 warm-ups, "open and convert" with a new profile per run, see "What is timed"); Excel on the Windows PC only (`../excel/README.md`, Results, commit `775534db`, 2026-12-23, Office signed in). Spike 4 has no limits of its own; these are the numbers Sheets is compared with.
 
 | Case | Windows PC (LibreOffice 26.8.3.1) | Linux laptop | Intel Mac | Excel, Windows PC (open alone) | Sheets on the Linux laptop |
 |---|---:|---:|---:|---:|---|
 | `firewall-1m.csv` | 194.8 s (to XLSX) | 123.4 s | 220.0 s | not measured (a 1,000,000-row import had not finished after 31 minutes) | first screen 8.5 ms, whole file 2.1 s (`../reading/README.md`) |
 | `formulas.xlsx` | 28.3 s (to CSV) | 10.0 s | 20.1 s | 14.8 s (13.1 s Excel's own copy) | Formualizer load and recalc 2.0 s, C# 3.9 s (`../engine/README.md`) |
-| `formulas-1m.xlsx` | 65.5 s (to CSV) | 36.0 s | 62.5 s | 19.8 s (21.7 s Excel's own copy) | first screen 9.4 ms, whole active sheet 10.0 s (span reader) |
+| `formulas-1m.xlsx` | 65.5 s (to CSV) | 36.0 s | 62.5 s | 20.3 s (22.3 s Excel's own copy) | first screen 9.4 ms, whole active sheet 10.0 s (span reader) |
 
 - LibreOffice's numbers include its start with a new profile, the recalculation of the generator's placeholder values and the export; they are an upper bound of its open time, not a like-for-like comparison with Excel's `Workbooks.Open` or with Sheets' readers.
 - The binding Windows rows agree with the earlier ones (`results/libreoffice-times.csv`, the same PC): 194.8 against 195.1 s, 28.3 against 28.3 s, 65.5 against 67.3 s.
@@ -47,7 +47,7 @@ LibreOffice on the three machines through the binding runs (`../README.md`, "The
 
 **Machine label corrected (2026-12-22):** the Windows PC of these spikes is an HP ProDesk 600 G5 Mini with an Intel Core i5-9500T (6 logical processors, 31.8 GiB). The earlier rows and this README named it "Ryzen 7 7800X3D" (labels `windows-7800x3d`, `Windows Ryzen 7 7800X3D` and `windows-pc`), which was wrong; the labels were corrected to `windows-i5-9500t` (`Windows Intel Core i5-9500T` in the Excel rows), the numbers are unchanged. The owner's Ryzen PC of the Write measurements is another machine.
 
-Windows Intel Core i5-9500T, Windows 11 Pro 10.0.26300, LibreOffice 26.8.3.1 (administrative extract, see Install), 10 runs after 2 warm-ups per case, commit `dc87e755`, `results/libreoffice-times.csv`. Excel's open of the same files (`../excel/README.md`, Results) was 19.8 s for `formulas-1m.xlsx` and 14.8 s for `formulas.xlsx` (open alone); the two are not the same measurement (below).
+Windows Intel Core i5-9500T, Windows 11 Pro 10.0.26300, LibreOffice 26.8.3.1 (administrative extract, see Install), 10 runs after 2 warm-ups per case, commit `dc87e755`, `results/libreoffice-times.csv`. Excel's open of the same files (`../excel/README.md`, Results) was 20.3 s for `formulas-1m.xlsx` and 14.8 s for `formulas.xlsx` (open alone); the two are not the same measurement (below).
 
 | Metric | Median | Min | Max | Unit |
 |---|---:|---:|---:|---|

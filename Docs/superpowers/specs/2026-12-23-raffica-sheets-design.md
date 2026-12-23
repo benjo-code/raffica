@@ -86,7 +86,7 @@ Calls on top of the spikes **(call)**:
 - A key handler or an edit command is judged on CPU cost (key handler, UI render pass, render-thread draw) at ≤ 16 ms, as Write reads its 16 ms criterion (decision "Raffica Write: the reading of the 16 ms criterion (M4.3)"); frame latency is recorded.
 - **App budgets are set like the PDF and Write ones: measure, then set** (milestone 5.2): cold and warm start with a file, a second file in a running instance, the 1,000,000-row CSV and `formulas-1m.xlsx` to their first sharp frame in the window, scrolling them, memory with them open and the published size; the budget is the median, the limit the budget × 1.25; `measure.yml` gets a `sheets` target and `CheckCommand` a Sheets budget table. **Memory has no limit yet and is a known weak point:** the spike's working set was about 1.1 GiB for the 141 MB CSV (1.7 GiB after sorting and filtering it) and 1.3 GiB for a recalculated `formulas-1m.xlsx`; 5.2 measures it, sets a limit and records what it did to get below it.
 - The Intel Mac is a record of a weak machine; its misses are findings for the owner, never a reason to loosen a limit.
-- **Excel timings are reference only** until they are measured again: the recorded ones were taken while Office on the Windows PC reported itself as unlicensed (signed in since 2026-12-23). The README and the roadmap may say "faster than Excel" only for a number measured against Excel on the same file and machine, with Excel's licensed state named.
+- **Excel timings** were measured on 2026-12-23 with Office signed in (`spikes/sheets/excel/README.md`, Results; edits 20.4 ms with few and 25.0 ms with many dependents, about 50 s for a 50,000-row CSV with 1,027 cells starting with `=`). The README and the roadmap may say "faster than Excel" only for a number measured against Excel on the same file and machine, with Excel's licensed state named.
 - Heavy work (reading the rest of a file, the recalculation after an edit, sort keys, a conditional-format pass over the whole sheet, chart data) starts after the first frame and never blocks typing.
 
 ## 6. Behaviour rules
@@ -198,7 +198,7 @@ Calls of this document (marked above): never recalculate on open, and what a sav
 
 Open (for the owner):
 1. **German function names and the `;` separator: answered on 2026-12-23.** Release 1 takes English names and commas; German names and `;` come definitely later (roadmap backlog).
-2. **Excel is signed in again on the Windows PC** (2026-12-23) and `excel-probes.ps1` was rerun: the spills survive the round trip (`spikes/sheets/excel/README.md`). Still to run, on an idle PC: `excel-times.ps1` (about 2 hours) and the CSV-open cases that did not run. Until then Excel's timings are reference only.
+2. **Excel is signed in again on the Windows PC** (2026-12-23) and `excel-probes.ps1` was rerun: the spills survive the round trip (`spikes/sheets/excel/README.md`). `excel-times.ps1` was rerun the same day, the CSV opens included; only the 1,000,000-row CSV cases have not run. Nothing here is open.
 3. **The checkbox cell is not probed:** a person must make one in Excel (Insert > Checkbox on A1) and save `excel-saved-checkbox.xlsx` once.
 4. **Real 125 % and 150 % display scaling** of the grid, and the look on the Linux laptop and the Intel Mac, were not checked (`spikes/sheets/grid/CHECKLIST.md`); they are a gate of 5.2.
 5. **The Intel Mac misses 1 s for the first collation sort** (1,363 ms): accepted as recorded under the rule of section 5, unless the owner wants it judged.

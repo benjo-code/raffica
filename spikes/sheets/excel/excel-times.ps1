@@ -62,7 +62,7 @@ function New-CaseList {
         $list["open/$n"] = @{ Kind = 'open'; Dir = 'Data'; File = $n }
         $list["open-excel-copy/$n"] = @{ Kind = 'open'; Dir = 'Excel'; File = $n }
     }
-    # Excel needs about 100 s for a 50k CSV that has cells starting with "=" (it parses each as a formula, see the README), so these cases
+    # Excel needs about 50 s for a 50k CSV that has cells starting with "=" (it parses each as a formula, see the README), so these cases
     # take 5 runs after 1 warm-up. firewall-1m.csv with that import would take hours: it is Slow and only runs when asked for by name.
     foreach ($n in 'firewall-50k.csv', 'firewall-50k-de-1252.csv', 'firewall-50k-de-utf8bom.csv') {
         $list["csv-open/$n"] = @{ Kind = 'open'; Dir = 'Data'; File = $n; Runs = 5; Warmup = 1 }
