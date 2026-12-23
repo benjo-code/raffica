@@ -321,6 +321,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with $LASTEXITCODE" }
           if (Select-String -Path out/write-corpus-publish.log -Pattern 'IL[23][0-9]{3}' -Quiet) { throw 'the Write corpus tool publish has trim or AOT warnings' }
 
+      # The Sheets corpus tool and the Sheets bench are the same proof for the Sheets libraries (Raffica.Sheets.Model, .Xlsx and .Csv).
+      - name: Publish the Sheets tools (Native AOT, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          for tool in sheets-corpus sheets-bench; do
+            dotnet publish "bench/$tool" -c Release -r ${{ matrix.rid }} -o "out/$tool" 2>&1 | tee "out/$tool-publish.log"
+            if grep -E 'IL[23][0-9]{3}' "out/$tool-publish.log"; then echo "the $tool publish has trim or AOT warnings" >&2; exit 1; fi
+          done
+
+      - name: Publish the Sheets tools (Native AOT, Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($tool in 'sheets-corpus', 'sheets-bench') {
+            dotnet publish "bench/$tool" -c Release -r ${{ matrix.rid }} -o "out/$tool" 2>&1 | Tee-Object -FilePath "out/$tool-publish.log"
+            if ($LASTEXITCODE -ne 0) { throw "dotnet publish of $tool exited with $LASTEXITCODE" }
+            if (Select-String -Path "out/$tool-publish.log" -Pattern 'IL[23][0-9]{3}' -Quiet) { throw "the $tool publish has trim or AOT warnings" }
+          }
+
       # The Write layout benchmark (bench/write-layout) is the Native AOT proof of the layout engine (SkiaSharp and HarfBuzzSharp
       # included): same rule, then its check (determinism, page numbers) runs on the published binary against the thesis.
       - name: Publish the Write layout benchmark (Native AOT, Linux)
@@ -382,6 +403,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "run exited with $LASTEXITCODE" }
           & ./out/write-corpus/write-corpus.exe table --root testdata/write-corpus --out "$env:RUNNER_TEMP/write-corpus.md"
           if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
+
+      # The Sheets corpus through the published tool, and one sample of the published bench. No time is judged here: the limits belong to measure.yml (target sheets).
+      - name: Sheets corpus check and round trip of the published tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./out/sheets-corpus/sheets-corpus check --root testdata/sheets-corpus
+          ./out/sheets-corpus/sheets-corpus run --root testdata/sheets-corpus
+          ./out/sheets-bench/sheets-bench whole --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
+
+      - name: Sheets corpus check and round trip of the published tools (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          & ./out/sheets-corpus/sheets-corpus.exe check --root testdata/sheets-corpus
+          if ($LASTEXITCODE -ne 0) { throw "check exited with $LASTEXITCODE" }
+          & ./out/sheets-corpus/sheets-corpus.exe run --root testdata/sheets-corpus
+          if ($LASTEXITCODE -ne 0) { throw "run exited with $LASTEXITCODE" }
+          & ./out/sheets-bench/sheets-bench.exe whole --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
+          if ($LASTEXITCODE -ne 0) { throw "whole exited with $LASTEXITCODE" }
 
       # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. A fixed seed and 1000 cases a pull request (the same cases every time, about a minute), so the gate is stable and a failure reproduces with `--replay`;
       # the long runs are fuzz.yml (nightly and by hand, once that file is on main). A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
@@ -590,7 +629,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: dotnet run tools/native-fetch.cs -- --rid osx-x64 --out artifacts/native/osx-x64
 
-      - name: Publish the PDF app, the CLI, the Write app and the Write tools (Native AOT, both architectures)
+      - name: Publish the PDF app, the CLI, the Write app, the Write tools and the Sheets tools (Native AOT, both architectures)
         run: |
           set -eo pipefail
           for rid in osx-arm64 osx-x64; do
@@ -602,9 +641,13 @@ jobs:
             if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-corpus-publish-$rid.log"; then echo "$rid: the Write corpus tool publish has trim or AOT warnings" >&2; exit 1; fi
             dotnet publish bench/write-layout -c Release -r "$rid" -o "out/write-layout-$rid" 2>&1 | tee "$RUNNER_TEMP/write-layout-publish-$rid.log"
             if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-layout-publish-$rid.log"; then echo "$rid: the Write layout benchmark publish has trim or AOT warnings" >&2; exit 1; fi
+            for tool in sheets-corpus sheets-bench; do
+              dotnet publish "bench/$tool" -c Release -r "$rid" -o "out/$tool-$rid" 2>&1 | tee "$RUNNER_TEMP/$tool-publish-$rid.log"
+              if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/$tool-publish-$rid.log"; then echo "$rid: the $tool publish has trim or AOT warnings" >&2; exit 1; fi
+            done
           done
 
-      # The Write corpus tool runs natively (arm64) and the Intel build through Rosetta.
+      # The corpus tools run natively (arm64) and the Intel builds through Rosetta.
       - name: Corpus check and round trip of the published tool
         run: |
           set -e
@@ -617,6 +660,9 @@ jobs:
             $runner "out/write-layout-$rid/write-layout-bench" check --root .
             $runner "out/write-layout-$rid/write-layout-bench" edit --root . --runs 3
             $runner "out/write-layout-$rid/write-layout-bench" edit --root . --background --runs 3
+            $runner "out/sheets-corpus-$rid/sheets-corpus" check --root testdata/sheets-corpus
+            $runner "out/sheets-corpus-$rid/sheets-corpus" run --root testdata/sheets-corpus
+            $runner "out/sheets-bench-$rid/sheets-bench" whole --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
           done
 
       - name: Check the architecture of the executables

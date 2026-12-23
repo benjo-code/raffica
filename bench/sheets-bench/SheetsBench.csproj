@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>sheets-bench</AssemblyName>
+    <RootNamespace>SheetsBench</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />
+    <ProjectReference Include="..\..\src\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
+    <ProjectReference Include="..\..\src\Raffica.Sheets.Xlsx\Raffica.Sheets.Xlsx.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+  </ItemGroup>
+</Project>

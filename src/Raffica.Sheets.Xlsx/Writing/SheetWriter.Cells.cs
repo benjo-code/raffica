@@ -1,0 +1,251 @@
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Xlsx.Reading;
+
+namespace Raffica.Sheets.Xlsx.Writing;
+
+// Rows and cells: the loop a large sheet spends its time in. It makes no object for a cell that needs none.
+internal sealed partial class SheetWriter
+{
+    private static readonly CellExtra s_noExtra = new(null, null, false, null, null, null);
+
+    // The number in the file of each group of shared formulas, by the id of its formula.
+    private readonly Dictionary<int, int> _groups = [];
+
+    private void WriteRows(PartWriter writer, CancellationToken token)
+    {
+        _groups.Clear();
+
+        // Three lists in the order of the file, each with an end that comes after everything.
+        var end = new CellRef(int.MaxValue, 0);
+        using var cells = _sheet.Cells.CellsInRowOrder().GetEnumerator();
+        using var rows = _sheet.RowInfos.GetEnumerator();
+        var extras = _sheet.ExtraItems.Count == 0 ? [] : _sheet.ExtraItems.OrderBy(e => e.Key.Row).ThenBy(e => e.Key.Col).ToArray();
+        var nextExtra = 0;
+        var cell = cells.MoveNext() ? cells.Current : end;
+        var row = rows.MoveNext() ? rows.Current.Key : int.MaxValue;
+        while (true)
+        {
+            var extra = nextExtra < extras.Length ? extras[nextExtra].Key : end;
+            var current = Math.Min(row, Math.Min(cell.Row, extra.Row));
+            if (current == int.MaxValue)
+            {
+                return;
+            }
+
+            token.ThrowIfCancellationRequested();
+            var info = row == current ? rows.Current.Value : null;
+            writer.Start("row");
+            writer.Attribute("r", current + 1);
+            WriteRowInfo(writer, info);
+            while (cell.Row == current || extra.Row == current)
+            {
+                // Metadata or a phonetic flag may stand in a cell that has nothing else.
+                var isCell = cell.Row == current && (extra.Row != current || cell.Col <= extra.Col);
+                var isExtra = extra.Row == current && (!isCell || cell.Col == extra.Col);
+                WriteCell(writer, isCell ? cell : extra, isExtra ? extras[nextExtra].Value : s_noExtra);
+                if (isCell)
+                {
+                    cell = cells.MoveNext() ? cells.Current : end;
+                }
+
+                if (isExtra)
+                {
+                    nextExtra++;
+                    extra = nextExtra < extras.Length ? extras[nextExtra].Key : end;
+                }
+            }
+
+            writer.Raw(info?.ChildXml);
+            writer.End();
+            if (info is not null)
+            {
+                row = rows.MoveNext() ? rows.Current.Key : int.MaxValue;
+            }
+        }
+    }
+
+    private static void WriteRowInfo(PartWriter writer, RowInfo? info)
+    {
+        if (info is null)
+        {
+            return;
+        }
+
+        if (info.Style is { } style)
+        {
+            writer.Attribute("s", style);
+            writer.Flag("customFormat", true);
+        }
+
+        writer.Attribute("ht", info.Height);
+        writer.Flag("hidden", info.Hidden);
+        writer.Flag("customHeight", info.CustomHeight);
+        if (info.OutlineLevel != 0)
+        {
+            writer.Attribute("outlineLevel", info.OutlineLevel);
+        }
+
+        writer.Flag("collapsed", info.Collapsed);
+        writer.Others(info.OtherAttributes);
+    }
+
+    private void WriteCell(PartWriter writer, CellRef at, CellExtra extra)
+    {
+        var block = _sheet.Cells.BlockAt(at.Row, at.Col);
+        var index = at.Row & CellBlock.Mask;
+        var kind = block is null ? CellKind.Empty : (CellKind)block.Kinds[index];
+        var style = block?.StyleAt(index) ?? 0;
+        var formula = block?.FormulaAt(index) ?? -1;
+        var text = kind == CellKind.Text && extra.RawValue is null ? _workbook.Strings[block!.Codes![index]] : default;
+
+        writer.Start("c");
+        writer.Reference("r", at.Row, at.Col);
+        if (style != 0)
+        {
+            writer.Attribute("s", style);
+        }
+
+        writer.Attribute("t", extra.RawValue is not null ? extra.RawType == "n" ? null : extra.RawType : TypeOf(kind, text, formula >= 0));
+        writer.Attribute("cm", extra.CellMetadata);
+        writer.Attribute("vm", extra.ValueMetadata);
+        writer.Flag("ph", extra.Phonetic);
+        if (formula >= 0)
+        {
+            WriteFormula(writer, at, formula);
+        }
+
+        if (extra.RawValue is { } raw)
+        {
+            writer.Start("v");
+            writer.Xml.WriteString(raw);
+            writer.End();
+        }
+        else if (kind != CellKind.Empty)
+        {
+            WriteValue(writer, kind, text, block!, index, formula >= 0);
+        }
+
+        writer.Raw(extra.ChildXml);
+        writer.End();
+    }
+
+    // A formatted text is no result a formula can have, but a file may say so.
+    private static string? TypeOf(CellKind kind, in PooledText text, bool isResult) => kind switch
+    {
+        CellKind.Text when isResult && text.RichXml is null => "str",
+        CellKind.Text => text.SharedIndex >= 0 ? "s" : "inlineStr",
+        CellKind.Bool => "b",
+        CellKind.Error => "e",
+        _ => null,
+    };
+
+    private void WriteValue(PartWriter writer, CellKind kind, in PooledText text, CellBlock block, int index, bool isResult)
+    {
+        if (kind == CellKind.Text && !(isResult && text.RichXml is null))
+        {
+            if (text.SharedIndex < 0)
+            {
+                WriteInline(writer, text);
+                return;
+            }
+
+            writer.Start("v");
+            writer.Number(text.SharedIndex);
+            writer.End();
+            return;
+        }
+
+        writer.Start("v");
+        switch (kind)
+        {
+            case CellKind.Text:
+                CellLimits.CheckText(text.Text.Length, _partName);
+                writer.Text(text.Text);
+                break;
+            case CellKind.Error:
+                writer.Xml.WriteString(NameOf((CellError)block.Codes![index]));
+                break;
+            default:
+                writer.Number(block.Numbers![index]);
+                break;
+        }
+
+        writer.End();
+    }
+
+    private void WriteInline(PartWriter writer, in PooledText text)
+    {
+        CellLimits.CheckText(text.Text.Length, _partName);
+        writer.Start("is");
+        if (text.RichXml is null)
+        {
+            writer.Element("t", text.Text);
+        }
+        else
+        {
+            writer.Raw(text.RichXml);
+        }
+
+        writer.End();
+    }
+
+    private void WriteFormula(PartWriter writer, CellRef at, int id)
+    {
+        ref readonly var formula = ref _sheet.Formulas.At(id);
+        CellLimits.CheckFormula(formula.Text, _partName);
+        writer.Start("f");
+        if (formula.More is { } more)
+        {
+            var isFollower = more.Kind == FormulaKind.Shared && formula.Anchor != at;
+            writer.Attribute("t", more.Kind switch
+            {
+                FormulaKind.Shared => "shared",
+                FormulaKind.Array => "array",
+                FormulaKind.DataTable => "dataTable",
+                _ => null,
+            });
+            if (isFollower)
+            {
+                writer.Attribute("si", _groups[id]);
+
+                // Whether it is always calculated is said by each cell.
+                foreach (var attribute in more.OtherAttributes)
+                {
+                    if (attribute.LocalName == "ca" && attribute.Prefix.Length == 0)
+                    {
+                        writer.Attribute("ca", attribute.Value);
+                    }
+                }
+
+                writer.End();
+                return;
+            }
+
+            writer.Attribute("ref", more.Range?.ToString());
+            if (more.Kind == FormulaKind.Shared)
+            {
+                _groups[id] = _groups.Count;
+                writer.Attribute("si", _groups[id]);
+            }
+
+            writer.Others(more.OtherAttributes);
+        }
+
+        writer.Text(formula.Text);
+        writer.End();
+    }
+
+    private static string NameOf(CellError error) => error switch
+    {
+        CellError.Null => "#NULL!",
+        CellError.Div0 => "#DIV/0!",
+        CellError.Value => "#VALUE!",
+        CellError.Ref => "#REF!",
+        CellError.Name => "#NAME?",
+        CellError.Num => "#NUM!",
+        CellError.NA => "#N/A",
+        CellError.Spill => "#SPILL!",
+        CellError.Calc => "#CALC!",
+        _ => throw new InvalidOperationException("An error value needs an error."),
+    };
+}

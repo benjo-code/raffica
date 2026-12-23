@@ -15,6 +15,87 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-23 – Raffica Sheets: model and XLSX layer (M5.1)
+
+**Context:** Milestone 5.1 of the Sheets spec (`Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`) builds what every later milestone stands on: the UI-free model, reading and saving XLSX with everything kept that Sheets does not understand, the CSV reader, a corpus and its tool. Plan: `Docs/superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md`. No app uses the libraries yet.
+
+**Decision: the libraries.** `Raffica.Sheets.Model` references nothing, `Raffica.Sheets.Xlsx` references Model and Core, `Raffica.Sheets.Csv` references Model; only the tests and the bench tools reference them (`ProjectGuardTests`). Cells live in blocks of 1,024 rows per column with copy-on-write snapshots (`CellStore`, `CellSnapshot` with its `Revision`), texts in one `StringPool`, formulas as shared groups. XLSX is read with `XmlReader` over `System.IO.Packaging`; a save writes only the parts that changed and copies every other entry as it is.
+
+**The seven calls of the plan:**
+1. The CSV reader is its own project.
+2. A new text is saved as an inline string, so the shared strings part is never rewritten.
+3. Without an engine, every save after a changed value or formula sets `fullCalcOnLoad="1"`; `XlsxSaveOptions.CachedValuesAreCurrent` switches it off for 5.3.
+4. A rewritten `workbook.xml` has no `fileVersion`: Sheets never says that Excel wrote the file.
+5. A sheet that was not read to its end cannot be changed.
+6. `-5` in a CSV column of numbers is a number (it prints back exactly); it is never a formula.
+7. The package limits below: a sheet part may inflate to 2 GiB, because the test sheet of 1,000,000 rows alone is 596 MB.
+
+**Limits (`XlsxLimits`):** 10,000 entries; 2 GiB a part and 4 GiB in all, inflated; ratio 1,000 above 1 MiB; XML depth 256; 8,000,000 shared strings; 50,000,000 cells in at most **250,000 blocks** (a lone cell costs a block of about 9 KB, so the number of cells alone bounds no memory; a very sparse huge file is refused); 65,490 cell formats; 1,000,000 things outside the cells. Not in the plan: **64 MiB** for each relationships or content types part, which the package layer keeps as objects. A text has at most 32,767 characters, a formula 8,192; nesting is counted as Excel counts it (probed): 65 functions in each other, 256 open parentheses. A file over a limit is refused whole (`XlsxLimitException`), and no message holds content. `PackageScan` judges the zip directory before anything is inflated and refuses what two zip readers could read in two ways.
+
+**The save guard:** every save writes a temporary file, reads it back and compares it with the opened file (entries, bytes, relationships, content types) and with the workbook before it replaces the target. It costs 30 to 40 percent of a save that rewrites a large sheet and 10 to 15 percent of one that does not. A dangling relationship that the opened file already had is tolerated; a relationship from a part Sheets does not know to a removed calculation chain refuses the save. Compression stays `Optimal`: `Fastest` makes `formulas-1m.xlsx` 161 instead of 98 MiB, and 5.1 has no limit for the time of a save.
+
+**Decided while building:**
+- The start cell of a legacy array formula over several cells cannot be changed, as in Excel (the plan's short wording allowed it).
+- When another sheet becomes the active one, `tabSelected` is patched in the parts of sheets that are otherwise copied: the one exception to "an unread sheet keeps its bytes".
+- A header cell that no longer matches its table column is refused by the writer; renaming the column with it is 5.3. Adding a sheet, a table or a format to a file without styles part gives `NotSupportedException` until 5.3.
+- A CSV column whose values all look like thousands (`1,234`) is no evidence for the decimal mark, and a draw between separators prefers `;`. Nothing is lost, but a real column with exactly three decimals and no other evidence stays text. This differs from the spike.
+- Unknown attributes of a cell (`c`) are not kept (the schema has none); unknown children of a row are. A cell style past the style table is refused, a row style past it becomes 0.
+- A file of the corpus that looked like real measurements of somebody was removed (review of Task 9).
+
+**Speed.** `bench/sheets-bench` (Native AOT, each sample a process of its own, files of 1,000,000 rows from `sheets-corpus generate --large`, median of 10 after 2 warm-ups). Windows PC (Core i5-9500T), commit `46c6ff55`, 2026-12-23, `sheets-bench run --check`: exit 0.
+
+| Figure | File | Limit | Median | Min to max |
+|---|---|---:|---:|---:|
+| first screen (process start to rows read) | `firewall-1m.csv` | 100 ms | 26.0 ms | 25.6 to 26.5 |
+| first screen (process start to rows read) | `formulas-1m.xlsx` | 100 ms | 47.8 ms | 46.7 to 55.0 |
+| reader over the raw pass, whole file | `formulas-1m.xlsx` | 2 | 1.696 | ratio of the medians |
+| viewport of 5,000 values (95th percentile) | `formulas-1m.xlsx` | 2 ms | 0.092 ms | 0.090 to 0.124 |
+| whole file read | `firewall-1m.csv` | recorded | 1,882.0 ms | 1,729.2 to 2,014.8 |
+| working set after it | `firewall-1m.csv` | recorded | 852 MiB | 826 to 860 |
+| whole file read | `formulas-1m.xlsx` | recorded | 9,897.5 ms | 9,820.6 to 9,957.4 |
+| the same, processor time | `formulas-1m.xlsx` | recorded | 11,992.2 ms | 11,765.6 to 12,234.4 |
+| working set after it | `formulas-1m.xlsx` | recorded | 544 MiB | 543 to 544 |
+| save without a change | `formulas-1m.xlsx` | recorded | 11,385.0 ms | 11,318.9 to 11,452.8 |
+| save after one changed cell | `formulas-1m.xlsx` | recorded | 28,045.5 ms | 27,916.6 to 28,155.2 |
+| working set after both saves | `formulas-1m.xlsx` | recorded | 957 MiB | 957 to 962 |
+| raw pass | `formulas-1m.xlsx` | recorded | 5,836.8 ms | 5,805.8 to 5,867.1 |
+| the same, processor time | `formulas-1m.xlsx` | recorded | 5,835.9 ms | 5,781.2 to 5,859.4 |
+
+The first measurement of the finished layer missed two limits on this PC: the first screen of the XLSX took **108 ms**, and reading the whole file **2.08 times** the raw pass. Three changes of the reader followed (a profile showed where the time went); the limits and the raw pass stayed as they were:
+- `FileImage`: a large file is read into memory by one pool thread behind the first screen, and whoever needs a piece that nobody has begun reads it himself. Before, 166 MB were loaded first (about 50 ms). More threads made the first screen slower (1: 47 ms, 3: 53, 8: 60).
+- `PartStream`: behind its first megabyte a sheet or shared strings part is inflated on a pool thread.
+- `SharedStrings`: behind the first 1,024 entries a pool thread reads the next batch; an entry still goes into the pool only when a cell needs it. A batch ends after 1,024 entries or 1,048,576 characters of text and markup, and closing the file stops it inside an entry: a file of 7.7 MB with 1,800 rich strings of 1 MB each behind the first 1,025 closes in 8 ms with a peak working set of 69 MiB after 1,024 rows (without the bound a like file took 27 s and 5.3 GiB).
+
+**What the ratio says now:** it is one of elapsed time, and the reader uses a second thread that the raw pass does not have. In processor time the reader needs **2.05** times the raw pass (rows `read-cpu` and `raw-cpu`, recorded and not judged): the work did not become less, it is done at the same time. Counted that way it would be a little over 2, so a machine without a free processor could miss the limit.
+
+The **binding machine is the Linux laptop** (spec, section 5), and it was not measured yet: `gh workflow run measure.yml --ref dev -f platform=linux -f target=sheets -f note="<machine>"` after the merge, on mains power. The limits of the bench are fixed; a run with `ref` builds the bench, and so its limits, from that commit.
+
+**Excel** (16.0 build 20625, Windows PC, by script, `Docs/sheets-excel-check.md`): all 43 workbooks of the corpus open without repair, saved without a change and with every sheet written from the model; 79,085 formulas and values are equal between the two. A removed formula drops `calcChain.xml` and the file opens; the control with the old chain is refused (0x800A03EC). Excel keeps an old result only when the file says `appName="xl"` **and** has no `fullCalcOnLoad`; either safeguard of calls 3 and 4 alone is enough. The comparison covers formulas and values; formats, rules, charts and pivots are covered by "opens without repair" and the model comparison, and nobody looked at a rendered sheet.
+
+**Known limits:**
+- *Refused files:* a file whose `[Content_Types].xml` uses a prefix for its namespace (POI 58760, left out of the corpus); a zip writer that forces every zip64 field; a calculation chain relationship whose target is no URI; Strict or encrypted workbooks and `.xls`.
+- *Lost on a rewrite:* when a list part of a sheet is written from the model, an `mc:Choice` that Sheets does not know is dropped and the fallback stays. A row that a file has twice replaces the first one, where Excel merges them. A cell of a shared formula that stands in front of the cell with the text, and a formula without a text, become plain values; `calcChain.xml` is then dropped with the rewrite, because Excel refuses a chain that names such a cell.
+- *Other names of the opened file:* a save through a linked folder, a `\\?\` or 8.3 form or a hard link is a save over the opened file (`FileIdentity`; "cannot tell" counts as the same file). After a save over another hard link that name is the opened file and the first one keeps the old content. When the opened file is gone, only its own path is known as it: another spelling is then a new place.
+- *Memory (5.9):* a small file with a high compression ratio stays inside every limit and can still ask for several GiB of model memory (a sheet part of 2 GiB, 250,000 blocks).
+- *Memory after a save:* the image of the old file stays in memory after a save over a file that was only half read, until a later save finds the file read completely.
+- *Memory:* one huge attribute is held whole by `XmlReader` before a limit sees it; a file is held in memory while it is open; a snapshot keeps replaced blocks alive until the next one.
+- *Cancel:* one cell with a high shared string index reads up to 8,000,000 strings without asking for a cancel.
+- *A drive that fails after `Open` returned* is an `IOException` of whatever needs the rest of the file, in a save a `SaveFailureException`. That piece is not read again: the file must be opened anew.
+- *A file that another program changes in place while it is loaded* is an `IOException` too: every piece compares the last write time and the length of the open file after it was read, so old and new bytes are not mixed. A change that leaves both as they were (a write through a memory map, or within one tick of a file system with coarse times) is not seen here, only by the stamp check of a save over the original as far as that sees it.
+- *A cancelled read of a sheet* ends between two rows. A cell that waits for its shared string waits for the running batch, which a hostile file can stretch with a large element that is no string (about 2 s for 1.8 GB of them); reading the strings alone and closing the file do not wait.
+- *Formulas (5.3):* the trim-range operators with a dot are shifted wrongly; typing into the spill of a dynamic array is refused where Excel shows `#SPILL!`; a shared reference pushed off the sheet becomes `#REF!`; `SetValue` and `SetFormula` check no length or nesting (the save does); a character outside ASCII that is no letter splits a word; `A1:LOG10!B2` is read as a 3D reference.
+- *Tables:* a column name over 255 characters, two equal column names and a wrong column count are not checked, and letters outside the common alphabets can compare differently from Excel.
+- *Styles (later milestones):* a command that formats a whole row or column must mark the blank cells in it.
+- *After a save* `Workbook.Calc` keeps `fullCalcOnLoad`; a leftover `.pw-*.old` is not reported; a written file over a limit is reported as `PartsChanged` without a part name; the strict comparison may name the view of a sheet after a change of the active one.
+- *CSV (rulings):* a file with more than 250,000 blocks of cells is refused whole (`TooManyCells`), never cut off; bytes that are no UTF-8 in a file that is UTF-8 by its first bytes are shown as U+FFFD and flagged (`HasInvalidBytes`), and nothing is refused for them; the sheet of a first screen that does not hold the whole file is not loaded (`IsLoaded`), so it can be shown and not changed.
+- *Kept by hand:* `WorkbookComparer` lists the properties of `RowInfo` and `FormulaEntry` itself, so no test notices a new one that is missing there.
+- *Speed of edits (5.3):* an edit of an array or of the first cell of a shared formula walks the stored cells of the sheet or range, and every `SetValue` and `SetStyle` walks the list of columns.
+- *Excel tools:* the comparison of `excel-open-check.ps1 -Baseline` covers used ranges, formulas and values only; the author names of the specimens are empty, because a signed-in Excel would write the name of the account.
+- *CSV (5.2):* a first line `sep=;` becomes the header; a NUL behind the first 64 KiB stays in the text; a field that starts with an apostrophe can join columns when a later one on the line ends with it; the first new text after a huge import builds the index of the pool on the thread that types.
+- *Corpus:* `oxml-sdk-ofcat-00d63cdd` has no feature tag. Reading and saving were not fuzzed.
+
+**Rejected alternatives:** the Open XML SDK for reading (4 times slower in the spike); rewriting the shared strings (a second large part per save and new ids for unread sheets); `Fastest` compression (above); a memory-mapped file (it would hold the file against a save over it); judging the ratio by processor time only (the limit is about the time a user waits, but the figure is recorded so nobody mistakes the one for the other).
+
 ## 2026-12-23 – Raffica Sheets: the spec and the first release (M5)
 
 **Context:** After the four spikes (entries below) the scope of Sheets was brainstormed with the owner, who mostly opens CSV exports, colours values by rule, sorts and filters, and wants the core of Excel to work. The result is `Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, approved by the owner on 2026-12-23, with milestones 5.1 to 5.10 in the roadmap.

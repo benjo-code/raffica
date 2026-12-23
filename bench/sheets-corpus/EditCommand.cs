@@ -1,0 +1,72 @@
+using System.Globalization;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Xlsx;
+
+namespace SheetsCorpus;
+
+/// <summary>
+/// <c>edit</c>: one change to one cell and a save, for the scripts that ask Excel. A cell is written <c>0!B7</c>, with the number of the sheet from 0 on.
+/// </summary>
+internal static class EditCommand
+{
+    private const string SetOption = "--set";
+    private const string ClearOption = "--clear-formula";
+    private const string KeepChain = "--keep-calc-chain";
+
+    public static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        if (!Options.TryParse(args, ["--in", "--out", SetOption, ClearOption], [KeepChain], 0, out var options, out var problem)
+            || options.Value("--in") is not { } source || options.Value("--out") is not { } target
+            || (options.Value(SetOption) is null) == (options.Value(ClearOption) is null)
+            || (options.Has(KeepChain) && options.Value(ClearOption) is null))
+        {
+            return Program.Fail(error, problem ?? $"edit needs --in, --out and either {SetOption} or {ClearOption}");
+        }
+
+        using var file = Program.TryRead(source, error);
+        if (file is null)
+        {
+            return 2;
+        }
+
+        var change = options.Value(SetOption) is { } set ? Set(file.Workbook, set) : Clear(file.Workbook, options.Value(ClearOption)!);
+        if (change != CellChange.Changed)
+        {
+            error.WriteLine("sheets-corpus: " + (change is null ? "there is no such cell, formula or number" : "the cell is a part of an array formula and cannot be changed"));
+            return 2;
+        }
+
+        file.KeepCalcChain = options.Has(KeepChain);
+        file.SaveAsync(target).GetAwaiter().GetResult();
+        output.WriteLine("sheets-corpus edit: written");
+        return 0;
+    }
+
+    private static CellChange? Set(Workbook workbook, string text)
+    {
+        var cut = text.LastIndexOf('=');
+        return cut >= 0 && TryCell(workbook, text[..cut], out var sheet, out var cell)
+            && double.TryParse(text.AsSpan(cut + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number)
+            ? sheet.SetValue(cell, CellValue.Num(number))
+            : null;
+    }
+
+    /// <summary>Puts the result of a formula in its place.</summary>
+    private static CellChange? Clear(Workbook workbook, string text) =>
+        TryCell(workbook, text, out var sheet, out var cell) && sheet.FormulaText(cell) is not null
+            ? sheet.SetValue(cell, sheet.Cells.Get(cell.Row, cell.Col))
+            : null;
+
+    private static bool TryCell(Workbook workbook, string text, out Worksheet sheet, out CellRef cell)
+    {
+        (sheet, cell) = (workbook.Sheets[0], default);
+        var cut = text.IndexOf('!', StringComparison.Ordinal);
+        if (cut < 0 || !int.TryParse(text.AsSpan(0, cut), NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= workbook.Sheets.Count)
+        {
+            return false;
+        }
+
+        sheet = workbook.Sheets[index];
+        return CellRef.TryParse(text.AsSpan(cut + 1), out cell);
+    }
+}
