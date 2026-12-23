@@ -15,6 +15,20 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-23 – Raffica Sheets: the spec and the first release (M5)
+
+**Context:** After the four spikes (entries below) the scope of Sheets was brainstormed with the owner, who mostly opens CSV exports, colours values by rule, sorts and filters, and wants the core of Excel to work. The result is `Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, approved by the owner on 2026-12-23, with milestones 5.1 to 5.10 in the roadmap.
+
+**Decision:** the lasting calls of the spec:
+- Release 1 is a broader small Excel with basic charts (column, bar, line, pie); PivotTables, slicers and other chart types are kept in the file and come later.
+- A CSV opens at once with a conservative guess and a bar to fix it afterwards; a value is converted only when it prints back exactly.
+- Opening an XLSX never recalculates; Sheets never claims to be Excel in the file.
+- Excel's single-chord shortcuts are copied; the Alt-letter key tips stay Raffica's own.
+- Function names are English and the separator is a comma in release 1; **German names and `;` are wanted for certain later**, so function identity stays apart from the spelled name.
+- Build order: layered milestones, the owner's own path (CSV, colour rules, sort, filter, save as XLSX) standing after 5.4.
+
+**Rationale:** the order and scope put the owner's everyday use first and keep the file intact (the spike results show Excel changing data on import and recalculating foreign files). Rejected build orders: engine first, and CSV viewer first.
+
 ## 2026-12-22 – Raffica Sheets: the formula engine (M5)
 
 **Context:** The decision "Stack: .NET and Avalonia for the shell, Write's layout engine decided later" (2026-11-03) left the Sheets formula engine to the Sheets spec (IronCalc against an own engine), and the M5 spike spec (`Docs/superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`, section 5, spike 1) named the candidates: an own C# engine written for the spike and **Formualizer 0.18.0** (Rust, `MIT OR Apache-2.0`, used as released, behind a small C layer, statically linked into the Native AOT executable), with **IronCalc 0.9.1** as a third opinion only (scope change of 2026-12-21: IronCalc owns a whole workbook model and is no plain calc engine). Both candidates sit behind one C# interface (`ISheetEngine`) in `spikes/sheets/engine` and calculate the generated `formulas.xlsx` (50,000 rule rows, a lookup sheet, 510,225 formula cells: `XLOOKUP`, `VLOOKUP`, `INDEX`/`MATCH`, text functions, `COUNTIFS`/`SUMIFS`, a running sum, a 10,000-cell chain, volatile cells, six spills of `FILTER`, `UNIQUE`, `SORT`, `SORTBY`, `SEQUENCE` and `LET`) and `formulas-1m.xlsx` (1,000,000 rows of a shared formula). The limits (spec section 5, binding on the Linux laptop on mains power): an edit with few dependents ≤ 16 ms, a viewport read of 5,000 values ≤ 2 ms, every value equal to Excel's (a difference without an explanation is a missed limit); the rest is recorded. The rule: if both candidates meet every limit, C# wins; Rust wins only if C# misses a limit Rust meets; if neither meets them, the spec decides with the owner. The C# candidate got one optimisation round after its first measurement; Formualizer was not patched.
@@ -47,6 +61,8 @@ Log of architecture and technology decisions. Newest entries on top.
 
 **Open (for the owner; not results):** the Excel comparison (MatchesExcel) is a result of the Windows PC only (CI and the other machines skip it); the Excel timings are reference only, because Excel on the PC reports itself as unlicensed (`Excel (Nicht lizenziertes Produkt)`) and an early `edit-few` of 23 to 30 ms against the recorded 68.6 ms was not explained (`spikes/sheets/excel/README.md`, Findings, open point 1: sign in, then `pwsh spikes/sheets/excel/excel-times.ps1`); IronCalc ran on the PC only.
 
+**Amendment, 2026-12-23 (final review of the spikes):** the edit times above are two chosen edits. The check runs on the Windows PC (single runs, not medians) show other single-cell edits of the C# engine in `formulas.xlsx` far above them: a hit count that feeds the running sum `SUM($M$2:M…)` 1.59 s, a service name of the lookup table 0.85 to 0.87 s, a zone cell 68 to 109 ms. The decision stands (Formualizer takes 168 to 350 ms for edits of the `Rules` sheet, several of which cost C# about 0.1 ms or less), and the 16 ms of the product spec covers edits with few dependents until the lookup index and prefix sums exist (spec section 5). The first edit after a load was not timed either: every timed edit followed a full recalculation.
+
 ## 2026-12-22 – Raffica Sheets: CSV import and XLSX open (M5)
 
 **Context:** Spike 2 of the M5 spike spec (section 5): can Sheets show the first screen of a large CSV or XLSX file within 100 ms (process start to the first 100 rows, on the Linux laptop), read the whole file in the background, keep every value of a CSV as written (no formula, no lost leading zero, no date from a port range), and save a changed XLSX with only the changed sheet part different? `spikes/sheets/reading` (`sheets-read`, Native AOT): a streaming CSV reader (encoding, separator, quote and decimal mark detected from the head; a column is typed only when every value prints back exactly, else Text; a cell starting with `=`, `+`, `-` or `@` is text, never a formula; the rest read in parallel chunks split by a quote-parity scan), a hand-written XLSX reader over `System.IO.Packaging` and `XmlReader` with lazy shared strings, the Open XML SDK's `OpenXmlReader` as the control and a bare `XmlReader` pass as the floor (limit: the span reader within 2× of the raw pass), and a save that rewrites only the changed sheet part. The cells go into the C# engine's column store. Test files: `firewall-1m.csv` (141 MB, 1,000,001 records) and `formulas-1m.xlsx` (596 MB sheet XML, 95 MB shared strings), from the deterministic generator `spikes/sheets/testdata`.
@@ -73,6 +89,8 @@ Recorded: CSV whole file 2,121 ms (2,027 / 3,373); XLSX whole active sheet and a
 **Decision for the Sheets spec:** the CSV import and XLSX open of the spike meet their limits on the binding machine, so the spec can build on its approach: the first screen read alone first and the rest in parallel, the column type only when every value prints back exactly, no formula from a CSV, the separator and decimal mark per file, never from the system locale, a hand-written XLSX reader with lazy shared strings (the SDK reader is 4 times slower for the whole file and over 100 ms for the first screen on the Windows PC and the Mac), and a save that rewrites only the parts it changed.
 
 **Open (for the owner; not results):** the Excel timings are reference only (Excel is unlicensed on the PC; rerun `excel-times.ps1` after signing in), and several Excel import cases were not run because Excel crashed on CSVs with `=` cells from the afternoon of 2026-12-21 on (`spikes/sheets/excel/README.md`, open point 2); LibreOffice on the Windows PC is an unregistered administrative extract of the official MSI (`reference/README.md`, Install); UTF-16 CSV is detected and refused (transcoding is follow-up work); the memory of the whole CSV (about 1 GiB for 141 MB) has no limit yet.
+
+**Amendment, 2026-12-23:** of the 108,988 changed cells of the German files, 90,000 are ISO and German dates that Excel recognised as dates; the harmful changes (formulas, rounded ids, lost zeros, addresses and ranges read as numbers or dates) are about 19,000 cells, 2.2 %.
 
 ## 2026-12-22 – Raffica Sheets: the grid (M5)
 
@@ -130,6 +148,12 @@ Recorded: the working set after the first screen 1,118 MiB on the laptop (1,216 
 2. **The checkbox cell is NOT PROBED.** Excel's object model has no member for Insert > Checkbox; a person must make one once in Excel (Insert > Checkbox on `A1`, save as `excel-saved-checkbox.xlsx`), then `sheets-read probe-roundtrip --file excel-saved-checkbox.xlsx --out <file>` and `pwsh spikes/sheets/excel/excel-open-check.ps1 <file>` answer whether it survives.
 3. Which attribute of `fileVersion` decides Excel's trust was not probed; whether LibreOffice recalculates only a cache of exactly 0 was not probed.
 4. The Excel timings of spike 4 (open, `CalculateFull`, the edits, sort, filter, save; `spikes/sheets/excel/results/excel-times.csv`) are reference only until rerun with a licensed Excel.
+
+**Amendment, 2026-12-23 (Office signed in again; `excel-probes.ps1` rerun twice, Excel 16.0 build 20625, caption "Excel"):**
+- **Open point 1 is answered:** all six spills of the round-tripped file have `HasSpill` True, spill the ranges the file names, and 0 of the 1,650 sampled cells differ from Excel's copy.
+- **`stale-asexcel.xlsx` is recalculated (6 / 9 / yes).** The kept stale cache of the table above did not reproduce; it was seen only while Excel reported itself as unlicensed. So the licensed Excel recalculates these probe files whether or not they say Excel wrote them, and the sentences above that give `fileVersion` as the deciding property are wrong. The decision stands without that reason: Sheets does not write `appName="xl"` (it is not Excel), and still writes correct cached values for the readers that do not calculate. Open point 3's question about `fileVersion` is moot for these files; how Excel treats other `calcId` values or a file with `calcChain` was not probed.
+
+**Second amendment, 2026-12-23 (a file Excel saved, then changed; `spikes/sheets/excel/excel-probe-saved.ps1`):** Excel **trusts the cached values** of its own file (`fileVersion`, `calcId`, `calcChain` as Excel wrote them): with an input changed and a stale result left, it shows the stale result; `fullCalcOnLoad="1"` recalculates, removing only the stale `<v>` does not recalculate the other formulas. A formula removed while `calcChain.xml` still lists the cell makes Excel refuse the file; without the chain it opens. So a Sheets save that leaves a formula it cannot recalculate sets `fullCalcOnLoad="1"`, and a save that changes which cells hold formulas drops `calcChain`.
 
 ## 2026-12-19 – Raffica Write: a pane that opens forces no layout pass (found by the M1.3.4 measurements)
 
