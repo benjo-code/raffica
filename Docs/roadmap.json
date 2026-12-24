@@ -1619,7 +1619,7 @@
         {
           "id": "5.2.2",
           "title": "Sheets as a fast viewer: the app (5.2b)",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md",
           "prerequisites": ["5.2.1"],
           "goal": "CSV and XLSX files open in the Sheets app and can be read and navigated.",

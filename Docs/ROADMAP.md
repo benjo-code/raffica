@@ -63,7 +63,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | 2026-12-23 |
 | 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | 2026-12-24 |
 | 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
-| 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | – |
+| 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | – |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1145,7 +1145,7 @@ Goal: A sheet of the model can be drawn with its formats and colour rules, fast 
 - [x] The Write tests stay green after the font move, and the AOT publish has no IL warnings in the libraries – 2026-12-24, Windows PC: the full run of `dotnet test Raffica.slnx` with `RAFFICA_REQUIRE_OCR=1` has 15,348 tests, 0 failed, 223 skipped, the Write projects included; `dotnet publish bench/sheets-bench -c Release -r win-x64` (Native AOT, with `Raffica.Fonts`, `Raffica.Sheets.Engine` and `Raffica.Sheets.Grid`) has no `IL[23][0-9]{3}` in its log. Linux and macOS run in CI.
 
 ## Milestone 5.2.2 – Sheets as a fast viewer: the app (5.2b)
-**Status:** 🟡 planned · **Plan:** [2026-12-24-milestone-05-2b-sheets-app.md](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) · **Prerequisites:** M5.2.1
+**Status:** 🔵 in progress · **Plan:** [2026-12-24-milestone-05-2b-sheets-app.md](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) · **Prerequisites:** M5.2.1
 
 Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 
