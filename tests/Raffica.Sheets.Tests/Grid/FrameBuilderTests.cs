@@ -828,7 +828,7 @@ public sealed class FrameBuilderTests
         Assert.Equal(2, box.MoreLines.Count);
         var lines = box.MoreLines.Prepend(new TextLine(box.Shaped!, box.TextOrigin)).ToArray();
         Assert.All(lines, line => Assert.InRange(line.Origin.X + line.Shaped.Width, box.Bounds.Left, box.Bounds.Right));
-        
+
         // 20 pixels in Excel.
         Assert.Equal(20, lines[1].Origin.Y - lines[0].Origin.Y, 0.2f);
         Assert.InRange(lines[2].Origin.Y, lines[1].Origin.Y + 10, box.Bounds.Bottom);
