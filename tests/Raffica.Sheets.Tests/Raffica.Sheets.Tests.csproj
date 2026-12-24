@@ -4,12 +4,15 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="xunit.v3" />
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
     <ProjectReference Include="..\..\bench\sheets-bench\SheetsBench.csproj" />
     <ProjectReference Include="..\..\bench\sheets-corpus\SheetsCorpus.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Engine\Raffica.Sheets.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Raffica.Sheets.Grid\Raffica.Sheets.Grid.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Xlsx\Raffica.Sheets.Xlsx.csproj" />
   </ItemGroup>

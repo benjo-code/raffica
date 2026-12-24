@@ -21,10 +21,12 @@ public sealed class ProjectGuardTests
     private static readonly Assembly s_xlsx = Assembly.Load(Xlsx);
     private static readonly Assembly s_csv = Assembly.Load(Csv);
     private static readonly Assembly s_engine = Assembly.Load(Engine);
-    private static readonly Assembly[] s_libraries = [s_model, s_xlsx, s_csv, s_engine];
+    private static readonly Assembly s_grid = Assembly.Load(Grid);
+    private static readonly Assembly[] s_libraries = [s_model, s_xlsx, s_csv, s_engine, s_grid];
 
     private static readonly string[] s_csvProjects = [Model];
     private static readonly string[] s_engineProjects = [Model];
+    private static readonly string[] s_gridProjects = ["Raffica.Fonts", Engine, Model];
     private static readonly string[] s_xlsxProjects = ["Raffica.Core", Model];
     private static readonly string[] s_xlsxPackages = ["DocumentFormat.OpenXml"];
     private static readonly string[] s_projectFolders = ["src", "tests", "bench"];
@@ -68,6 +70,14 @@ public sealed class ProjectGuardTests
         Assert.All(RafficaReferences(s_engine), n => Assert.Contains(n, s_engineProjects));
         Assert.Equal(s_engineProjects, ItemsOf(ProjectFile(Engine), "ProjectReference"));
         Assert.Empty(ItemsOf(ProjectFile(Engine), "PackageReference"));
+    }
+
+    [Fact]
+    public void GridReferencesOnlyModelEngineAndFonts()
+    {
+        Assert.All(RafficaReferences(s_grid), n => Assert.Contains(n, s_gridProjects));
+        Assert.Equal(s_gridProjects, ItemsOf(ProjectFile(Grid), "ProjectReference"));
+        Assert.Empty(ItemsOf(ProjectFile(Grid), "PackageReference"));
     }
 
     [Fact]
