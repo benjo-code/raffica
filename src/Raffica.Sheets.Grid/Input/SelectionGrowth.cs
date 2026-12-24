@@ -7,6 +7,9 @@ internal static class SelectionGrowth
 {
     // Merges looked at for one range. A real sheet needs two or three passes; a chain of merges made to need one for each of them is left cut.
     private const int MaxMergeLooks = 5_000_000;
+
+    // Cells looked at for one region: about three passes over a table of a million rows and sixteen columns. Scattered cells reach it, and so can a dense
+    // table near the limits of a sheet; Ctrl+A then takes the whole sheet at once.
     private const long MaxRegionLooks = 50_000_000;
 
     /// <summary>The smallest range around another one that takes in whole merges only.</summary>
@@ -39,7 +42,7 @@ internal static class SelectionGrowth
         new CellRef(Math.Max(a.Last.Row, b.Last.Row), Math.Max(a.Last.Col, b.Last.Col)));
 
     /// <summary>
-    /// Excel's current region: the range grown until only empty cells touch it, corners included. Null when the cells are scattered so that this takes too long.
+    /// Excel's current region: the range grown until only empty cells touch it, corners included. Null when this takes too long.
     /// </summary>
     public static CellRange? ToRegion(GridSheet sheet, CellRange range)
     {

@@ -19,5 +19,11 @@ public sealed record GridSelection(CellRef Active, CellRef Anchor, IReadOnlyList
     /// <summary>The corner opposite to <see cref="Start"/> before the selection grew over merges; null when it is the active cell.</summary>
     internal CellRef? Reach { get; init; }
 
+    /// <summary>
+    /// The range Enter or Tab went to last, counted through <see cref="Others"/> and then the primary one; null before that. The cell alone does not say it where
+    /// ranges overlap.
+    /// </summary>
+    internal int? Area { get; init; }
+
     public static GridSelection At(CellRef cell) => new(cell, cell, []);
 }

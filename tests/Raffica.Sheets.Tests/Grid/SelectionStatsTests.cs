@@ -36,7 +36,7 @@ public sealed class SelectionStatsTests
         _sheet.SetFormula(new CellRef(5, 0), "1+1");
         _sheet.SetStyle(new CellRef(6, 0), 0);
 
-        Assert.Equal(new SelectionStats(6, 2, -2, -1, -4, 2), Of("A1:C20"));
+        Assert.Equal(new SelectionStats(6, 2, -2, -1, -4, 2) { Errors = 1 }, Of("A1:C20"));
         Assert.Equal(new SelectionStats(1, 0, 0, null, null, null), Of("A3"));
         Assert.Equal(new SelectionStats(0, 0, 0, null, null, null), Of("XFD1048576"));
     }
@@ -76,6 +76,73 @@ public sealed class SelectionStatsTests
         Assert.Equal((CellRef.MaxRows, 1.0), (stats.Numbers, stats.Average));
         Assert.InRange(watch.ElapsedMilliseconds, 0, 500);
     }
+
+    // The rows of Docs/sheets-excel-check.md, "The status bar".
+    [Fact]
+    public void HiddenRowsAreLeftOutAndHiddenColumnsCount()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            Set(i + 1, 0, CellValue.Num(1 << i));
+            Set(i + 1, 1, CellValue.Num(100 << i));
+            Set(i + 1, 2, CellValue.Num(10_000 << i));
+        }
+
+        _sheet.Columns.Add(new ColumnInfo(1, 1, 9, true, true, 0, []));
+        Assert.Equal((18, 636_363.0), (Of("A2:C7").Count, Of("A2:C7").Sum));
+
+        HideRow(3);
+        Assert.Equal((5, 59.0, 11.8), (Of("A1:A7").Count, Of("A1:A7").Sum, Of("A1:A7").Average));
+        Assert.Equal(59, Of("A1:A1048576").Sum);
+        Assert.Equal(0, Of("A4").Count);
+
+        // A row without a height is hidden too, also at an end.
+        _sheet.SetRow(6, new RowInfo(0, true, false, null, 0, false, []));
+        HideRow(1);
+        Assert.Equal(2 + 8 + 16, Of("A1:A7", "A3:A6").Sum);
+    }
+
+    [Fact]
+    public void ErrorsAreCountedApartUnlessTheirRowIsHidden()
+    {
+        Set(0, 0, CellValue.Num(1));
+        Set(1, 0, CellValue.Err(CellError.NA));
+        Set(2, 1, CellValue.Err(CellError.Div0));
+        _sheet.Columns.Add(new ColumnInfo(1, 1, 9, true, true, 0, []));
+
+        Assert.Equal((3, 2), (Of("A1:B3").Count, Of("A1:B3").Errors));
+
+        HideRow(1);
+        Assert.Equal((1, 0), (Of("A1:A3").Count, Of("A1:A3").Errors));
+    }
+
+    [Fact]
+    public void EveryOtherRowHiddenIsStillFast()
+    {
+        for (var row = 0; row < CellRef.MaxRows; row++)
+        {
+            _sheet.Cells.Set(row, 0, CellValue.Num(1));
+        }
+
+        for (var row = 0; row < CellRef.MaxRows; row += 2)
+        {
+            HideRow(row);
+        }
+
+        // A cell far on the right: the empty columns between are not read run by run.
+        Set(1, CellRef.MaxColumns - 1, CellValue.Num(1));
+        var sheet = GridSheet.Capture(_workbook, _sheet, int.MaxValue);
+        var selection = new GridSelection(new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1), default, []);
+
+        var watch = Stopwatch.StartNew();
+        var stats = SelectionStats.Of(sheet, selection, TestContext.Current.CancellationToken);
+        watch.Stop();
+
+        Assert.Equal((CellRef.MaxRows / 2) + 1, stats.Numbers);
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 1000);
+    }
+
+    private void HideRow(int row) => _sheet.SetRow(row, new RowInfo(null, false, true, null, 0, false, []));
 
     [Fact]
     public void ACancelledReadStops()

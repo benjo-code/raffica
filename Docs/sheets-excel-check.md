@@ -131,3 +131,24 @@ Asked on 2026-12-24 in the same Excel: colours through `Range.DisplayFormat`, ba
 - **Icon set:** the icon is that of the last threshold that is reached, whatever their order, compared with every digit (`0.3` does not reach `0.30000000000000004`); a number that has not reached the first threshold has none. Without a name the set is `3TrafficLights1`, and an unknown name shows that one too (Sheets skips it).
 - Of several bars the first one shows, and so of icon sets and scales; a bar, an icon and a fill show together. `showValue` of the first bar or icon set decides about the value, also where its icon does not show.
 - `stopIfTrue` holds for all three, on the numbers only. (`DisplayFormat` says otherwise for a colour scale; the picture counts.) `dxfId` is ignored.
+
+## The status bar
+
+Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made the workbooks through COM, selected the cells in a visible Excel and read average, count and sum from the status bar through UI Automation. Column A holds a heading in row 1 and 1, 2, 4, 8, 16, 32 below it; columns B and C hold 100 and 10,000 times as much. The cases are in `SelectionStatsTests`.
+
+| Selected | Average | Count | Sum |
+| --- | --- | --- | --- |
+| `A1:A7` | 10.5 | 7 | 63 |
+| `A2:A5` and `A4:A7` (joined by `Union`) | 10.5 | 6 | 63 |
+| `A1:A7` or the whole column, row 4 (the 4) hidden by hand | 11.8 | 6 | 59 |
+| `A1:A7`, row 4 with the height 0 | 11.8 | 6 | 59 |
+| `A1:A7`, row 4 filtered out | 11.8 | 6 | 59 |
+| `A2:C7`, column B hidden | 35,353.5 | 18 | 636,363 |
+| `A1:A7`, `#N/A` in A4 | not shown | 7 | not shown |
+| `A1:A7`, `#N/A` in A4, row 4 hidden by hand or filtered out | 11.8 | 6 | 59 |
+| `A2:C7`, `#DIV/0!` in B4, column B hidden | not shown | 18 | not shown |
+| `TRUE`, the text `2`, 4, 8, 16, 32 | 15 | 6 | 60 |
+
+- **Hidden rows do not count, however they were hidden; hidden columns do.** `SelectionStats.Of` does the same.
+- **One error takes sum and average away** and leaves the count, unless its row is hidden. `SelectionStats.Errors` says it to the status bar.
+- Not asked: numerical count, minimum and maximum, which this Excel does not show and whose setting was left alone, and ranges that overlap by clicking with Ctrl.

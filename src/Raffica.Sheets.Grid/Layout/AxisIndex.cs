@@ -110,6 +110,46 @@ public sealed class AxisIndex
         return low;
     }
 
+    /// <summary>The stretches of items with a size, in order. They cost what differs from the default and not the length of the axis.</summary>
+    public IEnumerable<(int First, int Last)> Shown()
+    {
+        var first = -1;
+        for (int k = 0, index = 0; index < Count; k++)
+        {
+            // The items up to the next exception have the default size.
+            var next = k < _indices.Length ? _indices[k] : Count;
+            if (_default > 0 && first < 0 && index < next)
+            {
+                first = index;
+            }
+            else if (_default <= 0 && first >= 0 && index < next)
+            {
+                yield return (first, index - 1);
+                first = -1;
+            }
+
+            if (next < Count)
+            {
+                if (_sizes[k] > 0)
+                {
+                    first = first < 0 ? next : first;
+                }
+                else if (first >= 0)
+                {
+                    yield return (first, next - 1);
+                    first = -1;
+                }
+            }
+
+            index = next + 1;
+        }
+
+        if (first >= 0)
+        {
+            yield return (first, Count - 1);
+        }
+    }
+
     private static void CheckSize(double size, string name)
     {
         if (!double.IsFinite(size) || size < 0)

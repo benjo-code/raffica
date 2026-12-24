@@ -316,6 +316,71 @@ public sealed class NavigationTests
         Assert.Equal(["B6", "B4", "B1", "A6", "A4", "A2", "A1"], Starts(selection, "S+Enter", 7));
     }
 
+    [Fact]
+    public void EnterGoesThroughRangesThatOverlap()
+    {
+        var selection = new GridSelection(Cell("C3"), Cell("B2"), [Range("A1:B2")]);
+
+        // The cell in both ranges comes once each time round.
+        Assert.Equal(["B1", "A2", "A1", "C3", "C2", "B3", "B2", "B1"], Starts(selection, "S+Enter", 8));
+        Assert.Equal(["B3", "C2", "C3", "A1", "A2", "B1", "B2", "B3"], Starts(selection, "Enter", 8));
+    }
+
+    [Fact]
+    public void EnterPassesOverWideMergesAtOnce()
+    {
+        for (var row = 0; row < 5000; row++)
+        {
+            _sheet.Merges.Add(new CellRange(new CellRef(row, 0), new CellRef(row, 7999)));
+            _sheet.Merges.Add(new CellRange(new CellRef(row, 8000), new CellRef(row, CellRef.MaxColumns - 1)));
+        }
+
+        var sheet = Capture();
+        var selection = new GridSelection(new CellRef(4999, CellRef.MaxColumns - 1), default, []);
+        GridNavigator.Move(sheet, selection, NavigationKey.Down, false, false, 10);
+
+        var watch = Stopwatch.StartNew();
+        var last = GridNavigator.Move(sheet, selection, NavigationKey.Enter, true, false, 10);
+        var first = GridNavigator.Move(sheet, last, NavigationKey.Enter, false, false, 10);
+        var second = GridNavigator.Move(sheet, selection with { Start = new CellRef(4999, 0) }, NavigationKey.Enter, false, false, 10);
+        var back = GridNavigator.Move(sheet, second, NavigationKey.Enter, true, false, 10);
+        var tab = GridNavigator.Move(sheet, second, NavigationKey.Tab, false, false, 10);
+        watch.Stop();
+
+        Assert.Equal((new CellRef(4999, 8000), new CellRef(0, 0)), (last.Start, first.Start));
+        Assert.Equal((new CellRef(0, 8000), new CellRef(4999, 0), new CellRef(1, 0)), (second.Start, back.Start, tab.Start));
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 200);
+    }
+
+    [Fact]
+    public void EnterFindsTheSameCellsAsAWalkOverEveryCell()
+    {
+        var random = new Random(77);
+        for (var round = 0; round < 80; round++)
+        {
+            _sheet.Merges.Clear();
+            var taken = new HashSet<CellRef>();
+            for (var i = 0; i < 30; i++)
+            {
+                var first = new CellRef(random.Next(8), random.Next(8));
+                var merge = new CellRange(first, new CellRef(Math.Min(7, first.Row + random.Next(4)), Math.Min(7, first.Col + random.Next(6))));
+                CellRef[] cells = [.. Enumerable.Range(first.Row, merge.Last.Row - first.Row + 1).SelectMany(r => Enumerable.Range(first.Col, merge.Last.Col - first.Col + 1).Select(c => new CellRef(r, c)))];
+                if (cells.Length > 1 && !cells.Any(taken.Contains))
+                {
+                    taken.UnionWith(cells);
+                    _sheet.Merges.Add(merge);
+                }
+            }
+
+            var inner = _sheet.Merges.SelectMany(m => taken.Where(c => m.Contains(c) && c != m.First)).ToHashSet();
+            var cellsInOrder = Enumerable.Range(0, 64).Select(i => new CellRef(i % 8, i / 8)).Where(c => !inner.Contains(c)).Select(c => c.ToString()).ToArray();
+            var selection = new GridSelection(new CellRef(7, 7), default, []);
+
+            Assert.Equal(cellsInOrder.Skip(1).Append("A1"), Starts(selection, "Enter", cellsInOrder.Length));
+            Assert.Equal(cellsInOrder.Reverse(), Starts(selection, "S+Enter", cellsInOrder.Length));
+        }
+    }
+
     private string[] Starts(GridSelection selection, string key, int count)
     {
         var starts = new string[count];

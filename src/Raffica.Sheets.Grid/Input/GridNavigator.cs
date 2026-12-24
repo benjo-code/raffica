@@ -30,6 +30,9 @@ public static class GridNavigator
     // How often a selection that gets smaller is tried before it stays cut by a chain of merges.
     private const int MaxTries = 20;
 
+    // Places looked at for one Enter or Tab: more than the merges that a line of a real sheet has. In a hostile file with more the cell stays.
+    private const int MaxCycleLooks = 2_000_000;
+
     private static readonly CellRange s_sheet = new(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
 
     /// <summary>
@@ -262,47 +265,66 @@ public static class GridNavigator
             : new CellRange(range.First with { Col = 0 }, range.Last with { Col = s_sheet.Last.Col }));
     }
 
-    /// <summary>The next cell inside a selection of several: along the lines first, then across, then in the next range.</summary>
+    /// <summary>
+    /// The next cell inside a selection of several: along the lines first, then across, then in the next range. Lines that merges cover whole are passed over
+    /// at once, so the cost depends on the merges beside each other in a line and not on how wide they are.
+    /// </summary>
     private static GridSelection Cycle(GridSheet sheet, GridSelection selection, in State state, bool isRows, int step)
     {
         CellRange[] areas = [.. selection.Others.Select(InSheet), InSheet(selection.Primary)];
         var (along, across) = (new GridLines(sheet, isRows), new GridLines(sheet, !isRows));
-        var area = Array.LastIndexOf(areas, state.Range);
+        var area = selection.Area is { } known && known < areas.Length && areas[known].Contains(state.Cell) ? known : Array.LastIndexOf(areas, state.Range);
         var start = Block(sheet, state.Cell);
         var (line, cross) = (Line(step > 0 ? start.Last : start.First, isRows), Line(state.Cell, !isRows));
 
+        // What a walk from the beginning of a line across has met: whether there is a place at all, and up to where the same merges cover all of them.
+        var (isWhole, isEmpty, covered) = (false, true, 0);
+
         // Twice round means that no other cell of the selection is shown.
-        for (var rounds = 0; rounds < 2;)
+        for (var (rounds, looks) = (0, 0); rounds < 2 && looks < MaxCycleLooks; looks++)
         {
             line = Inside(along.Next(line, step), area, isRows);
             if (line < 0)
             {
-                cross = Inside(across.Next(cross, step), area, !isRows);
-                while (cross < 0 && rounds < 2)
+                cross = isWhole && isEmpty ? -1 : Inside(across.Next(isWhole ? covered : cross, step), area, !isRows);
+                if (cross < 0)
                 {
                     area = (area + step + areas.Length) % areas.Length;
                     rounds += area == (step > 0 ? 0 : areas.Length - 1) ? 1 : 0;
                     cross = Inside(across.Next(Before(area, !isRows), step), area, !isRows);
                 }
 
-                line = Before(area, isRows);
+                // A range without a shown line across is left again at once.
+                line = cross < 0 ? CellRef.MaxRows * step : Before(area, isRows);
+                (isWhole, isEmpty) = (true, true);
                 continue;
             }
 
             var cell = With(With(default, isRows, line), !isRows, cross);
             var block = Block(sheet, cell);
-            if (block.First == block.Last || !areas[area].Contains(block.First))
+            if (block.First != block.Last && areas[area].Contains(block.First))
             {
-                return selection with { Start = cell };
+                // A merge has its turn in the first of its lines that is shown.
+                var first = across.Next(Line(block.First, !isRows) - 1, 1);
+                if (first != cross)
+                {
+                    var end = step > 0 ? Line(block.Last, !isRows) : first + 1;
+                    covered = isEmpty ? end : step > 0 ? Math.Min(covered, end) : Math.Max(covered, end);
+                    isEmpty = false;
+                    line = Line(step > 0 ? block.Last : block.First, isRows);
+                    continue;
+                }
+
+                cell = block.First;
             }
 
-            // A merge has its turn in the first of its lines that is shown.
-            if (across.Next(Line(block.First, !isRows) - 1, 1) == cross)
+            // Where ranges overlap a cell can follow itself, which would look as if the key did nothing.
+            if (cell != start.First)
             {
-                return selection with { Start = block.First };
+                return selection with { Start = cell, Area = area };
             }
 
-            line = Line(step > 0 ? block.Last : block.First, isRows);
+            (isWhole, line) = (false, Line(step > 0 ? block.Last : block.First, isRows));
         }
 
         return selection;

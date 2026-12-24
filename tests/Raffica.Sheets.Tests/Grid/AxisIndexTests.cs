@@ -77,4 +77,22 @@ public sealed class AxisIndexTests
         Assert.Equal(1_048_576 * 20.0, axis.Total);
         Assert.Equal(1_048_575, axis.IndexAt(axis.Total - 1));
     }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(0)]
+    public void TheShownStretchesAreTheItemsWithASize(double standard)
+    {
+        var random = new Random(5);
+        for (var round = 0; round < 200; round++)
+        {
+            var exceptions = Enumerable.Range(0, 12).Where(_ => random.Next(2) == 0).Select(i => (i, (double)(random.Next(3) * 7))).ToArray();
+            var axis = new AxisIndex(12, standard, exceptions);
+
+            var shown = axis.Shown().ToArray();
+
+            Assert.Equal(Enumerable.Range(0, 12).Where(i => axis.Size(i) > 0), shown.SelectMany(s => Enumerable.Range(s.First, s.Last - s.First + 1)));
+            Assert.All(shown.Skip(1).Zip(shown), pair => Assert.True(pair.First.First > pair.Second.Last + 1));
+        }
+    }
 }
