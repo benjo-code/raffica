@@ -36,18 +36,19 @@ public sealed class CellSnapshot
 
     /// <summary>
     /// Calls <paramref name="visit"/> for each cell of a stretch of a column that has a value, from the top down, and with an empty value for a formula
-    /// whose result is not known. Rows that were never written cost nothing.
+    /// whose result is not known, until it returns false. Gives the number of rows that were looked at: those of stretches that were never written are not.
     /// </summary>
-    public void VisitColumn(int col, int firstRow, int lastRow, Action<CellValue> visit)
+    public int VisitColumn(int col, int firstRow, int lastRow, Func<CellValue, bool> visit)
     {
         ArgumentNullException.ThrowIfNull(visit);
         CellGrid.CheckCell(firstRow, col);
         CellGrid.CheckCell(lastRow, col);
         if (CellGrid.ColumnAt(_columns, col) is not { } column)
         {
-            return;
+            return 0;
         }
 
+        var looked = 0;
         var lastBlock = Math.Min(lastRow >> CellBlock.Shift, column.Blocks.Length - 1);
         for (var i = firstRow >> CellBlock.Shift; i <= lastBlock; i++)
         {
@@ -60,11 +61,17 @@ public sealed class CellSnapshot
             var end = Math.Min(lastRow - top, CellBlock.Mask);
             for (var index = Math.Max(0, firstRow - top); index <= end; index++)
             {
+                looked++;
                 if (block.Kinds[index] != (byte)CellKind.Empty || block.FormulaAt(index) >= 0)
                 {
-                    visit(block.ValueAt(index, _strings));
+                    if (!visit(block.ValueAt(index, _strings)))
+                    {
+                        return looked;
+                    }
                 }
             }
         }
+
+        return looked;
     }
 }

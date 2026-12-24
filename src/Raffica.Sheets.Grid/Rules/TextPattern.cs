@@ -64,6 +64,9 @@ internal sealed class TextPattern
     /// <summary>Whether the pattern stands for the whole text.</summary>
     public bool Matches(string text) => Find(text, true);
 
+    /// <summary>About how many characters are looked at in a text of a length: each once, or more often where the pattern is long.</summary>
+    public long CostOf(int length) => _parts.Count + (length * _parts.Max(p => p.Cost) / Part.Vector);
+
     private bool Find(string text, bool whole)
     {
         var at = 0;
@@ -91,9 +94,20 @@ internal sealed class TextPattern
 
     private sealed class Part(string text, bool[] any)
     {
+        /// <summary>The characters that a plain search takes at once.</summary>
+        public const int Vector = 16;
+
+        /// <summary>Up to so many characters are compared at every place; the time of longer ones would grow with both lengths.</summary>
+        private const int Short = 16;
+
         public string Text { get; } = text;
 
         public bool HasAny { get; } = Array.IndexOf(any, true) >= 0;
+
+        /// <summary>What a character of the text costs, 1 for a plain search.</summary>
+        public long Cost => Text.Length > Short ? Vector * Words : HasAny ? Vector : 1;
+
+        private int Words => (Text.Length + 63) / 64;
 
         /// <summary>What stands in front of the first place that takes any character.</summary>
         public string Prefix => HasAny ? Text[..Array.IndexOf(any, true)] : Text;
@@ -123,6 +137,11 @@ internal sealed class TextPattern
 
         public int IndexIn(string where, int from)
         {
+            if (Text.Length > Short)
+            {
+                return IndexOfLong(where, from);
+            }
+
             if (!HasAny)
             {
                 return where.IndexOf(Text, from, StringComparison.OrdinalIgnoreCase);
@@ -133,6 +152,63 @@ internal sealed class TextPattern
                 if (IsAt(where, at))
                 {
                     return at;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Goes through the text once: a bit stands for each beginning of the part that ends at the current character (Shift-And).
+        /// </summary>
+        private int IndexOfLong(string where, int from)
+        {
+            if (where.Length - from < Text.Length)
+            {
+                return -1;
+            }
+
+            // The places of the part that take a character, for each character of it; the first entry is for all others.
+            var words = Words;
+            var entries = new Dictionary<char, int>();
+            foreach (var c in Text)
+            {
+                entries.TryAdd(char.ToUpperInvariant(c), entries.Count + 1);
+            }
+
+            var places = new ulong[(entries.Count + 1) * words];
+            for (var i = 0; i < Text.Length; i++)
+            {
+                var bit = 1UL << (i & 63);
+                if (any[i])
+                {
+                    for (var entry = 0; entry <= entries.Count; entry++)
+                    {
+                        places[(entry * words) + (i >> 6)] |= bit;
+                    }
+                }
+                else
+                {
+                    places[(entries[char.ToUpperInvariant(Text[i])] * words) + (i >> 6)] |= bit;
+                }
+            }
+
+            var state = new ulong[words];
+            var end = 1UL << ((Text.Length - 1) & 63);
+            for (var at = from; at < where.Length; at++)
+            {
+                var entry = entries.GetValueOrDefault(char.ToUpperInvariant(where[at])) * words;
+                var carry = 1UL;
+                for (var i = 0; i < words; i++)
+                {
+                    var next = state[i] >> 63;
+                    state[i] = ((state[i] << 1) | carry) & places[entry + i];
+                    carry = next;
+                }
+
+                if ((state[words - 1] & end) != 0)
+                {
+                    return at - Text.Length + 1;
                 }
             }
 

@@ -261,7 +261,9 @@ public sealed class CellStylesTests
             dxf: "<dxf><fill/></dxf>"
                 + "<dxf><font><color theme=\"4\"/></font><fill><patternFill><bgColor theme=\"4\"/></patternFill></fill></dxf>"
                 + "<dxf><font><color indexed=\"999\"/></font></dxf>"
-                + "<dxf><font><color auto=\"1\"/></font><fill><patternFill><bgColor auto=\"1\"/></patternFill></fill></dxf>");
+                + "<dxf><font><color auto=\"1\"/></font><fill><patternFill><bgColor auto=\"1\"/></patternFill></fill></dxf>"
+                + "<dxf><fill><patternFill patternType=\"gray125\"><fgColor theme=\"4\"/></patternFill></fill></dxf>"
+                + "<dxf><fill><patternFill patternType=\"none\"/></fill></dxf>");
         var styles = new CellStyles(table, null, s_english);
         var look = styles.Look(1);
 
@@ -270,6 +272,9 @@ public sealed class CellStylesTests
             var changed = styles.WithDifferential(look, id);
             Assert.Equal((0xFF112233, 0xFFABCDEF), (changed.Font.Color, changed.Fill));
         }
+
+        Assert.Equal(0xFFABCDEF, styles.WithDifferential(look, 4).Fill);
+        Assert.Null(styles.WithDifferential(look, 5).Fill);
 
         // An automatic colour is said.
         var automatic = styles.WithDifferential(look, 3);

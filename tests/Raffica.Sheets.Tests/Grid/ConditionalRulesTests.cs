@@ -562,6 +562,203 @@ public sealed class ConditionalRulesTests
     }
 
     [Fact]
+    public void ASkippedRuleThatStopsHoldsBackTheRulesBelowIt()
+    {
+        Set("A2", CellValue.Num(1));
+        Set("C2", CellValue.Num(1));
+        Add("A1:A2", Rule("expression", formulas: ["ISBLANK(A1)"], priority: 2, stop: true));
+        Add("A1:C2", Rule("cellIs", "lessThan", ["5"], priority: 3), Rule("cellIs", "lessThan", ["5"], priority: 1, dxf: _italic));
+
+        var rules = Rules();
+
+        // Nobody knows which cells the formula takes, so none of its range shows what stands below it.
+        foreach (var cell in new[] { "A1", "A2" })
+        {
+            var look = Look(rules, cell);
+            Assert.Equal((null, true), (look.Fill, look.Font.Italic));
+        }
+
+        Assert.Equal((Red, 1), (Fill(rules, "C2"), rules.SkippedRules));
+    }
+
+    [Fact]
+    public void ARuleAboutAllValuesThatStopsHoldsBackUntilItIsKnown()
+    {
+        SetColumn([CellValue.Num(1), CellValue.Num(1), CellValue.Num(2)]);
+        _sheet.SetFormula(Cell("B1"), "1");
+        Set("B2", CellValue.Num(1));
+        Add("A1:A3", Rule("duplicateValues", stop: true, dxf: _italic), Rule("cellIs", "greaterThan", ["0"], priority: 2));
+        Add("B1:B2", Rule("duplicateValues", stop: true, dxf: _italic), Rule("cellIs", "greaterThan", ["0"], priority: 2));
+        var rules = Rules(prepared: false);
+
+        Assert.Equal("...", Coloured(rules, 3));
+        rules.Prepare(CancellationToken.None);
+        Assert.Equal("..x", Coloured(rules, 3));
+
+        // This one is never known, because a formula has no result.
+        Assert.Equal((null, 1), (Fill(rules, "B2"), rules.SkippedRules));
+    }
+
+    [Fact]
+    public void ARuleThatStopsAndHasNoRoomHoldsBackToo()
+    {
+        // The first format takes the room of the row; the second stops, and the last rule of the first stands below it.
+        var first = Enumerable.Range(0, 4096).Select(i => new CellRange(new CellRef(0, 0), new CellRef(i, 0))).ToList();
+        _sheet.ConditionalFormats.Add(new ConditionalFormat(first, [Rule("cellIs", "equal", ["1"], dxf: _italic), Rule("cellIs", "equal", ["1"], priority: 3)]));
+        Add("A1", Rule("cellIs", "equal", ["1"], priority: 2, stop: true, dxf: _italic));
+
+        // More ranges than there is room for in a sheet.
+        var many = Enumerable.Range(0, 140_000).Select(i => new CellRange(new CellRef(i + 10_000, 2), new CellRef(i + 10_000, 2))).ToList();
+        _sheet.ConditionalFormats.Add(new ConditionalFormat(many, [Rule("cellIs", "equal", ["1"], priority: 4, stop: true, dxf: _italic)]));
+        Add("C10001 E10001", Rule("cellIs", "equal", ["1"], priority: 5));
+        foreach (var cell in new[] { "A1", "C10001", "E10001" })
+        {
+            Set(cell, CellValue.Num(1));
+        }
+
+        // A rule that stops elsewhere, the first of all, has nothing to do with a row that is full of others.
+        Add("H9", Rule("cellIs", "equal", ["1"], priority: 0, stop: true, dxf: _italic));
+        for (var i = 0; i < 4097; i++)
+        {
+            _sheet.ConditionalFormats.Add(new ConditionalFormat([new CellRange(new CellRef(9000, i), new CellRef(9000, i))], [Rule("cellIs", "equal", ["1"], priority: 10 + i)]));
+        }
+
+        Set("A9001", CellValue.Num(1));
+        var rules = Rules();
+
+        Assert.Equal(Red, Fill(rules, "A9001"));
+        Assert.Equal((null, null, Red), (Fill(rules, "A1"), Fill(rules, "C10001"), Fill(rules, "E10001")));
+        Assert.Equal(3, rules.SkippedRules);
+    }
+
+    [Fact]
+    public void ManyOverlappingRangesOfOneFormatDoNotMultiplyItsRules()
+    {
+        var ranges = Enumerable.Range(0, 4000).Select(i => new CellRange(new CellRef(i, i), new CellRef(20_000 - i, 16_000 - i))).ToList();
+        _sheet.ConditionalFormats.Add(new ConditionalFormat(ranges, [.. Enumerable.Range(0, 20_000).Select(i => Rule("cellIs", "equal", [i.ToString(CultureInfo.InvariantCulture)], priority: i))]));
+        var rules = Rules();
+        var look = new CellStyles(_workbook.Styles, null, s_english).Default;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        for (var row = 3900; row < 3920; row++)
+        {
+            for (var col = 3900; col < 3930; col++)
+            {
+                Assert.Equal(Red, rules.Apply(look, new CellRef(row, col), CellValue.Num(3), out _).Fill);
+            }
+        }
+
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 2);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000);
+        Assert.Equal(20_000 - 256, rules.SkippedRules);
+    }
+
+    [Theory]
+    [InlineData('?')]
+    [InlineData('a')]
+    public void APatternInALongTextTakesLinearTime(char second)
+    {
+        // Every place of the text is a match but for the last character.
+        var pattern = "a" + second + new string('a', 200);
+        Set("A1", CellValue.Str(new string('a', 32_000)));
+        Set("A2", CellValue.Str(new string('a', 32_000) + "\u00C4c"));
+        Add("A1:A2", Rule("containsText", "containsText", [$"NOT(ISERROR(SEARCH(\"{pattern}\u00E4C\",A1)))"]));
+        var rules = Rules();
+        Assert.Equal((null, Red, 0), (Fill(rules, "A1"), Fill(rules, "A2"), rules.SkippedRules));
+
+        var search = TextPattern.Parse(pattern + "b", keepsTilde: false);
+        var text = new string('a', 32_000_000);
+        var watch = Stopwatch.StartNew();
+        Assert.False(search.IsIn(text));
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 3);
+    }
+
+    [Theory]
+    [InlineData("b?d")]
+    [InlineData("0123456789?bcdefghijklmnop")]
+    [InlineData("0123456789?bcdefghijklmnop*xy?")]
+    [InlineData("0123456789abcdefghijklmnop")]
+    public void LongAndShortPatternsAreFoundInEveryPlace(string pattern)
+    {
+        var match = pattern.Replace('?', '-').Replace("*", "##", StringComparison.Ordinal).ToUpperInvariant();
+        var search = TextPattern.Parse(pattern, keepsTilde: false);
+        for (var at = 0; at < 140; at++)
+        {
+            Assert.True(search.IsIn(new string('0', at) + match + "0"));
+            Assert.False(search.IsIn(new string('0', at) + match[..^2] + "0"));
+        }
+    }
+
+    [Fact]
+    public void LongTextsWithManyRulesAreBounded()
+    {
+        var text = new string('a', 32_000);
+        Set("A1", CellValue.Str(text));
+        Set("A2", CellValue.Str("a1"));
+        Add("A1:A2", [.. Enumerable.Range(0, 250).Select(i => Rule("containsText", "containsText", [$"NOT(ISERROR(SEARCH(\"a?{i.ToString(CultureInfo.InvariantCulture)}\",A1)))"], priority: i))]);
+        Add("A1:A2", Rule("cellIs", "greaterThan", ["\"a\""], priority: 1000, stop: true, dxf: _italic), Rule("notContainsBlanks", formulas: ["LEN(TRIM(A1))>0"], priority: 1001));
+        var rules = Rules();
+
+        Assert.Equal((null, 0), (Fill(rules, "A2"), rules.SkippedRules));
+
+        // Too much is asked about the long text: what is left is not known, and the rule that stops holds back the last one.
+        Assert.Null(Fill(rules, "A1"));
+        Assert.InRange(rules.SkippedRules, 200, 251);
+    }
+
+    [Fact]
+    public void ManyTextRulesOverManyRangesAreReadQuickly()
+    {
+        var ranges = Enumerable.Range(0, 100_000).Select(i => new CellRange(new CellRef(i, 0), new CellRef(i, 0))).ToList();
+        _sheet.ConditionalFormats.Add(new ConditionalFormat(ranges, [.. Enumerable.Range(0, 20_000).Select(i => Rule("containsErrors", formulas: ["ISERROR(A1)"], priority: i))]));
+        Set("A7", CellValue.Err(CellError.NA));
+
+        var watch = Stopwatch.StartNew();
+        var rules = Rules();
+
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 2);
+        Assert.Equal(Red, Fill(rules, "A7"));
+    }
+
+    [Fact]
+    public void PrepareEndsWithItsWork()
+    {
+        // Rules about averages over the same cells, then far more cells than are looked at.
+        SetColumn(Enumerable.Range(0, 200_000).Select(i => CellValue.Num(i)));
+        Add("A1:A200000", [.. Enumerable.Range(0, 5000).Select(i => Rule("aboveAverage", attributes: "stdDev=" + (i % 3).ToString(CultureInfo.InvariantCulture), priority: i))]);
+        for (var i = 0; i < 1000; i++)
+        {
+            Add("A1:A" + (199_000 + i).ToString(CultureInfo.InvariantCulture), Rule("top10", attributes: "rank=3", priority: 10_000 + i));
+        }
+
+        var rules = Rules(prepared: false);
+        var watch = Stopwatch.StartNew();
+        rules.Prepare(CancellationToken.None);
+
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 5);
+        Assert.InRange(rules.PreparedCells, 1_000_000, 32L * 1024 * 1024);
+        Assert.InRange(rules.SkippedRules - (5000 - 256), 500, 999);
+        Assert.Equal(Red, Fill(rules, "A200000"));
+    }
+
+    [Fact]
+    public void LongTextsCountAsWorkOfPrepare()
+    {
+        // One text of the pool in very many cells.
+        var text = new string('\u00E9', 32_000);
+        SetColumn(Enumerable.Repeat(CellValue.Str(text), 100_000));
+        Add("A1:A100000", Rule("duplicateValues"));
+
+        var watch = Stopwatch.StartNew();
+        var rules = Rules();
+
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+        Assert.Equal((null, 1), (Fill(rules, "A1"), rules.SkippedRules));
+        Assert.InRange(rules.PreparedCells, 1, 20_000);
+    }
+
+    [Fact]
     public void RangesOutsideTheSheetAreHarmless()
     {
         _sheet.ConditionalFormats.Add(new ConditionalFormat([new CellRange(new CellRef(-5, -5), new CellRef(int.MaxValue, int.MaxValue)), new CellRange(new CellRef(5, 5), new CellRef(1, 1))], [Rule("uniqueValues")]));

@@ -249,12 +249,14 @@ public sealed class CellStyles
         var type = pattern?["patternType"];
         if (pattern is not null && type is not (null or "solid"))
         {
-            return (true, ReadFill(fill));
+            return (IsUsable(pattern.Child("fgColor")) && IsUsable(pattern.Child("bgColor")), ReadFill(fill));
         }
 
         var color = pattern is null ? fill.Child("gradientFill")?.Child("stop")?.Child("color") : pattern.Child("bgColor") ?? pattern.Child("fgColor");
         var resolved = _colors.Resolve(color);
-        return (resolved is not null || color?.Flag("auto") == true, resolved);
+        return (color is not null && IsUsable(color), resolved);
+
+        bool IsUsable(StyleXml? said) => said is null || said.Flag("auto") || _colors.Resolve(said) is not null;
     }
 
     private static HAlign HorizontalOf(string? value) => value switch

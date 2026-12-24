@@ -24,8 +24,8 @@ internal sealed class RuleIndex
     private const int MaxRangesOfRow = 4096;
 
     private readonly IReadOnlyList<(CellRange Range, int Format)> _ranges;
-    private readonly Func<List<int>, RuleList> _listOf;
-    private readonly Action<int> _leaveOut;
+    private readonly Func<List<int>, int, RuleList> _listOf;
+    private readonly Func<int, int> _leaveOut;
     private readonly NumberSet _sorted;
     private readonly SpanIndex _rows;
     private readonly int[] _rowStarts;
@@ -42,9 +42,9 @@ internal sealed class RuleIndex
     private RuleList? _list;
 
     /// <param name="ranges">The ranges, each with the number of its group of rules, those of the most important group first.</param>
-    /// <param name="listOf">Makes the list of the rules of some groups; a group can be named more than once.</param>
-    /// <param name="leaveOut">Told of a group with a range that is one too many for its row.</param>
-    public RuleIndex(IReadOnlyList<(CellRange Range, int Format)> ranges, Func<List<int>, RuleList> listOf, Action<int> leaveOut)
+    /// <param name="listOf">Makes the list of the rules of some groups that stand before a number; a group can be named more than once.</param>
+    /// <param name="leaveOut">Told of a group with a range that is one too many for its row; gives the number of the rule from which on nothing can be said there.</param>
+    public RuleIndex(IReadOnlyList<(CellRange Range, int Format)> ranges, Func<List<int>, int, RuleList> listOf, Func<int, int> leaveOut)
     {
         _leaveOut = leaveOut;
         _sorted = new NumberSet(ranges.Count);
@@ -81,12 +81,21 @@ internal sealed class RuleIndex
 
         _found.Clear();
         _rows.Find(row, _found);
+        var end = int.MaxValue;
         if (_found.Count > MaxRangesOfRow)
         {
             _sorted.Take(_found);
-            foreach (var range in _found.Skip(MaxRangesOfRow))
+
+            // The ranges of a group stand together.
+            var last = -1;
+            for (var i = MaxRangesOfRow; i < _found.Count; i++)
             {
-                _leaveOut(_ranges[range].Format);
+                var group = _ranges[_found[i]].Format;
+                if (group != last)
+                {
+                    end = Math.Min(end, _leaveOut(group));
+                    last = group;
+                }
             }
 
             _found.RemoveRange(MaxRangesOfRow, _found.Count - MaxRangesOfRow);
@@ -94,7 +103,8 @@ internal sealed class RuleIndex
 
         band = new Band(
             new SpanIndex([.. _found.Select(i => (_ranges[i].Range.First.Col, _ranges[i].Range.Last.Col, _ranges[i].Format))]),
-            Starts(_found.Select(i => (_ranges[i].Range.First.Col, _ranges[i].Range.Last.Col))));
+            Starts(_found.Select(i => (_ranges[i].Range.First.Col, _ranges[i].Range.Last.Col))),
+            end);
         Keep(_found.Count + 16);
         _bands.Add(number, band);
         return band;
@@ -109,7 +119,7 @@ internal sealed class RuleIndex
 
         _found.Clear();
         band.Columns.Find(col, _found);
-        list = _listOf(_found);
+        list = _listOf(_found, band.End);
         Keep(list.Rules.Length + 8);
         band.Lists.Add(number, list);
         return list;
@@ -155,11 +165,14 @@ internal sealed class RuleIndex
         return next;
     }
 
-    private sealed class Band(SpanIndex columns, int[] columnStarts)
+    private sealed class Band(SpanIndex columns, int[] columnStarts, int end)
     {
         public SpanIndex Columns { get; } = columns;
 
         public int[] ColumnStarts { get; } = columnStarts;
+
+        /// <summary>The number of the first rule that is not applied in the band.</summary>
+        public int End { get; } = end;
 
         public Dictionary<int, RuleList> Lists { get; } = [];
     }

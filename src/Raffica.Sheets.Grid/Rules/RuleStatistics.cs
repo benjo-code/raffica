@@ -23,6 +23,12 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
     /// <summary>The cells and ranges that are looked at for all rules of a sheet: two rules over all rows of 16 columns.</summary>
     private const long MaxWork = 32L * 1024 * 1024;
 
+    /// <summary>So many rows without a value cost what one with a value does.</summary>
+    private const int EmptyRows = 16;
+
+    /// <summary>So many characters of a text cost what a cell does.</summary>
+    private const int TextLength = 8;
+
     private long _work;
 
     /// <summary>The cells that were looked at.</summary>
@@ -36,7 +42,7 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
     {
         var tests = new RuleTest?[rules.Count];
         var values = new Values(culture, sheet.Date1904, rules.Any(r => r is DuplicateRule), rules.Any(r => r is not DuplicateRule));
-        if (!Read(ranges, values))
+        if (_work > MaxWork || !Read(ranges, values))
         {
             return tests;
         }
@@ -54,10 +60,10 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
                     tests[i] = duplicates is null ? null : duplicates with { Unique = rule.Unique };
                     break;
                 case TopRule rule:
-                    tests[i] = Top(values.SortedNumbers(), rule);
+                    tests[i] = Top(values.SortedNumbers(ref _work), rule);
                     break;
                 case AverageRule rule:
-                    tests[i] = Average(values, rule);
+                    tests[i] = Average(values, rule, ref _work);
                     break;
             }
         }
@@ -69,18 +75,22 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
     private bool Read(IReadOnlyList<CellRange> ranges, Values values)
     {
         var isKnown = true;
-        void Visit(CellValue value)
+        bool Visit(CellValue value)
         {
+            _work += 1 + ((value.Text?.Length ?? 0) / TextLength);
             if (++Cells % CheckEvery == 0)
             {
                 token.ThrowIfCancellationRequested();
             }
 
             isKnown &= value.Kind != CellKind.Empty;
-            if (isKnown)
+            if (!isKnown || _work > MaxWork)
             {
-                values.Add(value);
+                return false;
             }
+
+            values.Add(value);
+            return true;
         }
 
         var columns = new SpanIndex([.. ranges.Select((r, i) => (r.First.Col, r.Last.Col, i))]);
@@ -92,6 +102,11 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             found.Clear();
             columns.Find(col, found);
             _work += 1 + found.Count;
+            if (_work > MaxWork)
+            {
+                return false;
+            }
+
             var next = 0;
             foreach (var (first, last) in found.Select(i => (ranges[i].First.Row, ranges[i].Last.Row)).Order())
             {
@@ -102,19 +117,14 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
 
                 // Overlapping ranges count a cell once.
                 var (from, before) = (Math.Max(first, next), Cells);
-                sheet.Cells.VisitColumn(col, from, last, Visit);
+                var looked = sheet.Cells.VisitColumn(col, from, last, Visit);
+                _work += looked / EmptyRows;
                 values.HasBlank |= Cells - before < last - from + 1;
-                _work += Cells - before;
                 next = last + 1;
-                if (!isKnown)
+                if (!isKnown || _work > MaxWork)
                 {
                     return false;
                 }
-            }
-
-            if (_work > MaxWork)
-            {
-                return false;
             }
 
             token.ThrowIfCancellationRequested();
@@ -136,7 +146,7 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
         return new NumberTest(rule.Bottom ? numbers[index] : numbers[^(index + 1)], rule.Bottom, true);
     }
 
-    private static RuleTest? Average(Values values, AverageRule rule)
+    private static RuleTest? Average(Values values, AverageRule rule, ref long work)
     {
         var numbers = values.Numbers;
 
@@ -146,11 +156,11 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             return new NeverTest();
         }
 
-        var average = numbers.Sum() / numbers.Count;
+        var (average, one) = values.Spread(ref work);
         var limit = average;
         if (rule.Deviations > 0)
         {
-            var deviation = Math.Sqrt(numbers.Sum(n => (n - average) * (n - average)) / numbers.Count) * rule.Deviations;
+            var deviation = one * rule.Deviations;
             limit += rule.Below ? -deviation : deviation;
         }
 
@@ -163,6 +173,7 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
         private readonly Dictionary<string, int> _texts = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<CellValue, int> _others = [];
         private double[]? _sorted;
+        private (double, double)? _spread;
 
         public List<double> Numbers { get; } = [];
 
@@ -202,15 +213,29 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             }
         }
 
-        public double[] SortedNumbers()
+        public double[] SortedNumbers(ref long work)
         {
             if (_sorted is null)
             {
+                work += Numbers.Count;
                 _sorted = [.. Numbers];
                 Array.Sort(_sorted);
             }
 
             return _sorted;
+        }
+
+        /// <summary>The average of the numbers and their standard deviation.</summary>
+        public (double Average, double Deviation) Spread(ref long work)
+        {
+            if (_spread is null)
+            {
+                work += Numbers.Count;
+                var average = Numbers.Sum() / Numbers.Count;
+                _spread = (average, Math.Sqrt(Numbers.Sum(n => (n - average) * (n - average)) / Numbers.Count));
+            }
+
+            return _spread.Value;
         }
 
         /// <summary>The values that stand more than once; null when a text with wildcards takes too long, which Excel compares as a pattern with all others.</summary>
@@ -232,7 +257,7 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
                 }
 
                 // A longer text is no pattern that Excel takes.
-                patterns.Add(text, text.Length > Operand.MaxText ? 0 : Matches(TextPattern.Parse(text, keepsTilde: true), sorted, ref work));
+                patterns.Add(text, text.Length > Operand.MaxText ? 0 : Matches(TextPattern.Parse(text, keepsTilde: true), sorted, most, ref work, token));
                 if (work > most)
                 {
                     return null;
@@ -245,7 +270,7 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
         }
 
         /// <summary>How many cells have a text that the pattern stands for; no more than 2 are counted.</summary>
-        private int Matches(TextPattern pattern, string[] sorted, ref long work)
+        private int Matches(TextPattern pattern, string[] sorted, long most, ref long work, CancellationToken token)
         {
             work++;
             if (pattern.Literal is { } literal)
@@ -256,9 +281,14 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             var prefix = pattern.Prefix;
             var at = Array.BinarySearch(sorted, prefix, StringComparer.OrdinalIgnoreCase);
             var count = 0;
-            for (at = at < 0 ? ~at : at; at < sorted.Length && count < 2 && sorted[at].StartsWith(prefix, StringComparison.OrdinalIgnoreCase); at++)
+            for (at = at < 0 ? ~at : at; at < sorted.Length && count < 2 && work <= most && sorted[at].StartsWith(prefix, StringComparison.OrdinalIgnoreCase); at++)
             {
-                work += 1 + (sorted[at].Length / 16);
+                if (at % CheckEvery == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+
+                work += 1 + (pattern.CostOf(sorted[at].Length) / TextLength);
                 count += pattern.Matches(sorted[at]) ? _texts[sorted[at]] : 0;
             }
 

@@ -10,6 +10,9 @@ internal abstract record RuleTest
     public virtual bool ReadsText => false;
 
     public abstract bool Matches(in CellValue value, CultureInfo culture);
+
+    /// <summary>About how many characters are looked at for a text of a length.</summary>
+    public virtual long CostOf(int length) => ReadsText ? length : 0;
 }
 
 /// <summary>A rule that Excel applies to no cell.</summary>
@@ -62,6 +65,8 @@ internal sealed record ContainsTest(string Text, bool Negated) : RuleTest
     // An error holds no text.
     public override bool Matches(in CellValue value, CultureInfo culture) => (RuleText.Of(value, culture) is { } text && _pattern.IsIn(text)) != Negated;
 
+    public override long CostOf(int length) => _pattern.CostOf(length);
+
     public bool Equals(ContainsTest? other) => other is not null && Text == other.Text && Negated == other.Negated;
 
     public override int GetHashCode() => HashCode.Combine(Text, Negated);
@@ -82,6 +87,8 @@ internal sealed record EdgeTest(string Text, int Length, bool AtEnd) : RuleTest
         var length = Math.Min(Length, text.Length);
         return RuleText.AreEqual(AtEnd ? text[^length..] : text[..length], Text);
     }
+
+    public override long CostOf(int length) => Math.Min(Length, length);
 }
 
 /// <summary>Whether a cell shows nothing: it is empty or has only spaces. An error is no blank.</summary>

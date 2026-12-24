@@ -15,6 +15,9 @@ public sealed class ConditionalRules
     private const int MaxRanges = 131_072;
     private const int MaxRulesOfCell = 256;
 
+    /// <summary>The characters that are looked at for all rules of one cell: a text of the longest length for eight rules that go through all of it.</summary>
+    private const long MaxTextOfCell = 256 * 1024;
+
     /// <summary>Up to so many simple tests cost less than looking up what came out the last time.</summary>
     private const int FewTests = 8;
 
@@ -26,6 +29,9 @@ public sealed class ConditionalRules
 
     /// <summary>The numbers of the rules of each format that has a place in the index, ascending.</summary>
     private readonly List<int[]> _groups = [];
+
+    /// <summary>The first rule of each group that stops, by its number: where the group is left out, no rule behind it may be applied.</summary>
+    private readonly List<int> _firstStops = [];
     private readonly List<StatisticGroup> _statistics = [];
     private readonly int _statisticCount;
     private readonly RuleIndex? _index;
@@ -33,7 +39,9 @@ public sealed class ConditionalRules
 
     private readonly FrameCache<OutcomeKey, CellLook> _outcomes = new(EqualityComparer<OutcomeKey>.Default);
     private readonly bool[] _crowdedOut;
+    private readonly HashSet<int> _leftOut = [];
     private readonly NumberSet _sorted;
+    private readonly NumberSet _sortedGroups;
     private readonly List<int> _gathered = [];
     private readonly HashSet<int> _contents = [];
     private readonly List<int> _changes = [];
@@ -58,6 +66,7 @@ public sealed class ConditionalRules
             .ToList();
         var numbers = formats.ConvertAll(_ => new List<int>());
         var statistics = new Dictionary<int, StatisticGroup>();
+        var around = new CellRange?[formats.Count];
         var same = new Dictionary<(RuleTest, int?, bool), int>();
 
         // The order of the file decides between equal priorities.
@@ -65,14 +74,22 @@ public sealed class ConditionalRules
         {
             var ranges = formats[format].Ranges;
             var statistic = StatisticOf(rule);
-            var test = statistic is null ? TestOf(rule, ranges, today) : null;
-            if ((test is null && statistic is null) || _rules.Count == MaxRules)
+            var bounds = around[format] ??= Around(ranges);
+            var test = statistic is null ? TestOf(rule, bounds, today) : null;
+            var number = _rules.Count;
+            if ((test is null && statistic is null) || number == MaxRules)
             {
                 _skipped++;
+                if (rule.StopIfTrue && number < MaxRules)
+                {
+                    // Where it holds nobody knows, so nothing behind it is applied to its cells: a colour that is missing is better than a wrong one.
+                    _rules.Add(Rule.Unknown(number));
+                    numbers[format].Add(number);
+                }
+
                 continue;
             }
 
-            var number = _rules.Count;
             var (content, result) = (number, -1);
             if (statistic is not null)
             {
@@ -96,13 +113,25 @@ public sealed class ConditionalRules
 
         _statistics.AddRange(statistics.Values);
 
+        _sorted = new NumberSet(_rules.Count);
+        _crowdedOut = new bool[_rules.Count];
+
         // The formats with the most important rules get the room there is.
         var placed = new List<(CellRange Range, int Group)>();
         foreach (var format in Enumerable.Range(0, formats.Count).Where(i => numbers[i].Count > 0).OrderBy(i => numbers[i].Min()))
         {
             if (placed.Count + formats[format].Ranges.Count > MaxRanges)
             {
-                _skipped += numbers[format].Count;
+                _skipped += numbers[format].Count(n => !_rules[n].IsUnknown);
+                if (numbers[format].FindIndex(n => _rules[n].StopIfTrue) is var stop and >= 0)
+                {
+                    var number = numbers[format][stop];
+                    _rules[number] = Rule.Unknown(number);
+                    placed.Add((around[format]!.Value, _groups.Count));
+                    _groups.Add([number]);
+                    _firstStops.Add(number);
+                }
+
                 continue;
             }
 
@@ -112,17 +141,18 @@ public sealed class ConditionalRules
             }
 
             // Copying cells leaves files with the same rule many times over: a copy behind the first one changes nothing.
-            _groups.Add([.. numbers[format].DistinctBy(n => _rules[n].Content)]);
+            _firstStops.Add(numbers[format].FindIndex(n => _rules[n].StopIfTrue) is var first and >= 0 ? numbers[format][first] : int.MaxValue);
+            _groups.Add(MostImportant(numbers[format], int.MaxValue));
         }
 
+        _sortedGroups = new NumberSet(_groups.Count);
         _index = placed.Count > 0 ? new RuleIndex(placed, ListOf, LeaveOut) : null;
-        _sorted = new NumberSet(_rules.Count);
-        _crowdedOut = new bool[_rules.Count];
     }
 
     /// <summary>
     /// The rules that are not applied, at least not everywhere: those of an unknown type or with a formula, and those that cannot be calculated or are too
-    /// many. It can grow with <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell or thousands of ranges in one row also when that cell is shown.
+    /// many. It can grow with <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell
+    /// or thousands of ranges in one row, or with very long texts, also when that cell is shown.
     /// </summary>
     public int SkippedRules => _skipped + (Volatile.Read(ref _results)?.Skipped ?? 0) + Volatile.Read(ref _crowdedOutCount);
 
@@ -155,8 +185,9 @@ public sealed class ConditionalRules
     }
 
     /// <summary>
-    /// The look of a cell with what the rules change, where a rule with a lower priority number goes first for each property. The same look and the same
-    /// rules that hold give the same instance. <paramref name="decoration"/> is what a rule draws besides, null for nothing.
+    /// The look of a cell with what the rules change, where a rule with a lower priority number goes first for each property. A rule that is
+    /// not known to hold or not, and would stop those behind it, stops them. The same look and the same rules that hold give the same instance.
+    /// <paramref name="decoration"/> is what a rule draws besides, null for nothing.
     /// </summary>
     public CellLook Apply(CellLook look, CellRef cell, in CellValue value, out CellDecoration? decoration)
     {
@@ -196,11 +227,29 @@ public sealed class ConditionalRules
     {
         _changes.Clear();
         _known.Clear();
+        var left = MaxTextOfCell;
         foreach (var number in list.Rules)
         {
             var rule = _rules[number];
-            var test = rule.Test ?? results?.Tests[rule.Result];
-            if (test is null || !test.Matches(value, _styles.Culture))
+            var test = rule.IsUnknown ? null : rule.Test ?? results?.Tests[rule.Result];
+            if (test is not null && value.Text is { } text && (left -= test.CostOf(text.Length)) < 0)
+            {
+                CrowdOut(number);
+                test = null;
+            }
+
+            if (test is null)
+            {
+                // Whether it holds is not known, at least not yet.
+                if (rule.StopIfTrue)
+                {
+                    break;
+                }
+
+                continue;
+            }
+
+            if (!test.Matches(value, _styles.Culture))
             {
                 continue;
             }
@@ -226,8 +275,10 @@ public sealed class ConditionalRules
         return look;
     }
 
-    private RuleList ListOf(List<int> groups)
+    /// <summary>The rules of some groups with a number below <paramref name="end"/>.</summary>
+    private RuleList ListOf(List<int> groups, int end)
     {
+        _sortedGroups.Take(groups);
         _gathered.Clear();
         foreach (var group in groups)
         {
@@ -235,32 +286,49 @@ public sealed class ConditionalRules
         }
 
         _sorted.Take(_gathered);
+        var rules = MostImportant(_gathered, end);
+        return new RuleList(rules, Array.Exists(rules, r => _rules[r].Test?.ReadsText ?? !_rules[r].IsUnknown));
+    }
+
+    /// <summary>The rules that can matter to a cell, of a list in order: no copies, none behind one that stops all others, and not too many.</summary>
+    private int[] MostImportant(List<int> sorted, int end)
+    {
         _contents.Clear();
         var rules = new List<int>();
-        for (var i = 0; i < _gathered.Count; i++)
+        for (var i = 0; i < sorted.Count && sorted[i] < end; i++)
         {
-            if (!_contents.Add(_rules[_gathered[i]].Content))
+            var rule = _rules[sorted[i]];
+            if (!_contents.Add(rule.Content))
             {
                 continue;
             }
 
             if (rules.Count == MaxRulesOfCell)
             {
-                _contents.Remove(_rules[_gathered[i]].Content);
-                CrowdOut(CollectionsMarshal.AsSpan(_gathered)[i..]);
+                _contents.Remove(rule.Content);
+                CrowdOut(CollectionsMarshal.AsSpan(sorted)[i..]);
                 break;
             }
 
-            rules.Add(_gathered[i]);
+            rules.Add(sorted[i]);
+            if (rule.IsUnknown)
+            {
+                break;
+            }
         }
 
-        return new RuleList([.. rules], rules.Exists(r => _rules[r].Test?.ReadsText ?? true));
+        return [.. rules];
     }
 
-    private void LeaveOut(int group)
+    private int LeaveOut(int group)
     {
-        _contents.Clear();
-        CrowdOut(_groups[group]);
+        if (_leftOut.Add(group))
+        {
+            _contents.Clear();
+            CrowdOut(_groups[group]);
+        }
+
+        return _firstStops[group];
     }
 
     /// <summary>Counts rules that are not applied, but not the copies of those that are.</summary>
@@ -268,11 +336,19 @@ public sealed class ConditionalRules
     {
         foreach (var rule in rules)
         {
-            if (!_crowdedOut[rule] && !_contents.Contains(_rules[rule].Content))
+            if (!_contents.Contains(_rules[rule].Content))
             {
-                _crowdedOut[rule] = true;
-                Volatile.Write(ref _crowdedOutCount, _crowdedOutCount + 1);
+                CrowdOut(rule);
             }
+        }
+    }
+
+    private void CrowdOut(int rule)
+    {
+        if (!_crowdedOut[rule] && !_rules[rule].IsUnknown)
+        {
+            _crowdedOut[rule] = true;
+            Volatile.Write(ref _crowdedOutCount, _crowdedOutCount + 1);
         }
     }
 
@@ -287,7 +363,7 @@ public sealed class ConditionalRules
             .Distinct(),
     ];
 
-    private RuleTest? TestOf(ConditionalRule rule, List<CellRange> ranges, DateOnly today)
+    private RuleTest? TestOf(ConditionalRule rule, CellRange bounds, DateOnly today)
     {
         switch (rule.Type)
         {
@@ -295,7 +371,7 @@ public sealed class ConditionalRules
                 return CompareTestOf(rule);
             case "containsText" or "notContainsText" or "beginsWith" or "endsWith" or "containsBlanks" or "notContainsBlanks" or "containsErrors" or "notContainsErrors":
                 // Excel applies such a rule without its formula to no cell.
-                return rule.Formulas.Count == 0 ? new NeverTest() : RuleFormula.Parse(rule.Formulas[0], Around(ranges));
+                return rule.Formulas.Count == 0 ? new NeverTest() : RuleFormula.Parse(rule.Formulas[0], bounds);
             case "timePeriod":
                 return PeriodTest.Of(Attribute(rule, "timePeriod"), today, _sheet.Date1904);
             default:
@@ -387,7 +463,13 @@ public sealed class ConditionalRules
     /// A rule: its test, or the place of it among those that <see cref="Prepare"/> makes. <paramref name="Content"/> is the number of the first rule that
     /// says the same.
     /// </summary>
-    private readonly record struct Rule(RuleTest? Test, int Result, int DxfId, bool StopIfTrue, int Content);
+    private readonly record struct Rule(RuleTest? Test, int Result, int DxfId, bool StopIfTrue, int Content)
+    {
+        /// <summary>Whether nobody can say where the rule holds. Such a rule is here only when it stops those behind it.</summary>
+        public bool IsUnknown => Test is null && Result < 0;
+
+        public static Rule Unknown(int number) => new(null, -1, -1, true, number);
+    }
 
     /// <summary>The rules of a format that need all values of its ranges, and the places of their tests.</summary>
     private sealed record StatisticGroup(IReadOnlyList<CellRange> Ranges, List<StatisticRule> Rules, List<int> Results);
