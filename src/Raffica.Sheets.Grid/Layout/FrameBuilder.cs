@@ -11,8 +11,11 @@ namespace Raffica.Sheets.Grid;
 /// </summary>
 public sealed partial class FrameBuilder
 {
-    // Thin rows and columns of a hostile file: no more cells than this are looked at.
-    private const int MaxCells = 1_000_000;
+    // At Excel's smallest zoom, 10 %, a cell of the default size takes 6.4 x 2 = 12.8 square pixels. When the cells are smaller than that on average only
+    // some of the thinnest rows and columns are looked at.
+    private const float SmallestCellArea = 12;
+    private const int LeastMaxCells = 10_000;
+    private const int MostMaxCells = 700_000;
     private const float MaxViewSize = 100_000;
     private const double MaxHeaderFontPt = 11;
 
@@ -108,15 +111,23 @@ public sealed partial class FrameBuilder
         var horizontal = new Axis(left, width, _frozenColumns, _frozenWidth, Scroll(viewport.ScrollX, columns.Total - _frozenWidth));
 
         List<Slot> frozenRows, bodyRows, frozenColumns, bodyColumns;
+        var most = (long)Math.Clamp((double)width * height / SmallestCellArea, LeastMaxCells, MostMaxCells);
+        int cells;
         for (var step = 1.0; ; step *= 2)
         {
             (frozenRows, bodyRows) = (vertical.Frozen(rows, step), vertical.Body(rows, step));
             (frozenColumns, bodyColumns) = (horizontal.Frozen(columns, step), horizontal.Body(columns, step));
-            if ((long)(frozenRows.Count + bodyRows.Count) * (frozenColumns.Count + bodyColumns.Count) <= MaxCells)
+            var count = (long)(frozenRows.Count + bodyRows.Count) * (frozenColumns.Count + bodyColumns.Count);
+            if (count <= most)
             {
+                cells = (int)count;
                 break;
             }
         }
+
+        _shaper.Reserve(cells);
+        _wrapper.Reserve(cells);
+        _fits.Limit = FrameCache<FitKey, Fit>.LimitFor(cells);
 
         var regions = new List<GridRegion>(9);
         AddCells(regions, RegionKind.Body, horizontal.BodyPart(bodyColumns), vertical.BodyPart(bodyRows));
@@ -179,7 +190,7 @@ public sealed partial class FrameBuilder
     private CellBox Header(CellRef cell, string text, SKRect bounds)
     {
         var size = FontSize(_headerLook);
-        var shaped = size < SmallestText ? null : _shaper.Shape(text, _headerLook.Font, size, float.PositiveInfinity);
+        var shaped = size < SmallestText || bounds.Width < NarrowestText(size) || bounds.Height < LowestText ? null : _shaper.Shape(text, _headerLook.Font, size, float.PositiveInfinity);
         var origin = shaped is null
             ? default
             : new SKPoint(bounds.MidX - (shaped.Width / 2), bounds.MidY + ((shaped.Ascent - shaped.Descent) / 2));

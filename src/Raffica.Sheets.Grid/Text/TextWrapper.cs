@@ -13,10 +13,12 @@ internal readonly record struct LineRange(int Start, int Length);
 /// </summary>
 internal sealed class TextWrapper(TextShaper shaper)
 {
-    private const int MaxEntries = 4096;
     private const int LeastChunk = 256;
 
-    private readonly Dictionary<Key, LineRange[]> _known = new(KeyComparer.Instance);
+    private readonly FrameCache<Key, LineRange[]> _known = new(KeyComparer.Instance);
+
+    /// <summary>Makes room for the texts of a view with so many cells.</summary>
+    public void Reserve(int cells) => _known.Limit = FrameCache<Key, LineRange[]>.LimitFor(cells);
 
     /// <summary>
     /// The first lines of <paramref name="text"/>. The results are kept by the instances <paramref name="value"/> and <paramref name="format"/>, which decide
@@ -25,14 +27,9 @@ internal sealed class TextWrapper(TextShaper shaper)
     public LineRange[] Wrap(string value, NumberFormat format, string text, FontSpec font, float size, float width, int maxLines)
     {
         var key = new Key(value, format, font.Family, font.Bold, font.Italic, size, width, maxLines);
-        if (!_known.TryGetValue(key, out var lines))
+        if (!_known.TryGet(key, out var lines))
         {
             lines = [.. Break(text, font, size, width, maxLines)];
-            if (_known.Count >= MaxEntries)
-            {
-                _known.Clear();
-            }
-
             _known.Add(key, lines);
         }
 

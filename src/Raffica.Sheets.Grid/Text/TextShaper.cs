@@ -20,7 +20,6 @@ public sealed class TextShaper
     private const int MaxLookedAt = 8_192;
     private const int LookedAtPerEm = 8;
     private const int LookedAtLeast = 256;
-    private const int MaxEntries = 8_192;
     private const int MaxCachedChars = 4 * 1024 * 1024;
     private const int MaxQueriesPerShape = 16;
     private const int MaxUnansweredQueries = 256;
@@ -32,6 +31,7 @@ public sealed class TextShaper
     private Dictionary<Key, ShapedText> _previous = new(KeyComparer.Instance);
     private int _currentChars;
     private int _queries;
+    private int _limit = FrameCache<Key, ShapedText>.LimitFor(0);
 
     public TextShaper(FontCatalog fonts)
     {
@@ -44,7 +44,16 @@ public sealed class TextShaper
     /// <paramref name="maxWidth"/>, which is rounded up to a step of 16 pixels. No more characters are looked at than
     /// eight for each em of that width and 256, at most 8,192, so a text of characters without width is cut too.
     /// </summary>
-    public ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth)
+    public ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth) => Shape(text, font, sizePx, maxWidth, keep: true);
+
+    /// <summary>How many texts were shaped and not found in the cache.</summary>
+    internal long ShapeCount { get; private set; }
+
+    /// <summary>Makes room for the texts of a view with so many cells.</summary>
+    internal void Reserve(int cells) => _limit = FrameCache<Key, ShapedText>.LimitFor(cells);
+
+    /// <summary>With <paramref name="keep"/> false the result is not kept: for a text that is only measured on the way to the one that is shown.</summary>
+    internal ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth, bool keep)
     {
         ArgumentNullException.ThrowIfNull(font);
         var size = float.IsFinite(sizePx) && sizePx > 0 ? Math.Min(sizePx, MaxSize) : 0f;
@@ -65,15 +74,15 @@ public sealed class TextShaper
 
         if (!_previous.GetAlternateLookup<Probe>().TryGetValue(probe, out var shaped))
         {
-            shaped = Make(text, cap, font, size, bucket, out var complete);
-            if (!complete)
+            ShapeCount++;
+            shaped = Make(text, cap, font, size, bucket);
+            if (!keep || !shaped.IsComplete)
             {
-                // Some fallback fonts were not asked for yet: the next call asks for more.
                 return shaped;
             }
         }
 
-        if (_current.Count >= MaxEntries || _currentChars >= MaxCachedChars)
+        if (_current.Count >= _limit || _currentChars >= MaxCachedChars)
         {
             (_previous, _current) = (_current, _previous);
             _current.Clear();
@@ -111,9 +120,8 @@ public sealed class TextShaper
         return Arrange(text, face, font, Math.Min(sizePx, MaxSize), buffer, ref queries).Advances;
     }
 
-    private ShapedText Make(ReadOnlySpan<char> text, int cap, FontSpec font, float size, int maxWidth, out bool complete)
+    private ShapedText Make(ReadOnlySpan<char> text, int cap, FontSpec font, float size, int maxWidth)
     {
-        complete = true;
         var face = _fonts.Resolve(font.Family, font.Bold, font.Italic);
         if (size <= 0 || text.IsEmpty)
         {
@@ -179,8 +187,7 @@ public sealed class TextShaper
             x += width;
         }
 
-        complete = queries <= MaxQueriesPerShape;
-        return new ShapedText(runs, x, ascent * size, descent * size, end < text.Length, glyphs);
+        return new ShapedText(runs, x, ascent * size, descent * size, end < text.Length, glyphs) { IsComplete = queries <= MaxQueriesPerShape };
     }
 
     // The last end of a grapheme cluster at or before cap; inside a cluster longer than that, cap itself.

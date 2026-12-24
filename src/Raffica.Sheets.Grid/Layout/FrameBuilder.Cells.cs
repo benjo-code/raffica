@@ -8,8 +8,8 @@ public sealed partial class FrameBuilder
 {
     private const int MaxNeighbours = 256;
 
-    // Kept between frames; a larger one belongs to a hostile sheet.
-    private const int MaxKeptValues = 100_000;
+    // Kept between frames: 8 MiB, enough for a full HD window at the smallest zoom.
+    private const int MaxKeptValues = 262_144;
 
     private CellValue[] _values = [];
     private CellValue[] _run = [];
@@ -168,11 +168,13 @@ public sealed partial class FrameBuilder
         var value = _sheet.Cells.Get(first.Row, first.Col);
         var look = LookOf(first, RowStyle(first.Row), out var decoration);
 
-        // The lines on the right and at the bottom are those of the cells there.
+        // The lines on the right and at the bottom are those of the cells there; a cell that was not read yet has none.
         var borders = look.Borders with
         {
             Right = first.Col == last.Col ? look.Borders.Right : PlainLook(new CellRef(first.Row, last.Col), RowStyle(first.Row)).Borders.Right,
-            Bottom = first.Row == last.Row ? look.Borders.Bottom : PlainLook(new CellRef(last.Row, first.Col), RowStyle(last.Row)).Borders.Bottom,
+            Bottom = first.Row == last.Row ? look.Borders.Bottom
+                : last.Row >= _sheet.LoadedRows ? default
+                : PlainLook(new CellRef(last.Row, first.Col), RowStyle(last.Row)).Borders.Bottom,
         };
         return Box(new Place(first, merge, bounds, across, -1), value, borders == look.Borders ? look : look with { Borders = borders }, decoration);
     }

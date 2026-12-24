@@ -54,8 +54,8 @@ public readonly record struct TextLine(ShapedText Shaped, SKPoint Origin);
 /// <param name="TextClip">
 /// Where the text may be drawn. Wider than <paramref name="Bounds"/> when the text runs over empty neighbours, and then as wide as the columns it touches.
 /// </param>
-/// <param name="Text">What is shown, "####" included; empty while the cell is loading.</param>
-/// <param name="Shaped">The first line of the text. Null without a text and for one too small to be read at this zoom, whose <paramref name="Text"/> is set.</param>
+/// <param name="Text">What is shown, "####" included; empty while the cell is loading and with <see cref="HasTinyText"/>.</param>
+/// <param name="Shaped">The first line of the text. Null without a text, and in a header too small for its text.</param>
 /// <param name="Look">The look with the colour the number format asks for.</param>
 /// <param name="TextOrigin">The left end of the first line on its baseline.</param>
 /// <param name="Decoration">What a colour rule adds, null for nothing.</param>
@@ -72,6 +72,9 @@ public sealed record CellBox(
     CellDecoration? Decoration,
     bool IsLoading)
 {
+    /// <summary>The cell has a value that is not worked out, because the cell or its font is too small to show a character that can be read.</summary>
+    public bool HasTinyText { get; init; }
+
     /// <summary>The lines of a wrapped text after the first one.</summary>
     public IReadOnlyList<TextLine> MoreLines { get; init; } = [];
 }

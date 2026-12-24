@@ -31,6 +31,9 @@ public sealed class ShapedText
     /// <summary>Whether the end of the text was left out: it stands past the width asked for, or past the characters looked at.</summary>
     public bool IsCut { get; }
 
+    /// <summary>False when some fallback fonts were not asked for yet: shaping the text again asks for more, so the result is not to be kept.</summary>
+    internal bool IsComplete { get; init; } = true;
+
     /// <summary>The glyphs of all runs from left to right, for tests.</summary>
     internal IReadOnlyList<ushort> Glyphs { get; }
 }

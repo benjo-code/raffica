@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using Raffica.Sheets.Engine.Formats;
 using Raffica.Sheets.Model;
 using SkiaSharp;
 
@@ -11,8 +13,11 @@ public sealed partial class FrameBuilder
     private const float RightPadding = ValueFitter.Padding - LeftPadding;
     private const float IndentStep = 9;
 
-    /// <summary>Text below this size in pixels cannot be read and is not shaped: that would cost seconds for the many cells of the smallest zooms.</summary>
+    /// <summary>Text below this size in pixels cannot be read and is not worked out: that would cost seconds for the many cells of the smallest zooms.</summary>
     private const float SmallestText = 3;
+
+    /// <summary>The least height of a cell with text, in pixels.</summary>
+    private const float LowestText = 3;
 
     private const float SmallestShrink = 0.05f;
     private const int MaxLines = 512;
@@ -22,6 +27,20 @@ public sealed partial class FrameBuilder
 
     /// <summary>Where a cell or merge stands. <paramref name="Ordinal"/> is its place among the shown columns, -1 for a merge, whose text never runs out.</summary>
     private readonly record struct Place(CellRef Cell, CellRange Merge, SKRect Bounds, Part Across, int Ordinal);
+
+    private readonly FrameCache<FitKey, Fit> _fits = new(FitKeyComparer.Instance);
+
+    /// <summary>What decides how a value is shown that stays in its cell. Never a text; the look is compared as an instance, which <see cref="CellStyles"/> keeps.</summary>
+    private readonly record struct FitKey(CellValue Value, CellLook Look, float Width);
+
+    /// <summary>The text of a value, and the look with the colour of its format.</summary>
+    private readonly record struct Fit(string Text, ShapedText Shaped, CellLook Look);
+
+    /// <summary>The least width in which something of a text can be recognized: that of a narrow letter.</summary>
+    private static float NarrowestText(float size) => Math.Max(3, size / 4);
+
+    /// <summary>A width without the noise of its place in the view, which would make the same cell another one after each scroll.</summary>
+    private static float Steady(float width) => MathF.Round(width * 64) / 64;
 
     private float FontSize(CellLook look) => (float)(look.Font.SizePt * 96 / 72) * _zoom;
 
@@ -36,17 +55,11 @@ public sealed partial class FrameBuilder
             return new CellBox(place.Cell, place.Merge, bounds, bounds, string.Empty, null, look, default, decoration, false);
         }
 
-        var shown = look.Format.Format(value, _context);
-        if (shown.Color is { } color && color != look.Font.Color)
-        {
-            look = look with { Font = look.Font with { Color = color } };
-        }
-
         var size = FontSize(look);
-        var box = new CellBox(place.Cell, place.Merge, bounds, bounds, shown.Text, null, look, default, decoration, false);
-        if (size < SmallestText)
+        var box = new CellBox(place.Cell, place.Merge, bounds, bounds, string.Empty, null, look, default, decoration, false);
+        if (size < SmallestText || bounds.Height < LowestText || (bounds.Width < NarrowestText(size) && !HasRoomBeside(place, value, look, NarrowestText(size))))
         {
-            return box;
+            return box with { HasTinyText = true };
         }
 
         var align = look.Horizontal switch
@@ -59,6 +72,9 @@ public sealed partial class FrameBuilder
         var indent = look.Horizontal is HAlign.Left or HAlign.Right or HAlign.Justify ? look.Indent * IndentStep * _zoom : 0;
         if (value.Kind == CellKind.Text)
         {
+            var shown = look.Format.Format(value, _context);
+            look = Coloured(look, shown);
+            box = box with { Text = shown.Text, Look = look };
             if (shown.FillAt < 0 && look.Horizontal != HAlign.Fill)
             {
                 return look.Wrap || look.Horizontal == HAlign.Justify ? Wrapped(box, value.Text!, align, size, indent)
@@ -71,10 +87,51 @@ public sealed partial class FrameBuilder
             {
                 return Placed(box, cut, align, indent);
             }
+
+            var filled = _fitter.Fit(value, shown, look, size, Steady(bounds.Width - indent));
+            return Placed(box with { Text = filled.Text }, filled.Shaped, align, indent);
         }
 
-        var fitted = _fitter.Fit(value, shown, look, size, bounds.Width - indent);
-        return Placed(box with { Text = fitted.Text }, fitted.Shaped, align, indent);
+        var fit = FitOf(value, look, size, Steady(bounds.Width - indent));
+        return Placed(box with { Text = fit.Text, Look = fit.Look }, fit.Shaped, align, indent);
+    }
+
+    private static CellLook Coloured(CellLook look, in FormattedValue shown) =>
+        shown.Color is { } color && color != look.Font.Color ? look with { Font = look.Font with { Color = color } } : look;
+
+    /// <summary>A number, logical value or error in its cell. Kept, so that a cell that stays in view is formatted and fitted once.</summary>
+    private Fit FitOf(in CellValue value, CellLook look, float size, float width)
+    {
+        var key = new FitKey(value, look, width);
+        if (_fits.TryGet(key, out var fit))
+        {
+            return fit;
+        }
+
+        var shown = look.Format.Format(value, _context);
+        var coloured = Coloured(look, shown);
+        var fitted = _fitter.Fit(value, shown, coloured, size, width);
+        fit = new Fit(fitted.Text, fitted.Shaped, coloured);
+        if (fit.Shaped.IsComplete)
+        {
+            _fits.Add(key, fit);
+        }
+
+        return fit;
+    }
+
+    /// <summary>Whether the text of a cell too narrow for it shows over the empty cells beside.</summary>
+    private bool HasRoomBeside(in Place place, in CellValue value, CellLook look, float needed)
+    {
+        if (value.Kind != CellKind.Text || place.Ordinal < 0 || !RunsOut(look))
+        {
+            return false;
+        }
+
+        var (bounds, row, shift) = (place.Bounds, place.Cell.Row, place.Across.Shift);
+        var left = look.Horizontal is HAlign.General or HAlign.Left ? bounds.Left : Reach(row, place.Ordinal, -1, bounds.Left, bounds.Right - needed, shift);
+        var right = look.Horizontal == HAlign.Right ? bounds.Right : Reach(row, place.Ordinal, 1, bounds.Right, bounds.Left + needed, shift);
+        return right - left >= needed;
     }
 
     /// <summary>The start of a text that does not fit, null for one that does.</summary>
@@ -121,7 +178,7 @@ public sealed partial class FrameBuilder
     private CellBox Wrapped(CellBox box, string value, HAlign align, float size, float indent)
     {
         var (bounds, look) = (box.Bounds, box.Look);
-        var room = Math.Max(1, bounds.Width - indent - (ValueFitter.Padding * _zoom));
+        var room = Math.Max(1, Steady(bounds.Width - indent - (ValueFitter.Padding * _zoom)));
         var wanted = (int)Math.Clamp((bounds.Height / (size * 0.8f)) + 1, 1, MaxLines);
         var ranges = _wrapper.Wrap(value, look.Format, box.Text, look.Font, size, room, wanted);
         var lines = new ShapedText[ranges.Length];
@@ -260,4 +317,15 @@ public sealed partial class FrameBuilder
 
     /// <summary>More characters than show in a width: the narrow ones are a quarter of the size wide.</summary>
     private static int Characters(float width, float size) => (int)Math.Min(4000, (width / size * 4) + 64);
+
+    private sealed class FitKeyComparer : IEqualityComparer<FitKey>
+    {
+        public static readonly FitKeyComparer Instance = new();
+
+        public bool Equals(FitKey x, FitKey y) =>
+            BitConverter.DoubleToInt64Bits(x.Value.Number) == BitConverter.DoubleToInt64Bits(y.Value.Number) && x.Value.Kind == y.Value.Kind
+            && x.Value.Error == y.Value.Error && ReferenceEquals(x.Look, y.Look) && x.Width.Equals(y.Width);
+
+        public int GetHashCode(FitKey obj) => HashCode.Combine(obj.Value.Number, obj.Value.Kind, obj.Value.Error, RuntimeHelpers.GetHashCode(obj.Look), obj.Width);
+    }
 }

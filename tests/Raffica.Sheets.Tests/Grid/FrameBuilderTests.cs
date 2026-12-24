@@ -66,14 +66,14 @@ public sealed class FrameBuilderTests
     private void Width(int column, double width, bool hidden = false, int style = 0) =>
         _sheet.Columns.Add(new ColumnInfo(column, column, width, true, hidden, style, []));
 
-    private FrameBuilder Builder(double zoom = 1, int loaded = int.MaxValue)
+    private FrameBuilder Builder(double zoom = 1, int loaded = int.MaxValue, TextShaper? shaper = null)
     {
         var sheet = GridSheet.Capture(_workbook, _sheet, loaded);
         return new FrameBuilder(
             sheet,
             new CellStyles(_workbook.Styles, null, s_english),
             GridGeometry.Of(sheet, zoom, 7),
-            new TextShaper(FontCatalog.CreateShipped(new NoFonts())),
+            shaper ?? new TextShaper(FontCatalog.CreateShipped(new NoFonts())),
             null);
     }
 
@@ -577,22 +577,157 @@ public sealed class FrameBuilderTests
         }
     }
 
-    [Fact]
-    public void ASheetOfHairThinCellsIsBounded()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetOfHairThinCellsIsBounded(bool withValues)
     {
-        // One element of a file is enough for a million rows and 16,384 columns of one pixel, all filled.
-        var fill = Style(fill: "FF00FF00");
-        _sheet.Columns.Add(new ColumnInfo(0, CellRef.MaxColumns - 1, 0.1, true, false, fill, []));
-        for (var row = 0; row < 3000; row++)
+        // One pixel each: two million cells in view, all filled or all with a number.
+        _sheet.Columns.Add(new ColumnInfo(0, CellRef.MaxColumns - 1, 0.15, true, false, withValues ? 0 : Style(fill: "FF00FF00"), []));
+        for (var row = 0; row < 1200; row++)
         {
-            _sheet.SetRow(row, new RowInfo(0.1, true, false, null, 0, false, []));
+            _sheet.SetRow(row, new RowInfo(0.75, true, false, null, 0, false, []));
+            for (var col = 0; withValues && col < 2000; col++)
+            {
+                _sheet.SetValue(new CellRef(row, col), CellValue.Num((row * 10_000) + col));
+            }
         }
 
-        _sheet.SetValue(new CellRef(2999, CellRef.MaxColumns - 1), CellValue.Num(1));
+        _sheet.SetValue(new CellRef(1199, 1999), CellValue.Num(1));
+        var shaper = new TextShaper(FontCatalog.CreateShipped(new NoFonts()));
+        var builder = Builder(shaper: shaper);
+        var before = GC.GetAllocatedBytesForCurrentThread();
 
-        var frame = Build(new GridViewport(3840, 2160, 0, 0));
+        var cells = Region(builder.Build(new GridViewport(1920, 1080, 0, 0), GridSelection.At(default)), RegionKind.Body).Cells;
 
-        Assert.InRange(Region(frame, RegionKind.Body).Cells.Count, 1, 1_000_000);
+        // As many as there are cells of the default size at 10 %, and nothing of their values is worked out.
+        Assert.InRange(cells.Count, 50_000, 1920 * 1080 / 12);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 64 * 1024 * 1024);
+        Assert.InRange(shaper.ShapeCount, 0, 10);
+        Assert.All(cells, c => Assert.True(c.Shaped is null && c.HasTinyText == withValues || c.Cell == new CellRef(1199, 1999)));
+    }
+
+    [Fact]
+    public void NoOrdinaryCellIsLeftOutAtTheSmallestZoom()
+    {
+        for (var row = 0; row < 1200; row++)
+        {
+            for (var col = 0; col < 620; col++)
+            {
+                _sheet.SetValue(new CellRef(row, col), CellValue.Bool(true));
+            }
+        }
+
+        var cells = Region(Build(new GridViewport(3840, 2160, 0, 0), zoom: 0.1), RegionKind.Body).Cells;
+
+        var (rows, columns) = (cells.Max(c => c.Cell.Row) + 1, cells.Max(c => c.Cell.Col) + 1);
+        Assert.Equal(rows * columns, cells.Count);
+        Assert.InRange(rows, 1070, 1080);
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(0.25)]
+    public void ASecondFrameShapesNothingNew(double zoom)
+    {
+        var accounting = Style(code: "_-* #,##0.00_-");
+        for (var row = 0; row < 230; row++)
+        {
+            for (var col = 0; col < 125; col++)
+            {
+                var at = new CellRef(row, col);
+                _sheet.SetValue(at, CellValue.Num((row * 1000) + col));
+                _sheet.SetStyle(at, accounting);
+            }
+        }
+
+        var shaper = new TextShaper(FontCatalog.CreateShipped(new NoFonts()));
+        var builder = Builder(zoom, shaper: shaper);
+
+        // The last row and column are cut, so the small scroll brings no new cell into view.
+        var view = new GridViewport(1920, 1077, 0, 0);
+        var first = Region(builder.Build(view, GridSelection.At(default)), RegionKind.Body).Cells;
+        var shaped = shaper.ShapeCount;
+
+        var second = Region(builder.Build(view with { ScrollX = 0.3, ScrollY = 0.3 }, GridSelection.At(default)), RegionKind.Body).Cells;
+
+        Assert.True(first.Count > 6000 && shaped > first.Count);
+        Assert.Equal(shaped, shaper.ShapeCount);
+        Assert.Same(first[0].Shaped, second[0].Shaped);
+    }
+
+    [Fact]
+    public void ManyWrappedTextsAreBrokenOnce()
+    {
+        var wrap = Style("wrapText=\"1\"");
+        for (var row = 0; row < 110; row++)
+        {
+            for (var col = 0; col < 60; col++)
+            {
+                _sheet.SetValue(new CellRef(row, col), CellValue.Str($"{row} and {col} and"));
+                _sheet.SetStyle(new CellRef(row, col), wrap);
+            }
+        }
+
+        var builder = Builder(0.5);
+        var view = new GridViewport(1920, 1080, 0, 0);
+        _ = builder.Build(view, GridSelection.At(default));
+        var steady = Allocated();
+
+        // Lines, boxes and lists of 6,000 cells; breaking them again takes several times as much.
+        Assert.InRange(steady, 0, 12 * 1024 * 1024);
+
+        long Allocated()
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            _ = builder.Build(view, GridSelection.At(default));
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    [Fact]
+    public void ANarrowCellShowsItsTextOnlyWhereItCanRunOut()
+    {
+        Width(0, 0.15);
+        Set("A1", LongText);
+        Set("A2", LongText);
+        Set("B2", 1);
+        Set("A3", 12);
+        _sheet.SetRow(3, new RowInfo(0.75, true, false, null, 0, false, []));
+        Set("B4", 5);
+
+        var frame = Build();
+
+        Assert.True(Box(frame, "A1").TextClip.Right > Box(frame, "A1").Bounds.Right + Column);
+        Assert.NotNull(Box(frame, "A1").Shaped);
+        Assert.All(["A2", "A3", "B4"], at => Assert.Equal((null, string.Empty, true), (Box(frame, at).Shaped, Box(frame, at).Text, Box(frame, at).HasTinyText)));
+    }
+
+    [Fact]
+    public void AMergeOverTheFrozenEdgeIsOneBoxInEachPane()
+    {
+        _sheet.View = new SheetView(1, 1, 100, true, false, null);
+        Set("A1", "m");
+        _sheet.Merges.Add(Range("A1:F8"));
+
+        var frame = Build(new GridViewport(400, 300, 2 * Column, 3 * Row));
+
+        // The frozen part stands still; in the others the merge moves with the scroll.
+        Assert.Equal(At(0, 0, 6, 8), Assert.Single(Region(frame, RegionKind.Corner).Cells).Bounds);
+        Assert.Equal(At(-2, 0, 6, 8), Assert.Single(Region(frame, RegionKind.FrozenRows).Cells).Bounds);
+        Assert.Equal(At(0, -3, 6, 8), Assert.Single(Region(frame, RegionKind.FrozenColumns).Cells).Bounds);
+        Assert.Equal(At(-2, -3, 6, 8), Assert.Single(Region(frame, RegionKind.Body).Cells).Bounds);
+        Assert.Equal(At(0, 0, 4, 5), frame.ActiveRect);
+    }
+
+    [Fact]
+    public void TheBottomLineOfAMergeWaitsForItsRow()
+    {
+        _sheet.Merges.Add(Range("A1:A4"));
+        Style("A4", Style(border: "<border><bottom style=\"thick\"/></border>"));
+
+        Assert.Equal(BorderStyle.None, Box(Build(loaded: 2), "A1").Look.Borders.Bottom.Style);
+        Assert.Equal(BorderStyle.Thick, Box(Build(), "A1").Look.Borders.Bottom.Style);
     }
 
     [Fact]
@@ -761,12 +896,15 @@ public sealed class FrameBuilderTests
     public void ATextTooSmallToReadIsNotShaped()
     {
         Set("A1", 1234567);
-        Width(0, 1);
+        Style("B1", Style(fill: "FFFF0000"));
+        _sheet.SetRow(0, new RowInfo(400, true, false, null, 0, false, []));
 
-        var box = Box(Build(zoom: 0.1), "A1");
+        var frame = Build(zoom: 0.1);
 
-        Assert.Null(box.Shaped);
-        Assert.Equal("1234567", box.Text);
+        var box = Box(frame, "A1");
+        Assert.Equal((null, string.Empty, true), (box.Shaped, box.Text, box.HasTinyText));
+        Assert.False(Box(frame, "B1").HasTinyText);
+        Assert.False(Box(Build(), "A1").HasTinyText);
     }
 
     [Theory]

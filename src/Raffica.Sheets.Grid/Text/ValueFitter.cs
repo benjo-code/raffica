@@ -26,6 +26,9 @@ internal sealed class ValueFitter(TextShaper shaper, FormatContext context, floa
     // Where shrinking to fit ends: smaller text cannot be read anyway.
     private const float SmallestShrink = 0.05f;
 
+    // The width of a digit in each font and size of the sheet.
+    private readonly Dictionary<(string Family, bool Bold, bool Italic, float Size), float> _digits = [];
+
     /// <param name="value">The value of the cell.</param>
     /// <param name="shown">The value in its format, with the full width of the General form.</param>
     /// <param name="look">The look of the cell.</param>
@@ -41,7 +44,7 @@ internal sealed class ValueFitter(TextShaper shaper, FormatContext context, floa
 
         // Widths of a file count whole pixels a digit, as Excel draws them. The digits of the font are a little wider, so the room is measured in Excel's
         // pixels; what then takes more than the cell has is drawn a little smaller.
-        var digit = shaper.Shape("0", font, size, float.PositiveInfinity).Width;
+        var digit = DigitWidth(font, size);
         var ratio = PixelRatio(digit / zoom);
         var room = Math.Max(0, (width - ((Padding - Tolerance) * zoom)) / ratio);
         if (value.Kind == CellKind.Number && !look.Shrink && digit > 0)
@@ -54,7 +57,8 @@ internal sealed class ValueFitter(TextShaper shaper, FormatContext context, floa
             }
         }
 
-        var shaped = shaper.Shape(shown.Text, font, size, room);
+        // With a fill character the text without it is only measured.
+        var shaped = shaper.Shape(shown.Text, font, size, room, keep: shown.FillAt < 0);
         if (Fits(shaped, room))
         {
             if (shown.FillAt >= 0)
@@ -82,6 +86,18 @@ internal sealed class ValueFitter(TextShaper shaper, FormatContext context, floa
             : Hashes(font, size, width);
     }
 
+    private float DigitWidth(FontSpec font, float size)
+    {
+        var key = (font.Family, font.Bold, font.Italic, size);
+        if (!_digits.TryGetValue(key, out var width))
+        {
+            width = shaper.Shape("0", font, size, float.PositiveInfinity).Width;
+            _digits.Add(key, width);
+        }
+
+        return width;
+    }
+
     private static bool Fits(ShapedText shaped, float room) => !shaped.IsCut && shaped.Width <= room;
 
     private static float PixelRatio(float digit) => digit < 1 ? 1 : Math.Clamp(MathF.Round(digit, MidpointRounding.AwayFromZero) / digit, 0.9f, 1);
@@ -106,7 +122,7 @@ internal sealed class ValueFitter(TextShaper shaper, FormatContext context, floa
                 return null;
             }
 
-            var shaped = shaper.Shape(shown.Text, look.Font, size, room);
+            var shaped = shaper.Shape(shown.Text, look.Font, size, room, keep: shown.FillAt < 0);
             if (Fits(shaped, room))
             {
                 return shown.FillAt >= 0
