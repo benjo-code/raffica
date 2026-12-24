@@ -34,7 +34,7 @@ public sealed class InsertPageNumberTests
             P("p1") + PEnd("p2", Sect(Footer("default", "fA")), "<w:pageBreakBefore/>") + P("p3") + Pg("p4") + Sect(),
             Parts(("fA", FooterPart(Para(Text("A"))))));
 
-    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
 
     private static string[] Feet(WordDocument document) => [.. Pages(Lay(document)).Select(page => Lines(page)[^1])];
 

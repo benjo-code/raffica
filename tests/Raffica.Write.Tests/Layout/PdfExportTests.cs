@@ -27,7 +27,7 @@ public sealed partial class PdfExportTests
         var bytes = File.ReadAllBytes(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
         using var file = DocxFile.Open(bytes);
         var images = new PackageImages(bytes);
-        var layout = Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions(LayoutMode.Pages, ImageBytes: images.Read, Markup: false)));
+        var layout = Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions(LayoutMode.Pages, ImageBytes: images.Read, Markup: false)));
         Assert.True(layout.IsComplete);
         var pages = Pages(layout);
         var pdf = Export(pages, images.Read);
@@ -155,7 +155,7 @@ public sealed partial class PdfExportTests
             "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style>");
         var body = $"<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t xml:space=\"preserve\">1{NoBreakSpace}Introduction</w:t></w:r></w:p>" +
             P("Body text") + Sect();
-        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body, styles), Fonts, new LayoutOptions(Markup: false)));
+        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body, styles), ShippedFonts, new LayoutOptions(Markup: false)));
         var page = layout.Page(0);
         Assert.Contains(NoBreakSpace, page.Text);
 
@@ -200,7 +200,7 @@ public sealed partial class PdfExportTests
     {
         var jpeg = NoiseJpeg(1500);
         var body = $"<w:p>{FloatLayoutTests.InlinePicture(300f, 300f)}</w:p>" + Sect();
-        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body), Fonts, new LayoutOptions(ImageBytes: _ => jpeg)));
+        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body), ShippedFonts, new LayoutOptions(ImageBytes: _ => jpeg)));
         var page = layout.Page(0);
         Assert.Single(page.Items.OfType<ImageItem>());
 
@@ -218,7 +218,7 @@ public sealed partial class PdfExportTests
         using var encoded = source.Encode(SKEncodedImageFormat.Png, 100);
         var png = encoded.ToArray();
         var body = $"<w:p>{FloatLayoutTests.InlinePicture(80f, 40f)}</w:p>" + Sect();
-        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body), Fonts, new LayoutOptions(ImageBytes: _ => png)));
+        var layout = Finish(DocumentLayout.Create(LayoutModel.Document(body), ShippedFonts, new LayoutOptions(ImageBytes: _ => png)));
         var page = layout.Page(0);
         Assert.Single(page.Items.OfType<ImageItem>());
 

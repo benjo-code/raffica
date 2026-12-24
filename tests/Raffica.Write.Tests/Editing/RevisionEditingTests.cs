@@ -290,7 +290,7 @@ public sealed class RevisionEditingTests
             using var file = DocxFile.Open(GeneratedRevisions.Build());
             var model = file.Model!;
             var options = new LayoutOptions();
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
             await layout.LayOutRestAsync(null, token);
             var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
             var original = Dump(model);

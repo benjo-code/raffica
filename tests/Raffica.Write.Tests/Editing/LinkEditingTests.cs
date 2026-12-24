@@ -1070,7 +1070,7 @@ public sealed class LinkEditingTests
         using var file = DocxFile.Open(path);
         var model = file.Model;
         var options = new LayoutOptions();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, Cancel);
         var format = new FormattingSteps.RefreshableFormat(model);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p), format: format) { AcceptsAddress = Accepts };

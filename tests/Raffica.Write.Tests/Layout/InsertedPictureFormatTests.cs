@@ -73,7 +73,7 @@ public sealed class InsertedPictureFormatTests
 
         Assert.NotNull(editor.InsertPicture(at, Bytes(kind), null));
 
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(ImageBytes: id => document.Media.TryGet(Local(id)) ?? ReadOnlyMemory<byte>.Empty)));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions(ImageBytes: id => document.Media.TryGet(Local(id)) ?? ReadOnlyMemory<byte>.Empty)));
         var box = Assert.Single(layout.Page(0).Objects.Pictures);
         Assert.NotNull(box.Id);
     }

@@ -49,7 +49,7 @@ public sealed class FloatLayoutTests
     private static string Words(int count) => string.Join(' ', Enumerable.Range(1, count).Select(i => "word" + i.ToString(CultureInfo.InvariantCulture)));
 
     private static DocumentLayout Lay(string body, LayoutOptions? options = null) =>
-        Finish(DocumentLayout.Create(LayoutModel.Document(body + Sect()), Fonts, options ?? new LayoutOptions()));
+        Finish(DocumentLayout.Create(LayoutModel.Document(body + Sect()), ShippedFonts, options ?? new LayoutOptions()));
 
     // The relationship id without the story: ids are handed out as "story#rId".
     private static string Local(string id) => id[(id.IndexOf('#', StringComparison.Ordinal) + 1)..];
@@ -397,7 +397,7 @@ public sealed class FloatLayoutTests
         };
         var body = $"<w:p><w:pPr>{Sect(ChromeTestKit.Header("default", "hA"))}</w:pPr>{InlinePicture(0f, 0f, "rId1")}</w:p>" + Para(Text("second section")) +
             Sect(ChromeTestKit.Header("default", "hB"));
-        var layout = Finish(DocumentLayout.Create(ChromeTestKit.Document(body, parts), Fonts, new LayoutOptions(ImageBytes: Bytes)));
+        var layout = Finish(DocumentLayout.Create(ChromeTestKit.Document(body, parts), ShippedFonts, new LayoutOptions(ImageBytes: Bytes)));
 
         Assert.Equal(2, layout.LaidOutPages);
         var first = Images(layout.Page(0)).OrderBy(i => i.Y).ToList();
@@ -420,7 +420,7 @@ public sealed class FloatLayoutTests
             ["hA"] = ChromeTestKit.HeaderPart(Para(Anchored(30f, 30f, id: "logo"), Text("Header"), VmlShape(50f, 20f, false))),
         };
         var body = Para(Text("body")) + Sect(ChromeTestKit.Header("default", "hA"));
-        var page = Finish(DocumentLayout.Create(ChromeTestKit.Document(body, parts), Fonts, new LayoutOptions())).Page(0);
+        var page = Finish(DocumentLayout.Create(ChromeTestKit.Document(body, parts), ShippedFonts, new LayoutOptions())).Page(0);
         var logo = Assert.Single(Images(page));
         Assert.Equal("header:hA#logo", logo.Image.Id);
         Assert.Equal(30f, logo.Width, Tolerance);
@@ -470,7 +470,7 @@ public sealed class FloatLayoutTests
     {
         var path = Path.Combine(Raffica.TestSupport.TestData.Root, "testdata", "write-corpus", "poi-shapes-with-text", "poi-shapes-with-text.docx");
         using var file = DocxFile.Open(path);
-        var layout = DocumentLayout.Create(file.Model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
         var text = string.Join("\n", Pages(layout).Select(p => p.Text));
         Assert.Contains("Floating text box", text, StringComparison.Ordinal);

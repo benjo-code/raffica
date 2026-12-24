@@ -10,10 +10,10 @@ internal sealed class AppFieldHost(WordDocument document, DocumentLayout layout)
 {
     private readonly FieldLabels _labels = new(document);
     private readonly FieldPages _pages = new(document, layout);
-    private readonly LineMeasure _measure = new(document, Fonts);
+    private readonly LineMeasure _measure = new(document, ShippedFonts);
 
     /// <summary>A host over a complete pages layout of its own.</summary>
-    public static AppFieldHost Of(WordDocument document) => new(document, Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions())));
+    public static AppFieldHost Of(WordDocument document) => new(document, Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions())));
 
     public bool IsComplete => layout.IsComplete;
 

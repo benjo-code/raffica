@@ -15,7 +15,7 @@ public sealed class PreeditLayoutTests
         LayWith(LayoutModel.Document(body + Sect()));
 
     private static (WordDocument Document, DocumentLayout Layout) LayWith(WordDocument document) =>
-        (document, Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions())));
+        (document, Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions())));
 
     private static Paragraph Para(WordDocument document, int index) => (Paragraph)document.Body.Blocks[index];
 
@@ -46,7 +46,7 @@ public sealed class PreeditLayoutTests
         var paragraph = Para(document, 0);
 
         layout.SetPreedit(At(paragraph, 20), "composition of some length " + Words(8));
-        Assert.NotEqual(Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions())).Page(0).Text, layout.Page(0).Text);
+        Assert.NotEqual(Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions())).Page(0).Text, layout.Page(0).Text);
         layout.SetPreedit(At(paragraph, 20), null);
 
         Assert.Null(layout.PreeditText);
@@ -170,7 +170,7 @@ public sealed class PreeditLayoutTests
         var cell = (string text) => $"<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>";
         var table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr>" + cell("alpha") + cell("beta") + "</w:tr></w:tbl>";
         var document = LayoutModel.Document(P("before") + table + P("after") + Sect());
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         var beta = layout.Page(0).TextLines.First(l => l.Projection.Text == "beta");
 
         Assert.True(layout.SetPreedit(new TextPosition(beta.Story, beta.Paragraph, 4), "XY"));

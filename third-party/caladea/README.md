@@ -1,6 +1,6 @@
 # Caladea – third-party license
 
-Raffica Write embeds the font **Caladea** (Regular, Bold, Italic, Bold Italic) for documents that ask for Cambria. It is metric-compatible with Cambria, so documents keep their line breaks. The files lie in `src/Raffica.Write.Layout/Fonts/` and are embedded in `Raffica.Write.Layout`.
+Raffica Write embeds the font **Caladea** (Regular, Bold, Italic, Bold Italic) for documents that ask for Cambria. It is metric-compatible with Cambria, so documents keep their line breaks. The files lie in `src/Raffica.Fonts/` and are embedded in `Raffica.Fonts`.
 
 ## Source and license
 

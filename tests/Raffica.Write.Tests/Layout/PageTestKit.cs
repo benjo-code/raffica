@@ -8,7 +8,7 @@ namespace Raffica.Write.Tests.Layout;
 /// <summary>Small documents and readings of laid-out pages for the page layout tests.</summary>
 internal static class PageTestKit
 {
-    public static readonly FontCatalog Fonts = FontCatalog.CreateShipped(new NoSystemFonts());
+    public static readonly FontCatalog ShippedFonts = FontCatalog.CreateShipped(new NoSystemFonts());
 
     private static float? s_lineHeight;
 
@@ -37,7 +37,7 @@ internal static class PageTestKit
     public static DocumentLayout Create(string body, string? styles = null, string? numbering = null, LayoutOptions? options = null)
     {
         var document = LayoutModel.Document(body, styles, numbering);
-        return DocumentLayout.Create(document, Fonts, options ?? new LayoutOptions());
+        return DocumentLayout.Create(document, ShippedFonts, options ?? new LayoutOptions());
     }
 
     /// <summary>A layout of a document with a settings part (the inner XML of <c>w:settings</c>).</summary>
@@ -46,7 +46,7 @@ internal static class PageTestKit
         var document = LayoutModel.Document(body);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes($"<w:settings xmlns:w=\"{LayoutModel.W}\">{settingsInner}</w:settings>"));
         document.Settings = Raffica.Write.Docx.Xml.SettingsXml.Read(stream);
-        return DocumentLayout.Create(document, Fonts, options ?? new LayoutOptions());
+        return DocumentLayout.Create(document, ShippedFonts, options ?? new LayoutOptions());
     }
 
     public static DocumentLayout Complete(string body, string? styles = null, string? numbering = null, LayoutOptions? options = null)

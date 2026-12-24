@@ -124,7 +124,7 @@ public sealed class HeaderFooterRelationshipTests
         + "</Relationships>";
 
     private static DocumentLayout Lay(WordDocument document, List<string>? asked = null) =>
-        Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(ImageBytes: id =>
+        Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions(ImageBytes: id =>
         {
             asked?.Add(id);
             return Png;

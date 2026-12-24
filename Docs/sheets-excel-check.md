@@ -1,6 +1,6 @@
 # Raffica Sheets: the check of saved files in Excel
 
-What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workbook that Sheets saved**, with no repair, and shows the values it should. CI proves that a saved file holds the same workbook and that every part a save does not write keeps its bytes; it runs no Excel. These checks were run by script on the Windows PC on 2026-12-23 with **Excel 16.0 build 20625** (Microsoft 365, signed in, German, Windows 11), hidden, with macros off and links not updated. Nobody looked at a rendered sheet, and nothing was checked on a Mac.
+What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workbook that Sheets saved**, with no repair, and shows the values it should. CI proves that a saved file holds the same workbook and that every part a save does not write keeps its bytes; it runs no Excel. These checks were run by script on the Windows PC on 2026-12-23 with **Excel 16.0 build 20625** (Microsoft 365, signed in, German, Windows 11), hidden, with macros off and links not updated. Nobody looked at a rendered sheet for them, and nothing was checked on a Mac. The later sections hold what milestone 5.2a asked Excel; its last one is a look at rendered sheets.
 
 ## Tools
 
@@ -103,3 +103,74 @@ pwsh tools/excel-make-specimens.ps1 -Out C:\Users\Public\raffica-specimens
 - An Excel that is signed in writes the name of the account into `docProps/core.xml` as the one who saved last, even when `Application.UserName` is something else: the first files the script made held it, and the script's own search refused them. The script therefore also sets `RemovePersonalInformation`. The author and the last author in the files are **empty** (not "Raffica"), `workbookPr` has `filterPrivacy="1"`, and Excel does not write the folder into `xl/workbook.xml`.
 - Every part of the three files was searched for the user name of Office and its words, the name of the Windows user, the name of the computer, a user folder and an e-mail address: nothing was found. The script keeps a file only after this search; what it finds or what an aborted run leaves is deleted, and it does not start when Excel gives no user name (each tried with a changed copy). The user name of Office was put back; the entries `UserInfo` of Office in the registry are the same as before.
 - The file properties hold headings in German ("Arbeitsblätter", "Benannte Bereiche"), and the total row of the table has the label "Ergebnis" in the table part: the language of this Excel.
+
+## Colour rules
+
+Asked on 2026-12-24 (Excel 16.0 build 20625, German) through `Range.DisplayFormat` of made-up files; the cases are in `testdata/sheets-rules`.
+
+- **Rules about texts, blanks and errors go by their formula alone.** The type and the `text` attribute do not matter, and without a formula the rule colours nothing. The formula is written for the first cell of the smallest range around all ranges of `sqref`, not for the first range. `timePeriod` is the other way round: the attribute counts and the formula does not.
+- `SEARCH` knows `*`, `?` and `~`, takes no notice of a `~` in front of any other character and finds nothing in an empty cell. `notContainsText` colours errors and empty cells, and `notContainsBlanks` colours errors too, although its formula gives an error there. A number is searched in the form a formula gives it: 15 digits, plain up to 20 characters, else with an exponent.
+- `cellIs`: an empty cell counts as 0, `""` or `FALSE`, whatever the operand is; number < text < logical value; an error never matches, not even `notEqual`; `between` takes its operands in either order. Numbers are compared with 15 digits (0.1+0.2 equals 0.3). Texts are equal without regard to case, and ß = ss, æ = ae, œ = oe, the ligature fi = fi, and a soft hyphen does not count. In the order of texts a hyphen or apostrophe counts only when nothing else differs.
+- `duplicateValues` and `uniqueValues` count as `COUNTIF`: the text `1`, `01`, `50%`, `1E3` or a date equals its number, a text with `*` or `?` counts all texts it stands for (up to 255 characters), an empty text counts the empty cells too. Empty cells are neither.
+- `top10`: ties are all coloured, a rank below 1 colours all numbers, a percentage is rounded down and takes at least one. Texts, logical values and errors do not count.
+- `aboveAverage`: the deviation is that of the whole population and its limit is inside; an error in the range is left out of an average, but a rule with `stdDev` then colours nothing.
+- Weeks begin on Sunday, whatever the regional settings.
+- Between rules: the lower priority number wins for each property (each edge of a border and bold, italic, colour each on their own; `<b val="0"/>` counts as said), equal priorities go by the order of the file, and `stopIfTrue` ends the list also for a rule without a format.
+- A `<fill/>` without a pattern in a `dxf` leaves the fill of the cell.
+
+### Colour scales, data bars and icon sets
+
+Asked on 2026-12-24 in the same Excel: colours through `Range.DisplayFormat`, bars and icons in the PDF Excel exports. The cases are in `scales.jsonl` and `bars.jsonl` of `testdata/sheets-rules`, those of the icons in `ScaleRuleTests`.
+
+- Only numbers are coloured or decorated and only they count for the thresholds; texts, logical values, empty cells and errors are left out and disturb nothing. `percent` is `min + (max - min) * p / 100` in this order and may lie outside 0 to 100, `percentile` is `PERCENTILE.INC` and outside of 0 to 100 the rule shows nothing. `num` and `formula` take a constant with or without `=`.
+- **Colour scale:** the thresholds are put in order, their colours are not. From the last threshold on it is the last colour, up to the first one the first, so equal thresholds show the last colour. Each channel changes by the whole part of its change, nothing is rounded; `gte` does not matter.
+- **Data bar without the extension** (as Excel 2007 wrote it): from 10 to 90 percent of the cell unless `minLength` and `maxLength` say otherwise, always from the left, negative numbers too; the thresholds may be the other way round, then the lowest number has the longest bar; equal thresholds give half of the range.
+- **Data bar with the extension** (as Excel writes it since 2010): from 0 to 100 percent, with an axis where 0 is and negative numbers to the left of it; the axis is at the edge when all numbers have one sign. Its automatic ends include 0: 10, 20, 50, 90 give 11, 22, 56 and 100 percent from the left, -5, -3, -1 give 100, 60 and 20 percent from the right, two equal numbers full bars and zeros none.
+  - `min` and `max` in the main part stand for the automatic ends and for "lowest value" and "highest value" alike, and only the `x14` part, **which Sheets does not read**, tells them apart. Sheets takes them for automatic and draws negative bars in red (`FF0000`), the colour Excel's own presets write.
+  - So a bar with settings of its own can differ: another negative colour, "lowest value" (10, 20, 50, 90 give 0, 13, 50 and 100 percent), another place of the axis or none, a minimum or maximum length, right to left, a border. A bar that a macro makes with `AddDatabar` and leaves as it is belongs here: Excel writes "lowest value", no axis and one colour for all. With automatic ends set by a macro the negative colour is that of the bar until the macro names another. Red could not be probed through automation, which cannot press the preset buttons; a file that names it was drawn in red.
+- **Icon set:** the icon is that of the last threshold that is reached, whatever their order, compared with every digit (`0.3` does not reach `0.30000000000000004`); a number that has not reached the first threshold has none. Without a name the set is `3TrafficLights1`, and an unknown name shows that one too (Sheets skips it).
+- Of several bars the first one shows, and so of icon sets and scales; a bar, an icon and a fill show together. `showValue` of the first bar or icon set decides about the value, also where its icon does not show.
+- `stopIfTrue` holds for all three, on the numbers only. (`DisplayFormat` says otherwise for a colour scale; the picture counts.) `dxfId` is ignored.
+
+## The status bar
+
+Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made the workbooks through COM, selected the cells in a visible Excel and read average, count and sum from the status bar through UI Automation. Column A holds a heading in row 1 and 1, 2, 4, 8, 16, 32 below it; columns B and C hold 100 and 10,000 times as much. The cases are in `SelectionStatsTests`.
+
+| Selected | Average | Count | Sum |
+| --- | --- | --- | --- |
+| `A1:A7` | 10.5 | 7 | 63 |
+| `A2:A5` and `A4:A7` (joined by `Union`) | 10.5 | 6 | 63 |
+| `A1:A7` or the whole column, row 4 (the 4) hidden by hand | 11.8 | 6 | 59 |
+| `A1:A7`, row 4 with the height 0 | 11.8 | 6 | 59 |
+| `A1:A7`, row 4 filtered out | 11.8 | 6 | 59 |
+| `A2:C7`, column B hidden | 35,353.5 | 18 | 636,363 |
+| `A1:A7`, `#N/A` in A4 | not shown | 7 | not shown |
+| `A1:A7`, `#N/A` in A4, row 4 hidden by hand or filtered out | 11.8 | 6 | 59 |
+| `A2:C7`, `#DIV/0!` in B4, column B hidden | not shown | 18 | not shown |
+| `TRUE`, the text `2`, 4, 8, 16, 32 | 15 | 6 | 60 |
+
+- **Hidden rows do not count, however they were hidden; hidden columns do.** `SelectionStats.Of` does the same.
+- **One error takes sum and average away** and leaves the count, unless its row is hidden. `SelectionStats.Errors` says it to the status bar.
+- Not asked: numerical count, minimum and maximum, which this Excel does not show and whose setting was left alone, and ranges that overlap by clicking with Ctrl.
+
+## The grid's look (5.2a)
+
+Compared by eye on 2026-12-24 (Excel 16.0 build 20625, German, 96 dpi, dark theme around white cells; Claude looked, no person did): pictures of the Excel window beside `dotnet run --project bench/sheets-bench -c Release -- render --file <xlsx> --out <png> --sheet <n> --scale 1`, every sheet of four corpus files.
+
+In all four the places of columns and rows, cut and overflowing texts, `####`, merges, frozen panes and colour scales agree to the pixel or nearly so. The headers, the look of the selection and the weight of the text are our own (light text on a dark fill looks bolder than in Excel), and texts and marks follow the culture of the caller, here English.
+
+| File | The same | Differs |
+|---|---|---|
+| `excel-formats` | sizes, the hidden column, the merge, colours of the scale, number formats, the border of the note | The table has no built-in style (header fill, bands, bold total) and no filter buttons. A formula rule (bold, yellow) is not applied, only counted. The data bar is one colour from zero, with red negatives; Excel draws a gradient from "lowest value", which stands only in the `x14` part. Icons are about 13 pixels without an outline, in Excel 16 with one. Aptos Narrow is shown in Carlito when it is not installed. |
+| `generated-styles` | fonts, fills, colours, thin and double borders, number formats, indents | A gradient fill shows its first colour, a pattern one mixed colour. Text turned by 45 degrees or stacked is drawn flat, the slanted and the diagonal borders are missing, a double underline is a single one, superscript is not smaller. No outline symbols. **Rows without a height in the file get their height from their content in Excel, here the default height.** Sheet `Split`: Excel shows it from right to left, as page breaks and with formulas instead of values; none of these views exists here. Fixed: the two bugs below marked with 1 and 2. |
+| `generated-rules` | everything looked at (column P, texts with line breaks, was not) | the green error triangles |
+| `generated-conditions` | colour scales, lengths of the bars, choice of the icons, text rules, duplicates, average rules | The formula rule, the gradient of the bars and the icons as above; no filter buttons. Columns are 64 pixels wide, in this Excel 80: the file has no `sheetFormatPr`, and German Excel takes 10 characters as the width then, not the 8 of ECMA-376. |
+
+### What Excel does, asked with made-up files
+
+1. **Two borders on one edge:** only the stronger one shows, never both. From weak to strong: `hair`, `dashDotDot`, `dashDot`, `dotted`, `dashed`, `thin`, `mediumDashDotDot`, `slantDashDot`, `mediumDashDot`, `mediumDashed`, `medium`, `thick`, `double`. Of two equal styles the one of the lower or right cell shows. All 169 pairs, across and down. *Was a bug (both were painted over each other), fixed:* `OfTwoBorderStylesOnOneEdgeOnlyTheStrongerShows`.
+2. **A number with a code for texts only** (`@`, `"x"@`) stands at the left; with `0;0;0;@` it stands at the right. Logical values and errors stay in the middle. *Was a bug, fixed:* `ANumberWithATextFormatStandsAtTheLeft`.
+3. **A wrapped text higher than its cell:** the cell takes the lines, from the first one on, that begin inside it, and then aligns these: at the bottom (the default) the first line is cut at the top, in the middle both ends are cut, at the top the last one. Of a long text the end never shows. *Was a bug (always the start), fixed:* `ACellTakesTheLinesThatBeginInsideItAndAlignsThose`.
+4. **Wrapped lines** stand a whole number of pixels apart, `p`, and a cell of `h` pixels takes the lines that begin above its last pixel row: the third shows from `2p + 1` on. Read from pictures of 9 fonts in 8, 10, 11, 12 and 14 points with a colour for each line, in rows of 14 to 57 pixels. `p` is 20 for Calibri 11, 19 for Arial 11, 22 for Segoe UI 11, 17 for Arial 10. It is **the size in pixels + the descent + 1 + twice what the ascent is more than the size**, with the ascent and descent that Windows (GDI `TEXTMETRIC`) gives for that size: right for 208 of 216 fonts, sizes from 6 to 36 points and bold or italic faces, asked through the height of a fitted row. The other eight are 7 points of six fonts, and Segoe UI in 6 and 36 points. `ExcelLinePitch` has the values of these fonts in a table (the eight as Excel has them); other fonts go by their outlines and can be a pixel off, and so can a cut text in them have a line too many or too few. Not probed: zoom other than 100 percent (Sheets scales `p`), and Aptos, which is not installed here. *Before, the lines stood 1 and then 1.125 heights of the font apart, which gave Arial, Segoe UI and Times New Roman a line too many:* `ACutWrappedTextHasAsManyLinesAsInExcel`, `WrappedLinesStandAsFarApartAsInExcel`.
+5. **A text that runs over its neighbours hides the borders it crosses.** Seen beside the first question; Sheets draws them through the text. Not fixed.
+6. `distributed` from top to bottom begins with the first line when there is no room; Sheets centres the lines. Not fixed.

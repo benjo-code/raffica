@@ -41,6 +41,9 @@ public sealed class Workbook : IChangeOwner
     /// <summary>Whether day 0 of the dates is in 1904 and not in 1900. Belongs to the file: a change would move every date.</summary>
     public bool Date1904 { get; internal set; }
 
+    /// <summary>The colours and fonts of the theme, null without a theme part that can be read. Belongs to the file.</summary>
+    public WorkbookTheme? Theme { get; internal set; }
+
     public CalcSettings Calc
     {
         get => _calc;

@@ -36,7 +36,7 @@ public sealed class StaleResumeTests
             + "<w:p><w:pPr><w:keepLines/></w:pPr><w:r><w:t>last</w:t><w:br/><w:t>and its second line</w:t></w:r></w:p>"
             + PageTestKit.Numbered("after {0}", 12) + PageTestKit.TallFor(6);
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         Assert.StartsWith("head", layout.Page(1).Text, StringComparison.Ordinal);
 
@@ -59,7 +59,7 @@ public sealed class StaleResumeTests
             + "<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t>k one</w:t><w:br w:type=\"column\"/><w:t>k two</w:t></w:r></w:p>"
             + Marks(marks) + PageTestKit.P("x", "<w:keepNext/>") + PageTestKit.P("z words in z", "<w:keepLines/>") + PageTestKit.Numbered("after {0}", 30) + PageTestKit.TallFor(4);
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(2);
 
         var added = (Paragraph)LayoutModel.Document(PageTestKit.P("added")).Body.Blocks[0];
@@ -90,7 +90,7 @@ public sealed class StaleResumeTests
         var body = first + PageTestKit.PEnd("end of section one", PageTestKit.TallFor(6))
             + PageTestKit.P("gone first") + PageTestKit.P("gone second") + PageTestKit.Numbered("stays {0}", 10) + PageTestKit.TallFor(6, $"<w:type w:val=\"{type}\"/>");
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         var at = type == "oddPage" ? 2 : 9;
 
@@ -109,7 +109,7 @@ public sealed class StaleResumeTests
         var body = PageTestKit.P("one") + PageTestKit.PEnd("end of section one", PageTestKit.TallFor(6))
             + PageTestKit.P("gone") + PageTestKit.Numbered("stays {0}", 60) + PageTestKit.TallFor(6, "<w:type w:val=\"oddPage\"/>");
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(4);
         Assert.False(layout.IsComplete);
 
@@ -125,7 +125,7 @@ public sealed class StaleResumeTests
         var body = PageTestKit.P("one") + PageTestKit.P("two") + PageTestKit.PEnd("end of section one", PageTestKit.TallFor(6))
             + PageTestKit.Numbered("stays {0}", 60) + PageTestKit.TallFor(6, "<w:type w:val=\"oddPage\"/>");
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
 
         layout.ApplyEdit(TestEdit.RemoveBlock(model.Body.Blocks, 1), 0);
@@ -159,7 +159,7 @@ public sealed class StaleResumeTests
     {
         var note = "<w:footnote w:id=\"2\">" + ThreeLines("note") + "</w:footnote>";
         var model = ChromeTestKit.Document(CitingBody(), footnotes: ChromeTestKit.FootnotesPart(note));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         Assert.StartsWith("cites", layout.Page(1).Text, StringComparison.Ordinal);
 
@@ -175,7 +175,7 @@ public sealed class StaleResumeTests
     public void AFootnoteGrownAndShrunkAgainEqualsAFullLayout(bool preedit)
     {
         var model = ChromeTestKit.Document(CitingBody(), footnotes: ChromeTestKit.FootnotesPart(ChromeTestKit.Footnote(2, "note")));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         Assert.Contains("cites", layout.Page(0).Text, StringComparison.Ordinal);
         var blocks = model.Footnotes!.Find(2)!.Content.Blocks;
@@ -212,7 +212,7 @@ public sealed class StaleResumeTests
             + PageTestKit.P("head", "<w:keepNext/>") + Marks(marks) + PageTestKit.TallFor(6);
         var note = "<w:endnote w:id=\"2\">" + ThreeLines("note") + "</w:endnote>";
         var model = ChromeTestKit.Document(body, endnotes: ChromeTestKit.EndnotesPart(note));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         Assert.StartsWith("head", layout.Page(1).Text, StringComparison.Ordinal);
 
@@ -231,7 +231,7 @@ public sealed class StaleResumeTests
         var body = PageTestKit.Numbered("before {0}", 6) + "<w:sdt><w:sdtContent>" + Marks(marks) + PageTestKit.P("in the control") + "</w:sdtContent></w:sdt>"
             + PageTestKit.Numbered("after {0}", 12) + PageTestKit.TallFor(6);
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         Assert.StartsWith("in the control", layout.Page(1).Text, StringComparison.Ordinal);
 
@@ -247,7 +247,7 @@ public sealed class StaleResumeTests
         var body = PageTestKit.Numbered("before {0}", 3) + "<w:sdt><w:sdtContent>" + PageTestKit.P("in the control") + "</w:sdtContent></w:sdt>" + Marks(1)
             + PageTestKit.P("next page", "<w:pageBreakBefore/>") + PageTestKit.Numbered("after {0}", 12) + PageTestKit.TallFor(6);
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
 
         layout.ApplyEdit(TestEdit.RemoveBlock(((ContentControlBlock)model.Body.Blocks[3]).Content, 0), 0);

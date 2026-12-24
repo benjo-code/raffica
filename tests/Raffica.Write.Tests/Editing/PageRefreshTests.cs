@@ -192,7 +192,7 @@ public sealed class PageRefreshTests
     {
         var body = P(Mark(1, "Bk", "target")) + P(PageBreak + Run("two") + Field("PAGEREF Bk \\h", "9")) + Plain;
         var document = LayoutModel.Document(body, Styles());
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutFirstPage();
         var host = new LayoutFieldHost(document, layout);
         Assert.False(host.IsComplete);

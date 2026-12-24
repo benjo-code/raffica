@@ -62,7 +62,9 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.9 | Release | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | 2026-12-08 |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | 2026-12-23 |
 | 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | 2026-12-24 |
-| 5.2 | Sheets as a fast viewer | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | – |
+| 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -165,6 +167,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-08 (Milestone 4.9):** The 4.9 spec (section 6) names the Windows PC for opening a `.docx` from the file manager. It was proven on a GitHub-hosted Windows Server 2025 instead (run 48067995610, no other `.docx` program there), because the check on the PC would install there and take `.docx` from Word. This was Claude's call, not the owner's decision; the check on the PC stays open (`packaging/README.md`, "Manual check of Raffica Write and the suite (M4.9)", box j).
 - **2026-12-09 (Subproject 2):** The shell is redesigned after milestone 4.9: the owner chose direction B1 "Register, refined" (canvas "Raffica design directions", spec `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`). Its look replaces direction D (decision "Design direction: D "Formular Neutral"") and keeps its structure. Four milestones 1.3.1 to 1.3.4 are added to subproject 2, which was done.
 - **2026-12-21 (Milestone 5):** Milestone 5 starts with four measured spikes, as milestone 4 did. The Rust candidate of the engine spike is Formualizer, because IronCalc owns a full workbook model that Sheets would have to mirror; IronCalc is read and run as a third opinion on the results. The binding numbers come from a temporary target `sheets-spikes` of `measure.yml`. See the spike design `superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`.
+- **2026-12-24 (Milestone 5.2):** Milestone 5.2 is split into 5.2a (the grid library, id 5.2.1), 5.2b (the app, 5.2.2) and 5.2c (speed and memory budgets, 5.2.3), decided by the owner when planning. Also decided: 5.2 renders the built-in and common number formats (the full Excel oracle stays in 5.6), and colour rules that need a formula are not applied until 5.3, with their number shown.
 
 ---
 
@@ -1122,25 +1125,53 @@ Goal: A workbook can be opened, changed in the model and saved, with every part 
 - [x] The first-screen limits of section 5 of the spec hold in a headless bench on the Linux laptop – `measure.yml` target `sheets` on the Linux laptop (i5-8265U, mains power, commit 09d024c9), run 51438557786, 2026-12-24, medians of 10 runs: first screen CSV 5.7 ms and XLSX 39.5 ms (limit 100), reader over raw pass 1.75 (limit 2), viewport 0.095 ms (limit 2).
 - [x] The AOT publish has no IL warnings in the libraries – `dotnet publish` of `bench/sheets-corpus` and `bench/sheets-bench` with `-r win-x64` on the Windows PC: no `IL2xxx` or `IL3xxx` in the logs, both tools run, 2026-12-23. `ci.yml` checks Linux, Windows and both macOS architectures, all green on PR 192.
 
-## Milestone 5.2 – Sheets as a fast viewer
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.1
+## Milestone 5.2.1 – Sheets: the grid library (5.2a)
+**Status:** 🔵 in progress · **Plan:** [2026-12-24-milestone-05-2a-sheets-grid.md](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) · **Prerequisites:** M5.1
 
-Goal: CSV and XLSX files open in the Sheets app and can be read and navigated fast.
+Goal: A sheet of the model can be drawn with its formats and colour rules, fast enough to scroll a million rows.
+
+**Tasks**
+- [x] The fonts move into the shared `Raffica.Fonts`
+- [x] The number-format renderer (`Raffica.Sheets.Engine`): built-in and common custom formats
+- [x] The self-drawn grid library: theme and styles, geometry, frames, frozen panes, merges, overflow, painting
+- [x] Colour rules shown: highlight rules, scales, data bars, icon sets; formula rules are counted and not applied
+- [x] Selection, keyboard navigation, hit testing, scrolling and zoom math, selection statistics
+- [x] The frame cost in `bench/sheets-bench` and a render tool
+
+**Acceptance criteria**
+- [x] The number formats equal Excel's `Range.Text` on the probed cases (script, Windows PC, 0 unexplained) – 2026-12-24: `ExcelAgreementTests.EveryProbedCaseEqualsExcel` compares 3,716 cases with the texts `tools/excel-format-probe.ps1` read from Excel 16.0 build 20625 (German, Windows PC), no difference; what is not supported or left out is listed in `testdata/sheets-formats/README.md`.
+- [x] Every corpus sheet builds and paints without an exception (test), and a look at four of them against Excel is recorded – 2026-12-24: `CorpusFrameTests.EveryCorpusSheetBuildsAndPaints` (every sheet at its first and last cell, zoom 50, 100 and 200 percent). `Docs/sheets-excel-check.md`, "The grid's look (5.2a)": `excel-formats`, `generated-styles`, `generated-rules` and `generated-conditions` beside Excel, three bugs fixed with tests, the other differences listed (Claude looked, no person).
+- [ ] Frame cost p95 at most 16 ms and p99 at most 25 ms on the large files in `sheets-bench` on the Linux laptop
+- [x] The Write tests stay green after the font move, and the AOT publish has no IL warnings in the libraries – 2026-12-24, Windows PC: the full run of `dotnet test Raffica.slnx` with `RAFFICA_REQUIRE_OCR=1` has 15,348 tests, 0 failed, 223 skipped, the Write projects included; `dotnet publish bench/sheets-bench -c Release -r win-x64` (Native AOT, with `Raffica.Fonts`, `Raffica.Sheets.Engine` and `Raffica.Sheets.Grid`) has no `IL[23][0-9]{3}` in its log. Linux and macOS run in CI.
+
+## Milestone 5.2.2 – Sheets as a fast viewer: the app (5.2b)
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.1
+
+Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 
 **Tasks**
 - [ ] The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)
-- [ ] The self-drawn grid library and view (scroll, selection, frozen panes, zoom, number formats, merges, overflow, colour rules shown)
+- [ ] The grid view (scroll, selection, zoom, screen-reader announcement of the active cell)
 - [ ] CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane
+
+**Acceptance criteria**
+- [ ] The 1,000,000-row CSV opens at once with the fix bar
+- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)
+
+## Milestone 5.2.3 – Sheets: speed and memory budgets (5.2c)
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.2
+
+Goal: The speed and memory of the Sheets app are measured, limited and checked.
+
+**Tasks**
 - [ ] The app speed and memory budgets
 
 **Acceptance criteria**
 - [ ] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop
 - [ ] The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml`
-- [ ] The 1,000,000-row CSV opens at once with the fix bar
-- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)
 
 ## Milestone 5.3 – Sheets: editing and the formula engine
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.3
 
 Goal: A workbook can be edited, calculated and saved, with undo and recovery.
 

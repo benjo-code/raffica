@@ -16,4 +16,7 @@
     <ProjectReference Include="..\..\bench\write-corpus\WriteCorpus.csproj" />
     <ProjectReference Include="..\..\bench\write-layout\WriteLayoutBench.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Raffica.Fonts" />
+  </ItemGroup>
 </Project>

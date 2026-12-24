@@ -55,7 +55,7 @@ public sealed class CorpusIncrementalTests
 
     private static async Task<DocumentLayout> LaidAsync(WordDocument model, LayoutOptions options)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;
@@ -521,7 +521,7 @@ public sealed class CorpusIncrementalTests
         Assert.True(layout.LaidOutPages >= 6);
 
         // Every page through the one asked for is already what a full layout makes.
-        var full = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var full = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         full.LayOutThrough(5);
         for (var i = 0; i <= 5; i++)
         {

@@ -20,7 +20,7 @@ public sealed class PageSetupEditingTests
 
     private static TextPosition At(WordDocument document, int block, int offset = 0) => new(StoryRef.Body, (Paragraph)document.Body.Blocks[block], offset);
 
-    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
 
     // Six paragraphs, three sections: a1 a2 | b1 b2 | c1 c2 (a2 and b2 carry the breaks, the body's own sectPr ends the last). Letter pages with 1 inch margins.
     private static WordDocument Three() =>

@@ -80,8 +80,8 @@ public sealed class RevisionOracleTests
 
     private static async Task<(DocumentLayout Plain, DocumentLayout Markup)> LaidAsync(WordDocument model)
     {
-        var plain = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
-        var markup = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions(Markup: true));
+        var plain = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
+        var markup = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions(Markup: true));
         await plain.LayOutRestAsync(null, CancellationToken.None);
         await markup.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(plain.IsComplete && markup.IsComplete);

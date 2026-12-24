@@ -21,4 +21,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Write.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Raffica.Fonts" />
+  </ItemGroup>
 </Project>

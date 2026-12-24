@@ -70,7 +70,7 @@ public sealed class PausedLayoutEditTests
         for (var i = 0; i < count; i++)
         {
             var model = Chains();
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
             layout.LayOutThrough(through);
             Assert.False(layout.IsComplete);
             var revision = layout.Revision;
@@ -102,7 +102,7 @@ public sealed class PausedLayoutEditTests
         for (var i = 0; i < count; i++)
         {
             var model = Chains();
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
             layout.LayOutThrough(9);
             var first = TestEdit.Paragraphs(model)[0].Paragraph;
             layout.ApplyEdit(TestEdit.InsertText(model, first, 0, "x"), 1);
@@ -122,7 +122,7 @@ public sealed class PausedLayoutEditTests
         for (var round = 0; round < 12; round++)
         {
             var model = Chains();
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
             var through = random.Next(6);
             layout.LayOutThrough(through);
             for (var step = 0; step < 15; step++)
@@ -140,7 +140,7 @@ public sealed class PausedLayoutEditTests
     private static (WordDocument Model, DocumentLayout Layout, Paragraph Far) Stopped(WordDocument? document = null)
     {
         var model = document ?? Chains();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(1);
         Assert.False(layout.IsComplete);
         return (model, layout, (Paragraph)model.Body.Blocks[^1]);
@@ -154,7 +154,7 @@ public sealed class PausedLayoutEditTests
         var body = ChromeTestKit.Para(ChromeTestKit.Text(split) + ChromeTestKit.FootnoteRef(2) + ChromeTestKit.Text(PageTestKit.Repeat("and more of it ", 150)))
             + PageTestKit.P("after") + PageTestKit.TallFor(6);
         var model = ChromeTestKit.Document(body, footnotes: ChromeTestKit.FootnotesPart(ChromeTestKit.Footnote(2, "a note")));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(3);
 
         // The note on page 2 grows: the refill resumes a page before it, at the carried piece of the paragraph, which fills that page alone.
@@ -182,7 +182,7 @@ public sealed class PausedLayoutEditTests
             + "<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t>k one</w:t><w:br w:type=\"column\"/><w:t>k two</w:t></w:r></w:p>"
             + PageTestKit.P("x", "<w:keepNext/>") + PageTestKit.P("z words in z", "<w:keepLines/>") + PageTestKit.Numbered("after {0}", 30) + PageTestKit.TallFor(4);
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(2);
 
         // A paragraph inserted far down: the refill starts on page 2, at the paragraph that moved there, and never looks at the one behind it.
@@ -280,7 +280,7 @@ public sealed class PausedLayoutEditTests
         using var file = DocxFile.Open(Path.Combine(TestData.Root, "testdata", "write-corpus", id, id + ".docx"));
         var model = file.Model;
         var options = new LayoutOptions(mode);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         layout.LayOutThrough(0);
         var count = TestEdit.Paragraphs(model).Count;
         var left = 0;
@@ -300,7 +300,7 @@ public sealed class PausedLayoutEditTests
     {
         using var file = DocxFile.Open(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
         var model = file.Model;
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         var editor = new TextEditor(model, (story, paragraph) => layout.ProjectionHost(story, paragraph));
         var heading = model.Body.Blocks.OfType<Paragraph>().First(p => p.Properties.StyleId == "Heading1");

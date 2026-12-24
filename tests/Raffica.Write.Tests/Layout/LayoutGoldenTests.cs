@@ -25,7 +25,7 @@ public sealed class LayoutGoldenTests
     [Fact]
     public async Task EveryCorpusFileLaysOutAsBefore()
     {
-        var fonts = PageTestKit.Fonts;
+        var fonts = PageTestKit.ShippedFonts;
         var actual = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in CorpusManifest.Load(Root).Files)
         {

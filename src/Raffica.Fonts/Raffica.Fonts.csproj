@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Write.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="HarfBuzzSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The fonts of the suite: Carlito (shared with the shell) and Caladea, read by FontCatalog by the names below. -->
+    <EmbeddedResource Include="..\Raffica.Shell\Assets\Fonts\Carlito-*.ttf" LogicalName="Raffica.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Caladea-*.ttf" LogicalName="Raffica.Fonts.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

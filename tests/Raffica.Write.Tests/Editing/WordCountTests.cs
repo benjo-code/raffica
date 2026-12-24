@@ -136,7 +136,7 @@ public sealed class WordCountTests
     public async Task TheThesisCountIsStable()
     {
         using var file = DocxFile.Open(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
-        var layout = DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions(LayoutMode.Pages));
+        var layout = DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions(LayoutMode.Pages));
         await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
 
         var counts = default(TextCounts);

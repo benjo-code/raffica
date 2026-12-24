@@ -132,7 +132,7 @@ public sealed class RealEditorOracleTests
         using var file = DocxFile.Open(Path.Combine(Root, id, id + ".docx"));
         var model = file.Model;
         var options = new LayoutOptions(mode);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, token);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p)) { FragmentCodec = new DocxFragmentCodec() };
         var seed = Seed(id, mode);
@@ -326,9 +326,9 @@ public sealed class RealEditorOracleTests
             var again = string.Join("\n", TestEdit.Paragraphs(reopened.Model).Select(p => TestEdit.TextOf(p.Paragraph)));
             Assert.Equal(edited, again);
 
-            var first = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+            var first = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
             await first.LayOutRestAsync(null, token);
-            var second = DocumentLayout.Create(reopened.Model, PageTestKit.Fonts, options);
+            var second = DocumentLayout.Create(reopened.Model, PageTestKit.ShippedFonts, options);
             await second.LayOutRestAsync(null, token);
             var where = $"{id} {mode} seed {seed} after save and reopen";
             Assert.True(first.LaidOutPages == second.LaidOutPages, $"{where}: pages {first.LaidOutPages} against {second.LaidOutPages}");

@@ -11,6 +11,9 @@ public sealed class ProjectGuardTests
 
     private static readonly Assembly s_layout = Assembly.Load("Raffica.Write.Layout");
 
+    private static readonly Assembly s_fonts = Assembly.Load("Raffica.Fonts");
+
+    private static readonly string[] s_allowedLayoutRafficaReferences = ["Raffica.Fonts", "Raffica.Write.Model"];
     private static readonly string[] s_expectedDocxReferences = ["Raffica.Core", "Raffica.Write.Model"];
     private static readonly string[] s_expectedDistributionReferences = ["Raffica.Core", "Raffica.Hosting", "Raffica.Shell"];
     private static readonly string[] s_projectFolders = ["src", "tests", "bench"];
@@ -37,8 +40,16 @@ public sealed class ProjectGuardTests
     public void LayoutReferencesOnlyModelAmongRafficaAssemblies()
     {
         var refs = References(s_layout);
-        Assert.All(refs.Where(n => n.StartsWith("Raffica.", StringComparison.Ordinal)), n => Assert.Equal("Raffica.Write.Model", n));
+        Assert.All(refs.Where(n => n.StartsWith("Raffica.", StringComparison.Ordinal)), n => Assert.Contains(n, s_allowedLayoutRafficaReferences));
         Assert.DoesNotContain(refs, n => n.StartsWith("Avalonia", StringComparison.Ordinal) || n is "Raffica.Core" or "Raffica.Write.Docx");
+    }
+
+    [Fact]
+    public void FontsReferenceNoRafficaAssembly()
+    {
+        Assert.DoesNotContain(References(s_fonts), n => n.StartsWith("Raffica.", StringComparison.Ordinal) || n.StartsWith("Avalonia", StringComparison.Ordinal));
+        var project = Path.Combine(Raffica.TestSupport.TestData.Root, "src", "Raffica.Fonts", "Raffica.Fonts.csproj");
+        Assert.Empty(ProjectReferencesOf(project));
     }
 
     [Fact]
@@ -52,8 +63,8 @@ public sealed class ProjectGuardTests
     [Fact]
     public void LayoutStillReferencesNoAvalonia()
     {
-        // Besides the framework, the layout library may use Model, SkiaSharp and HarfBuzzSharp and nothing else.
-        var allowed = new[] { "Raffica.Write.Model", "SkiaSharp", "HarfBuzzSharp" };
+        // Besides the framework, the layout library may use Model, Fonts, SkiaSharp and HarfBuzzSharp and nothing else.
+        var allowed = new[] { "Raffica.Write.Model", "Raffica.Fonts", "SkiaSharp", "HarfBuzzSharp" };
         var others = References(s_layout).Where(n => !n.StartsWith("System", StringComparison.Ordinal) && !n.StartsWith("Microsoft", StringComparison.Ordinal) && n is not ("netstandard" or "mscorlib" or "WindowsBase"));
         Assert.All(others, n => Assert.Contains(n, allowed));
         Assert.DoesNotContain(References(s_layout), n => n.Contains("Avalonia", StringComparison.Ordinal));
@@ -87,7 +98,7 @@ public sealed class ProjectGuardTests
     [Fact]
     public void NoNetworkAssemblyIsReferenced()
     {
-        foreach (var assembly in new[] { s_model, s_docx, s_layout })
+        foreach (var assembly in new[] { s_model, s_docx, s_layout, s_fonts })
         {
             Assert.DoesNotContain(References(assembly), n => n == "System.Net.Http" || n == "System.Net.Sockets");
         }
@@ -96,7 +107,7 @@ public sealed class ProjectGuardTests
     [Fact]
     public void AllLibrariesAreAotCompatible()
     {
-        foreach (var assembly in new[] { s_model, s_docx, s_layout })
+        foreach (var assembly in new[] { s_model, s_docx, s_layout, s_fonts })
         {
             Assert.Contains(assembly.GetCustomAttributes<AssemblyMetadataAttribute>(), a => a.Key == "IsTrimmable" && a.Value == "True");
         }
@@ -117,7 +128,7 @@ public sealed class ProjectGuardTests
     {
         var allow = allowed.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var found = new List<string>();
-        var folders = Directory.GetDirectories(Path.Combine(root, "src"), "Raffica.Write*").Append(Path.Combine(root, "src", "Raffica.Hosting"));
+        var folders = Directory.GetDirectories(Path.Combine(root, "src"), "Raffica.Write*").Append(Path.Combine(root, "src", "Raffica.Hosting")).Append(Path.Combine(root, "src", "Raffica.Fonts"));
         foreach (var folder in folders)
         {
             foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
@@ -191,6 +202,7 @@ public sealed class ProjectGuardTests
         var project = Path.Combine(folder.Path, "src", "Raffica.Write.Planted");
         Directory.CreateDirectory(project);
         Directory.CreateDirectory(Path.Combine(folder.Path, "src", "Raffica.Hosting"));
+        Directory.CreateDirectory(Path.Combine(folder.Path, "src", "Raffica.Fonts"));
         File.WriteAllText(Path.Combine(project, "Planted.cs"), "// Process.Start in a comment is no use\nclass P { void M() { using var c = new System.Net.Http.HttpClient(); System.Diagnostics.Process.Start(\"x\"); } }\n");
         File.WriteAllText(Path.Combine(folder.Path, "src", "Raffica.Hosting", "SystemLauncher.cs"), "class L { void M() { System.Diagnostics.Process.Start(\"x\"); } }\n");
 

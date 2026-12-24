@@ -25,7 +25,7 @@ public sealed class DrawnLabelsTests
     private static async Task<(DocumentLayout Layout, WordDocument Model)> LaidAsync(string body)
     {
         var model = LayoutModel.Document(body, LayoutModel.StylesPart("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"/>"), LayoutModel.NumberingPart(Numbering));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
         Assert.True(layout.IsComplete);
         return (layout, model);

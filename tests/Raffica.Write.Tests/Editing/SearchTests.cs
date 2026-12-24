@@ -509,7 +509,7 @@ public sealed class SearchTests
         var document = ChromeTestKit.Document(
             P(R("First") + ChromeTestKit.FootnoteRef(1) + "<w:r><w:commentReference w:id=\"0\"/></w:r>" + R(" then the target ") + Field("PAGE", "77") + R(" target")),
             footnotes: Notes("footnotes", "footnote", (1, "<w:r><w:footnoteRef/></w:r>" + R(" the target of the note"))));
-        var fresh = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var fresh = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         var laid = ChromeTestKit.Laid(document);
 
         var before = EditorOf(document, fresh.ProjectionHost);
@@ -530,7 +530,7 @@ public sealed class SearchTests
         Assert.Equal(before.RangeOf(hit)!.Value.Start.Offset - 1, after.RangeOf(hit)!.Value.Start.Offset);
 
         var plain = ChromeTestKit.Document(P(R("First") + ChromeTestKit.FootnoteRef(1) + R(" then the target")), footnotes: Notes("footnotes", "footnote", (1, P(R("note")))));
-        var plainFresh = DocumentLayout.Create(plain, PageTestKit.Fonts, new LayoutOptions());
+        var plainFresh = DocumentLayout.Create(plain, PageTestKit.ShippedFonts, new LayoutOptions());
         var plainBefore = EditorOf(plain, plainFresh.ProjectionHost);
         var plainAfter = EditorOf(plain, ChromeTestKit.Laid(plain).ProjectionHost);
         var only = Assert.Single(Run(plainBefore, "target").Hits);
@@ -718,7 +718,7 @@ public sealed class SearchTests
         foreach (var entry in CorpusManifest.Load(Root).Files)
         {
             using var file = DocxFile.Open(Path.Combine(Root, entry.Id, entry.Id + ".docx"));
-            var layout = DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions());
             await layout.LayOutRestAsync(null, Cancel);
             var editor = EditorOf(file.Model, layout.ProjectionHost);
             foreach (var (query, wholeWord) in new[] { ("e", false), ("th", false), ("the", true), (" ", false), ("1", false) })

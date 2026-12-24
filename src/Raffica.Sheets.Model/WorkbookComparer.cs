@@ -82,6 +82,7 @@ public static class WorkbookComparer
         report.AddIf(expected.Date1904 != actual.Date1904, Where, "date1904");
         report.AddIf(expected.IsTruncated != actual.IsTruncated, Where, "truncated");
         report.AddIf(!Same(expected.Calc, actual.Calc), Where, "calc settings");
+        report.AddIf(!Same(expected.Theme, actual.Theme), Where, "theme");
         CompareLists(expected.Names, actual.Names, Same, Where, "name", report);
         CompareUnknown(expected.Unknown, actual.Unknown, Where, report);
     }
@@ -238,6 +239,11 @@ public static class WorkbookComparer
 
     private static bool Same(CalcSettings e, CalcSettings a) =>
         Same(e.OtherAttributes, a.OtherAttributes) && e with { OtherAttributes = a.OtherAttributes } == a;
+
+    private static bool Same(WorkbookTheme? e, WorkbookTheme? a) =>
+        e is null || a is null
+            ? e is null && a is null
+            : e.Colors.SequenceEqual(a.Colors) && e with { Colors = a.Colors } == a;
 
     private static bool Same(RowInfo e, RowInfo a) =>
         Nullable.Equals(e.Height, a.Height)

@@ -17,6 +17,8 @@ internal static class Measurement
     private const double FirstScreenLimit = 100;
     private const double ViewportLimit = 2;
     private const double SpanOverRawLimit = 2;
+    private const double ScrollP95Limit = 16;
+    private const double ScrollP99Limit = 25;
 
     public static List<Figure> Run(string folder, int runs, int warmup, TextWriter output)
     {
@@ -30,6 +32,11 @@ internal static class Measurement
                 var (first, _) = Child("first-screen", Path.Combine(folder, file));
                 Add("first-screen", file, first);
                 foreach (var (name, value) in Child("whole", Path.Combine(folder, file)).Values)
+                {
+                    Add(name, file, value);
+                }
+
+                foreach (var (name, value) in Child("scroll", Path.Combine(folder, file)).Values)
                 {
                     Add(name, file, value);
                 }
@@ -67,8 +74,14 @@ internal static class Measurement
         var raw = new Figure("raw", WorkbookName, "ms", null, samples[("raw", WorkbookName)]);
         figures.Add(new Figure("span-over-raw", WorkbookName, "ratio", SpanOverRawLimit, [span.Median / raw.Median]));
         figures.Add(new Figure("viewport", WorkbookName, "ms", ViewportLimit, samples[("viewport", WorkbookName)]));
+        foreach (var file in new[] { CsvName, WorkbookName })
+        {
+            figures.Add(new Figure("scroll-p95", file, "ms", ScrollP95Limit, samples[("scroll-p95", file)]));
+            figures.Add(new Figure("scroll-p99", file, "ms", ScrollP99Limit, samples[("scroll-p99", file)]));
+        }
+
         figures.AddRange(samples
-            .Where(entry => entry.Key.Metric is not ("first-screen" or "viewport"))
+            .Where(entry => entry.Key.Metric is not ("first-screen" or "viewport" or "scroll-p95" or "scroll-p99"))
             .Select(entry => new Figure(entry.Key.Metric, entry.Key.File, entry.Key.Metric.EndsWith("memory", StringComparison.Ordinal) ? "MiB" : "ms", null, entry.Value)));
         return figures;
     }

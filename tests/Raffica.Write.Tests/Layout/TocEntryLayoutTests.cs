@@ -31,7 +31,7 @@ public sealed class TocEntryLayoutTests
         var (file, editor) = Numbered([(null, "Contents."), ("Heading1", "Alpha"), ("Heading2", "Beta"), ("Heading3", "Gamma"), ("Heading1", "Delta")], [first, second, third], format, start);
         using var _ = file;
         var at = (Paragraph)file.Model.Body.Blocks[0];
-        var host = new LayoutFieldHost(file.Model, Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions())));
+        var host = new LayoutFieldHost(file.Model, Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions())));
         Assert.NotNull(editor.InsertToc(new TextPosition(StoryRef.Body, at, "Contents.".Length), new TocOptions(1, 3, true, true, TocLeader.Dots, null), host));
 
         AssertShortLines(file.Model, 4);
@@ -82,7 +82,7 @@ public sealed class TocEntryLayoutTests
 
         var entry = Assert.Single(Entries(file.Model));
         Assert.Single(Tabs(entry), t => t.Kind == "left");
-        var layout = Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions()));
         var margin = layout.Caret(new TextPosition(StoryRef.Body, at, 0), 0)!.Value.X;
         var end = At(layout, entry, ParagraphProjection.Build(entry, ProjectionHost.Plain).Text.Length);
         Assert.True(end.Top == At(layout, entry, 0).Top && Math.Abs(end.X - margin - TextWidth) < 1f, $"the page number does not end at the right edge: {end.X - margin}");
@@ -147,7 +147,7 @@ public sealed class TocEntryLayoutTests
         using var _ = file;
         Renumber(file.Model, "Chapter %1:", 1);
         editor.RefreshFields(host, RefreshScope.OrderBased);
-        var layout = Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions()));
         var margin = layout.Caret(new TextPosition(StoryRef.Body, (Paragraph)file.Model.Body.Blocks[0], 0), 0)!.Value.X;
         var entry = Entries(file.Model)[0];
         var end = (At(layout, entry, "Chapter 1:".Length).X - margin) * 20f;
@@ -232,7 +232,7 @@ public sealed class TocEntryLayoutTests
 
         var entry = Entries(file.Model)[0];
         Assert.Equal($"left:{second} right:9072/dot", TabText(entry));
-        var layout = Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions()));
         var margin = layout.Caret(new TextPosition(StoryRef.Body, at, 0), 0)!.Value.X;
         var text = ParagraphProjection.Build(entry, ProjectionHost.Plain).Text;
         var page = At(layout, entry, text.LastIndexOf('\t') + 1);
@@ -263,7 +263,7 @@ public sealed class TocEntryLayoutTests
     private static void AssertAtTheRightEdge(WordDocument document)
     {
         var at = (Paragraph)document.Body.Blocks[0];
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         var margin = layout.Caret(new TextPosition(StoryRef.Body, at, 0), 0)!.Value.X;
         var entries = Entries(document);
         Assert.Equal(2, entries.Count);
@@ -279,7 +279,7 @@ public sealed class TocEntryLayoutTests
     private static void AssertShortLines(WordDocument document, int count)
     {
         var at = (Paragraph)document.Body.Blocks[0];
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         var entries = Entries(document);
         Assert.Equal(count, entries.Count);
         var margin = layout.Caret(new TextPosition(StoryRef.Body, at, 0), 0)!.Value.X;
@@ -305,7 +305,7 @@ public sealed class TocEntryLayoutTests
         var at = (Paragraph)file.Model.Body.Blocks[0];
         Assert.NotNull(editor.InsertToc(new TextPosition(StoryRef.Body, at, "Contents.".Length), new TocOptions(1, 3, true, false, TocLeader.Dots, null), new FakeFieldHost(file.Model)));
 
-        var layout = Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions()));
 
         var entry = Assert.Single(Entries(file.Model));
         var margin = layout.Caret(new TextPosition(StoryRef.Body, at, 0), 0)!.Value.X;

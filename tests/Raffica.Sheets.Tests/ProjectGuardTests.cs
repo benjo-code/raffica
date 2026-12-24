@@ -14,13 +14,19 @@ public sealed class ProjectGuardTests
     private const string Model = "Raffica.Sheets.Model";
     private const string Xlsx = "Raffica.Sheets.Xlsx";
     private const string Csv = "Raffica.Sheets.Csv";
+    private const string Engine = "Raffica.Sheets.Engine";
+    private const string Grid = "Raffica.Sheets.Grid";
 
     private static readonly Assembly s_model = typeof(CellRef).Assembly;
     private static readonly Assembly s_xlsx = Assembly.Load(Xlsx);
     private static readonly Assembly s_csv = Assembly.Load(Csv);
-    private static readonly Assembly[] s_libraries = [s_model, s_xlsx, s_csv];
+    private static readonly Assembly s_engine = Assembly.Load(Engine);
+    private static readonly Assembly s_grid = Assembly.Load(Grid);
+    private static readonly Assembly[] s_libraries = [s_model, s_xlsx, s_csv, s_engine, s_grid];
 
     private static readonly string[] s_csvProjects = [Model];
+    private static readonly string[] s_engineProjects = [Model];
+    private static readonly string[] s_gridProjects = ["Raffica.Fonts", Engine, Model];
     private static readonly string[] s_xlsxProjects = ["Raffica.Core", Model];
     private static readonly string[] s_xlsxPackages = ["DocumentFormat.OpenXml"];
     private static readonly string[] s_projectFolders = ["src", "tests", "bench"];
@@ -59,6 +65,22 @@ public sealed class ProjectGuardTests
     }
 
     [Fact]
+    public void EngineReferencesOnlyModel()
+    {
+        Assert.All(RafficaReferences(s_engine), n => Assert.Contains(n, s_engineProjects));
+        Assert.Equal(s_engineProjects, ItemsOf(ProjectFile(Engine), "ProjectReference"));
+        Assert.Empty(ItemsOf(ProjectFile(Engine), "PackageReference"));
+    }
+
+    [Fact]
+    public void GridReferencesOnlyModelEngineAndFonts()
+    {
+        Assert.All(RafficaReferences(s_grid), n => Assert.Contains(n, s_gridProjects));
+        Assert.Equal(s_gridProjects, ItemsOf(ProjectFile(Grid), "ProjectReference"));
+        Assert.Empty(ItemsOf(ProjectFile(Grid), "PackageReference"));
+    }
+
+    [Fact]
     public void XlsxReferencesOnlyModelAndCore()
     {
         Assert.All(RafficaReferences(s_xlsx), n => Assert.Contains(n, s_xlsxProjects));
@@ -86,7 +108,7 @@ public sealed class ProjectGuardTests
         Assert.Contains(("tests", "Raffica.Sheets.Tests"), referencing);
 
         // The libraries reference each other as the tests above pin it; no app and no other library uses them yet.
-        Assert.All(referencing.Where(r => r.Folder == "src"), r => Assert.True(r.Name is Csv or Xlsx, r.Name + " references a Sheets library"));
+        Assert.All(referencing.Where(r => r.Folder == "src"), r => Assert.True(r.Name is Csv or Xlsx or Engine or Grid, r.Name + " references a Sheets library"));
     }
 
     [Fact]

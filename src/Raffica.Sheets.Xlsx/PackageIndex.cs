@@ -55,6 +55,9 @@ internal sealed class PackageIndex : IDisposable
                 case Names.StylesType:
                     Styles = Existing(root, relationship);
                     break;
+                case Names.ThemeType:
+                    Theme = Optional(root, relationship);
+                    break;
                 case Names.CalcChainType:
                     chain = FindChain(root, relationship);
                     break;
@@ -78,6 +81,9 @@ internal sealed class PackageIndex : IDisposable
     public Uri? Styles { get; }
 
     public Uri? CalcChain { get; }
+
+    /// <summary>The theme part, null when there is none to be found: a workbook can do without it.</summary>
+    public Uri? Theme { get; }
 
     /// <summary>Scans and opens a package held in memory, which must not change while this is open.</summary>
     public static PackageIndex Open(ReadOnlyMemory<byte> file, XlsxLimits limits) => Open(new FileImage(file), limits);
@@ -250,6 +256,19 @@ internal sealed class PackageIndex : IDisposable
 
             // A save removes the chain, so it must be one and no other part that such a relationship names.
             return _package.PartExists(chain) && string.Equals(_package.GetPart(chain).ContentType, Names.CalcChainContentType, StringComparison.OrdinalIgnoreCase) ? chain : null;
+        }
+        catch (Exception ex) when (IsPackageFailure(ex))
+        {
+            return null;
+        }
+    }
+
+    private Uri? Optional(Uri source, PackageRelationship relationship)
+    {
+        try
+        {
+            var part = PackUriHelper.ResolvePartUri(source, relationship.TargetUri);
+            return _package.PartExists(part) ? part : null;
         }
         catch (Exception ex) when (IsPackageFailure(ex))
         {

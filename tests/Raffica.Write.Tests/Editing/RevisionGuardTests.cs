@@ -37,7 +37,7 @@ public sealed class RevisionGuardTests
     {
         var token = TestContext.Current.CancellationToken;
         var options = new LayoutOptions();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, token);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
         var original = Dump(model);

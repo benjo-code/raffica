@@ -51,7 +51,7 @@ public sealed class LinkOracleTests
         using var file = DocxFile.Open(Path.Combine(Root, id, id + ".docx"));
         var model = file.Model;
         var options = new LayoutOptions(mode);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, token);
         var format = new FormattingSteps.RefreshableFormat(model);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p), format: format) { AcceptsAddress = a => a.StartsWith("https://", StringComparison.Ordinal) };

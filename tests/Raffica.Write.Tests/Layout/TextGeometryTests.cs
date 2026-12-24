@@ -16,7 +16,7 @@ public sealed class TextGeometryTests
     private static readonly Lazy<(DocxFile Docx, DocumentLayout Layout)> s_thesis = new(() =>
     {
         var docx = DocxFile.Open(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
-        var layout = DocumentLayout.Create(docx.Model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(docx.Model, ShippedFonts, new LayoutOptions());
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         return (docx, layout);
     });
@@ -26,7 +26,7 @@ public sealed class TextGeometryTests
     private static (WordDocument Document, DocumentLayout Layout) Lay(string body) => LayWith(LayoutModel.Document(body + Sect()));
 
     private static (WordDocument Document, DocumentLayout Layout) LayWith(WordDocument document) =>
-        (document, Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions())));
+        (document, Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions())));
 
     private static Paragraph[] Paragraphs(WordDocument document) => [.. document.Body.Blocks.OfType<Paragraph>()];
 
@@ -331,7 +331,7 @@ public sealed class TextGeometryTests
         var cell = (string text) => $"<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>";
         var table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr>" + cell("alpha") + cell("beta") + "</w:tr></w:tbl>";
         var document = LayoutModel.Document(P("before") + table + P("after") + Sect());
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         var lines = layout.Page(0).TextLines;
         var alpha = lines.First(l => l.Projection.Text == "alpha");
         var beta = lines.First(l => l.Projection.Text == "beta");
@@ -441,7 +441,7 @@ public sealed class TextGeometryTests
     {
         var text = Words(120);
         var document = LayoutModel.Document(P(text) + PEnd("tail", Tall(8)));
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         Assert.True(layout.LaidOutPages >= 2);
         var paragraph = Paragraphs(document)[0];
         var chunks = AllLines(layout).Where(l => ReferenceEquals(l.Line.Paragraph, paragraph)).ToList();
@@ -494,7 +494,7 @@ public sealed class TextGeometryTests
     public void PageStepsKeepTheColumnAndTheStory()
     {
         var document = LayoutModel.Document(P(Words(260)) + PEnd("tail", Tall(8)));
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         Assert.True(layout.LaidOutPages >= 3);
         var paragraph = Paragraphs(document)[0];
         var line = layout.Page(1).TextLines.First(l => ReferenceEquals(l.Paragraph, paragraph));
@@ -571,7 +571,7 @@ public sealed class TextGeometryTests
     public async Task AnIncompleteLayoutKnowsOnlyThePagesPublished()
     {
         var document = LayoutModel.Document(P(Words(300)) + PEnd("tail", Tall(8)));
-        var layout = DocumentLayout.Create(document, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, ShippedFonts, new LayoutOptions());
         layout.LayOutFirstPage();
         Assert.False(layout.IsComplete);
         var tail = Paragraphs(document)[1];
@@ -602,7 +602,7 @@ public sealed class TextGeometryTests
     public async Task TheNavigatorIsSafeWhileTheLayoutRuns()
     {
         var document = LayoutModel.Document(string.Concat(Enumerable.Range(0, 400).Select(i => P($"paragraph {i} " + Words(8)))) + Sect());
-        var layout = DocumentLayout.Create(document, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, ShippedFonts, new LayoutOptions());
         layout.LayOutFirstPage();
         var paragraphs = Paragraphs(document);
         var task = layout.LayOutRestAsync(null, CancellationToken.None);
@@ -732,7 +732,7 @@ public sealed class TextGeometryTests
     {
         var bytes = File.ReadAllBytes(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
         using var prefix = DocxFile.OpenPrefix(bytes, 64);
-        var layout = DocumentLayout.Create(prefix.Model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(prefix.Model, ShippedFonts, new LayoutOptions());
         layout.LayOutFirstPage();
         Assert.True(layout.FirstPageIsFinal);
         var prefixParagraphs = new HashSet<Paragraph>(prefix.Model.Body.Blocks.OfType<Paragraph>(), ReferenceEqualityComparer.Instance);
@@ -772,7 +772,7 @@ public sealed class TextGeometryTests
         foreach (var entry in CorpusManifest.Load(root).Files)
         {
             using var docx = DocxFile.Open(Path.Combine(root, entry.Id, entry.Id + ".docx"));
-            var layout = DocumentLayout.Create(docx.Model, Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(docx.Model, ShippedFonts, new LayoutOptions());
             await layout.LayOutRestAsync(null, CancellationToken.None);
             foreach (var (page, line) in AllLines(layout))
             {

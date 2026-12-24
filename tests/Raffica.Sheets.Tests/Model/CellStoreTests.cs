@@ -392,4 +392,28 @@ public sealed class CellStoreTests
         store.FillColumn(30, [null]);
         Assert.Equal(21, store.ColumnCount);
     }
+
+    [Fact]
+    public void ASnapshotFindsTheNextFilledOrEmptyRow()
+    {
+        var store = new CellStore(new StringPool());
+        for (var row = 1000; row < 1100; row++)
+        {
+            store.Set(row, 2, CellValue.Num(1));
+        }
+
+        store.SetFormula(5000, 2, 0);
+        store.SetStyle(3000, 2, 4);
+        var cells = store.Snapshot();
+
+        Assert.Equal((true, true, false, false), (cells.IsFilled(1000, 2), cells.IsFilled(5000, 2), cells.IsFilled(3000, 2), cells.IsFilled(1000, 9)));
+        Assert.Equal((1000, 5000, -1), (Find(0, 9000, true), Find(1100, 9000, true), Find(5001, 9000, true)));
+        Assert.Equal((5000, 1099, -1), (Find(9000, 0, true), Find(4999, 0, true), Find(999, 0, true)));
+        Assert.Equal((1100, 999, 0), (Find(1000, 9000, false), Find(1099, 0, false), Find(0, 9000, false)));
+        Assert.Equal((-1, -1), (Find(1000, 1099, false), Find(1100, 1100, true)));
+        Assert.Equal((-1, 7), (cells.FindRow(9, 0, 100, true), cells.FindRow(9, 7, 100, false)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => cells.FindRow(2, 0, CellRef.MaxRows, true));
+
+        int Find(int from, int to, bool filled) => cells.FindRow(2, from, to, filled);
+    }
 }

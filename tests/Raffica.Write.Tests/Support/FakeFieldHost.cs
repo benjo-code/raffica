@@ -33,7 +33,7 @@ internal sealed class FakeFieldHost(WordDocument document) : IFieldHost
     // The suffix of a list level and the width of a text are the layout's: a model host has no fonts of its own.
     public bool LabelEndsInTab(Paragraph paragraph) => (_layoutLabels ??= new Raffica.Write.Layout.FieldLabels(document)).LabelEndsInTab(paragraph);
 
-    public LineGeometry MeasureLine(Paragraph paragraph, string text) => (_measure ??= new Raffica.Write.Layout.LineMeasure(document, Layout.PageTestKit.Fonts)).Measure(paragraph, text);
+    public LineGeometry MeasureLine(Paragraph paragraph, string text) => (_measure ??= new Raffica.Write.Layout.LineMeasure(document, Layout.PageTestKit.ShippedFonts)).Measure(paragraph, text);
 
     public string? NumberLabel(Paragraph paragraph)
     {

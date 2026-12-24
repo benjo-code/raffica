@@ -41,7 +41,7 @@ public sealed class ReferenceNumberingTests
         foreach (var entry in CorpusManifest.Load(Root).Files)
         {
             using var file = DocxFile.Open(Corpus(entry.Id));
-            var layout = DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions());
             await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
             Assert.True(layout.IsComplete);
 
@@ -141,7 +141,7 @@ public sealed class ReferenceNumberingTests
             + "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>");
         string Heading(string style) => $"<w:p><w:pPr><w:pStyle w:val=\"{style}\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>";
         var document = LayoutModel.Document(Heading("Heading1") + Heading("Heading2") + Heading("Heading2"), styles, numbering);
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
 
         var expected = DrawnLabels.AssertEqualToReference(layout, document, "linked headings");

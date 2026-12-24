@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Raffica.Fonts\Raffica.Fonts.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Engine\Raffica.Sheets.Engine.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+  </ItemGroup>
+</Project>

@@ -13,7 +13,7 @@ public sealed class IncrementalLayoutTests
 
     private static DocumentLayout Laid(WordDocument model, LayoutMode mode = LayoutMode.Pages)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions(mode));
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions(mode));
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         Assert.True(layout.IsComplete);
         return layout;

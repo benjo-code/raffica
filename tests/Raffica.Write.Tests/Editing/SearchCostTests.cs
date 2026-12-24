@@ -284,7 +284,7 @@ public sealed class SearchCostTests
         const int paragraphs = 60_000;
         var body = string.Concat(Enumerable.Repeat("<w:p><w:pPr><w:spacing w:line=\"0\" w:lineRule=\"exact\"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>", paragraphs));
         var document = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
         var editor = new TextEditor(document, layout.ProjectionHost, format: new LayoutEffectiveFormat(document));
         var run = Whole(editor, "a");

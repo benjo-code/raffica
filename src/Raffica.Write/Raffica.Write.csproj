@@ -46,4 +46,7 @@
     <EmbeddedResource Update="Resources\Strings.en.resx" WithCulture="false" LogicalName="Raffica.Write.Strings.en.resources" />
     <EmbeddedResource Update="Resources\Strings.de.resx" WithCulture="false" LogicalName="Raffica.Write.Strings.de.resources" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Raffica.Fonts" />
+  </ItemGroup>
 </Project>

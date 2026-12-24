@@ -265,7 +265,7 @@ public sealed class OutlineLevelTests
     {
         var (document, editor) = Setup(H(1, "A") + H(2, "B") + H(2, "C") + H(1, "D") + H(2, "E"));
         Assert.NotNull(editor.SetHeadingNumbering(true));
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
 
         async Task Check(EditResult? result, string label)

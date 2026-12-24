@@ -182,7 +182,7 @@ public sealed class XmlLimitTests
                 File.Delete(path);
             }
 
-            var layout = DocumentLayout.Create(file.Model, Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions());
             layout.LayOutFirstPage();
             Assert.True(layout.LaidOutPages >= 1);
         }

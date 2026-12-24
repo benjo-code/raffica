@@ -404,13 +404,14 @@ jobs:
           & ./out/write-corpus/write-corpus.exe table --root testdata/write-corpus --out "$env:RUNNER_TEMP/write-corpus.md"
           if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
 
-      # The Sheets corpus through the published tool, and one sample of the published bench. No time is judged here: the limits belong to measure.yml (target sheets).
+      # The Sheets corpus through the published tool, and two samples of the published bench (scroll draws, so it needs its native libraries). No time is judged here: the limits belong to measure.yml (target sheets).
       - name: Sheets corpus check and round trip of the published tools (Linux)
         if: runner.os == 'Linux'
         run: |
           ./out/sheets-corpus/sheets-corpus check --root testdata/sheets-corpus
           ./out/sheets-corpus/sheets-corpus run --root testdata/sheets-corpus
           ./out/sheets-bench/sheets-bench whole --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
+          ./out/sheets-bench/sheets-bench scroll --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
 
       - name: Sheets corpus check and round trip of the published tools (Windows)
         if: runner.os == 'Windows'
@@ -421,6 +422,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "run exited with $LASTEXITCODE" }
           & ./out/sheets-bench/sheets-bench.exe whole --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
           if ($LASTEXITCODE -ne 0) { throw "whole exited with $LASTEXITCODE" }
+          & ./out/sheets-bench/sheets-bench.exe scroll --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
+          if ($LASTEXITCODE -ne 0) { throw "scroll exited with $LASTEXITCODE" }
 
       # The fuzzer (bench/write-corpus, `fuzz`): deterministic mutants of the corpus files through open, layout, edit and save on the published binary. A fixed seed and 1000 cases a pull request (the same cases every time, about a minute), so the gate is stable and a failure reproduces with `--replay`;
       # the long runs are fuzz.yml (nightly and by hand, once that file is on main). A finding fails the step and the journal and the mutants are uploaded (corpus ids, seeds and mutation kinds, never document text).
@@ -663,6 +666,7 @@ jobs:
             $runner "out/sheets-corpus-$rid/sheets-corpus" check --root testdata/sheets-corpus
             $runner "out/sheets-corpus-$rid/sheets-corpus" run --root testdata/sheets-corpus
             $runner "out/sheets-bench-$rid/sheets-bench" whole --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
+            $runner "out/sheets-bench-$rid/sheets-bench" scroll --file testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx
           done
 
       - name: Check the architecture of the executables
