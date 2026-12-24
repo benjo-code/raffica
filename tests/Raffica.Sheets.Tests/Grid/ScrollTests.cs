@@ -84,6 +84,26 @@ public sealed class ScrollTests
     }
 
     [Fact]
+    public void RevealOfACellBeforeTheFrozenRowsScrollsNothing()
+    {
+        _sheet.View = new SheetView(3, 2, 100, true, false, null) { FrozenFrom = new CellRef(4, 5) };
+        var sheet = Capture();
+        var geometry = Geometry(sheet);
+        var view = s_view with { ScrollX = 640, ScrollY = 800 };
+
+        Assert.Equal((640, 800), GridScroll.Reveal(geometry, sheet, view, new CellRef(0, 0)));
+        Assert.Equal((640, 800), GridScroll.Reveal(geometry, sheet, view, new CellRef(6, 6)));
+
+        // The first cell that scrolls, and the last one of the sheet at the bottom right.
+        Assert.Equal((0, 0), GridScroll.Reveal(geometry, sheet, view, new CellRef(7, 7)));
+        var last = new CellRef(geometry.Rows.Count - 1, geometry.Columns.Count - 1);
+        var scroll = GridScroll.Reveal(geometry, sheet, view, last);
+        Assert.Equal(GridScroll.Clamp(geometry, sheet, view with { ScrollX = 1e300, ScrollY = 1e300 }), scroll);
+        var shown = Frame(sheet, geometry, scroll, last).ActiveRect;
+        Assert.Equal((Width, Height), (shown.Right, shown.Bottom));
+    }
+
+    [Fact]
     public void RevealShowsAMergeWholeOrFromItsStart()
     {
         _sheet.Merges.Add(new CellRange(new CellRef(100, 0), new CellRef(103, 0)));
@@ -97,12 +117,14 @@ public sealed class ScrollTests
     }
 
     [Theory]
-    [InlineData(1, 2)]
-    [InlineData(2, 0.75)]
-    [InlineData(1, 1.1)]
-    public void ZoomKeepsTheCellUnderThePointer(double before, double after)
+    [InlineData(1, 2, 0)]
+    [InlineData(2, 0.75, 0)]
+    [InlineData(1, 1.1, 0)]
+    [InlineData(1, 1.1, 9)]
+    [InlineData(2, 0.75, 9)]
+    public void ZoomKeepsTheCellUnderThePointer(double before, double after, int frozenFrom)
     {
-        _sheet.View = new SheetView(2, 1, 100, true, false, null);
+        _sheet.View = new SheetView(2, 1, 100, true, false, null) { FrozenFrom = new CellRef(frozenFrom, frozenFrom) };
         var sheet = Capture();
         var (from, to) = (Geometry(sheet, before), Geometry(sheet, after));
         var view = s_view with { ScrollX = 1010, ScrollY = 7013 };
@@ -124,8 +146,8 @@ public sealed class ScrollTests
     {
         var panes = ViewPanes.Of(geometry, sheet, view);
         return (
-            (point.X - panes.Across.Start + panes.Across.Scrolled) / geometry.Columns.Size(0),
-            (point.Y - panes.Down.Start + panes.Down.Scrolled) / geometry.Rows.Size(0));
+            (point.X - panes.Across.BodyShift) / geometry.Columns.Size(0),
+            (point.Y - panes.Down.BodyShift) / geometry.Rows.Size(0));
     }
 
     [Fact]

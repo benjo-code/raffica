@@ -308,6 +308,44 @@ public sealed class WriterTests
         Assert.Equal("120", view.Attributes!["zoomScale"]!.Value);
     }
 
+    private const string ScrolledView = "<sheetViews><sheetView topLeftCell=\"A5\" workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A20\" activePane=\"bottomLeft\" state=\"frozen\"/><selection pane=\"bottomLeft\" activeCell=\"B22\" sqref=\"B22\"/></sheetView></sheetViews>";
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(3, 2)]
+    [InlineData(0, 0)]
+    public async Task ChangingTheFrozenRowsResetsTheSavedStart(int rows, int columns)
+    {
+        using var file = OpenAll(new XlsxBuilder().Sheet(before: ScrolledView).Build());
+        var sheet = file.Workbook.Sheets[0];
+        Assert.Equal((new CellRef(4, 0), new CellRef(19, 0), new CellRef(21, 1)), (sheet.View.FrozenFrom, sheet.View.ScrollStart, sheet.View.ActiveCell));
+        sheet.View = sheet.View with { FrozenRows = rows, FrozenColumns = columns };
+
+        var saved = await SavedPackage.SaveAsync(file);
+
+        saved.AssertHolds(file.Workbook);
+        using var reopened = saved.Open();
+        CellRef? start = rows + columns > 0 ? new CellRef(rows, columns) : null;
+        Assert.All([sheet.View, reopened.Workbook.Sheets[0].View], view => Assert.Equal((rows, columns, default(CellRef), start, null), (view.FrozenRows, view.FrozenColumns, view.FrozenFrom, view.ScrollStart, view.ActiveCell)));
+    }
+
+    [Fact]
+    public async Task ASavedPositionSetAloneChangesNothing()
+    {
+        using var file = OpenAll(new XlsxBuilder().Sheet(before: ScrolledView).Sheet().Build());
+        var before = file.Workbook.Sheets.Select(sheet => sheet.View).ToArray();
+        foreach (var sheet in file.Workbook.Sheets)
+        {
+            sheet.View = sheet.View with { FrozenFrom = new CellRef(1, 1), ScrollStart = new CellRef(70, 7), ActiveCell = new CellRef(8, 8) };
+        }
+
+        var saved = await SavedPackage.SaveAsync(file);
+
+        saved.AssertHolds(file.Workbook);
+        Assert.Equal(before, file.Workbook.Sheets.Select(sheet => sheet.View));
+        Assert.DoesNotContain("sheetViews", saved.Children("xl/worksheets/sheet2.xml"));
+    }
+
     [Fact]
     public async Task ASaveOverTheOpenedFileMakesItTheOpenedOne()
     {

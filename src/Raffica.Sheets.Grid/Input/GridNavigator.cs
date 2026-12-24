@@ -75,7 +75,7 @@ public static class GridNavigator
             case NavigationKey.Enter or NavigationKey.Tab:
                 return Step(sheet, state, key == NavigationKey.Enter, shift ? -1 : 1, 1, false);
             case NavigationKey.Home:
-                var home = new CellRef(control ? rows.Near(sheet.FrozenRows) : state.Cell.Row, columns.Near(sheet.FrozenColumns));
+                var home = new CellRef(control ? rows.Near(sheet.FrozenTo.Row) : state.Cell.Row, columns.Near(sheet.FrozenTo.Col));
                 return shift ? Extend(sheet, state, control ? home : home with { Row = state.Reach.Row }, false, !control) : At(sheet, home);
             case NavigationKey.End:
                 var end = control

@@ -256,6 +256,20 @@ public sealed class NavigationTests
     }
 
     [Fact]
+    public void ControlHomeGoesToTheFirstCellThatScrolls()
+    {
+        Fill("H40");
+        _sheet.View = new SheetView(3, 1, 100, true, false, null) { FrozenFrom = Cell("C5"), ScrollStart = Cell("F20") };
+
+        AssertAt("D8", Press("F30", "C+Home"));
+        AssertAt("D30", Press("F30", "Home"));
+
+        // The keys still reach what is not shown before the frozen cells.
+        AssertAt("C4", Press("C5", "Up"));
+        AssertAt("A1", Press("C5", "C+Up", "C+Left"));
+    }
+
+    [Fact]
     public void ControlEndGoesToTheLastUsedCell()
     {
         AssertAt("A1", Press("C3", "C+End"));

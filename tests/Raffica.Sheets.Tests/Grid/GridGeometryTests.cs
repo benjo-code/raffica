@@ -115,7 +115,7 @@ public sealed class GridGeometryTests
         var sheet = GridSheet.Capture(file.Workbook, file.Sheet, int.MaxValue);
         var geometry = GridGeometry.Of(sheet, double.NaN, 0);
 
-        Assert.Equal((0, CellRef.MaxColumns, 10), (sheet.FrozenRows, sheet.FrozenColumns, sheet.ZoomPercent));
+        Assert.Equal((new CellRef(0, CellRef.MaxColumns), 10), (sheet.FrozenTo, sheet.ZoomPercent));
         Assert.Equal(1, geometry.Zoom);
         Assert.InRange(geometry.Rows.Total, 0, 1e6);
         Assert.InRange(geometry.Columns.Total, 0, 1e9);

@@ -4,6 +4,7 @@ using Raffica.Fonts;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
 using SkiaSharp;
 using Xunit;
 
@@ -457,6 +458,107 @@ public sealed class FrameBuilderTests
         Assert.Equal(["A", "E"], headers.Select(r => r.Cells[0].Text));
         Assert.Equal(["1", "7"], frame.Regions.Where(r => r.Kind == RegionKind.RowHeaders).Select(r => r.Cells[0].Text));
         Assert.Equal((new CellRef(0, 4), new CellRef(6, 0)), (headers[1].Cells[0].Cell, frame.Regions.Last(r => r.Kind == RegionKind.RowHeaders).Cells[0].Cell));
+    }
+
+    private static GridSheet Opened(string sheetView)
+    {
+        using var file = XlsxFile.Open(new XlsxBuilder().Sheet("<row r=\"6\"><c r=\"B6\"><v>6</v></c></row><row r=\"20\"><c r=\"B20\"><v>20</v></c></row>", $"<sheetViews>{sheetView}</sheetViews>").Build());
+        file.ReadAll(TestContext.Current.CancellationToken);
+        return GridSheet.Capture(file.Workbook, file.Workbook.Sheets[0], int.MaxValue);
+    }
+
+    private static string[] RowNumbers(GridFrame frame) =>
+        [.. frame.Regions.Where(r => r.Kind == RegionKind.RowHeaders).Select(r => $"{r.Cells[0].Text}-{r.Cells[^1].Text}")];
+
+    [Fact]
+    public void PanesFrozenWhileScrolledShowTheRowsOfTheFile()
+    {
+        var sheet = Opened("<sheetView topLeftCell=\"A5\" workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A20\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView>");
+        var geometry = GridGeometry.Of(sheet, 1, 7);
+        var builder = new FrameBuilder(sheet, new CellStyles(new StyleTable(), null, s_english), geometry, new TextShaper(FontCatalog.CreateShipped(new NoFonts())), null);
+        var scroll = geometry.Rows.Offset(sheet.ScrollStart!.Value.Row) - geometry.Rows.Offset(sheet.FrozenTo.Row);
+
+        var opened = builder.Build(new GridViewport(400, 200, 0, scroll), GridSelection.At(Cell("B20")));
+        var top = builder.Build(new GridViewport(400, 200, 0, -500), GridSelection.At(Cell("B2")));
+
+        // Three rows of 20 below the header leave 120 for those that scroll.
+        Assert.Equal(["5-7", "20-25"], RowNumbers(opened));
+        Assert.Equal(["5-7", "8-13"], RowNumbers(top));
+        Assert.Equal(("6", At(1, 1)), (Box(opened, "B6", RegionKind.FrozenRows).Text, Box(opened, "B6", RegionKind.FrozenRows).Bounds));
+        Assert.Equal(("20", At(1, 3)), (Box(opened, "B20").Text, Box(opened, "B20").Bounds));
+        Assert.Equal(At(1, 3), opened.ActiveRect);
+
+        // What is before the frozen rows is nowhere.
+        Assert.Equal(SKRect.Empty, top.ActiveRect);
+        Assert.Empty(top.SelectionRects);
+        Assert.Equal([new LineSpan(1, 1, false)], top.SelectedRows);
+    }
+
+    [Fact]
+    public void ColumnsFrozenWhileScrolledLeaveOutTheOnesBefore()
+    {
+        _sheet.View = new SheetView(1, 2, 100, true, false, null) { FrozenFrom = Cell("D9") };
+        Set("E9", "corner");
+        Set("K30", 3);
+        _sheet.Merges.Add(Range("C12:D13"));
+
+        var frame = Build(new GridViewport(600, 300, 2 * Column, 2 * Row), new GridSelection(Cell("E12"), Cell("A1"), []));
+
+        Assert.Equal(["D", "H"], frame.Regions.Where(r => r.Kind == RegionKind.ColumnHeaders).Select(r => r.Cells[0].Text));
+        Assert.Equal(At(1, 0), Box(frame, "E9", RegionKind.Corner).Bounds);
+
+        // A merge that begins before the frozen cells is cut there.
+        Assert.Equal(At(-1, 1, 2, 2), Box(frame, "C12", RegionKind.FrozenColumns).Bounds);
+
+        // So is a selection, whose edges there stand outside the cells.
+        var selected = Assert.Single(frame.SelectionRects);
+        Assert.True(selected.Left < Left && selected.Top < Top);
+        Assert.Equal((Left + (2 * Column), Top + (2 * Row)), (selected.Right, selected.Bottom));
+    }
+
+    [Fact]
+    public void ThePointerSelectsWhatPanesFrozenWhileScrolledShow()
+    {
+        _sheet.View = new SheetView(3, 1, 100, true, false, null) { FrozenFrom = Cell("C5") };
+        Set("K60", 1);
+        var sheet = GridSheet.Capture(_workbook, _sheet, int.MaxValue);
+        var view = new GridViewport(600, 300, 2 * Column, 10 * Row);
+        var frame = Build(view);
+        var (frozen, scrolled) = (new SKPoint(Left + 10, Top + 30), new SKPoint(Left + Column + 10, Top + (3 * Row) + 10));
+        Assert.Equal((new GridHit(GridHitKind.Cell, Cell("C6")), new GridHit(GridHitKind.Cell, Cell("F18"))), (GridHit.At(frame, frozen), GridHit.At(frame, scrolled)));
+
+        var pressed = GridPointer.Press(sheet, GridSelection.At(default), GridHit.At(frame, frozen), shift: false, control: false);
+        var dragged = GridPointer.Drag(sheet, pressed, GridHitKind.Cell, GridHit.At(frame, scrolled).Cell);
+        var row = GridPointer.Press(sheet, dragged, GridHit.At(frame, new SKPoint(5, frozen.Y)), shift: false, control: false);
+
+        Assert.Equal((Range("C6:F18"), Range("A6:XFD6")), (dragged.Primary, row.Primary));
+        frame = Build(view, dragged);
+        Assert.Equal((new LineSpan(5, 17, false), new LineSpan(2, 5, false)), (Assert.Single(frame.SelectedRows), Assert.Single(frame.SelectedColumns)));
+        Assert.Equal(At(0, 1, 2, 3), Assert.Single(frame.SelectionRects));
+        Assert.Equal(new LineSpan(5, 5, true), Assert.Single(Build(view, row).SelectedRows));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(3, 2)]
+    [InlineData(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)]
+    public void ASavedPositionFarBehindTheDataCostsWhatIsVisible(int rows, int columns)
+    {
+        var last = new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1);
+        Set("A1", 1);
+        foreach (var from in new[] { default, new CellRef(900_000, 9000), last })
+        {
+            _sheet.View = new SheetView(rows, columns, 100, true, false, null) { FrozenFrom = from, ScrollStart = last, ActiveCell = last };
+            foreach (var scroll in new[] { 0, 1e6, 1e300 })
+            {
+                var frame = Build(new GridViewport(600, 400, scroll, scroll), GridSelection.At(last));
+
+                Assert.NotEmpty(frame.Regions);
+
+                // A view that is not moved into the sheet first may stand behind its last cell and is empty then.
+                Assert.InRange(frame.Regions.Sum(r => r.Cells.Count + r.ColumnLines.Count + r.RowLines.Count), scroll == 0 ? 1 : 0, 200);
+            }
+        }
     }
 
     [Theory]

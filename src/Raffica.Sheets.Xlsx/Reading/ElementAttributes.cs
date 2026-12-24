@@ -79,6 +79,9 @@ internal sealed class ElementAttributes
 
     public double? TakeDouble(string localName) => Take(localName) is { } value ? Double(value, _partName) : null;
 
+    /// <summary>A cell that only says what to show: one that cannot be read or lies outside a sheet counts as missing.</summary>
+    public CellRef? TakePlace(string localName) => CellRef.TryParse(Take(localName), out var cell) ? cell : null;
+
     public CellRange TakeRange(string localName) =>
         RangeText.TryParse(TakeRequired(localName), out var range) ? range : throw Broken();
 

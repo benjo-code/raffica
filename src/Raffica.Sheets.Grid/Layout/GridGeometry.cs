@@ -63,7 +63,7 @@ public sealed class GridGeometry
 
     private static AxisIndex RowAxis(GridSheet sheet, double standard, double zoom)
     {
-        var count = Math.Min(CellRef.MaxRows, Math.Max(sheet.UsedRows, sheet.FrozenRows) + SpareRows);
+        var count = Math.Min(CellRef.MaxRows, Math.Max(sheet.UsedRows, Math.Max(sheet.FrozenTo.Row, sheet.ScrollStart?.Row + 1 ?? 0)) + SpareRows);
         var exceptions = new List<(int Index, double Size)>();
         foreach (var (row, info) in sheet.Rows)
         {
@@ -84,7 +84,7 @@ public sealed class GridGeometry
 
     private static AxisIndex ColumnAxis(GridSheet sheet, double digit, double zoom)
     {
-        var count = Math.Min(CellRef.MaxColumns, Math.Max(sheet.UsedColumns, sheet.FrozenColumns) + SpareColumns);
+        var count = Math.Min(CellRef.MaxColumns, Math.Max(sheet.UsedColumns, Math.Max(sheet.FrozenTo.Col, sheet.ScrollStart?.Col + 1 ?? 0)) + SpareColumns);
 
         // Without a width in the file: the base width and five pixels, rounded up to a multiple of eight.
         var standard = sheet.DefaultColumnWidth is { } width

@@ -23,7 +23,22 @@ public sealed record RowInfo(double? Height, bool CustomHeight, bool Hidden, int
 public sealed record ColumnInfo(int Min, int Max, double? Width, bool CustomWidth, bool Hidden, int Style, IReadOnlyList<RawAttr> OtherAttributes);
 
 /// <summary>How a sheet is shown. <paramref name="Xml"/> is the <c>sheetViews</c> element as the file has it.</summary>
-public sealed record SheetView(int FrozenRows, int FrozenColumns, int ZoomPercent, bool ShowGridLines, bool RightToLeft, string? Xml);
+public sealed record SheetView(int FrozenRows, int FrozenColumns, int ZoomPercent, bool ShowGridLines, bool RightToLeft, string? Xml)
+{
+    // The three places follow from the XML. A save takes them from there again, so setting one alone changes nothing in a file.
+
+    /// <summary>
+    /// The first frozen row and column of panes that were frozen while the sheet was scrolled, else the first cell. In a direction without frozen cells it only
+    /// says where the sheet was scrolled to.
+    /// </summary>
+    public CellRef FrozenFrom { get; init; }
+
+    /// <summary>The first cell of the part that scrolls, as the sheet was left. Null when the file does not say it.</summary>
+    public CellRef? ScrollStart { get; init; }
+
+    /// <summary>The cell for the input, as the sheet was left. Null when the file does not say it.</summary>
+    public CellRef? ActiveCell { get; init; }
+}
 
 /// <summary>The colour rules of some ranges.</summary>
 public sealed record ConditionalFormat(IReadOnlyList<CellRange> Ranges, IReadOnlyList<ConditionalRule> Rules)

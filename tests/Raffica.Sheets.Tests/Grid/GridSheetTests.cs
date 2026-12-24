@@ -54,8 +54,79 @@ public sealed class GridSheetTests
         Assert.Equal(30, capture.Rows[2].Height);
         Assert.Single(capture.Columns);
         Assert.Equal(Range("A1:B2"), capture.MergeAt(new CellRef(1, 1)));
-        Assert.Equal((1, 2, 150, false), (capture.FrozenRows, capture.FrozenColumns, capture.ZoomPercent, capture.ShowGridLines));
+        Assert.Equal((default(CellRef), new CellRef(1, 2), 150, false), (capture.FrozenFrom, capture.FrozenTo, capture.ZoomPercent, capture.ShowGridLines));
         Assert.Equal((2, 2), (capture.UsedRows, capture.UsedColumns));
+    }
+
+    private static GridSheet WithView(SheetView view, int loadedRows = int.MaxValue)
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        sheet.View = view;
+        return GridSheet.Capture(workbook, sheet, loadedRows);
+    }
+
+    private static readonly SheetView s_plain = new(0, 0, 100, true, false, null);
+
+    [Fact]
+    public void ACaptureKnowsWhereTheFileWasScrolledTo()
+    {
+        var sheet = WithView(s_plain with
+        {
+            FrozenRows = 3,
+            FrozenColumns = 1,
+            FrozenFrom = new CellRef(4, 2),
+            ScrollStart = new CellRef(19, 7),
+            ActiveCell = new CellRef(21, 8),
+        });
+
+        Assert.Equal((new CellRef(4, 2), new CellRef(7, 3)), (sheet.FrozenFrom, sheet.FrozenTo));
+        Assert.Equal((new CellRef(19, 7), new CellRef(21, 8)), (sheet.ScrollStart, sheet.ActiveCell));
+    }
+
+    // Excel writes topLeftCell="C1" for frozen rows alone in a sheet that is scrolled to column C: the columns still scroll.
+    [Fact]
+    public void ADirectionWithoutASplitHoldsNothingBack()
+    {
+        var rows = WithView(s_plain with { FrozenRows = 1, FrozenFrom = new CellRef(4, 2), ScrollStart = new CellRef(9, 2) });
+        var none = WithView(s_plain with { FrozenFrom = new CellRef(4, 2) });
+
+        Assert.Equal((new CellRef(4, 0), new CellRef(5, 0), new CellRef(9, 2)), (rows.FrozenFrom, rows.FrozenTo, rows.ScrollStart));
+        Assert.Equal((default(CellRef), default(CellRef), null), (none.FrozenFrom, none.FrozenTo, none.ScrollStart));
+    }
+
+    [Fact]
+    public void ASavedStartBeforeTheCellsThatScrollIsMovedToThem()
+    {
+        var sheet = WithView(s_plain with { FrozenRows = 3, FrozenColumns = 1, FrozenFrom = new CellRef(4, 2), ScrollStart = new CellRef(1, 9) });
+
+        Assert.Equal(new CellRef(7, 9), sheet.ScrollStart);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, -1)]
+    [InlineData(CellRef.MaxRows, 0)]
+    [InlineData(int.MaxValue, int.MaxValue)]
+    public void AnImpossiblePositionIsNone(int row, int column)
+    {
+        var cell = new CellRef(row, column);
+
+        var sheet = WithView(s_plain with { FrozenRows = 3, FrozenFrom = cell, ScrollStart = cell, ActiveCell = cell });
+
+        Assert.Equal((default(CellRef), new CellRef(3, 0), null, null), (sheet.FrozenFrom, sheet.FrozenTo, sheet.ScrollStart, sheet.ActiveCell));
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(0)]
+    public void TheGridReachesBehindTheSavedStart(int loadedRows)
+    {
+        var geometry = GridGeometry.Of(WithView(s_plain with { ScrollStart = new CellRef(4000, 300) }, loadedRows), 1, 7);
+        var atTheEnd = GridGeometry.Of(WithView(s_plain with { ScrollStart = new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1) }, loadedRows), 1, 7);
+
+        Assert.Equal((4051, 321), (geometry.Rows.Count, geometry.Columns.Count));
+        Assert.Equal((CellRef.MaxRows, CellRef.MaxColumns), (atTheEnd.Rows.Count, atTheEnd.Columns.Count));
     }
 
     [Fact]

@@ -316,36 +316,34 @@ public sealed partial class FrameBuilder
 
         private double Split => Pane.Split;
 
-        private int FrozenCount => Pane.FrozenCount;
-
         private double FrozenSize => Pane.FrozenSize;
 
-        private double Scrolled => Pane.Scrolled;
-
-        private double BodyShift => Start - Scrolled;
-
         public List<Slot> Frozen(AxisIndex axis, double step, double ordinary) =>
-            Slots(axis, 0, Split - Start, 0, FrozenCount, Start, step, ordinary);
+            Slots(axis, Pane.FrozenStart, Split - Pane.FrozenShift, Pane.FrozenFrom, Pane.FrozenTo, Pane.FrozenShift, step, ordinary);
 
         public List<Slot> Body(AxisIndex axis, double step, double ordinary) =>
-            Slots(axis, FrozenSize + Scrolled, FrozenSize + Scrolled + End - Split, FrozenCount, axis.Count, BodyShift, step, ordinary);
+            Slots(axis, Pane.BodyStart + Pane.Scrolled, Pane.BodyStart + Pane.Scrolled + End - Split, Pane.FrozenTo, axis.Count, Pane.BodyShift, step, ordinary);
 
-        public Part FrozenPart(List<Slot> slots) => new(Start, Split, Start, slots);
+        public Part FrozenPart(List<Slot> slots) => new(Start, Split, Pane.FrozenShift, slots);
 
-        public Part BodyPart(List<Slot> slots) => new(Split, End, BodyShift, slots);
+        public Part BodyPart(List<Slot> slots) => new(Split, End, Pane.BodyShift, slots);
 
         /// <summary>The visible part of the items from <paramref name="first"/> to <paramref name="last"/>, null for none.</summary>
         public (double From, double To)? InView(AxisIndex axis, int first, int last)
         {
-            var from = axis.Offset(Math.Clamp(first, 0, axis.Count));
-            var to = axis.Offset(Math.Clamp(last, -1, axis.Count - 1) + 1);
-            if (to <= from)
+            // Counted from the first frozen item: what is before it is scrolled out for good.
+            var from = axis.Offset(Math.Clamp(first, 0, axis.Count)) - Pane.FrozenStart;
+            var to = axis.Offset(Math.Clamp(last, -1, axis.Count - 1) + 1) - Pane.FrozenStart;
+            if (to <= Math.Max(from, 0))
             {
                 return null;
             }
 
-            var start = from < FrozenSize ? Start + from : Math.Max(from + BodyShift, Split - (FrozenSize > 0 ? 0 : Outside));
-            var end = to <= FrozenSize ? Start + to : Math.Max(to + BodyShift, from < FrozenSize ? Split : double.NegativeInfinity);
+            var body = Start - Pane.Scrolled;
+            var start = from < 0 ? Start - Outside
+                : from < FrozenSize ? Start + from
+                : Math.Max(from + body, Split - (FrozenSize > 0 ? 0 : Outside));
+            var end = to <= FrozenSize ? Start + to : Math.Max(to + body, from < FrozenSize ? Split : double.NegativeInfinity);
             var most = to <= FrozenSize ? Split : End + Outside;
             end = Math.Min(end, most);
             return start < End && end > start && end > (from < FrozenSize ? Start : Split) ? (start, end) : null;

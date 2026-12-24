@@ -37,7 +37,7 @@ public sealed class ReaderElementTests
             "<mergeCells count=\"2\"><mergeCell ref=\"A1:B2\"/><mergeCell ref=\"D4:D9\"/></mergeCells>"));
         var sheet = file.Workbook.Sheets[0];
 
-        Assert.Equal(new SheetView(3, 2, 85, false, true, Views.Replace("<sheetViews", "<sheetViews" + Ns, StringComparison.Ordinal).Replace("\"/>", "\" />", StringComparison.Ordinal)), sheet.View);
+        Assert.Equal(new SheetView(3, 2, 85, false, true, Views.Replace("<sheetViews", "<sheetViews" + Ns, StringComparison.Ordinal).Replace("\"/>", "\" />", StringComparison.Ordinal)) { ScrollStart = new CellRef(3, 2) }, sheet.View);
 
         Assert.Equal([0, 1, 3, 4], sheet.RowInfos.Keys);
         Assert.Equal(new RowInfo(21.5, true, false, null, 0, false, sheet.RowInfos[0].OtherAttributes), sheet.RowInfos[0]);
@@ -143,6 +143,49 @@ public sealed class ReaderElementTests
         using var file = ReadAll(new XlsxBuilder().Sheet("", "<sheetViews><sheetView workbookViewId=\"0\"><pane xSplit=\"2400\" ySplit=\"1200\"/></sheetView></sheetViews>"));
 
         Assert.Equal((0, 0, 100, true, false), (file.Workbook.Sheets[0].View.FrozenRows, file.Workbook.Sheets[0].View.FrozenColumns, file.Workbook.Sheets[0].View.ZoomPercent, file.Workbook.Sheets[0].View.ShowGridLines, file.Workbook.Sheets[0].View.RightToLeft));
+    }
+
+    private static SheetView View(string attributes, string children = "")
+    {
+        using var file = ReadAll(new XlsxBuilder().Sheet("", $"<sheetViews><sheetView {attributes} workbookViewId=\"0\">{children}</sheetView></sheetViews>"));
+        return file.Workbook.Sheets[0].View;
+    }
+
+    [Fact]
+    public void PanesFrozenWhileScrolledKeepWhereTheyBegin()
+    {
+        var view = View(
+            "topLeftCell=\"C5\"",
+            "<pane xSplit=\"1\" ySplit=\"3\" topLeftCell=\"H20\" activePane=\"bottomLeft\" state=\"frozen\"/>"
+            + "<selection activeCell=\"C5\"/><selection pane=\"bottomRight\" activeCell=\"I30\"/><selection pane=\"bottomLeft\" activeCell=\"C22\" sqref=\"C22:C30\"/>");
+
+        Assert.Equal((3, 1, new CellRef(4, 2)), (view.FrozenRows, view.FrozenColumns, view.FrozenFrom));
+        Assert.Equal((new CellRef(19, 7), new CellRef(21, 2)), (view.ScrollStart, view.ActiveCell));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<pane xSplit=\"2400\" ySplit=\"1200\" topLeftCell=\"D30\" state=\"split\"/>")]
+    [InlineData("<pane state=\"frozen\"/>")]
+    public void AViewThatIsNotFrozenStartsAtItsTopLeftCell(string pane)
+    {
+        var view = View("topLeftCell=\"B12\"", pane + "<selection activeCell=\"D14\" sqref=\"D14\"/>");
+
+        Assert.Equal((default(CellRef), new CellRef(11, 1), new CellRef(13, 3)), (view.FrozenFrom, view.ScrollStart, view.ActiveCell));
+    }
+
+    [Theory]
+    [InlineData("A0")]
+    [InlineData("XFE1")]
+    [InlineData("A1048577")]
+    [InlineData("")]
+    public void ABrokenTopLeftCellIsIgnored(string cell)
+    {
+        var free = View($"topLeftCell=\"{cell}\"", $"<selection activeCell=\"{cell}\" sqref=\"A1\"/>");
+        var frozen = View($"topLeftCell=\"{cell}\"", $"<pane ySplit=\"2\" topLeftCell=\"{cell}\" activePane=\"bottomLeft\" state=\"frozen\"/><selection pane=\"bottomLeft\" activeCell=\"{cell}\"/>");
+
+        Assert.All([free, frozen], view => Assert.Equal((default(CellRef), null, null), (view.FrozenFrom, view.ScrollStart, view.ActiveCell)));
+        Assert.Equal((0, 2), (free.FrozenRows, frozen.FrozenRows));
     }
 
     [Fact]
