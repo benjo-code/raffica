@@ -73,6 +73,9 @@ public sealed class NumberFormatTests
     [InlineData("0E+5")]
     [InlineData("0 5/8")]
     [InlineData("[>5]0;5,0")]
+    [InlineData("General 5")]
+    [InlineData("General\\ m2")]
+    [InlineData("5 General")]
     public void AnUnsupportedOrBrokenCodeShowsTheGeneralForm(string code)
     {
         Assert.False(NumberFormat.Parse(code).IsSupported);
@@ -164,6 +167,34 @@ public sealed class NumberFormatTests
     [InlineData("?/100", 12.165, "1217/100")]
     public void ANumberKeepsTheValueExcelShows(string code, double value, string expected) =>
         Assert.Equal(expected, Show(code, value).Text);
+
+    // Just below the half between two numerators Excel goes up for some numbers and down for others, by no rule that was found.
+    [Theory]
+    [InlineData("0 ?/1000", 4.7665, "4.7665")] // Excel: 4 767/1000
+    [InlineData("0 ?/1000", 27.6495, "27.6495")] // Excel: 27 649/1000
+    [InlineData("0 ?/1000", -7.8995, "-7.8995")]
+    [InlineData("0 ?/1000;(0 ?/1000)", -7.8995, "-7.8995")]
+    [InlineData("0 ?/1000", 4.7664, "4 766/1000")]
+    [InlineData("0 ?/1000", 4.76649999, "4 766/1000")]
+    [InlineData("0 ?/8", 1.0625, "1 1/8")] // the half itself goes up
+    [InlineData("?/1000", 4.7665, "4767/1000")]
+    public void AFractionThatExcelMayShowOtherwiseShowsTheGeneralForm(string code, double value, string expected)
+    {
+        Assert.Equal(expected, Show(code, value).Text);
+        Assert.Equal(new FormattedValue(expected, Red, -1, '\0', false), Show("[Red]" + code.Replace(";", ";[Red]", StringComparison.Ordinal), value));
+    }
+
+    [Theory]
+    [InlineData("[Red][$-409]", 3, "")]
+    [InlineData("[Red][$-409]", -9, "-")]
+    [InlineData("[>5][$-409]", 1234567.5, "")]
+    [InlineData("[>5][$-409]", 3, "3")]
+    [InlineData("General\" m2\"", 5, "5 m2")]
+    public void ACodeOfFewPartsShowsWhatExcelShows(string code, double value, string expected)
+    {
+        Assert.True(NumberFormat.Parse(code).IsSupported);
+        Assert.Equal(expected, Show(code, value).Text);
+    }
 
     [Fact]
     public void AConditionBehindAnEmptySectionShowsNoNumber()

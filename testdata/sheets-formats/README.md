@@ -35,6 +35,7 @@ These are not supported, so Sheets shows the General form:
 | `[>]0`, `[>a]0`, `[=>5]0`, `[>=1,5]0` | Not a condition; what Excel makes of it follows no rule. |
 | `# ?/?0`, `# ?0/?0`, `# ?/08` | A denominator of mixed places; Excel shows 0.5 as `1/20` or `4/0`. |
 | `5,0`, `0.5,`, `0E+5`, `0 5/8` | A digit from 1 to 9 without quotation marks in a section with a comma or an E, or in a fraction before or behind its denominator: Excel takes it for a digit of the number (1234567 as `5,0` is `51,234,567`). |
+| `General 5`, `General\ m2`, `5 General` | A digit beside `General` without quotation marks: Excel refuses it, and does not open a file that has it. `General" m2"` is supported. |
 | `.E+0` | No place for a digit; Excel shows `.E+2` for 5. |
 | More than 255 characters, `0E`, `0:0`, `0.0 ?/?`, `0@`, digits in the fourth section, two colours or conditions in a section | Excel refuses them. |
 
@@ -46,9 +47,10 @@ Sheets does the same, because the sign or the number would differ otherwise:
 - A section with a condition behind an empty first section shows no number, only `#`.
 - A negative number that its section rounds to zero goes to the section of the number without its sign: `[>0.2]0.00;0` of -0.3 is `0.30`.
 - The whole number before a fraction has 15 digits, the fraction is that of the number itself: 99999999999999.98 as `0 ??/60` is `100000000000000 59/60`.
+- A section of nothing but an empty currency shows nothing: `[Red][$-409]` of 3 is empty and of -9 is `-`.
 
 ## Known differences
 
 About 16,000 codes put together at random and 20,000 made to find the length of a section were compared as well (not kept here). One thing still differs:
 
-- A rest that lies exactly between two numerators over a denominator that is a number and is stored a hair below: Excel shows 4.7665 as `4 767/1000`, Sheets as `4 766/1000`. Both are as near. Of 2,500 numbers chosen for this 160 differ; no rule was found for them.
+- The rest of a number that lies a hair below the half between two numerators over a denominator that is a number: Excel shows 4.7665 as `4 767/1000` and 27.6495 as `27 649/1000`, and no rule was found for which way it goes. Sheets shows the General form of such a number (`4.7665`) instead of a fraction that may be another one than Excel's. A test (`AFractionThatExcelMayShowOtherwiseShowsTheGeneralForm`) holds this; the cases have no such number. Of 2,500 numbers chosen for this 1,949 are shown so and the others equal Excel. A code without a place for the whole number (`?/1000`) is not concerned: 2,000 such numbers equal Excel.

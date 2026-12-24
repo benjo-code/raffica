@@ -11,7 +11,8 @@ internal ref struct NumberRenderer : IDisposable
     /// <summary>The largest product Excel takes on the way to the numerator of a denominator it looks for: the numerator itself may be larger.</summary>
     private const double LargestNumerator = int.MaxValue;
 
-    private const double HalfTolerance = 1.0 / (1L << 52);
+    /// <summary>How far below a half, as a part of the number, Excel may take it for one. The largest distance found is 4.4E-16.</summary>
+    private const double HalfTolerance = 6E-16;
 
     private readonly FormatSection _section;
     private readonly string _decimalSeparator;
@@ -57,6 +58,23 @@ internal ref struct NumberRenderer : IDisposable
         SectionShape.Fraction => section.Integers == 0 && FractionOf(section, value) is { Numerator: 0 },
         _ => false,
     };
+
+    /// <summary>
+    /// Whether the rest of a number lies a hair below the half between two numerators over a denominator that is a number. Excel shows 4.7665
+    /// as 4 767/1000 and 27.6495 as 27 649/1000; no rule was found, so such a number is not shown as a fraction.
+    /// </summary>
+    public static bool IsUncertain(FormatSection section, double value)
+    {
+        if (section is not { Integers: > 0, Fraction.FixedDenominator: > 0 and var denominator })
+        {
+            return false;
+        }
+
+        value *= Math.Pow(10, section.Scale);
+        var raised = ((value - Math.Floor(value)) * denominator) + 0.5;
+        var next = Math.Ceiling(raised);
+        return next > raised && next - raised < raised * HalfTolerance;
+    }
 
     public void Dispose() => _text.Dispose();
 
@@ -410,10 +428,10 @@ internal ref struct NumberRenderer : IDisposable
         {
             denominator = form.FixedDenominator;
 
-            // A half goes up. Excel takes the numerator with the whole number at its 15 digits, and a rest as a half when it is less by a hair.
+            // A half goes up. Excel takes the numerator with the whole number at its 15 digits; for a rest see IsUncertain.
             numerator = isImproper
                 ? DecimalDigits.Of(value * denominator).Rounded(0).ToDouble()
-                : Math.Floor(((rest * denominator) + 0.5) * (1 + HalfTolerance));
+                : Math.Floor((rest * denominator) + 0.5);
             if (isImproper && numerator > LargestFixedNumerator)
             {
                 return null;

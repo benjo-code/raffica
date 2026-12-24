@@ -96,6 +96,11 @@ public sealed class NumberFormat
             hasSign = false;
         }
 
+        if (section is not null && NumberRenderer.IsUncertain(section, size))
+        {
+            return NumberRenderer.Render(FormatSection.General, size, value < 0, context) with { Color = section.Color };
+        }
+
         return section is null
             ? Plain(OverflowText) with { IsOverflow = true }
             : NumberRenderer.Render(section, size, hasSign, context);
