@@ -57,6 +57,11 @@ public sealed partial class XlsxFile : IDisposable
             StylesReader.Read(reader, Workbook.Styles, styles.OriginalString, limits, totals);
         }
 
+        if (package.Theme is { } theme)
+        {
+            Workbook.Theme = ThemeReader.Read(package, theme, names);
+        }
+
         _strings = new SharedStrings(package, Workbook.Strings, limits);
         for (var i = 0; i < package.Sheets.Count; i++)
         {

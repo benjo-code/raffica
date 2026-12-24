@@ -24,6 +24,11 @@ internal static class Names
     public const string WorksheetType = Relationships + "/worksheet";
     public const string SharedStringsType = Relationships + "/sharedStrings";
     public const string StylesType = Relationships + "/styles";
+    public const string ThemeType = Relationships + "/theme";
+
+    /// <summary>The namespace of the theme part.</summary>
+    public const string Drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
     public const string HyperlinkType = Relationships + "/hyperlink";
     public const string TableType = Relationships + "/table";
     public const string CalcChainType = Relationships + "/calcChain";
