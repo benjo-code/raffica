@@ -62,7 +62,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 4.9 | Release | 5 – Raffica Write | ✅ done | [Plan](superpowers/plans/2026-12-07-milestone-04-9-release.md) | 2026-12-08 |
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | 2026-12-23 |
 | 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | 2026-12-24 |
-| 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | – |
+| 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1126,7 +1126,7 @@ Goal: A workbook can be opened, changed in the model and saved, with every part 
 - [x] The AOT publish has no IL warnings in the libraries – `dotnet publish` of `bench/sheets-corpus` and `bench/sheets-bench` with `-r win-x64` on the Windows PC: no `IL2xxx` or `IL3xxx` in the logs, both tools run, 2026-12-23. `ci.yml` checks Linux, Windows and both macOS architectures, all green on PR 192.
 
 ## Milestone 5.2.1 – Sheets: the grid library (5.2a)
-**Status:** 🔵 in progress · **Plan:** [2026-12-24-milestone-05-2a-sheets-grid.md](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) · **Prerequisites:** M5.1
+**Status:** ✅ done (2026-12-24) · **Plan:** [2026-12-24-milestone-05-2a-sheets-grid.md](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) · **Prerequisites:** M5.1
 
 Goal: A sheet of the model can be drawn with its formats and colour rules, fast enough to scroll a million rows.
 
@@ -1141,7 +1141,7 @@ Goal: A sheet of the model can be drawn with its formats and colour rules, fast 
 **Acceptance criteria**
 - [x] The number formats equal Excel's `Range.Text` on the probed cases (script, Windows PC, 0 unexplained) – 2026-12-24: `ExcelAgreementTests.EveryProbedCaseEqualsExcel` compares 3,716 cases with the texts `tools/excel-format-probe.ps1` read from Excel 16.0 build 20625 (German, Windows PC), no difference; what is not supported or left out is listed in `testdata/sheets-formats/README.md`.
 - [x] Every corpus sheet builds and paints without an exception (test), and a look at four of them against Excel is recorded – 2026-12-24: `CorpusFrameTests.EveryCorpusSheetBuildsAndPaints` (every sheet at its first and last cell, zoom 50, 100 and 200 percent). `Docs/sheets-excel-check.md`, "The grid's look (5.2a)": `excel-formats`, `generated-styles`, `generated-rules` and `generated-conditions` beside Excel, three bugs fixed with tests, the other differences listed (Claude looked, no person).
-- [ ] Frame cost p95 at most 16 ms and p99 at most 25 ms on the large files in `sheets-bench` on the Linux laptop
+- [x] Frame cost p95 at most 16 ms and p99 at most 25 ms on the large files in `sheets-bench` on the Linux laptop – 2026-12-24: `measure.yml` target `sheets`, run 51666006302, Linux laptop on mains, commit 28657cf6: scroll p95 7.82 ms (CSV) and 6.11 ms (XLSX), p99 14.21 ms and 13.85 ms (medians of 10 runs); every check step green.
 - [x] The Write tests stay green after the font move, and the AOT publish has no IL warnings in the libraries – 2026-12-24, Windows PC: the full run of `dotnet test Raffica.slnx` with `RAFFICA_REQUIRE_OCR=1` has 15,348 tests, 0 failed, 223 skipped, the Write projects included; `dotnet publish bench/sheets-bench -c Release -r win-x64` (Native AOT, with `Raffica.Fonts`, `Raffica.Sheets.Engine` and `Raffica.Sheets.Grid`) has no `IL[23][0-9]{3}` in its log. Linux and macOS run in CI.
 
 ## Milestone 5.2.2 – Sheets as a fast viewer: the app (5.2b)
