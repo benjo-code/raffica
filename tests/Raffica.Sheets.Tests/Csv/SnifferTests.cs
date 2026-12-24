@@ -8,7 +8,7 @@ public sealed class SnifferTests
 {
     private static readonly Encoding s_1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
-    private static CsvFormat Detect(string text) => CsvSniffer.Detect(Encoding.UTF8.GetBytes(text), isWholeFile: true);
+    private static CsvFormat Detect(string text, CsvOptions? options = null) => CsvSniffer.Detect(Encoding.UTF8.GetBytes(text), isWholeFile: true, options);
 
     private static CsvProblem ProblemOf(byte[] head) =>
         Assert.Throws<CsvFormatException>(() => CsvSniffer.Detect(head, isWholeFile: true)).Problem;
@@ -82,6 +82,57 @@ public sealed class SnifferTests
         var format = Detect(text);
 
         Assert.Equal((separator, mark), (format.Separator, format.DecimalMark));
+    }
+
+    [Fact]
+    public void AGivenSeparatorIsUsed()
+    {
+        // By itself the file would be read with a semicolon.
+        const string Text = "a;b|c\n1;2|3\n";
+        Assert.Equal(';', Detect(Text).Separator);
+        foreach (var separator in ";,\t|")
+        {
+            Assert.Equal(separator, Detect(Text, new CsvOptions { Separator = separator }).Separator);
+        }
+
+        using var files = new CsvFixture();
+        var import = files.ReadText(Text, new CsvOptions { Separator = '|' });
+        Assert.Equal(["1;2", "3"], CsvFixture.Row(import, 1));
+        Assert.Equal('|', import.Format.Separator);
+    }
+
+    [Theory]
+    [InlineData("1,5;2", ',', '.')]
+    [InlineData("a;b\n1,5;2\n", ';', ',')]
+    [InlineData("a;b\n1.5;2\n", ';', '.')]
+    [InlineData("a|b;c\n1,5|2\n", '|', ',')]
+    public void TheDecimalMarkFollowsAGivenSeparator(string text, char separator, char mark)
+    {
+        var format = Detect(text, new CsvOptions { Separator = separator });
+
+        Assert.Equal((separator, mark), (format.Separator, format.DecimalMark));
+    }
+
+    [Fact]
+    public void AGivenDecimalMarkIsUsed()
+    {
+        const string Text = "a;b\n1.234;1,5\n2.5;x\n";
+        using var files = new CsvFixture();
+
+        Assert.Equal([ColumnType.Number, ColumnType.Text], files.ReadText(Text, new CsvOptions { DecimalMark = '.' }).Columns.Select(c => c.Type));
+        Assert.Equal((';', ','), (Detect(Text, new CsvOptions { DecimalMark = ',' }).Separator, Detect(Text, new CsvOptions { DecimalMark = ',' }).DecimalMark));
+    }
+
+    [Fact]
+    public void EqualSeparatorAndDecimalMarkAreRefused()
+    {
+        using var files = new CsvFixture();
+        var path = files.Write("a,b\n1,2\n");
+
+        Assert.Throws<ArgumentException>(() => CsvFile.Open(path, new CsvOptions { Separator = ',', DecimalMark = ',' }));
+        Assert.Throws<ArgumentException>(() => CsvFile.Open(path, new CsvOptions { Separator = ':' }));
+        Assert.Throws<ArgumentException>(() => CsvFile.Open(path, new CsvOptions { DecimalMark = ';' }));
+        CsvFile.Open(path, new CsvOptions { Separator = ',', DecimalMark = '.' }).Dispose();
     }
 
     [Theory]

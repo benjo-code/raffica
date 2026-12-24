@@ -301,6 +301,19 @@ public sealed class CellStore
         Revision++;
     }
 
+    /// <summary>
+    /// Puts other blocks in the place of those of a column, as one change; a snapshot keeps the ones it has. The new ones are for the rows the column had:
+    /// <see cref="RowCount"/> stays. Neither the array nor a block may be written afterwards, and only the place is checked.
+    /// </summary>
+    internal void ReplaceColumn(int col, CellBlock?[] blocks)
+    {
+        CellGrid.CheckCell(0, col);
+        var old = CellGrid.ColumnAt(_columns, col) ?? throw new InvalidOperationException("The column has no cells.");
+        _columns[col] = new CellColumn(_generation, blocks);
+        BlockCount += blocks.Count(block => block is not null) - old.Blocks.Count(block => block is not null);
+        Revision++;
+    }
+
     private void SetNumber(int row, int col, CellKind kind, double number)
     {
         var block = WritableBlock(row, col);

@@ -394,6 +394,30 @@ public sealed class CellStoreTests
     }
 
     [Fact]
+    public void TheCellsOfAColumnAreReplacedAsOneChange()
+    {
+        var store = new CellStore(new StringPool());
+        store.Set(1026, 2, CellValue.Num(7));
+        store.Set(3, 0, CellValue.Num(1));
+        var before = store.Snapshot();
+        var revision = store.Revision;
+
+        var block = new CellBlock(0) { Numbers = new double[CellBlock.Rows] };
+        (block.Kinds[2], block.Numbers[2]) = ((byte)CellKind.Number, 8);
+        store.ReplaceColumn(2, [null, block]);
+
+        Assert.Equal((revision + 1, 1027, 3, 2), (store.Revision, store.RowCount, store.ColumnCount, store.BlockCount));
+        Assert.Equal((7, 8, 1), (before.Get(1026, 2).Number, store.Get(1026, 2).Number, store.Get(3, 0).Number));
+
+        var after = store.Snapshot();
+        store.Set(1026, 2, CellValue.Num(9));
+        Assert.Equal((7, 8, 9), (before.Get(1026, 2).Number, after.Get(1026, 2).Number, store.Get(1026, 2).Number));
+
+        Assert.Throws<InvalidOperationException>(() => store.ReplaceColumn(1, [block]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.ReplaceColumn(CellRef.MaxColumns, [block]));
+    }
+
+    [Fact]
     public void ASnapshotFindsTheNextFilledOrEmptyRow()
     {
         var store = new CellStore(new StringPool());

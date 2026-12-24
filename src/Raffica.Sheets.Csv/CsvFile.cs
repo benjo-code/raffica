@@ -23,7 +23,7 @@ public sealed class CsvFile : IDisposable
 
     private CsvFile(SafeFileHandle file, CsvOptions options, int maxCellBlocks) => (_file, _options, _maxCellBlocks) = (file, options, maxCellBlocks);
 
-    /// <summary>Opens a file and reads nothing yet; another program may have it open. An <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> goes to the caller, here and when reading.</summary>
+    /// <summary>Opens a file and reads nothing yet; another program may have it open. Options outside their range throw an <see cref="ArgumentException"/>. An <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> goes to the caller, here and when reading.</summary>
     public static CsvFile Open(string path, CsvOptions? options = null) => Open(path, options, DefaultMaxCellBlocks);
 
     /// <summary>The header and the first rows, on the calling thread.</summary>
@@ -61,6 +61,21 @@ public sealed class CsvFile : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(options.ChunkBytes, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(options.MaxRows, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.MaxRows, CellRef.MaxRows, nameof(options));
+        if (options.Separator is not (null or ';' or ',' or '\t' or '|'))
+        {
+            throw new ArgumentException("The separator is a semicolon, a comma, a tab or a vertical bar.", nameof(options));
+        }
+
+        if (options.DecimalMark is not (null or '.' or ','))
+        {
+            throw new ArgumentException("The decimal mark is a point or a comma.", nameof(options));
+        }
+
+        if (options.Separator is { } separator && separator == options.DecimalMark)
+        {
+            throw new ArgumentException("The separator and the decimal mark are the same.", nameof(options));
+        }
+
         return new CsvFile(File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan), options, maxCellBlocks);
     }
 
@@ -68,7 +83,7 @@ public sealed class CsvFile : IDisposable
     {
         var head = new CsvSegment();
         head.Read(_file, 0, CsvSniffer.HeadBytes);
-        return CsvSniffer.Detect(head.Data, head.IsLast);
+        return CsvSniffer.Detect(head.Data, head.IsLast, _options);
     }
 
     private CsvImport ImportFirstScreen()

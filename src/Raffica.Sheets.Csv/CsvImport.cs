@@ -3,7 +3,7 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Csv;
 
-/// <summary>What all values of a column are.</summary>
+/// <summary>What all values of a column are, or what the user made of it (<see cref="ColumnTypes"/>): then a value that does not fit is text.</summary>
 public enum ColumnType : byte
 {
     /// <summary>There is no value below the header.</summary>
@@ -44,7 +44,14 @@ public sealed record CsvFormat(Encoding Encoding, char Separator, char Quote, ch
 /// <param name="FirstRows">The rows of the first screen below the header.</param>
 /// <param name="ChunkBytes">The bytes that are parsed in one piece, 0 for the default. The result does not depend on it.</param>
 /// <param name="MaxRows">The most rows that are loaded, the header included.</param>
-public sealed record CsvOptions(int FirstRows = 100, int ChunkBytes = 0, int MaxRows = CellRef.MaxRows);
+public sealed record CsvOptions(int FirstRows = 100, int ChunkBytes = 0, int MaxRows = CellRef.MaxRows)
+{
+    /// <summary>The separator of the file: a semicolon, a comma, a tab or a vertical bar. Null: it is detected.</summary>
+    public char? Separator { get; init; }
+
+    /// <summary>The decimal mark of the numbers: a point or a comma, and not the <see cref="Separator"/>. Null: it is detected, for the separator that is given or detected.</summary>
+    public char? DecimalMark { get; init; }
+}
 
 /// <summary>The type of a column; <paramref name="Style"/> says how the dates of a date column are written.</summary>
 public sealed record CsvColumn(ColumnType Type, DateStyle Style);

@@ -134,6 +134,19 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(46095, sheet.Cells.Get(1, 1).Number);
     }
 
+    // A column that becomes one of dates later adds no style, because others read the table by then.
+    [Theory]
+    [InlineData("")]
+    [InlineData("a,b\n1,x\n")]
+    [InlineData("a,b\n2026-03-14,14.03.2026\n")]
+    public void EveryImportHasBothDateFormats(string text)
+    {
+        var styles = _files.ReadText(text).Workbook.Styles;
+
+        Assert.Equal(["yyyy-mm-dd", "dd.mm.yyyy"], styles.CellFormats.Skip(1).Select(f => styles.NumberFormats[f.NumberFormatId]));
+        Assert.False(styles.IsDirty);
+    }
+
     [Fact]
     public void TheHeaderIsNeverTyped()
     {

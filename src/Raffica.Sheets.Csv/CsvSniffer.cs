@@ -19,14 +19,16 @@ internal static class CsvSniffer
     // In the order in which they win a draw: in 10,5;20,5 the commas are decimal marks.
     private static ReadOnlySpan<byte> Separators => ";,\t|"u8;
 
-    public static CsvFormat Detect(ReadOnlySpan<byte> head, bool isWholeFile)
+    /// <summary>The format of a file; what <paramref name="options"/> give is taken as it is, and the rest detected for it.</summary>
+    public static CsvFormat Detect(ReadOnlySpan<byte> head, bool isWholeFile, CsvOptions? options = null)
     {
         var (kind, isProvisional) = DetectEncoding(head);
         var bomLength = kind == CsvEncodingKind.Utf8Bom ? 3 : 0;
         var text = head[bomLength..];
         var quote = DetectQuote(text, isWholeFile);
-        var separator = DetectSeparator(text, quote, isWholeFile);
-        var format = new CsvFormat(new UTF8Encoding(kind == CsvEncodingKind.Utf8Bom), (char)separator, (char)quote, DetectDecimalMark(text, separator, quote, isWholeFile), kind, bomLength, isProvisional);
+        var separator = (byte?)options?.Separator ?? DetectSeparator(text, quote, isWholeFile);
+        var decimalMark = options?.DecimalMark ?? DetectDecimalMark(text, separator, quote, isWholeFile);
+        var format = new CsvFormat(new UTF8Encoding(kind == CsvEncodingKind.Utf8Bom), (char)separator, (char)quote, decimalMark, kind, bomLength, isProvisional);
         return kind == CsvEncodingKind.Windows1252 ? AsWindows1252(format) : format;
     }
 
