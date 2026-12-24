@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Shell.Tests" />
     <InternalsVisibleTo Include="Raffica.Pdf.Tests" />
+    <InternalsVisibleTo Include="Raffica.Sheets.App.Tests" />
     <InternalsVisibleTo Include="Raffica.Write.App.Tests" />
   </ItemGroup>
   <ItemGroup>

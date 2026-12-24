@@ -18,7 +18,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Core.Tests" />
     <InternalsVisibleTo Include="Raffica.Pdf.Tests" />
-    <!-- JsonFile: the settings file of Raffica Write is written the way the settings of the PDF app are. -->
+    <InternalsVisibleTo Include="Raffica.Sheets.App.Tests" />
+    <!-- JsonFile: the settings files of Raffica Sheets and Raffica Write are written the way the settings of the PDF app are. -->
+    <InternalsVisibleTo Include="RafficaSheets" />
     <InternalsVisibleTo Include="RafficaWrite" />
   </ItemGroup>
   <!--

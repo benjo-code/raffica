@@ -11,7 +11,7 @@ namespace Raffica.Hosting;
 /// With <c>--settings-file &lt;path&gt;</c> the app settings and the recent files lie in the folder of that file, so measurement runs and tests never touch
 /// the folders of the user.
 /// </summary>
-/// <param name="AppFolder">The app's folder name for the shell settings, <c>Pdf</c> or <c>Write</c>.</param>
+/// <param name="AppFolder">The app's folder name for the shell settings, <c>Pdf</c>, <c>Write</c> or <c>Sheets</c>.</param>
 /// <param name="SettingsName">The file name of the app settings.</param>
 /// <param name="RecentName">The file name of the recent files.</param>
 public sealed record AppFiles(string AppFolder, string SettingsName, string RecentName)
@@ -21,6 +21,9 @@ public sealed record AppFiles(string AppFolder, string SettingsName, string Rece
 
     /// <summary>The names of Raffica Write.</summary>
     public static AppFiles Write { get; } = new("Write", "write-settings.json", "write-recent.json");
+
+    /// <summary>The names of Raffica Sheets.</summary>
+    public static AppFiles Sheets { get; } = new("Sheets", "sheets-settings.json", "sheets-recent.json");
 
     /// <summary>The shell settings file: the one given with <c>--settings-file</c>, else the default place of the app.</summary>
     public string ShellPathFor(string? settingsFile) =>

@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
 using Raffica.Shell.Frame;
 using Xunit;
 
@@ -26,6 +28,21 @@ public sealed class WindowPlacementTrackerTests
 
         Assert.Equal(Normal, tracker.RestoreBounds);
         Assert.Equal(Normal with { Maximized = true }, tracker.ToStore());
+    }
+
+    [AvaloniaFact]
+    public void AnAppliedPlacementMovesTheWindowAndIsTheRestoreBounds()
+    {
+        var window = new Window { Width = 1280, Height = 860 };
+        var tracker = new WindowPlacementTracker();
+
+        tracker.Apply(window, new WindowPlacement(60, 70, 1100, 700, true));
+
+        Assert.Equal((1100d, 700d), (window.Width, window.Height));
+        Assert.Equal(new PixelPoint(60, 70), window.Position);
+        Assert.Equal(WindowStartupLocation.Manual, window.WindowStartupLocation);
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+        Assert.Equal(new WindowPlacement(60, 70, 1100, 700, true), tracker.ToStore());
     }
 
     [Fact]

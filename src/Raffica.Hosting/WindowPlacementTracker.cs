@@ -34,6 +34,49 @@ internal sealed class WindowPlacementTracker
     /// <summary>What to store when the window closes (the restore bounds with the maximized flag), or null when there is nothing to store.</summary>
     public WindowPlacement? ToStore() => RestoreBounds is { } bounds ? bounds with { Maximized = Maximized } : null;
 
+    /// <summary>
+    /// Places a window before it is shown and starts the tracker with that placement (<see cref="Start"/>): the size is shrunk to the work area of the screen it goes to (less a margin) and the
+    /// position moved inside it. Everything comes from the settings that were read at startup: no file and no extra work. A screen that cannot be asked leaves the window as it is.
+    /// </summary>
+    /// <param name="window">The window, with the size it has when nothing is stored.</param>
+    /// <param name="stored">What was stored when the window closed last; null for the first start.</param>
+    public void Apply(Window window, WindowPlacement? stored)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        try
+        {
+            var screens = window.Screens;
+            var primary = screens.Primary ?? (screens.All.Count > 0 ? screens.All[0] : null);
+            if (primary is null)
+            {
+                return;
+            }
+
+            var target = primary;
+            if (stored is { IsUsable: true })
+            {
+                // The screen under the top left corner of the stored window (a little inside it); the primary one when that screen is gone.
+                var corner = new PixelPoint((int)Math.Clamp(stored.X + 40, int.MinValue, int.MaxValue), (int)Math.Clamp(stored.Y + 40, int.MinValue, int.MaxValue));
+                target = screens.ScreenFromPoint(corner) ?? primary;
+            }
+
+            var fit = WindowPlacement.FitTo(target.WorkingArea, target.Scaling, stored, new Size(window.Width, window.Height));
+            window.Width = fit.Width;
+            window.Height = fit.Height;
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = new PixelPoint((int)fit.X, (int)fit.Y);
+            Start(fit);
+            if (fit.Maximized)
+            {
+                window.WindowState = WindowState.Maximized;
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The window stays where the system puts it.
+        }
+    }
+
     /// <summary>The placement the window was given before it was shown: its bounds count as the restore bounds whatever the clock says, and it may start maximized.</summary>
     public void Start(WindowPlacement placed)
     {
@@ -91,7 +134,7 @@ internal sealed class WindowPlacementTracker
 
     /// <summary>
     /// Follows the window: every move and resize in the normal state is a snapshot, and every change of the state is noted. Call it once, after
-    /// <see cref="Start"/>; the tracker lives as long as the window.
+    /// <see cref="Apply"/> or <see cref="Start"/>; the tracker lives as long as the window.
     /// </summary>
     public void Attach(Window window)
     {
