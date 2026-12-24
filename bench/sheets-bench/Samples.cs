@@ -98,8 +98,14 @@ internal static class Samples
             times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
 
-        Array.Sort(times);
-        return times[(times.Length * 95 / 100) - 1];
+        return Percentile(times, 95);
+    }
+
+    /// <summary>The time that so many of a hundred samples do not pass.</summary>
+    internal static double Percentile(double[] times, int percent)
+    {
+        double[] sorted = [.. times.Order()];
+        return sorted[(sorted.Length * percent / 100) - 1];
     }
 
     private static double Save(XlsxFile book, string target)
@@ -136,9 +142,9 @@ internal static class Samples
         return process.WorkingSet64 / (1024.0 * 1024);
     }
 
-    private static bool IsCsv(string file) => file.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsCsv(string file) => file.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
 
-    private static void Say(TextWriter output, FormattableString line)
+    internal static void Say(TextWriter output, FormattableString line)
     {
         output.WriteLine(line.ToString(CultureInfo.InvariantCulture));
         output.Flush();

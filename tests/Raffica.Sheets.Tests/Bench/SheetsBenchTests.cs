@@ -2,6 +2,7 @@ using System.Globalization;
 using Raffica.Sheets.Tests.Support;
 using Raffica.TestSupport;
 using SheetsBench;
+using SkiaSharp;
 using Xunit;
 
 namespace Raffica.Sheets.Tests.Bench;
@@ -38,6 +39,8 @@ public sealed class SheetsBenchTests : IDisposable
     [InlineData("first-screen")]
     [InlineData("first-screen", "--file", "missing.xlsx")]
     [InlineData("raw", "--file", "missing.xlsx")]
+    [InlineData("scroll", "--file", "missing.xlsx")]
+    [InlineData("render", "--file", "missing.xlsx", "--out", "a.png")]
     public void WrongUseGivesTheUsageAndExitCode2(params string[] args)
     {
         var (code, _, error) = Run(args);
@@ -82,13 +85,109 @@ public sealed class SheetsBenchTests : IDisposable
     }
 
     [Fact]
-    public void TheJudgedFiguresAreTheThreeOfTheSpecWithTheirLimits()
+    public void AScrollSampleGivesItsTwoPercentilesAndNothingElse()
+    {
+        foreach (var file in new[] { SmallWorkbook(), SmallCsv() })
+        {
+            var (code, output, error) = Run("scroll", "--file", file);
+
+            Assert.Equal((0, string.Empty), (code, error));
+            var values = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('=')).ToList();
+            Assert.Equal(["scroll-p95", "scroll-p99"], values.Select(value => value[0]));
+            var (p95, p99) = (double.Parse(values[0][1], CultureInfo.InvariantCulture), double.Parse(values[1][1], CultureInfo.InvariantCulture));
+            Assert.True(p95 > 0 && p99 >= p95);
+        }
+    }
+
+    [Fact]
+    public void AScrollSampleIsAWheelAndAThumbOverTheWholeSheet()
+    {
+        var places = Scroll.Places(1_000_000).ToList();
+
+        Assert.Equal(1000, places.Count);
+        Assert.Equal(Enumerable.Range(1, 500).Select(i => i * 48d), places[..500]);
+        Assert.Equal(1_000_000, places[^1]);
+        Assert.Equal(Enumerable.Range(1, 500).Select(i => i * 2000d), places[500..]);
+    }
+
+    [Fact]
+    public void ThePercentileIsTheValueThatSoManyOfAHundredDoNotPass()
+    {
+        double[] times = [.. Enumerable.Range(1, 1000).Reverse().Select(i => (double)i)];
+        Assert.Equal((950d, 990d), (Samples.Percentile(times, 95), Samples.Percentile(times, 99)));
+    }
+
+    [Theory]
+    [InlineData("1", 1536, 864)]
+    [InlineData("1.25", 1920, 1080)]
+    [InlineData("2", 3072, 1728)]
+    public void ARenderedPictureHasTheAskedSizeAndNoTextOfTheFileInTheOutput(string scale, int width, int height)
+    {
+        var png = Path.Combine(_folder.Path, "a.png");
+
+        var (code, output, error) = Run("render", "--file", SmallWorkbook(), "--out", png, "--scale", scale);
+
+        Assert.Equal((0, string.Empty), (code, error));
+        Assert.Equal($"width={width} height={height}" + Environment.NewLine, output);
+        using var picture = SKBitmap.Decode(png);
+        Assert.Equal((width, height), (picture.Width, picture.Height));
+    }
+
+    [Fact]
+    public void ARenderedPictureShowsTheAskedSheetFromTheAskedCell()
+    {
+        var file = Path.Combine(_folder.Path, "two.xlsx");
+        File.WriteAllBytes(file, new XlsxBuilder().Sheet("<row r=\"1\"><c><v>1</v></c></row>").Sheet("<row r=\"400\"><c><v>1</v></c></row>").Build());
+
+        byte[] Picture(params string[] options)
+        {
+            var png = Path.Combine(_folder.Path, "b.png");
+            Assert.Equal(0, Run(["render", "--file", file, "--out", png, .. options]).Code);
+            return File.ReadAllBytes(png);
+        }
+
+        var first = Picture();
+        var second = Picture("--sheet", "2");
+        Assert.Equal(first, Picture("--sheet", "1"));
+        Assert.NotEqual(first, second);
+        Assert.NotEqual(second, Picture("--sheet", "2", "--at", "A390"));
+        Assert.Equal(1, Run("render", "--file", file, "--out", Path.Combine(_folder.Path, "c.png"), "--sheet", "3").Code);
+        Assert.False(File.Exists(Path.Combine(_folder.Path, "c.png")));
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--out", "a.xlsx")]
+    [InlineData("--out", "a.png", "--at", "nowhere")]
+    [InlineData("--out", "a.png", "--sheet", "0")]
+    [InlineData("--out", "a.png", "--scale", "0")]
+    [InlineData("--out", "a.png", "--scale", "NaN")]
+    [InlineData("--out", "a.png", "--scale", "100")]
+    [InlineData("--out", "a.png", "--scale")]
+    [InlineData("--out", "a.png", "--zoom", "2")]
+    public void WrongOptionsOfRenderGiveTheUsageAndLeaveTheFile(params string[] options)
+    {
+        var file = SmallWorkbook();
+        var before = File.ReadAllBytes(file);
+
+        var (code, output, error) = Run(["render", "--file", file, .. options]);
+
+        Assert.Equal((2, string.Empty), (code, output));
+        Assert.Contains("usage:", error, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(file));
+    }
+
+    [Fact]
+    public void TheJudgedFiguresAreThoseOfTheSpecWithTheirLimits()
     {
         var figures = Measurement.Figures(SamplesWith(read: [10, 30, 20], raw: [10, 9, 11]));
 
         Assert.Equal(
-            [("first-screen", Measurement.CsvName, 100d), ("first-screen", Measurement.WorkbookName, 100d), ("span-over-raw", Measurement.WorkbookName, 2d), ("viewport", Measurement.WorkbookName, 2d)],
+            [("first-screen", Measurement.CsvName, 100d), ("first-screen", Measurement.WorkbookName, 100d), ("span-over-raw", Measurement.WorkbookName, 2d), ("viewport", Measurement.WorkbookName, 2d),
+                ("scroll-p95", Measurement.CsvName, 16d), ("scroll-p99", Measurement.CsvName, 25d), ("scroll-p95", Measurement.WorkbookName, 16d), ("scroll-p99", Measurement.WorkbookName, 25d)],
             figures.Where(figure => figure.Limit is not null).Select(figure => (figure.Metric, figure.File, figure.Limit!.Value)));
+
+        Assert.Equal(figures.Count, figures.Select(figure => (figure.Metric, figure.File)).Distinct().Count());
 
         // The medians 20 and 10: exactly at the limit is inside it.
         var ratio = figures.Single(figure => figure.Metric == "span-over-raw");
@@ -120,11 +219,30 @@ public sealed class SheetsBenchTests : IDisposable
         Assert.All(lines, line => Assert.Equal(11, line.Count(c => c == ',')));
     }
 
+    private string SmallWorkbook()
+    {
+        var path = Path.Combine(_folder.Path, "small.xlsx");
+        var rows = string.Concat(Enumerable.Range(1, 200).Select(i => $"<row r=\"{i}\"><c t=\"inlineStr\"><is><t>secret{i}</t></is></c><c><v>{i}</v></c></row>"));
+        File.WriteAllBytes(path, new XlsxBuilder().Sheet(rows).Build());
+        return path;
+    }
+
+    private string SmallCsv()
+    {
+        var path = Path.Combine(_folder.Path, "small.csv");
+        File.WriteAllLines(path, Enumerable.Range(1, 200).Select(i => $"secret{i},{i}"));
+        return path;
+    }
+
     private static Dictionary<(string Metric, string File), List<double>> SamplesWith(List<double> read, List<double> raw) => new()
     {
         [("first-screen", Measurement.CsvName)] = [1],
         [("first-screen", Measurement.WorkbookName)] = [1],
         [("viewport", Measurement.WorkbookName)] = [1],
+        [("scroll-p95", Measurement.CsvName)] = [1],
+        [("scroll-p95", Measurement.WorkbookName)] = [1],
+        [("scroll-p99", Measurement.CsvName)] = [1],
+        [("scroll-p99", Measurement.WorkbookName)] = [1],
         [("read", Measurement.WorkbookName)] = read,
         [("raw", Measurement.WorkbookName)] = raw,
         [("read-memory", Measurement.WorkbookName)] = [1],

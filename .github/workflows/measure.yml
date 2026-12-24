@@ -1108,7 +1108,7 @@ jobs:
         run: dotnet run bench/shell-probe/measure.cs -- check --target write --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$GITHUB_STEP_SUMMARY"
 
       # The Sheets libraries (bench/sheets-bench): both large files are generated (about 300 MB, not uploaded), then 2 warm-ups and 10 runs, each sample a process of its
-      # own. `--check` judges the first screens (100 ms), the span reader over a bare XmlReader (2 times) and a viewport of 5,000 values (2 ms) and fails the job over a
+      # own. `--check` judges the first screens (100 ms), the span reader over a bare XmlReader (2 times), a viewport of 5,000 values (2 ms) and a scrolled frame, built and painted (95th percentile 16 ms, 99th 25 ms), and fails the job over a
       # limit; whole files, saves and memory are recorded (Docs/DECISIONS.md, "Raffica Sheets: model and XLSX layer (M5.1)"). On a hosted runner nothing is judged.
       - name: Generate the large files (sheets)
         if: inputs.cases == 'all' && inputs.target == 'sheets'

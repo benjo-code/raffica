@@ -16,6 +16,8 @@ internal static class Program
           sheets-bench first-screen --file <xlsx|csv>   (one sample: the first 101 rows, then one line)
           sheets-bench whole --file <xlsx|csv>          (one sample: the whole file, for a workbook also viewports and two saves)
           sheets-bench raw --file <xlsx>                (one sample: a bare XmlReader loop over the same parts)
+          sheets-bench scroll --file <xlsx|csv>         (one sample: 1,000 frames built and painted, the 95th and 99th percentile)
+          sheets-bench render --file <xlsx|csv> --out <png> [--sheet <n>] [--at <A1>] [--scale <s>]   (a picture of a sheet from a cell on)
         """;
 
     private static int Main(string[] args) => Run(args, Console.Out, Console.Error);
@@ -30,6 +32,10 @@ internal static class Program
                 ["first-screen", "--file", var file] when File.Exists(file) => Samples.FirstScreen(file, output),
                 ["whole", "--file", var file] when File.Exists(file) => Samples.Whole(file, output),
                 ["raw", "--file", var file] when File.Exists(file) => Samples.Raw(file, output),
+                ["scroll", "--file", var file] when File.Exists(file) => Scroll.Sample(file, output),
+                ["render", .. var rest] => Render.Options.Parse(rest) is { } options && File.Exists(options.File)
+                    ? Render.Picture(options, output)
+                    : Fail(error, "render needs --file and --out <png>, and its other options in their form, or the file is missing"),
                 _ => Fail(error, "unknown command, or a file is missing"),
             };
         }
