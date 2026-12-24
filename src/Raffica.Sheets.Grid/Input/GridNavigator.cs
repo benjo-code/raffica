@@ -210,7 +210,7 @@ public static class GridNavigator
     /// <summary>
     /// Selects from the cell of a state to another one. Selected whole columns stay whole when only columns are added (<paramref name="keepsRows"/> for rows).
     /// </summary>
-    private static GridSelection Extend(GridSheet sheet, in State state, CellRef reach, bool keepsRows, bool keepsColumns)
+    internal static GridSelection Extend(GridSheet sheet, in State state, CellRef reach, bool keepsRows, bool keepsColumns)
     {
         var range = Between(state.Cell, reach);
         if (keepsRows && state.Range.First.Col == 0 && state.Range.Last.Col == s_sheet.Last.Col)
@@ -227,7 +227,7 @@ public static class GridNavigator
     }
 
     /// <summary>A range that was begun in a cell; the active corner is the one on the side of <paramref name="reach"/>.</summary>
-    private static GridSelection Select(CellRange range, CellRef cell, CellRef reach, IReadOnlyList<CellRange> others)
+    internal static GridSelection Select(CellRange range, CellRef cell, CellRef reach, IReadOnlyList<CellRange> others)
     {
         var (isDown, isRight) = (reach.Row >= cell.Row, reach.Col >= cell.Col);
         var active = new CellRef(isDown ? range.Last.Row : range.First.Row, isRight ? range.Last.Col : range.First.Col);
@@ -253,7 +253,7 @@ public static class GridNavigator
         return Select(s_sheet, state.Cell, s_sheet.Last, []);
     }
 
-    private static GridSelection SelectLines(GridSheet sheet, in State state, bool isColumns)
+    internal static GridSelection SelectLines(GridSheet sheet, in State state, bool isColumns)
     {
         var others = state.Others.Select(Whole).ToArray();
         var reach = isColumns ? state.Reach with { Row = s_sheet.Last.Row } : state.Reach with { Col = s_sheet.Last.Col };
@@ -334,7 +334,7 @@ public static class GridNavigator
     }
 
     /// <summary>A selection taken apart: the cell it was begun in, the range that holds it, the corner of that range that moves, and the other ranges.</summary>
-    private readonly record struct State(CellRef Cell, CellRange Range, CellRef Reach, IReadOnlyList<CellRange> Others, bool IsSeveral)
+    internal readonly record struct State(CellRef Cell, CellRange Range, CellRef Reach, IReadOnlyList<CellRange> Others, bool IsSeveral)
     {
         public static State Of(GridSheet sheet, GridSelection selection)
         {

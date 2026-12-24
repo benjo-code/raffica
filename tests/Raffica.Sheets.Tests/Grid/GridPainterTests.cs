@@ -362,6 +362,31 @@ public sealed class GridPainterTests
     }
 
     [Fact]
+    public void HeadersOfASelectionScrolledOutOfViewStayMarked()
+    {
+        Set("A2000", 1);
+        var selection = new GridSelection(Cell("B3"), Cell("B1"), [Range("D2")]);
+
+        var frame = Build(selection, new GridViewport(400, 200, 0, 1000 * Row));
+        using var bitmap = Paint(frame);
+
+        // None of the rows in view is selected; of the columns B and D are.
+        Assert.Empty(frame.SelectionRects);
+        var headers = frame.Regions.Where(r => r.Kind is RegionKind.ColumnHeaders or RegionKind.RowHeaders).ToList();
+        foreach (var region in headers)
+        {
+            var isColumns = region.Kind == RegionKind.ColumnHeaders;
+            foreach (var box in region.Cells.Where(c => c.Bounds.Left < 350 && c.Bounds.Top < 180 && c.Bounds.Top >= (isColumns ? 0 : Top)))
+            {
+                var expected = isColumns && box.Cell.Col is 1 or 3 ? s_palette.HeaderSelected : s_palette.HeaderBackground;
+                Assert.Equal(expected, bitmap.GetPixel((int)box.Bounds.Left + 2, (int)box.Bounds.Top + 3));
+            }
+        }
+
+        Assert.Equal(2, headers.Count);
+    }
+
+    [Fact]
     public void FrozenPanesHaveADivider()
     {
         _sheet.View = _sheet.View with { FrozenColumns = 1, FrozenRows = 2 };

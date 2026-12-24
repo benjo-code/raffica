@@ -113,6 +113,11 @@ public sealed record GridRegion(RegionKind Kind, SKRect Clip, IReadOnlyList<Cell
 }
 
 /// <summary>
+/// Rows or columns next to each other with something selected in them. <paramref name="IsWhole"/>: the whole row or column of each is selected.
+/// </summary>
+public readonly record struct LineSpan(int First, int Last, bool IsWhole);
+
+/// <summary>
 /// Everything that is drawn of a sheet for one view, relative to the view. Immutable.
 /// </summary>
 /// <param name="Regions">The parts of the view, which do not overlap.</param>
@@ -122,4 +127,11 @@ public sealed record GridRegion(RegionKind Kind, SKRect Clip, IReadOnlyList<Cell
 /// <param name="ActiveRect">The cell the selection was begun in when it is known, else the active cell, or its merge likewise, empty when it is not in view.</param>
 /// <param name="Width">The width of the view.</param>
 /// <param name="Height">The height of the view.</param>
-public sealed record GridFrame(IReadOnlyList<GridRegion> Regions, IReadOnlyList<SKRect> SelectionRects, SKRect ActiveRect, float Width, float Height);
+public sealed record GridFrame(IReadOnlyList<GridRegion> Regions, IReadOnlyList<SKRect> SelectionRects, SKRect ActiveRect, float Width, float Height)
+{
+    /// <summary>The rows of the selected ranges, in view or not: ascending, and spans that touch or overlap are one.</summary>
+    public IReadOnlyList<LineSpan> SelectedRows { get; init; } = [];
+
+    /// <summary>The columns of the selected ranges, likewise.</summary>
+    public IReadOnlyList<LineSpan> SelectedColumns { get; init; } = [];
+}

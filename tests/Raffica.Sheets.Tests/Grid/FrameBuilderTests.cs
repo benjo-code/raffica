@@ -1064,6 +1064,53 @@ public sealed class FrameBuilderTests
     }
 
     [Fact]
+    public void TheSpansNameASelectionOutsideTheView()
+    {
+        Set("A200000", 1);
+        var selection = new GridSelection(Cell("B200000"), Cell("A1"), []);
+
+        var frame = Build(new GridViewport(600, 400, 0, 100_000 * Row), selection);
+
+        Assert.Equal([new LineSpan(0, 199_999, false)], frame.SelectedRows);
+        Assert.Equal([new LineSpan(0, 1, false)], frame.SelectedColumns);
+    }
+
+    [Fact]
+    public void OverlappingRangesGiveOneSpan()
+    {
+        var selection = new GridSelection(Cell("C4"), Cell("B2"), [Range("A3:B6"), Range("D7")]);
+
+        var frame = Build(selection: selection);
+
+        Assert.Equal([new LineSpan(1, 6, false)], frame.SelectedRows);
+        Assert.Equal([new LineSpan(0, 3, false)], frame.SelectedColumns);
+    }
+
+    [Fact]
+    public void WholeLinesHaveSpansOfTheirOwn()
+    {
+        var selection = new GridSelection(Cell("XFD3"), Cell("A2"), [Range("B1:B9"), Range("E1:E1048576")]);
+
+        var frame = Build(selection: selection);
+
+        Assert.Equal([new LineSpan(0, 0, false), new LineSpan(1, 2, true), new LineSpan(3, CellRef.MaxRows - 1, false)], frame.SelectedRows);
+        Assert.Equal(
+            [new LineSpan(0, 3, false), new LineSpan(4, 4, true), new LineSpan(5, CellRef.MaxColumns - 1, false)],
+            frame.SelectedColumns);
+    }
+
+    [Fact]
+    public void ACellOfAMergeSelectsTheLinesOfAllOfIt()
+    {
+        _sheet.Merges.Add(Range("B2:C3"));
+
+        var frame = Build(selection: GridSelection.At(Cell("B2")));
+
+        Assert.Equal([new LineSpan(1, 2, false)], frame.SelectedRows);
+        Assert.Equal([new LineSpan(1, 2, false)], frame.SelectedColumns);
+    }
+
+    [Fact]
     public void ATextTooSmallToReadIsNotShaped()
     {
         Set("A1", 1234567);
