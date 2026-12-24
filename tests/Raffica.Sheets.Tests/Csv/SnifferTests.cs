@@ -106,6 +106,7 @@ public sealed class SnifferTests
     [InlineData("a;b\n1,5;2\n", ';', ',')]
     [InlineData("a;b\n1.5;2\n", ';', '.')]
     [InlineData("a|b;c\n1,5|2\n", '|', ',')]
+    [InlineData("a,b\n\"1,5\",x\n", ',', ',')]
     public void TheDecimalMarkFollowsAGivenSeparator(string text, char separator, char mark)
     {
         var format = Detect(text, new CsvOptions { Separator = separator });

@@ -75,13 +75,26 @@ public sealed class ColumnTypesTests : IDisposable
         Assert.Equal(["2.5", "8"], CsvFixture.Row(changed, 4));
     }
 
-    // The proof reads the file again with a reader of its own and compares every cell.
     [Theory]
     [InlineData("generated-csv-german")]
     [InlineData("generated-csv-rules")]
     public void TypeAndBackIsLossless(string id)
     {
-        var path = Path.Combine(TestData.Root, "testdata", "sheets-corpus", id, id + ".csv");
+        var converted = ThroughAllTypesAndBack(Path.Combine(TestData.Root, "testdata", "sheets-corpus", id, id + ".csv"));
+
+        Assert.Superset(new HashSet<ColumnType> { ColumnType.Text, ColumnType.Number, ColumnType.Date }, converted);
+    }
+
+    [Fact]
+    public void LogicalValuesAreLosslessToo() =>
+        Assert.Equal([ColumnType.Text, ColumnType.Bool], ThroughAllTypesAndBack(_files.Write("b,c\nTRUE,TRUE\ntrue,\nFALSE,FALSE\n")).Order());
+
+    /// <summary>
+    /// Gives every column all types in turn and makes it text again. The proof reads the file again with a reader of its own and compares every cell after each
+    /// change. Gives the types a value was converted to.
+    /// </summary>
+    private static HashSet<ColumnType> ThroughAllTypesAndBack(string path)
+    {
         var import = CsvFixture.Read(path);
         var converted = new HashSet<ColumnType>();
         for (var col = 0; col < import.Columns.Count; col++)
@@ -104,7 +117,7 @@ public sealed class ColumnTypesTests : IDisposable
             Assert.All(Enumerable.Range(0, Cells(import).RowCount), row => Assert.True(Cells(import).Get(row, col).Kind is CellKind.Text or CellKind.Empty));
         }
 
-        Assert.Superset(new HashSet<ColumnType> { ColumnType.Text, ColumnType.Number, ColumnType.Date }, converted);
+        return converted;
     }
 
     [Fact]
@@ -181,39 +194,64 @@ public sealed class ColumnTypesTests : IDisposable
             Assert.Equal((0, 0), (converted, left));
             Assert.Equal(new CsvColumn(ColumnType.Date, DateStyle.Iso), changed.Columns[col]);
             Assert.Equal(["a", "b", ""], CsvFixture.Row(changed, 0));
+            import = changed;
         }
     }
 
     [Fact]
     public void ACancelledChangeLeavesTheColumnAsItWas()
     {
-        var import = Numbers(300_000);
-        var (cells, strings) = (Cells(import), import.Workbook.Strings);
-        var (revision, texts) = (cells.Revision, strings.Count);
+        const int Rows = 5000;
+        var import = Numbers(Rows);
+        var (cells, texts) = (Cells(import), import.Workbook.Strings.Count);
+        var revision = cells.Revision;
         using var early = new CancellationTokenSource();
         early.Cancel();
 
         Assert.ThrowsAny<OperationCanceledException>(() => ColumnTypes.Set(import, 0, ColumnType.Text, early.Token));
         AssertIsAsItWas();
 
-        // In the middle of the work: the first texts are there and most of them are not.
-        using var late = new CancellationTokenSource();
-        var watcher = new Thread(() =>
+        // In the middle of the work and before the last of the five blocks.
+        foreach (var at in new[] { 2, 4 })
         {
-            SpinWait.SpinUntil(() => strings.Count > texts, TimeSpan.FromSeconds(30));
-            late.Cancel();
-        });
-        watcher.Start();
-        Assert.ThrowsAny<OperationCanceledException>(() => ColumnTypes.Set(import, 0, ColumnType.Text, late.Token));
-        watcher.Join();
-        Assert.InRange(strings.Count, texts + 1, texts + 299_999);
-        AssertIsAsItWas();
+            using var late = new CancellationTokenSource();
+            Action<int> cancel = block =>
+            {
+                if (block == at)
+                {
+                    late.Cancel();
+                }
+            };
+            Assert.ThrowsAny<OperationCanceledException>(() => ColumnTypes.Set(import, 0, ColumnType.Text, cancel, late.Token));
+            Assert.Equal(texts + (at * 1024) - 1, import.Workbook.Strings.Count);
+            AssertIsAsItWas();
+        }
+
+        // The import is still the one of the workbook.
+        Assert.Equal(Rows, Set(import, 0, ColumnType.Text).Converted);
 
         void AssertIsAsItWas()
         {
             Assert.Equal((revision, ColumnType.Number), (cells.Revision, import.Columns[0].Type));
-            Assert.All(Enumerable.Range(1, 300_000), row => Assert.Equal((row - 0.5) / 2, cells.Get(row, 0).Number));
+            Assert.All(Enumerable.Range(1, Rows), row => Assert.Equal((row - 0.5) / 2, cells.Get(row, 0).Number));
         }
+    }
+
+    // Its list of columns would read the day 46095 as a number.
+    [Fact]
+    public void AnImportFromBeforeAChangeIsRefused()
+    {
+        var import = _files.ReadText("d\n14.03.2026\n15\n");
+        var numbers = Set(import, 0, ColumnType.Number).Import;
+        var dates = Set(numbers, 0, ColumnType.Date).Import;
+        var revision = Cells(dates).Revision;
+
+        // One with another type of values, and one with text over values.
+        Assert.Throws<InvalidOperationException>(() => Set(numbers, 0, ColumnType.Text));
+        Assert.Throws<InvalidOperationException>(() => Set(import, 0, ColumnType.Text));
+
+        Assert.Equal(revision, Cells(dates).Revision);
+        Assert.Equal([(CellKind.Text, "14.03.2026"), (CellKind.Text, "15")], Values(Set(dates, 0, ColumnType.Text).Import, 2));
     }
 
     [Fact]
@@ -283,8 +321,10 @@ public sealed class ColumnTypesTests : IDisposable
         Assert.False(first.Complete);
         Assert.Throws<InvalidOperationException>(() => Set(first, 0, ColumnType.Text));
 
-        // The list of columns says nothing of a cell that was edited.
+        // The list of columns says nothing of a cell that was edited, not even after a save.
         import.Workbook.Sheets[0].SetValue(new CellRef(1, 0), CellValue.Bool(true));
+        Assert.Throws<InvalidOperationException>(() => Set(import, 0, ColumnType.Text));
+        import.Workbook.MarkClean();
         Assert.Throws<InvalidOperationException>(() => Set(import, 0, ColumnType.Text));
     }
 

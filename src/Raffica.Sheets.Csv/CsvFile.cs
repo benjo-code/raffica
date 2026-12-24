@@ -140,12 +140,16 @@ public sealed class CsvFile : IDisposable
         return Result(filler, format, isComplete: true, hasInvalidBytes, reader.IsSequential, token);
     }
 
-    private CsvImport Result(SheetFiller filler, CsvFormat format, bool isComplete, bool hasInvalidBytes, bool isSequential, CancellationToken token) =>
-        new(filler.Finish(isComplete, token), format with { Provisional = format.Provisional && !isComplete }, filler.Columns, isComplete, filler.RowsNotLoaded, _fellBack)
+    private CsvImport Result(SheetFiller filler, CsvFormat format, bool isComplete, bool hasInvalidBytes, bool isSequential, CancellationToken token)
+    {
+        var workbook = filler.Finish(isComplete, token);
+        return new(workbook, format with { Provisional = format.Provisional && !isComplete }, filler.Columns, isComplete, filler.RowsNotLoaded, _fellBack)
         {
             HasInvalidBytes = hasInvalidBytes,
+            CellsRevision = workbook.Sheets[0].Cells.Revision,
             IsSequential = isSequential,
         };
+    }
 
     private static bool IsNoUtf8(CsvFormat format, CsvSegment segment) => format.Provisional && !segment.IsUtf8;
 

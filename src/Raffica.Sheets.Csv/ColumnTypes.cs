@@ -3,7 +3,7 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Csv;
 
 /// <summary>What a change of a column's type did.</summary>
-/// <param name="Import">The import with the new list of columns. It takes the place of the one that was given, whose list no longer describes the cells.</param>
+/// <param name="Import">The import with the new list of columns. It takes the place of the one that was given, whose list no longer describes the cells; <see cref="ColumnTypes.Set(CsvImport, int, ColumnType, CancellationToken)"/> refuses that one from now on.</param>
 /// <param name="Converted">The values below the header that have the type now.</param>
 /// <param name="LeftAsText">The values below the header that would not print back in the type, so they are text.</param>
 public sealed record CsvRetype(CsvImport Import, int Converted, int LeftAsText);
@@ -22,8 +22,12 @@ public static class ColumnTypes
     /// <param name="type">Any type but <see cref="ColumnType.Empty"/>.</param>
     /// <param name="token">Cancels the change: it throws <see cref="OperationCanceledException"/> and no cell has changed.</param>
     /// <exception cref="ArgumentOutOfRangeException">The import has no such column, or the type cannot be asked for.</exception>
-    /// <exception cref="InvalidOperationException">The import is not complete, or a cell was edited since, so that the types of the columns no longer say what the cells are.</exception>
-    public static CsvRetype Set(CsvImport import, int column, ColumnType type, CancellationToken token = default)
+    /// <exception cref="InvalidOperationException">The import is not complete, or a cell was changed since it was made, by an edit or by another change of a type, so that its columns no longer say what the cells are.</exception>
+    public static CsvRetype Set(CsvImport import, int column, ColumnType type, CancellationToken token = default) =>
+        Set(import, column, type, null, token);
+
+    /// <summary>The same; <paramref name="beforeBlock"/> is called with the index of each block of 1,024 rows before it is converted.</summary>
+    internal static CsvRetype Set(CsvImport import, int column, ColumnType type, Action<int>? beforeBlock, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(import);
         ArgumentOutOfRangeException.ThrowIfNegative(column);
@@ -38,17 +42,17 @@ public static class ColumnTypes
             throw new InvalidOperationException("The file was not read to its end.");
         }
 
-        if (import.Workbook.ChangedCells)
+        var sheet = import.Workbook.Sheets[0];
+        if (sheet.Cells.Revision != import.CellsRevision)
         {
-            throw new InvalidOperationException("A cell was edited after the import.");
+            throw new InvalidOperationException("The cells were changed since this import was made.");
         }
 
         var values = new ColumnValues(import, column);
         var asked = new CsvColumn(type, type == ColumnType.Date ? values.CommonDateStyle(token) : DateStyle.None);
-        var (blocks, converted, leftAsText) = values.ConvertTo(asked, token);
+        var (blocks, converted, leftAsText) = values.ConvertTo(asked, beforeBlock, token);
         token.ThrowIfCancellationRequested();
 
-        var sheet = import.Workbook.Sheets[0];
         if (Array.Exists(blocks, block => block is not null))
         {
             sheet.Cells.ReplaceColumn(column, blocks);
@@ -57,7 +61,7 @@ public static class ColumnTypes
         SetColumnStyle(sheet, column, SheetFiller.StyleOf(asked));
         CsvColumn[] columns = [.. import.Columns];
         columns[column] = asked;
-        return new CsvRetype(import with { Columns = columns }, converted, leftAsText);
+        return new CsvRetype(import with { Columns = columns, CellsRevision = sheet.Cells.Revision }, converted, leftAsText);
     }
 
     /// <summary>Gives a column its style without making the sheet dirty, and drops its entry when nothing else is in it.</summary>
@@ -108,13 +112,14 @@ public static class ColumnTypes
         /// The blocks of the column with its values in another type. The present ones are only read, because a snapshot may share them. A cancelled change can
         /// leave texts in the pool that no cell has; they are found there by the next one.
         /// </summary>
-        public (CellBlock?[] Blocks, int Converted, int LeftAsText) ConvertTo(CsvColumn asked, CancellationToken token)
+        public (CellBlock?[] Blocks, int Converted, int LeftAsText) ConvertTo(CsvColumn asked, Action<int>? beforeBlock, CancellationToken token)
         {
             var blocks = new CellBlock?[BlockCount];
             var style = SheetFiller.StyleOf(asked);
             var (converted, leftAsText) = (0, 0);
             for (var i = 0; i < blocks.Length; i++)
             {
+                beforeBlock?.Invoke(i);
                 token.ThrowIfCancellationRequested();
                 if (BlockAt(i) is not { } old)
                 {
