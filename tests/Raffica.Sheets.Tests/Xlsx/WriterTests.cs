@@ -329,6 +329,25 @@ public sealed class WriterTests
         Assert.All([sheet.View, reopened.Workbook.Sheets[0].View], view => Assert.Equal((rows, columns, default(CellRef), start, null), (view.FrozenRows, view.FrozenColumns, view.FrozenFrom, view.ScrollStart, view.ActiveCell)));
     }
 
+    // As Excel writes a sheet with C5 active in which panes were frozen: the first selection names no pane and is the active one again without them.
+    [Theory]
+    [InlineData(0, "C5")]
+    [InlineData(1, null)]
+    public async Task UnfreezingKeepsTheSelectionWithoutAPane(int rows, string? active)
+    {
+        const string views = "<sheetViews><sheetView topLeftCell=\"C5\" workbookViewId=\"0\"><pane xSplit=\"2\" ySplit=\"2\" topLeftCell=\"E7\" activePane=\"bottomRight\" state=\"frozenSplit\"/>"
+            + "<selection activeCell=\"C5\" sqref=\"C5\"/><selection pane=\"bottomLeft\" activeCell=\"C7\" sqref=\"C7\"/><selection pane=\"topRight\" activeCell=\"E5\" sqref=\"E5\"/><selection pane=\"bottomRight\"/></sheetView></sheetViews>";
+        using var file = OpenAll(new XlsxBuilder().Sheet(before: views).Build());
+        var sheet = file.Workbook.Sheets[0];
+        Assert.Null(sheet.View.ActiveCell);
+        sheet.View = sheet.View with { FrozenRows = rows, FrozenColumns = 0 };
+
+        var saved = await SavedPackage.SaveAsync(file);
+
+        saved.AssertHolds(file.Workbook);
+        Assert.Equal(active, sheet.View.ActiveCell?.ToString());
+    }
+
     [Fact]
     public async Task ASavedPositionSetAloneChangesNothing()
     {

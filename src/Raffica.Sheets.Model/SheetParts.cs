@@ -28,8 +28,8 @@ public sealed record SheetView(int FrozenRows, int FrozenColumns, int ZoomPercen
     // The three places follow from the XML. A save takes them from there again, so setting one alone changes nothing in a file.
 
     /// <summary>
-    /// The first frozen row and column of panes that were frozen while the sheet was scrolled, else the first cell. In a direction without frozen cells it only
-    /// says where the sheet was scrolled to.
+    /// The first frozen row and column of panes that were frozen while the sheet was scrolled, else the first cell. In a direction without frozen cells it
+    /// says where the sheet was scrolled to, and <see cref="ScrollStart"/> does not count there.
     /// </summary>
     public CellRef FrozenFrom { get; init; }
 

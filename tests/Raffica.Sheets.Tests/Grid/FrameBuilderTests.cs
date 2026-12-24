@@ -495,6 +495,21 @@ public sealed class FrameBuilderTests
     }
 
     [Fact]
+    public void RowsFrozenAloneLeaveEveryColumnInReach()
+    {
+        var sheet = Opened("<sheetView topLeftCell=\"C5\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A6\" activePane=\"bottomLeft\" state=\"frozenSplit\"/></sheetView>");
+        var geometry = GridGeometry.Of(sheet, 1, 7);
+        var builder = new FrameBuilder(sheet, new CellStyles(new StyleTable(), null, s_english), geometry, new TextShaper(FontCatalog.CreateShipped(new NoFonts())), null);
+        var start = geometry.Columns.Offset(sheet.ScrollStart!.Value.Col) - geometry.Columns.Offset(sheet.FrozenTo.Col);
+
+        var opened = builder.Build(new GridViewport(400, 200, start, 0), GridSelection.At(default));
+        var left = builder.Build(new GridViewport(400, 200, 0, 0), GridSelection.At(default));
+
+        Assert.Equal(["5-5", "6-13"], RowNumbers(opened));
+        Assert.Equal(("C", "A"), (Region(opened, RegionKind.ColumnHeaders).Cells[0].Text, Region(left, RegionKind.ColumnHeaders).Cells[0].Text));
+    }
+
+    [Fact]
     public void ColumnsFrozenWhileScrolledLeaveOutTheOnesBefore()
     {
         _sheet.View = new SheetView(1, 2, 100, true, false, null) { FrozenFrom = Cell("D9") };

@@ -31,10 +31,10 @@ public sealed class GridSheet
         var from = InSheet(view.FrozenFrom) ?? default;
         var (rowSplit, columnSplit) = (Math.Clamp(view.FrozenRows, 0, CellRef.MaxRows), Math.Clamp(view.FrozenColumns, 0, CellRef.MaxColumns));
 
-        // Without frozen cells in a direction all of it scrolls, and the file only says how far it was scrolled.
+        // Without frozen cells in a direction all of it scrolls, and the place of the view only says how far it was scrolled.
         FrozenFrom = new CellRef(rowSplit > 0 ? from.Row : 0, columnSplit > 0 ? from.Col : 0);
         FrozenTo = new CellRef(Math.Min(CellRef.MaxRows, FrozenFrom.Row + rowSplit), Math.Min(CellRef.MaxColumns, FrozenFrom.Col + columnSplit));
-        ScrollStart = InSheet(view.ScrollStart) is { } start
+        ScrollStart = StartOf(InSheet(view.ScrollStart), from, rowSplit > 0, columnSplit > 0) is { } start
             ? new CellRef(Math.Min(CellRef.MaxRows - 1, Math.Max(start.Row, FrozenTo.Row)), Math.Min(CellRef.MaxColumns - 1, Math.Max(start.Col, FrozenTo.Col)))
             : null;
         ActiveCell = InSheet(view.ActiveCell);
@@ -130,6 +130,20 @@ public sealed class GridSheet
 
     /// <summary>The merge that covers a cell, null for none.</summary>
     public CellRange? MergeAt(CellRef cell) => _merges.Find(cell);
+
+    /// <summary>
+    /// Where a sheet was scrolled to. With frozen cells in one direction only, Excel takes the other one from the view and not from the pane (probed 2026-12-25).
+    /// </summary>
+    private static CellRef? StartOf(CellRef? pane, CellRef view, bool hasFrozenRows, bool hasFrozenColumns)
+    {
+        if (hasFrozenRows == hasFrozenColumns)
+        {
+            return pane;
+        }
+
+        var start = hasFrozenRows ? new CellRef(pane?.Row ?? 0, view.Col) : new CellRef(view.Row, pane?.Col ?? 0);
+        return pane is null && start == default ? null : start;
+    }
 
     private static CellRef? InSheet(CellRef? cell) => cell is { Row: >= 0 and < CellRef.MaxRows, Col: >= 0 and < CellRef.MaxColumns } ? cell : null;
 }

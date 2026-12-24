@@ -84,15 +84,30 @@ public sealed class GridSheetTests
         Assert.Equal((new CellRef(19, 7), new CellRef(21, 8)), (sheet.ScrollStart, sheet.ActiveCell));
     }
 
-    // Excel writes topLeftCell="C1" for frozen rows alone in a sheet that is scrolled to column C: the columns still scroll.
-    [Fact]
-    public void ADirectionWithoutASplitHoldsNothingBack()
+    // The first three are what Excel wrote for a sheet scrolled to C5, and where it showed them again (probed 2026-12-25, Docs/sheets-excel-check.md).
+    [Theory]
+    [InlineData("ySplit=\"1\" topLeftCell=\"A6\"", "A5", "A6", "C6")]
+    [InlineData("xSplit=\"1\" topLeftCell=\"D1\"", "C1", "D1", "D5")]
+    [InlineData("xSplit=\"2\" ySplit=\"2\" topLeftCell=\"E7\"", "C5", "E7", "E7")]
+    [InlineData("ySplit=\"1\"", "A5", "A6", "C6")]
+    [InlineData("xSplit=\"1\"", "C1", "D1", "D5")]
+    public void ADirectionWithoutASplitStartsWhereTheViewDoes(string pane, string from, string to, string start)
     {
-        var rows = WithView(s_plain with { FrozenRows = 1, FrozenFrom = new CellRef(4, 2), ScrollStart = new CellRef(9, 2) });
-        var none = WithView(s_plain with { FrozenFrom = new CellRef(4, 2) });
+        using var file = XlsxFile.Open(new XlsxBuilder().Sheet(
+            before: $"<sheetViews><sheetView tabSelected=\"1\" topLeftCell=\"C5\" workbookViewId=\"0\"><pane {pane} state=\"frozenSplit\"/></sheetView></sheetViews>").Build());
+        file.ReadAll(TestContext.Current.CancellationToken);
 
-        Assert.Equal((new CellRef(4, 0), new CellRef(5, 0), new CellRef(9, 2)), (rows.FrozenFrom, rows.FrozenTo, rows.ScrollStart));
-        Assert.Equal((default(CellRef), default(CellRef), null), (none.FrozenFrom, none.FrozenTo, none.ScrollStart));
+        var sheet = GridSheet.Capture(file.Workbook, file.Workbook.Sheets[0], int.MaxValue);
+
+        Assert.Equal((from, to, start), (sheet.FrozenFrom.ToString(), sheet.FrozenTo.ToString(), sheet.ScrollStart.ToString()));
+    }
+
+    [Fact]
+    public void WithoutFrozenCellsNothingIsHeldBack()
+    {
+        var sheet = WithView(s_plain with { FrozenFrom = new CellRef(4, 2) });
+
+        Assert.Equal((default(CellRef), default(CellRef), null), (sheet.FrozenFrom, sheet.FrozenTo, sheet.ScrollStart));
     }
 
     [Fact]
