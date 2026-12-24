@@ -191,6 +191,8 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             {
                 ThresholdKind.Min => values.Min,
                 ThresholdKind.Max => values.Max,
+                ThresholdKind.AutoMin => Math.Min(0, values.Min),
+                ThresholdKind.AutoMax => Math.Max(0, values.Max),
                 ThresholdKind.Percent => values.Min + ((values.Max - values.Min) * value / 100),
                 ThresholdKind.Percentile => Percentile(values.SortedNumbers(ref work), value),
                 _ => value,

@@ -6,6 +6,12 @@ internal enum ThresholdKind
 {
     Min,
     Max,
+
+    /// <summary>The lowest number, or 0 when all are higher.</summary>
+    AutoMin,
+
+    /// <summary>The highest number, or 0 when all are lower.</summary>
+    AutoMax,
     Number,
     Percent,
     Percentile,
@@ -103,7 +109,15 @@ internal abstract record ScaleRule(Threshold[] Thresholds) : StatisticRule
         var hidesValue = !bar.Flag("showValue", true);
         if (hasAxis)
         {
-            return new DataBarRule(thresholds, color, 0, 100, true, hidesValue);
+            // Only the extension, which is not read, tells an automatic end from "lowest value".
+            // The automatic one is what a bar has unless somebody chose otherwise.
+            Threshold[] ends = Array.ConvertAll(thresholds, t => t.Kind switch
+            {
+                ThresholdKind.Min => t with { Kind = ThresholdKind.AutoMin },
+                ThresholdKind.Max => t with { Kind = ThresholdKind.AutoMax },
+                _ => t,
+            });
+            return new DataBarRule(ends, color, 0, 100, true, hidesValue);
         }
 
         var shortest = bar["minLength"] is null ? 10 : bar.Integer("minLength");
@@ -123,7 +137,7 @@ internal sealed record ColorScaleRule(Threshold[] Thresholds, uint[] Colors) : S
 }
 
 /// <param name="Thresholds">Where the bar is shortest and longest.</param>
-/// <param name="Color">The colour of the bar.</param>
+/// <param name="Color">The colour of the bar, with an axis only of numbers that are not negative.</param>
 /// <param name="Shortest">The length for the lower threshold in percent of the cell.</param>
 /// <param name="Longest">The length for the upper one.</param>
 /// <param name="HasAxis">Whether bars begin at an axis where 0 is, those of negative numbers to the left. Without it all begin on the left.</param>
@@ -157,6 +171,11 @@ internal abstract record ScaleTest : RuleTest
 /// <summary>A fill between the colours of two or three limits, which are in order.</summary>
 internal sealed record ColorScaleTest(double[] Limits, uint[] Colors) : ScaleTest
 {
+    /// <summary>By what the arrays hold, so that a copy of a rule is known as one.</summary>
+    public bool Equals(ColorScaleTest? other) => other is not null && Limits.AsSpan().SequenceEqual(other.Limits) && Colors.AsSpan().SequenceEqual(other.Colors);
+
+    public override int GetHashCode() => HashCode.Combine(Limits[0], Limits[^1], Colors[0], Colors[^1]);
+
     /// <summary>The colour of a number. There are no more than some 1,500 of them, because each channel goes in whole steps.</summary>
     public uint ColorAt(double value)
     {
@@ -204,21 +223,34 @@ internal sealed record BarTest(double Low, double High, uint Color, int Shortest
         new(0, (Shortest + ((Longest - Shortest) * Share(value, Low, High))) / 100, Color, null) { HidesValue = HidesValue };
 }
 
-/// <summary>A bar that begins at an axis where 0 is, or at the edge that is nearest to it.</summary>
+/// <summary>A bar that begins at an axis where 0 is, or at the edge that is nearest to it. Those of negative numbers are red.</summary>
 internal sealed record AxisBarTest(double Low, double High, uint Color, bool HidesValue) : DecorationTest(HidesValue)
 {
+    /// <summary>What Excel gives them unless the user chooses another colour, which only the extension tells.</summary>
+    private const uint NegativeColor = 0xFFFF0000;
+
     private readonly double _axis = Low == 0 && High == 0 ? 0.5 : Low >= 0 ? 0 : High <= 0 ? 1 : Share(0, Low, High);
 
     public override CellDecoration DecorationOf(double value)
     {
         var end = Share(value, Low, High);
-        return new CellDecoration(Math.Min(_axis, end), Math.Max(_axis, end), Color, null) { HidesValue = HidesValue };
+        return new CellDecoration(Math.Min(_axis, end), Math.Max(_axis, end), value < 0 ? NegativeColor : Color, null) { HidesValue = HidesValue };
     }
 }
 
 /// <summary>The icon of the last threshold that a number has reached, none when it has reached none. Every digit counts here.</summary>
 internal sealed record IconTest(double[] Limits, bool[] Inclusive, CellDecoration[] Icons, bool HidesValue) : DecorationTest(HidesValue)
 {
+    /// <summary>By what the arrays hold, so that a copy of a rule is known as one.</summary>
+    public bool Equals(IconTest? other) =>
+        other is not null
+        && HidesValue == other.HidesValue
+        && Limits.AsSpan().SequenceEqual(other.Limits)
+        && Inclusive.AsSpan().SequenceEqual(other.Inclusive)
+        && Icons.AsSpan().SequenceEqual(other.Icons);
+
+    public override int GetHashCode() => HashCode.Combine(Limits.Length, Limits[0], Limits[^1], Icons[0], HidesValue);
+
     public override CellDecoration? DecorationOf(double value)
     {
         for (var i = Limits.Length - 1; i >= 0; i--)

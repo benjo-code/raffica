@@ -81,6 +81,18 @@ public sealed class ScaleRuleTests
 
     private Shown Show(bool prepared = true) => new(this, prepared);
 
+    /// <summary>The cells of the frame, in which only the first column has any.</summary>
+    private static IReadOnlyList<CellBox> BodyOf(Shown shown)
+    {
+        var builder = new FrameBuilder(
+            shown.Sheet,
+            shown.Styles,
+            GridGeometry.Of(shown.Sheet, 1, 7),
+            new TextShaper(FontCatalog.CreateShipped(new NoFonts())),
+            shown.Rules);
+        return builder.Build(new GridViewport(400, 300, 0, 0), GridSelection.At(default)).Regions.Single(r => r.Kind == RegionKind.Body).Cells;
+    }
+
     /// <summary>The first column under its rules.</summary>
     private sealed class Shown
     {
@@ -157,11 +169,92 @@ public sealed class ScaleRuleTests
 
         var shown = Show();
 
-        Assert.Equal(new CellDecoration(0, 0.25, Bar, null), shown.Decoration(0));
-        Assert.Equal(new CellDecoration(0.125, 0.25, Bar, null), shown.Decoration(1));
+        Assert.Equal(new CellDecoration(0, 0.25, Red, null), shown.Decoration(0));
+        Assert.Equal(new CellDecoration(0.125, 0.25, Red, null), shown.Decoration(1));
         Assert.Equal(new CellDecoration(0.25, 0.25, Bar, null), shown.Decoration(2));
         Assert.Equal(new CellDecoration(0.25, 0.375, Bar, null), shown.Decoration(3));
         Assert.Equal(new CellDecoration(0.25, 1, Bar, null), shown.Decoration(4));
+    }
+
+    [Fact]
+    public void TheAutomaticEndsOfABarWithTheExtensionTakeIn0()
+    {
+        SetColumn(10, 20, 50, 100);
+        Add(Rule("dataBar", DataBar() + Extension));
+        var positive = Show();
+        Assert.Equal([(0, 0.1), (0, 0.2), (0, 0.5), (0, 1)], Enumerable.Range(0, 4).Select(r => (positive.Decoration(r)!.BarFrom!.Value, positive.Decoration(r)!.BarTo!.Value)));
+        Assert.All(Enumerable.Range(0, 4), r => Assert.Equal(Bar, positive.Decoration(r)!.Color));
+
+        SetColumn(-100, -50, -25, -100);
+        var negative = Show();
+        Assert.Equal([(0, 1), (0.5, 1), (0.75, 1), (0, 1)], Enumerable.Range(0, 4).Select(r => (negative.Decoration(r)!.BarFrom!.Value, negative.Decoration(r)!.BarTo!.Value)));
+        Assert.All(Enumerable.Range(0, 4), r => Assert.Equal(Red, negative.Decoration(r)!.Color));
+
+        // Without the extension the lowest number has the shortest bar, and a negative one the same colour.
+        _sheet.ConditionalFormats.Clear();
+        Add(Rule("dataBar", DataBar()));
+        Assert.Equal(new CellDecoration(0, 0.1, Bar, null), Show().Decoration(0));
+    }
+
+    [Fact]
+    public void ADataBarReachesTheFrame()
+    {
+        SetColumn(-50, "a", 0, 150);
+        Add(Rule("dataBar", DataBar(attributes: "showValue=\"0\"") + Extension));
+        var hidden = BodyOf(Show());
+        Assert.Equal([new CellDecoration(0, 0.25, Red, null) { HidesValue = true }, null, new(0.25, 0.25, Bar, null) { HidesValue = true }, new(0.25, 1, Bar, null) { HidesValue = true }], hidden.Select(c => c.Decoration));
+        Assert.Equal(["", "a", "", ""], hidden.Select(c => c.Text));
+
+        _sheet.ConditionalFormats.Clear();
+        Add(Rule("dataBar", DataBar()));
+        var shown = BodyOf(Show());
+        Assert.Equal([new CellDecoration(0, 0.1, Bar, null), null, new(0, 0.3, Bar, null), new(0, 0.9, Bar, null)], shown.Select(c => c.Decoration));
+        Assert.Equal(["-50", "a", "0", "150"], shown.Select(c => c.Text));
+    }
+
+    /// <summary>Copying cells leaves a rule many times over, and a cell takes no more than 256 different ones.</summary>
+    [Theory]
+    [InlineData("colorScale")]
+    [InlineData("dataBar")]
+    [InlineData("iconSet")]
+    public void CopiesOfAConstantRuleCountOnce(string type)
+    {
+        SetColumn(50);
+        Add(Highlight(1000));
+        for (var i = 0; i < 300; i++)
+        {
+            Add(Rule(type, type switch
+            {
+                "colorScale" => Scale(Numbers("0", "100"), TwoColours),
+                "dataBar" => DataBar(Numbers("0", "100")),
+                _ => Icons("3Arrows", Numbers("0", "40", "80")),
+            }, i + 1));
+        }
+
+        var shown = Show(prepared: false);
+
+        // The highlight stands behind all of them.
+        Assert.True(shown.Look(0).Font.Bold);
+        Assert.Equal(0, shown.Rules.SkippedRules);
+    }
+
+    [Fact]
+    public void ConstantTestsAreEqualByWhatTheyHold()
+    {
+        CellDecoration[] icons = [new(null, null, Red, IconKind.ArrowUp), new(null, null, Green, IconKind.ArrowDown)];
+        var scale = new ColorScaleTest([0, 1], [Red, Green]);
+        var set = new IconTest([0, 1], [true, false], icons, false);
+
+        Assert.Equal(scale, new ColorScaleTest([0, 1], [Red, Green]));
+        Assert.Equal(scale.GetHashCode(), new ColorScaleTest([0, 1], [Red, Green]).GetHashCode());
+        Assert.NotEqual(scale, new ColorScaleTest([0, 2], [Red, Green]));
+        Assert.NotEqual(scale, new ColorScaleTest([0, 1], [Red, Blue]));
+        Assert.Equal(set, new IconTest([0, 1], [true, false], [.. icons], false));
+        Assert.Equal(set.GetHashCode(), new IconTest([0, 1], [true, false], [.. icons], false).GetHashCode());
+        Assert.NotEqual(set, new IconTest([0, 2], [true, false], icons, false));
+        Assert.NotEqual(set, new IconTest([0, 1], [true, true], icons, false));
+        Assert.NotEqual(set, new IconTest([0, 1], [true, false], [icons[1], icons[0]], false));
+        Assert.NotEqual(set, new IconTest([0, 1], [true, false], icons, true));
     }
 
     private static CellValue ProbedValue(JsonElement value) => value.ValueKind switch
@@ -467,15 +560,8 @@ public sealed class ScaleRuleTests
     {
         SetColumn(0, 50, "a", 100);
         Add(Rule("iconSet", Icons("3Arrows", Numbers("40", "60", "80"), "showValue=\"0\"")));
-        var shown = Show();
-        var builder = new FrameBuilder(
-            shown.Sheet,
-            shown.Styles,
-            GridGeometry.Of(shown.Sheet, 1, 7),
-            new TextShaper(FontCatalog.CreateShipped(new NoFonts())),
-            shown.Rules);
 
-        var cells = builder.Build(new GridViewport(400, 300, 0, 0), GridSelection.At(default)).Regions.Single(r => r.Kind == RegionKind.Body).Cells;
+        var cells = BodyOf(Show());
 
         // The value goes also where the number has reached no icon.
         Assert.Equal(["", "", "a", ""], cells.Select(c => c.Text));

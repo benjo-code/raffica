@@ -70,7 +70,7 @@ public sealed class ConditionalRules
         var numbers = formats.ConvertAll(_ => new List<int>());
         var statistics = new Dictionary<int, StatisticGroup>();
         var around = new CellRange?[formats.Count];
-        var same = new Dictionary<(RuleTest, int?, bool), int>();
+        var same = new Dictionary<(RuleTest, int, bool), int>();
 
         // The order of the file decides between equal priorities.
         foreach (var (rule, format) in formats.SelectMany((f, i) => f.Rules.Select(r => (Rule: r, Format: i))).OrderBy(r => r.Rule.Priority))
@@ -84,6 +84,8 @@ public sealed class ConditionalRules
                 (statistic, test) = (null, scale.ConstantTest());
             }
 
+            // A scale has no format of its own, even if the file names one.
+            var dxfId = ScaleRule.IsScale(rule.Type) ? -1 : rule.DxfId ?? -1;
             var number = _rules.Count;
             if ((test is null && statistic is null) || number == MaxRules)
             {
@@ -110,13 +112,12 @@ public sealed class ConditionalRules
                 group.Rules.Add(statistic);
                 group.Results.Add(result);
             }
-            else if (!same.TryAdd((test!, rule.DxfId, rule.StopIfTrue), number))
+            else if (!same.TryAdd((test!, dxfId, rule.StopIfTrue), number))
             {
-                content = same[(test!, rule.DxfId, rule.StopIfTrue)];
+                content = same[(test!, dxfId, rule.StopIfTrue)];
             }
 
-            // A scale has no format of its own, even if the file names one.
-            _rules.Add(new Rule(test, result, ScaleRule.IsScale(rule.Type) ? -1 : rule.DxfId ?? -1, rule.StopIfTrue, content));
+            _rules.Add(new Rule(test, result, dxfId, rule.StopIfTrue, content));
             numbers[format].Add(number);
         }
 
@@ -159,9 +160,10 @@ public sealed class ConditionalRules
     }
 
     /// <summary>
-    /// The rules that are not applied, at least not everywhere: those of an unknown type or icon set or with a formula, and those that cannot be calculated or are too
-    /// many. It can grow with <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell
-    /// or thousands of ranges in one row, or with very long texts, also when that cell is shown.
+    /// The rules that are not applied, at least not everywhere: those of an unknown type or icon set or with a
+    /// formula, and those that cannot be calculated or are too many. It can grow with
+    /// <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell or
+    /// thousands of ranges in one row, or with very long texts, also when that cell is shown.
     /// </summary>
     public int SkippedRules => _skipped + (Volatile.Read(ref _results)?.Skipped ?? 0) + Volatile.Read(ref _crowdedOutCount);
 
