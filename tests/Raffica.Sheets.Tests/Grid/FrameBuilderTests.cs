@@ -828,8 +828,57 @@ public sealed class FrameBuilderTests
         Assert.Equal(2, box.MoreLines.Count);
         var lines = box.MoreLines.Prepend(new TextLine(box.Shaped!, box.TextOrigin)).ToArray();
         Assert.All(lines, line => Assert.InRange(line.Origin.X + line.Shaped.Width, box.Bounds.Left, box.Bounds.Right));
-        Assert.Equal(box.Shaped!.Ascent + box.Shaped.Descent, lines[1].Origin.Y - lines[0].Origin.Y, 0.01f);
+        
+        // 20 pixels in Excel.
+        Assert.Equal(20, lines[1].Origin.Y - lines[0].Origin.Y, 0.2f);
         Assert.InRange(lines[2].Origin.Y, lines[1].Origin.Y + 10, box.Bounds.Bottom);
+    }
+
+    [Theory]
+    [InlineData("top", 30, 2)]
+    [InlineData("center", 30, 2)]
+    [InlineData("bottom", 30, 2)]
+    [InlineData("top", 15, 1)]
+    [InlineData("bottom", 15, 1)]
+    [InlineData("bottom", 50.25, 4)]
+    public void ACellTakesTheLinesThatBeginInsideItAndAlignsThose(string vertical, double height, int expected)
+    {
+        _sheet.SetRow(0, new RowInfo(height, true, false, null, 0, false, []));
+        Set("A1", "a\nb\nc\nd\ne\nf");
+        Style("A1", Style($"wrapText=\"1\" vertical=\"{vertical}\""));
+
+        var box = Box(Build(), "A1");
+
+        var lines = box.MoreLines.Prepend(new TextLine(box.Shaped!, box.TextOrigin)).ToArray();
+        Assert.Equal(expected, lines.Length);
+        var (top, bottom) = (lines[0].Origin.Y - lines[0].Shaped.Ascent, lines[^1].Origin.Y + lines[^1].Shaped.Descent);
+        switch (vertical)
+        {
+            case "top":
+                Assert.Equal(box.Bounds.Top, top, 0.01f);
+                break;
+            case "center":
+                Assert.Equal(box.Bounds.MidY, (top + bottom) / 2, 0.01f);
+                break;
+            default:
+                Assert.Equal(box.Bounds.Bottom - 1, bottom, 0.01f);
+                break;
+        }
+    }
+
+    [Theory]
+    [InlineData("@", true)]
+    [InlineData("\"x\"@", true)]
+    [InlineData("0;0;0;@", false)]
+    [InlineData("General", false)]
+    public void ANumberWithATextFormatStandsAtTheLeft(string code, bool isLeft)
+    {
+        Set("A1", 7);
+        Style("A1", Style(code: code));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Equal(isLeft, box.TextOrigin.X < box.Bounds.MidX);
     }
 
     [Fact]
@@ -849,8 +898,9 @@ public sealed class FrameBuilderTests
         Assert.InRange(box.MoreLines.Count, 20, 60);
         Assert.All(box.MoreLines, line => Assert.InRange(line.Origin.X + line.Shaped.Width, box.Bounds.Left, box.Bounds.Right));
 
-        // What does not fit shows from its start.
-        Assert.InRange(box.TextOrigin.Y, box.Bounds.Top, box.Bounds.Top + 20);
+        // The lines fill the cell.
+        Assert.InRange(box.TextOrigin.Y, box.Bounds.Top - 20, box.Bounds.Top + 20);
+        Assert.InRange(box.MoreLines[^1].Origin.Y, box.Bounds.Bottom - 20, box.Bounds.Bottom);
     }
 
     [Fact]

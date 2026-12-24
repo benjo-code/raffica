@@ -151,7 +151,7 @@ public sealed partial class GridPainter
                     AddBorders(box, clip);
                 }
 
-                FlushBorders();
+                FlushBorders(clip);
             }
 
             PaintTexts(region, clip, null);

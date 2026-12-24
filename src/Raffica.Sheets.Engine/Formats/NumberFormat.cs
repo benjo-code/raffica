@@ -52,6 +52,9 @@ public sealed class NumberFormat
     /// <summary>Whether the code shows a date or a time.</summary>
     public bool IsDate { get; }
 
+    /// <summary>Whether the code has a section for texts only, as "@". Excel then lays out a number like a text.</summary>
+    public bool IsText => _numbers.Length == 0 && _text is not null;
+
     /// <summary>Reads a code and never throws: one that is unsupported or broken behaves as <see cref="General"/>.</summary>
     public static NumberFormat Parse(string code)
     {

@@ -569,6 +569,56 @@ public sealed class GridPainterTests
     }
 
     [Fact]
+    public void OfTwoBorderStylesOnOneEdgeOnlyTheStrongerShows()
+    {
+        // From weak to strong, as Excel shows them.
+        string[] styles =
+        [
+            "hair", "dashDotDot", "dashDot", "dotted", "dashed", "thin", "mediumDashDotDot", "slantDashDot", "mediumDashDot", "mediumDashed", "medium", "thick",
+            "double",
+        ];
+        for (var i = 0; i < styles.Length; i++)
+        {
+            for (var j = 0; j < styles.Length; j++)
+            {
+                var (upper, lower) = (new CellRef(3 * i, 2 * j).ToString(), new CellRef((3 * i) + 1, 2 * j).ToString());
+                Style(upper, border: $"<border><left/><right/><top/><bottom style=\"{styles[i]}\"><color rgb=\"FFFF0000\"/></bottom></border>");
+                Style(lower, border: $"<border><left/><right/><top style=\"{styles[j]}\"><color rgb=\"FF0000FF\"/></top><bottom/></border>");
+            }
+        }
+
+        using var bitmap = Paint(Build(GridSelection.At(Cell("A60")), new GridViewport(1800, 850, 0, 0)));
+
+        for (var i = 0; i < styles.Length; i++)
+        {
+            for (var j = 0; j < styles.Length; j++)
+            {
+                var edge = Top + (((3 * i) + 1) * Row);
+                var left = Left + (2 * j * Column);
+                var area = new SKRectI(left - 3, edge - 4, left + Column + 3, edge + 4);
+                var (red, blue) = (Count(bitmap, area, c => c == s_red), Count(bitmap, area, c => c == s_blue));
+                Assert.True(i > j ? red > 0 && blue == 0 : blue > 0 && red == 0, $"{styles[i]} above {styles[j]}: {red}, {blue}");
+            }
+        }
+    }
+
+    [Fact]
+    public void AWideBorderIsReplacedOnlyWhereAStrongerOneStands()
+    {
+        foreach (var at in new[] { "B1", "C1", "D1" })
+        {
+            Style(at, border: "<border><left/><right/><top/><bottom style=\"thin\"><color rgb=\"FFFF0000\"/></bottom></border>");
+        }
+
+        Style("C2", border: "<border><left/><right/><top style=\"thick\"><color rgb=\"FF0000FF\"/></top><bottom/></border>");
+
+        using var bitmap = Paint(Build());
+
+        SKColor At(int column) => bitmap.GetPixel(Left + (column * Column) + 30, Top + Row - 1);
+        Assert.Equal((s_red, s_blue, s_red), (At(1), At(2), At(3)));
+    }
+
+    [Fact]
     public void GridLinesThatWouldTouchAreLeftOut()
     {
         using var bitmap = Paint(Build(zoom: 0.1));

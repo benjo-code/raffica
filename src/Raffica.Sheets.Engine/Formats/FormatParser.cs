@@ -118,8 +118,8 @@ internal ref struct FormatParser
 
             if (_at >= _code.Length)
             {
-                // "@" alone shows a number in its General form.
-                return numbers.Count == 0 ? [FormatSection.General] : [.. numbers];
+                // None for "@" alone, which shows a number in its General form.
+                return [.. numbers];
             }
 
             _at++; // the semicolon
