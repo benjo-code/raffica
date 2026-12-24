@@ -6,6 +6,9 @@ namespace Raffica.Sheets.Engine.Formats;
 /// </summary>
 internal static class SectionSize
 {
+    /// <summary>The size of a date, which was not looked for.</summary>
+    public const int Unknown = -1;
+
     /// <summary>A character that is not in quotation marks, also behind a backslash, an underscore or a star.</summary>
     public const int Character = 3;
 
@@ -51,7 +54,7 @@ internal static class SectionSize
 
         var previous = SymbolKind.Literal;
         var hasPlace = false; // whether a comma here belongs to the digits before it and is no literal
-        foreach (var (kind, character) in symbols)
+        foreach (var (kind, character, _) in symbols)
         {
             switch (kind)
             {

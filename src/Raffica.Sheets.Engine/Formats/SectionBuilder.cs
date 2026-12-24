@@ -17,9 +17,19 @@ internal enum SymbolKind : byte
     Exponent,
     General,
     Text,
+
+    /// <summary>A run of y, m, d, h or s, in lower case.</summary>
+    Date,
+
+    /// <summary>[h], [m] or [s].</summary>
+    Elapsed,
+
+    /// <summary>AM/PM, or A/P when it has a length: then the character is the first letter and the length the second one, as they are written.</summary>
+    HalfOfDay,
 }
 
-internal readonly record struct Symbol(SymbolKind Kind, char Character);
+/// <summary>A character of the code, or a run of <paramref name="Length"/> equal ones of a date.</summary>
+internal readonly record struct Symbol(SymbolKind Kind, char Character, int Length = 0);
 
 /// <summary>Makes a section of the symbols read for it: what a comma, a slash or a digit means depends on what stands around it.</summary>
 internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint? color, FormatCondition? condition)
@@ -155,8 +165,8 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
                     tokens.Add(new FormatToken(TokenKind.Exponent, symbol.Character));
                     attached = true;
                     break;
-                case SymbolKind.Colon when Count(i, symbols.Count) > 0:
-                    return null;
+                case SymbolKind.Colon when Count(i, symbols.Count) > 0 || (dotAt > i && Count(0, i) == 0):
+                    return null; // with a dot and no digit Excel takes it for a time
                 default:
                     scale += symbol.Kind == SymbolKind.Percent && exponentAt < 0 ? 2 : 0;
                     tokens.Add(TokenOf(symbol));

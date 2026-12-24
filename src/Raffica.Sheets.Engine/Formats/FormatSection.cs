@@ -32,6 +32,32 @@ internal enum TokenKind : byte
 
     /// <summary>The place of a text; a number never stands there.</summary>
     Text,
+
+    // The parts of a date and a time; the index is how many letters the code has for one.
+    Year,
+    Month,
+    Day,
+    Hour,
+
+    /// <summary>The hour on a clock with twelve.</summary>
+    HourOfHalf,
+    Minute,
+    Second,
+
+    /// <summary>The decimals of the seconds, behind the decimal separator; the index is their number.</summary>
+    SecondFraction,
+
+    /// <summary>AM or PM, by the language of the section.</summary>
+    HalfOfDay,
+
+    /// <summary>The letter for before noon (A/P without a language), as the code writes it; a token for the afternoon follows.</summary>
+    Morning,
+    Afternoon,
+
+    /// <summary>The hours, minutes or seconds passed since the serial number 0; the character is the unit.</summary>
+    Elapsed,
+    DateSeparator,
+    TimeSeparator,
 }
 
 internal readonly record struct FormatToken(TokenKind Kind, char Character, int Index = 0);
@@ -43,6 +69,8 @@ internal enum SectionShape : byte
     Scientific,
     Fraction,
     General,
+    Date,
+    Text,
 }
 
 internal enum ConditionOperator : byte
@@ -98,7 +126,10 @@ internal sealed class FormatSection
 
     public FormatCondition? Condition { get; init; }
 
-    /// <summary>What the section takes in Excel (<see cref="SectionSize"/>); 0 only when nothing at all is written for it.</summary>
+    /// <summary>
+    /// What the section takes in Excel (<see cref="SectionSize"/>); 0 only when nothing at all is written for it, and
+    /// <see cref="SectionSize.Unknown"/> for a date.
+    /// </summary>
     public int Size { get; set; }
 
     /// <summary>The places for digits before the decimal separator.</summary>
@@ -114,6 +145,9 @@ internal sealed class FormatSection
 
     /// <summary>The places of a fraction, or null.</summary>
     public FractionForm? Fraction { get; init; }
+
+    /// <summary>How a date is shown, or null.</summary>
+    public DateForm? Date { get; init; }
 }
 
 /// <summary>A fraction in the tokens of a section: the numerator begins at <paramref name="Start"/> and the denominator ends at <paramref name="End"/>.
@@ -129,3 +163,18 @@ internal sealed record FractionForm(
     bool NumeratorHasZero,
     bool KeepsGap,
     bool KeepsRoom);
+
+/// <summary>The date and time forms of the system, which stand for a whole section.</summary>
+internal enum SystemForm : byte
+{
+    None,
+    LongDate,
+    Time,
+}
+
+/// <summary>What the tokens of a date do not say.</summary>
+/// <param name="Names">The names of the language the code asks for; null for those of the culture.</param>
+/// <param name="System">Whether the form is that of the system and the tokens do not count.</param>
+/// <param name="Decimals">The most decimals of a second in the section: the time is rounded to them.</param>
+/// <param name="IsElapsedOnly">Whether there is nothing but the time passed, which may be negative and has no last day.</param>
+internal sealed record DateForm(DateNames? Names, SystemForm System, int Decimals, bool IsElapsedOnly);

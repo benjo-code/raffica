@@ -3,7 +3,8 @@
   Asks Microsoft Excel what it shows for a value under a number format (Windows only, needs Excel).
 
 .DESCRIPTION
-  Each line of the case file is "value<TAB>code<TAB>date1904": a number with a decimal point, a number format in its file form and 0 or 1.
+  Each line of the case file is "value<TAB>code<TAB>date1904": a number with a decimal point, or a text behind an apostrophe, a number
+  format in its file form and 0 or 1.
   The script puts the value into a cell of a column 60 wide, sets Range.NumberFormat and writes the line with Range.Text behind it to the
   output file. ExcelAgreementTests compares Raffica Sheets with that file.
 
@@ -47,9 +48,11 @@ foreach ($line in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Cases).Pat
     if ($line.Length -eq 0) { continue }
     $fields = $line.Split("`t")
     $value = 0.0
-    if ($fields.Count -ne 3 -or $fields[2] -notin '0', '1' -or -not [double]::TryParse($fields[0], [Globalization.NumberStyles]::Float, $invariant, [ref]$value)) {
+    $isText = $fields[0].StartsWith("'")
+    if ($fields.Count -ne 3 -or $fields[2] -notin '0', '1' -or -not ($isText -or [double]::TryParse($fields[0], [Globalization.NumberStyles]::Float, $invariant, [ref]$value))) {
         Stop-WithUsage "line $number is no case"
     }
+    if ($isText) { $value = $fields[0] }   # Excel takes the apostrophe for the mark of a text, too
     $list.Add([pscustomobject]@{ Number = $number; Line = $line; Value = $value; Code = $fields[1]; Date1904 = $fields[2] -eq '1'; Text = $null })
 }
 if ($list.Count -eq 0) { Stop-WithUsage 'the case file is empty' }

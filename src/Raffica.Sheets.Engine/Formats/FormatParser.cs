@@ -30,7 +30,14 @@ internal ref struct FormatParser
     private int _at;
     private uint? _color;
     private FormatCondition? _condition;
+    private SectionLanguage? _language;
+
+    /// <summary>The language of the first section: the one of the whole code, whatever the other sections name.</summary>
+    private SectionLanguage _names;
     private bool _isDate;
+
+    /// <summary>The colour of a first section that is the General form alone: a text has it when no section is for texts.</summary>
+    private uint? _plainColor;
 
     /// <summary>What the literals of the section take in Excel (<see cref="SectionSize"/>).</summary>
     private int _literalSize;
@@ -41,49 +48,69 @@ internal ref struct FormatParser
     {
         if (code.Length == 0)
         {
-            return new NumberFormat([FormatSection.General], false, false);
+            return new NumberFormat([FormatSection.General], null, null, false, false);
         }
 
         if (code.Length > MaxLength)
         {
-            return new NumberFormat(null, false, false);
+            return new NumberFormat(null, null, null, false, false);
         }
 
         var parser = new FormatParser(code);
-        var numbers = parser.ReadSections(out var hasText);
-        var isExclusive = hasText || numbers is [{ Shape: SectionShape.General, Tokens.Length: 1 }];
-        return new NumberFormat(numbers, isExclusive, parser._isDate);
+        var numbers = parser.ReadSections(out var text);
+        var isExclusive = text is not null || numbers is [{ Shape: SectionShape.General, Tokens.Length: 1 }];
+        return new NumberFormat(numbers, text, parser._plainColor, isExclusive, parser._isDate);
     }
 
-    private FormatSection[]? ReadSections(out bool hasText)
+    /// <summary>The only section of a code when it is a date, else null.</summary>
+    public static FormatSection? ReadDate(string code)
     {
-        hasText = false;
+        var parser = new FormatParser(code);
+        return parser.ReadSections(out _) is [{ Shape: SectionShape.Date } section] ? section : null;
+    }
+
+    private FormatSection[]? ReadSections(out FormatSection? text)
+    {
+        text = null;
         var numbers = new List<FormatSection>(3);
         for (var index = 0; ; index++)
         {
-            if (index == MaxSections || hasText || !ReadSymbols())
+            if (index == MaxSections || text is not null || !ReadSymbols())
             {
                 return null;
             }
 
             // The fourth section and one with an @ are for texts: a number never uses them.
-            hasText = index == MaxSections - 1 || Has(SymbolKind.Text);
-            if (hasText)
+            if (index == MaxSections - 1 || Has(SymbolKind.Text))
             {
-                if (_condition is not null || Has(SymbolKind.Placeholder) || (Has(SymbolKind.Text) && Has(SymbolKind.General)))
+                text = _condition is null && (_names.System == SystemForm.None || _language is null) ? TextSection.Build(_symbols, _literalSize, _color) : null;
+                if (text is null)
                 {
                     return null;
                 }
             }
             else
             {
-                if ((index == 2 && _condition is not null) || new SectionBuilder(_symbols, _literalSize, _color, _condition).Build() is not { } section)
+                if ((index == 2 && _condition is not null) || BuildSection(index) is not { } section)
                 {
                     return null;
                 }
 
+                if (index == 0 && _literalSize == 0 && section is { Shape: SectionShape.General, Tokens.Length: 1 })
+                {
+                    _plainColor = section.Color;
+                }
+
                 // Excel overlooks a third section that takes as many bytes as the first one with its condition: it shows a number as without it.
-                if (index < 2 || section.Size != numbers[0].Size || numbers[0].Condition is null || numbers[1].Condition is not null)
+                if (index < 2 || numbers[0].Condition is null || numbers[1].Condition is not null)
+                {
+                    numbers.Add(section);
+                }
+                else if (section.Size == SectionSize.Unknown || numbers[0].Size == SectionSize.Unknown)
+                {
+                    return null;
+                }
+                else if (section.Size != numbers[0].Size)
                 {
                     numbers.Add(section);
                 }
@@ -97,6 +124,30 @@ internal ref struct FormatParser
 
             _at++; // the semicolon
         }
+    }
+
+    /// <summary>
+    /// The section for numbers. The language and the date and time forms of the system count only in the first one; such a form then takes
+    /// the place of every other section with a [$...] of any kind as well.
+    /// </summary>
+    private FormatSection? BuildSection(int index)
+    {
+        var language = _language ?? SectionLanguage.None;
+        if (index == 0)
+        {
+            _names = language;
+        }
+        else if (!language.IsGregorian)
+        {
+            return null;
+        }
+
+        var section = DateSectionBuilder.IsDate(_symbols)
+            ? DateSectionBuilder.Build(_symbols, _names, _color, _condition)
+            : new SectionBuilder(_symbols, _literalSize, _color, _condition).Build();
+        return section is null || _names.System == SystemForm.None || _language is null
+            ? section
+            : DateSectionBuilder.OfSystem(_names.System, _color, _condition);
     }
 
     private readonly bool Has(SymbolKind kind)
@@ -120,6 +171,7 @@ internal ref struct FormatParser
         _symbols.Clear();
         _color = null;
         _condition = null;
+        _language = null;
         _literalSize = 0;
         while (_at < _code.Length && _code[_at] != ';')
         {
@@ -150,7 +202,11 @@ internal ref struct FormatParser
                 Add(SymbolKind.Slash, c);
                 return true;
             case ':':
-                Add(SymbolKind.Colon, c);
+                if (_symbols is not [.., { Kind: SymbolKind.Colon }])
+                {
+                    Add(SymbolKind.Colon, c); // several stand for one
+                }
+
                 return true;
             case '%':
                 Add(SymbolKind.Percent, c);
@@ -181,10 +237,11 @@ internal ref struct FormatParser
                 _at += "General".Length - 1;
                 Add(SymbolKind.General, c);
                 return true;
-            case 'A' or 'a' when IsHalfOfDay():
+            case 'A' or 'a' when ReadHalfOfDay(c):
+                return true;
             case 'y' or 'Y' or 'm' or 'M' or 'd' or 'D' or 'h' or 'H' or 's' or 'S':
-                _isDate = true;
-                return false;
+                ReadRun(c);
+                return true;
             case 'b' or 'B' or 'e' or 'n' or 'N':
                 // Years of other calendars; Excel refuses them beside digits.
                 return false;
@@ -198,10 +255,41 @@ internal ref struct FormatParser
         }
     }
 
-    private readonly bool IsHalfOfDay()
+    /// <summary>Reads a run of the same letter, in either case, that began with the character before.</summary>
+    private void ReadRun(char first)
+    {
+        var letter = char.ToLowerInvariant(first);
+        var length = 1;
+        for (; _at < _code.Length && char.ToLowerInvariant(_code[_at]) == letter; _at++)
+        {
+            length++;
+        }
+
+        _isDate = true;
+        _symbols.Add(new Symbol(SymbolKind.Date, letter, length));
+    }
+
+    /// <summary>Reads AM/PM or A/P, of which the first letter was read.</summary>
+    private bool ReadHalfOfDay(char first)
     {
         var rest = _code[(_at - 1)..];
-        return rest.StartsWith("AM/PM", StringComparison.OrdinalIgnoreCase) || rest.StartsWith("A/P", StringComparison.OrdinalIgnoreCase);
+        if (rest.StartsWith("AM/PM", StringComparison.OrdinalIgnoreCase))
+        {
+            _at += "AM/PM".Length - 1;
+            _symbols.Add(new Symbol(SymbolKind.HalfOfDay, first));
+        }
+        else if (rest.StartsWith("A/P", StringComparison.OrdinalIgnoreCase))
+        {
+            _at += "A/P".Length - 1;
+            _symbols.Add(new Symbol(SymbolKind.HalfOfDay, first, rest[2]));
+        }
+        else
+        {
+            return false;
+        }
+
+        _isDate = true;
+        return true;
     }
 
     private bool ReadQuoted()
@@ -269,30 +357,24 @@ internal ref struct FormatParser
         };
     }
 
-    /// <summary>[$x-407]: the text x and the language of names, which a number does not have.</summary>
+    /// <summary>[$x-407]: the text x and the language of names, of which a section has one at most.</summary>
     private bool ReadCurrency(ReadOnlySpan<char> content)
     {
-        var dash = content.IndexOf('-');
-        if (dash >= 0)
+        if (_language is not null)
         {
-            var language = content[(dash + 1)..];
-            if (uint.TryParse(language, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var id))
-            {
-                if (id is 0xF800 or 0xF400)
-                {
-                    _isDate = true; // the long date and the time of the system
-                    return false;
-                }
-
-                if (id >> 24 > 1)
-                {
-                    return false; // other digits than 0 to 9
-                }
-            }
-
-            content = content[..dash];
+            return false;
         }
 
+        var dash = content.IndexOf('-');
+        var language = dash < 0 ? default : content[(dash + 1)..];
+        if (uint.TryParse(language, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var id) && id >> 24 > 1)
+        {
+            return false; // other digits than 0 to 9
+        }
+
+        _language = SectionLanguage.Of(language);
+        _isDate |= _language.Value.System != SystemForm.None;
+        content = dash < 0 ? content : content[..dash];
         _literalSize += SectionSize.OfCurrency(content.Length);
         foreach (var c in content)
         {
@@ -359,10 +441,25 @@ internal ref struct FormatParser
         static bool IsName(ReadOnlySpan<char> content, string name) => content.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>[h], [mm] and [ss] are the hours, minutes and seconds passed: a time.</summary>
+    /// <summary>[h], [mm] and [ss] are the hours, minutes and seconds passed.</summary>
     private bool ReadElapsed(ReadOnlySpan<char> content)
     {
-        _isDate |= content[0] is 'h' or 'H' or 'm' or 'M' or 's' or 'S' && content.TrimStart(content[0]).IsEmpty;
-        return false;
+        var unit = char.ToLowerInvariant(content[0]);
+        if (unit is not ('h' or 'm' or 's'))
+        {
+            return false;
+        }
+
+        foreach (var c in content)
+        {
+            if (char.ToLowerInvariant(c) != unit)
+            {
+                return false;
+            }
+        }
+
+        _isDate = true;
+        _symbols.Add(new Symbol(SymbolKind.Elapsed, unit, content.Length));
+        return true;
     }
 }

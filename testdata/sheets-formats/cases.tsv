@@ -2992,3 +2992,513 @@
 1.3277	?/5000	0
 8.1865	?/1000	0
 5.9571	?/5000	0
+45000.7890625	[$-409]y	0
+60	[$-409]y	0
+45000.7890625	[$-409]yy	0
+60	[$-409]yy	0
+45000.7890625	[$-409]yyy	0
+60	[$-409]yyy	0
+45000.7890625	[$-409]yyyy	0
+60	[$-409]yyyy	0
+45000.7890625	[$-409]yyyyy	0
+60	[$-409]yyyyy	0
+45000.7890625	[$-409]m	0
+60	[$-409]m	0
+45000.7890625	[$-409]mm	0
+60	[$-409]mm	0
+45000.7890625	[$-409]mmm	0
+60	[$-409]mmm	0
+45000.7890625	[$-409]mmmm	0
+60	[$-409]mmmm	0
+45000.7890625	[$-409]mmmmm	0
+60	[$-409]mmmmm	0
+45000.7890625	[$-409]mmmmmm	0
+60	[$-409]mmmmmm	0
+45000.7890625	[$-409]d	0
+60	[$-409]d	0
+45000.7890625	[$-409]dd	0
+60	[$-409]dd	0
+45000.7890625	[$-409]ddd	0
+60	[$-409]ddd	0
+45000.7890625	[$-409]dddd	0
+60	[$-409]dddd	0
+45000.7890625	[$-409]ddddd	0
+60	[$-409]ddddd	0
+0	[$-409]d-mmm-yy	0
+1	[$-409]d-mmm-yy	0
+2	[$-409]d-mmm-yy	0
+28	[$-409]d-mmm-yy	0
+59	[$-409]d-mmm-yy	0
+60	[$-409]d-mmm-yy	0
+61	[$-409]d-mmm-yy	0
+366	[$-409]d-mmm-yy	0
+367	[$-409]d-mmm-yy	0
+36525	[$-409]d-mmm-yy	0
+36585	[$-409]d-mmm-yy	0
+43890	[$-409]d-mmm-yy	0
+2958465	[$-409]d-mmm-yy	0
+2958465.99999	[$-409]d-mmm-yy	0
+-1	yyyy-mm-dd	0
+-0.000001	yyyy-mm-dd	0
+0.999999	yyyy-mm-dd	0
+59.999995	yyyy-mm-dd	0
+2958465.9999	yyyy-mm-dd	0
+2958465.99999999	yyyy-mm-dd	0
+2958466	yyyy-mm-dd	0
+1e+20	yyyy-mm-dd	0
+-1	yyyy-mm-dd hh:mm:ss	0
+-0.000001	yyyy-mm-dd hh:mm:ss	0
+0.999999	yyyy-mm-dd hh:mm:ss	0
+59.999995	yyyy-mm-dd hh:mm:ss	0
+2958465.9999	yyyy-mm-dd hh:mm:ss	0
+2958465.99999999	yyyy-mm-dd hh:mm:ss	0
+2958466	yyyy-mm-dd hh:mm:ss	0
+1e+20	yyyy-mm-dd hh:mm:ss	0
+45000.7890625	yyyy\-mm\-dd	0
+45000.7890625	YYYY-MM-DD	0
+45000.7890625	dd/mm/yyyy	0
+45000.7890625	d. mmmm yyyy	0
+45000.7890625	dddd, d. mmm yy	0
+45000.7890625	mmm yy	0
+45000.7890625	[Red]yyyy-mm-dd	0
+45000.7890625	"am "d.m.yyyy	0
+45000.7890625	d"."m"."yy	0
+45000.7890625	yyyy/m	0
+45000.7890625	yyyy,mm,,dd	0
+45000.7890625	* yyyy	0
+45000.7890625	yyyy*-dd	0
+45000.7890625	yyyy_)	0
+45000.7890625	[$€-407]d	0
+45000.7890625	h:mm""	0
+0.0486	h:mm""	0
+45000.7890625	hh:mm	0
+0.0486	hh:mm	0
+45000.7890625	h:m	0
+0.0486	h:m	0
+45000.7890625	m:ss	0
+0.0486	m:ss	0
+45000.7890625	mm:ss	0
+0.0486	mm:ss	0
+45000.7890625	h:mm:ss""	0
+0.0486	h:mm:ss""	0
+45000.7890625	h m m	0
+0.0486	h m m	0
+45000.7890625	h m s m	0
+0.0486	h m s m	0
+45000.7890625	h d m	0
+0.0486	h d m	0
+45000.7890625	h"m"m	0
+0.0486	h"m"m	0
+45000.7890625	h AM/PM m	0
+0.0486	h AM/PM m	0
+45000.7890625	m AM/PM s	0
+0.0486	m AM/PM s	0
+45000.7890625	m d s	0
+0.0486	m d s	0
+45000.7890625	mm.0	0
+0.0486	mm.0	0
+45000.7890625	m:h	0
+0.0486	m:h	0
+45000.7890625	s m	0
+0.0486	s m	0
+45000.7890625	s:mm m	0
+0.0486	s:mm m	0
+45000.7890625	d m h m	0
+0.0486	d m h m	0
+45000.7890625	h:mmm	0
+0.0486	h:mmm	0
+45000.7890625	yyyy-mm-dd h:mm	0
+0.0486	yyyy-mm-dd h:mm	0
+45000.7890625	h:mm d.m.	0
+0.0486	h:mm d.m.	0
+45000.7890625	m/d h:mm	0
+0.0486	m/d h:mm	0
+45000.7890625	h h m m	0
+0.0486	h h m m	0
+45000.7890625	[h] m m	0
+0.0486	[h] m m	0
+45000.7890625	m"x"s	0
+0.0486	m"x"s	0
+45000.7890625	ss.0 m	0
+0.0486	ss.0 m	0
+0	h AM/PM	0
+0.5	h AM/PM	0
+0.041	h AM/PM	0
+0.75	h AM/PM	0
+0.999	h AM/PM	0
+0.9999999	h AM/PM	0
+0	h:mm AM/PM 	0
+0.5	h:mm AM/PM 	0
+0.041	h:mm AM/PM 	0
+0.75	h:mm AM/PM 	0
+0.999	h:mm AM/PM 	0
+0.9999999	h:mm AM/PM 	0
+0	hh:mm:ss am/pm	0
+0.5	hh:mm:ss am/pm	0
+0.041	hh:mm:ss am/pm	0
+0.75	hh:mm:ss am/pm	0
+0.999	hh:mm:ss am/pm	0
+0.9999999	hh:mm:ss am/pm	0
+0	h A/P	0
+0.5	h A/P	0
+0.041	h A/P	0
+0.75	h A/P	0
+0.999	h A/P	0
+0.9999999	h A/P	0
+0	h a/p	0
+0.5	h a/p	0
+0.041	h a/p	0
+0.75	h a/p	0
+0.999	h a/p	0
+0.9999999	h a/p	0
+0	h A/p	0
+0.5	h A/p	0
+0.041	h A/p	0
+0.75	h A/p	0
+0.999	h A/p	0
+0.9999999	h A/p	0
+0	[$-409]h A/P	0
+0.5	[$-409]h A/P	0
+0.041	[$-409]h A/P	0
+0.75	[$-409]h A/P	0
+0.999	[$-409]h A/P	0
+0.9999999	[$-409]h A/P	0
+0	AM/PM	0
+0.5	AM/PM	0
+0.041	AM/PM	0
+0.75	AM/PM	0
+0.999	AM/PM	0
+0.9999999	AM/PM	0
+0	h h AM/PM	0
+0.5	h h AM/PM	0
+0.041	h h AM/PM	0
+0.75	h h AM/PM	0
+0.999	h h AM/PM	0
+0.9999999	h h AM/PM	0
+0	h AM/PM h	0
+0.5	h AM/PM h	0
+0.041	h AM/PM h	0
+0.75	h AM/PM h	0
+0.999	h AM/PM h	0
+0.9999999	h AM/PM h	0
+0	h:mm h:mm AM/PM	0
+0.5	h:mm h:mm AM/PM	0
+0.041	h:mm h:mm AM/PM	0
+0.75	h:mm h:mm AM/PM	0
+0.999	h:mm h:mm AM/PM	0
+0.9999999	h:mm h:mm AM/PM	0
+0	AM/PM h h	0
+0.5	AM/PM h h	0
+0.041	AM/PM h h	0
+0.75	AM/PM h h	0
+0.999	AM/PM h h	0
+0.9999999	AM/PM h h	0
+0.123456789	ss	0
+0.9999999	ss	0
+45000.586417824074	ss	0
+0.5000057870370370	ss	0
+0.123456789	ss.0	0
+0.9999999	ss.0	0
+45000.586417824074	ss.0	0
+0.5000057870370370	ss.0	0
+0.123456789	ss.00	0
+0.9999999	ss.00	0
+45000.586417824074	ss.00	0
+0.5000057870370370	ss.00	0
+0.123456789	ss.000	0
+0.9999999	ss.000	0
+45000.586417824074	ss.000	0
+0.5000057870370370	ss.000	0
+0.123456789	h:mm:ss.0	0
+0.9999999	h:mm:ss.0	0
+45000.586417824074	h:mm:ss.0	0
+0.5000057870370370	h:mm:ss.0	0
+0.123456789	h:mm:ss.000	0
+0.9999999	h:mm:ss.000	0
+45000.586417824074	h:mm:ss.000	0
+0.5000057870370370	h:mm:ss.000	0
+0.123456789	s.0 ss.000	0
+0.9999999	s.0 ss.000	0
+45000.586417824074	s.0 ss.000	0
+0.5000057870370370	s.0 ss.000	0
+0.123456789	h:mm""	0
+0.9999999	h:mm""	0
+45000.586417824074	h:mm""	0
+0.5000057870370370	h:mm""	0
+0.123456789	mm:ss.00	0
+0.9999999	mm:ss.00	0
+45000.586417824074	mm:ss.00	0
+0.5000057870370370	mm:ss.00	0
+0.123456789	ss."0"	0
+0.9999999	ss."0"	0
+45000.586417824074	ss."0"	0
+0.5000057870370370	ss."0"	0
+20447.586417824074	ss	0
+12659.796510416667	ss	0
+51916.54490162037	ss	0
+25871.619346064814	ss	0
+55244.535769675924	ss	0
+30727.62544560185	ss	0
+46634.44675347222	ss	0
+53354.55211226852	ss	0
+1.5	[h]	0
+0	[h]	0
+0.99999	[h]	0
+45000.7890625	[h]	0
+1.5	[hh]	0
+0	[hh]	0
+0.99999	[hh]	0
+45000.7890625	[hh]	0
+1.5	[hhh]:mm	0
+0	[hhh]:mm	0
+0.99999	[hhh]:mm	0
+45000.7890625	[hhh]:mm	0
+1.5	[h]:mm:ss	0
+0	[h]:mm:ss	0
+0.99999	[h]:mm:ss	0
+45000.7890625	[h]:mm:ss	0
+1.5	[m]	0
+0	[m]	0
+0.99999	[m]	0
+45000.7890625	[m]	0
+1.5	[mm]:ss	0
+0	[mm]:ss	0
+0.99999	[mm]:ss	0
+45000.7890625	[mm]:ss	0
+1.5	[s]	0
+0	[s]	0
+0.99999	[s]	0
+45000.7890625	[s]	0
+1.5	[ss]	0
+0	[ss]	0
+0.99999	[ss]	0
+45000.7890625	[ss]	0
+1.5	[h]"h"	0
+0	[h]"h"	0
+0.99999	[h]"h"	0
+45000.7890625	[h]"h"	0
+1.5	[h]h	0
+0	[h]h	0
+0.99999	[h]h	0
+45000.7890625	[h]h	0
+1.5	[H]:MM	0
+0	[H]:MM	0
+0.99999	[H]:MM	0
+45000.7890625	[H]:MM	0
+1.5	[s].00	0
+0	[s].00	0
+0.99999	[s].00	0
+45000.7890625	[s].00	0
+1.5	[mm]:ss.0	0
+0	[mm]:ss.0	0
+0.99999	[mm]:ss.0	0
+45000.7890625	[mm]:ss.0	0
+1.5	[h] d	0
+0	[h] d	0
+0.99999	[h] d	0
+45000.7890625	[h] d	0
+-1.5	[h]	0
+-0.0001	[h]	0
+-1.5	[h]:mm	0
+-0.0001	[h]:mm	0
+-1.5	[s]	0
+-0.0001	[s]	0
+-1.5	[h]"h"	0
+-0.0001	[h]"h"	0
+20447.586417824074	[m]:ss	0
+31484.249855324073	[m]:ss	0
+25468.04433449074	[m]:ss	0
+3176.326568287037	[m]:ss	0
+2958465.9999999	[m]:ss	0
+20447.586417824074	[s]	0
+31484.249855324073	[s]	0
+25468.04433449074	[s]	0
+3176.326568287037	[s]	0
+2958465.9999999	[s]	0
+20447.586417824074	[h]:mm:ss	0
+31484.249855324073	[h]:mm:ss	0
+25468.04433449074	[h]:mm:ss	0
+3176.326568287037	[h]:mm:ss	0
+2958465.9999999	[h]:mm:ss	0
+1e+12	[s]	0
+36526.25	[$-409]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-409]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-809]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-809]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-407]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-407]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-C07]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-C07]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-807]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-807]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-40C]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-40C]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-C0A]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-C0A]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-240A]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-240A]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-80A]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-80A]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-410]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-410]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-413]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-413]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-416]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-416]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-415]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-415]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-405]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-405]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-406]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-406]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-41D]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-41D]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-414]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-414]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-40B]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-40B]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-40E]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-40E]d mmm mmmm ddd dddd h AM/PM	0
+36526.25	[$-41F]d mmm mmmm ddd dddd h AM/PM	0
+36617.75	[$-41F]d mmm mmmm ddd dddd h AM/PM	0
+43170.75	[$-en-US]mmm	0
+43170.75	[$-de-DE]mmm	0
+43170.75	[$-de]mmm	0
+43170.75	[$-da]mmm	0
+43170.75	[$-9]mmm	0
+43170.75	[$-407]mmm	0
+43170.75	[$-0]mmm	0
+43170.75	[$-400]mmm h A/P	0
+43170.75	[$-1000409]mmm	0
+43170.75	[$-409]mmmmm	0
+43170.75	[$€-409]mmm d	0
+43170.75	[$$-409]mmm	0
+43170.75	mmmm	0
+43170.75	dddd	0
+45000.7890625	[$-F800]dddd, mmmm dd, yyyy	0
+0	[$-F800]dddd, mmmm dd, yyyy	0
+45000.7890625	[$-F400]h:mm:ss AM/PM	0
+0	[$-F400]h:mm:ss AM/PM	0
+45000.7890625	[$-x-sysdate]d	0
+0	[$-x-sysdate]d	0
+45000.7890625	[$-x-systime]h	0
+0	[$-x-systime]h	0
+45000.7890625	[$-F800]0	0
+0	[$-F800]0	0
+45000.7890625	[$-F800]	0
+0	[$-F800]	0
+0	[$-F800]d;0;[$-409]d	0
+0	0;0;[$-F800]d	0
+0	[$-F400]h;0;d	0
+0	yyyy;0	0
+0.25	yyyy;0	0
+7	yyyy;0	0
+0	0;yyyy	0
+0.25	0;yyyy	0
+7	0;yyyy	0
+0	yyyy;0;"-"	0
+0.25	yyyy;0;"-"	0
+7	yyyy;0;"-"	0
+0	0;0;d	0
+0.25	0;0;d	0
+7	0;0;d	0
+0	yyyy;;	0
+0.25	yyyy;;	0
+7	yyyy;;	0
+0	[>5]yyyy;h	0
+0.25	[>5]yyyy;h	0
+7	[>5]yyyy;h	0
+0	[<1]h:mm;d	0
+0.25	[<1]h:mm;d	0
+7	[<1]h:mm;d	0
+0	[>=1][h];h:mm	0
+0.25	[>=1][h];h:mm	0
+7	[>=1][h];h:mm	0
+0	[$-40C]mmm;0;[$-409]mmm	0
+0.25	[$-40C]mmm;0;[$-409]mmm	0
+7	[$-40C]mmm;0;[$-409]mmm	0
+0	mmm;0;[$-409]mmm	0
+0.25	mmm;0;[$-409]mmm	0
+7	mmm;0;[$-409]mmm	0
+0	[$-409]General;0;mmm	0
+0.25	[$-409]General;0;mmm	0
+7	[$-409]General;0;mmm	0
+0	yyyy;0;"x"	0
+0.25	yyyy;0;"x"	0
+7	yyyy;0;"x"	0
+-7	0;yyyy	0
+-7	yyyy;0	0
+-7	[>5]yyyy;h	0
+0	yyyy-mm-dd	1
+1	yyyy-mm-dd	1
+1462.5	yyyy-mm-dd	1
+-1	yyyy-mm-dd	1
+-0.25	yyyy-mm-dd	1
+-366	yyyy-mm-dd	1
+2957003.5	yyyy-mm-dd	1
+2957004	yyyy-mm-dd	1
+0	[$-409]ddd d-mmm-yy	1
+1	[$-409]ddd d-mmm-yy	1
+1462.5	[$-409]ddd d-mmm-yy	1
+-1	[$-409]ddd d-mmm-yy	1
+-0.25	[$-409]ddd d-mmm-yy	1
+-366	[$-409]ddd d-mmm-yy	1
+2957003.5	[$-409]ddd d-mmm-yy	1
+2957004	[$-409]ddd d-mmm-yy	1
+0	yyyy-mm-dd hh:mm	1
+1	yyyy-mm-dd hh:mm	1
+1462.5	yyyy-mm-dd hh:mm	1
+-1	yyyy-mm-dd hh:mm	1
+-0.25	yyyy-mm-dd hh:mm	1
+-366	yyyy-mm-dd hh:mm	1
+2957003.5	yyyy-mm-dd hh:mm	1
+2957004	yyyy-mm-dd hh:mm	1
+-1.5	[h]:mm	1
+1.5	[h]:mm	1
+-1.5	h:mm	1
+1.5	h:mm	1
+-1.5	[$-F800]d	1
+1.5	[$-F800]d	1
+-1.5	d;[$-409]h	1
+1.5	d;[$-409]h	1
+-1.5	0;[$-409]mmm	1
+1.5	0;[$-409]mmm	1
+'a b	@	0
+'a b	General	0
+'a b	0	0
+'a b	yyyy	0
+'a b	0;0;0;@	0
+'a b	0;0;0;"<"@">"	0
+'a b	0;0;0;	0
+'a b	0;0;0	0
+'a b	0;@	0
+'a b	0;0;@"!"	0
+'a b	@@	0
+'a b	"x"@	0
+'a b	@" "@	0
+'a b	0;0;0;General	0
+'a b	0;0;0;"-"	0
+'a b	0;0;0;[Red]	0
+'a b	0;0;0;_(@_)	0
+'a b	0;0;0;@*-	0
+'a b	0;0;0;*.@	0
+'a b	0;0;0;@,,x	0
+'a b	0;0;0;\@@	0
+'a b	[Red]@	0
+'a b	[$€-407]@	0
+'a b	[$-F800]@	0
+'	0;0;0;"<"@">"	0
+'12	0;0;0;"<"@">"	0
+'	@@	0
+'12	@@	0
+'	0;0;0;	0
+'12	0;0;0;	0
+'aaaaaaaaaaaaaaaaaaaaaaaaa	0;0;0;"<"@">"	0
+5	@	0
+-5	@	0
+0	@	0
+5	0;0;0;"x"@	0
+-5	0;0;0;"x"@	0
+0	0;0;0;"x"@	0
+-5	0;0;0;"x"	0
+0	0;0;0;"x"	0

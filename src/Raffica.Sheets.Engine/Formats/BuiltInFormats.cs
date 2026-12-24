@@ -23,7 +23,7 @@ public static class BuiltInFormats
             11 => "0.00E+00",
             12 => "# ?/?",
             13 => "# ??/??",
-            14 => ShortDateOf(culture),
+            14 => CodeOf(culture.DateTimeFormat.ShortDatePattern),
             15 => "d-mmm-yy",
             16 => "d-mmm",
             17 => "mmm-yy",
@@ -31,7 +31,7 @@ public static class BuiltInFormats
             19 => "h:mm:ss AM/PM",
             20 => "h:mm",
             21 => "h:mm:ss",
-            22 => ShortDateOf(culture) + " h:mm",
+            22 => CodeOf(culture.DateTimeFormat.ShortDatePattern) + " h:mm",
             37 => "#,##0 ;(#,##0)",
             38 => "#,##0 ;[Red](#,##0)",
             39 => "#,##0.00;(#,##0.00)",
@@ -67,17 +67,28 @@ public static class BuiltInFormats
         _ => null,
     };
 
-    /// <summary>The short date of a culture as a number format: the letters of .NET in lower case, anything else as it is.</summary>
-    private static string ShortDateOf(CultureInfo culture)
+    /// <summary>A date or time pattern of .NET as a number format.</summary>
+    internal static string CodeOf(string pattern)
     {
         var code = new StringBuilder();
-        foreach (var c in culture.DateTimeFormat.ShortDatePattern)
+        var isQuoted = false;
+        for (var i = 0; i < pattern.Length; i++)
         {
+            var c = pattern[i];
+            isQuoted ^= c == '\'';
+            if (c == 't' && !isQuoted)
+            {
+                code.Append("AM/PM");
+                i += i + 1 < pattern.Length && pattern[i + 1] == 't' ? 1 : 0;
+                continue;
+            }
+
             code.Append(c switch
             {
-                'd' or 'M' or 'y' => char.ToLowerInvariant(c).ToString(),
                 '\'' => "\"",
-                'g' => string.Empty, // the era
+                '\u202F' => " ", // newer language data has it before AM and PM, Windows a space
+                'M' or 'H' when !isQuoted => char.ToLowerInvariant(c).ToString(),
+                'g' when !isQuoted => string.Empty, // the era
                 _ => c.ToString(),
             });
         }

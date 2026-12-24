@@ -23,6 +23,10 @@ public sealed class NumberFormat
 
     private readonly FormatSection[] _numbers;
 
+    /// <summary>The section for texts and logical values; null shows them as they are, in the colour of <see cref="_plainColor"/>.</summary>
+    private readonly FormatSection? _text;
+    private readonly uint? _plainColor;
+
     /// <summary>
     /// Whether the only section stands alone: a number its condition does not take cannot be shown, instead of in the General form, and a
     /// negative one always has its sign.
@@ -30,9 +34,11 @@ public sealed class NumberFormat
     private readonly bool _isExclusive;
 
     /// <summary>An unsupported code when there are no sections.</summary>
-    internal NumberFormat(FormatSection[]? numbers, bool isExclusive, bool isDate)
+    internal NumberFormat(FormatSection[]? numbers, FormatSection? text, uint? plainColor, bool isExclusive, bool isDate)
     {
         _numbers = numbers ?? [];
+        _text = numbers is null ? null : text;
+        _plainColor = numbers is null ? null : plainColor;
         _isExclusive = isExclusive;
         IsSupported = numbers is not null;
         IsDate = isDate;
@@ -56,13 +62,16 @@ public sealed class NumberFormat
     public FormattedValue Format(in CellValue value, in FormatContext context) => value.Kind switch
     {
         CellKind.Number => FormatNumber(value.Number, context),
-        CellKind.Text => Plain(value.Text ?? string.Empty),
-        CellKind.Bool => Plain(value.Number != 0 ? "TRUE" : "FALSE"),
+        CellKind.Text => FormatText(value.Text ?? string.Empty),
+        CellKind.Bool => FormatText(value.Number != 0 ? "TRUE" : "FALSE"),
         CellKind.Error => Plain(TextOf(value.Error)),
         _ => Plain(string.Empty),
     };
 
     private static FormattedValue Plain(string text) => new(text, null, -1, '\0', false);
+
+    private FormattedValue FormatText(string text) =>
+        _text is null ? Plain(text) with { Color = _plainColor } : TextSection.Render(_text, text);
 
     private static string TextOf(CellError error) => error switch
     {
@@ -86,14 +95,15 @@ public sealed class NumberFormat
         }
 
         var size = Math.Abs(value);
+        var isNegative = value < 0;
         var (section, signed) = Choose(value);
-        var hasSign = signed && value < 0;
+        var hasSign = signed && isNegative;
         if (hasSign && section is not null && NumberRenderer.ShowsZero(section, size))
         {
             // There is no -0: Excel then asks for the section of the number without its sign, even if that has the places for it to be no
             // zero there ([>0.2]0.00;0 shows -0.3 as 0.30).
             section = Choose(size).Section;
-            hasSign = false;
+            hasSign = isNegative = false;
         }
 
         if (section is not null && NumberRenderer.IsUncertain(section, size))
@@ -101,9 +111,12 @@ public sealed class NumberFormat
             return NumberRenderer.Render(FormatSection.General, size, value < 0, context) with { Color = section.Color };
         }
 
-        return section is null
-            ? Plain(OverflowText) with { IsOverflow = true }
-            : NumberRenderer.Render(section, size, hasSign, context);
+        return section switch
+        {
+            null => Plain(OverflowText) with { IsOverflow = true },
+            { Shape: SectionShape.Date } => DateRenderer.Render(section, size, isNegative, hasSign, context),
+            _ => NumberRenderer.Render(section, size, hasSign, context),
+        };
     }
 
     /// <summary>
