@@ -12,7 +12,7 @@ public static class WorkbookComparer
 
     /// <summary>
     /// The first <paramref name="limit"/> differences, none for equal workbooks.
-    /// Ids of texts and formulas and the order of attributes do not count. Of a sheet that is loaded in neither workbook only the name is compared; loaded in one of them is a difference.
+    /// Ids of texts and formulas and the order of attributes do not count. Of a sheet that is loaded in neither workbook only name, kind and visibility are compared; loaded in one of them is a difference.
     /// </summary>
     public static IReadOnlyList<string> Differences(Workbook expected, Workbook actual, int limit = 20)
     {
@@ -78,6 +78,15 @@ public static class WorkbookComparer
     {
         const string Where = "workbook";
         report.AddIf(expected.Sheets.Count != actual.Sheets.Count, Where, "sheet count");
+
+        // The list of sheets is part of the workbook, whether they are loaded or not.
+        for (var i = 0; i < Math.Min(expected.Sheets.Count, actual.Sheets.Count) && !report.IsFull; i++)
+        {
+            var sheet = "sheet " + Number(i + 1);
+            report.AddIf(expected.Sheets[i].Kind != actual.Sheets[i].Kind, sheet, "kind");
+            report.AddIf(expected.Sheets[i].Visibility != actual.Sheets[i].Visibility, sheet, "visibility");
+        }
+
         report.AddIf(expected.ActiveSheet != actual.ActiveSheet, Where, "active sheet");
         report.AddIf(expected.Date1904 != actual.Date1904, Where, "date1904");
         report.AddIf(expected.IsTruncated != actual.IsTruncated, Where, "truncated");

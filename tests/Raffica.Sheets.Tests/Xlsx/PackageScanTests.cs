@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
 using Raffica.Sheets.Xlsx;
 using Xunit;

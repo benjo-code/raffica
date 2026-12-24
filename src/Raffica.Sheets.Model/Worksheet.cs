@@ -44,7 +44,13 @@ public sealed class Worksheet : IChangeOwner
 
     public string Name { get; }
 
-    /// <summary>Whether the whole sheet was read. Before that it cannot be changed. A sheet that is no worksheet (a chart sheet) is never loaded: only its name is known.</summary>
+    /// <summary>What the sheet holds. Belongs to the file.</summary>
+    public SheetKind Kind { get; internal set; }
+
+    /// <summary>Whether the file offers the sheet to the user. Belongs to the file.</summary>
+    public SheetVisibility Visibility { get; internal set; }
+
+    /// <summary>Whether the whole sheet was read. Before that it cannot be changed. A sheet that is no worksheet (<see cref="Kind"/>) is never loaded: only its name, kind and visibility are known.</summary>
     public bool IsLoaded { get; internal set; } = true;
 
     /// <summary>Rises with every change of the sheet, and not while a reader fills it (<see cref="CellStore.Revision"/> of <see cref="Cells"/> does).</summary>
