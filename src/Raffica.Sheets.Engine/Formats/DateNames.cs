@@ -192,7 +192,7 @@ internal sealed class DateNames
         var other = Volatile.Read(ref s_other);
         if (other is null || !ReferenceEquals(other.Item1, culture))
         {
-            var names = culture.DateTimeFormat;
+            var names = GregorianOf(culture);
             other = Tuple.Create(culture, new DateNames(
                 names.MonthNames,
                 names.AbbreviatedMonthNames,
@@ -204,5 +204,26 @@ internal sealed class DateNames
         }
 
         return other.Item2;
+    }
+
+    /// <summary>
+    /// The names and patterns of a culture for the Gregorian calendar. Excel shows its dates in every region; .NET has the months of the
+    /// Persian or the Islamic year where that is the usual calendar.
+    /// </summary>
+    public static DateTimeFormatInfo GregorianOf(CultureInfo culture)
+    {
+        if (culture.DateTimeFormat.Calendar is GregorianCalendar)
+        {
+            return culture.DateTimeFormat;
+        }
+
+        if (culture.OptionalCalendars.OfType<GregorianCalendar>().FirstOrDefault() is not { } calendar)
+        {
+            return DateTimeFormatInfo.InvariantInfo;
+        }
+
+        var format = (DateTimeFormatInfo)culture.DateTimeFormat.Clone();
+        format.Calendar = calendar;
+        return format;
     }
 }

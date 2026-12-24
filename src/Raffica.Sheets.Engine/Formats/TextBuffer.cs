@@ -20,7 +20,7 @@ internal ref struct TextBuffer(Span<char> initial)
         _span[Length++] = c;
     }
 
-    public void Append(string text)
+    public void Append(scoped ReadOnlySpan<char> text)
     {
         if (text.Length > _span.Length - Length)
         {

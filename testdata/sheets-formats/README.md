@@ -24,7 +24,7 @@ A workbook takes about 200 custom formats and refuses every one after that; the 
 |---|---|
 | Logical values and errors | German Excel shows `WAHR` and `#NV`; a file holds, and Sheets shows, `TRUE` and `#N/A`. Excel shows a logical value like a text and an error always plain. `DateFormatTests` holds it. |
 | Colours | `Range.Text` has none. They were read once from a PDF Excel exported (a colour behind the digits counts, one before an `@` does not colour a number) and from `Workbook.Colors` (the 56 colours). A text without a section of its own has the colour of a first section that is nothing but `General`, a colour, or both. `NumberFormatTests` and `DateFormatTests` hold them. |
-| `0.00` of 1E+300 | Too wide for the column, so Excel shows `#`. Sheets gives the digits and the grid decides whether they fit. The same holds for `[h]` of 1E+60. |
+| `0.00` of 1E+300 | Too wide for the column, so Excel shows `#`. Sheets gives the digits and the grid decides whether they fit. The same holds for `[h]` of 1E+60, up to the 255 digits of the widest column. |
 
 These are not supported, so Sheets shows the General form:
 
@@ -61,6 +61,7 @@ Sheets does the same, because the sign or the number would differ otherwise:
 - `A/P` shows the letters as the code writes them; with a language it is AM/PM of that language.
 - The language of the first section is the one of all sections, whatever the others name. The same goes for `[$-F800]` and `[$-F400]`: they count only in the first section, and then also stand in for every other section that has a `[$...]` of any kind.
 - A time is rounded to the smallest unit the section shows, hours to whole seconds. Half a unit is added first and the parts are taken from the sum one after the other; the order of the multiplications decides the numbers right between two seconds (`DateRenderer`).
+- The hours or minutes passed can be a whole one too many or too few where the smaller part is rounded over: 4.083327546296296 (97:59:59.5) as `[h]:mm:ss` is `98:59:59`, 0.0006886574074074074 (59.5 seconds) as `[m]:ss` is `1:59`, and 0.006244212962962963 (8:59.5) is `8:00`. Excel rounds the two parts apart from each other; the cases have about 200 such values.
 - A text whose section adds anything to it is shown only up to 255 characters in all, then as `#`.
 - A section of nothing but an empty currency shows nothing: `[Red][$-409]` of 3 is empty and of -9 is `-`.
 

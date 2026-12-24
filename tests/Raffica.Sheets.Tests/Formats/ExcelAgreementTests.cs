@@ -47,7 +47,7 @@ public sealed class ExcelAgreementTests
             }
         }
 
-        Assert.True(lines.Length >= 3500);
+        Assert.True(lines.Length >= 3700);
         Assert.True(differences.Count == 0, $"{differences.Count} of {lines.Length} cases differ:\n" + string.Join('\n', differences));
     }
 

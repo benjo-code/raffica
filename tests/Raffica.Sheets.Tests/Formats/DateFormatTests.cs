@@ -109,6 +109,48 @@ public sealed class DateFormatTests
         Assert.Equal("month 3", Show("mmmm", SomeDay, culture: greek).Text);
     }
 
+    /// <summary>These cultures count the years of another calendar in .NET; Excel shows the Gregorian date in every region.</summary>
+    [Theory]
+    [InlineData("fa-IR")]
+    [InlineData("ar-SA")]
+    [InlineData("ps-AF")]
+    [InlineData("ckb-IR")]
+    public void ACultureWithAnotherCalendarHasTheGregorianMonths(string name)
+    {
+        // The usual calendar is set by hand: it depends on the language data of the system.
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
+        culture.DateTimeFormat.Calendar = culture.OptionalCalendars.First(calendar => calendar is not GregorianCalendar);
+        var gregorian = (CultureInfo)culture.Clone();
+        gregorian.DateTimeFormat.Calendar = culture.OptionalCalendars.OfType<GregorianCalendar>().First();
+        var march = gregorian.DateTimeFormat.MonthNames[2];
+
+        Assert.NotEqual(culture.DateTimeFormat.MonthNames[2], march);
+        Assert.Equal($"15 {march} 2023", Show("d mmmm yyyy", 45000, culture: culture).Text);
+        var system = Show("[$-F800]d", 45000, culture: culture).Text;
+        Assert.Contains(march, system, StringComparison.Ordinal);
+        Assert.Contains("2023", system, StringComparison.Ordinal);
+        Assert.Equal(Show(BuiltInFormats.CodeOf(14, gregorian)!, 45000, culture: gregorian).Text, Show(BuiltInFormats.CodeOf(14, culture)!, 45000, culture: culture).Text);
+    }
+
+    [Theory]
+    [InlineData("\U0001E900bc", "\U0001E900")] // two code units
+    [InlineData("", "")]
+    public void TheFirstLetterOfAMonthIsAWholeCharacter(string month, string expected)
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("el-GR").Clone();
+        culture.DateTimeFormat.MonthNames = [.. Enumerable.Repeat(month, 13)];
+
+        Assert.Equal(expected, Show("mmmmm", SomeDay, culture: culture).Text);
+    }
+
+    [Fact]
+    public void TimePassedWithMoreDigitsThanAColumnTakesCannotBeShown()
+    {
+        Assert.Equal(new FormattedValue("####", null, -1, '\0', true), Show("[h]" + string.Concat(Enumerable.Repeat(" h", 126)), 1e300));
+        Assert.True(Show("[h]", 1e300).IsOverflow);
+        Assert.Equal(202, Show("[h]", 1e200).Text.Length);
+    }
+
     [Fact]
     public void TheFormsOfTheSystemAreThoseOfTheCulture()
     {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Raffica.Sheets.Engine.Formats;
 
@@ -15,6 +16,9 @@ internal ref struct DateRenderer : IDisposable
 
     /// <summary>29 February 1900, a day there never was: Excel has it for the sake of Lotus 1-2-3.</summary>
     private const int NoDay = 60;
+
+    /// <summary>The digits that fit into the widest column of Excel: more of them can only be shown as "####".</summary>
+    private const int WidestColumn = 255;
 
     /// <summary>From here on a number of seconds has no decimals.</summary>
     private const double LargestExact = 1L << 52;
@@ -87,6 +91,11 @@ internal ref struct DateRenderer : IDisposable
             foreach (var token in tokens)
             {
                 renderer.Write(token);
+                if (token.Kind == TokenKind.Elapsed && renderer._text.Length > WidestColumn)
+                {
+                    // [h] h h ... of 1E+300 has 300 digits each time.
+                    return new FormattedValue(NumberFormat.OverflowText, section.Color, -1, '\0', true);
+                }
             }
 
             return new FormattedValue(renderer._text.ToString(), section.Color, renderer._fillAt, renderer._fillCharacter, false);
@@ -105,7 +114,7 @@ internal ref struct DateRenderer : IDisposable
         var known = Volatile.Read(ref s_system);
         if (known is null || !ReferenceEquals(known.Culture, culture))
         {
-            var names = culture.DateTimeFormat;
+            var names = DateNames.GregorianOf(culture);
             known = new SystemForms(culture, SectionOf(names.LongDatePattern, "yyyy-mm-dd"), SectionOf(names.LongTimePattern, "hh:mm:ss"));
             Volatile.Write(ref s_system, known);
         }
@@ -244,7 +253,10 @@ internal ref struct DateRenderer : IDisposable
                 _text.Append(_names.Months[_month - 1]);
                 break;
             default:
-                _text.Append(_names.Months[_month - 1][0]);
+                // The first character, which some scripts write with two code units.
+                var name = _names.Months[_month - 1].AsSpan();
+                Rune.DecodeFromUtf16(name, out _, out var length);
+                _text.Append(name[..length]);
                 break;
         }
     }
