@@ -16,7 +16,7 @@ public sealed class TextLineTests
 
     private static async Task<DocumentLayout> LayOut(DocxFile docx, LayoutMode mode)
     {
-        var layout = DocumentLayout.Create(docx.Model, PageTestKit.Fonts, new LayoutOptions(mode));
+        var layout = DocumentLayout.Create(docx.Model, PageTestKit.ShippedFonts, new LayoutOptions(mode));
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;

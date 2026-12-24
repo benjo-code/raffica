@@ -43,7 +43,7 @@ public sealed class ReplaceOracleTests
         using var file = DocxFile.Open(Path.Combine(Root, id, id + ".docx"));
         var model = file.Model;
         var options = new LayoutOptions(mode);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, token);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p), format: new FormattingSteps.RefreshableFormat(model));
         var original = Dump(model);

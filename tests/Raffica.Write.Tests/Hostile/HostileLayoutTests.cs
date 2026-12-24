@@ -181,7 +181,7 @@ public sealed class HostileLayoutTests
     private static void LayOutAll(string body, string numbering)
     {
         var document = LayoutModel.Document(body, null, numbering);
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutFirstPage();
         _ = layout.Page(0);
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
@@ -191,7 +191,7 @@ public sealed class HostileLayoutTests
             _ = layout.Page(i);
         }
 
-        var flow = DocumentLayout.Create(LayoutModel.Document(body, null, numbering), PageTestKit.Fonts, new LayoutOptions(Mode: LayoutMode.Flow));
+        var flow = DocumentLayout.Create(LayoutModel.Document(body, null, numbering), PageTestKit.ShippedFonts, new LayoutOptions(Mode: LayoutMode.Flow));
         flow.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
     }
 }

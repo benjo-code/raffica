@@ -141,7 +141,7 @@ public sealed class SectionListTests
             }
 
             sectionsSeen += sections.Count;
-            var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
             var drawn = DrawnPageNumbers.Read(layout, document);
             var evenAndOdd = document.Settings?.EvenAndOddHeaders ?? false;
             for (var p = 0; p < layout.LaidOutPages; p++)

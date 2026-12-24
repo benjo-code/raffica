@@ -6,6 +6,8 @@ namespace Raffica.Write.Tests.Layout;
 
 public sealed class FontCatalogTests
 {
+    private static readonly string[] s_allowedLayoutReferences = ["Raffica.Fonts", "Raffica.Write.Model"];
+
     private sealed class NoSystemFonts : ISystemFonts
     {
         public FontFace? Match(string family, bool bold, bool italic) => null;
@@ -19,6 +21,19 @@ public sealed class FontCatalogTests
         {
             Asked.Add(family);
             return string.Equals(family, "Segoe UI", StringComparison.OrdinalIgnoreCase) ? face : null;
+        }
+    }
+
+    private sealed class FakeFallbackFonts(Func<int, FontFace?> match) : ISystemFonts
+    {
+        public List<(int Codepoint, bool Bold, bool Italic)> Asked { get; } = [];
+
+        public FontFace? Match(string family, bool bold, bool italic) => null;
+
+        public FontFace? MatchCharacter(int codepoint, bool bold, bool italic)
+        {
+            Asked.Add((codepoint, bold, italic));
+            return match(codepoint);
         }
     }
 
@@ -144,13 +159,68 @@ public sealed class FontCatalogTests
     }
 
     [Fact]
+    public void AFallbackFaceComesFromTheSystemAndIsCached()
+    {
+        var face = Catalog().Resolve("Carlito", false, false);
+        var fake = new FakeFallbackFonts(_ => face);
+        var catalog = Catalog(fake);
+
+        var first = catalog.ResolveFallback(0x1F600, false, false);
+        var second = catalog.ResolveFallback(0x1F600, false, false);
+
+        Assert.Same(face, first);
+        Assert.Same(first, second);
+        Assert.Equal([(0x1F600, false, false)], fake.Asked);
+
+        _ = catalog.ResolveFallback(0x1F600, true, false);
+        Assert.Equal(2, fake.Asked.Count);
+
+        var failing = new FakeFallbackFonts(_ => throw new InvalidOperationException("no font manager"));
+        var other = Catalog(failing);
+        Assert.Null(other.ResolveFallback(0x1F600, false, false));
+        Assert.Null(other.ResolveFallback(0x1F600, false, false));
+        Assert.Single(failing.Asked);
+
+        Assert.Null(Catalog().ResolveFallback(0x1F600, false, false));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0xD800)]
+    [InlineData(0xDFFF)]
+    [InlineData(0x110000)]
+    public void AFallbackForNoCharacterAsksNothing(int codepoint)
+    {
+        var fake = new FakeFallbackFonts(_ => null);
+
+        Assert.Null(Catalog(fake).ResolveFallback(codepoint, false, false));
+        Assert.Empty(fake.Asked);
+    }
+
+    [Fact]
+    public void TheSystemAnswersOnlyFacesThatHaveTheCharacterAndReadsEachOnce()
+    {
+        // Which fonts a machine has differs, so only what holds on every one of them is asserted.
+        var catalog = FontCatalog.CreateShipped();
+        var a = catalog.ResolveFallback('A', false, false);
+        var b = catalog.ResolveFallback('B', false, false);
+
+        Assert.True(a is null || a.Typeface.ContainsGlyph('A'));
+        Assert.True(b is null || b.Typeface.ContainsGlyph('B'));
+        if (a is not null && b is not null && a.Family == b.Family)
+        {
+            Assert.Same(a, b);
+        }
+    }
+
+    [Fact]
     public void LayoutGuard()
     {
-        var assembly = typeof(FontCatalog).Assembly;
+        var assembly = typeof(DocumentLayout).Assembly;
         var refs = assembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
         var raffica = refs.Where(n => n.StartsWith("Raffica.", StringComparison.Ordinal)).ToArray();
         // The compiler drops a reference the code does not use, so Model may be absent until the layout reads the model.
-        Assert.All(raffica, n => Assert.Equal("Raffica.Write.Model", n));
+        Assert.All(raffica, n => Assert.Contains(n, s_allowedLayoutReferences));
         Assert.DoesNotContain(refs, n => n is "Raffica.Core" or "Raffica.Write.Docx" or "Raffica.Shell" or "Raffica.Pdf");
         Assert.DoesNotContain(refs, n => n.StartsWith("Avalonia", StringComparison.Ordinal));
         Assert.Contains(assembly.GetCustomAttributes<AssemblyMetadataAttribute>(), a => a.Key == "IsTrimmable" && a.Value == "True");

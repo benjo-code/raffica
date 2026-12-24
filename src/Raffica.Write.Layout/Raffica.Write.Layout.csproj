@@ -7,11 +7,11 @@
   <ItemGroup>
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="HarfBuzzSharp" />
+    <ProjectReference Include="..\Raffica.Fonts\Raffica.Fonts.csproj" />
     <ProjectReference Include="..\Raffica.Write.Model\Raffica.Write.Model.csproj" />
+    <Using Include="Raffica.Fonts" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="..\Raffica.Shell\Assets\Fonts\Carlito-*.ttf" LogicalName="Raffica.Write.Layout.Fonts.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Fonts\Caladea-*.ttf" LogicalName="Raffica.Write.Layout.Fonts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Text\Patterns\*.pat.txt" LogicalName="Raffica.Write.Layout.Patterns.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

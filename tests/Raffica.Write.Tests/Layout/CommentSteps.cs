@@ -70,7 +70,7 @@ internal sealed class CommentSteps
 
     public static DocumentLayout Laid(WordDocument model)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, s_options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, s_options);
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         Assert.True(layout.IsComplete);
         return layout;

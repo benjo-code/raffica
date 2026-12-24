@@ -401,7 +401,7 @@ public sealed class ListEditingTests
     {
         var (document, editor, _) = Setup(Para("one") + Para("two") + Para("three"), noNumbering: true);
         Assert.Null(document.Numbering);
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
 
         var result = editor.ToggleList(Sel(P(document, 0), P(document, 1)), ListKind.Bullet);
@@ -431,7 +431,7 @@ public sealed class ListEditingTests
     public async Task LabelsAfterUndoAndRedoEqualTheReferenceCounter()
     {
         var (document, editor, _) = Setup(Para("a") + Para("b") + Para("c"));
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
 
         async Task Check(EditResult? result, string label)
@@ -700,7 +700,7 @@ public sealed class ListEditingTests
     {
         var (document, editor, _) = Setup(Para("a", InList(2)) + Para("b", InList(2, 1)) + Para("c", InList(2)) + Para("d", InList(2, 1)) + Para("e", InList(2, 1)));
         Assert.Equal(["1.", "1.1.", "2.", "2.1.", "2.2."], Labels(document));
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
 
         var result = editor.RestartNumbering(At(P(document, 4)));

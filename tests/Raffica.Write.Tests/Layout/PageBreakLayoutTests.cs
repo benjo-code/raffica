@@ -70,7 +70,7 @@ public sealed class PageBreakLayoutTests
     public void ThePagesAroundABreakAreWords(string name, string body, bool continuous, int pages, string paragraphPages)
     {
         var model = LayoutModel.Document(body + End(continuous));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
 
         Assert.True(pages == layout.LaidOutPages, $"{name}: {layout.LaidOutPages} pages, Word has {pages}");
@@ -95,7 +95,7 @@ public sealed class PageBreakLayoutTests
     public void TheCaretBehindATrailingBreakAndInTheSectionMarkBehindItHasAPlace()
     {
         var model = LayoutModel.Document(P("a") + Trailing("b") + Mark() + P("c") + End(false));
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         var broken = (Paragraph)model.Body.Blocks[1];
         var mark = (Paragraph)model.Body.Blocks[2];
@@ -291,7 +291,7 @@ public sealed class PageBreakLayoutTests
 
     private static async Task<DocumentLayout> CompleteAsync(WordDocument model)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         return layout;
     }

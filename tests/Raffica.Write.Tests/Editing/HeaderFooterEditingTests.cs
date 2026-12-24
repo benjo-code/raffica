@@ -38,7 +38,7 @@ public sealed class HeaderFooterEditingTests
 
     private static Dictionary<string, string> Parts(params (string Id, string Xml)[] parts) => parts.ToDictionary(p => p.Id, p => p.Xml, StringComparer.Ordinal);
 
-    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
 
     private static string[] Feet(WordDocument document) => [.. Pages(Lay(document)).Select(page => Lines(page)[^1])];
 

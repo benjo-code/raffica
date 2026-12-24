@@ -39,7 +39,7 @@ public sealed class WordCheckSectionFilesTests
         new(file.Model, (_, _) => ProjectionHost.Plain, format: new LayoutEffectiveFormat(file.Model));
 
     private static DocumentLayout LayOut(DocxFile file) =>
-        Finish(DocumentLayout.Create(file.Model, Fonts, new LayoutOptions()));
+        Finish(DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions()));
 
     /// <summary>A blank document (A4) with <paramref name="count"/> body paragraphs of about two lines each, several pages of them.</summary>
     private static DocxFile Filled(int count)

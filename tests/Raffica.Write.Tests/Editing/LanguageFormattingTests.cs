@@ -235,7 +235,7 @@ public sealed class LanguageFormattingTests
         }
 
         var options = new LayoutOptions(LayoutMode.Flow, 120f);
-        var layout = DocumentLayout.Create(doc, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(doc, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, CancellationToken.None);
         var editor = new TextEditor(doc, (s, p) => layout.ProjectionHost(s, p), format: new FormattingSteps.RefreshableFormat(doc));
         var before = Dump(P(doc));

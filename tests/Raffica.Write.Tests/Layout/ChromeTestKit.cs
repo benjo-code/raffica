@@ -95,7 +95,7 @@ internal static class ChromeTestKit
         return document;
     }
 
-    public static DocumentLayout Laid(WordDocument document) => Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+    public static DocumentLayout Laid(WordDocument document) => Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
 
     public static string FirstLine(LaidOutPage page) => Lines(page)[0];
 

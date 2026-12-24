@@ -30,7 +30,7 @@ public sealed class ReferencePageNumbersTests
     private static List<string> Drawn(string body)
     {
         var document = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions());
         var drawn = DrawnPageNumbers.Read(layout, document);
         var reference = ReferencePageNumbers.Numbers(document, [.. drawn.Select(d => d.Section)], [.. drawn.Select(d => d.StartsSection)], [.. drawn.Select(d => d.StartedMidPage)]);
         Assert.Equal(reference, drawn.Select(d => d.Number));
@@ -45,7 +45,7 @@ public sealed class ReferencePageNumbersTests
         foreach (var entry in CorpusManifest.Load(Root).Files)
         {
             using var file = DocxFile.Open(Corpus(entry.Id));
-            var layout = DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions());
             await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
             Assert.True(layout.IsComplete);
 

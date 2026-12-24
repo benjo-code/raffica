@@ -75,7 +75,7 @@ public sealed class StructureOracleTests
 
     private static async Task<DocumentLayout> LaidAsync(WordDocument model)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;
@@ -172,7 +172,7 @@ public sealed class StructureOracleTests
             var body = string.Concat(Enumerable.Range(0, fillers).Select(i => PageTestKit.P("line " + i)))
                 + PageTestKit.P("Heading", "<w:keepNext/>") + PageTestKit.P(longText) + PageTestKit.P("short");
             var model = LayoutModel.Document(body);
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
             await layout.LayOutRestAsync(null, CancellationToken.None);
             var steps = new StructureSteps(model, layout, new LayoutOptions());
             var heading = fillers;
@@ -213,7 +213,7 @@ public sealed class StructureOracleTests
         }
 
         var model = LayoutModel.Document(body.ToString());
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.LaidOutPages >= 20, "the document is only " + layout.LaidOutPages + " pages long");
         var steps = new StructureSteps(model, layout, new LayoutOptions()) { ThroughPage = (_, _) => 0 };

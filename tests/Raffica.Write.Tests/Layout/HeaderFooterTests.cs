@@ -106,7 +106,7 @@ public sealed class HeaderFooterTests
             Text("p") + Field("PAGE", "0") + Text(" of ") + Field("NUMPAGES", "0") + Text(" s") + Field("SECTION", "0") + Text(" of ") + Field("SECTIONPAGES", "0")))));
         var s1 = Sect(Footer("default", "fX"));
         var body = P("a") + PEnd("b", s1, Break) + P("c") + PEnd("d", Sect(), Break) + PEnd("e", Sect());
-        var layout = DocumentLayout.Create(Document(body, parts), Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(Document(body, parts), ShippedFonts, new LayoutOptions());
 
         // While the layout goes on the total is not known: the page says so instead of a wrong number, and the page is replaced when the layout is complete.
         layout.LayOutFirstPage();
@@ -137,7 +137,7 @@ public sealed class HeaderFooterTests
     [Fact]
     public void ProvisionalPagesAreMarkedAndReplacedOnceWhenTheLayoutCompletes()
     {
-        var layout = DocumentLayout.Create(CountedDocument(withTotal: true), Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(CountedDocument(withTotal: true), ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(1);
         Assert.Equal(0, layout.Revision);
         var early = new[] { layout.Page(0), layout.Page(1) };
@@ -168,7 +168,7 @@ public sealed class HeaderFooterTests
     [Fact]
     public void WithoutATotalNoPageIsProvisionalAndTheRevisionNeverChanges()
     {
-        var layout = DocumentLayout.Create(CountedDocument(withTotal: false), Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(CountedDocument(withTotal: false), ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(0);
         Assert.False(layout.Page(0).IsProvisional);
         Finish(layout);
@@ -180,7 +180,7 @@ public sealed class HeaderFooterTests
     [Fact]
     public void NoPageBuilderIsKeptAfterItsPageIsMade()
     {
-        var layout = DocumentLayout.Create(CountedDocument(withTotal: true), Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(CountedDocument(withTotal: true), ShippedFonts, new LayoutOptions());
         WeakReference? first = null;
         layout.PageFinished = builder =>
         {

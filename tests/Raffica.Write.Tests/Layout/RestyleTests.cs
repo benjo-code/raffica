@@ -24,7 +24,7 @@ public sealed class RestyleTests
 
     private static async Task<DocumentLayout> LaidAsync(WordDocument model)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         return layout;
     }
@@ -81,7 +81,7 @@ public sealed class RestyleTests
     public void RestyleAfterAFaultThrows()
     {
         using var file = DocxFile.Open(Thesis);
-        var layout = DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.BeforePage = published =>
         {
             if (published == 1)

@@ -20,7 +20,7 @@ public sealed class IncrementalCoverageTests
 
     private static async Task<DocumentLayout> LaidAsync(WordDocument model, LayoutMode mode = LayoutMode.Pages)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions(mode));
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions(mode));
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;
@@ -548,7 +548,7 @@ public sealed class IncrementalCoverageTests
     public async Task AnEditAfterReplaceModelIsRefilledLikeAnyOther()
     {
         var bytes = File.ReadAllBytes(Corpus("thesis"));
-        var fonts = PageTestKit.Fonts;
+        var fonts = PageTestKit.ShippedFonts;
         using var prefix = DocxFile.OpenPrefix(bytes, 64);
         var layout = DocumentLayout.Create(prefix.Model, fonts, new LayoutOptions());
         layout.LayOutFirstPage();
@@ -576,7 +576,7 @@ public sealed class IncrementalCoverageTests
     {
         using var file = DocxFile.Open(Corpus("thesis"));
         var model = file.Model;
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(80);
         Assert.False(layout.IsComplete);
 
@@ -648,7 +648,7 @@ public sealed class IncrementalCoverageTests
         var table = $"<w:tbl><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr>{outerCell}</w:tr></w:tbl>";
         var model = LayoutModel.Document(Plain("before") + table + Plain("after"));
         var styles = new StyleResolver(model.Styles, model.Settings, model.Numbering);
-        var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.Fonts), model.Settings);
+        var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.ShippedFonts), model.Settings);
         var flat = FlatBlocks.From(model.Body.Blocks);
         var plan = (TablePlan)planner.PlanFor(flat[1])!;
         Assert.Equal(1, plan.BodyIndex);

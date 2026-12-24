@@ -19,7 +19,7 @@ public sealed class ChromeRefreshTests
 
     private static async Task<DocumentLayout> LaidAsync(WordDocument model)
     {
-        var layout = DocumentLayout.Create(model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;
@@ -175,7 +175,7 @@ public sealed class ChromeRefreshTests
     {
         var parts = Parts(("hD", HeaderPart(Line("DEFAULT"))), ("fX", FooterPart(Para(Text("of ") + Field("NUMPAGES", "0") + Text(" tail")))));
         var model = Document(Document8Pages(Header("default", "hD") + Footer("default", "fX")), parts);
-        var layout = DocumentLayout.Create(model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(2);
         Assert.False(layout.IsComplete);
         var laid = layout.LaidOutPages;
@@ -254,7 +254,7 @@ public sealed class ChromeRefreshTests
     public async Task AddingATotalFieldToAHeaderWhileTheLayoutIsIncompleteEndsWithTheRealTotalEverywhere()
     {
         var model = Document(Document8Pages(Header("default", "hD")), Parts(("hD", HeaderPart(Line("DEFAULT")))));
-        var layout = DocumentLayout.Create(model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(2);
         Assert.False(layout.IsComplete);
 
@@ -269,7 +269,7 @@ public sealed class ChromeRefreshTests
     public async Task TakingATotalFieldOutOfAHeaderWhileTheLayoutIsIncompleteLeavesNothingProvisional()
     {
         var model = Document(Document8Pages(Header("default", "hD")), Parts(("hD", HeaderPart(WithTotal))));
-        var layout = DocumentLayout.Create(model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(2);
         Assert.False(layout.IsComplete);
         Assert.True(layout.Page(0).IsProvisional);
@@ -322,7 +322,7 @@ public sealed class ChromeRefreshTests
     {
         var bytes = File.ReadAllBytes(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
         using var prefix = DocxFile.OpenPrefix(bytes, 64);
-        var layout = DocumentLayout.Create(prefix.Model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(prefix.Model, ShippedFonts, new LayoutOptions());
         layout.LayOutFirstPage();
         using var full = DocxFile.Open(bytes);
         var model = full.Model;
@@ -356,7 +356,7 @@ public sealed class ChromeRefreshTests
 
     private static string[] FullTexts(WordDocument model)
     {
-        var full = DocumentLayout.Create(model, Fonts, new LayoutOptions());
+        var full = DocumentLayout.Create(model, ShippedFonts, new LayoutOptions());
         full.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         return Texts(full);
     }
@@ -547,7 +547,7 @@ public sealed class ChromeRefreshTests
     public async Task AFooterEditOnAnIncompleteLayoutIsRightAfterTheRestIsLaidOut()
     {
         var model = PageFooterDocument();
-        var layout = DocumentLayout.Create(model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(30);
         Assert.False(layout.IsComplete);
 

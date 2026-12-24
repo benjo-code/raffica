@@ -535,7 +535,7 @@ public sealed class RevisionPropertyAndTableTests
         {
             var model = LayoutModel.Document(SectionsBody());
             var options = new LayoutOptions();
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
             await layout.LayOutRestAsync(null, token);
             var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
             var original = Dump(model);
@@ -582,7 +582,7 @@ public sealed class RevisionPropertyAndTableTests
         var body = PageTestKit.PEnd("a", Sect("12240", SectChange("8000", 1))) + Para(Run("b ") + Stamped("ins", Run("new"), 5)) + Para(Run("z")) + Sect("12240");
         var model = LayoutModel.Document(body);
         var options = new LayoutOptions();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, token);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
         var original = Dump(model);
@@ -626,7 +626,7 @@ public sealed class RevisionPropertyAndTableTests
         {
             var model = LayoutModel.Document(FixtureBody(fixture));
             var options = new LayoutOptions();
-            var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+            var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
             await layout.LayOutRestAsync(null, token);
             var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
             var original = Dump(model);
@@ -745,7 +745,7 @@ public sealed class RevisionPropertyAndTableTests
         var body = intro + Table(rows) + Para(Run("after")) + Para(Run("end"));
         var model = LayoutModel.Document(body);
         var options = new LayoutOptions();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, token);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));
         var original = Dump(model);

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
+using System.Text;
 
-namespace Raffica.Write.Layout;
+namespace Raffica.Fonts;
 
 /// <summary>
 /// Turns the font name of a document into a face. Carlito (for Calibri) and Caladea (for Cambria) ship in the assembly; a
@@ -9,7 +10,7 @@ namespace Raffica.Write.Layout;
 /// </summary>
 public sealed class FontCatalog
 {
-    private const string ResourcePrefix = "Raffica.Write.Layout.Fonts.";
+    private const string ResourcePrefix = "Raffica.Fonts.";
     private const string Sans = "Carlito";
     private const string Serif = "Caladea";
 
@@ -22,6 +23,7 @@ public sealed class FontCatalog
     private readonly ISystemFonts _system;
     private readonly ConcurrentDictionary<(string Family, bool Bold, bool Italic), Lazy<FontFace>> _shipped = new();
     private readonly ConcurrentDictionary<(string Name, bool Bold, bool Italic), FontFace> _resolved = new();
+    private readonly ConcurrentDictionary<(int Codepoint, bool Bold, bool Italic), Lazy<FontFace?>> _fallbacks = new();
     private int _loaded;
 
     private FontCatalog(ISystemFonts system) => _system = system;
@@ -62,6 +64,32 @@ public sealed class FontCatalog
         }
 
         return _resolved.GetOrAdd(key, Find(name, bold, italic));
+    }
+
+    /// <summary>
+    /// An installed face that has <paramref name="codepoint"/>, for a character the requested face lacks, or null. The system is asked
+    /// once per character and style (a failure counts as null). Never throws.
+    /// </summary>
+    public FontFace? ResolveFallback(int codepoint, bool bold, bool italic)
+    {
+        if (!Rune.IsValid(codepoint))
+        {
+            return null;
+        }
+
+        return _fallbacks.GetOrAdd((codepoint, bold, italic), k => new Lazy<FontFace?>(() => FindFallback(k.Codepoint, k.Bold, k.Italic))).Value;
+    }
+
+    private FontFace? FindFallback(int codepoint, bool bold, bool italic)
+    {
+        try
+        {
+            return _system.MatchCharacter(codepoint, bold, italic);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     private FontFace Find(string name, bool bold, bool italic)

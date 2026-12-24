@@ -74,7 +74,7 @@ public sealed class SectionOracleTests
 
     internal static async Task<DocumentLayout> LaidAsync(WordDocument model)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete);
         return layout;
@@ -323,7 +323,7 @@ public sealed class SectionWallClockTests
         body.Append(PageTestKit.P("last")).Append(PageTestKit.Sect());
         var model = LayoutModel.Document(body.ToString());
         var options = new LayoutOptions();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.Equal(1001, SectionList.Of(model).Count);
         var editor = new TextEditor(model, (s, p) => layout.ProjectionHost(s, p));

@@ -113,7 +113,7 @@ public sealed class StartupTests
     {
         var assembly = typeof(FontCatalog).Assembly;
         long size;
-        using (var stream = assembly.GetManifestResourceStream("Raffica.Write.Layout.Fonts.Carlito-Regular.ttf")!)
+        using (var stream = assembly.GetManifestResourceStream("Raffica.Fonts.Carlito-Regular.ttf")!)
         {
             size = stream.Length;
         }
@@ -197,7 +197,7 @@ public sealed class StartupTests
     [Fact]
     public void ReplaceModelRequiresAFinalFirstPage()
     {
-        var fonts = PageTestKit.Fonts;
+        var fonts = PageTestKit.ShippedFonts;
         var small = DocumentLayout.Create(LayoutModel.Document(Body(3)), fonts, new LayoutOptions());
 
         // Before page 1 exists.
@@ -213,7 +213,7 @@ public sealed class StartupTests
     [Fact]
     public async Task ReplaceModelRefusesAnotherStartAndLeavesTheLayoutUsable()
     {
-        var fonts = PageTestKit.Fonts;
+        var fonts = PageTestKit.ShippedFonts;
         var layout = DocumentLayout.Create(LayoutModel.Document(Body(120)), fonts, new LayoutOptions());
         layout.LayOutFirstPage();
         Assert.True(layout.FirstPageIsFinal);
@@ -230,7 +230,7 @@ public sealed class StartupTests
     [Fact]
     public void ReplaceModelRefusesAfterMorePagesWerePublished()
     {
-        var layout = DocumentLayout.Create(LayoutModel.Document(Body(200)), PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(LayoutModel.Document(Body(200)), PageTestKit.ShippedFonts, new LayoutOptions());
         layout.LayOutThrough(1);
         Assert.True(layout.FirstPageIsFinal);
         Assert.Throws<InvalidOperationException>(() => layout.ReplaceModel(LayoutModel.Document(Body(200))));

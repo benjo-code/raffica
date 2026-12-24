@@ -127,7 +127,7 @@ public sealed class TocTabSequenceTests
         // Null when every entry that can have its page number at the right edge has it.
         public string? Check(ref int asserted, ref int excluded)
         {
-            var layout = Finish(DocumentLayout.Create(Model, Fonts, new LayoutOptions()));
+            var layout = Finish(DocumentLayout.Create(Model, ShippedFonts, new LayoutOptions()));
             var margin = layout.Caret(new TextPosition(StoryRef.Body, (Paragraph)Model.Body.Blocks[0], 0), 0)!.Value.X;
             foreach (var (entry, index) in Entries(Model).Select((e, i) => (e, i)))
             {

@@ -257,7 +257,7 @@ public sealed class EffectiveFormatTests
             var model = docx.Model;
             var format = new LayoutEffectiveFormat(model);
             var styles = new StyleResolver(model.Styles, model.Settings, model.Numbering);
-            var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.Fonts), model.Settings);
+            var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.ShippedFonts), model.Settings);
             foreach (var (paragraph, inTable) in AllParagraphs(model.Body.Blocks))
             {
                 // This comparison only pins the field mapping (ForParagraph and ResolveParagraph share Resolve); the planner comparisons below carry the proof.
@@ -323,7 +323,7 @@ public sealed class EffectiveFormatTests
             "<w:p><w:r><w:t>before</w:t></w:r></w:p>" + Tbl("<w:tr>" + Cell("h1") + Cell("h2") + "</w:tr><w:tr>" + Cell("b1") + Cell("b2") + "</w:tr>"),
             LayoutModel.StylesPart(Base + style));
         var styles = new StyleResolver(document.Styles, document.Settings, document.Numbering);
-        var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), new ParagraphLayouter(PageTestKit.Fonts), document.Settings);
+        var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), new ParagraphLayouter(PageTestKit.ShippedFonts), document.Settings);
         var tablePlan = (TablePlan)planner.PlanFor(FlatBlocks.From(document.Body.Blocks)[1])!;
         var table = (Table)document.Body.Blocks[1];
         var format = new LayoutEffectiveFormat(document);
@@ -358,7 +358,7 @@ public sealed class EffectiveFormatTests
     private static void AssertCellsMatchTheLayout(WordDocument document, int tableIndex)
     {
         var styles = new StyleResolver(document.Styles, document.Settings, document.Numbering);
-        var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), new ParagraphLayouter(PageTestKit.Fonts), document.Settings);
+        var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), new ParagraphLayouter(PageTestKit.ShippedFonts), document.Settings);
         var flat = FlatBlocks.From(document.Body.Blocks);
         var plan = (TablePlan)planner.PlanFor(flat[tableIndex])!;
         var table = (Table)document.Body.Blocks[tableIndex];

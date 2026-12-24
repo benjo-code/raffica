@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using HarfBuzzSharp;
 using SkiaSharp;
 
-namespace Raffica.Write.Layout;
+namespace Raffica.Fonts;
 
 /// <summary>
 /// One font face: the Skia typeface that draws and measures, the HarfBuzz font that shapes, and the vertical metrics.

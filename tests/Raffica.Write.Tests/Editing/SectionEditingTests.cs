@@ -27,7 +27,7 @@ public sealed class SectionEditingTests
 
     private static string Pg(string text) => P(text, "<w:pageBreakBefore/>");
 
-    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+    private static DocumentLayout Lay(WordDocument document) => Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
 
     // The last line of every page: the footer when the page has one, else the page's own text.
     private static string[] Feet(WordDocument document)

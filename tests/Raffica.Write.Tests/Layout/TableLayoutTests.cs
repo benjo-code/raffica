@@ -20,7 +20,7 @@ public sealed class TableLayoutTests
         var document = LayoutModel.Document(body, styles);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes($"<w:settings xmlns:w=\"{LayoutModel.W}\">{settings}</w:settings>"));
         document.Settings = SettingsXml.Read(stream);
-        return Finish(DocumentLayout.Create(document, Fonts, options ?? new LayoutOptions()));
+        return Finish(DocumentLayout.Create(document, ShippedFonts, options ?? new LayoutOptions()));
     }
 
     private static string Cell(string text, string tcPr = "") =>
@@ -511,7 +511,7 @@ public sealed class TableLayoutTests
             table + Sect(),
             footnotes: ChromeTestKit.FootnotesPart(ChromeTestKit.Footnote(1, "note text")),
             settingsInner: Compat15);
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         var lines = Lines(layout.Page(0));
         Assert.Contains(lines, l => l.Contains("note text", StringComparison.Ordinal));
         Assert.Equal(1, layout.LaidOutPages);
@@ -525,7 +525,7 @@ public sealed class TableLayoutTests
             P("body") + "<w:sectPr>" + ChromeTestKit.Header("default", "rId1") + Pgsz(612f, 792f) + Margins(72f, 72f, 72f, 72f) + "</w:sectPr>",
             parts: new Dictionary<string, string> { ["rId1"] = header },
             settingsInner: Compat15);
-        var layout = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions()));
         Assert.Equal(["left", "right", "body"], Lines(layout.Page(0)));
     }
 

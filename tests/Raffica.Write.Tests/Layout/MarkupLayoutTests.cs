@@ -28,7 +28,7 @@ public sealed class MarkupLayoutTests
     private static (WordDocument Document, DocumentLayout Layout) Lay(string body, LayoutOptions options)
     {
         var document = LayoutModel.Document(body + Sect());
-        return (document, Finish(DocumentLayout.Create(document, Fonts, options)));
+        return (document, Finish(DocumentLayout.Create(document, ShippedFonts, options)));
     }
 
     private static Paragraph First(WordDocument document) => (Paragraph)document.Body.Blocks[0];
@@ -48,7 +48,7 @@ public sealed class MarkupLayoutTests
 
     private static DocumentLayout GeneratedLayout(WordDocument model, LayoutOptions options)
     {
-        var layout = DocumentLayout.Create(model, Fonts, options);
+        var layout = DocumentLayout.Create(model, ShippedFonts, options);
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         return layout;
     }
@@ -327,8 +327,8 @@ public sealed class MarkupLayoutTests
     {
         var body = Para(Run("plain first line")) + Para(Run("alpha "), Ins(2, "inserted "), Del(3, "removed "), Run("omega"));
         var document = LayoutModel.Document(body + Sect());
-        var off = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(LayoutMode.Flow)));
-        var on = Finish(DocumentLayout.Create(document, Fonts, new LayoutOptions(LayoutMode.Flow, Markup: true)));
+        var off = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions(LayoutMode.Flow)));
+        var on = Finish(DocumentLayout.Create(document, ShippedFonts, new LayoutOptions(LayoutMode.Flow, Markup: true)));
 
         // Off: the strip is as wide as the text (no gutter, no bar); on: a gutter of its own, in which the bar stands.
         Assert.Equal(520f, off.Page(0).Width);
@@ -395,7 +395,7 @@ public sealed class MarkupLayoutTests
         var body = Para(Run("head "), Del(1, "ghost words that wrap on the line "), Run("tail of the first paragraph")) +
             "<w:tbl><w:tblPr><w:tblW w:w=\"4000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr>" + cell + "</w:tr></w:tbl>" + Para(Run("after ") + Ins(2, "new "), Del(3, "old "));
         var document = LayoutModel.Document(body + Sect());
-        var layout = Finish(DocumentLayout.Create(document, Fonts, options));
+        var layout = Finish(DocumentLayout.Create(document, ShippedFonts, options));
         var edits = TestEdit.Paragraphs(document);
         foreach (var (paragraph, offset) in new[] { (edits[0].Paragraph, 5), (edits[0].Paragraph, 4), (edits[0].Paragraph, 6), (edits[1].Paragraph, 5), (edits[1].Paragraph, 0), (edits[2].Paragraph, 6) })
         {

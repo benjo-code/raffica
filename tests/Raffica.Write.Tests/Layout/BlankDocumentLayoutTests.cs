@@ -11,7 +11,7 @@ public sealed class BlankDocumentLayoutTests
     public async Task ABlankDocumentLaysOutAsOneEmptyPage()
     {
         using var file = DocxFile.Open(BlankDocument.Create(PaperSize.A4));
-        var layout = DocumentLayout.Create(file.Model, Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(file.Model, ShippedFonts, new LayoutOptions());
         await layout.LayOutRestAsync(null, TestContext.Current.CancellationToken);
         Assert.True(layout.IsComplete);
         Assert.Equal(1, layout.LaidOutPages);

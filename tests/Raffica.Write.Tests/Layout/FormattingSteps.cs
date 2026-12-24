@@ -60,7 +60,7 @@ internal sealed class FormattingSteps
         foreach (var entry in CorpusManifest.Load(root).Files.Where(f => f.Id != "thesis"))
         {
             using var file = DocxFile.Open(Path.Combine(root, entry.Id, entry.Id + ".docx"));
-            var layout = DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions(mode));
+            var layout = DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions(mode));
             await layout.LayOutRestAsync(null, CancellationToken.None);
             var steps = new FormattingSteps(file.Model, layout, new LayoutOptions(mode));
             await steps.RunAllAsync(entry.Id.Length * 7919 + (int)mode, $"{entry.Id} {mode}");

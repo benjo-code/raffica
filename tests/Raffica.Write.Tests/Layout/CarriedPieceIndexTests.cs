@@ -19,7 +19,7 @@ public sealed class CarriedPieceIndexTests
     private static void InsertBeforeThenEditAfter(string body, int carryingPage, string edited)
     {
         var model = LayoutModel.Document(body);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         Assert.True(layout.LaidOutPages > carryingPage);
 
@@ -47,7 +47,7 @@ public sealed class CarriedPieceIndexTests
     public void EnterBeforeAManualBreakAndTypingBehindItEqualAFullLayout()
     {
         var model = LayoutModel.Document(FirstPages("on the second page") + Broken + After);
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions());
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions());
         PageTestKit.Finish(layout);
         var editor = new TextEditor(model, (story, paragraph) => layout.ProjectionHost(story, paragraph));
 
@@ -75,7 +75,7 @@ public sealed class CarriedPieceIndexTests
         var runs = string.Concat(Enumerable.Repeat("<w:t>text</w:t><w:br w:type=\"page\"/>", Breaks));
         var model = LayoutModel.Document($"<w:p><w:r>{runs}<w:t>end</w:t></w:r></w:p>");
         var styles = new StyleResolver(model.Styles, model.Settings, model.Numbering);
-        var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.Fonts), model.Settings);
+        var planner = new BlockPlanner(styles, new NumberingCounter(model.Numbering), new ParagraphLayouter(PageTestKit.ShippedFonts), model.Settings);
         var whole = (ParagraphPlan)planner.PlanFor(FlatBlocks.From(model.Body.Blocks)[0])!;
 
         var parts = new List<ParagraphPlan>();

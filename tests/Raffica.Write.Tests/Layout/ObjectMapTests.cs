@@ -70,7 +70,7 @@ public sealed class ObjectMapTests
     }
 
     private static DocumentLayout Lay(WordDocument document, LayoutOptions? options = null) =>
-        Finish(DocumentLayout.Create(document, Fonts, options ?? new LayoutOptions()));
+        Finish(DocumentLayout.Create(document, ShippedFonts, options ?? new LayoutOptions()));
 
     [Fact]
     public void AnInlinePictureGetsABoxWithItsIdentity()

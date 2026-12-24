@@ -23,7 +23,7 @@ public sealed class StateSnapshotTests
     private static BlockPlanner PlannerFor(WordDocument document, PlanContext? context = null)
     {
         var styles = new StyleResolver(document.Styles, document.Settings, document.Numbering);
-        var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), new ParagraphLayouter(Fonts), document.Settings);
+        var planner = new BlockPlanner(styles, new NumberingCounter(document.Numbering), new ParagraphLayouter(ShippedFonts), document.Settings);
         if (context is not null)
         {
             planner.Context = context;

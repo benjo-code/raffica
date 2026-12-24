@@ -60,7 +60,7 @@ public sealed class LinkReplaceBreakProofTests
         using var file = DocxFile.Open(source);
         var model = file.Model;
         var options = new LayoutOptions();
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         await layout.LayOutRestAsync(null, Cancel);
         Assert.True(layout.LaidOutPages > 2);
         var format = new FormattingSteps.RefreshableFormat(model);

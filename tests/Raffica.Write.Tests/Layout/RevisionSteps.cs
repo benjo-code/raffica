@@ -75,7 +75,7 @@ internal sealed class RevisionSteps
 
     public static DocumentLayout Laid(WordDocument model, LayoutOptions options)
     {
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, options);
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, options);
         layout.LayOutRestAsync(null, CancellationToken.None).GetAwaiter().GetResult();
         Assert.True(layout.IsComplete);
         return layout;

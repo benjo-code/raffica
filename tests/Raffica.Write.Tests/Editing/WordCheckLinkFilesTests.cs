@@ -137,7 +137,7 @@ public sealed class WordCheckLinkFilesTests
         var path = Path.Combine(folder, name);
         await file.SaveAsync(path, Cancel);
         using var reopened = DocxFile.Open(path);
-        var layout = Finish(DocumentLayout.Create(reopened.Model, Fonts, new LayoutOptions()));
+        var layout = Finish(DocumentLayout.Create(reopened.Model, ShippedFonts, new LayoutOptions()));
         var expected = ExpectedOf(reopened.Model, layout.LaidOutPages);
         await File.WriteAllTextAsync(Path.ChangeExtension(path, ".expected.json"), JsonSerializer.Serialize(expected, WordCheckLinkJson.Default.WordCheckExpected), new UTF8Encoding(false), Cancel);
         var skip = Path.ChangeExtension(path, ".skip.json");

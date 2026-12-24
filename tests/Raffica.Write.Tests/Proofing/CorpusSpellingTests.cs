@@ -71,7 +71,7 @@ public sealed class CorpusSpellingTests(Xunit.ITestOutputHelper output) : IDispo
     {
         using var file = DocxFile.Open(Path.Combine(Root, id, id + ".docx"));
         var model = file.Model;
-        var layout = DocumentLayout.Create(model, PageTestKit.Fonts, new LayoutOptions(LayoutMode.Pages));
+        var layout = DocumentLayout.Create(model, PageTestKit.ShippedFonts, new LayoutOptions(LayoutMode.Pages));
         await layout.LayOutRestAsync(null, CancellationToken.None);
         Assert.True(layout.IsComplete, id);
         var format = new LayoutEffectiveFormat(model);

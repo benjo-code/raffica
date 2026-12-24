@@ -13,7 +13,7 @@ public sealed class GlyphRunTextTests
     {
         var bytes = File.ReadAllBytes(Path.Combine(TestData.Root, "testdata", "write-corpus", "thesis", "thesis.docx"));
         using var file = DocxFile.Open(bytes);
-        var layout = PageTestKit.Finish(DocumentLayout.Create(file.Model, PageTestKit.Fonts, new LayoutOptions()));
+        var layout = PageTestKit.Finish(DocumentLayout.Create(file.Model, PageTestKit.ShippedFonts, new LayoutOptions()));
         return PageTestKit.Pages(layout);
     }
 
@@ -131,11 +131,11 @@ public sealed class GlyphRunTextTests
             + $"<w:del w:id=\"1\" {Who}><w:r><w:delText xml:space=\"preserve\">gone </w:delText></w:r></w:del>"
             + "<w:r><w:t xml:space=\"preserve\">beta</w:t></w:r></w:p>" + PageTestKit.Sect();
         var document = LayoutModel.Document(body);
-        var marked = PageTestKit.Finish(DocumentLayout.Create(document, PageTestKit.Fonts, new LayoutOptions(Markup: true)));
+        var marked = PageTestKit.Finish(DocumentLayout.Create(document, PageTestKit.ShippedFonts, new LayoutOptions(Markup: true)));
         Assert.Equal("alpha gone beta", string.Concat(PageTestKit.Runs(marked.Page(0)).Select(r => r.Text.ToString())));
 
         var plain = LayoutModel.Document(PageTestKit.P("alpha beta") + PageTestKit.Sect());
-        var layout = PageTestKit.Finish(DocumentLayout.Create(plain, PageTestKit.Fonts, new LayoutOptions()));
+        var layout = PageTestKit.Finish(DocumentLayout.Create(plain, PageTestKit.ShippedFonts, new LayoutOptions()));
         var paragraph = (Paragraph)plain.Body.Blocks[0];
         Assert.True(layout.SetPreedit(new TextPosition(StoryRef.Body, paragraph, 6), "XYZ"));
         Assert.Equal("alpha XYZbeta", string.Concat(PageTestKit.Runs(layout.Page(0)).Select(r => r.Text.ToString())));
