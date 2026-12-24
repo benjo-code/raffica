@@ -39,8 +39,18 @@ public enum IconKind
     Rating,
 }
 
-/// <summary>What a colour rule adds to a cell: a bar between two shares of its width, or an icon. <paramref name="Color"/> is that of the bar or the icon.</summary>
-public sealed record CellDecoration(double? BarFrom, double? BarTo, uint Color, IconKind? Icon);
+/// <summary>
+/// What colour rules add to a cell: a bar between two shares of its width, an icon, or both. <paramref name="Color"/> is that of the bar, without one that of
+/// the icon.
+/// </summary>
+public sealed record CellDecoration(double? BarFrom, double? BarTo, uint Color, IconKind? Icon)
+{
+    /// <summary>The colour of the icon, which can stand on a bar with another one.</summary>
+    public uint IconColor { get; init; } = Color;
+
+    /// <summary>The cell shows what is added to it in the place of its value.</summary>
+    public bool HidesValue { get; init; }
+}
 
 /// <summary>One line of text and where it starts on its baseline.</summary>
 public readonly record struct TextLine(ShapedText Shaped, SKPoint Origin);
@@ -54,7 +64,9 @@ public readonly record struct TextLine(ShapedText Shaped, SKPoint Origin);
 /// <param name="TextClip">
 /// Where the text may be drawn. Wider than <paramref name="Bounds"/> when the text runs over empty neighbours, and then as wide as the columns it touches.
 /// </param>
-/// <param name="Text">What is shown, "####" included; empty while the cell is loading and with <see cref="HasTinyText"/>.</param>
+/// <param name="Text">
+/// What is shown, "####" included; empty while the cell is loading, with <see cref="HasTinyText"/> and where the decoration hides the value.
+/// </param>
 /// <param name="Shaped">The first line of the text. Null without a text, and in a header too small for its text.</param>
 /// <param name="Look">The look with the colour the number format asks for.</param>
 /// <param name="TextOrigin">The left end of the first line on its baseline.</param>

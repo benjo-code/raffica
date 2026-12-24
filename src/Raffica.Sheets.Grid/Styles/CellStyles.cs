@@ -56,12 +56,17 @@ public sealed class CellStyles
     public CellLook WithDifferential(CellLook look, int dxfId)
     {
         ArgumentNullException.ThrowIfNull(look);
-        if (dxfId < 0 || dxfId >= _styles.Differentials.Count)
-        {
-            return look;
-        }
+        return dxfId < 0 || dxfId >= _styles.Differentials.Count ? look : Changed(new Change(look, dxfId, 0));
+    }
 
-        var key = new Change(look, dxfId);
+    /// <summary>The look with another fill. The same look and colour give the same instance.</summary>
+    internal CellLook WithFill(CellLook look, uint fill) => look.Fill == fill ? look : Changed(new Change(look, -1, fill));
+
+    /// <summary>The colour of an element, null for an automatic one and for one that cannot be told.</summary>
+    internal uint? ColorOf(StyleXml color) => _colors.Resolve(color);
+
+    private CellLook Changed(in Change key)
+    {
         if (_changed.TryGetValue(key, out var changed))
         {
             return changed;
@@ -73,7 +78,7 @@ public sealed class CellStyles
             _changed.Clear();
         }
 
-        return _changed.GetOrAdd(key, With(look, _differentials.GetOrAdd(dxfId, ReadDifferential)));
+        return _changed.GetOrAdd(key, key.DxfId < 0 ? key.Look with { Fill = key.Fill } : With(key.Look, _differentials.GetOrAdd(key.DxfId, ReadDifferential)));
     }
 
     private CellLook With(CellLook look, Differential change)
@@ -281,11 +286,11 @@ public sealed class CellStyles
 
     private sealed record Differential(StyleXml? Font, bool HasFill, uint? Fill, StyleXml? Border, StyleXml? Alignment, NumberFormat? Format);
 
-    /// <summary>A look, compared as an instance, and the differential that changes it.</summary>
-    private readonly record struct Change(CellLook Look, int DxfId)
+    /// <summary>A look, compared as an instance, and the differential that changes it, or -1 and a fill.</summary>
+    private readonly record struct Change(CellLook Look, int DxfId, uint Fill)
     {
-        public bool Equals(Change other) => ReferenceEquals(Look, other.Look) && DxfId == other.DxfId;
+        public bool Equals(Change other) => ReferenceEquals(Look, other.Look) && DxfId == other.DxfId && Fill == other.Fill;
 
-        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Look), DxfId);
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Look), DxfId, Fill);
     }
 }

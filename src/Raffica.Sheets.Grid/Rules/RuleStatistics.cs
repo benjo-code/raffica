@@ -65,6 +65,9 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
                 case AverageRule rule:
                     tests[i] = Average(values, rule, ref _work);
                     break;
+                case ScaleRule rule:
+                    tests[i] = Scale(values, rule, ref _work);
+                    break;
             }
         }
 
@@ -167,6 +170,47 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
         return double.IsFinite(limit) ? new NumberTest(limit, rule.Below, rule.Equal || rule.Deviations > 0) : null;
     }
 
+    private static RuleTest? Scale(Values values, ScaleRule rule, ref long work)
+    {
+        if (values.Numbers.Count == 0)
+        {
+            return new NeverTest();
+        }
+
+        var limits = new double[rule.Thresholds.Length];
+        for (var i = 0; i < limits.Length; i++)
+        {
+            var (kind, value, _) = rule.Thresholds[i];
+            if (kind == ThresholdKind.Percentile && value is not (>= 0 and <= 100))
+            {
+                return null;
+            }
+
+            // The order of the steps is that of Excel: 14 percent of 100 is 14 to the last digit, and 0.14 times 100 is not.
+            limits[i] = kind switch
+            {
+                ThresholdKind.Min => values.Min,
+                ThresholdKind.Max => values.Max,
+                ThresholdKind.Percent => values.Min + ((values.Max - values.Min) * value / 100),
+                ThresholdKind.Percentile => Percentile(values.SortedNumbers(ref work), value),
+                _ => value,
+            };
+            if (!double.IsFinite(limits[i]))
+            {
+                return null;
+            }
+        }
+
+        return rule.TestOf(limits);
+    }
+
+    private static double Percentile(double[] sorted, double percent)
+    {
+        var place = (sorted.Length - 1) * percent / 100;
+        var index = (int)place;
+        return index + 1 < sorted.Length ? sorted[index] + ((sorted[index + 1] - sorted[index]) * (place - index)) : sorted[^1];
+    }
+
     private sealed class Values(CultureInfo culture, bool date1904, bool counts, bool lists)
     {
         private readonly Dictionary<double, int> _numbers = [];
@@ -176,6 +220,10 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
         private (double, double)? _spread;
 
         public List<double> Numbers { get; } = [];
+
+        public double Min { get; private set; } = double.PositiveInfinity;
+
+        public double Max { get; private set; } = double.NegativeInfinity;
 
         public bool HasError { get; private set; }
 
@@ -187,6 +235,8 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             if (lists && value.Kind == CellKind.Number)
             {
                 Numbers.Add(value.Number);
+                Min = Math.Min(Min, value.Number);
+                Max = Math.Max(Max, value.Number);
             }
 
             if (!counts)

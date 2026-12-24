@@ -21,6 +21,9 @@ public sealed class ConditionalRules
     /// <summary>Up to so many simple tests cost less than looking up what came out the last time.</summary>
     private const int FewTests = 8;
 
+    /// <summary>For a number that has reached no icon of a set that hides the values.</summary>
+    private static readonly CellDecoration s_hidden = new(null, null, 0, null) { HidesValue = true };
+
     private readonly GridSheet _sheet;
     private readonly CellStyles _styles;
 
@@ -37,14 +40,14 @@ public sealed class ConditionalRules
     private readonly RuleIndex? _index;
     private readonly int _skipped;
 
-    private readonly FrameCache<OutcomeKey, CellLook> _outcomes = new(EqualityComparer<OutcomeKey>.Default);
+    private readonly FrameCache<OutcomeKey, Outcome> _outcomes = new(EqualityComparer<OutcomeKey>.Default);
     private readonly bool[] _crowdedOut;
     private readonly HashSet<int> _leftOut = [];
     private readonly NumberSet _sorted;
     private readonly NumberSet _sortedGroups;
     private readonly List<int> _gathered = [];
     private readonly HashSet<int> _contents = [];
-    private readonly List<int> _changes = [];
+    private readonly List<(int DxfId, uint Fill)> _changes = [];
     private readonly HashSet<int> _known = [];
     private Results? _results;
     private Results? _seenResults;
@@ -76,6 +79,11 @@ public sealed class ConditionalRules
             var statistic = StatisticOf(rule);
             var bounds = around[format] ??= Around(ranges);
             var test = statistic is null ? TestOf(rule, bounds, today) : null;
+            if (statistic is ScaleRule { IsConstant: true } scale)
+            {
+                (statistic, test) = (null, scale.ConstantTest());
+            }
+
             var number = _rules.Count;
             if ((test is null && statistic is null) || number == MaxRules)
             {
@@ -107,7 +115,8 @@ public sealed class ConditionalRules
                 content = same[(test!, rule.DxfId, rule.StopIfTrue)];
             }
 
-            _rules.Add(new Rule(test, result, rule.DxfId ?? -1, rule.StopIfTrue, content));
+            // A scale has no format of its own, even if the file names one.
+            _rules.Add(new Rule(test, result, ScaleRule.IsScale(rule.Type) ? -1 : rule.DxfId ?? -1, rule.StopIfTrue, content));
             numbers[format].Add(number);
         }
 
@@ -150,7 +159,7 @@ public sealed class ConditionalRules
     }
 
     /// <summary>
-    /// The rules that are not applied, at least not everywhere: those of an unknown type or with a formula, and those that cannot be calculated or are too
+    /// The rules that are not applied, at least not everywhere: those of an unknown type or icon set or with a formula, and those that cannot be calculated or are too
     /// many. It can grow with <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell
     /// or thousands of ranges in one row, or with very long texts, also when that cell is shown.
     /// </summary>
@@ -160,7 +169,7 @@ public sealed class ConditionalRules
     internal long PreparedCells => Volatile.Read(ref _results)?.Cells ?? 0;
 
     /// <summary>
-    /// Works out what the rules about duplicates, top values and averages need to know of all their cells. Until then, and for a sheet that is not read
+    /// Works out what the rules about duplicates, top values, averages and scales need to know of all their cells. Until then, and for a sheet that is not read
     /// to its end, they colour nothing. Slow; the result is there at once when it is done.
     /// </summary>
     public void Prepare(CancellationToken token)
@@ -207,26 +216,32 @@ public sealed class ConditionalRules
 
         if (list.Rules.Length <= FewTests && (!list.ReadsText || value.Kind == CellKind.Empty))
         {
-            return Outcome(look, list, value, results);
+            (look, decoration) = OutcomeOf(look, list, value, results);
+            return look;
         }
 
         var key = new OutcomeKey(list, look, value);
         if (!_outcomes.TryGet(key, out var outcome))
         {
-            outcome = Outcome(look, list, value, results);
+            outcome = OutcomeOf(look, list, value, results);
             _outcomes.Add(key, outcome);
         }
 
-        return outcome;
+        (look, decoration) = outcome;
+        return look;
     }
 
     /// <summary>Makes room for what a view with so many cells needs, so that the next frame finds it.</summary>
-    internal void Reserve(int cells) => _outcomes.Limit = FrameCache<OutcomeKey, CellLook>.LimitFor(cells);
+    internal void Reserve(int cells) => _outcomes.Limit = FrameCache<OutcomeKey, Outcome>.LimitFor(cells);
 
-    private CellLook Outcome(CellLook look, RuleList list, in CellValue value, Results? results)
+    private Outcome OutcomeOf(CellLook look, RuleList list, in CellValue value, Results? results)
     {
         _changes.Clear();
         _known.Clear();
+        ColorScaleTest? scale = null;
+        DecorationTest? bar = null;
+        DecorationTest? icon = null;
+        var hidesValue = false;
         var left = MaxTextOfCell;
         foreach (var number in list.Rules)
         {
@@ -254,10 +269,31 @@ public sealed class ConditionalRules
                 continue;
             }
 
+            switch (test)
+            {
+                case ColorScaleTest colors when scale is null:
+                    scale = colors;
+                    _changes.Add((-1, colors.ColorAt(value.Number)));
+                    break;
+                case DecorationTest drawn:
+                    // The first rule that draws decides about the text, whatever it draws.
+                    hidesValue = bar is null && icon is null ? drawn.HidesValue : hidesValue;
+                    if (drawn is IconTest)
+                    {
+                        icon ??= drawn;
+                    }
+                    else
+                    {
+                        bar ??= drawn;
+                    }
+
+                    break;
+            }
+
             // A format that an earlier rule has set already changes nothing more.
             if (rule.DxfId >= 0 && _known.Add(rule.DxfId))
             {
-                _changes.Add(rule.DxfId);
+                _changes.Add((rule.DxfId, 0));
             }
 
             if (rule.StopIfTrue)
@@ -269,10 +305,19 @@ public sealed class ConditionalRules
         // The last word is that of the most important rule.
         for (var i = _changes.Count - 1; i >= 0; i--)
         {
-            look = _styles.WithDifferential(look, _changes[i]);
+            var (dxfId, fill) = _changes[i];
+            look = dxfId < 0 ? _styles.WithFill(look, fill) : _styles.WithDifferential(look, dxfId);
         }
 
-        return look;
+        return new Outcome(look, Decoration(bar?.DecorationOf(value.Number), icon?.DecorationOf(value.Number), hidesValue));
+    }
+
+    private static CellDecoration? Decoration(CellDecoration? bar, CellDecoration? icon, bool hidesValue)
+    {
+        var both = bar is null ? icon : icon is null ? bar : bar with { Icon = icon.Icon, IconColor = icon.IconColor };
+        return both is null ? hidesValue ? s_hidden : null
+            : both.HidesValue == hidesValue ? both
+            : both with { HidesValue = hidesValue };
     }
 
     /// <summary>The rules of some groups with a number below <paramref name="end"/>.</summary>
@@ -410,7 +455,7 @@ public sealed class ConditionalRules
         return comparison is { } known ? new CompareTest(known, first) : null;
     }
 
-    private static StatisticRule? StatisticOf(ConditionalRule rule)
+    private StatisticRule? StatisticOf(ConditionalRule rule)
     {
         switch (rule.Type)
         {
@@ -424,6 +469,8 @@ public sealed class ConditionalRules
                 return Integer(rule, "stdDev") is { } deviations and >= 0
                     ? new AverageRule(!Flag(rule, "aboveAverage", true), Flag(rule, "equalAverage", false), deviations)
                     : null;
+            case var type when ScaleRule.IsScale(type):
+                return ScaleRule.Parse(rule, _styles);
             default:
                 return null;
         }
@@ -475,6 +522,9 @@ public sealed class ConditionalRules
     private sealed record StatisticGroup(IReadOnlyList<CellRange> Ranges, List<StatisticRule> Rules, List<int> Results);
 
     private sealed record Results(RuleTest?[] Tests, int Skipped, long Cells);
+
+    /// <summary>What the rules make of a cell.</summary>
+    private readonly record struct Outcome(CellLook Look, CellDecoration? Decoration);
 
     /// <summary>What decides which rules hold. A text is compared as an instance: the pool of the workbook keeps one, and comparing long ones takes long.</summary>
     private readonly record struct OutcomeKey(RuleList List, CellLook Look, CellValue Value)

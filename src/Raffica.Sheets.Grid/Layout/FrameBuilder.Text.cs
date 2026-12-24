@@ -50,7 +50,7 @@ public sealed partial class FrameBuilder
     private CellBox Box(in Place place, in CellValue value, CellLook look, CellDecoration? decoration)
     {
         var bounds = place.Bounds;
-        if (value.Kind == CellKind.Empty)
+        if (value.Kind == CellKind.Empty || decoration is { HidesValue: true })
         {
             return new CellBox(place.Cell, place.Merge, bounds, bounds, string.Empty, null, look, default, decoration, false);
         }
