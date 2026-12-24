@@ -1,6 +1,6 @@
 # Raffica Sheets: the check of saved files in Excel
 
-What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workbook that Sheets saved**, with no repair, and shows the values it should. CI proves that a saved file holds the same workbook and that every part a save does not write keeps its bytes; it runs no Excel. These checks were run by script on the Windows PC on 2026-12-23 with **Excel 16.0 build 20625** (Microsoft 365, signed in, German, Windows 11), hidden, with macros off and links not updated. Nobody looked at a rendered sheet, and nothing was checked on a Mac.
+What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workbook that Sheets saved**, with no repair, and shows the values it should. CI proves that a saved file holds the same workbook and that every part a save does not write keeps its bytes; it runs no Excel. These checks were run by script on the Windows PC on 2026-12-23 with **Excel 16.0 build 20625** (Microsoft 365, signed in, German, Windows 11), hidden, with macros off and links not updated. Nobody looked at a rendered sheet for them, and nothing was checked on a Mac. The later sections hold what milestone 5.2a asked Excel; its last one is a look at rendered sheets.
 
 ## Tools
 
@@ -152,3 +152,25 @@ Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made th
 - **Hidden rows do not count, however they were hidden; hidden columns do.** `SelectionStats.Of` does the same.
 - **One error takes sum and average away** and leaves the count, unless its row is hidden. `SelectionStats.Errors` says it to the status bar.
 - Not asked: numerical count, minimum and maximum, which this Excel does not show and whose setting was left alone, and ranges that overlap by clicking with Ctrl.
+
+## The grid's look (5.2a)
+
+Compared by eye on 2026-12-24 (Excel 16.0 build 20625, German, 96 dpi, dark theme around white cells; Claude looked, no person did): pictures of the Excel window beside `dotnet run --project bench/sheets-bench -c Release -- render --file <xlsx> --out <png> --sheet <n> --scale 1`, every sheet of four corpus files.
+
+In all four the places of columns and rows, cut and overflowing texts, `####`, merges, frozen panes and colour scales agree to the pixel or nearly so. The headers, the look of the selection and the weight of the text are our own (light text on a dark fill looks bolder than in Excel), and texts and marks follow the culture of the caller, here English.
+
+| File | The same | Differs |
+|---|---|---|
+| `excel-formats` | sizes, the hidden column, the merge, colours of the scale, number formats, the border of the note | The table has no built-in style (header fill, bands, bold total) and no filter buttons. A formula rule (bold, yellow) is not applied, only counted. The data bar is one colour from zero, with red negatives; Excel draws a gradient from "lowest value", which stands only in the `x14` part. Icons are about 13 pixels without an outline, in Excel 16 with one. Aptos Narrow is shown in Carlito when it is not installed. |
+| `generated-styles` | fonts, fills, colours, thin and double borders, number formats, indents | A gradient fill shows its first colour, a pattern one mixed colour. Text turned by 45 degrees or stacked is drawn flat, the slanted and the diagonal borders are missing, a double underline is a single one, superscript is not smaller. No outline symbols. **Rows without a height in the file get their height from their content in Excel, here the default height.** Sheet `Split`: Excel shows it from right to left, as page breaks and with formulas instead of values; none of these views exists here. Fixed: the two bugs below marked with 1 and 2. |
+| `generated-rules` | everything looked at (column P, texts with line breaks, was not) | the green error triangles |
+| `generated-conditions` | colour scales, lengths of the bars, choice of the icons, text rules, duplicates, average rules | The formula rule, the gradient of the bars and the icons as above; no filter buttons. Columns are 64 pixels wide, in this Excel 80: the file has no `sheetFormatPr`, and German Excel takes 10 characters as the width then, not the 8 of ECMA-376. |
+
+### What Excel does, asked with made-up files
+
+1. **Two borders on one edge:** only the stronger one shows, never both. From weak to strong: `hair`, `dashDotDot`, `dashDot`, `dotted`, `dashed`, `thin`, `mediumDashDotDot`, `slantDashDot`, `mediumDashDot`, `mediumDashed`, `medium`, `thick`, `double`. Of two equal styles the one of the lower or right cell shows. All 169 pairs, across and down. *Was a bug (both were painted over each other), fixed:* `OfTwoBorderStylesOnOneEdgeOnlyTheStrongerShows`.
+2. **A number with a code for texts only** (`@`, `"x"@`) stands at the left; with `0;0;0;@` it stands at the right. Logical values and errors stay in the middle. *Was a bug, fixed:* `ANumberWithATextFormatStandsAtTheLeft`.
+3. **A wrapped text higher than its cell:** the cell takes the lines, from the first one on, that begin inside it, and then aligns these: at the bottom (the default) the first line is cut at the top, in the middle both ends are cut, at the top the last one. Of a long text the end never shows. *Was a bug (always the start), fixed:* `ACellTakesTheLinesThatBeginInsideItAndAlignsThose`.
+4. **Wrapped lines** stand 20 pixels apart for Calibri 11, 21 for 12, 25 for 14, 31 for 18, 19 for Arial 11, 22 for Segoe UI 11: 1.01 to 1.23 heights of the font, without a rule we found. Sheets takes 1.125, right for the fonts of 11 points and one or two pixels off for others. *Before it was 1.*
+5. **A text that runs over its neighbours hides the borders it crosses.** Seen beside the first question; Sheets draws them through the text. Not fixed.
+6. `distributed` from top to bottom begins with the first line when there is no room; Sheets centres the lines. Not fixed.

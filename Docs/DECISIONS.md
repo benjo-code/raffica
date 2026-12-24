@@ -15,6 +15,50 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-24 – Raffica Sheets: the grid library (M5.2a)
+
+**Context:** Milestone 5.2a of the Sheets spec (`Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, sections 4 to 7) draws a sheet of the model as Excel users expect it, without an app. Plan: `Docs/superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md`. Builds on "Raffica Sheets: the grid (M5)" and "Raffica Sheets: model and XLSX layer (M5.1)".
+
+**Decision: the libraries.** `Raffica.Fonts` (moved out of `Raffica.Write.Layout`; references nothing of Raffica), `Raffica.Sheets.Engine` (number formats; references Model) and `Raffica.Sheets.Grid` (references Model, Engine and Fonts; SkiaSharp and HarfBuzzSharp, no Avalonia type). The reading thread captures an immutable `GridSheet`; `CellStyles` and `ConditionalRules.Prepare` work out looks and rules; `FrameBuilder.Build` makes an immutable `GridFrame` of a viewport and a selection; `GridPainter.Paint` draws it on any `SKCanvas` and reads nothing else.
+
+**The five calls of the plan:**
+1. The Avalonia view of the grid belongs to 5.2b; 5.2a ends at `SKCanvas`.
+2. The fonts are a shared project, `Raffica.Fonts`, which the grid references (not in the library split of the spec).
+3. The theme is read into the model (`Workbook.Theme`) and never written.
+4. Colour rules with a formula, and `cellIs` rules whose operand is no constant, are not applied and are counted (owner).
+5. The number formats cover the built-in ones and common custom codes; a code that is not supported shows the General form (owner).
+
+**Excel is the rule, asked first.** `testdata/sheets-formats` holds 3,716 number-format cases with Excel's text (`tools/excel-format-probe.ps1`, `ExcelAgreementTests`, no difference), `testdata/sheets-rules` 384 cases of highlight rules, 68 of scales and 26 of bars, and `Docs/sheets-excel-check.md` the answers about colour rules, the status bar and the look of the grid. Five answers decided something:
+- The built-in formats 15 to 17, 20 to 22 and 37 to 40 follow ECMA-376 in every language; German Excel shows its own forms. The values are right, only the shape differs. The full oracle is 5.6.
+- A rule that is skipped or cannot be calculated and has `stopIfTrue` holds back every rule below it on its range: rather a colour missing than a wrong one.
+- A data bar takes the automatic ends (with 0) and red for negative numbers, because the main part of the file cannot say more; the red was not probed.
+- Hidden rows do not count in the statistics of a selection, hidden columns do; an error takes sum and average away.
+- Of two borders on one edge only the stronger style shows.
+
+**Limits:** 65,536 colour rules on 131,072 ranges, 4,096 ranges in one row and 256 rules on one cell; 32 Mi cells or steps to prepare the rules of a sheet; 262,144 characters compared by the text rules of a cell, 8,192 shown of a text. What is over a limit is counted or cut and never throws.
+
+**Frame cost.** `sheets-bench scroll` (Native AOT, files of 1,000,000 rows, 1,000 frames of 1920 by 1080 pixels at a scale of 1.25, wheel steps and jumps, build and paint of a frame, median of 10 runs after 2 warm-ups). Windows PC (Core i5-9500T), 2026-12-24, `run --check`: exit 0. The table was measured before the last fix of borders and wrapped lines; 8 runs of `scroll` alone after it gave medians of 8.79 and 15.71 ms (CSV) and 6.80 and 15.36 ms (XLSX), no change to speak of.
+
+| Figure | Limit | `firewall-1m.csv` | `formulas-1m.xlsx` |
+|---|---:|---:|---:|
+| 95th percentile of a frame | 16 ms | 8.64 ms | 7.12 ms |
+| 99th percentile of a frame | 25 ms | 15.55 ms | 15.27 ms |
+| first screen of the file (as in 5.1) | 100 ms | 25.7 ms | 52.5 ms |
+
+The 99th percentile is a jump that meets a collection of generation 1 (about 10 ms); without one the slowest jump took 7.5 ms. The binding run is `measure.yml` target `sheets` on the Linux laptop, open until the merge. The files have no colour rules, few borders and one zoom, so the figures say nothing about those.
+
+**Known limits, how a sheet looks:** no turned or stacked text; no diagonal or slanted borders; no `x14` extensions of rules (neither applied nor counted: bar gradient, axis, own colours and ends) and no axis line; no formula rules; no built-in table styles and no filter buttons; rich text in the font of the cell; gradient and pattern fills as one colour; a single line for a double underline; no super- and subscript; no outline symbols, page-break, formula or right-to-left view; text is shaped from left to right as in Write, so Hebrew and Arabic read backwards; the icon sets `3Signs`, `4RedToBlack`, `4Rating`, `5Rating` and `5Quarters` are skipped and counted, `3Symbols` and `3TrafficLights2` have no circle or box, icons are smaller than in Excel; a skipped rule without `stopIfTrue` lets the fill of a lower one show; **a row without a height in the file gets the default height, not one from its content** (files of other programs have such rows; Excel measures them on opening); `zeroHeight` of `sheetFormatPr` is ignored; wrapped lines may stand a pixel or two off; borders show through a text that runs over them; a border on the frozen edge is hidden by the divider; the highlight of the headers ends when the selection is scrolled out of view, and a selection over a frozen split shows an edge there that is none.
+
+**Known limits, formats:** a fraction exactly between two shows the General form; month names of languages outside `DateNames` come from .NET; the `formatCode` of a `dxf` is not unescaped; the names of fonts have no cap.
+
+**Known limits, cost:** a sheet full of values is slow at the smallest zooms (10 percent: 84 ms a frame, up to 1.8 s and 831 MB at 4K with small rows), and thin spacer rows are dropped there; the first frame at a new place of a small zoom is over 25 ms. Every capture copies all rows and builds the geometry again (about 19 ms at 1,000,000 rows); about 1,000,000 different merges keep about 600 MiB. Ctrl+Down over 250,000 hidden filled rows takes about 300 ms.
+
+**Known limits, keys:** the grid ends 50 rows and 20 columns behind the used cells, so Ctrl+Down stops there and not at row 1,048,576; Home, End and Enter in a selection follow the documentation and were not probed.
+
+**For 5.2b:** capture seldom while a file loads; show only the count when `SelectionStats.Errors` is above 0; say that right-to-left text is not laid out and that rules were not applied; do not store the 0 that `GridScroll.Clamp` gives for a view smaller than the frozen panes. **For 5.2b or 5.2c:** the smallest zooms need one fill for equal cells or rows kept between frames, which changes `GridFrame`. **To be placed by the owner:** row heights from content, the gradient of data bars, the size of icons.
+
+**Rejected alternatives:** a copy of Write's fonts (two catalogs of the same files); painting straight from the model (the app reads on another thread, and a frame that holds everything is testable); showing a rule that cannot be calculated as if it did not match (a wrong colour of the rules below it); drawing both borders of an edge in the order of the cells (what we had, a mix of two lines).
+
 ## 2026-12-23 – Raffica Sheets: model and XLSX layer (M5.1)
 
 **Context:** Milestone 5.1 of the Sheets spec (`Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`) builds what every later milestone stands on: the UI-free model, reading and saving XLSX with everything kept that Sheets does not understand, the CSV reader, a corpus and its tool. Plan: `Docs/superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md`. No app uses the libraries yet.
