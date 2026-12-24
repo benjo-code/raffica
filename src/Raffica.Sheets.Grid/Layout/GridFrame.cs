@@ -87,6 +87,9 @@ public sealed record CellBox(
     /// <summary>The cell has a value that is not worked out, because the cell or its font is too small to show a character that can be read.</summary>
     public bool HasTinyText { get; init; }
 
+    /// <summary>The square of the icon that the decoration has, empty without one. The text stands beside it.</summary>
+    public SKRect IconBounds { get; init; }
+
     /// <summary>The lines of a wrapped text after the first one.</summary>
     public IReadOnlyList<TextLine> MoreLines { get; init; } = [];
 }
@@ -103,7 +106,11 @@ public sealed record CellBox(
 /// </param>
 /// <param name="ColumnLines">The right edges of the visible columns; in a region of cells empty when the sheet hides its grid lines.</param>
 /// <param name="RowLines">The bottom edges of the visible rows, likewise.</param>
-public sealed record GridRegion(RegionKind Kind, SKRect Clip, IReadOnlyList<CellBox> Cells, IReadOnlyList<float> ColumnLines, IReadOnlyList<float> RowLines);
+public sealed record GridRegion(RegionKind Kind, SKRect Clip, IReadOnlyList<CellBox> Cells, IReadOnlyList<float> ColumnLines, IReadOnlyList<float> RowLines)
+{
+    /// <summary>Where the sheet begins in the view, far outside when it is scrolled. The dashes of the borders keep their places by it.</summary>
+    public (double X, double Y) Origin { get; init; }
+}
 
 /// <summary>
 /// Everything that is drawn of a sheet for one view, relative to the view. Immutable.

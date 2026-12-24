@@ -37,7 +37,10 @@ public sealed partial class FrameBuilder
             }
         }
 
-        regions.Add(new GridRegion(kind, clip, boxes, _sheet.ShowGridLines ? Lines(across) : [], _sheet.ShowGridLines ? Lines(down) : []));
+        regions.Add(new GridRegion(kind, clip, boxes, _sheet.ShowGridLines ? Lines(across) : [], _sheet.ShowGridLines ? Lines(down) : [])
+        {
+            Origin = (across.Shift, down.Shift),
+        });
     }
 
     private void ReleaseValues(int needed)

@@ -47,7 +47,37 @@ public sealed partial class FrameBuilder
     /// <summary>Whether a text with this look may run over its neighbours.</summary>
     private static bool RunsOut(CellLook look) => !look.Wrap && !look.Shrink && look.Horizontal is not (HAlign.Fill or HAlign.Justify);
 
+    /// <summary>A cell with its value and, beside it, the icon of a colour rule: the value has only the room that the icon leaves.</summary>
     private CellBox Box(in Place place, in CellValue value, CellLook look, CellDecoration? decoration)
+    {
+        if (decoration?.Icon is null)
+        {
+            return ValueBox(place, value, look, decoration);
+        }
+
+        var bounds = place.Bounds;
+        var side = Math.Max(0, Math.Min(FontSize(look), Math.Min(bounds.Height, bounds.Width) - (2 * _zoom)));
+        var left = decoration.HidesValue
+            ? look.Horizontal switch
+            {
+                HAlign.Center or HAlign.CenterAcross => bounds.MidX - (side / 2),
+                HAlign.Right => bounds.Right - (LeftPadding * _zoom) - side,
+                _ => bounds.Left + (LeftPadding * _zoom),
+            }
+            : bounds.Left + (LeftPadding * _zoom);
+        left = Math.Clamp(left, bounds.Left, Math.Max(bounds.Left, bounds.Right - side));
+        var top = look.Vertical switch
+        {
+            VAlign.Top => bounds.Top + _zoom,
+            VAlign.Center => bounds.MidY - (side / 2),
+            _ => bounds.Bottom - (2 * _zoom) - side,
+        };
+        var icon = SKRect.Create(left, Math.Max(bounds.Top, top), side, side);
+        var rest = decoration.HidesValue ? bounds : bounds with { Left = Math.Min(bounds.Right, icon.Right) };
+        return ValueBox(place with { Bounds = rest }, value, look, decoration) with { Bounds = bounds, IconBounds = icon };
+    }
+
+    private CellBox ValueBox(in Place place, in CellValue value, CellLook look, CellDecoration? decoration)
     {
         var bounds = place.Bounds;
         if (value.Kind == CellKind.Empty || decoration is { HidesValue: true })
