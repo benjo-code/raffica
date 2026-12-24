@@ -1596,7 +1596,8 @@
         {
           "id": "5.2.1",
           "title": "Sheets: the grid library (5.2a)",
-          "status": "in-progress",
+          "status": "done",
+          "completedOn": "2026-12-24",
           "plan": "superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md",
           "prerequisites": ["5.1"],
           "goal": "A sheet of the model can be drawn with its formats and colour rules, fast enough to scroll a million rows.",
@@ -1611,7 +1612,7 @@
           "acceptance": [
             { "text": "The number formats equal Excel's `Range.Text` on the probed cases (script, Windows PC, 0 unexplained)", "done": true, "evidence": "2026-12-24: `ExcelAgreementTests.EveryProbedCaseEqualsExcel` compares 3,716 cases with the texts `tools/excel-format-probe.ps1` read from Excel 16.0 build 20625 (German, Windows PC), no difference; what is not supported or left out is listed in `testdata/sheets-formats/README.md`." },
             { "text": "Every corpus sheet builds and paints without an exception (test), and a look at four of them against Excel is recorded", "done": true, "evidence": "2026-12-24: `CorpusFrameTests.EveryCorpusSheetBuildsAndPaints` (every sheet at its first and last cell, zoom 50, 100 and 200 percent). `Docs/sheets-excel-check.md`, \"The grid's look (5.2a)\": `excel-formats`, `generated-styles`, `generated-rules` and `generated-conditions` beside Excel, three bugs fixed with tests, the other differences listed (Claude looked, no person)." },
-            { "text": "Frame cost p95 at most 16 ms and p99 at most 25 ms on the large files in `sheets-bench` on the Linux laptop", "done": false },
+            { "text": "Frame cost p95 at most 16 ms and p99 at most 25 ms on the large files in `sheets-bench` on the Linux laptop", "done": true, "evidence": "2026-12-24: `measure.yml` target `sheets`, run 51666006302, Linux laptop on mains, commit 28657cf6: scroll p95 7.82 ms (CSV) and 6.11 ms (XLSX), p99 14.21 ms and 13.85 ms (medians of 10 runs); every check step green." },
             { "text": "The Write tests stay green after the font move, and the AOT publish has no IL warnings in the libraries", "done": true, "evidence": "2026-12-24, Windows PC: the full run of `dotnet test Raffica.slnx` with `RAFFICA_REQUIRE_OCR=1` has 15,348 tests, 0 failed, 223 skipped, the Write projects included; `dotnet publish bench/sheets-bench -c Release -r win-x64` (Native AOT, with `Raffica.Fonts`, `Raffica.Sheets.Engine` and `Raffica.Sheets.Grid`) has no `IL[23][0-9]{3}` in its log. Linux and macOS run in CI." }
           ]
         },
