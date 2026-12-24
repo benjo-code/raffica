@@ -448,6 +448,11 @@
       "date": "2026-12-21",
       "context": "Milestone 5",
       "text": "Milestone 5 starts with four measured spikes, as milestone 4 did. The Rust candidate of the engine spike is Formualizer, because IronCalc owns a full workbook model that Sheets would have to mirror; IronCalc is read and run as a third opinion on the results. The binding numbers come from a temporary target `sheets-spikes` of `measure.yml`. See the spike design `superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`."
+    },
+    {
+      "date": "2026-12-24",
+      "context": "Milestone 5.2",
+      "text": "Milestone 5.2 is split into 5.2a (the grid library, id 5.2.1), 5.2b (the app, 5.2.2) and 5.2c (speed and memory budgets, 5.2.3), decided by the owner when planning. Also decided: 5.2 renders the built-in and common number formats (the full Excel oracle stays in 5.6), and colour rules that need a formula are not applied until 5.3, with their number shown."
     }
   ],
   "subprojects": [
@@ -1589,29 +1594,62 @@
           ]
         },
         {
-          "id": "5.2",
-          "title": "Sheets as a fast viewer",
-          "status": "open",
+          "id": "5.2.1",
+          "title": "Sheets: the grid library (5.2a)",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md",
           "prerequisites": ["5.1"],
-          "goal": "CSV and XLSX files open in the Sheets app and can be read and navigated fast.",
+          "goal": "A sheet of the model can be drawn with its formats and colour rules, fast enough to scroll a million rows.",
+          "tasks": [
+            { "text": "The fonts move into the shared `Raffica.Fonts`", "done": false },
+            { "text": "The number-format renderer (`Raffica.Sheets.Engine`): built-in and common custom formats", "done": false },
+            { "text": "The self-drawn grid library: theme and styles, geometry, frames, frozen panes, merges, overflow, painting", "done": false },
+            { "text": "Colour rules shown: highlight rules, scales, data bars, icon sets; formula rules are counted and not applied", "done": false },
+            { "text": "Selection, keyboard navigation, hit testing, scrolling and zoom math, selection statistics", "done": false },
+            { "text": "The frame cost in `bench/sheets-bench` and a render tool", "done": false }
+          ],
+          "acceptance": [
+            { "text": "The number formats equal Excel's `Range.Text` on the probed cases (script, Windows PC, 0 unexplained)", "done": false },
+            { "text": "Every corpus sheet builds and paints without an exception (test), and a look at four of them against Excel is recorded", "done": false },
+            { "text": "Frame cost p95 at most 16 ms and p99 at most 25 ms on the large files in `sheets-bench` on the Linux laptop", "done": false },
+            { "text": "The Write tests stay green after the font move, and the AOT publish has no IL warnings in the libraries", "done": false }
+          ]
+        },
+        {
+          "id": "5.2.2",
+          "title": "Sheets as a fast viewer: the app (5.2b)",
+          "status": "open",
+          "prerequisites": ["5.2.1"],
+          "goal": "CSV and XLSX files open in the Sheets app and can be read and navigated.",
           "tasks": [
             { "text": "The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)", "done": false },
-            { "text": "The self-drawn grid library and view (scroll, selection, frozen panes, zoom, number formats, merges, overflow, colour rules shown)", "done": false },
-            { "text": "CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane", "done": false },
+            { "text": "The grid view (scroll, selection, zoom, screen-reader announcement of the active cell)", "done": false },
+            { "text": "CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane", "done": false }
+          ],
+          "acceptance": [
+            { "text": "The 1,000,000-row CSV opens at once with the fix bar", "done": false },
+            { "text": "A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)", "done": false }
+          ]
+        },
+        {
+          "id": "5.2.3",
+          "title": "Sheets: speed and memory budgets (5.2c)",
+          "status": "open",
+          "prerequisites": ["5.2.2"],
+          "goal": "The speed and memory of the Sheets app are measured, limited and checked.",
+          "tasks": [
             { "text": "The app speed and memory budgets", "done": false }
           ],
           "acceptance": [
             { "text": "The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop", "done": false },
-            { "text": "The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml`", "done": false },
-            { "text": "The 1,000,000-row CSV opens at once with the fix bar", "done": false },
-            { "text": "A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)", "done": false }
+            { "text": "The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml`", "done": false }
           ]
         },
         {
           "id": "5.3",
           "title": "Sheets: editing and the formula engine",
           "status": "open",
-          "prerequisites": ["5.2"],
+          "prerequisites": ["5.2.3"],
           "goal": "A workbook can be edited, calculated and saved, with undo and recovery.",
           "tasks": [
             { "text": "Cell entry and the formula bar, clipboard (own format and text), fill, insert and delete, undo and redo", "done": false },
