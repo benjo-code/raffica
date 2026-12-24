@@ -2,10 +2,12 @@ using System.Diagnostics;
 using System.Text;
 using Raffica.Fonts;
 using Raffica.Sheets.Grid;
+using Raffica.Sheets.Tests.Support;
 using Xunit;
 
 namespace Raffica.Sheets.Tests.Grid;
 
+[Collection(WallClockGroup.Name)]
 public sealed class TextShaperTests
 {
     private const float Size = 14.667f;
@@ -79,12 +81,77 @@ public sealed class TextShaperTests
     }
 
     [Fact]
-    public void ATextOfZeroWidthCharactersIsShapedToItsEnd()
+    public void ATextOfZeroWidthCharactersIsLookedAtOnlySoFar()
     {
-        var shaped = Shaper().Shape(new string('\u200B', 5000) + "x", Font(), Size, 100);
+        var shaper = Shaper();
 
-        Assert.False(shaped.IsCut);
-        Assert.InRange(shaped.Width, 1, 20);
+        var narrow = shaper.Shape(new string('\u200B', 5000) + "x", Font(), Size, 100);
+        var wide = shaper.Shape(new string('\u200B', 5000) + "x", Font(), Size, float.PositiveInfinity);
+
+        Assert.True(narrow.IsCut);
+        Assert.InRange(narrow.Width, 0, 1);
+        Assert.False(wide.IsCut);
+        Assert.InRange(wide.Width, 1, 20);
+        Assert.True(shaper.Shape(new string('a', 32_767), Font(), Size, float.PositiveInfinity).IsCut);
+    }
+
+    [Theory]
+    [InlineData('\u200B')]
+    [InlineData('\u0301')]
+    public void ASecondPassOverManyLongCellsComesFromTheCache(char filler)
+    {
+        var shaper = Shaper();
+        var texts = Enumerable.Range(0, 600).Select(i => i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture) + new string(filler, 32_764)).ToArray();
+        var first = texts.Select(text => shaper.Shape(text, Font(), Size, 100)).ToArray();
+
+        var watch = Stopwatch.StartNew();
+        for (var i = 0; i < texts.Length; i++)
+        {
+            Assert.Same(first[i], shaper.Shape(texts[i], Font(), Size, 100));
+            Assert.True(first[i].IsCut);
+        }
+
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 500);
+    }
+
+    [Theory]
+    [InlineData("\u05E9\u05DC\u05D5\u05DD ", "123")]
+    [InlineData("", "2024-12-31 \u05E9\u05DC\u05D5\u05DD")]
+    public void DigitsBesideARightToLeftScriptKeepTheirOrder(string before, string after)
+    {
+        // No fallback face: the whole text is one run of Carlito, which has the digits and shows the Hebrew letters as missing (glyph 0).
+        var shaper = Shaper();
+
+        var shaped = shaper.Shape(before + after, Font(), Size, 500);
+
+        var expected = (before + after).Select(c => c is >= '\u0590' and <= '\u05FF' ? (ushort)0 : shaper.Shape([c], Font(), Size, 500).Glyphs[0]);
+        Assert.Equal(expected, shaped.Glyphs);
+    }
+
+    [Fact]
+    public void AMarkAfterAZeroWidthSpaceAsksForItsOwnFont()
+    {
+        var fonts = new FakeFonts();
+
+        _ = Shaper(fonts).Shape("a\u200B\u1AB0", Font(), Size, 500);
+
+        Assert.Equal([0x1AB0], fonts.Asked);
+    }
+
+    [Fact]
+    public void AResultShortOfFallbackQuestionsIsNotKept()
+    {
+        var fonts = new FakeFonts();
+        var shaper = Shaper(fonts);
+        var text = PrivateUse(0, 40);
+
+        var first = shaper.Shape(text, Font(), Size, float.PositiveInfinity);
+        var second = shaper.Shape(text, Font(), Size, float.PositiveInfinity);
+        var third = shaper.Shape(text, Font(), Size, float.PositiveInfinity);
+
+        Assert.NotSame(first, second);
+        Assert.Equal(40, fonts.Asked.Count);
+        Assert.Same(third, shaper.Shape(text, Font(), Size, float.PositiveInfinity));
     }
 
     [Fact]
@@ -112,7 +179,7 @@ public sealed class TextShaperTests
 
         Assert.Single(fonts.Asked);
 
-        // The space between two characters of the fallback face stays in their run, so a right-to-left script keeps its word order.
+        // The space between two characters of the fallback face stays in their run.
         Assert.Single(shaped.Runs);
     }
 

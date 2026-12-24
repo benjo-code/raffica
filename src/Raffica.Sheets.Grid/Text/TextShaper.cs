@@ -10,13 +10,16 @@ namespace Raffica.Sheets.Grid;
 /// <summary>
 /// Shapes the text of cells with HarfBuzz, one run per face, and keeps the results. Control characters show nothing. A character
 /// the font lacks takes a fallback face; the system is asked a bounded number of times, after that the character shows as missing.
-/// The text of one face is shaped in the direction of its first strong character (no bidirectional reordering). One thread.
+/// All text is shown from left to right, right-to-left scripts too, as in Write (no bidirectional reordering). One thread.
 /// </summary>
 public sealed class TextShaper
 {
     private const int WidthBucket = 16;
     private const float MaxSize = 10_000f;
     private const float MaxTextWidth = 1_000_000f;
+    private const int MaxLookedAt = 8_192;
+    private const int LookedAtPerEm = 8;
+    private const int LookedAtLeast = 256;
     private const int MaxEntries = 8_192;
     private const int MaxCachedChars = 4 * 1024 * 1024;
     private const int MaxQueriesPerShape = 16;
@@ -38,7 +41,8 @@ public sealed class TextShaper
 
     /// <summary>
     /// The text in one line. Of a long text only the start is shaped: it ends after the cluster that passes
-    /// <paramref name="maxWidth"/>, which is rounded up to a step of 16 pixels.
+    /// <paramref name="maxWidth"/>, which is rounded up to a step of 16 pixels. No more characters are looked at than
+    /// eight for each em of that width and 256, at most 8,192, so a text of characters without width is cut too.
     /// </summary>
     public ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth)
     {
@@ -46,6 +50,11 @@ public sealed class TextShaper
         var size = float.IsFinite(sizePx) && sizePx > 0 ? Math.Min(sizePx, MaxSize) : 0f;
         var limit = maxWidth > 0 ? Math.Min(maxWidth, MaxTextWidth) : 0f;
         var bucket = (int)MathF.Ceiling(limit / WidthBucket) * WidthBucket;
+
+        // Everything that depends on the text depends on these characters only, so they are the key: two more than may be
+        // shaped, to see whether a cluster goes on.
+        var cap = size > 0 ? (int)Math.Min(MaxLookedAt, (bucket / size * LookedAtPerEm) + LookedAtLeast) : 0;
+        text = text[..Math.Min(text.Length, cap + 2)];
 
         var probe = new Probe(text, font.Family, font.Bold, font.Italic, size, bucket);
         var lookup = _current.GetAlternateLookup<Probe>();
@@ -56,7 +65,12 @@ public sealed class TextShaper
 
         if (!_previous.GetAlternateLookup<Probe>().TryGetValue(probe, out var shaped))
         {
-            shaped = Make(text, font, size, bucket);
+            shaped = Make(text, cap, font, size, bucket, out var complete);
+            if (!complete)
+            {
+                // Some fallback fonts were not asked for yet: the next call asks for more.
+                return shaped;
+            }
         }
 
         if (_current.Count >= MaxEntries || _currentChars >= MaxCachedChars)
@@ -83,31 +97,34 @@ public sealed class TextShaper
         return MathF.Round(widest, MidpointRounding.AwayFromZero);
     }
 
-    private ShapedText Make(ReadOnlySpan<char> text, FontSpec font, float size, int maxWidth)
+    private ShapedText Make(ReadOnlySpan<char> text, int cap, FontSpec font, float size, int maxWidth, out bool complete)
     {
+        complete = true;
         var face = _fonts.Resolve(font.Family, font.Bold, font.Italic);
         if (size <= 0 || text.IsEmpty)
         {
-            return new ShapedText([], 0, face.Ascent * size, face.Descent * size, false);
+            return new ShapedText([], 0, face.Ascent * size, face.Descent * size, false, []);
         }
 
         using var buffer = new Buffer();
         var queries = 0;
+        var limit = text.Length <= cap ? text.Length : Boundary(text, cap);
+        var looked = text[..limit];
 
         // Shape a start of the text and take a longer one until it passes the width; the rest is never looked at.
-        var wanted = (int)Math.Min(text.Length, (maxWidth / size * 4) + 16);
+        var wanted = (int)Math.Min(looked.Length, (maxWidth / size * 4) + 16);
         int end;
         Line line;
         while (true)
         {
-            end = ClusterEnd(text, wanted);
-            line = Arrange(text[..end], face, font, size, buffer, ref queries);
-            if (end == text.Length || line.Width > maxWidth)
+            end = ClusterEnd(looked, wanted);
+            line = Arrange(looked[..end], face, font, size, buffer, ref queries);
+            if (end == looked.Length || line.Width > maxWidth)
             {
                 break;
             }
 
-            wanted = (int)Math.Min(text.Length, end * 2L);
+            wanted = (int)Math.Min(looked.Length, end * 2L);
         }
 
         if (line.Width > maxWidth)
@@ -133,12 +150,13 @@ public sealed class TextShaper
         var ascent = face.Ascent;
         var descent = face.Descent;
         var runs = new List<(SKTextBlob, float)>(line.Segments.Count);
+        var glyphs = new List<ushort>();
         var x = 0f;
         foreach (var segment in line.Segments)
         {
             ascent = Math.Max(ascent, segment.Face.Ascent);
             descent = Math.Max(descent, segment.Face.Descent);
-            var (blob, width) = Build(text[segment.Start..segment.End], segment.Face, size, buffer);
+            var (blob, width) = Build(text[segment.Start..segment.End], segment.Face, size, buffer, glyphs);
             if (blob is not null)
             {
                 runs.Add((blob, x));
@@ -147,7 +165,31 @@ public sealed class TextShaper
             x += width;
         }
 
-        return new ShapedText(runs, x, ascent * size, descent * size, end < text.Length);
+        complete = queries <= MaxQueriesPerShape;
+        return new ShapedText(runs, x, ascent * size, descent * size, end < text.Length, glyphs);
+    }
+
+    // The last end of a grapheme cluster at or before cap; inside a cluster longer than that, cap itself.
+    private static int Boundary(ReadOnlySpan<char> text, int cap)
+    {
+        var end = 0;
+        while (end < cap)
+        {
+            var next = end + StringInfo.GetNextTextElementLength(text[end..]);
+            if (next > cap)
+            {
+                break;
+            }
+
+            end = next;
+        }
+
+        if (end > 0)
+        {
+            return end;
+        }
+
+        return char.IsSurrogatePair(text[cap - 1], text[cap]) ? cap - 1 : cap;
     }
 
     // The first end of a grapheme cluster at or after wanted.
@@ -218,8 +260,8 @@ public sealed class TextShaper
         return new Line(segments, advances, width);
     }
 
-    // Spaces and punctuation between two runs of one fallback face go to that face when it has them, so that a right-to-left
-    // script is shaped as one run and keeps the order of its words.
+    // Spaces and punctuation between two runs of one fallback face go to that face when it has them, so that they are shaped
+    // and drawn with it, in one run.
     private static void JoinNeutrals(List<Segment> segments, ReadOnlySpan<char> text, FontFace face)
     {
         for (var i = segments.Count - 2; i > 0; i--)
@@ -258,12 +300,17 @@ public sealed class TextShaper
             }
         }
 
-        if (queries >= MaxQueriesPerShape || _queries >= MaxUnansweredQueries || _unanswered.Contains((codepoint, bold, italic)))
+        if (_queries >= MaxUnansweredQueries || _unanswered.Contains((codepoint, bold, italic)))
         {
             return null;
         }
 
-        queries++;
+        // Counted past the limit too: that tells the caller that this text is not finished.
+        if (++queries > MaxQueriesPerShape)
+        {
+            return null;
+        }
+
         var found = _fonts.ResolveFallback(codepoint, bold, italic);
         if (found is null || !found.Typeface.ContainsGlyph(codepoint))
         {
@@ -279,6 +326,12 @@ public sealed class TextShaper
     private static void Run(ReadOnlySpan<char> text, FontFace face, Buffer buffer)
     {
         buffer.ClearContents();
+
+        // Set before the guess, which keeps it: a right-to-left script would turn the digits of its run around.
+        buffer.Direction = Direction.LeftToRight;
+
+        // A mark keeps its own cluster also after a character without width, as the grapheme clusters here have it.
+        buffer.ClusterLevel = ClusterLevel.MonotoneCharacters;
         buffer.AddUtf16(text);
         buffer.GuessSegmentProperties();
         face.Shaper.Shape(buffer);
@@ -320,7 +373,7 @@ public sealed class TextShaper
         return any;
     }
 
-    private static (SKTextBlob? Blob, float Width) Build(ReadOnlySpan<char> text, FontFace face, float size, Buffer buffer)
+    private static (SKTextBlob? Blob, float Width) Build(ReadOnlySpan<char> text, FontFace face, float size, Buffer buffer, List<ushort> drawn)
     {
         Run(text, face, buffer);
         var infos = buffer.GetGlyphInfoSpan();
@@ -357,6 +410,7 @@ public sealed class TextShaper
             }
 
             glyphs[next] = (ushort)infos[i].Codepoint;
+            drawn.Add(glyphs[next]);
             points[next] = new SKPoint(pen + (positions[i].XOffset * factor), -positions[i].YOffset * factor);
             pen += positions[i].XAdvance * factor;
             next++;

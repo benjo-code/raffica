@@ -8,9 +8,10 @@ namespace Raffica.Sheets.Grid;
 /// </summary>
 public sealed class ShapedText
 {
-    internal ShapedText(IReadOnlyList<(SKTextBlob Blob, float X)> runs, float width, float ascent, float descent, bool isCut)
+    internal ShapedText(IReadOnlyList<(SKTextBlob Blob, float X)> runs, float width, float ascent, float descent, bool isCut, IReadOnlyList<ushort> glyphs)
     {
         Runs = runs;
+        Glyphs = glyphs;
         Width = width;
         Ascent = ascent;
         Descent = descent;
@@ -27,6 +28,9 @@ public sealed class ShapedText
 
     public float Descent { get; }
 
-    /// <summary>Whether the end of the text was left out because it stands past the width asked for.</summary>
+    /// <summary>Whether the end of the text was left out: it stands past the width asked for, or past the characters looked at.</summary>
     public bool IsCut { get; }
+
+    /// <summary>The glyphs of all runs from left to right, for tests.</summary>
+    internal IReadOnlyList<ushort> Glyphs { get; }
 }
