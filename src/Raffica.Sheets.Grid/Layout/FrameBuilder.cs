@@ -1,0 +1,300 @@
+using System.Globalization;
+using Raffica.Sheets.Engine.Formats;
+using Raffica.Sheets.Model;
+using SkiaSharp;
+
+namespace Raffica.Sheets.Grid;
+
+/// <summary>
+/// Builds what is drawn of a sheet for one view. The cost depends on what is visible, not on the size of the sheet. Make one for a capture and a zoom and
+/// keep it: it holds what it found out about the columns and the wrapped texts. One thread.
+/// </summary>
+public sealed partial class FrameBuilder
+{
+    // Thin rows and columns of a hostile file: no more cells than this are looked at.
+    private const int MaxCells = 1_000_000;
+    private const float MaxViewSize = 100_000;
+    private const double MaxHeaderFontPt = 11;
+
+    // How far an edge that is scrolled out stands outside the cells.
+    private const double Outside = 4;
+
+    private readonly GridSheet _sheet;
+    private readonly CellStyles _styles;
+    private readonly GridGeometry _geometry;
+    private readonly TextShaper _shaper;
+    private readonly ValueFitter _fitter;
+    private readonly TextWrapper _wrapper;
+    private readonly FormatContext _context;
+    private readonly float _zoom;
+    private readonly CellLook _headerLook;
+
+    // The part of the axes that is frozen: how many, and their size.
+    private readonly int _frozenRows;
+    private readonly int _frozenColumns;
+    private readonly double _frozenHeight;
+    private readonly double _frozenWidth;
+
+    // The columns with a width, in order, and the place of each column in that list: the search for free neighbours goes through it.
+    private readonly int[] _shown;
+    private readonly int[] _ordinals;
+    private readonly int _lastUsed = -1;
+    private readonly int[] _columnStyles;
+
+    /// <param name="sheet">The capture to show.</param>
+    /// <param name="styles">The looks of its workbook.</param>
+    /// <param name="geometry">The sizes of the same capture.</param>
+    /// <param name="shaper">Shapes the texts; it may be shared by the builders of one thread.</param>
+    /// <param name="rules">The colour rules, null for none.</param>
+    public FrameBuilder(GridSheet sheet, CellStyles styles, GridGeometry geometry, TextShaper shaper, ConditionalRules? rules)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        ArgumentNullException.ThrowIfNull(styles);
+        ArgumentNullException.ThrowIfNull(geometry);
+        ArgumentNullException.ThrowIfNull(shaper);
+        _sheet = sheet;
+        _styles = styles;
+        _geometry = geometry;
+        _shaper = shaper;
+        _zoom = (float)geometry.Zoom;
+        _context = new FormatContext(sheet.Date1904, styles.Culture);
+        _fitter = new ValueFitter(shaper, _context, _zoom);
+        _wrapper = new TextWrapper(shaper);
+
+        var font = styles.Default.Font;
+        _headerLook = new CellLook(
+            font with { SizePt = Math.Min(font.SizePt, MaxHeaderFontPt), Bold = false, Italic = false, Underline = false, Strike = false },
+            null,
+            default,
+            HAlign.Center,
+            VAlign.Center,
+            false,
+            0,
+            false,
+            NumberFormat.General);
+
+        _frozenRows = Math.Min(sheet.FrozenRows, geometry.Rows.Count);
+        _frozenColumns = Math.Min(sheet.FrozenColumns, geometry.Columns.Count);
+        _frozenHeight = geometry.Rows.Offset(_frozenRows);
+        _frozenWidth = geometry.Columns.Offset(_frozenColumns);
+
+        var count = geometry.Columns.Count;
+        var owners = ColumnOwners.Of(sheet.Columns, count);
+        var shown = new List<int>(count);
+        _ordinals = new int[count];
+        _columnStyles = new int[count];
+        for (var col = 0; col < count; col++)
+        {
+            _ordinals[col] = shown.Count;
+            _columnStyles[col] = owners[col]?.Style ?? 0;
+            if (geometry.Columns.Size(col) > 0)
+            {
+                _lastUsed = col < sheet.UsedColumns ? shown.Count : _lastUsed;
+                shown.Add(col);
+            }
+        }
+
+        _shown = [.. shown];
+    }
+
+    public GridFrame Build(in GridViewport viewport, GridSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        var (width, height) = (ViewSize(viewport.Width), ViewSize(viewport.Height));
+        var (rows, columns) = (_geometry.Rows, _geometry.Columns);
+        var top = Math.Min(height, _geometry.ColumnHeaderHeight);
+        var vertical = new Axis(top, height, _frozenRows, _frozenHeight, Scroll(viewport.ScrollY, rows.Total - _frozenHeight));
+        var left = Math.Min(width, _geometry.RowHeaderWidth(LastRow(vertical)));
+        var horizontal = new Axis(left, width, _frozenColumns, _frozenWidth, Scroll(viewport.ScrollX, columns.Total - _frozenWidth));
+
+        List<Slot> frozenRows, bodyRows, frozenColumns, bodyColumns;
+        for (var step = 1.0; ; step *= 2)
+        {
+            (frozenRows, bodyRows) = (vertical.Frozen(rows, step), vertical.Body(rows, step));
+            (frozenColumns, bodyColumns) = (horizontal.Frozen(columns, step), horizontal.Body(columns, step));
+            if ((long)(frozenRows.Count + bodyRows.Count) * (frozenColumns.Count + bodyColumns.Count) <= MaxCells)
+            {
+                break;
+            }
+        }
+
+        var regions = new List<GridRegion>(9);
+        AddCells(regions, RegionKind.Body, horizontal.BodyPart(bodyColumns), vertical.BodyPart(bodyRows));
+        AddCells(regions, RegionKind.FrozenRows, horizontal.BodyPart(bodyColumns), vertical.FrozenPart(frozenRows));
+        AddCells(regions, RegionKind.FrozenColumns, horizontal.FrozenPart(frozenColumns), vertical.BodyPart(bodyRows));
+        AddCells(regions, RegionKind.Corner, horizontal.FrozenPart(frozenColumns), vertical.FrozenPart(frozenRows));
+        AddHeaders(regions, RegionKind.ColumnHeaders, horizontal.FrozenPart(frozenColumns), new Part(0, top, 0, []));
+        AddHeaders(regions, RegionKind.ColumnHeaders, horizontal.BodyPart(bodyColumns), new Part(0, top, 0, []));
+        AddHeaders(regions, RegionKind.RowHeaders, new Part(0, left, 0, []), vertical.FrozenPart(frozenRows));
+        AddHeaders(regions, RegionKind.RowHeaders, new Part(0, left, 0, []), vertical.BodyPart(bodyRows));
+        AddHeaders(regions, RegionKind.HeaderCorner, new Part(0, left, 0, []), new Part(0, top, 0, []));
+
+        var selected = new List<SKRect>(selection.Others.Count + 1);
+        foreach (var range in selection.Others)
+        {
+            AddRange(selected, range, horizontal, vertical);
+        }
+
+        AddRange(selected, selection.Primary, horizontal, vertical);
+        var active = InView(new CellRange(selection.Active, selection.Active), horizontal, vertical);
+        return new GridFrame(regions, selected, active ?? SKRect.Empty, width, height);
+    }
+
+    private static float ViewSize(float size) => float.IsNaN(size) ? 0 : Math.Clamp(size, 0, MaxViewSize);
+
+    private static double Scroll(double scroll, double most) => double.IsNaN(scroll) ? 0 : Math.Clamp(scroll, 0, Math.Max(0, most));
+
+    /// <summary>The last row in view, which decides how wide the row numbers are.</summary>
+    private int LastRow(in Axis vertical)
+    {
+        var room = vertical.End - vertical.Split;
+        return _geometry.Rows.IndexAt(Math.BitDecrement(room > 0 ? vertical.FrozenSize + vertical.Scrolled + room : vertical.Split - vertical.Start));
+    }
+
+    private void AddHeaders(List<GridRegion> regions, RegionKind kind, in Part across, in Part down)
+    {
+        if (across.IsEmpty || down.IsEmpty)
+        {
+            return;
+        }
+
+        var clip = Rect(across.Start, down.Start, across.End, down.End);
+        var boxes = new List<CellBox>(across.Slots.Count + down.Slots.Count);
+        foreach (var column in across.Slots)
+        {
+            var cell = new CellRef(0, column.Index);
+
+            // The A1 reference without its row, which is 1.
+            boxes.Add(Header(cell, cell.ToString()[..^1], Rect(column.Start, down.Start, column.End, down.End)));
+        }
+
+        foreach (var row in down.Slots)
+        {
+            boxes.Add(Header(new CellRef(row.Index, 0), (row.Index + 1).ToString(CultureInfo.InvariantCulture), Rect(across.Start, row.Start, across.End, row.End)));
+        }
+
+        regions.Add(new GridRegion(kind, clip, boxes, Lines(across), Lines(down)));
+    }
+
+    private CellBox Header(CellRef cell, string text, SKRect bounds)
+    {
+        var size = FontSize(_headerLook);
+        var shaped = size < SmallestText ? null : _shaper.Shape(text, _headerLook.Font, size, float.PositiveInfinity);
+        var origin = shaped is null
+            ? default
+            : new SKPoint(bounds.MidX - (shaped.Width / 2), bounds.MidY + ((shaped.Ascent - shaped.Descent) / 2));
+        return new CellBox(cell, new CellRange(cell, cell), bounds, bounds, text, shaped, _headerLook, origin, null, false);
+    }
+
+    private void AddRange(List<SKRect> rects, CellRange range, in Axis horizontal, in Axis vertical)
+    {
+        if (InView(range, horizontal, vertical) is { } rect)
+        {
+            rects.Add(rect);
+        }
+    }
+
+    /// <summary>The visible part of a range, one rectangle also over frozen panes: what is scrolled out between them is not in view.</summary>
+    private SKRect? InView(CellRange range, in Axis horizontal, in Axis vertical)
+    {
+        if (range.First == range.Last && MergeAt(range.First) is { } merge)
+        {
+            range = merge;
+        }
+
+        return horizontal.InView(_geometry.Columns, range.First.Col, range.Last.Col) is var (left, right)
+            && vertical.InView(_geometry.Rows, range.First.Row, range.Last.Row) is var (top, bottom)
+                ? Rect(left, top, right, bottom)
+                : null;
+    }
+
+    private CellRange? MergeAt(CellRef cell) => _sheet.Merges.Count == 0 ? null : _sheet.MergeAt(cell);
+
+    private static SKRect Rect(double left, double top, double right, double bottom) => new((float)left, (float)top, (float)right, (float)bottom);
+
+    private static List<float> Lines(in Part part)
+    {
+        var lines = new List<float>(part.Slots.Count);
+        foreach (var slot in part.Slots)
+        {
+            if (slot.End > part.Start && slot.End <= part.End)
+            {
+                lines.Add((float)slot.End);
+            }
+        }
+
+        return lines;
+    }
+
+    /// <summary>A visible row or column and its place in the view.</summary>
+    private readonly record struct Slot(int Index, double Start, double End);
+
+    /// <summary>The rows or columns of a region: from where to where they are seen, and what is added to a place in the sheet to get one in the view.</summary>
+    private readonly record struct Part(double Start, double End, double Shift, List<Slot> Slots)
+    {
+        public bool IsEmpty => End <= Start;
+    }
+
+    /// <summary>The rows or columns of the view: the cells start at <paramref name="Start"/>, first the frozen ones, then those that scroll.</summary>
+    private readonly record struct Axis(double Start, double End, int FrozenCount, double FrozenSize, double Scrolled)
+    {
+        /// <summary>Where the frozen part ends and the rest begins.</summary>
+        public double Split => Math.Min(End, Start + FrozenSize);
+
+        private double BodyShift => Start - Scrolled;
+
+        public List<Slot> Frozen(AxisIndex axis, double step) => Slots(axis, 0, Split - Start, 0, FrozenCount, Start, step);
+
+        public List<Slot> Body(AxisIndex axis, double step) =>
+            Slots(axis, FrozenSize + Scrolled, FrozenSize + Scrolled + End - Split, FrozenCount, axis.Count, BodyShift, step);
+
+        public Part FrozenPart(List<Slot> slots) => new(Start, Split, Start, slots);
+
+        public Part BodyPart(List<Slot> slots) => new(Split, End, BodyShift, slots);
+
+        /// <summary>The visible part of the items from <paramref name="first"/> to <paramref name="last"/>, null for none.</summary>
+        public (double From, double To)? InView(AxisIndex axis, int first, int last)
+        {
+            var from = axis.Offset(Math.Clamp(first, 0, axis.Count));
+            var to = axis.Offset(Math.Clamp(last, -1, axis.Count - 1) + 1);
+            if (to <= from)
+            {
+                return null;
+            }
+
+            var start = from < FrozenSize ? Start + from : Math.Max(from + BodyShift, Split - (FrozenSize > 0 ? 0 : Outside));
+            var end = to <= FrozenSize ? Start + to : Math.Max(to + BodyShift, from < FrozenSize ? Split : double.NegativeInfinity);
+            var most = to <= FrozenSize ? Split : End + Outside;
+            end = Math.Min(end, most);
+            return start < End && end > start && end > (from < FrozenSize ? Start : Split) ? (start, end) : null;
+        }
+
+        /// <summary>
+        /// The items with a size between two places of the sheet. After each one the next is looked for at least <paramref name="step"/> further on, so of many
+        /// that are thinner than that only some are taken.
+        /// </summary>
+        private static List<Slot> Slots(AxisIndex axis, double from, double to, int first, int end, double shift, double step)
+        {
+            var slots = new List<Slot>();
+            for (var at = from; at < to;)
+            {
+                var index = axis.IndexAt(at);
+                if (index < first || index >= end)
+                {
+                    break;
+                }
+
+                var (start, stop) = (axis.Offset(index), axis.Offset(index + 1));
+                if (stop <= at)
+                {
+                    break;
+                }
+
+                slots.Add(new Slot(index, start + shift, stop + shift));
+                at = Math.Max(stop, start + step);
+            }
+
+            return slots;
+        }
+    }
+}

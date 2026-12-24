@@ -1,0 +1,103 @@
+using Raffica.Sheets.Model;
+using SkiaSharp;
+
+namespace Raffica.Sheets.Grid;
+
+/// <summary>The part of the sheet to show, in device independent pixels. The scroll is that of the part that is not frozen.</summary>
+public readonly record struct GridViewport(float Width, float Height, double ScrollX, double ScrollY);
+
+public enum RegionKind
+{
+    Body,
+    FrozenRows,
+    FrozenColumns,
+    Corner,
+    ColumnHeaders,
+    RowHeaders,
+    HeaderCorner,
+}
+
+public enum IconKind
+{
+    ArrowUp,
+    ArrowRight,
+    ArrowDown,
+    ArrowUpRight,
+    ArrowDownRight,
+    CircleGreen,
+    CircleYellow,
+    CircleRed,
+    CircleBlack,
+    Check,
+    Exclamation,
+    Cross,
+    Flag,
+    Triangle,
+    TriangleDown,
+    Dash,
+    Star,
+    Rating,
+}
+
+/// <summary>What a colour rule adds to a cell: a bar between two shares of its width, or an icon. <paramref name="Color"/> is that of the bar or the icon.</summary>
+public sealed record CellDecoration(double? BarFrom, double? BarTo, uint Color, IconKind? Icon);
+
+/// <summary>One line of text and where it starts on its baseline.</summary>
+public readonly record struct TextLine(ShapedText Shaped, SKPoint Origin);
+
+/// <summary>
+/// A cell, a merge or a header with everything that is drawn of it.
+/// </summary>
+/// <param name="Cell">The cell, the first one of a merge. For a column header (0, column), for a row header (row, 0).</param>
+/// <param name="Merge">The merge; a cell without one is its own range.</param>
+/// <param name="Bounds">The whole cell or merge, also where it reaches out of the region.</param>
+/// <param name="TextClip">
+/// Where the text may be drawn. Wider than <paramref name="Bounds"/> when the text runs over empty neighbours, and then as wide as the columns it touches.
+/// </param>
+/// <param name="Text">What is shown, "####" included; empty while the cell is loading.</param>
+/// <param name="Shaped">The first line of the text. Null without a text and for one too small to be read at this zoom, whose <paramref name="Text"/> is set.</param>
+/// <param name="Look">The look with the colour the number format asks for.</param>
+/// <param name="TextOrigin">The left end of the first line on its baseline.</param>
+/// <param name="Decoration">What a colour rule adds, null for nothing.</param>
+/// <param name="IsLoading">The row was not read yet: neither the value nor the look is known.</param>
+public sealed record CellBox(
+    CellRef Cell,
+    CellRange Merge,
+    SKRect Bounds,
+    SKRect TextClip,
+    string Text,
+    ShapedText? Shaped,
+    CellLook Look,
+    SKPoint TextOrigin,
+    CellDecoration? Decoration,
+    bool IsLoading)
+{
+    /// <summary>The lines of a wrapped text after the first one.</summary>
+    public IReadOnlyList<TextLine> MoreLines { get; init; } = [];
+}
+
+/// <summary>
+/// A part of the view that scrolls as one; everything in it is drawn inside <paramref name="Clip"/>. With frozen columns there are two regions of the kind
+/// <see cref="RegionKind.ColumnHeaders"/>, one above each part, and two for the row headers with frozen rows. A region without room is left out.
+/// </summary>
+/// <param name="Kind">Which part it is.</param>
+/// <param name="Clip">The place of the region in the view.</param>
+/// <param name="Cells">
+/// The visible cells that have something to show and the cells outside whose text runs into the view. An empty cell without fill, border or decoration has no
+/// box: which cell is at a place follows from the header boxes, and a merge always has a box.
+/// </param>
+/// <param name="ColumnLines">The right edges of the visible columns; in a region of cells empty when the sheet hides its grid lines.</param>
+/// <param name="RowLines">The bottom edges of the visible rows, likewise.</param>
+public sealed record GridRegion(RegionKind Kind, SKRect Clip, IReadOnlyList<CellBox> Cells, IReadOnlyList<float> ColumnLines, IReadOnlyList<float> RowLines);
+
+/// <summary>
+/// Everything that is drawn of a sheet for one view, relative to the view. Immutable.
+/// </summary>
+/// <param name="Regions">The parts of the view, which do not overlap.</param>
+/// <param name="SelectionRects">
+/// The visible part of each selected range, the primary one last. An edge that is scrolled out stands a little outside the cells, so no line shows there.
+/// </param>
+/// <param name="ActiveRect">The active cell or its merge likewise, empty when it is not in view.</param>
+/// <param name="Width">The width of the view.</param>
+/// <param name="Height">The height of the view.</param>
+public sealed record GridFrame(IReadOnlyList<GridRegion> Regions, IReadOnlyList<SKRect> SelectionRects, SKRect ActiveRect, float Width, float Height);

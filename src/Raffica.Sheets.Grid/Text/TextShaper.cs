@@ -97,6 +97,20 @@ public sealed class TextShaper
         return MathF.Round(widest, MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>The advance that belongs to each character of the text, to find where a line breaks. Not kept.</summary>
+    internal float[] Advances(ReadOnlySpan<char> text, FontSpec font, float sizePx)
+    {
+        if (text.IsEmpty || !float.IsFinite(sizePx) || sizePx <= 0)
+        {
+            return new float[text.Length];
+        }
+
+        using var buffer = new Buffer();
+        var queries = 0;
+        var face = _fonts.Resolve(font.Family, font.Bold, font.Italic);
+        return Arrange(text, face, font, Math.Min(sizePx, MaxSize), buffer, ref queries).Advances;
+    }
+
     private ShapedText Make(ReadOnlySpan<char> text, int cap, FontSpec font, float size, int maxWidth, out bool complete)
     {
         complete = true;

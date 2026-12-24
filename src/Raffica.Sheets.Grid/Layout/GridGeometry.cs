@@ -90,48 +90,20 @@ public sealed class GridGeometry
         var standard = sheet.DefaultColumnWidth is { } width
             ? ColumnPixels(width, digit)
             : Math.Ceiling(((sheet.BaseColumnWidth * digit) + 5) / 8) * 8;
-        var sizes = new double[count];
-        Array.Fill(sizes, standard);
-
-        // Ranges of a hostile file overlap, where the first one counts. next[c] leads to the first column from c on that no range has taken,
-        // so that no column is visited twice.
-        var next = new int[count + 1];
-        for (var c = 0; c <= count; c++)
-        {
-            next[c] = c;
-        }
-
-        foreach (var column in sheet.Columns)
-        {
-            var size = column.Hidden ? 0 : column.Width is >= 0 and var own ? ColumnPixels(own, digit) : standard;
-            var last = Math.Min(column.Max, count - 1);
-            for (var c = Free(next, Math.Clamp(column.Min, 0, count)); c <= last; c = Free(next, c + 1))
-            {
-                sizes[c] = size;
-                next[c] = c + 1;
-            }
-        }
-
+        var owners = ColumnOwners.Of(sheet.Columns, count);
         var exceptions = new List<(int Index, double Size)>();
         for (var c = 0; c < count; c++)
         {
-            if (sizes[c] != standard)
+            var size = owners[c] is not { } column ? standard
+                : column.Hidden ? 0
+                : column.Width is >= 0 and var own ? ColumnPixels(own, digit)
+                : standard;
+            if (size != standard)
             {
-                exceptions.Add((c, sizes[c] * zoom));
+                exceptions.Add((c, size * zoom));
             }
         }
 
         return new AxisIndex(count, standard * zoom, exceptions);
-    }
-
-    private static int Free(int[] next, int c)
-    {
-        while (next[c] != c)
-        {
-            next[c] = next[next[c]];
-            c = next[c];
-        }
-
-        return c;
     }
 }

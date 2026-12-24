@@ -1,0 +1,817 @@
+using System.Diagnostics;
+using System.Globalization;
+using Raffica.Fonts;
+using Raffica.Sheets.Grid;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Tests.Support;
+using SkiaSharp;
+using Xunit;
+
+namespace Raffica.Sheets.Tests.Grid;
+
+[Collection(WallClockGroup.Name)]
+public sealed class FrameBuilderTests
+{
+    private const string LongText = "A text that is a good deal wider than its cell";
+
+    // Without a width of its own a column is 64 wide and a row 20 high; the row header of a short sheet is 31 wide, the column header 20 high.
+    private const float Left = 31;
+    private const float Top = 20;
+    private const float Column = 64;
+    private const float Row = 20;
+
+    private static readonly CultureInfo s_english = CultureInfo.GetCultureInfo("en-US");
+    private static readonly GridViewport s_view = new(600, 400, 0, 0);
+
+    private readonly Workbook _workbook = new();
+    private readonly Worksheet _sheet;
+
+    public FrameBuilderTests() => _sheet = _workbook.AddSheet("S");
+
+    private sealed class NoFonts : ISystemFonts
+    {
+        public FontFace? Match(string family, bool bold, bool italic) => null;
+    }
+
+    private static CellRef Cell(string text) => CellRef.TryParse(text, out var cell) ? cell : throw new ArgumentException("Not a cell.", nameof(text));
+
+    private static CellRange Range(string text) => CellRange.TryParse(text, out var range) ? range : throw new ArgumentException("Not a range.", nameof(text));
+
+    private void Set(string at, string text) => _sheet.SetValue(Cell(at), CellValue.Str(text));
+
+    private void Set(string at, double number) => _sheet.SetValue(Cell(at), CellValue.Num(number));
+
+    private int Style(string alignment = "", string? code = null, string? fill = null, string? border = null, string? font = null)
+    {
+        var styles = _workbook.Styles;
+        if (styles.CellFormats.Count == 0)
+        {
+            styles.AddFont("<font><sz val=\"11\"/><name val=\"Calibri\"/></font>");
+            styles.AddFill("<fill/>");
+            styles.AddBorder("<border/>");
+            styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>"));
+        }
+
+        return styles.AddCellFormat(new CellFormat(
+            code is null ? 0 : styles.AddNumberFormat(code),
+            font is null ? 0 : styles.AddFont(font),
+            fill is null ? 0 : styles.AddFill($"<fill><patternFill patternType=\"solid\"><fgColor rgb=\"{fill}\"/></patternFill></fill>"),
+            border is null ? 0 : styles.AddBorder(border),
+            0,
+            $"<xf><alignment {alignment}/></xf>"));
+    }
+
+    private void Style(string at, int style) => _sheet.SetStyle(Cell(at), style);
+
+    private void Width(int column, double width, bool hidden = false, int style = 0) =>
+        _sheet.Columns.Add(new ColumnInfo(column, column, width, true, hidden, style, []));
+
+    private FrameBuilder Builder(double zoom = 1, int loaded = int.MaxValue)
+    {
+        var sheet = GridSheet.Capture(_workbook, _sheet, loaded);
+        return new FrameBuilder(
+            sheet,
+            new CellStyles(_workbook.Styles, null, s_english),
+            GridGeometry.Of(sheet, zoom, 7),
+            new TextShaper(FontCatalog.CreateShipped(new NoFonts())),
+            null);
+    }
+
+    private GridFrame Build(GridViewport? view = null, GridSelection? selection = null, double zoom = 1, int loaded = int.MaxValue) =>
+        Builder(zoom, loaded).Build(view ?? s_view, selection ?? GridSelection.At(default));
+
+    private static GridRegion Region(GridFrame frame, RegionKind kind) => Assert.Single(frame.Regions, r => r.Kind == kind);
+
+    private static CellBox Box(GridFrame frame, string at, RegionKind kind = RegionKind.Body) =>
+        Assert.Single(Region(frame, kind).Cells, c => c.Cell == Cell(at));
+
+    private static SKRect At(float column, float row, float columns = 1, float rows = 1) =>
+        SKRect.Create(Left + (column * Column), Top + (row * Row), columns * Column, rows * Row);
+
+    private static float TextRight(CellBox box) => box.TextOrigin.X + box.Shaped!.Width;
+
+    private static void AssertInside(CellBox box)
+    {
+        Assert.NotNull(box.Shaped);
+        Assert.False(box.Shaped.IsCut);
+        Assert.InRange(box.TextOrigin.X, box.Bounds.Left, box.Bounds.Right);
+        Assert.InRange(TextRight(box), box.Bounds.Left, box.Bounds.Right);
+    }
+
+    [Fact]
+    public void NumbersStandRightAndTextLeft()
+    {
+        Set("A1", "ab");
+        Set("B1", 12);
+        _sheet.SetValue(Cell("C1"), CellValue.Bool(true));
+        _sheet.SetValue(Cell("D1"), CellValue.Err(CellError.NA));
+
+        var frame = Build();
+
+        var (text, number, logical, error) = (Box(frame, "A1"), Box(frame, "B1"), Box(frame, "C1"), Box(frame, "D1"));
+        Assert.Equal(At(0, 0), text.Bounds);
+        Assert.Equal(At(1, 0), number.Bounds);
+        Assert.Equal(text.Bounds.Left + 2, text.TextOrigin.X, 0.01f);
+        Assert.Equal(number.Bounds.Right - 3, TextRight(number), 0.01f);
+        Assert.Equal(("ab", "12", "TRUE", "#N/A"), (text.Text, number.Text, logical.Text, error.Text));
+        foreach (var box in new[] { logical, error })
+        {
+            Assert.Equal(box.Bounds.MidX, box.TextOrigin.X + (box.Shaped!.Width / 2), 0.6f);
+        }
+
+        // The baseline leaves room for the descent at the bottom of the row.
+        Assert.InRange(text.TextOrigin.Y, 32, 37);
+        Assert.Equal(text.Bounds, text.TextClip);
+        Assert.False(text.IsLoading);
+    }
+
+    [Fact]
+    public void TextRunsOverEmptyCellsAndStopsAtAFilledOne()
+    {
+        Set("A1", LongText);
+        Set("C1", 1);
+        Set("A2", LongText);
+        Set("A3", LongText);
+        Set("B3", string.Empty);
+
+        var frame = Build();
+
+        Assert.Equal(At(2, 0).Left, Box(frame, "A1").TextClip.Right);
+        Assert.Equal(At(0, 0), Box(frame, "A1").Bounds);
+
+        // Free to run, the clip ends with the last column the text touches.
+        var free = Box(frame, "A2");
+        Assert.False(free.Shaped!.IsCut);
+        Assert.InRange(TextRight(free), free.TextClip.Right - Column, free.TextClip.Right);
+
+        // An empty text is a value.
+        Assert.Equal(At(1, 0).Left, Box(frame, "A3").TextClip.Right);
+    }
+
+    [Fact]
+    public void TextRunsToTheLeftOrToBothSidesByItsAlignment()
+    {
+        var (right, center) = (Style("horizontal=\"right\""), Style("horizontal=\"center\""));
+        Set("E1", LongText);
+        Style("E1", right);
+        Set("E2", LongText);
+        Style("E2", center);
+        Set("C3", 1);
+        Set("E3", LongText);
+        Style("E3", right);
+
+        var frame = Build();
+
+        var (toLeft, both, stopped) = (Box(frame, "E1"), Box(frame, "E2"), Box(frame, "E3"));
+        Assert.Equal(toLeft.Bounds.Right, toLeft.TextClip.Right);
+        Assert.InRange(toLeft.TextOrigin.X, toLeft.TextClip.Left, toLeft.TextClip.Left + Column);
+        Assert.Equal(toLeft.Bounds.Right - 3, TextRight(toLeft), 0.01f);
+        Assert.True(both.TextClip.Left < both.Bounds.Left && both.TextClip.Right > both.Bounds.Right);
+        Assert.Equal(both.Bounds.MidX, both.TextOrigin.X + (both.Shaped!.Width / 2), 0.01f);
+        Assert.Equal(At(3, 0).Left, stopped.TextClip.Left);
+    }
+
+    [Fact]
+    public void ALongTextToTheRightShowsItsEnd()
+    {
+        Set("B1", new string('a', 30_000) + "end");
+        Style("B1", Style("horizontal=\"right\""));
+
+        var box = Box(Build(), "B1");
+
+        Assert.Equal(box.Bounds.Right - 3, TextRight(box), 0.01f);
+        Assert.False(box.Shaped!.IsCut);
+        Assert.True(box.TextOrigin.X < Left);
+        Assert.Equal(30_003, box.Text.Length);
+    }
+
+    [Fact]
+    public void ATextStartingLeftOfTheViewStillShows()
+    {
+        Set("A1", LongText);
+        Set("A2", LongText);
+        Set("C2", 1);
+        Set("J3", LongText);
+        Style("J3", Style("horizontal=\"right\""));
+
+        var frame = Build(new GridViewport(Left + 190, 400, 2 * Column, 0));
+
+        var box = Box(frame, "A1");
+        Assert.Equal(Left - (2 * Column), box.Bounds.Left);
+        Assert.True(box.TextClip.Right > Left);
+        Assert.DoesNotContain(Region(frame, RegionKind.Body).Cells, c => c.Cell == Cell("A2"));
+
+        // C to E are in view and the text of J ends in G; from F on it shows.
+        Assert.DoesNotContain(Region(frame, RegionKind.Body).Cells, c => c.Cell == Cell("J3"));
+        Assert.True(Box(Build(new GridViewport(Left + 190, 400, 5 * Column, 0)), "J3").TextClip.Left < Left + 190);
+    }
+
+    [Fact]
+    public void AMergeStopsAText()
+    {
+        Set("A1", LongText);
+        Set("A2", LongText);
+        _sheet.Merges.Add(Range("B1:C1"));
+
+        var frame = Build(new GridViewport(400, 400, 2 * Column, 0));
+
+        Assert.DoesNotContain(Region(frame, RegionKind.Body).Cells, c => c.Cell == Cell("A1"));
+        Assert.Contains(Region(frame, RegionKind.Body).Cells, c => c.Cell == Cell("A2"));
+        Assert.Equal(At(1, 0).Left, Box(Build(), "A1").TextClip.Right);
+    }
+
+    [Fact]
+    public void TheSearchForATextOutsideTheViewIsBounded()
+    {
+        Set("A1", new string('m', 3000));
+        Set("KZ1", 1);
+
+        Assert.Contains(Region(Build(new GridViewport(400, 400, 250 * Column, 0)), RegionKind.Body).Cells, c => c.Cell == Cell("A1"));
+        Assert.DoesNotContain(Region(Build(new GridViewport(400, 400, 258 * Column, 0)), RegionKind.Body).Cells, c => c.Cell == Cell("A1"));
+    }
+
+    [Theory]
+    [InlineData("0.00", 1234567.891)]
+    [InlineData("yyyy-mm-dd hh:mm", 45000.5)]
+    [InlineData(null, 123456789012.0)]
+    public void ANumberTooWideShowsHashes(string? code, double value)
+    {
+        Width(0, 4);
+        Set("A1", value);
+        Style("A1", Style(code: code));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Matches("^#{2,}$", box.Text);
+        Assert.Equal(box.Bounds, box.TextClip);
+        AssertInside(box);
+    }
+
+    [Fact]
+    public void ALogicalValueOrAnErrorTooWideShowsHashes()
+    {
+        Width(0, 2);
+        _sheet.SetValue(Cell("A1"), CellValue.Bool(true));
+        _sheet.SetValue(Cell("A2"), CellValue.Err(CellError.Div0));
+
+        var frame = Build();
+
+        Assert.Matches("^#+$", Box(frame, "A1").Text);
+        Assert.Matches("^#+$", Box(frame, "A2").Text);
+    }
+
+    [Fact]
+    public void ANegativeDateShowsHashesOverTheCell()
+    {
+        Set("A1", -1);
+        Style("A1", Style(code: "yyyy-mm-dd"));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Matches("^#+$", box.Text);
+        Assert.InRange(box.Shaped!.Width, Column - 12, Column);
+    }
+
+    // What Excel shows (Range.Text) in a column of 64 pixels in Calibri 11.
+    [Theory]
+    [InlineData(1.0 / 3, "0.333333")]
+    [InlineData(-1234.56789, "-1234.57")]
+    [InlineData(1234.5678, "1234.568")]
+    [InlineData(12345.678901, "12345.68")]
+    [InlineData(-0.123456789, "-0.12346")]
+    [InlineData(1234567890123456.0, "1.23E+15")]
+    [InlineData(12345678, "12345678")]
+    [InlineData(123456789, "1.23E+08")]
+    [InlineData(-12345678, "-1.2E+07")]
+    public void AGeneralNumberIsShortenedAsExcelDoes(double value, string expected)
+    {
+        Set("A1", value);
+        Set("A2", value);
+        Style("A2", Style(code: "General\"m\""));
+
+        var frame = Build();
+
+        Assert.Equal(expected, Box(frame, "A1").Text);
+        AssertInside(Box(frame, "A1"));
+        AssertInside(Box(frame, "A2"));
+    }
+
+    [Theory]
+    [InlineData(1.0 / 3, "0.333333333")]
+    [InlineData(-1.0 / 3, "-0.333333333")]
+    [InlineData(-12345678901.0, "-12345678901")]
+    public void AWideColumnShowsTheFullGeneralForm(double value, string expected)
+    {
+        Width(0, 20);
+        Set("A1", value);
+
+        Assert.Equal(expected, Box(Build(), "A1").Text);
+    }
+
+    [Fact]
+    public void ANegativeNumberInAColumnOfElevenCharactersIsNotCut()
+    {
+        Width(0, 11.75);
+        Set("A1", -12345678901.0);
+
+        var box = Box(Build(), "A1");
+
+        Assert.Matches("^-1\\.23\\d*E\\+10$", box.Text);
+        AssertInside(box);
+    }
+
+    [Fact]
+    public void ANumberInAColumnExcelFittedToItIsShownWhole()
+    {
+        // Excel gives a column 7 pixels a digit and 5 more; the digits of the font are a little wider than that.
+        Width(0, 25.0);
+        var width = GridGeometry.Of(GridSheet.Capture(_workbook, _sheet, int.MaxValue), 1, 7).Columns.Size(0);
+        Assert.Equal((25 * 7) + 0, width);
+        Set("A1", 123456789012345.0);
+        Style("A1", Style(code: "000000000000000000000000"));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Equal("000000000123456789012345", box.Text);
+        AssertInside(box);
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(4)]
+    public void ANumberIsNeverCut(double zoom)
+    {
+        double[] values = [0.1, -12.5, 1e-9, 123456.789, -98765432.1, 1e300, 3, 100];
+        string?[] codes = [null, "#,##0.00", "0%", "yyyy-mm-dd", "* #,##0.00 _-", "0.00E+00"];
+        for (var c = 0; c < 12; c++)
+        {
+            Width(c, 1 + (c * 1.7));
+            for (var r = 0; r < values.Length * codes.Length; r++)
+            {
+                var at = new CellRef(r, c);
+                _sheet.SetValue(at, CellValue.Num(values[r % values.Length]));
+                _sheet.SetStyle(at, Style(code: codes[r / values.Length]));
+            }
+        }
+
+        var boxes = Region(Build(new GridViewport(4000, 4000, 0, 0), zoom: zoom), RegionKind.Body).Cells;
+
+        Assert.Equal(12 * values.Length * codes.Length, boxes.Count);
+        foreach (var box in boxes)
+        {
+            Assert.Equal(box.Bounds, box.TextClip);
+            if (box.Shaped is not null && box.Text != "#")
+            {
+                AssertInside(box);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheColourOfTheFormatWins()
+    {
+        Set("A1", -5);
+        Style("A1", Style(code: "0;[Red]0"));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Equal(("5", 0xFFFF0000), (box.Text, box.Look.Font.Color));
+    }
+
+    [Fact]
+    public void TheFillCharacterOfAFormatFillsTheColumn()
+    {
+        Width(0, 20);
+        Set("A1", 5);
+        Style("A1", Style(code: "\"x\"*-0"));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Matches("^x-{10,}5$", box.Text);
+        AssertInside(box);
+        Assert.InRange(box.Shaped!.Width, box.Bounds.Width - 12, box.Bounds.Width);
+    }
+
+    [Fact]
+    public void AFillAlignmentRepeatsTheText()
+    {
+        Set("A1", "ab");
+        Style("A1", Style("horizontal=\"fill\""));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Matches("^(ab){4}$", box.Text);
+        AssertInside(box);
+    }
+
+    [Fact]
+    public void AMergeIsOneBoxEvenWhenItsStartIsScrolledOut()
+    {
+        Set("B2", "merged");
+        var border = "<border><left style=\"thin\"/><right style=\"thin\"/><bottom style=\"thin\"/></border>";
+        Style("B2", Style("horizontal=\"center\"", border: border));
+        Style("D5", Style(border: border));
+        Style("D2", Style(border: "<border><right style=\"thick\"/></border>"));
+        _sheet.Merges.Add(Range("B2:D5"));
+
+        var frame = Build(new GridViewport(400, 300, 2 * Column, 3 * Row));
+
+        var box = Assert.Single(Region(frame, RegionKind.Body).Cells);
+        Assert.Equal((Cell("B2"), Range("B2:D5"), "merged"), (box.Cell, box.Merge, box.Text));
+        Assert.Equal(SKRect.Create(Left - Column, Top - (2 * Row), 3 * Column, 4 * Row), box.Bounds);
+        Assert.Equal(box.Bounds, box.TextClip);
+        Assert.Equal(box.Bounds.MidX, box.TextOrigin.X + (box.Shaped!.Width / 2), 0.01f);
+
+        // The right and bottom line of a merge belong to the cells there.
+        Assert.Equal((BorderStyle.Thin, BorderStyle.Thick, BorderStyle.None), (box.Look.Borders.Left.Style, box.Look.Borders.Right.Style, box.Look.Borders.Bottom.Style));
+    }
+
+    [Fact]
+    public void FrozenRowsAndColumnsStayWhileScrolling()
+    {
+        _sheet.View = new SheetView(1, 1, 100, true, false, null);
+        for (var row = 0; row < 30; row++)
+        {
+            for (var col = 0; col < 15; col++)
+            {
+                _sheet.SetValue(new CellRef(row, col), CellValue.Num((row * 100) + col));
+            }
+        }
+
+        var frame = Build(new GridViewport(400, 300, 3 * Column, 5 * Row));
+
+        Assert.Equal(At(0, 0), Box(frame, "A1", RegionKind.Corner).Bounds);
+        Assert.Equal(At(1, 0), Box(frame, "E1", RegionKind.FrozenRows).Bounds);
+        Assert.Equal(At(0, 1), Box(frame, "A7", RegionKind.FrozenColumns).Bounds);
+        Assert.Equal(At(1, 1), Box(frame, "E7").Bounds);
+        Assert.Equal("604", Box(frame, "E7").Text);
+        Assert.DoesNotContain(Region(frame, RegionKind.Body).Cells, c => c.Cell.Col < 4 || c.Cell.Row < 6);
+        Assert.Equal(new SKRect(Left + Column, Top + Row, 400, 300), Region(frame, RegionKind.Body).Clip);
+        Assert.Equal(new SKRect(Left, Top, Left + Column, Top + Row), Region(frame, RegionKind.Corner).Clip);
+
+        // One header region above each part.
+        var headers = frame.Regions.Where(r => r.Kind == RegionKind.ColumnHeaders).ToArray();
+        Assert.Equal(["A", "E"], headers.Select(r => r.Cells[0].Text));
+        Assert.Equal(["1", "7"], frame.Regions.Where(r => r.Kind == RegionKind.RowHeaders).Select(r => r.Cells[0].Text));
+        Assert.Equal((new CellRef(0, 4), new CellRef(6, 0)), (headers[1].Cells[0].Cell, frame.Regions.Last(r => r.Kind == RegionKind.RowHeaders).Cells[0].Cell));
+    }
+
+    [Theory]
+    [InlineData(CellRef.MaxRows, CellRef.MaxColumns)]
+    [InlineData(100, 0)]
+    [InlineData(0, 100)]
+    public void FrozenPanesWiderThanTheViewDoNotThrow(int rows, int columns)
+    {
+        _sheet.View = new SheetView(rows, columns, 100, true, false, null);
+        Set("A1", LongText);
+
+        var frame = Build(new GridViewport(300, 200, 5000, 5000));
+
+        Assert.DoesNotContain(frame.Regions, r => r.Kind == RegionKind.Body);
+        Assert.All(frame.Regions, r => Assert.True(r.Clip.Width > 0 && r.Clip.Height > 0));
+        Assert.NotEmpty(frame.Regions);
+    }
+
+    [Fact]
+    public void HiddenColumnsGiveNoBoxes()
+    {
+        Set("A1", LongText);
+        Set("B1", "hidden");
+        Set("C1", string.Empty);
+        Set("A2", LongText);
+        Set("B2", 7);
+        Width(1, 9, hidden: true);
+        _sheet.SetRow(2, new RowInfo(null, false, true, null, 0, false, []));
+        Set("A3", 3);
+
+        var frame = Build();
+
+        var cells = Region(frame, RegionKind.Body).Cells;
+        Assert.DoesNotContain(cells, c => c.Cell.Col == 1 || c.Cell.Row == 2);
+        Assert.Equal(["A", "C", "D"], Region(frame, RegionKind.ColumnHeaders).Cells.Take(3).Select(c => c.Text));
+        Assert.Equal(["1", "2", "4"], Region(frame, RegionKind.RowHeaders).Cells.Take(3).Select(c => c.Text));
+        Assert.Equal([Left + Column, Left + (2 * Column)], Region(frame, RegionKind.Body).ColumnLines.Take(2));
+
+        // A hidden cell does not stop a text, a visible one does.
+        Assert.Equal(Left + Column, Box(frame, "A1").TextClip.Right);
+        Assert.True(Box(frame, "A2").TextClip.Right > Left + (2 * Column));
+    }
+
+    [Fact]
+    public void AllColumnsAndRowsHiddenDoNotThrow()
+    {
+        _sheet.Columns.Add(new ColumnInfo(0, CellRef.MaxColumns - 1, 9, true, true, 0, []));
+        for (var row = 0; row < 60; row++)
+        {
+            _sheet.SetRow(row, new RowInfo(null, false, true, null, 0, false, []));
+        }
+
+        Set("A1", LongText);
+
+        var frame = Build();
+
+        Assert.Empty(Region(frame, RegionKind.Body).Cells);
+        Assert.Equal(SKRect.Empty, frame.ActiveRect);
+        Assert.Empty(frame.SelectionRects);
+    }
+
+    [Fact]
+    public void RowsNotLoadedAreLoading()
+    {
+        Set("A1", 1);
+        Set("A3", 3);
+        Style("A3", Style(fill: "FFFF0000"));
+
+        var frame = Build(new GridViewport(Left + Column, 400, 0, 0), loaded: 2);
+
+        var cells = Region(frame, RegionKind.Body).Cells;
+        Assert.False(Box(frame, "A1").IsLoading);
+        var box = Box(frame, "A3");
+        Assert.Equal((true, string.Empty, null, null), (box.IsLoading, box.Text, box.Shaped, box.Look.Fill));
+        Assert.All(cells, c => Assert.Equal(c.Cell.Row >= 2, c.IsLoading));
+        Assert.Equal(17, cells.Count(c => c.IsLoading));
+    }
+
+    [Fact]
+    public void AMergeOfTheWholeSheetBuildsOneBox()
+    {
+        Set("A1", "all");
+        _sheet.Merges.Add(Range("A1:XFD1048576"));
+        var builder = Builder();
+        _ = builder.Build(s_view, GridSelection.At(default));
+
+        var watch = Stopwatch.StartNew();
+        var frame = builder.Build(new GridViewport(1920, 1080, 500_000, 10_000_000), GridSelection.At(default));
+        watch.Stop();
+
+        Assert.Equal(default, Assert.Single(Region(frame, RegionKind.Body).Cells).Cell);
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 50);
+    }
+
+    [Fact]
+    public void TheCostDoesNotGrowWithTheSheet()
+    {
+        var small = Allocated(100);
+        var large = Allocated(100_000);
+
+        Assert.InRange(large, small * 0.8, small * 1.2);
+
+        static long Allocated(int rows)
+        {
+            var tests = new FrameBuilderTests();
+            for (var row = 0; row < rows; row++)
+            {
+                for (var col = 0; col < 8; col++)
+                {
+                    tests._sheet.SetValue(new CellRef(row, col), col == 0 ? CellValue.Str("row") : CellValue.Num(row + col));
+                }
+            }
+
+            var builder = tests.Builder();
+            _ = builder.Build(s_view, GridSelection.At(default));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            _ = builder.Build(s_view, GridSelection.At(default));
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    [Fact]
+    public void ASheetOfHairThinCellsIsBounded()
+    {
+        // One element of a file is enough for a million rows and 16,384 columns of one pixel, all filled.
+        var fill = Style(fill: "FF00FF00");
+        _sheet.Columns.Add(new ColumnInfo(0, CellRef.MaxColumns - 1, 0.1, true, false, fill, []));
+        for (var row = 0; row < 3000; row++)
+        {
+            _sheet.SetRow(row, new RowInfo(0.1, true, false, null, 0, false, []));
+        }
+
+        _sheet.SetValue(new CellRef(2999, CellRef.MaxColumns - 1), CellValue.Num(1));
+
+        var frame = Build(new GridViewport(3840, 2160, 0, 0));
+
+        Assert.InRange(Region(frame, RegionKind.Body).Cells.Count, 1, 1_000_000);
+    }
+
+    [Fact]
+    public void AStyleIsTheCellsElseTheRowsElseTheColumns()
+    {
+        var (cell, row, column) = (Style(fill: "FF000001"), Style(fill: "FF000002"), Style(fill: "FF000003"));
+        Width(0, 9, style: column);
+        _sheet.SetRow(1, new RowInfo(null, false, false, row, 0, false, []));
+        Style("A3", cell);
+        Style("A2", cell);
+
+        var frame = Build();
+
+        Assert.Equal(
+            (0xFF000003u, 0xFF000001u, 0xFF000002u, 0xFF000001u),
+            (Box(frame, "A1").Look.Fill!.Value, Box(frame, "A2").Look.Fill!.Value, Box(frame, "B2").Look.Fill!.Value, Box(frame, "A3").Look.Fill!.Value));
+
+        // Nothing to show, no box.
+        Assert.DoesNotContain(Region(frame, RegionKind.Body).Cells, c => c.Cell == Cell("B1"));
+    }
+
+    [Fact]
+    public void AWrappedTextBreaksAtSpacesInsideItsCell()
+    {
+        _sheet.SetRow(0, new RowInfo(75, true, false, null, 0, false, []));
+        Set("A1", "one two three\nfour");
+        Style("A1", Style("wrapText=\"1\" vertical=\"top\""));
+
+        var box = Box(Build(), "A1");
+
+        Assert.Equal(box.Bounds, box.TextClip);
+        Assert.Equal("one two three\nfour", box.Text);
+
+        // "one two", "three", "four"
+        Assert.Equal(2, box.MoreLines.Count);
+        var lines = box.MoreLines.Prepend(new TextLine(box.Shaped!, box.TextOrigin)).ToArray();
+        Assert.All(lines, line => Assert.InRange(line.Origin.X + line.Shaped.Width, box.Bounds.Left, box.Bounds.Right));
+        Assert.Equal(box.Shaped!.Ascent + box.Shaped.Descent, lines[1].Origin.Y - lines[0].Origin.Y, 0.01f);
+        Assert.InRange(lines[2].Origin.Y, lines[1].Origin.Y + 10, box.Bounds.Bottom);
+    }
+
+    [Fact]
+    public void AWordWiderThanItsCellBreaksInside()
+    {
+        _sheet.SetRow(0, new RowInfo(400, true, false, null, 0, false, []));
+        Set("A1", new string('m', 32_767));
+        Set("B1", new string('\u200B', 32_767));
+        Set("C1", string.Concat(Enumerable.Repeat("\U0001F600", 16_000)));
+        foreach (var at in new[] { "A1", "B1", "C1" })
+        {
+            Style(at, Style("wrapText=\"1\""));
+        }
+
+        var box = Box(Build(), "A1");
+
+        Assert.InRange(box.MoreLines.Count, 20, 60);
+        Assert.All(box.MoreLines, line => Assert.InRange(line.Origin.X + line.Shaped.Width, box.Bounds.Left, box.Bounds.Right));
+
+        // What does not fit shows from its start.
+        Assert.InRange(box.TextOrigin.Y, box.Bounds.Top, box.Bounds.Top + 20);
+    }
+
+    [Fact]
+    public void WithoutWrapALineBreakShowsNothing()
+    {
+        Set("A1", "a\nb");
+        Set("A2", "ab");
+
+        var frame = Build();
+
+        Assert.Empty(Box(frame, "A1").MoreLines);
+        Assert.Equal(Box(frame, "A2").Shaped!.Width, Box(frame, "A1").Shaped!.Width, 0.5f);
+    }
+
+    [Fact]
+    public void AShrunkTextFitsItsCell()
+    {
+        Set("A1", LongText);
+        Set("A2", 1234567.125);
+        Style("A1", Style("shrinkToFit=\"1\""));
+        Style("A2", Style("shrinkToFit=\"1\"", code: "0.0000000"));
+
+        var frame = Build();
+
+        Assert.Equal((LongText, "1234567.1250000"), (Box(frame, "A1").Text, Box(frame, "A2").Text));
+        AssertInside(Box(frame, "A1"));
+        AssertInside(Box(frame, "A2"));
+        Assert.Equal(At(0, 0), Box(frame, "A1").TextClip);
+    }
+
+    [Fact]
+    public void ATextCentredAcrossStandsOverTheEmptyCells()
+    {
+        var across = Style("horizontal=\"centerContinuous\"");
+        Set("A1", "ab");
+        foreach (var at in new[] { "A1", "B1", "C1" })
+        {
+            Style(at, across);
+        }
+
+        var box = Box(Build(), "A1");
+
+        Assert.Equal(At(0, 0), box.Bounds);
+        Assert.Equal(At(0, 0, columns: 3), box.TextClip);
+        Assert.Equal(At(0, 0, columns: 3).MidX, box.TextOrigin.X + (box.Shaped!.Width / 2), 0.01f);
+    }
+
+    [Fact]
+    public void AnIndentMovesTheText()
+    {
+        Set("A1", "ab");
+        Style("A1", Style("horizontal=\"left\" indent=\"2\""));
+
+        Assert.Equal(Left + 2 + 18, Box(Build(), "A1").TextOrigin.X, 0.01f);
+    }
+
+    [Fact]
+    public void LinesAreTheEdgesOfTheCells()
+    {
+        var shown = Region(Build(), RegionKind.Body);
+        _sheet.View = new SheetView(0, 0, 100, false, false, null);
+        var hidden = Build();
+
+        Assert.Equal([Left + Column, Left + (2 * Column)], shown.ColumnLines.Take(2));
+        Assert.Equal([Top + Row, Top + (2 * Row)], shown.RowLines.Take(2));
+        Assert.Empty(Region(hidden, RegionKind.Body).ColumnLines);
+        Assert.Empty(Region(hidden, RegionKind.Body).RowLines);
+        Assert.NotEmpty(Region(hidden, RegionKind.ColumnHeaders).ColumnLines);
+        Assert.NotEmpty(Region(hidden, RegionKind.RowHeaders).RowLines);
+    }
+
+    [Fact]
+    public void TheSelectionIsWhatIsInView()
+    {
+        _sheet.Merges.Add(Range("E5:F6"));
+        var selection = new GridSelection(Cell("C3"), Cell("B2"), [Range("E5"), Range("Z40"), Range("A8:XFD8")]);
+
+        var frame = Build(selection: selection);
+
+        Assert.Equal(3, frame.SelectionRects.Count);
+        Assert.Equal(At(1, 1, 2, 2), frame.SelectionRects[^1]);
+        Assert.Equal(At(4, 4, 2, 2), frame.SelectionRects[0]);
+        Assert.Equal((Left, 604f), (frame.SelectionRects[1].Left, frame.SelectionRects[1].Right));
+        Assert.Equal(At(2, 2), frame.ActiveRect);
+
+        var scrolled = Build(new GridViewport(600, 400, Column / 2, 3 * Row), GridSelection.At(Cell("A1")));
+        Assert.Equal(SKRect.Empty, scrolled.ActiveRect);
+        Assert.Empty(scrolled.SelectionRects);
+    }
+
+    [Fact]
+    public void ASelectionOverFrozenColumnsIsOneRectangle()
+    {
+        _sheet.View = new SheetView(0, 1, 100, true, false, null);
+        var view = new GridViewport(600, 400, 2 * Column, 0);
+
+        var over = Build(view, new GridSelection(Cell("E1"), Cell("A1"), []));
+        var gone = Build(view, GridSelection.At(Cell("B1")));
+
+        // A, then D and E behind the two columns that are scrolled out.
+        Assert.Equal(At(0, 0, columns: 3), Assert.Single(over.SelectionRects));
+        Assert.Empty(gone.SelectionRects);
+    }
+
+    [Fact]
+    public void ATextTooSmallToReadIsNotShaped()
+    {
+        Set("A1", 1234567);
+        Width(0, 1);
+
+        var box = Box(Build(zoom: 0.1), "A1");
+
+        Assert.Null(box.Shaped);
+        Assert.Equal("1234567", box.Text);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(float.NaN, float.PositiveInfinity, double.NaN)]
+    [InlineData(-5, 1e30f, -1e300)]
+    [InlineData(10, 10, 1e300)]
+    [InlineData(600, 400, double.PositiveInfinity)]
+    public void AHostileViewDoesNotThrow(float width, float height, double scroll)
+    {
+        Set("A1", LongText);
+        var selection = new GridSelection(new CellRef(-1, int.MaxValue), new CellRef(int.MaxValue, -9), [new CellRange(new CellRef(5, 5), new CellRef(1, 1))]);
+
+        var frame = Build(new GridViewport(width, height, scroll, scroll), selection);
+
+        Assert.All(frame.Regions, r => Assert.True(r.Clip.Width > 0 && r.Clip.Height > 0));
+    }
+
+    [Fact]
+    public void OverlappingMergesDoNotThrow()
+    {
+        Set("A1", "one");
+        Set("B1", "two");
+        foreach (var merge in new[] { "A1:C2", "B1:E1", "C2:C9", "A1:C2" })
+        {
+            _sheet.Merges.Add(Range(merge));
+        }
+
+        var cells = Region(Build(), RegionKind.Body).Cells;
+
+        Assert.Equal(cells.Count, cells.Select(c => c.Merge).Distinct().Count());
+        Assert.Contains(cells, c => c.Merge == Range("A1:C2"));
+    }
+
+    [Fact]
+    public void AHeaderBoxNamesItsColumnOrRow()
+    {
+        var frame = Build(new GridViewport(600, 400, 0, 0));
+
+        var column = Region(frame, RegionKind.ColumnHeaders).Cells[1];
+        var row = Region(frame, RegionKind.RowHeaders).Cells[2];
+
+        Assert.Equal((new CellRef(0, 1), "B", SKRect.Create(Left + Column, 0, Column, Top)), (column.Cell, column.Text, column.Bounds));
+        Assert.Equal((new CellRef(2, 0), "3", SKRect.Create(0, Top + (2 * Row), Left, Row)), (row.Cell, row.Text, row.Bounds));
+        Assert.Equal(column.Bounds.MidX, column.TextOrigin.X + (column.Shaped!.Width / 2), 0.01f);
+        Assert.Equal(new SKRect(0, 0, Left, Top), Region(frame, RegionKind.HeaderCorner).Clip);
+    }
+}
