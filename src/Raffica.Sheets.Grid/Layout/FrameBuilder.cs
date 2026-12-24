@@ -11,11 +11,15 @@ namespace Raffica.Sheets.Grid;
 /// </summary>
 public sealed partial class FrameBuilder
 {
-    // At Excel's smallest zoom, 10 %, a cell of the default size takes 6.4 x 2 = 12.8 square pixels. When the cells are smaller than that on average only
-    // some of the thinnest rows and columns are looked at.
+    // Rows and columns of these sizes at zoom 1 (10.5 points; less than two characters) are ordinary and always shown. Of thinner ones only some are
+    // looked at when the cells are smaller on average than the area, as in a hostile file with a million rows of one pixel.
+    private const double OrdinaryRow = 14;
+    private const double OrdinaryColumn = 12;
     private const float SmallestCellArea = 12;
-    private const int LeastMaxCells = 10_000;
-    private const int MostMaxCells = 700_000;
+    private const int LeastCells = 10_000;
+
+    // More than a 4K window shows of ordinary cells at Excel's smallest zoom, 10 %: only here ordinary ones are left out too.
+    private const int MaxCells = 4_000_000;
     private const float MaxViewSize = 100_000;
     private const double MaxHeaderFontPt = 11;
 
@@ -111,23 +115,32 @@ public sealed partial class FrameBuilder
         var horizontal = new Axis(left, width, _frozenColumns, _frozenWidth, Scroll(viewport.ScrollX, columns.Total - _frozenWidth));
 
         List<Slot> frozenRows, bodyRows, frozenColumns, bodyColumns;
-        var most = (long)Math.Clamp((double)width * height / SmallestCellArea, LeastMaxCells, MostMaxCells);
+        var most = (long)Math.Max(LeastCells, (double)width * height / SmallestCellArea);
+        var (ordinaryRow, ordinaryColumn) = (OrdinaryRow * _zoom, OrdinaryColumn * _zoom);
         int cells;
         for (var step = 1.0; ; step *= 2)
         {
-            (frozenRows, bodyRows) = (vertical.Frozen(rows, step), vertical.Body(rows, step));
-            (frozenColumns, bodyColumns) = (horizontal.Frozen(columns, step), horizontal.Body(columns, step));
+            (frozenRows, bodyRows) = (vertical.Frozen(rows, step, ordinaryRow), vertical.Body(rows, step, ordinaryRow));
+            (frozenColumns, bodyColumns) = (horizontal.Frozen(columns, step, ordinaryColumn), horizontal.Body(columns, step, ordinaryColumn));
             var count = (long)(frozenRows.Count + bodyRows.Count) * (frozenColumns.Count + bodyColumns.Count);
-            if (count <= most)
+            var isThinned = step > Math.Max(width, height);
+            if (count <= most || (isThinned && count <= MaxCells))
             {
                 cells = (int)count;
                 break;
+            }
+
+            if (isThinned && double.IsFinite(ordinaryRow))
+            {
+                (ordinaryRow, ordinaryColumn, most, step) = (double.PositiveInfinity, double.PositiveInfinity, MaxCells, 0.5);
             }
         }
 
         _shaper.Reserve(cells);
         _wrapper.Reserve(cells);
         _fits.Limit = FrameCache<FitKey, Fit>.LimitFor(cells);
+        _mergeLooks.Limit = FrameCache<CellRange, MergeLook>.LimitFor(cells);
+        ReleaseValues(cells);
 
         var regions = new List<GridRegion>(9);
         AddCells(regions, RegionKind.Body, horizontal.BodyPart(bodyColumns), vertical.BodyPart(bodyRows));
@@ -254,10 +267,11 @@ public sealed partial class FrameBuilder
 
         private double BodyShift => Start - Scrolled;
 
-        public List<Slot> Frozen(AxisIndex axis, double step) => Slots(axis, 0, Split - Start, 0, FrozenCount, Start, step);
+        public List<Slot> Frozen(AxisIndex axis, double step, double ordinary) =>
+            Slots(axis, 0, Split - Start, 0, FrozenCount, Start, step, ordinary);
 
-        public List<Slot> Body(AxisIndex axis, double step) =>
-            Slots(axis, FrozenSize + Scrolled, FrozenSize + Scrolled + End - Split, FrozenCount, axis.Count, BodyShift, step);
+        public List<Slot> Body(AxisIndex axis, double step, double ordinary) =>
+            Slots(axis, FrozenSize + Scrolled, FrozenSize + Scrolled + End - Split, FrozenCount, axis.Count, BodyShift, step, ordinary);
 
         public Part FrozenPart(List<Slot> slots) => new(Start, Split, Start, slots);
 
@@ -281,12 +295,16 @@ public sealed partial class FrameBuilder
         }
 
         /// <summary>
-        /// The items with a size between two places of the sheet. After each one the next is looked for at least <paramref name="step"/> further on, so of many
-        /// that are thinner than that only some are taken.
+        /// The items with a size between two places of the sheet: every one that is at least <paramref name="ordinary"/>, and of the thinner ones only
+        /// those that start <paramref name="step"/> or more behind the last thin one taken.
         /// </summary>
-        private static List<Slot> Slots(AxisIndex axis, double from, double to, int first, int end, double shift, double step)
+        private static List<Slot> Slots(AxisIndex axis, double from, double to, int first, int end, double shift, double step, double ordinary)
         {
             var slots = new List<Slot>();
+
+            // Looking at places no further apart than an ordinary item is wide meets each of those.
+            var stride = Math.Min(step, ordinary);
+            var nextThin = double.NegativeInfinity;
             for (var at = from; at < to;)
             {
                 var index = axis.IndexAt(at);
@@ -301,8 +319,15 @@ public sealed partial class FrameBuilder
                     break;
                 }
 
-                slots.Add(new Slot(index, start + shift, stop + shift));
-                at = Math.Max(stop, start + step);
+                // The size and not the difference of the places, which is a little off far from the start.
+                var isThin = axis.Size(index) < ordinary;
+                if (!isThin || start >= nextThin)
+                {
+                    slots.Add(new Slot(index, start + shift, stop + shift));
+                    nextThin = isThin ? start + step : nextThin;
+                }
+
+                at = Math.Max(stop, at + (isThin ? stride : 0));
             }
 
             return slots;

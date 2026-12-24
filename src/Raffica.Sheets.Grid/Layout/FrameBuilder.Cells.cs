@@ -8,8 +8,12 @@ public sealed partial class FrameBuilder
 {
     private const int MaxNeighbours = 256;
 
-    // Kept between frames: 8 MiB, enough for a full HD window at the smallest zoom.
-    private const int MaxKeptValues = 262_144;
+    // Kept between frames: 8 MiB always, up to 32 MiB while the frames need it.
+    private const int AlwaysKeptValues = 262_144;
+    private const int MaxKeptValues = 1_048_576;
+
+    // The looks of merges whose edges have lines of their own. Kept as instances, because what is known of a value is kept by its look.
+    private readonly FrameCache<CellRange, MergeLook> _mergeLooks = new(EqualityComparer<CellRange>.Default);
 
     private CellValue[] _values = [];
     private CellValue[] _run = [];
@@ -31,14 +35,17 @@ public sealed partial class FrameBuilder
             {
                 AddRow(boxes, across, down, r, ref merges);
             }
-
-            if (_values.Length > MaxKeptValues)
-            {
-                (_values, _run) = ([], []);
-            }
         }
 
         regions.Add(new GridRegion(kind, clip, boxes, _sheet.ShowGridLines ? Lines(across) : [], _sheet.ShowGridLines ? Lines(down) : []));
+    }
+
+    private void ReleaseValues(int needed)
+    {
+        if (_values.Length > MaxKeptValues || (_values.Length > AlwaysKeptValues && needed < _values.Length / 8))
+        {
+            (_values, _run) = ([], []);
+        }
     }
 
     private void AddRow(List<CellBox> boxes, in Part across, in Part down, int r, ref HashSet<CellRange>? merges)
@@ -176,8 +183,27 @@ public sealed partial class FrameBuilder
                 : last.Row >= _sheet.LoadedRows ? default
                 : PlainLook(new CellRef(last.Row, first.Col), RowStyle(last.Row)).Borders.Bottom,
         };
-        return Box(new Place(first, merge, bounds, across, -1), value, borders == look.Borders ? look : look with { Borders = borders }, decoration);
+        return Box(new Place(first, merge, bounds, across, -1), value, WithBorders(merge, look, borders), decoration);
     }
+
+    private CellLook WithBorders(CellRange merge, CellLook look, CellBorders borders)
+    {
+        if (borders == look.Borders)
+        {
+            return look;
+        }
+
+        if (!_mergeLooks.TryGet(merge, out var known) || !ReferenceEquals(known.Cell, look))
+        {
+            known = new MergeLook(look, look with { Borders = borders });
+            _mergeLooks.Add(merge, known);
+        }
+
+        return known.Whole;
+    }
+
+    /// <summary>The look of the first cell of a merge and the one of the whole merge made from it.</summary>
+    private readonly record struct MergeLook(CellLook Cell, CellLook Whole);
 
     /// <summary>
     /// The text that runs into the view from the next filled cell outside of it, to the left (<paramref name="direction"/> -1) or right. It passes through

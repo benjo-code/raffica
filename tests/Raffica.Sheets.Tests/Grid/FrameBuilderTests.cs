@@ -607,22 +607,84 @@ public sealed class FrameBuilderTests
         Assert.All(cells, c => Assert.True(c.Shaped is null && c.HasTinyText == withValues || c.Cell == new CellRef(1199, 1999)));
     }
 
-    [Fact]
-    public void NoOrdinaryCellIsLeftOutAtTheSmallestZoom()
+    [Theory]
+    [InlineData(9.140625, 15, 0.1, 3840, 2160)]
+    [InlineData(9, 12, 0.1, 1920, 1080)]
+    [InlineData(9, 12.75, 0.1, 1920, 1080)]
+    [InlineData(2.7, 15, 0.1, 1920, 1080)]
+    [InlineData(2.7, 15, 0.15, 1920, 1080)]
+    [InlineData(2, 12, 0.1, 1920, 1080)]
+    [InlineData(2, 12, 0.1, 3840, 2160)]
+    public void NoOrdinaryCellIsLeftOutAtTheSmallestZoom(double width, double points, double zoom, float viewWidth, float viewHeight)
     {
-        for (var row = 0; row < 1200; row++)
+        _sheet.Columns.Add(new ColumnInfo(0, CellRef.MaxColumns - 1, width, true, false, Style(fill: "FF00FF00"), []));
+        for (var row = 0; row < 1500; row++)
         {
-            for (var col = 0; col < 620; col++)
-            {
-                _sheet.SetValue(new CellRef(row, col), CellValue.Bool(true));
-            }
+            _sheet.SetRow(row, new RowInfo(points, true, false, null, 0, false, []));
         }
 
-        var cells = Region(Build(new GridViewport(3840, 2160, 0, 0), zoom: 0.1), RegionKind.Body).Cells;
+        _sheet.SetValue(new CellRef(1499, 3000), CellValue.Num(1));
 
-        var (rows, columns) = (cells.Max(c => c.Cell.Row) + 1, cells.Max(c => c.Cell.Col) + 1);
-        Assert.Equal(rows * columns, cells.Count);
-        Assert.InRange(rows, 1070, 1080);
+        var body = Region(Build(new GridViewport(viewWidth, viewHeight, 0, 0), zoom: zoom), RegionKind.Body);
+
+        AssertWithoutGap(body.Cells.Where(c => c.Cell.Row == 0).Select(c => (c.Bounds.Left, c.Bounds.Right)), body.Clip.Left, body.Clip.Right);
+        AssertWithoutGap(body.Cells.Where(c => c.Cell.Col == 0).Select(c => (c.Bounds.Top, c.Bounds.Bottom)), body.Clip.Top, body.Clip.Bottom);
+        Assert.Equal(body.Cells.Count(c => c.Cell.Row == 0) * body.Cells.Count(c => c.Cell.Col == 0), body.Cells.Count);
+
+        static void AssertWithoutGap(IEnumerable<(float From, float To)> cells, float from, float to)
+        {
+            var at = from;
+            foreach (var cell in cells)
+            {
+                Assert.Equal(at, cell.From, 0.01f);
+                at = cell.To;
+            }
+
+            Assert.True(at >= to);
+        }
+    }
+
+    [Fact]
+    public void AnOrdinaryColumnBetweenThinOnesIsShown()
+    {
+        // Every hundredth column is wide, the others have one pixel.
+        for (var col = 0; col < 2000; col++)
+        {
+            Width(col, col % 100 == 50 ? 9 : 0.15);
+        }
+
+        for (var row = 0; row < 1200; row++)
+        {
+            _sheet.SetRow(row, new RowInfo(0.75, true, false, null, 0, false, []));
+        }
+
+        _sheet.SetValue(new CellRef(1199, 1999), CellValue.Num(1));
+
+        var headers = Region(Build(new GridViewport(1920, 1080, 0, 0)), RegionKind.ColumnHeaders).Cells;
+
+        Assert.InRange(headers.Count, 20, 1000);
+        Assert.Equal([50, 150, 250, 350, 450], headers.Where(c => c.Bounds.Width > 10).Select(c => c.Cell.Col).Take(5));
+    }
+
+    [Fact]
+    public void AMergeWithLinesOfItsOwnIsWorkedOutOnce()
+    {
+        var bottom = Style(border: "<border><bottom style=\"thick\"/></border>");
+        for (var row = 0; row < 20; row += 2)
+        {
+            _sheet.Merges.Add(new CellRange(new CellRef(row, 0), new CellRef(row + 1, 1)));
+            _sheet.SetValue(new CellRef(row, 0), CellValue.Num(row));
+            _sheet.SetStyle(new CellRef(row + 1, 0), bottom);
+        }
+
+        var builder = Builder();
+
+        var first = Box(builder.Build(s_view, GridSelection.At(default)), "A1");
+        var second = Box(builder.Build(s_view, GridSelection.At(default)), "A1");
+
+        Assert.Equal(BorderStyle.Thick, first.Look.Borders.Bottom.Style);
+        Assert.Same(first.Look, second.Look);
+        Assert.Same(first.Shaped, second.Shaped);
     }
 
     [Theory]
