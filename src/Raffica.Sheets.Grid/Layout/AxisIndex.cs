@@ -78,7 +78,7 @@ public sealed class AxisIndex
             // The first item that ends where the axis ends is the last one with a size.
             while (low < high)
             {
-                var middle = (low + high) / 2;
+                var middle = low + ((high - low) / 2);
                 if (Offset(middle + 1) >= Total)
                 {
                     high = middle;
@@ -96,7 +96,7 @@ public sealed class AxisIndex
         var at = offset > 0 ? offset : 0;
         while (low < high)
         {
-            var middle = (low + high + 1) / 2;
+            var middle = low + ((high - low + 1) / 2);
             if (Offset(middle) <= at)
             {
                 low = middle;

@@ -136,4 +136,21 @@ public sealed class GridSheetTests
             }
         }
     }
+
+    [Fact]
+    public void ManyIdenticalTallMergesTakeLittleMemory()
+    {
+        // A file may repeat one merge a million times; the index must not keep every copy at every node.
+        var tall = Range("A2:B1048575");
+        var merges = Enumerable.Repeat(tall, 100_000).ToArray();
+        _ = new MergeIndex([tall]).Find(default);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var index = new MergeIndex(merges);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.InRange(allocated, 1, 8 * 1024 * 1024);
+        Assert.Equal(tall, index.Find(new CellRef(500_000, 1)));
+        Assert.Null(index.Find(new CellRef(0, 0)));
+    }
 }

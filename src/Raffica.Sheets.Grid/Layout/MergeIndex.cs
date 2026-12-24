@@ -15,9 +15,9 @@ internal sealed class MergeIndex
 
     public MergeIndex(IReadOnlyList<CellRange> merges)
     {
-        var lists = new Dictionary<int, List<CellRange>>();
+        var lists = new Dictionary<int, List<Stretch>>();
 
-        // By first column, which every list then keeps.
+        // By first column, so that each node can be cut while it is filled.
         foreach (var merge in merges.Where(IsInSheet).OrderBy(m => m.First.Col))
         {
             for (int low = Leaves + merge.First.Row, high = Leaves + merge.Last.Row + 1; low < high; low >>= 1, high >>= 1)
@@ -34,9 +34,9 @@ internal sealed class MergeIndex
             }
         }
 
-        foreach (var (node, list) in lists)
+        foreach (var (node, stretches) in lists)
         {
-            _nodes.Add(node, Cut(list));
+            _nodes.Add(node, [.. stretches]);
         }
     }
 
@@ -57,7 +57,7 @@ internal sealed class MergeIndex
             var (low, high) = (0, stretches.Length - 1);
             while (low <= high)
             {
-                var middle = (low + high) / 2;
+                var middle = low + ((high - low) / 2);
                 var stretch = stretches[middle];
                 if (cell.Col < stretch.First)
                 {
@@ -81,31 +81,20 @@ internal sealed class MergeIndex
         merge.First.Row >= 0 && merge.First.Col >= 0 && merge.First.Row <= merge.Last.Row && merge.First.Col <= merge.Last.Col
         && merge.Last.Row < CellRef.MaxRows && merge.Last.Col < CellRef.MaxColumns;
 
-    private static void Add(Dictionary<int, List<CellRange>> lists, int node, CellRange merge)
+    // Merges of a hostile file overlap or repeat: a column then belongs to the one that starts first, and a merge that adds no column is not kept,
+    // so that a million copies of one merge take no more than one.
+    private static void Add(Dictionary<int, List<Stretch>> lists, int node, CellRange merge)
     {
-        if (!lists.TryGetValue(node, out var list))
+        if (!lists.TryGetValue(node, out var stretches))
         {
-            lists.Add(node, list = []);
+            lists.Add(node, stretches = new List<Stretch>(1));
         }
 
-        list.Add(merge);
-    }
-
-    // Merges of a hostile file overlap: a column then belongs to the one that starts first.
-    private static Stretch[] Cut(List<CellRange> merges)
-    {
-        var stretches = new List<Stretch>(merges.Count);
-        var covered = -1;
-        foreach (var merge in merges)
+        var covered = stretches.Count > 0 ? stretches[^1].Last : -1;
+        if (merge.Last.Col > covered)
         {
-            if (merge.Last.Col > covered)
-            {
-                stretches.Add(new Stretch(Math.Max(merge.First.Col, covered + 1), merge.Last.Col, merge));
-                covered = merge.Last.Col;
-            }
+            stretches.Add(new Stretch(Math.Max(merge.First.Col, covered + 1), merge.Last.Col, merge));
         }
-
-        return [.. stretches];
     }
 
     private readonly record struct Stretch(int First, int Last, CellRange Merge);
