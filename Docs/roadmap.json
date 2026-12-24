@@ -1568,7 +1568,8 @@
         {
           "id": "5.1",
           "title": "Sheets: model and XLSX round trip",
-          "status": "in-progress",
+          "status": "done",
+          "completedOn": "2026-12-24",
           "plan": "superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md",
           "prerequisites": ["5"],
           "goal": "A workbook can be opened, changed in the model and saved, with every part Sheets does not understand kept.",
@@ -1583,8 +1584,8 @@
             { "text": "A model change saved and read again gives the same model (tests)", "done": true, "evidence": "`RoundTripTests.EveryModelChangeSurvivesSaveAndReopen`, `RoundTripTests.RewriteAllGivesAnEqualModel` and the `rewriteEqual` column of `sheets-corpus run`, compared by `WorkbookComparer`; 898 tests of `Raffica.Sheets.Tests`, 897 passed, 1 skipped (a symbolic link that this Windows account cannot make), 2026-12-23." },
             { "text": "Excel opens every saved corpus file without repair (script, recorded)", "done": true, "evidence": "`tools/excel-open-check.ps1` on the Windows PC (Excel 16.0 build 20625), 2026-12-23: 43 of 43 workbooks open without repair, saved plain and with every sheet written from the model, 79,085 formulas and values equal (`Docs/sheets-excel-check.md`). The three CSV files are not saved in 5.1." },
             { "text": "A save that changes which cells hold formulas drops `calcChain.xml`, and a file Excel saved opens without repair after a formula is removed (script, recorded)", "done": true, "evidence": "`CalcChainTests.ARemovedFormulaDropsCalcChainItsRelationshipAndContentType`; `tools/excel-open-check.ps1` on `excel-formulas` after `sheets-corpus edit --clear-formula` of a plain formula and of a shared master: opens without repair, and the control with the old chain is refused (`Docs/sheets-excel-check.md`), 2026-12-23." },
-            { "text": "The first-screen limits of section 5 of the spec hold in a headless bench on the Linux laptop", "done": false },
-            { "text": "The AOT publish has no IL warnings in the libraries", "done": true, "evidence": "`dotnet publish` of `bench/sheets-corpus` and `bench/sheets-bench` with `-r win-x64` on the Windows PC: no `IL2xxx` or `IL3xxx` in the logs, both tools run, 2026-12-23. `ci.yml` checks Linux, Windows and both macOS architectures from the pull request on." }
+            { "text": "The first-screen limits of section 5 of the spec hold in a headless bench on the Linux laptop", "done": true, "evidence": "`measure.yml` target `sheets` on the Linux laptop (i5-8265U, mains power, commit 09d024c9), run 51438557786, 2026-12-24, medians of 10 runs: first screen CSV 5.7 ms and XLSX 39.5 ms (limit 100), reader over raw pass 1.75 (limit 2), viewport 0.095 ms (limit 2)." },
+            { "text": "The AOT publish has no IL warnings in the libraries", "done": true, "evidence": "`dotnet publish` of `bench/sheets-corpus` and `bench/sheets-bench` with `-r win-x64` on the Windows PC: no `IL2xxx` or `IL3xxx` in the logs, both tools run, 2026-12-23. `ci.yml` checks Linux, Windows and both macOS architectures, all green on PR 192." }
           ]
         },
         {

@@ -70,6 +70,8 @@ The first measurement of the finished layer missed two limits on this PC: the fi
 
 The **binding machine is the Linux laptop** (spec, section 5), and it was not measured yet: `gh workflow run measure.yml --ref dev -f platform=linux -f target=sheets -f note="<machine>"` after the merge, on mains power. The limits of the bench are fixed; a run with `ref` builds the bench, and so its limits, from that commit.
 
+**Measured on the laptop (2026-12-24, run 51438557786, commit `09d024c9`, mains power), all limits met:** first screen CSV 5.7 ms and XLSX 39.5 ms, reader over raw pass 1.75, viewport 0.095 ms. In processor time the reader needs 2.2 times the raw pass there (12.2 against 5.5 s). Recorded: read XLSX 9.7 s with 551 MiB, save unchanged 10.3 s, save after one cell 26.5 s with 979 MiB.
+
 **Excel** (16.0 build 20625, Windows PC, by script, `Docs/sheets-excel-check.md`): all 43 workbooks of the corpus open without repair, saved without a change and with every sheet written from the model; 79,085 formulas and values are equal between the two. A removed formula drops `calcChain.xml` and the file opens; the control with the old chain is refused (0x800A03EC). Excel keeps an old result only when the file says `appName="xl"` **and** has no `fullCalcOnLoad`; either safeguard of calls 3 and 4 alone is enough. The comparison covers formulas and values; formats, rules, charts and pivots are covered by "opens without repair" and the model comparison, and nobody looked at a rendered sheet.
 
 **Known limits:**
