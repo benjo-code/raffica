@@ -18,6 +18,9 @@ public sealed class CorpusFrameTests
     private const int Width = 960;
     private const int Height = 540;
 
+    // A colour that no sheet of the corpus has.
+    private static readonly SKColor s_unpainted = new(0xFF010203);
+
     private static readonly string s_root = Path.Combine(TestData.Root, "testdata", "sheets-corpus");
 
     private static IEnumerable<(CorpusEntry Entry, string Path)> Files() =>
@@ -41,7 +44,7 @@ public sealed class CorpusFrameTests
                 for (var i = 0; i < workbook.Sheets.Count; i++)
                 {
                     at = $"{entry.Id}, sheet {i + 1}";
-                    PaintSheet(workbook, workbook.Sheets[i], shaper, painter, canvas);
+                    PaintSheet(workbook, workbook.Sheets[i], shaper, painter, bitmap, canvas);
                     isPainted = true;
                 }
 
@@ -91,7 +94,7 @@ public sealed class CorpusFrameTests
         return book;
     }
 
-    private static void PaintSheet(Workbook workbook, Worksheet worksheet, TextShaper shaper, GridPainter painter, SKCanvas canvas)
+    private static void PaintSheet(Workbook workbook, Worksheet worksheet, TextShaper shaper, GridPainter painter, SKBitmap bitmap, SKCanvas canvas)
     {
         var sheet = GridSheet.Capture(workbook, worksheet, int.MaxValue);
         var styles = new CellStyles(workbook.Styles, workbook.Theme, CultureInfo.GetCultureInfo("en-US"));
@@ -110,13 +113,34 @@ public sealed class CorpusFrameTests
                 var view = new GridViewport(Width, Height, 0, 0);
                 var (x, y) = GridScroll.Reveal(geometry, sheet, view, cell);
                 var frame = builder.Build(view with { ScrollX = x, ScrollY = y }, GridSelection.At(cell));
+                canvas.Clear(s_unpainted);
                 painter.Paint(canvas, frame, 1);
+
+                // Every pixel is painted, and something stands on the ground of the cells and headers: numbers and letters of the headers at least.
+                var colors = Colors(bitmap);
+                Assert.DoesNotContain(s_unpainted, colors);
+                Assert.InRange(colors.Count, 10, int.MaxValue);
 
                 // The view did go to the cell, unless it is hidden.
                 var isShown = geometry.Rows.Size(cell.Row) > 0 && geometry.Columns.Size(cell.Col) > 0;
                 Assert.Equal(isShown, HasHeader(frame, RegionKind.RowHeaders, cell with { Col = 0 }) && HasHeader(frame, RegionKind.ColumnHeaders, cell with { Row = 0 }));
             }
         }
+    }
+
+    private static HashSet<SKColor> Colors(SKBitmap bitmap)
+    {
+        var colors = new HashSet<SKColor>();
+        var last = default(SKColor);
+        foreach (var color in bitmap.Pixels)
+        {
+            if (color != last)
+            {
+                colors.Add(last = color);
+            }
+        }
+
+        return colors;
     }
 
     private static bool HasHeader(GridFrame frame, RegionKind kind, CellRef cell) =>

@@ -568,8 +568,10 @@ public sealed class GridPainterTests
         }
     }
 
-    [Fact]
-    public void OfTwoBorderStylesOnOneEdgeOnlyTheStrongerShows()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OfTwoBorderStylesOnOneEdgeOnlyTheStrongerShows(bool isDown)
     {
         // From weak to strong, as Excel shows them.
         string[] styles =
@@ -581,23 +583,34 @@ public sealed class GridPainterTests
         {
             for (var j = 0; j < styles.Length; j++)
             {
-                var (upper, lower) = (new CellRef(3 * i, 2 * j).ToString(), new CellRef((3 * i) + 1, 2 * j).ToString());
-                Style(upper, border: $"<border><left/><right/><top/><bottom style=\"{styles[i]}\"><color rgb=\"FFFF0000\"/></bottom></border>");
-                Style(lower, border: $"<border><left/><right/><top style=\"{styles[j]}\"><color rgb=\"FF0000FF\"/></top><bottom/></border>");
+                var before = $" style=\"{styles[i]}\"><color rgb=\"FFFF0000\"/>";
+                var after = $" style=\"{styles[j]}\"><color rgb=\"FF0000FF\"/>";
+                if (isDown)
+                {
+                    Style(new CellRef(2 * j, 3 * i).ToString(), border: $"<border><left/><right{before}</right><top/><bottom/></border>");
+                    Style(new CellRef(2 * j, (3 * i) + 1).ToString(), border: $"<border><left{after}</left><right/><top/><bottom/></border>");
+                }
+                else
+                {
+                    Style(new CellRef(3 * i, 2 * j).ToString(), border: $"<border><left/><right/><top/><bottom{before}</bottom></border>");
+                    Style(new CellRef((3 * i) + 1, 2 * j).ToString(), border: $"<border><left/><right/><top{after}</top><bottom/></border>");
+                }
             }
         }
 
-        using var bitmap = Paint(Build(GridSelection.At(Cell("A60")), new GridViewport(1800, 850, 0, 0)));
+        using var bitmap = Paint(Build(GridSelection.At(Cell("A60")), new GridViewport(isDown ? 2600 : 1800, 850, 0, 0)));
 
         for (var i = 0; i < styles.Length; i++)
         {
             for (var j = 0; j < styles.Length; j++)
             {
-                var edge = Top + (((3 * i) + 1) * Row);
-                var left = Left + (2 * j * Column);
-                var area = new SKRectI(left - 3, edge - 4, left + Column + 3, edge + 4);
+                var edge = ((3 * i) + 1) * (isDown ? Column : Row);
+                var along = 2 * j * (isDown ? Row : Column);
+                var area = isDown
+                    ? new SKRectI(Left + edge - 4, Top + along - 3, Left + edge + 4, Top + along + Row + 3)
+                    : new SKRectI(Left + along - 3, Top + edge - 4, Left + along + Column + 3, Top + edge + 4);
                 var (red, blue) = (Count(bitmap, area, c => c == s_red), Count(bitmap, area, c => c == s_blue));
-                Assert.True(i > j ? red > 0 && blue == 0 : blue > 0 && red == 0, $"{styles[i]} above {styles[j]}: {red}, {blue}");
+                Assert.True(i > j ? red > 0 && blue == 0 : blue > 0 && red == 0, $"{styles[i]} before {styles[j]}: {red}, {blue}");
             }
         }
     }
