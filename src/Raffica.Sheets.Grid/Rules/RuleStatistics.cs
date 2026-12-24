@@ -20,7 +20,10 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
 {
     private const int CheckEvery = 4096;
 
-    /// <summary>The cells and ranges that are looked at for all rules of a sheet: two rules over all rows of 16 columns.</summary>
+    /// <summary>
+    /// The steps for all rules of a sheet: one for each value read, column of a range, number sorted or averaged and text compared with a pattern, and more
+    /// for long texts and for rows without a value. Enough to read and sort the numbers in all rows of 15 columns.
+    /// </summary>
     private const long MaxWork = 32L * 1024 * 1024;
 
     /// <summary>So many rows without a value cost what one with a value does.</summary>
