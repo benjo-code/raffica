@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Raffica.Sheets.Engine.Formats;
 using Raffica.Sheets.Model;
 
@@ -11,6 +12,9 @@ namespace Raffica.Sheets.Grid;
 /// </summary>
 public sealed class CellStyles
 {
+    /// <summary>More changed looks than a view needs at once; a hostile file could have any number.</summary>
+    private const int MaxChanged = 65_536;
+
     private static readonly FontSpec s_font = new("Calibri", 11, false, false, false, false, 0xFF000000);
 
     private readonly StyleTable _styles;
@@ -24,6 +28,8 @@ public sealed class CellStyles
     private readonly ConcurrentDictionary<int, uint?> _fills = new();
     private readonly ConcurrentDictionary<int, CellBorders> _borders = new();
     private readonly ConcurrentDictionary<int, Differential> _differentials = new();
+    private readonly ConcurrentDictionary<Change, CellLook> _changed = new();
+    private int _changedCount;
 
     public CellStyles(StyleTable styles, WorkbookTheme? theme, CultureInfo culture)
     {
@@ -44,7 +50,9 @@ public sealed class CellStyles
     public CellLook Look(int styleIndex) =>
         styleIndex >= 0 && styleIndex < _styles.CellFormats.Count ? _looks.GetOrAdd(styleIndex, Read) : Default;
 
-    /// <summary>The look with what a differential format changes; the same look for an index without one.</summary>
+    /// <summary>
+    /// The look with what a differential format changes; the same look for an index without one. The same look and index give the same instance.
+    /// </summary>
     public CellLook WithDifferential(CellLook look, int dxfId)
     {
         ArgumentNullException.ThrowIfNull(look);
@@ -53,7 +61,23 @@ public sealed class CellStyles
             return look;
         }
 
-        var change = _differentials.GetOrAdd(dxfId, ReadDifferential);
+        var key = new Change(look, dxfId);
+        if (_changed.TryGetValue(key, out var changed))
+        {
+            return changed;
+        }
+
+        if (Interlocked.Increment(ref _changedCount) > MaxChanged)
+        {
+            Interlocked.Exchange(ref _changedCount, 1);
+            _changed.Clear();
+        }
+
+        return _changed.GetOrAdd(key, With(look, _differentials.GetOrAdd(dxfId, ReadDifferential)));
+    }
+
+    private CellLook With(CellLook look, Differential change)
+    {
         var borders = look.Borders;
         var alignment = change.Alignment;
         return look with
@@ -124,7 +148,7 @@ public sealed class CellStyles
             change.Child("i")?.Flag("val", true) ?? font.Italic,
             underline is null ? font.Underline : underline["val"] != "none",
             change.Child("strike")?.Flag("val", true) ?? font.Strike,
-            color is null ? font.Color : _colors.Resolve(color) ?? s_font.Color);
+            color is null ? font.Color : _colors.Resolve(color) ?? (color.Flag("auto") ? s_font.Color : font.Color));
     }
 
     private uint? ReadFill(StyleXml fill)
@@ -217,18 +241,20 @@ public sealed class CellStyles
         return new Differential(dxf?.Child("font"), hasFill, color, dxf?.Child("border"), dxf?.Child("alignment"), format);
     }
 
-    // Excel writes the fill of a differential as the background colour of a pattern, solid or not named; other patterns are as in a cell.
+    // Excel writes the fill of a differential as the background colour of a pattern, solid or not named; other patterns are as in a cell. A fill that
+    // says nothing, or names a colour that cannot be told, leaves the one of the cell.
     private (bool HasFill, uint? Color) DifferentialFill(StyleXml fill)
     {
         var pattern = fill.Child("patternFill");
         var type = pattern?["patternType"];
-        if (pattern is null || type is not (null or "solid"))
+        if (pattern is not null && type is not (null or "solid"))
         {
             return (true, ReadFill(fill));
         }
 
-        var color = pattern.Child("bgColor") ?? pattern.Child("fgColor");
-        return color is null ? (false, null) : (true, _colors.Resolve(color));
+        var color = pattern is null ? fill.Child("gradientFill")?.Child("stop")?.Child("color") : pattern.Child("bgColor") ?? pattern.Child("fgColor");
+        var resolved = _colors.Resolve(color);
+        return (resolved is not null || color?.Flag("auto") == true, resolved);
     }
 
     private static HAlign HorizontalOf(string? value) => value switch
@@ -252,4 +278,12 @@ public sealed class CellStyles
     private static int IndentOf(int indent) => Math.Clamp(indent, 0, 250);
 
     private sealed record Differential(StyleXml? Font, bool HasFill, uint? Fill, StyleXml? Border, StyleXml? Alignment, NumberFormat? Format);
+
+    /// <summary>A look, compared as an instance, and the differential that changes it.</summary>
+    private readonly record struct Change(CellLook Look, int DxfId)
+    {
+        public bool Equals(Change other) => ReferenceEquals(Look, other.Look) && DxfId == other.DxfId;
+
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Look), DxfId);
+    }
 }

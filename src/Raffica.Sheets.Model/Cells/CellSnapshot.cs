@@ -16,6 +16,9 @@ public sealed class CellSnapshot
     /// <summary>The <see cref="CellStore.Revision"/> of the store this snapshot shows.</summary>
     public long Revision { get; }
 
+    /// <summary>One past the last column that was ever written.</summary>
+    public int ColumnCount => _columns.Length;
+
     /// <inheritdoc cref="CellStore.Contains"/>
     public bool Contains(int row, int col) => CellGrid.Contains(_columns, row, col);
 
@@ -30,4 +33,38 @@ public sealed class CellSnapshot
 
     /// <inheritdoc cref="CellStore.Read"/>
     public void Read(int row, int col, int rows, int cols, Span<CellValue> into) => CellGrid.Read(_columns, _strings, row, col, rows, cols, into);
+
+    /// <summary>
+    /// Calls <paramref name="visit"/> for each cell of a stretch of a column that has a value, from the top down, and with an empty value for a formula
+    /// whose result is not known. Rows that were never written cost nothing.
+    /// </summary>
+    public void VisitColumn(int col, int firstRow, int lastRow, Action<CellValue> visit)
+    {
+        ArgumentNullException.ThrowIfNull(visit);
+        CellGrid.CheckCell(firstRow, col);
+        CellGrid.CheckCell(lastRow, col);
+        if (CellGrid.ColumnAt(_columns, col) is not { } column)
+        {
+            return;
+        }
+
+        var lastBlock = Math.Min(lastRow >> CellBlock.Shift, column.Blocks.Length - 1);
+        for (var i = firstRow >> CellBlock.Shift; i <= lastBlock; i++)
+        {
+            if (column.BlockAt(i) is not { } block)
+            {
+                continue;
+            }
+
+            var top = i << CellBlock.Shift;
+            var end = Math.Min(lastRow - top, CellBlock.Mask);
+            for (var index = Math.Max(0, firstRow - top); index <= end; index++)
+            {
+                if (block.Kinds[index] != (byte)CellKind.Empty || block.FormulaAt(index) >= 0)
+                {
+                    visit(block.ValueAt(index, _strings));
+                }
+            }
+        }
+    }
 }

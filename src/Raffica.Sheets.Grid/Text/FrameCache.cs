@@ -47,4 +47,10 @@ internal sealed class FrameCache<TKey, TValue>(IEqualityComparer<TKey> comparer)
 
         _current[key] = value;
     }
+
+    public void Clear()
+    {
+        _current.Clear();
+        _previous.Clear();
+    }
 }

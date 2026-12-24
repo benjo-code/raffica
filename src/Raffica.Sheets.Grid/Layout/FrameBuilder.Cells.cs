@@ -76,7 +76,7 @@ public sealed partial class FrameBuilder
             }
 
             ref readonly var value = ref _values[(r * columns.Count) + c];
-            var look = LookOf(cell, rowStyle, out var decoration);
+            var look = LookOf(cell, rowStyle, value, out var decoration);
             if (value.Kind != CellKind.Empty || look.Fill is not null || look.Borders != default || decoration is not null)
             {
                 boxes.Add(Box(new Place(cell, new CellRange(cell, cell), bounds, across, _ordinals[column.Index]), value, look, decoration));
@@ -148,11 +148,16 @@ public sealed partial class FrameBuilder
         _sheet.Cells.Contains(cell.Row, cell.Col) ? _sheet.Cells.Style(cell.Row, cell.Col)
         : rowStyle ?? (cell.Col < _columnStyles.Length ? _columnStyles[cell.Col] : 0));
 
-    /// <summary>The look of a cell that is drawn, and what is added to it. The colour rules have their place here.</summary>
-    private CellLook LookOf(CellRef cell, int? rowStyle, out CellDecoration? decoration)
+    /// <summary>The look of a cell that is drawn with its value, and what is added to it by the colour rules.</summary>
+    private CellLook LookOf(CellRef cell, int? rowStyle, in CellValue value, out CellDecoration? decoration)
     {
         decoration = null;
-        return PlainLook(cell, rowStyle);
+        var plain = PlainLook(cell, rowStyle);
+
+        // No rule can be asked about a formula whose result is not known.
+        return _rules is null || (value.Kind == CellKind.Empty && _sheet.Cells.Formula(cell.Row, cell.Col) >= 0)
+            ? plain
+            : _rules.Apply(plain, cell, value, out decoration);
     }
 
     private CellBox Loading(CellRef cell, CellRange merge, SKRect bounds) =>
@@ -173,7 +178,7 @@ public sealed partial class FrameBuilder
         }
 
         var value = _sheet.Cells.Get(first.Row, first.Col);
-        var look = LookOf(first, RowStyle(first.Row), out var decoration);
+        var look = LookOf(first, RowStyle(first.Row), value, out var decoration);
 
         // The lines on the right and at the bottom are those of the cells there; a cell that was not read yet has none.
         var borders = look.Borders with
@@ -243,7 +248,7 @@ public sealed partial class FrameBuilder
             return;
         }
 
-        var look = LookOf(cell, rowStyle, out var decoration);
+        var look = LookOf(cell, rowStyle, value, out var decoration);
         var (left, right) = ColumnEdges(ordinal, across.Shift);
         var bounds = Rect(left, row.Start, right, row.End);
         var box = Box(new Place(cell, new CellRange(cell, cell), bounds, across, ordinal), value, look, decoration);

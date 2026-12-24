@@ -250,4 +250,40 @@ public sealed class CellStylesTests
         Assert.Same(look, styles.WithDifferential(look, -1));
         Assert.Same(look, styles.WithDifferential(look, 4));
     }
+
+    [Fact]
+    public void ADifferentialThatSaysNothingUsableKeepsWhatTheCellHas()
+    {
+        const string Fill = "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFABCDEF\"/></patternFill></fill>";
+        var table = Table(
+            "<font><color rgb=\"FF112233\"/></font>",
+            Fill,
+            dxf: "<dxf><fill/></dxf>"
+                + "<dxf><font><color theme=\"4\"/></font><fill><patternFill><bgColor theme=\"4\"/></patternFill></fill></dxf>"
+                + "<dxf><font><color indexed=\"999\"/></font></dxf>"
+                + "<dxf><font><color auto=\"1\"/></font><fill><patternFill><bgColor auto=\"1\"/></patternFill></fill></dxf>");
+        var styles = new CellStyles(table, null, s_english);
+        var look = styles.Look(1);
+
+        for (var id = 0; id < 3; id++)
+        {
+            var changed = styles.WithDifferential(look, id);
+            Assert.Equal((0xFF112233, 0xFFABCDEF), (changed.Font.Color, changed.Fill));
+        }
+
+        // An automatic colour is said.
+        var automatic = styles.WithDifferential(look, 3);
+        Assert.Equal((Black, null), (automatic.Font.Color, automatic.Fill));
+    }
+
+    [Fact]
+    public void TheSameChangeOfALookIsOneInstance()
+    {
+        var styles = Styles(Table(dxf: "<dxf><font><b/></font></dxf><dxf><font><i/></font></dxf>"));
+        var look = styles.Look(1);
+
+        Assert.Same(styles.WithDifferential(look, 0), styles.WithDifferential(look, 0));
+        Assert.Same(styles.WithDifferential(styles.WithDifferential(look, 0), 1), styles.WithDifferential(styles.WithDifferential(look, 0), 1));
+        Assert.NotSame(styles.WithDifferential(look, 0), styles.WithDifferential(look, 1));
+    }
 }

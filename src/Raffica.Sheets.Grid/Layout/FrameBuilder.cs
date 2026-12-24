@@ -30,6 +30,7 @@ public sealed partial class FrameBuilder
     private readonly CellStyles _styles;
     private readonly GridGeometry _geometry;
     private readonly TextShaper _shaper;
+    private readonly ConditionalRules? _rules;
     private readonly ValueFitter _fitter;
     private readonly TextWrapper _wrapper;
     private readonly FormatContext _context;
@@ -52,7 +53,7 @@ public sealed partial class FrameBuilder
     /// <param name="styles">The looks of its workbook.</param>
     /// <param name="geometry">The sizes of the same capture.</param>
     /// <param name="shaper">Shapes the texts; it may be shared by the builders of one thread.</param>
-    /// <param name="rules">The colour rules, null for none.</param>
+    /// <param name="rules">The colour rules of the same capture, null for none.</param>
     public FrameBuilder(GridSheet sheet, CellStyles styles, GridGeometry geometry, TextShaper shaper, ConditionalRules? rules)
     {
         ArgumentNullException.ThrowIfNull(sheet);
@@ -63,6 +64,7 @@ public sealed partial class FrameBuilder
         _styles = styles;
         _geometry = geometry;
         _shaper = shaper;
+        _rules = rules;
         _zoom = (float)geometry.Zoom;
         _context = new FormatContext(sheet.Date1904, styles.Culture);
         _fitter = new ValueFitter(shaper, _context, _zoom);
@@ -138,6 +140,7 @@ public sealed partial class FrameBuilder
 
         _shaper.Reserve(cells);
         _wrapper.Reserve(cells);
+        _rules?.Reserve(cells);
         _fits.Limit = FrameCache<FitKey, Fit>.LimitFor(cells);
         _mergeLooks.Limit = FrameCache<CellRange, MergeLook>.LimitFor(cells);
         ReleaseValues(cells);

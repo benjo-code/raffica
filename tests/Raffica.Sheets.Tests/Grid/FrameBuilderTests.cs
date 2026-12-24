@@ -69,12 +69,13 @@ public sealed class FrameBuilderTests
     private FrameBuilder Builder(double zoom = 1, int loaded = int.MaxValue, TextShaper? shaper = null)
     {
         var sheet = GridSheet.Capture(_workbook, _sheet, loaded);
+        var styles = new CellStyles(_workbook.Styles, null, s_english);
         return new FrameBuilder(
             sheet,
-            new CellStyles(_workbook.Styles, null, s_english),
+            styles,
             GridGeometry.Of(sheet, zoom, 7),
             shaper ?? new TextShaper(FontCatalog.CreateShipped(new NoFonts())),
-            null);
+            sheet.ConditionalFormats.Count == 0 ? null : new ConditionalRules(sheet, styles, new DateOnly(2026, 12, 24)));
     }
 
     private GridFrame Build(GridViewport? view = null, GridSelection? selection = null, double zoom = 1, int loaded = int.MaxValue) =>
@@ -1013,5 +1014,30 @@ public sealed class FrameBuilderTests
         Assert.Equal((new CellRef(2, 0), "3", SKRect.Create(0, Top + (2 * Row), Left, Row)), (row.Cell, row.Text, row.Bounds));
         Assert.Equal(column.Bounds.MidX, column.TextOrigin.X + (column.Shaped!.Width / 2), 0.01f);
         Assert.Equal(new SKRect(0, 0, Left, Top), Region(frame, RegionKind.HeaderCorner).Clip);
+    }
+
+    [Fact]
+    public void ColourRulesChangeTheVisibleCells()
+    {
+        var red = _workbook.Styles.AddDifferential("<dxf><font><b/></font><fill><patternFill><bgColor rgb=\"FFFF0000\"/></patternFill></fill></dxf>");
+        Set("A1", 5);
+        Set("B1", 6);
+        Set("A2", 5);
+        _sheet.Merges.Add(Range("A2:B3"));
+        _sheet.SetFormula(Cell("D1"), "1+1");
+        _sheet.ConditionalFormats.Add(new ConditionalFormat([Range("A1:B9")], [new ConditionalRule("cellIs", 1, red, false, "equal", ["5"], [], null)]));
+        _sheet.ConditionalFormats.Add(new ConditionalFormat([Range("C1:D1")], [new ConditionalRule("containsBlanks", 2, red, false, null, ["LEN(TRIM(C1))=0"], [], null)]));
+        var builder = Builder();
+
+        var frame = builder.Build(s_view, GridSelection.At(default));
+
+        Assert.Equal((0xFFFF0000, true), (Box(frame, "A1").Look.Fill, Box(frame, "A1").Look.Font.Bold));
+        Assert.Null(Box(frame, "B1").Look.Fill);
+        Assert.Equal(0xFFFF0000, Box(frame, "A2").Look.Fill);
+
+        // An empty cell gets a box for its colour; one whose value is not known is not asked about.
+        Assert.Equal(0xFFFF0000, Box(frame, "C1").Look.Fill);
+        Assert.DoesNotContain(Region(frame, RegionKind.Body).Cells, c => c.Cell == Cell("D1"));
+        Assert.Same(Box(frame, "A1").Look, Box(builder.Build(s_view, GridSelection.At(default)), "A1").Look);
     }
 }
