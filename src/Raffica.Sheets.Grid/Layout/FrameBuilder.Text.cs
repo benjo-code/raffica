@@ -22,11 +22,8 @@ public sealed partial class FrameBuilder
     private const float SmallestShrink = 0.05f;
     private const int MaxLines = 512;
 
-    /// <summary>
-    /// How far wrapped lines stand apart, in heights of the font. Excel has no fixed rule; this is what it does with the fonts of 11 points (20 pixels for
-    /// Calibri), and with others it is a pixel or two off.
-    /// </summary>
-    private const float LinePitch = 1.125f;
+    /// <summary>The least that shows of the last line of a wrapped text, in pixels: less is the noise of a place in the view.</summary>
+    private const float LeastLine = 0.25f;
 
     // The width a running text is shaped for goes in steps, so that scrolling finds it in the cache.
     private const float RunStep = 512;
@@ -223,23 +220,27 @@ public sealed partial class FrameBuilder
         var wanted = (int)Math.Clamp((bounds.Height / (size * 0.8f)) + 1, 1, MaxLines);
         var ranges = _wrapper.Wrap(value, look.Format, box.Text, look.Font, size, room, wanted);
         var lines = new List<ShapedText>(ranges.Length);
-        var (next, height) = (0f, 0f);
+        var tops = new List<float>(ranges.Length);
+        var (next, height, pitch) = (0f, 0f, 0f);
 
         // A cell takes the lines from the first one on that begin inside it, and then aligns these: at the bottom the first of them can be cut.
-        for (var i = 0; i < ranges.Length && (i == 0 || next < bounds.Height); i++)
+        for (var i = 0; i < ranges.Length && (i == 0 || next < bounds.Height - (LeastLine * _zoom)); i++)
         {
             var line = _shaper.Shape(box.Text.AsSpan(ranges[i].Start, ranges[i].Length), look.Font, size, float.PositiveInfinity);
             lines.Add(line);
+            tops.Add(next);
             height = next + line.Ascent + line.Descent;
-            next += (line.Ascent + line.Descent) * LinePitch;
+            pitch = i == 0 ? ExcelLinePitch.Of(look.Font, line.Ascent / size, line.Descent / size) : pitch;
+
+            // A line with characters of a higher font needs more.
+            next += Math.Max(pitch, MathF.Floor((line.Ascent + line.Descent) / _zoom)) * _zoom;
         }
 
         var top = Baseline(box, 0, 0) - look.Vertical switch { VAlign.Top => 0, VAlign.Center => height / 2, _ => height };
         var placed = new List<TextLine>(lines.Count);
-        foreach (var line in lines)
+        for (var i = 0; i < lines.Count; i++)
         {
-            placed.Add(new TextLine(line, new SKPoint(Placed(box, line, align, indent).TextOrigin.X, top + line.Ascent)));
-            top += (line.Ascent + line.Descent) * LinePitch;
+            placed.Add(new TextLine(lines[i], new SKPoint(Placed(box, lines[i], align, indent).TextOrigin.X, top + tops[i] + lines[i].Ascent)));
         }
 
         return box with { Shaped = placed[0].Shaped, TextOrigin = placed[0].Origin, MoreLines = placed.Count > 1 ? placed[1..] : [] };

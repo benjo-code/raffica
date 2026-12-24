@@ -866,6 +866,64 @@ public sealed class FrameBuilderTests
         }
     }
 
+    // Read from pictures of Excel. The fonts are not needed: their shipped replacement is drawn, and the lines stand as Excel puts them.
+    [Theory]
+    [InlineData("Calibri", 8, 30, 2)]
+    [InlineData("Calibri", 8, 31, 3)]
+    [InlineData("Calibri", 11, 40, 2)]
+    [InlineData("Calibri", 11, 41, 3)]
+    [InlineData("Arial", 10, 34, 2)]
+    [InlineData("Arial", 10, 35, 3)]
+    [InlineData("Arial", 11, 19, 1)]
+    [InlineData("Arial", 11, 38, 2)]
+    [InlineData("Arial", 11, 39, 3)]
+    [InlineData("Segoe UI", 11, 44, 2)]
+    [InlineData("Segoe UI", 11, 45, 3)]
+    [InlineData("Times New Roman", 11, 40, 2)]
+    [InlineData("Times New Roman", 11, 41, 3)]
+    public void ACutWrappedTextHasAsManyLinesAsInExcel(string family, double size, double pixels, int expected)
+    {
+        _sheet.SetRow(0, new RowInfo(pixels * 0.75, true, false, null, 0, false, []));
+        Set("A1", "a\nb\nc\nd\ne\nf");
+        Style("A1", Style("wrapText=\"1\"", font: $"<font><sz val=\"{size.ToString(CultureInfo.InvariantCulture)}\"/><name val=\"{family}\"/></font>"));
+
+        foreach (var zoom in (double[])[1, 0.7, 1.1, 1.5, 3])
+        {
+            var box = Box(Build(zoom: zoom), "A1");
+
+            Assert.Equal((zoom, expected), (zoom, box.MoreLines.Count + 1));
+        }
+    }
+
+    [Theory]
+    [InlineData("Calibri", 15, 17, 20, 21, 25)]
+    [InlineData("carlito", 15, 17, 20, 21, 25)]
+    [InlineData("Cambria", 14, 17, 19, 21, 24)]
+    [InlineData("Arial", 15, 17, 19, 20, 24)]
+    [InlineData("Segoe UI", 14, 19, 22, 23, 27)]
+    [InlineData("Times New Roman", 15, 17, 20, 21, 25)]
+    [InlineData("Verdana", 14, 17, 19, 20, 24)]
+    [InlineData("Tahoma", 14, 17, 19, 20, 24)]
+    [InlineData("Georgia", 15, 17, 19, 20, 24)]
+    [InlineData("Courier New", 15, 18, 20, 21, 25)]
+    public void WrappedLinesStandAsFarApartAsInExcel(string family, params int[] expected)
+    {
+        var sizes = new double[] { 8, 10, 11, 12, 14 };
+
+        Assert.Equal(expected, sizes.Select(size => ExcelLinePitch.Of(new FontSpec(family, size, false, false, false, false, 0), 1, 1)));
+    }
+
+    // The ascent and descent of Arial and Segoe UI under another name: made from the outlines, right or a pixel off.
+    [Theory]
+    [InlineData(0.905f, 0.212f, 11, 19)]
+    [InlineData(0.905f, 0.212f, 10, 17)]
+    [InlineData(1.079f, 0.251f, 11, 22)]
+    [InlineData(1.079f, 0.251f, 10, 19)]
+    [InlineData(0.75f, 0.25f, 11, 20)]
+    [InlineData(float.NaN, float.PositiveInfinity, 11, 16)]
+    public void TheLinesOfAnUnknownFontGoByItsMetrics(float ascent, float descent, double size, int expected) =>
+        Assert.Equal(expected, ExcelLinePitch.Of(new FontSpec("No such font", size, false, false, false, false, 0), ascent, descent));
+
     [Theory]
     [InlineData("@", true)]
     [InlineData("\"x\"@", true)]
