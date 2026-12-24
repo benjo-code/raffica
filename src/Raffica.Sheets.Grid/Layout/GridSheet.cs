@@ -9,6 +9,7 @@ public sealed class GridSheet
     private const int DefaultBaseColumnWidth = 8;
 
     private readonly MergeIndex _merges;
+    private GridGeometry? _lines;
 
     private GridSheet(Workbook workbook, Worksheet sheet, int loadedRows)
     {
@@ -91,6 +92,11 @@ public sealed class GridSheet
 
     /// <summary>One past the last column that has a cell or belongs to a merge.</summary>
     public int UsedColumns { get; }
+
+    /// <summary>
+    /// The sizes at zoom 1, for what asks only which rows and columns are shown. Made on first use; two threads at once make it twice, which does no harm.
+    /// </summary>
+    internal GridGeometry Lines => _lines ??= GridGeometry.Of(this, 1, 7);
 
     /// <summary>
     /// Call on the thread that owns the file, between reads. <paramref name="loadedRows"/>: rows with a smaller index were read;

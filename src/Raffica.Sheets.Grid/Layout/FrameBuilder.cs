@@ -20,7 +20,6 @@ public sealed partial class FrameBuilder
 
     // More than a 4K window shows of ordinary cells at Excel's smallest zoom, 10 %: only here ordinary ones are left out too.
     private const int MaxCells = 4_000_000;
-    private const float MaxViewSize = 100_000;
     private const double MaxHeaderFontPt = 11;
 
     // How far an edge that is scrolled out stands outside the cells.
@@ -36,12 +35,6 @@ public sealed partial class FrameBuilder
     private readonly FormatContext _context;
     private readonly float _zoom;
     private readonly CellLook _headerLook;
-
-    // The part of the axes that is frozen: how many, and their size.
-    private readonly int _frozenRows;
-    private readonly int _frozenColumns;
-    private readonly double _frozenHeight;
-    private readonly double _frozenWidth;
 
     // The columns with a width, in order, and the place of each column in that list: the search for free neighbours goes through it.
     private readonly int[] _shown;
@@ -82,11 +75,6 @@ public sealed partial class FrameBuilder
             false,
             NumberFormat.General);
 
-        _frozenRows = Math.Min(sheet.FrozenRows, geometry.Rows.Count);
-        _frozenColumns = Math.Min(sheet.FrozenColumns, geometry.Columns.Count);
-        _frozenHeight = geometry.Rows.Offset(_frozenRows);
-        _frozenWidth = geometry.Columns.Offset(_frozenColumns);
-
         var count = geometry.Columns.Count;
         var owners = ColumnOwners.Of(sheet.Columns, count);
         var shown = new List<int>(count);
@@ -109,12 +97,11 @@ public sealed partial class FrameBuilder
     public GridFrame Build(in GridViewport viewport, GridSelection selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
-        var (width, height) = (ViewSize(viewport.Width), ViewSize(viewport.Height));
+        var panes = ViewPanes.Of(_geometry, _sheet, viewport);
+        var (width, height) = (panes.Width, panes.Height);
         var (rows, columns) = (_geometry.Rows, _geometry.Columns);
-        var top = Math.Min(height, _geometry.ColumnHeaderHeight);
-        var vertical = new Axis(top, height, _frozenRows, _frozenHeight, Scroll(viewport.ScrollY, rows.Total - _frozenHeight));
-        var left = Math.Min(width, _geometry.RowHeaderWidth(LastRow(vertical)));
-        var horizontal = new Axis(left, width, _frozenColumns, _frozenWidth, Scroll(viewport.ScrollX, columns.Total - _frozenWidth));
+        var (vertical, horizontal) = (new Axis(panes.Down), new Axis(panes.Across));
+        var (top, left) = (panes.Down.Start, panes.Across.Start);
 
         List<Slot> frozenRows, bodyRows, frozenColumns, bodyColumns;
         var most = (long)Math.Max(LeastCells, (double)width * height / SmallestCellArea);
@@ -163,19 +150,9 @@ public sealed partial class FrameBuilder
         }
 
         AddRange(selected, selection.Primary, horizontal, vertical);
-        var active = InView(new CellRange(selection.Active, selection.Active), horizontal, vertical);
+        var cell = selection.Start ?? selection.Active;
+        var active = InView(new CellRange(cell, cell), horizontal, vertical);
         return new GridFrame(regions, selected, active ?? SKRect.Empty, width, height);
-    }
-
-    private static float ViewSize(float size) => float.IsNaN(size) ? 0 : Math.Clamp(size, 0, MaxViewSize);
-
-    private static double Scroll(double scroll, double most) => double.IsNaN(scroll) ? 0 : Math.Clamp(scroll, 0, Math.Max(0, most));
-
-    /// <summary>The last row in view, which decides how wide the row numbers are.</summary>
-    private int LastRow(in Axis vertical)
-    {
-        var room = vertical.End - vertical.Split;
-        return _geometry.Rows.IndexAt(Math.BitDecrement(room > 0 ? vertical.FrozenSize + vertical.Scrolled + room : vertical.Split - vertical.Start));
     }
 
     private void AddHeaders(List<GridRegion> regions, RegionKind kind, in Part across, in Part down)
@@ -263,10 +240,19 @@ public sealed partial class FrameBuilder
     }
 
     /// <summary>The rows or columns of the view: the cells start at <paramref name="Start"/>, first the frozen ones, then those that scroll.</summary>
-    private readonly record struct Axis(double Start, double End, int FrozenCount, double FrozenSize, double Scrolled)
+    private readonly record struct Axis(ViewPane Pane)
     {
-        /// <summary>Where the frozen part ends and the rest begins.</summary>
-        public double Split => Math.Min(End, Start + FrozenSize);
+        private double Start => Pane.Start;
+
+        private double End => Pane.End;
+
+        private double Split => Pane.Split;
+
+        private int FrozenCount => Pane.FrozenCount;
+
+        private double FrozenSize => Pane.FrozenSize;
+
+        private double Scrolled => Pane.Scrolled;
 
         private double BodyShift => Start - Scrolled;
 

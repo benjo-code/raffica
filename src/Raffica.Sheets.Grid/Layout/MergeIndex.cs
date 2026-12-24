@@ -77,7 +77,7 @@ internal sealed class MergeIndex
         return null;
     }
 
-    private static bool IsInSheet(CellRange merge) =>
+    public static bool IsInSheet(CellRange merge) =>
         merge.First.Row >= 0 && merge.First.Col >= 0 && merge.First.Row <= merge.Last.Row && merge.First.Col <= merge.Last.Col
         && merge.Last.Row < CellRef.MaxRows && merge.Last.Col < CellRef.MaxColumns;
 

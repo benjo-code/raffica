@@ -119,7 +119,7 @@ public sealed record GridRegion(RegionKind Kind, SKRect Clip, IReadOnlyList<Cell
 /// <param name="SelectionRects">
 /// The visible part of each selected range, the primary one last. An edge that is scrolled out stands a little outside the cells, so no line shows there.
 /// </param>
-/// <param name="ActiveRect">The active cell or its merge likewise, empty when it is not in view.</param>
+/// <param name="ActiveRect">The cell the selection was begun in when it is known, else the active cell, or its merge likewise, empty when it is not in view.</param>
 /// <param name="Width">The width of the view.</param>
 /// <param name="Height">The height of the view.</param>
 public sealed record GridFrame(IReadOnlyList<GridRegion> Regions, IReadOnlyList<SKRect> SelectionRects, SKRect ActiveRect, float Width, float Height);
