@@ -10,6 +10,7 @@
     <Project Path="src/Raffica.Pdf/Raffica.Pdf.csproj" />
     <Project Path="src/Raffica.Pdfium/Raffica.Pdfium.csproj" />
     <Project Path="src/Raffica.Sheets.Csv/Raffica.Sheets.Csv.csproj" />
+    <Project Path="src/Raffica.Sheets.Engine/Raffica.Sheets.Engine.csproj" />
     <Project Path="src/Raffica.Sheets.Model/Raffica.Sheets.Model.csproj" />
     <Project Path="src/Raffica.Sheets.Xlsx/Raffica.Sheets.Xlsx.csproj" />
     <Project Path="src/Raffica.Shell/Raffica.Shell.csproj" />

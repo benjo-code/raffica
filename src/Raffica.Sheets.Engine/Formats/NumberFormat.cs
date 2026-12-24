@@ -1,0 +1,146 @@
+using System.Globalization;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Engine.Formats;
+
+/// <summary>
+/// What the text of a value depends on besides its format. <paramref name="GeneralWidth"/> is the room of the General form in characters:
+/// 11, the default, or more is its widest form, whose sign Excel does not count; with less the sign counts too.
+/// </summary>
+public readonly record struct FormatContext(bool Date1904, CultureInfo Culture, int GeneralWidth = 11);
+
+/// <summary>
+/// The text of a value. <paramref name="Color"/> (0xAARRGGBB) is the colour the format asks for. <paramref name="FillAt"/> is the index in
+/// <paramref name="Text"/> where <paramref name="FillChar"/> is repeated to fill the column, -1 for none. <paramref name="IsOverflow"/>:
+/// the value cannot be shown and only "####" can stand for it.
+/// </summary>
+public readonly record struct FormattedValue(string Text, uint? Color, int FillAt, char FillChar, bool IsOverflow);
+
+/// <summary>A number format in the form a file holds it. It is read once and may be used from several threads.</summary>
+public sealed class NumberFormat
+{
+    internal const string OverflowText = "####";
+
+    private readonly FormatSection[] _numbers;
+
+    /// <summary>Whether a number that the condition of the only section does not take cannot be shown, instead of in the General form.</summary>
+    private readonly bool _isExclusive;
+
+    /// <summary>An unsupported code when there are no sections.</summary>
+    internal NumberFormat(FormatSection[]? numbers, bool isExclusive, bool isDate)
+    {
+        _numbers = numbers ?? [];
+        _isExclusive = isExclusive;
+        IsSupported = numbers is not null;
+        IsDate = isDate;
+    }
+
+    public static NumberFormat General { get; } = Parse("General");
+
+    /// <summary>False for a code that cannot be shown as Excel shows it; it behaves as <see cref="General"/>.</summary>
+    public bool IsSupported { get; }
+
+    /// <summary>Whether the code shows a date or a time.</summary>
+    public bool IsDate { get; }
+
+    /// <summary>Reads a code and never throws: one that is unsupported or broken behaves as <see cref="General"/>.</summary>
+    public static NumberFormat Parse(string code)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        return FormatParser.Parse(code);
+    }
+
+    public FormattedValue Format(in CellValue value, in FormatContext context) => value.Kind switch
+    {
+        CellKind.Number => FormatNumber(value.Number, context),
+        CellKind.Text => Plain(value.Text ?? string.Empty),
+        CellKind.Bool => Plain(value.Number != 0 ? "TRUE" : "FALSE"),
+        CellKind.Error => Plain(TextOf(value.Error)),
+        _ => Plain(string.Empty),
+    };
+
+    private static FormattedValue Plain(string text) => new(text, null, -1, '\0', false);
+
+    private static string TextOf(CellError error) => error switch
+    {
+        CellError.Null => "#NULL!",
+        CellError.Div0 => "#DIV/0!",
+        CellError.Value => "#VALUE!",
+        CellError.Ref => "#REF!",
+        CellError.Name => "#NAME?",
+        CellError.Num => "#NUM!",
+        CellError.NA => "#N/A",
+        CellError.Spill => "#SPILL!",
+        CellError.Calc => "#CALC!",
+        _ => string.Empty,
+    };
+
+    private FormattedValue FormatNumber(double value, in FormatContext context)
+    {
+        if (!double.IsFinite(value))
+        {
+            return Plain(OverflowText) with { IsOverflow = true };
+        }
+
+        var size = Math.Abs(value);
+        var (section, signed) = Choose(value);
+        var hasSign = signed && value < 0;
+        if (hasSign && section is not null && NumberRenderer.ShowsZero(section, size))
+        {
+            // There is no -0: Excel then asks for the section of the number without its sign.
+            section = Choose(size).Section;
+            hasSign = false;
+        }
+
+        return section is null
+            ? Plain(OverflowText) with { IsOverflow = true }
+            : NumberRenderer.Render(section, size, hasSign, context);
+    }
+
+    /// <summary>
+    /// The section for a number and whether a negative one shows its sign there; no section when none takes the number. Excel leaves the
+    /// sign out where a section is for negative numbers. What it takes for one was read from its answers (testdata/sheets-formats).
+    /// </summary>
+    private (FormatSection? Section, bool Signed) Choose(double value)
+    {
+        if (_numbers.Length == 0)
+        {
+            return (FormatSection.General, true);
+        }
+
+        var first = _numbers[0];
+        if (_numbers.Length == 1)
+        {
+            if (first.Condition is not { } only)
+            {
+                return (first, true);
+            }
+
+            return only.Matches(value) ? (first, !only.IsForNegatives)
+                : _isExclusive ? (null, false)
+                : (FormatSection.General, !only.LeavesNegatives);
+        }
+
+        var second = _numbers[1];
+        var three = _numbers.Length > 2;
+        var firstTakes = first.Condition
+            ?? new FormatCondition(three || second.Condition is not null ? ConditionOperator.Greater : ConditionOperator.GreaterOrEqual, 0);
+        if (firstTakes.Matches(value))
+        {
+            return (first, !firstTakes.IsForNegatives);
+        }
+
+        if (!three && second.Condition is null)
+        {
+            return (second, !firstTakes.LeavesNegatives);
+        }
+
+        var secondTakes = second.Condition ?? new FormatCondition(ConditionOperator.Less, 0);
+        if (secondTakes.Matches(value))
+        {
+            return (second, !secondTakes.IsForNegatives);
+        }
+
+        return three ? (_numbers[2], true) : (null, false);
+    }
+}

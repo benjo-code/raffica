@@ -9,6 +9,7 @@
     <ProjectReference Include="..\..\bench\sheets-bench\SheetsBench.csproj" />
     <ProjectReference Include="..\..\bench\sheets-corpus\SheetsCorpus.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />
+    <ProjectReference Include="..\..\src\Raffica.Sheets.Engine\Raffica.Sheets.Engine.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Xlsx\Raffica.Sheets.Xlsx.csproj" />
   </ItemGroup>

@@ -1,0 +1,128 @@
+namespace Raffica.Sheets.Engine.Formats;
+
+internal enum TokenKind : byte
+{
+    /// <summary>A character that is shown as it is.</summary>
+    Literal,
+
+    /// <summary>A character that is repeated to fill the column.</summary>
+    Fill,
+
+    /// <summary>The decimal separator of the culture; the first one of a number is where its decimals begin.</summary>
+    Decimal,
+
+    /// <summary>A comma with no digit before it: the thousands separator of the culture as a literal.</summary>
+    Group,
+
+    /// <summary>A place for a digit before the decimal separator; the index counts from the ones.</summary>
+    Integer,
+
+    /// <summary>A place for a digit behind the decimal separator; the index counts from the tenths.</summary>
+    Fraction,
+
+    /// <summary>The E of the scientific form; its character is '+' when a positive exponent shows its sign.</summary>
+    Exponent,
+    ExponentDigit,
+
+    /// <summary>The General form of the number.</summary>
+    General,
+    Numerator,
+    Slash,
+    Denominator,
+
+    /// <summary>The place of a text; a number never stands there.</summary>
+    Text,
+}
+
+internal readonly record struct FormatToken(TokenKind Kind, char Character, int Index = 0);
+
+internal enum SectionShape : byte
+{
+    Literal,
+    Number,
+    Scientific,
+    Fraction,
+    General,
+}
+
+internal enum ConditionOperator : byte
+{
+    Less,
+    LessOrEqual,
+    Greater,
+    GreaterOrEqual,
+    Equal,
+    NotEqual,
+}
+
+internal readonly record struct FormatCondition(ConditionOperator Operator, double Operand)
+{
+    /// <summary>Whether only negative numbers meet it.</summary>
+    public bool IsForNegatives => Operator switch
+    {
+        ConditionOperator.Less => Operand <= 0,
+        ConditionOperator.LessOrEqual or ConditionOperator.Equal => Operand < 0,
+        _ => false,
+    };
+
+    /// <summary>Whether Excel takes the section behind it, which has no condition of its own, for the one of the negative numbers.</summary>
+    public bool LeavesNegatives => Operator switch
+    {
+        ConditionOperator.Greater or ConditionOperator.GreaterOrEqual => Operand <= 0,
+        ConditionOperator.Less or ConditionOperator.LessOrEqual or ConditionOperator.NotEqual => Operand < 0,
+        _ => false,
+    };
+
+    public bool Matches(double value) => Operator switch
+    {
+        ConditionOperator.Less => value < Operand,
+        ConditionOperator.LessOrEqual => value <= Operand,
+        ConditionOperator.Greater => value > Operand,
+        ConditionOperator.GreaterOrEqual => value >= Operand,
+        ConditionOperator.Equal => value == Operand,
+        _ => value != Operand,
+    };
+}
+
+/// <summary>One of the up to four parts of a format, read into tokens in the order they are shown.</summary>
+internal sealed class FormatSection
+{
+    /// <summary>The General form alone.</summary>
+    public static FormatSection General { get; } = new() { Shape = SectionShape.General, Tokens = [new(TokenKind.General, '\0')] };
+
+    public required SectionShape Shape { get; init; }
+
+    public required FormatToken[] Tokens { get; init; }
+
+    public uint? Color { get; init; }
+
+    public FormatCondition? Condition { get; init; }
+
+    /// <summary>The places for digits before the decimal separator.</summary>
+    public int Integers { get; init; }
+
+    /// <summary>The places for digits behind the decimal separator.</summary>
+    public int Decimals { get; init; }
+
+    public bool HasThousands { get; init; }
+
+    /// <summary>The power of ten the number is multiplied with: two for each percent sign, minus three for each scaling comma.</summary>
+    public int Scale { get; init; }
+
+    /// <summary>The places of a fraction, or null.</summary>
+    public FractionForm? Fraction { get; init; }
+}
+
+/// <summary>A fraction in the tokens of a section: the numerator begins at <paramref name="Start"/> and the denominator ends at <paramref name="End"/>.
+/// <paramref name="KeepsGap"/>: what stands before the numerator leaves its room when there is no whole number, because the place on one side of it is a "?".
+/// <paramref name="KeepsRoom"/>: the fraction leaves its room when there is no rest.</summary>
+internal sealed record FractionForm(
+    int IntegerEnd,
+    int Start,
+    int End,
+    int NumeratorDigits,
+    int DenominatorDigits,
+    int FixedDenominator,
+    bool NumeratorHasZero,
+    bool KeepsGap,
+    bool KeepsRoom);
