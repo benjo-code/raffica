@@ -1111,6 +1111,63 @@ public sealed class FrameBuilderTests
     }
 
     [Fact]
+    public void NoTwoBoxesOverlapWhereTheMergesOfTheFileDo()
+    {
+        _sheet.View = new SheetView(2, 1, 100, true, false, null);
+        var fill = Style(fill: "FF00FF00");
+        var random = new Random(4242);
+        for (var i = 0; i < 300; i++)
+        {
+            var first = new CellRef(random.Next(25), random.Next(12));
+            _sheet.Merges.Add(new CellRange(first, new CellRef(first.Row + random.Next(5), first.Col + random.Next(4))));
+            _sheet.SetValue(first, CellValue.Num(i));
+            _sheet.SetStyle(first, fill);
+        }
+
+        var regions = Build(new GridViewport(800, 500, 30, 30)).Regions.Where(r => r.Kind is RegionKind.Body or RegionKind.FrozenRows or RegionKind.FrozenColumns or RegionKind.Corner);
+
+        Assert.All(regions, region =>
+        {
+            Assert.NotEmpty(region.Cells);
+            for (var i = 0; i < region.Cells.Count; i++)
+            {
+                Assert.DoesNotContain(region.Cells.Skip(i + 1), c => c.Bounds.IntersectsWith(region.Cells[i].Bounds));
+            }
+        });
+    }
+
+    [Fact]
+    public void AMergeForEveryVisibleCellDoesNotFreezeAFrame()
+    {
+        // Each of them begins in the first column and ends in the last row, so without a limit each fills and wraps over the whole view.
+        const int rows = 250;
+        const int columns = 400;
+        var look = Style("wrapText=\"1\"", fill: "FFFFFF00");
+        _sheet.Columns.Add(new ColumnInfo(0, columns - 1, 0.4, true, false, 0, []));
+        for (var row = 0; row < rows; row++)
+        {
+            _sheet.SetRow(row, new RowInfo(3, true, false, null, 0, false, []));
+            _sheet.SetValue(new CellRef(row, 0), CellValue.Str(string.Concat(Enumerable.Repeat($"{row} words to wrap ", 400))));
+            _sheet.SetStyle(new CellRef(row, 0), look);
+            for (var col = 0; col < columns; col++)
+            {
+                _sheet.Merges.Add(new CellRange(new CellRef(row, 0), new CellRef(rows - 1, col)));
+            }
+        }
+
+        using var bitmap = new SKBitmap(2400, 1350);
+        using var canvas = new SKCanvas(bitmap);
+
+        var watch = Stopwatch.StartNew();
+        var frame = Build(new GridViewport(1920, 1080, 0, 0));
+        new GridPainter(GridPalette.Light).Paint(canvas, frame, 1.25f);
+        watch.Stop();
+
+        Assert.Equal(Range("A1:A250"), Assert.Single(Region(frame, RegionKind.Body).Cells, c => c.Merge.First != c.Merge.Last).Merge);
+        Assert.True(watch.ElapsedMilliseconds < 3000, $"{watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
     public void AHeaderBoxNamesItsColumnOrRow()
     {
         var frame = Build(new GridViewport(600, 400, 0, 0));

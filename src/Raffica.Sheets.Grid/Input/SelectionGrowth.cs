@@ -25,8 +25,7 @@ internal static class SelectionGrowth
                 var merge = merges[i];
                 if (merge.First.Row <= range.Last.Row && merge.Last.Row >= range.First.Row
                     && merge.First.Col <= range.Last.Col && merge.Last.Col >= range.First.Col
-                    && !(range.Contains(merge.First) && range.Contains(merge.Last))
-                    && MergeIndex.IsInSheet(merge))
+                    && !(range.Contains(merge.First) && range.Contains(merge.Last)))
                 {
                     range = Around(range, merge);
                     hasGrown = true;

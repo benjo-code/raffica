@@ -4,7 +4,7 @@ namespace Raffica.Sheets.Grid;
 
 /// <summary>
 /// Finds the merge that covers a cell: a tree over the row bands, in which a merge of any height stands at few nodes, and in each node the columns cut into
-/// stretches that do not overlap. A lookup costs the same for a merge of the whole sheet and for a hundred thousand small ones.
+/// stretches. A lookup costs the same for a merge of the whole sheet and for a hundred thousand small ones.
 /// </summary>
 internal sealed class MergeIndex
 {
@@ -13,12 +13,14 @@ internal sealed class MergeIndex
 
     private readonly Dictionary<int, Stretch[]> _nodes = [];
 
-    public MergeIndex(IReadOnlyList<CellRange> merges)
+    public MergeIndex(CellRange[] merges)
     {
+        merges = MergeFilter.Disjoint(merges);
+        Merges = Array.AsReadOnly(merges);
         var lists = new Dictionary<int, List<Stretch>>();
 
-        // By first column, so that each node can be cut while it is filled.
-        foreach (var merge in merges.Where(IsInSheet).OrderBy(m => m.First.Col))
+        // Merges in one node share its rows, so by first column their stretches are in order.
+        foreach (var merge in merges.OrderBy(m => m.First.Col))
         {
             for (int low = Leaves + merge.First.Row, high = Leaves + merge.Last.Row + 1; low < high; low >>= 1, high >>= 1)
             {
@@ -39,6 +41,9 @@ internal sealed class MergeIndex
             _nodes.Add(node, [.. stretches]);
         }
     }
+
+    /// <summary>The merges of the file without those outside the sheet and those that overlap an earlier one: a cell belongs to one merge at most.</summary>
+    public IReadOnlyList<CellRange> Merges { get; }
 
     public CellRange? Find(CellRef cell)
     {
@@ -77,12 +82,6 @@ internal sealed class MergeIndex
         return null;
     }
 
-    public static bool IsInSheet(CellRange merge) =>
-        merge.First.Row >= 0 && merge.First.Col >= 0 && merge.First.Row <= merge.Last.Row && merge.First.Col <= merge.Last.Col
-        && merge.Last.Row < CellRef.MaxRows && merge.Last.Col < CellRef.MaxColumns;
-
-    // Merges of a hostile file overlap or repeat: a column then belongs to the one that starts first, and a merge that adds no column is not kept,
-    // so that a million copies of one merge take no more than one.
     private static void Add(Dictionary<int, List<Stretch>> lists, int node, CellRange merge)
     {
         if (!lists.TryGetValue(node, out var stretches))
@@ -90,11 +89,7 @@ internal sealed class MergeIndex
             lists.Add(node, stretches = new List<Stretch>(1));
         }
 
-        var covered = stretches.Count > 0 ? stretches[^1].Last : -1;
-        if (merge.Last.Col > covered)
-        {
-            stretches.Add(new Stretch(Math.Max(merge.First.Col, covered + 1), merge.Last.Col, merge));
-        }
+        stretches.Add(new Stretch(merge.First.Col, merge.Last.Col, merge));
     }
 
     private readonly record struct Stretch(int First, int Last, CellRange Merge);

@@ -24,9 +24,7 @@ public sealed class GridSheet
 
         Rows = new ReadOnlyDictionary<int, RowInfo>(rows);
         Columns = Array.AsReadOnly(sheet.Columns.ToArray());
-        CellRange[] merges = [.. sheet.Merges];
-        Merges = Array.AsReadOnly(merges);
-        _merges = new MergeIndex(merges);
+        _merges = new MergeIndex([.. sheet.Merges]);
         ConditionalFormats = Array.AsReadOnly(sheet.ConditionalFormats.ToArray());
 
         var view = sheet.View;
@@ -45,10 +43,10 @@ public sealed class GridSheet
         BaseColumnWidth = Math.Clamp(format?.Integer("baseColWidth") ?? DefaultBaseColumnWidth, 0, 255);
 
         var (usedRows, usedColumns) = (sheet.Cells.RowCount, sheet.Cells.ColumnCount);
-        foreach (var merge in merges)
+        foreach (var merge in Merges)
         {
-            usedRows = Math.Max(usedRows, Math.Min(merge.Last.Row, CellRef.MaxRows - 1) + 1);
-            usedColumns = Math.Max(usedColumns, Math.Min(merge.Last.Col, CellRef.MaxColumns - 1) + 1);
+            usedRows = Math.Max(usedRows, merge.Last.Row + 1);
+            usedColumns = Math.Max(usedColumns, merge.Last.Col + 1);
         }
 
         (UsedRows, UsedColumns) = (usedRows, usedColumns);
@@ -66,7 +64,8 @@ public sealed class GridSheet
 
     public IReadOnlyList<ColumnInfo> Columns { get; }
 
-    public IReadOnlyList<CellRange> Merges { get; }
+    /// <summary>The merges in the order of the file. Of merges that overlap in a damaged file only the first is here; the model keeps them all.</summary>
+    public IReadOnlyList<CellRange> Merges => _merges.Merges;
 
     public IReadOnlyList<ConditionalFormat> ConditionalFormats { get; }
 

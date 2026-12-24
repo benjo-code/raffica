@@ -111,9 +111,8 @@ public static class GridNavigator
     /// <summary>A cell alone, for a cell of a merge its first one.</summary>
     private static GridSelection At(GridSheet sheet, CellRef cell) => GridSelection.At(Block(sheet, cell).First);
 
-    /// <summary>The merge of a cell, or the cell. Of merges that overlap in a hostile file one that does not begin in another, so that every step leads on.</summary>
-    private static CellRange Block(GridSheet sheet, CellRef cell) =>
-        sheet.MergeAt(cell) is { } merge && sheet.MergeAt(merge.First) == merge ? merge : new CellRange(cell, cell);
+    /// <summary>The merge of a cell, or the cell.</summary>
+    private static CellRange Block(GridSheet sheet, CellRef cell) => sheet.MergeAt(cell) ?? new CellRange(cell, cell);
 
     private static int Line(CellRef cell, bool isRows) => isRows ? cell.Row : cell.Col;
 

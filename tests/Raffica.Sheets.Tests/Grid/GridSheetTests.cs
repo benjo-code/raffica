@@ -112,29 +112,84 @@ public sealed class GridSheetTests
         Assert.Equal((CellRef.MaxRows, CellRef.MaxColumns), (capture.UsedRows, capture.UsedColumns));
     }
 
+    [Theory]
+    [InlineData(12, 12, 4, 4)]
+    [InlineData(40, 40, 3, 3)]
+    [InlineData(40, 40, 40, 1)]
+    [InlineData(40, 40, 1, 40)]
+    [InlineData(CellRef.MaxRows, CellRef.MaxColumns, 600_000, 9000)]
+    [InlineData(CellRef.MaxRows, 30, 60_000, 3)]
+    public void OfMergesThatOverlapTheFirstInTheFileStays(int rows, int columns, int height, int width)
+    {
+        var random = new Random(4242);
+        for (var round = 0; round < 40; round++)
+        {
+            var workbook = new Workbook();
+            var sheet = workbook.AddSheet("S");
+            var expected = new List<CellRange>();
+            for (var i = 0; i < 150; i++)
+            {
+                var first = new CellRef(random.Next(rows), random.Next(columns));
+                var merge = new CellRange(first, new CellRef(Math.Min(rows - 1, first.Row + random.Next(height)), Math.Min(columns - 1, first.Col + random.Next(width))));
+                sheet.Merges.Add(merge);
+                if (!expected.Exists(m => Overlap(m, merge)))
+                {
+                    expected.Add(merge);
+                }
+            }
+
+            var capture = GridSheet.Capture(workbook, sheet, int.MaxValue);
+
+            Assert.Equal(expected, capture.Merges);
+            Assert.Equal(150, sheet.Merges.Count);
+            foreach (var merge in sheet.Merges)
+            {
+                foreach (var cell in new[] { merge.First, merge.Last, new CellRef(merge.First.Row, merge.Last.Col), new CellRef(merge.Last.Row, merge.First.Col) })
+                {
+                    var owner = expected.FindIndex(m => m.Contains(cell));
+                    Assert.Equal(owner < 0 ? null : expected[owner], capture.MergeAt(cell));
+                }
+            }
+        }
+
+        static bool Overlap(CellRange a, CellRange b) =>
+            a.First.Row <= b.Last.Row && b.First.Row <= a.Last.Row && a.First.Col <= b.Last.Col && b.First.Col <= a.Last.Col;
+    }
+
     [Fact]
-    public void MergesThatOverlapStillAnswerEveryCellTheyCover()
+    public void MergesOutsideTheSheetAreLeftOut()
     {
         var workbook = new Workbook();
         var sheet = workbook.AddSheet("S");
-        CellRange[] merges = [Range("A1:H1"), Range("B1:C1"), Range("D1:E4"), Range("G1:J1")];
-        foreach (var merge in merges)
-        {
-            sheet.Merges.Add(merge);
-        }
+        sheet.Merges.Add(new CellRange(new CellRef(-3, -3), new CellRef(int.MaxValue, 2)));
+        sheet.Merges.Add(new CellRange(new CellRef(8, 2), new CellRef(1, 0)));
+        sheet.Merges.Add(Range("A1:B2"));
 
         var capture = GridSheet.Capture(workbook, sheet, int.MaxValue);
 
-        for (var row = 0; row < 5; row++)
+        Assert.Equal([Range("A1:B2")], capture.Merges);
+        Assert.Equal((2, 2), (capture.UsedRows, capture.UsedColumns));
+    }
+
+    [Fact]
+    public void AMillionMergesThatOverlapAreSortedOutInTime()
+    {
+        // About the most that the reader takes. The copy at the end makes the file a damaged one.
+        var merges = new CellRange[1_000_001];
+        for (var i = 0; i < merges.Length - 1; i++)
         {
-            for (var col = 0; col < 12; col++)
-            {
-                var cell = new CellRef(row, col);
-                var found = capture.MergeAt(cell);
-                Assert.Equal(merges.Any(m => m.Contains(cell)), found is not null);
-                Assert.True(found is null || found.Value.Contains(cell));
-            }
+            var first = new CellRef(i % 500_000 * 2, i / 500_000 * 4);
+            merges[i] = new CellRange(first, new CellRef(first.Row + 1, first.Col + 2));
         }
+
+        merges[^1] = merges[0];
+
+        var watch = Stopwatch.StartNew();
+        var kept = MergeFilter.Disjoint(merges);
+        watch.Stop();
+
+        Assert.True(kept.AsSpan().SequenceEqual(merges.AsSpan(0, merges.Length - 1)));
+        Assert.True(watch.ElapsedMilliseconds < 15_000, $"{watch.ElapsedMilliseconds} ms");
     }
 
     [Fact]
