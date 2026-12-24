@@ -4,6 +4,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Write.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="HarfBuzzSharp" />
   </ItemGroup>

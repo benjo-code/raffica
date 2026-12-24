@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using SkiaSharp;
 
 namespace Raffica.Fonts;
@@ -6,9 +5,7 @@ namespace Raffica.Fonts;
 /// <summary>The installed fonts of the operating system, through Skia's font manager.</summary>
 internal sealed class SkiaSystemFonts : ISystemFonts
 {
-    // Many characters come from the same font, and a face holds a copy of the whole font file (an emoji or CJK font is tens of MB),
-    // so a fallback face is read once for each font and requested style.
-    private readonly ConcurrentDictionary<(string Family, int Weight, int Width, SKFontStyleSlant Slant, bool Bold, bool Italic), Lazy<FontFace?>> _fallbackFaces = new();
+    private readonly FallbackFaceCache _fallbackFaces = new();
 
     public FontFace? Match(string family, bool bold, bool italic)
     {
@@ -49,10 +46,7 @@ internal sealed class SkiaSystemFonts : ISystemFonts
             }
 
             var key = (typeface.FamilyName, typeface.FontWeight, typeface.FontWidth, typeface.FontSlant, bold, italic);
-            var face = _fallbackFaces.GetOrAdd(key, _ => new Lazy<FontFace?>(() => FontFace.FromTypeface(typeface, typeface.FamilyName, bold, italic))).Value;
-
-            // Two faces of one collection can report the same name and style and differ in their characters.
-            return face is not null && face.Typeface.ContainsGlyph(codepoint) ? face : FontFace.FromTypeface(typeface, typeface.FamilyName, bold, italic);
+            return _fallbackFaces.Find(key, codepoint, () => FontFace.FromTypeface(typeface, typeface.FamilyName, bold, italic));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         {
