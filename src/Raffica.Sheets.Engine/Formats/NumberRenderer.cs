@@ -5,9 +5,13 @@ namespace Raffica.Sheets.Engine.Formats;
 /// <summary>Writes a number through a section. Only the finished text is allocated.</summary>
 internal ref struct NumberRenderer : IDisposable
 {
-    /// <summary>The largest numerator Excel shows over a denominator that the format names, and over one it looks for.</summary>
+    /// <summary>The largest numerator Excel shows over a denominator that the format names.</summary>
     private const double LargestFixedNumerator = short.MaxValue;
+
+    /// <summary>The largest product Excel takes on the way to the numerator of a denominator it looks for: the numerator itself may be larger.</summary>
     private const double LargestNumerator = int.MaxValue;
+
+    private const double HalfTolerance = 1.0 / (1L << 52);
 
     private readonly FormatSection _section;
     private readonly string _decimalSeparator;
@@ -29,7 +33,7 @@ internal ref struct NumberRenderer : IDisposable
 
     /// <param name="section">The section chosen for the number.</param>
     /// <param name="value">The number without its sign.</param>
-    /// <param name="hasSign">Whether a minus sign goes in front of everything .</param>
+    /// <param name="hasSign">Whether a minus sign goes in front of everything.</param>
     /// <param name="context">What the text depends on besides the section.</param>
     public static FormattedValue Render(FormatSection section, double value, bool hasSign, in FormatContext context)
     {
@@ -141,8 +145,14 @@ internal ref struct NumberRenderer : IDisposable
             switch (token.Kind)
             {
                 case TokenKind.Integer:
-                    // Excel shows the whole number of a scientific zero in full.
-                    var place = isScientific && digits.IsZero ? '0' : token.Character;
+                    // Excel shows the whole number of a scientific zero in full, with thousands separators as 0,000 at least.
+                    var isFull = isScientific && digits.IsZero;
+                    for (var power = 3; isFull && isFirst && _section.HasThousands && power > token.Index; power--)
+                    {
+                        WriteInteger(digits, new FormatToken(TokenKind.Integer, '0', power), false);
+                    }
+
+                    var place = isFull ? '0' : token.Character;
                     WriteInteger(digits, token with { Character = place }, isFirst);
                     isFirst = false;
                     break;
@@ -379,7 +389,8 @@ internal ref struct NumberRenderer : IDisposable
     }
 
     /// <summary>
-    /// The number as a fraction. Without places for the whole number it is all in the numerator, which Excel does not show past a limit:
+    /// The number as a fraction. The whole number is that of the 15 digits Excel has, the rest that of the number itself, so 99999999999999.98
+    /// is 100000000000000 and 59/60. Without places for the whole number it is all in the numerator, which Excel does not show past a limit:
     /// then there is none.
     /// </summary>
     private static (double Whole, double Numerator, double Denominator)? FractionOf(FormatSection section, double value)
@@ -389,7 +400,7 @@ internal ref struct NumberRenderer : IDisposable
         var whole = Math.Floor(value);
         var rest = value - whole;
         var isImproper = section.Integers == 0;
-        if (!double.IsFinite(whole) || (isImproper && whole > LargestNumerator))
+        if (!double.IsFinite(whole) || (isImproper && whole >= LargestNumerator))
         {
             return null;
         }
@@ -398,7 +409,11 @@ internal ref struct NumberRenderer : IDisposable
         if (form.FixedDenominator > 0)
         {
             denominator = form.FixedDenominator;
-            numerator = Math.Floor((rest * denominator) + 0.5) + (isImproper ? whole * denominator : 0);
+
+            // A half goes up. Excel takes the numerator with the whole number at its 15 digits, and a rest as a half when it is less by a hair.
+            numerator = isImproper
+                ? DecimalDigits.Of(value * denominator).Rounded(0).ToDouble()
+                : Math.Floor(((rest * denominator) + 0.5) * (1 + HalfTolerance));
             if (isImproper && numerator > LargestFixedNumerator)
             {
                 return null;
@@ -409,9 +424,18 @@ internal ref struct NumberRenderer : IDisposable
             (numerator, denominator) = Approximate(isImproper ? whole : 0, rest, Math.Pow(10, form.DenominatorDigits) - 1);
         }
 
-        return isImproper ? (0, numerator, denominator)
-            : numerator == denominator ? (whole + 1, 0, denominator)
-            : (whole, numerator, denominator);
+        if (isImproper)
+        {
+            return (0, numerator, denominator);
+        }
+
+        if (numerator == denominator)
+        {
+            return (whole + 1, 0, denominator);
+        }
+
+        // A number exactly between two of 15 digits goes down, here too.
+        return (DecimalDigits.Of(value).IsWhole ? Math.Ceiling(value - 0.5) : whole, numerator, denominator);
     }
 
     /// <summary>
@@ -428,7 +452,7 @@ internal ref struct NumberRenderer : IDisposable
             value -= term;
             var nextNumerator = (term * numerator) + previousNumerator;
             var nextDenominator = (term * denominator) + previousDenominator;
-            if (!(nextDenominator <= largest && nextNumerator <= LargestNumerator))
+            if (!(nextDenominator <= largest && term * numerator <= LargestNumerator))
             {
                 // Without a denominator the number is rounded.
                 return denominator == 1 && nextDenominator <= largest ? (Math.Floor(whole + rest + 0.5), 1) : (numerator, denominator);

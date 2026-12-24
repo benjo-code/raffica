@@ -4,6 +4,9 @@ namespace Raffica.Sheets.Engine.Formats;
 internal enum SymbolKind : byte
 {
     Literal,
+
+    /// <summary>1 to 9 without quotation marks: shown as it is, but Excel takes it for a digit beside a comma, a slash or an E.</summary>
+    Digit,
     Fill,
     Placeholder,
     Dot,
@@ -19,21 +22,32 @@ internal enum SymbolKind : byte
 internal readonly record struct Symbol(SymbolKind Kind, char Character);
 
 /// <summary>Makes a section of the symbols read for it: what a comma, a slash or a digit means depends on what stands around it.</summary>
-internal sealed class SectionBuilder(List<Symbol> symbols, uint? color, FormatCondition? condition)
+internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint? color, FormatCondition? condition)
 {
     private const int MaxDenominatorDigits = 9;
 
     /// <summary>Makes the section of the symbols read; null when they do not go together.</summary>
     public FormatSection? Build()
     {
+        var section = BuildShape();
+        if (section is not null)
+        {
+            section.Size = SectionSize.Of(section, symbols, literalSize);
+        }
+
+        return section;
+    }
+
+    private FormatSection? BuildShape()
+    {
         if (Has(SymbolKind.Slash))
         {
             return BuildFraction();
         }
 
-        if (symbols.Count == 0 && (color is not null || condition is not null))
+        if (symbols.Count == 0 && literalSize == 0 && (color is not null || condition is not null))
         {
-            // [Red] or [>5] with nothing behind it shows the General form; a section that is empty shows nothing.
+            // [Red] or [>5] with nothing behind it shows the General form; a section that is empty, or an empty text, shows nothing.
             return new FormatSection { Shape = SectionShape.General, Tokens = FormatSection.General.Tokens, Color = color, Condition = condition };
         }
 
@@ -70,6 +84,11 @@ internal sealed class SectionBuilder(List<Symbol> symbols, uint? color, FormatCo
 
     private FormatSection? BuildNumber()
     {
+        if (Has(SymbolKind.Digit) && (Has(SymbolKind.Comma) || Has(SymbolKind.Exponent)))
+        {
+            return null; // 5,0 of 1234567 is 51,234,567 in Excel
+        }
+
         var exponentAt = symbols.FindIndex(s => s.Kind == SymbolKind.Exponent);
         var mantissaEnd = exponentAt < 0 ? symbols.Count : exponentAt;
         var dotAt = symbols.FindIndex(0, mantissaEnd, s => s.Kind == SymbolKind.Dot);
@@ -184,7 +203,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, uint? color, FormatCo
     }
 
     private bool IsDigit(int index) => index >= 0 && index < symbols.Count
-        && (symbols[index].Kind == SymbolKind.Placeholder || (symbols[index].Kind == SymbolKind.Literal && char.IsAsciiDigit(symbols[index].Character)));
+        && symbols[index].Kind is SymbolKind.Placeholder or SymbolKind.Digit;
 
     /// <summary>
     /// The number a denominator is, or 0 when it is places of one kind; null for a mixture, of which Excel makes nothing that follows a rule.
@@ -235,7 +254,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, uint? color, FormatCo
         }
 
         var denominator = slash + 1;
-        while (denominator < symbols.Count && symbols[denominator].Kind == SymbolKind.Literal && !IsDigit(denominator))
+        while (denominator < symbols.Count && symbols[denominator].Kind == SymbolKind.Literal)
         {
             denominator++;
         }
@@ -252,7 +271,8 @@ internal sealed class SectionBuilder(List<Symbol> symbols, uint? color, FormatCo
             return null;
         }
 
-        if (DenominatorOf(denominator, end) is not { } fixedDenominator)
+        if (DenominatorOf(denominator, end) is not { } fixedDenominator || symbols.FindIndex(0, denominator, s => s.Kind == SymbolKind.Digit) >= 0
+            || symbols.FindIndex(end, s => s.Kind == SymbolKind.Digit) >= 0)
         {
             return null;
         }

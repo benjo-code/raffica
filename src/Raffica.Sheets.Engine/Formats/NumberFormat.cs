@@ -23,7 +23,10 @@ public sealed class NumberFormat
 
     private readonly FormatSection[] _numbers;
 
-    /// <summary>Whether a number that the condition of the only section does not take cannot be shown, instead of in the General form.</summary>
+    /// <summary>
+    /// Whether the only section stands alone: a number its condition does not take cannot be shown, instead of in the General form, and a
+    /// negative one always has its sign.
+    /// </summary>
     private readonly bool _isExclusive;
 
     /// <summary>An unsupported code when there are no sections.</summary>
@@ -87,7 +90,8 @@ public sealed class NumberFormat
         var hasSign = signed && value < 0;
         if (hasSign && section is not null && NumberRenderer.ShowsZero(section, size))
         {
-            // There is no -0: Excel then asks for the section of the number without its sign.
+            // There is no -0: Excel then asks for the section of the number without its sign, even if that has the places for it to be no
+            // zero there ([>0.2]0.00;0 shows -0.3 as 0.30).
             section = Choose(size).Section;
             hasSign = false;
         }
@@ -116,7 +120,7 @@ public sealed class NumberFormat
                 return (first, true);
             }
 
-            return only.Matches(value) ? (first, !only.IsForNegatives)
+            return only.Matches(value) ? (first, _isExclusive || !only.IsForNegatives)
                 : _isExclusive ? (null, false)
                 : (FormatSection.General, !only.LeavesNegatives);
         }
@@ -138,6 +142,12 @@ public sealed class NumberFormat
         var secondTakes = second.Condition ?? new FormatCondition(ConditionOperator.Less, 0);
         if (secondTakes.Matches(value))
         {
+            if (second.Condition is not null && first.Size == 0)
+            {
+                // Excel shows no number in a section with a condition behind an empty one.
+                return (null, false);
+            }
+
             return (second, !secondTakes.IsForNegatives);
         }
 

@@ -35,6 +35,9 @@ internal readonly struct DecimalDigits
 
     public bool IsZero => _digits == 0;
 
+    /// <summary>Whether there is no digit but zeros behind the decimal point.</summary>
+    public bool IsWhole => Count <= Point;
+
     /// <summary>The digits before the decimal point that are shown; none for a number below one.</summary>
     public int IntegerDigits => Math.Max(Point, 0);
 
@@ -93,6 +96,8 @@ internal readonly struct DecimalDigits
         var kept = (_digits + (divisor / 2)) / divisor;
         return kept == s_powers[keep] ? new DecimalDigits(1, 1, Point + 1) : new DecimalDigits(kept, keep, Point);
     }
+
+    public double ToDouble() => _digits * Math.Pow(10, Point - Count);
 
     /// <summary>The digit at a power of ten: 0 for the ones, -1 for the tenths.</summary>
     public int DigitAt(int power)

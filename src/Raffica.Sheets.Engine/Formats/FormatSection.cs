@@ -98,6 +98,9 @@ internal sealed class FormatSection
 
     public FormatCondition? Condition { get; init; }
 
+    /// <summary>What the section takes in Excel (<see cref="SectionSize"/>); 0 only when nothing at all is written for it.</summary>
+    public int Size { get; set; }
+
     /// <summary>The places for digits before the decimal separator.</summary>
     public int Integers { get; init; }
 

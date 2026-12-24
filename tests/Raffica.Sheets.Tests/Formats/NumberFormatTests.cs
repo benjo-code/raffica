@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Raffica.Sheets.Engine.Formats;
 using Raffica.Sheets.Model;
 using Xunit;
@@ -67,6 +68,11 @@ public sealed class NumberFormatTests
     [InlineData("[>=1][<5]0;0.0")]
     [InlineData("[$-D000000]0")]
     [InlineData("[DBNum1]0")]
+    [InlineData("5,0")]
+    [InlineData("0.5,")]
+    [InlineData("0E+5")]
+    [InlineData("0 5/8")]
+    [InlineData("[>5]0;5,0")]
     public void AnUnsupportedOrBrokenCodeShowsTheGeneralForm(string code)
     {
         Assert.False(NumberFormat.Parse(code).IsSupported);
@@ -103,6 +109,68 @@ public sealed class NumberFormatTests
                 Assert.NotNull(format.Format(CellValue.Num(value), context).Text);
             }
         }
+    }
+
+    [Fact]
+    public void NoLongMixedCodeThrows()
+    {
+        string[] parts =
+        [
+            "0", "#", "?", "#,##0", ".", ",", "%", "/", "# ??/??", "/8", "E+00", "General", "@", ";", ";", "[>=5]", "[<-0.5]", "[=1E300]", "[>", "[Red]",
+            "[Color 56]", "[Color 999]", "[$€-407]", "[$-F800]", "[DBNum1]", "\"text\"", "\"", "\\x", "\\", "_)", "_", "*-", "*", "y", "h:mm", "AM/PM", "[h]", "5",
+            "\uD83D\uDE00", "\uD83D", "\0", "\t", "]", "$", " ",
+        ];
+        double[] values = [0, 0.5, -0.3, -12345.678, 999999999999999.9, double.MaxValue, -double.Epsilon];
+        var random = new Random(4242);
+        var context = new FormatContext(false, s_english);
+        var code = new StringBuilder();
+        var supported = 0;
+        for (var n = 0; n < 20_000; n++)
+        {
+            // Up to all parts and lengths around the 255 characters Excel takes; every second code of the harmless parts, or few would be supported.
+            var count = n % 2 == 0 ? parts.Length : 4;
+            var length = random.Next(200, 260);
+            code.Clear();
+            while (code.Length < length)
+            {
+                code.Append(parts[random.Next(count)]);
+            }
+
+            var format = NumberFormat.Parse(code.ToString());
+            supported += format.IsSupported ? 1 : 0;
+            foreach (var value in values)
+            {
+                var shown = format.Format(CellValue.Num(value), context);
+                Assert.True(shown.FillAt >= -1 && shown.FillAt <= shown.Text.Length);
+                Assert.True(format.IsSupported || shown == NumberFormat.General.Format(CellValue.Num(value), context));
+            }
+        }
+
+        Assert.True(supported > 1000);
+    }
+
+    // What Excel shows. A sign that is missing here would be a wrong value.
+    [Theory]
+    [InlineData("[<=-5]0;@", -9, "-9")]
+    [InlineData("[<0]General", -9, "-9")]
+    [InlineData("[<0]0;0;@", -9, "9")]
+    [InlineData("[=-5]_)?;0;\\x#0 0x", -10, "-10")] // the third section is as long as the first: Excel overlooks it
+    [InlineData("[=-5]_)?;0;\\x#0 0", -10, "10")]
+    [InlineData("[=-5]_)?;0;\\x#0 0", 10, "x1 0")]
+    [InlineData("[>0.2]0.00;0", -0.3, "0.30")] // Excel does show it without a sign
+    [InlineData("[>0.2]0.00;0", -0.6, "-1")]
+    [InlineData("0 ??/60", 99999999999999.98, "100000000000000 59/60")]
+    [InlineData("?/?", 2147483646.6, "4294967293/2")]
+    [InlineData("?/100", 12.165, "1217/100")]
+    public void ANumberKeepsTheValueExcelShows(string code, double value, string expected) =>
+        Assert.Equal(expected, Show(code, value).Text);
+
+    [Fact]
+    public void AConditionBehindAnEmptySectionShowsNoNumber()
+    {
+        Assert.True(Show(";[<=0.5]0", -3).IsOverflow);
+        Assert.Equal(string.Empty, Show(";[<=0.5]0", 3).Text);
+        Assert.Equal("-3", Show("\"\";[<=0.5]0", -3).Text);
     }
 
     // The widths and the answers are those of Excel in a column of so many characters of a monospaced font.

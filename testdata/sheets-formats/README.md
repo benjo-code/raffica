@@ -14,6 +14,8 @@ Excel swaps a code that equals a built-in format for the one of the regional set
 - `$` and `"$"` become `€`, and the whole code its German form. The cases use `\$` or `[$$-409]`.
 - `#,##0_);(#,##0)`, `_(* #,##0_);...` and `_(* #,##0.00_);...` become the German built-in formats. The cases have an empty text `""` in the first section, which changes nothing that is shown.
 
+- `;[>5]0` and `;[>5]0;` are one name for Excel: whichever a workbook has first decides what both show. The cases have the first form only.
+
 A workbook takes about 200 custom formats and refuses every one after that; the script starts a new workbook in time.
 
 ## Not in the cases
@@ -32,14 +34,21 @@ These are not supported, so Sheets shows the General form:
 | `[DBNum1]0` and `[$-D000000]0` | Other digits than 0 to 9. |
 | `[>]0`, `[>a]0`, `[=>5]0`, `[>=1,5]0` | Not a condition; what Excel makes of it follows no rule. |
 | `# ?/?0`, `# ?0/?0`, `# ?/08` | A denominator of mixed places; Excel shows 0.5 as `1/20` or `4/0`. |
+| `5,0`, `0.5,`, `0E+5`, `0 5/8` | A digit from 1 to 9 without quotation marks in a section with a comma or an E, or in a fraction before or behind its denominator: Excel takes it for a digit of the number (1234567 as `5,0` is `51,234,567`). |
 | `.E+0` | No place for a digit; Excel shows `.E+2` for 5. |
 | More than 255 characters, `0E`, `0:0`, `0.0 ?/?`, `0@`, digits in the fourth section, two colours or conditions in a section | Excel refuses them. |
 
+## What Excel does that looks like an error
+
+Sheets does the same, because the sign or the number would differ otherwise:
+
+- A third section that takes as many bytes in Excel as the first one with its condition is overlooked, when the second has no condition: `[=-5]_)?;0;\x#0 0x` of -10 is `-10`, with one character less behind it `10`. `SectionSize` counts the bytes.
+- A section with a condition behind an empty first section shows no number, only `#`.
+- A negative number that its section rounds to zero goes to the section of the number without its sign: `[>0.2]0.00;0` of -0.3 is `0.30`.
+- The whole number before a fraction has 15 digits, the fraction is that of the number itself: 99999999999999.98 as `0 ??/60` is `100000000000000 59/60`.
+
 ## Known differences
 
-About 6,000 codes put together at random were compared as well (not kept here). What still differs:
+About 16,000 codes put together at random and 20,000 made to find the length of a section were compared as well (not kept here). One thing still differs:
 
-- A section for negative numbers shows its sign in a few codes of several sections, for example `[=-5]_)?;0;\x#0 0x` of -10 (Excel `-10`, Sheets `10`). No rule was found: with a small change of another section the sign is gone.
-- A number of 1E+13 or more with a whole number and a fraction: Excel rounds the whole number to 15 digits and still shows the rest (55895492133007.98 as `55895492133008 and 59/60`); Sheets shows `55895492133007 and 59/60`.
-- `?/?` near the largest numerator (2,147,483,647): Excel shows 1000000000.33 as `3000000001/3`, Sheets as `2000000001/2`.
-- One code of a percent sign with a fraction and a whole number of 13 digits, which Excel does not show.
+- A rest that lies exactly between two numerators over a denominator that is a number and is stored a hair below: Excel shows 4.7665 as `4 767/1000`, Sheets as `4 766/1000`. Both are as near. Of 2,500 numbers chosen for this 160 differ; no rule was found for them.

@@ -32,6 +32,9 @@ internal ref struct FormatParser
     private FormatCondition? _condition;
     private bool _isDate;
 
+    /// <summary>What the literals of the section take in Excel (<see cref="SectionSize"/>).</summary>
+    private int _literalSize;
+
     private FormatParser(string code) => _code = code;
 
     public static NumberFormat Parse(string code)
@@ -74,12 +77,16 @@ internal ref struct FormatParser
             }
             else
             {
-                if ((index == 2 && _condition is not null) || new SectionBuilder(_symbols, _color, _condition).Build() is not { } section)
+                if ((index == 2 && _condition is not null) || new SectionBuilder(_symbols, _literalSize, _color, _condition).Build() is not { } section)
                 {
                     return null;
                 }
 
-                numbers.Add(section);
+                // Excel overlooks a third section that takes as many bytes as the first one with its condition: it shows a number as without it.
+                if (index < 2 || section.Size != numbers[0].Size || numbers[0].Condition is null || numbers[1].Condition is not null)
+                {
+                    numbers.Add(section);
+                }
             }
 
             if (_at >= _code.Length)
@@ -113,6 +120,7 @@ internal ref struct FormatParser
         _symbols.Clear();
         _color = null;
         _condition = null;
+        _literalSize = 0;
         while (_at < _code.Length && _code[_at] != ';')
         {
             if (!ReadSymbol())
@@ -180,7 +188,11 @@ internal ref struct FormatParser
             case 'b' or 'B' or 'e' or 'n' or 'N':
                 // Years of other calendars; Excel refuses them beside digits.
                 return false;
+            case >= '1' and <= '9':
+                Add(SymbolKind.Digit, c);
+                return true;
             default:
+                _literalSize += SectionSize.Character;
                 Add(SymbolKind.Literal, c);
                 return true;
         }
@@ -205,6 +217,7 @@ internal ref struct FormatParser
             Add(SymbolKind.Literal, c);
         }
 
+        _literalSize += SectionSize.OfText(length);
         _at += length + 1;
         return true;
     }
@@ -218,6 +231,7 @@ internal ref struct FormatParser
         }
 
         var c = _code[_at++];
+        _literalSize += SectionSize.Character;
         switch (escape)
         {
             case '\\':
@@ -279,6 +293,7 @@ internal ref struct FormatParser
             content = content[..dash];
         }
 
+        _literalSize += SectionSize.OfCurrency(content.Length);
         foreach (var c in content)
         {
             Add(SymbolKind.Literal, c);

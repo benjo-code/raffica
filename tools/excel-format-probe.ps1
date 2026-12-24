@@ -12,8 +12,8 @@
 
   Excel writes a decimal point and a thousands comma while the script runs; the separators of the user come back at the end. Excel runs
   hidden in an instance of the script's own; the script refuses to run while another Excel is open. The output holds counts and the line
-  numbers of cases that Excel refused, nothing else. The exit code is the number of refused cases (at most 100; 101 for bad arguments or an
-  Excel that cannot be used); the output file is written only when it is 0.
+  numbers of cases that Excel refused, nothing else. The exit code is the number of refused cases (at most 100; 101 for bad arguments, an
+  Excel that cannot be used or any other failure); the output file is written only when it is 0.
 
 .EXAMPLE
   pwsh tools/excel-format-probe.ps1
@@ -26,11 +26,11 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'excel-common.ps1')
 
-$BadArguments = 101
+$Failed = 101
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $english = [Globalization.CultureInfo]::GetCultureInfo('en-US')   # the language of the codes: Excel reads and writes a format in the one of the call
 
-function Stop-WithUsage { param([string]$Message) [Console]::Error.WriteLine("excel-format-probe: $Message"); exit $BadArguments }
+function Stop-WithUsage { param([string]$Message) [Console]::Error.WriteLine("excel-format-probe: $Message"); exit $Failed }
 
 function Set-ComProperty {
     param($Object, [string]$Name, $Value)
@@ -91,12 +91,11 @@ function Read-Texts {
 
 try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
 $refused = @()
-$system = $null
+$kept = @()   # the settings of the user that could not be put back
 try {
     'Excel {0}' -f (Get-ExcelVersionText $instance.App)
-    $system = Get-ComProperty $instance.App 'UseSystemSeparators'
-    $decimal = Get-ComProperty $instance.App 'DecimalSeparator'
-    $thousands = Get-ComProperty $instance.App 'ThousandsSeparator'
+    $settings = [ordered]@{}
+    foreach ($name in 'DecimalSeparator', 'ThousandsSeparator', 'UseSystemSeparators') { $settings[$name] = Get-ComProperty $instance.App $name }
     try {
         Set-ComProperty $instance.App 'DecimalSeparator' '.'
         Set-ComProperty $instance.App 'ThousandsSeparator' ','
@@ -109,18 +108,26 @@ try {
         }
     }
     finally {
-        Set-ComProperty $instance.App 'DecimalSeparator' $decimal
-        Set-ComProperty $instance.App 'ThousandsSeparator' $thousands
-        Set-ComProperty $instance.App 'UseSystemSeparators' $system
+        # Each on its own: one that fails must not keep the others from coming back.
+        foreach ($name in $settings.Keys) {
+            try { Set-ComProperty $instance.App $name $settings[$name] } catch { $kept += $name }
+        }
+        if ($kept.Count -gt 0) { [Console]::Error.WriteLine("excel-format-probe: could not put back in Excel's options: $($kept -join ', ')") }
     }
 }
+catch {
+    # Without this PowerShell would end with 1, which stands for one refused case.
+    Stop-WithUsage "stopped: $($_.Exception.Message)"
+}
 finally { Stop-ExcelInstance $instance }
+if ($kept.Count -gt 0) { exit $Failed }
 
 "cases: $($list.Count)"
 if ($refused.Count -gt 0) {
     "refused by Excel: $($refused.Count) (line $($refused -join ', '))"
     exit [Math]::Min($refused.Count, 100)
 }
-[IO.File]::WriteAllText($Out, (($list | ForEach-Object { $_.Line + "`t" + $_.Text + "`n" }) -join ''), [Text.UTF8Encoding]::new($false))
+try { [IO.File]::WriteAllText($Out, (($list | ForEach-Object { $_.Line + "`t" + $_.Text + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
+catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }
 'refused by Excel: 0'
 exit 0
