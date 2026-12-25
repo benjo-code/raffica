@@ -8,6 +8,7 @@
     <ProjectReference Include="..\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="HarfBuzzSharp" />
     <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
   </ItemGroup>
 </Project>
