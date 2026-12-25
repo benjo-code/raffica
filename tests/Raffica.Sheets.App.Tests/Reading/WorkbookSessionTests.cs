@@ -102,6 +102,46 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ALargeFileIsCompactedOnceAfterItsLastSheet()
+    {
+        // Rows alone, no text: exactly as many as it takes.
+        var text = await OpenAsync(Text(string.Concat(Enumerable.Repeat("1;2\n", WorkbookSession.CompactFrom))), hold: true);
+        Assert.Equal(0, text.Compactions);
+        _rest.Set();
+        await UntilAsync(text, () => text.Outline.IsComplete);
+        Assert.Equal(WorkbookSession.CompactFrom, text.Scene(0)!.Sheet.UsedRows);
+
+        // A job behind the read is answered after what follows the last step, and one behind a change after what follows that.
+        await text.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        Assert.Equal(1, text.Compactions);
+        await text.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(s_patience, Token);
+        Assert.Equal(1, text.Compactions);
+
+        // The rows of all sheets and the texts of the pool are counted together, and no sheet alone has enough of them.
+        var quarter = WorkbookSession.CompactFrom / 4;
+        var workbook = await OpenAsync(Workbook(Texts(quarter), Texts(quarter, first: quarter + 1)), hold: true);
+        Assert.Equal(0, workbook.Compactions);
+        _rest.Set();
+        await UntilAsync(workbook, () => workbook.Outline.IsComplete);
+        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+        Assert.Equal(1, workbook.Compactions);
+    }
+
+    [Fact]
+    public async Task ASmallFileIsNeverCompacted()
+    {
+        var large = await ReadAsync(Text(string.Concat(Enumerable.Repeat("1;2\n", WorkbookSession.CompactFrom))));
+
+        var small = await ReadAsync(Text(Records(3_000)));
+        await small.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        var workbook = await ReadAsync(Workbook(Numbers(3_000)));
+        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+
+        Assert.Equal((0, 0), (small.Compactions, workbook.Compactions));
+        GC.KeepAlive(large);
+    }
+
+    [Fact]
     public async Task ACsvThatFitsTheFirstScreenIsCompleteAtOnce()
     {
         var session = await OpenAsync(Text("a,b\n1,2\n"), options: new CsvOptions { Separator = ',' });
@@ -782,6 +822,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
     private static string Formulas(int count) =>
         string.Concat(Enumerable.Range(1, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c><c r=\"B{i}\"><f>A{i}*2</f><v>{2 * i}</v></c></row>")));
+
+    private static string Texts(int count, int first = 1) => string.Concat(Enumerable.Range(first, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i - first + 1}\"><c r=\"A{i - first + 1}\" t=\"inlineStr\"><is><t>n{i}</t></is></c></row>")));
 
     private static string Records(int count) => "id;name\n" + string.Concat(Enumerable.Range(1, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i};n{i}\n")));
 

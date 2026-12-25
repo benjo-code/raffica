@@ -13,6 +13,9 @@ namespace Raffica.Sheets.Reading;
 /// </summary>
 internal sealed class WorkbookSession : IDisposable
 {
+    /// <summary>From this many texts of the pool and rows of all sheets together, the heap is compacted when the whole file was read.</summary>
+    internal const int CompactFrom = 200_000;
+
     private readonly CultureInfo _culture;
     private readonly DateOnly _today;
     private readonly Action<ReadStep>? _beforeStep;
@@ -27,6 +30,7 @@ internal sealed class WorkbookSession : IDisposable
     private Workbook _workbook = null!;
     private CellStyles _styles = null!;
     private int _sheetsToRead;
+    private volatile int _compactions;
 
     // Written by the worker, read by everybody. The order of the writes is a promise, because nobody waits for the event: first the scene, then what says something
     // about it (_csv, and the failures before any later step), and _outline last. So who sees a complete outline sees every scene complete.
@@ -68,6 +72,9 @@ internal sealed class WorkbookSession : IDisposable
     /// and the other sheets are read nevertheless (<see cref="FailureOf"/>).
     /// </summary>
     public Exception? Failure => _failure;
+
+    /// <summary>For tests: how often the heap was compacted (<see cref="CompactFrom"/>).</summary>
+    internal int Compactions => _compactions;
 
     /// <summary>Ends when the worker has stopped and the file is closed.</summary>
     internal Task Stopped { get; private set; } = Task.CompletedTask;
@@ -329,7 +336,28 @@ internal sealed class WorkbookSession : IDisposable
             }
 
             RaiseChanged();
+
+            // No step is taken any more once every sheet was read to its end, so this happens once.
+            if (failure is null && _sheetsToRead == 0)
+            {
+                CompactLargeWorkbook();
+            }
         }
+    }
+
+    /// <summary>
+    /// A large read leaves the heap far larger than what is kept: this gives the rest back to the system. It stops every thread for a moment, so it is made once, outside
+    /// the gate, never on the way to the first screen (<see cref="Open"/>) and not for a small file, which must not be held up by it.
+    /// </summary>
+    private void CompactLargeWorkbook()
+    {
+        if (_workbook.Strings.Count + _workbook.Sheets.Sum(sheet => (long)sheet.Cells.RowCount) < CompactFrom)
+        {
+            return;
+        }
+
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        _compactions++;
     }
 
     /// <summary>Waits for something to do: a job that can be answered, else the sheet to read on. False when the session is disposed.</summary>
