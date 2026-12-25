@@ -70,7 +70,7 @@ public sealed class CardFooterTests : IDisposable
         var info = new DocumentInfo("report.pdf", @"C:\Docs", 12, "1.7", 3_145_728, "Title", "Author", new DateTimeOffset(2024, 3, 5, 10, 0, 0, TimeSpan.Zero));
         var sig = new SavedSignature("a", "Mine", SavedSignatureKind.Image, 2, DrawColor.Black, null);
 
-        yield return ("AboutCard.Create", () => AboutCard.Create(SuiteApp.Pdf, "1.0", null, "notices", () => { }, () => { }));
+        yield return ("AboutCard.Create", () => AboutCard.Create(SuiteApp.Pdf.ProductName, "1.0", null, "notices", () => { }, () => { }));
         yield return ("ApplyCard.Create", () => ApplyCard.Create("a.pdf", summary, noLoss, _ => null, ApplyTarget.Choose, _ => { }));
         yield return ("ApplyCard.Create(only save as)", () => ApplyCard.Create("a.pdf", summary, noLoss, _ => null, ApplyTarget.SaveAs, _ => { }));
         yield return ("ApplyCard.Create(refused)", () => ApplyCard.Create("a.pdf", summary, refused, _ => "other.pdf", ApplyTarget.Choose, _ => { }));

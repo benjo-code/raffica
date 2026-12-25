@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Raffica.Core.Distribution;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
@@ -26,20 +25,20 @@ internal static class AboutCard
 
     private const double BoxHeight = 260;
 
-    /// <param name="app">The app the card is about: its name is in the title and the first line.</param>
+    /// <param name="productName">The name of the app the card is about, in the title and the first line.</param>
     /// <param name="version">The version of the app.</param>
     /// <param name="testBuildNote">The note after the version of a test build, or null in a release.</param>
     /// <param name="notices">The notices text of the third-party components.</param>
     /// <param name="done">Called once when the card is closed.</param>
     /// <param name="openProject">Called after the card was closed by a click on the project address; the window then shows the confirmation of the address. Null: the link does nothing more than close the card.</param>
-    public static Dialog Create(SuiteApp app, string version, string? testBuildNote, string notices, Action done, Action? openProject = null)
+    public static Dialog Create(string productName, string version, string? testBuildNote, string notices, Action done, Action? openProject = null)
     {
-        ArgumentNullException.ThrowIfNull(app);
+        ArgumentException.ThrowIfNullOrEmpty(productName);
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(notices);
         ArgumentNullException.ThrowIfNull(done);
 
-        var name = new TextBlock { Name = "PART_Name", Text = app.ProductName };
+        var name = new TextBlock { Name = "PART_Name", Text = productName };
         name.Classes.Add("heading-dialog");
         var versionText = DistributionStrings.Fill(DistributionStrings.AboutVersionFormat, version);
         var versionLine = new TextBlock
@@ -88,7 +87,7 @@ internal static class AboutCard
         ok.Classes.Add("primary");
         var dialog = new Dialog
         {
-            Title = DistributionStrings.For(DistributionStrings.AboutTitle, app),
+            Title = DistributionStrings.Fill(DistributionStrings.AboutTitle, productName),
             Content = new StackPanel { Spacing = 4, Children = { name, versionLine, license, project, heading, scroll } },
             Footer = CardFooter.Only(ok),
         };

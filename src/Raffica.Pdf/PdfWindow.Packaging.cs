@@ -69,7 +69,7 @@ internal sealed partial class PdfWindow
     {
         var notices = NoticesSource();
         return Dialogs.ShowAsync<bool>(done => AboutCard.Create(
-            SuiteApp.Pdf, AppInfo.Version, UpdateTrust.TestBuildNote(PdfStrings.Culture), notices, () => done(true),
+            SuiteApp.Pdf.ProductName, AppInfo.Version, UpdateTrust.TestBuildNote(PdfStrings.Culture), notices, () => done(true),
             // The link closes the card first; the confirmation card then waits in the queue behind it for a moment and shows. Declining it brings the About card back.
             () => _ = GuardAsync(async () =>
             {
