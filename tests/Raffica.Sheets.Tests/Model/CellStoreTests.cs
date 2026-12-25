@@ -440,4 +440,44 @@ public sealed class CellStoreTests
 
         int Find(int from, int to, bool filled) => cells.FindRow(2, from, to, filled);
     }
+
+    [Fact]
+    public void KindsAndNumbersOfASnapshotAreThoseOfItsValues()
+    {
+        var store = new CellStore(new StringPool());
+        store.Set(0, 1, CellValue.Num(-2.5));
+        store.Set(1, 1, CellValue.Str("7"));
+        store.Set(2, 1, CellValue.Bool(true));
+        store.Set(3, 1, CellValue.Err(CellError.NA));
+        store.SetStyle(4, 1, 3);
+        store.SetFormula(5, 1, 0);
+        store.Set(5_000, 1, CellValue.Num(9));
+        var cells = store.Snapshot();
+
+        int[] rows = [0, 1, 2, 3, 4, 5, 6, 2_000, 5_000];
+        Assert.All(rows, row => Assert.Equal(cells.Get(row, 1).Kind, cells.KindOf(row, 1)));
+        Assert.Equal(CellKind.Empty, cells.KindOf(0, 9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => cells.KindOf(CellRef.MaxRows, 0));
+
+        foreach (var (first, last) in new[] { (0, CellRef.MaxRows - 1), (2, 5), (4, 4), (6, 4_999) })
+        {
+            var (values, numbers) = (new List<(CellKind, double)>(), new List<(CellKind, double)>());
+            var lookedAtValues = cells.VisitColumn(1, first, last, value =>
+            {
+                values.Add((value.Kind, value.Number));
+                return true;
+            });
+            var lookedAtNumbers = cells.VisitNumbers(1, first, last, (kind, number) =>
+            {
+                numbers.Add((kind, number));
+                return true;
+            });
+
+            Assert.Equal(values, numbers);
+            Assert.Equal(lookedAtValues, lookedAtNumbers);
+        }
+
+        // It stops where it is told to, and a column that was never written is not looked at.
+        Assert.Equal((2, 0), (cells.VisitNumbers(1, 0, 100, (kind, _) => kind == CellKind.Number), cells.VisitNumbers(9, 0, 100, (_, _) => true)));
+    }
 }

@@ -34,6 +34,10 @@ public sealed class CellSnapshot
     /// <inheritdoc cref="CellStore.Read"/>
     public void Read(int row, int col, int rows, int cols, Span<CellValue> into) => CellGrid.Read(_columns, _strings, row, col, rows, cols, into);
 
+    /// <summary>The kind of the value of a cell. No string is made for a text.</summary>
+    public CellKind KindOf(int row, int col) =>
+        CellGrid.BlockOf(_columns, row, col) is { } block ? (CellKind)block.Kinds[row & CellBlock.Mask] : CellKind.Empty;
+
     /// <summary>Whether a cell has a value or a formula; a style alone does not count.</summary>
     public bool IsFilled(int row, int col) => CellGrid.BlockOf(_columns, row, col) is { } block && IsFilled(block, row & CellBlock.Mask);
 
@@ -84,6 +88,23 @@ public sealed class CellSnapshot
     public int VisitColumn(int col, int firstRow, int lastRow, Func<CellValue, bool> visit)
     {
         ArgumentNullException.ThrowIfNull(visit);
+        return Walk(col, firstRow, lastRow, new Values(_strings, visit));
+    }
+
+    /// <summary>
+    /// <see cref="VisitColumn"/> for who needs no texts, so that no string is made: the same cells and the same count. <paramref name="visit"/> gets the kind
+    /// and the number, which is 0 for a text, an error and an empty value.
+    /// </summary>
+    public int VisitNumbers(int col, int firstRow, int lastRow, Func<CellKind, double, bool> visit)
+    {
+        ArgumentNullException.ThrowIfNull(visit);
+        return Walk(col, firstRow, lastRow, new Numbers(visit));
+    }
+
+    // A visitor is a struct, so that the call for a short stretch of rows costs no object.
+    private int Walk<TVisitor>(int col, int firstRow, int lastRow, TVisitor visitor)
+        where TVisitor : struct, ICellVisitor
+    {
         CellGrid.CheckCell(firstRow, col);
         CellGrid.CheckCell(lastRow, col);
         if (CellGrid.ColumnAt(_columns, col) is not { } column)
@@ -105,12 +126,9 @@ public sealed class CellSnapshot
             for (var index = Math.Max(0, firstRow - top); index <= end; index++)
             {
                 looked++;
-                if (IsFilled(block, index))
+                if (IsFilled(block, index) && !visitor.Visit(block, index))
                 {
-                    if (!visit(block.ValueAt(index, _strings)))
-                    {
-                        return looked;
-                    }
+                    return looked;
                 }
             }
         }
@@ -119,4 +137,23 @@ public sealed class CellSnapshot
     }
 
     private static bool IsFilled(CellBlock block, int index) => block.Kinds[index] != (byte)CellKind.Empty || block.FormulaAt(index) >= 0;
+
+    private interface ICellVisitor
+    {
+        bool Visit(CellBlock block, int index);
+    }
+
+    private readonly struct Values(StringPool strings, Func<CellValue, bool> visit) : ICellVisitor
+    {
+        public bool Visit(CellBlock block, int index) => visit(block.ValueAt(index, strings));
+    }
+
+    private readonly struct Numbers(Func<CellKind, double, bool> visit) : ICellVisitor
+    {
+        public bool Visit(CellBlock block, int index)
+        {
+            var kind = (CellKind)block.Kinds[index];
+            return visit(kind, kind is CellKind.Number or CellKind.Bool ? block.Numbers![index] : 0);
+        }
+    }
 }

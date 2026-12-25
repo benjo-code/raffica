@@ -142,6 +142,26 @@ public sealed class SelectionStatsTests
         Assert.InRange(watch.ElapsedMilliseconds, 0, 1000);
     }
 
+    [Fact]
+    public void StatisticsOfAColumnOfTextsMakeNoStrings()
+    {
+        const int Rows = 100_000;
+        for (var row = 0; row < Rows; row++)
+        {
+            _sheet.Cells.Set(row, 0, CellValue.Str($"text {row}"));
+        }
+
+        var sheet = GridSheet.Capture(_workbook, _sheet, int.MaxValue);
+        var selection = new GridSelection(new CellRef(CellRef.MaxRows - 1, 0), default, []);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var stats = SelectionStats.Of(sheet, selection, TestContext.Current.CancellationToken);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal((Rows, 0), (stats.Count, stats.Numbers));
+        Assert.InRange(allocated, 0, 1024 * 1024);
+    }
+
     private void HideRow(int row) => _sheet.SetRow(row, new RowInfo(null, false, true, null, 0, false, []));
 
     [Fact]

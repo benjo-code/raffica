@@ -268,7 +268,7 @@ public sealed partial class FrameBuilder
     }
 
     /// <summary>Whether a cell has a value, an empty text included, or a formula whose result is not known.</summary>
-    private bool HasContent(int row, int col) => _sheet.Cells.Get(row, col).Kind != CellKind.Empty || _sheet.Cells.Formula(row, col) >= 0;
+    private bool HasContent(int row, int col) => _sheet.Cells.KindOf(row, col) != CellKind.Empty || _sheet.Cells.Formula(row, col) >= 0;
 
     private bool IsFilled(int row, int col) => HasContent(row, col) || MergeAt(new CellRef(row, col)) is not null;
 }
