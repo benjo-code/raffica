@@ -143,6 +143,26 @@ public sealed class SheetsMacMenuTests
         Assert.DoesNotContain(ItemsOf(MenuOf(new FakeWindow(), SheetsMenuPart.App).Menu), i => i.Header == "Open");
     }
 
+    // Avalonia takes the menu of the application once, between Initialize and OnFrameworkInitializationCompleted, and puts one of its own there when it finds none.
+    [AvaloniaFact]
+    public void TheMenuOfTheApplicationIsThereAfterInitialize()
+    {
+        using var fixture = new WindowFixture();
+        var options = SheetsOptions.Parse(["--settings-file", fixture.SettingsFile, "--lang", "de", "--theme", "light"]);
+        var app = new App(options, instance: null, isMacOs: true);
+        app.Initialize();
+        var menu = NativeMenu.GetMenu(app);
+        Assert.NotNull(menu);
+        Assert.Equal(["Über Raffica Sheets", "Einstellungen", "Öffnen"], ItemsOf(menu).Select(i => i.Header));
+
+        // It is the menu bar of macOS, and a measurement has none.
+        foreach (var other in new[] { new App(options, instance: null, isMacOs: false), new App(options with { MeasureSwitch = "--measure-startup" }, instance: null, isMacOs: true) })
+        {
+            other.Initialize();
+            Assert.Null(NativeMenu.GetMenu(other));
+        }
+    }
+
     [AvaloniaFact]
     public void AListIsASubmenuWithTheChosenValueMarked()
     {

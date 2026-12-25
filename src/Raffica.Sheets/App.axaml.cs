@@ -26,12 +26,17 @@ internal sealed partial class App : Application
     // Whether the windows belong to a host and have their menus in the menu bar: on macOS, where the app goes on without a window. A measurement has one window and ends with it.
     private readonly bool _isHosted;
 
-    public App(SheetsOptions options, SingleInstance? instance = null)
+    // On macOS: the owner of the windows, and the menu under the name of the app, which is there first.
+    private WindowHost? _host;
+    private SheetsMacMenu? _menu;
+
+    /// <param name="isMacOs">Whether the app runs on macOS (null: asks the system).</param>
+    public App(SheetsOptions options, SingleInstance? instance = null, bool? isMacOs = null)
     {
         _options = options;
         _instance = instance;
         _settings = new SheetsSettingsStore(options.SettingsFile);
-        _isHosted = OperatingSystem.IsMacOS() && !options.IsMeasuring;
+        _isHosted = (isMacOs ?? OperatingSystem.IsMacOS()) && !options.IsMeasuring;
     }
 
     public override void Initialize()
@@ -44,6 +49,12 @@ internal sealed partial class App : Application
 
         AvaloniaXamlLoader.Load(this);
         ShellTheme.Apply(this, _options.Theme ?? _settings.Shell.Theme, AppInk.Sheets, _options.HighContrast ? true : null);
+
+        // Here and no later: Avalonia takes the menu of the application right after this method, makes one of its own when there is none, and never looks again.
+        if (_isHosted)
+        {
+            _menu = CreateMenu();
+        }
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -57,7 +68,7 @@ internal sealed partial class App : Application
             if (_isHosted)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                var host = new WindowHost(
+                var host = _host = new WindowHost(
                     files =>
                     {
                         var next = CreateWindow(_options with { Files = files }, new SheetsSettingsStore(_options.SettingsFile));
@@ -68,7 +79,8 @@ internal sealed partial class App : Application
                     Dispatcher.UIThread);
                 host.Adopt(window);
                 HostedInput.Start(window, host, this.TryGetFeature<IActivatableLifetime>(), _instance);
-                AttachMenu(host);
+                host.CurrentChanged += _menu!.Refresh;
+                _menu.Refresh();
             }
             else if (_instance is not null)
             {
@@ -98,16 +110,21 @@ internal sealed partial class App : Application
     }
 
     // The menu under the name of the app; the others belong to the windows. Its Open is there while no window is, and the file dialog needs one: the host makes it first.
-    private void AttachMenu(WindowHost host)
+    private SheetsMacMenu CreateMenu()
     {
         var ui = Dispatcher.UIThread;
-        var menu = new SheetsMacMenu(() => host.Current as ISheetsMenuWindow, () => _ = SheetsWindow.GuardAsync(OpenInNewWindowAsync), SheetsMenuPart.App);
-        host.CurrentChanged += menu.Refresh;
+        var menu = new SheetsMacMenu(() => _host?.Current as ISheetsMenuWindow, () => _ = SheetsWindow.GuardAsync(OpenInNewWindowAsync), SheetsMenuPart.App);
         NativeMenu.SetMenu(this, menu.Menu);
         menu.Refresh();
+        return menu;
 
         async Task OpenInNewWindowAsync()
         {
+            if (_host is not { } host)
+            {
+                return;
+            }
+
             host.Reopen();
 
             // The host has posted the window; this runs behind it.
