@@ -202,6 +202,9 @@ public sealed class GridPointerInputTests
     public void ADragOverTheEdgeScrollsAndExtends()
     {
         using var grid = new GridWindow(new SheetKit().Fill(3_000).Set("AZ3000", 1).Scene());
+
+        // Every look at the rows runs the dispatcher, in which the timer would take steps of its own between two values that are compared.
+        grid.View.DragScrollTime = TimeSpan.FromHours(1);
         var last = grid.WholeRows()[^1];
         var below = new Point(grid.At("B3").X, grid.View.Bounds.Height + 60);
         grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);

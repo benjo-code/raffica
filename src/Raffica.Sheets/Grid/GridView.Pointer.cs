@@ -11,8 +11,6 @@ namespace Raffica.Sheets.Grid;
 // Selecting with the pointer, and the links under it.
 internal sealed partial class GridView
 {
-    private static readonly TimeSpan s_dragScrollTime = TimeSpan.FromMilliseconds(50);
-
     // Made once by the first link the pointer shows it for.
     private static Cursor? s_hand;
 
@@ -35,6 +33,9 @@ internal sealed partial class GridView
 
     /// <summary>Whether the pointer of a drag is outside and the view scrolls after it.</summary>
     internal bool IsDragScrolling => _dragTimer?.IsEnabled == true;
+
+    /// <summary>How long the view waits between two steps of that scroll (tests that take the steps themselves make it long).</summary>
+    internal TimeSpan DragScrollTime { get; set; } = TimeSpan.FromMilliseconds(50);
 
     /// <summary>How often the links were asked because of the pointer: never while it moves without the key that follows a link.</summary>
     internal int LinkLookups { get; private set; }
@@ -261,7 +262,7 @@ internal sealed partial class GridView
 
         if (_dragTimer is null)
         {
-            _dragTimer = new DispatcherTimer(DispatcherPriority.Input, _dispatcher) { Interval = s_dragScrollTime };
+            _dragTimer = new DispatcherTimer(DispatcherPriority.Input, _dispatcher) { Interval = DragScrollTime };
             _dragTimer.Tick += (_, _) => DragTick();
         }
 
