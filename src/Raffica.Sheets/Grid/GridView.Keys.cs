@@ -102,6 +102,7 @@ internal sealed partial class GridView
         var isPage = move.Key is NavigationKey.PageUp or NavigationKey.PageDown;
         var isRound = move.Key is NavigationKey.Enter or NavigationKey.Tab;
         var from = move.Shift ? _selection.Active : _selection.Input;
+        var before = AreWhole(Extended(_selection));
         var to = GridNavigator.Move(scene.Sheet, _selection, move.Key, move.Shift, move.Control, isPage ? RowsInView() : 0);
         Select(to, () =>
         {
@@ -111,11 +112,13 @@ internal sealed partial class GridView
                 return;
             }
 
-            // The corner of whole columns or rows is at the end of the sheet. What was added to them is shown, the way along them stays.
-            if (move.Shift && !isRound && AreWhole(to.Primary) is var (areColumns, areRows) && (areColumns || areRows))
+            // The corner of whole columns or rows is at the end of the sheet. What was added to them is shown, the way along them stays. A range that the key itself made
+            // whole, in a sheet that is filled to its end, is one of cells: there the user went to the corner.
+            var after = AreWhole(to.Primary);
+            var (areColumns, areRows) = (before.AreColumns && after.AreColumns, before.AreRows && after.AreRows);
+            if (move.Shift && !isRound && (areColumns || areRows))
             {
-                var (x, y) = GridScroll.Uncover(_geometry!, scene.Sheet, Shown, to.Active);
-                ScrollTo(areRows ? _shownX : x, areColumns ? _shownY : y);
+                AddLines(to.Active, areColumns, areRows, isPage ? from.Row : null);
                 return;
             }
 
@@ -123,6 +126,27 @@ internal sealed partial class GridView
             Reveal(isRound ? to.Input : to.Active, isPage ? from.Row : null);
         });
     }
+
+    /// <summary>Shows the row or the column that a key added to whole ones.</summary>
+    /// <param name="cell">The active corner.</param>
+    /// <param name="areColumns">Whether the columns are whole, so that nothing scrolls down.</param>
+    /// <param name="areRows">Whether the rows are whole, so that nothing scrolls across.</param>
+    /// <param name="pageFrom">For a page key the row that it went from.</param>
+    private void AddLines(CellRef cell, bool areColumns, bool areRows, int? pageFrom)
+    {
+        var shown = Shown;
+        if (pageFrom is { } row && !areColumns)
+        {
+            shown = shown with { ScrollY = TurnedPage(row, cell.Row) ?? shown.ScrollY };
+        }
+
+        var (x, y) = GridScroll.Uncover(_geometry!, Scene!.Sheet, shown, cell);
+        ScrollTo(areRows ? _shownX : x, areColumns ? _shownY : y);
+    }
+
+    /// <summary>The range that a key with Shift extends: the one with the cell that has the input, which Enter and Tab can take to another than the last.</summary>
+    private static CellRange Extended(GridSelection selection) =>
+        selection.Primary.Contains(selection.Input) ? selection.Primary : selection.Others.FirstOrDefault(other => other.Contains(selection.Input), selection.Primary);
 
     private static (bool AreColumns, bool AreRows) AreWhole(CellRange range) =>
         (range.First.Row == 0 && range.Last.Row == CellRef.MaxRows - 1, range.First.Col == 0 && range.Last.Col == CellRef.MaxColumns - 1);
@@ -146,21 +170,18 @@ internal sealed partial class GridView
         return Math.Max(1, count);
     }
 
-    /// <summary>Scrolls by as much as the cell went, so that it keeps its place on screen. A cell that was not in view has none.</summary>
-    private void TurnPage(int from, int to)
+    /// <summary>The scroll down that is moved by as much as the cell went, so that the cell keeps its place on screen. A cell that was not in view has none: null.</summary>
+    private double? TurnedPage(int from, int to)
     {
         var (rows, sheet) = (_geometry!.Rows, Scene!.Sheet);
         var body = Math.Min(sheet.FrozenTo.Row, rows.Count);
         if (from < body || from >= rows.Count || to >= rows.Count)
         {
-            return;
+            return null;
         }
 
         var place = rows.Offset(from) - rows.Offset(body) - _shownY;
-        if (place > -rows.Size(from) && place < GridScroll.Room(_geometry, sheet, Shown).Y)
-        {
-            _wantedY = Math.Max(0, _shownY + rows.Offset(to) - rows.Offset(from));
-        }
+        return place > -rows.Size(from) && place < GridScroll.Room(_geometry, sheet, Shown).Y ? Math.Max(0, _shownY + rows.Offset(to) - rows.Offset(from)) : null;
     }
 
     /// <summary>Selects something else and scrolls; both are done when it is said.</summary>
@@ -193,7 +214,7 @@ internal sealed partial class GridView
     {
         if (pageFrom is { } row)
         {
-            TurnPage(row, cell.Row);
+            _wantedY = TurnedPage(row, cell.Row) ?? _wantedY;
         }
 
         _target = cell;

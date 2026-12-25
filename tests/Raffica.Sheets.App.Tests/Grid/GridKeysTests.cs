@@ -168,6 +168,71 @@ public sealed class GridKeysTests
         Assert.Equal((Range("A1:XFD1048576"), place), (grid.Selection.Primary, grid.Scroll));
     }
 
+    // A column that is filled to the last row of the sheet is whole columns once it is selected, and still the corner that moved is what the key shows.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASelectionThatAKeyMakesWholeShowsTheCornerThatMoved(bool macOs)
+    {
+        using var grid = new GridWindow(new SheetKit().Set("A1", 1).Set("A1048576", 1).Scene(), macOs);
+        var extend = grid.Command | RawInputModifiers.Shift;
+        foreach (var key in new[] { PhysicalKey.ArrowDown, PhysicalKey.End })
+        {
+            grid.Press(PhysicalKey.Home, grid.Command);
+            Assert.Equal(0, grid.Scroll.Y);
+            grid.Press(key, extend);
+            Assert.Equal((Range("A1:A1048576"), CellRef.MaxRows - 1), (grid.Selection.Primary, grid.WholeRows()[^1]));
+        }
+
+        foreach (var key in new[] { PhysicalKey.ArrowUp, PhysicalKey.Home })
+        {
+            grid.Press(PhysicalKey.End, grid.Command);
+            Assert.True(grid.IsWhole("A1048576"));
+            grid.Press(key, extend);
+            Assert.Equal((Range("A1:A1048576"), 0.0), (grid.Selection.Primary, grid.Scroll.Y));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APageKeyOnWholeRowsTurnsThePageAndStaysAcross(bool macOs)
+    {
+        using var grid = new GridWindow(new SheetKit().Fill(3_000).Set("BA3000", 1).Scene(), macOs);
+        grid.View.ScrollBy(300, 20_000);
+        var (place, rows) = (grid.Scroll, grid.WholeRows());
+        var (page, row) = (rows.Count, rows[2]);
+        Assert.Equal((300.0, 20_000.0), place);
+        grid.Click(grid.Row(row));
+
+        grid.Press(PhysicalKey.PageDown, RawInputModifiers.Shift);
+        Assert.Equal((new CellRange(new CellRef(row, 0), new CellRef(row + page, CellRef.MaxColumns - 1)), (300.0, 20_000.0 + (page * Row))), (grid.Selection.Primary, grid.Scroll));
+        grid.Press(PhysicalKey.PageUp, RawInputModifiers.Shift);
+        Assert.Equal((row, row, place), (grid.Selection.Primary.First.Row, grid.Selection.Primary.Last.Row, grid.Scroll));
+        grid.Press(PhysicalKey.PageUp, RawInputModifiers.Shift);
+        Assert.Equal((new CellRange(new CellRef(row - page, 0), new CellRef(row, CellRef.MaxColumns - 1)), (300.0, 20_000.0 - (page * Row))), (grid.Selection.Primary, grid.Scroll));
+
+        // Rows that are out of view have no place to keep: the one that was added last is shown.
+        grid.View.ScrollBy(0, 20_000);
+        grid.Press(PhysicalKey.PageUp, RawInputModifiers.Shift);
+        Assert.Equal((row - (2 * page), 300.0), (grid.Selection.Primary.First.Row, grid.Scroll.X));
+        Assert.Contains(row - (2 * page), grid.WholeRows());
+    }
+
+    // The columns are not the range that was added last, but Enter went into them.
+    [AvaloniaFact]
+    public void AddingToWholeColumnsBesideAnotherRangeStaysInPlace()
+    {
+        using var grid = new GridWindow(new SheetKit().Fill(3_000).Scene());
+        grid.Click(grid.Column(1));
+        grid.Click(grid.At("E5"), RawInputModifiers.Control);
+        grid.Press(PhysicalKey.Enter);
+        Assert.Equal(Cell("B1"), grid.Selection.Input);
+
+        grid.Press(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Assert.Equal((Range("B1:C1048576"), 0.0), (grid.Selection.Primary, grid.Scroll.Y));
+    }
+
     // The first time the filled cells around, the second time the whole sheet.
     [AvaloniaFact]
     public void AllIsFirstTheDataAndThenTheSheet()

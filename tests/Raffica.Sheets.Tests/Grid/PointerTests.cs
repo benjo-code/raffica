@@ -220,6 +220,40 @@ public sealed class PointerTests
     }
 
     [Fact]
+    public void KeysGoOnFromAPressOnAMerge()
+    {
+        _sheet.Merges.Add(Range("B2:C3"));
+        var sheet = Sheet();
+        var merge = Press(sheet, Start, On("C3"));
+
+        Assert.Equal(Range("B2:C4"), Key(merge, NavigationKey.Down, shift: true).Primary);
+        Assert.Equal(Range("B2:D3"), Key(merge, NavigationKey.Right, shift: true).Primary);
+        Assert.Equal(Range("B1:C3"), Key(merge, NavigationKey.Up, shift: true).Primary);
+        Assert.Equal(GridSelection.At(Cell("B4")), Key(merge, NavigationKey.Enter));
+        Assert.Equal(GridSelection.At(Cell("D2")), Key(merge, NavigationKey.Tab));
+
+        GridSelection Key(GridSelection from, NavigationKey key, bool shift = false) => GridNavigator.Move(sheet, from, key, shift, control: false, pageRows: 10);
+    }
+
+    // The side that was dragged is the one that a key moves on.
+    [Fact]
+    public void KeysGoOnFromTheHeaderThatADragEndedOn()
+    {
+        var sheet = Sheet();
+        var columns = Drag(sheet, Press(sheet, Start, Column("D")), "B1", GridHitKind.ColumnHeader);
+        Assert.Equal(Range("B1:D1048576"), columns.Primary);
+        Assert.Equal(Range("A1:D1048576"), Key(columns, NavigationKey.Left).Primary);
+        Assert.Equal(Range("C1:D1048576"), Key(columns, NavigationKey.Right).Primary);
+
+        var rows = Drag(sheet, Press(sheet, Start, RowHeader(6)), "A4", GridHitKind.RowHeader);
+        Assert.Equal(Range("A4:XFD6"), rows.Primary);
+        Assert.Equal(Range("A3:XFD6"), Key(rows, NavigationKey.Up).Primary);
+        Assert.Equal(Range("A5:XFD6"), Key(rows, NavigationKey.Down).Primary);
+
+        GridSelection Key(GridSelection from, NavigationKey key) => GridNavigator.Move(sheet, from, key, shift: true, control: false, pageRows: 10);
+    }
+
+    [Fact]
     public void EnterAndTabStayInALineThatCutsAMerge()
     {
         var sheet = BesideMerges();
