@@ -291,41 +291,11 @@
   <data name="StatusRowsNotRead" xml:space="preserve">
     <value>Einige der ausgewählten Zeilen konnten nicht gelesen werden.</value>
   </data>
-  <data name="CellTrue" xml:space="preserve">
-    <value>WAHR</value>
-  </data>
-  <data name="CellFalse" xml:space="preserve">
-    <value>FALSCH</value>
-  </data>
-  <data name="CellErrorNull" xml:space="preserve">
-    <value>#NULL!</value>
-  </data>
-  <data name="CellErrorDiv0" xml:space="preserve">
-    <value>#DIV/0!</value>
-  </data>
-  <data name="CellErrorValue" xml:space="preserve">
-    <value>#WERT!</value>
-  </data>
-  <data name="CellErrorRef" xml:space="preserve">
-    <value>#BEZUG!</value>
-  </data>
-  <data name="CellErrorName" xml:space="preserve">
-    <value>#NAME?</value>
-  </data>
-  <data name="CellErrorNum" xml:space="preserve">
-    <value>#ZAHL!</value>
-  </data>
-  <data name="CellErrorNA" xml:space="preserve">
-    <value>#NV</value>
-  </data>
-  <data name="CellErrorSpill" xml:space="preserve">
-    <value>#ÜBERLAUF!</value>
-  </data>
-  <data name="CellErrorCalc" xml:space="preserve">
-    <value>#KALK!</value>
-  </data>
   <data name="AnnounceEmpty" xml:space="preserve">
     <value>leer</value>
+  </data>
+  <data name="AnnounceShowsNothing" xml:space="preserve">
+    <value>zeigt nichts</value>
   </data>
   <data name="AnnounceLoading" xml:space="preserve">
     <value>wird geladen</value>

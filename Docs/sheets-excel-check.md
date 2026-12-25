@@ -153,6 +153,63 @@ Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made th
 - **One error takes sum and average away** and leaves the count, unless its row is hidden. `SelectionStats.Errors` says it to the status bar.
 - Not asked: numerical count, minimum and maximum, which this Excel does not show and whose setting was left alone, and ranges that overlap by clicking with Ctrl.
 
+## The formula bar and the figures
+
+Asked on 2026-12-25 (Excel 16.0 build 20625, German) with a throwaway script: it put values and formats into a visible Excel through COM, went to each cell and read the formula bar and the status bar through UI Automation. The cases are in `EditTextTests` and `StatusTests`.
+
+**The formula bar** (`NumberFormat.EditText`):
+
+| Value | Format | Formula bar |
+| --- | --- | --- |
+| 123456789012345 | General | `123456789012345` |
+| 1234567890123456789 | General | `1234567890123460000` |
+| 1E+20 | General | `100000000000000000000` |
+| 1E+21 | General, `0.00` | `1E+21` |
+| 1E-10 | General | `0,0000000001` |
+| 1.23456789012345E-09 | General | `1,23456789012345E-09` |
+| 1.5E-19 | General | `1,5E-19` |
+| 1234.5 | `#,##0.00` | `1234,5` |
+| 12345 | `0.00E+00` | `12345` |
+| 0.123456789 | `0%` | `12,3456789%` |
+| 45000 | `yyyy-mm-dd` | `15.03.2023` |
+| 45000 | `yyyy-mm-dd hh:mm` | `15.03.2023  00:00:00` |
+| 45000.25 | `yyyy-mm-dd` | `15.03.2023  06:00:00` |
+| 0 | `yyyy-mm-dd` | `00.01.1900` |
+| 60 | `yyyy-mm-dd` | `29.02.1900` |
+| -1 | `yyyy-mm-dd` | `-1` |
+| 0.5 | `hh:mm` | `12:00:00` |
+| 1.5 | `hh:mm`, `[h]:mm` | `01.01.1900  12:00:00` |
+| 45000.999999 | `yyyy-mm-dd hh:mm` | `15.03.2023  00:00:00` |
+
+- **Fifteen digits, plain up to 21 characters,** scientific beyond.
+- **The time stands there when the value or the format has one, the date when the value has a day or the format shows one,** both with the seconds, in the form of the system and with two spaces between them.
+
+**The status bar** (`NumberFormat.FigureText`), four numbers selected in a column of one format:
+
+| Format | Average | Sum |
+| --- | --- | --- |
+| `yyyy-mm-dd` | 2023-03-17 | 2392-11-05 |
+| `0%` | 31% | 125% |
+| `#,##0.00 "EUR"` | 3.086,25 EUR | 12.345,00 EUR |
+| General | 3086419,728 | 12345678,91 |
+| `0.0` | 833,3 | 3333,3 |
+| `[h]:mm` | 18:00:00 | 72:00:00 |
+| `yyyy-mm-dd` and `0%`, the input in a date | 1961-08-08 | 2392-11-06 |
+| `yyyy-mm-dd` and `0%`, the input in a percentage | 2250141% | 18001125% |
+
+- **The figures have the number format of the cell that has the input.** With General there are no separators between the thousands, and the number has the digits of a cell in a wide column.
+- **`[h]:mm` gets seconds there.** Raffica Sheets adds them to the hours passed with the minutes and to nothing else.
+- **Texts have a count alone, one cell and empty cells have nothing.**
+
+Different in Raffica Sheets:
+
+- 45000.999999 is `16.03.2023  00:00:00`. Excel rounds the clock up to midnight and leaves the day, so its bar is a day too early.
+- A line break in a text is a space. Excel's bar shows a second line, which UI Automation reads as nothing (`a`, line break, `b` as `ab`).
+- Logical values and errors have the words of the grid, which are English (`TRUE`, `#N/A`); the German Excel shows `WAHR` and `#NV` in cell and bar.
+- A figure that the format cannot show, or that a format of words alone would hide, is written as General.
+
+Not asked: day 0 of a workbook that counts from 1904 (Raffica Sheets shows 1 January 1904), the figures of `hh:mm`, of `[h]` alone and of a text format, a negative sum of dates, and least and greatest, which this Excel does not show.
+
 ## The grid's look (5.2a)
 
 Compared by eye on 2026-12-24 (Excel 16.0 build 20625, German, 96 dpi, dark theme around white cells; Claude looked, no person did): pictures of the Excel window beside `dotnet run --project bench/sheets-bench -c Release -- render --file <xlsx> --out <png> --sheet <n> --scale 1`, every sheet of four corpus files.

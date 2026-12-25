@@ -300,16 +300,16 @@ public sealed class FormulaBarTests
 
     [AvaloniaTheory]
     [InlineData("en", "", "A1", "1234.56789")]
-    [InlineData("en", "", "A2", "12/25/2026 12:00:00")]
+    [InlineData("en", "", "A2", "12/25/2026  12:00:00")]
     [InlineData("en", "", "A3", "12.5%")]
     [InlineData("en", "", "A4", "TRUE")]
     [InlineData("en", "", "A5", "#N/A")]
     [InlineData("en", "", "A7", "one two three")]
     [InlineData("en", "", "A8", "")]
     [InlineData("de", "de-DE", "A1", "1234,56789")]
-    [InlineData("de", "de-DE", "A2", "25.12.2026 12:00:00")]
-    [InlineData("de", "de-DE", "A4", "WAHR")]
-    [InlineData("de", "de-DE", "A5", "#NV")]
+    [InlineData("de", "de-DE", "A2", "25.12.2026  12:00:00")]
+    [InlineData("de", "de-DE", "A4", "TRUE")]
+    [InlineData("de", "de-DE", "A5", "#N/A")]
     [InlineData("de", "", "A1", "1234.56789")]
     public async Task ACellWithoutAFormulaShowsItsWholeValue(string language, string region, string cell, string expected)
     {
@@ -343,7 +343,8 @@ public sealed class FormulaBarTests
         using var rest = new ManualResetEventSlim();
 
         // A question ends the wait of the steps of the other tests. Here the worker is busy, so none is answered.
-        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
+        WorkbookSession? session = null;
+        fixture.BeforeShow += window => window.Flow.Opener = async (path, isCsv, csv, token) => session = await WorkbookSession.OpenAsync(
             path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), step => _ = step.StopRow > ReadSteps.First && rest.Wait(TimeSpan.FromSeconds(10)), null, token);
         var (window, cells, bar) = await OpenAsync(fixture, Formulas(1_000), isRead: false);
         for (var i = 0; i < 60; i++)
@@ -354,17 +355,115 @@ public sealed class FormulaBarTests
         Assert.Equal(("A61", string.Empty), Shown(bar));
         Assert.Equal((Loading, 1), (AutomationProperties.GetHelpText(bar.ContentBox), bar.Questions));
 
-        // A cell without a formula needs no answer, and those on their way do not take its place.
+        // A cell without a formula needs no answer, and the one that arrives now does not take its place.
         GoTo(cells, "C61");
-        Assert.Equal(("C61", "61", ReadOnly), (bar.NameBox.Text, bar.ContentBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
-        GoTo(cells, "A7");
+        var contents = new List<string?>();
+        bar.ContentBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty)
+            {
+                contents.Add(bar.ContentBox.Text);
+            }
+        };
         rest.Set();
-        await WaitAsync(() => bar.ContentBox.Text != string.Empty);
-        Assert.Equal(("A7", "=B7+1"), Shown(bar));
-        Assert.Equal(ReadOnly, AutomationProperties.GetHelpText(bar.ContentBox));
-        Assert.InRange(bar.Questions, 2, 3);
+
+        // The worker answers in order, so behind this answer the one to the bar has been given too.
+        Assert.Equal("B500+1", await session!.FormulaAsync(0, SheetKit.Cell("A500")).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         await WaitAsync(() => cells.Scene!.Sheet.IsComplete);
-        Assert.Equal(("A7", "=B7+1"), Shown(bar));
+        Assert.Equal(("C61", "61", ReadOnly), (bar.NameBox.Text, bar.ContentBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
+        Assert.Empty(contents);
+        Assert.Equal(1, bar.Questions);
+
+        GoTo(cells, "A7");
+        await WaitAsync(() => bar.ContentBox.Text == "=B7+1");
+        Assert.Equal(("A7", ReadOnly), (bar.NameBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
+        Assert.Equal(2, bar.Questions);
+    }
+
+    // Two sheets are damaged. The first one is told with a card, the second one in the bars.
+    [AvaloniaFact]
+    public async Task EveryDamagedSheetIsNamedInTheBars()
+    {
+        using var fixture = new WindowFixture();
+        using var second = new ManualResetEventSlim();
+        fixture.HoldBack(step => step.Sheet == 1 && step.StopRow > ReadSteps.First ? second : null);
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.BrokenBehind(300, 300)));
+        await WaitAsync(() => window.Host.IsOpen);
+        window.Host.Close();
+        var tab = window.Workspace.Active!;
+        var (cells, bar) = (tab.View.Cells, (FormulaBar)tab.View.FormulaBar!);
+        tab.ShowSheet(1);
+        await WaitAsync(() => cells.Scene is not null);
+        GoTo(cells, "A400:A500");
+        Assert.Equal((Loading, "The selected rows are still being read."), (AutomationProperties.GetHelpText(bar.ContentBox), window.Status.Context));
+        second.Set();
+        await WaitAsync(() => tab.Session.FailureOf(1) is not null);
+        await WaitAsync(() => AutomationProperties.GetHelpText(bar.ContentBox) != Loading);
+        Assert.Equal(
+            ("The content of this cell could not be read.", "Some of the selected rows could not be read."),
+            (AutomationProperties.GetHelpText(bar.ContentBox), window.Status.Context));
+        Assert.False(window.Host.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task ASheetThatArrivesTakesNothingFromWhoIsTyping()
+    {
+        using var fixture = new WindowFixture();
+        using var rest = new ManualResetEventSlim();
+        fixture.HoldBack(rest, heldSheet: 1);
+        var (window, cells, bar) = await OpenAsync(fixture, SampleFiles.Workbook(30, 30), isRead: false);
+        window.Workspace.Active!.ShowSheet(1);
+        Pump();
+        Assert.Null(cells.Scene);
+        Press(window, PhysicalKey.F5);
+        Type(window, "C12");
+        rest.Set();
+        await WaitAsync(() => cells.Scene is not null && bar.ContentBox.Text == "1");
+        Assert.Equal(("C12", true), (bar.NameBox.Text, bar.NameBox.IsFocused));
+        Press(window, PhysicalKey.Enter);
+        Assert.Equal((SheetKit.Cell("C12"), "C12", true), (cells.Position.Selection.Input, bar.NameBox.Text, cells.IsFocused));
+    }
+
+    // While the arrows are held a line of it is enough, and laying out the whole of the longest text takes longer than a frame.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALongTextIsWholeOnceItIsLookedAt(bool isFocused)
+    {
+        using var fixture = new WindowFixture();
+        var later = new List<Action>();
+        fixture.BeforeShow += window => window.RunLater = (run, _) =>
+        {
+            later.Add(run);
+            return new Undo(() => later.Remove(run));
+        };
+        var text = "x" + string.Concat(Enumerable.Repeat("😀", 16_000));
+        var content = new XlsxBuilder().Sheet($"<row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>{text}</t></is></c></row>").Build();
+        fixture.HoldBack(static _ => null);
+        var (window, cells, bar) = await OpenAsync(fixture, content);
+        later.Clear();
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(text[..1_999], bar.ContentBox.Text);
+
+        // Another cell in the meantime: nothing of it comes later.
+        Press(window, PhysicalKey.ArrowUp);
+        Assert.Equal((0, "1"), (later.Count, bar.ContentBox.Text));
+        Press(window, PhysicalKey.ArrowDown);
+        if (isFocused)
+        {
+            bar.ContentBox.Focus();
+            Pump();
+            Assert.Empty(later);
+        }
+        else
+        {
+            Assert.Single(later)();
+        }
+
+        Assert.Equal(text, bar.ContentBox.Text);
+        Assert.Equal(ReadOnly, AutomationProperties.GetHelpText(bar.ContentBox));
+        bar.ContentBox.SelectAll();
+        Assert.Equal(text, bar.ContentBox.SelectedText);
     }
 
     [AvaloniaFact]
@@ -462,5 +561,10 @@ public sealed class FormulaBarTests
         Assert.True(scroll.Extent.Width <= scroll.Viewport.Width, $"{scroll.Extent.Width} in {scroll.Viewport.Width}");
         Assert.True(bar.ContentBox.Bounds.Width > 500);
         Assert.Equal(34, bar.Bounds.Height);
+    }
+
+    private sealed class Undo(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
     }
 }

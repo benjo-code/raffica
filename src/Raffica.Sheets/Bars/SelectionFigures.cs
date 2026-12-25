@@ -1,6 +1,6 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Raffica.Sheets.Documents;
 using Raffica.Sheets.Engine.Formats;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
@@ -10,8 +10,9 @@ using Raffica.Shell.Frame;
 namespace Raffica.Sheets.Bars;
 
 /// <summary>
-/// The figures of the selection in the status bar: average, count, least, greatest and sum. They are calculated on the pool from the capture that is shown, a moment
-/// after the last change. A selection with rows that were not read has none, because a sum of a part would be a wrong number.
+/// The figures of the selection in the status bar: average, count, least, greatest and sum, with the number format of the cell that has the input, as in Excel. They are
+/// calculated on the pool from the capture that is shown, a moment after the last change. A selection with rows that were not read has none, because a sum of a part would
+/// be a wrong number.
 /// </summary>
 internal sealed class SelectionFigures
 {
@@ -42,8 +43,12 @@ internal sealed class SelectionFigures
     private readonly Func<GridSheet, GridSelection, CancellationToken, SelectionStats> _calculate;
     private readonly string?[] _values = new string?[5];
 
-    private (GridView Cells, CellRange[] Ranges)? _selected;
+    // One view shows every sheet of a file and every reading of a text file, so the ranges alone do not say what is selected.
+    private (WorkbookSession Session, int Sheet, CellRange[] Ranges)? _selected;
     private (SheetScene Scene, GridSelection Selection)? _asked;
+
+    // The last answer for what is selected.
+    private SelectionStats? _stats;
     private IDisposable? _waiting;
     private CancellationTokenSource? _run;
     private bool _isAskedAgain;
@@ -80,11 +85,10 @@ internal sealed class SelectionFigures
 
     public StatusItem[] Items { get; }
 
-    /// <summary>Something about the selection of these cells may be another one, or other cells are shown; null for none.</summary>
-    /// <param name="isLost">Whether the rows that were not read cannot be read.</param>
-    public void Update(GridView? cells, bool isLost)
+    /// <summary>Something about the selection in this file may be another one, or the file is another one; null for none.</summary>
+    public void Update(SheetsTab? tab)
     {
-        if (cells?.Scene is not { } scene || cells.Position.Selection is var selection && selection.IsOneCell(scene.Sheet) && selection.Others.Count == 0)
+        if (tab?.View.Cells is not { Scene: { } scene } cells || cells.Position.Selection is var selection && selection.IsOneCell(scene.Sheet) && selection.Others.Count == 0)
         {
             Clear(null);
             return;
@@ -93,12 +97,14 @@ internal sealed class SelectionFigures
         CellRange[] ranges = [.. selection.Others, selection.Primary];
         if (!scene.Sheet.IsComplete && ranges.Any(r => r.Last.Row >= scene.Sheet.LoadedRows))
         {
-            Clear(isLost ? SheetsStrings.StatusRowsNotRead : SheetsStrings.StatusRowsLoading);
+            Clear(tab.Session.FailureOf(tab.ActiveSheet) is not null ? SheetsStrings.StatusRowsNotRead : SheetsStrings.StatusRowsLoading);
             return;
         }
 
-        var isSame = _selected is { } selected && ReferenceEquals(selected.Cells, cells) && selected.Ranges.AsSpan().SequenceEqual(ranges);
-        if (isSame && ReferenceEquals(_asked?.Scene, scene))
+        var isSame = _selected is { } selected && ReferenceEquals(selected.Session, tab.Session) && selected.Sheet == tab.ActiveSheet && selected.Ranges.AsSpan().SequenceEqual(ranges);
+        var isSameScene = isSame && ReferenceEquals(_asked?.Scene, scene);
+        var isSameInput = _asked?.Selection.Input == selection.Input;
+        if (isSameScene && isSameInput)
         {
             return;
         }
@@ -107,12 +113,22 @@ internal sealed class SelectionFigures
         _asked = (scene, selection);
         if (isSame)
         {
-            // A newer capture of the same rows: what is shown stays, and a run goes on.
-            _waiting ??= _runLater(Calculate, s_wait);
+            if (!isSameInput && _stats is not null)
+            {
+                // The same numbers with the format of another cell.
+                ShowStats();
+            }
+
+            if (!isSameScene)
+            {
+                // A newer capture of the same rows: what is shown stays, and a run goes on.
+                _waiting ??= _runLater(Calculate, s_wait);
+            }
+
             return;
         }
 
-        _selected = (cells, ranges);
+        (_selected, _stats) = ((tab.Session, tab.ActiveSheet, ranges), null);
         Stop();
         for (var i = 0; i < _values.Length; i++)
         {
@@ -126,7 +142,7 @@ internal sealed class SelectionFigures
     private void Clear(string? context)
     {
         Stop();
-        (_selected, _asked) = (null, null);
+        (_selected, _asked, _stats) = (null, null, null);
         _bar.Context = context;
         Array.Clear(_values);
         ShowValues();
@@ -176,39 +192,30 @@ internal sealed class SelectionFigures
                 return;
             }
 
-            _run = null;
-            SetValues(stats, scene.Styles.Culture);
+            (_run, _stats) = (null, stats);
+            ShowStats();
         }
         while (_isAskedAgain);
     }
 
     // With an error in the selection Excel shows the count alone.
-    private void SetValues(SelectionStats? stats, CultureInfo culture)
+    private void ShowStats()
     {
         Array.Clear(_values);
-        if (stats is { Count: > 0 })
+        if (_stats is { Count: > 0 } stats && _asked is var (scene, selection))
         {
-            _values[Count] = stats.Count.ToString("N0", culture);
+            var (sheet, styles) = (scene.Sheet, scene.Styles);
+            _values[Count] = stats.Count.ToString("N0", styles.Culture);
             if (stats is { Errors: 0, Average: { } average, Min: { } least, Max: { } greatest } && double.IsFinite(stats.Sum))
             {
-                (_values[Average], _values[Least], _values[Greatest], _values[Sum]) = (TextOf(average, culture), TextOf(least, culture), TextOf(greatest, culture), TextOf(stats.Sum, culture));
+                var format = styles.Look(sheet.StyleAt(selection.Input)).Format;
+                (_values[Average], _values[Least], _values[Greatest], _values[Sum]) = (TextOf(average), TextOf(least), TextOf(greatest), TextOf(stats.Sum));
+
+                string TextOf(double value) => CellContent.OneLine(format.FigureText(value, new FormatContext(sheet.Date1904, styles.Culture)));
             }
         }
 
         ShowValues();
-    }
-
-    /// <summary>As many digits as the General form has, and never fewer than two decimals, with separators between the thousands.</summary>
-    private static string TextOf(double value, CultureInfo culture)
-    {
-        var size = Math.Abs(value);
-        if (size is >= 1E15 or (> 0 and < 1E-4))
-        {
-            return NumberFormat.General.Format(CellValue.Num(value), new FormatContext(false, culture)).Text;
-        }
-
-        var digits = size < 1 ? 1 : (int)Math.Floor(Math.Log10(size)) + 1;
-        return value.ToString("#,##0." + new string('#', Math.Max(2, 10 - digits)), culture);
     }
 
     private void ShowValues()

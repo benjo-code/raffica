@@ -78,6 +78,24 @@ public sealed class CellAnnouncerTests
         Assert.Equal("C6, empty", Describe(kit, At("C6"), loadedRows: 6));
     }
 
+    // "Empty" would be wrong: the cell holds something, and only its picture is empty.
+    [Fact]
+    public void ACellThatShowsNothingIsNotCalledEmpty()
+    {
+        var kit = Kit().Set("A1", CellValue.Str("   ")).Set("A2", CellValue.Str(string.Empty)).Set("A3", 5).Format("A3", ";;;")
+            .Set("A4", CellValue.Str(new string(' ', 600) + "end")).Set("A5", 0.5).Format("A5", "[<1]0%;0").Set("A6", 5).Format("A6", "[<1]0%;0");
+        Assert.Equal("A1, shows nothing", Describe(kit, At("A1")));
+        Assert.Equal("A2, shows nothing, formula", Describe(kit, At("A2"), hasFormula: true));
+        Assert.Equal("A3, shows nothing", Describe(kit, At("A3")));
+        Assert.Equal("A4, end", Describe(kit, At("A4")));
+        Assert.Equal("C9, shows nothing, formula", Describe(kit, At("C9"), hasFormula: true));
+        Assert.Equal("C9, empty", Describe(kit, At("C9")));
+
+        // The kind is that of this number.
+        Assert.Equal("A5, 50%, percentage", Describe(kit, At("A5")));
+        Assert.Equal("A6, 5", Describe(kit, At("A6")));
+    }
+
     [Fact]
     public void ALongTextIsCutBetweenCharacters()
     {
@@ -151,6 +169,22 @@ public sealed class CellAnnouncerTests
 
         grid.Window.MouseUp(grid.At("B9"), MouseButton.Left);
         Assert.Equal((2, "A3 to B9, 7 rows, 2 columns"), (grid.View.Announcer.Count, grid.View.Announcer.Last));
+    }
+
+    [AvaloniaFact]
+    public void ADragWhosePointerIsTakenAwaySaysItsRange()
+    {
+        using var grid = new GridWindow(Kit().Fill(50).Scene());
+        IPointer? pointer = null;
+        grid.View.AddHandler(InputElement.PointerMovedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+        grid.Window.MouseDown(grid.At("A3"), MouseButton.Left);
+        grid.DragTo(grid.At("B9"));
+        Assert.Equal(1, grid.View.Announcer.Count);
+        pointer!.Capture(null);
+        Assert.False(grid.View.IsDragging);
+        Assert.Equal((2, "A3 to B9, 7 rows, 2 columns"), (grid.View.Announcer.Count, grid.View.Announcer.Last));
+        grid.Window.MouseUp(grid.At("B9"), MouseButton.Left);
+        Assert.Equal(2, grid.View.Announcer.Count);
     }
 
     [AvaloniaFact]

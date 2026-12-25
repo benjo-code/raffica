@@ -75,7 +75,7 @@ internal sealed partial class SheetsWindow
     {
         var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
         tab.View.Cells.FirstFrameDrawn += Ribbon.ReleaseBand;
-        tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab));
+        tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab), (run, after) => RunLater(run, after));
         AttachCells(tab);
         AttachStatus(tab);
         tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));

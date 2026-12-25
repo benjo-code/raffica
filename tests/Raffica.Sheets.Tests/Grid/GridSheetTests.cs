@@ -58,6 +58,22 @@ public sealed class GridSheetTests
         Assert.Equal((2, 2), (capture.UsedRows, capture.UsedColumns));
     }
 
+    [Fact]
+    public void ACellWithoutItsOwnFormatHasThatOfItsRowOrItsColumn()
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        sheet.SetRow(1, new RowInfo(null, false, false, 5, 0, false, []));
+        sheet.SetRow(2, new RowInfo(30, true, false, null, 0, false, []));
+        sheet.Columns.Add(new ColumnInfo(1, 2, 20, true, false, 7, []));
+        sheet.Columns.Add(new ColumnInfo(2, 3, 20, true, false, 8, []));
+        var own = workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>"));
+        sheet.SetStyle(new CellRef(1, 1), own);
+
+        var capture = GridSheet.Capture(workbook, sheet, int.MaxValue);
+        Assert.Equal($"{own} 5 5 7 7 8 0", string.Join(' ', "B2 A2 C2 B3 C1 D1 E1".Split(' ').Select(cell => capture.StyleAt(Range(cell).First))));
+    }
+
     private static GridSheet WithView(SheetView view, int loadedRows = int.MaxValue)
     {
         var workbook = new Workbook();

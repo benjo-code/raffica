@@ -53,18 +53,21 @@ internal static class CellAnnouncer
         var shown = format.Format(value, context) is { IsOverflow: false } text ? text.Text : format.EditText(value.Number, context);
         end = (hasFormula ? ", " + SheetsStrings.AnnounceFormula : string.Empty)
             + (value.Kind != CellKind.Number ? string.Empty
-                : format.IsDate ? ", " + SheetsStrings.AnnounceDate
-                : format.IsPercent ? ", " + SheetsStrings.AnnouncePercent
-                : string.Empty)
+                : format.KindOf(value.Number) switch
+                {
+                    NumberKind.Date => ", " + SheetsStrings.AnnounceDate,
+                    NumberKind.Percentage => ", " + SheetsStrings.AnnouncePercent,
+                    _ => string.Empty,
+                })
             + end;
         var start = $"{cell}, ";
-        shown = CellContent.OneLine(Cut(shown, MaxLength - start.Length - end.Length)).Trim();
-        return start + (shown.Length == 0 ? SheetsStrings.AnnounceEmpty : shown) + end;
+        shown = CellContent.OneLine(shown).Trim();
+        return start
+            + (shown.Length > 0 ? CellContent.Cut(shown, MaxLength - start.Length - end.Length)
+                : value.Kind == CellKind.Empty && !hasFormula ? SheetsStrings.AnnounceEmpty
+                : SheetsStrings.AnnounceShowsNothing)
+            + end;
     }
-
-    /// <summary>No more than so many characters, and never the first half of a pair alone.</summary>
-    private static string Cut(string text, int length) =>
-        text.Length <= length ? text : text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
 
     private static string Number(int count) => count.ToString("N0", SheetsStrings.Culture ?? CultureInfo.CurrentUICulture);
 }

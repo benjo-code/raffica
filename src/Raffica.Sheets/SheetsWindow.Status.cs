@@ -54,7 +54,6 @@ internal sealed partial class SheetsWindow
         };
         tab.View.Cells.SelectionChanged += Update;
         tab.Changed += Update;
-        tab.ReadFailed += _ => Update();
 
         void Update()
         {
@@ -65,11 +64,7 @@ internal sealed partial class SheetsWindow
         }
     }
 
-    private void ShowFigures()
-    {
-        var tab = Workspace.Active;
-        _figures.Update(tab?.View.Cells, isLost: tab is { ActiveSheet: >= 0 } && tab.Session.FailureOf(tab.ActiveSheet) is not null);
-    }
+    private void ShowFigures() => _figures.Update(Workspace.Active);
 
     private void ZoomTo(int percent)
     {

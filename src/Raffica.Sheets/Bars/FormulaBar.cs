@@ -22,11 +22,21 @@ internal sealed class FormulaBar : UserControl
     private const double Gap = 6;
     private const double BarHeight = 34;
 
+    // More than fits into the widest window. Laying out the longest text there can be takes longer than a frame, which a held arrow key would show.
+    private const int QuickLength = 2_000;
+
+    private static readonly TimeSpan s_rest = TimeSpan.FromMilliseconds(250);
+
     private readonly SheetsTab _tab;
     private readonly Func<string, bool> _goTo;
     private readonly Action _leave;
+    private readonly Func<Action, TimeSpan, IDisposable> _runLater;
 
     private string _address = string.Empty;
+
+    // The whole content, and what will bring it in when only its beginning is shown.
+    private string _content = string.Empty;
+    private IDisposable? _whole;
 
     // The formula that is wanted, and the last answer. The worker is asked one question at a time, so a held arrow key asks for the cells it passes only as often as answers come.
     private Question? _wanted;
@@ -36,17 +46,19 @@ internal sealed class FormulaBar : UserControl
 
     /// <param name="goTo">Goes to what was typed; false when it is no place that can be shown, which the caller says.</param>
     /// <param name="leave">Gives the keyboard to the cells.</param>
-    public FormulaBar(SheetsTab tab, Func<string, bool> goTo, Action leave)
+    /// <param name="runLater">Runs something on the UI thread after a time, unless it is disposed before.</param>
+    public FormulaBar(SheetsTab tab, Func<string, bool> goTo, Action leave, Func<Action, TimeSpan, IDisposable> runLater)
     {
         ArgumentNullException.ThrowIfNull(tab);
         ArgumentNullException.ThrowIfNull(goTo);
         ArgumentNullException.ThrowIfNull(leave);
-        (_tab, _goTo, _leave) = (tab, goTo, leave);
+        ArgumentNullException.ThrowIfNull(runLater);
+        (_tab, _goTo, _leave, _runLater) = (tab, goTo, leave, runLater);
         NameBox = new TextBox { FontSize = 14, FontWeight = FontWeight.Medium, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
         NameBox.Bind(FontFamilyProperty, this.GetResourceObservable("Raffica.Font.Index"));
         AutomationProperties.SetName(NameBox, SheetsStrings.NameBoxName);
         AutomationProperties.SetHelpText(NameBox, SheetsStrings.NameBoxHelp);
-        ContentBox = new TextBox { IsReadOnly = true, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+        ContentBox = new TextBox { Text = _content, IsReadOnly = true, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(ContentBox, SheetsStrings.FormulaBarName);
         Avalonia.Controls.Grid.SetColumn(ContentBox, 1);
 
@@ -63,13 +75,16 @@ internal sealed class FormulaBar : UserControl
 
         NameBox.AddHandler(PointerPressedEvent, (_, _) => _isClickFirst = !NameBox.IsFocused, RoutingStrategies.Tunnel);
         NameBox.AddHandler(PointerReleasedEvent, OnNameReleased, RoutingStrategies.Bubble, handledEventsToo: true);
-        ContentBox.GotFocus += (_, _) => ShowContent();
+        ContentBox.GotFocus += (_, _) =>
+        {
+            ShowContent();
+            ShowWhole();
+        };
 
         var cells = tab.View.Cells;
-        cells.SelectionChanged += () => Show(evenWhatWasTyped: true);
+        cells.SelectionChanged += () => Show(evenWhatWasTyped: false);
         cells.GotFocus += (_, _) => Show(evenWhatWasTyped: true);
         tab.Changed += () => Show(evenWhatWasTyped: false);
-        tab.ReadFailed += _ => ShowContent();
         Show(evenWhatWasTyped: true);
     }
 
@@ -130,10 +145,21 @@ internal sealed class FormulaBar : UserControl
     {
         var cells = _tab.View.Cells;
         var address = cells.Scene is null ? string.Empty : cells.Position.Selection.Input.ToString();
-        if (evenWhatWasTyped || address != _address)
+        if (!evenWhatWasTyped && address == _address)
         {
-            _address = address;
+            return;
+        }
+
+        // A sheet can arrive while a place is typed.
+        var isTyping = NameBox.IsFocused && NameBox.Text != _address;
+        _address = address;
+        if (evenWhatWasTyped || !isTyping)
+        {
             NameBox.Text = address;
+            if (NameBox.IsFocused)
+            {
+                NameBox.SelectAll();
+            }
         }
     }
 
@@ -209,13 +235,30 @@ internal sealed class FormulaBar : UserControl
 
     private void Set(string text, string help)
     {
-        if (ContentBox.Text != text)
+        if (_content != text)
         {
-            ContentBox.Text = text;
+            _content = text;
+            _whole?.Dispose();
+            _whole = null;
+            ContentBox.Text = ContentBox.IsFocused ? text : CellContent.Cut(text, QuickLength);
             ContentBox.CaretIndex = 0;
+            if (ContentBox.Text.Length < text.Length)
+            {
+                _whole = _runLater(ShowWhole, s_rest);
+            }
         }
 
         AutomationProperties.SetHelpText(ContentBox, help);
+    }
+
+    private void ShowWhole()
+    {
+        if (_whole is not null)
+        {
+            _whole.Dispose();
+            _whole = null;
+            ContentBox.Text = _content;
+        }
     }
 
     private sealed record Question(WorkbookSession Session, int Sheet, CellRef Cell);

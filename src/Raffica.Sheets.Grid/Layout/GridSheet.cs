@@ -128,6 +128,12 @@ public sealed class GridSheet
         return new GridSheet(workbook, sheet, loadedRows);
     }
 
+    /// <summary>The cell format of a cell that was read: its own one, else that of its row, else that of its column.</summary>
+    public int StyleAt(CellRef cell) =>
+        Cells.Contains(cell.Row, cell.Col) ? Cells.Style(cell.Row, cell.Col)
+        : Rows.TryGetValue(cell.Row, out var row) && row.Style is { } style ? style
+        : Columns.FirstOrDefault(c => c.Min <= cell.Col && cell.Col <= c.Max)?.Style ?? 0;
+
     /// <summary>The merge that covers a cell, null for none.</summary>
     public CellRange? MergeAt(CellRef cell) => _merges.Find(cell);
 

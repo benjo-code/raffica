@@ -30,7 +30,7 @@ internal sealed class SheetsTab : IDisposable
     private CellRange? _awaited;
 
     // What the last Changed was about.
-    private (SheetScene? Scene, WorkbookOutline Outline, CsvDetails? Csv) _told;
+    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, CsvDetails? Csv) _told;
     private bool _isFailureTold;
 
     // Set while the shown sheet is loading.
@@ -61,7 +61,10 @@ internal sealed class SheetsTab : IDisposable
         ShowState();
     }
 
-    /// <summary>The scene, the sheet, the outline or what is known about the text file is another one, or a choice for the text file was taken back.</summary>
+    /// <summary>
+    /// The scene, the sheet, the outline or what is known about the text file is another one, the rest of the sheet that is shown cannot be read, or a choice for the
+    /// text file was taken back.
+    /// </summary>
     public event Action? Changed;
 
     /// <summary>The rest of a sheet cannot be read, and why. Raised once for a session, for the first such sheet; what was read stays.</summary>
@@ -209,7 +212,7 @@ internal sealed class SheetsTab : IDisposable
         // In front of the scene, which the worker published earlier: so a sheet of which something was read never counts as one that cannot be read.
         var isLost = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
         var scene = ActiveSheet < 0 ? null : Session.Scene(ActiveSheet);
-        _told = (scene, Session.Outline, Session.Csv);
+        _told = (scene, isLost, Session.Outline, Session.Csv);
         var cells = View.Cells;
         if (scene is null)
         {

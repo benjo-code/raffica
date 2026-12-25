@@ -28,7 +28,7 @@ public sealed class StatusTests
     private const string AllOfSix = "Average: 10.5|Count: 7|Min: 1|Max: 32|Sum: 63";
 
     /// <summary>The columns of Docs/sheets-excel-check.md, "The status bar": a heading and 1, 2, 4, 8, 16, 32, a hundred and ten thousand times as much beside them.</summary>
-    private static byte[] Powers(string fourth = "", string before = "", string? inRowFour = null)
+    private static byte[] Powers(string fourth = "", string before = "", string? inRowFour = null, string inRowNine = "")
     {
         var rows = string.Concat(Enumerable.Range(0, 6).Select(i =>
         {
@@ -36,7 +36,7 @@ public sealed class StatusTests
             var first = inRowFour is not null && row == 4 ? inRowFour : $"<c r=\"A{row}\"><v>{value}</v></c>";
             return $"<row r=\"{row}\"{(row == 4 ? fourth : null)}>{first}<c r=\"B{row}\"><v>{value * 100}</v></c><c r=\"C{row}\"><v>{value * 10_000}</v></c></row>";
         }));
-        return new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Heading</t></is></c></row>" + rows, before).Build();
+        return new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Heading</t></is></c></row>" + rows + $"<row r=\"9\">{inRowNine}</row>", before).Build();
     }
 
     private static async Task<(SheetsWindow Window, GridView Cells)> OpenAsync(WindowFixture fixture, byte[] content, string name = "a.xlsx", bool isRead = true)
@@ -94,8 +94,8 @@ public sealed class StatusTests
     [AvaloniaTheory]
     [InlineData("A1:A7", "", "", AllOfSix)]
     [InlineData("A1:A7", " hidden=\"1\"", "", "Average: 11.8|Count: 6|Min: 1|Max: 32|Sum: 59")]
-    [InlineData("A2:C7", "", "<cols><col min=\"2\" max=\"2\" width=\"9\" hidden=\"1\" customWidth=\"1\"/></cols>", "Average: 35,353.5|Count: 18|Min: 1|Max: 320,000|Sum: 636,363")]
-    [InlineData("B1:B1048576", "", "", "Average: 1,050|Count: 6|Min: 100|Max: 3,200|Sum: 6,300")]
+    [InlineData("A2:C7", "", "<cols><col min=\"2\" max=\"2\" width=\"9\" hidden=\"1\" customWidth=\"1\"/></cols>", "Average: 35353.5|Count: 18|Min: 1|Max: 320000|Sum: 636363")]
+    [InlineData("B1:B1048576", "", "", "Average: 1050|Count: 6|Min: 100|Max: 3200|Sum: 6300")]
     public async Task TheStatusBarShowsWhatExcelShows(string range, string fourthRow, string columns, string expected)
     {
         using var fixture = new WindowFixture();
@@ -117,21 +117,28 @@ public sealed class StatusTests
     }
 
     [AvaloniaTheory]
-    [InlineData("<c r=\"A4\" t=\"e\"><v>#N/A</v></c>", "A1:A7", "Count: 7")]
-    [InlineData("<c r=\"A4\"><v>1E+300</v></c>", "A1:A1", "")]
-    [InlineData("<c r=\"A4\"><v>4</v></c>", "A1:A1", "")]
-    [InlineData("<c r=\"A4\"><v>4</v></c>", "D1:F9", "")]
-    [InlineData("<c r=\"A4\" t=\"inlineStr\"><is><t>x</t></is></c>", "A4:A4", "")]
-    public async Task OneErrorLeavesTheCountAlone(string fourth, string range, string expected)
+    [InlineData("<c r=\"A4\" t=\"e\"><v>#N/A</v></c>", "", "A1:A7", "Count: 7")]
+    [InlineData("<c r=\"A4\" t=\"e\"><v>#N/A</v></c>", "", "A4:B4", "Count: 2")]
+    [InlineData("<c r=\"A4\"><v>1.7E+308</v></c>", "<c r=\"A9\"><v>1.7E+308</v></c>", "A4:A9", "Count: 5")]
+    public Task OneErrorLeavesTheCountAlone(string fourth, string ninth, string range, string expected) => ShowsForGoodAsync(fourth, ninth, range, expected);
+
+    [AvaloniaTheory]
+    [InlineData("<c r=\"A4\"><v>4</v></c>", "", "A4:A4", "")]
+    [InlineData("<c r=\"A4\"><v>4</v></c>", "", "D1:F9", "")]
+    [InlineData("<c r=\"A4\" t=\"inlineStr\"><is><t>x</t></is></c>", "", "A4:A4", "")]
+    [InlineData("<c r=\"A4\"><v>4</v></c>", "<c r=\"A9\" t=\"inlineStr\"><is><t>x</t></is></c><c r=\"B9\" t=\"b\"><v>1</v></c>", "A9:C9", "Count: 2")]
+    public Task OneCellAndEmptyCellsShowNothingAndTextsTheirCount(string fourth, string ninth, string range, string expected) => ShowsForGoodAsync(fourth, ninth, range, expected);
+
+    private static async Task ShowsForGoodAsync(string fourth, string ninth, string range, string expected)
     {
         using var fixture = new WindowFixture();
-        var (window, cells) = await OpenAsync(fixture, Powers(inRowFour: fourth));
+        var (window, cells) = await OpenAsync(fixture, Powers(inRowFour: fourth, inRowNine: ninth));
         GoTo(cells, "A5:A7");
         await ShowsAsync(window, "Average: 18.66666667|Count: 3|Min: 8|Max: 32|Sum: 56");
         GoTo(cells, range);
         await ShowsAsync(window, expected);
 
-        // A single cell and an empty range show nothing, also a while later.
+        // Also a while later.
         await Task.Delay(200, TestContext.Current.CancellationToken);
         Pump();
         Assert.Equal((expected, null), (Shown(window), window.Status.Context));
@@ -147,7 +154,7 @@ public sealed class StatusTests
         var (window, cells) = await OpenAsync(fixture, Powers());
         window.Width = 1600;
         GoTo(cells, "A2:C7");
-        await ShowsAsync(window, "Mittelwert: 35.353,5|Anzahl: 18|Min: 1|Max: 320.000|Summe: 636.363");
+        await ShowsAsync(window, "Mittelwert: 35353,5|Anzahl: 18|Min: 1|Max: 320000|Summe: 636363");
     }
 
     [AvaloniaFact]
@@ -185,7 +192,7 @@ public sealed class StatusTests
         Assert.DoesNotContain("2", Shown(window));
         Press(window, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
         Assert.Equal(1, cells.Position.Selection.Primary.Last.Col);
-        await ShowsAsync(window, "Average: 2|Count: 1,000,000|Min: 2|Max: 2|Sum: 1,999,998");
+        await ShowsAsync(window, "Average: 2|Count: 1,000,000|Min: 2|Max: 2|Sum: 1999998");
         Assert.True(runs[0].Token.IsCancellationRequested);
         Assert.Equal(2, runs.Count);
         Assert.DoesNotContain(ui, runs.Select(r => r.Thread));
@@ -218,7 +225,7 @@ public sealed class StatusTests
         await WaitAsync(() => window.Status.Context is not null);
         Assert.Equal(("The selected rows are still being read.", string.Empty), (window.Status.Context, Shown(window)));
         rest.Set();
-        await ShowsAsync(window, "Average: 500.5|Count: 1,000|Min: 1|Max: 1,000|Sum: 500,500");
+        await ShowsAsync(window, "Average: 500.5|Count: 1,000|Min: 1|Max: 1000|Sum: 500500");
         Assert.Null(window.Status.Context);
     }
 
@@ -253,6 +260,177 @@ public sealed class StatusTests
         Assert.Equal(string.Empty, Shown(window));
     }
 
+    // One view shows every sheet of a file. What belongs to another one is no figure of this selection, however alike the two are.
+    [AvaloniaFact]
+    public async Task TheFiguresAreThoseOfTheSheetInFront()
+    {
+        using var fixture = new WindowFixture();
+        using var second = new ManualResetEventSlim();
+        fixture.HoldBack(static _ => null);
+        fixture.BeforeShow += window => window.CalculateStats = (sheet, selection, token) =>
+        {
+            if (sheet.Cells.Get(0, 0).Number == 100)
+            {
+                second.Wait(token);
+            }
+
+            return SelectionStats.Of(sheet, selection, token);
+        };
+        var (window, cells) = await OpenAsync(fixture, TwoSheets());
+        await SelectOnBothAsync(window, cells);
+        await ShowsAsync(window, "Average: 1.5|Count: 2|Min: 1|Max: 2|Sum: 3");
+        window.Workspace.Active!.ShowSheet(1);
+        Assert.Equal("Average: …|Count: …|Min: …|Max: …|Sum: …", Shown(window));
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Pump();
+        Assert.Equal("Average: …|Count: …|Min: …|Max: …|Sum: …", Shown(window));
+        second.Set();
+        await ShowsAsync(window, "Average: 150|Count: 2|Min: 100|Max: 200|Sum: 300");
+    }
+
+    [AvaloniaFact]
+    public async Task ARunOfTheSheetBeforeIsDropped()
+    {
+        using var fixture = new WindowFixture();
+        using var first = new ManualResetEventSlim();
+        var (isHeld, runs, ends) = (false, 0, 0);
+        fixture.HoldBack(static _ => null);
+        fixture.BeforeShow += window => window.CalculateStats = (sheet, selection, token) =>
+        {
+            if (!Volatile.Read(ref isHeld))
+            {
+                return SelectionStats.Of(sheet, selection, token);
+            }
+
+            Interlocked.Increment(ref runs);
+            if (sheet.Cells.Get(0, 0).Number == 1)
+            {
+                // It overlooks that it was cancelled.
+                first.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
+            }
+
+            var stats = SelectionStats.Of(sheet, selection, CancellationToken.None);
+            Interlocked.Increment(ref ends);
+            return stats;
+        };
+        var (window, cells) = await OpenAsync(fixture, TwoSheets());
+        await SelectOnBothAsync(window, cells);
+        window.Workspace.Active!.ShowSheet(1);
+        await ShowsAsync(window, "Average: 150|Count: 2|Min: 100|Max: 200|Sum: 300");
+        Volatile.Write(ref isHeld, true);
+        var shown = new List<string>();
+        window.Figures[4].PropertyChanged += (_, _) => shown.Add(Shown(window));
+        window.Workspace.Active!.ShowSheet(0);
+        await WaitAsync(() => Volatile.Read(ref runs) == 1);
+        window.Workspace.Active!.ShowSheet(1);
+        await ShowsAsync(window, "Average: 150|Count: 2|Min: 100|Max: 200|Sum: 300");
+        first.Set();
+        await WaitAsync(() => Volatile.Read(ref ends) == 2);
+        Pump();
+        Assert.Equal("Average: 150|Count: 2|Min: 100|Max: 200|Sum: 300", Shown(window));
+        Assert.DoesNotContain(shown, s => s.EndsWith("Sum: 3", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task ATextFileReadAgainHasNewFigures()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, Encoding.ASCII.GetBytes("a;b\n1,5;2\n3,5;4\n"), "a.csv");
+        var tab = window.Workspace.Active!;
+        GoTo(cells, "A2:B3");
+        await WaitAsync(() => Shown(window).Contains("Count", StringComparison.Ordinal));
+        var before = Shown(window);
+        await tab.ReopenCsvAsync(tab.Session.Csv!.Options with { Separator = ',' });
+        Assert.Equal(SheetKit.Range("A2:B3"), cells.Position.Selection.Primary);
+        Assert.NotEqual(before, Shown(window));
+        await ShowsAsync(window, "Average: 2|Count: 4|Min: 1|Max: 3|Sum: 4");
+    }
+
+    /// <summary>The same two cells are selected on both sheets, and the first one is shown.</summary>
+    private static async Task SelectOnBothAsync(SheetsWindow window, GridView cells)
+    {
+        foreach (var sheet in new[] { 1, 0 })
+        {
+            window.Workspace.Active!.ShowSheet(sheet);
+            await WaitAsync(() => cells.Scene is { Sheet.IsComplete: true });
+            GoTo(cells, "A1:A2");
+        }
+    }
+
+    private static byte[] TwoSheets() => new XlsxBuilder().Sheet(Rows(1, 2)).Sheet(Rows(100, 200)).Build();
+
+    private static string Rows(params double[] values) =>
+        string.Concat(values.Select((v, i) => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i + 1}\"><c r=\"A{i + 1}\"><v>{v}</v></c></row>")));
+
+    /// <summary>Dates, percentages, amounts with a long word and empty cells in a column with a format of its own.</summary>
+    private static byte[] Formatted()
+    {
+        const string Styles = $"""
+            <styleSheet xmlns="{XlsxBuilder.Main}"><numFmts count="3"><numFmt numFmtId="164" formatCode="yyyy\-mm\-dd"/>
+            <numFmt numFmtId="165" formatCode="#,##0.00&quot; EUR per square metre and calendar year&quot;"/><numFmt numFmtId="166" formatCode="[h]:mm"/></numFmts>
+            <cellXfs><xf/><xf numFmtId="164"/><xf numFmtId="9"/><xf numFmtId="165"/><xf numFmtId="166"/></cellXfs></styleSheet>
+            """;
+        var rows = string.Concat(Enumerable.Range(1, 4).Select(r => string.Create(
+            CultureInfo.InvariantCulture,
+            $"<row r=\"{r}\"><c r=\"C{r}\" s=\"1\"><v>{45000 + r}</v></c><c r=\"D{r}\" s=\"2\"><v>{0.125 * r}</v></c><c r=\"E{r}\" s=\"3\"><v>{1234567.5 * r}</v></c><c r=\"F{r}\"><v>{0.3 * r}</v></c></row>")));
+        return new XlsxBuilder().Styles(Styles).Sheet(rows, "<cols><col min=\"7\" max=\"7\" width=\"9\" style=\"4\"/></cols>").Build();
+    }
+
+    // Read from the status bar of Excel.
+    [AvaloniaFact]
+    public async Task TheFiguresTakeTheFormatOfTheCellThatHasTheInput()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, Formatted());
+        window.Width = 2600;
+        foreach (var (range, expected) in new[]
+        {
+            ("C1:C4", "Average: 2023-03-17|Count: 4|Min: 2023-03-16|Max: 2023-03-19|Sum: 2392-11-05"),
+            ("D1:D4", "Average: 31%|Count: 4|Min: 13%|Max: 50%|Sum: 125%"),
+            ("C1:D4", "Average: 1961-08-08|Count: 8|Min: 1900-01-00|Max: 2023-03-19|Sum: 2392-11-06"),
+        })
+        {
+            GoTo(cells, range);
+            await ShowsAsync(window, expected);
+        }
+
+        // Tab takes the input to the next cell of the selection, and the numbers of it follow at once.
+        Press(window, PhysicalKey.Tab);
+        Assert.Equal(SheetKit.Cell("D1"), cells.Position.Selection.Input);
+        Assert.Equal("Average: 2250141%|Count: 8|Min: 13%|Max: 4500400%|Sum: 18001125%", Shown(window));
+
+        // An empty cell has the format of its column.
+        cells.GoTo(SheetKit.Range("G1"));
+        Press(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Press(window, PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+        await ShowsAsync(window, "Average: 10:48:00|Count: 2|Min: 7:12:00|Max: 14:24:00|Sum: 21:36:00");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task ALongFormatPushesNothingOutAndIsNeverCut(string language)
+    {
+        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, Formatted());
+        GoTo(cells, "E1:E4");
+        await WaitAsync(() => window.Figures[1].Text!.EndsWith('4'));
+        foreach (var width in new[] { 800, 1000, 1280, 2600 })
+        {
+            window.Width = width;
+            Layout(window);
+            Assert.True(window.Figures[1].IsVisible);
+            Assert.True(width < 1000 || window.Figures[4].IsVisible, Shown(window));
+            Assert.Empty(LabelFit.FindClipped(window).Select(c => $"{width}: {c}"));
+            var zoom = Named<StatusItem>(window.Status, "PART_ZoomValue");
+            Assert.True(zoom.TranslatePoint(new Point(zoom.Bounds.Width, 0), window)!.Value.X <= window.Width, $"{width}");
+            Assert.All(window.Figures.Where(f => f.IsVisible), f => Assert.True(f.Bounds.Width >= f.DesiredSize.Width, $"{width}: {f.Text}"));
+        }
+
+        Assert.EndsWith("12,345,675.00 EUR per square metre and calendar year", window.Figures[4].Text, StringComparison.Ordinal);
+    }
+
     [AvaloniaFact]
     public async Task AFigureThatGrowsMovesNothing()
     {
@@ -264,7 +442,7 @@ public sealed class StatusTests
         Layout(window);
         var before = window.Figures.Select(f => f.Bounds).ToList();
         GoTo(cells, "A2:C7");
-        await ShowsAsync(window, "Average: 35,353.5|Count: 18|Min: 1|Max: 320,000|Sum: 636,363");
+        await ShowsAsync(window, "Average: 35353.5|Count: 18|Min: 1|Max: 320000|Sum: 636363");
         Layout(window);
         Assert.Equal(before, window.Figures.Select(f => f.Bounds));
     }
@@ -366,7 +544,7 @@ public sealed class StatusTests
 
     [AvaloniaTheory]
     [InlineData("en", "This sheet has no cells to show.")]
-    [InlineData("de", "Dieses Blatt enthält keine Zellen, die angezeigt werden können.")]
+    [InlineData("de", "Dieses Blatt hat keine Zellen, die angezeigt werden können.")]
     public async Task ASheetWithoutCellsCannotBeZoomed(string language, string reason)
     {
         TestCulture.Use(language);
@@ -374,7 +552,6 @@ public sealed class StatusTests
         var (window, _) = await OpenAsync(fixture, SampleFiles.WithChartSheet("visible"));
         window.Workspace.Active!.ShowSheet(1);
         Pump();
-        reason = SheetsStrings.SheetWithoutCells is var words && language == "en" ? reason : words;
         Assert.All(new[] { SheetsCommandIds.ZoomIn, SheetsCommandIds.ZoomOut, SheetsCommandIds.ZoomReset }, id => Assert.Equal(reason, CommandOf(window, id).CurrentDisabledReason));
         Assert.Null(CommandOf(window, SheetsCommandIds.GoTo).CurrentDisabledReason);
 

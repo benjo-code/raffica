@@ -64,6 +64,8 @@ internal sealed class SheetKit
         return this;
     }
 
+    public SheetKit Format(string at, string code) => Format(at, _workbook.Styles.AddNumberFormat(code));
+
     public SheetKit Link(string range, string? target = null, string? location = null)
     {
         Sheet.Hyperlinks.Add(new Hyperlink(Range(range), target, location, null, null));

@@ -121,7 +121,7 @@ internal sealed partial class GridView
         }
     }
 
-    // The user ended the drag. The cells on its way were not said, the range is.
+    // The drag is over. The cells on its way were not said, the range is.
     private void FinishDrag()
     {
         var hasMoved = _drag is { HasMoved: true };
@@ -206,7 +206,8 @@ internal sealed partial class GridView
         base.OnPointerCaptureLost(e);
         if (_drag?.Pointer == e.Pointer)
         {
-            EndDrag();
+            // What was selected by now stays selected.
+            FinishDrag();
         }
     }
 

@@ -61,8 +61,11 @@ internal static class EditForm
         }
     }
 
-    /// <summary>The day, the time or both, to the second; null for a number that is no date.</summary>
-    public static string? OfDate(double value, in FormatContext context)
+    /// <summary>
+    /// The day, the time or both, to the second; null for a number that is no date. The day 0 stands there only for a format that shows a day, and midnight only for
+    /// one that shows a time.
+    /// </summary>
+    public static string? OfDate(double value, bool showsDay, bool showsTime, in FormatContext context)
     {
         if (value < 0 || value >= EndOfDays)
         {
@@ -71,12 +74,16 @@ internal static class EditForm
 
         var seconds = (long)Math.Round(value * SecondsOfDay);
         var (days, time) = Math.DivRem(seconds, SecondsOfDay);
-        var date = days == 0 ? null : TextOf(NumberFormat.Parse(BuiltInFormats.CodeOf(14, context.Culture)!), days, context);
-        return days != 0 && date is null ? null
-            : days == 0 ? TextOf(s_time, (double)time / SecondsOfDay, context)
-            : time == 0 ? date
-            : TextOf(s_time, (double)time / SecondsOfDay, context) is { } clock ? $"{date} {clock}"
-            : null;
+        var clock = showsTime || time != 0 ? TextOf(s_time, (double)time / SecondsOfDay, context) : null;
+        if (!showsDay && days == 0)
+        {
+            return clock;
+        }
+
+        // Two spaces, as in Excel.
+        return TextOf(NumberFormat.Parse(BuiltInFormats.CodeOf(14, context.Culture)!), days, context) is not { } date ? null
+            : clock is null ? date
+            : $"{date}  {clock}";
     }
 
     private static string? TextOf(NumberFormat format, double value, in FormatContext context) =>

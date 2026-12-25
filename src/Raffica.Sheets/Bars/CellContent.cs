@@ -8,21 +8,20 @@ namespace Raffica.Sheets.Bars;
 internal static class CellContent
 {
     /// <summary>
-    /// The value of a cell whose row was read. Numbers and dates are written as the system of the user writes them, as in the cells; logical values and errors have the
-    /// words of the language of the app.
+    /// The value of a cell whose row was read. Numbers and dates are written as the system of the user writes them, and logical values and errors have the words they have
+    /// in the cells.
     /// </summary>
     public static string Of(GridSheet sheet, CellStyles styles, CellRef cell)
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ArgumentNullException.ThrowIfNull(styles);
         var value = sheet.Cells.Get(cell.Row, cell.Col);
+        var context = new FormatContext(sheet.Date1904, styles.Culture);
         return value.Kind switch
         {
-            CellKind.Number => styles.Look(sheet.Cells.Style(cell.Row, cell.Col)).Format.EditText(value.Number, new FormatContext(sheet.Date1904, styles.Culture)),
+            CellKind.Number => styles.Look(sheet.Cells.Style(cell.Row, cell.Col)).Format.EditText(value.Number, context),
             CellKind.Text => OneLine(value.Text ?? string.Empty),
-            CellKind.Bool => value.Number != 0 ? SheetsStrings.CellTrue : SheetsStrings.CellFalse,
-            CellKind.Error => WordOf(value.Error),
-            _ => string.Empty,
+            _ => NumberFormat.General.Format(value, context).Text,
         };
     }
 
@@ -35,17 +34,10 @@ internal static class CellContent
             : text;
     }
 
-    private static string WordOf(CellError error) => error switch
+    /// <summary>No more than so many characters, and never the first half of a pair alone.</summary>
+    public static string Cut(string text, int length)
     {
-        CellError.Null => SheetsStrings.CellErrorNull,
-        CellError.Div0 => SheetsStrings.CellErrorDiv0,
-        CellError.Value => SheetsStrings.CellErrorValue,
-        CellError.Ref => SheetsStrings.CellErrorRef,
-        CellError.Name => SheetsStrings.CellErrorName,
-        CellError.Num => SheetsStrings.CellErrorNum,
-        CellError.NA => SheetsStrings.CellErrorNA,
-        CellError.Spill => SheetsStrings.CellErrorSpill,
-        CellError.Calc => SheetsStrings.CellErrorCalc,
-        _ => string.Empty,
-    };
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Length <= length ? text : text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
+    }
 }
