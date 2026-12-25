@@ -168,6 +168,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-09 (Subproject 2):** The shell is redesigned after milestone 4.9: the owner chose direction B1 "Register, refined" (canvas "Raffica design directions", spec `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`). Its look replaces direction D (decision "Design direction: D "Formular Neutral"") and keeps its structure. Four milestones 1.3.1 to 1.3.4 are added to subproject 2, which was done.
 - **2026-12-21 (Milestone 5):** Milestone 5 starts with four measured spikes, as milestone 4 did. The Rust candidate of the engine spike is Formualizer, because IronCalc owns a full workbook model that Sheets would have to mirror; IronCalc is read and run as a third opinion on the results. The binding numbers come from a temporary target `sheets-spikes` of `measure.yml`. See the spike design `superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`.
 - **2026-12-24 (Milestone 5.2):** Milestone 5.2 is split into 5.2a (the grid library, id 5.2.1), 5.2b (the app, 5.2.2) and 5.2c (speed and memory budgets, 5.2.3), decided by the owner when planning. Also decided: 5.2 renders the built-in and common number formats (the full Excel oracle stays in 5.6), and colour rules that need a formula are not applied until 5.3, with their number shown.
+- **2026-12-25 (Milestone 5.2b):** More code moved into `Raffica.Hosting` than the common part of `Measurement`: the hand-over of files from a later launch, the start of a macOS app with files, the hidden live region and the close signal, so Raffica PDF and Raffica Write were changed too and are measured before and after. The type of a column in the fix bar can be set once the file is read to its end and until a cell is edited; the spec says "afterwards" without a limit, and milestone 5.3 decides what happens after an edit. Decision "Raffica Sheets: the app (M5.2b)" in `Docs/DECISIONS.md`.
 
 ---
 
@@ -1150,13 +1151,13 @@ Goal: A sheet of the model can be drawn with its formats and colour rules, fast 
 Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 
 **Tasks**
-- [ ] The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)
-- [ ] The grid view (scroll, selection, zoom, screen-reader announcement of the active cell)
-- [ ] CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane
+- [x] The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)
+- [x] The grid view (scroll, selection, zoom, screen-reader announcement of the active cell)
+- [x] CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane
 
 **Acceptance criteria**
-- [ ] The 1,000,000-row CSV opens at once with the fix bar
-- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)
+- [x] The 1,000,000-row CSV opens at once with the fix bar – Look at the published (Native AOT) app on the Windows PC (Core i5-9500T), 2026-12-25, commit 7b64e6f7 (`Docs/sheets-app-look.md`): the first rows and the fix bar stand while the bar still says "Still reading."; ten runs of `--measure-startup` with the CSV of 1,000,000 rows, process start to the first rows: median 426 ms, 394.9 to 477.6 ms, with other programs running (recorded, the limits are milestone 5.2.3). Tests: `WorkbookSessionTests.AMillionRowCsvShowsItsFirstScreenBeforeTheRest`, `FixBarTests.TheBarShowsWhatTheFileIs`.
+- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded) – Open. Done: Windows at 100 percent, light and dark, English and German, with real keys, mouse and wheel (2026-12-25, `Docs/sheets-app-look.md`, section Windows; the four faults it found are fixed). Waiting: 125 and 150 percent on Windows (needs a display setting of the PC and the owner's yes), the recorded look on Linux and macOS, and a person's word on whether scrolling looks smooth.
 
 ## Milestone 5.2.3 – Sheets: speed and memory budgets (5.2c)
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.2
