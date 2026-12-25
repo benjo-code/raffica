@@ -138,4 +138,67 @@
   <data name="ReasonNoWorkbook" xml:space="preserve">
     <value>Es ist keine Arbeitsmappe geöffnet.</value>
   </data>
+  <data name="ErrorTitle" xml:space="preserve">
+    <value>Die Datei konnte nicht geöffnet werden</value>
+  </data>
+  <data name="ErrorNotFound" xml:space="preserve">
+    <value>Die Datei ist nicht (mehr) vorhanden.</value>
+  </data>
+  <data name="ErrorAccessDenied" xml:space="preserve">
+    <value>Die Datei wird gerade verwendet, oder Sie dürfen sie nicht lesen.</value>
+  </data>
+  <data name="ErrorOldWorkbook" xml:space="preserve">
+    <value>Die Datei hat ein älteres Office-Format, zum Beispiel .xls. Speichern Sie sie zuerst als .xlsx.</value>
+  </data>
+  <data name="ErrorEncrypted" xml:space="preserve">
+    <value>Die Datei ist mit einem Kennwort verschlüsselt. Entfernen Sie zuerst das Kennwort und speichern Sie sie neu.</value>
+  </data>
+  <data name="ErrorBinaryWorkbook" xml:space="preserve">
+    <value>Die Datei ist eine binäre Arbeitsmappe (.xlsb). Speichern Sie sie zuerst als .xlsx.</value>
+  </data>
+  <data name="ErrorOpenDocument" xml:space="preserve">
+    <value>Die Datei hat ein OpenDocument-Format, zum Beispiel .ods. Speichern Sie sie zuerst als .xlsx.</value>
+  </data>
+  <data name="ErrorUtf16" xml:space="preserve">
+    <value>Der Text ist als UTF-16 codiert. Speichern Sie die Datei zuerst als UTF-8.</value>
+  </data>
+  <data name="ErrorUtf32" xml:space="preserve">
+    <value>Der Text ist als UTF-32 codiert. Speichern Sie die Datei zuerst als UTF-8.</value>
+  </data>
+  <data name="ErrorNotText" xml:space="preserve">
+    <value>Die Datei ist weder eine Arbeitsmappe noch eine Textdatei.</value>
+  </data>
+  <data name="ErrorNotAWorkbook" xml:space="preserve">
+    <value>Die Datei ist beschädigt oder keine lesbare Arbeitsmappe. Auch Arbeitsmappen im Format Strict Open XML lassen sich nicht lesen.</value>
+  </data>
+  <data name="ErrorTooLarge" xml:space="preserve">
+    <value>Die Datei ist zu groß, oder eine Zeile oder Zelle darin ist länger, als es ein Blatt zulässt.</value>
+  </data>
+  <data name="ErrorOther" xml:space="preserve">
+    <value>Die Datei konnte nicht gelesen werden.</value>
+  </data>
+  <data name="FailuresTitle" xml:space="preserve">
+    <value>Einige Dateien konnten nicht geöffnet werden</value>
+  </data>
+  <data name="FailuresMessage" xml:space="preserve">
+    <value>Diese Dateien konnten nicht geöffnet werden. Öffnen Sie eine davon einzeln, dann steht der Grund dabei:</value>
+  </data>
+  <data name="FailuresMoreFormat" xml:space="preserve">
+    <value>und {0} weitere</value>
+  </data>
+  <data name="ReadFailedTitle" xml:space="preserve">
+    <value>Die Datei konnte nicht bis zum Ende gelesen werden</value>
+  </data>
+  <data name="ReadFailedReason" xml:space="preserve">
+    <value>Was gelesen wurde, bleibt sichtbar, aber es fehlen Zeilen. Die Datei ist beschädigt oder wurde beim Lesen geändert.</value>
+  </data>
+  <data name="CellsName" xml:space="preserve">
+    <value>Zellen</value>
+  </data>
+  <data name="NoSheetOfCells" xml:space="preserve">
+    <value>Diese Arbeitsmappe hat kein Blatt mit Zellen, das angezeigt werden kann.</value>
+  </data>
+  <data name="SheetWithoutCells" xml:space="preserve">
+    <value>Dieses Blatt hat keine Zellen, die angezeigt werden können.</value>
+  </data>
 </root>

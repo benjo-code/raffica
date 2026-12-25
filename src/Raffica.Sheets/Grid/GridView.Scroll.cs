@@ -215,11 +215,22 @@ internal sealed partial class GridView
     {
         var (most, room) = (MostScroll(), GridScroll.Room(geometry, sheet, Shown));
         var zoom = _zoom / 100.0;
+        SetBars(new Vector(most.X, most.Y), new Vector(room.X, room.Y), new Vector(ColumnStep * zoom, RowStep * zoom));
+    }
+
+    private void ClearBars()
+    {
+        (_shownX, _shownY) = (0, 0);
+        SetBars(default, default, default);
+    }
+
+    private void SetBars(Vector most, Vector room, Vector step)
+    {
         _isSyncingBars = true;
         try
         {
-            Set(_vertical, most.Y, room.Y, _shownY, RowStep * zoom);
-            Set(_horizontal, most.X, room.X, _shownX, ColumnStep * zoom);
+            Set(_vertical, most.Y, room.Y, _shownY, step.Y);
+            Set(_horizontal, most.X, room.X, _shownX, step.X);
         }
         finally
         {

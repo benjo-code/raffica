@@ -138,4 +138,67 @@
   <data name="ReasonNoWorkbook" xml:space="preserve">
     <value>No workbook is open.</value>
   </data>
+  <data name="ErrorTitle" xml:space="preserve">
+    <value>The file could not be opened</value>
+  </data>
+  <data name="ErrorNotFound" xml:space="preserve">
+    <value>The file does not exist (any more).</value>
+  </data>
+  <data name="ErrorAccessDenied" xml:space="preserve">
+    <value>The file is in use, or you are not allowed to read it.</value>
+  </data>
+  <data name="ErrorOldWorkbook" xml:space="preserve">
+    <value>The file is in an older Office format, such as .xls. Save it as .xlsx first.</value>
+  </data>
+  <data name="ErrorEncrypted" xml:space="preserve">
+    <value>The file is encrypted with a password. Remove the password and save it again first.</value>
+  </data>
+  <data name="ErrorBinaryWorkbook" xml:space="preserve">
+    <value>The file is a binary workbook (.xlsb). Save it as .xlsx first.</value>
+  </data>
+  <data name="ErrorOpenDocument" xml:space="preserve">
+    <value>The file is in an OpenDocument format, such as .ods. Save it as .xlsx first.</value>
+  </data>
+  <data name="ErrorUtf16" xml:space="preserve">
+    <value>The text is encoded as UTF-16. Save the file as UTF-8 first.</value>
+  </data>
+  <data name="ErrorUtf32" xml:space="preserve">
+    <value>The text is encoded as UTF-32. Save the file as UTF-8 first.</value>
+  </data>
+  <data name="ErrorNotText" xml:space="preserve">
+    <value>The file is neither a workbook nor a text file.</value>
+  </data>
+  <data name="ErrorNotAWorkbook" xml:space="preserve">
+    <value>The file is damaged, or it is not a workbook that can be read. A workbook saved as Strict Open XML is one of those.</value>
+  </data>
+  <data name="ErrorTooLarge" xml:space="preserve">
+    <value>The file is too large, or a row or cell in it is longer than a sheet can hold.</value>
+  </data>
+  <data name="ErrorOther" xml:space="preserve">
+    <value>The file could not be read.</value>
+  </data>
+  <data name="FailuresTitle" xml:space="preserve">
+    <value>Some files could not be opened</value>
+  </data>
+  <data name="FailuresMessage" xml:space="preserve">
+    <value>These files could not be opened. Open one of them alone to see the reason:</value>
+  </data>
+  <data name="FailuresMoreFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="ReadFailedTitle" xml:space="preserve">
+    <value>The file could not be read to the end</value>
+  </data>
+  <data name="ReadFailedReason" xml:space="preserve">
+    <value>What was read stays on screen, but rows are missing. The file is damaged, or it changed while it was read.</value>
+  </data>
+  <data name="CellsName" xml:space="preserve">
+    <value>Cells</value>
+  </data>
+  <data name="NoSheetOfCells" xml:space="preserve">
+    <value>This workbook has no sheet of cells to show.</value>
+  </data>
+  <data name="SheetWithoutCells" xml:space="preserve">
+    <value>This sheet has no cells to show.</value>
+  </data>
 </root>

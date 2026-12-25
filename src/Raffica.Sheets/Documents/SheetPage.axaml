@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:grid="using:Raffica.Sheets.Grid"
+             x:Class="Raffica.Sheets.Documents.SheetPage">
+  <UserControl.Styles>
+    <!-- The focus ring of the shell, inside the edge: the cells fill their place and cut off what is drawn outside. -->
+    <Style Selector="grid|GridView">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border AdornerLayer.IsClipEnabled="False"
+                  BorderThickness="2"
+                  BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+  <!-- An empty place takes no room. The grid brings its scroll bars. -->
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Decorator x:Name="FormulaBarPlace" />
+    <Decorator x:Name="NotesPlace" Grid.Row="1" />
+    <Decorator x:Name="FixBarPlace" Grid.Row="2" />
+    <Decorator x:Name="CellsPlace" Grid.Row="3" />
+    <Border x:Name="StatementPlace"
+            Grid.Row="3"
+            IsVisible="False"
+            Background="{DynamicResource Raffica.Brush.Surface.Band}">
+      <TextBlock x:Name="StatementText"
+                 Margin="24"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource Raffica.Brush.Text.Secondary}" />
+    </Border>
+    <Decorator x:Name="SheetTabsPlace" Grid.Row="4" />
+  </Grid>
+</UserControl>

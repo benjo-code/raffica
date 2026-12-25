@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -5,6 +6,8 @@ using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Sheets;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Dialogs;
+using Raffica.Sheets.Documents;
 using Raffica.Shell.Controls;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
@@ -14,6 +17,53 @@ namespace Raffica.SheetsApp.Tests.Dialogs;
 /// <summary>The cards the window shows: what they say, the button Enter presses, and Esc.</summary>
 public sealed class CardFooterTests
 {
+    /// <summary>The cards the app makes itself, by the method that makes them.</summary>
+    private static readonly Dictionary<string, Func<Action, Dialog>> s_factories = new()
+    {
+        ["OpenErrorCard.Create"] = done => OpenErrorCard.Create("a.xlsx", OpenError.Other, done),
+        ["OpenErrorCard.CreateForRest"] = done => OpenErrorCard.CreateForRest("a.xlsx", done),
+        ["OpenFailuresCard.Create"] = done => OpenFailuresCard.Create(["a.xlsx", "b.xlsx"], done),
+    };
+
+    [Fact]
+    public void EveryCardOfTheAppIsListed()
+    {
+        var made = typeof(SheetsWindow).Assembly.GetTypes()
+            .SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            .Where(m => m.ReturnType == typeof(Dialog) && !m.IsPrivate && !m.Name.Contains('<', StringComparison.Ordinal))
+            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}");
+        Assert.Equal(s_factories.Keys.Order(StringComparer.Ordinal), made.Order(StringComparer.Ordinal));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("OpenErrorCard.Create")]
+    [InlineData("OpenErrorCard.CreateForRest")]
+    [InlineData("OpenFailuresCard.Create")]
+    public async Task EveryCardOfTheAppClosesWithItsButtonAndWithEsc(string factory)
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        foreach (var isKey in new[] { true, false })
+        {
+            var closed = window.Dialogs.ShowAsync<bool>(done => s_factories[factory](() => done(true)));
+            var card = Card(window);
+            var footer = Assert.IsType<StackPanel>(card.Footer);
+            var button = Assert.Single(footer.GetVisualDescendants().OfType<Button>());
+            Assert.Equal(("PART_Ok", true), (button.Name, button.IsDefault));
+            if (isKey)
+            {
+                Press(window, PhysicalKey.Escape);
+            }
+            else
+            {
+                Click(button);
+            }
+
+            Assert.False(window.Host.IsOpen);
+            Assert.True(await closed);
+        }
+    }
+
     [AvaloniaFact]
     public void AboutNamesRafficaSheetsAndItsVersion()
     {

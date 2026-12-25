@@ -704,6 +704,31 @@ public sealed class GridViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void AViewThatLosesItsSheetIsAsNew()
+    {
+        var (window, view) = Show(new SheetKit().Fill(2_000).Scene());
+        window.MouseWheel(s_middle, new Vector(0, -10));
+        view.GoTo(new CellRange(new CellRef(500, 1), new CellRef(500, 1)));
+        var said = 0;
+        view.PositionChanged += () => said++;
+        view.SelectionChanged += () => said++;
+
+        view.Clear();
+        window.UpdateLayout();
+        window.CaptureRenderedFrame()?.Dispose();
+        Assert.Equal((null, null, 2), (view.Scene, view.LastFrame, said));
+        Assert.Equal((GridSelection.At(default), 0.0, null), (view.Position.Selection, view.Position.ScrollY, view.Position.Sizes));
+        Assert.All(view.GetVisualDescendants().OfType<ScrollBar>(), bar => Assert.Equal((false, 0.0, 0.0), (bar.IsEnabled, bar.Maximum, bar.Value)));
+        window.MouseWheel(s_middle, new Vector(0, -10));
+        view.Clear();
+        Assert.Equal((0.0, 2), (view.Position.ScrollY, said));
+
+        view.Update(new SheetKit().Fill(100).Scene());
+        window.MouseWheel(s_middle, new Vector(0, -1));
+        Assert.Equal(3 * Row, view.Position.ScrollY);
+    }
+
+    [AvaloniaFact]
     public void AViewWithoutASheetDoesNothing()
     {
         var view = new GridView(Shaper());

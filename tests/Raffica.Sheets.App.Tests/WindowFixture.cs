@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -8,7 +9,9 @@ using Avalonia.VisualTree;
 using Raffica.Core.Settings;
 using Raffica.Hosting;
 using Raffica.Sheets;
+using Raffica.Sheets.Reading;
 using Raffica.Sheets.Settings;
+using Raffica.SheetsApp.Tests.Documents;
 using Raffica.Shell.Controls;
 using Xunit;
 
@@ -69,13 +72,32 @@ internal sealed class WindowFixture : IDisposable
         return window;
     }
 
-    /// <summary>An empty file in the folder of the fixture.</summary>
-    public string NewFile(string name)
+    /// <summary>A file in the folder of the fixture: these bytes, or a small workbook or text file by its name.</summary>
+    public string NewFile(string name, byte[]? content = null)
     {
         var path = Path.Combine(Folder, name);
-        File.WriteAllBytes(path, []);
+        File.WriteAllBytes(path, content ?? (Path.GetExtension(name).StartsWith(".xls", StringComparison.Ordinal) ? SampleFiles.Workbook(3) : SampleFiles.Records(3)));
         return path;
     }
+
+    /// <summary>Shows a window and opens the files in it.</summary>
+    public async Task<SheetsWindow> ShowWithAsync(params string[] files)
+    {
+        var window = Show(files);
+        await WaitAsync(() => window.Workspace.Tabs.Count == files.Length);
+        Layout(window);
+        return window;
+    }
+
+    /// <summary>The next windows read no more than the first screens of the sheets as long as the event is not set, and nothing at all of <paramref name="heldSheet"/>.</summary>
+    public void HoldBack(ManualResetEventSlim rest, int heldSheet = -1) => BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) =>
+        WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), step =>
+        {
+            if (step.StopRow > ReadSteps.First || step.Sheet == heldSheet)
+            {
+                rest.Wait(step.Token);
+            }
+        }, null, token);
 
     /// <summary>Seeds the recent list, the newest file last.</summary>
     public void SeedRecent(params string[] paths)
@@ -164,6 +186,19 @@ internal sealed class WindowFixture : IDisposable
         }
 
         Pump();
-        Directory.Delete(Folder, recursive: true);
+
+        // The worker of a file closes it a moment after its tab.
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                Directory.Delete(Folder, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (i < 400 && (ex is IOException or UnauthorizedAccessException))
+            {
+                Thread.Sleep(25);
+            }
+        }
     }
 }

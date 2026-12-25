@@ -115,6 +115,22 @@ internal sealed partial class GridView : Control
             Math.Max(0, axis.Offset(Math.Min(start, axis.Count)) - axis.Offset(Math.Min(frozen, axis.Count)));
     }
 
+    /// <summary>Shows no sheet until the next <see cref="Show"/>. The view stays where it is and keeps the keyboard.</summary>
+    public void Clear()
+    {
+        if (Scene is null)
+        {
+            return;
+        }
+
+        (Scene, _geometry, _builder, LastFrame, _target) = (null, null, null, null, null);
+        (_selection, _wantedX, _wantedY, _wheelZoomRemainder) = (s_firstCell, 0, 0, 0);
+        ClearBars();
+        InvalidateVisual();
+        PositionChanged?.Invoke();
+        SelectionChanged?.Invoke();
+    }
+
     /// <summary>Shows a newer capture of the same sheet. The first cell in view stays the first, whatever the rows in front of it measure now.</summary>
     public void Update(SheetScene scene)
     {

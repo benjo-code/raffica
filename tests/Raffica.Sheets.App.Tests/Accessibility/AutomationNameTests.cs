@@ -23,13 +23,15 @@ public sealed class AutomationNameTests
         TestCulture.Use(language);
         using var fixture = new WindowFixture();
         fixture.SeedRecent(fixture.NewFile("a.xlsx"), fixture.NewFile("b.csv"));
-        var window = fixture.Show();
-        window.Bar.Tabs.Items.Add(new Raffica.Shell.Frame.DocumentTab("c.xlsx"));
+        var window = await fixture.ShowWithAsync(fixture.NewFile("c.xlsx"));
+        window.ShowStart();
+        Layout(window);
         await WaitAsync(() => window.Start.RowBuildCount > 0);
         var problems = new List<string>();
         Check("Start", window);
 
         window.HideStart();
+        Assert.True(NameOf(window.Workspace.Active!.View.Cells) is { Length: > 0 });
         foreach (var tab in window.Ribbon.Definition!.Tabs)
         {
             window.Ribbon.ActiveTab = tab;

@@ -63,9 +63,11 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Host = new DialogHost { Content = Frame };
         Content = Host;
         Dialogs = new DialogQueue(Host);
+        Flow = CreateFlow();
         _handover = new HandoverQueue(this, Host);
         _settings = new SheetsSettingsController(settings, Host, SetCompact, options.HighContrast);
         AttachTitleBar(settings.Shell);
+        AttachChips();
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -140,12 +142,13 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     internal Task OpenFilesAsync(IReadOnlyList<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        if (paths.Count > 0 && !IsClosing)
+        if (paths.Count == 0 || IsClosing)
         {
-            FilesArrived?.Invoke(paths);
+            return Task.CompletedTask;
         }
 
-        return Task.CompletedTask;
+        FilesArrived?.Invoke(paths);
+        return Flow.OpenManyAsync(paths);
     }
 
     /// <summary>
@@ -279,11 +282,6 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
     Task IHandoverTarget.OpenAsync(IReadOnlyList<string> paths) => GuardAsync(() => OpenFilesAsync(paths));
 
-    // The card for a file that is not there comes with the opening of files.
-    void IHandoverTarget.ReportMissing(IReadOnlyList<string> names)
-    {
-    }
-
     /// <summary>Restores a minimized window and brings it to the front.</summary>
     public void BringToFront()
     {
@@ -306,6 +304,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         AppDomain.CurrentDomain.ProcessExit -= _processExit;
+        Workspace.Dispose();
         _keyTips?.Dispose();
         if (Placement.ToStore() is { } placement)
         {

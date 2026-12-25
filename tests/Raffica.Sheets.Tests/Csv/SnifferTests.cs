@@ -152,6 +152,8 @@ public sealed class SnifferTests
     public void BinaryDataIsRefused()
     {
         Assert.Equal(CsvProblem.Binary, ProblemOf([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x21, 0x00, 0xFF, 0x00]));
+        Assert.Equal(CsvProblem.Binary, ProblemOf([1, 0, 0, 0, 2, 0, 0, 0, 200, 0, 0, 0]));
+        Assert.Equal(CsvProblem.Binary, ProblemOf([0, 0, 0, 0, 0, 0, 0, 0]));
         Assert.Equal(CsvProblem.Binary, ProblemOf([.. Enumerable.Range(0, 2000).Select(i => i % 3 == 0 ? (byte)1 : (byte)'a')]));
     }
 
@@ -164,5 +166,8 @@ public sealed class SnifferTests
         Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.BigEndianUnicode.GetBytes("a,b\r\n1,2\r\n")));
         Assert.Equal(CsvProblem.Utf32, ProblemOf([0xFF, 0xFE, 0, 0, .. Encoding.UTF32.GetBytes("a,b\r\n")]));
         Assert.Equal(CsvProblem.Utf32, ProblemOf([0, 0, 0xFE, 0xFF, 0, 0, 0, (byte)'a']));
+        Assert.Equal(CsvProblem.Utf32, ProblemOf(Encoding.UTF32.GetBytes("a,b\r\n1,2\r\n")));
+        Assert.Equal(CsvProblem.Utf32, ProblemOf(new UTF32Encoding(bigEndian: true, byteOrderMark: false).GetBytes("Größe,b\r\n1,€\r\n")));
+        Assert.Equal(CsvProblem.Utf32, ProblemOf(new UTF32Encoding(bigEndian: true, byteOrderMark: false).GetBytes("a,b\r\n")[..18]));
     }
 }

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Raffica.Hosting.Crash;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Documents;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 
@@ -42,6 +43,7 @@ internal sealed partial class SheetsWindow
         Ribbon.EndPeek();
         Tabs.Selected = null;
         ShowParts();
+        UpdateTitle();
 
         // The part that had the focus left the window: Start takes it, so its keys still reach it.
         Dispatcher.Post(
@@ -62,6 +64,9 @@ internal sealed partial class SheetsWindow
         {
             IsStartShown = false;
             ShowParts();
+            ShowCurrentChip();
+            UpdateTitle();
+            FocusDocument(evenFromAnotherPart: false);
         }
     }
 
@@ -99,12 +104,12 @@ internal sealed partial class SheetsWindow
         return start;
     }
 
-    // A file whose folder is gone leaves the list, as a file that is gone does.
+    // A file whose folder is gone is a file that is gone.
     private async Task OpenFolderOfAsync(RecentFile entry)
     {
         if (!await FolderOpener(entry.Folder) && !IsClosing)
         {
-            _recent.Remove(entry.Path);
+            ReportFailures([new OpenFailure(entry.Path, OpenError.NotFound)]);
         }
     }
 

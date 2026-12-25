@@ -71,6 +71,7 @@ internal sealed partial class SheetsWindow
     private RibbonView CreateRibbon(bool hold)
     {
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
+        Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();
         Actions[SheetsCommandIds.About] = _ => _ = GuardAsync(ShowAboutAsync);
 
@@ -160,6 +161,14 @@ internal sealed partial class SheetsWindow
                 HideStart();
             }
 
+            return;
+        }
+
+        if (e.Key == Key.Tab && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control && Workspace.Active is not null)
+        {
+            e.Handled = true;
+            Workspace.SelectNeighbor(previous: e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            HideStart();
             return;
         }
 

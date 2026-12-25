@@ -63,4 +63,32 @@ internal static class SheetsStrings
     public static string CmdNavigator => Table.Get("CmdNavigator");
     public static string DescNavigator => Table.Get("DescNavigator");
     public static string ReasonNoWorkbook => Table.Get("ReasonNoWorkbook");
+    public static string ErrorTitle => Table.Get("ErrorTitle");
+    public static string ErrorNotFound => Table.Get("ErrorNotFound");
+    public static string ErrorAccessDenied => Table.Get("ErrorAccessDenied");
+    public static string ErrorOldWorkbook => Table.Get("ErrorOldWorkbook");
+    public static string ErrorEncrypted => Table.Get("ErrorEncrypted");
+    public static string ErrorBinaryWorkbook => Table.Get("ErrorBinaryWorkbook");
+    public static string ErrorOpenDocument => Table.Get("ErrorOpenDocument");
+    public static string ErrorUtf16 => Table.Get("ErrorUtf16");
+    public static string ErrorUtf32 => Table.Get("ErrorUtf32");
+    public static string ErrorNotText => Table.Get("ErrorNotText");
+    public static string ErrorNotAWorkbook => Table.Get("ErrorNotAWorkbook");
+    public static string ErrorTooLarge => Table.Get("ErrorTooLarge");
+    public static string ErrorOther => Table.Get("ErrorOther");
+    public static string FailuresTitle => Table.Get("FailuresTitle");
+    public static string FailuresMessage => Table.Get("FailuresMessage");
+    public static string FailuresMoreFormat => Table.Get("FailuresMoreFormat");
+    public static string ReadFailedTitle => Table.Get("ReadFailedTitle");
+    public static string ReadFailedReason => Table.Get("ReadFailedReason");
+    public static string CellsName => Table.Get("CellsName");
+    public static string NoSheetOfCells => Table.Get("NoSheetOfCells");
+    public static string SheetWithoutCells => Table.Get("SheetWithoutCells");
+
+    /// <summary>Fills the <c>{0}</c> of a template.</summary>
+    public static string Fill(string template, object? value)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        return template.Replace("{0}", Convert.ToString(value, Culture), StringComparison.Ordinal);
+    }
 }

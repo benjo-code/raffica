@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Sheets;
+using Raffica.SheetsApp.Tests.Documents;
 using Raffica.Shell.Frame;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
@@ -41,6 +42,34 @@ public sealed class StartupTests
         Assert.Null(window.Frame.LeftPane);
         Assert.Null(window.Frame.RightPane);
         Assert.Null(window.Status.ZoomMenu);
+    }
+
+    // The fonts are the dearest of it: they are looked for when the first file has something to draw.
+    [AvaloniaFact]
+    public async Task StartupCreatesNoDocumentWork()
+    {
+        using var fixture = new WindowFixture();
+        fixture.SeedRecent(fixture.NewFile("a.xlsx"));
+        var opened = 0;
+        fixture.BeforeShow = window =>
+        {
+            var opener = window.Flow.Opener;
+            window.Flow.Opener = (path, isCsv, csv, token) =>
+            {
+                opened++;
+                Assert.False(window.HasShaper);
+                return opener(path, isCsv, csv, token);
+            };
+        };
+        var window = fixture.Show();
+        await WaitAsync(() => window.Start.Recent is not null);
+        HideAndLayOut(window);
+        Assert.Equal((0, false, 0, null), (opened, window.HasShaper, window.Workspace.Tabs.Count, window.DocumentPane.Content));
+
+        await window.OpenFilesAsync([Path.Combine(fixture.Folder, "gone.xlsx"), fixture.NewFile("not.ods", SampleFiles.OpenDocument)]);
+        Assert.Equal((0, false), (opened, window.HasShaper));
+        await window.OpenFilesAsync([fixture.NewFile("b.csv")]);
+        Assert.Equal((1, true), (opened, window.HasShaper));
     }
 
     // A check needs the update flow or an HTTP client: the compiled app names neither (the About card of the same library shows that the reading works), and the window has no place for its result.

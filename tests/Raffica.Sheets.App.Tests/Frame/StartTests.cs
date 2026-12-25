@@ -98,6 +98,9 @@ public sealed class StartTests
 
         Click(await RowAsync(window, "a.xlsx"));
         Assert.Equal([a], fixture.Arrived);
+        await WaitAsync(() => !window.IsStartShown);
+        window.ShowStart();
+        Layout(window);
 
         RunFromMenu(window, await RowAsync(window, "a.xlsx"), 1);
         await WaitAsync(() => window.Start.Recent!.Single(r => r.Path == a).Pinned);
@@ -118,6 +121,7 @@ public sealed class StartTests
         var window = fixture.Show();
         RunFromMenu(window, await RowAsync(window, "c.xlsx"), 2);
         await WaitAsync(() => window.Start.Recent!.Count == 0);
+        Assert.True(window.Host.IsOpen, "the user is told why the file is no longer there");
     }
 
     [AvaloniaFact]

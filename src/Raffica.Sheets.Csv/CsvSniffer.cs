@@ -6,8 +6,8 @@ namespace Raffica.Sheets.Csv;
 
 /// <summary>
 /// Finds encoding, separator, quote and decimal mark from the first bytes of a file.
-/// A byte order mark decides the encoding. Without one, zero bytes mean UTF-16 when they stand in every other place and no text otherwise, as do many control
-/// characters; valid UTF-8 is UTF-8, provisionally when it is all ASCII; anything else is Windows-1252, the only other code page there is a guess for.
+/// A byte order mark decides the encoding. Without one, zero bytes mean UTF-16 when they stand in every other place, UTF-32 when only one or two bytes of every
+/// four are none, and no text otherwise, as do many control characters; valid UTF-8 is UTF-8, provisionally when it is all ASCII; anything else is Windows-1252, the only other code page there is a guess for.
 /// </summary>
 internal static class CsvSniffer
 {
@@ -66,13 +66,14 @@ internal static class CsvSniffer
 
     private static void CheckIsText(ReadOnlySpan<byte> head)
     {
-        var (evenZeros, oddZeros, controls) = (0, 0, 0);
+        // By the place in a group of four bytes.
+        Span<int> zeros = stackalloc int[4];
+        var controls = 0;
         for (var i = 0; i < head.Length; i++)
         {
             if (head[i] == 0)
             {
-                evenZeros += 1 - (i & 1);
-                oddZeros += i & 1;
+                zeros[i & 3]++;
             }
             else if (head[i] < ' ' && head[i] is not ((byte)'\t' or (byte)'\n' or (byte)'\f' or (byte)'\r'))
             {
@@ -80,8 +81,14 @@ internal static class CsvSniffer
             }
         }
 
+        var (evenZeros, oddZeros) = (zeros[0] + zeros[2], zeros[1] + zeros[3]);
         if (evenZeros + oddZeros > 0)
         {
+            if (controls * 100 <= head.Length && (IsUtf32(zeros[3], zeros[2], zeros[0], head.Length) || IsUtf32(zeros[0], zeros[1], zeros[3], head.Length)))
+            {
+                throw new CsvFormatException(CsvProblem.Utf32);
+            }
+
             var isUtf16 = Math.Min(evenZeros, oddZeros) == 0 && Math.Max(evenZeros, oddZeros) >= head.Length / 2 * 9 / 10;
             throw new CsvFormatException(isUtf16 ? CsvProblem.Utf16 : CsvProblem.Binary);
         }
@@ -91,6 +98,10 @@ internal static class CsvSniffer
             throw new CsvFormatException(CsvProblem.Binary);
         }
     }
+
+    /// <summary>Of the four bytes of a character the highest is always zero, the next one in all but emoji and the like, and the lowest seldom.</summary>
+    private static bool IsUtf32(int highest, int next, int lowest, int length) =>
+        highest >= length / 4 && next >= length / 4 * 9 / 10 && lowest <= length / 40;
 
     /// <summary>The head without the first bytes of a character that goes on behind it.</summary>
     private static ReadOnlySpan<byte> WithoutCutCharacter(ReadOnlySpan<byte> head)

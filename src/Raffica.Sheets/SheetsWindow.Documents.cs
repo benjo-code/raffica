@@ -1,0 +1,199 @@
+using System.Collections.Specialized;
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Raffica.Fonts;
+using Raffica.Hosting;
+using Raffica.Sheets.Dialogs;
+using Raffica.Sheets.Documents;
+using Raffica.Sheets.Grid;
+using Raffica.Sheets.Reading;
+using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
+
+namespace Raffica.Sheets;
+
+/// <summary>The open files: a chip in the title bar and a page in the document slot for each, and the cards for those that did not open.</summary>
+internal sealed partial class SheetsWindow
+{
+    private TextShaper? _shaper;
+    private bool _isSettingChip;
+
+    internal SheetsWorkspace Workspace { get; } = new();
+
+    internal OpenFlow Flow { get; }
+
+    /// <summary>Whether the fonts of the cells were asked for: the first file does it.</summary>
+    internal bool HasShaper => _shaper is not null;
+
+    private OpenFlow CreateFlow()
+    {
+        Workspace.TabsChanged += OnTabsChanged;
+        Workspace.ActiveChanged += ShowActiveTab;
+        Workspace.Selected += HideStart;
+        HasWorkbook = () => Workspace.Active is not null;
+        return new OpenFlow(
+            Workspace,
+            static (path, isCsv, csv, token) => WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.CurrentCulture, DateOnly.FromDateTime(DateTime.Now), token),
+            CreateTab,
+            ReportFailures);
+    }
+
+    private void AttachChips()
+    {
+        Tabs.CloseRequested += chip =>
+        {
+            if (TabOf(chip) is { } tab)
+            {
+                Workspace.Close(tab);
+            }
+            else
+            {
+                Tabs.Items.Remove(chip);
+            }
+        };
+        Tabs.MoveRequested += (chip, index) =>
+        {
+            if (TabOf(chip) is { } tab)
+            {
+                Workspace.Move(tab, index);
+            }
+        };
+        Tabs.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == DocumentTabs.SelectedProperty && !_isSettingChip && TabOf(Tabs.Selected) is { } tab)
+            {
+                Workspace.Select(tab);
+            }
+        };
+    }
+
+    private SheetsTab? TabOf(DocumentTab? chip) => Workspace.Tabs.FirstOrDefault(t => ReferenceEquals(t.Chip, chip));
+
+    private SheetsTab CreateTab(string path, WorkbookSession session)
+    {
+        var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()));
+        tab.View.Cells.FirstFrameDrawn += Ribbon.ReleaseBand;
+        tab.ReadFailed += () => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), done));
+        tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
+        tab.Changed += () =>
+        {
+            if (ReferenceEquals(Workspace.Active, tab))
+            {
+                RefreshCommandStates();
+            }
+        };
+        return tab;
+    }
+
+    private void OnTabsChanged(NotifyCollectionChangedEventArgs e)
+    {
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Add:
+                var added = (SheetsTab)e.NewItems![0]!;
+                _recent.Touch(added.Path);
+                Tabs.Items.Insert(Math.Min(e.NewStartingIndex, Tabs.Items.Count), added.Chip);
+                HideStart();
+                break;
+            case NotifyCollectionChangedAction.Remove:
+                Tabs.Items.Remove(((SheetsTab)e.OldItems![0]!).Chip);
+                break;
+            case NotifyCollectionChangedAction.Move:
+                Tabs.Items.Move(e.OldStartingIndex, e.NewStartingIndex);
+                break;
+        }
+    }
+
+    // A file that is closed while Start shows leaves Start where it is; the last one closed gives way to it.
+    private void ShowActiveTab()
+    {
+        DocumentPane.Content = Workspace.Active?.View;
+        if (Workspace.Active is null)
+        {
+            ShowStart();
+        }
+        else if (!IsStartShown)
+        {
+            ShowCurrentChip();
+            FocusDocument(evenFromAnotherPart: true);
+        }
+
+        UpdateTitle();
+        RefreshCommandStates();
+    }
+
+    private void ShowCurrentChip()
+    {
+        _isSettingChip = true;
+        Tabs.Selected = Workspace.Active?.Chip;
+        _isSettingChip = false;
+    }
+
+    private void UpdateTitle() =>
+        Title = !IsStartShown && Workspace.Active is { } tab ? $"{ShownName(tab.Path)} - {SheetsStrings.WindowTitle}" : SheetsStrings.WindowTitle;
+
+    /// <summary>
+    /// The page takes the keyboard once it is on screen, without a ring: nobody moved there with a key. A text box keeps it, and without <paramref name="evenFromAnotherPart"/> every control that is still there.
+    /// </summary>
+    private void FocusDocument(bool evenFromAnotherPart) => Dispatcher.Post(
+        () =>
+        {
+            var focused = FocusedElement() as Control;
+            var isKept = focused is { IsEffectivelyVisible: true } && (!evenFromAnotherPart || focused is TextBox);
+            if (!IsStartShown && Workspace.Active is not null && !Host.IsOpen && !isKept)
+            {
+                _paneFocus.Follow(DocumentPane);
+                DocumentPane.FocusFirst(NavigationMethod.Unspecified);
+            }
+        },
+        DispatcherPriority.Background);
+
+    // The document of the chip that has the keyboard, else the one on screen.
+    private void CloseTab()
+    {
+        if ((FocusedElement() is DocumentTabItem chip ? TabOf(chip.Model) : Workspace.Active) is { } tab)
+        {
+            Workspace.Close(tab);
+        }
+    }
+
+    // ---- files that did not open ----
+
+    private void ReportFailures(IReadOnlyList<OpenFailure> failures)
+    {
+        foreach (var failure in failures.Where(f => f.Error == OpenError.NotFound))
+        {
+            _recent.Remove(failure.Path);
+        }
+
+        if (failures.Count > 1)
+        {
+            ShowCard(done => OpenFailuresCard.Create([.. failures.Select(f => ShownName(f.Path))], done));
+        }
+        else if (failures.Count == 1)
+        {
+            ShowCard(done => OpenErrorCard.Create(ShownName(failures[0].Path), failures[0].Error, done));
+        }
+    }
+
+    private void ShowCard(Func<Action, Dialog> create)
+    {
+        if (!IsClosing)
+        {
+            _ = Dialogs.ShowAsync<bool>(done => create(() => done(true)));
+        }
+    }
+
+    /// <summary>The name of a file as a card and the title show it: cut, because a path can come from anywhere.</summary>
+    private static string ShownName(string path)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return HandoverQueue.Shorten(string.IsNullOrEmpty(name) ? path : name);
+    }
+
+    string IHandoverTarget.ShownName(string path) => ShownName(path);
+
+    void IHandoverTarget.ReportMissing(IReadOnlyList<string> names) => ReportFailures([.. names.Select(n => new OpenFailure(n, OpenError.NotFound))]);
+}
