@@ -362,6 +362,37 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await using var alone = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATextFileChangedBehindItsFirstScreenKeepsWhatIsShownAndSaysSo(bool isCutOff)
+    {
+        var path = Text(Records(3_000));
+
+        // A file system with coarse times gives a change right after this the same time.
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+        var session = await OpenAsync(path, hold: true);
+        await using (var other = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            if (isCutOff)
+            {
+                other.SetLength(500);
+            }
+            else
+            {
+                other.Write(Encoding.UTF8.GetBytes(Records(3_000).Replace('1', '7')));
+            }
+        }
+
+        _rest.Set();
+        await UntilAsync(session, () => session.Failure is not null || session.Outline.IsComplete);
+
+        Assert.IsAssignableFrom<IOException>(session.Failure);
+        Assert.Same(session.Failure, session.FailureOf(0));
+        var shown = session.Scene(0)!.Sheet;
+        Assert.Equal((false, false, 201, CellValue.Num(111)), (session.Csv!.IsComplete, shown.IsComplete, shown.LoadedRows, shown.Cells.Get(111, 0)));
+    }
+
     [Fact]
     public async Task ATextFileThatEndsEarlyKeepsItsFirstScreen()
     {

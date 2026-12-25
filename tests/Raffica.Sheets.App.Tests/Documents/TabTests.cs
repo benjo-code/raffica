@@ -275,6 +275,32 @@ public sealed class TabTests
         Assert.Same(tab, Assert.Single(window.Workspace.Tabs));
     }
 
+    // As a program does it that writes its export again.
+    [AvaloniaFact]
+    public async Task ATextFileThatIsCutOffWhileItIsReadShowsOneCardAndKeepsTheRows()
+    {
+        using var rest = new ManualResetEventSlim();
+        using var fixture = new WindowFixture();
+        fixture.HoldBack(rest);
+        var file = fixture.NewFile("export.csv", SampleFiles.Records(3_000));
+        var window = await fixture.ShowWithAsync(file);
+        var tab = window.Workspace.Active!;
+        await using (var other = new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            other.SetLength(100);
+        }
+
+        rest.Set();
+        await WaitAsync(() => window.Host.IsOpen || tab.Session.Outline.IsComplete);
+
+        Assert.True(window.Host.IsOpen);
+        Assert.Equal("The file could not be read to the end", Card(window).Title);
+        Assert.Contains(Card(window).GetVisualDescendants().OfType<TextBlock>(), t => t.Text == SheetsStrings.ReadFailedOther);
+        Press(window, PhysicalKey.Escape);
+        var sheet = tab.View.Cells.Scene!.Sheet;
+        Assert.Equal((false, 201, CellValue.Num(200)), (sheet.IsComplete, sheet.LoadedRows, sheet.Cells.Get(200, 0)));
+    }
+
     [AvaloniaFact]
     public async Task ARowThatNoSheetCanHoldIsNamedAsTheCause()
     {

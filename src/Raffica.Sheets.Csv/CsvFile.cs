@@ -5,7 +5,8 @@ namespace Raffica.Sheets.Csv;
 
 /// <summary>
 /// An open delimited text file. <see cref="ReadFirstScreen"/> gives its first rows at once and <see cref="ReadRest"/> the whole file as another workbook, so the
-/// first one can be shown meanwhile. A file that cannot be read is a <see cref="CsvFormatException"/>. One thread at a time uses the file.
+/// first one can be shown meanwhile. A file that cannot be read is a <see cref="CsvFormatException"/>. One that another program cut off or wrote again since it was
+/// opened is an <see cref="IOException"/> and never a complete import, as far as its length and time tell; one that has grown is read. One thread at a time uses the file.
 /// </summary>
 public sealed class CsvFile : IDisposable
 {
@@ -15,13 +16,19 @@ public sealed class CsvFile : IDisposable
     private readonly SafeFileHandle _file;
     private readonly CsvOptions _options;
     private readonly int _maxCellBlocks;
+    private readonly long _length;
+    private readonly DateTime _lastWrite;
 
     private CsvFormat? _format;
     private bool _fellBack;
     private CsvImport? _first;
     private CsvImport? _all;
 
-    private CsvFile(SafeFileHandle file, CsvOptions options, int maxCellBlocks) => (_file, _options, _maxCellBlocks) = (file, options, maxCellBlocks);
+    private CsvFile(SafeFileHandle file, CsvOptions options, int maxCellBlocks)
+    {
+        (_file, _options, _maxCellBlocks) = (file, options, maxCellBlocks);
+        (_length, _lastWrite) = (RandomAccess.GetLength(file), File.GetLastWriteTimeUtc(file));
+    }
 
     /// <summary>Opens a file and reads nothing yet; another program may have it open. Options outside their range throw an <see cref="ArgumentException"/>. An <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> goes to the caller, here and when reading.</summary>
     public static CsvFile Open(string path, CsvOptions? options = null) => Open(path, options, DefaultMaxCellBlocks);
@@ -44,8 +51,16 @@ public sealed class CsvFile : IDisposable
 
         while (_all is null)
         {
-            // Null: what was taken for UTF-8 is not, and it has to be read again.
-            _all = Import(_format ??= DetectFormat(), token);
+            try
+            {
+                // Null: what was taken for UTF-8 is not, and it has to be read again.
+                _all = Import(_format ??= DetectFormat(), token);
+            }
+            catch (CsvFormatException) when (IsChanged())
+            {
+                // Pieces of two states of the file can look like anything.
+                throw Changed();
+            }
         }
 
         return _all;
@@ -76,7 +91,28 @@ public sealed class CsvFile : IDisposable
             throw new ArgumentException("The separator and the decimal mark are the same.", nameof(options));
         }
 
-        return new CsvFile(File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan), options, maxCellBlocks);
+        var file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
+        try
+        {
+            return new CsvFile(file, options, maxCellBlocks);
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    private static IOException Changed() => new("The file was changed while it was read.");
+
+    /// <summary>
+    /// Whether another program cut the file off or wrote it again since it was opened. One that has grown counts as a log that somebody writes on; that it was
+    /// emptied first and is longer now cannot be told from its length.
+    /// </summary>
+    private bool IsChanged()
+    {
+        var length = RandomAccess.GetLength(_file);
+        return length < _length || (length == _length && File.GetLastWriteTimeUtc(_file) != _lastWrite);
     }
 
     private CsvFormat DetectFormat()
@@ -142,6 +178,11 @@ public sealed class CsvFile : IDisposable
 
     private CsvImport Result(SheetFiller filler, CsvFormat format, bool isComplete, bool hasInvalidBytes, bool isSequential, CancellationToken token)
     {
+        if (isComplete && IsChanged())
+        {
+            throw Changed();
+        }
+
         var workbook = filler.Finish(isComplete, token);
         return new(workbook, format with { Provisional = format.Provisional && !isComplete }, filler.Columns, isComplete, filler.RowsNotLoaded, _fellBack)
         {
