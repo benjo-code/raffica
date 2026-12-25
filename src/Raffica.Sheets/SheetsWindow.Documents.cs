@@ -46,7 +46,8 @@ internal sealed partial class SheetsWindow
         HasWorkbook = () => Workspace.Active is not null;
         return new OpenFlow(
             Workspace,
-            static (path, isCsv, csv, token) => WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.CurrentCulture, DateOnly.FromDateTime(DateTime.Now), token),
+            static (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
+                path, isCsv, csv, CultureInfo.CurrentCulture, DateOnly.FromDateTime(DateTime.Now), null, null, token, WorkbookSession.RestHold),
             CreateTab,
             ReportFailures);
     }
@@ -88,6 +89,9 @@ internal sealed partial class SheetsWindow
         };
         tab.View.Cells.FirstFrameDrawn += () =>
         {
+            // The rest of the file was waiting for this picture.
+            tab.Session.ReleaseRead();
+
             // An empty sheet has no cells to wait for.
             if (tab.View.Cells.Scene?.Sheet is { IsComplete: true, UsedRows: 0 })
             {

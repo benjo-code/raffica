@@ -18,6 +18,10 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     // Only a test that fails waits as long.
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(60);
 
+    // A hold that no test sits out, and what is waited for something that must come before it is over.
+    private static readonly TimeSpan s_hold = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_beforeTheHold = TimeSpan.FromSeconds(10);
+
     private readonly TempFolder _folder = new();
     private readonly List<WorkbookSession> _sessions = [];
 
@@ -496,6 +500,57 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheRestWaitsForTheFirstFrame()
+    {
+        var session = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
+
+        // A job that can end is answered all the same, and it starts no read.
+        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(s_beforeTheHold, Token));
+        await Task.Delay(200, Token);
+        Assert.Equal([(0, 200)], _steps);
+
+        session.ReleaseRead();
+
+        await UntilStepAsync((0, 2_000), s_beforeTheHold);
+    }
+
+    [Fact]
+    public async Task AnotherSheetOrAQuestionEndsTheWait()
+    {
+        var switched = await OpenAsync(Workbook(Numbers(300), Numbers(300)), restHold: s_hold);
+        switched.Activate(1);
+        await UntilStepAsync((1, 200), s_beforeTheHold);
+
+        var asked = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
+        Assert.Null(await asked.FormulaAsync(0, new CellRef(5_000, 0)).WaitAsync(s_beforeTheHold, Token));
+    }
+
+    [Fact]
+    public async Task ASessionThatIsNeverDrawnReadsOnByItself()
+    {
+        var session = await OpenAsync(Workbook(Numbers(5_000), Numbers(10)), restHold: TimeSpan.FromMilliseconds(100));
+
+        await UntilAsync(session, () => session.Outline.IsComplete);
+    }
+
+    [Fact]
+    public async Task ClosingWhileItWaitsStopsAtOnce()
+    {
+        var path = Workbook(Numbers(5_000));
+        var session = await OpenAsync(path, restHold: s_hold);
+
+        // Time for the worker to begin its wait.
+        await Task.Delay(100, Token);
+        session.Dispose();
+        await session.Stopped.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal([(0, 200)], _steps);
+        await using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+        }
+    }
+
+    [Fact]
     public async Task NothingIsRaisedAfterDispose()
     {
         WorkbookSession session = null!;
@@ -849,7 +904,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
     private string Workbook(params string[] sheets) => Write(sheets.Aggregate(new XlsxBuilder(), (builder, rows) => builder.Sheet(rows)).Build());
 
-    private async Task<WorkbookSession> OpenAsync(string path, bool hold = false, CsvOptions? options = null, Func<string, XlsxFile>? openWorkbook = null, CancellationToken? token = null)
+    private async Task<WorkbookSession> OpenAsync(
+        string path, bool hold = false, CsvOptions? options = null, Func<string, XlsxFile>? openWorkbook = null, CancellationToken? token = null, TimeSpan restHold = default)
     {
         if (hold)
         {
@@ -863,7 +919,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             {
                 _rest.Wait(step.Token);
             }
-        }, openWorkbook, token ?? Token).WaitAsync(s_patience, Token);
+        }, openWorkbook, token ?? Token, restHold).WaitAsync(s_patience, Token);
         _sessions.Add(session);
         return session;
     }
@@ -894,9 +950,9 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         }
     }
 
-    private async Task UntilStepAsync((int Sheet, int StopRow) step)
+    private async Task UntilStepAsync((int Sheet, int StopRow) step, TimeSpan? patience = null)
     {
-        var end = Environment.TickCount64 + (long)s_patience.TotalMilliseconds;
+        var end = Environment.TickCount64 + (long)(patience ?? s_patience).TotalMilliseconds;
         while (!_steps.Contains(step))
         {
             Assert.True(Environment.TickCount64 < end, "the step was not begun");

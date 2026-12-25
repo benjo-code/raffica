@@ -207,6 +207,9 @@ internal sealed partial class SheetsTab : IDisposable
         _arrivals = Follow(session);
         ShowState();
         Changed?.Invoke();
+
+        // The view has drawn its first frame and says so once, so this session is let on by hand: behind the frame that shows its first screen.
+        _dispatcher.Post(session.ReleaseRead, DispatcherPriority.Background);
     }
 
     private void KeepPosition()
