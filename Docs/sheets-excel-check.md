@@ -264,3 +264,26 @@ Asked on 2026-12-25 (the same Excel, by script): three workbooks scrolled to `C5
 | 2 rows and 2 columns | `sheetView topLeftCell="C5"`, `pane xSplit="2" ySplit="2" topLeftCell="E7" state="frozenSplit"` | Panes `C5:D6`, `E5:Z6`, `C7:D41` and `E7:Z41`. Asked for row 1 and column 1 it stays at row 7 and column E. |
 
 So in a direction with frozen cells the `topLeftCell` of the view is the first frozen one, and what is before it is out of reach; the one of the pane is where the rest was scrolled to. **In a direction without frozen cells the pane's does not count: the view's says where it was scrolled to**, and all of it can be reached. *Was a bug (the pane's was taken for both), fixed:* `ADirectionWithoutASplitStartsWhereTheViewDoes`. The active pane has a `selection` without an `activeCell` in all three files, and Excel then has `A1` active. Not probed: a pane without a `topLeftCell`; Sheets takes the first cell behind the frozen ones.
+
+### Headers beside merged cells
+
+Asked on 2026-12-25 (Excel 16.0 build 20625) with real mouse and keys, on a sheet with the merges `B2:D2` and `F5:F7`:
+
+| Input | Selection | Active cell |
+|---|---|---|
+| click header D | D:D | D1 |
+| click header D, then Shift+Right | B:E | D1 |
+| click header C | C:C | C1 |
+| click header C, then Shift+Left | A:D | C1 |
+| click header B | B:B | B1 |
+| drag header D to E | D:E | D1 |
+| drag header A to B | A:B | A1 |
+| click D, Shift+click E | D:E | D1 |
+| click E, Ctrl+click C | E:E and C:C | C1 |
+| click row header 6 | 6:6 | A6 |
+| drag row header 6 to 8 | 6:8 | A6 |
+| click D9, Ctrl+Space | B:D | D9 |
+| D9, Ctrl+Space, then Shift+Right | B:E | D9 |
+| click A6, Shift+Space | 5:7 | A6 |
+
+**The pointer on a header takes exactly the lines it was on; the keys take in whole merges,** also when they go on from a header. *Was a bug (the pointer took them in too), fixed:* `HeadersBesideMergesAreTakenAsInExcel`. Not asked: where Enter and Tab go in a line that cuts a merge. In Sheets the part of the merge inside the selection has one turn, in its first cell (`EnterAndTabStayInALineThatCutsAMerge`).
