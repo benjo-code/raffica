@@ -67,13 +67,6 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
     /// <summary>How often the list was filled.</summary>
     internal int BuildCount { get; private set; }
 
-    /// <summary>Why nothing happens when a row is chosen, or null when it leads somewhere.</summary>
-    public static string? ReasonOf(NavigatorRow row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        return row.Target is not null ? null : row.Group == NavigatorGroup.Hidden ? SheetsStrings.NoteEntryHidden : SheetsStrings.NoteEntryWithoutCells;
-    }
-
     /// <summary>Shows an outline. Rows that are the same as before stay as they are.</summary>
     /// <param name="isReading">Whether more of the workbook will come.</param>
     public void Show(WorkbookOutline outline, bool isReading)
@@ -97,15 +90,42 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
         }
     }
 
-    /// <summary>The selected row takes the keyboard, else that of the sheet on screen, else the first one.</summary>
-    /// <param name="activeSheet">The index of the sheet on screen, -1 for none.</param>
-    /// <param name="method">How the user asked for it: only the keyboard shows a ring.</param>
-    public void FocusRows(int activeSheet, NavigationMethod method)
+    /// <summary>Nothing of a file stays when the last one was closed.</summary>
+    public void Clear()
     {
-        // The heading of the sheets is in front of them.
-        var ofSheet = _rows.FindIndex(r => r.Group == NavigatorGroup.Sheets && r.Target?.Sheet == activeSheet) + 1;
-        FocusRow(List.SelectedIndex >= 0 ? List.SelectedIndex : Math.Max(ofSheet, 1), method);
+        if (_outline is null)
+        {
+            return;
+        }
+
+        (_outline, _rows, Footer) = (null, [], null);
+        List.ItemsSource = null;
+        SheetChanged?.Invoke();
     }
+
+    /// <summary>
+    /// Selects the row of a sheet and brings it into view: another way than this pane led there. It is not chosen. A keyboard that is in the list goes with it.
+    /// </summary>
+    /// <param name="sheet">The index of the sheet on screen, -1 for none.</param>
+    public void MarkSheet(int sheet)
+    {
+        // The rows of the sheets come first, behind their heading.
+        var row = _rows.FindIndex(r => r.Group == NavigatorGroup.Sheets && r.Target?.Sheet == sheet);
+        var index = row < 0 ? -1 : row + 1;
+        if (List.IsKeyboardFocusWithin && index >= 0)
+        {
+            FocusRow(index, NavigationMethod.Directional);
+        }
+        else
+        {
+            List.SelectedIndex = index;
+            List.ScrollIntoView(index);
+        }
+    }
+
+    /// <summary>The selected row takes the keyboard, else the first one.</summary>
+    /// <param name="method">How the user asked for it: only the keyboard shows a ring.</param>
+    public void FocusRows(NavigationMethod method) => FocusRow(Math.Max(List.SelectedIndex, 1), method);
 
     private void Fill(List<NavigatorRow> rows)
     {
@@ -129,7 +149,7 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
         List.SelectedIndex = selected is null ? -1 : items.IndexOf(selected);
         if (hadKeyboard)
         {
-            FocusRows(-1, NavigationMethod.Unspecified);
+            FocusRows(NavigationMethod.Unspecified);
         }
         else if (List.Scroll is { } scroll && List.SelectedIndex >= 0)
         {
@@ -180,7 +200,7 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
         var name = row is null ? ((NavigatorHeading)item!).Text : row.Detail is null ? row.Text : $"{row.Text}, {row.Detail}";
         AutomationProperties.SetName(container, name);
         AutomationProperties.SetHeadingLevel(container, row is null ? 2 : 0);
-        AutomationProperties.SetHelpText(container, row is null ? null : ReasonOf(row));
+        AutomationProperties.SetHelpText(container, row?.Reason);
         ToolTip.SetTip(container, row is null ? null : name);
     }
 

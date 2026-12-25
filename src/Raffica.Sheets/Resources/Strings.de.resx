@@ -516,6 +516,9 @@
   <data name="NavigatorReading" xml:space="preserve">
     <value>Der Rest der Datei wird noch gelesen.</value>
   </data>
+  <data name="UnnamedSheet" xml:space="preserve">
+    <value>Blatt {0}</value>
+  </data>
   <data name="NoteEntryHidden" xml:space="preserve">
     <value>Das ist in der Arbeitsmappe ausgeblendet und wird daher nicht angezeigt.</value>
   </data>

@@ -1,5 +1,6 @@
-using System.Diagnostics;
+using System.Collections;
 using System.Globalization;
+using Raffica.Sheets;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Panes;
@@ -46,11 +47,50 @@ public sealed class NavigatorRowsTests
                 new NavigatorRow(Names, "Area (Last)", "One!$B$2:$C$3", Target(0, "B2:C3")),
                 new NavigatorRow(Tables, "Table1", "Last!B2:D9", Target(3, "B2:D9")),
                 new NavigatorRow(Drawings, "One", null, Target(0)),
-                new NavigatorRow(Hidden, "Secret", "Sheet", null),
-                new NavigatorRow(Hidden, "Old", "Name", null),
-                new NavigatorRow(ExternalLinks, "2 workbooks", "never fetched", null),
+                new NavigatorRow(Hidden, "Secret", "Sheet", null, "This is hidden in the workbook, so it is not shown."),
+                new NavigatorRow(Hidden, "Old", "Name", null, "This is hidden in the workbook, so it is not shown."),
+                new NavigatorRow(ExternalLinks, "2 workbooks", "never fetched", null, "There are no cells to show for this entry."),
             ],
             NavigatorRows.Of(outline));
+    }
+
+    // What the name box says of the same place, else that there are no cells.
+    [Fact]
+    public void ARowThatLeadsNowhereSaysWhy()
+    {
+        const string Hidden = "That sheet is hidden, so it is not shown.";
+        const string NoCells = "There are no cells to show for this entry.";
+        var outline = Outline(Sheet(0, "One"), Sheet(1, "Secret", SheetVisibility.Hidden), Sheet(2, "Pie", kind: SheetKind.Chart)) with
+        {
+            Names =
+            [
+                new("here", null, "One!$A$1", IsHidden: false), new("there", null, "Secret!$A$1", IsHidden: false), new("chart", null, "Pie!$A$1", IsHidden: false),
+                new("tax", null, "0.19", IsHidden: false), new("old", null, "One!$A$1", IsHidden: true),
+            ],
+            Tables = [new(1, "Table1", SheetKit.Range("B2:D9"))],
+            SheetsWithDrawings = [0, 1],
+            ExternalLinks = 1,
+        };
+        Assert.Equal(
+            [
+                ("One", null), ("Pie", null), ("here", null), ("there", Hidden), ("chart", "This sheet has no cells to show."), ("tax", NoCells), ("Table1", Hidden), ("One", null), ("Secret", Hidden),
+                ("Secret", "This is hidden in the workbook, so it is not shown."), ("old", "This is hidden in the workbook, so it is not shown."), ("1 workbook", NoCells),
+            ],
+            NavigatorRows.Of(outline).Select(r => (r.Text, r.Reason)));
+        Assert.All(NavigatorRows.Of(outline), r => Assert.Equal(r.Target is null, r.Reason is not null));
+    }
+
+    [Fact]
+    public void ASheetWithoutAReadableNameIsCalledByItsPlaceEverywhere()
+    {
+        var outline = Outline(Sheet(0, "One"), Sheet(1, "\u202E")) with
+        {
+            Names = [new("Area", 1, "One!$A$1", IsHidden: false)],
+            Tables = [new(1, "Table1", SheetKit.Range("B2:D9"))],
+            SheetsWithDrawings = [1],
+        };
+        Assert.Equal(["One", "Sheet 2", "Area (Sheet 2)", "Table1", "Sheet 2"], NavigatorRows.Of(outline).Select(r => r.Text));
+        Assert.Equal("Sheet 2!B2:D9", NavigatorRows.Of(outline).Single(r => r.Group == Tables).Detail);
     }
 
     [Theory]
@@ -128,7 +168,7 @@ public sealed class NavigatorRowsTests
     {
         TestCulture.Use(language);
         var row = NavigatorRows.Of(Outline(Sheet(0, "One")) with { ExternalLinks = count })[^1];
-        Assert.Equal(new NavigatorRow(ExternalLinks, text, detail, null), row);
+        Assert.Equal(new NavigatorRow(ExternalLinks, text, detail, null, SheetsStrings.NoteEntryWithoutCells), row);
     }
 
     // Text of a file: in one line, without the marks that turn it round, and never megabytes of it.
@@ -142,17 +182,40 @@ public sealed class NavigatorRowsTests
         Assert.All(rows, r => Assert.DoesNotContain(r.Text + r.Detail, char.IsControl));
     }
 
-    // As many as a file can have. The rows are made on the UI thread.
+    // As many as a file can have. The rows are made on the UI thread, so no name may be looked for among the others.
     [Fact]
-    public void ALargeWorkbookIsListedQuickly()
+    public void TheNamesOfALargeWorkbookAreReadOnlyAFewTimes()
     {
-        var outline = Outline([.. Enumerable.Range(0, 10_000).Select(i => Sheet(i, string.Create(CultureInfo.InvariantCulture, $"S{i}")))]) with
-        {
-            Names = [.. Enumerable.Range(0, 60_000).Select(i => new NameEntry(string.Create(CultureInfo.InvariantCulture, $"n{i}"), null, "S9999!$A$1", i % 2 == 0))],
-        };
-        _ = NavigatorRows.Of(outline);
-        var clock = Stopwatch.StartNew();
+        var names = new CountedList<NameEntry>([.. Enumerable.Range(0, 60_000).Select(i =>
+            new NameEntry(string.Create(CultureInfo.InvariantCulture, $"n{i}"), null, i % 4 == 1 ? "gone" : "S9999!$A$1", i % 2 == 0))]);
+        var outline = Outline([.. Enumerable.Range(0, 10_000).Select(i => Sheet(i, string.Create(CultureInfo.InvariantCulture, $"S{i}")))]) with { Names = names };
         Assert.Equal(12_002, NavigatorRows.Of(outline).Count);
-        Assert.InRange(clock.ElapsedMilliseconds, 0, 500);
+        Assert.InRange(names.Reads, 60_000, 4 * 60_000);
+    }
+
+    private sealed class CountedList<T>(IReadOnlyList<T> items) : IReadOnlyList<T>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Count;
+
+        public T this[int index]
+        {
+            get
+            {
+                Reads++;
+                return items[index];
+            }
+        }
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                yield return this[i];
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

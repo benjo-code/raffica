@@ -17,6 +17,12 @@ internal sealed partial class SheetsWindow
     // What the user wants and the settings remember. The pane is open only while a workbook is on screen.
     private bool _isNavigatorWanted;
 
+    // The sheet the navigator knows to be on screen, null while the pane is not open.
+    private (SheetsTab Tab, int Sheet)? _marked;
+
+    // A row of the navigator is on its way to its place, and stays marked there.
+    private bool _isFollowing;
+
     /// <summary>The index at the left window edge: the navigator.</summary>
     internal SideIndex LeftIndex { get; }
 
@@ -66,6 +72,16 @@ internal sealed partial class SheetsWindow
             }
 
             Navigator.Show(tab.Session.Outline, tab.IsReading);
+            if (_marked != (tab, tab.ActiveSheet) && !_isFollowing)
+            {
+                Navigator.MarkSheet(tab.ActiveSheet);
+            }
+        }
+
+        _marked = tab is null ? null : (tab, tab.ActiveSheet);
+        if (Workspace.Active is null)
+        {
+            Navigator?.Clear();
         }
 
         Frame.LeftPane = Navigator is null || IsStartShown ? null : NavigatorHost;
@@ -81,7 +97,7 @@ internal sealed partial class SheetsWindow
                 if (NavigatorHost.IsOpen && !Host.IsOpen)
                 {
                     _paneFocus.Follow(NavigatorHost);
-                    Navigator?.FocusRows(Workspace.Active?.ActiveSheet ?? -1, input);
+                    Navigator?.FocusRows(input);
                 }
             },
             DispatcherPriority.Background);
@@ -98,17 +114,25 @@ internal sealed partial class SheetsWindow
 
         if (row.Target is not { } target)
         {
-            Status.Message = NavigatorPane.ReasonOf(row);
+            Status.Message = row.Reason;
             return;
         }
 
-        if (row.Group is NavigatorGroup.Sheets or NavigatorGroup.Drawings)
+        _isFollowing = true;
+        try
         {
-            ShowSheet(tab, target.Sheet);
+            if (row.Group is NavigatorGroup.Sheets or NavigatorGroup.Drawings)
+            {
+                ShowSheet(tab, target.Sheet);
+            }
+            else
+            {
+                tab.GoTo(target.Sheet, target.Range);
+            }
         }
-        else
+        finally
         {
-            tab.GoTo(target.Sheet, target.Range);
+            _isFollowing = false;
         }
 
         FocusDocument(evenFromAnotherPart: true);
@@ -142,7 +166,7 @@ internal sealed partial class SheetsWindow
 
         tab.ShowSheet(sheet);
         var entry = tab.Session.Outline.Sheets[sheet];
-        var name = CellContent.Plain(entry.Name);
+        var name = SheetWording.NameOf(entry);
         tab.View.Cells.Announcer.Say(entry.Kind == SheetKind.Cells ? name : $"{name}. {tab.View.Statement}");
     }
 

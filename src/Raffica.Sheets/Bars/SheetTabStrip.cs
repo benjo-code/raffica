@@ -26,13 +26,14 @@ internal sealed record SheetTabModel(int Sheet, string Name);
 /// </summary>
 internal sealed class SheetTabStrip : UserControl
 {
-    // A sheet name of Excel has 31 characters, that of another program any number.
-    private const int MaxNameLength = 300;
-
     private readonly StackPanel _buttons;
     private IReadOnlyList<SheetEntry>? _sheets;
     private List<SheetTabModel> _tabs = [];
+    private int _current = -1;
     private bool _isShowing;
+
+    // As far as the last layout went. A tab that is to be brought into view counts already.
+    private bool _isCurrentInView;
 
     public SheetTabStrip()
     {
@@ -40,7 +41,7 @@ internal sealed class SheetTabStrip : UserControl
         AutomationProperties.SetName(List, SheetsStrings.SheetTabsName);
         List.SelectionChanged += (_, _) => Choose(List.SelectedIndex);
         List.CurrentClicked += Choose;
-        List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => ShowButtons());
+        List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, e) => OnScrollChanged(e));
         Back = ScrollButton("ChevronLeft", SheetsStrings.ScrollSheetTabsLeft, () => ScrollTo(isForward: false));
         Forward = ScrollButton("ChevronRight", SheetsStrings.ScrollSheetTabsRight, () => ScrollTo(isForward: true));
         _buttons = new StackPanel { Orientation = Orientation.Horizontal, IsVisible = false, Children = { Back, Forward } };
@@ -75,7 +76,7 @@ internal sealed class SheetTabStrip : UserControl
             if (!ReferenceEquals(sheets, _sheets))
             {
                 _sheets = sheets;
-                List<SheetTabModel> tabs = [.. sheets.Where(s => s.Visibility == SheetVisibility.Visible).Select(s => new SheetTabModel(s.Index, CellContent.Cut(CellContent.Plain(s.Name), MaxNameLength)))];
+                List<SheetTabModel> tabs = [.. sheets.Where(s => s.Visibility == SheetVisibility.Visible).Select(s => new SheetTabModel(s.Index, SheetWording.NameOf(s)))];
                 if (!tabs.SequenceEqual(_tabs))
                 {
                     _tabs = tabs;
@@ -84,8 +85,10 @@ internal sealed class SheetTabStrip : UserControl
                 }
             }
 
-            // The list brings the selected tab into view itself.
-            List.SelectedIndex = _tabs.FindIndex(t => t.Sheet == active);
+            // The list brings a tab that becomes the selected one into view itself.
+            _current = _tabs.FindIndex(t => t.Sheet == active);
+            _isCurrentInView |= List.SelectedIndex != _current;
+            List.SelectedIndex = _current;
         }
         finally
         {
@@ -108,10 +111,21 @@ internal sealed class SheetTabStrip : UserControl
 
     private void Choose(int index)
     {
-        if (!_isShowing && index >= 0)
+        if (_isShowing)
+        {
+            return;
+        }
+
+        if (index >= 0)
         {
             SheetChosen?.Invoke(_tabs[index].Sheet);
+            return;
         }
+
+        // A list takes the selection away on a click with Ctrl, but the sheet is still on screen.
+        _isShowing = true;
+        List.SelectedIndex = _current;
+        _isShowing = false;
     }
 
     // The next tab that is not wholly in view.
@@ -141,6 +155,25 @@ internal sealed class SheetTabStrip : UserControl
             List.ScrollIntoView(Math.Max(List.GetRealizedContainers().Min(List.IndexFromContainer) - 1, 0));
         }
     }
+
+    private void OnScrollChanged(ScrollChangedEventArgs e)
+    {
+        ShowButtons();
+        var isInView = IsInView(_current);
+
+        // Less room and not a user who scrolls: a window or a pane took it.
+        if (_isCurrentInView && !isInView && e.OffsetDelta.X == 0)
+        {
+            List.ScrollIntoView(_current);
+        }
+        else
+        {
+            _isCurrentInView = isInView;
+        }
+    }
+
+    private bool IsInView(int index) => List.Scroll is { } scroll && List.ContainerFromIndex(index) is { } tab
+        && tab.Bounds.X - scroll.Offset.X > -0.5 && tab.Bounds.Right - scroll.Offset.X < scroll.Viewport.Width + 0.5;
 
     // The length of all tabs is a guess of the list as long as not all of them exist, and then they do not fit.
     private void ShowButtons()
@@ -219,7 +252,9 @@ internal sealed class SheetTabList : ListBox
         }
 
         var last = ItemCount - 1;
-        var at = GetRealizedContainers().FirstOrDefault(c => c.IsKeyboardFocusWithin) is { } focused ? IndexFromContainer(focused) : SelectedIndex;
+
+        // Not only among the tabs in view: one with the keyboard can have been scrolled away.
+        var at = (e.Source as Visual)?.FindAncestorOfType<SheetTab>(includeSelf: true) is { } focused ? IndexFromContainer(focused) : SelectedIndex;
         var to = e.Key switch
         {
             Key.Left => Math.Max(at - 1, 0),

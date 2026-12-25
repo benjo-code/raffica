@@ -49,12 +49,12 @@ public sealed class SheetTabStripTests
     private static CommandDefinition CommandOf(SheetsWindow window, string id) =>
         window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Single(c => c.Id == id);
 
-    private static void ClickAt(SheetsWindow window, Control control)
+    private static void ClickAt(SheetsWindow window, Control control, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Layout(window);
         var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-        window.MouseDown(at, MouseButton.Left);
-        window.MouseUp(at, MouseButton.Left);
+        window.MouseDown(at, MouseButton.Left, modifiers);
+        window.MouseUp(at, MouseButton.Left, modifiers);
         Layout(window);
     }
 
@@ -81,6 +81,101 @@ public sealed class SheetTabStripTests
         Assert.True(window.Workspace.Active.View.Cells.IsFocused);
         ClickAt(window, TabOf(window, "four"));
         Assert.True(window.Workspace.Active.View.Cells.IsFocused);
+    }
+
+    // A list takes a selection away with Ctrl, and a reader can ask for the same. A sheet stays on screen, so its tab stays the current one.
+    [AvaloniaFact]
+    public async Task TheCurrentTabCannotBeDeselected()
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets(("one", null), ("two", null), ("three", null)));
+        var tab = window.Workspace.Active!;
+        ClickAt(window, TabOf(window, "two"));
+        ClickAt(window, TabOf(window, "two"), RawInputModifiers.Control);
+        Assert.Equal((1, "two", true), (tab.ActiveSheet, Current(window), tab.View.Cells.IsFocused));
+
+        TabOf(window, "two").Focus(NavigationMethod.Tab);
+        Press(window, PhysicalKey.Space, RawInputModifiers.Control);
+        Layout(window);
+        Assert.Equal((1, "two"), (tab.ActiveSheet, Current(window)));
+
+        ControlAutomationPeer.CreatePeerForElement(TabOf(window, "two")).GetProvider<ISelectionItemProvider>()!.RemoveFromSelection();
+        Layout(window);
+        Assert.Equal((1, "two"), (tab.ActiveSheet, Current(window)));
+
+        // With Ctrl another tab is chosen as without it.
+        ClickAt(window, TabOf(window, "three"), RawInputModifiers.Control);
+        Assert.Equal((2, "three"), (tab.ActiveSheet, Current(window)));
+    }
+
+    [AvaloniaFact]
+    public async Task TheArrowKeysGoOnFromATabThatWasScrolledAway()
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets(300));
+        var strip = Strip(window);
+        TabOf(window, "Sheet 5").Focus(NavigationMethod.Tab);
+        while (TabsOf(window).Any(t => t.Model!.Name == "Sheet 6"))
+        {
+            Click(strip.Forward);
+            Layout(window);
+        }
+
+        Press(window, PhysicalKey.ArrowRight);
+        Layout(window);
+        Assert.Equal("Sheet 6", (window.FocusManager!.GetFocusedElement() as SheetTab)?.Model!.Name);
+        Assert.True(IsInView(window, TabOf(window, "Sheet 6")));
+    }
+
+    // With less room the current tab stays in view, but not when the user had scrolled it away.
+    [AvaloniaFact]
+    public async Task TheCurrentTabStaysInViewWhenTheRoomShrinks()
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets(30));
+        var tab = window.Workspace.Active!;
+        var last = TabsOf(window).Last(t => IsInView(window, t)).Model!;
+        tab.ShowSheet(last.Sheet);
+        Layout(window);
+        Assert.True(IsInView(window, TabOf(window, last.Name)));
+
+        window.RunCommand(SheetsCommandIds.Navigator);
+        Layout(window);
+        Layout(window);
+        Assert.Contains(TabsOf(window), t => t.Model == last && IsInView(window, t));
+        window.Width = 800;
+        Layout(window);
+        Layout(window);
+        Assert.Contains(TabsOf(window), t => t.Model == last && IsInView(window, t));
+
+        var strip = Strip(window);
+        while (strip.Back.IsEnabled)
+        {
+            Click(strip.Back);
+            Layout(window);
+        }
+
+        window.Width = 780;
+        Layout(window);
+        Layout(window);
+        Assert.False(strip.Back.IsEnabled);
+    }
+
+    // Such a name is no text at all: the tab, its row in the navigator and what is read out have the place of the sheet instead.
+    [AvaloniaTheory]
+    [InlineData("en", "Sheet 2")]
+    [InlineData("de", "Blatt 2")]
+    public async Task ASheetWithoutAReadableNameIsCalledByItsPlace(string language, string expected)
+    {
+        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets(("one", null), ("\u202E\u200F\u200B ", null)));
+        Assert.Equal(["one", expected], NamesOf(window));
+        Assert.Equal(expected, ControlAutomationPeer.CreatePeerForElement(TabsOf(window)[1]).GetName());
+        Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
+        Assert.Equal(expected, window.Workspace.Active!.View.Cells.Announcer.Last);
+        window.RunCommand(SheetsCommandIds.Navigator);
+        Assert.Contains(expected, window.Navigator!.List.Items.OfType<Sheets.Panes.NavigatorRow>().Select(r => r.Text));
     }
 
     // A text file and a workbook of one sheet have their tab too: it says what is shown.

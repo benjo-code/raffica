@@ -516,6 +516,9 @@
   <data name="NavigatorReading" xml:space="preserve">
     <value>The rest of the file is still being read.</value>
   </data>
+  <data name="UnnamedSheet" xml:space="preserve">
+    <value>Sheet {0}</value>
+  </data>
   <data name="NoteEntryHidden" xml:space="preserve">
     <value>This is hidden in the workbook, so it is not shown.</value>
   </data>

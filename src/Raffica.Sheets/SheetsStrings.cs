@@ -189,6 +189,7 @@ internal static class SheetsStrings
     public static string NavigatorWorkbooks => Table.Get("NavigatorWorkbooks");
     public static string NavigatorNeverFetched => Table.Get("NavigatorNeverFetched");
     public static string NavigatorReading => Table.Get("NavigatorReading");
+    public static string UnnamedSheet => Table.Get("UnnamedSheet");
     public static string NoteEntryHidden => Table.Get("NoteEntryHidden");
     public static string NoteEntryWithoutCells => Table.Get("NoteEntryWithoutCells");
     public static string ReasonNoTextFile => Table.Get("ReasonNoTextFile");

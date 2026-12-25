@@ -20,7 +20,8 @@ internal enum NavigatorGroup
 /// <param name="Target">
 /// Where the row leads, null when nothing can be shown there. A row of <see cref="NavigatorGroup.Sheets"/> and <see cref="NavigatorGroup.Drawings"/> stands for the sheet and not for the range.
 /// </param>
-internal sealed record NavigatorRow(NavigatorGroup Group, string Text, string? Detail, GoToTarget? Target);
+/// <param name="Reason">Why nothing can be shown there: with a target there is none, and without one there always is.</param>
+internal sealed record NavigatorRow(NavigatorGroup Group, string Text, string? Detail, GoToTarget? Target, string? Reason = null);
 
 /// <summary>Lists what a workbook consists of. Its words come from the file: they are shown in one line and cut where nobody reads on.</summary>
 internal static class NavigatorRows
@@ -43,18 +44,18 @@ internal static class NavigatorRows
         var places = outline with { Names = [], Tables = [] };
         var rows = new List<NavigatorRow>();
         rows.AddRange(sheets.Where(s => s.Visibility == SheetVisibility.Visible).Select(s => new NavigatorRow(
-            NavigatorGroup.Sheets, Plain(s.Name), s.Kind == SheetKind.Chart ? SheetsStrings.NavigatorChart : null, new GoToTarget(s.Index, default))));
-        AddFirst(NavigatorGroup.Names, [.. outline.Names.Where(n => !n.IsHidden)], n => new NavigatorRow(
-            NavigatorGroup.Names, TextOf(n), Plain(n.Formula), Shown(NameBoxTarget.Parse(n.Formula, places, n.Sheet ?? -1))));
-        AddFirst(NavigatorGroup.Tables, outline.Tables, t => new NavigatorRow(
-            NavigatorGroup.Tables, Plain(t.Name), $"{Plain(sheets[t.Sheet].Name)}!{t.Range}", Shown(new GoToTarget(t.Sheet, t.Range))));
-        rows.AddRange(outline.SheetsWithDrawings.Select(i => new NavigatorRow(NavigatorGroup.Drawings, Plain(sheets[i].Name), null, Shown(new GoToTarget(i, default)))));
-        rows.AddRange(sheets.Where(s => s.Visibility != SheetVisibility.Visible).Select(s => new NavigatorRow(NavigatorGroup.Hidden, Plain(s.Name), SheetsStrings.NavigatorSheet, null)));
-        AddFirst(NavigatorGroup.Hidden, [.. outline.Names.Where(n => n.IsHidden)], n => new NavigatorRow(NavigatorGroup.Hidden, TextOf(n), SheetsStrings.NavigatorName, null));
+            NavigatorGroup.Sheets, SheetWording.NameOf(s), s.Kind == SheetKind.Chart ? SheetsStrings.NavigatorChart : null, new GoToTarget(s.Index, default))));
+        AddFirst(NavigatorGroup.Names, [.. outline.Names.Where(n => !n.IsHidden)], n => RowOf(
+            NavigatorGroup.Names, TextOf(n), Plain(n.Formula), NameBoxTarget.Parse(n.Formula, places, n.Sheet ?? -1)));
+        AddFirst(NavigatorGroup.Tables, outline.Tables, t => RowOf(
+            NavigatorGroup.Tables, Plain(t.Name), $"{SheetWording.NameOf(sheets[t.Sheet])}!{t.Range}", new GoToTarget(t.Sheet, t.Range)));
+        rows.AddRange(outline.SheetsWithDrawings.Select(i => RowOf(NavigatorGroup.Drawings, SheetWording.NameOf(sheets[i]), null, new GoToTarget(i, default))));
+        rows.AddRange(sheets.Where(s => s.Visibility != SheetVisibility.Visible).Select(s => new NavigatorRow(NavigatorGroup.Hidden, SheetWording.NameOf(s), SheetsStrings.NavigatorSheet, null, SheetsStrings.NoteEntryHidden)));
+        AddFirst(NavigatorGroup.Hidden, [.. outline.Names.Where(n => n.IsHidden)], n => new NavigatorRow(NavigatorGroup.Hidden, TextOf(n), SheetsStrings.NavigatorName, null, SheetsStrings.NoteEntryHidden));
         if (outline.ExternalLinks > 0)
         {
             var count = outline.ExternalLinks == 1 ? SheetsStrings.NavigatorOneWorkbook : SheetsStrings.Fill(SheetsStrings.NavigatorWorkbooks, SheetsStrings.Count(outline.ExternalLinks));
-            rows.Add(new NavigatorRow(NavigatorGroup.ExternalLinks, count, SheetsStrings.NavigatorNeverFetched, null));
+            rows.Add(new NavigatorRow(NavigatorGroup.ExternalLinks, count, SheetsStrings.NavigatorNeverFetched, null, SheetsStrings.NoteEntryWithoutCells));
         }
 
         return rows;
@@ -64,16 +65,26 @@ internal static class NavigatorRows
             rows.AddRange(all.Take(MostOfAGroup).Select(rowOf));
             if (all.Count > MostOfAGroup)
             {
-                rows.Add(new NavigatorRow(group, SheetsStrings.Fill(SheetsStrings.NavigatorMore, SheetsStrings.Count(all.Count - MostOfAGroup)), SheetsStrings.NavigatorNotListed, null));
+                rows.Add(new NavigatorRow(
+                    group,
+                    SheetsStrings.Fill(SheetsStrings.NavigatorMore, SheetsStrings.Count(all.Count - MostOfAGroup)),
+                    SheetsStrings.NavigatorNotListed,
+                    null,
+                    group == NavigatorGroup.Hidden ? SheetsStrings.NoteEntryHidden : SheetsStrings.NoteEntryWithoutCells));
             }
         }
 
-        GoToTarget? Shown(GoToTarget? target) => target is { } place && sheets[place.Sheet] is { Visibility: SheetVisibility.Visible, Kind: SheetKind.Cells } ? target : null;
+        // The name box refuses the same places with the same words.
+        NavigatorRow RowOf(NavigatorGroup group, string text, string? detail, GoToTarget? target)
+        {
+            var reason = target is { } place ? SheetWording.RefusalOf(sheets[place.Sheet]) : SheetsStrings.NoteEntryWithoutCells;
+            return new NavigatorRow(group, text, detail, reason is null ? target : null, reason);
+        }
 
         string TextOf(NameEntry name)
         {
             var text = Plain(name.Name.StartsWith(OwnNamePrefix, StringComparison.Ordinal) ? name.Name[OwnNamePrefix.Length..] : name.Name);
-            return name.Sheet is { } sheet ? $"{text} ({Plain(sheets[sheet].Name)})" : text;
+            return name.Sheet is { } sheet ? $"{text} ({SheetWording.NameOf(sheets[sheet])})" : text;
         }
     }
 

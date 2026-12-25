@@ -172,15 +172,9 @@ internal sealed partial class SheetsWindow
             return unknown;
         }
 
-        var sheet = outline.Sheets[target.Sheet];
-        if (sheet.Visibility != SheetVisibility.Visible)
+        if (SheetWording.RefusalOf(outline.Sheets[target.Sheet]) is { } refusal)
         {
-            return SheetsStrings.NoteSheetHidden;
-        }
-
-        if (sheet.Kind != SheetKind.Cells)
-        {
-            return SheetsStrings.SheetWithoutCells;
+            return refusal;
         }
 
         tab.GoTo(target.Sheet, target.Range);

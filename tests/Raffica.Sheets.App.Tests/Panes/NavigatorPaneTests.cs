@@ -54,6 +54,12 @@ public sealed class NavigatorPaneTests
     /// <summary>What the pane lists, the headings in brackets.</summary>
     private static List<string> LinesOf(NavigatorPane pane) => [.. pane.List.Items.Select(i => i is NavigatorRow row ? row.Text : $"[{((NavigatorHeading)i!).Text}]")];
 
+    private static string? Selected(NavigatorPane pane) => (pane.List.SelectedItem as NavigatorRow)?.Text;
+
+    private static bool IsInView(NavigatorPane pane, string text) =>
+        pane.List.GetRealizedContainers().SingleOrDefault(c => (pane.List.ItemFromContainer(c) as NavigatorRow)?.Text == text) is { } row
+        && row.TranslatePoint(default, pane.List)!.Value.Y is var top && top > -0.5 && top + row.Bounds.Height < pane.List.Bounds.Height + 0.5;
+
     private static ListBoxItem RowOf(NavigatorPane pane, string text)
     {
         var index = pane.List.Items.ToList().FindIndex(i => (i as NavigatorRow)?.Text == text);
@@ -123,6 +129,129 @@ public sealed class NavigatorPaneTests
         Assert.Equal("Data", tab.View.Cells.Announcer.Last);
         ClickAt(window, RowOf(pane, "Sheet1"));
         Assert.Equal((0, SheetKit.Cell("D7")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Input));
+    }
+
+    // Whatever way leads to another sheet, its row is the marked one.
+    [AvaloniaFact]
+    public async Task TheRowOfTheSheetOnScreenIsMarked()
+    {
+        using var fixture = new WindowFixture();
+        var (window, pane) = await OpenWithPaneAsync(fixture, Enumerable.Range(1, 60).Aggregate(new XlsxBuilder(), (b, _) => b.Sheet(OneRow)).Build());
+        var tab = window.Workspace.Active!;
+        var announcer = tab.View.Cells.Announcer;
+        ClickAt(window, RowOf(pane, "Sheet3"));
+        Assert.Equal((2, "Sheet3"), (tab.ActiveSheet, Selected(pane)));
+
+        // The keys, once with the keyboard in the cells and once with it in the list.
+        Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
+        Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
+        Assert.Equal((4, "Sheet5", true), (tab.ActiveSheet, Selected(pane), tab.View.Cells.IsFocused));
+        var said = announcer.Count;
+        RowOf(pane, "Sheet5").Focus();
+        Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
+        Layout(window);
+        Assert.Equal((5, "Sheet6", said + 1, "Sheet6"), (tab.ActiveSheet, Selected(pane), announcer.Count, announcer.Last));
+        Assert.True(RowOf(pane, "Sheet6").IsFocused);
+
+        // The name box, to a sheet whose row is far below.
+        window.RunCommand(SheetsCommandIds.GoTo);
+        window.KeyTextInput("Sheet55!B2");
+        Press(window, PhysicalKey.Enter);
+        Layout(window);
+        Assert.Equal((54, "Sheet55"), (tab.ActiveSheet, Selected(pane)));
+        Assert.True(IsInView(pane, "Sheet55"));
+
+        // A tab of the strip.
+        ClickAt(window, ((Sheets.Bars.SheetTabStrip)tab.View.SheetTabs!).List.ContainerFromIndex(53)!);
+        Assert.Equal((53, "Sheet54"), (tab.ActiveSheet, Selected(pane)));
+
+        // Opened again it is at the sheet on screen, wherever the keys were in the list.
+        RowOf(pane, "Sheet2").Focus();
+        pane.List.SelectedIndex = 2;
+        Toggle(window);
+        Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
+        Toggle(window);
+        Layout(window);
+        Assert.Equal((52, "Sheet53", true), (tab.ActiveSheet, Selected(pane), RowOf(pane, "Sheet53").IsFocused));
+        pane.List.SelectedIndex = 2;
+        Toggle(window);
+        Toggle(window);
+        Assert.Equal("Sheet53", Selected(pane));
+    }
+
+    // The row somebody chose stays marked, also when it leads to another sheet.
+    [AvaloniaFact]
+    public async Task ARowThatWasChosenStaysMarked()
+    {
+        using var fixture = new WindowFixture();
+        var (window, pane) = await OpenWithPaneAsync(fixture);
+        ClickAt(window, RowOf(pane, "Rate"));
+        await WaitAsync(() => window.Workspace.Active!.View.Cells.Scene is not null);
+        Layout(window);
+        Assert.Equal((1, "Rate"), (window.Workspace.Active!.ActiveSheet, Selected(pane)));
+        Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
+        Assert.Equal((0, "Sheet1"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+        Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
+        Assert.Equal((1, "Data"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+    }
+
+    [AvaloniaFact]
+    public async Task AnotherFileMarksItsOwnSheet()
+    {
+        using var fixture = new WindowFixture();
+        var (window, pane) = await OpenWithPaneAsync(fixture);
+        window.Workspace.Active!.ShowSheet(1);
+        await window.OpenFilesAsync([fixture.NewFile("b.xlsx", Content())]);
+        Layout(window);
+        Assert.Equal((0, "Sheet1"), (window.Workspace.Active!.ActiveSheet, Selected(pane)));
+        window.Workspace.Select(window.Workspace.Tabs[0]);
+        Layout(window);
+        Assert.Equal((1, "Data"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+
+        // Of this one no sheet is on screen.
+        await window.OpenFilesAsync([fixture.NewFile("c.xlsx", SampleFiles.WithChartSheet("hidden"))]);
+        Layout(window);
+        Assert.Equal((-1, null), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+    }
+
+    // Nothing of a file outlives it, whether the pane is open or was closed before.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheRowsLeaveWithTheLastFile(bool isOpen)
+    {
+        using var fixture = new WindowFixture();
+        var (window, pane) = await OpenWithPaneAsync(fixture);
+        if (!isOpen)
+        {
+            Toggle(window);
+        }
+
+        window.Workspace.Close(window.Workspace.Active!);
+        Layout(window);
+        Assert.Empty(LinesOf(pane));
+        await window.OpenFilesAsync([fixture.NewFile("b.xlsx")]);
+        if (!isOpen)
+        {
+            Toggle(window);
+        }
+
+        Layout(window);
+        Assert.Equal(["[Sheets]", "Sheet1"], LinesOf(pane));
+        Assert.Equal("Sheet1", Selected(pane));
+    }
+
+    // The name box says the same of the same place.
+    [AvaloniaFact]
+    public async Task AnEntryOnAHiddenSheetSaysSo()
+    {
+        using var fixture = new WindowFixture();
+        var content = new XlsxBuilder().Sheet(OneRow).Sheet(OneRow, name: "Secret", state: "hidden")
+            .Workbook(after: "<definedNames><definedName name=\"Rate\">Secret!$A$1</definedName></definedNames>").Build();
+        var (window, pane) = await OpenWithPaneAsync(fixture, content);
+        ClickAt(window, RowOf(pane, "Rate"));
+        const string Reason = "That sheet is hidden, so it is not shown.";
+        Assert.Equal((Reason, Reason), (window.Status.Message, AutomationProperties.GetHelpText(RowOf(pane, "Rate"))));
     }
 
     [AvaloniaFact]
