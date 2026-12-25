@@ -802,7 +802,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
     private static async Task UntilAsync(WorkbookSession session, Func<bool> isThere)
     {
-        using var changed = new SemaphoreSlim(0);
+        // Left to the collector: a call of the event that began before the handler was taken away can still release it, and an exception there ends the session.
+        var changed = new SemaphoreSlim(0);
         void Release() => changed.Release();
         session.Changed += Release;
         try
