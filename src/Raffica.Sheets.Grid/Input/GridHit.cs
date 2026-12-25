@@ -24,8 +24,16 @@ public readonly record struct GridHit(GridHitKind Kind, CellRef Cell)
     // How far from an edge between two headers the pointer takes hold of it, but never more than a third of the header.
     private const float Grip = 4;
 
-    /// <summary>Looks at the headers of the frame, so it costs what is visible.</summary>
-    public static GridHit At(GridFrame frame, SKPoint point)
+    /// <summary>
+    /// What a pointer takes hold of: next to the edge between two headers it is the edge, in a merge the first cell. Looks at the headers of the frame, so it
+    /// costs what is visible.
+    /// </summary>
+    public static GridHit At(GridFrame frame, SKPoint point) => Find(frame, point, isExact: false);
+
+    /// <summary>What the point itself is on: a header over all of its length, and in a merge the row and the column that cross there. Never an edge.</summary>
+    public static GridHit Under(GridFrame frame, SKPoint point) => Find(frame, point, isExact: true);
+
+    private static GridHit Find(GridFrame frame, SKPoint point, bool isExact)
     {
         ArgumentNullException.ThrowIfNull(frame);
         foreach (var region in frame.Regions)
@@ -38,19 +46,25 @@ public readonly record struct GridHit(GridHitKind Kind, CellRef Cell)
             return region.Kind switch
             {
                 RegionKind.HeaderCorner => new GridHit(GridHitKind.Corner, default),
-                RegionKind.ColumnHeaders => Header(frame, region, point.X, isColumn: true),
-                RegionKind.RowHeaders => Header(frame, region, point.Y, isColumn: false),
-                _ => InCells(frame, region, point),
+                RegionKind.ColumnHeaders => Header(frame, region, point.X, isColumn: true, isExact),
+                RegionKind.RowHeaders => Header(frame, region, point.Y, isColumn: false, isExact),
+                _ => InCells(frame, region, point, isExact),
             };
         }
 
         return default;
     }
 
-    private static GridHit Header(GridFrame frame, GridRegion region, float at, bool isColumn)
+    private static GridHit Header(GridFrame frame, GridRegion region, float at, bool isColumn, bool isExact)
     {
         var (header, edge) = isColumn ? (GridHitKind.ColumnHeader, GridHitKind.ColumnEdge) : (GridHitKind.RowHeader, GridHitKind.RowEdge);
-        if (Find(region, at, isColumn) is not { } box)
+        var found = Find(region, at, isColumn);
+        if (isExact)
+        {
+            return found is null ? default : new GridHit(header, found.Cell);
+        }
+
+        if (found is not { } box)
         {
             // Just behind the last one its edge can still be taken.
             return EndingAt(frame, at, Grip, isColumn) is { } last ? new GridHit(edge, last.Cell) : default;
@@ -69,7 +83,7 @@ public readonly record struct GridHit(GridHitKind Kind, CellRef Cell)
             : new GridHit(header, box.Cell);
     }
 
-    private static GridHit InCells(GridFrame frame, GridRegion region, SKPoint point)
+    private static GridHit InCells(GridFrame frame, GridRegion region, SKPoint point, bool isExact)
     {
         var (row, column) = (-1, -1);
         foreach (var headers in frame.Regions)
@@ -92,7 +106,7 @@ public readonly record struct GridHit(GridHitKind Kind, CellRef Cell)
         var cell = new CellRef(row, column);
         foreach (var box in region.Cells)
         {
-            if (box.Merge.First != box.Merge.Last && box.Merge.Contains(cell))
+            if (!isExact && box.Merge.First != box.Merge.Last && box.Merge.Contains(cell))
             {
                 return new GridHit(GridHitKind.Cell, box.Merge.First);
             }

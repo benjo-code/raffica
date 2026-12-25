@@ -59,6 +59,9 @@ internal sealed class GridWindow : IDisposable
         Window.MouseUp(point, MouseButton.Left, modifiers);
     }
 
+    /// <summary>Moves the pointer with the left button held.</summary>
+    public void DragTo(Point point) => Window.MouseMove(point, RawInputModifiers.LeftMouseButton);
+
     /// <summary>A place inside a cell that is in view, by default its middle.</summary>
     public Point At(string cell, double x = 0.5, double y = 0.5)
     {

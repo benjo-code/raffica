@@ -105,6 +105,8 @@ public sealed class LinkTests
         Press(window, PhysicalKey.Escape);
         Assert.Equal((false, 0), (window.Host.IsOpen, fixture.Addresses.Count));
 
+        // A click elsewhere between them, or the test is fast enough for a double click.
+        Click(window, LinkIn(cells, window) + new Point(0, 100));
         Click(window, LinkIn(cells, window), RawInputModifiers.Control);
         var open = Named<Button>(Card(window), "PART_Open");
         await WaitAsync(() => open.IsEnabled);
@@ -158,6 +160,25 @@ public sealed class LinkTests
         window.CaptureRenderedFrame()?.Dispose();
         Assert.False(cells.LastFrame!.ActiveRect.IsEmpty);
         Assert.Empty(fixture.Addresses);
+    }
+
+    // The second press lands on the place that the first one went to.
+    [AvaloniaFact]
+    public async Task ADoubleClickFollowsALinkOnce()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, WithLink(null, "C700:D701"));
+        Click(window, LinkIn(cells, window), RawInputModifiers.Control);
+        Click(window, LinkIn(cells, window), RawInputModifiers.Control);
+        Assert.Equal((Range("C700:D701"), 0), (cells.Position.Selection.Primary, cells.Position.Selection.Others.Count));
+        window.MouseDown(LinkIn(cells, window), MouseButton.Left);
+        Assert.False(cells.IsDragging);
+        window.MouseUp(LinkIn(cells, window), MouseButton.Left);
+
+        // Another click elsewhere is one of its own.
+        var elsewhere = LinkIn(cells, window) + new Point(0, 100);
+        Click(window, elsewhere);
+        Assert.NotEqual(Range("C700:D701"), cells.Position.Selection.Primary);
     }
 
     [AvaloniaTheory]
@@ -314,6 +335,22 @@ public sealed class LinkTests
         Press(window, PhysicalKey.F6);
         Layout(window);
         Assert.False(first.View.Cells.IsKeyboardFocusWithin);
+    }
+
+    // AltGr with a letter types a character, also with the letter of a command.
+    [AvaloniaFact]
+    public async Task AltGrRunsNoCommandOfTheWindow()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, WithLink(null, "A1"));
+        cells.GoTo(Range("A5"));
+        var before = cells.Position.Selection;
+        foreach (var modifier in new[] { RawInputModifiers.Control, RawInputModifiers.Meta })
+        {
+            Press(window, PhysicalKey.A, modifier | RawInputModifiers.Alt);
+        }
+
+        Assert.Same(before, cells.Position.Selection);
     }
 
     // The table of the grid and the catalog of the window never want the same key.

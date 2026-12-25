@@ -1,3 +1,4 @@
+using System.Collections;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -65,7 +66,7 @@ public sealed class GridPointerInputTests
         grid.Window.MouseDown(point, MouseButton.Left);
         Assert.InRange(grid.Scroll.Y, 11, 10 + Row);
         Assert.True(grid.IsWhole(cell));
-        grid.Window.MouseMove(new Point(point.X + 1, point.Y));
+        grid.DragTo(new Point(point.X + 1, point.Y));
         grid.Window.MouseUp(new Point(point.X + 1, point.Y), MouseButton.Left);
         Assert.Equal(Range(cell), grid.Selection.Primary);
 
@@ -78,6 +79,83 @@ public sealed class GridPointerInputTests
         Assert.Equal(place, grid.Scroll);
         grid.Click(grid.At(new CellRef(grid.WholeRows()[3], 2).ToString()), RawInputModifiers.Control);
         Assert.Equal(place, grid.Scroll);
+    }
+
+    // The merge is a cell higher than the view, or cut by its edge: only the row and the column under the pointer count.
+    [AvaloniaFact]
+    public void APressOnAMergeShowsOnlyWhatIsUnderThePointer()
+    {
+        var kit = new SheetKit().Fill(300).Set("BA300", 1);
+        kit.Sheet.Merges.Add(Range("B10:C60"));
+        kit.Sheet.Merges.Add(Range("F70:P71"));
+        using var grid = new GridWindow(kit.Scene());
+        grid.View.ScrollBy(0, 1_000);
+        grid.Click(grid.At("B55"));
+        Assert.Equal((Range("B10:C60"), (0.0, 1_000.0)), (grid.Selection.Primary, grid.Scroll));
+        grid.Click(grid.At("A56"));
+        grid.Click(grid.At("C55"), RawInputModifiers.Shift);
+        Assert.Equal((Range("A10:C60"), (0.0, 1_000.0)), (grid.Selection.Primary, grid.Scroll));
+
+        // Nor does the end of a drag go to the corner of the selection.
+        grid.Window.MouseDown(grid.At("A55"), MouseButton.Left);
+        grid.DragTo(grid.At("B56"));
+        grid.Window.MouseUp(grid.At("B56"), MouseButton.Left);
+        Assert.Equal((Range("A10:C60"), (0.0, 1_000.0)), (grid.Selection.Primary, grid.Scroll));
+
+        // A column of the merge that is whole scrolls nothing, the one that is cut as far as it is cut.
+        grid.Click(grid.At("G70"));
+        Assert.Equal((Range("F70:P71"), (0.0, 1_000.0)), (grid.Selection.Primary, grid.Scroll));
+        var headers = grid.Frame.Regions.Single(r => r.Kind == RegionKind.ColumnHeaders);
+        var cut = headers.Cells.Single(b => b.Bounds.Left < headers.Clip.Right && b.Bounds.Right > headers.Clip.Right);
+        grid.Click(new Point(cut.Bounds.Left + 5, grid.Row(69).Y));
+        Assert.Equal((cut.Bounds.Right - headers.Clip.Right, 1_000.0), grid.Scroll);
+    }
+
+    [AvaloniaFact]
+    public void ARowHigherThanTheViewStaysWhereItIsPressed()
+    {
+        using var grid = new GridWindow(new SheetKit().Fill(300).Height(5, 400).Scene(), height: 300);
+        grid.Click(grid.At("B6", y: 0.1));
+        Assert.Equal((Cell("B6"), (0.0, 0.0)), (grid.Selection.Active, grid.Scroll));
+        grid.View.ScrollBy(0, 300);
+        grid.Click(grid.At("B6", y: 0.8));
+        Assert.Equal((0.0, 300.0), grid.Scroll);
+    }
+
+    // The edge of a header is for dragging its size, which this version cannot do.
+    [AvaloniaTheory]
+    [InlineData(0.02)]
+    [InlineData(0.1)]
+    [InlineData(0.19)]
+    [InlineData(0.97)]
+    public void AHeaderIsTakenOverAllOfItsLength(double at)
+    {
+        var kit = new SheetKit().Fill(300);
+        for (var row = 10; row < 15; row++)
+        {
+            kit.Height(row, 15, isHidden: true);
+        }
+
+        using var grid = new GridWindow(kit.Scene());
+        grid.Click(grid.Row(6, at));
+        Assert.Equal(Range("A7:XFD7"), grid.Selection.Primary);
+        grid.Click(grid.Column(3, at));
+        Assert.Equal(Range("D1:D1048576"), grid.Selection.Primary);
+
+        // On both sides of hidden rows.
+        grid.Click(grid.Row(15, at));
+        Assert.Equal(Range("A16:XFD16"), grid.Selection.Primary);
+        grid.Click(grid.Row(9, at));
+        Assert.Equal(Range("A10:XFD10"), grid.Selection.Primary);
+
+        grid.Window.MouseDown(grid.Row(2, at), MouseButton.Left);
+        grid.DragTo(grid.Row(8, at));
+        grid.Window.MouseUp(grid.Row(8, at), MouseButton.Left);
+        Assert.Equal(Range("A3:XFD9"), grid.Selection.Primary);
+        grid.Window.MouseDown(grid.Column(5, at), MouseButton.Left);
+        grid.DragTo(grid.Column(2, at));
+        grid.Window.MouseUp(grid.Column(2, at), MouseButton.Left);
+        Assert.Equal(Range("C1:F1048576"), grid.Selection.Primary);
     }
 
     [AvaloniaFact]
@@ -109,14 +187,14 @@ public sealed class GridPointerInputTests
         grid.View.SelectionChanged += () => selections++;
         grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);
         Assert.True(grid.View.IsDragging);
-        grid.Window.MouseMove(to);
-        grid.Window.MouseMove(new Point(to.X + 2, to.Y + 2));
+        grid.DragTo(to);
+        grid.DragTo(new Point(to.X + 2, to.Y + 2));
         Assert.Equal((Range("B3:E9"), Cell("B3"), 2), (grid.Selection.Primary, grid.Selection.Start, selections));
-        grid.Window.MouseMove(grid.At("A2"));
+        grid.DragTo(grid.At("A2"));
         Assert.Equal(Range("A2:B3"), grid.Selection.Primary);
         grid.Window.MouseUp(grid.At("A2"), MouseButton.Left);
         Assert.False(grid.View.IsDragging);
-        grid.Window.MouseMove(to);
+        grid.DragTo(to);
         Assert.Equal(Range("A2:B3"), grid.Selection.Primary);
     }
 
@@ -127,9 +205,9 @@ public sealed class GridPointerInputTests
         var last = grid.WholeRows()[^1];
         var below = new Point(grid.At("B3").X, grid.View.Bounds.Height + 60);
         grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);
-        grid.Window.MouseMove(grid.At("B9"));
+        grid.DragTo(grid.At("B9"));
         Assert.False(grid.View.IsDragScrolling);
-        grid.Window.MouseMove(below);
+        grid.DragTo(below);
         Assert.True(grid.View.IsDragScrolling);
         Assert.InRange(grid.Selection.Primary.Last.Row, last, last + 1);
 
@@ -144,19 +222,19 @@ public sealed class GridPointerInputTests
         Assert.InRange(grid.Selection.Primary.Last.Row, grid.WholeRows()[^1], grid.WholeRows()[^1] + 1);
 
         // Back inside it stands still, over the row numbers it goes back, and the corner is shown whole in the end.
-        grid.Window.MouseMove(new Point(below.X, 200));
+        grid.DragTo(new Point(below.X, 200));
         Assert.False(grid.View.IsDragScrolling);
-        grid.Window.MouseMove(new Point(grid.View.Bounds.Width + 40, below.Y));
+        grid.DragTo(new Point(grid.View.Bounds.Width + 40, below.Y));
         grid.View.DragTick();
         Assert.True(grid.Scroll.X > 0);
-        grid.Window.MouseMove(new Point(3, 200));
+        grid.DragTo(new Point(3, 200));
         for (var i = 0; i < 20; i++)
         {
             grid.View.DragTick();
         }
 
         Assert.Equal((0.0, 0), (grid.Scroll.X, grid.Selection.Primary.First.Col));
-        grid.Window.MouseMove(below);
+        grid.DragTo(below);
         grid.Window.MouseUp(below, MouseButton.Left);
         Assert.Contains(grid.Selection.Primary.Last.Row, grid.WholeRows());
         var place = grid.Scroll;
@@ -170,7 +248,7 @@ public sealed class GridPointerInputTests
     {
         using var grid = new GridWindow(new SheetKit().Fill(3_000).Scene());
         grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);
-        grid.Window.MouseMove(new Point(100, grid.View.Bounds.Height + 60));
+        grid.DragTo(new Point(100, grid.View.Bounds.Height + 60));
         await WindowFixture.WaitAsync(() => grid.Scroll.Y > 100);
         grid.Window.MouseUp(new Point(100, 200), MouseButton.Left);
         Assert.False(grid.View.IsDragScrolling);
@@ -205,7 +283,7 @@ public sealed class GridPointerInputTests
         grid.View.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Bubble, handledEventsToo: true);
         var outside = new Point(100, grid.View.Bounds.Height + 60);
         grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);
-        grid.Window.MouseMove(outside);
+        grid.DragTo(outside);
         Assert.Same(grid.View, pointer!.Captured);
         Assert.True(grid.View.IsDragScrolling);
 
@@ -230,10 +308,31 @@ public sealed class GridPointerInputTests
         grid.View.DragTick();
         if (end != DragEnd.Detach)
         {
-            grid.Window.MouseMove(new Point(300, 100));
+            grid.DragTo(new Point(300, 100));
         }
 
         Assert.Equal((position.Selection, position.ScrollY), (grid.Selection, grid.Scroll.Y));
+    }
+
+    // The right button that is still held is no drag.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADragEndsWithTheLeftButton(bool isReleaseSeen)
+    {
+        using var grid = new GridWindow(new SheetKit().Fill(300).Scene());
+        grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);
+        grid.DragTo(grid.At("C5"));
+        grid.Window.MouseDown(grid.At("C5"), MouseButton.Right, RawInputModifiers.LeftMouseButton);
+        Assert.True(grid.View.IsDragging);
+        if (isReleaseSeen)
+        {
+            grid.Window.MouseUp(grid.At("C5"), MouseButton.Left, RawInputModifiers.RightMouseButton);
+            Assert.False(grid.View.IsDragging);
+        }
+
+        grid.Window.MouseMove(grid.At("E9"), RawInputModifiers.RightMouseButton);
+        Assert.Equal((false, Range("B3:C5")), (grid.View.IsDragging, grid.Selection.Primary));
     }
 
     // Whole columns take in the merges they touch.
@@ -244,9 +343,9 @@ public sealed class GridPointerInputTests
         kit.Sheet.Merges.Add(Range("B5:F8"));
         using var grid = new GridWindow(kit.Scene());
         grid.Window.MouseDown(grid.Column(0), MouseButton.Left);
-        grid.Window.MouseMove(grid.At("E6"));
+        grid.DragTo(grid.At("E6"));
         Assert.Equal(Range("A1:F1048576"), grid.Selection.Primary);
-        grid.Window.MouseMove(new Point(grid.Column(6).X, grid.View.Bounds.Height + 50));
+        grid.DragTo(new Point(grid.Column(6).X, grid.View.Bounds.Height + 50));
         Assert.Equal(Range("A1:G1048576"), grid.Selection.Primary);
         grid.View.DragTick();
         Assert.Equal((0.0, 0.0), grid.Scroll);
@@ -254,9 +353,9 @@ public sealed class GridPointerInputTests
         Assert.Equal((0.0, 0.0), grid.Scroll);
 
         grid.Window.MouseDown(grid.Row(1), MouseButton.Left);
-        grid.Window.MouseMove(grid.At("E12"));
+        grid.DragTo(grid.At("E12"));
         Assert.Equal(Range("A2:XFD12"), grid.Selection.Primary);
-        grid.Window.MouseMove(new Point(200, grid.View.Bounds.Height + 50));
+        grid.DragTo(new Point(200, grid.View.Bounds.Height + 50));
         grid.View.DragTick();
         Assert.True(grid.Scroll.Y > 0);
         grid.Window.MouseUp(new Point(200, 100), MouseButton.Left);
@@ -269,7 +368,7 @@ public sealed class GridPointerInputTests
         var end = grid.Frame.Regions.Single(r => r.Kind == RegionKind.RowHeaders).Cells[^1];
         Assert.True(end.Bounds.Bottom < 1_400);
         grid.Window.MouseDown(grid.At("B3"), MouseButton.Left);
-        grid.Window.MouseMove(new Point(grid.At("C3").X, 1_450));
+        grid.DragTo(new Point(grid.At("C3").X, 1_450));
         Assert.Equal(new CellRange(Cell("B3"), new CellRef(end.Cell.Row, 2)), grid.Selection.Primary);
         grid.Window.MouseUp(new Point(100, 1_450), MouseButton.Left);
     }
@@ -289,6 +388,28 @@ public sealed class GridPointerInputTests
         Assert.Null(grid.View.LinkAt(Cell("D3")));
         grid.View.Clear();
         Assert.Null(grid.View.LinkAt(Cell("B2")));
+    }
+
+    // A sheet can have tens of thousands of links.
+    [AvaloniaFact]
+    public void TheLinksAreSearchedOnceForACell()
+    {
+        var links = new CountedLinks([new Hyperlink(Range("B2:B9"), "https://example.org/first", null, null, null), new Hyperlink(Range("B5"), "https://example.org/second", null, null, null)]);
+        using var grid = new GridWindow(new SheetKit().Fill(300).Scene() with { Links = links });
+        links.Searches = 0;
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal("https://example.org/first", grid.View.LinkAt(Cell("B5"))?.Target);
+        }
+
+        Assert.Equal(1, links.Searches);
+        Assert.Null(grid.View.LinkAt(Cell("C5")));
+        Assert.Null(grid.View.LinkAt(Cell("C5")));
+        Assert.Equal(2, links.Searches);
+
+        // Another scene has links of its own.
+        grid.View.Update(new SheetKit().Fill(300).Link("C5", null, "A1").Scene());
+        Assert.Equal("A1", grid.View.LinkAt(Cell("C5"))?.Location);
     }
 
     [AvaloniaTheory]
@@ -351,5 +472,22 @@ public sealed class GridPointerInputTests
         {
             Assert.Equal(name, Avalonia.Automation.AutomationProperties.GetName(grid.View.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == orientation)));
         }
+    }
+
+    private sealed class CountedLinks(IReadOnlyList<Hyperlink> links) : IReadOnlyList<Hyperlink>
+    {
+        public int Searches { get; set; }
+
+        public int Count => links.Count;
+
+        public Hyperlink this[int index] => links[index];
+
+        public IEnumerator<Hyperlink> GetEnumerator()
+        {
+            Searches++;
+            return links.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

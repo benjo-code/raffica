@@ -559,6 +559,30 @@ public sealed class NavigationTests
         Assert.Equal(("ColumnEdge A1", "ColumnEdge A1"), (Hit(scrolled, 93, 10), Hit(scrolled, 96, 10)));
     }
 
+    // For a view whose headers cannot be dragged, and that scrolls to what the pointer is on.
+    [Fact]
+    public void WhatIsUnderAPointIsNeitherAnEdgeNorTheStartOfAMerge()
+    {
+        HideColumn(2);
+        _sheet.Merges.Add(new CellRange(new CellRef(4, 0), new CellRef(8, 1)));
+        var frame = Frame();
+
+        // Both sides of the edges between A and B, B and D (C is hidden), and rows 1 and 2.
+        Assert.Equal(("ColumnHeader A1", "ColumnHeader B1"), (Under(94, 10), Under(96, 10)));
+        Assert.Equal(("ColumnHeader B1", "ColumnHeader D1"), (Under(158, 10), Under(160, 10)));
+        Assert.Equal(("RowHeader A1", "RowHeader A2"), (Under(10, 39), Under(10, 41)));
+        Assert.Equal(("Cell B8", "Corner A1", "None A1"), (Under(100, 170), Under(5, 5), Under(-1, 10)));
+
+        // The edge is still there for whoever asks for it.
+        Assert.Equal(("ColumnEdge A1", "ColumnEdge B1", "RowEdge A1", "Cell A5"), (Hit(frame, 96, 10), Hit(frame, 160, 10), Hit(frame, 10, 41), Hit(frame, 100, 170)));
+
+        string Under(float x, float y)
+        {
+            var hit = GridHit.Under(frame, new SKPoint(x, y));
+            return hit.Kind + " " + hit.Cell;
+        }
+    }
+
     [Fact]
     public void AHitOutsideTheCellsIsNothing()
     {

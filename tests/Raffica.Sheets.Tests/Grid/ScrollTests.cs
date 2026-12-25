@@ -56,6 +56,28 @@ public sealed class ScrollTests
     }
 
     [Fact]
+    public void UncoverGoesByTheRowAndTheColumnAlone()
+    {
+        _sheet.Merges.Add(new CellRange(new CellRef(9, 1), new CellRef(59, 2)));
+        _sheet.SetRow(100, new RowInfo(400, true, false, null, 0, false, []));
+        var sheet = Capture();
+        var geometry = Geometry(sheet);
+        var view = s_view with { ScrollX = 30, ScrollY = 1010 };
+
+        // A cell of the merge that is whole, one that is cut above and one that is cut at the left.
+        Assert.Equal((30, 1010), GridScroll.Uncover(geometry, sheet, view, new CellRef(54, 1)));
+        Assert.Equal((30, 1000), GridScroll.Uncover(geometry, sheet, view, new CellRef(50, 2)));
+        Assert.Equal((0, 1010), GridScroll.Uncover(geometry, sheet, view, new CellRef(54, 0)));
+
+        // Any other cell as Reveal does it, but for a row higher than the view, which stays where it is.
+        var behind = new CellRef(80, 15);
+        Assert.Equal(GridScroll.Reveal(geometry, sheet, view, behind), GridScroll.Uncover(geometry, sheet, view, behind));
+        var high = view with { ScrollY = 1900 };
+        Assert.Equal((30, 1900), GridScroll.Uncover(geometry, sheet, high, new CellRef(100, 1)));
+        Assert.Equal((30, 2000), GridScroll.Reveal(geometry, sheet, high, new CellRef(100, 1)));
+    }
+
+    [Fact]
     public void RevealPutsTheLastCellAtTheBottomRight()
     {
         _sheet.SetValue(new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1), CellValue.Num(1));

@@ -41,6 +41,19 @@ public static class GridScroll
     }
 
     /// <summary>
+    /// The smallest scroll that shows the row and the column of a cell whole, whatever it is merged with. In a direction where one is larger than the view
+    /// nothing scrolls. For a cell that the pointer is on, which must not run away from it.
+    /// </summary>
+    public static (double X, double Y) Uncover(GridGeometry g, GridSheet s, in GridViewport v, CellRef cell)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        ArgumentNullException.ThrowIfNull(s);
+        var moved = v with { ScrollY = Uncover(g.Rows, ViewPanes.Of(g, s, v).Down, cell.Row) };
+        moved = moved with { ScrollX = Uncover(g.Columns, ViewPanes.Of(g, s, moved).Across, cell.Col) };
+        return Clamp(g, s, moved);
+    }
+
+    /// <summary>
     /// The scroll after a change of the zoom that keeps what is under a point of the view there. Over the headers and the frozen cells, which do not scroll,
     /// the first cells behind them keep their place.
     /// </summary>
@@ -72,6 +85,9 @@ public static class GridScroll
             : start < top || end - start >= pane.Room ? start
             : end - pane.Room;
     }
+
+    private static double Uncover(AxisIndex axis, in ViewPane pane, int index) =>
+        index < axis.Count && axis.Size(index) > pane.Room ? pane.Scrolled : Reveal(axis, pane, index, index);
 
     private static double Zoom(AxisIndex from, AxisIndex to, in ViewPane old, in ViewPane pane, double point)
     {

@@ -233,6 +233,22 @@ public sealed class TabTests
         Assert.Equal(0, raised);
     }
 
+    // Its page is still on screen then.
+    [AvaloniaFact]
+    public async Task ADragEndsWithItsTab()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv", SampleFiles.Records(1_000)));
+        var tab = window.Workspace.Active!;
+        var cells = tab.View.Cells;
+        window.CaptureRenderedFrame()?.Dispose();
+        window.MouseDown(cells.TranslatePoint(new Point(130, 50), window)!.Value, MouseButton.Left);
+        window.MouseMove(cells.TranslatePoint(new Point(130, cells.Bounds.Height + 60), window)!.Value, RawInputModifiers.LeftMouseButton);
+        Assert.Equal((true, true), (cells.IsDragging, cells.IsDragScrolling));
+        tab.Dispose();
+        Assert.Equal((false, false), (cells.IsDragging, cells.IsDragScrolling));
+    }
+
     [AvaloniaFact]
     public async Task AReadThatFailsLaterShowsOneCardAndKeepsTheRows()
     {

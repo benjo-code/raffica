@@ -128,7 +128,7 @@ internal sealed partial class GridView : Control
         }
 
         EndDrag();
-        (Scene, _geometry, _builder, LastFrame, _target) = (null, null, null, null, null);
+        (Scene, _geometry, _builder, LastFrame, _target, _lastLink) = (null, null, null, null, null, null);
         (_selection, _wantedX, _wantedY, _wheelZoomRemainder) = (s_firstCell, 0, 0, 0);
         ClearBars();
         InvalidateVisual();
@@ -184,6 +184,7 @@ internal sealed partial class GridView : Control
         Scene = scene;
         _geometry = geometry;
         _builder = null;
+        _lastLink = null;
         _isStale = true;
         InvalidateVisual();
     }

@@ -184,6 +184,13 @@ internal sealed partial class GridView
         _target = null;
     });
 
+    /// <summary>Shows a cell that the pointer is on as far as its row and its column are cut off. The merge it is in and the rest of the selection scroll nothing.</summary>
+    private void Uncover(CellRef cell)
+    {
+        var (x, y) = GridScroll.Uncover(_geometry!, Scene!.Sheet, Shown, cell);
+        ScrollTo(x, y);
+    }
+
     /// <summary>What is shown is what is wanted, whatever is read later.</summary>
     private void Stay() => ScrollTo(_shownX, _shownY);
 }

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
 using SkiaSharp;
 
 namespace Raffica.Sheets.Grid;
@@ -20,6 +21,12 @@ internal sealed partial class GridView
     private Point _pointer;
     private bool _isFollowKeyHeld;
     private WindowBase? _window;
+
+    // Whether the last click followed a link. The second press of a double click then meets the place that it went to.
+    private bool _hasFollowedLink;
+
+    // The answer for the cell that was asked about last: the buttons and a resting pointer ask for the same one again and again.
+    private (CellRef Cell, Hyperlink? Link)? _lastLink;
 
     /// <summary>The user asked for the link of a cell: a click on it with Ctrl, on macOS Cmd. Nothing was opened, and the address comes from the file.</summary>
     public event Action<Hyperlink>? LinkRequested;
@@ -44,32 +51,39 @@ internal sealed partial class GridView
             return null;
         }
 
-        var first = scene.Sheet.MergeAt(cell)?.First ?? cell;
-        return scene.Links.FirstOrDefault(link => link.Range.Contains(first));
+        var first = FirstOf(scene, cell);
+        if (_lastLink is not { } last || last.Cell != first)
+        {
+            _lastLink = last = (first, scene.Links.FirstOrDefault(link => link.Range.Contains(first)));
+        }
+
+        return last.Link;
     }
 
     /// <summary>A press of the left button at a point of the view: what a drag would go on with, <see cref="GridHitKind.None"/> when there is none.</summary>
     internal GridHitKind PressAt(Point point, KeyModifiers modifiers)
     {
-        if (HitFrame() is not { } frame || GridHit.At(frame, ToPoint(point)) is not { Kind: not GridHitKind.None } hit)
+        if (HitFrame() is not { } frame || GridHit.Under(frame, ToPoint(point)) is not { Kind: not GridHitKind.None } hit)
         {
             return GridHitKind.None;
         }
 
         if (modifiers == CommandKey && hit.Kind == GridHitKind.Cell && FindLink(hit.Cell) is { } link)
         {
+            _hasFollowedLink = true;
             LinkRequested?.Invoke(link);
             return GridHitKind.None;
         }
 
         var shift = modifiers.HasFlag(KeyModifiers.Shift);
-        var to = GridPointer.Press(Scene!.Sheet, _selection, hit, shift, modifiers.HasFlag(CommandKey) && !modifiers.HasFlag(KeyModifiers.Alt));
+        var pressed = hit.Kind == GridHitKind.Cell ? hit with { Cell = FirstOf(Scene!, hit.Cell) } : hit;
+        var to = GridPointer.Press(Scene!.Sheet, _selection, pressed, shift, modifiers.HasFlag(CommandKey) && !modifiers.HasFlag(KeyModifiers.Alt));
         Select(to, () =>
         {
             // Whole rows, columns and the sheet are in view as far as they need to be.
             if (hit.Kind == GridHitKind.Cell)
             {
-                Reveal(hit.Cell);
+                Uncover(hit.Cell);
             }
             else
             {
@@ -119,6 +133,12 @@ internal sealed partial class GridView
         }
 
         e.Handled = true;
+        if (_hasFollowedLink && e.ClickCount > 1)
+        {
+            return;
+        }
+
+        _hasFollowedLink = false;
         if (PressAt(point.Position, e.KeyModifiers) is not GridHitKind.None and var kind && HitFrame() is { } frame)
         {
             _drag = new Drag(e.Pointer, kind, point.Position);
@@ -139,6 +159,13 @@ internal sealed partial class GridView
         else if (_drag.Pointer == e.Pointer)
         {
             e.Handled = true;
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                // It went up unseen, while another button is still down.
+                EndDrag();
+                return;
+            }
+
             _drag.At = _pointer;
             ExtendDrag(_drag);
             UpdateDragScroll(_drag);
@@ -148,7 +175,7 @@ internal sealed partial class GridView
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_drag is not { } drag || drag.Pointer != e.Pointer || e.InitialPressMouseButton != MouseButton.Left)
+        if (_drag is not { } drag || drag.Pointer != e.Pointer || e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             return;
         }
@@ -157,9 +184,9 @@ internal sealed partial class GridView
         drag.At = e.GetPosition(this);
         ExtendDrag(drag);
         EndDrag();
-        if (drag is { HasMoved: true, Kind: GridHitKind.Cell })
+        if (drag is { HasMoved: true, Kind: GridHitKind.Cell, Over: { } over })
         {
-            Reveal(_selection.Active);
+            Uncover(over);
         }
     }
 
@@ -209,7 +236,7 @@ internal sealed partial class GridView
 
         drag.Over = over;
         drag.HasMoved = true;
-        Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, over), static () => { });
+        Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, drag.Kind == GridHitKind.Cell ? FirstOf(Scene, over) : over), static () => { });
     }
 
     private void UpdateDragScroll(Drag drag)
@@ -230,7 +257,7 @@ internal sealed partial class GridView
     }
 
     /// <summary>
-    /// The cell of a drag: the nearest one in view, wherever the pointer is. Over a header it is asked inside the headers, because the cells of a merge answer with its first one.
+    /// The cell of a drag: the nearest one in view, wherever the pointer is. A drag that began on a header is asked for the header.
     /// </summary>
     private static CellRef? Over(GridFrame frame, Drag drag)
     {
@@ -256,7 +283,7 @@ internal sealed partial class GridView
 
         var at = ToPoint(drag.At);
         var inside = new SKPoint(Math.Clamp(at.X, cells.Left, MathF.BitDecrement(right)), Math.Clamp(at.Y, cells.Top, MathF.BitDecrement(bottom)));
-        var hit = GridHit.At(frame, drag.IsColumns ? inside with { Y = cells.Top / 2 } : drag.IsRows ? inside with { X = cells.Left / 2 } : inside);
+        var hit = GridHit.Under(frame, drag.IsColumns ? inside with { Y = cells.Top / 2 } : drag.IsRows ? inside with { X = cells.Left / 2 } : inside);
         return hit.Kind == GridHitKind.None ? null : hit.Cell;
     }
 
@@ -275,6 +302,9 @@ internal sealed partial class GridView
         var headers = frame.Regions.FirstOrDefault(r => r.Kind == RegionKind.HeaderCorner)?.Clip ?? default;
         return new SKRect(headers.Right, headers.Bottom, Math.Max(headers.Right, frame.Width), Math.Max(headers.Bottom, frame.Height));
     }
+
+    /// <summary>A merge is selected, and has its link, by its first cell.</summary>
+    private static CellRef FirstOf(SheetScene scene, CellRef cell) => scene.Sheet.MergeAt(cell)?.First ?? cell;
 
     private static SKPoint ToPoint(Point point) => new((float)point.X, (float)point.Y);
 
@@ -298,7 +328,7 @@ internal sealed partial class GridView
     private void UpdateCursor()
     {
         var isOverLink = _isFollowKeyHeld && IsPointerOver && !IsDragging && new Rect(_view).Contains(_pointer)
-            && HitFrame() is { } frame && GridHit.At(frame, ToPoint(_pointer)) is { Kind: GridHitKind.Cell } hit && FindLink(hit.Cell) is not null;
+            && HitFrame() is { } frame && GridHit.Under(frame, ToPoint(_pointer)) is { Kind: GridHitKind.Cell } hit && FindLink(hit.Cell) is not null;
         StandardCursorType? type = isOverLink ? StandardCursorType.Hand : null;
         if (type != CursorTypeNow)
         {
@@ -315,9 +345,9 @@ internal sealed partial class GridView
         /// <summary>What was pressed: rows stay rows and columns stay columns.</summary>
         public GridHitKind Kind { get; } = kind;
 
-        public bool IsColumns => Kind is GridHitKind.ColumnHeader or GridHitKind.ColumnEdge;
+        public bool IsColumns => Kind == GridHitKind.ColumnHeader;
 
-        public bool IsRows => Kind is GridHitKind.RowHeader or GridHitKind.RowEdge;
+        public bool IsRows => Kind == GridHitKind.RowHeader;
 
         public Point At { get; set; } = at;
 
