@@ -555,7 +555,7 @@ public sealed class FixBarTests
     public async Task WithTheBarClosedTheStatusBarSaysWhatATypeChangeDid()
     {
         const string Counts = "Column C: 2 values converted, 1 left as text.";
-        using var fixture = new WindowFixture();
+        using var fixture = new WindowFixture { KeyTips = true };
         var (window, tab, bar) = await OpenAsync(fixture, Prices);
         GoTo(tab, "C2");
         await SetAsync(ColumnType.Number);
