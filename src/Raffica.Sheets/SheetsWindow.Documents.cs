@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Raffica.Fonts;
 using Raffica.Hosting;
 using Raffica.Sheets.Bars;
+using Raffica.Sheets.Commands;
 using Raffica.Sheets.Dialogs;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Grid;
@@ -24,6 +25,12 @@ internal sealed partial class SheetsWindow
     internal SheetsWorkspace Workspace { get; } = new();
 
     internal OpenFlow Flow { get; }
+
+    /// <summary>The first picture of a file with cells in it is on screen. Once for each tab.</summary>
+    internal event Action? FirstCellsDrawn;
+
+    /// <summary>A file did not open, or the rest of one cannot be read, and why.</summary>
+    internal event Action<OpenError>? FileFailed;
 
     /// <summary>Runs something on this thread after a time, unless it is disposed before (tests replace it).</summary>
     internal Func<Action, TimeSpan, IDisposable> RunLater { get; set; } = static (run, after) => DispatcherTimer.RunOnce(run, after);
@@ -74,14 +81,36 @@ internal sealed partial class SheetsWindow
     private SheetsTab CreateTab(string path, WorkbookSession session)
     {
         var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
-        tab.View.Cells.FirstFrameDrawn += Ribbon.ReleaseBand;
+        tab.View.Cells.FirstCellsDrawn += () =>
+        {
+            ReleaseBandInTwoFrames();
+            FirstCellsDrawn?.Invoke();
+        };
+        tab.View.Cells.FirstFrameDrawn += () =>
+        {
+            // An empty sheet has no cells to wait for.
+            if (tab.View.Cells.Scene?.Sheet is { IsComplete: true, UsedRows: 0 })
+            {
+                ReleaseBandInTwoFrames();
+            }
+        };
         tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab), (run, after) => RunLater(run, after));
         AttachCells(tab);
         AttachStatus(tab);
         AttachFixBar(tab);
         AttachNotes(tab);
         AttachSheetTabs(tab);
-        tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
+        if (_options.IsMeasuring)
+        {
+            // The bar with the notes is made later and gets the same; the one of a text file speaks only of what was chosen in it.
+            tab.View.Cells.Announcer.Release();
+        }
+
+        tab.ReadFailed += error =>
+        {
+            FileFailed?.Invoke(error);
+            ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
+        };
         tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
         tab.Changed += () =>
         {
@@ -165,6 +194,19 @@ internal sealed partial class SheetsWindow
         },
         DispatcherPriority.Background);
 
+    /// <summary>What Cmd+W does on a Mac: it closes the document, and a window without documents.</summary>
+    private void CloseTabOrWindow()
+    {
+        if (Tabs.Items.Count == 0)
+        {
+            Close();
+        }
+        else
+        {
+            RunCommand(SheetsCommandIds.CloseTab);
+        }
+    }
+
     // The document of the chip that has the keyboard, else the one on screen.
     private void CloseTab()
     {
@@ -188,9 +230,13 @@ internal sealed partial class SheetsWindow
 
     private void ReportFailures(IReadOnlyList<OpenFailure> failures)
     {
-        foreach (var failure in failures.Where(f => f.Error == OpenError.NotFound))
+        foreach (var failure in failures)
         {
-            _recent.Remove(failure.Path);
+            FileFailed?.Invoke(failure.Error);
+            if (failure.Error == OpenError.NotFound)
+            {
+                _recent.Remove(failure.Path);
+            }
         }
 
         if (failures.Count > 1)
@@ -205,7 +251,8 @@ internal sealed partial class SheetsWindow
 
     private void ShowCard(Func<Action, Dialog> create)
     {
-        if (!IsClosing)
+        // Nobody is there to answer one in a measurement.
+        if (!IsClosing && !_options.IsMeasuring)
         {
             _ = Dialogs.ShowAsync<bool>(done => create(() => done(true)));
         }

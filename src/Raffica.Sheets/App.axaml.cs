@@ -8,6 +8,7 @@ using Raffica.Core.Hosting;
 using Raffica.Core.Settings;
 using Raffica.Distribution;
 using Raffica.Hosting;
+using Raffica.Sheets.Platform.MacOS;
 using Raffica.Sheets.Settings;
 using Raffica.Shell;
 using Raffica.Shell.Localization;
@@ -22,11 +23,15 @@ internal sealed partial class App : Application
     // Read once for the language, the theme and the first window; every later window (macOS) reads the files again.
     private readonly SheetsSettingsStore _settings;
 
+    // Whether the windows belong to a host and have their menus in the menu bar: on macOS, where the app goes on without a window. A measurement has one window and ends with it.
+    private readonly bool _isHosted;
+
     public App(SheetsOptions options, SingleInstance? instance = null)
     {
         _options = options;
         _instance = instance;
         _settings = new SheetsSettingsStore(options.SettingsFile);
+        _isHosted = OperatingSystem.IsMacOS() && !options.IsMeasuring;
     }
 
     public override void Initialize()
@@ -49,7 +54,7 @@ internal sealed partial class App : Application
 
             // macOS keeps the app alive when its last window closes (the Dock icon stays, Finder files and "reopen" make a new window): the host owns the windows.
             // Windows and Linux end with the last window.
-            if (OperatingSystem.IsMacOS())
+            if (_isHosted)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 var host = new WindowHost(
@@ -63,6 +68,7 @@ internal sealed partial class App : Application
                     Dispatcher.UIThread);
                 host.Adopt(window);
                 HostedInput.Start(window, host, this.TryGetFeature<IActivatableLifetime>(), _instance);
+                AttachMenu(host);
             }
             else if (_instance is not null)
             {
@@ -70,11 +76,46 @@ internal sealed partial class App : Application
             }
 
             desktop.MainWindow = window;
+            if (_options.IsMeasuring)
+            {
+                // Held by its watchdog and the events of the window until it ends.
+                new Measurement(_options, window, Console.Out, code => desktop.Shutdown(code)).Start();
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static SheetsWindow CreateWindow(SheetsOptions options, SheetsSettingsStore settings) =>
-        new(options, settings, new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(options.SettingsFile))), deferRibbon: true);
+    private SheetsWindow CreateWindow(SheetsOptions options, SheetsSettingsStore settings)
+    {
+        var window = new SheetsWindow(options, settings, new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(options.SettingsFile))), deferRibbon: true);
+        if (_isHosted)
+        {
+            SheetsMacMenu.Attach(window);
+        }
+
+        return window;
+    }
+
+    // The menu under the name of the app; the others belong to the windows. Its Open is there while no window is, and the file dialog needs one: the host makes it first.
+    private void AttachMenu(WindowHost host)
+    {
+        var ui = Dispatcher.UIThread;
+        var menu = new SheetsMacMenu(() => host.Current as ISheetsMenuWindow, () => _ = SheetsWindow.GuardAsync(OpenInNewWindowAsync), SheetsMenuPart.App);
+        host.CurrentChanged += menu.Refresh;
+        NativeMenu.SetMenu(this, menu.Menu);
+        menu.Refresh();
+
+        async Task OpenInNewWindowAsync()
+        {
+            host.Reopen();
+
+            // The host has posted the window; this runs behind it.
+            await ui.InvokeAsync(static () => { });
+            if (host.Current is SheetsWindow window)
+            {
+                await window.OpenFromDialogAsync();
+            }
+        }
+    }
 }

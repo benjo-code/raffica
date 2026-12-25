@@ -38,18 +38,22 @@ internal sealed record SheetsShortcut(Key Key, string Token, ShortcutBase Base =
         _ => "Ctrl+" + Token,
     };
 
+    /// <summary>The key equivalent in the menu bar of macOS.</summary>
+    public KeyGesture MacGesture => new(Key, ModifiersOf(KeyModifiers.Meta));
+
     /// <summary>Whether a key press is this shortcut. <paramref name="command"/> is the command modifier of the platform; any modifier the shortcut does not name makes it no match.</summary>
     public bool Matches(Key key, KeyModifiers modifiers, KeyModifiers command)
     {
-        var wanted = Base switch
-        {
-            ShortcutBase.None => KeyModifiers.None,
-            ShortcutBase.Control => KeyModifiers.Control,
-            _ => command,
-        };
         var actual = modifiers & Relevant;
-        return Keys.Contains(key) && (AnyShift ? actual & ~KeyModifiers.Shift : actual) == wanted;
+        return Keys.Contains(key) && (AnyShift ? actual & ~KeyModifiers.Shift : actual) == ModifiersOf(command);
     }
+
+    private KeyModifiers ModifiersOf(KeyModifiers command) => Base switch
+    {
+        ShortcutBase.None => KeyModifiers.None,
+        ShortcutBase.Control => KeyModifiers.Control,
+        _ => command,
+    };
 }
 
 /// <summary>A ribbon tab of the catalog; <paramref name="Letter"/> is its field-code letter.</summary>

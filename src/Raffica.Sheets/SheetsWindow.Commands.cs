@@ -57,6 +57,7 @@ internal sealed partial class SheetsWindow
         NavigatorHost.RefreshStates();
         Status.RefreshStates();
         Start.RefreshStates();
+        _menuStatesChanged?.Invoke();
     }
 
     private CommandDefinition DefinitionOf(string id) => _definitions[id];
@@ -134,13 +135,22 @@ internal sealed partial class SheetsWindow
         Ribbon.OpenPicker(command);
     }
 
+    // The first picture is on the screen in the second frame behind it; the band, which costs more than the picture, is made after that.
+    private void ReleaseBandInTwoFrames()
+    {
+        if (Ribbon.IsBandHeld)
+        {
+            RequestAnimationFrame(_ => RequestAnimationFrame(_ => Dispatcher.Post(Ribbon.ReleaseBand, DispatcherPriority.Background)));
+        }
+    }
+
     // The band was held when the document slot came on screen: whatever happens to the first picture, the band is shown after the timeout.
     private void StartRibbonReleaseTimer()
     {
         if (Ribbon.IsBandHeld && !_ribbonTimerStarted)
         {
             _ribbonTimerStarted = true;
-            DispatcherTimer.RunOnce(Ribbon.ReleaseBand, s_ribbonReleaseTimeout);
+            RunLater(Ribbon.ReleaseBand, s_ribbonReleaseTimeout);
         }
     }
 
@@ -201,10 +211,9 @@ internal sealed partial class SheetsWindow
             return;
         }
 
-        if (found.Id == SheetsCommandIds.CloseTab && Tabs.Items.Count == 0 && OperatingSystem.IsMacOS())
+        if (found.Id == SheetsCommandIds.CloseTab && OperatingSystem.IsMacOS())
         {
-            // Cmd+W on a Mac closes a window without documents.
-            Close();
+            CloseTabOrWindow();
         }
         else
         {

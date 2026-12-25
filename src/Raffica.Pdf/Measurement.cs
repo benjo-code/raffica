@@ -58,7 +58,16 @@ internal sealed class Measurement(PdfOptions options, PdfWindow window, TextWrit
 
         public bool HasDocument => window.ActiveView is not null;
 
-        public Task OpenAsync(string path) => window.OpenFilesAsync([path]);
+        // The window reports a file that does not open on a card, which nobody answers in a run.
+        public async Task OpenAsync(string path)
+        {
+            var before = window.Workspace.Tabs.Count;
+            await window.OpenFilesAsync([path]);
+            if (window.Workspace.Tabs.Count == before)
+            {
+                throw new InvalidOperationException("The file was not opened.");
+            }
+        }
 
         public bool ScrollByWheel(double notches) => window.ActiveView is { } view && view.ScrollByWheel(0, notches);
 

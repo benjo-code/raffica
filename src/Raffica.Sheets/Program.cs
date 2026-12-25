@@ -32,6 +32,12 @@ internal static class Program
             return PrintString(key, options.Lang, Console.Out, Console.Error);
         }
 
+        // A measurement is a process of its own: it neither hands its file to a running app nor takes the files of a later launch. It says of an error only what it is.
+        if (options.IsMeasuring)
+        {
+            return Run(options, null, static ex => ex.GetType().Name);
+        }
+
         // The first instance keeps the lock; a later one hands its files over and ends before any Avalonia start. If the first one does not answer in time, this process starts as an
         // ordinary window. Sheets has its own name, so it never meets the other apps.
         var name = AppFiles.Sheets.InstanceName(options.SettingsFile);
@@ -41,6 +47,11 @@ internal static class Program
             return 0;
         }
 
+        return Run(options, instance, static ex => $"{ex.GetType().Name}: {ex.Message}");
+    }
+
+    private static int Run(SheetsOptions options, SingleInstance? instance, Func<Exception, string> describe)
+    {
         try
         {
             return BuildAvaloniaApp(options, instance).StartWithClassicDesktopLifetime([]);
@@ -48,7 +59,7 @@ internal static class Program
         catch (Exception ex)
         {
             // No display, no usable backend.
-            Console.Error.WriteLine($"error: the window could not be shown: {ex.GetType().Name}: {ex.Message}");
+            Console.Error.WriteLine($"error: the window could not be shown: {describe(ex)}");
             return UsageError;
         }
     }

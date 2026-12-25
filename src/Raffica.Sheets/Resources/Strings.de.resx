@@ -555,4 +555,28 @@
   <data name="NoteRowsNotRead" xml:space="preserve">
     <value>Der Rest dieses Blatts konnte nicht gelesen werden, daher fehlen Zeilen.</value>
   </data>
+  <data name="MenuFile" xml:space="preserve">
+    <value>Ablage</value>
+  </data>
+  <data name="MenuEdit" xml:space="preserve">
+    <value>Bearbeiten</value>
+  </data>
+  <data name="MenuWindow" xml:space="preserve">
+    <value>Fenster</value>
+  </data>
+  <data name="MenuOpenRecent" xml:space="preserve">
+    <value>Benutzte Dateien</value>
+  </data>
+  <data name="MenuNoRecent" xml:space="preserve">
+    <value>Keine benutzten Dateien</value>
+  </data>
+  <data name="MenuMinimize" xml:space="preserve">
+    <value>Im Dock ablegen</value>
+  </data>
+  <data name="MenuZoomWindow" xml:space="preserve">
+    <value>Zoomen</value>
+  </data>
+  <data name="MenuBringAllToFront" xml:space="preserve">
+    <value>Alle nach vorne bringen</value>
+  </data>
 </root>

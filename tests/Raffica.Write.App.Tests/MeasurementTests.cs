@@ -74,6 +74,33 @@ public sealed class MeasurementTests
         Assert.Equal(2, probe.Lines.Length);
     }
 
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("no document")]
+    public async Task ASecondFileThatDoesNotOpenEndsTheRunAtOnce(string? content)
+    {
+        using var f = new WindowFixture();
+        f.Show();
+        var probe = new Probe();
+        var error = new StringWriter { NewLine = "\n" };
+        var second = Path.Combine(f.Folder, "second.docx");
+        if (content is not null)
+        {
+            File.WriteAllText(second, content);
+        }
+
+        var options = WriteOptions.Parse(["--measure-second", "--settings-file", Path.Combine(f.Folder, "m.json"), WindowFixture.Thesis]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error);
+        measurement.Start(MeasurementKind.Second, second);
+
+        await f.Window.OpenFilesAsync([WindowFixture.Thesis]);
+        await WindowFixture.WaitAsync(() => probe.Exits.Count == 1);
+
+        Assert.Equal(["first-page"], probe.Lines);
+        Assert.Equal([MeasurementRun.Failed], probe.Exits);
+        Assert.Equal("error: the second file could not be opened (InvalidOperationException)\n", error.ToString());
+    }
+
     [AvaloniaFact]
     public async Task TheScrollRunWritesOneLineAndEnds()
     {

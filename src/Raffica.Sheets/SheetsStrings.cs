@@ -216,4 +216,12 @@ internal static class SheetsStrings
 
     /// <summary>A count with the group separator of the UI language.</summary>
     public static string Count(long count) => count.ToString("N0", Culture);
+    public static string MenuFile => Table.Get("MenuFile");
+    public static string MenuEdit => Table.Get("MenuEdit");
+    public static string MenuWindow => Table.Get("MenuWindow");
+    public static string MenuOpenRecent => Table.Get("MenuOpenRecent");
+    public static string MenuNoRecent => Table.Get("MenuNoRecent");
+    public static string MenuMinimize => Table.Get("MenuMinimize");
+    public static string MenuZoomWindow => Table.Get("MenuZoomWindow");
+    public static string MenuBringAllToFront => Table.Get("MenuBringAllToFront");
 }

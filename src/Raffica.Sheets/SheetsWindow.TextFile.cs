@@ -124,6 +124,10 @@ internal sealed partial class SheetsWindow
                 bar = new NotesBar();
                 bar.Closed += () => FocusCells(tab);
                 tab.View.Notes = bar;
+                if (_options.IsMeasuring)
+                {
+                    bar.Announcer.Release();
+                }
             }
 
             bar.Show(tab.ActiveSheet, notes);
@@ -161,9 +165,16 @@ internal sealed partial class SheetsWindow
         }
     }
 
+    /// <summary>How often a list of the ribbon was asked what it holds: not before one is opened.</summary>
+    internal int ListReads { get; private set; }
+
     /// <summary>The list of a command of the text files. There is nothing to choose without one.</summary>
     private PickerDefinition PickerOf(string id) => new(
-        () => Workspace.Active?.Choices?.ItemsOf(id) ?? [],
+        () =>
+        {
+            ListReads++;
+            return Workspace.Active?.Choices?.ItemsOf(id) ?? [];
+        },
         value => RunCommand(id, value),
         SelectedId: () => Workspace.Active?.Choices?.SelectedOf(id),
         SelectedLabel: () => Workspace.Active?.Choices?.LabelOf(id));

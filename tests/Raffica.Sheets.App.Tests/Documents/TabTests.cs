@@ -117,23 +117,6 @@ public sealed class TabTests
     }
 
     [AvaloniaFact]
-    public async Task TheBandWaitsForTheFirstPicture()
-    {
-        using var fixture = new WindowFixture();
-        var file = fixture.NewFile("a.xlsx");
-        var window = fixture.Show(deferRibbon: true);
-        Assert.True(window.Ribbon.IsBandHeld);
-        await window.OpenFilesAsync([file]).WaitAsync(TimeSpan.FromSeconds(30), Token);
-        var drawn = false;
-        window.Workspace.Active!.View.Cells.FirstFrameDrawn += () => drawn = true;
-        Layout(window);
-        window.CaptureRenderedFrame()?.Dispose();
-        Pump();
-        Assert.True(drawn);
-        Assert.False(window.Ribbon.IsBandHeld);
-    }
-
-    [AvaloniaFact]
     public async Task APlaceOfAPageThatHoldsNothingTakesNoRoom()
     {
         using var fixture = new WindowFixture();

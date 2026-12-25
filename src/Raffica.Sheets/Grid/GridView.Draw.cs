@@ -27,6 +27,7 @@ internal sealed partial class GridView
     private GridViewport _frameViewport;
     private double _frameScaling;
     private int _isDrawn;
+    private int _areCellsDrawn;
 
     // What became of the sheet since it is shown; another one gets another of these.
     private Losses _losses = new();
@@ -55,8 +56,18 @@ internal sealed partial class GridView
         }
 
         context.FillRectangle(s_paper, view);
-        var losses = _losses;
-        context.Custom(new GridDrawOperation(view, CurrentFrame(), PaintGuard, OnDrawn, () => OnPaintFailed(losses)));
+        var (losses, frame) = (_losses, CurrentFrame());
+        var painted = frame;
+        context.Custom(new GridDrawOperation(
+            view,
+            frame,
+            PaintGuard,
+            () => OnDrawn(painted),
+            () =>
+            {
+                painted = null;
+                OnPaintFailed(losses);
+            }));
     }
 
     // On the render thread, as OnDrawn is.
@@ -69,13 +80,22 @@ internal sealed partial class GridView
     }
 
     /// <summary>A frame was painted. The render thread says so, and it can do that when the dispatcher of the thread is already another one.</summary>
-    internal void OnDrawn()
+    /// <param name="painted">The frame, null when it could not be painted.</param>
+    internal void OnDrawn(GridFrame? painted)
     {
         if (Interlocked.Exchange(ref _isDrawn, 1) == 0)
         {
             _dispatcher.Post(() => FirstFrameDrawn?.Invoke(), DispatcherPriority.Background);
         }
+
+        if (Volatile.Read(ref _areCellsDrawn) == 0 && painted is not null && HasCells(painted) && Interlocked.Exchange(ref _areCellsDrawn, 1) == 0)
+        {
+            _dispatcher.Post(() => FirstCellsDrawn?.Invoke(), DispatcherPriority.Background);
+        }
     }
+
+    private static bool HasCells(GridFrame frame) => frame.Regions.Any(r =>
+        r.Kind is RegionKind.Body or RegionKind.FrozenRows or RegionKind.FrozenColumns or RegionKind.Corner && r.Cells.Any(c => !c.IsLoading));
 
     private GridFrame CurrentFrame()
     {

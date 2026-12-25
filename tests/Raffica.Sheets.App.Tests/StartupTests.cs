@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
+using Raffica.Sheets.Commands;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.Shell.Frame;
 using Xunit;
@@ -109,6 +110,84 @@ public sealed class StartupTests
             .ToList();
         Assert.Contains(typeof(AboutCard).FullName, used);
         Assert.DoesNotContain(used, t => t.StartsWith("Raffica.Distribution.Updating.", StringComparison.Ordinal) || t.StartsWith("System.Net.", StringComparison.Ordinal));
+    }
+
+    // A start with files: the parts that belong to a file are there, and what the user has to ask for is not.
+    [AvaloniaFact]
+    public async Task StartupCreatesNoNavigatorStatisticsLinkOrPickerWork()
+    {
+        using var fixture = new WindowFixture();
+        var (stats, dialogs) = (0, 0);
+        fixture.BeforeShow = window =>
+        {
+            var calculate = window.CalculateStats;
+            window.CalculateStats = (sheet, selection, token) =>
+            {
+                Interlocked.Increment(ref stats);
+                return calculate(sheet, selection, token);
+            };
+            window.FilePicker = _ =>
+            {
+                dialogs++;
+                return Task.FromResult<IReadOnlyList<string>>([]);
+            };
+        };
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"), fixture.NewFile("b.csv"));
+        await WaitAsync(() => window.Start.Recent is not null && window.Workspace.Tabs.All(t => !t.IsReading));
+        window.CaptureRenderedFrame()?.Dispose();
+        Layout(window);
+        window.RefreshCommandStates();
+
+        Assert.Equal((null, null, null), (window.Navigator, window.NavigatorHost.Content, window.Frame.LeftPane));
+        Assert.Equal((0, 0, 0), (stats, window.ListReads, dialogs));
+        Assert.Null(window.Host.ActiveDialog);
+        Assert.Empty(fixture.Addresses);
+
+        // The same probes see the work once it is asked for.
+        window.Ribbon.OpenPicker(window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Single(c => c.Id == SheetsCommandIds.CsvSeparator));
+        window.RunCommand(SheetsCommandIds.SelectAll);
+        window.RunCommand(SheetsCommandIds.Navigator);
+        await WaitAsync(() => Volatile.Read(ref stats) > 0);
+        Assert.NotEqual(0, window.ListReads);
+        Assert.NotNull(window.Navigator);
+    }
+
+    // The band costs more than the first picture. It comes two frames behind it, so that the picture is on the screen by then.
+    [AvaloniaFact]
+    public async Task TheRibbonBandWaitsForTheFirstFrame()
+    {
+        using var fixture = new WindowFixture();
+        var (timeouts, held) = (new List<TimeSpan>(), new List<bool>());
+        fixture.BeforeShow = window =>
+        {
+            window.FirstCellsDrawn += () => window.RequestAnimationFrame(_ => Look(window));
+            var later = window.RunLater;
+            window.RunLater = (run, after) =>
+            {
+                if (run == window.Ribbon.ReleaseBand)
+                {
+                    timeouts.Add(after);
+                    return new ManualResetEventSlim();
+                }
+
+                return later(run, after);
+            };
+        };
+        var window = fixture.Show(deferRibbon: true, fixture.NewFile("a.xlsx"));
+        await WaitAsync(() => held.Contains(false));
+
+        // Each time ahead of the release, which was asked for in the same turn.
+        Assert.True(held.Count > 2 && held[0] && held[1], string.Join(' ', held));
+        Assert.NotEmpty(window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>());
+
+        // Without a picture it comes too, a second after the place of the document.
+        Assert.Equal([TimeSpan.FromSeconds(1)], timeouts);
+
+        void Look(SheetsWindow shown)
+        {
+            held.Add(shown.Ribbon.IsBandHeld);
+            shown.RequestAnimationFrame(_ => Look(shown));
+        }
     }
 
     [AvaloniaFact]

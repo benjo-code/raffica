@@ -27,7 +27,8 @@ internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = fa
     /// <summary>The letters of a column: A, AB.</summary>
     public static string LettersOf(int column) => new CellRef(0, column).ToString()[..^1];
 
-    public IReadOnlyList<PickerItem> ItemsOf(string id) => id switch
+    /// <summary>Everything there is to choose, whatever file is open.</summary>
+    public static IReadOnlyList<PickerItem> AllOf(string id) => id switch
     {
         SheetsCommandIds.CsvSeparator =>
         [
@@ -36,10 +37,15 @@ internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = fa
             new("\t", SheetsStrings.ChoiceTab),
             new("|", SheetsStrings.ChoiceVerticalBar),
         ],
-        SheetsCommandIds.CsvDecimalMark => [Mark('.', SheetsStrings.ChoicePoint), Mark(',', SheetsStrings.ChoiceComma)],
+        SheetsCommandIds.CsvDecimalMark => [new(".", SheetsStrings.ChoicePoint), new(",", SheetsStrings.ChoiceComma)],
         SheetsCommandIds.CsvColumnType => [.. s_types.Select(t => new PickerItem(t.ToString(), LabelOf(t)))],
         _ => [],
     };
+
+    /// <summary>The same for this file: the mark that separates its fields is off.</summary>
+    public IReadOnlyList<PickerItem> ItemsOf(string id) => id == SheetsCommandIds.CsvDecimalMark
+        ? [.. AllOf(id).Select(i => i.Id == Separator.ToString() ? i with { DisabledReason = SheetsStrings.ReasonMarkSeparates } : i)]
+        : AllOf(id);
 
     /// <summary>The id of what holds. The type of a column without values is none that can be chosen, and a column that is not there has none.</summary>
     public string? SelectedOf(string id) => id switch
@@ -79,8 +85,6 @@ internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = fa
             ? chosen with { DecimalMark = value }
             : chosen with { Separator = value, DecimalMark = chosen.DecimalMark == value ? null : chosen.DecimalMark };
     }
-
-    private PickerItem Mark(char mark, string label) => new(mark.ToString(), label, mark == Separator ? SheetsStrings.ReasonMarkSeparates : null);
 
     private static string LabelOf(ColumnType type) => type switch
     {

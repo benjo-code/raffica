@@ -36,6 +36,32 @@ internal sealed partial class GridView
     /// <summary>Scrolls the cells behind the frozen ones. In a direction without room for them nothing happens.</summary>
     public void ScrollBy(double dx, double dy) => ScrollTo(dx is 0 or double.NaN ? null : _shownX + dx, dy is 0 or double.NaN ? null : _shownY + dy);
 
+    /// <summary>Scrolls by notches of the wheel, up when positive, as the wheel says it. False when nothing moved.</summary>
+    internal bool ScrollByWheel(double notches)
+    {
+        var before = _shownY;
+        ScrollBy(0, -WheelNotch * notches);
+        return _shownY != before;
+    }
+
+    /// <summary>How far the view scrolls down until the last row with something in it that was read stands at its bottom. The empty rows behind it do not count.</summary>
+    internal double ScrollRoomBelow
+    {
+        get
+        {
+            if (Scene is not { } scene || _geometry is not { Rows: var rows })
+            {
+                return 0;
+            }
+
+            var empty = rows.Total - rows.Offset(Math.Min(scene.Sheet.UsedRows, rows.Count));
+            return Math.Max(0, MostScroll().Y - empty - _shownY);
+        }
+    }
+
+    /// <summary>The scroll of so many notches of the wheel.</summary>
+    internal static double ScrollOf(int notches) => WheelNotch * notches;
+
     /// <summary>Zooms and keeps the cell under a point of the view where it is, or without a point the first one in view.</summary>
     public void ZoomTo(int percent, Point? around = null)
     {

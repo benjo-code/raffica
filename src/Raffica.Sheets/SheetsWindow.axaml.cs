@@ -66,7 +66,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Flow = CreateFlow();
         _handover = new HandoverQueue(this, Host);
         _settings = new SheetsSettingsController(settings, Host, SetCompact, options.HighContrast);
-        _isNavigatorWanted = _settings.ShowsNavigator;
+        _isNavigatorWanted = _settings.ShowsNavigator && !options.IsMeasuring;
         AttachTitleBar(settings.Shell);
         AttachChips();
         AttachCardFocus();
@@ -77,8 +77,13 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
         SetCompact(settings.Shell.CompactCommandBar);
         TitleBar.PrepareWindow(this);
-        Placement.Apply(this, settings.Shell.WindowPlacement);
-        Placement.Attach(this);
+        if (!options.IsMeasuring)
+        {
+            // What does not follow the window has nothing to store when it closes.
+            Placement.Apply(this, settings.Shell.WindowPlacement);
+            Placement.Attach(this);
+        }
+
         ShowParts();
 
         FrameKeys.Attach(this, Bar.Search, SearchShortcut.AltQ);
@@ -233,7 +238,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     }
 
     /// <summary>Runs work that nobody awaits (an open, a card): whatever goes wrong must not take the app down.</summary>
-    private static async Task GuardAsync(Func<Task> work)
+    internal static async Task GuardAsync(Func<Task> work)
     {
         try
         {
@@ -268,6 +273,12 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         }
 
         await GuardAsync(() => OpenFilesAsync(_options.Files));
+        if (_options.IsMeasuring)
+        {
+            // Without the load nothing of the list is written either.
+            return;
+        }
+
         await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.Background);
         await GuardAsync(_recent.LoadAsync);
     }

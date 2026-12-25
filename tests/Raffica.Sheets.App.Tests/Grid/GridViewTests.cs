@@ -689,6 +689,76 @@ public sealed class GridViewTests : IDisposable
         Assert.Equal(1, count);
     }
 
+    // An empty sheet, rows that are still to come, the headers and a painting that failed are no cells.
+    [AvaloniaFact]
+    public void TheFirstCellsAreReportedOnce()
+    {
+        var view = new GridView(Shaper());
+        var (frames, cells) = (0, 0);
+        view.FirstFrameDrawn += () => frames++;
+        view.FirstCellsDrawn += () =>
+        {
+            Assert.True(Dispatcher.UIThread.CheckAccess());
+            cells++;
+        };
+        var window = Open(view);
+        view.Show(new SheetKit().Scene(), null);
+        Render(window);
+        WindowFixture.Pump();
+        view.Show(new SheetKit().Fill(10).Scene(loadedRows: 0), null);
+        Render(window);
+        WindowFixture.Pump();
+        Assert.Equal((1, 0), (frames, cells));
+
+        var kit = new SheetKit().Fill(100);
+        var painter = view.PaintGuard.Painter;
+        view.PaintGuard.Painter = (_, _, _) => throw new InvalidOperationException();
+        view.Show(kit.Scene(), null);
+        Render(window);
+        WindowFixture.Pump();
+        Assert.Equal(0, cells);
+
+        view.PaintGuard.Painter = painter;
+        for (var i = 0; i < 3; i++)
+        {
+            view.ScrollBy(0, 40);
+            Render(window);
+            WindowFixture.Pump();
+        }
+
+        Assert.Equal((1, 1), (frames, cells));
+    }
+
+    [AvaloniaFact]
+    public void AWheelStepSaysWhetherSomethingMoved()
+    {
+        var (_, view) = Show(new SheetKit().Fill(100).Scene());
+        Assert.False(view.ScrollByWheel(1));
+        Assert.True(view.ScrollByWheel(-1));
+        Assert.Equal(60, view.Position.ScrollY);
+        view.ScrollBy(0, 1_000_000);
+        Assert.False(view.ScrollByWheel(-1));
+        Assert.True(view.ScrollByWheel(1));
+    }
+
+    // Until the last row with something in it stands at the bottom; the empty rows behind it do not count.
+    [AvaloniaFact]
+    public void TheRoomBelowEndsWithTheLastCell()
+    {
+        var (_, view) = Show(new SheetKit().Fill(100).Scene());
+        var room = view.ScrollRoomBelow;
+        Assert.InRange(room, 1, (100 * SheetKit.Row) - 100);
+        view.ScrollBy(0, 60);
+        Assert.Equal(room - 60, view.ScrollRoomBelow, 3);
+        view.ScrollBy(0, 1_000_000);
+        Assert.Equal(0, view.ScrollRoomBelow);
+        view.Clear();
+        Assert.Equal(0, view.ScrollRoomBelow);
+
+        (_, view) = Show(new SheetKit().Fill(3).Scene());
+        Assert.Equal(0, view.ScrollRoomBelow);
+    }
+
     // The render thread can draw after the last window of a test or of the app is gone: a new dispatcher must not be made there.
     [AvaloniaFact]
     public async Task ADrawnFrameNeverTouchesTheStaticDispatcher()
@@ -703,7 +773,7 @@ public sealed class GridViewTests : IDisposable
         field.SetValue(null, null);
         try
         {
-            await Task.Run(view.OnDrawn, TestContext.Current.CancellationToken).ConfigureAwait(true);
+            await Task.Run(() => view.OnDrawn(null), TestContext.Current.CancellationToken).ConfigureAwait(true);
             made = field.GetValue(null);
         }
         finally

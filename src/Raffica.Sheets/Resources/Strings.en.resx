@@ -555,4 +555,28 @@
   <data name="NoteRowsNotRead" xml:space="preserve">
     <value>The rest of this sheet could not be read, so rows are missing.</value>
   </data>
+  <data name="MenuFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="MenuEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="MenuWindow" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="MenuOpenRecent" xml:space="preserve">
+    <value>Open Recent</value>
+  </data>
+  <data name="MenuNoRecent" xml:space="preserve">
+    <value>No recent files</value>
+  </data>
+  <data name="MenuMinimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="MenuZoomWindow" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="MenuBringAllToFront" xml:space="preserve">
+    <value>Bring All to Front</value>
+  </data>
 </root>

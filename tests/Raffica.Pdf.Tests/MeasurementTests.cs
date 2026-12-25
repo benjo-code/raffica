@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Headless.XUnit;
+using Raffica.Hosting;
 using Raffica.Pdf.Settings;
 using Raffica.Pdf.Tests.Viewing;
 using Raffica.TestSupport;
@@ -66,6 +67,32 @@ public sealed class MeasurementTests
         Assert.Equal("first-page", probe.Lines[0]);
         Assert.Matches(@"^second-page ms=\d+\.\d\d$", probe.Lines[1]);
         Assert.Equal(2, probe.Lines.Length);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("no document")]
+    public async Task ASecondFileThatDoesNotOpenEndsTheRunAtOnce(string? content)
+    {
+        using var f = WindowFixture.Create();
+        var probe = new Probe();
+        var error = new StringWriter { NewLine = "\n" };
+        var second = Path.Combine(f.Folder, "second.pdf");
+        if (content is not null)
+        {
+            File.WriteAllText(second, content);
+        }
+
+        var options = PdfOptions.Parse(["--measure-second", "--settings-file", Path.Combine(f.Folder, "m.json"), TestData.Pdf("hello_world.pdf")]);
+        using var measurement = new Measurement(options, f.Window, probe.Output, probe.Exits.Add, Timeout.InfiniteTimeSpan, error: error);
+        measurement.Start(MeasurementKind.Second, second);
+
+        await f.OpenAsync("hello_world.pdf");
+        await ViewFixture.WaitAsync(() => probe.Exits.Count == 1);
+
+        Assert.Equal(["first-page"], probe.Lines);
+        Assert.Equal([MeasurementRun.Failed], probe.Exits);
+        Assert.Equal("error: the second file could not be opened (InvalidOperationException)\n", error.ToString());
     }
 
     [AvaloniaFact]

@@ -71,6 +71,9 @@ internal sealed partial class GridView : Control
     /// <summary>Raised once, after the first frame was painted.</summary>
     public event Action? FirstFrameDrawn;
 
+    /// <summary>Raised once, after the first frame with a cell of the file in it was painted: not for an empty sheet, nor for rows that are still to come.</summary>
+    public event Action? FirstCellsDrawn;
+
     /// <summary>More of the sheet is not shown as the file has it: a frame could not be painted (<see cref="IsDrawnInPart"/>), or colour rules were left out where too many meet.</summary>
     public event Action? NotAllShown;
 

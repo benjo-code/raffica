@@ -36,6 +36,9 @@ internal sealed class WindowFixture : IDisposable
     /// <summary>Whether the next windows offer the Alt key tips (null: as the app does on this system).</summary>
     public bool? KeyTips { get; set; }
 
+    /// <summary>More of the command line of the next windows, in front of the files.</summary>
+    public string[] Arguments { get; set; } = [];
+
     /// <summary>The files that reached the windows, in order.</summary>
     public List<string> Arrived { get; } = [];
 
@@ -51,7 +54,7 @@ internal sealed class WindowFixture : IDisposable
     public SheetsWindow Show(bool deferRibbon, params string[] files)
     {
         var window = new SheetsWindow(
-            SheetsOptions.Parse(["--settings-file", SettingsFile, .. files]),
+            SheetsOptions.Parse(["--settings-file", SettingsFile, .. Arguments, .. files]),
             new SheetsSettingsStore(SettingsFile),
             new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(SettingsFile))),
             deferRibbon,

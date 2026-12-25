@@ -40,7 +40,10 @@ internal interface IMeasuredWindow
     /// <summary>True while a document is shown. A scroll run without one fails: a line of zeros would pass for a perfect result.</summary>
     bool HasDocument { get; }
 
-    /// <summary>Opens the second file of a <see cref="MeasurementKind.Second"/> run that was given one.</summary>
+    /// <summary>
+    /// Opens the second file of a <see cref="MeasurementKind.Second"/> run that was given one. It must throw when no tab was made for the file (it is missing, damaged, refused or open already):
+    /// no first page comes then, and the run would wait for it until its watchdog. The message of the exception is never shown.
+    /// </summary>
     Task OpenAsync(string path);
 
     /// <summary>Scrolls the document by wheel notches (positive is up). False at the end, where nothing moves: the run turns round.</summary>
@@ -54,7 +57,7 @@ internal interface IMeasuredWindow
 /// animation frame, and writes <c>scroll p99-ms=... max-ms=...</c> from the gaps between the frame callbacks; <c>Second</c> writes <c>second-page ms=...</c>, measured in this process from
 /// the arrival of a file that a second launch hands over (or, with a second file given to <see cref="Start"/>, from the moment the run opens it) to the second animation frame after the
 /// first page of that file. Every line uses the invariant culture and ASCII keys (they are not localized). A run that does not finish ends the process with exit code 3 after 30 s (the message
-/// names the real timeout); a scroll run with no document ends with exit code 1. An app derives from this class for runs of its own. A normal run of an app makes none of this.
+/// names the real timeout); a scroll run with no document, or with one that never scrolls, ends with exit code 1. An app derives from this class for runs of its own. A normal run of an app makes none of this.
 /// </summary>
 /// <param name="window">The window of the run: its animation frames are the clock of the run.</param>
 /// <param name="measured">What the run needs of the app.</param>
@@ -95,6 +98,7 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
     private bool _secondPending;
     private long _lastFrame;
     private int _steps;
+    private bool _hasScrolled;
     private double _direction = -1;
 
     /// <summary>Where the error messages go. They never hold text of a document or a path.</summary>
@@ -184,8 +188,14 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
         }
     }
 
+    /// <summary>Writes a result line; nothing once the run has ended.</summary>
     protected void Write(string line)
     {
+        if (IsFinished)
+        {
+            return;
+        }
+
         _output.WriteLine(line);
         _output.Flush();
     }
@@ -201,6 +211,16 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
         IsFinished = true;
         Dispose();
         _finish(code);
+    }
+
+    /// <summary>Ends the run with a line on the error output and <see cref="Failed"/>; nothing once the run has ended. The message never holds a path or a text of the document.</summary>
+    protected void Fail(string message)
+    {
+        if (!IsFinished)
+        {
+            Error.WriteLine($"error: {message}");
+            Finish(Failed);
+        }
     }
 
     /// <summary>
@@ -241,8 +261,7 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Only the type: the message of an exception may name a path or a value of the document.
-            Error.WriteLine($"error: the second file could not be opened ({ex.GetType().Name})");
-            Finish(Failed);
+            Fail($"the second file could not be opened ({ex.GetType().Name})");
         }
     }
 
@@ -267,7 +286,7 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
 
     private void OnFirstPage()
     {
-        if (_firstPageWritten)
+        if (_firstPageWritten || IsFinished)
         {
             return;
         }
@@ -279,6 +298,11 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
 
     private void WriteMemory()
     {
+        if (IsFinished)
+        {
+            return;
+        }
+
         using var process = Process.GetCurrentProcess();
         process.Refresh();
         Write(MemoryLine(OperatingSystem.IsWindows() ? process.PrivateMemorySize64 : process.WorkingSet64));
@@ -288,6 +312,11 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
     /// <summary>One animation frame of the scroll run: the gap to the frame before, then one wheel step (down; at the end of the file, up again).</summary>
     private void ScrollFrame()
     {
+        if (IsFinished)
+        {
+            return;
+        }
+
         var now = Stopwatch.GetTimestamp();
         if (_lastFrame != 0)
         {
@@ -298,24 +327,32 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
         if (!_measured.HasDocument)
         {
             // Nothing to scroll: a line of zeros would pass for a perfect result.
-            Error.WriteLine("error: no document is shown, nothing to scroll");
-            Finish(Failed);
+            Fail("no document is shown, nothing to scroll");
             return;
         }
 
         if (_steps >= _scrollSteps)
         {
+            if (!_hasScrolled)
+            {
+                // The same: frames of a picture that never moves.
+                Fail("the document is too short to scroll");
+                return;
+            }
+
             Write(_gaps.Count > 0 ? ScrollLine(_gaps) : ScrollLine([0]));
             Finish(Success);
             return;
         }
 
-        if (!_measured.ScrollByWheel(_direction))
+        var isMoved = _measured.ScrollByWheel(_direction);
+        if (!isMoved)
         {
             _direction = -_direction;
-            _measured.ScrollByWheel(_direction);
+            isMoved = _measured.ScrollByWheel(_direction);
         }
 
+        _hasScrolled |= isMoved;
         _steps++;
         _window.RequestAnimationFrame(_ => ScrollFrame());
     }

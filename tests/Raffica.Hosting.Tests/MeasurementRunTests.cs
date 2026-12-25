@@ -40,6 +40,9 @@ public sealed class MeasurementRunTests : IDisposable
 
         public Exception? OpenError { get; init; }
 
+        /// <summary>What an open waits for.</summary>
+        public Task Opening { get; init; } = Task.CompletedTask;
+
         public bool HasListeners => FirstPageDrawn is not null || HandoverArrived is not null;
 
         public void DrawFirstPage() => FirstPageDrawn?.Invoke();
@@ -49,7 +52,7 @@ public sealed class MeasurementRunTests : IDisposable
         public Task OpenAsync(string path)
         {
             Opened.Add(path);
-            return OpenError is null ? Task.CompletedTask : Task.FromException(OpenError);
+            return OpenError is null ? Opening : Task.FromException(OpenError);
         }
 
         public bool ScrollByWheel(double notches)
@@ -93,6 +96,22 @@ public sealed class MeasurementRunTests : IDisposable
             Write("own line");
             Finish(Success);
             FinishedAtTheEnd = IsFinished;
+        }
+    }
+
+    /// <summary>A run whose app finds out that something went wrong.</summary>
+    private sealed class FailingRun(Window window, IMeasuredWindow measured, TextWriter output, Action<int> finish, TextWriter error)
+        : MeasurementRun(window, measured, output, finish, Timeout.InfiniteTimeSpan, error: error)
+    {
+        public void Break(string message) => Fail(message);
+    }
+
+    private sealed class HookedWriter(Action onLine) : StringWriter
+    {
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            onLine();
         }
     }
 
@@ -292,6 +311,101 @@ public sealed class MeasurementRunTests : IDisposable
 
         Assert.Equal([MeasurementRun.Failed], _finished);
         Assert.Equal("error: the second file could not be opened (InvalidOperationException)\n", _error.ToString());
+    }
+
+    [AvaloniaFact]
+    public async Task APageCountsTwoFramesAfterItWasDrawn()
+    {
+        _window.Show();
+        var frames = 0;
+        var framesAtTheLine = -1;
+        using var output = new HookedWriter(() => framesAtTheLine = frames);
+        using var run = new MeasurementRun(_window, _measured, output, _finished.Add, Timeout.InfiniteTimeSpan, error: _error);
+        run.Start(MeasurementKind.Startup, null);
+        await PassAsync();
+
+        // Asked for in the same turn and ahead of the run, so each frame is counted before the run sees it.
+        _window.RequestAnimationFrame(Count);
+        _measured.DrawFirstPage();
+        await WaitAsync(() => _finished.Count == 1);
+        Assert.Equal(2, framesAtTheLine);
+
+        void Count(TimeSpan time)
+        {
+            frames++;
+            _window.RequestAnimationFrame(Count);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AFinishedRunStopsItsWatchdog()
+    {
+        var exits = new List<int>();
+        _window.Show();
+        using var run = new MeasurementRun(_window, _measured, _output, _finished.Add, TimeSpan.FromSeconds(3), error: _error, exitProcess: exits.Add);
+        run.Start(MeasurementKind.Startup, null);
+        _measured.DrawFirstPage();
+        await WaitAsync(() => _finished.Count == 1);
+
+        await Task.Delay(3300, TestContext.Current.CancellationToken);
+        Assert.Empty(exits);
+        Assert.Empty(_error.ToString());
+    }
+
+    [AvaloniaFact]
+    public async Task NothingIsWrittenAfterTheEnd()
+    {
+        var opened = new TaskCompletionSource();
+        var measured = new FakeWindow { Opening = opened.Task };
+        _window.Show();
+        using var run = new FailingRun(_window, measured, _output, _finished.Add, _error);
+        run.Start(MeasurementKind.Second, "second.csv");
+        measured.DrawFirstPage();
+        await WaitAsync(() => measured.Opened.Count == 1);
+
+        run.Break("first");
+        run.Break("second");
+        opened.SetException(new InvalidOperationException());
+        await PassAsync();
+
+        Assert.Equal([MeasurementRun.Failed], _finished);
+        Assert.Equal("error: first\n", _error.ToString());
+        Assert.Equal(["first-page"], Lines);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MeasurementKind.Scroll)]
+    [InlineData(MeasurementKind.Memory)]
+    public async Task ARunThatFailedOnItsWayWritesNoFigure(object kind)
+    {
+        _window.Show();
+        using var run = new FailingRun(_window, _measured, _output, _finished.Add, _error);
+        run.Start((MeasurementKind)kind, null);
+        _measured.DrawFirstPage();
+        await WaitAsync(() => Lines.Length == 1);
+        run.Break("lost");
+        var notches = _measured.Notches.Count;
+
+        await Task.Delay(2300, TestContext.Current.CancellationToken);
+        Pump();
+        Assert.Equal(["first-page"], Lines);
+        Assert.Equal([MeasurementRun.Failed], _finished);
+        Assert.Equal(notches, _measured.Notches.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task ADocumentThatNeverScrollsFailsInsteadOfWritingAPerfectResult()
+    {
+        var measured = new FakeWindow { Length = 0 };
+        _window.Show();
+        using var run = new MeasurementRun(_window, measured, _output, _finished.Add, Timeout.InfiniteTimeSpan, 12, _error);
+        run.Start(MeasurementKind.Scroll, null);
+        measured.DrawFirstPage();
+        await WaitAsync(() => _finished.Count == 1);
+
+        Assert.Equal(["first-page"], Lines);
+        Assert.Equal([MeasurementRun.Failed], _finished);
+        Assert.Equal("error: the document is too short to scroll\n", _error.ToString());
     }
 
     [AvaloniaFact]
