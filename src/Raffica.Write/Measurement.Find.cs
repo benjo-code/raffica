@@ -245,7 +245,7 @@ internal sealed partial class Measurement
         var middle = TypingPlaces.Pick(view.Tab.Docx.Model, view.Runner.PageLayout).FirstOrDefault(p => p.Name == "middle");
         if (middle is null || view.Tab.Docx.Model.Body.Blocks[0] is not Paragraph || !OpenFindBar(view))
         {
-            _error.WriteLine("error: the document has no places for the find run");
+            Error.WriteLine("error: the document has no places for the find run");
             return [];
         }
 
@@ -591,7 +591,7 @@ internal sealed partial class Measurement
 
     private void SendFindKey(PageView view)
     {
-        if (_finished)
+        if (IsFinished)
         {
             return;
         }

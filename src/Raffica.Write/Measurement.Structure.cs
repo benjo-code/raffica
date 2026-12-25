@@ -220,7 +220,7 @@ internal sealed partial class Measurement
                 place = places.FirstOrDefault(p => p.Name == "middle");
                 if (place is null)
                 {
-                    _error.WriteLine("error: the document has no long paragraph to make a list of");
+                    Error.WriteLine("error: the document has no long paragraph to make a list of");
                     continue;
                 }
             }
@@ -228,7 +228,7 @@ internal sealed partial class Measurement
             {
                 if (headings.Count == 0 || (name.StartsWith("move-", StringComparison.Ordinal) && chapters.Count < (name == "move-middle" ? 3 : 2)))
                 {
-                    _error.WriteLine($"error: the document has no chapters for '{name}'");
+                    Error.WriteLine($"error: the document has no chapters for '{name}'");
                     continue;
                 }
 

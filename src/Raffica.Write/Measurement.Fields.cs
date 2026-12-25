@@ -538,7 +538,7 @@ internal sealed partial class Measurement
                 };
                 if (place is null)
                 {
-                    _error.WriteLine($"error: the document has no place for '{name}'");
+                    Error.WriteLine($"error: the document has no place for '{name}'");
                     continue;
                 }
 

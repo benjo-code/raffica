@@ -196,7 +196,7 @@ internal sealed partial class Measurement
         var count = model.Comments?.Comments.Count ?? 0;
         if (count < CommentSeed.Count)
         {
-            _error.WriteLine($"error: the document holds {count} comments, the comments run needs {CommentSeed.Count} (is the file the prepared copy?)");
+            Error.WriteLine($"error: the document holds {count} comments, the comments run needs {CommentSeed.Count} (is the file the prepared copy?)");
             return [];
         }
 
@@ -213,7 +213,7 @@ internal sealed partial class Measurement
             };
             if (place is null)
             {
-                _error.WriteLine($"error: the document has no place for '{name}'");
+                Error.WriteLine($"error: the document has no place for '{name}'");
                 continue;
             }
 
@@ -235,7 +235,7 @@ internal sealed partial class Measurement
         var count = model.Comments?.Comments.Count ?? 0;
         if (count < CommentSeed.Count)
         {
-            _error.WriteLine($"error: the document holds {count} comments, the typing run needs {CommentSeed.Count} (is the file the prepared copy?)");
+            Error.WriteLine($"error: the document holds {count} comments, the typing run needs {CommentSeed.Count} (is the file the prepared copy?)");
             return [];
         }
 
@@ -250,7 +250,7 @@ internal sealed partial class Measurement
                 var place = name == "outside" ? found.Plain : name == "in-range" ? found.InRange : found.Reply;
                 if (place is null)
                 {
-                    _error.WriteLine($"error: the document has no place for '{name}'");
+                    Error.WriteLine($"error: the document has no place for '{name}'");
                     continue;
                 }
 

@@ -150,7 +150,7 @@ internal sealed partial class Measurement
         var scan = RevisionScanner.Scan(model);
         if (scan.Count < ReviewSeed.Count || !view.Runner.MarkupShown)
         {
-            _error.WriteLine($"error: the document holds {scan.Count} tracked changes and shows {(view.Runner.MarkupShown ? "their" : "no")} markup, the review run needs {ReviewSeed.Count} (is the file the prepared copy?)");
+            Error.WriteLine($"error: the document holds {scan.Count} tracked changes and shows {(view.Runner.MarkupShown ? "their" : "no")} markup, the review run needs {ReviewSeed.Count} (is the file the prepared copy?)");
             return [];
         }
 
@@ -197,7 +197,7 @@ internal sealed partial class Measurement
 
             if (place is null)
             {
-                _error.WriteLine($"error: the document has no place for '{name}'");
+                Error.WriteLine($"error: the document has no place for '{name}'");
                 continue;
             }
 
