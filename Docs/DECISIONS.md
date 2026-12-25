@@ -15,6 +15,18 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-25 – Raffica: live regions that Narrator hears
+
+**Context:** The first run of a real screen reader (Narrator, Windows 11 build 26300, the published Native AOT apps, 2026-12-25) said nothing when the active cell of Raffica Sheets or the caret of Raffica Write moved, and nothing of a message in the status bar of Sheets. Write has had this since 4.8, so 0.3.0 has it. The live region was right, but Avalonia (12.1.6, `AutomationNode`) passes the changes of an element on to UI Automation only when the element has a node, and it makes the node when a reader asks for the element. Narrator asks for the element with the focus and what is around it, and never for a hidden text or one in the status bar. Proof: after another program had read the tree of the app once, Narrator said every move.
+
+**Decision:** `ReaderNode.Ensure` (`src/Raffica.Shell/Frame`) makes the node before a change is raised, on Windows and only while a UI Automation client listens. Avalonia has no public way, so its internal `AutomationNode.GetOrCreate` is called through `UnsafeAccessor`. `LiveAnnouncer` (cells of Sheets, caret of Write, the bars of Sheets) and `LiveText` (messages of the status bar in all three apps) call it. `ReaderNodeTests` fails when an update of Avalonia moves the method; the app itself then goes on without the node.
+
+**Rejected:** a notification of the window (`UiaRaiseNotificationEvent` with the provider of `UiaHostProviderFromHwnd`): the call succeeds and Narrator says nothing.
+
+**Checked:** Narrator's own list of what it said, before and after the fix. Sheets: cells, ranges, sheets, a refused place. Write: characters, words, lines and the selection.
+
+**Open:** NVDA, JAWS, Orca and VoiceOver were not run. The other live regions (validation hints of the cards, the find and tracking bars of Write, the badges and notes of the PDF app) are plain texts without this call, and the results of the command search are not said while typing: see the backlog.
+
 ## 2026-12-25 – Raffica Sheets: the app (M5.2b)
 
 **Context:** Milestone 5.2b of the Sheets spec (`Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, sections 4 to 7) makes a viewer of the libraries of 5.1 and 5.2a: CSV and XLSX files open in Raffica Sheets and can be read and navigated. Nothing can be edited or saved. Plan: `Docs/superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md`. Builds on "Raffica Sheets: the grid library (M5.2a)" and "Raffica Sheets: model and XLSX layer (M5.1)".
@@ -78,9 +90,9 @@ The second file of Write read 55.8 ms before and 76.2 ms after (n = 30 each), bu
 
 **Known limits, status bar and panes:** a figure with an elapsed-time format (`[h]`) and a negative value can differ from Excel (not asked); a format whose negative section only adds a word that does not say so (`0;0 "EUR"`) gives a negative figure without its sign; a count in the note place hides the name of the pane that F6 shows there; with 10,000 sheets and 60,000 names the open navigator costs about 130 ms for each change of the outline.
 
-**Known limits, accessibility:** the cells are one element, and the active cell is said through a live region; the two slider buttons of a scroll bar have no name and its arrow buttons have English ones (Avalonia, all three apps). No screen reader was run.
+**Known limits, accessibility:** the cells are one element, and the active cell is said through a live region; the two slider buttons of a scroll bar have no name and its arrow buttons have English ones (Avalonia, all three apps). Narrator reads the cells since the fix of "Raffica: live regions that Narrator hears"; no other screen reader was run.
 
-**Open:** display scaling of 125 and 150 percent on Windows; whether scrolling looks smooth to a person; a screen reader; the Linux laptop and the Intel Mac of the owner; the speed and memory limits and a `measure.yml` target of the app (5.2.3). The CI steps for Linux and macOS (tests, Native AOT publish, smoke test, licences, no PDFium in the publish folder) first run on the pull request.
+**Open:** whether scrolling looks smooth to a person (125 and 150 percent on Windows and Narrator were checked on 2026-12-25, `Docs/sheets-app-look.md`); NVDA, Orca and VoiceOver; the Linux laptop and the Intel Mac of the owner; the speed and memory limits and a `measure.yml` target of the app (5.2.3). The CI steps for Linux and macOS (tests, Native AOT publish, smoke test, licences, no PDFium in the publish folder) first run on the pull request.
 
 **Rejected alternatives:**
 - The read or a capture on the UI thread: one capture of a crafted sheet can take seconds (5.2a).

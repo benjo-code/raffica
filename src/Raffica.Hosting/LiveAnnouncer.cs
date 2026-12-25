@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Raffica.Shell.Frame;
 
 namespace Raffica.Hosting;
 
@@ -13,7 +14,7 @@ namespace Raffica.Hosting;
 /// The block is made by the first text, on the UI thread, and given to the owner once (the <c>attach</c> of the constructor puts it among its children, raises the change of its automation children and
 /// lays it out at one pixel). The first text is delayed by <see cref="FirstDelay"/> once: a platform bridge creates the node of a new child only when a reader asks for the children, which it
 /// does a few milliseconds after the change of children is raised, and a name change before that has no node to raise an event (measured on Windows with UI Automation,
-/// <c>tools/live/uia-live-region.ps1</c>). A text said within the delay replaces the pending one. The block and its peer are one place: the peer raises the name change that the live region
+/// <c>tools/live/uia-live-region.ps1</c>). Narrator does not ask at all, so <see cref="ReaderNode"/> makes the node on Windows. A text said within the delay replaces the pending one. The block and its peer are one place: the peer raises the name change that the live region
 /// needs, as a plain <see cref="TextBlock"/> does not. UI thread only.
 /// </remarks>
 internal sealed class LiveAnnouncer
@@ -128,6 +129,7 @@ internal sealed class LiveAnnouncer
         {
             var old = Text;
             Text = text;
+            ReaderNode.Ensure(this);
             (ControlAutomationPeer.FromElement(this) as RegionPeer)?.NameChanged(old, text);
         }
 

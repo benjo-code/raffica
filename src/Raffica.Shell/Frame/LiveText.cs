@@ -13,7 +13,10 @@ namespace Raffica.Shell.Frame;
 internal sealed class LiveText : TextBlock
 {
     static LiveText() => TextProperty.Changed.AddClassHandler<LiveText>((text, e) =>
-        (ControlAutomationPeer.FromElement(text) as LiveTextPeer)?.NameChanged(e.OldValue as string, e.NewValue as string));
+    {
+        ReaderNode.Ensure(text);
+        (ControlAutomationPeer.FromElement(text) as LiveTextPeer)?.NameChanged(e.OldValue as string, e.NewValue as string);
+    });
 
     public LiveText() => AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
 
