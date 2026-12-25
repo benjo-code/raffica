@@ -9,7 +9,6 @@ namespace Raffica.Sheets;
 internal static class Program
 {
     private const int UsageError = 1;
-    private static readonly TimeSpan HandOverTimeout = TimeSpan.FromSeconds(1);
 
     [STAThread]
     public static int Main(string[] args)
@@ -37,7 +36,7 @@ internal static class Program
         // ordinary window. Sheets has its own name, so it never meets the other apps.
         var name = AppFiles.Sheets.InstanceName(options.SettingsFile);
         using var instance = SingleInstance.TryBecomePrimary(name);
-        if (instance is null && TryHandOver(name, options))
+        if (instance is null && InstanceHandover.TryHandOver(name, options.Files))
         {
             return 0;
         }
@@ -73,19 +72,6 @@ internal static class Program
 
         error.WriteLine($"error: unknown string '{key}'");
         return UsageError;
-    }
-
-    // Whatever goes wrong with the hand-over, this process starts as an ordinary window instead of failing without one.
-    private static bool TryHandOver(string name, SheetsOptions options)
-    {
-        try
-        {
-            return InstanceHandover.TryHandOver(name, options.Files, HandOverTimeout);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return false;
-        }
     }
 
     private static AppBuilder BuildAvaloniaApp(SheetsOptions options, SingleInstance? instance)

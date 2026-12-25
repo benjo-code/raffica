@@ -62,7 +62,7 @@ internal sealed partial class App : Application
                     () => desktop.Shutdown(),
                     Dispatcher.UIThread);
                 host.Adopt(window);
-                StartHostedInput(window, host);
+                HostedInput.Start(window, host, this.TryGetFeature<IActivatableLifetime>(), _instance);
             }
             else if (_instance is not null)
             {
@@ -77,34 +77,4 @@ internal sealed partial class App : Application
 
     private static SheetsWindow CreateWindow(SheetsOptions options, SheetsSettingsStore settings) =>
         new(options, settings, new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(options.SettingsFile))), deferRibbon: true);
-
-    // macOS hands files to the running app through the activation events, not the command line: the bridge subscribes now so nothing is lost before the first window opens, and the pipe of a
-    // later launch starts at that window's Opened. Both feed the host, which decides which window gets the files.
-    private void StartHostedInput(SheetsWindow first, WindowHost host)
-    {
-        FileActivationBridge? bridge = null;
-        if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
-        {
-            var source = new AvaloniaFileActivationSource(activatable);
-            bridge = new FileActivationBridge(source);
-            source.Reopened += host.Reopen;
-        }
-
-        void OnOpened(object? sender, EventArgs e)
-        {
-            first.Opened -= OnOpened;
-            try
-            {
-                _instance?.StartListening(host.OpenFiles);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // Without the listener a later launch opens a process of its own.
-            }
-
-            bridge?.Attach(host.OpenFiles);
-        }
-
-        first.Opened += OnOpened;
-    }
 }

@@ -13,7 +13,6 @@ namespace Raffica.Pdf;
 internal static class Program
 {
     private const int UsageError = 1;
-    private static readonly TimeSpan HandOverTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>How long a program started by an update waits for the app it replaces to end before it goes on anyway.</summary>
     private static readonly TimeSpan PredecessorTimeout = TimeSpan.FromSeconds(30);
@@ -67,7 +66,7 @@ internal static class Program
         // does not answer within a second, this process starts as an ordinary window.
         var name = AppFiles.Pdf.InstanceName(options.SettingsFile);
         using var instance = SingleInstance.TryBecomePrimary(name);
-        if (instance is null && TryHandOver(name, options))
+        if (instance is null && InstanceHandover.TryHandOver(name, options.Files))
         {
             return 0;
         }
@@ -122,19 +121,6 @@ internal static class Program
         }
 
         return RegistrationCommand.Run(SuiteApp.Pdf, options.RegisterFileTypes, options.UnregisterFileTypes, writer, exe);
-    }
-
-    // Whatever goes wrong with the hand-over, this process starts as an ordinary window instead of failing without one.
-    private static bool TryHandOver(string name, PdfOptions options)
-    {
-        try
-        {
-            return InstanceHandover.TryHandOver(name, options.Files, HandOverTimeout);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return false;
-        }
     }
 
     private static AppBuilder BuildAvaloniaApp(PdfOptions options, SingleInstance? instance)
