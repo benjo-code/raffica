@@ -29,6 +29,7 @@ internal sealed partial class SheetPage : UserControl
     /// <summary>How a text file was read, above the cells.</summary>
     public Control? FixBar { get => FixBarPlace.Child; set => FixBarPlace.Child = value; }
 
+    /// <summary>The tabs of the sheets, below the cells.</summary>
     public Control? SheetTabs { get => SheetTabsPlace.Child; set => SheetTabsPlace.Child = value; }
 
     /// <summary>Stands in front of the cells when there are none to show, or null. The view of the cells keeps the keyboard behind it and passes the words on.</summary>

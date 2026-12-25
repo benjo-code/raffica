@@ -560,8 +560,8 @@ public sealed class StatusTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en", "This sheet has no cells to show.")]
-    [InlineData("de", "Dieses Blatt hat keine Zellen, die angezeigt werden können.")]
+    [InlineData("en", "Charts are not shown yet.")]
+    [InlineData("de", "Diagramme werden noch nicht angezeigt.")]
     public async Task ASheetWithoutCellsCannotBeZoomed(string language, string reason)
     {
         TestCulture.Use(language);

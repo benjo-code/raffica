@@ -17,7 +17,7 @@ public enum IndexTabPart
     Top,
 }
 
-/// <summary>The side of the window an index tab hangs from: its cut corner and its open side follow it.</summary>
+/// <summary>The side an index tab hangs from: its cut corner and its open side follow it.</summary>
 public enum IndexTabSide
 {
     /// <summary>A tab of the tab row: the top right corner is cut and the bottom is open.</summary>
@@ -28,13 +28,16 @@ public enum IndexTabSide
 
     /// <summary>A side tab of the right index: the top right corner is cut and the left side is open.</summary>
     Right,
+
+    /// <summary>A tab below what it belongs to (a sheet tab): a top tab upside down, with the bottom right corner cut and the top open.</summary>
+    Bottom,
 }
 
 /// <summary>
 /// The clipped-corner outline of an index tab (a command tab of the ribbon, the current chip of the title bar, a side tab of a side index), one
 /// geometry for every user (spec 7): the top right corner is cut by <see cref="Clip"/> pixels, the other corners are square and the bottom is open in the
 /// <see cref="IndexTabPart.Edge"/> part, so the tab joins the band beneath it. A side tab (<see cref="Side"/>) is the same outline stood on its side: the
-/// top corner at the window edge is cut and the side towards the pane is open. The colours and the stroke are the caller's.
+/// top corner at the window edge is cut and the side towards the pane is open. A bottom tab is the outline upside down. The colours and the stroke are the caller's.
 /// </summary>
 public sealed class IndexTabShape : Shape
 {
@@ -84,9 +87,10 @@ public sealed class IndexTabShape : Shape
     {
         var width = size.Width;
         var height = size.Height;
-        var cut = Math.Clamp(clip, 0, side == IndexTabSide.Top ? width : Math.Min(width, height));
+        var isSideTab = side is IndexTabSide.Left or IndexTabSide.Right;
+        var cut = Math.Clamp(clip, 0, isSideTab ? Math.Min(width, height) : width);
 
-        if (side != IndexTabSide.Top)
+        if (isSideTab)
         {
             return SideOutline(width, height, cut, part, side == IndexTabSide.Left);
         }
@@ -95,22 +99,25 @@ public sealed class IndexTabShape : Shape
         switch (part)
         {
             case IndexTabPart.Fill:
-                figure.StartPoint = new Point(0, 0);
-                AddLines(figure, new Point(width - cut, 0), new Point(width, cut), new Point(width, height), new Point(0, height));
+                figure.StartPoint = At(0, 0);
+                AddLines(figure, At(width - cut, 0), At(width, cut), At(width, height), At(0, height));
                 break;
             case IndexTabPart.Edge:
-                figure.StartPoint = new Point(0, height);
-                AddLines(figure, new Point(0, 0), new Point(width - cut, 0), new Point(width, cut), new Point(width, height));
+                figure.StartPoint = At(0, height);
+                AddLines(figure, At(0, 0), At(width - cut, 0), At(width, cut), At(width, height));
                 break;
             default:
-                figure.StartPoint = new Point(0, 1);
-                AddLines(figure, new Point(width - cut, 1));
+                figure.StartPoint = At(0, 1);
+                AddLines(figure, At(width - cut, 1));
                 break;
         }
 
         var geometry = new PathGeometry();
         geometry.Figures!.Add(figure);
         return geometry;
+
+        // A bottom tab is a top tab upside down.
+        Point At(double x, double y) => new(x, side == IndexTabSide.Bottom ? height - y : y);
     }
 
     /// <inheritdoc />

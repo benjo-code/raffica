@@ -80,12 +80,14 @@ internal sealed partial class SheetsWindow
         AttachStatus(tab);
         AttachFixBar(tab);
         AttachNotes(tab);
+        AttachSheetTabs(tab);
         tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
         tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
         tab.Changed += () =>
         {
             if (ReferenceEquals(Workspace.Active, tab))
             {
+                PlaceNavigator();
                 RefreshCommandStates();
             }
         };
@@ -128,6 +130,7 @@ internal sealed partial class SheetsWindow
             FocusDocument(evenFromAnotherPart: true);
         }
 
+        PlaceNavigator();
         Status.Message = null;
         ShowCounts(null);
         ShowZoom();

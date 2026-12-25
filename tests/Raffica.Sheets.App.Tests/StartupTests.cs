@@ -41,7 +41,7 @@ public sealed class StartupTests
 
         Assert.Equal(0, reads);
         Assert.Null(window.Host.ActiveDialog);
-        Assert.Null(window.Frame.LeftPane);
+        Assert.Equal((null, null, null), (window.Frame.LeftPane, window.Navigator, window.NavigatorHost.Content));
         Assert.Null(window.Frame.RightPane);
         Assert.Null(window.Status.ZoomMenu);
     }

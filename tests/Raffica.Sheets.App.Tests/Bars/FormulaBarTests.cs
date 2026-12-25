@@ -249,13 +249,22 @@ public sealed class FormulaBarTests
             {
                 Press(window, key);
                 Press(window, key, RawInputModifiers.Shift);
-                Press(window, key, RawInputModifiers.Control);
+                if (key != PhysicalKey.PageDown)
+                {
+                    Press(window, key, RawInputModifiers.Control);
+                }
             }
 
             Press(window, PhysicalKey.A, RawInputModifiers.Control);
             Assert.Equal((true, box.Text), (box.IsFocused, box.SelectedText));
             Assert.Equal(SheetKit.Range("A3"), cells.Position.Selection.Primary);
         }
+
+        // The keys that go from sheet to sheet are those of the window, in the boxes too.
+        Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
+        Assert.Equal((1, true), (window.Workspace.Active!.ActiveSheet, bar.ContentBox.IsFocused));
+        Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
+        Assert.Equal((0, SheetKit.Range("A3")), (window.Workspace.Active.ActiveSheet, cells.Position.Selection.Primary));
 
         // Tab goes from one box to the other and then to the cells.
         bar.NameBox.Focus();

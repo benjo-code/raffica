@@ -25,6 +25,12 @@ internal sealed class SheetsSettingsController(SheetsSettingsStore store, Dialog
     /// <summary>Remembers "tabs only" (the chevron of the tab row).</summary>
     public void SaveTabsOnly(bool tabsOnly) => _ = store.TrySave(store.Shell with { TabsOnly = tabsOnly });
 
+    /// <summary>Whether the navigator was open when it was last opened or closed.</summary>
+    public bool ShowsNavigator => store.App.ShowNavigator;
+
+    /// <summary>Remembers whether the navigator is open.</summary>
+    public void SaveNavigator(bool isShown) => _ = store.TrySave(store.App with { ShowNavigator = isShown });
+
     /// <summary>Shows the dialog; does nothing while another dialog is open.</summary>
     public void Open()
     {

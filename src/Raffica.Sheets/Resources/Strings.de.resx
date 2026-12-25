@@ -210,6 +210,9 @@
   <data name="SheetWithoutCells" xml:space="preserve">
     <value>Dieses Blatt hat keine Zellen, die angezeigt werden können.</value>
   </data>
+  <data name="ChartNotShown" xml:space="preserve">
+    <value>Diagramme werden noch nicht angezeigt.</value>
+  </data>
   <data name="SheetLoading" xml:space="preserve">
     <value>Dieses Blatt wird geladen.</value>
   </data>
@@ -452,6 +455,72 @@
   </data>
   <data name="SheetNotesName" xml:space="preserve">
     <value>Hinweise zum Blatt</value>
+  </data>
+  <data name="SheetTabsName" xml:space="preserve">
+    <value>Blätter</value>
+  </data>
+  <data name="ScrollSheetTabsLeft" xml:space="preserve">
+    <value>Blattregister nach links verschieben</value>
+  </data>
+  <data name="ScrollSheetTabsRight" xml:space="preserve">
+    <value>Blattregister nach rechts verschieben</value>
+  </data>
+  <data name="ReasonFirstSheet" xml:space="preserve">
+    <value>Das ist das erste Blatt.</value>
+  </data>
+  <data name="ReasonLastSheet" xml:space="preserve">
+    <value>Das ist das letzte Blatt.</value>
+  </data>
+  <data name="NavigatorSheets" xml:space="preserve">
+    <value>Blätter</value>
+  </data>
+  <data name="NavigatorNames" xml:space="preserve">
+    <value>Namen</value>
+  </data>
+  <data name="NavigatorTables" xml:space="preserve">
+    <value>Tabellen</value>
+  </data>
+  <data name="NavigatorDrawings" xml:space="preserve">
+    <value>Zeichnungen</value>
+  </data>
+  <data name="NavigatorHidden" xml:space="preserve">
+    <value>Ausgeblendet</value>
+  </data>
+  <data name="NavigatorExternalLinks" xml:space="preserve">
+    <value>Externe Verknüpfungen</value>
+  </data>
+  <data name="NavigatorChart" xml:space="preserve">
+    <value>Diagramm</value>
+  </data>
+  <data name="NavigatorSheet" xml:space="preserve">
+    <value>Blatt</value>
+  </data>
+  <data name="NavigatorName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="NavigatorMore" xml:space="preserve">
+    <value>{0} weitere</value>
+  </data>
+  <data name="NavigatorNotListed" xml:space="preserve">
+    <value>nicht aufgeführt</value>
+  </data>
+  <data name="NavigatorOneWorkbook" xml:space="preserve">
+    <value>1 Arbeitsmappe</value>
+  </data>
+  <data name="NavigatorWorkbooks" xml:space="preserve">
+    <value>{0} Arbeitsmappen</value>
+  </data>
+  <data name="NavigatorNeverFetched" xml:space="preserve">
+    <value>nie abgerufen</value>
+  </data>
+  <data name="NavigatorReading" xml:space="preserve">
+    <value>Der Rest der Datei wird noch gelesen.</value>
+  </data>
+  <data name="NoteEntryHidden" xml:space="preserve">
+    <value>Das ist in der Arbeitsmappe ausgeblendet und wird daher nicht angezeigt.</value>
+  </data>
+  <data name="NoteEntryWithoutCells" xml:space="preserve">
+    <value>Zu diesem Eintrag gibt es keine Zellen, die angezeigt werden können.</value>
   </data>
   <data name="ReasonNoTextFile" xml:space="preserve">
     <value>Das gibt es nur für Textdateien, zum Beispiel CSV-Dateien.</value>

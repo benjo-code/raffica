@@ -54,6 +54,7 @@ internal sealed partial class SheetsWindow
         _shownOfCell = StateOfCell();
         Ribbon.RefreshCommandStates();
         LeftIndex.RefreshStates();
+        NavigatorHost.RefreshStates();
         Status.RefreshStates();
         Start.RefreshStates();
     }
@@ -74,6 +75,8 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
         Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
         Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();
+        Actions[SheetsCommandIds.PreviousSheet] = _ => StepSheet(-1);
+        Actions[SheetsCommandIds.NextSheet] = _ => StepSheet(1);
         Actions[SheetsCommandIds.ZoomIn] = _ => ZoomByStep(isUp: true);
         Actions[SheetsCommandIds.ZoomOut] = _ => ZoomByStep(isUp: false);
         Actions[SheetsCommandIds.ZoomReset] = _ => ZoomTo(NormalZoom);
@@ -84,6 +87,8 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.CsvColumnType] = value => ChooseForTextFile(SheetsCommandIds.CsvColumnType, value);
         Actions[SheetsCommandIds.CsvBar] = _ => ShowFixBar(isShown: !IsFixBarShown);
         Switches[SheetsCommandIds.CsvBar] = () => IsFixBarShown;
+        Actions[SheetsCommandIds.Navigator] = _ => ToggleNavigator();
+        Switches[SheetsCommandIds.Navigator] = () => NavigatorHost.IsOpen;
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();
         Actions[SheetsCommandIds.About] = _ => _ = GuardAsync(ShowAboutAsync);
 
@@ -216,11 +221,10 @@ internal sealed partial class SheetsWindow
         }
 
         FieldCodeBadge.SetCode(Ribbon.FileTab!, StartKeyTip);
-        FieldCodeBadge.SetCode(LeftIndex, LeftSideKeyTip);
         FieldCodeTarget[] targets =
         [
             new(SearchKeyTip, Bar.Search.FocusAndSelect),
-            new(LeftSideKeyTip, () => _paneFocus.Focus(LeftIndex)),
+            PaneFocus.SideTarget(LeftSideKeyTip, NavigatorHost, LeftIndex),
             new(StartKeyTip, ShowStart),
         ];
         _keyTips = FieldCodeInput.Attach(this, new FieldCodeSession(Ribbon.Definition!), Ribbon, Status, targets);

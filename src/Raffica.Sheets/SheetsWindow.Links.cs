@@ -63,6 +63,7 @@ internal sealed partial class SheetsWindow
     private string? ReasonOfCells(string id) => Workspace.Active is not { } tab ? null : id switch
     {
         SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
+        SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),
         SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink => ReasonOfSelection(tab, id),
         SheetsCommandIds.CsvSeparator or SheetsCommandIds.CsvDecimalMark or SheetsCommandIds.CsvColumnType or SheetsCommandIds.CsvBar =>

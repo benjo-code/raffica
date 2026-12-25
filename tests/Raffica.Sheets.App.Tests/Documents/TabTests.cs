@@ -139,10 +139,11 @@ public sealed class TabTests
         using var fixture = new WindowFixture();
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"));
         var page = window.Workspace.Active!.View;
-        Assert.Equal(new Size(page.Bounds.Width, page.Bounds.Height - page.FormulaBar!.Bounds.Height), page.Cells.Bounds.Size);
+        Assert.Equal(new Size(page.Bounds.Width, page.Bounds.Height - page.FormulaBar!.Bounds.Height - page.SheetTabs!.Bounds.Height), page.Cells.Bounds.Size);
         Assert.NotNull(page.Cells.FocusAdorner);
 
         page.FormulaBar = null;
+        page.SheetTabs = null;
         Layout(window);
         Assert.Equal(page.Bounds.Size, page.Cells.Bounds.Size);
 
@@ -475,7 +476,7 @@ public sealed class TabTests
 
         Assert.Equal((0, null), (chart.ActiveSheet, chart.View.Statement));
         chart.ShowSheet(1);
-        Assert.Equal((1, "This sheet has no cells to show."), (chart.ActiveSheet, chart.View.Statement));
+        Assert.Equal((1, "Charts are not shown yet."), (chart.ActiveSheet, chart.View.Statement));
         Layout(window);
 
         // The keys that go to the next sheet need someone who has the keyboard.

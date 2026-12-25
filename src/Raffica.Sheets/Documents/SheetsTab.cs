@@ -31,7 +31,7 @@ internal sealed partial class SheetsTab : IDisposable
     private CellRange? _awaited;
 
     // What the last Changed was about.
-    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, CsvDetails? Csv) _told;
+    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, bool IsReading, CsvDetails? Csv) _told;
     private bool _isFailureTold;
 
     // Set while the shown sheet is loading.
@@ -63,8 +63,8 @@ internal sealed partial class SheetsTab : IDisposable
     }
 
     /// <summary>
-    /// The scene, the sheet, the outline or what is known about the text file is another one, the rest of the sheet that is shown cannot be read, or a choice for the
-    /// text file was made or taken back.
+    /// The scene, the sheet, the outline or what is known about the text file is another one, the rest of the sheet that is shown cannot be read, nothing is read any more,
+    /// or a choice for the text file was made or taken back.
     /// </summary>
     public event Action? Changed;
 
@@ -86,6 +86,9 @@ internal sealed partial class SheetsTab : IDisposable
 
     /// <summary>The index of the sheet that is shown, -1 in a workbook without one that has cells.</summary>
     public int ActiveSheet { get; private set; }
+
+    /// <summary>Whether more of the file is still to come. False too when what is missing cannot be read.</summary>
+    public bool IsReading { get; private set; }
 
     /// <summary>Shows a sheet where it was left. One of which nothing was read yet is read next.</summary>
     public void ShowSheet(int sheet)
@@ -219,7 +222,8 @@ internal sealed partial class SheetsTab : IDisposable
         // In front of the scene, which the worker published earlier: so a sheet of which something was read never counts as one that cannot be read.
         var isLost = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
         var scene = ActiveSheet < 0 ? null : Session.Scene(ActiveSheet);
-        _told = (scene, isLost, Session.Outline, Session.Csv);
+        IsReading = HasMoreToRead();
+        _told = (scene, isLost, Session.Outline, IsReading, Session.Csv);
         var cells = View.Cells;
         if (scene is null)
         {
@@ -244,15 +248,21 @@ internal sealed partial class SheetsTab : IDisposable
             }
         }
 
-        var hasCells = ActiveSheet >= 0 && Session.Outline.Sheets[ActiveSheet].Kind == SheetKind.Cells;
+        SheetKind? kind = ActiveSheet >= 0 ? Session.Outline.Sheets[ActiveSheet].Kind : null;
+        var hasCells = kind == SheetKind.Cells;
         FollowLoading(hasCells && scene is null && !isLost);
         View.Statement = ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells
+            : kind == SheetKind.Chart ? SheetsStrings.ChartNotShown
             : !hasCells ? SheetsStrings.SheetWithoutCells
             : scene is not null ? null
             : isLost ? SheetsStrings.SheetNotRead
             : _isLoadingSaid ? SheetsStrings.SheetLoading
             : null;
     }
+
+    // Not what the outline says: it is never complete when a sheet cannot be read.
+    private bool HasMoreToRead() => !Session.Outline.IsComplete
+        && Session.Outline.Sheets.Any(s => s.Kind == SheetKind.Cells && Session.FailureOf(s.Index) is null && Session.Scene(s.Index)?.Sheet.IsComplete != true);
 
     // From one sheet that is loading to the next the time goes on, and the word stays: the place of the cells is empty all along.
     private void FollowLoading(bool isLoading)

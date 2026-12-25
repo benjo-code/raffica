@@ -9,7 +9,7 @@ using Raffica.Shell.Localization;
 namespace Raffica.Sheets;
 
 /// <summary>
-/// Start and the title bar. Start stands in the document slot when the window opens and whenever File or the spine label is chosen; the ribbon, the side index and the status bar leave with the
+/// Start and the title bar. Start stands in the document slot when the window opens and whenever File or the spine label is chosen; the ribbon, the side index with its pane and the status bar leave with the
 /// document, the chips stay as the way back. There is no new workbook yet, so Start has no tile and "+" opens a file.
 /// </summary>
 internal sealed partial class SheetsWindow
@@ -78,6 +78,7 @@ internal sealed partial class SheetsWindow
         Frame.TabRow = document ? Ribbon.TabRow : null;
         Frame.Band = document ? Ribbon.Band : null;
         Frame.LeftIndex = document ? LeftIndex : null;
+        PlaceNavigator();
         Frame.StatusBar = document ? Status : null;
         Frame.Document = document ? DocumentPane : Start;
         DocumentPane.IsOpen = document;

@@ -15,7 +15,7 @@ using Raffica.Shell.Localization;
 namespace Raffica.Sheets;
 
 /// <summary>
-/// The window of the Sheets app on the shared frame: title bar, Start, ribbon, the side index at the left, the document slot and the status bar. Files reach it from the picker, a drop, the
+/// The window of the Sheets app on the shared frame: title bar, Start, ribbon, the side index and the navigator at the left, the document slot and the status bar. Files reach it from the picker, a drop, the
 /// recent list, the command line and later launches, and all of them go through <see cref="OpenFilesAsync"/>.
 /// </summary>
 internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTarget
@@ -54,9 +54,9 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Bar = new TitleBar { ShowQuickAccess = false };
         Ribbon = CreateRibbon(deferRibbon);
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
-        LeftIndex = CreateLeftIndex();
+        (LeftIndex, NavigatorHost) = CreateLeftSide();
         Status = CreateStatusBar();
-        _paneFocus = new PaneFocus(this, [LeftIndex, DocumentPane, Status], Status);
+        _paneFocus = new PaneFocus(this, [LeftIndex, NavigatorHost, DocumentPane, Status], Status);
         Start = CreateStart();
 
         Frame.TitleBar = Bar;
@@ -66,6 +66,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Flow = CreateFlow();
         _handover = new HandoverQueue(this, Host);
         _settings = new SheetsSettingsController(settings, Host, SetCompact, options.HighContrast);
+        _isNavigatorWanted = _settings.ShowsNavigator;
         AttachTitleBar(settings.Shell);
         AttachChips();
         AttachCardFocus();

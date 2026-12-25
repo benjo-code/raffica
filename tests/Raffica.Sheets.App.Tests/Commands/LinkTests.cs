@@ -267,7 +267,7 @@ public sealed class LinkTests
             Assert.Equal((false, "This workbook has no sheet of cells to show."), (command.IsEnabled, command.DisabledReason!()));
             window.Workspace.Select(window.Workspace.Tabs[1]);
             window.Workspace.Active!.ShowSheet(1);
-            Assert.Equal((false, "This sheet has no cells to show."), (command.IsEnabled, command.DisabledReason!()));
+            Assert.Equal((false, "Charts are not shown yet."), (command.IsEnabled, command.DisabledReason!()));
             window.Workspace.Select(window.Workspace.Tabs[2]);
             window.Workspace.Active!.ShowSheet(1);
             await WaitAsync(() => window.Workspace.Active.Session.FailureOf(1) is not null);
