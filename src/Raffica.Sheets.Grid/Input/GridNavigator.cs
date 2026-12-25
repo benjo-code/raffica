@@ -279,7 +279,10 @@ public static class GridNavigator
         var (along, across) = (new GridLines(sheet, isRows), new GridLines(sheet, !isRows));
         var area = selection.Area is { } known && known < areas.Length && areas[known].Contains(state.Cell) ? known : Array.LastIndexOf(areas, state.Range);
         var start = Part(state.Cell, area);
-        var (line, cross) = (Line(step > 0 ? start.Last : start.First, isRows), Line(state.Cell, !isRows));
+        var line = Line(step > 0 ? start.Last : start.First, isRows);
+
+        // A merge has its turn in the first of its lines that is shown, and its first cell can be in a hidden one.
+        var cross = across.Next(Line(start.First, !isRows) - 1, 1) is >= 0 and var shown && shown <= Line(start.Last, !isRows) ? shown : Line(state.Cell, !isRows);
 
         // What a walk from the beginning of a line across has met: whether there is a place at all, and up to where the same merges cover all of them.
         var (isWhole, isEmpty, covered) = (false, true, 0);
