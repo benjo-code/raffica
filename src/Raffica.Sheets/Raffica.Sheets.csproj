@@ -16,7 +16,6 @@
     <!-- German number and date formats are needed by the texts of the app. -->
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en;de</SatelliteResourceLanguages>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />

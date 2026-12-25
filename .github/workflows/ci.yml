@@ -105,9 +105,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ fromJSON(needs.changes.outputs.hosted == 'true' && format('["{0}"]', matrix.hosted) || format('["self-hosted","{0}"]', matrix.label)) }}
-    # The hosted Windows job needed 45 minutes of the old 45 on the pull request of M1.3.4 (tests 29, the Native AOT publishes
-    # of the apps after them); 60 leaves room, as for build-macos.
-    timeout-minutes: 60
+    # Green hosted Windows jobs took up to 50.8 of the old 60 minutes before the Sheets app was built here (its tests, its Native
+    # AOT publish and its smoke test come on top); 75 leaves room for that and for a slow hosted runner.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -547,7 +547,7 @@ jobs:
           Write-Host 'the published Write app prints German and English strings'
 
       # Raffica Sheets: the same proofs as for the Write app, and no native file of PDFium in the publish folder (it comes in through Core and is
-      # left out by the project). Sheets has no speed or size limits and is not packaged yet.
+      # left out by the project; Raffica.Pdfium.pdb is the symbols of the managed binding). Sheets has no speed or size limits and is not packaged yet.
       - name: Publish the Sheets app (Native AOT, Linux)
         if: runner.os == 'Linux'
         run: |
@@ -570,7 +570,7 @@ jobs:
       - name: Smoke test of the Sheets app binary (Linux)
         if: runner.os == 'Linux'
         run: |
-          pdfium=$(find out/sheets -iname '*pdfium*')
+          pdfium=$(find out/sheets -iname '*pdfium*' ! -name 'Raffica.Pdfium.pdb')
           [ -z "$pdfium" ] || { echo "the publish folder of the Sheets app holds PDFium: $pdfium" >&2; exit 1; }
           de=$(./out/sheets/RafficaSheets --print-string TabView --lang de)
           [ "$de" = "Ansicht" ] || { echo "expected 'Ansicht' with --lang de, got: $de" >&2; exit 1; }
@@ -582,7 +582,7 @@ jobs:
       - name: Smoke test of the Sheets app binary (Windows)
         if: runner.os == 'Windows'
         run: |
-          $pdfium = @(Get-ChildItem -Path out/sheets -Recurse -File -Filter '*pdfium*')
+          $pdfium = @(Get-ChildItem -Path out/sheets -Recurse -File -Filter '*pdfium*' | Where-Object Name -ne 'Raffica.Pdfium.pdb')
           if ($pdfium.Count -ne 0) { throw "the publish folder of the Sheets app holds PDFium: $($pdfium.Name -join ', ')" }
           $exe = (Resolve-Path ./out/sheets/RafficaSheets.exe).Path
           foreach ($case in @(@('de', 'Ansicht'), @('en', 'View'))) {
@@ -605,8 +605,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.macos == 'true'
     runs-on: macos-15
-    # Green runs took 38 to 43 minutes before M4.5c, whose tests add about 5; 60 leaves room for a slow hosted runner.
-    timeout-minutes: 60
+    # Green runs took 54.8, 56.7 and 59.5 of the old 60 minutes before the Sheets app was built here, and run 51666333607 was
+    # cancelled at 60.4 in the publish step. The tests of that app and its publish for both architectures come on top; 90 leaves
+    # room for that and for a slow hosted runner.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -768,7 +770,7 @@ jobs:
           for pair in osx-arm64: osx-x64:"arch -x86_64"; do
             rid=${pair%%:*}; runner=${pair#*:}
             dotnet run tools/licenses.cs -- check --publish-dir "out/sheets-$rid"
-            pdfium=$(find "out/sheets-$rid" -iname '*pdfium*')
+            pdfium=$(find "out/sheets-$rid" -iname '*pdfium*' ! -name 'Raffica.Pdfium.pdb')
             [ -z "$pdfium" ] || { echo "$rid: the publish folder of the Sheets app holds PDFium: $pdfium" >&2; exit 1; }
             exe="out/sheets-$rid/RafficaSheets"
             de=$($runner "$exe" --print-string TabView --lang de)

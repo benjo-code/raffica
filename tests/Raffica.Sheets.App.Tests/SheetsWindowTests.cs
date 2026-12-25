@@ -1,7 +1,9 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -200,6 +202,32 @@ public sealed class SheetsWindowTests
         window.OnHandover([file]);
         Assert.Equal([file], window.TakeUndelivered());
     }
+
+    // Cmd+Q on macOS ends the app through its lifetime, which closes the window for that reason; the host then makes no window for a file that still waits.
+    [AvaloniaFact]
+    public void AWindowTheEndOfTheAppClosesSaysSo()
+    {
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        FollowWindows(lifetime);
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var quits = 0;
+        var host = new WindowHost(_ => throw new InvalidOperationException("no new window is made"), () => quits++, Avalonia.Threading.Dispatcher.UIThread);
+        host.Adopt(window);
+        Assert.False(window.QuitRequested);
+
+        lifetime.Shutdown();
+        Pump();
+
+        Assert.False(window.IsVisible);
+        Assert.True(window.QuitRequested);
+        Assert.Equal(1, quits);
+        Assert.Null(host.Current);
+    }
+
+    // The lifetime learns of the windows it closes when it starts the app, which a headless test does not let it do.
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SubscribeGlobalEvents")]
+    private static extern void FollowWindows(ClassicDesktopStyleApplicationLifetime lifetime);
 
     [AvaloniaFact]
     public void ThePlacementOfTheWindowIsStoredWhenItCloses()

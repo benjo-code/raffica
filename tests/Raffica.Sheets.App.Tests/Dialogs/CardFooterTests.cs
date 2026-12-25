@@ -42,7 +42,9 @@ public sealed class CardFooterTests
         var buttons = Card(window).GetVisualDescendants().OfType<Button>().ToList();
         Assert.Equal(defaultButton, Assert.Single(buttons, b => b.IsDefault).Name);
         Press(window, PhysicalKey.Escape);
-        await WaitAsync(() => window.Host.ActiveDialog?.GetVisualDescendants().OfType<Button>().Any(b => b.Name == defaultButton && b.IsDefault) != true || card != "the project link");
+
+        // Esc leaves the card: About and Settings close, the question about the link goes back to About.
+        await WaitAsync(() => card == "the project link" ? Shows(window, "PART_ProjectLink") : !window.Host.IsOpen);
         Assert.Empty(fixture.Addresses);
     }
 

@@ -136,6 +136,6 @@
     <value>Listet die Blätter, Namen, Tabellen und Zeichnungen der Arbeitsmappe auf.</value>
   </data>
   <data name="ReasonNoWorkbook" xml:space="preserve">
-    <value>Keine Arbeitsmappe ist geöffnet.</value>
+    <value>Es ist keine Arbeitsmappe geöffnet.</value>
   </data>
 </root>

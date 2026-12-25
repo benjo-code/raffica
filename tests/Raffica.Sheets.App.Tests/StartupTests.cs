@@ -1,9 +1,10 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
-using Raffica.Distribution.Updating;
+using Raffica.Distribution.About;
 using Raffica.Sheets;
-using Raffica.Sheets.Commands;
 using Raffica.Shell.Frame;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
@@ -42,21 +43,24 @@ public sealed class StartupTests
         Assert.Null(window.Status.ZoomMenu);
     }
 
+    // A check needs the update flow or an HTTP client: the compiled app names neither (the About card of the same library shows that the reading works), and the window has no place for its result.
     [AvaloniaFact]
     public async Task TheWindowNeverChecksForUpdates()
     {
-        var clients = GitHubUpdateSource.ClientsCreated;
         using var fixture = new WindowFixture();
         var window = fixture.Show();
         await WaitAsync(() => window.Start.Recent is not null);
         HideAndLayOut(window);
-        window.RunCommand(SheetsCommandIds.About);
-        _ = Card(window);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-        Pump();
-
-        Assert.Equal(clients, GitHubUpdateSource.ClientsCreated);
         Assert.Null(window.Bar.Trailing);
+
+        using var app = new PEReader(File.OpenRead(typeof(SheetsWindow).Assembly.Location));
+        var metadata = app.GetMetadataReader();
+        var used = metadata.TypeReferences
+            .Select(metadata.GetTypeReference)
+            .Select(t => $"{metadata.GetString(t.Namespace)}.{metadata.GetString(t.Name)}")
+            .ToList();
+        Assert.Contains(typeof(AboutCard).FullName, used);
+        Assert.DoesNotContain(used, t => t.StartsWith("Raffica.Distribution.Updating.", StringComparison.Ordinal) || t.StartsWith("System.Net.", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
