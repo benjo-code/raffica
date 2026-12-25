@@ -15,8 +15,8 @@ internal sealed partial class SheetsWindow
 {
     private bool _isConfirmingLink;
 
-    // What the shown buttons say about the link of the active cell.
-    private string? _linkReason;
+    // What the shown buttons and lists say about the active cell.
+    private (string? Link, string? Type, string? TypeReason) _shownOfCell;
 
     private void AttachCells(SheetsTab tab)
     {
@@ -30,12 +30,17 @@ internal sealed partial class SheetsWindow
 
             // A refusal is about the cell of that moment.
             Status.Message = null;
-            if (ReasonOfCells(SheetsCommandIds.OpenLink) != _linkReason)
+            if (StateOfCell() != _shownOfCell)
             {
                 RefreshCommandStates();
             }
         };
     }
+
+    private (string? Link, string? Type, string? TypeReason) StateOfCell() => (
+        ReasonOfCells(SheetsCommandIds.OpenLink),
+        Workspace.Active?.Choices?.LabelOf(SheetsCommandIds.CsvColumnType),
+        ReasonOfCells(SheetsCommandIds.CsvColumnType));
 
     private void SelectAllCells()
     {
@@ -60,6 +65,8 @@ internal sealed partial class SheetsWindow
         SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),
         SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink => ReasonOfSelection(tab, id),
+        SheetsCommandIds.CsvSeparator or SheetsCommandIds.CsvDecimalMark or SheetsCommandIds.CsvColumnType or SheetsCommandIds.CsvBar =>
+            tab.Choices is { } choices ? choices.ReasonOf(id) : SheetsStrings.ReasonNoTextFile,
         _ => null,
     };
 

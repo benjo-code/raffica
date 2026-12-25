@@ -8,7 +8,7 @@ using Raffica.Shell.Frame;
 namespace Raffica.Sheets.Documents;
 
 /// <summary>An open file: its session, the sheet that is shown and the page that shows it. It owns the session and belongs to the UI thread, on which all its events come.</summary>
-internal sealed class SheetsTab : IDisposable
+internal sealed partial class SheetsTab : IDisposable
 {
     // As long as a sheet that is not read yet is only an empty place. Nearly every one is there earlier, and a word that comes and goes would flicker.
     private static readonly TimeSpan s_quietTime = TimeSpan.FromMilliseconds(200);
@@ -63,7 +63,7 @@ internal sealed class SheetsTab : IDisposable
 
     /// <summary>
     /// The scene, the sheet, the outline or what is known about the text file is another one, the rest of the sheet that is shown cannot be read, or a choice for the
-    /// text file was taken back.
+    /// text file was made or taken back.
     /// </summary>
     public event Action? Changed;
 
@@ -138,7 +138,7 @@ internal sealed class SheetsTab : IDisposable
 
         _reopening?.Cancel();
         using var stop = new CancellationTokenSource();
-        _reopening = stop;
+        (_reopening, _pending) = (stop, options);
         var token = stop.Token;
         try
         {
@@ -149,6 +149,7 @@ internal sealed class SheetsTab : IDisposable
                 return;
             }
 
+            _pending = null;
             Replace(session);
         }
         catch (Exception) when (token.IsCancellationRequested)
@@ -157,6 +158,7 @@ internal sealed class SheetsTab : IDisposable
         }
         catch (Exception ex)
         {
+            _pending = null;
             ReopenFailed?.Invoke(OpenErrors.Of(ex));
             Changed?.Invoke();
         }
@@ -194,6 +196,7 @@ internal sealed class SheetsTab : IDisposable
         Session = session;
         ActiveSheet = session.FirstSheet;
         _isFailureTold = false;
+        LastChange = null;
         _arrivals = Follow(session);
         ShowState();
         Changed?.Invoke();

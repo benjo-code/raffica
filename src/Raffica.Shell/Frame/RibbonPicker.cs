@@ -12,8 +12,11 @@ using Raffica.Shell.Localization;
 
 namespace Raffica.Shell.Frame;
 
-/// <summary>One choice of a picker: <paramref name="Id"/> is what the app gets back, <paramref name="Label"/> is what the user reads.</summary>
-public sealed record PickerItem(string Id, string Label);
+/// <summary>
+/// One choice of a picker: <paramref name="Id"/> is what the app gets back, <paramref name="Label"/> is what the user reads. One with a
+/// <paramref name="DisabledReason"/> is listed but cannot be chosen, and says why.
+/// </summary>
+public sealed record PickerItem(string Id, string Label, string? DisabledReason = null);
 
 /// <summary>
 /// What turns a <see cref="CommandDefinition"/> into a picker (font family, size, a style). <paramref name="Items"/> is asked each time the
@@ -187,6 +190,7 @@ public sealed class RibbonPicker : SelectBox
         {
             var choice = new MenuItem { Header = item.Label, ToggleType = MenuItemToggleType.Radio, IsChecked = item.Id == selected };
             AutomationProperties.SetName(choice, item.Label);
+            ApplyReason(choice, item.DisabledReason);
             var id = item.Id;
             choice.Click += (_, _) =>
             {
@@ -194,6 +198,21 @@ public sealed class RibbonPicker : SelectBox
                 invoked(command);
             };
             yield return choice;
+        }
+    }
+
+    protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
+    {
+        base.PrepareContainerForItemOverride(container, item, index);
+        ApplyReason(container, _items is not null && index < _items.Count ? _items[index].DisabledReason : null);
+    }
+
+    // A container can come from an earlier list, where it was off.
+    private static void ApplyReason(Control choice, string? why)
+    {
+        if (why is not null || !choice.IsEnabled)
+        {
+            DisabledReason.Apply(choice, why);
         }
     }
 
@@ -223,6 +242,13 @@ public sealed class RibbonPicker : SelectBox
         // A choice is made in the open list.
         if (IsEditable && !IsDropDownOpen)
         {
+            return;
+        }
+
+        if (_items[SelectedIndex].DisabledReason is not null)
+        {
+            // The keyboard reaches it by its first letter.
+            RefreshState();
             return;
         }
 

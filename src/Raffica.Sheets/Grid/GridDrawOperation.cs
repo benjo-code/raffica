@@ -23,13 +23,14 @@ internal sealed class GridPaintGuard
     /// <summary>How many paintings failed. Any thread may ask.</summary>
     public int Failures => Volatile.Read(ref _failures);
 
-    /// <summary>Paints a frame on a canvas that counts in device pixels.</summary>
-    public void Paint(SKCanvas canvas, GridFrame frame, float scale)
+    /// <summary>Paints a frame on a canvas that counts in device pixels. False when it could not be painted.</summary>
+    public bool Paint(SKCanvas canvas, GridFrame frame, float scale)
     {
         var count = canvas.Save();
         try
         {
             Painter(canvas, frame, scale);
+            return true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -37,6 +38,7 @@ internal sealed class GridPaintGuard
             canvas.RestoreToCount(count);
             using var paper = new SKPaint { Color = s_palette.Background };
             canvas.DrawRect(0, 0, MathF.Round(frame.Width * scale), MathF.Round(frame.Height * scale), paper);
+            return false;
         }
         finally
         {
@@ -51,7 +53,8 @@ internal sealed class GridPaintGuard
 /// </summary>
 /// <param name="bounds">Where the frame stands in the view.</param>
 /// <param name="drawn">Called on the render thread after the painting.</param>
-internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintGuard guard, Action? drawn) : ICustomDrawOperation
+/// <param name="failed">Called on the render thread when the frame could not be painted.</param>
+internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintGuard guard, Action? drawn, Action? failed = null) : ICustomDrawOperation
 {
     public Rect Bounds => bounds;
 
@@ -99,7 +102,10 @@ internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintG
             canvas.SetMatrix(SKMatrix.CreateTranslation(
                 MathF.Round(origin.X, MidpointRounding.AwayFromZero),
                 MathF.Round(origin.Y, MidpointRounding.AwayFromZero)));
-            guard.Paint(canvas, frame, scale);
+            if (!guard.Paint(canvas, frame, scale))
+            {
+                failed?.Invoke();
+            }
         }
         finally
         {

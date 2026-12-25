@@ -51,7 +51,7 @@ internal sealed partial class SheetsWindow
     /// <summary>Asks the state of every command again wherever one is shown.</summary>
     internal void RefreshCommandStates()
     {
-        _linkReason = ReasonOfCells(SheetsCommandIds.OpenLink);
+        _shownOfCell = StateOfCell();
         Ribbon.RefreshCommandStates();
         LeftIndex.RefreshStates();
         Status.RefreshStates();
@@ -79,6 +79,11 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.ZoomReset] = _ => ZoomTo(NormalZoom);
         Actions[SheetsCommandIds.SelectAll] = _ => SelectAllCells();
         Actions[SheetsCommandIds.OpenLink] = _ => OpenLinkOfCell();
+        Actions[SheetsCommandIds.CsvSeparator] = value => ChooseForTextFile(SheetsCommandIds.CsvSeparator, value);
+        Actions[SheetsCommandIds.CsvDecimalMark] = value => ChooseForTextFile(SheetsCommandIds.CsvDecimalMark, value);
+        Actions[SheetsCommandIds.CsvColumnType] = value => ChooseForTextFile(SheetsCommandIds.CsvColumnType, value);
+        Actions[SheetsCommandIds.CsvBar] = _ => ShowFixBar(isShown: !IsFixBarShown);
+        Switches[SheetsCommandIds.CsvBar] = () => IsFixBarShown;
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();
         Actions[SheetsCommandIds.About] = _ => _ = GuardAsync(ShowAboutAsync);
 
@@ -99,9 +104,6 @@ internal sealed partial class SheetsWindow
         Bar.Search.CommandChosen += ChooseFromSearch;
         return ribbon;
     }
-
-    // The list of a command of the text files. There is nothing to choose without one.
-    private PickerDefinition PickerOf(string id) => new(static () => [], value => RunCommand(id, value));
 
     // A list has nothing to run, so the search opens it; with "tabs only" its tab lets the band peek first.
     internal void ChooseFromSearch(CommandDefinition command)

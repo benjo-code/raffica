@@ -126,6 +126,58 @@ internal static class SheetsStrings
     public static string AnnounceOneColumn => Table.Get("AnnounceOneColumn");
     public static string AnnounceColumns => Table.Get("AnnounceColumns");
     public static string AnnounceRanges => Table.Get("AnnounceRanges");
+    public static string CsvSeparatedBySemicolons => Table.Get("CsvSeparatedBySemicolons");
+    public static string CsvSeparatedByCommas => Table.Get("CsvSeparatedByCommas");
+    public static string CsvSeparatedByTabs => Table.Get("CsvSeparatedByTabs");
+    public static string CsvSeparatedByBars => Table.Get("CsvSeparatedByBars");
+    public static string CsvOneColumn => Table.Get("CsvOneColumn");
+    public static string CsvDecimalPoint => Table.Get("CsvDecimalPoint");
+    public static string CsvDecimalComma => Table.Get("CsvDecimalComma");
+    public static string CsvEmptyFile => Table.Get("CsvEmptyFile");
+    public static string CsvHeaderOnly => Table.Get("CsvHeaderOnly");
+    public static string CsvReading => Table.Get("CsvReading");
+    public static string CsvNotReadToEnd => Table.Get("CsvNotReadToEnd");
+    public static string CsvTheColumnHasAType => Table.Get("CsvTheColumnHasAType");
+    public static string CsvTheColumnIsText => Table.Get("CsvTheColumnIsText");
+    public static string CsvNoColumnHasAType => Table.Get("CsvNoColumnHasAType");
+    public static string CsvOneColumnHasAType => Table.Get("CsvOneColumnHasAType");
+    public static string CsvColumnsHaveAType => Table.Get("CsvColumnsHaveAType");
+    public static string CsvOneIsText => Table.Get("CsvOneIsText");
+    public static string CsvAreText => Table.Get("CsvAreText");
+    public static string CsvOneRowNotLoaded => Table.Get("CsvOneRowNotLoaded");
+    public static string CsvRowsNotLoaded => Table.Get("CsvRowsNotLoaded");
+    public static string CsvInvalidBytes => Table.Get("CsvInvalidBytes");
+    public static string CsvReadAsWindows1252 => Table.Get("CsvReadAsWindows1252");
+    public static string CsvColumnChanged => Table.Get("CsvColumnChanged");
+    public static string CsvNoValueConverted => Table.Get("CsvNoValueConverted");
+    public static string CsvOneValueConverted => Table.Get("CsvOneValueConverted");
+    public static string CsvValuesConverted => Table.Get("CsvValuesConverted");
+    public static string CsvOneLeftAsText => Table.Get("CsvOneLeftAsText");
+    public static string CsvLeftAsText => Table.Get("CsvLeftAsText");
+    public static string ChoiceSemicolon => Table.Get("ChoiceSemicolon");
+    public static string ChoiceComma => Table.Get("ChoiceComma");
+    public static string ChoiceTab => Table.Get("ChoiceTab");
+    public static string ChoiceVerticalBar => Table.Get("ChoiceVerticalBar");
+    public static string ChoicePoint => Table.Get("ChoicePoint");
+    public static string ChoiceText => Table.Get("ChoiceText");
+    public static string ChoiceNumber => Table.Get("ChoiceNumber");
+    public static string ChoiceDate => Table.Get("ChoiceDate");
+    public static string ChoiceBool => Table.Get("ChoiceBool");
+    public static string ChoiceEmpty => Table.Get("ChoiceEmpty");
+    public static string TypeOfColumn => Table.Get("TypeOfColumn");
+    public static string CloseImportBar => Table.Get("CloseImportBar");
+    public static string CloseSheetNotes => Table.Get("CloseSheetNotes");
+    public static string SheetNotesName => Table.Get("SheetNotesName");
+    public static string ReasonNoTextFile => Table.Get("ReasonNoTextFile");
+    public static string ReasonMarkSeparates => Table.Get("ReasonMarkSeparates");
+    public static string ReasonTypeLoading => Table.Get("ReasonTypeLoading");
+    public static string ReasonTypeNotRead => Table.Get("ReasonTypeNotRead");
+    public static string ReasonNoSuchColumn => Table.Get("ReasonNoSuchColumn");
+    public static string NoteOneRuleSkipped => Table.Get("NoteOneRuleSkipped");
+    public static string NoteRulesSkipped => Table.Get("NoteRulesSkipped");
+    public static string NoteRightToLeft => Table.Get("NoteRightToLeft");
+    public static string NoteNotDrawn => Table.Get("NoteNotDrawn");
+    public static string NoteRowsNotRead => Table.Get("NoteRowsNotRead");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)
@@ -133,4 +185,11 @@ internal static class SheetsStrings
         ArgumentNullException.ThrowIfNull(template);
         return template.Replace("{0}", Convert.ToString(value, Culture), StringComparison.Ordinal);
     }
+
+    /// <summary>Fills the <c>{0}</c> and the <c>{1}</c> of a template.</summary>
+    public static string Fill(string template, object? first, object? second) =>
+        Fill(template, first).Replace("{1}", Convert.ToString(second, Culture), StringComparison.Ordinal);
+
+    /// <summary>A count with the group separator of the UI language.</summary>
+    public static string Count(long count) => count.ToString("N0", Culture);
 }

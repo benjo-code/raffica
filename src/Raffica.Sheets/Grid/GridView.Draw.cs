@@ -28,6 +28,9 @@ internal sealed partial class GridView
     private double _frameScaling;
     private int _isDrawn;
 
+    // What became of the sheet since it is shown; another one gets another of these.
+    private Losses _losses = new();
+
     /// <summary>The frame that was drawn last; null after another sheet came until it is drawn. What is under the pointer is asked of it.</summary>
     internal GridFrame? LastFrame { get; private set; }
 
@@ -35,6 +38,9 @@ internal sealed partial class GridView
 
     /// <summary>Counts the frames that could not be painted.</summary>
     internal GridPaintGuard PaintGuard { get; } = new();
+
+    /// <summary>Whether a frame of the sheet could not be painted since the sheet is shown.</summary>
+    public bool IsDrawnInPart => _losses.HasFailed;
 
     public override void Render(DrawingContext context)
     {
@@ -49,7 +55,17 @@ internal sealed partial class GridView
         }
 
         context.FillRectangle(s_paper, view);
-        context.Custom(new GridDrawOperation(view, CurrentFrame(), PaintGuard, OnDrawn));
+        var losses = _losses;
+        context.Custom(new GridDrawOperation(view, CurrentFrame(), PaintGuard, OnDrawn, () => OnPaintFailed(losses)));
+    }
+
+    // On the render thread, as OnDrawn is.
+    private void OnPaintFailed(Losses losses)
+    {
+        if (losses.Fail())
+        {
+            _dispatcher.Post(() => NotAllShown?.Invoke(), DispatcherPriority.Background);
+        }
     }
 
     /// <summary>A frame was painted. The render thread says so, and it can do that when the dispatcher of the thread is already another one.</summary>
@@ -73,6 +89,13 @@ internal sealed partial class GridView
         LastFrame = _builder.Build(viewport, _selection);
         (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;
+        if (Scene!.Rules.SkippedRules is var skipped && skipped != _losses.SkippedRules)
+        {
+            // Rules are also left out where too many meet. This is a render pass, so nobody may hear of it yet.
+            _losses.SkippedRules = skipped;
+            _dispatcher.Post(() => NotAllShown?.Invoke(), DispatcherPriority.Background);
+        }
+
         return LastFrame;
     }
 
@@ -108,4 +131,17 @@ internal sealed partial class GridView
     }
 
     private double Scaling => TopLevel.GetTopLevel(this)?.RenderScaling is { } scaling and > 0 ? scaling : 1;
+
+    private sealed class Losses
+    {
+        private int _hasFailed;
+
+        public bool HasFailed => Volatile.Read(ref _hasFailed) != 0;
+
+        /// <summary>Of the last frame. Belongs to the UI thread.</summary>
+        public int SkippedRules { get; set; }
+
+        /// <summary>False when it had failed before. Any thread.</summary>
+        public bool Fail() => Interlocked.Exchange(ref _hasFailed, 1) == 0;
+    }
 }

@@ -2,11 +2,13 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Grid;
+using Raffica.Sheets.Tests.Support;
 using Raffica.Shell.Controls;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
@@ -50,6 +52,18 @@ public sealed class AutomationNameTests
             Check(card, Card(window));
             window.Host.Close();
             Pump();
+        }
+
+        // The bar of a text file, and the one that says what is not shown.
+        var rightToLeft = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", before: "<sheetViews><sheetView rightToLeft=\"1\" workbookViewId=\"0\"/></sheetViews>");
+        foreach (var (file, lists) in new[] { (fixture.NewFile("d.csv"), 3), (fixture.NewFile("e.xlsx", rightToLeft.Build()), 0) })
+        {
+            await window.OpenFilesAsync([file]);
+            Layout(window);
+            window.CaptureRenderedFrame()?.Dispose();
+            var bars = window.Workspace.Active!.View;
+            await WaitAsync(() => (bars.GetVisualDescendants().OfType<SelectBox>().Count(), bars.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("icon"))) == (lists, 1));
+            Check(Path.GetExtension(file), window);
         }
 
         Assert.Empty(problems);

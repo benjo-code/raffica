@@ -1,0 +1,92 @@
+using Raffica.Sheets.Csv;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
+using Raffica.Shell.Frame;
+
+namespace Raffica.Sheets.Commands;
+
+/// <summary>
+/// What can be chosen for a text file, what holds and why something is off, by the ids of <see cref="SheetsCommandIds"/>: the one source for the lists of the ribbon and
+/// of the fix bar.
+/// </summary>
+/// <param name="Csv">The file as it is shown.</param>
+/// <param name="Column">The column whose type is asked for.</param>
+/// <param name="IsBroken">Whether the rest of the file cannot be read.</param>
+/// <param name="Pending">What the file is being read again with, or null. It counts as chosen.</param>
+internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = false, CsvOptions? Pending = null)
+{
+    private static readonly ColumnType[] s_types = [ColumnType.Text, ColumnType.Number, ColumnType.Date, ColumnType.Bool];
+
+    private char Separator => Pending?.Separator ?? Csv.Format.Separator;
+
+    private char DecimalMark => Pending?.DecimalMark ?? Csv.Format.DecimalMark;
+
+    private ColumnType? Type => Column < Csv.Columns.Count ? Csv.Columns[Column].Type : null;
+
+    /// <summary>The letters of a column: A, AB.</summary>
+    public static string LettersOf(int column) => new CellRef(0, column).ToString()[..^1];
+
+    public IReadOnlyList<PickerItem> ItemsOf(string id) => id switch
+    {
+        SheetsCommandIds.CsvSeparator =>
+        [
+            new(";", SheetsStrings.ChoiceSemicolon),
+            new(",", SheetsStrings.ChoiceComma),
+            new("\t", SheetsStrings.ChoiceTab),
+            new("|", SheetsStrings.ChoiceVerticalBar),
+        ],
+        SheetsCommandIds.CsvDecimalMark => [Mark('.', SheetsStrings.ChoicePoint), Mark(',', SheetsStrings.ChoiceComma)],
+        SheetsCommandIds.CsvColumnType => [.. s_types.Select(t => new PickerItem(t.ToString(), LabelOf(t)))],
+        _ => [],
+    };
+
+    /// <summary>The id of what holds. The type of a column without values is none that can be chosen, and a column that is not there has none.</summary>
+    public string? SelectedOf(string id) => id switch
+    {
+        SheetsCommandIds.CsvSeparator => Separator.ToString(),
+        SheetsCommandIds.CsvDecimalMark => DecimalMark.ToString(),
+        SheetsCommandIds.CsvColumnType => Type?.ToString(),
+        _ => null,
+    };
+
+    /// <summary>What holds, as the user reads it.</summary>
+    public string? LabelOf(string id) => id == SheetsCommandIds.CsvColumnType
+        ? Type is { } type ? LabelOf(type) : null
+        : ItemsOf(id).FirstOrDefault(i => i.Id == SelectedOf(id))?.Label;
+
+    /// <summary>Why nothing can be chosen here, or null.</summary>
+    public string? ReasonOf(string id) =>
+        id != SheetsCommandIds.CsvColumnType ? null
+        : Pending is not null ? SheetsStrings.ReasonTypeLoading
+        : IsBroken ? SheetsStrings.ReasonTypeNotRead
+        : !Csv.IsComplete ? SheetsStrings.ReasonTypeLoading
+        : Type is null ? SheetsStrings.ReasonNoSuchColumn
+        : null;
+
+    /// <summary>Whether this is a choice that changes something.</summary>
+    public bool Allows(string id, string? value) =>
+        ReasonOf(id) is null && value != SelectedOf(id) && ItemsOf(id).Any(i => i.Id == value && i.DisabledReason is null);
+
+    /// <summary>
+    /// The options for reading the file with another separator or decimal mark. Only what the user chose is in them, or it would no longer be detected. A decimal mark that is
+    /// the separator now was chosen for another one.
+    /// </summary>
+    public CsvOptions With(string id, char value)
+    {
+        var chosen = Pending ?? Csv.Options;
+        return id == SheetsCommandIds.CsvDecimalMark
+            ? chosen with { DecimalMark = value }
+            : chosen with { Separator = value, DecimalMark = chosen.DecimalMark == value ? null : chosen.DecimalMark };
+    }
+
+    private PickerItem Mark(char mark, string label) => new(mark.ToString(), label, mark == Separator ? SheetsStrings.ReasonMarkSeparates : null);
+
+    private static string LabelOf(ColumnType type) => type switch
+    {
+        ColumnType.Text => SheetsStrings.ChoiceText,
+        ColumnType.Number => SheetsStrings.ChoiceNumber,
+        ColumnType.Date => SheetsStrings.ChoiceDate,
+        ColumnType.Bool => SheetsStrings.ChoiceBool,
+        _ => SheetsStrings.ChoiceEmpty,
+    };
+}

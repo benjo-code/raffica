@@ -78,6 +78,8 @@ internal sealed partial class SheetsWindow
         tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab), (run, after) => RunLater(run, after));
         AttachCells(tab);
         AttachStatus(tab);
+        AttachFixBar(tab);
+        AttachNotes(tab);
         tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
         tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
         tab.Changed += () =>

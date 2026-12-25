@@ -1,10 +1,12 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Sheets;
+using Raffica.Sheets.Bars;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.Shell.Frame;
 using Xunit;
@@ -70,6 +72,23 @@ public sealed class StartupTests
         Assert.Equal((0, false), (opened, window.HasShaper));
         await window.OpenFilesAsync([fixture.NewFile("b.csv")]);
         Assert.Equal((1, true), (opened, window.HasShaper));
+    }
+
+    // The bars above the cells: a workbook with nothing to say has none, and the one of a text file is empty until its cells were drawn.
+    [AvaloniaFact]
+    public async Task NoBarIsMadeBeforeAFileNeedsIt()
+    {
+        using var fixture = new WindowFixture();
+        var emptyBars = 0;
+        fixture.BeforeShow = window => window.Workspace.ActiveChanged += () => emptyBars += window.Workspace.Active?.View.FixBar is FixBar { Separators: null } ? 1 : 0;
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"));
+        window.CaptureRenderedFrame()?.Dispose();
+        Pump();
+        Assert.Equal((null, null, 0), (window.Workspace.Active!.View.FixBar, window.Workspace.Active.View.Notes, emptyBars));
+
+        await window.OpenFilesAsync([fixture.NewFile("b.csv")]);
+        Assert.Equal(1, emptyBars);
+        Assert.Null(window.Workspace.Active!.View.Notes);
     }
 
     // A check needs the update flow or an HTTP client: the compiled app names neither (the About card of the same library shows that the reading works), and the window has no place for its result.

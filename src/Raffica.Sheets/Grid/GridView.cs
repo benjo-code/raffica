@@ -71,6 +71,9 @@ internal sealed partial class GridView : Control
     /// <summary>Raised once, after the first frame was painted.</summary>
     public event Action? FirstFrameDrawn;
 
+    /// <summary>More of the sheet is not shown as the file has it: a frame could not be painted (<see cref="IsDrawnInPart"/>), or colour rules were left out where too many meet.</summary>
+    public event Action? NotAllShown;
+
     /// <summary>What lies behind the scroll bars and around the sheet.</summary>
     public IBrush? Background
     {
@@ -109,6 +112,7 @@ internal sealed partial class GridView : Control
                 : (0, 0);
         }
 
+        _losses = new Losses();
         SetScene(scene, geometry);
         LastFrame = null;
         Settle();

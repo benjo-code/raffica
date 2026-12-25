@@ -327,4 +327,160 @@
   <data name="AnnounceRanges" xml:space="preserve">
     <value>{0} Bereiche ausgewählt</value>
   </data>
+  <data name="CsvSeparatedBySemicolons" xml:space="preserve">
+    <value>durch Semikolons getrennt</value>
+  </data>
+  <data name="CsvSeparatedByCommas" xml:space="preserve">
+    <value>durch Kommas getrennt</value>
+  </data>
+  <data name="CsvSeparatedByTabs" xml:space="preserve">
+    <value>durch Tabulatoren getrennt</value>
+  </data>
+  <data name="CsvSeparatedByBars" xml:space="preserve">
+    <value>durch senkrechte Striche getrennt</value>
+  </data>
+  <data name="CsvOneColumn" xml:space="preserve">
+    <value>eine Spalte</value>
+  </data>
+  <data name="CsvDecimalPoint" xml:space="preserve">
+    <value>Dezimalpunkt</value>
+  </data>
+  <data name="CsvDecimalComma" xml:space="preserve">
+    <value>Dezimalkomma</value>
+  </data>
+  <data name="CsvEmptyFile" xml:space="preserve">
+    <value>Die Datei ist leer.</value>
+  </data>
+  <data name="CsvHeaderOnly" xml:space="preserve">
+    <value>Unter der Kopfzeile stehen keine Werte.</value>
+  </data>
+  <data name="CsvReading" xml:space="preserve">
+    <value>Die Datei wird noch gelesen.</value>
+  </data>
+  <data name="CsvNotReadToEnd" xml:space="preserve">
+    <value>Die Datei konnte nicht bis zum Ende gelesen werden.</value>
+  </data>
+  <data name="CsvTheColumnHasAType" xml:space="preserve">
+    <value>Die Spalte hat einen Typ.</value>
+  </data>
+  <data name="CsvTheColumnIsText" xml:space="preserve">
+    <value>Die Spalte ist Text.</value>
+  </data>
+  <data name="CsvNoColumnHasAType" xml:space="preserve">
+    <value>Keine Spalte hat einen Typ</value>
+  </data>
+  <data name="CsvOneColumnHasAType" xml:space="preserve">
+    <value>1 von {0} Spalten hat einen Typ</value>
+  </data>
+  <data name="CsvColumnsHaveAType" xml:space="preserve">
+    <value>{0} von {1} Spalten haben einen Typ</value>
+  </data>
+  <data name="CsvOneIsText" xml:space="preserve">
+    <value>1 ist Text</value>
+  </data>
+  <data name="CsvAreText" xml:space="preserve">
+    <value>{0} sind Text</value>
+  </data>
+  <data name="CsvOneRowNotLoaded" xml:space="preserve">
+    <value>1 Zeile wurde nicht geladen: Ein Blatt fasst {0}.</value>
+  </data>
+  <data name="CsvRowsNotLoaded" xml:space="preserve">
+    <value>{0} Zeilen wurden nicht geladen: Ein Blatt fasst {1}.</value>
+  </data>
+  <data name="CsvInvalidBytes" xml:space="preserve">
+    <value>Einige Bytes sind kein UTF-8 und werden als � angezeigt.</value>
+  </data>
+  <data name="CsvReadAsWindows1252" xml:space="preserve">
+    <value>Als Windows-1252 gelesen, weil die Datei kein UTF-8 ist.</value>
+  </data>
+  <data name="CsvColumnChanged" xml:space="preserve">
+    <value>Spalte {0}: {1}.</value>
+  </data>
+  <data name="CsvNoValueConverted" xml:space="preserve">
+    <value>kein Wert umgewandelt</value>
+  </data>
+  <data name="CsvOneValueConverted" xml:space="preserve">
+    <value>1 Wert umgewandelt</value>
+  </data>
+  <data name="CsvValuesConverted" xml:space="preserve">
+    <value>{0} Werte umgewandelt</value>
+  </data>
+  <data name="CsvOneLeftAsText" xml:space="preserve">
+    <value>1 bleibt Text</value>
+  </data>
+  <data name="CsvLeftAsText" xml:space="preserve">
+    <value>{0} bleiben Text</value>
+  </data>
+  <data name="ChoiceSemicolon" xml:space="preserve">
+    <value>Semikolon</value>
+  </data>
+  <data name="ChoiceComma" xml:space="preserve">
+    <value>Komma</value>
+  </data>
+  <data name="ChoiceTab" xml:space="preserve">
+    <value>Tabulator</value>
+  </data>
+  <data name="ChoiceVerticalBar" xml:space="preserve">
+    <value>Senkrechter Strich</value>
+  </data>
+  <data name="ChoicePoint" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="ChoiceText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ChoiceNumber" xml:space="preserve">
+    <value>Zahl</value>
+  </data>
+  <data name="ChoiceDate" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="ChoiceBool" xml:space="preserve">
+    <value>Wahr oder falsch</value>
+  </data>
+  <data name="ChoiceEmpty" xml:space="preserve">
+    <value>Leer</value>
+  </data>
+  <data name="TypeOfColumn" xml:space="preserve">
+    <value>Typ der Spalte {0}</value>
+  </data>
+  <data name="CloseImportBar" xml:space="preserve">
+    <value>Importleiste schließen</value>
+  </data>
+  <data name="CloseSheetNotes" xml:space="preserve">
+    <value>Hinweise schließen</value>
+  </data>
+  <data name="SheetNotesName" xml:space="preserve">
+    <value>Hinweise zum Blatt</value>
+  </data>
+  <data name="ReasonNoTextFile" xml:space="preserve">
+    <value>Das gibt es nur für Textdateien, zum Beispiel CSV-Dateien.</value>
+  </data>
+  <data name="ReasonMarkSeparates" xml:space="preserve">
+    <value>Dieses Zeichen trennt schon die Spalten.</value>
+  </data>
+  <data name="ReasonTypeLoading" xml:space="preserve">
+    <value>Der Typ lässt sich ändern, sobald die Datei bis zum Ende gelesen ist.</value>
+  </data>
+  <data name="ReasonTypeNotRead" xml:space="preserve">
+    <value>Die Datei konnte nicht bis zum Ende gelesen werden, daher behalten ihre Spalten den Typ.</value>
+  </data>
+  <data name="ReasonNoSuchColumn" xml:space="preserve">
+    <value>Diese Spalte hat die Textdatei nicht.</value>
+  </data>
+  <data name="NoteOneRuleSkipped" xml:space="preserve">
+    <value>1 Farbregel dieses Blatts wird nicht angewendet.</value>
+  </data>
+  <data name="NoteRulesSkipped" xml:space="preserve">
+    <value>{0} Farbregeln dieses Blatts werden nicht angewendet.</value>
+  </data>
+  <data name="NoteRightToLeft" xml:space="preserve">
+    <value>Dieses Blatt verläuft von rechts nach links. Es wird von links nach rechts angezeigt.</value>
+  </data>
+  <data name="NoteNotDrawn" xml:space="preserve">
+    <value>Teile dieses Blatts konnten nicht gezeichnet werden.</value>
+  </data>
+  <data name="NoteRowsNotRead" xml:space="preserve">
+    <value>Der Rest dieses Blatts konnte nicht gelesen werden, daher fehlen Zeilen.</value>
+  </data>
 </root>
