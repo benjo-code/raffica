@@ -4,19 +4,19 @@ What the published (Native AOT) app of milestone 5.2b shows and does on a real d
 
 ## Windows
 
-2026-12-25, commit `7b64e6f7`, and the places marked "fixed" again on the commits that fixed them. Windows PC (Core i5-9500T), one 1920 x 1080 display at 100 percent. English and German in the light theme, one German round in the dark theme.
+2026-12-25, commit `7b64e6f7`, and the places marked "fixed" again on the commits that fixed them. Windows PC (Core i5-9500T), one 1920 x 1080 display at 100 percent; the scaling of 125 and 150 percent and the screen reader on commit `c447cdfc`, the same day. English and German in the light theme, one German round in the dark theme.
 
 The nine rows of `spikes/sheets/grid/CHECKLIST.md`:
 
 | # | Look | Result |
 |---|---|---|
 | 1 | Sharp text at 100 percent | Yes; every grid line is one pixel wide. |
-| 2, 3 | Sharp text at 125 and 150 percent | **Open.** They need another display setting of the PC, which was not changed. |
+| 2, 3 | Sharp text at 125 and 150 percent | Yes at both; every grid line is one device pixel wide. Looked at with the display set to each: cells, frozen lines, colour rules, a range by dragging, navigator, key tips, a CSV with its fix bar, German in the dark theme, 800 points wide. A window that was open while the display went from 100 to 150 percent and back drew itself right both times (125 percent: only started at it). **Difference:** the lowest pixel of the letters g and p is missing in the labels of the ribbon, as on Linux. |
 | 4 | Frozen row and column stay | Yes: wheel, sideways wheel, dragged thumb, Ctrl+End. |
 | 5 | Text runs over empty cells and stops at the next value | Yes. |
 | 6 | Merged cells are one box | Yes, 3 x 1 and 3 x 3 cells. |
 | 7 | The colour rules of `rules.xlsx` | Yes: deny red, any amber, 0 grey. |
-| 8 | Scrolling with wheel and thumb, no torn frame | Every picture taken during a drag is a whole frame. Whether it looks smooth is for a person to say; for the times see below. |
+| 8 | Scrolling with wheel and thumb, no torn frame | Every picture taken during a drag is a whole frame. The scaling does not change the times, and Sheets misses display steps as often as Raffica Write (below). No person has said whether it looks smooth. |
 | 9 | Ctrl+End, Ctrl+Home | Yes; Ctrl+Home goes to the first cell behind the frozen ones. Sort and filter do not exist yet. |
 
 The app:
@@ -38,13 +38,24 @@ The app:
 | Damaged and missing file | A card names the file and says why; Esc closes it and the other documents stay. **Difference:** when a missing and a damaged file arrive together, two cards follow each other. |
 | Window sizes | 800 pixels wide, maximized and back: nothing is cut off, the ribbon becomes compact. |
 | German, dark | No English left in the app's own texts; the names of the scroll bar buttons ("Line up") come from Avalonia in English. The sheet stays white in the dark theme. |
-| Screen reader names | Chips, sheet tabs, name box, formula bar, figures and zoom have a name and a state. The cells are one element, and a live region holds the active cell (read through UI Automation, for example "O8, empty"). **Difference:** the two slider buttons of a scroll bar have no name. No screen reader was run. |
+| Screen reader names | Chips, sheet tabs, name box, formula bar, figures and zoom have a name and a state. The cells are one element, and a live region holds the active cell (read through UI Automation, for example "O8, empty"). **Difference:** the two slider buttons of a scroll bar have no name. |
+| Narrator (Windows 11, build 26300) | Read from its own list of what it said. **Fixed:** it said nothing when the active cell moved, and nothing of the messages of the status bar would have been heard either; the cause and the fix are in [DECISIONS.md](DECISIONS.md), "Raffica: live regions that Narrator hears". Now it says the cell with its value ("B6, Short"), a range with its size ("B2 to D3, 2 rows, 3 columns"), the sheet after Ctrl+Page Down, each stop of F6, the navigator with its rows, the name box with its instruction and "There is no such place in this workbook.". **Difference:** the results of the command search are not said while typing. NVDA and JAWS were not run. |
 
 Start with the CSV of 1,000,000 rows, process start to the first rows, ten runs of `--measure-startup`: 394.9, 413.0, 401.8, 414.0, 423.2, 467.9, 432.6, 430.6, 429.2 and 477.6 ms, **median 426 ms** (recorded, not judged; other programs used 6 to 62 percent of the processor).
 
 Scrolling, `--measure-scroll`, 99th percentile of the time between two frames, four runs a file: 31.6 to 31.9 ms with the CSV of 1,000,000 rows; 31.5, 32.0, 34.5 and 95.9 ms with a workbook of 1,000,000 formulas. In the run with 95.9 ms the longest gap was 311 ms; its cause was not found, and it did not come back in later runs. On the same day Raffica Write measured 31.3 to 32.0 ms and Raffica PDF 32.4 to 33.7 ms on this PC (three runs each), so the figure is not special to Sheets.
 
 Where the time goes was measured with an instrumented copy of the app that is not in the repository (two runs a file). Building a frame took 0.6 to 0.9 ms and painting it 1.5 to 1.9 ms (medians). In the 259 gaps over 25 ms both together took 2.4 ms (median) and more than 8 ms in six. So most long gaps are a display step of 17 ms that was missed outside these two; what misses it was not looked for.
+
+By display scaling, two runs each on commit `c447cdfc` (99th percentile, longest gap in ms):
+
+| Scaling | CSV of 1,000,000 rows | Workbook of 1,000,000 formulas |
+|---|---|---|
+| 100 percent | 34.5, 36.1 and 34.8, 43.5 | 34.5, 39.7 and 34.2, 38.8 |
+| 125 percent | 34.6, 42.8 and 34.3, 35.8 | 34.1, 46.7 and 34.1, 35.8 |
+| 150 percent | 35.3, 41.3 and 34.7, 42.0 | 33.0, 38.9 and 33.0, 48.6 |
+
+How often a step is missed, counted by a changed copy of the measurement at 100 percent (two runs of 600 frames a file, gaps over 25 ms): 52 and 50 with the CSV, 66 and 69 with the workbook, 69 and 59 with the thesis in Raffica Write. They are spread over the whole run. The longest gap was 48.8 ms in Sheets and 96.5 ms in Write; the usual one is 16.4 ms.
 
 ## Linux
 

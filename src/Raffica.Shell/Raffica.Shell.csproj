@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
@@ -8,6 +9,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Hosting" />
+    <InternalsVisibleTo Include="Raffica.Hosting.Tests" />
     <InternalsVisibleTo Include="Raffica.Shell.Tests" />
     <InternalsVisibleTo Include="Raffica.Pdf.Tests" />
     <InternalsVisibleTo Include="Raffica.Sheets.App.Tests" />
