@@ -79,11 +79,11 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
         }
 
         var sheet = workbook.AddSheet("Sheet1");
-        var poolIds = new int[_columns.Count][];
+        var firstIds = new int[_columns.Count];
         for (var col = 0; col < _columns.Count; col++)
         {
             token.ThrowIfCancellationRequested();
-            poolIds[col] = _columns[col].AddTextsTo(workbook.Strings);
+            firstIds[col] = _columns[col].AddTextsTo(workbook.Strings);
             if (StyleOf(_columns[col].Column) is not 0 and var style)
             {
                 sheet.Columns.Add(new ColumnInfo(col, col, null, false, false, style, []));
@@ -91,7 +91,7 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
         }
 
         var blocks = new CellBlock?[_columns.Count][];
-        CsvParallel.For(_columns.Count, col => blocks[col] = _columns[col].Finish(poolIds[col], StyleOf(_columns[col].Column)), token);
+        CsvParallel.For(_columns.Count, col => blocks[col] = _columns[col].Finish(firstIds[col], StyleOf(_columns[col].Column)), token);
         for (var col = 0; col < blocks.Length; col++)
         {
             sheet.Cells.FillColumn(col, blocks[col]);

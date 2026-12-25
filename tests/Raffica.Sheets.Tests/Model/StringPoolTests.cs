@@ -230,6 +230,24 @@ public sealed class StringPoolTests
         Assert.Equal(first + 7, pool.Intern("value 00000007"));
     }
 
+    // Every column of a text file has a set of its own, so a set with few texts must not cost a whole page.
+    [Fact]
+    public void ManySmallSetsStaySmall()
+    {
+        const int Sets = 4_000;
+        var sets = new TextSet[Sets];
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < Sets; i++)
+        {
+            sets[i] = new TextSet();
+            sets[i].Add("short");
+        }
+
+        // A first page of 32 Ki characters is 64 KiB for each set, 250 MiB for all of them.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, Sets * 4 * 1024);
+        Assert.All(sets, set => Assert.Equal("short", set[0].ToString()));
+    }
+
     [Fact]
     public void SetsAndSingleTextsOfAPoolDoNotMix()
     {

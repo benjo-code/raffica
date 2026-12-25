@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Csv;
@@ -32,8 +31,7 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
     private readonly byte _quote = (byte)format.Quote;
 
     // Texts have an id of the column until the end, because only one thread may add to the pool of the workbook.
-    private readonly List<string> _texts = [];
-    private readonly Dictionary<string, int> _textIds = new(StringComparer.Ordinal);
+    private TextSet _texts = new();
     private CellBlock?[] _blocks = [];
 
     public CsvColumn Column { get; private set; } = ColumnTyper.Empty;
@@ -64,26 +62,25 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
 
         if (!text.IsEmpty)
         {
-            SetText(BlockOf(row), row & CellBlock.Mask, IdOf(text));
+            SetText(BlockOf(row), row & CellBlock.Mask, _texts.Add(text));
         }
     }
 
-    /// <summary>Adds the texts to the pool of the workbook, for one column after the other. A text of two columns is there twice, which costs less than looking for it among millions.</summary>
-    public int[] AddTextsTo(StringPool pool)
+    /// <summary>
+    /// Hands the texts to the pool of the workbook, for one column after the other, and gives the id of the first one. A text of two columns is there twice,
+    /// which costs less than looking for it among millions.
+    /// </summary>
+    public int AddTextsTo(StringPool pool)
     {
-        _textIds.Clear();
-        _textIds.TrimExcess();
-        var ids = new int[_texts.Count];
-        for (var i = 0; i < ids.Length; i++)
-        {
-            ids[i] = pool.AddPlain(_texts[i]);
-        }
+        var first = pool.AddPlain(_texts);
 
-        return ids;
+        // The pool has the characters now. What else the set holds is let go.
+        _texts = new();
+        return first;
     }
 
-    /// <summary>The finished blocks: texts by their ids in the pool, every value of a date column with its style.</summary>
-    public CellBlock?[] Finish(int[] poolIds, int style)
+    /// <summary>The finished blocks: texts by their ids in the pool, which start at <paramref name="firstId"/>, and every value of a date column with its style.</summary>
+    public CellBlock?[] Finish(int firstId, int style)
     {
         foreach (var block in _blocks)
         {
@@ -91,7 +88,7 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
             {
                 if (block.Kinds[i] == (byte)CellKind.Text)
                 {
-                    block.Codes![i] = poolIds[block.Codes[i]];
+                    block.Codes![i] += firstId;
                 }
                 else if (style != 0 && block.Kinds[i] != 0)
                 {
@@ -133,7 +130,7 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
             {
                 if ((CellKind)block.Kinds[i] is CellKind.Number or CellKind.Bool)
                 {
-                    SetText(block, i, IdOf(ColumnTyper.Show(Column, numbers[i], format.DecimalMark)));
+                    SetText(block, i, _texts.Add(ColumnTyper.Show(Column, numbers[i], format.DecimalMark)));
                 }
             }
 
@@ -141,18 +138,6 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
         }
 
         Column = ColumnTyper.Text;
-    }
-
-    private int IdOf(ReadOnlySpan<char> text)
-    {
-        ref var id = ref CollectionsMarshal.GetValueRefOrAddDefault(_textIds.GetAlternateLookup<ReadOnlySpan<char>>(), text, out var isKnown);
-        if (!isKnown)
-        {
-            id = _texts.Count;
-            _texts.Add(text.ToString());
-        }
-
-        return id;
     }
 
     private CellBlock BlockOf(int row)
