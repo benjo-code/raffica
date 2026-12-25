@@ -105,9 +105,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ fromJSON(needs.changes.outputs.hosted == 'true' && format('["{0}"]', matrix.hosted) || format('["self-hosted","{0}"]', matrix.label)) }}
-    # The hosted Windows job needed 45 minutes of the old 45 on the pull request of M1.3.4 (tests 29, the Native AOT publishes
-    # of the apps after them); 60 leaves room, as for build-macos.
-    timeout-minutes: 60
+    # Green hosted Windows jobs took up to 50.8 of the old 60 minutes before the Sheets app was built here (its tests, its Native
+    # AOT publish and its smoke test come on top); 75 leaves room for that and for a slow hosted runner.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -546,6 +546,56 @@ jobs:
           }
           Write-Host 'the published Write app prints German and English strings'
 
+      # Raffica Sheets: the same proofs as for the Write app, and no native file of PDFium in the publish folder (it comes in through Core and is
+      # left out by the project; Raffica.Pdfium.pdb is the symbols of the managed binding). Sheets has no speed or size limits and is not packaged yet.
+      - name: Publish the Sheets app (Native AOT, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          dotnet publish src/Raffica.Sheets -c Release -r ${{ matrix.rid }} -o out/sheets 2>&1 | tee out/sheets-publish.log
+          if grep -E 'IL[23][0-9]{3}' out/sheets-publish.log; then echo "the Sheets app publish has trim or AOT warnings" >&2; exit 1; fi
+
+      - name: Publish the Sheets app (Native AOT, Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          dotnet publish src/Raffica.Sheets -c Release -r ${{ matrix.rid }} -o out/sheets 2>&1 | Tee-Object -FilePath out/sheets-publish.log
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with $LASTEXITCODE" }
+          if (Select-String -Path out/sheets-publish.log -Pattern 'IL[23][0-9]{3}' -Quiet) { throw 'the Sheets app publish has trim or AOT warnings' }
+
+      - name: Licence inventory of the Sheets app
+        run: dotnet run tools/licenses.cs -- check --publish-dir out/sheets
+
+      - name: Smoke test of the Sheets app binary (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          pdfium=$(find out/sheets -iname '*pdfium*' ! -name 'Raffica.Pdfium.pdb')
+          [ -z "$pdfium" ] || { echo "the publish folder of the Sheets app holds PDFium: $pdfium" >&2; exit 1; }
+          de=$(./out/sheets/RafficaSheets --print-string TabView --lang de)
+          [ "$de" = "Ansicht" ] || { echo "expected 'Ansicht' with --lang de, got: $de" >&2; exit 1; }
+          en=$(./out/sheets/RafficaSheets --print-string TabView --lang en)
+          [ "$en" = "View" ] || { echo "expected 'View' with --lang en, got: $en" >&2; exit 1; }
+          echo "the published Sheets app prints German and English strings"
+
+      # RafficaSheets.exe is a GUI-subsystem program too: Start-Process -Wait with redirected output files.
+      - name: Smoke test of the Sheets app binary (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $pdfium = @(Get-ChildItem -Path out/sheets -Recurse -File -Filter '*pdfium*' | Where-Object Name -ne 'Raffica.Pdfium.pdb')
+          if ($pdfium.Count -ne 0) { throw "the publish folder of the Sheets app holds PDFium: $($pdfium.Name -join ', ')" }
+          $exe = (Resolve-Path ./out/sheets/RafficaSheets.exe).Path
+          foreach ($case in @(@('de', 'Ansicht'), @('en', 'View'))) {
+            $lang = $case[0]; $expected = $case[1]
+            $out = Join-Path $env:RUNNER_TEMP "sheets-$lang.out"
+            $err = Join-Path $env:RUNNER_TEMP "sheets-$lang.err"
+            $p = Start-Process -FilePath $exe -ArgumentList '--print-string', 'TabView', '--lang', $lang -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            if ($p.ExitCode -ne 0) { throw "--lang $lang exited with $($p.ExitCode): $(Get-Content $err -Raw)" }
+            $text = (Get-Content $out -Raw).Trim()
+            if ($text -ne $expected) { throw "expected '$expected' with --lang $lang, got: '$text'" }
+          }
+          Write-Host 'the published Sheets app prints German and English strings'
+
   # macOS (spec 2026-11-09-raffica-macos-design.md, section 7): the build, the tests, the Native AOT publish for both architectures
   # and the smoke tests, the Intel build through Rosetta. The one exception is the smoke test of the Intel disk images: the job
   # smoke-macos-intel starts them natively. Hosted runner only. It is part of the required check "ci" only when the "changes"
@@ -555,8 +605,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.macos == 'true'
     runs-on: macos-15
-    # Green runs took 38 to 43 minutes before M4.5c, whose tests add about 5; 60 leaves room for a slow hosted runner.
-    timeout-minutes: 60
+    # Green runs took 54.8, 56.7 and 59.5 of the old 60 minutes before the Sheets app was built here, and run 51666333607 was
+    # cancelled at 60.4 in the publish step. The tests of that app and its publish for both architectures come on top; 90 leaves
+    # room for that and for a slow hosted runner.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -632,7 +684,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: dotnet run tools/native-fetch.cs -- --rid osx-x64 --out artifacts/native/osx-x64
 
-      - name: Publish the PDF app, the CLI, the Write app, the Write tools and the Sheets tools (Native AOT, both architectures)
+      - name: Publish the PDF app, the CLI, the Write app, the Write tools, the Sheets app and the Sheets tools (Native AOT, both architectures)
         run: |
           set -eo pipefail
           for rid in osx-arm64 osx-x64; do
@@ -644,6 +696,8 @@ jobs:
             if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-corpus-publish-$rid.log"; then echo "$rid: the Write corpus tool publish has trim or AOT warnings" >&2; exit 1; fi
             dotnet publish bench/write-layout -c Release -r "$rid" -o "out/write-layout-$rid" 2>&1 | tee "$RUNNER_TEMP/write-layout-publish-$rid.log"
             if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/write-layout-publish-$rid.log"; then echo "$rid: the Write layout benchmark publish has trim or AOT warnings" >&2; exit 1; fi
+            dotnet publish src/Raffica.Sheets -c Release -r "$rid" -o "out/sheets-$rid" 2>&1 | tee "$RUNNER_TEMP/sheets-publish-$rid.log"
+            if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/sheets-publish-$rid.log"; then echo "$rid: the Sheets app publish has trim or AOT warnings" >&2; exit 1; fi
             for tool in sheets-corpus sheets-bench; do
               dotnet publish "bench/$tool" -c Release -r "$rid" -o "out/$tool-$rid" 2>&1 | tee "$RUNNER_TEMP/$tool-publish-$rid.log"
               if grep -E 'IL[23][0-9]{3}' "$RUNNER_TEMP/$tool-publish-$rid.log"; then echo "$rid: the $tool publish has trim or AOT warnings" >&2; exit 1; fi
@@ -674,7 +728,7 @@ jobs:
           set -e
           for pair in osx-arm64:arm64 osx-x64:x86_64; do
             rid=${pair%%:*}; want=${pair##*:}
-            for exe in "out/pdf-$rid/RafficaPdf" "out/cli-$rid/raffica" "out/write-$rid/RafficaWrite"; do
+            for exe in "out/pdf-$rid/RafficaPdf" "out/cli-$rid/raffica" "out/write-$rid/RafficaWrite" "out/sheets-$rid/RafficaSheets"; do
               got=$(lipo -archs "$exe")
               [ "$got" = "$want" ] || { echo "$exe: expected '$want', lipo says '$got'" >&2; exit 1; }
               echo "$exe: $got"
@@ -707,6 +761,23 @@ jobs:
             en=$($runner "$exe" --print-string TabView --lang en)
             [ "$en" = "View" ] || { echo "$rid: expected 'View' with --lang en, got: $en" >&2; exit 1; }
             echo "$rid: the published Write app prints German and English strings"
+          done
+
+      # The Sheets app, the same way. It has no bundle yet, so its licences and the absence of PDFium are checked here.
+      - name: Licence inventory and smoke test of the Sheets app binary
+        run: |
+          set -e
+          for pair in osx-arm64: osx-x64:"arch -x86_64"; do
+            rid=${pair%%:*}; runner=${pair#*:}
+            dotnet run tools/licenses.cs -- check --publish-dir "out/sheets-$rid"
+            pdfium=$(find "out/sheets-$rid" -iname '*pdfium*' ! -name 'Raffica.Pdfium.pdb')
+            [ -z "$pdfium" ] || { echo "$rid: the publish folder of the Sheets app holds PDFium: $pdfium" >&2; exit 1; }
+            exe="out/sheets-$rid/RafficaSheets"
+            de=$($runner "$exe" --print-string TabView --lang de)
+            [ "$de" = "Ansicht" ] || { echo "$rid: expected 'Ansicht' with --lang de, got: $de" >&2; exit 1; }
+            en=$($runner "$exe" --print-string TabView --lang en)
+            [ "$en" = "View" ] || { echo "$rid: expected 'View' with --lang en, got: $en" >&2; exit 1; }
+            echo "$rid: the published Sheets app prints German and English strings"
           done
 
       - name: Smoke test of the CLI binary

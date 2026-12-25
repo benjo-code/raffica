@@ -1,4 +1,7 @@
+using System.Buffers;
 using System.Globalization;
+using System.Text;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Csv;
 
@@ -59,6 +62,18 @@ internal static class ColumnTyper
                 return false;
         }
     }
+
+    /// <summary>The same for a text of the workbook.</summary>
+    public static bool TryParse(string text, CsvColumn column, char decimalMark, out double value)
+    {
+        // Every value is ASCII and no longer than a number can be.
+        Span<byte> ascii = stackalloc byte[MaxNumberLength + 1];
+        value = 0;
+        return Ascii.FromUtf16(text, ascii, out var length) == OperationStatus.Done && TryParse(ascii[..length], column, (byte)decimalMark, out value);
+    }
+
+    /// <summary>What a cell with a value of a typed column is.</summary>
+    public static CellKind KindOf(CsvColumn column) => column.Type == ColumnType.Bool ? CellKind.Bool : CellKind.Number;
 
     /// <summary>The characters a value of a typed column was read from.</summary>
     public static string Show(CsvColumn column, double value, char decimalMark) => column.Type switch

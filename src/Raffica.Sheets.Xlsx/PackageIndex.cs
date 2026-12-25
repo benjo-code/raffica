@@ -1,16 +1,9 @@
 using System.Globalization;
 using System.IO.Packaging;
 using System.Xml;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Xlsx;
-
-/// <summary>Whether a sheet is offered to the user (the <c>state</c> attribute of the workbook part).</summary>
-internal enum SheetVisibility
-{
-    Visible,
-    Hidden,
-    VeryHidden,
-}
 
 /// <summary>A sheet as the workbook part lists it. <paramref name="RelationshipType"/> tells a worksheet from a chart, dialog or macro sheet.</summary>
 internal sealed record SheetPart(string Name, Uri Part, SheetVisibility Visibility, string RelationshipType);

@@ -99,7 +99,7 @@ internal sealed partial class App : Application
                 }, () => desktop.Shutdown(), Dispatcher.UIThread);
                 _host = host;
                 host.Adopt(window);
-                StartHostedInput(window, host);
+                HostedInput.Start(window, host, this.TryGetFeature<IActivatableLifetime>(), _instance);
                 AttachMenu(host);
             }
             else if (_instance is not null)
@@ -190,39 +190,6 @@ internal sealed partial class App : Application
 
     // The render thread reports a page it could not draw to the crash guard (the log only; no card from the render thread). Before the guard exists, or in a measurement run, nothing is reported.
     private void ReportRenderFailure(Exception ex) => _crashGuard?.OnBackgroundException(ex);
-
-    // macOS hands files to the running app through the activation events, not the command line: the bridge subscribes now so nothing is lost before the first
-    // window opens, and the pipe of a later launch starts at that window's Opened. Both feed the host, which decides which window gets the files.
-    private void StartHostedInput(WriteWindow first, WindowHost host)
-    {
-        FileActivationBridge? bridge = null;
-        if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
-        {
-            var source = new AvaloniaFileActivationSource(activatable);
-            bridge = new FileActivationBridge(source);
-            source.Reopened += host.Reopen;
-        }
-
-        void OnOpened(object? sender, EventArgs e)
-        {
-            first.Opened -= OnOpened;
-            if (_instance is not null)
-            {
-                try
-                {
-                    _instance.StartListening(host.OpenFiles);
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    // Without the listener a later launch opens a process of its own.
-                }
-            }
-
-            bridge?.Attach(host.OpenFiles);
-        }
-
-        first.Opened += OnOpened;
-    }
 
     // The application menu of macOS (the one under the name of the app), bound to the current window of the host. Avalonia takes the menu set on the application as
     // this menu only; File and Window belong to each window (CreateWindow, WriteMacMenu.Attach). "Open" with no window makes one through the host, then runs

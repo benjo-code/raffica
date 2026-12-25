@@ -12,6 +12,8 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
     private const string DefaultCellFormat = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";
     private const string DateCellFormat = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>";
 
+    private static readonly string[] s_dateFormats = ["yyyy-mm-dd", "dd.mm.yyyy"];
+
     private readonly BlockBudget _blocks = new(maxCellBlocks);
     private readonly List<ColumnFiller> _columns = [];
     private int _rows;
@@ -20,6 +22,12 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
     public long RowsNotLoaded { get; private set; }
 
     public IReadOnlyList<CsvColumn> Columns => [.. _columns.Select(c => c.Column)];
+
+    /// <summary>
+    /// The style of the cells of a column in every workbook of an import: 0 is the default one, and the two of dates follow in the order of
+    /// <see cref="DateStyle"/>. They are there from the start, so a column can become one of dates while others read the style table.
+    /// </summary>
+    public static int StyleOf(CsvColumn column) => (int)column.Style;
 
     /// <summary>Adds the records of the next pieces of the file.</summary>
     public void Add(ArraySegment<CsvSegment> segments, CancellationToken token)
@@ -65,30 +73,25 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
         styles.FillFill("<fill><patternFill patternType=\"gray125\"/></fill>");
         styles.FillBorder("<border><left/><right/><top/><bottom/><diagonal/></border>");
         styles.FillCellFormat(new CellFormat(0, 0, 0, 0, 0, DefaultCellFormat));
+        foreach (var code in s_dateFormats)
+        {
+            styles.AddCellFormat(new CellFormat(styles.AddNumberFormat(code), 0, 0, 0, 0, DateCellFormat));
+        }
 
         var sheet = workbook.AddSheet("Sheet1");
-        var dateStyles = new Dictionary<DateStyle, int>();
-        var (poolIds, columnStyles) = (new int[_columns.Count][], new int[_columns.Count]);
+        var poolIds = new int[_columns.Count][];
         for (var col = 0; col < _columns.Count; col++)
         {
             token.ThrowIfCancellationRequested();
             poolIds[col] = _columns[col].AddTextsTo(workbook.Strings);
-            if (_columns[col].Column is { Type: ColumnType.Date, Style: var dateStyle })
+            if (StyleOf(_columns[col].Column) is not 0 and var style)
             {
-                if (!dateStyles.TryGetValue(dateStyle, out var style))
-                {
-                    var code = styles.AddNumberFormat(dateStyle == DateStyle.Iso ? "yyyy-mm-dd" : "dd.mm.yyyy");
-                    style = styles.AddCellFormat(new CellFormat(code, 0, 0, 0, 0, DateCellFormat));
-                    dateStyles.Add(dateStyle, style);
-                }
-
-                columnStyles[col] = style;
                 sheet.Columns.Add(new ColumnInfo(col, col, null, false, false, style, []));
             }
         }
 
         var blocks = new CellBlock?[_columns.Count][];
-        CsvParallel.For(_columns.Count, col => blocks[col] = _columns[col].Finish(poolIds[col], columnStyles[col]), token);
+        CsvParallel.For(_columns.Count, col => blocks[col] = _columns[col].Finish(poolIds[col], StyleOf(_columns[col].Column)), token);
         for (var col = 0; col < blocks.Length; col++)
         {
             sheet.Cells.FillColumn(col, blocks[col]);

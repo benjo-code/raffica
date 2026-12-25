@@ -143,11 +143,21 @@ internal sealed class FormatSection
     /// <summary>The power of ten the number is multiplied with: two for each percent sign, minus three for each scaling comma.</summary>
     public int Scale { get; init; }
 
+    /// <summary>Whether a percent sign is one that counts in <see cref="Scale"/> and not a character that is only shown.</summary>
+    public bool HasPercent { get; init; }
+
     /// <summary>The places of a fraction, or null.</summary>
     public FractionForm? Fraction { get; init; }
 
     /// <summary>How a date is shown, or null.</summary>
     public DateForm? Date { get; init; }
+
+    /// <summary>Whether a date shows its day, its month or its year.</summary>
+    public bool ShowsDay => Date is { System: SystemForm.LongDate } || Array.Exists(Tokens, t => t.Kind is TokenKind.Year or TokenKind.Month or TokenKind.Day);
+
+    /// <summary>Whether a date shows a part of its time, or the time passed.</summary>
+    public bool ShowsTime => Date is { System: SystemForm.Time } || Array.Exists(Tokens, t => t.Kind is TokenKind.Hour or TokenKind.HourOfHalf or TokenKind.Minute
+        or TokenKind.Second or TokenKind.SecondFraction or TokenKind.HalfOfDay or TokenKind.Morning or TokenKind.Afternoon or TokenKind.Elapsed);
 }
 
 /// <summary>A fraction in the tokens of a section: the numerator begins at <paramref name="Start"/> and the denominator ends at <paramref name="End"/>.

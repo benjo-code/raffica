@@ -1,0 +1,167 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Threading;
+
+namespace Raffica.Sheets.Grid;
+
+// The frame of what is in view, and its way to the render thread.
+internal sealed partial class GridView
+{
+    // Far less than can be seen, far more than the numbers of a frame are off.
+    private const double PixelShare = 1.0 / 64;
+
+    private static readonly ImmutableSolidColorBrush s_paper = new((uint)GridPalette.Light.Background);
+
+    // One builder for a capture and a zoom. It is made by the first frame that needs it.
+    private FrameBuilder? _builder;
+
+    // Whether the scene or the zoom changed since the last frame.
+    private bool _isStale = true;
+
+    // Whether the selection did. The cells of that frame are still where they are.
+    private bool _isSelectionStale;
+
+    // The part in view and the size of the pixels that the last frame was built for.
+    private GridViewport _frameViewport;
+    private double _frameScaling;
+    private int _isDrawn;
+    private int _areCellsDrawn;
+
+    // What became of the sheet since it is shown; another one gets another of these.
+    private Losses _losses = new();
+
+    /// <summary>The frame that was drawn last; null after another sheet came until it is drawn. What is under the pointer is asked of it.</summary>
+    internal GridFrame? LastFrame { get; private set; }
+
+    internal int FrameBuilds { get; private set; }
+
+    /// <summary>Counts the frames that could not be painted.</summary>
+    internal GridPaintGuard PaintGuard { get; } = new();
+
+    /// <summary>Whether a frame of the sheet could not be painted since the sheet is shown.</summary>
+    public bool IsDrawnInPart => _losses.HasFailed;
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        var view = new Rect(_view);
+
+        // Also what makes every place of the control one that the pointer can hit.
+        context.FillRectangle(Background ?? Brushes.Transparent, new Rect(Bounds.Size));
+        if (Scene is null || view.Width <= 0 || view.Height <= 0)
+        {
+            return;
+        }
+
+        context.FillRectangle(s_paper, view);
+        var (losses, frame) = (_losses, CurrentFrame());
+        var painted = frame;
+        context.Custom(new GridDrawOperation(
+            view,
+            frame,
+            PaintGuard,
+            () => OnDrawn(painted),
+            () =>
+            {
+                painted = null;
+                OnPaintFailed(losses);
+            }));
+    }
+
+    // On the render thread, as OnDrawn is.
+    private void OnPaintFailed(Losses losses)
+    {
+        if (losses.Fail())
+        {
+            _dispatcher.Post(() => NotAllShown?.Invoke(), DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>A frame was painted. The render thread says so, and it can do that when the dispatcher of the thread is already another one.</summary>
+    /// <param name="painted">The frame, null when it could not be painted.</param>
+    internal void OnDrawn(GridFrame? painted)
+    {
+        if (Interlocked.Exchange(ref _isDrawn, 1) == 0)
+        {
+            _dispatcher.Post(() => FirstFrameDrawn?.Invoke(), DispatcherPriority.Background);
+        }
+
+        if (Volatile.Read(ref _areCellsDrawn) == 0 && painted is not null && HasCells(painted) && Interlocked.Exchange(ref _areCellsDrawn, 1) == 0)
+        {
+            _dispatcher.Post(() => FirstCellsDrawn?.Invoke(), DispatcherPriority.Background);
+        }
+    }
+
+    private static bool HasCells(GridFrame frame) => frame.Regions.Any(r =>
+        r.Kind is RegionKind.Body or RegionKind.FrozenRows or RegionKind.FrozenColumns or RegionKind.Corner && r.Cells.Any(c => !c.IsLoading));
+
+    private GridFrame CurrentFrame()
+    {
+        var (viewport, scaling) = WantedFrame();
+        if (LastFrame is { } last && !_isSelectionStale && IsInPlace(viewport, scaling))
+        {
+            return last;
+        }
+
+        _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
+        LastFrame = _builder.Build(viewport, _selection);
+        (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
+        FrameBuilds++;
+        if (Scene!.Rules.SkippedRules is var skipped && skipped != _losses.SkippedRules)
+        {
+            // Rules are also left out where too many meet. This is a render pass, so nobody may hear of it yet.
+            _losses.SkippedRules = skipped;
+            _dispatcher.Post(() => NotAllShown?.Invoke(), DispatcherPriority.Background);
+        }
+
+        return LastFrame;
+    }
+
+    /// <summary>The frame that says what is where now, also before it is drawn; null while there is nothing to see.</summary>
+    private GridFrame? HitFrame()
+    {
+        if (Scene is null || _view.Width <= 0 || _view.Height <= 0)
+        {
+            return null;
+        }
+
+        var (viewport, scaling) = WantedFrame();
+        return LastFrame is { } last && IsInPlace(viewport, scaling) ? last : CurrentFrame();
+    }
+
+    private (GridViewport Viewport, double Scaling) WantedFrame()
+    {
+        var (scaling, most) = (Scaling, MostScroll());
+        return (Shown with { ScrollX = Whole(_shownX, most.X, scaling), ScrollY = Whole(_shownY, most.Y, scaling) }, scaling);
+    }
+
+    private bool IsInPlace(in GridViewport viewport, double scaling) => !_isStale && (viewport, scaling) == (_frameViewport, _frameScaling);
+
+    /// <summary>
+    /// A scroll of whole device pixels: the lines of a sheet are rounded to pixels, and with a part of a pixel in the scroll they would move one after the
+    /// other. At some zooms a line stands in the middle of a pixel, where the last digits of a number would decide each time, so a little is added that
+    /// decides once. Both ends of the sheet stay as they are, so that the last row and column stand at the edge.
+    /// </summary>
+    private static double Whole(double scroll, double most, double scaling)
+    {
+        var pixels = Math.Round(scroll * scaling, MidpointRounding.AwayFromZero);
+        return most - scroll < 0.5 / scaling ? most : pixels <= 0 ? 0 : Math.Min(most, (pixels + PixelShare) / scaling);
+    }
+
+    private double Scaling => TopLevel.GetTopLevel(this)?.RenderScaling is { } scaling and > 0 ? scaling : 1;
+
+    private sealed class Losses
+    {
+        private int _hasFailed;
+
+        public bool HasFailed => Volatile.Read(ref _hasFailed) != 0;
+
+        /// <summary>Of the last frame. Belongs to the UI thread.</summary>
+        public int SkippedRules { get; set; }
+
+        /// <summary>False when it had failed before. Any thread.</summary>
+        public bool Fail() => Interlocked.Exchange(ref _hasFailed, 1) == 0;
+    }
+}

@@ -1,0 +1,23 @@
+namespace Raffica.Sheets.Commands;
+
+/// <summary>The ids of the commands of Sheets; <see cref="SheetsCommandCatalog"/> says everything else about them.</summary>
+internal static class SheetsCommandIds
+{
+    public const string Open = "file.open";
+    public const string CloseTab = "file.closeTab";
+    public const string Settings = "app.settings";
+    public const string About = "app.about";
+    public const string GoTo = "go.to";
+    public const string PreviousSheet = "go.previousSheet";
+    public const string NextSheet = "go.nextSheet";
+    public const string SelectAll = "select.all";
+    public const string OpenLink = "link.open";
+    public const string CsvSeparator = "csv.separator";
+    public const string CsvDecimalMark = "csv.decimalMark";
+    public const string CsvColumnType = "csv.columnType";
+    public const string CsvBar = "csv.bar";
+    public const string ZoomIn = "zoom.in";
+    public const string ZoomOut = "zoom.out";
+    public const string ZoomReset = "zoom.reset";
+    public const string Navigator = "view.navigator";
+}

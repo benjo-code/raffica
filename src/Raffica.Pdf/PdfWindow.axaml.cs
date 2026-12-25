@@ -39,7 +39,7 @@ namespace Raffica.Pdf;
 /// status bar. Without a document tab it shows the start view (no indexes, no panes, no status bar). The document slot shows the page view of
 /// the active tab.
 /// </summary>
-internal sealed partial class PdfWindow : Window, IHostedWindow
+internal sealed partial class PdfWindow : Window, IHostedWindow, IHandoverTarget
 {
     /// <summary>How many recent files the "Open Recent" menu of macOS shows (the newest, pinned or not).</summary>
     internal const int RecentInMenu = 5;
@@ -50,8 +50,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     /// <summary>The longest the window waits for the settings files and the recent list when it closes or the process exits.</summary>
     private static readonly TimeSpan FlushTimeout = TimeSpan.FromSeconds(1);
 
-    // A hand-over of 64 hostile paths must not become 64 cards.
-    private const int MaxHandoverErrorCards = 3;
     private const int MaxShownNameLength = 120;
 
     private readonly IDisposable? _fieldCodes;
@@ -88,9 +86,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
     private bool _listening;
     private int _closeRuns;
     private bool IsCloseRunning => _closeRuns > 0;
-    private readonly List<string> _pendingHandover = [];
-    private readonly List<string> _undelivered = [];
-    private bool _handoverDrainPosted;
+    private readonly HandoverQueue _handover;
     private SingleInstance? _instance;
     private PdfEngine? _engine;
     private bool _closeConfirmed;
@@ -173,6 +169,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Host = new DialogHost { Content = new DockPanel { Children = { printSlot, Frame } } };
         Content = Host;
         Dialogs = new DialogQueue(Host);
+        _handover = new HandoverQueue(this, Host);
         Settings = new PdfSettingsController(options, Host, settings, appDefaults, SetCompact, SetPageThemeOfAllTabs, MakeDefaultApp);
         Tools = new ToolState(() => Settings.App, Settings.Update);
         Tools.Changed += OnToolsChanged;
@@ -208,7 +205,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         if (!options.IsMeasuring)
         {
             TitleBar.PrepareWindow(this);
-            ApplyPlacement(settings.WindowPlacement);
+            Placement.Apply(this, settings.WindowPlacement);
             Placement.Attach(this);
         }
 
@@ -257,44 +254,6 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         foreach (var item in items.ToList())
         {
             Step(() => step(item));
-        }
-    }
-
-    // The window before it is shown: the size is shrunk to the work area of the screen it goes to (less a margin) and the position moved inside it.
-    // Everything comes from the settings that were read at startup: no file and no extra work. A screen that cannot be asked leaves the xaml size.
-    private void ApplyPlacement(WindowPlacement? stored)
-    {
-        try
-        {
-            var screens = Screens;
-            var primary = screens.Primary ?? (screens.All.Count > 0 ? screens.All[0] : null);
-            if (primary is null)
-            {
-                return;
-            }
-
-            var target = primary;
-            if (stored is { IsUsable: true })
-            {
-                // The screen under the top left corner of the stored window (a little inside it); the primary one when that screen is gone.
-                var corner = new PixelPoint((int)Math.Clamp(stored.X + 40, int.MinValue, int.MaxValue), (int)Math.Clamp(stored.Y + 40, int.MinValue, int.MaxValue));
-                target = screens.ScreenFromPoint(corner) ?? primary;
-            }
-
-            var fit = WindowPlacement.FitTo(target.WorkingArea, target.Scaling, stored, new Size(Width, Height));
-            Width = fit.Width;
-            Height = fit.Height;
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Position = new PixelPoint((int)fit.X, (int)fit.Y);
-            Placement.Start(fit);
-            if (fit.Maximized)
-            {
-                WindowState = WindowState.Maximized;
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // The window stays where the system puts it.
         }
     }
 
@@ -652,7 +611,7 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         Opened -= OnOpened;
 
         // Accepting a later launch is cheap and the pipe is only a socket: it starts now, so a second launch within its one second does not become a window of its own. Showing
-        // what arrives still waits for the UI (ShowHandover).
+        // what arrives still waits for the UI (HandoverQueue).
         StartListening();
 
         if (_options.Files.Count > 0)
@@ -740,173 +699,36 @@ internal sealed partial class PdfWindow : Window, IHostedWindow
         await load;
     }
 
-    /// <summary>
-    /// The files of a later launch (called on the thread of the pipe, never the UI thread: asking for a file on a dead network share can
-    /// stall for a long time). The check of the paths happens here; the UI thread only gets the answer: only existing files open, the
-    /// rest ends in a few cards, and the window comes to the front.
-    /// </summary>
+    /// <summary>The files of a later launch, called on the thread of the pipe, never the UI thread (<see cref="HandoverQueue.Receive"/>).</summary>
     internal void OnHandover(IReadOnlyList<string> paths)
     {
-        try
-        {
-            Dispatcher.Post(() => HandoverArrived?.Invoke());
-            if (_closeConfirmed)
-            {
-                Undeliver(paths);
-                return;
-            }
-
-            var rejected = new List<string>();
-            var accepted = InstanceHandover.Accept(paths, path =>
-            {
-                if (rejected.Count < MaxHandoverErrorCards)
-                {
-                    rejected.Add(path.Length > MaxShownNameLength ? path[..MaxShownNameLength] : path);
-                }
-            });
-            Dispatcher.Post(() => ShowHandover(accepted, rejected));
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // Whatever a second instance sends must not take the app down.
-        }
-    }
-
-    private void ShowHandover(IReadOnlyList<string> accepted, IReadOnlyList<string> rejected)
-    {
-        if (_closeConfirmed)
-        {
-            Undeliver(accepted);
-            return;
-        }
-
-        try
-        {
-            // Decided before the error cards of this very hand-over open: they do not hold back the good files next to them.
-            var busy = Host.IsOpen || IsCloseRunning;
-            foreach (var name in rejected)
-            {
-                ShowOpenError(name, PdfOpenError.FileNotFound);
-            }
-
-            BringToFront();
-            if (accepted.Count == 0)
-            {
-                return;
-            }
-
-            // While a card is open or the close questions run, the files wait: opening a tab now would move the focus and the active tab under the card.
-            _pendingHandover.AddRange(accepted);
-            if (busy)
-            {
-                WatchHostForHandover();
-            }
-            else
-            {
-                OpenPendingHandover();
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // Whatever a second instance sends must not take the app down.
-        }
-    }
-
-    private bool _watchingHost;
-
-    // The queued files are opened as soon as the host is free (and no close question runs); watched once, by the host's own property.
-    private void WatchHostForHandover()
-    {
-        if (_watchingHost)
-        {
-            return;
-        }
-
-        _watchingHost = true;
-        Host.GetObservable(DialogHost.ActiveDialogProperty).Subscribe(new HostObserver(this));
-    }
-
-    private sealed class HostObserver(PdfWindow window) : IObserver<Dialog?>
-    {
-        public void OnCompleted()
-        {
-        }
-
-        public void OnError(Exception error)
-        {
-        }
-
-        public void OnNext(Dialog? value)
-        {
-            if (value is null)
-            {
-                window.PostDrainHandover();
-            }
-        }
-    }
-
-    // Posted: the host is still in the middle of its Close, and the queue of the cards may show the next card in the same turn (that one goes first).
-    private void PostDrainHandover()
-    {
-        if (_pendingHandover.Count == 0 || _handoverDrainPosted)
-        {
-            return;
-        }
-
-        _handoverDrainPosted = true;
-        Dispatcher.Post(() =>
-        {
-            _handoverDrainPosted = false;
-            DrainHandover();
-        }, DispatcherPriority.Background);
+        Dispatcher.Post(() => HandoverArrived?.Invoke());
+        _handover.Receive(paths);
     }
 
     /// <summary>Opens the files that arrived while a card was open or the window was being closed, once the host is free again. Call it on the UI thread.</summary>
-    internal void DrainHandover()
+    internal void DrainHandover() => _handover.Drain();
+
+    /// <summary>The files this window was handed but will not open (<see cref="HandoverQueue.TakeUndelivered"/>).</summary>
+    public IReadOnlyList<string> TakeUndelivered() => _handover.TakeUndelivered();
+
+    /// <summary>The files of a hand-over that wait for a card or a close question to end.</summary>
+    internal IReadOnlyList<string> PendingHandover => _handover.Pending;
+
+    bool IHandoverTarget.IsBusy => Host.IsOpen || IsCloseRunning;
+
+    Task IHandoverTarget.OpenAsync(IReadOnlyList<string> paths) => GuardAsync(() => OpenFilesAsync(paths));
+
+    void IHandoverTarget.ReportMissing(IReadOnlyList<string> names)
     {
-        if (!Host.IsOpen)
+        foreach (var name in names)
         {
-            OpenPendingHandover();
+            ShowOpenError(name, PdfOpenError.FileNotFound);
         }
     }
 
-    private void OpenPendingHandover()
-    {
-        if (_pendingHandover.Count == 0 || IsCloseRunning || _closeConfirmed)
-        {
-            return;
-        }
-
-        var files = _pendingHandover.ToList();
-        _pendingHandover.Clear();
-        _ = GuardAsync(() => OpenFilesAsync(files));
-    }
-
-    // Files this window will not open because it is going away: the host gives them to the next window (TakeUndelivered). Called on any thread.
-    private void Undeliver(IReadOnlyList<string> paths)
-    {
-        lock (_undelivered)
-        {
-            _undelivered.AddRange(paths);
-        }
-    }
-
-    /// <summary>The files this window was handed but will not open: the ones queued behind a card or a close question and the ones that arrived once the close was confirmed. Cleared by the call.</summary>
-    public IReadOnlyList<string> TakeUndelivered()
-    {
-        List<string> taken;
-        lock (_undelivered)
-        {
-            taken = [.. _pendingHandover, .. _undelivered];
-            _pendingHandover.Clear();
-            _undelivered.Clear();
-        }
-
-        return taken;
-    }
-
-    /// <summary>The files of a hand-over that wait for a card or a close question to end (tests).</summary>
-    internal IReadOnlyList<string> PendingHandover => _pendingHandover;
+    // The plain cut this app has always had: it may split a surrogate pair, which the shared one does not.
+    string IHandoverTarget.ShownName(string path) => path.Length > MaxShownNameLength ? path[..MaxShownNameLength] : path;
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {

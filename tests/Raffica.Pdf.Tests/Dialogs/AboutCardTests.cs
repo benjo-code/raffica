@@ -58,7 +58,7 @@ public sealed class AboutCardTests : IDisposable
     {
         PdfStrings.Culture = CultureInfo.GetCultureInfo(culture);
         DistributionStrings.Culture = CultureInfo.GetCultureInfo(culture);
-        var card = AboutCard.Create(SuiteApp.Pdf, version, note, notices, done, openProject);
+        var card = AboutCard.Create(SuiteApp.Pdf.ProductName, version, note, notices, done, openProject);
         var host = new DialogHost { Content = new Border() };
         var window = new Window { Content = host, Width = 800, Height = 600 };
         window.Show();
@@ -205,7 +205,7 @@ public sealed class AboutCardTests : IDisposable
     public void TheCardNamesTheAppItIsAbout(string culture, string title, string name)
     {
         DistributionStrings.Culture = CultureInfo.GetCultureInfo(culture);
-        var card = AboutCard.Create(SuiteApp.Write, "1.0", null, "x", () => { });
+        var card = AboutCard.Create(SuiteApp.Write.ProductName, "1.0", null, "x", () => { });
 
         Assert.Equal(title, card.Title);
         Assert.Equal(name, ((StackPanel)card.Content!).Children.OfType<TextBlock>().Single(t => t.Name == "PART_Name").Text);

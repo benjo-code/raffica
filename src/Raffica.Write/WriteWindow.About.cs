@@ -21,7 +21,7 @@ internal sealed partial class WriteWindow
     {
         var notices = NoticesSource();
         return Dialogs.ShowAsync<bool>(done => AboutCard.Create(
-            SuiteApp.Write, AppInfo.Version, UpdateTrust.TestBuildNote(WriteStrings.Culture), notices, () => done(true),
+            SuiteApp.Write.ProductName, AppInfo.Version, UpdateTrust.TestBuildNote(WriteStrings.Culture), notices, () => done(true),
             // The link closes the card first; the address is shown in full before it opens, and declining brings the About card back.
             () => _ = GuardAsync(OpenProjectAddressAsync)));
     }

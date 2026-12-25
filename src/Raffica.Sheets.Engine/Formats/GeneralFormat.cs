@@ -55,7 +55,8 @@ internal static class GeneralFormat
         return true;
     }
 
-    private static void AppendPlain(ref TextBuffer text, DecimalDigits digits, string separator)
+    /// <summary>Writes every digit without an exponent.</summary>
+    public static void AppendPlain(ref TextBuffer text, DecimalDigits digits, string separator)
     {
         for (var power = Math.Max(digits.Point, 1) - 1; power >= 0; power--)
         {
@@ -80,7 +81,8 @@ internal static class GeneralFormat
         }
     }
 
-    private static bool AppendScientific(ref TextBuffer text, DecimalDigits digits, int room, string separator)
+    /// <summary>Writes the scientific form in at most so many characters; false when they do not hold it.</summary>
+    public static bool AppendScientific(ref TextBuffer text, DecimalDigits digits, int room, string separator)
     {
         var rounded = RoundedFor(digits, digits.Point - 1, room);
 

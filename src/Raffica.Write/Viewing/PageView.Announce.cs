@@ -1,7 +1,6 @@
-using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Threading;
+using Raffica.Hosting;
 using Raffica.Write.Layout;
 using Raffica.Write.Model;
 
@@ -9,43 +8,40 @@ namespace Raffica.Write.Viewing;
 
 /// <summary>
 /// What the page view tells a screen reader about the caret (milestone 4.8). The page view exposes no text to assistive technology (no value or text pattern), so after a navigation key
-/// has moved the caret, the text it passed over or reached (<see cref="CaretAnnouncer"/>) is put into a one pixel, invisible text block that is an assertive live region: the reader says
-/// what the block's name becomes. Typing, deleting, undo and redo announce nothing (the reader echoes typed keys itself, and an edit is not a move).
+/// has moved the caret, the text it passed over or reached (<see cref="CaretAnnouncer"/>) goes to the hidden live region of <see cref="LiveAnnouncer"/>. Typing, deleting, undo and redo
+/// announce nothing (the reader echoes typed keys itself, and an edit is not a move).
 /// </summary>
 /// <remarks>
-/// Nothing of this exists before the first navigation key (no block, no peer, no text, no read of the model). The block is made by the first announcement, on the UI thread, and
-/// every announcement is made once, right after the caret has moved, by the key handler (never from a timer or from the render pass; it reads the model only through the projection of
-/// the two paragraphs involved). The first announcement of a view is delayed by <see cref="FirstAnnouncementDelay"/> once: a platform bridge creates the node of a new child only when a
-/// reader asks for the children, which it does a few milliseconds after the change of children is raised, and a name change before that has no node to raise an event (measured on
-/// Windows with UI Automation, <c>tools/live/uia-live-region.ps1</c>). A key pressed within the delay replaces the pending text. The block and its peer are one place: the peer raises the
-/// name change that the live region needs, as a plain <see cref="TextBlock"/> does not.
+/// Nothing of this exists before the first navigation key (no live region, no peer, no text, no read of the model). Every announcement is made once, right after the caret has moved, by the
+/// key handler (never from a timer or from the render pass; it reads the model only through the projection of the two paragraphs involved). The first one of a view is delayed once by
+/// <see cref="FirstAnnouncementDelay"/>, until a reader can have found the new region; a key pressed within the delay replaces the pending text.
 /// </remarks>
 internal sealed partial class PageView
 {
-    private AnnouncerBlock? _announcer;
-    private bool _announceToggle;
-    private int _announcements;
-    private string? _announced;
-    private string? _pendingText;
-    private bool _firstPending;
+    private readonly LiveAnnouncer _announcer;
+    private Control? _liveRegion;
 
     /// <summary>How long the first announcement of a view waits for a reader to find the new live region; zero in tests that look at the first text at once.</summary>
-    internal TimeSpan FirstAnnouncementDelay { get; set; } = TimeSpan.FromMilliseconds(120);
+    internal TimeSpan FirstAnnouncementDelay
+    {
+        get => _announcer.FirstDelay;
+        set => _announcer.FirstDelay = value;
+    }
 
     /// <summary>How many announcements were made (tests).</summary>
-    internal int AnnouncementCount => _announcements;
+    internal int AnnouncementCount => _announcer.Count;
 
     /// <summary>The text of the last announcement as it was decided (tests); null before the first.</summary>
-    internal string? LastAnnouncement => _announced;
+    internal string? LastAnnouncement => _announcer.Last;
 
     /// <summary>The text the live region holds now (tests; the first announcement is delayed).</summary>
-    internal string? LiveRegionText => _announcer?.Text?.TrimEnd();
+    internal string? LiveRegionText => _announcer.RegionText;
 
     /// <summary>How many times a text was put into the live region (tests: a second key inside the first delay must not add one).</summary>
-    internal int LiveRegionSpeaks { get; private set; }
+    internal int LiveRegionSpeaks => _announcer.Speaks;
 
     /// <summary>Whether the hidden live region exists (tests: it must not before the first navigation key).</summary>
-    internal bool HasAnnouncer => _announcer is not null;
+    internal bool HasAnnouncer => _announcer.Exists;
 
     // Called once by a key that moved the caret, after it moved: from the position it was at to where it is now (the anchor is the other end of the selection).
     private void Announce(CaretMove move, TextPosition from, TextPosition anchor, TextPosition to, bool extend)
@@ -90,7 +86,7 @@ internal sealed partial class PageView
 
         if (CaretAnnouncer.Describe(CaretAnnouncer.KindOf(move), before, origin.Offset, after, to.Offset, extend && !unselecting, unselecting, line) is { } text)
         {
-            Say(text);
+            _announcer.Say(text);
         }
     }
 
@@ -124,95 +120,13 @@ internal sealed partial class PageView
         return byTop != 0 ? byTop : boxA.X.CompareTo(boxB.X);
     }
 
-    // One announcement: the text goes into the live region. The same text twice in a row would not change the region, so every other one gets a trailing space (a reader ignores it).
-    private void Say(string text)
+    // Once, at the first announcement: the region goes below the scroll bars and a reader is told that there is a new child.
+    private void AttachLiveRegion(Control region)
     {
-        _announced = text;
-        _announcements++;
-        if (_firstPending)
-        {
-            // The reader has not found the region yet: only the newest text is kept and the one timer speaks it (a text spoken now could be lost).
-            _pendingText = text;
-            return;
-        }
-
-        if (_announcer is null)
-        {
-            var block = new AnnouncerBlock();
-            VisualChildren.Insert(VisualChildren.IndexOf(_vertical), block);
-            LogicalChildren.Add(block);
-            _announcer = block;
-            InvalidateMeasure();
-            (ControlAutomationPeer.FromElement(this) as PageViewAutomationPeer)?.RaiseChildrenChanged();
-            if (FirstAnnouncementDelay > TimeSpan.Zero)
-            {
-                _firstPending = true;
-                _pendingText = text;
-                DispatcherTimer.RunOnce(SpeakPending, FirstAnnouncementDelay);
-                return;
-            }
-        }
-
-        Speak(text);
-    }
-
-    private void SpeakPending()
-    {
-        _firstPending = false;
-        var text = _pendingText;
-        _pendingText = null;
-        if (text is not null)
-        {
-            Speak(text);
-        }
-    }
-
-    private void Speak(string text)
-    {
-        if (_released || _announcer is not { } block)
-        {
-            return;
-        }
-
-        _announceToggle = string.Equals(block.Text?.TrimEnd(), text, StringComparison.Ordinal) && !_announceToggle;
-        LiveRegionSpeaks++;
-        block.Speak(_announceToggle ? text + " " : text);
-    }
-
-    /// <summary>The live region: a text block of one pixel that is invisible, takes no input and no focus, and raises a name change through its peer whenever it is given a text.</summary>
-    private sealed class AnnouncerBlock : TextBlock
-    {
-        public AnnouncerBlock()
-        {
-            Width = 1;
-            Height = 1;
-            Opacity = 0;
-            IsHitTestVisible = false;
-            Focusable = false;
-            ClipToBounds = true;
-            AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
-        }
-
-        internal void Speak(string text)
-        {
-            var old = Text;
-            Text = text;
-            (ControlAutomationPeer.FromElement(this) as AnnouncerPeer)?.NameChanged(old, text);
-        }
-
-        protected override AutomationPeer OnCreateAutomationPeer() => new AnnouncerPeer(this);
-    }
-
-    private sealed class AnnouncerPeer(AnnouncerBlock owner) : ControlAutomationPeer(owner)
-    {
-        internal void NameChanged(string? oldName, string? newName) => RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, oldName, newName);
-
-        protected override string? GetNameCore() => owner.Text;
-
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
-
-        protected override bool IsControlElementCore() => true;
-
-        protected override bool IsContentElementCore() => true;
+        VisualChildren.Insert(VisualChildren.IndexOf(_vertical), region);
+        LogicalChildren.Add(region);
+        _liveRegion = region;
+        InvalidateMeasure();
+        (ControlAutomationPeer.FromElement(this) as PageViewAutomationPeer)?.RaiseChildrenChanged();
     }
 }

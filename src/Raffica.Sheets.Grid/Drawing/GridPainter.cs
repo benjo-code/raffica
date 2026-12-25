@@ -1,3 +1,4 @@
+using Raffica.Sheets.Model;
 using SkiaSharp;
 
 namespace Raffica.Sheets.Grid;
@@ -344,7 +345,7 @@ public sealed partial class GridPainter
             var isColumns = region.Kind == RegionKind.ColumnHeaders;
             foreach (var box in region.Cells)
             {
-                if (IsSelected(box.Bounds, isColumns))
+                if (IsSelected(box.Cell, isColumns))
                 {
                     Rect(Place(box.Bounds, clip), palette.HeaderSelected);
                 }
@@ -363,7 +364,7 @@ public sealed partial class GridPainter
 
             foreach (var box in region.Cells)
             {
-                if (IsSelected(box.Bounds, isColumns))
+                if (IsSelected(box.Cell, isColumns))
                 {
                     var place = Place(box.Bounds, clip);
                     Rect(
@@ -377,13 +378,14 @@ public sealed partial class GridPainter
             PaintTexts(region, clip, palette.HeaderText);
         }
 
-        private bool IsSelected(SKRect header, bool isColumn)
+        private bool IsSelected(CellRef header, bool isColumn)
         {
-            foreach (var range in frame.SelectionRects)
+            var line = isColumn ? header.Col : header.Row;
+            foreach (var span in isColumn ? frame.SelectedColumns : frame.SelectedRows)
             {
-                if (isColumn ? range.Left < header.Right && range.Right > header.Left : range.Top < header.Bottom && range.Bottom > header.Top)
+                if (line <= span.Last)
                 {
-                    return true;
+                    return line >= span.First;
                 }
             }
 

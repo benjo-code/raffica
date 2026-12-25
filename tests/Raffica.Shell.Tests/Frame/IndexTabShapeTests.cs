@@ -88,6 +88,23 @@ public sealed class IndexTabShapeTests
     }
 
     [Fact]
+    public void TheOutlineOfABottomTabIsThatOfATopTabUpsideDown()
+    {
+        var size = new Size(80, 29);
+
+        var fill = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Fill, IndexTabSide.Bottom));
+        Assert.True(fill.IsClosed);
+        Assert.Equal([new Point(0, 29), new Point(70, 29), new Point(80, 19), new Point(80, 0), new Point(0, 0)], Points(fill));
+
+        var edge = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Edge, IndexTabSide.Bottom));
+        Assert.False(edge.IsClosed);
+        Assert.Equal([new Point(0, 0), new Point(0, 29), new Point(70, 29), new Point(80, 19), new Point(80, 0)], Points(edge));
+
+        var line = Figure(IndexTabShape.Outline(size, 10, IndexTabPart.Top, IndexTabSide.Bottom));
+        Assert.Equal([new Point(0, 28), new Point(70, 28)], Points(line));
+    }
+
+    [Fact]
     public void TheSideDefaultsToTop()
     {
         Assert.Equal(IndexTabSide.Top, new IndexTabShape().Side);

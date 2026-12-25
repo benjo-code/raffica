@@ -152,7 +152,76 @@ public sealed partial class FrameBuilder
         AddRange(selected, selection.Primary, horizontal, vertical);
         var cell = selection.Start ?? selection.Active;
         var active = InView(new CellRange(cell, cell), horizontal, vertical);
-        return new GridFrame(regions, selected, active ?? SKRect.Empty, width, height);
+        return new GridFrame(regions, selected, active ?? SKRect.Empty, width, height)
+        {
+            SelectedRows = Spans(selection, isRows: true),
+            SelectedColumns = Spans(selection, isRows: false),
+        };
+    }
+
+    /// <summary>The rows or columns of the selected ranges as spans; the parts that are selected whole are spans of their own.</summary>
+    private List<LineSpan> Spans(GridSelection selection, bool isRows)
+    {
+        var all = new List<(int First, int Last)>(selection.Others.Count + 1);
+        var whole = new List<(int First, int Last)>();
+        foreach (var range in selection.Others.Append(selection.Primary))
+        {
+            var shown = WithMerge(range);
+            var (line, isWhole) = isRows
+                ? ((shown.First.Row, shown.Last.Row), shown.First.Col == 0 && shown.Last.Col == CellRef.MaxColumns - 1)
+                : ((shown.First.Col, shown.Last.Col), shown.First.Row == 0 && shown.Last.Row == CellRef.MaxRows - 1);
+            all.Add(line);
+            if (isWhole)
+            {
+                whole.Add(line);
+            }
+        }
+
+        whole = Joined(whole);
+        var spans = new List<LineSpan>();
+        var next = 0;
+        foreach (var (first, last) in Joined(all))
+        {
+            // Every whole span lies in one of all of them.
+            var at = first;
+            for (; next < whole.Count && whole[next].Last <= last; next++)
+            {
+                if (whole[next].First > at)
+                {
+                    spans.Add(new LineSpan(at, whole[next].First - 1, false));
+                }
+
+                spans.Add(new LineSpan(whole[next].First, whole[next].Last, true));
+                at = whole[next].Last + 1;
+            }
+
+            if (at <= last)
+            {
+                spans.Add(new LineSpan(at, last, false));
+            }
+        }
+
+        return spans;
+    }
+
+    /// <summary>The spans in order, those that touch or overlap made one.</summary>
+    private static List<(int First, int Last)> Joined(List<(int First, int Last)> spans)
+    {
+        spans.Sort();
+        var joined = new List<(int First, int Last)>(spans.Count);
+        foreach (var (first, last) in spans)
+        {
+            if (joined.Count > 0 && first <= joined[^1].Last + 1)
+            {
+                joined[^1] = (joined[^1].First, Math.Max(joined[^1].Last, last));
+            }
+            else
+            {
+                joined.Add((first, last));
+            }
+        }
+
+        return joined;
     }
 
     private void AddHeaders(List<GridRegion> regions, RegionKind kind, in Part across, in Part down)
@@ -201,11 +270,7 @@ public sealed partial class FrameBuilder
     /// <summary>The visible part of a range, one rectangle also over frozen panes: what is scrolled out between them is not in view.</summary>
     private SKRect? InView(CellRange range, in Axis horizontal, in Axis vertical)
     {
-        if (range.First == range.Last && MergeAt(range.First) is { } merge)
-        {
-            range = merge;
-        }
-
+        range = WithMerge(range);
         return horizontal.InView(_geometry.Columns, range.First.Col, range.Last.Col) is var (left, right)
             && vertical.InView(_geometry.Rows, range.First.Row, range.Last.Row) is var (top, bottom)
                 ? Rect(left, top, right, bottom)
@@ -213,6 +278,9 @@ public sealed partial class FrameBuilder
     }
 
     private CellRange? MergeAt(CellRef cell) => _sheet.Merges.Count == 0 ? null : _sheet.MergeAt(cell);
+
+    /// <summary>The range, for a cell of a merge alone the whole merge.</summary>
+    private CellRange WithMerge(CellRange range) => range.First == range.Last && MergeAt(range.First) is { } merge ? merge : range;
 
     private static SKRect Rect(double left, double top, double right, double bottom) => new((float)left, (float)top, (float)right, (float)bottom);
 
@@ -248,36 +316,34 @@ public sealed partial class FrameBuilder
 
         private double Split => Pane.Split;
 
-        private int FrozenCount => Pane.FrozenCount;
-
         private double FrozenSize => Pane.FrozenSize;
 
-        private double Scrolled => Pane.Scrolled;
-
-        private double BodyShift => Start - Scrolled;
-
         public List<Slot> Frozen(AxisIndex axis, double step, double ordinary) =>
-            Slots(axis, 0, Split - Start, 0, FrozenCount, Start, step, ordinary);
+            Slots(axis, Pane.FrozenStart, Split - Pane.FrozenShift, Pane.FrozenFrom, Pane.FrozenTo, Pane.FrozenShift, step, ordinary);
 
         public List<Slot> Body(AxisIndex axis, double step, double ordinary) =>
-            Slots(axis, FrozenSize + Scrolled, FrozenSize + Scrolled + End - Split, FrozenCount, axis.Count, BodyShift, step, ordinary);
+            Slots(axis, Pane.BodyStart + Pane.Scrolled, Pane.BodyStart + Pane.Scrolled + End - Split, Pane.FrozenTo, axis.Count, Pane.BodyShift, step, ordinary);
 
-        public Part FrozenPart(List<Slot> slots) => new(Start, Split, Start, slots);
+        public Part FrozenPart(List<Slot> slots) => new(Start, Split, Pane.FrozenShift, slots);
 
-        public Part BodyPart(List<Slot> slots) => new(Split, End, BodyShift, slots);
+        public Part BodyPart(List<Slot> slots) => new(Split, End, Pane.BodyShift, slots);
 
         /// <summary>The visible part of the items from <paramref name="first"/> to <paramref name="last"/>, null for none.</summary>
         public (double From, double To)? InView(AxisIndex axis, int first, int last)
         {
-            var from = axis.Offset(Math.Clamp(first, 0, axis.Count));
-            var to = axis.Offset(Math.Clamp(last, -1, axis.Count - 1) + 1);
-            if (to <= from)
+            // Counted from the first frozen item: what is before it is scrolled out for good.
+            var from = axis.Offset(Math.Clamp(first, 0, axis.Count)) - Pane.FrozenStart;
+            var to = axis.Offset(Math.Clamp(last, -1, axis.Count - 1) + 1) - Pane.FrozenStart;
+            if (to <= Math.Max(from, 0))
             {
                 return null;
             }
 
-            var start = from < FrozenSize ? Start + from : Math.Max(from + BodyShift, Split - (FrozenSize > 0 ? 0 : Outside));
-            var end = to <= FrozenSize ? Start + to : Math.Max(to + BodyShift, from < FrozenSize ? Split : double.NegativeInfinity);
+            var body = Start - Pane.Scrolled;
+            var start = from < 0 ? Start - Outside
+                : from < FrozenSize ? Start + from
+                : Math.Max(from + body, Split - (FrozenSize > 0 ? 0 : Outside));
+            var end = to <= FrozenSize ? Start + to : Math.Max(to + body, from < FrozenSize ? Split : double.NegativeInfinity);
             var most = to <= FrozenSize ? Split : End + Outside;
             end = Math.Min(end, most);
             return start < End && end > start && end > (from < FrozenSize ? Start : Split) ? (start, end) : null;

@@ -4,25 +4,31 @@ namespace Raffica.Hosting;
 
 /// <summary>
 /// The two ends of the single-instance hand-over: a later launch sends its files to the running app
-/// (<see cref="TryHandOver"/>), and the running app decides which of the received paths it opens (<see cref="Accept"/>).
+/// (<see cref="TryHandOver(string, IReadOnlyList{string})"/>), and the running app decides which of the received paths it opens (<see cref="Accept"/>).
 /// What arrives through the pipe is untrusted, so nothing here throws and only existing regular files get through.
 /// </summary>
 internal static class InstanceHandover
 {
+    /// <summary>How long a later launch waits for the running app before it starts as an ordinary window.</summary>
+    private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>The hand-over of a starting app, before it makes a window: <see cref="TryHandOver(string, IReadOnlyList{string}, TimeSpan)"/> with the time a start may wait.</summary>
+    public static bool TryHandOver(string name, IReadOnlyList<string> files) => TryHandOver(name, files, StartTimeout);
+
     /// <summary>
     /// Sends the files to the running instance of <paramref name="name"/>. Relative paths are resolved against the working folder
     /// of this process first: the running app has a folder of its own. An empty list only asks the instance to come to the front.
     /// </summary>
-    /// <returns>True if everything was handed over; false if there is no instance (or it did not answer in <paramref name="timeout"/>).</returns>
+    /// <returns>True if everything was handed over; false if there is no instance, if it did not answer in <paramref name="timeout"/> or if anything failed.</returns>
     public static bool TryHandOver(string name, IReadOnlyList<string> files, TimeSpan timeout)
     {
-        ArgumentNullException.ThrowIfNull(files);
         try
         {
             return SingleInstance.TrySend(name, [.. files.Select(Resolve)], timeout);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Whatever goes wrong, the caller starts as an ordinary window instead of failing without one.
             return false;
         }
     }

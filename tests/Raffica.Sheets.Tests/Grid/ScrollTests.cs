@@ -56,6 +56,28 @@ public sealed class ScrollTests
     }
 
     [Fact]
+    public void UncoverGoesByTheRowAndTheColumnAlone()
+    {
+        _sheet.Merges.Add(new CellRange(new CellRef(9, 1), new CellRef(59, 2)));
+        _sheet.SetRow(100, new RowInfo(400, true, false, null, 0, false, []));
+        var sheet = Capture();
+        var geometry = Geometry(sheet);
+        var view = s_view with { ScrollX = 30, ScrollY = 1010 };
+
+        // A cell of the merge that is whole, one that is cut above and one that is cut at the left.
+        Assert.Equal((30, 1010), GridScroll.Uncover(geometry, sheet, view, new CellRef(54, 1)));
+        Assert.Equal((30, 1000), GridScroll.Uncover(geometry, sheet, view, new CellRef(50, 2)));
+        Assert.Equal((0, 1010), GridScroll.Uncover(geometry, sheet, view, new CellRef(54, 0)));
+
+        // Any other cell as Reveal does it, but for a row higher than the view, which stays where it is.
+        var behind = new CellRef(80, 15);
+        Assert.Equal(GridScroll.Reveal(geometry, sheet, view, behind), GridScroll.Uncover(geometry, sheet, view, behind));
+        var high = view with { ScrollY = 1900 };
+        Assert.Equal((30, 1900), GridScroll.Uncover(geometry, sheet, high, new CellRef(100, 1)));
+        Assert.Equal((30, 2000), GridScroll.Reveal(geometry, sheet, high, new CellRef(100, 1)));
+    }
+
+    [Fact]
     public void RevealPutsTheLastCellAtTheBottomRight()
     {
         _sheet.SetValue(new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1), CellValue.Num(1));
@@ -84,6 +106,26 @@ public sealed class ScrollTests
     }
 
     [Fact]
+    public void RevealOfACellBeforeTheFrozenRowsScrollsNothing()
+    {
+        _sheet.View = new SheetView(3, 2, 100, true, false, null) { FrozenFrom = new CellRef(4, 5) };
+        var sheet = Capture();
+        var geometry = Geometry(sheet);
+        var view = s_view with { ScrollX = 640, ScrollY = 800 };
+
+        Assert.Equal((640, 800), GridScroll.Reveal(geometry, sheet, view, new CellRef(0, 0)));
+        Assert.Equal((640, 800), GridScroll.Reveal(geometry, sheet, view, new CellRef(6, 6)));
+
+        // The first cell that scrolls, and the last one of the sheet at the bottom right.
+        Assert.Equal((0, 0), GridScroll.Reveal(geometry, sheet, view, new CellRef(7, 7)));
+        var last = new CellRef(geometry.Rows.Count - 1, geometry.Columns.Count - 1);
+        var scroll = GridScroll.Reveal(geometry, sheet, view, last);
+        Assert.Equal(GridScroll.Clamp(geometry, sheet, view with { ScrollX = 1e300, ScrollY = 1e300 }), scroll);
+        var shown = Frame(sheet, geometry, scroll, last).ActiveRect;
+        Assert.Equal((Width, Height), (shown.Right, shown.Bottom));
+    }
+
+    [Fact]
     public void RevealShowsAMergeWholeOrFromItsStart()
     {
         _sheet.Merges.Add(new CellRange(new CellRef(100, 0), new CellRef(103, 0)));
@@ -97,12 +139,14 @@ public sealed class ScrollTests
     }
 
     [Theory]
-    [InlineData(1, 2)]
-    [InlineData(2, 0.75)]
-    [InlineData(1, 1.1)]
-    public void ZoomKeepsTheCellUnderThePointer(double before, double after)
+    [InlineData(1, 2, 0)]
+    [InlineData(2, 0.75, 0)]
+    [InlineData(1, 1.1, 0)]
+    [InlineData(1, 1.1, 9)]
+    [InlineData(2, 0.75, 9)]
+    public void ZoomKeepsTheCellUnderThePointer(double before, double after, int frozenFrom)
     {
-        _sheet.View = new SheetView(2, 1, 100, true, false, null);
+        _sheet.View = new SheetView(2, 1, 100, true, false, null) { FrozenFrom = new CellRef(frozenFrom, frozenFrom) };
         var sheet = Capture();
         var (from, to) = (Geometry(sheet, before), Geometry(sheet, after));
         var view = s_view with { ScrollX = 1010, ScrollY = 7013 };
@@ -124,8 +168,8 @@ public sealed class ScrollTests
     {
         var panes = ViewPanes.Of(geometry, sheet, view);
         return (
-            (point.X - panes.Across.Start + panes.Across.Scrolled) / geometry.Columns.Size(0),
-            (point.Y - panes.Down.Start + panes.Down.Scrolled) / geometry.Rows.Size(0));
+            (point.X - panes.Across.BodyShift) / geometry.Columns.Size(0),
+            (point.Y - panes.Down.BodyShift) / geometry.Rows.Size(0));
     }
 
     [Fact]
@@ -142,6 +186,19 @@ public sealed class ScrollTests
             Assert.Equal((0, 0), GridScroll.Reveal(geometry, sheet, view, new CellRef(1500, 95)));
             Assert.Equal((0, 0), GridScroll.ZoomAround(geometry, Geometry(sheet, 2), sheet, view, new SKPoint(300, 200)));
         }
+    }
+
+    [Fact]
+    public void TheRoomIsWhatHeadersAndFrozenCellsLeave()
+    {
+        _sheet.View = new SheetView(3, 2, 100, true, false, null);
+        var sheet = Capture();
+
+        // The columns are 64 wide, the rows 20 high; headers of three digits are 31 wide, of four 38.
+        Assert.Equal((Width - 31 - 128, Height - 20 - 60), GridScroll.Room(Geometry(sheet), sheet, s_view));
+        Assert.Equal((Width - 38 - 128, Height - 20 - 60), GridScroll.Room(Geometry(sheet), sheet, s_view with { ScrollY = 30_000 }));
+        Assert.Equal((0, 5), GridScroll.Room(Geometry(sheet), sheet, new GridViewport(100, 85, 0, 0)));
+        Assert.Equal((0, 0), GridScroll.Room(Geometry(sheet), sheet, new GridViewport(0, 0, 0, 0)));
     }
 
     [Fact]

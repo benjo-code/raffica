@@ -82,6 +82,8 @@ public sealed class WorkbookComparerTests
         ("sheet 1: root attributes", w => First(w).Unknown.RootAttributes.RemoveAt(1)),
         ("sheet 1: root attributes", w => First(w).Unknown.RootAttributes[0] = new RawAttr("", "xmlns", "", "other")),
         ("sheet 1: loaded", w => First(w).IsLoaded = false),
+        ("sheet 1: kind", w => First(w).Kind = SheetKind.Chart),
+        ("sheet 1: visibility", w => First(w).Visibility = SheetVisibility.Hidden),
         ("workbook: active sheet", w => w.ActiveSheet = 1),
         ("workbook: date1904", w => w.Date1904 = true),
         ("workbook: truncated", w => w.IsTruncated = true),

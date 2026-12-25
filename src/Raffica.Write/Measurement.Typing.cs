@@ -236,7 +236,7 @@ internal sealed partial class Measurement
         {
             try
             {
-                while (!_finished && !token.IsCancellationRequested)
+                while (!IsFinished && !token.IsCancellationRequested)
                 {
                     switch (await Recovery.RecoverySnapshot.WriteAsync(subject, store, token))
                     {
@@ -291,7 +291,7 @@ internal sealed partial class Measurement
 
     private void FailTyping(string message)
     {
-        _error.WriteLine("error: " + message);
+        Error.WriteLine("error: " + message);
         Finish(Failed);
     }
 
@@ -364,7 +364,7 @@ internal sealed partial class Measurement
     // One animation frame of the typing run.
     private void TypingFrame()
     {
-        if (_finished)
+        if (IsFinished)
         {
             return;
         }
@@ -472,7 +472,7 @@ internal sealed partial class Measurement
             {
                 RestoreReview(view);
 
-                if (_finished)
+                if (IsFinished)
                 {
                     return;
                 }
@@ -481,7 +481,7 @@ internal sealed partial class Measurement
             {
                 RestoreComments(view);
 
-                if (_finished)
+                if (IsFinished)
                 {
                     return;
                 }
@@ -490,7 +490,7 @@ internal sealed partial class Measurement
             {
                 RestoreStructure(view);
 
-                if (_finished)
+                if (IsFinished)
                 {
                     return;
                 }

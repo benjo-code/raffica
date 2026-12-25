@@ -1,0 +1,582 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>Raffica Sheets</value>
+  </data>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica Sheets: start page</value>
+  </data>
+  <data name="OpenFileButton" xml:space="preserve">
+    <value>Open file</value>
+  </data>
+  <data name="OpenDialogTitle" xml:space="preserve">
+    <value>Open files</value>
+  </data>
+  <data name="OpenFilterAll" xml:space="preserve">
+    <value>Workbooks and text files</value>
+  </data>
+  <data name="OpenFilterWorkbooks" xml:space="preserve">
+    <value>Workbooks</value>
+  </data>
+  <data name="OpenFilterText" xml:space="preserve">
+    <value>Text files</value>
+  </data>
+  <data name="TabHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="TabData" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="TabView" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="GroupFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="GroupGoTo" xml:space="preserve">
+    <value>Go to</value>
+  </data>
+  <data name="GroupTextFile" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="GroupZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="GroupPanes" xml:space="preserve">
+    <value>Panes</value>
+  </data>
+  <data name="CmdOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="CmdCloseTab" xml:space="preserve">
+    <value>Close tab</value>
+  </data>
+  <data name="CmdSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="CmdAbout" xml:space="preserve">
+    <value>About Raffica Sheets</value>
+  </data>
+  <data name="DescAbout" xml:space="preserve">
+    <value>Version, license and third-party notices.</value>
+  </data>
+  <data name="CmdGoTo" xml:space="preserve">
+    <value>Go to cell</value>
+  </data>
+  <data name="DescGoTo" xml:space="preserve">
+    <value>Type an address or a name to go there.</value>
+  </data>
+  <data name="CmdPreviousSheet" xml:space="preserve">
+    <value>Previous sheet</value>
+  </data>
+  <data name="CmdNextSheet" xml:space="preserve">
+    <value>Next sheet</value>
+  </data>
+  <data name="CmdSelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="DescSelectAll" xml:space="preserve">
+    <value>Selects every cell of the sheet.</value>
+  </data>
+  <data name="CmdOpenLink" xml:space="preserve">
+    <value>Open link</value>
+  </data>
+  <data name="DescOpenLink" xml:space="preserve">
+    <value>Opens the link of the cell. The address is shown before anything opens.</value>
+  </data>
+  <data name="CmdSeparator" xml:space="preserve">
+    <value>Separator</value>
+  </data>
+  <data name="DescSeparator" xml:space="preserve">
+    <value>The character between the columns of the text file.</value>
+  </data>
+  <data name="CmdDecimalMark" xml:space="preserve">
+    <value>Decimal mark</value>
+  </data>
+  <data name="DescDecimalMark" xml:space="preserve">
+    <value>The character in front of the decimals in the text file.</value>
+  </data>
+  <data name="CmdColumnType" xml:space="preserve">
+    <value>Column type</value>
+  </data>
+  <data name="DescColumnType" xml:space="preserve">
+    <value>How the values of the selected column are read.</value>
+  </data>
+  <data name="CmdTextFileBar" xml:space="preserve">
+    <value>Import bar</value>
+  </data>
+  <data name="DescTextFileBar" xml:space="preserve">
+    <value>Shows how the text file was read.</value>
+  </data>
+  <data name="CmdZoomIn" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="CmdZoomOut" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="CmdZoomReset" xml:space="preserve">
+    <value>Zoom to 100%</value>
+  </data>
+  <data name="CmdNavigator" xml:space="preserve">
+    <value>Navigator</value>
+  </data>
+  <data name="DescNavigator" xml:space="preserve">
+    <value>Lists the sheets, names, tables and drawings of the workbook.</value>
+  </data>
+  <data name="ReasonNoWorkbook" xml:space="preserve">
+    <value>No workbook is open.</value>
+  </data>
+  <data name="ErrorTitle" xml:space="preserve">
+    <value>The file could not be opened</value>
+  </data>
+  <data name="ErrorNotFound" xml:space="preserve">
+    <value>The file does not exist (any more).</value>
+  </data>
+  <data name="ErrorAccessDenied" xml:space="preserve">
+    <value>The file is in use, or you are not allowed to read it.</value>
+  </data>
+  <data name="ErrorOldWorkbook" xml:space="preserve">
+    <value>The file is in an older Office format, such as .xls. Save it as .xlsx first.</value>
+  </data>
+  <data name="ErrorEncrypted" xml:space="preserve">
+    <value>The file is encrypted with a password. Remove the password and save it again first.</value>
+  </data>
+  <data name="ErrorBinaryWorkbook" xml:space="preserve">
+    <value>The file is a binary workbook (.xlsb). Save it as .xlsx first.</value>
+  </data>
+  <data name="ErrorOpenDocument" xml:space="preserve">
+    <value>The file is in an OpenDocument format, such as .ods. Save it as .xlsx first.</value>
+  </data>
+  <data name="ErrorUtf16" xml:space="preserve">
+    <value>The text is encoded as UTF-16. Save the file as UTF-8 first.</value>
+  </data>
+  <data name="ErrorUtf32" xml:space="preserve">
+    <value>The text is encoded as UTF-32. Save the file as UTF-8 first.</value>
+  </data>
+  <data name="ErrorNotText" xml:space="preserve">
+    <value>The file is neither a workbook nor a text file.</value>
+  </data>
+  <data name="ErrorNotAWorkbook" xml:space="preserve">
+    <value>The file is damaged, or it is not a workbook that can be read. A workbook saved as Strict Open XML is one of those.</value>
+  </data>
+  <data name="ErrorTooLarge" xml:space="preserve">
+    <value>The file is too large, or a row or cell in it is longer than a sheet can hold.</value>
+  </data>
+  <data name="ErrorOther" xml:space="preserve">
+    <value>The file could not be read.</value>
+  </data>
+  <data name="FailuresTitle" xml:space="preserve">
+    <value>Some files could not be opened</value>
+  </data>
+  <data name="FailuresMessage" xml:space="preserve">
+    <value>These files could not be opened. Open one of them alone to see the reason:</value>
+  </data>
+  <data name="FailuresMoreFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="ReadFailedTitle" xml:space="preserve">
+    <value>The file could not be read to the end</value>
+  </data>
+  <data name="ReadFailedReason" xml:space="preserve">
+    <value>What was read stays on screen, but rows are missing.</value>
+  </data>
+  <data name="ReadFailedDamaged" xml:space="preserve">
+    <value>The file is damaged.</value>
+  </data>
+  <data name="ReadFailedStopped" xml:space="preserve">
+    <value>The file changed while it was read, or it can no longer be reached.</value>
+  </data>
+  <data name="ReadFailedOther" xml:space="preserve">
+    <value>Reading stopped before the end of the file. Open the file again to try once more.</value>
+  </data>
+  <data name="CellsName" xml:space="preserve">
+    <value>Cells</value>
+  </data>
+  <data name="NoSheetOfCells" xml:space="preserve">
+    <value>This workbook has no sheet of cells to show.</value>
+  </data>
+  <data name="SheetWithoutCells" xml:space="preserve">
+    <value>This sheet has no cells to show.</value>
+  </data>
+  <data name="ChartNotShown" xml:space="preserve">
+    <value>Charts are not shown yet.</value>
+  </data>
+  <data name="SheetLoading" xml:space="preserve">
+    <value>This sheet is loading.</value>
+  </data>
+  <data name="SheetNotRead" xml:space="preserve">
+    <value>This sheet could not be read.</value>
+  </data>
+  <data name="VerticalBarName" xml:space="preserve">
+    <value>Vertical scroll bar</value>
+  </data>
+  <data name="HorizontalBarName" xml:space="preserve">
+    <value>Horizontal scroll bar</value>
+  </data>
+  <data name="ReasonNoLink" xml:space="preserve">
+    <value>There is no link in this cell.</value>
+  </data>
+  <data name="ReasonLinksLoading" xml:space="preserve">
+    <value>The links are there once the sheet has been read to its end.</value>
+  </data>
+  <data name="ReasonLinksNotRead" xml:space="preserve">
+    <value>The sheet could not be read to its end, so its links are missing.</value>
+  </data>
+  <data name="NoteLinkNotOpened" xml:space="preserve">
+    <value>Sheets opens web and mail addresses only. This link was not opened.</value>
+  </data>
+  <data name="NotePlaceNotFound" xml:space="preserve">
+    <value>The place this link goes to was not found.</value>
+  </data>
+  <data name="NoteSheetHidden" xml:space="preserve">
+    <value>That sheet is hidden, so it is not shown.</value>
+  </data>
+  <data name="NameBoxName" xml:space="preserve">
+    <value>Name box</value>
+  </data>
+  <data name="NameBoxHelp" xml:space="preserve">
+    <value>Type a cell, a range or a name, then press Enter.</value>
+  </data>
+  <data name="FormulaBarName" xml:space="preserve">
+    <value>Formula bar</value>
+  </data>
+  <data name="FormulaBarReadOnly" xml:space="preserve">
+    <value>Read only. Cells cannot be changed in this version.</value>
+  </data>
+  <data name="FormulaBarLoading" xml:space="preserve">
+    <value>The content of this cell is loading.</value>
+  </data>
+  <data name="FormulaBarNotRead" xml:space="preserve">
+    <value>The content of this cell could not be read.</value>
+  </data>
+  <data name="NoteNoSuchPlace" xml:space="preserve">
+    <value>There is no such place in this workbook.</value>
+  </data>
+  <data name="ReasonZoomMax" xml:space="preserve">
+    <value>Already at the largest zoom.</value>
+  </data>
+  <data name="ReasonZoomMin" xml:space="preserve">
+    <value>Already at the smallest zoom.</value>
+  </data>
+  <data name="ReasonZoomIsNormal" xml:space="preserve">
+    <value>The zoom is 100% already.</value>
+  </data>
+  <data name="StatusAverage" xml:space="preserve">
+    <value>Average: {0}</value>
+  </data>
+  <data name="StatusCount" xml:space="preserve">
+    <value>Count: {0}</value>
+  </data>
+  <data name="StatusMin" xml:space="preserve">
+    <value>Min: {0}</value>
+  </data>
+  <data name="StatusMax" xml:space="preserve">
+    <value>Max: {0}</value>
+  </data>
+  <data name="StatusSum" xml:space="preserve">
+    <value>Sum: {0}</value>
+  </data>
+  <data name="StatusRowsLoading" xml:space="preserve">
+    <value>The selected rows are still being read.</value>
+  </data>
+  <data name="StatusRowsNotRead" xml:space="preserve">
+    <value>Some of the selected rows could not be read.</value>
+  </data>
+  <data name="AnnounceEmpty" xml:space="preserve">
+    <value>empty</value>
+  </data>
+  <data name="AnnounceShowsNothing" xml:space="preserve">
+    <value>shows nothing</value>
+  </data>
+  <data name="AnnounceLoading" xml:space="preserve">
+    <value>loading</value>
+  </data>
+  <data name="AnnounceFormula" xml:space="preserve">
+    <value>formula</value>
+  </data>
+  <data name="AnnounceDate" xml:space="preserve">
+    <value>date</value>
+  </data>
+  <data name="AnnouncePercent" xml:space="preserve">
+    <value>percentage</value>
+  </data>
+  <data name="AnnounceRange" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
+  <data name="AnnounceOneRow" xml:space="preserve">
+    <value>1 row</value>
+  </data>
+  <data name="AnnounceRows" xml:space="preserve">
+    <value>{0} rows</value>
+  </data>
+  <data name="AnnounceOneColumn" xml:space="preserve">
+    <value>1 column</value>
+  </data>
+  <data name="AnnounceColumns" xml:space="preserve">
+    <value>{0} columns</value>
+  </data>
+  <data name="AnnounceRanges" xml:space="preserve">
+    <value>{0} ranges selected</value>
+  </data>
+  <data name="CsvSeparatedBySemicolons" xml:space="preserve">
+    <value>separated by semicolons</value>
+  </data>
+  <data name="CsvSeparatedByCommas" xml:space="preserve">
+    <value>separated by commas</value>
+  </data>
+  <data name="CsvSeparatedByTabs" xml:space="preserve">
+    <value>separated by tabs</value>
+  </data>
+  <data name="CsvSeparatedByBars" xml:space="preserve">
+    <value>separated by vertical bars</value>
+  </data>
+  <data name="CsvOneColumn" xml:space="preserve">
+    <value>one column</value>
+  </data>
+  <data name="CsvDecimalPoint" xml:space="preserve">
+    <value>decimal point</value>
+  </data>
+  <data name="CsvDecimalComma" xml:space="preserve">
+    <value>decimal comma</value>
+  </data>
+  <data name="CsvEmptyFile" xml:space="preserve">
+    <value>The file is empty.</value>
+  </data>
+  <data name="CsvHeaderOnly" xml:space="preserve">
+    <value>There are no values below the header.</value>
+  </data>
+  <data name="CsvReading" xml:space="preserve">
+    <value>Still reading.</value>
+  </data>
+  <data name="CsvNotReadToEnd" xml:space="preserve">
+    <value>The file could not be read to the end.</value>
+  </data>
+  <data name="CsvTheColumnHasAType" xml:space="preserve">
+    <value>The column has a type.</value>
+  </data>
+  <data name="CsvTheColumnIsText" xml:space="preserve">
+    <value>The column is text.</value>
+  </data>
+  <data name="CsvNoColumnHasAType" xml:space="preserve">
+    <value>No column has a type</value>
+  </data>
+  <data name="CsvOneColumnHasAType" xml:space="preserve">
+    <value>1 of {0} columns has a type</value>
+  </data>
+  <data name="CsvColumnsHaveAType" xml:space="preserve">
+    <value>{0} of {1} columns have a type</value>
+  </data>
+  <data name="CsvOneIsText" xml:space="preserve">
+    <value>1 is text</value>
+  </data>
+  <data name="CsvAreText" xml:space="preserve">
+    <value>{0} are text</value>
+  </data>
+  <data name="CsvOneRowNotLoaded" xml:space="preserve">
+    <value>1 row was not loaded: a sheet holds {0}.</value>
+  </data>
+  <data name="CsvRowsNotLoaded" xml:space="preserve">
+    <value>{0} rows were not loaded: a sheet holds {1}.</value>
+  </data>
+  <data name="CsvInvalidBytes" xml:space="preserve">
+    <value>Some bytes are not UTF-8 and are shown as �.</value>
+  </data>
+  <data name="CsvReadAsWindows1252" xml:space="preserve">
+    <value>Read as Windows-1252, because the file is not UTF-8.</value>
+  </data>
+  <data name="CsvColumnChanged" xml:space="preserve">
+    <value>Column {0}: {1}.</value>
+  </data>
+  <data name="CsvNoValueConverted" xml:space="preserve">
+    <value>no value converted</value>
+  </data>
+  <data name="CsvOneValueConverted" xml:space="preserve">
+    <value>1 value converted</value>
+  </data>
+  <data name="CsvValuesConverted" xml:space="preserve">
+    <value>{0} values converted</value>
+  </data>
+  <data name="CsvOneLeftAsText" xml:space="preserve">
+    <value>1 left as text</value>
+  </data>
+  <data name="CsvLeftAsText" xml:space="preserve">
+    <value>{0} left as text</value>
+  </data>
+  <data name="ChoiceSemicolon" xml:space="preserve">
+    <value>Semicolon</value>
+  </data>
+  <data name="ChoiceComma" xml:space="preserve">
+    <value>Comma</value>
+  </data>
+  <data name="ChoiceTab" xml:space="preserve">
+    <value>Tab</value>
+  </data>
+  <data name="ChoiceVerticalBar" xml:space="preserve">
+    <value>Vertical bar</value>
+  </data>
+  <data name="ChoicePoint" xml:space="preserve">
+    <value>Point</value>
+  </data>
+  <data name="ChoiceText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ChoiceNumber" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="ChoiceDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="ChoiceBool" xml:space="preserve">
+    <value>True or false</value>
+  </data>
+  <data name="ChoiceEmpty" xml:space="preserve">
+    <value>Empty</value>
+  </data>
+  <data name="TypeOfColumn" xml:space="preserve">
+    <value>Type of column {0}</value>
+  </data>
+  <data name="CloseImportBar" xml:space="preserve">
+    <value>Close the import bar</value>
+  </data>
+  <data name="CloseSheetNotes" xml:space="preserve">
+    <value>Close the notes</value>
+  </data>
+  <data name="SheetNotesName" xml:space="preserve">
+    <value>Notes about the sheet</value>
+  </data>
+  <data name="SheetTabsName" xml:space="preserve">
+    <value>Sheets</value>
+  </data>
+  <data name="ScrollSheetTabsLeft" xml:space="preserve">
+    <value>Scroll the sheet tabs to the left</value>
+  </data>
+  <data name="ScrollSheetTabsRight" xml:space="preserve">
+    <value>Scroll the sheet tabs to the right</value>
+  </data>
+  <data name="ReasonFirstSheet" xml:space="preserve">
+    <value>This is the first sheet.</value>
+  </data>
+  <data name="ReasonLastSheet" xml:space="preserve">
+    <value>This is the last sheet.</value>
+  </data>
+  <data name="NavigatorSheets" xml:space="preserve">
+    <value>Sheets</value>
+  </data>
+  <data name="NavigatorNames" xml:space="preserve">
+    <value>Names</value>
+  </data>
+  <data name="NavigatorTables" xml:space="preserve">
+    <value>Tables</value>
+  </data>
+  <data name="NavigatorDrawings" xml:space="preserve">
+    <value>Drawings</value>
+  </data>
+  <data name="NavigatorHidden" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="NavigatorExternalLinks" xml:space="preserve">
+    <value>External links</value>
+  </data>
+  <data name="NavigatorChart" xml:space="preserve">
+    <value>Chart</value>
+  </data>
+  <data name="NavigatorSheet" xml:space="preserve">
+    <value>Sheet</value>
+  </data>
+  <data name="NavigatorName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="NavigatorMore" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="NavigatorNotListed" xml:space="preserve">
+    <value>not listed</value>
+  </data>
+  <data name="NavigatorOneWorkbook" xml:space="preserve">
+    <value>1 workbook</value>
+  </data>
+  <data name="NavigatorWorkbooks" xml:space="preserve">
+    <value>{0} workbooks</value>
+  </data>
+  <data name="NavigatorNeverFetched" xml:space="preserve">
+    <value>never fetched</value>
+  </data>
+  <data name="NavigatorReading" xml:space="preserve">
+    <value>The rest of the file is still being read.</value>
+  </data>
+  <data name="UnnamedSheet" xml:space="preserve">
+    <value>Sheet {0}</value>
+  </data>
+  <data name="NoteEntryHidden" xml:space="preserve">
+    <value>This is hidden in the workbook, so it is not shown.</value>
+  </data>
+  <data name="NoteEntryWithoutCells" xml:space="preserve">
+    <value>There are no cells to show for this entry.</value>
+  </data>
+  <data name="ReasonNoTextFile" xml:space="preserve">
+    <value>This is only for text files, for example CSV files.</value>
+  </data>
+  <data name="ReasonMarkSeparates" xml:space="preserve">
+    <value>This character already separates the columns.</value>
+  </data>
+  <data name="ReasonTypeLoading" xml:space="preserve">
+    <value>The type can be changed once the file has been read to the end.</value>
+  </data>
+  <data name="ReasonTypeNotRead" xml:space="preserve">
+    <value>The file could not be read to the end, so its columns keep their types.</value>
+  </data>
+  <data name="ReasonNoSuchColumn" xml:space="preserve">
+    <value>The text file does not have this column.</value>
+  </data>
+  <data name="NoteOneRuleSkipped" xml:space="preserve">
+    <value>1 color rule of this sheet is not applied.</value>
+  </data>
+  <data name="NoteRulesSkipped" xml:space="preserve">
+    <value>{0} color rules of this sheet are not applied.</value>
+  </data>
+  <data name="NoteRightToLeft" xml:space="preserve">
+    <value>This sheet runs from right to left. It is shown from left to right.</value>
+  </data>
+  <data name="NoteNotDrawn" xml:space="preserve">
+    <value>Parts of this sheet could not be drawn.</value>
+  </data>
+  <data name="NoteRowsNotRead" xml:space="preserve">
+    <value>The rest of this sheet could not be read, so rows are missing.</value>
+  </data>
+  <data name="MenuFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="MenuEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="MenuWindow" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="MenuOpenRecent" xml:space="preserve">
+    <value>Open Recent</value>
+  </data>
+  <data name="MenuNoRecent" xml:space="preserve">
+    <value>No recent files</value>
+  </data>
+  <data name="MenuMinimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="MenuZoomWindow" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="MenuBringAllToFront" xml:space="preserve">
+    <value>Bring All to Front</value>
+  </data>
+</root>

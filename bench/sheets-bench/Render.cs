@@ -14,8 +14,8 @@ internal static class Render
     {
         using var sheet = OpenSheet.Read(options.File, options.Sheet);
         var (rows, columns) = (sheet.Geometry.Rows, sheet.Geometry.Columns);
-        var x = columns.Offset(Math.Min(options.At.Col, columns.Count)) - columns.Offset(Math.Min(sheet.Sheet.FrozenColumns, columns.Count));
-        var y = rows.Offset(Math.Min(options.At.Row, rows.Count)) - rows.Offset(Math.Min(sheet.Sheet.FrozenRows, rows.Count));
+        var x = columns.Offset(Math.Min(options.At.Col, columns.Count)) - columns.Offset(Math.Min(sheet.Sheet.FrozenTo.Col, columns.Count));
+        var y = rows.Offset(Math.Min(options.At.Row, rows.Count)) - rows.Offset(Math.Min(sheet.Sheet.FrozenTo.Row, rows.Count));
 
         using var bitmap = new SKBitmap((int)Math.Ceiling(OpenSheet.Width * options.Scale), (int)Math.Ceiling(OpenSheet.Height * options.Scale));
         using (var canvas = new SKCanvas(bitmap))

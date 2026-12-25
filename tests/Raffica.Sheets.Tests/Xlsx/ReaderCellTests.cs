@@ -371,7 +371,7 @@ public sealed class ReaderCellTests
         Assert.False(sheet.IsLoaded);
         Assert.Equal((0, 0), (sheet.Cells.RowCount, file.Workbook.Strings.Count));
 
-        file.ReadRows(sheet, 101);
+        file.ReadRows(sheet, 101, TestContext.Current.CancellationToken);
 
         Assert.False(sheet.IsLoaded);
         Assert.False(file.IsComplete);
@@ -385,8 +385,8 @@ public sealed class ReaderCellTests
 
         // A snapshot taken between two reads must not see the rows of the second one.
         var snapshot = sheet.Cells.Snapshot();
-        file.ReadRows(sheet, 50);
-        file.ReadRows(sheet, 200);
+        file.ReadRows(sheet, 50, TestContext.Current.CancellationToken);
+        file.ReadRows(sheet, 200, TestContext.Current.CancellationToken);
         Assert.Equal(default, snapshot.Get(150, 1));
         Assert.Equal((CellValue.Num(151), 200), (sheet.Cells.Get(150, 1), sheet.Cells.RowCount));
 
@@ -427,6 +427,23 @@ public sealed class ReaderCellTests
     }
 
     [Fact]
+    public void ACancelledReadOfSomeRowsGoesOnLater()
+    {
+        using var file = XlsxFile.Open(new XlsxBuilder().Sheet("<row><c><v>1</v></c></row><row><c><v>2</v></c></row><row><c><v>3</v></c></row>").Build());
+        var sheet = file.Workbook.Sheets[0];
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        file.ReadRows(sheet, 1, CancellationToken.None);
+
+        Assert.Throws<OperationCanceledException>(() => file.ReadRows(sheet, 2, cancelled.Token));
+        Assert.Equal((false, 1), (sheet.IsLoaded, sheet.Cells.RowCount));
+
+        file.ReadRows(sheet, 2, TestContext.Current.CancellationToken);
+        Assert.Equal((false, 2), (sheet.IsLoaded, sheet.Cells.RowCount));
+        Assert.Equal((CellValue.Num(1), CellValue.Num(2)), (Value(sheet, "A1"), Value(sheet, "A2")));
+    }
+
+    [Fact]
     public void AFileIsReadFromItsPathWhileAnotherProgramHasItOpen()
     {
         using var folder = new TempFolder();
@@ -454,10 +471,10 @@ public sealed class ReaderCellTests
         var file = XlsxFile.Open(new XlsxBuilder().Build());
         using var other = XlsxFile.Open(new XlsxBuilder().Build());
 
-        Assert.Throws<ArgumentException>(() => file.ReadRows(other.Workbook.Sheets[0], 1));
+        Assert.Throws<ArgumentException>(() => file.ReadRows(other.Workbook.Sheets[0], 1, TestContext.Current.CancellationToken));
         file.Dispose();
         file.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => file.ReadRows(file.Workbook.Sheets[0], 1));
+        Assert.Throws<ObjectDisposedException>(() => file.ReadRows(file.Workbook.Sheets[0], 1, TestContext.Current.CancellationToken));
         Assert.Throws<ObjectDisposedException>(() => file.ReadAll(TestContext.Current.CancellationToken));
     }
 }

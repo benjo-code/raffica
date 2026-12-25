@@ -20,7 +20,7 @@ public sealed class GridSheetTests
     {
         using var file = XlsxFile.Open(new XlsxBuilder().Sheet(Rows(300)).Build());
         var sheet = file.Workbook.Sheets[0];
-        file.ReadRows(sheet, 101);
+        file.ReadRows(sheet, 101, TestContext.Current.CancellationToken);
         var capture = GridSheet.Capture(file.Workbook, sheet, 101);
 
         file.ReadSheet(sheet, TestContext.Current.CancellationToken);
@@ -54,8 +54,110 @@ public sealed class GridSheetTests
         Assert.Equal(30, capture.Rows[2].Height);
         Assert.Single(capture.Columns);
         Assert.Equal(Range("A1:B2"), capture.MergeAt(new CellRef(1, 1)));
-        Assert.Equal((1, 2, 150, false), (capture.FrozenRows, capture.FrozenColumns, capture.ZoomPercent, capture.ShowGridLines));
+        Assert.Equal((default(CellRef), new CellRef(1, 2), 150, false), (capture.FrozenFrom, capture.FrozenTo, capture.ZoomPercent, capture.ShowGridLines));
         Assert.Equal((2, 2), (capture.UsedRows, capture.UsedColumns));
+    }
+
+    [Fact]
+    public void ACellWithoutItsOwnFormatHasThatOfItsRowOrItsColumn()
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        sheet.SetRow(1, new RowInfo(null, false, false, 5, 0, false, []));
+        sheet.SetRow(2, new RowInfo(30, true, false, null, 0, false, []));
+        sheet.Columns.Add(new ColumnInfo(1, 2, 20, true, false, 7, []));
+        sheet.Columns.Add(new ColumnInfo(2, 3, 20, true, false, 8, []));
+        var own = workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>"));
+        sheet.SetStyle(new CellRef(1, 1), own);
+
+        var capture = GridSheet.Capture(workbook, sheet, int.MaxValue);
+        Assert.Equal($"{own} 5 5 7 7 8 0", string.Join(' ', "B2 A2 C2 B3 C1 D1 E1".Split(' ').Select(cell => capture.StyleAt(Range(cell).First))));
+    }
+
+    private static GridSheet WithView(SheetView view, int loadedRows = int.MaxValue)
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        sheet.View = view;
+        return GridSheet.Capture(workbook, sheet, loadedRows);
+    }
+
+    private static readonly SheetView s_plain = new(0, 0, 100, true, false, null);
+
+    [Fact]
+    public void ACaptureKnowsWhereTheFileWasScrolledTo()
+    {
+        var sheet = WithView(s_plain with
+        {
+            FrozenRows = 3,
+            FrozenColumns = 1,
+            FrozenFrom = new CellRef(4, 2),
+            ScrollStart = new CellRef(19, 7),
+            ActiveCell = new CellRef(21, 8),
+        });
+
+        Assert.Equal((new CellRef(4, 2), new CellRef(7, 3)), (sheet.FrozenFrom, sheet.FrozenTo));
+        Assert.Equal((new CellRef(19, 7), new CellRef(21, 8)), (sheet.ScrollStart, sheet.ActiveCell));
+    }
+
+    // The first three are what Excel wrote for a sheet scrolled to C5, and where it showed them again (probed 2026-12-25, Docs/sheets-excel-check.md).
+    [Theory]
+    [InlineData("ySplit=\"1\" topLeftCell=\"A6\"", "A5", "A6", "C6")]
+    [InlineData("xSplit=\"1\" topLeftCell=\"D1\"", "C1", "D1", "D5")]
+    [InlineData("xSplit=\"2\" ySplit=\"2\" topLeftCell=\"E7\"", "C5", "E7", "E7")]
+    [InlineData("ySplit=\"1\"", "A5", "A6", "C6")]
+    [InlineData("xSplit=\"1\"", "C1", "D1", "D5")]
+    public void ADirectionWithoutASplitStartsWhereTheViewDoes(string pane, string from, string to, string start)
+    {
+        using var file = XlsxFile.Open(new XlsxBuilder().Sheet(
+            before: $"<sheetViews><sheetView tabSelected=\"1\" topLeftCell=\"C5\" workbookViewId=\"0\"><pane {pane} state=\"frozenSplit\"/></sheetView></sheetViews>").Build());
+        file.ReadAll(TestContext.Current.CancellationToken);
+
+        var sheet = GridSheet.Capture(file.Workbook, file.Workbook.Sheets[0], int.MaxValue);
+
+        Assert.Equal((from, to, start), (sheet.FrozenFrom.ToString(), sheet.FrozenTo.ToString(), sheet.ScrollStart.ToString()));
+    }
+
+    [Fact]
+    public void WithoutFrozenCellsNothingIsHeldBack()
+    {
+        var sheet = WithView(s_plain with { FrozenFrom = new CellRef(4, 2) });
+
+        Assert.Equal((default(CellRef), default(CellRef), null), (sheet.FrozenFrom, sheet.FrozenTo, sheet.ScrollStart));
+    }
+
+    [Fact]
+    public void ASavedStartBeforeTheCellsThatScrollIsMovedToThem()
+    {
+        var sheet = WithView(s_plain with { FrozenRows = 3, FrozenColumns = 1, FrozenFrom = new CellRef(4, 2), ScrollStart = new CellRef(1, 9) });
+
+        Assert.Equal(new CellRef(7, 9), sheet.ScrollStart);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, -1)]
+    [InlineData(CellRef.MaxRows, 0)]
+    [InlineData(int.MaxValue, int.MaxValue)]
+    public void AnImpossiblePositionIsNone(int row, int column)
+    {
+        var cell = new CellRef(row, column);
+
+        var sheet = WithView(s_plain with { FrozenRows = 3, FrozenFrom = cell, ScrollStart = cell, ActiveCell = cell });
+
+        Assert.Equal((default(CellRef), new CellRef(3, 0), null, null), (sheet.FrozenFrom, sheet.FrozenTo, sheet.ScrollStart, sheet.ActiveCell));
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(0)]
+    public void TheGridReachesBehindTheSavedStart(int loadedRows)
+    {
+        var geometry = GridGeometry.Of(WithView(s_plain with { ScrollStart = new CellRef(4000, 300) }, loadedRows), 1, 7);
+        var atTheEnd = GridGeometry.Of(WithView(s_plain with { ScrollStart = new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1) }, loadedRows), 1, 7);
+
+        Assert.Equal((4051, 321), (geometry.Rows.Count, geometry.Columns.Count));
+        Assert.Equal((CellRef.MaxRows, CellRef.MaxColumns), (atTheEnd.Rows.Count, atTheEnd.Columns.Count));
     }
 
     [Fact]

@@ -75,7 +75,7 @@ public static class GridNavigator
             case NavigationKey.Enter or NavigationKey.Tab:
                 return Step(sheet, state, key == NavigationKey.Enter, shift ? -1 : 1, 1, false);
             case NavigationKey.Home:
-                var home = new CellRef(control ? rows.Near(sheet.FrozenRows) : state.Cell.Row, columns.Near(sheet.FrozenColumns));
+                var home = new CellRef(control ? rows.Near(sheet.FrozenTo.Row) : state.Cell.Row, columns.Near(sheet.FrozenTo.Col));
                 return shift ? Extend(sheet, state, control ? home : home with { Row = state.Reach.Row }, false, !control) : At(sheet, home);
             case NavigationKey.End:
                 var end = control
@@ -210,7 +210,7 @@ public static class GridNavigator
     /// <summary>
     /// Selects from the cell of a state to another one. Selected whole columns stay whole when only columns are added (<paramref name="keepsRows"/> for rows).
     /// </summary>
-    private static GridSelection Extend(GridSheet sheet, in State state, CellRef reach, bool keepsRows, bool keepsColumns)
+    internal static GridSelection Extend(GridSheet sheet, in State state, CellRef reach, bool keepsRows, bool keepsColumns)
     {
         var range = Between(state.Cell, reach);
         if (keepsRows && state.Range.First.Col == 0 && state.Range.Last.Col == s_sheet.Last.Col)
@@ -227,7 +227,7 @@ public static class GridNavigator
     }
 
     /// <summary>A range that was begun in a cell; the active corner is the one on the side of <paramref name="reach"/>.</summary>
-    private static GridSelection Select(CellRange range, CellRef cell, CellRef reach, IReadOnlyList<CellRange> others)
+    internal static GridSelection Select(CellRange range, CellRef cell, CellRef reach, IReadOnlyList<CellRange> others)
     {
         var (isDown, isRight) = (reach.Row >= cell.Row, reach.Col >= cell.Col);
         var active = new CellRef(isDown ? range.Last.Row : range.First.Row, isRight ? range.Last.Col : range.First.Col);
@@ -256,13 +256,18 @@ public static class GridNavigator
     private static GridSelection SelectLines(GridSheet sheet, in State state, bool isColumns)
     {
         var others = state.Others.Select(Whole).ToArray();
-        var reach = isColumns ? state.Reach with { Row = s_sheet.Last.Row } : state.Reach with { Col = s_sheet.Last.Col };
-        return Select(Whole(state.Range), state.Cell, reach, others);
+        return Select(Whole(state.Range), state.Cell, LineEnd(state.Reach, isColumns), others);
 
-        CellRange Whole(CellRange range) => SelectionGrowth.OverMerges(sheet, isColumns
-            ? new CellRange(range.First with { Row = 0 }, range.Last with { Row = s_sheet.Last.Row })
-            : new CellRange(range.First with { Col = 0 }, range.Last with { Col = s_sheet.Last.Col }));
+        CellRange Whole(CellRange range) => SelectionGrowth.OverMerges(sheet, WholeLines(range, isColumns));
     }
+
+    /// <summary>The whole columns or rows of a range, whatever merges they cut.</summary>
+    internal static CellRange WholeLines(CellRange range, bool isColumns) => isColumns
+        ? new CellRange(range.First with { Row = 0 }, LineEnd(range.Last, isColumns))
+        : new CellRange(range.First with { Col = 0 }, LineEnd(range.Last, isColumns));
+
+    /// <summary>The last cell of the column or row of a cell.</summary>
+    internal static CellRef LineEnd(CellRef cell, bool isColumn) => isColumn ? cell with { Row = s_sheet.Last.Row } : cell with { Col = s_sheet.Last.Col };
 
     /// <summary>
     /// The next cell inside a selection of several: along the lines first, then across, then in the next range. Lines that merges cover whole are passed over
@@ -273,8 +278,11 @@ public static class GridNavigator
         CellRange[] areas = [.. selection.Others.Select(InSheet), InSheet(selection.Primary)];
         var (along, across) = (new GridLines(sheet, isRows), new GridLines(sheet, !isRows));
         var area = selection.Area is { } known && known < areas.Length && areas[known].Contains(state.Cell) ? known : Array.LastIndexOf(areas, state.Range);
-        var start = Block(sheet, state.Cell);
-        var (line, cross) = (Line(step > 0 ? start.Last : start.First, isRows), Line(state.Cell, !isRows));
+        var start = Part(state.Cell, area);
+        var line = Line(step > 0 ? start.Last : start.First, isRows);
+
+        // A merge has its turn in the first of its lines that is shown, and its first cell can be in a hidden one.
+        var cross = across.Next(Line(start.First, !isRows) - 1, 1) is >= 0 and var shown && shown <= Line(start.Last, !isRows) ? shown : Line(state.Cell, !isRows);
 
         // What a walk from the beginning of a line across has met: whether there is a place at all, and up to where the same merges cover all of them.
         var (isWhole, isEmpty, covered) = (false, true, 0);
@@ -300,8 +308,8 @@ public static class GridNavigator
             }
 
             var cell = With(With(default, isRows, line), !isRows, cross);
-            var block = Block(sheet, cell);
-            if (block.First != block.Last && areas[area].Contains(block.First))
+            var block = Part(cell, area);
+            if (block.First != block.Last)
             {
                 // A merge has its turn in the first of its lines that is shown.
                 var first = across.Next(Line(block.First, !isRows) - 1, 1);
@@ -328,13 +336,22 @@ public static class GridNavigator
 
         return selection;
 
+        // The merge of a cell, or the cell. Whole lines that were selected by their headers can cut a merge; the part inside then counts as the merge.
+        CellRange Part(CellRef cell, int index)
+        {
+            var (block, range) = (Block(sheet, cell), areas[index]);
+            return new CellRange(
+                new CellRef(Math.Max(block.First.Row, range.First.Row), Math.Max(block.First.Col, range.First.Col)),
+                new CellRef(Math.Min(block.Last.Row, range.Last.Row), Math.Min(block.Last.Col, range.Last.Col)));
+        }
+
         int Inside(int at, int index, bool ofRows) => at >= Line(areas[index].First, ofRows) && at <= Line(areas[index].Last, ofRows) ? at : -1;
 
         int Before(int index, bool ofRows) => step > 0 ? Line(areas[index].First, ofRows) - 1 : Line(areas[index].Last, ofRows) + 1;
     }
 
     /// <summary>A selection taken apart: the cell it was begun in, the range that holds it, the corner of that range that moves, and the other ranges.</summary>
-    private readonly record struct State(CellRef Cell, CellRange Range, CellRef Reach, IReadOnlyList<CellRange> Others, bool IsSeveral)
+    internal readonly record struct State(CellRef Cell, CellRange Range, CellRef Reach, IReadOnlyList<CellRange> Others, bool IsSeveral)
     {
         public static State Of(GridSheet sheet, GridSelection selection)
         {

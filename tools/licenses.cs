@@ -190,8 +190,8 @@ sealed record Inputs(Paths Paths, List<Package> Packages, string NuGetCache, Lis
 
 static class PackageList
 {
-    // The projects whose packages the manifest has to explain: the PDF app, the CLI and Raffica Write (a package of Write counts as much as one of the PDF app).
-    public static readonly string[] Projects = ["src/Raffica.Pdf/Raffica.Pdf.csproj", "src/Raffica.Cli/Raffica.Cli.csproj", "src/Raffica.Write/Raffica.Write.csproj"];
+    // The projects whose packages the manifest has to explain: the PDF app, the CLI, Raffica Write and Raffica Sheets (a package of each counts as much as one of the PDF app).
+    public static readonly string[] Projects = ["src/Raffica.Pdf/Raffica.Pdf.csproj", "src/Raffica.Cli/Raffica.Cli.csproj", "src/Raffica.Write/Raffica.Write.csproj", "src/Raffica.Sheets/Raffica.Sheets.csproj"];
 
     public static List<Package> FromDotnet(Paths paths, List<string> errors)
     {
@@ -312,7 +312,9 @@ static partial class Inventory
         name.Equals("RafficaPdf", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("RafficaPdf.exe", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("RafficaWrite", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("RafficaWrite.exe", StringComparison.OrdinalIgnoreCase);
+        name.Equals("RafficaWrite.exe", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("RafficaSheets", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("RafficaSheets.exe", StringComparison.OrdinalIgnoreCase);
 
     public static List<Entry>? LoadManifest(Paths paths, List<string> errors)
     {
@@ -848,6 +850,7 @@ static class SelfTest
 
         RepositoryManifest();
         WriteIsCovered();
+        SheetsIsCovered();
         Rendering();
         PackageJson();
         EndToEnd();
@@ -930,6 +933,16 @@ static class SelfTest
         g.Write("publish/RafficaWrite.exe", "exe");
         g.Write("publish/RafficaWrite", "exe");
         Expect("the own executables of Write need no owner", string.Join(" | ", g.Check()), string.Empty);
+    }
+
+    // Raffica Sheets brings no package that another app does not bring too; its project is asked all the same, so the first one of its own is found.
+    private static void SheetsIsCovered()
+    {
+        Expect("the packages of Raffica Sheets are asked for", PackageList.Projects.Contains("src/Raffica.Sheets/Raffica.Sheets.csproj"), true);
+        using var f = new Fixture();
+        f.Write("publish/RafficaSheets.exe", "exe");
+        f.Write("publish/RafficaSheets", "exe");
+        Expect("the own executables of Sheets need no owner", string.Join(" | ", f.Check()), string.Empty);
     }
 
     private static void Rendering()

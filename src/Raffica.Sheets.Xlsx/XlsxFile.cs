@@ -42,9 +42,17 @@ public sealed partial class XlsxFile : IDisposable
         var totals = new ReadTotals(limits);
         using (var reader = package.CreateReader(package.Workbook, names))
         {
-            foreach (var sheet in package.Sheets)
+            foreach (var part in package.Sheets)
             {
-                Workbook.AddSheet(sheet.Name).IsLoaded = false;
+                var sheet = Workbook.AddSheet(part.Name);
+                sheet.IsLoaded = false;
+                sheet.Visibility = part.Visibility;
+                sheet.Kind = part.RelationshipType switch
+                {
+                    Names.WorksheetType => SheetKind.Cells,
+                    Names.ChartsheetType => SheetKind.Chart,
+                    _ => SheetKind.Other,
+                };
             }
 
             Workbook.FillActiveSheet(package.ActiveTab);
@@ -65,8 +73,8 @@ public sealed partial class XlsxFile : IDisposable
         _strings = new SharedStrings(package, Workbook.Strings, limits);
         for (var i = 0; i < package.Sheets.Count; i++)
         {
-            var (part, type) = (package.Sheets[i].Part, package.Sheets[i].RelationshipType);
-            _sheets.Add(type == Names.WorksheetType ? new SheetReader(package, names, part, Workbook, Workbook.Sheets[i], _strings, limits, totals) : null);
+            var sheet = Workbook.Sheets[i];
+            _sheets.Add(sheet.Kind == SheetKind.Cells ? new SheetReader(package, names, package.Sheets[i].Part, Workbook, sheet, _strings, limits, totals) : null);
         }
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
@@ -104,9 +112,9 @@ public sealed partial class XlsxFile : IDisposable
 
     /// <summary>
     /// Reads the rows of a sheet with an index below <paramref name="stopRow"/> that were not read yet, and the shared strings they use.
-    /// When no row is left the sheet is read to its end and loaded.
+    /// When no row is left the sheet is read to its end and loaded. A cancelled read goes on where it was with the next call.
     /// </summary>
-    public void ReadRows(Worksheet sheet, int stopRow) => ReaderOf(sheet)?.ReadTo(stopRow, CancellationToken.None);
+    public void ReadRows(Worksheet sheet, int stopRow, CancellationToken token = default) => ReaderOf(sheet)?.ReadTo(stopRow, token);
 
     /// <summary>Reads the rest of a sheet. A cancelled read goes on where it was with the next call.</summary>
     public void ReadSheet(Worksheet sheet, CancellationToken token = default) => ReaderOf(sheet)?.ReadTo(int.MaxValue, token);

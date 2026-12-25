@@ -63,7 +63,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5 | Create spec for Raffica Sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-21-milestone-05-sheets-spikes-spec.md) | 2026-12-23 |
 | 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | 2026-12-24 |
 | 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
-| 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | – |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -168,6 +168,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-09 (Subproject 2):** The shell is redesigned after milestone 4.9: the owner chose direction B1 "Register, refined" (canvas "Raffica design directions", spec `Docs/superpowers/specs/2026-12-09-shell-redesign-b1-design.md`). Its look replaces direction D (decision "Design direction: D "Formular Neutral"") and keeps its structure. Four milestones 1.3.1 to 1.3.4 are added to subproject 2, which was done.
 - **2026-12-21 (Milestone 5):** Milestone 5 starts with four measured spikes, as milestone 4 did. The Rust candidate of the engine spike is Formualizer, because IronCalc owns a full workbook model that Sheets would have to mirror; IronCalc is read and run as a third opinion on the results. The binding numbers come from a temporary target `sheets-spikes` of `measure.yml`. See the spike design `superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`.
 - **2026-12-24 (Milestone 5.2):** Milestone 5.2 is split into 5.2a (the grid library, id 5.2.1), 5.2b (the app, 5.2.2) and 5.2c (speed and memory budgets, 5.2.3), decided by the owner when planning. Also decided: 5.2 renders the built-in and common number formats (the full Excel oracle stays in 5.6), and colour rules that need a formula are not applied until 5.3, with their number shown.
+- **2026-12-25 (Milestone 5.2b):** More code moved into `Raffica.Hosting` than the common part of `Measurement`: the hand-over of files from a later launch, the start of a macOS app with files, the hidden live region and the close signal, so Raffica PDF and Raffica Write were changed too and are measured before and after. The type of a column in the fix bar can be set once the file is read to its end and until a cell is edited; the spec says "afterwards" without a limit, and milestone 5.3 decides what happens after an edit. Decision "Raffica Sheets: the app (M5.2b)" in `Docs/DECISIONS.md`.
 
 ---
 
@@ -1145,18 +1146,18 @@ Goal: A sheet of the model can be drawn with its formats and colour rules, fast 
 - [x] The Write tests stay green after the font move, and the AOT publish has no IL warnings in the libraries – 2026-12-24, Windows PC: the full run of `dotnet test Raffica.slnx` with `RAFFICA_REQUIRE_OCR=1` has 15,348 tests, 0 failed, 223 skipped, the Write projects included; `dotnet publish bench/sheets-bench -c Release -r win-x64` (Native AOT, with `Raffica.Fonts`, `Raffica.Sheets.Engine` and `Raffica.Sheets.Grid`) has no `IL[23][0-9]{3}` in its log. Linux and macOS run in CI.
 
 ## Milestone 5.2.2 – Sheets as a fast viewer: the app (5.2b)
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.1
+**Status:** 🔵 in progress · **Plan:** [2026-12-24-milestone-05-2b-sheets-app.md](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) · **Prerequisites:** M5.2.1
 
 Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 
 **Tasks**
-- [ ] The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)
-- [ ] The grid view (scroll, selection, zoom, screen-reader announcement of the active cell)
-- [ ] CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane
+- [x] The Sheets app on the frame (Start, tabs, recent files, single instance, settings, About, the common part of `Measurement` moved into Hosting)
+- [x] The grid view (scroll, selection, zoom, screen-reader announcement of the active cell)
+- [x] CSV open with the fix bar, XLSX open, sheet tabs, the navigator pane
 
 **Acceptance criteria**
-- [ ] The 1,000,000-row CSV opens at once with the fix bar
-- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)
+- [x] The 1,000,000-row CSV opens at once with the fix bar – Look at the published (Native AOT) app on the Windows PC (Core i5-9500T), 2026-12-25, commit 7b64e6f7 (`Docs/sheets-app-look.md`): the first rows and the fix bar stand while the bar still says "Still reading."; ten runs of `--measure-startup` with the CSV of 1,000,000 rows, process start to the first rows: median 426 ms, 394.9 to 477.6 ms, with other programs running (recorded, the limits are milestone 5.2.3). Tests: `WorkbookSessionTests.AMillionRowCsvShowsItsFirstScreenBeforeTheRest`, `FixBarTests.TheBarShowsWhatTheFileIs`.
+- [ ] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded) – Open. Done, recorded in `Docs/sheets-app-look.md` (2026-12-25, real keys, mouse and wheel, light and dark, English and German; the faults it found in Sheets are fixed): Windows at 100 percent; hosted Ubuntu with X11 at 100, 125 and 150 percent; hosted macOS 15 on Apple silicon and Intel, which have no such scales (runs 51787900131, 51789461247, 51792074837). Waiting for the owner: 125 and 150 percent on Windows (needs a display setting of the PC and the owner's yes), and a person's word on whether scrolling looks smooth.
 
 ## Milestone 5.2.3 – Sheets: speed and memory budgets (5.2c)
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.2
@@ -1311,6 +1312,15 @@ Goal: The scope of Slides, reusing the text layout of Write, is written down.
 
 Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, one becomes a milestone.
 
+- **macOS: the application menu of PDF and Write has no About and Settings:** Found in the hosted look of 5.2b (macOS 15): Avalonia reads the application menu once, right after `Initialize`, and both apps make it later, so it shows "About Avalonia" of the framework only. Raffica Sheets has the fix (`App.axaml.cs`, test `SheetsMacMenuTests.TheMenuOfTheApplicationIsThereAfterInitialize`). The items of Avalonia (Services, Hide, Show All, Quit) stay English in a German app.
+- **All apps: small faults found in the look of 5.2b:** The labels of the ribbon lose the lowest pixel of g and p at 100 percent on Linux and macOS (line height 14 in `RibbonButton`); the result list of the command search has the font of the system; Control+Tab does nothing on macOS, because the system keeps the key; the names of the scroll bar buttons are English in the German app and the slider buttons have none. A closed list of the ribbon (`RibbonPicker`) that has the keyboard should take the wheel as a choice (read in the code, not tried).
+- **Sheets: frozen panes, with the freeze command:** Before a command can freeze or release panes. `ViewPatch` works out the places after a freeze by hand and mirrors `ViewReader`; one definition for both would be safer. Freezing one direction in memory loses the sideways scroll until the file is saved (`GridSheet.StartOf`). A cost test of a hostile `topLeftCell` with many merges and row entries is missing (measured once: fine).
+- **Sheets: comparer test for sheets that are not loaded, before the first save:** `WorkbookComparer` compares the kind and the visibility of a sheet. No test covers a difference on a sheet that is loaded in neither workbook. Add it before milestone 5.3 lets the app save.
+- **Hosting: the common window code of the three apps:** Raffica PDF, Write and Sheets have near-copies of the same code: `GuardAsync`, the folder launcher of "Open folder", `--print-string`, the file picker, drop, the `MeasuredWindow` adapters, the block "count tabs, open, compare, throw" of the measurement runs, and `FailTyping` of Write beside `MeasurementRun.Fail` (without its `IsFinished` guard). Move it to `Raffica.Hosting` before a fourth app starts.
+- **CI: split build-macos into parallel jobs:** The job `build-macos` of `ci.yml` builds, tests and publishes the apps for two architectures one after another. Split it into jobs that run at the same time.
+- **Sheets: small problems of the viewer (5.2b):** None blocking. **Cost:** `GridGeometry` is made again for each zoom step, about 25 ms and 53 MB in a sheet with a height of its own for each of 1,048,576 rows; a change of the outline takes about 130 ms with 10,000 sheets and 60,000 names while the navigator is open. **Behaviour:** a dropped file can be lost when the part under the pointer leaves the window between the last move and the release (Avalonia raises `Drop` on the last target; to try: no `AllowDrop` on the parts that are swapped); a type change that fails unexpectedly goes back without a reason; the counts of a type change in the status bar hide the name of the pane that F6 shows there; the lists of the Data tab have no visible label; an English UI on a German system writes `33,333` in the fix bar and `1.735` in the status bar. **Ask Excel first:** the figure of a negative value with the format `[h]` (the status bar shows -1,5, the cell -36). **Test gap:** Open without a window on macOS (`App.AttachMenu`).
+- **Tests that depend on the load of the machine:** `WriteStatusBarTests.AKeyLeavesTheCountsAndTheLanguageToThePause` fails when five cores are busy, because a real 100 ms timer can end between two typed keys; a held clock cures it. `MeasurementRunTests` uses the real watchdog of 3 s, which can fire under load.
+- **Sheets: one unexplained scroll run (5.2.3):** One of four scroll runs of the workbook with 1,000,000 formulas had a 99th percentile of 95.9 ms between two frames, the others 31.5 to 34.5 ms (Windows PC, 2026-12-25). Look for the cause when milestone 5.2.3 sets the limits.
 - **Sheets: German function names and `;` in the formula bar:** Wanted by the owner for certain, after release 1 (2026-12-23): typing and showing `=SUMME(A1;A2)` in a German UI. Only what is typed and shown is translated; the file keeps English names and commas.
 - **Sheets: PivotTables, slicers and timelines:** Release 2 (owner, 2026-12-23). Release 1 keeps them and shows the stored cell values.
 - **Sheets: functions after release 1:** `LAMBDA` and its helpers, `GROUPBY`, `PIVOTBY`, `REGEX*` and the statistical and financial long tail.

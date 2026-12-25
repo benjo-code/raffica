@@ -582,4 +582,62 @@ public sealed class RibbonPickerTests
         Assert.Equal(["14"], state.Chosen);
         Assert.NotNull(window);
     }
+
+    private static readonly PickerItem[] OneOff = [new("a", "Alpha"), new("b", "Beta"), new("c", "Gamma", "Gamma is taken.")];
+
+    [AvaloniaFact]
+    public void AChoiceThatIsOffSaysWhyAndIsNotTaken()
+    {
+        var (window, ribbon, state) = Show(items: OneOff);
+        var picker = PickerOf(ribbon);
+        picker.IsDropDownOpen = true;
+        ControlHarness.Settle(window);
+        var items = Enumerable.Range(0, 3).Select(i => picker.ContainerFromIndex(i)!).ToList();
+        Assert.Equal([true, true, false], items.Select(i => i.IsEnabled));
+        Assert.Equal("Gamma is taken.", ToolTip.GetTip(items[2]));
+        Assert.True(ToolTip.GetShowOnDisabled(items[2]));
+        Assert.Equal("Gamma is taken.", AutomationProperties.GetHelpText(items[2]));
+        Assert.Null(ToolTip.GetTip(items[1]));
+
+        // Typing its first letter can select it all the same.
+        picker.SelectedIndex = 2;
+        ControlHarness.Settle(window);
+        Assert.Empty(state.Chosen);
+        Assert.Equal(1, picker.SelectedIndex);
+
+        picker.SelectedIndex = 0;
+        ControlHarness.Settle(window);
+        Assert.Equal(["a"], state.Chosen);
+    }
+
+    // The containers of a list are used again for the next one.
+    [AvaloniaFact]
+    public void AChoiceThatIsBackHasNoReasonLeft()
+    {
+        PickerItem[] items = [.. OneOff];
+        var (window, ribbon, _) = Show(items: items);
+        var picker = PickerOf(ribbon);
+        picker.IsDropDownOpen = true;
+        ControlHarness.Settle(window);
+        picker.IsDropDownOpen = false;
+        ControlHarness.Settle(window);
+        items[2] = new PickerItem("c", "Gamma");
+        items[0] = new PickerItem("a", "Alpha", "Alpha is taken.");
+        picker.IsDropDownOpen = true;
+        ControlHarness.Settle(window);
+        Assert.Equal([false, true, true], Enumerable.Range(0, 3).Select(i => picker.ContainerFromIndex(i)!.IsEnabled));
+        Assert.Null(ToolTip.GetTip(picker.ContainerFromIndex(2)!));
+    }
+
+    [AvaloniaFact]
+    public void AChoiceThatIsOffIsOffInTheOverflowMenuToo()
+    {
+        var state = new State();
+        var command = Build(state, editable: false, CompactPlacement.Overflow, OneOff).Tabs[0].Groups[0].Commands[0];
+        var choices = RibbonPicker.CreateChoiceItems(command, static _ => { }).ToList();
+        Assert.Equal([true, true, false], choices.Select(c => c.IsEnabled));
+        Assert.Equal("Gamma is taken.", ToolTip.GetTip(choices[2]));
+        Assert.Equal("Gamma is taken.", AutomationProperties.GetHelpText(choices[2]));
+        Assert.Null(ToolTip.GetTip(choices[0]));
+    }
 }

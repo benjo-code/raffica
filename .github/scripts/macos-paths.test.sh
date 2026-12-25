@@ -25,6 +25,8 @@ check match src/Raffica.Hosting/WindowHost.cs
 check match src/Raffica.Hosting/WindowPlacementTracker.cs
 check match src/Raffica.Pdf/App.axaml.cs
 check match src/Raffica.Write/App.axaml.cs
+check match src/Raffica.Sheets/App.axaml.cs
+check match src/Raffica.Sheets/Program.cs
 check match src/Raffica.Write/Platform/MacOS/WriteMacMenu.cs
 check match src/Raffica.Pdfium/Native/Fpdf.cs
 check match tools/package.cs
@@ -36,6 +38,7 @@ check nomatch src/Raffica.Pdf/Panes/MarksPane.cs
 check nomatch src/Raffica.Pdf/App.axaml
 check nomatch src/Raffica.Pdf/PdfWindow.axaml.cs
 check nomatch src/Raffica.Write/WriteWindow.axaml.cs
+check nomatch src/Raffica.Sheets/SheetsWindow.axaml.cs
 check nomatch src/Raffica.Shell/Styles/Tokens.axaml
 check nomatch tests/Raffica.Pdf.Tests/Panes/X.cs
 check nomatch Docs/ROADMAP.md

@@ -256,6 +256,20 @@ public sealed class NavigationTests
     }
 
     [Fact]
+    public void ControlHomeGoesToTheFirstCellThatScrolls()
+    {
+        Fill("H40");
+        _sheet.View = new SheetView(3, 1, 100, true, false, null) { FrozenFrom = Cell("C5"), ScrollStart = Cell("F20") };
+
+        AssertAt("D8", Press("F30", "C+Home"));
+        AssertAt("D30", Press("F30", "Home"));
+
+        // The keys still reach what is not shown before the frozen cells.
+        AssertAt("C4", Press("C5", "Up"));
+        AssertAt("A1", Press("C5", "C+Up", "C+Left"));
+    }
+
+    [Fact]
     public void ControlEndGoesToTheLastUsedCell()
     {
         AssertAt("A1", Press("C3", "C+End"));
@@ -314,6 +328,37 @@ public sealed class NavigationTests
 
         Assert.Equal(["A2", "A4", "A6", "B1", "B4", "B6", "A1"], Starts(selection, "Enter", 7));
         Assert.Equal(["B6", "B4", "B1", "A6", "A4", "A2", "A1"], Starts(selection, "S+Enter", 7));
+    }
+
+    // A merge has its turn in the first of its lines that is shown, and the next key goes on from there and not from its first cell, which is hidden.
+    [Theory]
+    [InlineData("Enter", "B2:C2", "A2 A3 C1 B2 C3 D1 D2 D3 A1")]
+    [InlineData("Tab", "B2:C2", "C1 D1 A2 B2 D2 A3 C3 D3 A1")]
+    [InlineData("Enter", "A2:C2", "A2 A3 C1 C3 D1 D2 D3 A1")]
+    [InlineData("Enter", "B1:C3", "A2 A3 B1 D1 D2 D3 A1")]
+    public void AMergeThatBeginsInAHiddenColumnHasOneTurn(string key, string merge, string round)
+    {
+        Merge(merge);
+        HideColumn(1);
+        AssertRound(new GridSelection(Cell("D3"), Cell("A1"), []), key, round);
+    }
+
+    [Theory]
+    [InlineData("Tab", "B2:B3", "B1 C1 A3 B2 C3 A4 B4 C4 A1")]
+    [InlineData("Enter", "B2:B3", "A3 A4 B1 B2 B4 C1 C3 C4 A1")]
+    [InlineData("Tab", "A2:C3", "B1 C1 A2 A4 B4 C4 A1")]
+    public void AMergeThatBeginsInAHiddenRowHasOneTurn(string key, string merge, string round)
+    {
+        Merge(merge);
+        HideRows(2, 2);
+        AssertRound(new GridSelection(Cell("C4"), Cell("A1"), []), key, round);
+    }
+
+    private void AssertRound(GridSelection selection, string key, string round)
+    {
+        var cells = round.Split(' ');
+        Assert.Equal(cells, Starts(selection, key, cells.Length));
+        Assert.Equal(cells.Reverse().Skip(1).Append("A1"), Starts(selection, "S+" + key, cells.Length));
     }
 
     [Fact]
@@ -378,6 +423,17 @@ public sealed class NavigationTests
 
             Assert.Equal(cellsInOrder.Skip(1).Append("A1"), Starts(selection, "Enter", cellsInOrder.Length));
             Assert.Equal(cellsInOrder.Reverse(), Starts(selection, "S+Enter", cellsInOrder.Length));
+
+            // Whole columns by their headers cut merges: the part inside has its turn in its first cell.
+            var cut = new CellRange(new CellRef(2, 2), new CellRef(5, 5));
+            var parts = Enumerable.Range(0, 16).Select(i => new CellRef(2 + (i % 4), 2 + (i / 4))).Where(IsFirstOfItsPart).Select(c => c.ToString()).ToArray();
+            selection = new GridSelection(cut.Last, cut.First, []);
+
+            Assert.Equal(parts.Skip(1).Append("C3"), Starts(selection, "Enter", parts.Length));
+            Assert.Equal(parts.Reverse(), Starts(selection, "S+Enter", parts.Length));
+
+            bool IsFirstOfItsPart(CellRef cell) => _sheet.Merges.Where(m => m.Contains(cell)).All(m =>
+                cell == new CellRef(Math.Max(m.First.Row, cut.First.Row), Math.Max(m.First.Col, cut.First.Col)));
         }
     }
 
@@ -543,6 +599,30 @@ public sealed class NavigationTests
 
         // The edge of the frozen column is taken from both sides, that of the one scrolled out is not there.
         Assert.Equal(("ColumnEdge A1", "ColumnEdge A1"), (Hit(scrolled, 93, 10), Hit(scrolled, 96, 10)));
+    }
+
+    // For a view whose headers cannot be dragged, and that scrolls to what the pointer is on.
+    [Fact]
+    public void WhatIsUnderAPointIsNeitherAnEdgeNorTheStartOfAMerge()
+    {
+        HideColumn(2);
+        _sheet.Merges.Add(new CellRange(new CellRef(4, 0), new CellRef(8, 1)));
+        var frame = Frame();
+
+        // Both sides of the edges between A and B, B and D (C is hidden), and rows 1 and 2.
+        Assert.Equal(("ColumnHeader A1", "ColumnHeader B1"), (Under(94, 10), Under(96, 10)));
+        Assert.Equal(("ColumnHeader B1", "ColumnHeader D1"), (Under(158, 10), Under(160, 10)));
+        Assert.Equal(("RowHeader A1", "RowHeader A2"), (Under(10, 39), Under(10, 41)));
+        Assert.Equal(("Cell B8", "Corner A1", "None A1"), (Under(100, 170), Under(5, 5), Under(-1, 10)));
+
+        // The edge is still there for whoever asks for it.
+        Assert.Equal(("ColumnEdge A1", "ColumnEdge B1", "RowEdge A1", "Cell A5"), (Hit(frame, 96, 10), Hit(frame, 160, 10), Hit(frame, 10, 41), Hit(frame, 100, 170)));
+
+        string Under(float x, float y)
+        {
+            var hit = GridHit.Under(frame, new SKPoint(x, y));
+            return hit.Kind + " " + hit.Cell;
+        }
     }
 
     [Fact]

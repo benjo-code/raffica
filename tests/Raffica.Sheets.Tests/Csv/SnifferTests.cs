@@ -8,7 +8,7 @@ public sealed class SnifferTests
 {
     private static readonly Encoding s_1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
-    private static CsvFormat Detect(string text) => CsvSniffer.Detect(Encoding.UTF8.GetBytes(text), isWholeFile: true);
+    private static CsvFormat Detect(string text, CsvOptions? options = null) => CsvSniffer.Detect(Encoding.UTF8.GetBytes(text), isWholeFile: true, options);
 
     private static CsvProblem ProblemOf(byte[] head) =>
         Assert.Throws<CsvFormatException>(() => CsvSniffer.Detect(head, isWholeFile: true)).Problem;
@@ -84,6 +84,58 @@ public sealed class SnifferTests
         Assert.Equal((separator, mark), (format.Separator, format.DecimalMark));
     }
 
+    [Fact]
+    public void AGivenSeparatorIsUsed()
+    {
+        // By itself the file would be read with a semicolon.
+        const string Text = "a;b|c\n1;2|3\n";
+        Assert.Equal(';', Detect(Text).Separator);
+        foreach (var separator in ";,\t|")
+        {
+            Assert.Equal(separator, Detect(Text, new CsvOptions { Separator = separator }).Separator);
+        }
+
+        using var files = new CsvFixture();
+        var import = files.ReadText(Text, new CsvOptions { Separator = '|' });
+        Assert.Equal(["1;2", "3"], CsvFixture.Row(import, 1));
+        Assert.Equal('|', import.Format.Separator);
+    }
+
+    [Theory]
+    [InlineData("1,5;2", ',', '.')]
+    [InlineData("a;b\n1,5;2\n", ';', ',')]
+    [InlineData("a;b\n1.5;2\n", ';', '.')]
+    [InlineData("a|b;c\n1,5|2\n", '|', ',')]
+    [InlineData("a,b\n\"1,5\",x\n", ',', ',')]
+    public void TheDecimalMarkFollowsAGivenSeparator(string text, char separator, char mark)
+    {
+        var format = Detect(text, new CsvOptions { Separator = separator });
+
+        Assert.Equal((separator, mark), (format.Separator, format.DecimalMark));
+    }
+
+    [Fact]
+    public void AGivenDecimalMarkIsUsed()
+    {
+        const string Text = "a;b\n1.234;1,5\n2.5;x\n";
+        using var files = new CsvFixture();
+
+        Assert.Equal([ColumnType.Number, ColumnType.Text], files.ReadText(Text, new CsvOptions { DecimalMark = '.' }).Columns.Select(c => c.Type));
+        Assert.Equal((';', ','), (Detect(Text, new CsvOptions { DecimalMark = ',' }).Separator, Detect(Text, new CsvOptions { DecimalMark = ',' }).DecimalMark));
+    }
+
+    [Fact]
+    public void EqualSeparatorAndDecimalMarkAreRefused()
+    {
+        using var files = new CsvFixture();
+        var path = files.Write("a,b\n1,2\n");
+
+        Assert.Throws<ArgumentException>(() => CsvFile.Open(path, new CsvOptions { Separator = ',', DecimalMark = ',' }));
+        Assert.Throws<ArgumentException>(() => CsvFile.Open(path, new CsvOptions { Separator = ':' }));
+        Assert.Throws<ArgumentException>(() => CsvFile.Open(path, new CsvOptions { DecimalMark = ';' }));
+        CsvFile.Open(path, new CsvOptions { Separator = ',', DecimalMark = '.' }).Dispose();
+    }
+
     [Theory]
     [InlineData("'a','b'\n'1','x, y'\n", '\'')]
     [InlineData("'a',\"b\"\n", '"')]
@@ -100,6 +152,8 @@ public sealed class SnifferTests
     public void BinaryDataIsRefused()
     {
         Assert.Equal(CsvProblem.Binary, ProblemOf([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x21, 0x00, 0xFF, 0x00]));
+        Assert.Equal(CsvProblem.Binary, ProblemOf([1, 0, 0, 0, 2, 0, 0, 0, 200, 0, 0, 0]));
+        Assert.Equal(CsvProblem.Binary, ProblemOf([0, 0, 0, 0, 0, 0, 0, 0]));
         Assert.Equal(CsvProblem.Binary, ProblemOf([.. Enumerable.Range(0, 2000).Select(i => i % 3 == 0 ? (byte)1 : (byte)'a')]));
     }
 
@@ -110,7 +164,17 @@ public sealed class SnifferTests
         Assert.Equal(CsvProblem.Utf16, ProblemOf([0xFE, 0xFF, .. Encoding.BigEndianUnicode.GetBytes("a,b\r\n")]));
         Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.Unicode.GetBytes("a,b\r\n1,2\r\n")));
         Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.BigEndianUnicode.GetBytes("a,b\r\n1,2\r\n")));
+        foreach (var text in new[] { "a", "a,", "a,b", "a,b\n" })
+        {
+            Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.Unicode.GetBytes(text)));
+            Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.BigEndianUnicode.GetBytes(text)));
+            Assert.Equal(CsvProblem.Utf32, ProblemOf(Encoding.UTF32.GetBytes(text)));
+        }
+
         Assert.Equal(CsvProblem.Utf32, ProblemOf([0xFF, 0xFE, 0, 0, .. Encoding.UTF32.GetBytes("a,b\r\n")]));
         Assert.Equal(CsvProblem.Utf32, ProblemOf([0, 0, 0xFE, 0xFF, 0, 0, 0, (byte)'a']));
+        Assert.Equal(CsvProblem.Utf32, ProblemOf(Encoding.UTF32.GetBytes("a,b\r\n1,2\r\n")));
+        Assert.Equal(CsvProblem.Utf32, ProblemOf(new UTF32Encoding(bigEndian: true, byteOrderMark: false).GetBytes("Größe,b\r\n1,€\r\n")));
+        Assert.Equal(CsvProblem.Utf32, ProblemOf(new UTF32Encoding(bigEndian: true, byteOrderMark: false).GetBytes("a,b\r\n")[..18]));
     }
 }

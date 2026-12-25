@@ -127,6 +127,57 @@ public sealed partial class PdfExportTests
         Assert.Equal(["office affluent", "action", "an action list of notifications"], lines);
     }
 
+    /// <summary>Installed fonts that all have the same answer.</summary>
+    private sealed class OneFont(FontFace face) : ISystemFonts
+    {
+        public FontFace? Match(string family, bool bold, bool italic) => face;
+    }
+
+    private static string TextOfExportIn(FontFace face, string text)
+    {
+        var style = (face.Bold ? "<w:b/>" : string.Empty) + (face.Italic ? "<w:i/>" : string.Empty);
+        var body = $"<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Installed\" w:hAnsi=\"Installed\" w:eastAsia=\"Installed\" w:cs=\"Installed\"/>{style}</w:rPr><w:t>{text}</w:t></w:r></w:p>";
+        var pages = Pages(Finish(DocumentLayout.Create(LayoutModel.Document(body + Sect()), FontCatalog.CreateShipped(new OneFont(face)), new LayoutOptions())));
+        Assert.All(Runs(pages[0]), run => Assert.Same(face, run.Face));
+        return Assert.Single(TextsOf(Export(pages))).Trim();
+    }
+
+    // Skia refuses the bytes of some installed fonts, and such a face draws with the typeface of the system itself.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void TextOfAFaceThatDrawsWithTheInstalledTypefaceIsTextInThePdf(bool bold, bool italic)
+    {
+        var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+        var installed = SKFontManager.Default.MatchCharacter(null, style, null, 'R');
+        Assert.SkipWhen(installed is null, "This system has no installed font.");
+        var face = FontFace.FromTypeface(installed, "Installed", bold, italic, (_, _) => null);
+        Assert.NotNull(face);
+        Assert.Same(installed, face.Typeface);
+
+        Assert.Equal("Readable 123", TextOfExportIn(face, "Readable 123"));
+    }
+
+    // The faces as they come from the system: on macOS 15 the one for Japanese is of the kind above.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void TextOfAFallbackFaceOfTheSystemIsTextInThePdf(bool bold, bool italic)
+    {
+        const string Text = "\u65E5\u672C\u8A9E";
+        var catalog = FontCatalog.CreateShipped();
+        var face = catalog.ResolveFallback(Text[0], bold, italic);
+        Assert.SkipWhen(face is null, "This system has no font with Japanese characters.");
+        Assert.Equal((bold, italic), (face.Bold, face.Italic));
+        Assert.All(Text, c => Assert.Same(face, catalog.ResolveFallback(c, bold, italic)));
+
+        Assert.Equal(Text, TextOfExportIn(face, Text));
+    }
+
     [Fact]
     public void OnlyAWordWithALigatureBecomesOneCluster()
     {

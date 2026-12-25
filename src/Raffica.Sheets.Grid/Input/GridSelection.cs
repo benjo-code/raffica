@@ -16,6 +16,9 @@ public sealed record GridSelection(CellRef Active, CellRef Anchor, IReadOnlyList
     /// </summary>
     public CellRef? Start { get; init; }
 
+    /// <summary>The cell that has the input: what a formula bar shows.</summary>
+    public CellRef Input => Start ?? Active;
+
     /// <summary>The corner opposite to <see cref="Start"/> before the selection grew over merges; null when it is the active cell.</summary>
     internal CellRef? Reach { get; init; }
 
@@ -24,6 +27,14 @@ public sealed record GridSelection(CellRef Active, CellRef Anchor, IReadOnlyList
     /// ranges overlap.
     /// </summary>
     internal int? Area { get; init; }
+
+    /// <summary>Whether the primary range is a single cell or the whole of one merge, which counts as one.</summary>
+    public bool IsOneCell(GridSheet sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        var range = Primary;
+        return range.First == range.Last || sheet.MergeAt(range.First) == range;
+    }
 
     public static GridSelection At(CellRef cell) => new(cell, cell, []);
 }

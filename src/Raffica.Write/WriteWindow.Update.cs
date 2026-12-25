@@ -208,7 +208,7 @@ internal sealed partial class WriteWindow : IUpdateHost
         // The documents with a file (an untitled one the user did not save has nothing to open), then the files that still wait to be opened: they would be lost with the process.
         var tabs = Workspace.Tabs.Where(tab => !string.IsNullOrEmpty(tab.Path)).ToList();
         var entries = tabs.Select(tab => new SessionTab(tab.Path!, null))
-            .Concat(_pendingHandover.Select(path => new SessionTab(path, null)))
+            .Concat(PendingHandover.Select(path => new SessionTab(path, null)))
             .ToList();
         if (entries.Count == 0)
         {

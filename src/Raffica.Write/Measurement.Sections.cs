@@ -173,7 +173,7 @@ internal sealed partial class Measurement
             var place = name == "remove-marker" ? AfterAMarker(view, model) : places.FirstOrDefault(p => p.Name == wanted);
             if (place is null)
             {
-                _error.WriteLine($"error: the document has no place '{wanted}' for '{name}'");
+                Error.WriteLine($"error: the document has no place '{wanted}' for '{name}'");
                 continue;
             }
 

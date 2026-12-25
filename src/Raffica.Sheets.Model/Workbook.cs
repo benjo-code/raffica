@@ -73,6 +73,11 @@ public sealed class Workbook : IChangeOwner
     /// <summary>Whether <see cref="Worksheet.SetValue"/> or <see cref="Worksheet.SetFormula"/> changed a cell since the workbook was read or saved.</summary>
     public bool ChangedCells { get; internal set; }
 
+    /// <summary>
+    /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
+    /// </summary>
+    public int FirstSheetToShow() => IsToShow(_activeSheet) ? _activeSheet : _sheets.FindIndex(IsToShow);
+
     /// <summary>Adds an empty, loaded sheet at the end.</summary>
     public Worksheet AddSheet(string name)
     {
@@ -89,13 +94,21 @@ public sealed class Workbook : IChangeOwner
 
     void IChangeOwner.RaiseChanged() => Revision++;
 
+    private static bool IsToShow(Worksheet sheet) => sheet is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible };
+
+    private bool IsToShow(int index) => index >= 0 && index < _sheets.Count && IsToShow(_sheets[index]);
+
     /// <summary>Sets the active sheet for a reader, which must keep it inside <see cref="Sheets"/>.</summary>
     internal void FillActiveSheet(int index) => _activeSheet = index;
 
     internal void FillCalc(CalcSettings calc) => _calc = calc;
 
     /// <summary>Puts an empty sheet that is not loaded in the place of one, for a reader that is done with it.</summary>
-    internal void ForgetSheet(int index) => _sheets[index] = new Worksheet(this, index, _sheets[index].Name) { IsLoaded = false };
+    internal void ForgetSheet(int index)
+    {
+        var old = _sheets[index];
+        _sheets[index] = new Worksheet(this, index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
+    }
 
     /// <summary>Makes the present state the clean one, of the workbook, its styles and every sheet.</summary>
     internal void MarkClean()

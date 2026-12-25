@@ -9,6 +9,7 @@
     <Project Path="src/Raffica.Ocr/Raffica.Ocr.csproj" />
     <Project Path="src/Raffica.Pdf/Raffica.Pdf.csproj" />
     <Project Path="src/Raffica.Pdfium/Raffica.Pdfium.csproj" />
+    <Project Path="src/Raffica.Sheets/Raffica.Sheets.csproj" />
     <Project Path="src/Raffica.Sheets.Csv/Raffica.Sheets.Csv.csproj" />
     <Project Path="src/Raffica.Sheets.Engine/Raffica.Sheets.Engine.csproj" />
     <Project Path="src/Raffica.Sheets.Grid/Raffica.Sheets.Grid.csproj" />
@@ -27,6 +28,7 @@
     <Project Path="tests/Raffica.Hosting.Tests/Raffica.Hosting.Tests.csproj" />
     <Project Path="tests/Raffica.Pdf.Tests/Raffica.Pdf.Tests.csproj" />
     <Project Path="tests/Raffica.Render.Tests/Raffica.Render.Tests.csproj" />
+    <Project Path="tests/Raffica.Sheets.App.Tests/Raffica.Sheets.App.Tests.csproj" />
     <Project Path="tests/Raffica.Sheets.Tests/Raffica.Sheets.Tests.csproj" />
     <Project Path="tests/Raffica.Shell.Tests/Raffica.Shell.Tests.csproj" />
     <Project Path="tests/Raffica.Write.App.Tests/Raffica.Write.App.Tests.csproj" />

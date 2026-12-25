@@ -17,7 +17,19 @@ public static class GridScroll
         return (Clamp(g.Columns, ViewPanes.Of(g, s, v with { ScrollY = y }).Across, v.ScrollX), y);
     }
 
-    /// <summary>The smallest scroll that shows a cell or its merge whole; a larger one than the view from its start.</summary>
+    /// <summary>What headers and frozen cells leave of a view for the part that scrolls. In a direction where that is 0 every scroll is clamped to 0.</summary>
+    public static (double X, double Y) Room(GridGeometry g, GridSheet s, in GridViewport v)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        ArgumentNullException.ThrowIfNull(s);
+        var panes = ViewPanes.Of(g, s, v);
+        return (panes.Across.Room, panes.Down.Room);
+    }
+
+    /// <summary>
+    /// The smallest scroll that shows a cell or its merge whole; a larger one than the view from its start. A frozen cell and one before the frozen ones, which
+    /// is never shown, scroll nothing.
+    /// </summary>
     public static (double X, double Y) Reveal(GridGeometry g, GridSheet s, in GridViewport v, CellRef cell)
     {
         ArgumentNullException.ThrowIfNull(g);
@@ -25,6 +37,19 @@ public static class GridScroll
         var range = s.MergeAt(cell) ?? new CellRange(cell, cell);
         var moved = v with { ScrollY = Reveal(g.Rows, ViewPanes.Of(g, s, v).Down, range.First.Row, range.Last.Row) };
         moved = moved with { ScrollX = Reveal(g.Columns, ViewPanes.Of(g, s, moved).Across, range.First.Col, range.Last.Col) };
+        return Clamp(g, s, moved);
+    }
+
+    /// <summary>
+    /// The smallest scroll that shows the row and the column of a cell whole, whatever it is merged with. In a direction where one is larger than the view
+    /// nothing scrolls. For a cell that the pointer is on, which must not run away from it.
+    /// </summary>
+    public static (double X, double Y) Uncover(GridGeometry g, GridSheet s, in GridViewport v, CellRef cell)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        ArgumentNullException.ThrowIfNull(s);
+        var moved = v with { ScrollY = Uncover(g.Rows, ViewPanes.Of(g, s, v).Down, cell.Row) };
+        moved = moved with { ScrollX = Uncover(g.Columns, ViewPanes.Of(g, s, moved).Across, cell.Col) };
         return Clamp(g, s, moved);
     }
 
@@ -44,26 +69,29 @@ public static class GridScroll
     }
 
     private static double Clamp(AxisIndex axis, in ViewPane pane, double scroll) =>
-        pane.Room <= 0 || double.IsNaN(scroll) ? 0 : Math.Clamp(scroll, 0, Math.Max(0, axis.Total - pane.FrozenSize - pane.Room));
+        pane.Room <= 0 || double.IsNaN(scroll) ? 0 : Math.Clamp(scroll, 0, Math.Max(0, axis.Total - pane.BodyStart - pane.Room));
 
     private static double Reveal(AxisIndex axis, in ViewPane pane, int first, int last)
     {
         first = Math.Clamp(first, 0, axis.Count - 1);
-        if (first < pane.FrozenCount)
+        if (first < pane.FrozenTo)
         {
             return pane.Scrolled;
         }
 
-        var (start, end) = (axis.Offset(first) - pane.FrozenSize, axis.Offset(Math.Clamp(last, first, axis.Count - 1) + 1) - pane.FrozenSize);
+        var (start, end) = (axis.Offset(first) - pane.BodyStart, axis.Offset(Math.Clamp(last, first, axis.Count - 1) + 1) - pane.BodyStart);
         var (top, bottom) = (pane.Scrolled, pane.Scrolled + pane.Room);
         return (start >= top && end <= bottom) || (start <= top && end >= bottom) ? top
             : start < top || end - start >= pane.Room ? start
             : end - pane.Room;
     }
 
+    private static double Uncover(AxisIndex axis, in ViewPane pane, int index) =>
+        index < axis.Count && axis.Size(index) > pane.Room ? pane.Scrolled : Reveal(axis, pane, index, index);
+
     private static double Zoom(AxisIndex from, AxisIndex to, in ViewPane old, in ViewPane pane, double point)
     {
-        var place = old.FrozenSize + old.Scrolled + (double.IsFinite(point) ? Math.Clamp(point - old.Split, 0, Math.Max(0, old.Room)) : 0);
+        var place = old.BodyStart + old.Scrolled + (double.IsFinite(point) ? Math.Clamp(point - old.Split, 0, Math.Max(0, old.Room)) : 0);
         var index = Math.Min(from.IndexAt(place), to.Count - 1);
         if (index < 0)
         {
@@ -72,6 +100,6 @@ public static class GridScroll
 
         var share = Math.Clamp((place - from.Offset(index)) / from.Size(index), 0, 1);
         var under = double.IsFinite(point) ? Math.Clamp(point - pane.Split, 0, Math.Max(0, pane.Room)) : 0;
-        return to.Offset(index) + (share * to.Size(index)) - pane.FrozenSize - under;
+        return to.Offset(index) + (share * to.Size(index)) - pane.BodyStart - under;
     }
 }

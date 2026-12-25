@@ -516,6 +516,35 @@ public sealed class StatusBarTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAppWithStepsAndALimitOfItsOwnZoomsByThem(bool isShownFirst)
+    {
+        double[] steps = [50, 75, 125, 400];
+        var (_, bar) = isShownFirst ? Show() : (null, new StatusBar());
+        bar.LargestZoom = 400;
+        bar.NextZoom = (zoom, isUp) => isUp ? steps.FirstOrDefault(s => s > zoom, 400) : steps.LastOrDefault(s => s < zoom, 50);
+        if (!isShownFirst)
+        {
+            Show(bar);
+        }
+
+        var slider = ControlHarness.Part<Slider>(bar, "PART_ZoomSlider");
+        var raised = new List<double>();
+        bar.ZoomChanged += (_, z) => raised.Add(z);
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomIn"));
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomIn"));
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomIn"));
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomOut"));
+        Click(ControlHarness.Part<Button>(bar, "PART_ZoomOut"));
+        Assert.Equal([125d, 400d, 400d, 125d, 75d], raised);
+        Assert.Equal((400, 75, 75), (slider.Maximum, slider.Value, bar.Zoom));
+
+        bar.Zoom = 800;
+        Assert.Equal((400, 400), (slider.Value, bar.Zoom));
+    }
+
+    [AvaloniaTheory]
     [InlineData(ThemeMode.Light, false)]
     [InlineData(ThemeMode.Dark, false)]
     [InlineData(ThemeMode.Light, true)]

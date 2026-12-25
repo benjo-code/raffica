@@ -153,6 +153,84 @@ Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made th
 - **One error takes sum and average away** and leaves the count, unless its row is hidden. `SelectionStats.Errors` says it to the status bar.
 - Not asked: numerical count, minimum and maximum, which this Excel does not show and whose setting was left alone, and ranges that overlap by clicking with Ctrl.
 
+## The formula bar and the figures
+
+Asked on 2026-12-25 (Excel 16.0 build 20625, German) with two throwaway scripts: they put values and formats into a visible Excel through COM, went to each cell and read the formula bar and the status bar through UI Automation. The cases are in `EditTextTests` and `StatusTests`.
+
+**The formula bar** (`NumberFormat.EditText`):
+
+| Value | Format | Formula bar |
+| --- | --- | --- |
+| 123456789012345 | General | `123456789012345` |
+| 1234567890123456789 | General | `1234567890123460000` |
+| 1E+20 | General | `100000000000000000000` |
+| 1E+21 | General, `0.00` | `1E+21` |
+| 1E-10 | General | `0,0000000001` |
+| 1.23456789012345E-09 | General | `1,23456789012345E-09` |
+| 1.5E-19 | General | `1,5E-19` |
+| 1234.5 | `#,##0.00` | `1234,5` |
+| 12345 | `0.00E+00` | `12345` |
+| 0.123456789 | `0%` | `12,3456789%` |
+| 45000 | `yyyy-mm-dd` | `15.03.2023` |
+| 45000 | `yyyy-mm-dd hh:mm` | `15.03.2023  00:00:00` |
+| 45000.25 | `yyyy-mm-dd` | `15.03.2023  06:00:00` |
+| 0 | `yyyy-mm-dd` | `00.01.1900` |
+| 60 | `yyyy-mm-dd` | `29.02.1900` |
+| -1 | `yyyy-mm-dd` | `-1` |
+| 0.5 | `hh:mm` | `12:00:00` |
+| 1.5 | `hh:mm`, `[h]:mm` | `01.01.1900  12:00:00` |
+| 45000.999999 | `yyyy-mm-dd hh:mm` | `15.03.2023  00:00:00` |
+| 0, counted from 1904 | `yyyy-mm-dd` | `01.01.1904` |
+| 0.5, counted from 1904 | `yyyy-mm-dd` | `01.01.1904  12:00:00` |
+| 0.5, counted from 1904 | `hh:mm` | `12:00:00` |
+| 1.5, counted from 1904 | `hh:mm` | `02.01.1904  12:00:00` |
+
+- **Fifteen digits, plain up to 21 characters,** scientific beyond.
+- **The time stands there when the value or the format has one, the date when the value has a day or the format shows one,** both with the seconds, in the form of the system and with two spaces between them.
+
+**The status bar** (`NumberFormat.FigureText`), numbers selected in a column of one format:
+
+| Format | Average | Sum |
+| --- | --- | --- |
+| `yyyy-mm-dd` | 2023-03-17 | 2392-11-05 |
+| `0%` | 31% | 125% |
+| `#,##0.00 "EUR"` | 3.086,25 EUR | 12.345,00 EUR |
+| General | 3086419,728 | 12345678,91 |
+| `0.0` | 833,3 | 3333,3 |
+| `[h]:mm` | 18:00:00 | 72:00:00 |
+| `hh:mm` | 18:00:00 | 36:00:00 |
+| `[h]` | 48:00:00 | 96:00:00 |
+| `mm:ss` | 0:21:36 | 0:43:12 |
+| `@` | 1,875 | 3,75 |
+| `0.0,` | 17,9 | 35,8 |
+| `# ?/?` | ` 3/8` | ` 3/4` |
+| `0.00E+00` | 6,17E+03 | 1,23E+04 |
+| `0.00;(0.00)`, -100 and -23 | (61,50) | (123,00) |
+| `0.00;[Red]-0.00`, -100 and -23 | -61,50 | -123,00 |
+| `0.00;[Red]0.00`, -100 and -23 | 61,50 | 123,00 |
+| `0;0` and `#,##0;[Red]#,##0`, -100 and -23 | 62 | 123 |
+| `yyyy-mm-dd`, -100 and -23 | not shown | not shown |
+| `0;;`, negative numbers, and `;;;` | not shown | not shown |
+| `"x"` | x | x |
+| `yyyy-mm-dd` and `0%`, the input in a date | 1961-08-08 | 2392-11-06 |
+| `yyyy-mm-dd` and `0%`, the input in a percentage | 2250141% | 18001125% |
+
+- **The figures have the number format of the cell that has the input.** With General there are no separators between the thousands, and the number has the digits of a cell in a wide column.
+- **A format with a time and without a day gives every figure as `[h]:mm:ss`,** so a sum of times goes on beyond a day.
+- **A cell without a value counts with its own format, or that of its column;** a heading with the format General gives General.
+- **Texts have a count alone, one cell and empty cells have nothing.**
+
+Different in Raffica Sheets:
+
+- 45000.999999 is `16.03.2023  00:00:00`. Excel rounds the clock up to midnight and leaves the day, so its bar is a day too early.
+- A line break in a text is a space. Excel's bar shows a second line, which UI Automation reads as nothing (`a`, line break, `b` as `ab`).
+- Logical values and errors have the words of the grid, which are English (`TRUE`, `#N/A`); the German Excel shows `WAHR` and `#NV` in cell and bar.
+- **A negative figure keeps its sign.** Under `0.00;[Red]0.00` the sum of -100 and -23 is `-123,00`, where Excel shows `123,00`: a cell says it with its colour, a figure has none. Raffica Sheets puts a minus sign in front unless the section for negative numbers has a word that the one for positive numbers lacks: `€ #,##0;[Red]#,##0` gives `-123`, `(123,00)` and `123 EUR` (`0;0 "EUR"`) stay. A figure that is rounded to zero has no sign.
+- A figure that the format does not show (a negative date, `0;;`, `;;;`) or that would be a word alone (`"x"`) is written as General, which says more than nothing.
+- A figure has no space in front of it, where Excel leaves the room of the format (` 3/8`), and no control characters or marks of direction from the words of its format.
+
+Not asked: least and greatest, which this Excel does not show.
+
 ## The grid's look (5.2a)
 
 Compared by eye on 2026-12-24 (Excel 16.0 build 20625, German, 96 dpi, dark theme around white cells; Claude looked, no person did): pictures of the Excel window beside `dotnet run --project bench/sheets-bench -c Release -- render --file <xlsx> --out <png> --sheet <n> --scale 1`, every sheet of four corpus files.
@@ -174,3 +252,38 @@ In all four the places of columns and rows, cut and overflowing texts, `####`, m
 4. **Wrapped lines** stand a whole number of pixels apart, `p`, and a cell of `h` pixels takes the lines that begin above its last pixel row: the third shows from `2p + 1` on. Read from pictures of 9 fonts in 8, 10, 11, 12 and 14 points with a colour for each line, in rows of 14 to 57 pixels. `p` is 20 for Calibri 11, 19 for Arial 11, 22 for Segoe UI 11, 17 for Arial 10. It is **the size in pixels + the descent + 1 + twice what the ascent is more than the size**, with the ascent and descent that Windows (GDI `TEXTMETRIC`) gives for that size: right for 208 of 216 fonts, sizes from 6 to 36 points and bold or italic faces, asked through the height of a fitted row. The other eight are 7 points of six fonts, and Segoe UI in 6 and 36 points. `ExcelLinePitch` has the values of these fonts in a table (the eight as Excel has them); other fonts go by their outlines and can be a pixel off, and so can a cut text in them have a line too many or too few. Not probed: zoom other than 100 percent (Sheets scales `p`), and Aptos, which is not installed here. *Before, the lines stood 1 and then 1.125 heights of the font apart, which gave Arial, Segoe UI and Times New Roman a line too many:* `ACutWrappedTextHasAsManyLinesAsInExcel`, `WrappedLinesStandAsFarApartAsInExcel`.
 5. **A text that runs over its neighbours hides the borders it crosses.** Seen beside the first question; Sheets draws them through the text. Not fixed.
 6. `distributed` from top to bottom begins with the first line when there is no room; Sheets centres the lines. Not fixed.
+
+### Panes frozen while the sheet is scrolled
+
+Asked on 2026-12-25 (the same Excel, by script): three workbooks scrolled to `C5`, then rows, columns or both frozen, saved and opened again.
+
+| Frozen | What Excel writes | What Excel shows after opening |
+|---|---|---|
+| 1 row | `sheetView topLeftCell="C5"`, `pane ySplit="1" topLeftCell="A6" state="frozenSplit"` | Row 5 frozen, the first scrolling row is 6, the first column C (panes `C5:Z5` and `C6:Z41`). Columns A and B can be scrolled to. |
+| 1 column | `sheetView topLeftCell="C5"`, `pane xSplit="1" topLeftCell="D1" state="frozenSplit"` | Column C frozen, the first scrolling column is D, the first row 5 (panes `C5:C41` and `D5:Z41`). Rows 1 to 4 can be scrolled to. |
+| 2 rows and 2 columns | `sheetView topLeftCell="C5"`, `pane xSplit="2" ySplit="2" topLeftCell="E7" state="frozenSplit"` | Panes `C5:D6`, `E5:Z6`, `C7:D41` and `E7:Z41`. Asked for row 1 and column 1 it stays at row 7 and column E. |
+
+So in a direction with frozen cells the `topLeftCell` of the view is the first frozen one, and what is before it is out of reach; the one of the pane is where the rest was scrolled to. **In a direction without frozen cells the pane's does not count: the view's says where it was scrolled to**, and all of it can be reached. *Was a bug (the pane's was taken for both), fixed:* `ADirectionWithoutASplitStartsWhereTheViewDoes`. The active pane has a `selection` without an `activeCell` in all three files, and Excel then has `A1` active. Not probed: a pane without a `topLeftCell`. In a direction with frozen cells Sheets takes the first cell behind them; in a direction without them the view's `topLeftCell` counts here too, and without one the first row or column.
+
+### Headers beside merged cells
+
+Asked on 2026-12-25 (Excel 16.0 build 20625) with real mouse and keys, on a sheet with the merges `B2:D2` and `F5:F7`:
+
+| Input | Selection | Active cell |
+|---|---|---|
+| click header D | D:D | D1 |
+| click header D, then Shift+Right | B:E | D1 |
+| click header C | C:C | C1 |
+| click header C, then Shift+Left | A:D | C1 |
+| click header B | B:B | B1 |
+| drag header D to E | D:E | D1 |
+| drag header A to B | A:B | A1 |
+| click D, Shift+click E | D:E | D1 |
+| click E, Ctrl+click C | E:E and C:C | C1 |
+| click row header 6 | 6:6 | A6 |
+| drag row header 6 to 8 | 6:8 | A6 |
+| click D9, Ctrl+Space | B:D | D9 |
+| D9, Ctrl+Space, then Shift+Right | B:E | D9 |
+| click A6, Shift+Space | 5:7 | A6 |
+
+**The pointer on a header takes exactly the lines it was on; the keys take in whole merges,** also when they go on from a header. *Was a bug (the pointer took them in too), fixed:* `HeadersBesideMergesAreTakenAsInExcel`. Not asked: where Enter and Tab go in a line that cuts a merge. In Sheets the part of the merge inside the selection has one turn, in its first cell (`EnterAndTabStayInALineThatCutsAMerge`).

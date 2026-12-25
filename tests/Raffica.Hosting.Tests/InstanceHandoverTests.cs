@@ -57,6 +57,25 @@ public sealed class InstanceHandoverTests : IDisposable
     }
 
     [Fact]
+    public void AHandoverThatFailsInAnyWayAnswersFalse()
+    {
+        // The caller then starts as an ordinary window: an exception here would end the program without one.
+        Assert.False(InstanceHandover.TryHandOver(UniqueName(), new UnreadableList()));
+        Assert.False(InstanceHandover.TryHandOver(string.Empty, [TouchFile("a.pdf")]));
+    }
+
+    private sealed class UnreadableList : IReadOnlyList<string>
+    {
+        public int Count => 1;
+
+        public string this[int index] => throw new InvalidOperationException("unreadable");
+
+        public IEnumerator<string> GetEnumerator() => throw new InvalidOperationException("unreadable");
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
     public async Task RelativePathsAreResolvedAgainstTheSendersFolder()
     {
         var name = UniqueName();

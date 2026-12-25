@@ -143,6 +143,30 @@ public sealed class RoundTripTests
     }
 
     [Fact]
+    public async Task PanesFrozenWhileScrolledKeepTheirPlaceWhenSomethingElseChanges()
+    {
+        const string views = "<sheetViews><sheetView topLeftCell=\"C5\" workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"3\" topLeftCell=\"H20\" activePane=\"bottomRight\" state=\"frozen\"/><selection pane=\"bottomRight\" activeCell=\"I30\" sqref=\"I30\"/></sheetView></sheetViews>";
+        using var file = OpenAll(new XlsxBuilder().Sheet(before: views));
+        var sheet = file.Workbook.Sheets[0];
+        sheet.SetValue(At("A1"), CellValue.Num(1));
+        var xml = sheet.View.Xml;
+
+        var cellOnly = await SavedPackage.SaveAsync(file);
+        Assert.Equal(xml, sheet.View.Xml);
+        sheet.View = sheet.View with { ZoomPercent = 75 };
+        var zoomed = await SavedPackage.SaveAsync(file);
+
+        foreach (var saved in new[] { cellOnly, zoomed })
+        {
+            using var reopened = saved.Open();
+            var view = reopened.Workbook.Sheets[0].View;
+            Assert.Equal((At("C5"), At("H20"), At("I30")), (view.FrozenFrom, view.ScrollStart, view.ActiveCell));
+        }
+
+        zoomed.AssertHolds(file.Workbook);
+    }
+
+    [Fact]
     public async Task TextWithCrControlCharactersAndLiteralEscapesComesBack()
     {
         string[] texts = ["a\r\nb", "\u0001", "_x000D_", "  both  ", "\ttab\t", "\nline\n", "<&>\"'", "]]>", "\uD800", "\uFFFF", "😀", "_x005F_x000D_", string.Empty, " "];

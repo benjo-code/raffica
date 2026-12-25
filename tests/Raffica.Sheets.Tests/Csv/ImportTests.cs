@@ -134,6 +134,19 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(46095, sheet.Cells.Get(1, 1).Number);
     }
 
+    // A column that becomes one of dates later adds no style, because others read the table by then.
+    [Theory]
+    [InlineData("")]
+    [InlineData("a,b\n1,x\n")]
+    [InlineData("a,b\n2026-03-14,14.03.2026\n")]
+    public void EveryImportHasBothDateFormats(string text)
+    {
+        var styles = _files.ReadText(text).Workbook.Styles;
+
+        Assert.Equal(["yyyy-mm-dd", "dd.mm.yyyy"], styles.CellFormats.Skip(1).Select(f => styles.NumberFormats[f.NumberFormatId]));
+        Assert.False(styles.IsDirty);
+    }
+
     [Fact]
     public void TheHeaderIsNeverTyped()
     {
@@ -438,6 +451,111 @@ public sealed class ImportTests : IDisposable
 
         Assert.ThrowsAny<OperationCanceledException>(() => file.ReadRest(cancelled.Token));
         Assert.Equal(5001, file.ReadRest(TestContext.Current.CancellationToken).Workbook.Sheets[0].Cells.RowCount);
+    }
+
+    /// <summary>What another program does to a file that is open.</summary>
+    public enum FileChange
+    {
+        Emptied,
+        CutOff,
+        Rewritten,
+
+        /// <summary>As <see cref="Rewritten"/>, with a cell that no sheet can hold.</summary>
+        RewrittenUnreadably,
+    }
+
+    // Many programs empty a file and then write it again. The rows that were found then are no table that ever was.
+    [Theory]
+    [InlineData(FileChange.Emptied, false)]
+    [InlineData(FileChange.Emptied, true)]
+    [InlineData(FileChange.CutOff, false)]
+    [InlineData(FileChange.CutOff, true)]
+    [InlineData(FileChange.Rewritten, false)]
+    [InlineData(FileChange.Rewritten, true)]
+    [InlineData(FileChange.RewrittenUnreadably, true)]
+    public void AFileThatIsCutOffOrRewrittenWhileItIsReadIsNoCompleteTable(FileChange change, bool hasFirstScreen)
+    {
+        var before = Encoding.UTF8.GetBytes("secret\n" + string.Concat(Enumerable.Repeat("1111\n", 20_000)));
+        var path = WriteOld(before);
+        using var file = CsvFile.Open(path, new CsvOptions(FirstRows: 20));
+        if (hasFirstScreen)
+        {
+            Assert.False(file.ReadFirstScreen().Complete);
+        }
+
+        Change(path, other =>
+        {
+            switch (change)
+            {
+                case FileChange.Emptied:
+                    other.SetLength(0);
+                    break;
+                case FileChange.CutOff:
+                    other.SetLength(before.Length - 5);
+                    break;
+                case FileChange.Rewritten:
+                    other.Write(Encoding.UTF8.GetBytes("secret\n" + string.Concat(Enumerable.Repeat("2222\n", 20_000))));
+                    break;
+                default:
+                    other.Position = 50_000;
+                    other.Write(Encoding.UTF8.GetBytes(new string('x', 40_000)));
+                    break;
+            }
+        });
+
+        var error = Assert.ThrowsAny<IOException>(() => file.ReadRest(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain("secret", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.GetFileName(path), error.ToString(), StringComparison.Ordinal);
+
+        // Asking again makes no table of it either.
+        Assert.ThrowsAny<IOException>(() => file.ReadRest(TestContext.Current.CancellationToken));
+    }
+
+    // The same for a file that the first screen would show whole.
+    [Fact]
+    public void ASmallFileThatIsRewrittenBeforeItIsReadIsNoCompleteTable()
+    {
+        var path = WriteOld("a\n1\n"u8);
+        using var file = CsvFile.Open(path);
+        Change(path, other => other.Write("a\n2\n"u8));
+
+        Assert.ThrowsAny<IOException>(file.ReadFirstScreen);
+    }
+
+    // A log that a program goes on writing.
+    [Theory]
+    [InlineData(3)]
+    [InlineData(20_000)]
+    public void AFileThatGrowsWhileItIsReadOpens(int rows)
+    {
+        var path = WriteOld(Encoding.UTF8.GetBytes("n\n" + string.Concat(Enumerable.Repeat("1\n", rows))));
+        using var file = CsvFile.Open(path, new CsvOptions(FirstRows: 20));
+        Append();
+        var first = file.ReadFirstScreen();
+        Append();
+
+        var all = file.ReadRest(TestContext.Current.CancellationToken);
+        Assert.Equal((true, rows + (first.Complete ? 2 : 3)), (all.Complete, all.Workbook.Sheets[0].Cells.RowCount));
+
+        void Append() => Change(path, other =>
+        {
+            other.Position = other.Length;
+            other.Write("2\n"u8);
+        });
+    }
+
+    /// <summary>A file of an hour ago: a file system with coarse times gives a change right after this another time then.</summary>
+    private string WriteOld(ReadOnlySpan<byte> bytes)
+    {
+        var path = _files.Write(bytes);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+        return path;
+    }
+
+    private static void Change(string path, Action<FileStream> change)
+    {
+        using var other = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        change(other);
     }
 
     [Fact]

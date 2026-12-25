@@ -9,6 +9,8 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+    <!-- For a file that is changed while it is read (XlsxFile.Open with beforePiece). -->
+    <InternalsVisibleTo Include="Raffica.Sheets.App.Tests" />
     <!-- For the calculation chain that is kept on purpose (XlsxFile.KeepCalcChain). -->
     <InternalsVisibleTo Include="sheets-corpus" />
   </ItemGroup>

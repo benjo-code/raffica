@@ -46,6 +46,32 @@ public sealed class AppFilesTests
     }
 
     [Fact]
+    public void SheetsHasItsOwnFilesAndInstance()
+    {
+        var sheets = AppFiles.Sheets;
+        var config = UserDataPaths.ConfigDirectory();
+
+        Assert.Equal(ShellSettingsStore.DefaultPath("Sheets"), sheets.ShellPathFor(null));
+        Assert.Equal(Path.Combine(config, "sheets-settings.json"), sheets.AppSettingsPathFor(null));
+        Assert.Equal(Path.Combine(config, "sheets-recent.json"), sheets.RecentPathFor(null));
+        Assert.Equal("raffica-sheets-" + Environment.UserName, sheets.InstanceName(null));
+
+        // The three apps share one config folder: no file and no instance name may meet, with the default place or a given settings file.
+        foreach (var given in new[] { null, Given })
+        {
+            foreach (var other in new[] { AppFiles.Pdf, AppFiles.Write })
+            {
+                string[] own = [sheets.AppSettingsPathFor(given), sheets.RecentPathFor(given)];
+                Assert.Empty(own.Intersect([other.AppSettingsPathFor(given), other.RecentPathFor(given)], StringComparer.OrdinalIgnoreCase));
+                Assert.NotEqual(other.InstanceName(given), sheets.InstanceName(given));
+            }
+        }
+
+        Assert.NotEqual(AppFiles.Pdf.ShellPathFor(null), sheets.ShellPathFor(null));
+        Assert.NotEqual(AppFiles.Write.ShellPathFor(null), sheets.ShellPathFor(null));
+    }
+
+    [Fact]
     public void InstanceNamesDifferBetweenAppsAndBySettingsFile()
     {
         Assert.Equal(SingleInstance.DefaultName, AppFiles.Pdf.InstanceName(null));

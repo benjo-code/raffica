@@ -48,7 +48,7 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
             {
                 var typed = BlockOf(row);
                 (typed.Numbers ??= new double[CellBlock.Rows])[row & CellBlock.Mask] = value;
-                typed.Kinds[row & CellBlock.Mask] = (byte)KindOf(Column);
+                typed.Kinds[row & CellBlock.Mask] = (byte)ColumnTyper.KindOf(Column);
                 return;
             }
 
@@ -102,8 +102,6 @@ internal sealed class ColumnFiller(CsvFormat format, BlockBudget budget)
 
         return _blocks;
     }
-
-    private static CellKind KindOf(CsvColumn column) => column.Type == ColumnType.Bool ? CellKind.Bool : CellKind.Number;
 
     private static void SetText(CellBlock block, int index, int id)
     {

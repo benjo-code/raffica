@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bars="using:Raffica.Sheets.Bars"
+             xmlns:frame="using:Raffica.Shell.Frame"
+             xmlns:grid="using:Raffica.Sheets.Grid"
+             x:Class="Raffica.Sheets.Documents.SheetPage">
+  <UserControl.Resources>
+    <ControlTheme x:Key="{x:Type bars:SheetTabList}" TargetType="bars:SheetTabList">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ScrollViewer x:Name="PART_ScrollViewer"
+                        Background="{TemplateBinding Background}"
+                        HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                        VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+            <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </ScrollViewer>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <!-- An index tab of the shell upside down: it hangs from the cells, and the line of the current one is at its foot. -->
+    <ControlTheme x:Key="{x:Type bars:SheetTab}" TargetType="bars:SheetTab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Secondary}" />
+      <Setter Property="Height" Value="27" />
+      <Setter Property="Padding" Value="15,0,18,0" />
+      <Setter Property="Margin" Value="0,0,1,0" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <!-- Inside the tab: the strip cuts off what is drawn outside. -->
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2"
+                  Margin="1"
+                  CornerRadius="3"
+                  BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+        </FocusAdornerTemplate>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Background="Transparent">
+            <frame:IndexTabShape Part="Fill" Side="Bottom" Fill="{TemplateBinding Background}" />
+            <frame:IndexTabShape Part="Edge" Side="Bottom" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1"
+                                 Margin="0.5,0,0.5,0.5" UseLayoutRounding="False" />
+            <frame:IndexTabShape x:Name="PART_Line" Part="Top" Side="Bottom" Stroke="{DynamicResource Raffica.Brush.Ink}"
+                                 StrokeThickness="2" IsVisible="False" />
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              VerticalContentAlignment="Center" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.DeskHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      </Style>
+      <!-- Behind the hover, so the current tab keeps its sheet under the pointer. -->
+      <Style Selector="^:selected">
+        <Setter Property="Background" Value="{DynamicResource Raffica.Brush.Surface.Band}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Raffica.Brush.Edge.Sheet}" />
+        <Setter Property="Foreground" Value="{DynamicResource Raffica.Brush.Text.Primary}" />
+      </Style>
+      <Style Selector="^:selected /template/ frame|IndexTabShape#PART_Line">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- The focus ring of the shell, inside the edge: the cells fill their place and cut off what is drawn outside. -->
+    <Style Selector="grid|GridView">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border AdornerLayer.IsClipEnabled="False"
+                  BorderThickness="2"
+                  BorderBrush="{DynamicResource Raffica.Brush.Focus.Ring}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+  <!-- An empty place takes no room. The grid brings its scroll bars. -->
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Decorator x:Name="FormulaBarPlace" />
+    <Decorator x:Name="NotesPlace" Grid.Row="1" />
+    <Decorator x:Name="FixBarPlace" Grid.Row="2" />
+    <Decorator x:Name="CellsPlace" Grid.Row="3" />
+    <Border x:Name="StatementPlace"
+            Grid.Row="3"
+            IsVisible="False"
+            Background="{DynamicResource Raffica.Brush.Surface.Band}">
+      <TextBlock x:Name="StatementText"
+                 Margin="24"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource Raffica.Brush.Text.Secondary}" />
+    </Border>
+    <Decorator x:Name="SheetTabsPlace" Grid.Row="4" />
+  </Grid>
+</UserControl>
