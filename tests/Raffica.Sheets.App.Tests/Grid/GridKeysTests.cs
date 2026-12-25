@@ -131,6 +131,43 @@ public sealed class GridKeysTests
         Assert.Equal((Range("A1:XFD1048576"), place), (grid.Selection.Primary, grid.Scroll));
     }
 
+    // Whole columns end in the last row of the sheet and whole rows in its last column: a key that adds one shows that one and does not go there.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddingToWholeColumnsAndRowsScrollsOnlyAcrossThem(bool macOs)
+    {
+        using var grid = new GridWindow(new SheetKit().Fill(3_000).Set("BA3000", 1).Scene(), macOs);
+        grid.View.ScrollBy(0, 5_000);
+        var place = grid.Scroll;
+        grid.Click(grid.Column(1));
+        grid.Press(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Assert.Equal((Range("B1:C1048576"), place), (grid.Selection.Primary, grid.Scroll));
+        for (var i = 0; i < 15; i++)
+        {
+            grid.Press(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        }
+
+        Assert.Equal((Range("B1:R1048576"), place.Y), (grid.Selection.Primary, grid.Scroll.Y));
+        Assert.True(grid.Scroll.X > 0);
+        Assert.InRange(grid.Column(17, 1).X, 0, grid.View.Bounds.Width);
+
+        place = grid.Scroll;
+        var rows = grid.WholeRows();
+        grid.Click(grid.Row(rows[^2]));
+        grid.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+        Assert.Equal((rows[^1], place), (grid.Selection.Primary.Last.Row, grid.Scroll));
+        grid.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+        Assert.Equal((rows[^1] + 1, rows[^1] + 1), (grid.Selection.Primary.Last.Row, grid.WholeRows()[^1]));
+        Assert.Equal(place.X, grid.Scroll.X);
+
+        grid.View.SelectAll();
+        grid.View.SelectAll();
+        place = grid.Scroll;
+        grid.Press(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Assert.Equal((Range("A1:XFD1048576"), place), (grid.Selection.Primary, grid.Scroll));
+    }
+
     // The first time the filled cells around, the second time the whole sheet.
     [AvaloniaFact]
     public void AllIsFirstTheDataAndThenTheSheet()

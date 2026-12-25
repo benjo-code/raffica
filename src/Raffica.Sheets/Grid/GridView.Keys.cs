@@ -111,10 +111,21 @@ internal sealed partial class GridView
                 return;
             }
 
+            // The corner of whole columns or rows is at the end of the sheet. What was added to them is shown, the way along them stays.
+            if (move.Shift && !isRound && AreWhole(to.Primary) is var (areColumns, areRows) && (areColumns || areRows))
+            {
+                var (x, y) = GridScroll.Uncover(_geometry!, scene.Sheet, Shown, to.Active);
+                ScrollTo(areRows ? _shownX : x, areColumns ? _shownY : y);
+                return;
+            }
+
             // Enter and Tab move the cell that has the input inside a selection, every other key the active corner.
             Reveal(isRound ? to.Input : to.Active, isPage ? from.Row : null);
         });
     }
+
+    private static (bool AreColumns, bool AreRows) AreWhole(CellRange range) =>
+        (range.First.Row == 0 && range.Last.Row == CellRef.MaxRows - 1, range.First.Col == 0 && range.Last.Col == CellRef.MaxColumns - 1);
 
     /// <summary>How many of the rows that scroll are in view with all of their height, at least one.</summary>
     private int RowsInView()
