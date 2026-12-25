@@ -381,6 +381,80 @@ public sealed class LinkTests
         Assert.Equal((true, false), (window.IsStartShown, cells.IsKeyboardFocusWithin));
     }
 
+    // The search field is a text box and keeps the keyboard when a document arrives, so it must not have it any more by then.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFileOpenedFromTheSearchOnStartGetsTheKeyboard(bool hasDocument)
+    {
+        using var fixture = new WindowFixture();
+        var window = hasDocument ? await fixture.ShowWithAsync(fixture.NewFile("before.xlsx")) : fixture.Show();
+        window.ShowStart();
+        Layout(window);
+        var file = fixture.NewFile("links.xlsx", WithLink(null, "A1"));
+        var picked = new TaskCompletionSource<IReadOnlyList<string>>();
+        window.FilePicker = _ => picked.Task;
+        window.Bar.Search.FocusAndSelect();
+        window.ChooseFromSearch(CommandOf(window, SheetsCommandIds.Open));
+        Layout(window);
+        picked.SetResult([file]);
+        await WaitAsync(() => window.Workspace.Active?.Path == file);
+        var cells = window.Workspace.Active!.View.Cells;
+        await WaitAsync(() => cells.Scene?.Sheet.IsComplete == true);
+        Layout(window);
+        Pump();
+        Assert.Equal((false, true), (window.IsStartShown, cells.IsKeyboardFocusWithin));
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(Cell("A2"), cells.Position.Selection.Active);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(SheetsCommandIds.Open)]
+    [InlineData(SheetsCommandIds.Settings)]
+    [InlineData(SheetsCommandIds.About)]
+    public void WhatIsCancelledOnStartLeavesTheKeyboardThere(string id)
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        window.FilePicker = _ => Task.FromResult<IReadOnlyList<string>>([]);
+        window.Bar.Search.FocusAndSelect();
+        window.ChooseFromSearch(CommandOf(window, id));
+        Layout(window);
+        Assert.Equal(id != SheetsCommandIds.Open, window.Host.IsOpen);
+        if (window.Host.IsOpen)
+        {
+            Press(window, PhysicalKey.Escape);
+            Layout(window);
+        }
+
+        Assert.Equal((true, false), (window.IsStartShown, window.Host.IsOpen));
+        Assert.True(window.Start.IsKeyboardFocusWithin);
+    }
+
+    // They take the keyboard after the cells got it.
+    [AvaloniaFact]
+    public async Task GoToCellAndTheNavigatorTakeTheKeyboardFromTheSearch()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, WithLink(null, "A1"));
+        Choose(SheetsCommandIds.GoTo);
+        Assert.Same(((Raffica.Sheets.Bars.FormulaBar)window.Workspace.Active!.View.FormulaBar!).NameBox, window.FocusManager!.GetFocusedElement());
+
+        Choose(SheetsCommandIds.Navigator);
+        Assert.Equal((true, true), (window.NavigatorHost.IsOpen, window.NavigatorHost.IsKeyboardFocusWithin));
+
+        // Closed the same way it gives the keyboard to the cells.
+        Choose(SheetsCommandIds.Navigator);
+        Assert.Equal((false, true), (window.NavigatorHost.IsOpen, cells.IsKeyboardFocusWithin));
+
+        void Choose(string id)
+        {
+            window.Bar.Search.FocusAndSelect();
+            window.ChooseFromSearch(CommandOf(window, id));
+            Layout(window);
+        }
+    }
+
     // ---- the keys of the window ----
 
     [AvaloniaFact]
