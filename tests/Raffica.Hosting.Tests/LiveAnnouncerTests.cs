@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Raffica.Hosting.Tests.Printing;
 using Xunit;
 
@@ -99,8 +100,10 @@ public sealed class LiveAnnouncerTests
         announcer.Say("A1");
         announcer.Release();
 
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-        PrintCardHost.Pump();
+        // A timer that starts later and runs longer: once it has fired, the one of the first delay has too.
+        var fired = false;
+        DispatcherTimer.RunOnce(() => fired = true, TimeSpan.FromMilliseconds(40));
+        await PrintCardHost.UntilAsync(() => fired);
         announcer.Say("A2");
 
         Assert.Equal(0, announcer.Speaks);

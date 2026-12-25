@@ -197,8 +197,8 @@ public sealed class HandoverQueueTests : IDisposable
         host.Show(Card());
         await ReceiveAsync(queue, waiting);
 
-        // Checked before the close was confirmed, delivered after it.
-        await Task.Run(() => queue.Receive([crossing]), TestContext.Current.CancellationToken);
+        // Checked before the close was confirmed, delivered after it. Received on this thread: with an await in between, the posted answer could run before the flag is set.
+        queue.Receive([crossing]);
         target.IsClosing = true;
         Pump();
         await ReceiveAsync(queue, late);
