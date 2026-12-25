@@ -73,6 +73,10 @@ internal sealed partial class SheetsWindow
     {
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
         Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
+        Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();
+        Actions[SheetsCommandIds.ZoomIn] = _ => ZoomByStep(isUp: true);
+        Actions[SheetsCommandIds.ZoomOut] = _ => ZoomByStep(isUp: false);
+        Actions[SheetsCommandIds.ZoomReset] = _ => ZoomTo(NormalZoom);
         Actions[SheetsCommandIds.SelectAll] = _ => SelectAllCells();
         Actions[SheetsCommandIds.OpenLink] = _ => OpenLinkOfCell();
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();

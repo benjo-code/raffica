@@ -176,6 +176,7 @@ internal sealed class SheetsTab : IDisposable
 
         _isDisposed = true;
         View.Cells.EndDrag();
+        View.Cells.Announcer.Release();
         _arrivals.Stop();
         _quiet?.Dispose();
         _reopening?.Cancel();

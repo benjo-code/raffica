@@ -97,6 +97,45 @@ internal static class SheetsStrings
     public static string NoteLinkNotOpened => Table.Get("NoteLinkNotOpened");
     public static string NotePlaceNotFound => Table.Get("NotePlaceNotFound");
     public static string NoteSheetHidden => Table.Get("NoteSheetHidden");
+    public static string NameBoxName => Table.Get("NameBoxName");
+    public static string NameBoxHelp => Table.Get("NameBoxHelp");
+    public static string FormulaBarName => Table.Get("FormulaBarName");
+    public static string FormulaBarReadOnly => Table.Get("FormulaBarReadOnly");
+    public static string FormulaBarLoading => Table.Get("FormulaBarLoading");
+    public static string FormulaBarNotRead => Table.Get("FormulaBarNotRead");
+    public static string NoteNoSuchPlace => Table.Get("NoteNoSuchPlace");
+    public static string ReasonZoomMax => Table.Get("ReasonZoomMax");
+    public static string ReasonZoomMin => Table.Get("ReasonZoomMin");
+    public static string ReasonZoomIsNormal => Table.Get("ReasonZoomIsNormal");
+    public static string StatusAverage => Table.Get("StatusAverage");
+    public static string StatusCount => Table.Get("StatusCount");
+    public static string StatusMin => Table.Get("StatusMin");
+    public static string StatusMax => Table.Get("StatusMax");
+    public static string StatusSum => Table.Get("StatusSum");
+    public static string StatusRowsLoading => Table.Get("StatusRowsLoading");
+    public static string StatusRowsNotRead => Table.Get("StatusRowsNotRead");
+    public static string CellTrue => Table.Get("CellTrue");
+    public static string CellFalse => Table.Get("CellFalse");
+    public static string CellErrorNull => Table.Get("CellErrorNull");
+    public static string CellErrorDiv0 => Table.Get("CellErrorDiv0");
+    public static string CellErrorValue => Table.Get("CellErrorValue");
+    public static string CellErrorRef => Table.Get("CellErrorRef");
+    public static string CellErrorName => Table.Get("CellErrorName");
+    public static string CellErrorNum => Table.Get("CellErrorNum");
+    public static string CellErrorNA => Table.Get("CellErrorNA");
+    public static string CellErrorSpill => Table.Get("CellErrorSpill");
+    public static string CellErrorCalc => Table.Get("CellErrorCalc");
+    public static string AnnounceEmpty => Table.Get("AnnounceEmpty");
+    public static string AnnounceLoading => Table.Get("AnnounceLoading");
+    public static string AnnounceFormula => Table.Get("AnnounceFormula");
+    public static string AnnounceDate => Table.Get("AnnounceDate");
+    public static string AnnouncePercent => Table.Get("AnnouncePercent");
+    public static string AnnounceRange => Table.Get("AnnounceRange");
+    public static string AnnounceOneRow => Table.Get("AnnounceOneRow");
+    public static string AnnounceRows => Table.Get("AnnounceRows");
+    public static string AnnounceOneColumn => Table.Get("AnnounceOneColumn");
+    public static string AnnounceColumns => Table.Get("AnnounceColumns");
+    public static string AnnounceRanges => Table.Get("AnnounceRanges");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

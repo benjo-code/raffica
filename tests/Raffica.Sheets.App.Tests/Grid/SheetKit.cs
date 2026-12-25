@@ -46,6 +46,24 @@ internal sealed class SheetKit
         return this;
     }
 
+    public SheetKit Set(string at, CellValue value)
+    {
+        Sheet.SetValue(Cell(at), value);
+        return this;
+    }
+
+    /// <summary>Gives a cell one of the built-in number formats.</summary>
+    public SheetKit Format(string at, int numberFormat)
+    {
+        if (_workbook.Styles.CellFormats.Count == 0)
+        {
+            _workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>"));
+        }
+
+        Sheet.SetStyle(Cell(at), _workbook.Styles.AddCellFormat(new CellFormat(numberFormat, 0, 0, 0, 0, "<xf/>")));
+        return this;
+    }
+
     public SheetKit Link(string range, string? target = null, string? location = null)
     {
         Sheet.Hyperlinks.Add(new Hyperlink(Range(range), target, location, null, null));

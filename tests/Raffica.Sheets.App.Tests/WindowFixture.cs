@@ -109,12 +109,20 @@ internal sealed class WindowFixture : IDisposable
     }
 
     /// <summary>Puts an open workbook into the window as far as the frame can tell: every command has an action, and the document slot takes the keyboard.</summary>
+    /// <param name="ran">Told instead of running a command that acts on the workbook.</param>
     public static Button PretendWorkbook(SheetsWindow window, Action<string>? ran = null)
     {
         window.HasWorkbook = static () => true;
         foreach (var command in Sheets.Commands.SheetsCommandCatalog.Commands)
         {
-            window.Actions.TryAdd(command.Id, _ => ran?.Invoke(command.Id));
+            if (ran is not null && !Sheets.Commands.SheetsCommandRules.ActsOnTheWindow(command.Id))
+            {
+                window.Actions[command.Id] = _ => ran(command.Id);
+            }
+            else
+            {
+                window.Actions.TryAdd(command.Id, static _ => { });
+            }
         }
 
         var page = new Button { Content = "sheet" };

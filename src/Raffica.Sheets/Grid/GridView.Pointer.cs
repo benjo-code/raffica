@@ -121,6 +121,17 @@ internal sealed partial class GridView
         }
     }
 
+    // The user ended the drag. The cells on its way were not said, the range is.
+    private void FinishDrag()
+    {
+        var hasMoved = _drag is { HasMoved: true };
+        EndDrag();
+        if (hasMoved)
+        {
+            Announce(_selection);
+        }
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -162,7 +173,7 @@ internal sealed partial class GridView
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
                 // It went up unseen, while another button is still down.
-                EndDrag();
+                FinishDrag();
                 return;
             }
 
@@ -183,7 +194,7 @@ internal sealed partial class GridView
         e.Handled = true;
         drag.At = e.GetPosition(this);
         ExtendDrag(drag);
-        EndDrag();
+        FinishDrag();
         if (drag is { HasMoved: true, Kind: GridHitKind.Cell, Over: { } over })
         {
             Uncover(over);
@@ -236,7 +247,7 @@ internal sealed partial class GridView
 
         drag.Over = over;
         drag.HasMoved = true;
-        Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, drag.Kind == GridHitKind.Cell ? FirstOf(Scene, over) : over), static () => { });
+        Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, drag.Kind == GridHitKind.Cell ? FirstOf(Scene, over) : over), static () => { }, isSaid: false);
     }
 
     private void UpdateDragScroll(Drag drag)

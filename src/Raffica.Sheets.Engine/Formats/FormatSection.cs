@@ -143,6 +143,9 @@ internal sealed class FormatSection
     /// <summary>The power of ten the number is multiplied with: two for each percent sign, minus three for each scaling comma.</summary>
     public int Scale { get; init; }
 
+    /// <summary>Whether a percent sign is one that counts in <see cref="Scale"/> and not a character that is only shown.</summary>
+    public bool HasPercent { get; init; }
+
     /// <summary>The places of a fraction, or null.</summary>
     public FractionForm? Fraction { get; init; }
 

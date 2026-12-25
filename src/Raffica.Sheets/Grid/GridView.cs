@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Raffica.Hosting;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 
@@ -59,6 +60,7 @@ internal sealed partial class GridView : Control
         AutomationProperties.SetName(this, SheetsStrings.CellsName);
         Bind(BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Band"));
         AddScrollBars();
+        Announcer = new LiveAnnouncer(AttachLiveRegion);
     }
 
     /// <summary>The scroll, the zoom or the sheet is another one. Never raised while the view is arranged or drawn.</summary>
@@ -169,7 +171,10 @@ internal sealed partial class GridView : Control
             to = GridPointer.Drag(scene.Sheet, to, GridHitKind.Cell, range.Last);
         }
 
-        Select(to, () => Change(() => _target = range.First));
+        Select(to, () => Change(() => _target = range.First), isSaid: false);
+
+        // Who asks for a place hears where he is, also when he was there already.
+        Announce(_selection);
     }
 
     /// <summary>The sizes of a sheet at a zoom, by the width of the digits of the font that its columns are measured in.</summary>

@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
@@ -79,6 +80,9 @@ public class Pane : ContentControl, IPaneStop
     /// <summary>Whether this is the document pane.</summary>
     public bool IsDocument { get => GetValue(IsDocumentProperty); set => SetValue(IsDocumentProperty, value); }
 
+    /// <summary>The control of the content that takes the keyboard when the pane gets it, as long as it can; null for the first one that can.</summary>
+    public Control? FocusTarget { get; set; }
+
     /// <summary>The command the close button runs; null for no close button.</summary>
     public CommandDefinition? CloseCommand { get => GetValue(CloseCommandProperty); set => SetValue(CloseCommandProperty, value); }
 
@@ -93,7 +97,7 @@ public class Pane : ContentControl, IPaneStop
     bool IPaneItem.IsAvailable => IsOpen && PaneFocus.IsOnScreen(this);
 
     /// <summary>
-    /// Moves the keyboard focus to the first control of the content that can take it, else to one of the footer or the header (the close button), else to the
+    /// Moves the keyboard focus to <see cref="FocusTarget"/>, else to the first control of the content that can take it, else to one of the footer or the header (the close button), else to the
     /// pane itself when it is focusable. False when there is none.
     /// </summary>
     public bool FocusFirst() => FocusFirst(NavigationMethod.Tab);
@@ -101,7 +105,9 @@ public class Pane : ContentControl, IPaneStop
     /// <summary>As <see cref="FocusFirst()"/>, with the way the focus moves (<see cref="PaneFocus.LastInput"/>): only the keyboard shows a ring.</summary>
     public bool FocusFirst(NavigationMethod method)
     {
-        var target = (_body is null ? null : PaneFocus.FirstFocusable(_body))
+        var wanted = FocusTarget is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } own && this.IsVisualAncestorOf(own) ? own : null;
+        var target = wanted
+            ?? (_body is null ? null : PaneFocus.FirstFocusable(_body))
             ?? PaneFocus.FirstFocusable(this)
             ?? (Focusable && IsEffectivelyVisible && IsEffectivelyEnabled ? this : null);
         return target?.Focus(method) ?? false;

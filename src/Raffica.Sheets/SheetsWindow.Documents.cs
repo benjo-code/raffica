@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Raffica.Fonts;
 using Raffica.Hosting;
+using Raffica.Sheets.Bars;
 using Raffica.Sheets.Dialogs;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Grid;
@@ -74,7 +75,9 @@ internal sealed partial class SheetsWindow
     {
         var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
         tab.View.Cells.FirstFrameDrawn += Ribbon.ReleaseBand;
+        tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab));
         AttachCells(tab);
+        AttachStatus(tab);
         tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
         tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
         tab.Changed += () =>
@@ -110,6 +113,9 @@ internal sealed partial class SheetsWindow
     private void ShowActiveTab()
     {
         DocumentPane.Content = Workspace.Active?.View;
+
+        // Not the name box, which comes first.
+        DocumentPane.FocusTarget = Workspace.Active?.View.Cells;
         if (Workspace.Active is null)
         {
             ShowStart();
@@ -121,6 +127,8 @@ internal sealed partial class SheetsWindow
         }
 
         Status.Message = null;
+        ShowZoom();
+        ShowFigures();
         UpdateTitle();
         RefreshCommandStates();
     }

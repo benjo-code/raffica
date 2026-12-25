@@ -113,6 +113,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
 
         var tokens = new List<FormatToken>(symbols.Count);
         int integer = integers, fraction = 0, exponent = exponentDigits, scale = 0;
+        var isPercent = false;
         var thousands = false;
         var attached = false; // whether a comma here belongs to the digits before it
         for (var i = 0; i < symbols.Count; i++)
@@ -168,7 +169,9 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
                 case SymbolKind.Colon when Count(i, symbols.Count) > 0 || (dotAt > i && Count(0, i) == 0):
                     return null; // with a dot and no digit Excel takes it for a time
                 default:
-                    scale += symbol.Kind == SymbolKind.Percent && exponentAt < 0 ? 2 : 0;
+                    var counts = symbol.Kind == SymbolKind.Percent && exponentAt < 0;
+                    scale += counts ? 2 : 0;
+                    isPercent |= counts;
                     tokens.Add(TokenOf(symbol));
                     attached = false;
                     break;
@@ -185,6 +188,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
             Decimals = decimals,
             HasThousands = thousands,
             Scale = scale,
+            HasPercent = isPercent,
         };
     }
 
@@ -297,6 +301,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
         var tokens = new List<FormatToken>(symbols.Count);
         var thousands = false;
         int integer = integers, numerator = numeratorEnd - start, commas = 0, scale = 0;
+        var isPercent = false;
         for (var i = 0; i < symbols.Count; i++)
         {
             var symbol = symbols[i];
@@ -325,6 +330,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
                     }
 
                     scale += symbol.Kind == SymbolKind.Percent ? 2 : 0;
+                    isPercent |= symbol.Kind == SymbolKind.Percent;
                     tokens.Add(TokenOf(symbol));
                     break;
             }
@@ -340,6 +346,7 @@ internal sealed class SectionBuilder(List<Symbol> symbols, int literalSize, uint
             Integers = integers,
             HasThousands = thousands,
             Scale = scale,
+            HasPercent = isPercent,
             Fraction = new FractionForm(
                 integers == 0 ? 0 : integerEnd - commas,
                 start - commas,

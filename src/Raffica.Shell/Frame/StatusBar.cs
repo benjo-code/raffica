@@ -42,7 +42,7 @@ public class StatusBar : TemplatedControl, IPaneStop
 
     /// <summary>The zoom in percent (10 to 800, the range of the viewer).</summary>
     public static readonly StyledProperty<double> ZoomProperty =
-        AvaloniaProperty.Register<StatusBar, double>(nameof(Zoom), 100, coerce: (_, v) => Math.Clamp(v, ZoomMinimum, ZoomMaximum));
+        AvaloniaProperty.Register<StatusBar, double>(nameof(Zoom), 100, coerce: (bar, v) => Math.Clamp(v, ZoomMinimum, ((StatusBar)bar).LargestZoom));
 
     /// <summary>Whether <see cref="Hint"/> is on show: it is set and <see cref="Message"/> is not.</summary>
     public static readonly DirectProperty<StatusBar, bool> IsHintShownProperty =
@@ -147,6 +147,26 @@ public class StatusBar : TemplatedControl, IPaneStop
     public string? ZoomText { get => GetValue(ZoomTextProperty); set => SetValue(ZoomTextProperty, value); }
 
     public double Zoom { get => GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
+
+    /// <summary>The largest zoom the user can choose, in percent; 800 unless the app has another one.</summary>
+    public double LargestZoom
+    {
+        get;
+        set
+        {
+            field = value;
+            CoerceValue(ZoomProperty);
+            if (_slider is not null)
+            {
+                _slider.Maximum = value;
+            }
+        }
+    } = ZoomMaximum;
+
+    /// <summary>
+    /// The zoom that the plus button (true) and the minus button (false) go to from the one that is shown; null for steps of 10. The slider goes in steps of 10 always.
+    /// </summary>
+    public Func<double, bool, double>? NextZoom { get; set; }
 
     /// <inheritdoc />
     string IPaneItem.Name => ShellStrings.PaneStatusBar;
@@ -253,7 +273,7 @@ public class StatusBar : TemplatedControl, IPaneStop
         if (_slider is not null)
         {
             _slider.Minimum = ZoomMinimum;
-            _slider.Maximum = ZoomMaximum;
+            _slider.Maximum = LargestZoom;
             _slider.TickFrequency = ZoomStep;
             _slider.IsSnapToTickEnabled = true;
             _slider.SmallChange = ZoomStep;
@@ -288,8 +308,8 @@ public class StatusBar : TemplatedControl, IPaneStop
 
         UpdateZoomValue();
 
-        Hook(e, "PART_ZoomOut", ShellStrings.ZoomOut, -ZoomStep);
-        Hook(e, "PART_ZoomIn", ShellStrings.ZoomIn, ZoomStep);
+        Hook(e, "PART_ZoomOut", ShellStrings.ZoomOut, isUp: false);
+        Hook(e, "PART_ZoomIn", ShellStrings.ZoomIn, isUp: true);
     }
 
     // A TextBlock is plain text for assistive technology and left out of the control view. A note with a text is a control element named by that text
@@ -324,7 +344,7 @@ public class StatusBar : TemplatedControl, IPaneStop
         }
     }
 
-    private void Hook(TemplateAppliedEventArgs e, string name, string label, double delta)
+    private void Hook(TemplateAppliedEventArgs e, string name, string label, bool isUp)
     {
         if (e.NameScope.Find<Button>(name) is not { } button)
         {
@@ -333,7 +353,17 @@ public class StatusBar : TemplatedControl, IPaneStop
 
         AutomationProperties.SetName(button, label);
         ToolTip.SetTip(button, new TooltipContent { Title = label });
-        button.Click += (_, _) => UserZoom(Zoom + delta);
+        button.Click += (_, _) =>
+        {
+            if (NextZoom is { } next)
+            {
+                ApplyUserZoom(next(Zoom, isUp));
+            }
+            else
+            {
+                UserZoom(Zoom + (isUp ? ZoomStep : -ZoomStep));
+            }
+        };
     }
 
     private void OnSliderChanged(object? sender, RangeBaseValueChangedEventArgs e)
@@ -344,10 +374,12 @@ public class StatusBar : TemplatedControl, IPaneStop
         }
     }
 
-    private void UserZoom(double value)
+    // The user zooms in steps of 10: the slider snaps on a click or a key, a value set in code snaps here.
+    private void UserZoom(double value) => ApplyUserZoom(Math.Round(value / ZoomStep, MidpointRounding.AwayFromZero) * ZoomStep);
+
+    private void ApplyUserZoom(double value)
     {
-        // The user zooms in steps of 10: the slider snaps on a click or a key, a value set in code snaps here.
-        var clamped = Math.Clamp(Math.Round(value / ZoomStep, MidpointRounding.AwayFromZero) * ZoomStep, ZoomMinimum, ZoomMaximum);
+        var clamped = Math.Clamp(value, ZoomMinimum, LargestZoom);
         SetCurrentValue(ZoomProperty, clamped);
         ZoomChanged?.Invoke(this, clamped);
     }

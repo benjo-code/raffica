@@ -75,7 +75,7 @@ internal sealed partial class GridView
         if (e.Key == Key.Escape && IsDragging)
         {
             e.Handled = true;
-            EndDrag();
+            FinishDrag();
         }
         else if (GridKeys.For(e.Key, e.KeyModifiers, MacOsKeys) is { } move)
         {
@@ -101,7 +101,7 @@ internal sealed partial class GridView
         EndDrag();
         var isPage = move.Key is NavigationKey.PageUp or NavigationKey.PageDown;
         var isRound = move.Key is NavigationKey.Enter or NavigationKey.Tab;
-        var from = move.Shift ? _selection.Active : _selection.Start ?? _selection.Active;
+        var from = move.Shift ? _selection.Active : _selection.Input;
         var to = GridNavigator.Move(scene.Sheet, _selection, move.Key, move.Shift, move.Control, isPage ? RowsInView() : 0);
         Select(to, () =>
         {
@@ -112,7 +112,7 @@ internal sealed partial class GridView
             }
 
             // Enter and Tab move the cell that has the input inside a selection, every other key the active corner.
-            Reveal(isRound ? to.Start ?? to.Active : to.Active, isPage ? from.Row : null);
+            Reveal(isRound ? to.Input : to.Active, isPage ? from.Row : null);
         });
     }
 
@@ -153,9 +153,11 @@ internal sealed partial class GridView
     }
 
     /// <summary>Selects something else and scrolls; both are done when it is said.</summary>
-    private void Select(GridSelection to, Action scroll)
+    /// <param name="isSaid">Whether a screen reader hears of it.</param>
+    private void Select(GridSelection to, Action scroll, bool isSaid = true)
     {
-        var isAnother = to != _selection;
+        var before = _selection;
+        var isAnother = to != before;
         if (isAnother)
         {
             _selection = to;
@@ -167,6 +169,10 @@ internal sealed partial class GridView
         if (isAnother)
         {
             SelectionChanged?.Invoke();
+            if (isSaid)
+            {
+                Announce(before);
+            }
         }
     }
 

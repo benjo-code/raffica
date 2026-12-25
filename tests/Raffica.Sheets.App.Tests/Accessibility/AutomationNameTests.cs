@@ -36,7 +36,7 @@ public sealed class AutomationNameTests
 
         // The cells and their two bars.
         var page = window.Workspace.Active!.View;
-        Assert.Equal(3, page.GetVisualDescendants().OfType<Control>().Count(IsOperated));
+        Assert.Equal(5, page.GetVisualDescendants().OfType<Control>().Count(IsOperated));
         foreach (var tab in window.Ribbon.Definition!.Tabs)
         {
             window.Ribbon.ActiveTab = tab;

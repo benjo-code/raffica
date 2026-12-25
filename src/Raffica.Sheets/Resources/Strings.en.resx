@@ -240,4 +240,121 @@
   <data name="NoteSheetHidden" xml:space="preserve">
     <value>That sheet is hidden, so it is not shown.</value>
   </data>
+  <data name="NameBoxName" xml:space="preserve">
+    <value>Name box</value>
+  </data>
+  <data name="NameBoxHelp" xml:space="preserve">
+    <value>Type a cell, a range or a name, then press Enter.</value>
+  </data>
+  <data name="FormulaBarName" xml:space="preserve">
+    <value>Formula bar</value>
+  </data>
+  <data name="FormulaBarReadOnly" xml:space="preserve">
+    <value>Read only. Cells cannot be changed in this version.</value>
+  </data>
+  <data name="FormulaBarLoading" xml:space="preserve">
+    <value>The content of this cell is loading.</value>
+  </data>
+  <data name="FormulaBarNotRead" xml:space="preserve">
+    <value>The content of this cell could not be read.</value>
+  </data>
+  <data name="NoteNoSuchPlace" xml:space="preserve">
+    <value>There is no such place in this workbook.</value>
+  </data>
+  <data name="ReasonZoomMax" xml:space="preserve">
+    <value>Already at the largest zoom.</value>
+  </data>
+  <data name="ReasonZoomMin" xml:space="preserve">
+    <value>Already at the smallest zoom.</value>
+  </data>
+  <data name="ReasonZoomIsNormal" xml:space="preserve">
+    <value>The zoom is 100% already.</value>
+  </data>
+  <data name="StatusAverage" xml:space="preserve">
+    <value>Average: {0}</value>
+  </data>
+  <data name="StatusCount" xml:space="preserve">
+    <value>Count: {0}</value>
+  </data>
+  <data name="StatusMin" xml:space="preserve">
+    <value>Min: {0}</value>
+  </data>
+  <data name="StatusMax" xml:space="preserve">
+    <value>Max: {0}</value>
+  </data>
+  <data name="StatusSum" xml:space="preserve">
+    <value>Sum: {0}</value>
+  </data>
+  <data name="StatusRowsLoading" xml:space="preserve">
+    <value>The selected rows are still being read.</value>
+  </data>
+  <data name="StatusRowsNotRead" xml:space="preserve">
+    <value>Some of the selected rows could not be read.</value>
+  </data>
+  <data name="CellTrue" xml:space="preserve">
+    <value>TRUE</value>
+  </data>
+  <data name="CellFalse" xml:space="preserve">
+    <value>FALSE</value>
+  </data>
+  <data name="CellErrorNull" xml:space="preserve">
+    <value>#NULL!</value>
+  </data>
+  <data name="CellErrorDiv0" xml:space="preserve">
+    <value>#DIV/0!</value>
+  </data>
+  <data name="CellErrorValue" xml:space="preserve">
+    <value>#VALUE!</value>
+  </data>
+  <data name="CellErrorRef" xml:space="preserve">
+    <value>#REF!</value>
+  </data>
+  <data name="CellErrorName" xml:space="preserve">
+    <value>#NAME?</value>
+  </data>
+  <data name="CellErrorNum" xml:space="preserve">
+    <value>#NUM!</value>
+  </data>
+  <data name="CellErrorNA" xml:space="preserve">
+    <value>#N/A</value>
+  </data>
+  <data name="CellErrorSpill" xml:space="preserve">
+    <value>#SPILL!</value>
+  </data>
+  <data name="CellErrorCalc" xml:space="preserve">
+    <value>#CALC!</value>
+  </data>
+  <data name="AnnounceEmpty" xml:space="preserve">
+    <value>empty</value>
+  </data>
+  <data name="AnnounceLoading" xml:space="preserve">
+    <value>loading</value>
+  </data>
+  <data name="AnnounceFormula" xml:space="preserve">
+    <value>formula</value>
+  </data>
+  <data name="AnnounceDate" xml:space="preserve">
+    <value>date</value>
+  </data>
+  <data name="AnnouncePercent" xml:space="preserve">
+    <value>percentage</value>
+  </data>
+  <data name="AnnounceRange" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
+  <data name="AnnounceOneRow" xml:space="preserve">
+    <value>1 row</value>
+  </data>
+  <data name="AnnounceRows" xml:space="preserve">
+    <value>{0} rows</value>
+  </data>
+  <data name="AnnounceOneColumn" xml:space="preserve">
+    <value>1 column</value>
+  </data>
+  <data name="AnnounceColumns" xml:space="preserve">
+    <value>{0} columns</value>
+  </data>
+  <data name="AnnounceRanges" xml:space="preserve">
+    <value>{0} ranges selected</value>
+  </data>
 </root>

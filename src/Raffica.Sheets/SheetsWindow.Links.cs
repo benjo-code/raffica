@@ -8,7 +8,7 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets;
 
 /// <summary>
-/// The commands that act on the cells, and the links in them. What a link says comes from the file: an address is shown in full and opened only after "Open", a place in the
+/// The commands that act on the cells, the name box and the links. What a link says comes from the file: an address is shown in full and opened only after "Open", a place in the
 /// workbook is shown at once, and everything else is refused in the status bar.
 /// </summary>
 internal sealed partial class SheetsWindow
@@ -52,20 +52,19 @@ internal sealed partial class SheetsWindow
         }
     }
 
-    private static Hyperlink? LinkOfCell(SheetsTab tab)
-    {
-        var selection = tab.View.Cells.Position.Selection;
-        return tab.View.Cells.LinkAt(selection.Start ?? selection.Active);
-    }
+    private static Hyperlink? LinkOfCell(SheetsTab tab) => tab.View.Cells.LinkAt(tab.View.Cells.Position.Selection.Input);
 
     /// <summary>Why a command that acts on the cells cannot do anything with those of the active file, or null.</summary>
-    private string? ReasonOfCells(string id)
+    private string? ReasonOfCells(string id) => Workspace.Active is not { } tab ? null : id switch
     {
-        if (id is not (SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink) || Workspace.Active is not { } tab)
-        {
-            return null;
-        }
+        SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
+        SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),
+        SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink => ReasonOfSelection(tab, id),
+        _ => null,
+    };
 
+    private static string? ReasonOfSelection(SheetsTab tab, string id)
+    {
         if (tab.View.Cells.Scene is not { } scene)
         {
             return tab.View.Statement ?? SheetsStrings.SheetLoading;
@@ -80,6 +79,26 @@ internal sealed partial class SheetsWindow
             : tab.Session.FailureOf(tab.ActiveSheet) is null ? SheetsStrings.ReasonLinksLoading
             : SheetsStrings.ReasonLinksNotRead;
     }
+
+    // ---- the name box ----
+
+    private void FocusNameBox() => (Workspace.Active?.View.FormulaBar as FormulaBar)?.FocusNameBox(_paneFocus.LastInput);
+
+    private bool GoToTyped(SheetsTab tab, string place)
+    {
+        // Out first, so that the same words again are read out again.
+        Status.Message = null;
+        Status.Message = GoToPlace(tab, place, SheetsStrings.NoteNoSuchPlace);
+        return Status.Message is null;
+    }
+
+    private void LeaveBar(SheetsTab tab)
+    {
+        Status.Message = null;
+        tab.View.Cells.Focus(_paneFocus.LastInput);
+    }
+
+    // ---- links ----
 
     private void FollowLink(SheetsTab tab, Hyperlink link)
     {
@@ -100,7 +119,7 @@ internal sealed partial class SheetsWindow
         }
 
         var place = link.Target is { Length: > 1 } inside ? inside[1..] : link.Location;
-        Status.Message = string.IsNullOrEmpty(place) ? SheetsStrings.NoteLinkNotOpened : GoToPlace(tab, place);
+        Status.Message = string.IsNullOrEmpty(place) ? SheetsStrings.NoteLinkNotOpened : GoToPlace(tab, place, SheetsStrings.NotePlaceNotFound);
     }
 
     /// <summary>The address with the place in the page that the file keeps apart from it, or without one that no address can have.</summary>
@@ -136,12 +155,13 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>Goes to a place of the workbook, or says why not.</summary>
-    private static string? GoToPlace(SheetsTab tab, string place)
+    /// <param name="unknown">What is said of a place that is not there.</param>
+    private static string? GoToPlace(SheetsTab tab, string place, string unknown)
     {
         var outline = tab.Session.Outline;
         if (NameBoxTarget.Parse(place, outline, tab.ActiveSheet) is not { } target)
         {
-            return SheetsStrings.NotePlaceNotFound;
+            return unknown;
         }
 
         var sheet = outline.Sheets[target.Sheet];

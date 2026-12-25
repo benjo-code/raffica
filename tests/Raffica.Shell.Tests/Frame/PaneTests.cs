@@ -57,6 +57,27 @@ public sealed class PaneTests
     }
 
     [AvaloniaFact]
+    public void TheContentSaysWhatTakesTheKeyboardFirst()
+    {
+        var (field, cells) = (new TextBox(), new Button { Content = "Cells" });
+        var pane = new Pane { IsDocument = true, PaneName = "Document", Content = new StackPanel { Children = { field, cells } }, FocusTarget = cells };
+        var window = ControlHarness.Show(pane, ThemeMode.Light);
+        ControlHarness.Settle(window);
+        Assert.True(pane.FocusFirst());
+        Assert.True(cells.IsFocused);
+
+        // One that is off or gone gives way to the first control that can.
+        cells.IsEnabled = false;
+        Assert.True(pane.FocusFirst());
+        Assert.True(field.IsFocused);
+        cells.IsEnabled = true;
+        pane.Content = field = new TextBox();
+        ControlHarness.Settle(window);
+        Assert.True(pane.FocusFirst());
+        Assert.True(field.IsFocused);
+    }
+
+    [AvaloniaFact]
     public void ThePaneIsTheBandSurfaceUnlessItIsTheDocument()
     {
         var pane = new Pane { Title = "Format" };

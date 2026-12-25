@@ -240,4 +240,121 @@
   <data name="NoteSheetHidden" xml:space="preserve">
     <value>Das Blatt ist ausgeblendet und wird daher nicht angezeigt.</value>
   </data>
+  <data name="NameBoxName" xml:space="preserve">
+    <value>Namenfeld</value>
+  </data>
+  <data name="NameBoxHelp" xml:space="preserve">
+    <value>Geben Sie eine Zelle, einen Bereich oder einen Namen ein und drücken Sie die Eingabetaste.</value>
+  </data>
+  <data name="FormulaBarName" xml:space="preserve">
+    <value>Bearbeitungsleiste</value>
+  </data>
+  <data name="FormulaBarReadOnly" xml:space="preserve">
+    <value>Schreibgeschützt. Zellen lassen sich in dieser Version nicht ändern.</value>
+  </data>
+  <data name="FormulaBarLoading" xml:space="preserve">
+    <value>Der Inhalt dieser Zelle wird geladen.</value>
+  </data>
+  <data name="FormulaBarNotRead" xml:space="preserve">
+    <value>Der Inhalt dieser Zelle konnte nicht gelesen werden.</value>
+  </data>
+  <data name="NoteNoSuchPlace" xml:space="preserve">
+    <value>Diese Stelle gibt es in der Arbeitsmappe nicht.</value>
+  </data>
+  <data name="ReasonZoomMax" xml:space="preserve">
+    <value>Die größte Vergrößerung ist erreicht.</value>
+  </data>
+  <data name="ReasonZoomMin" xml:space="preserve">
+    <value>Die kleinste Vergrößerung ist erreicht.</value>
+  </data>
+  <data name="ReasonZoomIsNormal" xml:space="preserve">
+    <value>Der Zoom steht schon auf 100 %.</value>
+  </data>
+  <data name="StatusAverage" xml:space="preserve">
+    <value>Mittelwert: {0}</value>
+  </data>
+  <data name="StatusCount" xml:space="preserve">
+    <value>Anzahl: {0}</value>
+  </data>
+  <data name="StatusMin" xml:space="preserve">
+    <value>Min: {0}</value>
+  </data>
+  <data name="StatusMax" xml:space="preserve">
+    <value>Max: {0}</value>
+  </data>
+  <data name="StatusSum" xml:space="preserve">
+    <value>Summe: {0}</value>
+  </data>
+  <data name="StatusRowsLoading" xml:space="preserve">
+    <value>Die ausgewählten Zeilen werden noch gelesen.</value>
+  </data>
+  <data name="StatusRowsNotRead" xml:space="preserve">
+    <value>Einige der ausgewählten Zeilen konnten nicht gelesen werden.</value>
+  </data>
+  <data name="CellTrue" xml:space="preserve">
+    <value>WAHR</value>
+  </data>
+  <data name="CellFalse" xml:space="preserve">
+    <value>FALSCH</value>
+  </data>
+  <data name="CellErrorNull" xml:space="preserve">
+    <value>#NULL!</value>
+  </data>
+  <data name="CellErrorDiv0" xml:space="preserve">
+    <value>#DIV/0!</value>
+  </data>
+  <data name="CellErrorValue" xml:space="preserve">
+    <value>#WERT!</value>
+  </data>
+  <data name="CellErrorRef" xml:space="preserve">
+    <value>#BEZUG!</value>
+  </data>
+  <data name="CellErrorName" xml:space="preserve">
+    <value>#NAME?</value>
+  </data>
+  <data name="CellErrorNum" xml:space="preserve">
+    <value>#ZAHL!</value>
+  </data>
+  <data name="CellErrorNA" xml:space="preserve">
+    <value>#NV</value>
+  </data>
+  <data name="CellErrorSpill" xml:space="preserve">
+    <value>#ÜBERLAUF!</value>
+  </data>
+  <data name="CellErrorCalc" xml:space="preserve">
+    <value>#KALK!</value>
+  </data>
+  <data name="AnnounceEmpty" xml:space="preserve">
+    <value>leer</value>
+  </data>
+  <data name="AnnounceLoading" xml:space="preserve">
+    <value>wird geladen</value>
+  </data>
+  <data name="AnnounceFormula" xml:space="preserve">
+    <value>Formel</value>
+  </data>
+  <data name="AnnounceDate" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="AnnouncePercent" xml:space="preserve">
+    <value>Prozent</value>
+  </data>
+  <data name="AnnounceRange" xml:space="preserve">
+    <value>{0} bis {1}</value>
+  </data>
+  <data name="AnnounceOneRow" xml:space="preserve">
+    <value>1 Zeile</value>
+  </data>
+  <data name="AnnounceRows" xml:space="preserve">
+    <value>{0} Zeilen</value>
+  </data>
+  <data name="AnnounceOneColumn" xml:space="preserve">
+    <value>1 Spalte</value>
+  </data>
+  <data name="AnnounceColumns" xml:space="preserve">
+    <value>{0} Spalten</value>
+  </data>
+  <data name="AnnounceRanges" xml:space="preserve">
+    <value>{0} Bereiche ausgewählt</value>
+  </data>
 </root>

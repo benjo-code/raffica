@@ -70,6 +70,7 @@ internal sealed partial class GridView
     {
         _vertical.Measure(availableSize);
         _horizontal.Measure(availableSize);
+        _liveRegion?.Measure(availableSize);
         return new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, double.IsFinite(availableSize.Height) ? availableSize.Height : 0);
     }
 
@@ -78,6 +79,7 @@ internal sealed partial class GridView
         var (right, bottom) = (Math.Max(0, finalSize.Width - _vertical.DesiredSize.Width), Math.Max(0, finalSize.Height - _horizontal.DesiredSize.Height));
         _vertical.Arrange(new Rect(right, 0, finalSize.Width - right, bottom));
         _horizontal.Arrange(new Rect(0, bottom, right, finalSize.Height - bottom));
+        _liveRegion?.Arrange(new Rect(0, 0, 1, 1));
 
         // The bars were put on whole device pixels, and the sheet ends where they begin.
         var view = new Size(Math.Max(0, _vertical.Bounds.X), Math.Max(0, _horizontal.Bounds.Y));

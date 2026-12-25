@@ -52,6 +52,9 @@ public sealed class NumberFormat
     /// <summary>Whether the code shows a date or a time.</summary>
     public bool IsDate { get; }
 
+    /// <summary>Whether the code shows a number as a percentage.</summary>
+    public bool IsPercent => Array.Exists(_numbers, s => s.HasPercent);
+
     /// <summary>Whether the code has a section for texts only, as "@". Excel then lays out a number like a text.</summary>
     public bool IsText => _numbers.Length == 0 && _text is not null;
 
@@ -70,6 +73,15 @@ public sealed class NumberFormat
         CellKind.Error => Plain(TextOf(value.Error)),
         _ => Plain(string.Empty),
     };
+
+    /// <summary>
+    /// A number as it is typed, whatever the format rounds or leaves out: with up to 15 digits, with a percent sign for a percentage, and for a date in the short form
+    /// of the culture with the time when it has one.
+    /// </summary>
+    public string EditText(double value, in FormatContext context) =>
+        !double.IsFinite(value) ? OverflowText
+        : IsDate && EditForm.OfDate(value, context) is { } date ? date
+        : EditForm.OfNumber(value, IsPercent, context.Culture.NumberFormat.NumberDecimalSeparator);
 
     private static FormattedValue Plain(string text) => new(text, null, -1, '\0', false);
 

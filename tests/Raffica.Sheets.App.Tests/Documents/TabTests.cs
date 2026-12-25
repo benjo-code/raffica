@@ -139,8 +139,12 @@ public sealed class TabTests
         using var fixture = new WindowFixture();
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"));
         var page = window.Workspace.Active!.View;
-        Assert.Equal(page.Bounds.Size, page.Cells.Bounds.Size);
+        Assert.Equal(new Size(page.Bounds.Width, page.Bounds.Height - page.FormulaBar!.Bounds.Height), page.Cells.Bounds.Size);
         Assert.NotNull(page.Cells.FocusAdorner);
+
+        page.FormulaBar = null;
+        Layout(window);
+        Assert.Equal(page.Bounds.Size, page.Cells.Bounds.Size);
 
         page.FormulaBar = new Border { Height = 30 };
         page.Notes = new Border { Height = 7 };
