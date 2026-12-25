@@ -29,8 +29,9 @@ internal sealed class WorkbookSession : IDisposable
     private int _sheetsToRead;
 
     // Written by the worker, read by everybody. The order of the writes is a promise, because nobody waits for the event: first the scene, then what says something
-    // about it (_csv, and _failure before any later step), and _outline last. So who sees a complete outline sees every scene complete.
+    // about it (_csv, and the failures before any later step), and _outline last. So who sees a complete outline sees every scene complete.
     private SheetScene?[] _scenes = [];
+    private Exception?[] _failures = [];
     private volatile WorkbookOutline _outline = WorkbookOutline.Empty;
     private volatile CsvDetails? _csv;
     private volatile Exception? _failure;
@@ -39,7 +40,6 @@ internal sealed class WorkbookSession : IDisposable
     private readonly object _gate = new();
     private readonly List<Job> _jobs = [];
     private readonly CancellationTokenSource _stop = new();
-    private Exception?[] _failures = [];
     private CancellationTokenSource? _interrupt;
     private int _reading = -1;
     private int _wanted;
@@ -65,7 +65,7 @@ internal sealed class WorkbookSession : IDisposable
 
     /// <summary>
     /// Why a sheet could not be read to its end: the first such exception, as the library threw it. The rows that are shown stay, those behind them are never loaded,
-    /// and the other sheets are read nevertheless.
+    /// and the other sheets are read nevertheless (<see cref="FailureOf"/>).
     /// </summary>
     public Exception? Failure => _failure;
 
@@ -114,6 +114,15 @@ internal sealed class WorkbookSession : IDisposable
     {
         CheckSheet(sheet);
         return Volatile.Read(ref _scenes[sheet]);
+    }
+
+    /// <summary>
+    /// Why this sheet could not be read to its end, or null. Ask this in front of <see cref="Scene"/>: with a failure and no scene nothing of the sheet will ever be there.
+    /// </summary>
+    public Exception? FailureOf(int sheet)
+    {
+        CheckSheet(sheet);
+        return Volatile.Read(ref _failures[sheet]);
     }
 
     /// <summary>Reads this sheet before all others from now on. One that is loaded or has no cells changes nothing.</summary>
@@ -314,7 +323,7 @@ internal sealed class WorkbookSession : IDisposable
             {
                 lock (_gate)
                 {
-                    _failures[sheet] = failure;
+                    Volatile.Write(ref _failures[sheet], failure);
                     _failure ??= failure;
                 }
             }

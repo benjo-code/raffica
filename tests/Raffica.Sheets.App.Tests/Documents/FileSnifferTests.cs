@@ -120,8 +120,24 @@ public sealed class FileSnifferTests
         Assert.InRange(text.BytesRead, 4, 1024);
     }
 
+    // Another program can cut the file off at any moment.
+    [Fact]
+    public void AFileThatGetsShorterIsNeverAnException()
+    {
+        foreach (var file in new[] { SampleFiles.Workbook(3), SampleFiles.Encrypted() })
+        {
+            for (var asked = 1; asked < 8; asked++)
+            {
+                using var stream = new CountingStream(new MemoryStream(file)) { ShrinksAfter = asked };
+                _ = FileSniffer.Of(stream, ".xlsx");
+            }
+        }
+    }
+
     private sealed class CountingStream(Stream inner) : Stream
     {
+        private int _asked;
+
         public long BytesRead { get; private set; }
 
         public override bool CanRead => true;
@@ -130,7 +146,22 @@ public sealed class FileSnifferTests
 
         public override bool CanWrite => false;
 
-        public override long Length => inner.Length;
+        /// <summary>The file is empty after its length was asked for so many times.</summary>
+        public int ShrinksAfter { get; init; } = int.MaxValue;
+
+        public override long Length
+        {
+            get
+            {
+                var length = inner.Length;
+                if (++_asked == ShrinksAfter)
+                {
+                    inner.SetLength(0);
+                }
+
+                return length;
+            }
+        }
 
         public override long Position { get => inner.Position; set => inner.Position = value; }
 

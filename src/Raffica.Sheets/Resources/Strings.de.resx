@@ -190,7 +190,13 @@
     <value>Die Datei konnte nicht bis zum Ende gelesen werden</value>
   </data>
   <data name="ReadFailedReason" xml:space="preserve">
-    <value>Was gelesen wurde, bleibt sichtbar, aber es fehlen Zeilen. Die Datei ist beschädigt oder wurde beim Lesen geändert.</value>
+    <value>Was gelesen wurde, bleibt sichtbar, aber es fehlen Zeilen.</value>
+  </data>
+  <data name="ReadFailedDamaged" xml:space="preserve">
+    <value>Die Datei ist beschädigt.</value>
+  </data>
+  <data name="ReadFailedStopped" xml:space="preserve">
+    <value>Die Datei wurde beim Lesen geändert oder ist nicht mehr erreichbar.</value>
   </data>
   <data name="CellsName" xml:space="preserve">
     <value>Zellen</value>
@@ -200,5 +206,11 @@
   </data>
   <data name="SheetWithoutCells" xml:space="preserve">
     <value>Dieses Blatt hat keine Zellen, die angezeigt werden können.</value>
+  </data>
+  <data name="SheetLoading" xml:space="preserve">
+    <value>Dieses Blatt wird geladen.</value>
+  </data>
+  <data name="SheetNotRead" xml:space="preserve">
+    <value>Dieses Blatt konnte nicht gelesen werden.</value>
   </data>
 </root>

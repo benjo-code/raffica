@@ -68,6 +68,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         _settings = new SheetsSettingsController(settings, Host, SetCompact, options.HighContrast);
         AttachTitleBar(settings.Shell);
         AttachChips();
+        AttachCardFocus();
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);

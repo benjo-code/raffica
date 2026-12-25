@@ -15,8 +15,10 @@ internal static class SampleFiles
     /// <summary>A workbook whose sheets have a number in each row of the first column.</summary>
     public static byte[] Workbook(params int[] rowsOfSheets) => rowsOfSheets.Aggregate(new XlsxBuilder(), (builder, rows) => builder.Sheet(Numbers(rows))).Build();
 
-    /// <summary>A workbook of a single sheet that cannot be read behind these rows.</summary>
-    public static byte[] BrokenBehind(int rows) => new XlsxBuilder().Sheet(Numbers(rows) + $"<row r=\"{rows + 1}\"><c t=\"s\"><v>99</v></c></row>").Build();
+    /// <summary>A workbook whose sheets cannot be read behind these rows; a negative number is a sheet with so many rows that can.</summary>
+    public static byte[] BrokenBehind(params int[] rowsOfSheets) => rowsOfSheets
+        .Aggregate(new XlsxBuilder(), (builder, rows) => builder.Sheet(rows < 0 ? Numbers(-rows) : Numbers(rows) + $"<row r=\"{rows + 1}\"><c t=\"s\"><v>99</v></c></row>"))
+        .Build();
 
     /// <summary>A sheet of cells in the given state in front of a chart sheet.</summary>
     public static byte[] WithChartSheet(string state) => new XlsxBuilder()

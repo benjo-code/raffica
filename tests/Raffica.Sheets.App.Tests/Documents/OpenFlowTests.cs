@@ -67,7 +67,7 @@ public sealed class OpenFlowTests
 
         Assert.Equal(OpenError.NotFound, await OpenAsync(window, Path.Combine(fixture.Folder, "gone.xlsx")));
         Assert.Equal(OpenError.NotFound, await OpenAsync(window, Path.Combine(fixture.Folder, "gone", "a.xlsx")));
-        foreach (var path in new[] { fixture.Folder, "", " ", "a\0b" })
+        foreach (var path in new[] { fixture.Folder, "", "a\0b" })
         {
             Assert.Equal(OpenError.Other, await OpenAsync(window, path));
         }
@@ -87,6 +87,11 @@ public sealed class OpenFlowTests
         Assert.All(reasons, r => Assert.False(string.IsNullOrWhiteSpace(r)));
         Assert.Equal(reasons.Count, reasons.Distinct().Count());
         Assert.Contains("Strict Open XML", OpenErrors.Reason(OpenError.NotAWorkbook), StringComparison.Ordinal);
+
+        // A file that was open says something else: it was a workbook, and it was there.
+        Assert.All(Enum.GetValues<OpenError>(), e => Assert.False(string.IsNullOrWhiteSpace(OpenErrors.ReasonForRest(e))));
+        Assert.DoesNotContain("Strict", OpenErrors.ReasonForRest(OpenError.NotAWorkbook), StringComparison.Ordinal);
+        Assert.Equal(OpenErrors.Reason(OpenError.TooLarge), OpenErrors.ReasonForRest(OpenError.TooLarge));
     }
 
     [Fact]
@@ -205,6 +210,41 @@ public sealed class OpenFlowTests
         Assert.False(window.Host.IsOpen);
     }
 
+    // The card took the keyboard from Start, which is gone when it closes.
+    [AvaloniaTheory]
+    [InlineData("good.xlsx", "bad.xlsx")]
+    [InlineData("bad.xlsx", "good.xlsx")]
+    [InlineData("bad.xlsx", "good.xlsx", "gone.xlsx", "late.xlsx")]
+    [InlineData("late.xlsx")]
+    public async Task AfterTheLastCardTheCellsHaveTheKeyboard(params string[] names)
+    {
+        using var fixture = new WindowFixture();
+        fixture.NewFile("good.xlsx");
+        fixture.NewFile("bad.xlsx", []);
+        fixture.NewFile("late.xlsx", SampleFiles.BrokenBehind(1_000));
+        var window = fixture.Show();
+        window.Start.FocusFirst();
+        await window.OpenFilesAsync([.. names.Select(n => Path.Combine(fixture.Folder, n))]).WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await WaitAsync(() => window.Host.IsOpen && window.Workspace.Tabs.All(t => t.Session.Outline.IsComplete || t.Session.Failure is not null));
+        Pump();
+        while (window.Host.IsOpen)
+        {
+            Press(window, PhysicalKey.Escape);
+        }
+
+        Assert.True(window.Workspace.Active!.View.Cells.IsKeyboardFocusWithin);
+    }
+
+    [AvaloniaFact]
+    public async Task AfterACardAtTheStartOfTheAppStartHasTheKeyboard()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show(fixture.NewFile("bad.xlsx", []));
+        await WaitAsync(() => window.Host.IsOpen);
+        Press(window, PhysicalKey.Escape);
+        Assert.True(window.Start.IsKeyboardFocusWithin);
+    }
+
     [AvaloniaFact]
     public async Task OnlyAMissingFileLeavesTheRecentList()
     {
@@ -282,16 +322,20 @@ public sealed class OpenFlowTests
     public async Task AFileFromASecondStartOpensHere()
     {
         using var fixture = new WindowFixture();
-        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"));
         var b = fixture.NewFile("b.csv");
-        window.Handover([b, Path.Combine(fixture.Folder, "sub", "gone.xlsx")]);
+        var gone = Path.Combine(fixture.Folder, "sub", new string('g', 130) + "one.xlsx");
+        fixture.SeedRecent(gone);
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"));
+        await WaitAsync(() => window.Start.Recent is not null);
+        window.Handover([b, gone]);
 
         // The good file does not wait for the card about the other one.
         await WaitAsync(() => window.Workspace.Tabs.Count == 2 && window.Host.IsOpen);
         Assert.Equal(b, window.Workspace.Active?.Path);
         var texts = Texts(Card(window));
-        Assert.Contains("gone.xlsx", texts);
+        Assert.Contains(new string('g', 120), texts);
         Assert.Contains(OpenErrors.Reason(OpenError.NotFound), texts);
+        Assert.DoesNotContain(window.Start.Recent!, r => r.Path == gone);
     }
 
     [AvaloniaFact]

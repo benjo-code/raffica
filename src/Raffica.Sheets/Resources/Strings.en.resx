@@ -190,7 +190,13 @@
     <value>The file could not be read to the end</value>
   </data>
   <data name="ReadFailedReason" xml:space="preserve">
-    <value>What was read stays on screen, but rows are missing. The file is damaged, or it changed while it was read.</value>
+    <value>What was read stays on screen, but rows are missing.</value>
+  </data>
+  <data name="ReadFailedDamaged" xml:space="preserve">
+    <value>The file is damaged.</value>
+  </data>
+  <data name="ReadFailedStopped" xml:space="preserve">
+    <value>The file changed while it was read, or it can no longer be reached.</value>
   </data>
   <data name="CellsName" xml:space="preserve">
     <value>Cells</value>
@@ -200,5 +206,11 @@
   </data>
   <data name="SheetWithoutCells" xml:space="preserve">
     <value>This sheet has no cells to show.</value>
+  </data>
+  <data name="SheetLoading" xml:space="preserve">
+    <value>This sheet is loading.</value>
+  </data>
+  <data name="SheetNotRead" xml:space="preserve">
+    <value>This sheet could not be read.</value>
   </data>
 </root>

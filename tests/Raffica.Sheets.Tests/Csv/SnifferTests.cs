@@ -164,6 +164,13 @@ public sealed class SnifferTests
         Assert.Equal(CsvProblem.Utf16, ProblemOf([0xFE, 0xFF, .. Encoding.BigEndianUnicode.GetBytes("a,b\r\n")]));
         Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.Unicode.GetBytes("a,b\r\n1,2\r\n")));
         Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.BigEndianUnicode.GetBytes("a,b\r\n1,2\r\n")));
+        foreach (var text in new[] { "a", "a,", "a,b", "a,b\n" })
+        {
+            Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.Unicode.GetBytes(text)));
+            Assert.Equal(CsvProblem.Utf16, ProblemOf(Encoding.BigEndianUnicode.GetBytes(text)));
+            Assert.Equal(CsvProblem.Utf32, ProblemOf(Encoding.UTF32.GetBytes(text)));
+        }
+
         Assert.Equal(CsvProblem.Utf32, ProblemOf([0xFF, 0xFE, 0, 0, .. Encoding.UTF32.GetBytes("a,b\r\n")]));
         Assert.Equal(CsvProblem.Utf32, ProblemOf([0, 0, 0xFE, 0xFF, 0, 0, 0, (byte)'a']));
         Assert.Equal(CsvProblem.Utf32, ProblemOf(Encoding.UTF32.GetBytes("a,b\r\n1,2\r\n")));

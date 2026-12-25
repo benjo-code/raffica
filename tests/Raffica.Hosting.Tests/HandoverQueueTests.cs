@@ -62,6 +62,14 @@ public sealed class HandoverQueueTests : IDisposable
 
         string IHandoverTarget.ShownName(string path) => path[..5];
 
+        public List<string> Forgotten { get; } = [];
+
+        void IHandoverTarget.ForgetMissing(IReadOnlyList<string> paths)
+        {
+            Assert.Empty(Missing);
+            Forgotten.AddRange(paths);
+        }
+
         void IHandoverTarget.HostChanged() => HostChanges++;
     }
 
@@ -175,6 +183,7 @@ public sealed class HandoverQueueTests : IDisposable
 
         await ReceiveAsync(queue, "missing.txt");
         Assert.Equal(["missi"], Assert.Single(target.Missing));
+        Assert.Equal(["missing.txt"], target.Forgotten);
         Assert.Equal(0, target.HostChanges);
 
         // The card of the missing file is open: the next file waits, and from now on every card that opens or closes is told.

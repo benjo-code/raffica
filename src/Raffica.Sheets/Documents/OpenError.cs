@@ -57,6 +57,14 @@ internal static class OpenErrors
         _ => OpenError.Other,
     };
 
+    /// <summary>Why a file that is open could not be read to its end. It was there and was a workbook or a text, so that much is not in doubt.</summary>
+    public static string ReasonForRest(OpenError error) => error switch
+    {
+        OpenError.TooLarge => SheetsStrings.ErrorTooLarge,
+        OpenError.NotFound or OpenError.AccessDenied or OpenError.Other => SheetsStrings.ReadFailedStopped,
+        _ => SheetsStrings.ReadFailedDamaged,
+    };
+
     public static string Reason(OpenError error) => error switch
     {
         OpenError.NotFound => SheetsStrings.ErrorNotFound,

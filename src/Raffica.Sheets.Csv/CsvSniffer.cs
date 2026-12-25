@@ -99,9 +99,12 @@ internal static class CsvSniffer
         }
     }
 
-    /// <summary>Of the four bytes of a character the highest is always zero, the next one in all but emoji and the like, and the lowest seldom.</summary>
+    /// <summary>
+    /// Of the four bytes of a character the highest is always zero, the next one in all but emoji and the like, and the lowest seldom. Without a zero in the next one it is
+    /// a short UTF-16 text.
+    /// </summary>
     private static bool IsUtf32(int highest, int next, int lowest, int length) =>
-        highest >= length / 4 && next >= length / 4 * 9 / 10 && lowest <= length / 40;
+        length >= 4 && next > 0 && highest >= length / 4 && next >= length / 4 * 9 / 10 && lowest <= length / 40;
 
     /// <summary>The head without the first bytes of a character that goes on behind it.</summary>
     private static ReadOnlySpan<byte> WithoutCutCharacter(ReadOnlySpan<byte> head)

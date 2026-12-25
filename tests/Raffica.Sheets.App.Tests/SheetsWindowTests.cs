@@ -125,7 +125,8 @@ public sealed class SheetsWindowTests
         Pump();
         Assert.Empty(fixture.Arrived);
 
-        // A drop, whatever the file is called.
+        // A drop, whatever the file is called. The files from before are open first: the tests send no moves of the pointer, so a drop would go to the part of Start the drag came in over, which has left.
+        await WaitAsync(() => window.Workspace.Tabs.Count == 3);
         var data = new DataTransfer();
         foreach (var path in new[] { c, a })
         {

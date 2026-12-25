@@ -22,6 +22,11 @@ internal interface IHandoverTarget
     /// <summary>Tells the user which files are not there; the names are already cut for display (<see cref="ShownName"/>) and limited to a few.</summary>
     void ReportMissing(IReadOnlyList<string> names);
 
+    /// <summary>The files that are not there, by their paths as they arrived (untrusted, of any length); the same few as in <see cref="ReportMissing"/>, and told before them.</summary>
+    void ForgetMissing(IReadOnlyList<string> paths)
+    {
+    }
+
     /// <summary>A path of a later launch (untrusted, of any length) cut for a card; called on the thread of the pipe.</summary>
     string ShownName(string path) => HandoverQueue.Shorten(path);
 
@@ -77,12 +82,12 @@ internal sealed class HandoverQueue
                 return;
             }
 
-            var missing = new List<string>();
+            var missing = new List<(string Path, string Name)>();
             var accepted = InstanceHandover.Accept(paths, path =>
             {
                 if (missing.Count < MaxMissing)
                 {
-                    missing.Add(_target.ShownName(path));
+                    missing.Add((path, _target.ShownName(path)));
                 }
             });
             _dispatcher.Post(() => Show(accepted, missing));
@@ -134,7 +139,7 @@ internal sealed class HandoverQueue
         return name[..end];
     }
 
-    private void Show(IReadOnlyList<string> accepted, List<string> missing)
+    private void Show(IReadOnlyList<string> accepted, List<(string Path, string Name)> missing)
     {
         if (_target.IsClosing)
         {
@@ -148,7 +153,8 @@ internal sealed class HandoverQueue
             var busy = _target.IsBusy;
             if (missing.Count > 0)
             {
-                _target.ReportMissing(missing);
+                _target.ForgetMissing([.. missing.Select(m => m.Path)]);
+                _target.ReportMissing([.. missing.Select(m => m.Name)]);
             }
 
             _target.BringToFront();

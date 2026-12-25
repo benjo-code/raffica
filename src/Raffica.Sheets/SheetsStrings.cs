@@ -81,9 +81,13 @@ internal static class SheetsStrings
     public static string FailuresMoreFormat => Table.Get("FailuresMoreFormat");
     public static string ReadFailedTitle => Table.Get("ReadFailedTitle");
     public static string ReadFailedReason => Table.Get("ReadFailedReason");
+    public static string ReadFailedDamaged => Table.Get("ReadFailedDamaged");
+    public static string ReadFailedStopped => Table.Get("ReadFailedStopped");
     public static string CellsName => Table.Get("CellsName");
     public static string NoSheetOfCells => Table.Get("NoSheetOfCells");
     public static string SheetWithoutCells => Table.Get("SheetWithoutCells");
+    public static string SheetLoading => Table.Get("SheetLoading");
+    public static string SheetNotRead => Table.Get("SheetNotRead");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

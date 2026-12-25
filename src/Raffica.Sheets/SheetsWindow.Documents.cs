@@ -24,6 +24,9 @@ internal sealed partial class SheetsWindow
 
     internal OpenFlow Flow { get; }
 
+    /// <summary>Runs something on this thread after a time, unless it is disposed before (tests replace it).</summary>
+    internal Func<Action, TimeSpan, IDisposable> RunLater { get; set; } = static (run, after) => DispatcherTimer.RunOnce(run, after);
+
     /// <summary>Whether the fonts of the cells were asked for: the first file does it.</summary>
     internal bool HasShaper => _shaper is not null;
 
@@ -48,10 +51,6 @@ internal sealed partial class SheetsWindow
             {
                 Workspace.Close(tab);
             }
-            else
-            {
-                Tabs.Items.Remove(chip);
-            }
         };
         Tabs.MoveRequested += (chip, index) =>
         {
@@ -73,9 +72,9 @@ internal sealed partial class SheetsWindow
 
     private SheetsTab CreateTab(string path, WorkbookSession session)
     {
-        var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()));
+        var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
         tab.View.Cells.FirstFrameDrawn += Ribbon.ReleaseBand;
-        tab.ReadFailed += () => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), done));
+        tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
         tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
         tab.Changed += () =>
         {
@@ -161,6 +160,16 @@ internal sealed partial class SheetsWindow
 
     // ---- files that did not open ----
 
+    // A card that opened over Start, or while the page was on its way, gives the keyboard back to nobody. The next card in the queue opens before this is run.
+    private void AttachCardFocus() => Host.PropertyChanged += (_, e) =>
+    {
+        if (e.Property == DialogHost.ActiveDialogProperty && e.NewValue is null)
+        {
+            FocusStart();
+            FocusDocument(evenFromAnotherPart: false);
+        }
+    };
+
     private void ReportFailures(IReadOnlyList<OpenFailure> failures)
     {
         foreach (var failure in failures.Where(f => f.Error == OpenError.NotFound))
@@ -194,6 +203,14 @@ internal sealed partial class SheetsWindow
     }
 
     string IHandoverTarget.ShownName(string path) => ShownName(path);
+
+    void IHandoverTarget.ForgetMissing(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            _recent.Remove(path);
+        }
+    }
 
     void IHandoverTarget.ReportMissing(IReadOnlyList<string> names) => ReportFailures([.. names.Select(n => new OpenFailure(n, OpenError.NotFound))]);
 }

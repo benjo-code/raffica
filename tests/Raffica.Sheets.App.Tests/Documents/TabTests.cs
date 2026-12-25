@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -204,11 +205,19 @@ public sealed class TabTests
         Pump();
         var raised = 0;
         tab.Changed += () => raised++;
-        tab.ReadFailed += () => raised++;
+        tab.ReadFailed += _ => raised++;
+        using var said = new ManualResetEventSlim();
+        tab.Session.Changed += () =>
+        {
+            if (tab.Session.Failure is not null)
+            {
+                said.Set();
+            }
+        };
 
-        // What the worker said is on its way to the UI thread when the tab goes.
+        // The tab heard of the failure before this handler did, so its message is on the way to the UI thread, which waits here, when the tab goes.
         rest.Set();
-        Assert.True(SpinWait.SpinUntil(() => tab.Session.Failure is not null, TimeSpan.FromSeconds(30)));
+        Assert.True(said.Wait(TimeSpan.FromSeconds(30), Token));
         window.Workspace.Close(tab);
         await WaitAsync(() => tab.Session.Stopped.IsCompleted);
         Layout(window);
@@ -228,30 +237,48 @@ public sealed class TabTests
     public async Task AReadThatFailsLaterShowsOneCardAndKeepsTheRows()
     {
         using var rest = new ManualResetEventSlim();
+        using var others = new ManualResetEventSlim();
         using var fixture = new WindowFixture();
-        fixture.HoldBack(rest);
-        var window = await fixture.ShowWithAsync(fixture.NewFile("wages.xlsx", SampleFiles.BrokenBehind(1_000)));
+        fixture.HoldBack(step => step.Sheet > 0 ? others : step.StopRow > ReadSteps.First ? rest : null);
+        var window = await fixture.ShowWithAsync(fixture.NewFile("wages.xlsx", SampleFiles.BrokenBehind(1_000, -300, 500)));
         var tab = window.Workspace.Active!;
+        var failures = 0;
+        tab.ReadFailed += _ => failures++;
         Assert.False(window.Host.IsOpen);
         rest.Set();
         await WaitAsync(() => window.Host.IsOpen);
 
         var card = Card(window);
         Assert.Equal("The file could not be read to the end", card.Title);
-        Assert.Equal(["The file could not be read to the end", "wages.xlsx", SheetsStrings.ReadFailedReason, "OK"], card.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => t?.Length > 0));
+        Assert.Equal(["The file could not be read to the end", "wages.xlsx", SheetsStrings.ReadFailedReason, "The file is damaged.", "OK"], card.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => t?.Length > 0));
         Press(window, PhysicalKey.Escape);
         Assert.False(window.Host.IsOpen);
         var sheet = tab.View.Cells.Scene!.Sheet;
         Assert.Equal((false, 200, CellValue.Num(200)), (sheet.IsComplete, sheet.LoadedRows, sheet.Cells.Get(199, 0)));
 
-        // Said once, whatever happens to the tab afterwards.
+        // Said once, whatever the worker reads or cannot read and whatever happens to the tab afterwards.
+        var changes = 0;
+        tab.Session.Changed += () => Interlocked.Increment(ref changes);
+        others.Set();
+        await WaitAsync(() => tab.Session.Scene(1)?.Sheet.IsComplete == true && tab.Session.FailureOf(2) is not null && Volatile.Read(ref changes) >= 4);
+        Assert.Equal(1, failures);
+        tab.ShowSheet(1);
         tab.ShowSheet(0);
         window.ShowStart();
         window.HideStart();
-        await Task.Delay(100, Token);
         Pump();
-        Assert.False(window.Host.IsOpen);
+        Assert.Equal((1, false), (failures, window.Host.IsOpen));
         Assert.Same(tab, Assert.Single(window.Workspace.Tabs));
+    }
+
+    [AvaloniaFact]
+    public async Task ARowThatNoSheetCanHoldIsNamedAsTheCause()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv", [.. SampleFiles.Records(3_000), .. Encoding.UTF8.GetBytes("1;" + new string('x', 40_000) + "\n")]));
+        await WaitAsync(() => window.Host.IsOpen);
+        Assert.Contains(Card(window).GetVisualDescendants().OfType<TextBlock>(), t => t.Text == OpenErrors.Reason(OpenError.TooLarge));
+        Assert.Equal(201, window.Workspace.Active!.View.Cells.Scene!.Sheet.LoadedRows);
     }
 
     [AvaloniaFact]
@@ -299,13 +326,92 @@ public sealed class TabTests
         Assert.Equal((null, null), (tab.View.Cells.Scene, tab.View.Statement));
         Layout(window);
         Assert.True(tab.View.Cells.IsKeyboardFocusWithin);
+        await WaitAsync(() => tab.View.Statement is not null);
+        Assert.Equal((null, "This sheet is loading."), (tab.View.Cells.Scene, tab.View.Statement));
         rest.Set();
         await WaitAsync(() => tab.View.Cells.Scene is not null);
+        Assert.Null(tab.View.Statement);
         Assert.Same(tab.Session.Scene(2), tab.View.Cells.Scene);
         Assert.Equal(0, tab.View.Cells.Position.ScrollY);
 
         tab.ShowSheet(0);
         Assert.Equal(100, tab.View.Cells.Position.ScrollY);
+    }
+
+    // Nearly every sheet is there within a few milliseconds: a word that comes and goes at each change of the sheet would only flicker.
+    [AvaloniaFact]
+    public async Task ThatASheetIsLoadingIsSaidAfterAMomentOnly()
+    {
+        using var rest = new ManualResetEventSlim();
+        using var fixture = new WindowFixture();
+        var waiting = new List<(Action Run, TimeSpan After, bool IsStopped)>();
+        fixture.HoldBack(step => step.Sheet > 0 ? rest : null);
+        fixture.BeforeShow += window => window.RunLater = (run, after) =>
+        {
+            var index = waiting.Count;
+            waiting.Add((run, after, false));
+            return new Stop(() => waiting[index] = waiting[index] with { IsStopped = true });
+        };
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(3, 3, 3, 3)));
+        var tab = window.Workspace.Active!;
+        Assert.Empty(waiting);
+
+        // Back before the moment is over.
+        tab.ShowSheet(1);
+        Assert.Equal((null, TimeSpan.FromMilliseconds(200), false), (tab.View.Statement, waiting[0].After, waiting[0].IsStopped));
+        tab.ShowSheet(0);
+        Assert.True(waiting[0].IsStopped);
+
+        // From one that is loading to the next the moment goes on, and once it was said it stays.
+        tab.ShowSheet(1);
+        tab.ShowSheet(2);
+        Assert.Equal((2, false, null), (waiting.Count, waiting[1].IsStopped, tab.View.Statement));
+        waiting[1].Run();
+        Assert.Equal(SheetsStrings.SheetLoading, tab.View.Statement);
+        tab.ShowSheet(3);
+        Assert.Equal((2, SheetsStrings.SheetLoading), (waiting.Count, tab.View.Statement));
+
+        rest.Set();
+        await WaitAsync(() => tab.View.Cells.Scene is not null);
+        Assert.Null(tab.View.Statement);
+        await WaitAsync(() => tab.Session.Outline.IsComplete);
+        tab.ShowSheet(1);
+        Assert.Equal((2, null), (waiting.Count, tab.View.Statement));
+    }
+
+    [AvaloniaFact]
+    public async Task ATabThatClosesNoLongerWaits()
+    {
+        using var rest = new ManualResetEventSlim();
+        using var fixture = new WindowFixture();
+        fixture.HoldBack(rest, heldSheet: 1);
+        var stopped = 0;
+        fixture.BeforeShow += window => window.RunLater = (_, _) => new Stop(() => stopped++);
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(3, 3)));
+        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Close(window.Workspace.Active);
+        Assert.Equal(1, stopped);
+    }
+
+    [AvaloniaFact]
+    public async Task EachSheetThatCannotBeReadSaysSo()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.BrokenBehind(-3, 0, 0, -3)));
+        var tab = window.Workspace.Active!;
+        foreach (var sheet in new[] { 1, 2 })
+        {
+            tab.ShowSheet(sheet);
+            await WaitAsync(() => tab.View.Statement == "This sheet could not be read.");
+            Assert.Null(tab.View.Cells.Scene);
+        }
+
+        // Also when it is chosen afterwards, at once.
+        tab.ShowSheet(3);
+        await WaitAsync(() => tab.View.Cells.Scene is not null);
+        Assert.Null(tab.View.Statement);
+        tab.ShowSheet(1);
+        Assert.Equal(SheetsStrings.SheetNotRead, tab.View.Statement);
     }
 
     [AvaloniaFact]
@@ -406,6 +512,23 @@ public sealed class TabTests
     }
 
     [AvaloniaFact]
+    public async Task AFileReadAgainThatFailsLaterSaysSoToo()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv"));
+        var broken = fixture.NewFile("late.xlsx", SampleFiles.BrokenBehind(1_000));
+        var opener = window.Flow.Opener;
+        window.Flow.Opener = (_, _, _, token) => opener(broken, false, null, token);
+        var failures = 0;
+        window.Workspace.Active!.ReadFailed += _ => failures++;
+
+        await window.Workspace.Active.ReopenCsvAsync(new CsvOptions { Separator = ',' }).WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await WaitAsync(() => window.Host.IsOpen);
+        Assert.Equal(1, failures);
+        Assert.Contains(Card(window).GetVisualDescendants().OfType<TextBlock>(), t => t.Text == SheetsStrings.ReadFailedReason);
+    }
+
+    [AvaloniaFact]
     public async Task AFileThatIsGoneKeepsWhatIsShown()
     {
         using var fixture = new WindowFixture();
@@ -452,5 +575,10 @@ public sealed class TabTests
         {
             CultureInfo.CurrentCulture = culture;
         }
+    }
+
+    private sealed class Stop(Action stop) : IDisposable
+    {
+        public void Dispose() => stop();
     }
 }

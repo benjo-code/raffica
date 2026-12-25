@@ -10,7 +10,11 @@ namespace Raffica.Sheets.Documents;
 /// <summary>An open file: its session, the sheet that is shown and the page that shows it. It owns the session and belongs to the UI thread, on which all its events come.</summary>
 internal sealed class SheetsTab : IDisposable
 {
+    // As long as a sheet that is not read yet is only an empty place. Nearly every one is there earlier, and a word that comes and goes would flicker.
+    private static readonly TimeSpan s_quietTime = TimeSpan.FromMilliseconds(200);
+
     private readonly SessionOpener _open;
+    private readonly Func<Action, TimeSpan, IDisposable> _runLater;
     private readonly Dispatcher _dispatcher;
 
     // The places of the sheets that are not shown, as the view gave them: they hold more than their numbers say.
@@ -25,19 +29,26 @@ internal sealed class SheetsTab : IDisposable
     // What the last Changed was about.
     private (SheetScene? Scene, WorkbookOutline Outline, CsvDetails? Csv) _told;
     private bool _isFailureTold;
+
+    // Set while the shown sheet is loading.
+    private IDisposable? _quiet;
+    private bool _isLoadingSaid;
     private bool _isDisposed;
 
     /// <param name="path">A full path.</param>
     /// <param name="session">Has its first screen. The tab ends it.</param>
     /// <param name="open">Reads the file again.</param>
     /// <param name="shaper">Shapes the text of the cells; all pages of a thread share one.</param>
-    public SheetsTab(string path, WorkbookSession session, SessionOpener open, TextShaper shaper)
+    /// <param name="runLater">Runs something on the UI thread after a time, unless it is disposed before.</param>
+    public SheetsTab(string path, WorkbookSession session, SessionOpener open, TextShaper shaper, Func<Action, TimeSpan, IDisposable> runLater)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(runLater);
         Path = path;
         _open = open;
+        _runLater = runLater;
         Chip = new DocumentTab(System.IO.Path.GetFileName(path), path);
         View = new SheetPage(shaper);
         _dispatcher = View.Dispatcher;
@@ -50,8 +61,8 @@ internal sealed class SheetsTab : IDisposable
     /// <summary>The scene, the sheet, the outline or what is known about the text file is another one, or a choice for the text file was taken back.</summary>
     public event Action? Changed;
 
-    /// <summary>The rest of the file cannot be read. Raised once for a session; what was read stays.</summary>
-    public event Action? ReadFailed;
+    /// <summary>The rest of a sheet cannot be read, and why. Raised once for a session, for the first such sheet; what was read stays.</summary>
+    public event Action<OpenError>? ReadFailed;
 
     /// <summary>The file could not be read again. What was shown stays.</summary>
     public event Action<OpenError>? ReopenFailed;
@@ -147,6 +158,7 @@ internal sealed class SheetsTab : IDisposable
 
         _isDisposed = true;
         _arrivals.Stop();
+        _quiet?.Dispose();
         _reopening?.Cancel();
         Session.Dispose();
     }
@@ -174,6 +186,8 @@ internal sealed class SheetsTab : IDisposable
 
     private void ShowState()
     {
+        // In front of the scene, which the worker published earlier: so a sheet of which something was read never counts as one that cannot be read.
+        var isLost = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
         var scene = ActiveSheet < 0 ? null : Session.Scene(ActiveSheet);
         _told = (scene, Session.Outline, Session.Csv);
         var cells = View.Cells;
@@ -195,7 +209,33 @@ internal sealed class SheetsTab : IDisposable
             cells.Show(scene, _positions.GetValueOrDefault(ActiveSheet));
         }
 
-        View.Statement = ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : Session.Outline.Sheets[ActiveSheet].Kind != SheetKind.Cells ? SheetsStrings.SheetWithoutCells : null;
+        var hasCells = ActiveSheet >= 0 && Session.Outline.Sheets[ActiveSheet].Kind == SheetKind.Cells;
+        FollowLoading(hasCells && scene is null && !isLost);
+        View.Statement = ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells
+            : !hasCells ? SheetsStrings.SheetWithoutCells
+            : scene is not null ? null
+            : isLost ? SheetsStrings.SheetNotRead
+            : _isLoadingSaid ? SheetsStrings.SheetLoading
+            : null;
+    }
+
+    // From one sheet that is loading to the next the time goes on, and the word stays: the place of the cells is empty all along.
+    private void FollowLoading(bool isLoading)
+    {
+        if (!isLoading)
+        {
+            _quiet?.Dispose();
+            (_quiet, _isLoadingSaid) = (null, false);
+            return;
+        }
+
+        _quiet ??= _runLater(
+            () =>
+            {
+                _isLoadingSaid = true;
+                ShowState();
+            },
+            s_quietTime);
     }
 
     // What the worker published since the last time, however much it was.
@@ -208,10 +248,10 @@ internal sealed class SheetsTab : IDisposable
             Changed?.Invoke();
         }
 
-        if (Session.Failure is not null && !_isFailureTold && !_isDisposed)
+        if (Session.Failure is { } failure && !_isFailureTold && !_isDisposed)
         {
             _isFailureTold = true;
-            ReadFailed?.Invoke();
+            ReadFailed?.Invoke(OpenErrors.Of(failure));
         }
     }
 

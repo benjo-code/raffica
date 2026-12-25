@@ -160,13 +160,15 @@ internal static class FileSniffer
     /// <summary>The bytes at a place, as far as the file has them.</summary>
     private static byte[] Read(Stream file, long at, int length)
     {
-        if (at >= file.Length)
+        // Asked once: another program may cut the file off in the meantime.
+        var there = file.Length - at;
+        if (there <= 0)
         {
             return [];
         }
 
         file.Position = at;
-        var bytes = new byte[Math.Min(length, file.Length - at)];
+        var bytes = new byte[Math.Min(length, there)];
         var read = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
         return read == bytes.Length ? bytes : bytes[..read];
     }

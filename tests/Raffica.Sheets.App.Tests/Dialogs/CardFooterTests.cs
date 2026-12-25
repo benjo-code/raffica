@@ -21,7 +21,7 @@ public sealed class CardFooterTests
     private static readonly Dictionary<string, Func<Action, Dialog>> s_factories = new()
     {
         ["OpenErrorCard.Create"] = done => OpenErrorCard.Create("a.xlsx", OpenError.Other, done),
-        ["OpenErrorCard.CreateForRest"] = done => OpenErrorCard.CreateForRest("a.xlsx", done),
+        ["OpenErrorCard.CreateForRest"] = done => OpenErrorCard.CreateForRest("a.xlsx", OpenError.Other, done),
         ["OpenFailuresCard.Create"] = done => OpenFailuresCard.Create(["a.xlsx", "b.xlsx"], done),
     };
 

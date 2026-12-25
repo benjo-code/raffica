@@ -298,6 +298,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await UntilAsync(session, () => session.Failure is not null && session.Scene(1)?.Sheet.IsComplete == true);
 
         var error = Assert.IsType<XlsxFormatException>(session.Failure);
+        Assert.Equal((error, null), (session.FailureOf(0), session.FailureOf(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.FailureOf(2));
         Assert.Equal((false, 200), (session.Scene(0)!.Sheet.IsComplete, session.Scene(0)!.Sheet.LoadedRows));
         Assert.Equal(CellValue.Num(200), session.Scene(0)!.Sheet.Cells.Get(199, 0));
         Assert.False(session.Outline.IsComplete);

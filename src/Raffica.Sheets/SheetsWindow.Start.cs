@@ -44,18 +44,19 @@ internal sealed partial class SheetsWindow
         Tabs.Selected = null;
         ShowParts();
         UpdateTitle();
-
-        // The part that had the focus left the window: Start takes it, so its keys still reach it.
-        Dispatcher.Post(
-            () =>
-            {
-                if (IsStartShown && FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true })
-                {
-                    Start.FocusFirst();
-                }
-            },
-            DispatcherPriority.Background);
+        FocusStart();
     }
+
+    // When the part that had the focus left the window, Start takes it, so its keys still reach it.
+    private void FocusStart() => Dispatcher.Post(
+        () =>
+        {
+            if (IsStartShown && !Host.IsOpen && FocusedElement() is not Control { IsEffectivelyVisible: true })
+            {
+                Start.FocusFirst();
+            }
+        },
+        DispatcherPriority.Background);
 
     /// <summary>Leaves Start for the document slot.</summary>
     internal void HideStart()
