@@ -97,4 +97,212 @@ public sealed class StringPoolTests
         Assert.Equal(0, pool.Intern("a"));
         Assert.Equal(new PooledText("a", null, -1), pool[1]);
     }
+
+    [Fact]
+    public void ThePoolKeepsTheCharactersAndNotTheString()
+    {
+        var pool = new StringPool();
+        var text = new string('a', 20);
+        var id = pool.AddShared(0, text, null);
+        Assert.NotSame(text, pool[id].Text);
+        Assert.Equal(text, pool[id].Text);
+    }
+
+    [Fact]
+    public void ATextReadAgainIsTheSameInstance()
+    {
+        var pool = new StringPool();
+        var id = pool.Intern("alpha");
+        Assert.Same(pool.TextOf(id), pool.TextOf(id));
+        Assert.Same(pool.TextOf(id), pool[id].Text);
+    }
+
+    [Fact]
+    public void TheLast32768TextsAskedForKeepTheirInstance()
+    {
+        const int Kept = 32_768;
+        var pool = new StringPool();
+        for (var i = 0; i < 3 * Kept; i++)
+        {
+            pool.AddPlain($"{i}");
+        }
+
+        // From any place in a generation, and also for a text that was in the older one.
+        foreach (var start in new[] { 0, 1000, Kept - 1, (2 * Kept) - 500, 1000 })
+        {
+            var first = pool.TextOf(start);
+            for (var i = 1; i < Kept; i++)
+            {
+                pool.TextOf(start + i);
+            }
+
+            Assert.Same(first, pool.TextOf(start));
+        }
+    }
+
+    [Fact]
+    public void ThreadsThatAskForTheSameTextsGetTheSameInstances()
+    {
+        const int Texts = 30_000;
+        var pool = new StringPool();
+        for (var i = 0; i < 2 * Texts; i++)
+        {
+            pool.AddPlain($"{i}");
+        }
+
+        // The first half fills most of a generation, so the threads change it on their way.
+        for (var i = 0; i < Texts; i++)
+        {
+            pool.TextOf(i);
+        }
+
+        var seen = new string[4][];
+        Parallel.For(0, seen.Length, thread => seen[thread] = [.. Enumerable.Range(Texts, Texts).Select(pool.TextOf)]);
+        for (var i = 0; i < Texts; i++)
+        {
+            Assert.Equal($"{Texts + i}", seen[0][i]);
+            Assert.All(seen, texts => Assert.Same(seen[0][i], texts[i]));
+        }
+    }
+
+    [Fact]
+    public void TextsOfEveryShapeComeBackAsTheyWere()
+    {
+        var texts = new List<string> { "", "\0", "a\0b", "😀", new('x', 100_000), "after the long one" };
+        texts.AddRange(Enumerable.Range(0, 10_000).Select(i => $"{i:D8} 😀 padding to cross a page"));
+        var pool = new StringPool();
+        var ids = texts.Select((t, i) => pool.AddShared(i, t, null)).ToList();
+        for (var i = 0; i < texts.Count; i++)
+        {
+            Assert.Equal(texts[i], pool[ids[i]].Text);
+            Assert.True(pool.SpanOf(ids[i]).SequenceEqual(texts[i]));
+            Assert.Equal((i, (string?)null), (pool[ids[i]].SharedIndex, pool.RichXmlOf(ids[i])));
+        }
+    }
+
+    [Fact]
+    public void TextsAsLongAsAPageComeBackAsTheyWere()
+    {
+        int[] lengths = [32_767, 1, 32_768, 0, 32_769, 32_768, 0, 65_535, 65_536, 3];
+        string[] texts = [.. lengths.Select((length, i) => new string((char)('a' + i), length))];
+        var (pool, set) = (new StringPool(), new TextSet());
+        foreach (var text in texts)
+        {
+            pool.AddPlain(text);
+            set.Add(text);
+        }
+
+        // The set knows the second empty text.
+        Assert.Equal((texts.Length, texts.Length - 1), (pool.Count, set.Count));
+        Assert.Equal(texts, Enumerable.Range(0, pool.Count).Select(id => pool.SpanOf(id).ToString()));
+        Assert.Equal(texts.Distinct(), Enumerable.Range(0, set.Count).Select(id => set[id].ToString()));
+    }
+
+    [Fact]
+    public void AnEntryWithRunsOrAnIndexLeavesItsNeighboursAlone()
+    {
+        var pool = new StringPool();
+        int[] ids = [pool.AddPlain("a"), pool.AddRich("b", "<r/>"), pool.AddPlain("c"), pool.AddShared(int.MaxValue, "d", null), pool.AddShared(0, "e", "<s/>"), pool.AddPlain("f")];
+
+        Assert.Equal([("a", null, -1), ("b", "<r/>", -1), ("c", null, -1), ("d", null, int.MaxValue), ("e", "<s/>", 0), ("f", null, -1)], ids.Select(id => (pool[id].Text, pool.RichXmlOf(id), pool[id].SharedIndex)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => pool.TextOf(6));
+        Assert.Throws<ArgumentOutOfRangeException>(() => pool.SpanOf(-1).Length);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pool.RichXmlOf(6));
+    }
+
+    [Fact]
+    public void ASetOfTextsIsAppendedWithoutNewStrings()
+    {
+        var set = new TextSet();
+        for (var i = 0; i < 100_000; i++)
+        {
+            Assert.Equal(i, set.Add($"value {i:D8}"));
+        }
+
+        Assert.Equal(7, set.Add("value 00000007"));
+        var pool = new StringPool();
+        pool.Intern("first");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var first = pool.AddPlain(set);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 2 * 1024 * 1024);
+        Assert.Equal((1, 100_001), (first, pool.Count));
+        Assert.Equal("value 00000007", pool[first + 7].Text);
+        Assert.Equal(first + 7, pool.Intern("value 00000007"));
+    }
+
+    [Fact]
+    public void SetsAndSingleTextsOfAPoolDoNotMix()
+    {
+        var pool = new StringPool();
+        var expected = new List<string>();
+        for (var round = 0; round < 5; round++)
+        {
+            var set = new TextSet();
+            string[] texts = round == 2 ? [] : [.. Enumerable.Range(0, 3_000).Select(i => $"set {round} text {i}"), string.Empty, new('x', 40_000 + round)];
+            foreach (var text in texts)
+            {
+                set.Add(text);
+            }
+
+            Assert.Equal(expected.Count, pool.AddPlain(set));
+            expected.AddRange(texts);
+            expected.Add($"single {round}");
+            Assert.Equal(expected.Count - 1, pool.Intern(expected[^1]));
+        }
+
+        Assert.Equal(expected, Enumerable.Range(0, pool.Count).Select(id => pool[id].Text));
+        Assert.Equal(expected.IndexOf(string.Empty), pool.Intern(string.Empty));
+    }
+
+    [Fact]
+    public async Task TextsStayReadableWhilePagesAndSetsAreAdded()
+    {
+        const int Rounds = 200;
+        const int PerRound = 1_000;
+        var pool = new StringPool();
+        var writer = Task.Run(
+            () =>
+            {
+                for (var round = 0; round < Rounds; round++)
+                {
+                    var set = new TextSet();
+                    for (var i = 0; i < PerRound; i++)
+                    {
+                        var id = (round * PerRound) + i;
+                        if (round % 2 == 0)
+                        {
+                            set.Add($"text {id}");
+                        }
+                        else
+                        {
+                            pool.AddShared(id, $"text {id}", id % 3 == 0 ? $"<r>{id}</r>" : null);
+                        }
+                    }
+
+                    if (round % 2 == 0)
+                    {
+                        pool.AddPlain(set);
+                    }
+                }
+            },
+            TestContext.Current.CancellationToken);
+
+        void Read()
+        {
+            int seen;
+            do
+            {
+                seen = pool.Count;
+                for (var id = Math.Max(0, seen - 1_500); id < seen; id++)
+                {
+                    var isShared = id / PerRound % 2 != 0;
+                    Assert.Equal(new PooledText($"text {id}", isShared && id % 3 == 0 ? $"<r>{id}</r>" : null, isShared ? id : -1), pool[id]);
+                }
+            }
+            while (seen < Rounds * PerRound && !writer.IsFaulted);
+        }
+
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(Read, TestContext.Current.CancellationToken)).Append(writer));
+        Assert.Equal(Rounds * PerRound, pool.Count);
+    }
 }

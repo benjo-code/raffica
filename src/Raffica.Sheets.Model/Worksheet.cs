@@ -321,7 +321,7 @@ public sealed class Worksheet : IChangeOwner
             CellKind.Bool => (old.Number != 0) == (value.Number != 0),
             // A formatted text is replaced by the same text without its runs.
             CellKind.Text => string.Equals(old.Text, value.Text ?? string.Empty, StringComparison.Ordinal)
-                && _workbook.Strings[Cells.TextId(at.Row, at.Col)].RichXml is null,
+                && _workbook.Strings.RichXmlOf(Cells.TextId(at.Row, at.Col)) is null,
             CellKind.Error => old.Error == value.Error,
             _ => false,
         };
