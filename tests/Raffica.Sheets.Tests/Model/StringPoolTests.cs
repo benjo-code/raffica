@@ -208,6 +208,8 @@ public sealed class StringPoolTests
         Assert.Throws<ArgumentOutOfRangeException>(() => pool.TextOf(6));
         Assert.Throws<ArgumentOutOfRangeException>(() => pool.SpanOf(-1).Length);
         Assert.Throws<ArgumentOutOfRangeException>(() => pool.RichXmlOf(6));
+        Assert.Equal([-1, -1, -1, int.MaxValue, 0, -1], ids.Select(pool.SharedIndexOf));
+        Assert.Throws<ArgumentOutOfRangeException>(() => pool.SharedIndexOf(6));
     }
 
     [Fact]

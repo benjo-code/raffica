@@ -64,7 +64,11 @@ internal static class ColumnTyper
     }
 
     /// <summary>The same for a text of the workbook.</summary>
-    public static bool TryParse(string text, CsvColumn column, char decimalMark, out double value)
+    public static bool TryParse(string text, CsvColumn column, char decimalMark, out double value) =>
+        TryParse(text.AsSpan(), column, decimalMark, out value);
+
+    /// <summary>The same for the characters of a text of the workbook, without a string.</summary>
+    public static bool TryParse(ReadOnlySpan<char> text, CsvColumn column, char decimalMark, out double value)
     {
         // Every value is ASCII and no longer than a number can be.
         Span<byte> ascii = stackalloc byte[MaxNumberLength + 1];

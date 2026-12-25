@@ -72,6 +72,42 @@ public sealed class TyperTests
     [InlineData("FALSE", ColumnType.Bool, 0)]
     public void Types(string v, ColumnType t, double value) => Assert.Equal(t, TypeOf(v, value: value).Type);
 
+    [Theory]
+    [InlineData('.')]
+    [InlineData(',')]
+    public void ATextOfTheWorkbookIsReadTheSameFromAStringAndFromItsCharacters(char mark)
+    {
+        string[] written =
+        [
+            "", " ", "0", "-0", "5", "-5", "+5", " 5", "5 ", "0443", "007", "-05", "1.5", "1,5", "1.50", "1,50", "-0.25", "-0,25", ".5", ",5", "5.", "5,",
+            "1,234.5", "1.234,5", "1E+20", "1e3", "123456789012345", "1234567890123456", "0.1234567890123456", "1111111111111111111111111111111111111111",
+            "2026-03-14", "14.03.2026", "1900-02-28", "1900-03-01", "31.02.2026", "2026-3-14", "TRUE", "FALSE", "true", "x", "12\u00a0", "\u0663", "\u00e4",
+        ];
+        CsvColumn[] columns =
+        [
+            ColumnTyper.Text, ColumnTyper.Empty, new(ColumnType.Number, DateStyle.None), new(ColumnType.Date, DateStyle.Iso),
+            new(ColumnType.Date, DateStyle.German), new(ColumnType.Bool, DateStyle.None),
+        ];
+        var values = 0;
+        foreach (var text in written)
+        {
+            foreach (var column in columns)
+            {
+                var fromString = ColumnTyper.TryParse(text, column, mark, out var first);
+                var fromSpan = ColumnTyper.TryParse(("<" + text + ">").AsSpan(1, text.Length), column, mark, out var second);
+
+                Assert.Equal((text, column, fromString, first), (text, column, fromSpan, second));
+                if (fromSpan)
+                {
+                    values++;
+                    Assert.Equal(text, ColumnTyper.Show(column, second, mark));
+                }
+            }
+        }
+
+        Assert.NotEqual(0, values);
+    }
+
     [Fact]
     public void ADateHasTheStyleItIsWrittenIn()
     {

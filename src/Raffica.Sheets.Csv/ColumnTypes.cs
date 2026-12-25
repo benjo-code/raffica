@@ -177,8 +177,9 @@ public static class ColumnTypes
 
         private CellBlock? BlockAt(int index) => _cells.BlockAt(index << CellBlock.Shift, column);
 
-        private string TextOf(CellBlock block, int index) => block.Kinds[index] == (byte)CellKind.Text
-            ? _strings[block.Codes![index]].Text
+        /// <summary>The characters of a value. Those of a text are not copied, as a column may have a million of them.</summary>
+        private ReadOnlySpan<char> TextOf(CellBlock block, int index) => block.Kinds[index] == (byte)CellKind.Text
+            ? _strings.SpanOf(block.Codes![index])
             : ColumnTyper.Show(_type, block.Numbers![index], _decimalMark);
     }
 }

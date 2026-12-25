@@ -31,6 +31,7 @@ public sealed class StringPool : ITextList
 
     public int Count => Volatile.Read(ref _count);
 
+    /// <summary>An entry with its text as a string, which is made unless it was asked for lately; to walk many texts, use <see cref="SpanOf"/>.</summary>
     public PooledText this[int id]
     {
         get
@@ -55,6 +56,9 @@ public sealed class StringPool : ITextList
 
     /// <summary>The runs of an entry (<see cref="PooledText.RichXml"/>), null for a plain text.</summary>
     public string? RichXmlOf(int id) => ChunkOf(id).RichXmlAt(id & (ChunkSize - 1));
+
+    /// <summary><see cref="PooledText.SharedIndex"/> of an entry. As <see cref="SpanOf"/>, for any thread and without an allocation.</summary>
+    internal int SharedIndexOf(int id) => ChunkOf(id).SharedIndexAt(id & (ChunkSize - 1));
 
     /// <summary>The id of an unformatted text; an equal unformatted text of the file is reused.</summary>
     public int Intern(string text)
