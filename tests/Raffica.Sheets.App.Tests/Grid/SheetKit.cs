@@ -46,6 +46,12 @@ internal sealed class SheetKit
         return this;
     }
 
+    public SheetKit Link(string range, string? target = null, string? location = null)
+    {
+        Sheet.Hyperlinks.Add(new Hyperlink(Range(range), target, location, null, null));
+        return this;
+    }
+
     public SheetKit Height(int row, double points, bool isHidden = false)
     {
         Sheet.SetRow(row, new RowInfo(points, true, isHidden, null, 0, false, []));
@@ -58,7 +64,9 @@ internal sealed class SheetKit
         _styles ??= new CellStyles(_workbook.Styles, null, CultureInfo.InvariantCulture);
         var rules = new ConditionalRules(sheet, _styles, new DateOnly(2026, 12, 25));
         rules.Prepare(CancellationToken.None);
-        return new SheetScene(sheet, _styles, rules, []);
+
+        // As a session does it: the links come with the end of the sheet.
+        return new SheetScene(sheet, _styles, rules, sheet.IsComplete ? [.. Sheet.Hyperlinks] : []);
     }
 
     /// <summary>A frame without a view.</summary>

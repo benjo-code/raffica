@@ -74,6 +74,7 @@ internal sealed partial class SheetsWindow
     {
         var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
         tab.View.Cells.FirstFrameDrawn += Ribbon.ReleaseBand;
+        AttachCells(tab);
         tab.ReadFailed += error => ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
         tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
         tab.Changed += () =>
@@ -119,6 +120,7 @@ internal sealed partial class SheetsWindow
             FocusDocument(evenFromAnotherPart: true);
         }
 
+        Status.Message = null;
         UpdateTitle();
         RefreshCommandStates();
     }

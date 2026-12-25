@@ -216,4 +216,28 @@
   <data name="SheetNotRead" xml:space="preserve">
     <value>Dieses Blatt konnte nicht gelesen werden.</value>
   </data>
+  <data name="VerticalBarName" xml:space="preserve">
+    <value>Vertikale Bildlaufleiste</value>
+  </data>
+  <data name="HorizontalBarName" xml:space="preserve">
+    <value>Horizontale Bildlaufleiste</value>
+  </data>
+  <data name="ReasonNoLink" xml:space="preserve">
+    <value>In dieser Zelle ist kein Link.</value>
+  </data>
+  <data name="ReasonLinksLoading" xml:space="preserve">
+    <value>Die Links sind da, sobald das Blatt bis zum Ende gelesen ist.</value>
+  </data>
+  <data name="ReasonLinksNotRead" xml:space="preserve">
+    <value>Das Blatt konnte nicht bis zum Ende gelesen werden, daher fehlen seine Links.</value>
+  </data>
+  <data name="NoteLinkNotOpened" xml:space="preserve">
+    <value>Sheets öffnet nur Web- und E-Mail-Adressen. Dieser Link wurde nicht geöffnet.</value>
+  </data>
+  <data name="NotePlaceNotFound" xml:space="preserve">
+    <value>Das Ziel dieses Links wurde nicht gefunden.</value>
+  </data>
+  <data name="NoteSheetHidden" xml:space="preserve">
+    <value>Das Blatt ist ausgeblendet und wird daher nicht angezeigt.</value>
+  </data>
 </root>

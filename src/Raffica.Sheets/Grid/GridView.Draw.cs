@@ -17,8 +17,11 @@ internal sealed partial class GridView
     // One builder for a capture and a zoom. It is made by the first frame that needs it.
     private FrameBuilder? _builder;
 
-    // Whether the scene, the zoom or the selection changed since the last frame.
+    // Whether the scene or the zoom changed since the last frame.
     private bool _isStale = true;
+
+    // Whether the selection did. The cells of that frame are still where they are.
+    private bool _isSelectionStale;
 
     // The part in view and the size of the pixels that the last frame was built for.
     private GridViewport _frameViewport;
@@ -60,19 +63,38 @@ internal sealed partial class GridView
 
     private GridFrame CurrentFrame()
     {
-        var (scaling, most) = (Scaling, MostScroll());
-        var viewport = Shown with { ScrollX = Whole(_shownX, most.X, scaling), ScrollY = Whole(_shownY, most.Y, scaling) };
-        if (LastFrame is { } last && !_isStale && (viewport, scaling) == (_frameViewport, _frameScaling))
+        var (viewport, scaling) = WantedFrame();
+        if (LastFrame is { } last && !_isSelectionStale && IsInPlace(viewport, scaling))
         {
             return last;
         }
 
         _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
         LastFrame = _builder.Build(viewport, _selection);
-        (_isStale, _frameViewport, _frameScaling) = (false, viewport, scaling);
+        (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;
         return LastFrame;
     }
+
+    /// <summary>The frame that says what is where now, also before it is drawn; null while there is nothing to see.</summary>
+    private GridFrame? HitFrame()
+    {
+        if (Scene is null || _view.Width <= 0 || _view.Height <= 0)
+        {
+            return null;
+        }
+
+        var (viewport, scaling) = WantedFrame();
+        return LastFrame is { } last && IsInPlace(viewport, scaling) ? last : CurrentFrame();
+    }
+
+    private (GridViewport Viewport, double Scaling) WantedFrame()
+    {
+        var (scaling, most) = (Scaling, MostScroll());
+        return (Shown with { ScrollX = Whole(_shownX, most.X, scaling), ScrollY = Whole(_shownY, most.Y, scaling) }, scaling);
+    }
+
+    private bool IsInPlace(in GridViewport viewport, double scaling) => !_isStale && (viewport, scaling) == (_frameViewport, _frameScaling);
 
     /// <summary>
     /// A scroll of whole device pixels: the lines of a sheet are rounded to pixels, and with a part of a pixel in the scroll they would move one after the

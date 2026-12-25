@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Grid;
 using Raffica.Shell.Controls;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
@@ -31,7 +32,11 @@ public sealed class AutomationNameTests
         Check("Start", window);
 
         window.HideStart();
-        Assert.True(NameOf(window.Workspace.Active!.View.Cells) is { Length: > 0 });
+        Layout(window);
+
+        // The cells and their two bars.
+        var page = window.Workspace.Active!.View;
+        Assert.Equal(3, page.GetVisualDescendants().OfType<Control>().Count(IsOperated));
         foreach (var tab in window.Ribbon.Definition!.Tabs)
         {
             window.Ribbon.ActiveTab = tab;
@@ -90,7 +95,8 @@ public sealed class AutomationNameTests
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
-    // The line buttons in a scroll bar are parts of the bar.
+    // The line buttons in a scroll bar are parts of the bar, and the bars of a scroll viewer are parts of that.
     private static bool IsOperated(Control c) =>
-        c is Button or TextBox or ComboBox or MenuItem or ListBoxItem or TabItem && !(c is RepeatButton && c.FindAncestorOfType<RangeBase>() is not null);
+        c is Button or TextBox or ComboBox or MenuItem or ListBoxItem or TabItem or ScrollBar or GridView
+        && !(c is RepeatButton && c.FindAncestorOfType<RangeBase>() is not null) && !(c is ScrollBar && c.TemplatedParent is ScrollViewer);
 }

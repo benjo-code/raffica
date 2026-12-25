@@ -14,8 +14,7 @@ internal sealed partial class SheetPage : UserControl
     public SheetPage(TextShaper shaper)
     {
         InitializeComponent();
-        Cells = new GridView(shaper) { Focusable = true };
-        AutomationProperties.SetName(Cells, SheetsStrings.CellsName);
+        Cells = new GridView(shaper);
         CellsPlace.Child = Cells;
     }
 

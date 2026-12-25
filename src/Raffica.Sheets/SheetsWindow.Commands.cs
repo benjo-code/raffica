@@ -51,6 +51,7 @@ internal sealed partial class SheetsWindow
     /// <summary>Asks the state of every command again wherever one is shown.</summary>
     internal void RefreshCommandStates()
     {
+        _linkReason = ReasonOfCells(SheetsCommandIds.OpenLink);
         Ribbon.RefreshCommandStates();
         LeftIndex.RefreshStates();
         Status.RefreshStates();
@@ -72,10 +73,12 @@ internal sealed partial class SheetsWindow
     {
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
         Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
+        Actions[SheetsCommandIds.SelectAll] = _ => SelectAllCells();
+        Actions[SheetsCommandIds.OpenLink] = _ => OpenLinkOfCell();
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();
         Actions[SheetsCommandIds.About] = _ => _ = GuardAsync(ShowAboutAsync);
 
-        var rules = new SheetsCommandRules(() => HasWorkbook(), Actions.ContainsKey);
+        var rules = new SheetsCommandRules(() => HasWorkbook(), Actions.ContainsKey, ReasonOfCells);
         var definition = SheetsRibbon.Create(id => RunCommand(id), rules, id => Switches.TryGetValue(id, out var isOn) && isOn(), PickerOf);
         foreach (var command in definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands))
         {

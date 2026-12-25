@@ -1,0 +1,189 @@
+using Avalonia.Input;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Grid;
+
+/// <summary>What a key press asks of <see cref="GridNavigator"/>.</summary>
+internal readonly record struct GridMove(NavigationKey Key, bool Shift = false, bool Control = false);
+
+/// <summary>The keys of the grid. Those of commands (Ctrl+A among them) are in the catalog of the window, which sees a key first.</summary>
+internal static class GridKeys
+{
+    private const KeyModifiers Relevant = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
+
+    /// <summary>
+    /// The move of a key press, or null. Ctrl, on macOS Cmd, goes to the edges; the column is selected with Ctrl+Space on every system, because Cmd+Space belongs to macOS. A key with Alt is
+    /// none: AltGr, which arrives as Ctrl and Alt, types a character.
+    /// </summary>
+    public static GridMove? For(Key key, KeyModifiers modifiers, bool macOs)
+    {
+        modifiers &= Relevant;
+        if (key == Key.Space)
+        {
+            return modifiers switch
+            {
+                KeyModifiers.Control => new GridMove(NavigationKey.SelectColumn),
+                KeyModifiers.Shift => new GridMove(NavigationKey.SelectRow),
+                _ => null,
+            };
+        }
+
+        var command = macOs ? KeyModifiers.Meta : KeyModifiers.Control;
+        var (shift, control) = (modifiers.HasFlag(KeyModifiers.Shift), modifiers.HasFlag(command));
+        if ((modifiers & ~(command | KeyModifiers.Shift)) != 0)
+        {
+            return null;
+        }
+
+        return key switch
+        {
+            Key.Left => new GridMove(NavigationKey.Left, shift, control),
+            Key.Right => new GridMove(NavigationKey.Right, shift, control),
+            Key.Up => new GridMove(NavigationKey.Up, shift, control),
+            Key.Down => new GridMove(NavigationKey.Down, shift, control),
+            Key.Home => new GridMove(NavigationKey.Home, shift, control),
+            Key.End => new GridMove(NavigationKey.End, shift, control),
+
+            // With the command key they go to another sheet, document or app.
+            Key.PageUp when !control => new GridMove(NavigationKey.PageUp, shift),
+            Key.PageDown when !control => new GridMove(NavigationKey.PageDown, shift),
+            Key.Enter when !control => new GridMove(NavigationKey.Enter, shift),
+            Key.Tab when !control => new GridMove(NavigationKey.Tab, shift),
+            _ => null,
+        };
+    }
+}
+
+// Moving and selecting with keys.
+internal sealed partial class GridView
+{
+    /// <summary>Whether the keys and the wheel are those of a Mac (tests set it to run both on any system).</summary>
+    internal bool MacOsKeys { get; set; } = OperatingSystem.IsMacOS();
+
+    /// <summary>Selects the filled cells around the active one, and when they are selected already the whole sheet. Nothing scrolls.</summary>
+    public void SelectAll() => Move(new GridMove(NavigationKey.SelectAll, Control: true));
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled)
+        {
+            return;
+        }
+
+        OnFollowKey(e.Key, isHeld: true);
+        if (e.Key == Key.Escape && IsDragging)
+        {
+            e.Handled = true;
+            EndDrag();
+        }
+        else if (GridKeys.For(e.Key, e.KeyModifiers, MacOsKeys) is { } move)
+        {
+            // Also when there is nothing to move in or no further: Tab and the arrows stay in the grid, F6 leaves it.
+            e.Handled = true;
+            Move(move);
+        }
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        OnFollowKey(e.Key, isHeld: false);
+    }
+
+    private void Move(GridMove move)
+    {
+        if (Scene is not { } scene)
+        {
+            return;
+        }
+
+        EndDrag();
+        var isPage = move.Key is NavigationKey.PageUp or NavigationKey.PageDown;
+        var isRound = move.Key is NavigationKey.Enter or NavigationKey.Tab;
+        var from = move.Shift ? _selection.Active : _selection.Start ?? _selection.Active;
+        var to = GridNavigator.Move(scene.Sheet, _selection, move.Key, move.Shift, move.Control, isPage ? RowsInView() : 0);
+        Select(to, () =>
+        {
+            if (move.Key is NavigationKey.SelectColumn or NavigationKey.SelectRow or NavigationKey.SelectAll)
+            {
+                Stay();
+                return;
+            }
+
+            // Enter and Tab move the cell that has the input inside a selection, every other key the active corner.
+            Reveal(isRound ? to.Start ?? to.Active : to.Active, isPage ? from.Row : null);
+        });
+    }
+
+    /// <summary>How many of the rows that scroll are in view with all of their height, at least one.</summary>
+    private int RowsInView()
+    {
+        var (rows, sheet) = (_geometry!.Rows, Scene!.Sheet);
+        var start = rows.Offset(Math.Min(sheet.FrozenTo.Row, rows.Count)) + _shownY;
+        var end = start + GridScroll.Room(_geometry, sheet, Shown).Y;
+        var (first, last) = (rows.IndexAt(start + Near), rows.IndexAt(end - Near));
+        if (first < 0 || last < first)
+        {
+            return 1;
+        }
+
+        // By the stretches of shown rows: a million hidden ones cost nothing.
+        var count = rows.Shown().TakeWhile(s => s.First <= last).Sum(s => Math.Max(0, Math.Min(s.Last, last) - Math.Max(s.First, first) + 1));
+        count -= rows.Offset(first) < start - Near ? 1 : 0;
+        count -= rows.Offset(last + 1) > end + Near ? 1 : 0;
+        return Math.Max(1, count);
+    }
+
+    /// <summary>Scrolls by as much as the cell went, so that it keeps its place on screen. A cell that was not in view has none.</summary>
+    private void TurnPage(int from, int to)
+    {
+        var (rows, sheet) = (_geometry!.Rows, Scene!.Sheet);
+        var body = Math.Min(sheet.FrozenTo.Row, rows.Count);
+        if (from < body || from >= rows.Count || to >= rows.Count)
+        {
+            return;
+        }
+
+        var place = rows.Offset(from) - rows.Offset(body) - _shownY;
+        if (place > -rows.Size(from) && place < GridScroll.Room(_geometry, sheet, Shown).Y)
+        {
+            _wantedY = Math.Max(0, _shownY + rows.Offset(to) - rows.Offset(from));
+        }
+    }
+
+    /// <summary>Selects something else and scrolls; both are done when it is said.</summary>
+    private void Select(GridSelection to, Action scroll)
+    {
+        var isAnother = to != _selection;
+        if (isAnother)
+        {
+            _selection = to;
+            _isSelectionStale = true;
+            InvalidateVisual();
+        }
+
+        scroll();
+        if (isAnother)
+        {
+            SelectionChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Brings a cell into view, as far as its row was read by now: a later row moves nothing.</summary>
+    /// <param name="pageFrom">For a page key the row that it went from.</param>
+    private void Reveal(CellRef cell, int? pageFrom = null) => Change(() =>
+    {
+        if (pageFrom is { } row)
+        {
+            TurnPage(row, cell.Row);
+        }
+
+        _target = cell;
+        Settle();
+        _target = null;
+    });
+
+    /// <summary>What is shown is what is wanted, whatever is read later.</summary>
+    private void Stay() => ScrollTo(_shownX, _shownY);
+}

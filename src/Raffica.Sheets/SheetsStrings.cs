@@ -89,6 +89,14 @@ internal static class SheetsStrings
     public static string SheetWithoutCells => Table.Get("SheetWithoutCells");
     public static string SheetLoading => Table.Get("SheetLoading");
     public static string SheetNotRead => Table.Get("SheetNotRead");
+    public static string VerticalBarName => Table.Get("VerticalBarName");
+    public static string HorizontalBarName => Table.Get("HorizontalBarName");
+    public static string ReasonNoLink => Table.Get("ReasonNoLink");
+    public static string ReasonLinksLoading => Table.Get("ReasonLinksLoading");
+    public static string ReasonLinksNotRead => Table.Get("ReasonLinksNotRead");
+    public static string NoteLinkNotOpened => Table.Get("NoteLinkNotOpened");
+    public static string NotePlaceNotFound => Table.Get("NotePlaceNotFound");
+    public static string NoteSheetHidden => Table.Get("NoteSheetHidden");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

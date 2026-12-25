@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -99,7 +100,7 @@ internal sealed partial class GridView
     {
         base.OnPointerWheelChanged(e);
         e.Handled = true;
-        var command = OperatingSystem.IsMacOS() ? KeyModifiers.Control | KeyModifiers.Meta : KeyModifiers.Control;
+        var command = MacOsKeys ? KeyModifiers.Control | KeyModifiers.Meta : KeyModifiers.Control;
         if ((e.KeyModifiers & command) != 0)
         {
             ZoomTo(ZoomByWheel(e.Delta.Y), e.GetPosition(this));
@@ -125,6 +126,8 @@ internal sealed partial class GridView
     {
         _vertical.ValueChanged += (_, e) => OnBarMoved(null, e.NewValue);
         _horizontal.ValueChanged += (_, e) => OnBarMoved(e.NewValue, null);
+        AutomationProperties.SetName(_vertical, SheetsStrings.VerticalBarName);
+        AutomationProperties.SetName(_horizontal, SheetsStrings.HorizontalBarName);
         foreach (var bar in new[] { _vertical, _horizontal })
         {
             VisualChildren.Add(bar);

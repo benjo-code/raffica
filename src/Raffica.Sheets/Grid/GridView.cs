@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -54,6 +55,8 @@ internal sealed partial class GridView : Control
         _shaper = shaper;
         _dispatcher = Dispatcher;
         ClipToBounds = true;
+        Focusable = true;
+        AutomationProperties.SetName(this, SheetsStrings.CellsName);
         Bind(BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Band"));
         AddScrollBars();
     }
@@ -83,6 +86,7 @@ internal sealed partial class GridView : Control
     {
         ArgumentNullException.ThrowIfNull(scene);
         var sheet = scene.Sheet;
+        EndDrag();
         _target = null;
         _wheelZoomRemainder = 0;
         _zoom = Math.Clamp(position?.Zoom ?? sheet.ZoomPercent, ZoomSteps.Least, ZoomSteps.Most);
@@ -123,6 +127,7 @@ internal sealed partial class GridView : Control
             return;
         }
 
+        EndDrag();
         (Scene, _geometry, _builder, LastFrame, _target) = (null, null, null, null, null);
         (_selection, _wantedX, _wantedY, _wheelZoomRemainder) = (s_firstCell, 0, 0, 0);
         ClearBars();
@@ -157,24 +162,14 @@ internal sealed partial class GridView : Control
             return;
         }
 
-        var before = _selection;
-        _selection = GridPointer.Press(scene.Sheet, _selection, new GridHit(GridHitKind.Cell, range.First), shift: false, control: false);
+        EndDrag();
+        var to = GridPointer.Press(scene.Sheet, _selection, new GridHit(GridHitKind.Cell, range.First), shift: false, control: false);
         if (range.Last != range.First)
         {
-            _selection = GridPointer.Drag(scene.Sheet, _selection, GridHitKind.Cell, range.Last);
+            to = GridPointer.Drag(scene.Sheet, to, GridHitKind.Cell, range.Last);
         }
 
-        if (_selection != before)
-        {
-            _isStale = true;
-            InvalidateVisual();
-        }
-
-        Change(() => _target = range.First);
-        if (_selection != before)
-        {
-            SelectionChanged?.Invoke();
-        }
+        Select(to, () => Change(() => _target = range.First));
     }
 
     /// <summary>The sizes of a sheet at a zoom, by the width of the digits of the font that its columns are measured in.</summary>

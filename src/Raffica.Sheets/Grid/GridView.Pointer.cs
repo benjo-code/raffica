@@ -1,0 +1,329 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Raffica.Sheets.Model;
+using SkiaSharp;
+
+namespace Raffica.Sheets.Grid;
+
+// Selecting with the pointer, and the links under it.
+internal sealed partial class GridView
+{
+    private static readonly TimeSpan s_dragScrollTime = TimeSpan.FromMilliseconds(50);
+
+    // Made once by the first link the pointer shows it for.
+    private static Cursor? s_hand;
+
+    private Drag? _drag;
+    private DispatcherTimer? _dragTimer;
+    private Point _pointer;
+    private bool _isFollowKeyHeld;
+    private WindowBase? _window;
+
+    /// <summary>The user asked for the link of a cell: a click on it with Ctrl, on macOS Cmd. Nothing was opened, and the address comes from the file.</summary>
+    public event Action<Hyperlink>? LinkRequested;
+
+    internal bool IsDragging => _drag is not null;
+
+    /// <summary>Whether the pointer of a drag is outside and the view scrolls after it.</summary>
+    internal bool IsDragScrolling => _dragTimer?.IsEnabled == true;
+
+    /// <summary>How often the links were asked because of the pointer: never while it moves without the key that follows a link.</summary>
+    internal int LinkLookups { get; private set; }
+
+    internal StandardCursorType? CursorTypeNow { get; private set; }
+
+    private KeyModifiers CommandKey => MacOsKeys ? KeyModifiers.Meta : KeyModifiers.Control;
+
+    /// <summary>The link of a cell or of the merge it is in; null also for as long as the sheet is not read to its end.</summary>
+    public Hyperlink? LinkAt(CellRef cell)
+    {
+        if (Scene is not { Links.Count: > 0 } scene)
+        {
+            return null;
+        }
+
+        var first = scene.Sheet.MergeAt(cell)?.First ?? cell;
+        return scene.Links.FirstOrDefault(link => link.Range.Contains(first));
+    }
+
+    /// <summary>A press of the left button at a point of the view: what a drag would go on with, <see cref="GridHitKind.None"/> when there is none.</summary>
+    internal GridHitKind PressAt(Point point, KeyModifiers modifiers)
+    {
+        if (HitFrame() is not { } frame || GridHit.At(frame, ToPoint(point)) is not { Kind: not GridHitKind.None } hit)
+        {
+            return GridHitKind.None;
+        }
+
+        if (modifiers == CommandKey && hit.Kind == GridHitKind.Cell && FindLink(hit.Cell) is { } link)
+        {
+            LinkRequested?.Invoke(link);
+            return GridHitKind.None;
+        }
+
+        var shift = modifiers.HasFlag(KeyModifiers.Shift);
+        var to = GridPointer.Press(Scene!.Sheet, _selection, hit, shift, modifiers.HasFlag(CommandKey) && !modifiers.HasFlag(KeyModifiers.Alt));
+        Select(to, () =>
+        {
+            // Whole rows, columns and the sheet are in view as far as they need to be.
+            if (hit.Kind == GridHitKind.Cell)
+            {
+                Reveal(hit.Cell);
+            }
+            else
+            {
+                Stay();
+            }
+        });
+        return hit.Kind == GridHitKind.Corner ? GridHitKind.None : hit.Kind;
+    }
+
+    /// <summary>One step of the scroll after a pointer that is outside.</summary>
+    internal void DragTick()
+    {
+        if (_drag is not { } drag || HitFrame() is not { } frame)
+        {
+            _dragTimer?.Stop();
+            return;
+        }
+
+        var outside = Outside(frame, drag);
+        ScrollBy(Step(outside.X), Step(outside.Y));
+        ExtendDrag(drag);
+
+        // The further outside the faster, up to twenty rows of the usual height a step.
+        static double Step(double outside) => outside == 0 ? 0 : Math.Sign(outside) * Math.Clamp(8 + (Math.Abs(outside) * 0.8), 8, 400);
+    }
+
+    /// <summary>Ends a drag where it is; without one nothing happens.</summary>
+    internal void EndDrag()
+    {
+        _dragTimer?.Stop();
+        if (_drag is { } drag)
+        {
+            _drag = null;
+            drag.Pointer.Capture(null);
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var point = e.GetCurrentPoint(this);
+
+        // A press on a scroll bar comes by here too.
+        if (e.Handled || IsDragging || point.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed || !new Rect(_view).Contains(point.Position))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (PressAt(point.Position, e.KeyModifiers) is not GridHitKind.None and var kind && HitFrame() is { } frame)
+        {
+            _drag = new Drag(e.Pointer, kind, point.Position);
+            _drag.Over = Over(frame, _drag);
+            e.Pointer.Capture(this);
+        }
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        _pointer = e.GetPosition(this);
+        if (_drag is null)
+        {
+            _isFollowKeyHeld = e.KeyModifiers.HasFlag(CommandKey);
+            UpdateCursor();
+        }
+        else if (_drag.Pointer == e.Pointer)
+        {
+            e.Handled = true;
+            _drag.At = _pointer;
+            ExtendDrag(_drag);
+            UpdateDragScroll(_drag);
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_drag is not { } drag || drag.Pointer != e.Pointer || e.InitialPressMouseButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        drag.At = e.GetPosition(this);
+        ExtendDrag(drag);
+        EndDrag();
+        if (drag is { HasMoved: true, Kind: GridHitKind.Cell })
+        {
+            Reveal(_selection.Active);
+        }
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        if (_drag?.Pointer == e.Pointer)
+        {
+            EndDrag();
+        }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as WindowBase;
+        if (_window is not null)
+        {
+            _window.Deactivated += OnDeactivated;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        EndDrag();
+        if (_window is not null)
+        {
+            _window.Deactivated -= OnDeactivated;
+            _window = null;
+        }
+    }
+
+    private void OnDeactivated(object? sender, EventArgs e)
+    {
+        EndDrag();
+        _isFollowKeyHeld = false;
+        UpdateCursor();
+    }
+
+    private void ExtendDrag(Drag drag)
+    {
+        if (HitFrame() is not { } frame || Over(frame, drag) is not { } over || over == drag.Over)
+        {
+            return;
+        }
+
+        drag.Over = over;
+        drag.HasMoved = true;
+        Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, over), static () => { });
+    }
+
+    private void UpdateDragScroll(Drag drag)
+    {
+        if (HitFrame() is not { } frame || Outside(frame, drag) == default)
+        {
+            _dragTimer?.Stop();
+            return;
+        }
+
+        if (_dragTimer is null)
+        {
+            _dragTimer = new DispatcherTimer(DispatcherPriority.Input, _dispatcher) { Interval = s_dragScrollTime };
+            _dragTimer.Tick += (_, _) => DragTick();
+        }
+
+        _dragTimer.Start();
+    }
+
+    /// <summary>
+    /// The cell of a drag: the nearest one in view, wherever the pointer is. Over a header it is asked inside the headers, because the cells of a merge answer with its first one.
+    /// </summary>
+    private static CellRef? Over(GridFrame frame, Drag drag)
+    {
+        var cells = CellsOf(frame);
+        var (right, bottom) = (cells.Left, cells.Top);
+        foreach (var region in frame.Regions)
+        {
+            // Behind the last row and column there is nothing.
+            if (region is { Kind: RegionKind.ColumnHeaders, Cells.Count: > 0 })
+            {
+                right = Math.Max(right, Math.Min(cells.Right, region.Cells[^1].Bounds.Right));
+            }
+            else if (region is { Kind: RegionKind.RowHeaders, Cells.Count: > 0 })
+            {
+                bottom = Math.Max(bottom, Math.Min(cells.Bottom, region.Cells[^1].Bounds.Bottom));
+            }
+        }
+
+        if (right <= cells.Left || bottom <= cells.Top)
+        {
+            return null;
+        }
+
+        var at = ToPoint(drag.At);
+        var inside = new SKPoint(Math.Clamp(at.X, cells.Left, MathF.BitDecrement(right)), Math.Clamp(at.Y, cells.Top, MathF.BitDecrement(bottom)));
+        var hit = GridHit.At(frame, drag.IsColumns ? inside with { Y = cells.Top / 2 } : drag.IsRows ? inside with { X = cells.Left / 2 } : inside);
+        return hit.Kind == GridHitKind.None ? null : hit.Cell;
+    }
+
+    /// <summary>How far the pointer is outside the cells, in the directions that the drag can scroll in.</summary>
+    private static Vector Outside(GridFrame frame, Drag drag)
+    {
+        var cells = CellsOf(frame);
+        return new Vector(drag.IsRows ? 0 : Beyond(drag.At.X, cells.Left, cells.Right), drag.IsColumns ? 0 : Beyond(drag.At.Y, cells.Top, cells.Bottom));
+
+        static double Beyond(double at, double from, double to) => at < from ? at - from : at >= to ? at - to + 1 : 0;
+    }
+
+    /// <summary>What the headers leave of a frame.</summary>
+    private static SKRect CellsOf(GridFrame frame)
+    {
+        var headers = frame.Regions.FirstOrDefault(r => r.Kind == RegionKind.HeaderCorner)?.Clip ?? default;
+        return new SKRect(headers.Right, headers.Bottom, Math.Max(headers.Right, frame.Width), Math.Max(headers.Bottom, frame.Height));
+    }
+
+    private static SKPoint ToPoint(Point point) => new((float)point.X, (float)point.Y);
+
+    // Links. The hand shows only while the key is held, as over the links of Write: a click without it selects.
+
+    private Hyperlink? FindLink(CellRef cell)
+    {
+        LinkLookups++;
+        return LinkAt(cell);
+    }
+
+    private void OnFollowKey(Key key, bool isHeld)
+    {
+        if (MacOsKeys ? key is Key.LWin or Key.RWin : key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            _isFollowKeyHeld = isHeld;
+            UpdateCursor();
+        }
+    }
+
+    private void UpdateCursor()
+    {
+        var isOverLink = _isFollowKeyHeld && IsPointerOver && !IsDragging && new Rect(_view).Contains(_pointer)
+            && HitFrame() is { } frame && GridHit.At(frame, ToPoint(_pointer)) is { Kind: GridHitKind.Cell } hit && FindLink(hit.Cell) is not null;
+        StandardCursorType? type = isOverLink ? StandardCursorType.Hand : null;
+        if (type != CursorTypeNow)
+        {
+            CursorTypeNow = type;
+            Cursor = isOverLink ? s_hand ??= new Cursor(StandardCursorType.Hand) : null;
+        }
+    }
+
+    /// <summary>A press that is held.</summary>
+    private sealed class Drag(IPointer pointer, GridHitKind kind, Point at)
+    {
+        public IPointer Pointer { get; } = pointer;
+
+        /// <summary>What was pressed: rows stay rows and columns stay columns.</summary>
+        public GridHitKind Kind { get; } = kind;
+
+        public bool IsColumns => Kind is GridHitKind.ColumnHeader or GridHitKind.ColumnEdge;
+
+        public bool IsRows => Kind is GridHitKind.RowHeader or GridHitKind.RowEdge;
+
+        public Point At { get; set; } = at;
+
+        /// <summary>The cell that the selection goes to. The press may have scrolled the next one under the pointer, which is no move.</summary>
+        public CellRef? Over { get; set; }
+
+        public bool HasMoved { get; set; }
+    }
+}

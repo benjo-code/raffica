@@ -216,4 +216,28 @@
   <data name="SheetNotRead" xml:space="preserve">
     <value>This sheet could not be read.</value>
   </data>
+  <data name="VerticalBarName" xml:space="preserve">
+    <value>Vertical scroll bar</value>
+  </data>
+  <data name="HorizontalBarName" xml:space="preserve">
+    <value>Horizontal scroll bar</value>
+  </data>
+  <data name="ReasonNoLink" xml:space="preserve">
+    <value>There is no link in this cell.</value>
+  </data>
+  <data name="ReasonLinksLoading" xml:space="preserve">
+    <value>The links are there once the sheet has been read to its end.</value>
+  </data>
+  <data name="ReasonLinksNotRead" xml:space="preserve">
+    <value>The sheet could not be read to its end, so its links are missing.</value>
+  </data>
+  <data name="NoteLinkNotOpened" xml:space="preserve">
+    <value>Sheets opens web and mail addresses only. This link was not opened.</value>
+  </data>
+  <data name="NotePlaceNotFound" xml:space="preserve">
+    <value>The place this link goes to was not found.</value>
+  </data>
+  <data name="NoteSheetHidden" xml:space="preserve">
+    <value>That sheet is hidden, so it is not shown.</value>
+  </data>
 </root>

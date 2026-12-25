@@ -26,6 +26,9 @@ internal sealed class SheetsTab : IDisposable
     // Whose cells the view has.
     private (WorkbookSession Session, int Sheet)? _shown;
 
+    // Where the shown sheet is to go once it has a scene.
+    private CellRange? _awaited;
+
     // What the last Changed was about.
     private (SheetScene? Scene, WorkbookOutline Outline, CsvDetails? Csv) _told;
     private bool _isFailureTold;
@@ -90,10 +93,25 @@ internal sealed class SheetsTab : IDisposable
         }
 
         KeepPosition();
+        _awaited = null;
         ActiveSheet = sheet;
         Session.Activate(sheet);
         ShowState();
         Changed?.Invoke();
+    }
+
+    /// <summary>Shows a range of a sheet and selects it, as soon as the first rows of the sheet are there. A sheet shown in the meantime drops it.</summary>
+    public void GoTo(int sheet, CellRange range)
+    {
+        ShowSheet(sheet);
+        if (View.Cells.Scene is not null)
+        {
+            View.Cells.GoTo(range);
+        }
+        else if (!_isDisposed)
+        {
+            _awaited = range;
+        }
     }
 
     /// <summary>
@@ -157,6 +175,7 @@ internal sealed class SheetsTab : IDisposable
         }
 
         _isDisposed = true;
+        View.Cells.EndDrag();
         _arrivals.Stop();
         _quiet?.Dispose();
         _reopening?.Cancel();
@@ -207,6 +226,11 @@ internal sealed class SheetsTab : IDisposable
         {
             _shown = (Session, ActiveSheet);
             cells.Show(scene, _positions.GetValueOrDefault(ActiveSheet));
+            if (_awaited is { } range)
+            {
+                _awaited = null;
+                cells.GoTo(range);
+            }
         }
 
         var hasCells = ActiveSheet >= 0 && Session.Outline.Sheets[ActiveSheet].Kind == SheetKind.Cells;
