@@ -111,21 +111,28 @@ internal sealed partial class SheetsWindow
         return ribbon;
     }
 
-    // A list has nothing to run, so the search opens it; with "tabs only" its tab lets the band peek first.
+    // The keyboard goes from the search field to the cells. A list has nothing to run, so the search opens it; with "tabs only" its tab lets the band peek first.
     internal void ChooseFromSearch(CommandDefinition command)
     {
-        if (command.Picker is null)
-        {
-            RunCommand(command.Id);
-            return;
-        }
-
-        if (!command.IsEnabled)
+        if (IsClosing || !command.IsEnabled)
         {
             return;
         }
 
         LeaveStartFor(command.Id);
+        if (command.Picker is null)
+        {
+            // Before it runs: a card gives the keyboard back to whoever had it, and the name box and the navigator still take it for themselves.
+            if (!IsStartShown && Workspace.Active is not null)
+            {
+                _paneFocus.Follow(DocumentPane);
+                DocumentPane.FocusFirst(_paneFocus.LastInput);
+            }
+
+            RunCommand(command.Id);
+            return;
+        }
+
         if (Ribbon.IsTabsOnly)
         {
             Ribbon.ActiveTab = Ribbon.Definition!.Tabs.First(t => t.Groups.Any(g => g.Commands.Contains(command)));

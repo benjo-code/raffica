@@ -316,6 +316,71 @@ public sealed class LinkTests
         Assert.Equal((false, true), (window.IsStartShown, cells.IsKeyboardFocusWithin));
     }
 
+    // ---- the command search ----
+
+    // The arrow keys and Page Down belong to the cells again once a command was chosen: the user searched for it from there.
+    [AvaloniaFact]
+    public async Task ACommandOfTheSearchGivesTheKeyboardBackToTheCells()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, WithLink("https://example.org/"));
+        window.Bar.Search.FocusAndSelect();
+        window.ChooseFromSearch(CommandOf(window, SheetsCommandIds.SelectAll));
+        Layout(window);
+        Assert.True(cells.IsKeyboardFocusWithin);
+        Press(window, PhysicalKey.ArrowDown);
+        Assert.Equal(Cell("A2"), cells.Position.Selection.Active);
+
+        // From Start the workbook comes back first.
+        window.ShowStart();
+        Layout(window);
+        window.Bar.Search.FocusAndSelect();
+        window.ChooseFromSearch(CommandOf(window, SheetsCommandIds.ZoomIn));
+        Layout(window);
+        Assert.Equal((false, true), (window.IsStartShown, cells.IsKeyboardFocusWithin));
+    }
+
+    [AvaloniaFact]
+    public async Task ACardOpenedFromTheSearchGivesTheKeyboardBackToTheCells()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, WithLink("https://example.org/"));
+        cells.GoTo(Range("B2"));
+        foreach (var id in new[] { SheetsCommandIds.OpenLink, SheetsCommandIds.About })
+        {
+            window.Bar.Search.FocusAndSelect();
+            window.ChooseFromSearch(id == SheetsCommandIds.About ? window.Start.AboutCommand! : CommandOf(window, id));
+            Layout(window);
+            _ = Card(window);
+            Press(window, PhysicalKey.Escape);
+            Layout(window);
+            Assert.Equal((false, true), (window.Host.IsOpen, cells.IsKeyboardFocusWithin));
+        }
+    }
+
+    // Nothing of the workbook happens for a command that is off or one of the window on Start, so the keyboard stays where it is.
+    [AvaloniaFact]
+    public async Task TheSearchKeepsTheKeyboardWhenTheCellsAreNotMeant()
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells) = await OpenAsync(fixture, WithLink(null, "A1"));
+        cells.GoTo(Range("A5"));
+        window.Bar.Search.FocusAndSelect();
+        window.ChooseFromSearch(CommandOf(window, SheetsCommandIds.OpenLink));
+        Layout(window);
+        Assert.True(window.Bar.Search.IsKeyboardFocusWithin);
+
+        window.ShowStart();
+        Layout(window);
+        window.Bar.Search.FocusAndSelect();
+        window.ChooseFromSearch(window.Start.AboutCommand!);
+        Layout(window);
+        Assert.Equal((true, true), (window.IsStartShown, window.Host.IsOpen));
+        Press(window, PhysicalKey.Escape);
+        Layout(window);
+        Assert.Equal((true, false), (window.IsStartShown, cells.IsKeyboardFocusWithin));
+    }
+
     // ---- the keys of the window ----
 
     [AvaloniaFact]
