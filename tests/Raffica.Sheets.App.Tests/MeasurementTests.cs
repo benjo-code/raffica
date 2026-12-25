@@ -1,8 +1,10 @@
 using Avalonia.Headless.XUnit;
+using Raffica.Core.Hosting;
 using Raffica.Hosting;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
 using Raffica.Sheets.Settings;
 using Raffica.Sheets.Tests.Support;
 using Raffica.SheetsApp.Tests.Documents;
@@ -21,14 +23,13 @@ public sealed class MeasurementTests
         private readonly StringWriter _error = new() { NewLine = "\n" };
         private Measurement? _run;
 
-        public Rig(string measure, string? second = null, int scrollSteps = 12)
+        public Rig(string measure, int scrollSteps = 12)
         {
-            string[] arguments = second is null ? [measure] : [measure, second];
-            Fixture.Arguments = arguments;
+            Fixture.Arguments = [measure];
             Fixture.BeforeShow = window =>
             {
                 _run = new Measurement(
-                    SheetsOptions.Parse(["--settings-file", Fixture.SettingsFile, .. arguments, "a.csv"]), window, _output, Exits.Add, Timeout.InfiniteTimeSpan, scrollSteps, _error);
+                    SheetsOptions.Parse(["--settings-file", Fixture.SettingsFile, measure, "a.csv"]), window, _output, Exits.Add, Timeout.InfiniteTimeSpan, scrollSteps, _error);
                 _run.Start();
             };
         }
@@ -55,13 +56,20 @@ public sealed class MeasurementTests
     [AvaloniaTheory]
     [InlineData("--measure-startup", null)]
     [InlineData("--measure-second", @"^second-page ms=\d+\.\d\d$")]
-    [InlineData("--measure-scroll", @"^scroll p99-ms=\d+\.\d\d max-ms=\d+\.\d\d$")]
+    [InlineData("--measure-scroll", @"^grid-scroll p95-ms=\d+\.\d\d p99-ms=\d+\.\d\d max-ms=\d+\.\d\d gap-p99-ms=\d+\.\d\d gen2=\d+ gc-pause-ms=\d+\.\d\d$")]
+    [InlineData("--measure-jump", @"^grid-jump end-ms=\d+\.\d\d home-ms=\d+\.\d\d max-ms=\d+\.\d\d latency-ms=\d+\.\d\d$")]
     [InlineData("--measure-memory", @"^memory-bytes [1-9]\d+$")]
     public async Task EachSwitchPrintsItsLine(string name, string? line)
     {
         using var files = new WindowFixture();
-        using var rig = new Rig(name, name == "--measure-second" ? files.NewFile("b.xlsx") : null);
+        using var rig = new Rig(name);
         var window = rig.Fixture.Show(files.NewFile("a.csv", SampleFiles.Records(3000)));
+        if (name == "--measure-second")
+        {
+            await WaitAsync(() => rig.Lines.Length == 1);
+            window.OnHandover([files.NewFile("b.xlsx")]);
+        }
+
         await rig.EndAsync();
 
         Assert.Equal((string.Empty, line is null ? 1 : 2), (rig.Error, rig.Lines.Length));
@@ -75,24 +83,28 @@ public sealed class MeasurementTests
         Assert.Equal(name == "--measure-second" ? 2 : 1, window.Workspace.Tabs.Count);
 
         // Twelve notches down and none up.
-        Assert.Equal(name == "--measure-scroll" ? 12 * 60 : 0, window.Workspace.Active!.View.Cells.Position.ScrollY);
+        var cells = window.Workspace.Active!.View.Cells;
+        Assert.Equal(name == "--measure-scroll" ? 12 * 60 : 0, cells.Position.ScrollY);
+
+        // Once the run is over nothing is timed any more.
+        Assert.Null(cells.FrameMeasured);
     }
 
     [Theory]
     [InlineData("--measure-startup")]
     [InlineData("--measure-second")]
     [InlineData("--measure-scroll")]
+    [InlineData("--measure-jump")]
     [InlineData("--measure-memory")]
     public void AMeasurementNeedsASettingsFile(string name)
     {
-        string[] arguments = name == "--measure-second" ? [name, "b.csv"] : [name];
-        Assert.Contains("--settings-file", Refusal([.. arguments, "a.csv"]), StringComparison.Ordinal);
-        Assert.Contains("one file", Refusal([.. arguments, "--settings-file", "s.json"]), StringComparison.Ordinal);
-        Assert.Contains("one file", Refusal([.. arguments, "--settings-file", "s.json", "a.csv", "c.csv"]), StringComparison.Ordinal);
-        Assert.Contains("cannot be combined", Refusal([.. arguments, "--settings-file", "s.json", name == "--measure-memory" ? "--measure-scroll" : "--measure-memory", "a.csv"]), StringComparison.Ordinal);
+        Assert.Contains("--settings-file", Refusal([name, "a.csv"]), StringComparison.Ordinal);
+        Assert.Contains("one file", Refusal([name, "--settings-file", "s.json"]), StringComparison.Ordinal);
+        Assert.Contains("one file", Refusal([name, "--settings-file", "s.json", "a.csv", "c.csv"]), StringComparison.Ordinal);
+        Assert.Contains("cannot be combined", Refusal([name, "--settings-file", "s.json", name == "--measure-memory" ? "--measure-scroll" : "--measure-memory", "a.csv"]), StringComparison.Ordinal);
 
-        var options = SheetsOptions.Parse([.. arguments, "--settings-file", "s.json", "a.csv"]);
-        Assert.Equal((name, true, arguments.ElementAtOrDefault(1)), (options.MeasureSwitch, options.IsMeasuring, options.SecondFile));
+        var options = SheetsOptions.Parse([name, "--settings-file", "s.json", "a.csv"]);
+        Assert.Equal((name, true), (options.MeasureSwitch, options.IsMeasuring));
         Assert.Equal(["a.csv"], options.Files);
         Assert.False(SheetsOptions.Parse(["a.csv"]).IsMeasuring);
 
@@ -144,8 +156,10 @@ public sealed class MeasurementTests
             Assert.Null(window.Host.ActiveDialog);
         }
 
-        using var second = new Rig("--measure-second", path);
-        second.Fixture.Show(files.NewFile("a.csv"));
+        using var second = new Rig("--measure-second");
+        var running = second.Fixture.Show(files.NewFile("a.csv"));
+        await WaitAsync(() => second.Lines.Length == 1);
+        running.OnHandover([path]);
         await second.EndAsync();
         await PassAsync();
         Assert.Equal(["first-page"], second.Lines);
@@ -158,10 +172,34 @@ public sealed class MeasurementTests
     {
         using var files = new WindowFixture();
         var path = files.NewFile("a.csv");
-        using var rig = new Rig("--measure-second", path);
-        rig.Fixture.Show(path);
+        using var rig = new Rig("--measure-second");
+        var window = rig.Fixture.Show(path);
+        await WaitAsync(() => rig.Lines.Length == 1);
+        window.OnHandover([path]);
         await rig.EndAsync();
-        Assert.Equal(("error: the second file could not be opened (InvalidOperationException)\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+        Assert.Equal(("error: the second file is open already\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
+    // The second launch finds the run by its lock, and two that share it would hand their files to each other.
+    [Fact]
+    public void ASecondFileRunNeedsTheLockOfItsSettings()
+    {
+        using var files = new WindowFixture();
+        using var holder = SingleInstance.TryBecomePrimary(AppFiles.Sheets.InstanceName(files.SettingsFile));
+        Assert.NotNull(holder);
+        using var error = new StringWriter { NewLine = "\n" };
+        var before = Console.Error;
+        Console.SetError(error);
+        try
+        {
+            Assert.Equal(MeasurementRun.Failed, Program.Main(["--measure-second", "--settings-file", files.SettingsFile, "a.csv"]));
+        }
+        finally
+        {
+            Console.SetError(before);
+        }
+
+        Assert.Equal("error: another instance uses the settings file of this run\n", error.ToString());
     }
 
     [AvaloniaFact]
@@ -173,6 +211,121 @@ public sealed class MeasurementTests
         Assert.StartsWith("error: the file could not be opened (", rig.Error, StringComparison.Ordinal);
         Assert.Equal(MeasurementRun.Failed, Assert.Single(rig.Exits));
         Assert.DoesNotContain(rig.Lines, l => l.StartsWith("memory", StringComparison.Ordinal));
+    }
+
+    // It would wait for the end of the file until its watchdog.
+    [AvaloniaTheory]
+    [InlineData("--measure-jump")]
+    [InlineData("--measure-memory")]
+    public async Task ARunOnAFileThatCannotBeReadToItsEndFails(string name)
+    {
+        using var rig = new Rig(name);
+        var path = rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000));
+        rig.Fixture.HoldBack(step => step.StopRow > ReadSteps.First ? throw new IOException($"{path} is gone") : null);
+        rig.Fixture.Show(path);
+        await rig.EndAsync();
+        await PassAsync();
+        Assert.Equal(("error: the file could not be opened (Other)\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+        Assert.DoesNotContain(rig.Lines, l => l != "first-page");
+    }
+
+    [AvaloniaFact]
+    public Task TheMemoryRunWaitsForTheWholeFile() => WaitsForTheWholeFileAsync("--measure-memory");
+
+    [AvaloniaFact]
+    public Task TheJumpRunWaitsForTheWholeFile() => WaitsForTheWholeFileAsync("--measure-jump");
+
+    private static async Task WaitsForTheWholeFileAsync(string name)
+    {
+        using var files = new WindowFixture();
+        using var rig = new Rig(name);
+        using var rest = new ManualResetEventSlim();
+
+        // The sheet that is shown is there to its end; the one behind it is not.
+        rig.Fixture.HoldBack(step => step.Sheet == 1 && step.StopRow > ReadSteps.First ? rest : null);
+        var window = rig.Fixture.Show(files.NewFile("a.xlsx", SampleFiles.Workbook(500, 3000)));
+        await WaitAsync(() => window.Workspace.Active?.Session.Scene(1) is not null && rig.Lines.Length == 1);
+
+        // Longer than the time a memory run gives the app to settle.
+        await Task.Delay(2500, TestContext.Current.CancellationToken);
+        Pump();
+        Assert.Equal(["first-page"], rig.Lines);
+        Assert.Empty(rig.Exits);
+
+        rest.Set();
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 2, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
+        Assert.True(window.Workspace.Active!.Session.HasReadAll);
+    }
+
+    // A file that was saved at its last cell has somewhere to jump to all the same.
+    [AvaloniaFact]
+    public async Task AJumpRunBeginsAtTheFirstCell()
+    {
+        using var rig = new Rig("--measure-jump");
+        var sheet = new XlsxBuilder().Sheet(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"400\"><c r=\"B400\"><v>2</v></c></row>",
+            before: "<sheetViews><sheetView workbookViewId=\"0\"><selection activeCell=\"B400\" sqref=\"B400\"/></sheetView></sheetViews>");
+        var moves = new List<CellRef>();
+
+        // From the moment the tab is there: the run can have begun by the time the test looks again.
+        rig.Fixture.BeforeShow += window => window.Workspace.ActiveChanged += () =>
+        {
+            var cells = window.Workspace.Active!.View.Cells;
+            cells.SelectionChanged += () => moves.Add(cells.Position.Selection.Active);
+        };
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", sheet.Build()));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 2), (rig.Error, rig.Lines.Length));
+
+        // To the start, and then twenty times to the end and back.
+        Assert.Equal([default, .. Enumerable.Repeat<CellRef[]>([new CellRef(399, 1), default], 20).SelectMany(m => m)], moves);
+    }
+
+    [AvaloniaFact]
+    public async Task ASheetOfOneCellHasNoJump()
+    {
+        using var rig = new Rig("--measure-jump");
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", SampleFiles.Workbook(1)));
+        await rig.EndAsync();
+        Assert.Equal(["first-page"], rig.Lines);
+        Assert.Equal(("error: the sheet has no other cell to jump to\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
+    // The empty paper that stands for a frame costs next to nothing.
+    [AvaloniaTheory]
+    [InlineData("--measure-scroll")]
+    [InlineData("--measure-jump")]
+    public async Task FramesThatCannotBePaintedGiveNoFigure(string name)
+    {
+        using var rig = new Rig(name);
+        rig.Fixture.BeforeShow += window => window.FirstCellsDrawn +=
+            () => window.Workspace.Active!.View.Cells.PaintGuard.Painter = (_, _, _) => throw new InvalidOperationException("n1");
+        rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000)));
+        await rig.EndAsync();
+        Assert.DoesNotContain(rig.Lines, l => l != "first-page");
+        Assert.Equal(("error: a frame could not be painted\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
+    [Theory]
+    [InlineData("--measure-startup", 30)]
+    [InlineData("--measure-second", 150)]
+    [InlineData("--measure-scroll", 150)]
+    [InlineData("--measure-jump", 150)]
+    [InlineData("--measure-memory", 150)]
+    public void ARunThatWaitsForALargeFileHasMoreTime(string name, int seconds) =>
+        Assert.Equal(TimeSpan.FromSeconds(seconds), Measurement.TimeoutOf(SheetsOptions.Parse([name, "--settings-file", "s.json", "a.csv"])));
+
+    [Fact]
+    public void TheFiguresAreNearestRanksAndMedians()
+    {
+        double[] costs = [.. Enumerable.Range(1, 200).Select(i => i / 8.0).Reverse()];
+        Assert.Equal(
+            "grid-scroll p95-ms=23.75 p99-ms=24.75 max-ms=25.00 gap-p99-ms=17.50 gen2=2 gc-pause-ms=3.25",
+            Measurement.GridScrollLine(costs, [16.5, 17.5, 16.25], 2, TimeSpan.FromMilliseconds(3.25)));
+        Assert.Equal(
+            "grid-jump end-ms=4.00 home-ms=2.50 max-ms=9.00 latency-ms=6.00",
+            Measurement.GridJumpLine([3, 9, 4], [1, 2, 3, 8], [5, 6, 7]));
     }
 
     // The empty rows behind the last cell scroll too, and cost nothing.

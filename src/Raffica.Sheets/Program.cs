@@ -32,10 +32,11 @@ internal static class Program
             return PrintString(key, options.Lang, Console.Out, Console.Error);
         }
 
-        // A measurement is a process of its own: it neither hands its file to a running app nor takes the files of a later launch. It says of an error only what it is.
+        // A measurement is a process of its own: it hands its file to no running app, and only the run that waits for a second file takes those of a later launch. It says of an
+        // error only what it is.
         if (options.IsMeasuring)
         {
-            return Run(options, null, static ex => ex.GetType().Name);
+            return RunMeasurement(options);
         }
 
         // The first instance keeps the lock; a later one hands its files over and ends before any Avalonia start. If the first one does not answer in time, this process starts as an
@@ -48,6 +49,24 @@ internal static class Program
         }
 
         return Run(options, instance, static ex => $"{ex.GetType().Name}: {ex.Message}");
+    }
+
+    private static int RunMeasurement(SheetsOptions options)
+    {
+        if (MeasurementRun.KindOf(options.MeasureSwitch) != MeasurementKind.Second)
+        {
+            return Run(options, null, static ex => ex.GetType().Name);
+        }
+
+        // Without the lock the second launch would hand its file to somebody else, and the run would wait for it until its watchdog.
+        using var instance = SingleInstance.TryBecomePrimary(AppFiles.Sheets.InstanceName(options.SettingsFile));
+        if (instance is not { IsCoordinated: true })
+        {
+            Console.Error.WriteLine(instance is null ? "error: another instance uses the settings file of this run" : "error: the lock of this run cannot be used");
+            return MeasurementRun.Failed;
+        }
+
+        return Run(options, instance, static ex => ex.GetType().Name);
     }
 
     private static int Run(SheetsOptions options, SingleInstance? instance, Func<Exception, string> describe)

@@ -63,6 +63,14 @@ internal sealed partial class GridView
     /// <summary>Selects the filled cells around the active one, and when they are selected already the whole sheet. Nothing scrolls.</summary>
     public void SelectAll() => Move(new GridMove(NavigationKey.SelectAll, Control: true));
 
+    /// <summary>Goes to the last cell with something in it, or back to the first one, as Ctrl+End and Ctrl+Home do. False when it was selected already.</summary>
+    internal bool Jump(bool toEnd)
+    {
+        var before = _selection;
+        Move(new GridMove(toEnd ? NavigationKey.End : NavigationKey.Home, Control: true));
+        return _selection != before;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);

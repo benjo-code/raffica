@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -54,7 +55,8 @@ internal sealed class GridPaintGuard
 /// <param name="bounds">Where the frame stands in the view.</param>
 /// <param name="drawn">Called on the render thread after the painting.</param>
 /// <param name="failed">Called on the render thread when the frame could not be painted.</param>
-internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintGuard guard, Action? drawn, Action? failed = null) : ICustomDrawOperation
+/// <param name="timed">Called on the render thread with the start and the end of each painting (<see cref="Stopwatch.GetTimestamp"/>); null, as in every normal run: nothing is timed.</param>
+internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintGuard guard, Action? drawn, Action? failed = null, Action<long, long>? timed = null) : ICustomDrawOperation
 {
     public Rect Bounds => bounds;
 
@@ -76,7 +78,9 @@ internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintG
 
         using (var lease = feature.Lease())
         {
+            var from = timed is null ? 0 : Stopwatch.GetTimestamp();
             Paint(lease.SkCanvas);
+            timed?.Invoke(from, Stopwatch.GetTimestamp());
         }
 
         drawn?.Invoke();

@@ -22,14 +22,15 @@ internal sealed record SheetsOptions
     /// <summary>Prints the value of this string key and exits before any window exists (the CI smoke test).</summary>
     public string? PrintString { get; init; }
 
-    /// <summary>The measurement of this run (<c>--measure-startup</c>, <c>--measure-second &lt;file&gt;</c>, <c>--measure-scroll</c> or <c>--measure-memory</c>), or null; see <see cref="Measurement"/>.</summary>
+    /// <summary>
+    /// The measurement of this run (<c>--measure-startup</c>, <c>--measure-second</c>, <c>--measure-scroll</c>, <c>--measure-jump</c> or <c>--measure-memory</c>), or null; see
+    /// <see cref="Measurement"/>.
+    /// </summary>
     public string? MeasureSwitch { get; init; }
 
-    /// <summary>The second file of <c>--measure-second</c>, which the run opens itself.</summary>
-    public string? SecondFile { get; init; }
-
     /// <summary>
-    /// Whether this is a measurement: one window that takes the files of no other launch, asks and says nothing, and neither uses nor stores where it was, what was open and the recent files.
+    /// Whether this is a measurement: one window that asks and says nothing, and neither uses nor stores where it was, what was open and the recent files. Only <c>--measure-second</c> takes the
+    /// files of a later launch.
     /// </summary>
     public bool IsMeasuring => MeasureSwitch is not null;
 
@@ -74,14 +75,14 @@ internal sealed record SheetsOptions
                 case "--print-string":
                     options = options with { PrintString = Value(args, ref i) };
                     break;
-                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-memory":
+                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-jump" or "--measure-memory":
                     var measure = args[i];
                     if (options.MeasureSwitch is { } first)
                     {
                         throw new ArgumentException($"'{first}' and '{measure}' cannot be combined (one measurement per run)");
                     }
 
-                    options = options with { MeasureSwitch = measure, SecondFile = measure == "--measure-second" ? Value(args, ref i) : null };
+                    options = options with { MeasureSwitch = measure };
                     break;
                 case var other when other.StartsWith("-psn_", StringComparison.Ordinal):
                     // The process serial number that older macOS puts into argv when the Finder starts the app: not a file, not a switch.

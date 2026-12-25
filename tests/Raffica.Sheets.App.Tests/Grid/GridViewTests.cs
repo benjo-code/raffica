@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -119,6 +120,74 @@ public sealed class GridViewTests : IDisposable
         Assert.Equal(400, view.Position.Zoom);
         window.MouseWheel(s_middle, new Vector(0, -1_000), RawInputModifiers.Control);
         Assert.Equal(10, view.Position.Zoom);
+    }
+
+    // Measuring.
+
+    [AvaloniaFact]
+    public void AFrameIsTimedOnlyWhileSomebodyAsks()
+    {
+        var (window, view) = Show(new SheetKit().Fill(2_000).Scene());
+        view.ScrollBy(0, 60);
+        Render(window);
+        WindowFixture.Pump();
+        Assert.Equal(0, view.MeasuredFrames);
+
+        var costs = new List<FrameCost>();
+        view.FrameMeasured = costs.Add;
+        var before = Stopwatch.GetTimestamp();
+        view.ScrollBy(0, 60);
+        Assert.Empty(costs);
+        Render(window);
+        WindowFixture.Pump();
+        var cost = Assert.Single(costs);
+        Assert.Equal(1, view.MeasuredFrames);
+        Assert.Equal(1, cost.Number);
+        Assert.True(cost is { BuildMs: > 0, PaintMs: > 0 }, $"{cost}");
+        Assert.InRange(cost.PaintedAt, before, Stopwatch.GetTimestamp());
+        Assert.True(cost.BuildMs + cost.PaintMs <= Stopwatch.GetElapsedTime(before, cost.PaintedAt).TotalMilliseconds, $"{cost}");
+
+        // The same frame again: nothing is built for it.
+        view.InvalidateVisual();
+        Render(window);
+        WindowFixture.Pump();
+        Assert.Equal((2, 2, 0), (costs.Count, costs[^1].Number, costs[^1].BuildMs));
+
+        view.FrameMeasured = null;
+        view.ScrollBy(0, 60);
+        Render(window);
+        WindowFixture.Pump();
+        Assert.Equal((2, 2), (costs.Count, view.MeasuredFrames));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AJumpIsTheMoveOfItsKeys(bool macOs)
+    {
+        // One window after the other: the keys go to the control that has the keyboard, whichever window they are sent to.
+        var typed = new List<(GridSelection, (double, double))>();
+        using (var grid = new GridWindow(Sheet(), macOs))
+        {
+            foreach (var key in new[] { PhysicalKey.End, PhysicalKey.Home })
+            {
+                grid.Press(key, grid.Command);
+                typed.Add((grid.Selection, grid.Scroll));
+            }
+        }
+
+        using var jumped = new GridWindow(Sheet(), macOs);
+        foreach (var toEnd in new[] { true, false })
+        {
+            Assert.True(jumped.View.Jump(toEnd));
+            Assert.Equal(typed[toEnd ? 0 : 1], (jumped.Selection, jumped.Scroll));
+            Assert.Equal(Cell(toEnd ? "F2000" : "A1"), jumped.Selection.Active);
+
+            // There already.
+            Assert.False(jumped.View.Jump(toEnd));
+        }
+
+        static SheetScene Sheet() => new SheetKit().Fill(2_000).Set("F9", 1).Scene();
     }
 
     // Zoom.

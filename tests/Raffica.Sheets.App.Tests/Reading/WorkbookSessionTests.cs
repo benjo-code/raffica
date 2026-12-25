@@ -110,14 +110,14 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     {
         // Rows alone, no text: exactly as many as it takes.
         var text = await OpenAsync(Text(string.Concat(Enumerable.Repeat("1;2\n", WorkbookSession.CompactFrom))), hold: true);
-        Assert.Equal(0, text.Compactions);
+        Assert.Equal((0, false), (text.Compactions, text.HasReadAll));
         _rest.Set();
         await UntilAsync(text, () => text.Outline.IsComplete);
         Assert.Equal(WorkbookSession.CompactFrom, text.Scene(0)!.Sheet.UsedRows);
 
         // A job behind the read is answered after what follows the last step, and one behind a change after what follows that.
         await text.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
-        Assert.Equal(1, text.Compactions);
+        Assert.Equal((1, true), (text.Compactions, text.HasReadAll));
         await text.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(s_patience, Token);
         Assert.Equal(1, text.Compactions);
 
@@ -142,6 +142,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
 
         Assert.Equal((0, 0), (small.Compactions, workbook.Compactions));
+        Assert.True(small.HasReadAll && workbook.HasReadAll);
         GC.KeepAlive(large);
     }
 

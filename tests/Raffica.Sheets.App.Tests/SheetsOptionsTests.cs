@@ -30,6 +30,16 @@ public sealed class SheetsOptionsTests
         Assert.Null(options.PrintString);
     }
 
+    // The second file comes from a later launch, so this run too opens the one it names.
+    [Fact]
+    public void ASecondFileRunNamesOneFile()
+    {
+        var options = SheetsOptions.Parse(["--measure-second", "--settings-file", "s.json", "a.xlsx"]);
+        Assert.Equal("--measure-second", options.MeasureSwitch);
+        Assert.Equal(["a.xlsx"], options.Files);
+        Assert.Throws<ArgumentException>(() => SheetsOptions.Parse(["--measure-second", "b.csv", "--settings-file", "s.json", "a.xlsx"]));
+    }
+
     [Theory]
     [InlineData("--lang", "fr")]
     [InlineData("--theme", "blue")]

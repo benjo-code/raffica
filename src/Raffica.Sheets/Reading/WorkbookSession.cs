@@ -38,6 +38,7 @@ internal sealed class WorkbookSession : IDisposable
     private CellStyles _styles = null!;
     private int _sheetsToRead;
     private volatile int _compactions;
+    private volatile bool _hasReadAll;
 
     // Written by the worker, read by everybody. The order of the writes is a promise, because nobody waits for the event: first the scene, then what says something
     // about it (_csv, and the failures before any later step), and _outline last. So who sees a complete outline sees every scene complete.
@@ -88,6 +89,12 @@ internal sealed class WorkbookSession : IDisposable
 
     /// <summary>For tests: how often the heap was compacted (<see cref="CompactFrom"/>).</summary>
     internal int Compactions => _compactions;
+
+    /// <summary>
+    /// Whether every sheet of cells was read to its end and what follows that is over too (<see cref="CompactFrom"/>). Nothing is raised for it, and it stays false when a sheet
+    /// cannot be read. For a measurement, which must not take the work of the read for its own.
+    /// </summary>
+    internal bool HasReadAll => _hasReadAll;
 
     /// <summary>Ends when the worker has stopped and the file is closed.</summary>
     internal Task Stopped { get; private set; } = Task.CompletedTask;
@@ -331,6 +338,9 @@ internal sealed class WorkbookSession : IDisposable
         {
             ReadOn(FirstSheet, _stop.Token);
         }
+
+        // A small file, of which the worker takes no step any more.
+        _hasReadAll = _sheetsToRead == 0;
     }
 
     /// <summary>Answers the jobs and reads the rest until the session is disposed.</summary>
@@ -385,6 +395,7 @@ internal sealed class WorkbookSession : IDisposable
             if (failure is null && _sheetsToRead == 0)
             {
                 CompactLargeWorkbook();
+                _hasReadAll = true;
             }
         }
     }
