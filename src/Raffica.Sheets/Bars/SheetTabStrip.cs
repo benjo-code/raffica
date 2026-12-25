@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
@@ -31,9 +32,7 @@ internal sealed class SheetTabStrip : UserControl
     private List<SheetTabModel> _tabs = [];
     private int _current = -1;
     private bool _isShowing;
-
-    // As far as the last layout went. A tab that is to be brought into view counts already.
-    private bool _isCurrentInView;
+    private bool _isBringingCurrent;
 
     public SheetTabStrip()
     {
@@ -41,7 +40,8 @@ internal sealed class SheetTabStrip : UserControl
         AutomationProperties.SetName(List, SheetsStrings.SheetTabsName);
         List.SelectionChanged += (_, _) => Choose(List.SelectedIndex);
         List.CurrentClicked += Choose;
-        List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, e) => OnScrollChanged(e));
+        List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => ShowButtons());
+        List.RoomChanging += KeepCurrentInView;
         Back = ScrollButton("ChevronLeft", SheetsStrings.ScrollSheetTabsLeft, () => ScrollTo(isForward: false));
         Forward = ScrollButton("ChevronRight", SheetsStrings.ScrollSheetTabsRight, () => ScrollTo(isForward: true));
         _buttons = new StackPanel { Orientation = Orientation.Horizontal, IsVisible = false, Children = { Back, Forward } };
@@ -87,7 +87,6 @@ internal sealed class SheetTabStrip : UserControl
 
             // The list brings a tab that becomes the selected one into view itself.
             _current = _tabs.FindIndex(t => t.Sheet == active);
-            _isCurrentInView |= List.SelectedIndex != _current;
             List.SelectedIndex = _current;
         }
         finally
@@ -156,24 +155,43 @@ internal sealed class SheetTabStrip : UserControl
         }
     }
 
-    private void OnScrollChanged(ScrollChangedEventArgs e)
+    // A window or a pane takes room, and the current tab was in view: it is brought back, but not one the user had scrolled away.
+    private void KeepCurrentInView()
     {
-        ShowButtons();
-        var isInView = IsInView(_current);
+        if (_isBringingCurrent || !IsInView(_current))
+        {
+            return;
+        }
 
-        // Less room and not a user who scrolls: a window or a pane took it.
-        if (_isCurrentInView && !isInView && e.OffsetDelta.X == 0)
-        {
-            List.ScrollIntoView(_current);
-        }
-        else
-        {
-            _isCurrentInView = isInView;
-        }
+        // Once, after the layout: to scroll is a layout too, so it never begins inside of one or of a scroll event.
+        _isBringingCurrent = true;
+        Dispatcher.Post(
+            () =>
+            {
+                _isBringingCurrent = false;
+                List.ScrollIntoView(_current);
+            },
+            DispatcherPriority.Loaded);
     }
 
-    private bool IsInView(int index) => List.Scroll is { } scroll && List.ContainerFromIndex(index) is { } tab
-        && tab.Bounds.X - scroll.Offset.X > -0.5 && tab.Bounds.Right - scroll.Offset.X < scroll.Viewport.Width + 0.5;
+    // A tab that is wider than the strip is in view when it fills it.
+    private bool IsInView(int index)
+    {
+        if (List.Scroll is not { } scroll)
+        {
+            return false;
+        }
+
+        if (List.ContainerFromIndex(index) is not { } tab)
+        {
+            // With no room (a pixel is what rounding leaves) the list keeps any tab, and nobody scrolled this one away.
+            return scroll.Viewport.Width <= 1;
+        }
+
+        var left = tab.Bounds.X - scroll.Offset.X;
+        var shown = Math.Min(left + tab.Bounds.Width, scroll.Viewport.Width) - Math.Max(left, 0);
+        return shown > Math.Min(tab.Bounds.Width, scroll.Viewport.Width) - 0.5;
+    }
 
     // The length of all tabs is a guess of the list as long as not all of them exist, and then they do not fit.
     private void ShowButtons()
@@ -199,6 +217,8 @@ internal sealed class SheetTabStrip : UserControl
 /// <summary>The tabs as a list: one stop of the Tab key. The arrow keys, Home and End move the keyboard between them; Enter, Space and a click choose.</summary>
 internal sealed class SheetTabList : ListBox
 {
+    private double _room;
+
     public SheetTabList()
     {
         SelectionMode = SelectionMode.Single;
@@ -216,6 +236,9 @@ internal sealed class SheetTabList : ListBox
     /// <summary>A click on the tab that is selected already.</summary>
     public event Action<int>? CurrentClicked;
 
+    /// <summary>The list gets another width. The tabs still stand where the last layout left them.</summary>
+    public event Action? RoomChanging;
+
     protected override Type StyleKeyOverride => typeof(SheetTabList);
 
     public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs eventArgs)
@@ -228,6 +251,17 @@ internal sealed class SheetTabList : ListBox
         }
 
         return isTaken;
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (availableSize.Width != _room)
+        {
+            _room = availableSize.Width;
+            RoomChanging?.Invoke();
+        }
+
+        return base.MeasureOverride(availableSize);
     }
 
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) => new SheetTab();

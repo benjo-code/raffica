@@ -46,6 +46,26 @@ public sealed class SheetTabStripTests
         return left > -0.5 && left + tab.Bounds.Width < list.Bounds.Width + 0.5;
     }
 
+    private static bool IsCurrentInView(SheetsWindow window) => TabsOf(window).SingleOrDefault(t => t.IsSelected) is { } tab && IsInView(window, tab);
+
+    // The scroll buttons come and go with a layout of their own.
+    private static void Settle(SheetsWindow window)
+    {
+        Layout(window);
+        Layout(window);
+    }
+
+    private static void Arrange(SheetsWindow window, double width, bool withNavigator)
+    {
+        window.Width = width;
+        if (withNavigator)
+        {
+            window.RunCommand(SheetsCommandIds.Navigator);
+        }
+
+        Settle(window);
+    }
+
     private static CommandDefinition CommandOf(SheetsWindow window, string id) =>
         window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Single(c => c.Id == id);
 
@@ -159,6 +179,136 @@ public sealed class SheetTabStripTests
         Layout(window);
         Layout(window);
         Assert.False(strip.Back.IsEnabled);
+    }
+
+    // Clicked, the tab is current already when the strip hears of the sheet.
+    [AvaloniaFact]
+    public async Task ATabThatWasClickedAfterScrollingStaysInViewWhenTheRoomShrinks()
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets(30));
+        var strip = Strip(window);
+        for (var i = 0; i < 12; i++)
+        {
+            Click(strip.Forward);
+            Layout(window);
+        }
+
+        Assert.DoesNotContain(TabsOf(window), t => t.IsSelected && IsInView(window, t));
+        var last = TabsOf(window).Last(t => IsInView(window, t));
+        var name = last.Model!.Name;
+        ClickAt(window, last);
+        Assert.Equal(name, Current(window));
+
+        window.RunCommand(SheetsCommandIds.Navigator);
+        Settle(window);
+        Assert.True(IsCurrentInView(window));
+        window.Width = 800;
+        Settle(window);
+        Assert.Equal((name, true), (Current(window), IsCurrentInView(window)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1280, false)]
+    [InlineData(1280, true)]
+    [InlineData(800, false)]
+    [InlineData(800, true)]
+    public async Task EachSheetOnTheWayToTheLastOneAndBackHasItsTabInView(double width, bool withNavigator)
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets([.. Enumerable.Range(1, 30).Select(i => ($"S{i}", (string?)null))]));
+        Arrange(window, width, withNavigator);
+        var tab = window.Workspace.Active!;
+        foreach (var (key, step, end) in new[] { (PhysicalKey.PageDown, 1, 29), (PhysicalKey.PageUp, -1, 0) })
+        {
+            while (tab.ActiveSheet != end)
+            {
+                var sheet = tab.ActiveSheet + step;
+                Press(window, key, RawInputModifiers.Control);
+                Settle(window);
+                Assert.Equal((sheet, $"S{sheet + 1}", true), (tab.ActiveSheet, Current(window), IsCurrentInView(window)));
+            }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1280, false)]
+    [InlineData(1280, true)]
+    [InlineData(800, false)]
+    [InlineData(800, true)]
+    public async Task ASheetFarAwayHasItsTabInView(double width, bool withNavigator)
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets([.. Enumerable.Range(1, 300).Select(i => (i % 3 == 0 ? $"A_much_longer_name_{i}" : $"S{i}", (string?)null))]));
+        Arrange(window, width, withNavigator);
+        var tab = window.Workspace.Active!;
+        foreach (var sheet in new[] { 300, 1, 299, 150, 298, 2 })
+        {
+            window.RunCommand(SheetsCommandIds.GoTo);
+            Pump();
+            window.KeyTextInput($"{tab.Session.Outline.Sheets[sheet - 1].Name}!A1");
+            Press(window, PhysicalKey.Enter);
+            Settle(window);
+            Assert.Equal((sheet - 1, true), (tab.ActiveSheet, IsCurrentInView(window)));
+        }
+    }
+
+    // However little room there is, the strip comes to rest, and the current tab fills it when it cannot be wholly in view.
+    [AvaloniaFact]
+    public async Task AStripNarrowerThanATabComesToRest()
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets([.. Enumerable.Range(1, 30).Select(i => (i % 2 == 0 ? $"A_much_longer_name_{i}" : $"S{i}", (string?)null))]));
+        var (strip, tab) = (Strip(window), window.Workspace.Active!);
+        var events = 0;
+        strip.List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => events++);
+        foreach (var width in new[] { 400, 1, 30, 50, 60.3, 77.7, 100.1, 47.5, 300.4, 10, 400 })
+        {
+            events = 0;
+            strip.Width = width;
+            Settle(window);
+            AssertRest("the width");
+            foreach (var sheet in new[] { 0, 29, 28, 1, 15 })
+            {
+                events = 0;
+                tab.ShowSheet(sheet);
+                Settle(window);
+                AssertRest($"sheet {sheet}");
+            }
+
+            void AssertRest(string after)
+            {
+                Assert.InRange(events, 0, 10);
+                var room = strip.List.Bounds.Width;
+                if (room > 1)
+                {
+                    var current = TabsOf(window).Single(t => t.IsSelected);
+                    var left = current.TranslatePoint(default, strip.List)!.Value.X;
+                    var shown = Math.Min(left + current.Bounds.Width, room) - Math.Max(left, 0);
+                    Assert.True(shown > Math.Min(current.Bounds.Width, room) - 0.5, $"after {after} in a strip of {width}: {shown} of {current.Bounds.Width} in {room}");
+                }
+            }
+        }
+    }
+
+    // The window gets smaller while another file is on screen.
+    [AvaloniaFact]
+    public async Task TheCurrentTabIsInViewWhenItsFileComesBackToLessRoom()
+    {
+        using var fixture = new WindowFixture();
+        var window = await OpenAsync(fixture, Sheets(30));
+        window.Workspace.Active!.ShowSheet(TabsOf(window).Last(t => IsInView(window, t)).Model!.Sheet);
+        Settle(window);
+        var first = window.Workspace.Active!;
+        await window.Flow.OpenAsync(fixture.NewFile("b.xlsx"));
+        Settle(window);
+        Assert.NotSame(first, window.Workspace.Active);
+        window.Width = 800;
+        Settle(window);
+        window.Workspace.Select(first);
+        Settle(window);
+        Assert.Same(first, window.Workspace.Active);
+        Assert.True(IsCurrentInView(window));
     }
 
     // Such a name is no text at all: the tab, its row in the navigator and what is read out have the place of the sheet instead.
