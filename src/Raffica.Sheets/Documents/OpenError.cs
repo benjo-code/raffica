@@ -61,7 +61,10 @@ internal static class OpenErrors
     public static string ReasonForRest(OpenError error) => error switch
     {
         OpenError.TooLarge => SheetsStrings.ErrorTooLarge,
-        OpenError.NotFound or OpenError.AccessDenied or OpenError.Other => SheetsStrings.ReadFailedStopped,
+        OpenError.NotFound or OpenError.AccessDenied => SheetsStrings.ReadFailedStopped,
+
+        // Also a mistake of the app: nothing is said about the file.
+        OpenError.Other => SheetsStrings.ReadFailedOther,
         _ => SheetsStrings.ReadFailedDamaged,
     };
 

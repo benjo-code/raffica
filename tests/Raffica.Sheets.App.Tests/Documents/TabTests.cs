@@ -379,6 +379,36 @@ public sealed class TabTests
         Assert.Equal((2, null), (waiting.Count, tab.View.Statement));
     }
 
+    // The moment can end between the cells and the word of the worker that they are there.
+    [AvaloniaFact]
+    public async Task ASheetThatIsFoundAfterTheMomentIsAnnouncedToo()
+    {
+        using var rest = new ManualResetEventSlim();
+        using var fixture = new WindowFixture();
+        var waiting = new List<Action>();
+        fixture.HoldBack(rest, heldSheet: 1);
+        fixture.BeforeShow += window => window.RunLater = (run, _) =>
+        {
+            waiting.Add(run);
+            return new Stop(() => { });
+        };
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(3, 3)));
+        var tab = window.Workspace.Active!;
+        tab.ShowSheet(1);
+        Pump();
+        var told = new List<SheetScene?>();
+        tab.Changed += () => told.Add(tab.View.Cells.Scene);
+
+        rest.Set();
+        Assert.True(SpinWait.SpinUntil(() => tab.Session.Scene(1) is not null && tab.Session.Outline.IsComplete, TimeSpan.FromSeconds(30)));
+        Assert.Empty(told);
+        Assert.Single(waiting)();
+        Assert.Same(tab.Session.Scene(1), Assert.Single(told));
+        Assert.Null(tab.View.Statement);
+        Pump();
+        Assert.Single(told);
+    }
+
     [AvaloniaFact]
     public async Task ATabThatClosesNoLongerWaits()
     {

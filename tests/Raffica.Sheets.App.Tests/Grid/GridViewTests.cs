@@ -312,6 +312,34 @@ public sealed class GridViewTests : IDisposable
         Assert.True(view.LastFrame!.ActiveRect.IsEmpty);
     }
 
+    // The rows that the view was saved at are not there yet, and what is under the pointer is only the end of those that are.
+    [AvaloniaFact]
+    public void AZoomAtThePointerKeepsTheSavedPosition()
+    {
+        var kit = new SheetKit().Fill(200);
+        kit.Sheet.View = kit.Sheet.View with { ScrollStart = Cell("C1001") };
+        var (window, view) = Show(kit.Scene(200), height: 1_500);
+
+        window.MouseWheel(s_middle, new Vector(0, -1), RawInputModifiers.Control);
+        Assert.Equal(90, view.Position.Zoom);
+        window.MouseWheel(s_middle, new Vector(0, 1), RawInputModifiers.Control);
+        kit.Fill(4_000);
+        view.Update(kit.Scene());
+
+        Assert.Equal((1_000, 2), First(view, window));
+
+        // At the end of a sheet that is all there the pointer decides as everywhere else.
+        view.ScrollBy(0, double.PositiveInfinity);
+        window.Height = 1_800;
+        Render(window);
+        var before = Under(view, s_middle);
+        window.MouseWheel(s_middle, new Vector(0, 1), RawInputModifiers.Control);
+        Render(window);
+        var after = Under(view, s_middle);
+        Assert.Equal(before.Cell, after.Cell);
+        Assert.Equal(before.Y, after.Y, 0.05);
+    }
+
     [AvaloniaFact]
     public void AScrollGivesUpTheSavedPosition()
     {
@@ -520,6 +548,17 @@ public sealed class GridViewTests : IDisposable
         Assert.Equal(1, Built(() => view.GoTo(Range("B4:B4"))));
         Assert.Equal(1, Built(() => window.Width -= 50));
         Assert.Equal(1, Built(() => view.Update(kit.Scene())));
+
+        // Other sizes of the pixels alone move the lines.
+        Assert.Equal(1, Built(() => window.SetRenderScaling(1.5)));
+
+        // Three steps to the same device pixel are one place, and the next one is another.
+        view.ScrollBy(0, 200 - Scroll(view).Y);
+        Assert.Equal(1, Built(() => { }));
+        Assert.Equal(0, Built(() => view.ScrollBy(0, 0.1)));
+        Assert.Equal(0, Built(() => view.ScrollBy(0, 0.1)));
+        Assert.Equal(200.2, Scroll(view).Y, 1e-9);
+        Assert.Equal(1, Built(() => view.ScrollBy(0, 0.5)));
 
         int Built(Action change)
         {

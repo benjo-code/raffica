@@ -92,6 +92,11 @@ public sealed class OpenFlowTests
         Assert.All(Enum.GetValues<OpenError>(), e => Assert.False(string.IsNullOrWhiteSpace(OpenErrors.ReasonForRest(e))));
         Assert.DoesNotContain("Strict", OpenErrors.ReasonForRest(OpenError.NotAWorkbook), StringComparison.Ordinal);
         Assert.Equal(OpenErrors.Reason(OpenError.TooLarge), OpenErrors.ReasonForRest(OpenError.TooLarge));
+
+        // What is not known, a mistake of the app above all, is not blamed on the file.
+        Assert.Equal(SheetsStrings.ReadFailedOther, OpenErrors.ReasonForRest(OpenError.Other));
+        Assert.Equal(SheetsStrings.ReadFailedStopped, OpenErrors.ReasonForRest(OpenError.NotFound));
+        Assert.NotEqual(SheetsStrings.ReadFailedStopped, SheetsStrings.ReadFailedOther);
     }
 
     [Fact]

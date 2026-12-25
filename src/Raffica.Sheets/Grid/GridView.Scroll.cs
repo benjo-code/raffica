@@ -49,12 +49,15 @@ internal sealed partial class GridView
             var to = Measure(scene, percent);
             var (before, after) = (GridScroll.Room(from, scene.Sheet, Shown), GridScroll.Room(to, scene.Sheet, Shown));
             var kept = around is { } point ? GridScroll.ZoomAround(from, to, scene.Sheet, Shown, new SKPoint((float)point.X, (float)point.Y)) : default;
+
+            // The place where the file was saved is behind what was read so far. What is shown until then is only the end of that.
+            var waits = scene.Sheet.IsComplete ? default : (X: _wantedX > _shownX, Y: _wantedY > _shownY);
             Carry(from, to, scene.Sheet);
             if (around is not null)
             {
                 // Without room nothing is under the point that could be kept, and the wanted place would be lost.
-                _wantedX = before.X > 0 && after.X > 0 ? kept.X : _wantedX;
-                _wantedY = before.Y > 0 && after.Y > 0 ? kept.Y : _wantedY;
+                _wantedX = before.X > 0 && after.X > 0 && !waits.X ? kept.X : _wantedX;
+                _wantedY = before.Y > 0 && after.Y > 0 && !waits.Y ? kept.Y : _wantedY;
             }
 
             _zoom = percent;
@@ -80,7 +83,6 @@ internal sealed partial class GridView
         if (view != _view || Scaling != _frameScaling)
         {
             _view = view;
-            _isStale = true;
             var before = (_wantedX, _wantedY);
             Settle();
             InvalidateVisual();
@@ -204,7 +206,6 @@ internal sealed partial class GridView
         if (shown != (_shownX, _shownY))
         {
             (_shownX, _shownY) = shown;
-            _isStale = true;
             InvalidateVisual();
         }
 

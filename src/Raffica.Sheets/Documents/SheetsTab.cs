@@ -233,7 +233,9 @@ internal sealed class SheetsTab : IDisposable
             () =>
             {
                 _isLoadingSaid = true;
-                ShowState();
+
+                // The cells can be there by now with their word still on the way: whatever is shown here is said here.
+                OnArrived();
             },
             s_quietTime);
     }

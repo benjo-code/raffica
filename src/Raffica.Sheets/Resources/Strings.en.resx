@@ -198,6 +198,9 @@
   <data name="ReadFailedStopped" xml:space="preserve">
     <value>The file changed while it was read, or it can no longer be reached.</value>
   </data>
+  <data name="ReadFailedOther" xml:space="preserve">
+    <value>Reading stopped before the end of the file. Open the file again to try once more.</value>
+  </data>
   <data name="CellsName" xml:space="preserve">
     <value>Cells</value>
   </data>

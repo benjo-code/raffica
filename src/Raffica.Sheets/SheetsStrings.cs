@@ -83,6 +83,7 @@ internal static class SheetsStrings
     public static string ReadFailedReason => Table.Get("ReadFailedReason");
     public static string ReadFailedDamaged => Table.Get("ReadFailedDamaged");
     public static string ReadFailedStopped => Table.Get("ReadFailedStopped");
+    public static string ReadFailedOther => Table.Get("ReadFailedOther");
     public static string CellsName => Table.Get("CellsName");
     public static string NoSheetOfCells => Table.Get("NoSheetOfCells");
     public static string SheetWithoutCells => Table.Get("SheetWithoutCells");

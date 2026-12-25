@@ -17,8 +17,11 @@ internal sealed partial class GridView
     // One builder for a capture and a zoom. It is made by the first frame that needs it.
     private FrameBuilder? _builder;
 
-    // Whether the scene, the zoom, the selection or the part in view changed since the last frame.
+    // Whether the scene, the zoom or the selection changed since the last frame.
     private bool _isStale = true;
+
+    // The part in view and the size of the pixels that the last frame was built for.
+    private GridViewport _frameViewport;
     private double _frameScaling;
     private int _isDrawn;
 
@@ -57,17 +60,16 @@ internal sealed partial class GridView
 
     private GridFrame CurrentFrame()
     {
-        var scaling = Scaling;
-        if (LastFrame is { } last && !_isStale && scaling == _frameScaling)
+        var (scaling, most) = (Scaling, MostScroll());
+        var viewport = Shown with { ScrollX = Whole(_shownX, most.X, scaling), ScrollY = Whole(_shownY, most.Y, scaling) };
+        if (LastFrame is { } last && !_isStale && (viewport, scaling) == (_frameViewport, _frameScaling))
         {
             return last;
         }
 
         _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
-        var most = MostScroll();
-        var viewport = Shown with { ScrollX = Whole(_shownX, most.X, scaling), ScrollY = Whole(_shownY, most.Y, scaling) };
         LastFrame = _builder.Build(viewport, _selection);
-        (_isStale, _frameScaling) = (false, scaling);
+        (_isStale, _frameViewport, _frameScaling) = (false, viewport, scaling);
         FrameBuilds++;
         return LastFrame;
     }
