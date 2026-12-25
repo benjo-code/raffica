@@ -6,8 +6,8 @@ using Raffica.Shell.Frame;
 namespace Raffica.Sheets.Commands;
 
 /// <summary>
-/// What can be chosen for a text file, what holds and why something is off, by the ids of <see cref="SheetsCommandIds"/>: the one source for the lists of the ribbon and
-/// of the fix bar.
+/// What can be chosen for a text file, what holds and why something is off, by the ids of <see cref="SheetsCommandIds"/>: the one source for the lists of the ribbon,
+/// of the fix bar and of the macOS menu.
 /// </summary>
 /// <param name="Csv">The file as it is shown.</param>
 /// <param name="Column">The column whose type is asked for.</param>

@@ -129,7 +129,10 @@ public readonly record struct LineSpan(int First, int Last, bool IsWhole);
 /// <param name="Height">The height of the view.</param>
 public sealed record GridFrame(IReadOnlyList<GridRegion> Regions, IReadOnlyList<SKRect> SelectionRects, SKRect ActiveRect, float Width, float Height)
 {
-    /// <summary>The rows of the selected ranges, in view or not: ascending, and spans that touch or overlap are one.</summary>
+    /// <summary>
+    /// The rows of the selected ranges, in view or not: ascending, and none is in two spans. Spans that touch or overlap are one when they are of the same kind
+    /// (<see cref="LineSpan.IsWhole"/>); a whole row beside rows that are selected in part has a span of its own.
+    /// </summary>
     public IReadOnlyList<LineSpan> SelectedRows { get; init; } = [];
 
     /// <summary>The columns of the selected ranges, likewise.</summary>

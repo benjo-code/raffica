@@ -64,6 +64,27 @@ public sealed class SheetListTests
         Assert.Equal(SheetVisibility.Hidden, file.Workbook.Sheets[1].Visibility);
     }
 
+    // The guard of a save lets go of one sheet after the other and compares the list of sheets all the same.
+    [Fact]
+    public void ASheetThatIsForgottenKeepsItsKindAndItsVisibility()
+    {
+        using var cells = ReadAll(ThreeSheets(two: "hidden", three: "veryHidden"));
+        using var others = ReadAll(OtherSheets(chartState: "state=\"hidden\""));
+        foreach (var file in new[] { cells, others })
+        {
+            var before = Facts(file);
+            for (var i = 0; i < file.Workbook.Sheets.Count; i++)
+            {
+                file.Forget(i);
+            }
+
+            Assert.Equal(before, Facts(file));
+            Assert.All(file.Workbook.Sheets, s => Assert.Equal((false, 0), (s.IsLoaded, s.Cells.RowCount)));
+        }
+
+        static (string, SheetKind, SheetVisibility)[] Facts(XlsxFile file) => [.. file.Workbook.Sheets.Select(s => (s.Name, s.Kind, s.Visibility))];
+    }
+
     [Fact]
     public void ASheetAddedInCodeIsAVisibleSheetOfCells()
     {
