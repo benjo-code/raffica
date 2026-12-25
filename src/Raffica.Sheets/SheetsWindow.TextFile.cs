@@ -12,8 +12,8 @@ namespace Raffica.Sheets;
 /// </summary>
 internal sealed partial class SheetsWindow
 {
-    // What a change of a type did, while the status bar says it in place of a closed bar.
-    private string? _saidCounts;
+    // What a change of a type did, while the status bar shows it in place of a closed bar.
+    private string? _counts;
 
     private bool IsFixBarShown => Workspace.Active?.View.FixBar is { IsVisible: true };
 
@@ -41,7 +41,12 @@ internal sealed partial class SheetsWindow
                 said = tab.LastChange;
                 if (ReferenceEquals(Workspace.Active, tab))
                 {
-                    SayCounts(bar.IsVisible ? null : said);
+                    ShowCounts(bar.IsVisible ? null : said);
+                    if (_counts is not null)
+                    {
+                        // The status bar does not read out a hint, and the announcer of the bar is as hidden as the bar.
+                        tab.View.Cells.Announcer.Say(_counts);
+                    }
                 }
             }
         };
@@ -79,23 +84,15 @@ internal sealed partial class SheetsWindow
         }
     }
 
-    // Takes the place of the counts before, never that of a refusal.
-    private void SayCounts(ColumnChange? change)
+    private void ShowCounts(ColumnChange? change)
     {
-        if (Status.Message == _saidCounts)
-        {
-            // Out first, so that the same words again are read out again.
-            Status.Message = null;
-            Status.Message = _saidCounts = change is null ? null : FixBarText.Of(change);
-        }
-    }
+        var before = _counts;
+        _counts = change is null ? null : FixBarText.Of(change);
 
-    /// <summary>Takes a refusal out of the status bar. The counts of a changed column are no refusal and stay.</summary>
-    private void ClearRefusal()
-    {
-        if (Status.Message != _saidCounts)
+        // The words of the key tips have the same place while they are on.
+        if (Status.Hint is null || Status.Hint == before)
         {
-            Status.Message = _saidCounts = null;
+            Status.Hint = _counts;
         }
     }
 
@@ -141,7 +138,7 @@ internal sealed partial class SheetsWindow
             bar.IsVisible = isShown;
             if (isShown)
             {
-                SayCounts(null);
+                ShowCounts(null);
             }
 
             if (hadKeyboard && !isShown)
@@ -159,7 +156,7 @@ internal sealed partial class SheetsWindow
     {
         if (Workspace.Active is { } tab)
         {
-            ClearRefusal();
+            Status.Message = null;
             _ = GuardAsync(() => tab.ChooseAsync(id, value as string));
         }
     }

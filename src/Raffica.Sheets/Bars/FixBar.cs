@@ -24,7 +24,9 @@ internal sealed class FixBar : UserControl
 
     private readonly Row _row = new();
     private TextBlock? _text;
+    private TextBlock? _warnings;
     private TextBlock? _typeLabel;
+    private CsvOptions? _warnedOf;
     private CsvChoices? _choices;
     private ColumnChange? _change;
     private bool _isShowing;
@@ -60,7 +62,8 @@ internal sealed class FixBar : UserControl
 
     internal Button? CloseButton { get; private set; }
 
-    internal string Sentence => _text?.Text ?? string.Empty;
+    /// <summary>All that is said, the warnings included.</summary>
+    internal string Sentence { get; private set; } = string.Empty;
 
     /// <summary>Says what a change of a type did.</summary>
     internal LiveAnnouncer Announcer { get; }
@@ -79,17 +82,15 @@ internal sealed class FixBar : UserControl
             Fill();
         }
 
-        // What was just done stands in front, where it is never cut.
-        var text = FixBarText.Of(csv, isBroken);
-        if (change is not null)
+        // What was just done stands in front.
+        var changed = change is null ? string.Empty : FixBarText.Of(change);
+        _text!.Text = FixBarText.Join(changed, FixBarText.DetectedOf(csv, isBroken));
+        ShowWarnings(csv);
+        var sentence = FixBarText.Join(changed, FixBarText.Of(csv, isBroken));
+        if (Sentence != sentence)
         {
-            text = $"{FixBarText.Of(change)} {text}";
-        }
-
-        if (_text!.Text != text)
-        {
-            _text.Text = text;
-            ToolTip.SetTip(_text, text);
+            Sentence = sentence;
+            ToolTip.SetTip(_text, sentence);
         }
 
         _choices = new CsvChoices(csv, activeColumn, isBroken, pending, pendingType);
@@ -100,7 +101,7 @@ internal sealed class FixBar : UserControl
         AutomationProperties.SetName(Types!, _typeLabel.Text);
         if (IsVisible && change is not null && !ReferenceEquals(change, _change))
         {
-            Announcer.Say(FixBarText.Of(change));
+            Announcer.Say(changed);
         }
 
         _change = change;
@@ -116,17 +117,42 @@ internal sealed class FixBar : UserControl
         }
     }
 
+    // The line is there from the first warning on. It goes only when the file is read with other choices: read again with the same ones it has the same warning at its end, and the cells would move twice.
+    private void ShowWarnings(CsvDetails csv)
+    {
+        var text = FixBarText.WarningsOf(csv);
+        if (text.Length > 0)
+        {
+            if (_warnings is null)
+            {
+                _warnings = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                _row.AddWarnings(_warnings);
+            }
+
+            (_warnedOf, _warnings.Text, _warnings.MinHeight, _warnings.IsVisible) = (csv.Options, text, 0, true);
+        }
+        else if (_warnings is { IsVisible: true })
+        {
+            if (_warnings.Text is { Length: > 0 })
+            {
+                (_warnings.MinHeight, _warnings.Text) = (_warnings.Bounds.Height, null);
+            }
+
+            _warnings.IsVisible = csv.Options == _warnedOf;
+        }
+    }
+
     private void Fill()
     {
         _text = new TextBlock { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        Separators = ListOf(136, SheetsCommandIds.CsvSeparator, SheetsStrings.CmdSeparator, id => SeparatorChosen?.Invoke(id[0]));
+        Separators = ListOf(130, SheetsCommandIds.CsvSeparator, SheetsStrings.CmdSeparator, id => SeparatorChosen?.Invoke(id[0]));
         DecimalMarks = ListOf(88, SheetsCommandIds.CsvDecimalMark, SheetsStrings.CmdDecimalMark, id => DecimalMarkChosen?.Invoke(id[0]));
-        Types = ListOf(132, SheetsCommandIds.CsvColumnType, SheetsStrings.CmdColumnType, id => TypeChosen?.Invoke(Enum.Parse<ColumnType>(id)));
+        Types = ListOf(118, SheetsCommandIds.CsvColumnType, SheetsStrings.CmdColumnType, id => TypeChosen?.Invoke(Enum.Parse<ColumnType>(id)));
         _typeLabel = LabelOf(string.Empty);
         var choices = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = 4,
             Children = { LabelOf(SheetsStrings.CmdSeparator), Separators, LabelOf(SheetsStrings.CmdDecimalMark), DecimalMarks, _typeLabel, Types },
         };
         CloseButton = BarParts.CloseButton(SheetsStrings.CloseImportBar, () => Closed?.Invoke());
@@ -192,21 +218,21 @@ internal sealed class FixBar : UserControl
     }
 
     /// <summary>
-    /// The sentence with the lists below it, or beside it in a very wide window, and the close button at the end. Its height comes from its width alone, so that what the
-    /// sentence says moves nothing, and holds the longest sentence there is: a warning that is cut warns nobody.
+    /// What was detected with the lists beside it, or below it in a narrow window, and the close button at the end. The height of that comes from its width alone, so that the end of
+    /// the read moves nothing, and holds the longest text there is. The warnings have a line below it over the whole width, which is as high as they need.
     /// </summary>
     private sealed class Row : Panel
     {
-        private const double WideFrom = 1700;
-        private const double TwoLinesFrom = 1040;
+        private const double WideFrom = 1220;
         private const double TwoLines = 43;
-        private const double ThreeLines = 62;
         private const double ListHeight = 34;
-        private const double Gap = 10;
+        private const double Gap = 6;
+        private const double BelowWarnings = 6;
 
         private Control? _text;
         private Control? _choices;
         private Control? _close;
+        private Control? _warnings;
 
         public void Fill(Control text, Control choices, Control close)
         {
@@ -214,19 +240,26 @@ internal sealed class FixBar : UserControl
             Children.AddRange([text, choices, close]);
         }
 
+        public void AddWarnings(Control warnings)
+        {
+            _warnings = warnings;
+            Children.Add(warnings);
+        }
+
         protected override Size MeasureOverride(Size availableSize)
         {
             var width = double.IsFinite(availableSize.Width) ? availableSize.Width : WideFrom;
             foreach (var child in Children)
             {
-                if (child != _text)
+                if (child != _text && child != _warnings)
                 {
                     child.Measure(new Size(double.PositiveInfinity, TwoLines));
                 }
             }
 
-            _text?.Measure(new Size(RoomOfText(width), HeightOfText(width)));
-            return new Size(width, HeightOfText(width) + (width >= WideFrom ? 0 : ListHeight));
+            _text?.Measure(new Size(RoomOfText(width), TwoLines));
+            _warnings?.Measure(new Size(width, double.PositiveInfinity));
+            return new Size(width, HeightOfRow(width) + (_warnings is { IsVisible: true } ? Math.Ceiling(_warnings.DesiredSize.Height) + BelowWarnings : 0));
         }
 
         protected override Size ArrangeOverride(Size finalSize)
@@ -237,21 +270,21 @@ internal sealed class FixBar : UserControl
                 child.Arrange(new Rect(0, 0, child.DesiredSize.Width, child.DesiredSize.Height));
             }
 
+            var width = finalSize.Width;
+            _warnings?.Arrange(new Rect(0, HeightOfRow(width), width, _warnings.DesiredSize.Height));
             if (_text is null || _choices is null || _close is null)
             {
                 return finalSize;
             }
 
-            var (choices, close, text) = (_choices.DesiredSize.Width, _close.DesiredSize.Width, HeightOfText(finalSize.Width));
-            _text.Arrange(new Rect(0, 0, RoomOfText(finalSize.Width), text));
-            _close.Arrange(new Rect(Math.Max(0, finalSize.Width - close), 0, close, TwoLines));
-            _choices.Arrange(finalSize.Width >= WideFrom
-                ? new Rect(finalSize.Width - close - Gap - choices, 0, choices, text)
-                : new Rect(-6, text, choices, ListHeight));
+            var (choices, close) = (_choices.DesiredSize.Width, _close.DesiredSize.Width);
+            _text.Arrange(new Rect(0, 0, RoomOfText(width), TwoLines));
+            _close.Arrange(new Rect(Math.Max(0, width - close), 0, close, TwoLines));
+            _choices.Arrange(width >= WideFrom ? new Rect(width - close - Gap - choices, 0, choices, TwoLines) : new Rect(-6, TwoLines, choices, ListHeight));
             return finalSize;
         }
 
-        private static double HeightOfText(double width) => width >= TwoLinesFrom ? TwoLines : ThreeLines;
+        private static double HeightOfRow(double width) => TwoLines + (width >= WideFrom ? 0 : ListHeight);
 
         private double RoomOfText(double width) =>
             Math.Max(0, width - Gap - (_close?.DesiredSize.Width ?? 0) - (width >= WideFrom ? Gap + (_choices?.DesiredSize.Width ?? 0) : 0));

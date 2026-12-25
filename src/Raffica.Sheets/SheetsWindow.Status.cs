@@ -31,6 +31,15 @@ internal sealed partial class SheetsWindow
         };
         _figures = new SelectionFigures(bar, (run, after) => RunLater(run, after), (sheet, selection, token) => CalculateStats(sheet, selection, token));
 
+        // The key tips take the hint away when they end; what stood there before them still holds.
+        bar.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == StatusBar.HintProperty && bar.Hint is null && _counts is not null)
+            {
+                bar.Hint = _counts;
+            }
+        };
+
         // The bar shows what was chosen already. When no sheet took it, it is put back.
         bar.ZoomChanged += (_, zoom) => ZoomTo((int)Math.Round(zoom));
 

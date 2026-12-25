@@ -29,7 +29,7 @@ internal sealed partial class SheetsWindow
             }
 
             // A refusal is about the cell of that moment.
-            ClearRefusal();
+            Status.Message = null;
             if (StateOfCell() != _shownOfCell)
             {
                 RefreshCommandStates();
@@ -94,19 +94,14 @@ internal sealed partial class SheetsWindow
     private bool GoToTyped(SheetsTab tab, string place)
     {
         // Out first, so that the same words again are read out again.
-        ClearRefusal();
-        if (GoToPlace(tab, place, SheetsStrings.NoteNoSuchPlace) is not { } refusal)
-        {
-            return true;
-        }
-
-        Status.Message = refusal;
-        return false;
+        Status.Message = null;
+        Status.Message = GoToPlace(tab, place, SheetsStrings.NoteNoSuchPlace);
+        return Status.Message is null;
     }
 
     private void LeaveBar(SheetsTab tab)
     {
-        ClearRefusal();
+        Status.Message = null;
         tab.View.Cells.Focus(_paneFocus.LastInput);
     }
 
@@ -115,7 +110,7 @@ internal sealed partial class SheetsWindow
     private void FollowLink(SheetsTab tab, Hyperlink link)
     {
         // Out first, so that the same words again are read out again.
-        ClearRefusal();
+        Status.Message = null;
         if (link.Target is { Length: > 0 } target && !target.StartsWith('#'))
         {
             if (AddressOf(target, link.Location) is { } address)
@@ -131,10 +126,7 @@ internal sealed partial class SheetsWindow
         }
 
         var place = link.Target is { Length: > 1 } inside ? inside[1..] : link.Location;
-        if ((string.IsNullOrEmpty(place) ? SheetsStrings.NoteLinkNotOpened : GoToPlace(tab, place, SheetsStrings.NotePlaceNotFound)) is { } refusal)
-        {
-            Status.Message = refusal;
-        }
+        Status.Message = string.IsNullOrEmpty(place) ? SheetsStrings.NoteLinkNotOpened : GoToPlace(tab, place, SheetsStrings.NotePlaceNotFound);
     }
 
     /// <summary>The address with the place in the page that the file keeps apart from it, or without one that no address can have.</summary>

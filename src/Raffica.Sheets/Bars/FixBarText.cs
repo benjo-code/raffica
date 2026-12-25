@@ -10,9 +10,13 @@ internal sealed record ColumnChange(int Column, int Converted, int LeftAsText);
 /// <summary>The words of the fix bar. They hold counts and never anything of the file.</summary>
 internal static class FixBarText
 {
-    /// <summary>How the file is written, what its columns are, and what of it is not shown as it is.</summary>
+    /// <summary>All that is said about the file: <see cref="DetectedOf"/> and <see cref="WarningsOf"/>.</summary>
     /// <param name="isBroken">Whether the rest of the file cannot be read.</param>
-    public static string Of(CsvDetails csv, bool isBroken = false)
+    public static string Of(CsvDetails csv, bool isBroken = false) => Join(DetectedOf(csv, isBroken), WarningsOf(csv));
+
+    /// <summary>How the file is written and what its columns are.</summary>
+    /// <param name="isBroken">Whether the rest of the file cannot be read.</param>
+    public static string DetectedOf(CsvDetails csv, bool isBroken = false)
     {
         ArgumentNullException.ThrowIfNull(csv);
         if (csv is { IsComplete: true, Columns.Count: 0 })
@@ -20,11 +24,16 @@ internal static class FixBarText
             return SheetsStrings.CsvEmptyFile;
         }
 
-        var parts = new List<string>
-        {
+        return Join(
             string.Join(", ", FormatOf(csv)) + ".",
-            isBroken ? SheetsStrings.CsvNotReadToEnd : csv.IsComplete ? ColumnsOf(csv.Columns) : SheetsStrings.CsvReading,
-        };
+            isBroken ? SheetsStrings.CsvNotReadToEnd : csv.IsComplete ? ColumnsOf(csv.Columns) : SheetsStrings.CsvReading);
+    }
+
+    /// <summary>What of the file is not shown as it is; empty when all of it is.</summary>
+    public static string WarningsOf(CsvDetails csv)
+    {
+        ArgumentNullException.ThrowIfNull(csv);
+        var parts = new List<string>();
         if (csv.RowsNotLoaded > 0)
         {
             var limit = SheetsStrings.Count(csv.Options.MaxRows);
@@ -43,7 +52,7 @@ internal static class FixBarText
             parts.Add(SheetsStrings.CsvReadAsWindows1252);
         }
 
-        return string.Join(' ', parts);
+        return Join([.. parts]);
     }
 
     /// <summary>How many values a change of a type converted, and how many are text because they do not fit.</summary>
@@ -63,6 +72,9 @@ internal static class FixBarText
 
         return SheetsStrings.Fill(SheetsStrings.CsvColumnChanged, CsvChoices.LettersOf(change.Column), counts);
     }
+
+    /// <summary>Sentences one after the other, without the empty ones.</summary>
+    public static string Join(params string[] sentences) => string.Join(' ', sentences.Where(s => s.Length > 0));
 
     private static IEnumerable<string> FormatOf(CsvDetails csv)
     {

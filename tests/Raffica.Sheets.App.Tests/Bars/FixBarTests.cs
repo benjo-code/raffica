@@ -1,10 +1,12 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
@@ -119,6 +121,7 @@ public sealed class FixBarTests
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv", SampleFiles.Records(1_000)));
         var bar = await DrawnAsync(window);
         Assert.Equal((true, PlaceOfCells(window)), before);
+        Assert.Equal(44, bar.Bounds.Height);
         Assert.Equal("UTF-8, separated by semicolons, decimal comma. Still reading.", bar.Sentence);
 
         rest.Set();
@@ -191,7 +194,22 @@ public sealed class FixBarTests
         Rect PlaceOf(Control c) => new(c.TranslatePoint(default, bar)!.Value, c.Bounds.Size);
     }
 
-    // The longest there is: every number at its limit, the longest words and every warning that can stand together.
+    /// <summary>The longest there is: numbers of the most digits, the longest words and every warning that can stand together.</summary>
+    private static CsvDetails Longest(CsvDetails csv, bool isWindows1252, bool hasWarnings) => csv with
+    {
+        Format = csv.Format with { Separator = '|', Kind = isWindows1252 ? CsvEncodingKind.Windows1252 : CsvEncodingKind.Utf8 },
+        Columns =
+        [
+            .. Enumerable.Repeat(new CsvColumn(ColumnType.Number, DateStyle.None), 8_888),
+            .. Enumerable.Repeat(new CsvColumn(ColumnType.Text, DateStyle.None), 7_496),
+        ],
+        RowsNotLoaded = hasWarnings ? 888_888_888 : 0,
+        FellBackToWindows1252 = hasWarnings && isWindows1252,
+        HasInvalidBytes = hasWarnings && !isWindows1252,
+    };
+
+    private static TextBlock BlockOf(FixBar bar, string start) => bar.GetVisualDescendants().OfType<TextBlock>().Single(b => b.TextWrapping == TextWrapping.Wrap && b.Text?.StartsWith(start, StringComparison.Ordinal) == true);
+
     [AvaloniaTheory]
     [InlineData("en", false)]
     [InlineData("de", false)]
@@ -203,32 +221,66 @@ public sealed class FixBarTests
         using var fixture = new WindowFixture();
         var (window, tab, bar) = await OpenAsync(fixture, Prices);
         var csv = tab.Session.Csv!;
-        var (number, text) = (new CsvColumn(ColumnType.Number, DateStyle.None), new CsvColumn(ColumnType.Text, DateStyle.None));
-        bar.Show(
-            csv with
-            {
-                Format = csv.Format with { Separator = '|', Kind = isWindows1252 ? CsvEncodingKind.Windows1252 : CsvEncodingKind.Utf8 },
-                Columns = [.. Enumerable.Repeat(number, 8_888), .. Enumerable.Repeat(text, 7_496)],
-                RowsNotLoaded = 888_888_888,
-                FellBackToWindows1252 = isWindows1252,
-                HasInvalidBytes = !isWindows1252,
-            },
-            16_383,
-            change: new ColumnChange(16_383, 888_888, 159_687));
-        var block = bar.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Text == bar.Sentence);
-        var heights = new List<double>();
-        for (var width = 800; width <= 2_000; width += 20)
+        var change = new ColumnChange(16_383, 8_888_888, 88_888);
+        foreach (var hasWarnings in new[] { false, true })
         {
-            window.Width = width;
-            Layout(window);
-            var lines = block.TextLayout.TextLines;
-            Assert.True(lines.Sum(l => l.Length) >= bar.Sentence.Length && !lines.Any(l => l.HasCollapsed), $"cut at {width} after {lines.Sum(l => l.Length)} of {bar.Sentence.Length}");
-            Assert.True(lines.Sum(l => l.Height) <= block.Bounds.Height, $"{lines.Count} lines in {block.Bounds.Height} at {width}");
-            heights.Add(bar.Bounds.Height);
-        }
+            bar.Show(Longest(csv, isWindows1252, hasWarnings), 16_383, change: change);
+            TextBlock[] blocks = [BlockOf(bar, FixBarText.Of(change)), .. hasWarnings ? [BlockOf(bar, "888")] : Array.Empty<TextBlock>()];
+            var heights = new List<double>();
+            for (var width = 800; width <= 2_000; width += 20)
+            {
+                window.Width = width;
+                Layout(window);
+                foreach (var block in blocks)
+                {
+                    var lines = block.TextLayout.TextLines;
+                    Assert.True(lines.Sum(l => l.Length) >= block.Text!.Length && !lines.Any(l => l.HasCollapsed), $"cut at {width} after {lines.Sum(l => l.Length)} of {block.Text.Length} in {block.Bounds.Width}, bar {bar.Bounds.Width}");
+                    Assert.True(lines.Sum(l => l.Height) <= block.Bounds.Height, $"{lines.Count} lines in {block.Bounds.Height} at {width}");
+                    Assert.True(new Rect(bar.Bounds.Size).Contains(new Rect(block.TranslatePoint(default, bar)!.Value, block.Bounds.Size)), $"outside the bar at {width}");
+                }
 
-        // A wider window never has a higher bar.
-        Assert.Equal(heights.OrderDescending(), heights);
+                heights.Add(bar.Bounds.Height);
+            }
+
+            // A wider window never has a higher bar, and the default one has a low one.
+            Assert.Equal(heights.OrderDescending(), heights);
+            Assert.True(hasWarnings || heights[(1280 - 800) / 20] == 44, $"{heights[24]} at 1280");
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AWarningGetsALineOfItsOwnThatStays()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, Prices);
+        var csv = tab.Session.Csv!;
+        Assert.Equal((44, 1), (Height(), bar.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Text == bar.Sentence)));
+
+        bar.Show(csv with { HasInvalidBytes = true }, 0);
+        var high = Height();
+        Assert.InRange(high, 60, 80);
+        var warning = BlockOf(bar, "Some bytes");
+        Assert.True(warning.TranslatePoint(default, bar)!.Value.Y >= bar.Separators!.TranslatePoint(new Point(0, bar.Separators!.Bounds.Height), bar)!.Value.Y);
+
+        // The tooltip has the whole, and a screen reader finds each part once.
+        const string Whole = "UTF-8, separated by semicolons, decimal comma. 1 of 3 columns has a type, 2 are text. Some bytes are not UTF-8 and are shown as \uFFFD.";
+        var first = BlockOf(bar, "UTF-8");
+        Assert.Equal((Whole, Whole), (bar.Sentence, ToolTip.GetTip(first)));
+        AutomationPeer[] texts = [ControlAutomationPeer.CreatePeerForElement(first), ControlAutomationPeer.CreatePeerForElement(warning)];
+        Assert.Equal(Whole, string.Join(' ', texts.Select(t => t.GetName())));
+        Assert.All(texts, t => Assert.True(t.IsControlElement()));
+
+        // The cells do not move up again while the file is read the same way.
+        bar.Show(csv, 1);
+        Assert.Equal(high, Height());
+        bar.Show(csv with { Options = csv.Options with { Separator = ',' } }, 1);
+        Assert.Equal(44, Height());
+
+        double Height()
+        {
+            Layout(window);
+            return bar.Bounds.Height;
+        }
     }
 
     [AvaloniaFact]
@@ -507,43 +559,51 @@ public sealed class FixBarTests
         var (window, tab, bar) = await OpenAsync(fixture, Prices);
         GoTo(tab, "C2");
         await SetAsync(ColumnType.Number);
-        Assert.Null(window.Status.Message);
+        Assert.Null(window.Status.Hint);
 
         window.RunCommand(SheetsCommandIds.CsvBar);
         await SetAsync(ColumnType.Text);
-        Assert.Equal("Column C: 3 values converted.", window.Status.Message);
+        Assert.Equal(("Column C: 3 values converted.", null), (window.Status.Hint, window.Status.Message));
         await SetAsync(ColumnType.Number);
-        Assert.Equal(Counts, window.Status.Message);
+        Assert.Equal((Counts, Counts), (window.Status.Hint, tab.View.Cells.Announcer.Last));
         Assert.Equal(1, bar.Announcer.Count);
+
+        // The key tips have the same place for a while.
+        Press(window, PhysicalKey.AltLeft);
+        Assert.NotEqual(Counts, window.Status.Hint);
+        Press(window, PhysicalKey.Escape);
+        Assert.Equal(Counts, window.Status.Hint);
 
         // It is about the column and not about the cell.
         GoTo(tab, "A1");
-        Assert.Equal(Counts, window.Status.Message);
+        Assert.Equal(Counts, window.Status.Hint);
 
         // The bar says it itself.
         window.RunCommand(SheetsCommandIds.CsvBar);
-        Assert.Null(window.Status.Message);
+        Assert.Null(window.Status.Hint);
         Assert.StartsWith(Counts, bar.Sentence, StringComparison.Ordinal);
 
         window.RunCommand(SheetsCommandIds.CsvBar);
         GoTo(tab, "C2");
         await SetAsync(ColumnType.Text);
-        Assert.NotNull(window.Status.Message);
+        Assert.NotNull(window.Status.Hint);
         await tab.ReopenCsvAsync(tab.Session.Csv!.Options);
         Pump();
-        Assert.Null(window.Status.Message);
+        Assert.Null(window.Status.Hint);
 
         async Task SetAsync(ColumnType type)
         {
             await WaitAsync(() => tab.Session.Csv!.IsComplete);
+            var before = tab.LastChange;
             window.RunCommand(SheetsCommandIds.CsvColumnType, type.ToString());
-            await WaitAsync(() => tab.Session.Csv!.Columns[2].Type == type && tab.LastChange?.Column == 2);
+            await WaitAsync(() => !ReferenceEquals(tab.LastChange, before));
+            Assert.Equal(type, tab.Session.Csv!.Columns[2].Type);
             Pump();
         }
     }
 
     [AvaloniaFact]
-    public async Task TheCountsInTheStatusBarGiveWayToALaterRefusalAndToAnotherTab()
+    public async Task ALaterRefusalCoversTheCountsInTheStatusBarAndAnotherTabHasNone()
     {
         using var fixture = new WindowFixture();
         var (window, tab, _) = await OpenAsync(fixture, Prices);
@@ -554,16 +614,19 @@ public sealed class FixBarTests
         window.Status.Message = "earlier";
         window.RunCommand(SheetsCommandIds.CsvColumnType, "Number");
         window.Status.Message = "later";
-        await WaitAsync(() => tab.LastChange is not null);
-        Pump();
-        Assert.Equal("later", window.Status.Message);
+        await WaitAsync(() => window.Status.Hint == "Column C: 2 values converted, 1 left as text.");
+        Assert.Equal(("later", false), (window.Status.Message, window.Status.IsHintShown));
+        GoTo(tab, "B2");
+        Assert.True(window.Status.IsHintShown);
 
+        GoTo(tab, "C2");
         window.Status.Message = "earlier";
         window.RunCommand(SheetsCommandIds.CsvColumnType, "Text");
-        await WaitAsync(() => window.Status.Message == "Column C: 3 values converted.");
+        await WaitAsync(() => window.Status.Hint == "Column C: 3 values converted.");
+        Assert.True(window.Status.IsHintShown);
         await window.OpenFilesAsync([fixture.NewFile("b.csv")]);
         Pump();
-        Assert.Null(window.Status.Message);
+        Assert.Equal((null, null), (window.Status.Hint, window.Status.Message));
     }
 
     [AvaloniaFact]
