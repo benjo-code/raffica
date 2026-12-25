@@ -112,9 +112,9 @@ public sealed partial class XlsxFile : IDisposable
 
     /// <summary>
     /// Reads the rows of a sheet with an index below <paramref name="stopRow"/> that were not read yet, and the shared strings they use.
-    /// When no row is left the sheet is read to its end and loaded.
+    /// When no row is left the sheet is read to its end and loaded. A cancelled read goes on where it was with the next call.
     /// </summary>
-    public void ReadRows(Worksheet sheet, int stopRow) => ReaderOf(sheet)?.ReadTo(stopRow, CancellationToken.None);
+    public void ReadRows(Worksheet sheet, int stopRow, CancellationToken token = default) => ReaderOf(sheet)?.ReadTo(stopRow, token);
 
     /// <summary>Reads the rest of a sheet. A cancelled read goes on where it was with the next call.</summary>
     public void ReadSheet(Worksheet sheet, CancellationToken token = default) => ReaderOf(sheet)?.ReadTo(int.MaxValue, token);

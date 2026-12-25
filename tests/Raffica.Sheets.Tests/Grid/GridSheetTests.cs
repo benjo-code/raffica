@@ -20,7 +20,7 @@ public sealed class GridSheetTests
     {
         using var file = XlsxFile.Open(new XlsxBuilder().Sheet(Rows(300)).Build());
         var sheet = file.Workbook.Sheets[0];
-        file.ReadRows(sheet, 101);
+        file.ReadRows(sheet, 101, TestContext.Current.CancellationToken);
         var capture = GridSheet.Capture(file.Workbook, sheet, 101);
 
         file.ReadSheet(sheet, TestContext.Current.CancellationToken);

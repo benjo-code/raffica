@@ -77,7 +77,7 @@ public sealed class ReadAheadTests : IDisposable
     public void AnotherSheetIsReadWhileALargeOneIsHalfRead()
     {
         using var file = XlsxFile.Open(Large().Build());
-        file.ReadRows(file.Workbook.Sheets[0], 20_000);
+        file.ReadRows(file.Workbook.Sheets[0], 20_000, TestContext.Current.CancellationToken);
         file.ReadSheet(file.Workbook.Sheets[1], TestContext.Current.CancellationToken);
         Assert.Equal(Text(5), file.Workbook.Sheets[1].Cells.Get(0, 0).Text);
 
@@ -94,7 +94,7 @@ public sealed class ReadAheadTests : IDisposable
         var target = Path.Combine(_folder.Path, "saved.xlsx");
         using (var file = XlsxFile.Open(Large().Build()))
         {
-            file.ReadRows(file.Workbook.Sheets[0], 20_000);
+            file.ReadRows(file.Workbook.Sheets[0], 20_000, TestContext.Current.CancellationToken);
             await file.SaveAsync(target, null, TestContext.Current.CancellationToken);
             file.ReadAll(TestContext.Current.CancellationToken);
             AssertRows(file.Workbook);
@@ -112,7 +112,7 @@ public sealed class ReadAheadTests : IDisposable
         for (var rows = 10_000; rows < Rows; rows += 1_000)
         {
             using var file = XlsxFile.Open(bytes);
-            file.ReadRows(file.Workbook.Sheets[0], rows);
+            file.ReadRows(file.Workbook.Sheets[0], rows, TestContext.Current.CancellationToken);
         }
     }
 
@@ -120,7 +120,7 @@ public sealed class ReadAheadTests : IDisposable
     public void BrokenXmlBehindTheFirstMegabyteIsRefused()
     {
         using var file = XlsxFile.Open(Large(last: "<row></wrong>").Build());
-        file.ReadRows(file.Workbook.Sheets[0], 101);
+        file.ReadRows(file.Workbook.Sheets[0], 101, TestContext.Current.CancellationToken);
         Assert.Throws<XlsxFormatException>(() => file.ReadAll(TestContext.Current.CancellationToken));
     }
 
@@ -133,7 +133,7 @@ public sealed class ReadAheadTests : IDisposable
         var sheet = file.Workbook.Sheets[0];
 
         // The entries before the limit are given, the limit comes with the first cell behind it.
-        file.ReadRows(sheet, Max);
+        file.ReadRows(sheet, Max, TestContext.Current.CancellationToken);
         Assert.Equal(Max, file.Workbook.Strings.Count);
         Assert.Equal(XlsxLimitKind.SharedStrings, Assert.Throws<XlsxLimitException>(() => file.ReadSheet(sheet, TestContext.Current.CancellationToken)).Kind);
         Assert.Equal(XlsxLimitKind.SharedStrings, Assert.Throws<XlsxLimitException>(() => file.ReadAll(TestContext.Current.CancellationToken)).Kind);

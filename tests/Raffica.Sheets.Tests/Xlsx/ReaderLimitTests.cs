@@ -81,7 +81,7 @@ public sealed class ReaderLimitTests
     {
         var file = Rows($"<row><c t=\"str\"><v>{new string('x', 60_000_000)}</v></c></row>").Build();
         using var workbook = XlsxFile.Open(file, XlsxLimits.Default with { MaxRatio = 2000 });
-        workbook.ReadRows(workbook.Workbook.Sheets[0], 0);
+        workbook.ReadRows(workbook.Workbook.Sheets[0], 0, TestContext.Current.CancellationToken);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         Assert.Equal(XlsxLimitKind.CellText, Assert.Throws<XlsxLimitException>(() => workbook.ReadSheet(workbook.Workbook.Sheets[0], TestContext.Current.CancellationToken)).Kind);

@@ -18,5 +18,8 @@
     <!-- The key-tip and label fit checks of the shell tests (internal types), reused for the ribbon of Sheets. -->
     <Compile Include="..\Raffica.Shell.Tests\Frame\BadgeFit.cs" Link="Shared\BadgeFit.cs" />
     <Compile Include="..\Raffica.Shell.Tests\Frame\LabelFit.cs" Link="Shared\LabelFit.cs" />
+    <!-- Workbooks made in code and a folder for them. -->
+    <Compile Include="..\Raffica.Sheets.Tests\Support\TempFolder.cs" Link="Shared\TempFolder.cs" />
+    <Compile Include="..\Raffica.Sheets.Tests\Support\XlsxBuilder.cs" Link="Shared\XlsxBuilder.cs" />
   </ItemGroup>
 </Project>
