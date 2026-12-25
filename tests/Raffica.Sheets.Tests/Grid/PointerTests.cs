@@ -169,4 +169,118 @@ public sealed class PointerTests
         Assert.Equal((Range("C3"), Cell("C3"), Cell("C3")), (back.Primary, back.Active, back.Anchor));
         Assert.Null(back.Start);
     }
+
+    // What Excel does beside the merges B2:D2 and F5:F7 (Docs/sheets-excel-check.md, "Headers beside merged cells"): the pointer takes exactly the lines whose
+    // headers it was on, the keys take in whole merges, also when they go on from a header.
+    [Theory]
+    [InlineData("press D", "D1:D1048576", "D1")]
+    [InlineData("press D, Shift+Right", "B1:E1048576", "D1")]
+    [InlineData("press C", "C1:C1048576", "C1")]
+    [InlineData("press C, Shift+Left", "A1:D1048576", "C1")]
+    [InlineData("press B", "B1:B1048576", "B1")]
+    [InlineData("press D, drag E", "D1:E1048576", "D1")]
+    [InlineData("press A, drag B", "A1:B1048576", "A1")]
+    [InlineData("press D, shift E", "D1:E1048576", "D1")]
+    [InlineData("press E, control C", "E1:E1048576 C1:C1048576", "C1")]
+    [InlineData("press 6", "A6:XFD6", "A6")]
+    [InlineData("press 6, drag 8", "A6:XFD8", "A6")]
+    [InlineData("press D9, Ctrl+Space", "B1:D1048576", "D9")]
+    [InlineData("press D9, Ctrl+Space, Shift+Right", "B1:E1048576", "D9")]
+    [InlineData("press A6, Shift+Space", "A5:XFD7", "A6")]
+    public void HeadersBesideMergesAreTakenAsInExcel(string steps, string expected, string input)
+    {
+        var selection = Do(BesideMerges(), steps);
+
+        Assert.Equal(expected, string.Join(' ', selection.Others.Append(selection.Primary)));
+        Assert.Equal(Cell(input), selection.Input);
+    }
+
+    [Theory]
+    [InlineData("press D, drag E, drag D", "D1:D1048576", "D1")]
+    [InlineData("press D, drag A, drag D", "D1:D1048576", "D1")]
+    [InlineData("press 6, drag 4, drag 8, drag 6", "A6:XFD6", "A6")]
+    [InlineData("press D, shift B, shift D", "D1:D1048576", "D1")]
+    public void ADragOverHeadersThatGoesBackToItsStartIsThatLineAlone(string steps, string expected, string input)
+    {
+        var selection = Do(BesideMerges(), steps);
+
+        Assert.Equal((Range(expected), Cell(input)), (selection.Primary, selection.Input));
+    }
+
+    // A key that makes the selection smaller works on what is seen, so the merge comes in and goes as a whole.
+    [Fact]
+    public void KeysGoOnFromHeadersThatCutAMerge()
+    {
+        var sheet = BesideMerges();
+
+        Assert.Equal(Range("B1:D1048576"), Do(sheet, "press D, drag E, Shift+Left").Primary);
+        Assert.Equal(Range("E1:E1048576"), Do(sheet, "press E, drag C, Shift+Right").Primary);
+        Assert.Equal(Range("A5:XFD8"), Do(sheet, "press 6, Shift+Down").Primary);
+        Assert.Equal(Cell("B2"), Do(sheet, "press D, Down").Input);
+    }
+
+    [Fact]
+    public void EnterAndTabStayInALineThatCutsAMerge()
+    {
+        var sheet = BesideMerges();
+
+        // The part of a merge that is selected has one turn, in both directions.
+        var column = Do(sheet, "press D");
+        Assert.Equal(["D2", "D3", "D2", "D1"], Inputs(sheet, column, "Enter", "Enter", "Shift+Enter", "Shift+Enter"));
+        var row = Do(sheet, "press 6");
+        Assert.Equal(["B6", "C6", "D6", "E6", "F6", "G6", "F6", "E6"], Inputs(sheet, row, "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"));
+        var rows = Do(sheet, "press 6, drag 8") with { Start = Cell("E8") };
+        Assert.Equal(["F6", "F8", "G6", "F8", "F6", "E8"], Inputs(sheet, rows, "Enter", "Enter", "Enter", "Shift+Enter", "Shift+Enter", "Shift+Enter"));
+    }
+
+    // The value of a merge is in its first cell, so it counts for the column of that cell alone.
+    [Fact]
+    public void TheFiguresOfAColumnLeaveTheValueOfAMergeToItsFirstColumn()
+    {
+        _sheet.Cells.Set(1, 1, CellValue.Num(5));
+        _sheet.Cells.Set(2, 3, CellValue.Num(7));
+        var sheet = BesideMerges();
+
+        Assert.Equal((1, 7.0), Figures("press D"));
+        Assert.Equal((1, 5.0), Figures("press B"));
+        Assert.Equal((2, 12.0), Figures("press D9, Ctrl+Space"));
+
+        (long, double) Figures(string steps)
+        {
+            var stats = SelectionStats.Of(sheet, Do(sheet, steps), TestContext.Current.CancellationToken);
+            return (stats.Count, stats.Sum);
+        }
+    }
+
+    private GridSheet BesideMerges()
+    {
+        _sheet.Merges.Add(Range("B2:D2"));
+        _sheet.Merges.Add(Range("F5:F7"));
+        return Sheet();
+    }
+
+    private static string[] Inputs(GridSheet sheet, GridSelection selection, params string[] keys) =>
+        [.. keys.Select(key => (selection = Step(sheet, selection, key)).Input.ToString())];
+
+    private static GridSelection Do(GridSheet sheet, string steps) => steps.Split(", ").Aggregate(Start, (selection, step) => Step(sheet, selection, step));
+
+    /// <summary>A key, or "press", "shift", "control" or "drag" with a column, a row or a cell.</summary>
+    private static GridSelection Step(GridSheet sheet, GridSelection selection, string step)
+    {
+        if (step.Split(' ') is [var verb, var place])
+        {
+            var hit = int.TryParse(place, out var number) ? RowHeader(number) : char.IsDigit(place[^1]) ? On(place) : Column(place);
+            return verb == "drag"
+                ? GridPointer.Drag(sheet, selection, hit.Kind, hit.Cell)
+                : Press(sheet, selection, hit, shift: verb == "shift", control: verb == "control");
+        }
+
+        var (key, shift) = step switch
+        {
+            "Ctrl+Space" => (NavigationKey.SelectColumn, false),
+            "Shift+Space" => (NavigationKey.SelectRow, false),
+            _ => (Enum.Parse<NavigationKey>(step.Split('+')[^1]), step.StartsWith("Shift+", StringComparison.Ordinal)),
+        };
+        return GridNavigator.Move(sheet, selection, key, shift, control: false, pageRows: 10);
+    }
 }

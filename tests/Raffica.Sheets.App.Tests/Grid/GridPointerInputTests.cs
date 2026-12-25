@@ -338,7 +338,7 @@ public sealed class GridPointerInputTests
         Assert.Equal((false, Range("B3:C5")), (grid.View.IsDragging, grid.Selection.Primary));
     }
 
-    // Whole columns take in the merges they touch.
+    // The columns of the headers alone, as in Excel: the merge that reaches out of them is cut.
     [AvaloniaFact]
     public void ADragOnAHeaderStaysAmongTheHeaders()
     {
@@ -347,7 +347,7 @@ public sealed class GridPointerInputTests
         using var grid = new GridWindow(kit.Scene());
         grid.Window.MouseDown(grid.Column(0), MouseButton.Left);
         grid.DragTo(grid.At("E6"));
-        Assert.Equal(Range("A1:F1048576"), grid.Selection.Primary);
+        Assert.Equal(Range("A1:E1048576"), grid.Selection.Primary);
         grid.DragTo(new Point(grid.Column(6).X, grid.View.Bounds.Height + 50));
         Assert.Equal(Range("A1:G1048576"), grid.Selection.Primary);
         grid.View.DragTick();

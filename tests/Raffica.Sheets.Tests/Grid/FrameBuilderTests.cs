@@ -1227,6 +1227,25 @@ public sealed class FrameBuilderTests
         Assert.Equal([new LineSpan(1, 2, false)], frame.SelectedColumns);
     }
 
+    // A press on a header takes that line alone, also when a merge reaches out of it.
+    [Fact]
+    public void AHeaderBesideAMergeMarksItsOwnLine()
+    {
+        _sheet.Merges.Add(Range("B2:D2"));
+        _sheet.Merges.Add(Range("F5:F7"));
+        var sheet = GridSheet.Capture(_workbook, _sheet, int.MaxValue);
+
+        var column = Build(selection: Pressed(GridHitKind.ColumnHeader, "D1"));
+        var row = Build(selection: Pressed(GridHitKind.RowHeader, "A6"));
+
+        Assert.Equal([new LineSpan(3, 3, true)], column.SelectedColumns);
+        Assert.Equal([new LineSpan(5, 5, true)], row.SelectedRows);
+        Assert.Equal((At(3, 0).Left, At(3, 0).Right), (Assert.Single(column.SelectionRects).Left, column.SelectionRects[0].Right));
+        Assert.Equal((At(0, 5).Top, At(0, 5).Bottom), (Assert.Single(row.SelectionRects).Top, row.SelectionRects[0].Bottom));
+
+        GridSelection Pressed(GridHitKind kind, string cell) => GridPointer.Press(sheet, GridSelection.At(default), new GridHit(kind, Cell(cell)), shift: false, control: false);
+    }
+
     [Fact]
     public void ATextTooSmallToReadIsNotShaped()
     {

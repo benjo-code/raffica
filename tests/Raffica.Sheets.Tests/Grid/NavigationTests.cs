@@ -392,6 +392,17 @@ public sealed class NavigationTests
 
             Assert.Equal(cellsInOrder.Skip(1).Append("A1"), Starts(selection, "Enter", cellsInOrder.Length));
             Assert.Equal(cellsInOrder.Reverse(), Starts(selection, "S+Enter", cellsInOrder.Length));
+
+            // Whole columns by their headers cut merges: the part inside has its turn in its first cell.
+            var cut = new CellRange(new CellRef(2, 2), new CellRef(5, 5));
+            var parts = Enumerable.Range(0, 16).Select(i => new CellRef(2 + (i % 4), 2 + (i / 4))).Where(IsFirstOfItsPart).Select(c => c.ToString()).ToArray();
+            selection = new GridSelection(cut.Last, cut.First, []);
+
+            Assert.Equal(parts.Skip(1).Append("C3"), Starts(selection, "Enter", parts.Length));
+            Assert.Equal(parts.Reverse(), Starts(selection, "S+Enter", parts.Length));
+
+            bool IsFirstOfItsPart(CellRef cell) => _sheet.Merges.Where(m => m.Contains(cell)).All(m =>
+                cell == new CellRef(Math.Max(m.First.Row, cut.First.Row), Math.Max(m.First.Col, cut.First.Col)));
         }
     }
 

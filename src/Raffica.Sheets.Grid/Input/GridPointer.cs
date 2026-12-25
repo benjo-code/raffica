@@ -3,8 +3,8 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Grid;
 
 /// <summary>
-/// What a press and a drag of the pointer make of a selection, as in Excel. A range takes in whole merges, a header selects whole rows or columns, and the edge
-/// of a header counts as the header.
+/// What a press and a drag of the pointer make of a selection, as in Excel. A range of cells takes in whole merges. A header selects its whole row or column and no other
+/// one, also when a merge reaches out of it, and the edge of a header counts as the header.
 /// </summary>
 public static class GridPointer
 {
@@ -38,7 +38,7 @@ public static class GridPointer
             var across = new GridLines(sheet, isRows: isColumns);
             var first = Math.Max(0, across.Near(0));
             var cell = isColumns ? hit.Cell with { Row = first } : hit.Cell with { Col = first };
-            return Lines(sheet, cell, cell, isColumns, others);
+            return Lines(cell, cell, isColumns, others);
         }
 
         var start = sheet.MergeAt(hit.Cell)?.First ?? hit.Cell;
@@ -62,7 +62,7 @@ public static class GridPointer
         if (IsColumns(pressed) is { } isColumns)
         {
             var to = isColumns ? state.Cell with { Col = over.Col } : state.Cell with { Row = over.Row };
-            return Lines(sheet, state.Cell, to, isColumns, state.Others);
+            return Lines(state.Cell, to, isColumns, state.Others);
         }
 
         return GridNavigator.Extend(sheet, state, over, keepsRows: false, keepsColumns: false);
@@ -76,11 +76,13 @@ public static class GridPointer
         _ => null,
     };
 
-    /// <summary>The whole columns or rows from the line of one cell to the line of another, beside ranges that stay as they are.</summary>
-    private static GridSelection Lines(GridSheet sheet, CellRef cell, CellRef to, bool isColumns, IReadOnlyList<CellRange> others)
+    /// <summary>
+    /// The whole columns or rows from the line of one cell to the line of another, beside ranges that stay as they are. They cut the merges that reach out of
+    /// them, as in Excel; only the keys (<see cref="GridNavigator"/>) take those in.
+    /// </summary>
+    private static GridSelection Lines(CellRef cell, CellRef to, bool isColumns, IReadOnlyList<CellRange> others)
     {
         var range = SelectionGrowth.Around(new CellRange(cell, cell), new CellRange(to, to));
-        var state = new GridNavigator.State(cell, range, to, [], IsSeveral: false);
-        return GridNavigator.SelectLines(sheet, state, isColumns) with { Others = others };
+        return GridNavigator.Select(GridNavigator.WholeLines(range, isColumns), cell, GridNavigator.LineEnd(to, isColumns), others);
     }
 }
