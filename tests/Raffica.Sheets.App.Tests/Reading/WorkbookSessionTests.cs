@@ -182,7 +182,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Set();
         Assert.Equal("A2000*2", await formula.WaitAsync(s_patience, Token));
         Assert.Null(await behindTheLastRow.WaitAsync(s_patience, Token));
-        await Task.WhenAny(behindEverySheet).WaitAsync(s_patience, Token);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => behindEverySheet.WaitAsync(s_patience, Token));
         Assert.Equal("A1*2", await ofASheetNotBegun.WaitAsync(s_patience, Token));
     }
 
@@ -190,18 +190,28 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     public async Task AReadThatIsInterruptedAgainAndAgainLosesNothing()
     {
         const int Rows = 30_000;
-        var session = await OpenAsync(Workbook(Formulas(Rows)));
-        var asked = 0;
+        var rows = string.Concat(Enumerable.Range(1, Rows).Select(i => string.Create(CultureInfo.InvariantCulture,
+            $"<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c><c r=\"B{i}\"><f>A{i}*2</f><v>{2 * i}</v></c><c r=\"C{i}\"><f t=\"shared\" si=\"0\"{(i == 1 ? $" ref=\"C1:C{Rows}\">A1+1</f>" : "/>")}<v>{i + 1}</v></c></row>")));
+        var session = await OpenAsync(Write(new XlsxBuilder().Sheet(rows, after: $"<mergeCells count=\"1\"><mergeCell ref=\"D{Rows - 1}:E{Rows}\"/></mergeCells>").Build()), hold: true);
+        await UntilStepAsync((0, 2_000));
+        _rest.Set();
         while (!session.Outline.IsComplete)
         {
             Assert.Equal("A3*2", await session.FormulaAsync(0, new CellRef(2, 1)).WaitAsync(s_patience, Token));
-            asked++;
         }
 
-        Assert.True(asked > 0);
-        var cells = session.Scene(0)!.Sheet.Cells;
-        Assert.Equal(Rows, session.Scene(0)!.Sheet.UsedRows);
-        Assert.All(Enumerable.Range(0, Rows), row => Assert.True(cells.Get(row, 0) == CellValue.Num(row + 1) && cells.Get(row, 1) == CellValue.Num(2 * (row + 1))));
+        // A step that was begun again was interrupted while it read.
+        Assert.True(_steps.Count > _steps.Distinct().Count(), "no read was interrupted");
+        var sheet = session.Scene(0)!.Sheet;
+        Assert.Equal(Rows, sheet.UsedRows);
+        Assert.All(Enumerable.Range(0, Rows), row => Assert.Equal(
+            (CellValue.Num(row + 1), CellValue.Num(2 * (row + 1)), CellValue.Num(row + 2)),
+            (sheet.Cells.Get(row, 0), sheet.Cells.Get(row, 1), sheet.Cells.Get(row, 2))));
+        Assert.Equal($"D{Rows - 1}:E{Rows}", Assert.Single(sheet.Merges).ToString());
+        foreach (var row in new[] { 1, 1_999, 2_000, 19_999, 20_000, Rows })
+        {
+            Assert.Equal($"A{row}+1", await session.FormulaAsync(0, new CellRef(row - 1, 2)).WaitAsync(s_patience, Token));
+        }
     }
 
     [Fact]
@@ -215,6 +225,35 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
         // The read would have to start again.
         Assert.Equal([(0, 200), (0, int.MaxValue)], _steps);
+    }
+
+    [Fact]
+    public async Task ACompleteOutlineMeansThatEverySceneIsThere()
+    {
+        // As many links as this take a while to copy into the last scene.
+        const int Links = 60_000;
+        var links = string.Concat(Enumerable.Range(1, Links).Select(i => string.Create(CultureInfo.InvariantCulture, $"<hyperlink ref=\"B{i}\" location=\"A1\"/>")));
+        var path = Write(new XlsxBuilder().Sheet(Numbers(300), after: $"<hyperlinks>{links}</hyperlinks>").Build());
+        for (var i = 0; i < 5; i++)
+        {
+            var session = await OpenAsync(path, hold: true);
+            using var watches = new ManualResetEventSlim();
+            var watch = Task.Factory.StartNew(() =>
+            {
+                watches.Set();
+                var end = Environment.TickCount64 + (long)s_patience.TotalMilliseconds;
+                while (!session.Outline.IsComplete && Environment.TickCount64 < end)
+                {
+                }
+
+                return session.Scene(0)!;
+            }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Assert.True(watches.Wait(s_patience, Token));
+            _rest.Set();
+
+            var scene = await watch.WaitAsync(s_patience, Token);
+            Assert.Equal((true, Links), (scene.Sheet.IsComplete, scene.Links.Count));
+        }
     }
 
     [Fact]
@@ -234,9 +273,10 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             var seen = new ConcurrentQueue<SheetScene>();
             session.Changed += () => seen.Enqueue(session.Scene(0)!);
             _rest.Set();
-            await UntilAsync(session, () => session.Outline.IsComplete);
 
-            Assert.NotEmpty(seen);
+            // The last scene is there a moment before its event.
+            await UntilAsync(session, () => session.Outline.IsComplete && seen.Any(scene => scene.Sheet.IsComplete));
+
             Assert.All(seen, scene => Assert.Same(look, scene.Styles.Look(1)));
             Assert.Same(first.Styles, session.Scene(session.Outline.Sheets.Count - 1)!.Styles);
         }
@@ -270,6 +310,54 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         session.Activate(0);
         Assert.Null(await session.FormulaAsync(0, new CellRef(5, 0)).WaitAsync(s_patience, Token));
         Assert.Equal(steps, _steps.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileChangedBehindItsFirstScreenKeepsWhatIsShownAndSaysSo(bool isCutOff)
+    {
+        // The rows behind the noise are in a part of the file that the first screen does not need.
+        const int Piece = 4 * 1024 * 1024;
+        var path = Write(new XlsxBuilder().Sheet($"{Numbers(1_000)}<!--{Convert.ToBase64String(Noise(4 * Piece))}-->{Numbers(500, first: 1_001)}").Build());
+
+        // A file system with coarse times gives a change right after this the same time.
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+        using var isChanged = new ManualResetEventSlim();
+        var session = await OpenAsync(path, hold: true, openWorkbook: file => XlsxFile.Open(file, null, piece =>
+        {
+            if (piece == 1)
+            {
+                isChanged.Wait(s_patience, CancellationToken.None);
+            }
+        }));
+        var waiting = session.FormulaAsync(0, new CellRef(1_200, 0));
+        await using (var other = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            if (isCutOff)
+            {
+                other.SetLength(Piece);
+            }
+            else
+            {
+                other.Position = Piece;
+                other.Write(new byte[Piece]);
+            }
+        }
+
+        isChanged.Set();
+        _rest.Set();
+
+        await UntilAsync(session, () => session.Failure is not null);
+        Assert.IsAssignableFrom<IOException>(session.Failure);
+        Assert.Same(session.Failure, await Assert.ThrowsAnyAsync<IOException>(() => waiting.WaitAsync(s_patience, Token)));
+        var shown = session.Scene(0)!.Sheet;
+        Assert.Equal((false, 200, CellValue.Num(200)), (shown.IsComplete, shown.LoadedRows, shown.Cells.Get(199, 0)));
+        Assert.False(session.Outline.IsComplete);
+
+        session.Dispose();
+        await session.Stopped.WaitAsync(s_patience, Token);
+        await using var alone = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
     [Fact]
@@ -312,7 +400,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         {
             begun.Set();
             goOn.Wait(s_patience, CancellationToken.None);
-        }, source.Token);
+        }, null, source.Token);
         Assert.True(begun.Wait(s_patience, Token));
 
         // The worker is still busy with the file.
@@ -337,25 +425,57 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     [Fact]
     public async Task NothingIsRaisedAfterDispose()
     {
-        var path = Workbook(Numbers(3_000), Numbers(3_000), Numbers(3_000));
-        for (var i = 0; i < 20; i++)
+        WorkbookSession session = null!;
+        using var isKnown = new ManualResetEventSlim();
+        session = await WorkbookSession.OpenAsync(Workbook(Numbers(3_000)), false, null, CultureInfo.InvariantCulture, default, step =>
         {
-            var session = await OpenAsync(path);
-            var raised = 0;
-            using var first = new ManualResetEventSlim();
-            session.Changed += () =>
+            if (step.StopRow > ReadSteps.First)
             {
-                Interlocked.Increment(ref raised);
-                first.Set();
-            };
+                // The worker has something to tell, and somebody disposed the session a moment before.
+                isKnown.Wait(s_patience, CancellationToken.None);
+                session.Dispose();
+                throw new InvalidOperationException("a broken read");
+            }
+        }, null, Token);
+        _sessions.Add(session);
+        var raised = 0;
+        session.Changed += () => raised++;
+        isKnown.Set();
 
-            // At another place of the read each time.
-            first.Wait(TimeSpan.FromMilliseconds(i), Token);
+        await session.Stopped.WaitAsync(s_patience, Token);
+        Assert.Equal("a broken read", session.Failure?.Message);
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public async Task DisposeWaitsForAHandlerThatIsRunning()
+    {
+        var session = await OpenAsync(Workbook(Numbers(3_000)), hold: true);
+        using var isRunning = new ManualResetEventSlim();
+        using var mayEnd = new ManualResetEventSlim();
+        var hasEnded = false;
+        session.Changed += () =>
+        {
+            isRunning.Set();
+            mayEnd.Wait(s_patience, CancellationToken.None);
+            Volatile.Write(ref hasEnded, true);
+        };
+        _rest.Set();
+        Assert.True(isRunning.Wait(s_patience, Token));
+
+        using var isCalled = new ManualResetEventSlim();
+        var dispose = Task.Factory.StartNew(() =>
+        {
+            isCalled.Set();
             session.Dispose();
-            var before = Volatile.Read(ref raised);
-            await session.Stopped.WaitAsync(s_patience, Token);
-            Assert.Equal(before, raised);
-        }
+            return Volatile.Read(ref hasEnded);
+        }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Assert.True(isCalled.Wait(s_patience, Token));
+
+        // Time for one that does not wait to return.
+        await Task.WhenAny(dispose, Task.Delay(200, Token));
+        mayEnd.Set();
+        Assert.True(await dispose.WaitAsync(s_patience, Token), "Dispose returned while the handler was running");
     }
 
     [Fact]
@@ -372,7 +492,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
                 begun.Set();
                 goOn.Wait(s_patience, CancellationToken.None);
             }
-        }, Token);
+        }, null, Token);
         _sessions.Add(session);
         var column = session.SetColumnTypeAsync(0, ColumnType.Text);
         Assert.True(begun.Wait(s_patience, Token));
@@ -422,6 +542,41 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.Stopped.WaitAsync(s_patience, Token));
         Assert.True(session.FormulaAsync(0, default).IsCanceled);
         File.Delete(path);
+    }
+
+    [Fact]
+    public async Task AHandlerThatThrowsAfterAColumnWasChangedEndsTheSessionAndNotTheChange()
+    {
+        var session = await OpenAsync(Text("id;name\n1;a\n"));
+        Assert.True(session.Outline.IsComplete);
+        session.Changed += () => throw new InvalidOperationException("a broken handler");
+
+        var retype = await session.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        Assert.Equal(1, retype.Converted);
+        Assert.Equal("1", session.Scene(0)!.Sheet.Cells.Get(1, 0).Text);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Stopped.WaitAsync(s_patience, Token));
+        Assert.True(session.SetColumnTypeAsync(0, ColumnType.Number).IsCanceled);
+    }
+
+    [Fact]
+    public async Task OnlyAJobThatChangedSomethingIsRaised()
+    {
+        var workbook = await OpenAsync(Workbook(Formulas(3)));
+        var text = await OpenAsync(Text("id;name\n1;a\n"));
+        var (ofWorkbook, ofText) = (0, 0);
+        workbook.Changed += () => ofWorkbook++;
+        text.Changed += () => ofText++;
+
+        // Each one is over with its event when the next one is answered.
+        await workbook.FormulaAsync(0, new CellRef(0, 1)).WaitAsync(s_patience, Token);
+        await workbook.FormulaAsync(0, new CellRef(1, 1)).WaitAsync(s_patience, Token);
+        Assert.Equal(0, ofWorkbook);
+
+        await text.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => text.SetColumnTypeAsync(2, ColumnType.Text).WaitAsync(s_patience, Token));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => text.SetColumnTypeAsync(2, ColumnType.Text).WaitAsync(s_patience, Token));
+        Assert.Equal(1, ofText);
     }
 
     [Theory]
@@ -619,7 +774,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
     private string Workbook(params string[] sheets) => Write(sheets.Aggregate(new XlsxBuilder(), (builder, rows) => builder.Sheet(rows)).Build());
 
-    private async Task<WorkbookSession> OpenAsync(string path, bool hold = false, CsvOptions? options = null, CancellationToken? token = null)
+    private async Task<WorkbookSession> OpenAsync(string path, bool hold = false, CsvOptions? options = null, Func<string, XlsxFile>? openWorkbook = null, CancellationToken? token = null)
     {
         if (hold)
         {
@@ -633,7 +788,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             {
                 _rest.Wait(step.Token);
             }
-        }, token ?? Token).WaitAsync(s_patience, Token);
+        }, openWorkbook, token ?? Token).WaitAsync(s_patience, Token);
         _sessions.Add(session);
         return session;
     }

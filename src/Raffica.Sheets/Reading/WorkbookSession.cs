@@ -16,6 +16,7 @@ internal sealed class WorkbookSession : IDisposable
     private readonly CultureInfo _culture;
     private readonly DateOnly _today;
     private readonly Action<ReadStep>? _beforeStep;
+    private readonly Func<string, XlsxFile> _openWorkbook;
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // Of the worker alone.
@@ -27,7 +28,8 @@ internal sealed class WorkbookSession : IDisposable
     private CellStyles _styles = null!;
     private int _sheetsToRead;
 
-    // Written by the worker, read by everybody.
+    // Written by the worker, read by everybody. The order of the writes is a promise, because nobody waits for the event: first the scene, then what says something
+    // about it (_csv, and _failure before any later step), and _outline last. So who sees a complete outline sees every scene complete.
     private SheetScene?[] _scenes = [];
     private volatile WorkbookOutline _outline = WorkbookOutline.Empty;
     private volatile CsvDetails? _csv;
@@ -43,11 +45,13 @@ internal sealed class WorkbookSession : IDisposable
     private int _wanted;
     private bool _isDisposed;
 
-    private WorkbookSession(CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep) => (_culture, _today, _beforeStep) = (culture, today, beforeStep);
+    private WorkbookSession(CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, Func<string, XlsxFile>? openWorkbook) =>
+        (_culture, _today, _beforeStep, _openWorkbook) = (culture, today, beforeStep, openWorkbook ?? (path => XlsxFile.Open(path)));
 
     /// <summary>
-    /// Raised by the worker after each step, each change of a column and a failure; the state is there already. A handler has to return at once (it posts to its own
-    /// thread) and must not throw, or the session ends. After <see cref="Dispose"/> has returned it is not called any more. What happened before the handler was added has to be read.
+    /// Raised by the worker after each step, each change of a column and a failure; the state is there already, and the task of a changed column may have ended.
+    /// A handler has to return at once (it posts to its own thread) and must not throw, or the session ends. After <see cref="Dispose"/> has returned it is not called
+    /// any more. What happened before the handler was added has to be read.
     /// </summary>
     public event Action? Changed;
 
@@ -82,17 +86,20 @@ internal sealed class WorkbookSession : IDisposable
     /// <param name="today">The day the colour rules about dates go by.</param>
     /// <param name="token">Cancels the opening.</param>
     public static Task<WorkbookSession> OpenAsync(string path, bool isCsv, CsvOptions? csv, CultureInfo culture, DateOnly today, CancellationToken token) =>
-        OpenAsync(path, isCsv, csv, culture, today, null, token);
+        OpenAsync(path, isCsv, csv, culture, today, null, null, token);
 
-    /// <summary>For tests: <paramref name="beforeStep"/> is called by the worker in front of each step, the first screen included, and can hold it back.</summary>
+    /// <summary>
+    /// For tests: <paramref name="beforeStep"/> is called by the worker in front of each step, the first screen included, and can hold it back.
+    /// <paramref name="openWorkbook"/> opens an XLSX file in place of <see cref="XlsxFile.Open(string, XlsxLimits?)"/>.
+    /// </summary>
     internal static async Task<WorkbookSession> OpenAsync(
-        string path, bool isCsv, CsvOptions? csv, CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, CancellationToken token)
+        string path, bool isCsv, CsvOptions? csv, CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, Func<string, XlsxFile>? openWorkbook, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(culture);
         token.ThrowIfCancellationRequested();
 
-        var session = new WorkbookSession(culture, today, beforeStep) { _options = (csv ?? new CsvOptions()) with { FirstRows = ReadSteps.First } };
+        var session = new WorkbookSession(culture, today, beforeStep, openWorkbook) { _options = (csv ?? new CsvOptions()) with { FirstRows = ReadSteps.First } };
         session.Stopped = Task.Factory.StartNew(() => session.Run(path, isCsv), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         using (token.Register(() => session.CancelOpening(token)))
         {
@@ -126,7 +133,7 @@ internal sealed class WorkbookSession : IDisposable
     /// <summary>
     /// The formula of a cell without its equals sign, null for a cell that has none; a text file and a sheet without cells have none at all. For a row that is not
     /// shown yet the task waits until it is. It always ends: with <see cref="Dispose"/> it is cancelled, and when the read of the sheet failed before that row it throws
-    /// that failure.
+    /// that failure. A cell outside a sheet of a workbook is an <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
     public Task<string?> FormulaAsync(int sheet, CellRef cell)
     {
@@ -248,7 +255,7 @@ internal sealed class WorkbookSession : IDisposable
         }
         else
         {
-            _workbookFile = XlsxFile.Open(path);
+            _workbookFile = _openWorkbook(path);
             _workbook = _workbookFile.Workbook;
         }
 
@@ -273,7 +280,14 @@ internal sealed class WorkbookSession : IDisposable
         {
             if (job is not null)
             {
+                // Outside the job: what a handler throws ends the session and is no failure of a change that was made. Only a changed column has another import.
+                var import = _import;
                 job.Run();
+                if (!ReferenceEquals(_import, import))
+                {
+                    RaiseChanged();
+                }
+
                 continue;
             }
 
@@ -381,10 +395,11 @@ internal sealed class WorkbookSession : IDisposable
 
         // Only the end of the session interrupts this: it begins from the start again, and would never be done for somebody who holds an arrow key down.
         rules.Prepare(_stop.Token);
+        var scene = new SheetScene(captured, _styles, rules, [.. sheet.Hyperlinks]);
         _sheetsToRead -= sheet.IsLoaded && Scene(sheet.Index)?.Sheet.IsComplete != true ? 1 : 0;
+        Volatile.Write(ref _scenes[sheet.Index], scene);
         _csv = _import is null ? null : CsvDetails.Of(_import, _options);
         _outline = _outline.With(sheet, _sheetsToRead == 0);
-        Volatile.Write(ref _scenes[sheet.Index], new SheetScene(captured, _styles, rules, [.. sheet.Hyperlinks]));
     }
 
     private CsvRetype Retype(int column, ColumnType type)
@@ -394,7 +409,6 @@ internal sealed class WorkbookSession : IDisposable
         // The one before no longer describes the cells.
         _import = retype.Import;
         Publish(_workbook.Sheets[0], int.MaxValue);
-        RaiseChanged();
         return retype;
     }
 
