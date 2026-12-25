@@ -118,7 +118,7 @@ public sealed class EditTextTests
         Assert.Equal(kind, NumberFormat.Parse(code).KindOf(value));
     }
 
-    // Read from the status bar of Excel; the last ones are our own.
+    // Read from the status bar of Excel: Docs/sheets-excel-check.md, "The formula bar and the figures".
     [Theory]
     [InlineData("yyyy-mm-dd", 45002.5, "2023-03-17")]
     [InlineData("yyyy-mm-dd", 180010, "2392-11-05")]
@@ -134,17 +134,78 @@ public sealed class EditTextTests
     [InlineData("[h]:mm", 3, "72:00:00")]
     [InlineData("yyyy-mm-dd", 22501.40625, "1961-08-08")]
     [InlineData("0%", 180011.25, "18001125%")]
+    [InlineData("0.00;(0.00)", -61.5, "(61,50)")]
+    [InlineData("0.00;(0.00)", -123, "(123,00)")]
+    [InlineData("0.00;[Red]-0.00", -61.5, "-61,50")]
+    [InlineData("0.00;[Red]-0.00", -123, "-123,00")]
+    [InlineData("hh:mm", 0.375, "9:00:00")]
+    [InlineData("hh:mm", 1.5, "36:00:00")]
+    [InlineData("[h]", 2, "48:00:00")]
+    [InlineData("[h]", 4, "96:00:00")]
+    [InlineData("mm:ss", 0.015, "0:21:36")]
+    [InlineData("mm:ss", 0.03, "0:43:12")]
+    [InlineData("@", 1.875, "1,875")]
+    [InlineData("@", 3.75, "3,75")]
+    [InlineData("0.0,", 17900.5, "17,9")]
+    [InlineData("0.0,", 35801, "35,8")]
+    [InlineData("0.00E+00", 6173, "6,17E+03")]
+    [InlineData("0.00E+00", 12346, "1,23E+04")]
+    [InlineData("General", 1111111110, "1111111110")]
+    [InlineData("General", 1.5E+15, "1,5E+15")]
+    [InlineData("General", 0.5000061725, "0,500006173")]
+    [InlineData("General", 1.000012345, "1,000012345")]
+    [InlineData("0.000", 1.5, "1,500")]
+    public void AFigureReadsAsInTheStatusBarOfExcel(string code, double value, string expected) => Assert.Equal(expected, FigureOf(code, value));
+
+    // Excel leaves the sign to the colour, which a figure does not have.
+    [Theory]
+    [InlineData("0.00;[Red]0.00", -61.5, "-61,50")]
+    [InlineData("0.00;[Red]0.00", -123, "-123,00")]
+    [InlineData("0.00;[Red]0.00", 123, "123,00")]
+    [InlineData("#,##0;[Red]#,##0", -1234, "-1.234")]
+    [InlineData("0;0", -61.5, "-62")]
+    [InlineData("0;0", -123, "-123")]
+    [InlineData("0;0.00", -100, "-100,00")]
+    [InlineData("0;0%", -5, "-500%")]
+    [InlineData("0_);[Red]0", -5, "-5")]
+    [InlineData("0 \\€;[Red]0 \\€", -5, "-5 €")]
+    [InlineData("[>0.2]0.00;0", -0.3, "-0,30")]
+    [InlineData("0;[Red]0;\\-", -5, "-5")]
+    [InlineData("0;\\-0", -5, "-5")]
+    [InlineData("0 \"up\";0 \"down\"", -5, "5 down")]
+    [InlineData("0;(0)", -5, "(5)")]
+    [InlineData("0.00", -0.001, "0,00")]
+    [InlineData("0.00;[Red]0.00", -0.001, "0,00")]
+    public void ANegativeFigureNeverReadsAsAPositiveOne(string code, double value, string expected) => Assert.Equal(expected, FigureOf(code, value));
+
+    // Excel was asked about a negative date, ";;;" and "0;;", which have no figure there, and about a word alone, which is the figure there. The other rows are our own.
+    [Theory]
     [InlineData("yyyy-mm-dd", -5, "-5")]
     [InlineData("yyyy-mm-dd", 3000000, "3000000")]
     [InlineData("[h]:mm", -1.5, "-1,5")]
-    [InlineData("@", 1234.5, "1234,5")]
+    [InlineData("hh:mm", -1.5, "-1,5")]
     [InlineData(";;;", 1234.5, "1234,5")]
     [InlineData("0;;", -3, "-3")]
     [InlineData("\"none\"", 7, "7")]
     [InlineData("0;\"-\"", -7, "-7")]
+    public void AFigureThatTheFormatDoesNotShowIsWrittenAsGeneral(string code, double value, string expected) => Assert.Equal(expected, FigureOf(code, value));
+
+    // Excel has the room of the format in front of it.
+    [Theory]
+    [InlineData("# ?/?", 0.375, "3/8")]
+    [InlineData("# ?/?", 0.75, "3/4")]
     [InlineData("_-* #,##0.00\\ \"€\"_-", 1234.5, "1.234,50 €")]
-    public void AFigureTakesTheFormatOfACell(string code, double value, string expected) =>
-        Assert.Equal(expected, NumberFormat.Parse(code).FigureText(value, new FormatContext(false, CultureInfo.GetCultureInfo("de-DE"))));
+    public void AFigureHasNoSpaceAroundIt(string code, double value, string expected) => Assert.Equal(expected, FigureOf(code, value));
+
+    private static string FigureOf(string code, double value) => NumberFormat.Parse(code).FigureText(value, new FormatContext(false, CultureInfo.GetCultureInfo("de-DE")));
+
+    // Read from the formula bar of Excel.
+    [Theory]
+    [InlineData("yyyy-mm-dd", 0, "01.01.1904")]
+    [InlineData("yyyy-mm-dd", 0.5, "01.01.1904  12:00:00")]
+    [InlineData("hh:mm", 0.5, "12:00:00")]
+    [InlineData("hh:mm", 1.5, "02.01.1904  12:00:00")]
+    public void AWorkbookThatCountsFrom1904HasItsOwnFirstDay(string code, double value, string expected) => Assert.Equal(expected, Of(code, value, "de-DE", date1904: true));
 
     [Fact]
     public void TheCultureGivesTheDecimalMarkAndTheWorkbookTheFirstDay()
@@ -152,8 +213,6 @@ public sealed class EditTextTests
         Assert.Equal("-1234,5", Of("#,##0.00", -1234.5, "de-DE"));
         Assert.Equal("12,5%", Of("0%", 0.125, "de-DE"));
         Assert.Equal("12/25/2026", Of("d", 46381 - 1462, date1904: true));
-        Assert.Equal("1/1/1904", Of("d", 0, date1904: true));
-        Assert.Equal("12:00:00 PM", Of("h:mm", 0.5, date1904: true));
         Assert.Equal("####", Of("General", double.NaN));
     }
 }

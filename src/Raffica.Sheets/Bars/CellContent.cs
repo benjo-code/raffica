@@ -34,6 +34,20 @@ internal static class CellContent
             : text;
     }
 
+    /// <summary>
+    /// The text without what is no character of its own: a space for each control character and line break, and nothing for the marks that turn the direction of a text. In
+    /// front of a number they would hide it or turn its digits round.
+    /// </summary>
+    public static string Plain(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Any(c => IsBreak(c) || IsDirection(c)) ? string.Concat(text.Where(c => !IsDirection(c)).Select(c => IsBreak(c) ? ' ' : c)).Trim() : text;
+
+        static bool IsBreak(char c) => char.IsControl(c) || c is '\u2028' or '\u2029';
+
+        static bool IsDirection(char c) => c is '\u061C' or '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069');
+    }
+
     /// <summary>No more than so many characters, and never the first half of a pair alone.</summary>
     public static string Cut(string text, int length)
     {

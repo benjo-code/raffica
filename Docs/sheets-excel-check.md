@@ -155,7 +155,7 @@ Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made th
 
 ## The formula bar and the figures
 
-Asked on 2026-12-25 (Excel 16.0 build 20625, German) with a throwaway script: it put values and formats into a visible Excel through COM, went to each cell and read the formula bar and the status bar through UI Automation. The cases are in `EditTextTests` and `StatusTests`.
+Asked on 2026-12-25 (Excel 16.0 build 20625, German) with two throwaway scripts: they put values and formats into a visible Excel through COM, went to each cell and read the formula bar and the status bar through UI Automation. The cases are in `EditTextTests` and `StatusTests`.
 
 **The formula bar** (`NumberFormat.EditText`):
 
@@ -180,11 +180,15 @@ Asked on 2026-12-25 (Excel 16.0 build 20625, German) with a throwaway script: it
 | 0.5 | `hh:mm` | `12:00:00` |
 | 1.5 | `hh:mm`, `[h]:mm` | `01.01.1900  12:00:00` |
 | 45000.999999 | `yyyy-mm-dd hh:mm` | `15.03.2023  00:00:00` |
+| 0, counted from 1904 | `yyyy-mm-dd` | `01.01.1904` |
+| 0.5, counted from 1904 | `yyyy-mm-dd` | `01.01.1904  12:00:00` |
+| 0.5, counted from 1904 | `hh:mm` | `12:00:00` |
+| 1.5, counted from 1904 | `hh:mm` | `02.01.1904  12:00:00` |
 
 - **Fifteen digits, plain up to 21 characters,** scientific beyond.
 - **The time stands there when the value or the format has one, the date when the value has a day or the format shows one,** both with the seconds, in the form of the system and with two spaces between them.
 
-**The status bar** (`NumberFormat.FigureText`), four numbers selected in a column of one format:
+**The status bar** (`NumberFormat.FigureText`), numbers selected in a column of one format:
 
 | Format | Average | Sum |
 | --- | --- | --- |
@@ -194,11 +198,26 @@ Asked on 2026-12-25 (Excel 16.0 build 20625, German) with a throwaway script: it
 | General | 3086419,728 | 12345678,91 |
 | `0.0` | 833,3 | 3333,3 |
 | `[h]:mm` | 18:00:00 | 72:00:00 |
+| `hh:mm` | 18:00:00 | 36:00:00 |
+| `[h]` | 48:00:00 | 96:00:00 |
+| `mm:ss` | 0:21:36 | 0:43:12 |
+| `@` | 1,875 | 3,75 |
+| `0.0,` | 17,9 | 35,8 |
+| `# ?/?` | ` 3/8` | ` 3/4` |
+| `0.00E+00` | 6,17E+03 | 1,23E+04 |
+| `0.00;(0.00)`, -100 and -23 | (61,50) | (123,00) |
+| `0.00;[Red]-0.00`, -100 and -23 | -61,50 | -123,00 |
+| `0.00;[Red]0.00`, -100 and -23 | 61,50 | 123,00 |
+| `0;0` and `#,##0;[Red]#,##0`, -100 and -23 | 62 | 123 |
+| `yyyy-mm-dd`, -100 and -23 | not shown | not shown |
+| `0;;`, negative numbers, and `;;;` | not shown | not shown |
+| `"x"` | x | x |
 | `yyyy-mm-dd` and `0%`, the input in a date | 1961-08-08 | 2392-11-06 |
 | `yyyy-mm-dd` and `0%`, the input in a percentage | 2250141% | 18001125% |
 
 - **The figures have the number format of the cell that has the input.** With General there are no separators between the thousands, and the number has the digits of a cell in a wide column.
-- **`[h]:mm` gets seconds there.** Raffica Sheets adds them to the hours passed with the minutes and to nothing else.
+- **A format with a time and without a day gives every figure as `[h]:mm:ss`,** so a sum of times goes on beyond a day.
+- **A cell without a value counts with its own format, or that of its column;** a heading with the format General gives General.
 - **Texts have a count alone, one cell and empty cells have nothing.**
 
 Different in Raffica Sheets:
@@ -206,9 +225,11 @@ Different in Raffica Sheets:
 - 45000.999999 is `16.03.2023  00:00:00`. Excel rounds the clock up to midnight and leaves the day, so its bar is a day too early.
 - A line break in a text is a space. Excel's bar shows a second line, which UI Automation reads as nothing (`a`, line break, `b` as `ab`).
 - Logical values and errors have the words of the grid, which are English (`TRUE`, `#N/A`); the German Excel shows `WAHR` and `#NV` in cell and bar.
-- A figure that the format cannot show, or that a format of words alone would hide, is written as General.
+- **A negative figure keeps its sign.** Under `0.00;[Red]0.00` the sum of -100 and -23 is `-123,00`, where Excel shows `123,00`: a cell says it with its colour, a figure has none. Raffica Sheets puts a minus sign in front when the section for negative numbers has the same words as the one for positive numbers; `(123,00)` stays. A figure that is rounded to zero has no sign.
+- A figure that the format does not show (a negative date, `0;;`, `;;;`) or that would be a word alone (`"x"`) is written as General, which says more than nothing.
+- A figure has no space in front of it, where Excel leaves the room of the format (` 3/8`), and no control characters or marks of direction from the words of its format.
 
-Not asked: day 0 of a workbook that counts from 1904 (Raffica Sheets shows 1 January 1904), the figures of `hh:mm`, of `[h]` alone and of a text format, a negative sum of dates, and least and greatest, which this Excel does not show.
+Not asked: least and greatest, which this Excel does not show.
 
 ## The grid's look (5.2a)
 

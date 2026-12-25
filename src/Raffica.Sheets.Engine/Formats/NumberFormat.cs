@@ -105,20 +105,31 @@ public sealed class NumberFormat
 
     /// <summary>
     /// A number that was calculated from cells, as this format of one of them writes it. In the General form when the format cannot show it or would say nothing of its
-    /// size. Hours that are counted on beyond a day have their seconds too, as in the status bar of Excel.
+    /// size. A time without a day is written as the hours passed with their minutes and seconds, as in the status bar of Excel.
     /// </summary>
     public string FigureText(double value, in FormatContext context)
     {
         var number = CellValue.Num(value);
-        var section = double.IsFinite(value) ? SectionOf(value).Section : null;
-        if (section is { Shape: not SectionShape.Literal }
-            && (section.IsHoursAndMinutes ? s_hours : this).Format(number, context) is { IsOverflow: false } shown
-            && !string.IsNullOrWhiteSpace(shown.Text))
+        if (double.IsFinite(value) && SectionOf(value) is { Section: { Shape: not SectionShape.Literal } section, HasSign: var hasSign })
         {
-            return shown.Text.Trim();
+            var format = section is { Shape: SectionShape.Date, ShowsDay: false } ? s_hours : this;
+            if (format.Format(number, context) is { IsOverflow: false } shown && shown.Text.Trim() is { Length: > 0 } text)
+            {
+                return value < 0 && !hasSign && !text.StartsWith('-') && HidesSign(section, -value) && text != Format(CellValue.Num(0), context).Text.Trim() ? "-" + text : text;
+            }
         }
 
         return General.Format(number, context).Text;
+    }
+
+    /// <summary>Whether the section of a negative number has the same words as the one of its size, so that only a colour or the number of digits tells them apart.</summary>
+    private bool HidesSign(FormatSection section, double size)
+    {
+        var other = SectionOf(size).Section;
+        return other is not null && Words(section).SequenceEqual(Words(other));
+
+        static IEnumerable<char> Words(FormatSection section) =>
+            section.Tokens.Where(t => t.Kind == TokenKind.Literal && t.Character != '%' && !char.IsWhiteSpace(t.Character)).Select(t => t.Character);
     }
 
     private static NumberKind KindOf(FormatSection? section) =>

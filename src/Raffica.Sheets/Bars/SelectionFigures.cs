@@ -211,7 +211,7 @@ internal sealed class SelectionFigures
                 var format = styles.Look(sheet.StyleAt(selection.Input)).Format;
                 (_values[Average], _values[Least], _values[Greatest], _values[Sum]) = (TextOf(average), TextOf(least), TextOf(greatest), TextOf(stats.Sum));
 
-                string TextOf(double value) => CellContent.OneLine(format.FigureText(value, new FormatContext(sheet.Date1904, styles.Culture)));
+                string TextOf(double value) => CellContent.Plain(format.FigureText(value, new FormatContext(sheet.Date1904, styles.Culture)));
             }
         }
 

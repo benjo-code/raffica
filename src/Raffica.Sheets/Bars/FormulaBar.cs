@@ -257,7 +257,14 @@ internal sealed class FormulaBar : UserControl
         {
             _whole.Dispose();
             _whole = null;
+
+            // Tab into the box selected all that was there.
+            var isAllSelected = ContentBox.Text is { Length: > 0 } text && ContentBox.SelectedText.Length == text.Length;
             ContentBox.Text = _content;
+            if (isAllSelected)
+            {
+                ContentBox.SelectAll();
+            }
         }
     }
 

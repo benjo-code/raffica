@@ -376,7 +376,8 @@ public sealed class StatusTests
         return new XlsxBuilder().Styles(Styles).Sheet(rows, "<cols><col min=\"7\" max=\"7\" width=\"9\" style=\"4\"/></cols>").Build();
     }
 
-    // Read from the status bar of Excel.
+    // Average, count and sum of the columns C and D and of both together, with the input in either, were read from the status bar of Excel. It shows no least and greatest
+    // one; those are the cells with the same format, and so are the figures of column G.
     [AvaloniaFact]
     public async Task TheFiguresTakeTheFormatOfTheCellThatHasTheInput()
     {
@@ -404,6 +405,22 @@ public sealed class StatusTests
         Press(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
         Press(window, PhysicalKey.ArrowDown, RawInputModifiers.Shift);
         await ShowsAsync(window, "Average: 10:48:00|Count: 2|Min: 7:12:00|Max: 14:24:00|Sum: 21:36:00");
+    }
+
+    // In front of the digits a line break would hide them, and the last sign would turn them round.
+    [AvaloniaFact]
+    public async Task NoSignOfAFormatHidesOrTurnsAFigure()
+    {
+        const string Code = "&quot;a\u2028b\u0085c\u000Bd\u202Ee\u2066f\u200Fg&quot;0";
+        const string Styles = $"<styleSheet xmlns=\"{XlsxBuilder.Main}\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"{{0}}\"/></numFmts><cellXfs><xf/><xf numFmtId=\"164\"/></cellXfs></styleSheet>";
+        using var fixture = new WindowFixture();
+        var code = Code.Replace("\u000B", "_x000B_", StringComparison.Ordinal);
+        var content = new XlsxBuilder().Styles(Styles.Replace("{0}", code, StringComparison.Ordinal))
+            .Sheet("<row r=\"1\"><c r=\"A1\" s=\"1\"><v>12</v></c><c r=\"B1\" s=\"1\"><v>13</v></c></row>").Build();
+        var (window, cells) = await OpenAsync(fixture, content);
+        window.Width = 1600;
+        GoTo(cells, "A1:B1");
+        await ShowsAsync(window, "Average: a b c defg13|Count: 2|Min: a b c defg12|Max: a b c defg13|Sum: a b c defg25");
     }
 
     [AvaloniaTheory]

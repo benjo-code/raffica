@@ -466,6 +466,21 @@ public sealed class FormulaBarTests
         Assert.Equal(text, bar.ContentBox.SelectedText);
     }
 
+    // Tab into the box selects what it shows, and that must not be the beginning alone.
+    [AvaloniaFact]
+    public async Task ALongTextIsSelectedAsAWholeByTab()
+    {
+        using var fixture = new WindowFixture();
+        fixture.BeforeShow += window => window.RunLater = static (_, _) => new Undo(static () => { });
+        var text = new string('x', 9_001);
+        var (window, _, bar) = await OpenAsync(fixture, new XlsxBuilder().Sheet($"<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>{text}</t></is></c></row>").Build());
+        Assert.Equal(2_000, bar.ContentBox.Text!.Length);
+        bar.FocusNameBox(NavigationMethod.Tab);
+        Press(window, PhysicalKey.Tab);
+        Assert.True(bar.ContentBox.IsFocused);
+        Assert.Equal((9_001, 9_001), (bar.ContentBox.Text!.Length, bar.ContentBox.SelectedText.Length));
+    }
+
     [AvaloniaFact]
     public async Task ACellThatIsNotReadYetSaysSoUntilItIs()
     {
