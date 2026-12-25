@@ -95,7 +95,7 @@ public sealed class ProjectGuardTests
     }
 
     [Fact]
-    public void OnlyTestsAndBenchReferenceTheSheetsLibraries()
+    public void OnlyTheSheetsAppTestsAndBenchReferenceTheSheetsLibraries()
     {
         var root = TestData.Root;
         var referencing = s_projectFolders
@@ -107,8 +107,8 @@ public sealed class ProjectGuardTests
         // This project does reference them, so a scan that finds nothing is broken, not clean.
         Assert.Contains(("tests", "Raffica.Sheets.Tests"), referencing);
 
-        // The libraries reference each other as the tests above pin it; no app and no other library uses them yet.
-        Assert.All(referencing.Where(r => r.Folder == "src"), r => Assert.True(r.Name is Csv or Xlsx or Engine or Grid, r.Name + " references a Sheets library"));
+        // The libraries reference each other as the tests above pin it; besides them only the Sheets app uses them.
+        Assert.All(referencing.Where(r => r.Folder == "src"), r => Assert.True(r.Name is Csv or Xlsx or Engine or Grid or "Raffica.Sheets", r.Name + " references a Sheets library"));
     }
 
     [Fact]

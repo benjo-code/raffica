@@ -2,8 +2,8 @@
 
 // Draws the 16 and 24 px app icons by hand (milestone 1.3.1, spec 2026-12-09-shell-redesign-b1-design.md, section 4.4).
 //   dotnet run tools/icons-small.cs -- generate --out <dir>   writes the eight PNGs (four apps, two sizes) and an enlarged sheet.png to <dir>
-//   dotnet run tools/icons-small.cs -- apply                  writes the PDF and Write PNGs into Docs/design/icons/linux/hicolor and the
-//                                                             16 and 24 px entries of the two .ico files (every other entry stays byte-identical)
+//   dotnet run tools/icons-small.cs -- apply                  writes the PDF, Write and Sheets PNGs into Docs/design/icons/linux/hicolor and the
+//                                                             16 and 24 px entries of their .ico files (every other entry stays byte-identical)
 //   dotnet run tools/icons-small.cs -- --check                makes the files in memory and fails (exit 1) when a committed file differs
 // Run from the repository root (--root <dir> names another one). The tool never uses the network.
 //
@@ -11,7 +11,7 @@
 // line, x-height, baseline, bars) on a whole pixel. The letters are drawn upright in pixel units and then slanted by 0.25 about the
 // baseline, so only the slanted sides of the stems carry grey pixels. Coverage comes from 16 x 16 samples per pixel. The PNGs hold
 // their pixels in stored (uncompressed) deflate blocks and no time chunk, so every run on every system writes the same bytes.
-// Sheets and Slides are generated but not applied: their apps do not exist yet. `Sl` can still read as `SI` at 16 px.
+// Slides is generated but not applied: its app does not exist yet. `Sl` can still read as `SI` at 16 px.
 
 using System.Buffers.Binary;
 using System.Text;
@@ -53,7 +53,9 @@ var apps = new Dictionary<string, (string Brand, string Mono)>
     ["slides"] = ("#A3420F", "Sl"),
 };
 int[] sizes = [24, 16];
-string[] packaged = ["pdf", "write"];
+
+// The apps that exist, with the project whose Assets folder holds the .ico.
+var packaged = new Dictionary<string, string> { ["pdf"] = "Raffica.Pdf", ["write"] = "Raffica.Write", ["sheets"] = "Raffica.Sheets" };
 
 if (verb == "generate")
 {
@@ -73,7 +75,7 @@ if (verb == "generate")
 
 // The files the packaging reads: path and expected bytes.
 var expected = new List<(string Path, byte[] Bytes)>();
-foreach (var app in packaged)
+foreach (var (app, project) in packaged)
 {
     foreach (var size in sizes)
     {
@@ -81,7 +83,7 @@ foreach (var app in packaged)
         expected.Add((Path.Combine(root, "Docs", "design", "icons", "linux", "hicolor", $"{size}x{size}", "apps", $"raffica-{app}.png"), png));
     }
 
-    var ico = Path.Combine(root, "src", app == "pdf" ? "Raffica.Pdf" : "Raffica.Write", "Assets", $"raffica-{app}.ico");
+    var ico = Path.Combine(root, "src", project, "Assets", $"raffica-{app}.ico");
     if (!File.Exists(ico))
     {
         Console.Error.WriteLine($"missing {ico} (run from the repository root)");

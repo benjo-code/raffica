@@ -1,0 +1,102 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using Raffica.Distribution.Updating;
+using Raffica.Sheets;
+using Raffica.Sheets.Commands;
+using Raffica.Shell.Frame;
+using Xunit;
+using static Raffica.SheetsApp.Tests.WindowFixture;
+
+namespace Raffica.SheetsApp.Tests;
+
+/// <summary>What the start of the app does not do: nothing of a feature exists before it is used.</summary>
+public sealed class StartupTests
+{
+    [AvaloniaFact]
+    public async Task StartupCreatesNoAboutSettingsOrPaneWork()
+    {
+        var reads = 0;
+        using var fixture = new WindowFixture();
+        fixture.SeedRecent(fixture.NewFile("a.xlsx"));
+        fixture.BeforeShow = window =>
+        {
+            window.NoticesSource = () =>
+            {
+                reads++;
+                return string.Empty;
+            };
+
+            // Before the window is on screen the recent list is not read, so Start has not made its table.
+            Assert.Null(window.Start.Recent);
+            Assert.Equal(0, window.Start.FilesBuildCount);
+        };
+        var window = fixture.Show();
+        await WaitAsync(() => window.Start.Recent is not null);
+        HideAndLayOut(window);
+
+        Assert.Equal(0, reads);
+        Assert.Null(window.Host.ActiveDialog);
+        Assert.Null(window.Frame.LeftPane);
+        Assert.Null(window.Frame.RightPane);
+        Assert.Null(window.Status.ZoomMenu);
+    }
+
+    [AvaloniaFact]
+    public async Task TheWindowNeverChecksForUpdates()
+    {
+        var clients = GitHubUpdateSource.ClientsCreated;
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        await WaitAsync(() => window.Start.Recent is not null);
+        HideAndLayOut(window);
+        window.RunCommand(SheetsCommandIds.About);
+        _ = Card(window);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Pump();
+
+        Assert.Equal(clients, GitHubUpdateSource.ClientsCreated);
+        Assert.Null(window.Bar.Trailing);
+    }
+
+    [AvaloniaFact]
+    public async Task TheHeldBandIsShownOnceTheDocumentHasBeenOnScreenForAMoment()
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show(deferRibbon: true);
+        await Task.Delay(1200, TestContext.Current.CancellationToken);
+        Pump();
+        Assert.True(window.Ribbon.IsBandHeld, "Start shows no band, so its time has not begun");
+
+        HideAndLayOut(window);
+        Assert.True(window.Ribbon.IsBandHeld);
+        await WaitAsync(() => !window.Ribbon.IsBandHeld);
+        Assert.NotEmpty(window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>());
+    }
+
+    // A band wider than the default window would be laid out in full on every start and then made again in the compact form.
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public void EveryTabShowsItsFullBandInTheDefaultWindow(string language)
+    {
+        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        PretendWorkbook(window);
+        window.HideStart();
+        Assert.Equal(1280, window.Width);
+        foreach (var tab in window.Ribbon.Definition!.Tabs)
+        {
+            window.Ribbon.ActiveTab = tab;
+            Layout(window);
+            Assert.False(window.Ribbon.IsEffectivelyCompact, tab.Name);
+        }
+    }
+
+    private static void HideAndLayOut(SheetsWindow window)
+    {
+        window.HideStart();
+        Layout(window);
+    }
+}

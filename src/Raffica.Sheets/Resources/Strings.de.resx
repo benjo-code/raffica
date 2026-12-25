@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>Raffica Sheets</value>
+  </data>
+  <data name="SpineName" xml:space="preserve">
+    <value>Raffica Sheets: Startseite</value>
+  </data>
+  <data name="OpenFileButton" xml:space="preserve">
+    <value>Datei öffnen</value>
+  </data>
+  <data name="OpenDialogTitle" xml:space="preserve">
+    <value>Dateien öffnen</value>
+  </data>
+  <data name="OpenFilterAll" xml:space="preserve">
+    <value>Arbeitsmappen und Textdateien</value>
+  </data>
+  <data name="OpenFilterWorkbooks" xml:space="preserve">
+    <value>Arbeitsmappen</value>
+  </data>
+  <data name="OpenFilterText" xml:space="preserve">
+    <value>Textdateien</value>
+  </data>
+  <data name="TabHome" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="TabData" xml:space="preserve">
+    <value>Daten</value>
+  </data>
+  <data name="TabView" xml:space="preserve">
+    <value>Ansicht</value>
+  </data>
+  <data name="GroupFile" xml:space="preserve">
+    <value>Datei</value>
+  </data>
+  <data name="GroupGoTo" xml:space="preserve">
+    <value>Springen</value>
+  </data>
+  <data name="GroupTextFile" xml:space="preserve">
+    <value>Textdatei</value>
+  </data>
+  <data name="GroupZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="GroupPanes" xml:space="preserve">
+    <value>Bereiche</value>
+  </data>
+  <data name="CmdOpen" xml:space="preserve">
+    <value>Öffnen</value>
+  </data>
+  <data name="CmdCloseTab" xml:space="preserve">
+    <value>Tab schließen</value>
+  </data>
+  <data name="CmdSettings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="CmdAbout" xml:space="preserve">
+    <value>Über Raffica Sheets</value>
+  </data>
+  <data name="DescAbout" xml:space="preserve">
+    <value>Version, Lizenz und Hinweise zu Drittkomponenten.</value>
+  </data>
+  <data name="CmdGoTo" xml:space="preserve">
+    <value>Zu Zelle springen</value>
+  </data>
+  <data name="DescGoTo" xml:space="preserve">
+    <value>Geben Sie eine Adresse oder einen Namen ein, um dorthin zu springen.</value>
+  </data>
+  <data name="CmdPreviousSheet" xml:space="preserve">
+    <value>Vorheriges Blatt</value>
+  </data>
+  <data name="CmdNextSheet" xml:space="preserve">
+    <value>Nächstes Blatt</value>
+  </data>
+  <data name="CmdSelectAll" xml:space="preserve">
+    <value>Alles auswählen</value>
+  </data>
+  <data name="DescSelectAll" xml:space="preserve">
+    <value>Wählt alle Zellen des Blatts aus.</value>
+  </data>
+  <data name="CmdOpenLink" xml:space="preserve">
+    <value>Link öffnen</value>
+  </data>
+  <data name="DescOpenLink" xml:space="preserve">
+    <value>Öffnet den Link der Zelle. Die Adresse wird vorher angezeigt.</value>
+  </data>
+  <data name="CmdSeparator" xml:space="preserve">
+    <value>Trennzeichen</value>
+  </data>
+  <data name="DescSeparator" xml:space="preserve">
+    <value>Das Zeichen zwischen den Spalten der Textdatei.</value>
+  </data>
+  <data name="CmdDecimalMark" xml:space="preserve">
+    <value>Dezimalzeichen</value>
+  </data>
+  <data name="DescDecimalMark" xml:space="preserve">
+    <value>Das Zeichen vor den Nachkommastellen in der Textdatei.</value>
+  </data>
+  <data name="CmdColumnType" xml:space="preserve">
+    <value>Spaltentyp</value>
+  </data>
+  <data name="DescColumnType" xml:space="preserve">
+    <value>Wie die Werte der ausgewählten Spalte gelesen werden.</value>
+  </data>
+  <data name="CmdTextFileBar" xml:space="preserve">
+    <value>Importleiste</value>
+  </data>
+  <data name="DescTextFileBar" xml:space="preserve">
+    <value>Zeigt, wie die Textdatei gelesen wurde.</value>
+  </data>
+  <data name="CmdZoomIn" xml:space="preserve">
+    <value>Vergrößern</value>
+  </data>
+  <data name="CmdZoomOut" xml:space="preserve">
+    <value>Verkleinern</value>
+  </data>
+  <data name="CmdZoomReset" xml:space="preserve">
+    <value>Auf 100 % zoomen</value>
+  </data>
+  <data name="CmdNavigator" xml:space="preserve">
+    <value>Navigator</value>
+  </data>
+  <data name="DescNavigator" xml:space="preserve">
+    <value>Listet die Blätter, Namen, Tabellen und Zeichnungen der Arbeitsmappe auf.</value>
+  </data>
+  <data name="ReasonNoWorkbook" xml:space="preserve">
+    <value>Keine Arbeitsmappe ist geöffnet.</value>
+  </data>
+</root>

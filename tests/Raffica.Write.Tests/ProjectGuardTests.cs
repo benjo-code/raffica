@@ -176,7 +176,7 @@ public sealed class ProjectGuardTests
     public void OnlyTheAppsReferenceDistribution()
     {
         var root = Raffica.TestSupport.TestData.Root;
-        var allowed = new[] { "Raffica.Pdf", "Raffica.Write", "Raffica.Pdf.Tests", "Raffica.Write.App.Tests" };
+        var allowed = new[] { "Raffica.Pdf", "Raffica.Write", "Raffica.Sheets", "Raffica.Pdf.Tests", "Raffica.Write.App.Tests" };
         var referencing = s_projectFolders
             .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.csproj", SearchOption.AllDirectories))
             .Where(project => ProjectReferencesOf(project).Contains("Raffica.Distribution"))

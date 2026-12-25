@@ -1,0 +1,169 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Raffica.Core.Settings;
+using Raffica.Hosting;
+using Raffica.Sheets;
+using Raffica.Sheets.Settings;
+using Raffica.Shell.Controls;
+using Xunit;
+
+namespace Raffica.SheetsApp.Tests;
+
+/// <summary>
+/// A window over a folder of its own: the settings files and the recent list never touch the folders of the user, and neither the browser nor the file manager opens.
+/// </summary>
+internal sealed class WindowFixture : IDisposable
+{
+    private readonly List<SheetsWindow> _windows = [];
+
+    public WindowFixture() => Folder = Directory.CreateTempSubdirectory("raffica-sheets-app-").FullName;
+
+    public string Folder { get; }
+
+    public string SettingsFile => Path.Combine(Folder, "settings.json");
+
+    /// <summary>Runs on each window after it was made and before it is shown.</summary>
+    public Action<SheetsWindow>? BeforeShow { get; set; }
+
+    /// <summary>Whether the next windows offer the Alt key tips (null: as the app does on this system).</summary>
+    public bool? KeyTips { get; set; }
+
+    /// <summary>The files that reached the windows, in order.</summary>
+    public List<string> Arrived { get; } = [];
+
+    /// <summary>The addresses the windows opened.</summary>
+    public List<Uri> Addresses { get; } = [];
+
+    /// <summary>The folders the windows opened.</summary>
+    public List<string> Folders { get; } = [];
+
+    public SheetsWindow Show(params string[] files) => Show(deferRibbon: false, files);
+
+    /// <summary><paramref name="deferRibbon"/> true is the start of the app: the content of the band waits.</summary>
+    public SheetsWindow Show(bool deferRibbon, params string[] files)
+    {
+        var window = new SheetsWindow(
+            SheetsOptions.Parse(["--settings-file", SettingsFile, .. files]),
+            new SheetsSettingsStore(SettingsFile),
+            new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(SettingsFile))),
+            deferRibbon,
+            KeyTips)
+        {
+            AddressLauncher = Addresses.Add,
+            FolderOpener = folder =>
+            {
+                Folders.Add(folder);
+                return Task.FromResult(Directory.Exists(folder));
+            },
+        };
+        window.FilesArrived += Arrived.AddRange;
+        _windows.Add(window);
+        BeforeShow?.Invoke(window);
+        window.Show();
+        Pump();
+        return window;
+    }
+
+    /// <summary>An empty file in the folder of the fixture.</summary>
+    public string NewFile(string name)
+    {
+        var path = Path.Combine(Folder, name);
+        File.WriteAllBytes(path, []);
+        return path;
+    }
+
+    /// <summary>Seeds the recent list, the newest file last.</summary>
+    public void SeedRecent(params string[] paths)
+    {
+        var files = new RecentFiles();
+        foreach (var path in paths)
+        {
+            files.Touch(path, DateTimeOffset.UtcNow);
+        }
+
+        Assert.True(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(SettingsFile)).TrySave(files));
+    }
+
+    /// <summary>Puts an open workbook into the window as far as the frame can tell: every command has an action, and the document slot takes the keyboard.</summary>
+    public static Button PretendWorkbook(SheetsWindow window, Action<string>? ran = null)
+    {
+        window.HasWorkbook = static () => true;
+        foreach (var command in Sheets.Commands.SheetsCommandCatalog.Commands)
+        {
+            window.Actions.TryAdd(command.Id, _ => ran?.Invoke(command.Id));
+        }
+
+        var page = new Button { Content = "sheet" };
+        window.DocumentPane.Content = page;
+        window.RefreshCommandStates();
+        Pump();
+        return page;
+    }
+
+    public static void Pump()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    public static void Layout(SheetsWindow window)
+    {
+        Pump();
+        window.UpdateLayout();
+        Pump();
+        window.UpdateLayout();
+    }
+
+    public static async Task WaitAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 400 && !condition(); i++)
+        {
+            await Task.Delay(25);
+            Pump();
+        }
+
+        Assert.True(condition(), "the condition was not met in time");
+    }
+
+    public static void Press(SheetsWindow window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        Pump();
+    }
+
+    public static void Click(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump();
+    }
+
+    /// <summary>The one control of a type with a name, below <paramref name="root"/>.</summary>
+    public static T Named<T>(Visual root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    /// <summary>The card that is open.</summary>
+    public static Dialog Card(SheetsWindow window)
+    {
+        Layout(window);
+        return window.Host.ActiveDialog ?? throw new InvalidOperationException("no card is open");
+    }
+
+    public void Dispose()
+    {
+        foreach (var window in _windows.Where(w => w.IsVisible))
+        {
+            window.Close();
+        }
+
+        Pump();
+        Directory.Delete(Folder, recursive: true);
+    }
+}

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>RafficaSheets</AssemblyName>
+    <RootNamespace>Raffica.Sheets</RootNamespace>
+    <!-- The name the system shows for the program (the version resource of the exe): "Raffica Sheets", not the assembly name. -->
+    <Product>Raffica Sheets</Product>
+    <Company>Raffica</Company>
+    <AssemblyTitle>Raffica Sheets</AssemblyTitle>
+    <Description>Raffica Sheets</Description>
+    <!-- Derived from Docs/design/icons/brand/sheets.png (see Docs/design/icons/README.md): the file icon, the taskbar and the Start menu. -->
+    <ApplicationIcon>Assets/raffica-sheets.ico</ApplicationIcon>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- German number and date formats are needed by the texts of the app. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en;de</SatelliteResourceLanguages>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <!-- Sheets never opens a PDF, but Raffica.Core references Raffica.Pdfium, whose PDFium packages would copy the native library (7.2 MiB on Windows) into every publish.
+         These direct references win over the transitive ones and drop the native files (the managed side of Raffica.Pdfium stays, nothing here calls it). -->
+    <PackageReference Include="bblanchon.PDFium.Linux" ExcludeAssets="native" />
+    <PackageReference Include="bblanchon.PDFium.macOS" ExcludeAssets="native" />
+    <PackageReference Include="bblanchon.PDFium.Win32" ExcludeAssets="native" />
+    <ProjectReference Include="..\Raffica.Core\Raffica.Core.csproj" />
+    <ProjectReference Include="..\Raffica.Distribution\Raffica.Distribution.csproj" />
+    <ProjectReference Include="..\Raffica.Fonts\Raffica.Fonts.csproj" />
+    <ProjectReference Include="..\Raffica.Hosting\Raffica.Hosting.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Engine\Raffica.Sheets.Engine.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Grid\Raffica.Sheets.Grid.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Xlsx\Raffica.Sheets.Xlsx.csproj" />
+    <ProjectReference Include="..\Raffica.Shell\Raffica.Shell.csproj" />
+    <TrimmerRootAssembly Include="Raffica.Shell" />
+    <TrimmerRootAssembly Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Sheets.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Both languages are embedded in this assembly (no satellite assemblies, which need runtime assembly loading under Native AOT). -->
+    <EmbeddedResource Update="Resources\Strings.en.resx" WithCulture="false" LogicalName="Raffica.Sheets.Strings.en.resources" />
+    <EmbeddedResource Update="Resources\Strings.de.resx" WithCulture="false" LogicalName="Raffica.Sheets.Strings.de.resources" />
+  </ItemGroup>
+</Project>

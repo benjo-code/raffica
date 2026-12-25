@@ -1,0 +1,210 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Raffica.Sheets.Commands;
+using Raffica.Shell.Frame;
+
+namespace Raffica.Sheets;
+
+/// <summary>The commands: what they do, the ribbon made from the catalog, the keys and the Alt key tips. Every way to run a command ends in <see cref="RunCommand"/>.</summary>
+internal sealed partial class SheetsWindow
+{
+    private const string SearchKeyTip = "Q";
+    private const string LeftSideKeyTip = "6";
+
+    /// <summary>How long a held ribbon band waits for the first picture of the document before it is shown anyway.</summary>
+    private static readonly TimeSpan s_ribbonReleaseTimeout = TimeSpan.FromSeconds(1);
+
+    private readonly Dictionary<string, CommandDefinition> _definitions = new(StringComparer.Ordinal);
+    private readonly HashSet<Key> _keysDown = [];
+    private IDisposable? _keyTips;
+    private bool _ribbonTimerStarted;
+
+    /// <summary>What each command does, by id; the argument is the value a list chose. A command without an entry is off.</summary>
+    internal Dictionary<string, Action<object?>> Actions { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether each switch is on, by id.</summary>
+    internal Dictionary<string, Func<bool>> Switches { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a workbook is open.</summary>
+    internal Func<bool> HasWorkbook { get; set; } = static () => false;
+
+    /// <summary>Whether the window offers the Alt key tips.</summary>
+    internal bool HasKeyTips { get; }
+
+    /// <summary>
+    /// Runs a command; a command that is off does nothing. One that acts on the workbook leaves Start first, so what it changes is what shows.
+    /// </summary>
+    internal void RunCommand(string id, object? payload = null)
+    {
+        if (IsClosing || !DefinitionOf(id).IsEnabled)
+        {
+            return;
+        }
+
+        LeaveStartFor(id);
+        Actions[id](payload);
+    }
+
+    /// <summary>Asks the state of every command again wherever one is shown.</summary>
+    internal void RefreshCommandStates()
+    {
+        Ribbon.RefreshCommandStates();
+        LeftIndex.RefreshStates();
+        Status.RefreshStates();
+        Start.RefreshStates();
+    }
+
+    private CommandDefinition DefinitionOf(string id) => _definitions[id];
+
+    // "Close tab" keeps Start while a chip has the keyboard: it closes the document of that chip.
+    private void LeaveStartFor(string id)
+    {
+        if (!SheetsCommandRules.ActsOnTheWindow(id) && !(id == SheetsCommandIds.CloseTab && FocusedElement() is DocumentTabItem))
+        {
+            HideStart();
+        }
+    }
+
+    private RibbonView CreateRibbon(bool hold)
+    {
+        Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
+        Actions[SheetsCommandIds.Settings] = _ => _settings.Open();
+        Actions[SheetsCommandIds.About] = _ => _ = GuardAsync(ShowAboutAsync);
+
+        var rules = new SheetsCommandRules(() => HasWorkbook(), Actions.ContainsKey);
+        var definition = SheetsRibbon.Create(id => RunCommand(id), rules, id => Switches.TryGetValue(id, out var isOn) && isOn(), PickerOf);
+        foreach (var command in definition.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands))
+        {
+            _definitions.Add(command.Id, command);
+        }
+
+        var ribbon = new RibbonView { Definition = definition, ActiveTab = definition.Tabs[0] };
+        if (hold)
+        {
+            ribbon.HoldBand();
+        }
+
+        Bar.Search.Source = definition;
+        Bar.Search.CommandChosen += ChooseFromSearch;
+        return ribbon;
+    }
+
+    // The list of a command of the text files. There is nothing to choose without one.
+    private PickerDefinition PickerOf(string id) => new(static () => [], value => RunCommand(id, value));
+
+    // A list has nothing to run, so the search opens it; with "tabs only" its tab lets the band peek first.
+    internal void ChooseFromSearch(CommandDefinition command)
+    {
+        if (command.Picker is null)
+        {
+            RunCommand(command.Id);
+            return;
+        }
+
+        if (!command.IsEnabled)
+        {
+            return;
+        }
+
+        LeaveStartFor(command.Id);
+        if (Ribbon.IsTabsOnly)
+        {
+            Ribbon.ActiveTab = Ribbon.Definition!.Tabs.First(t => t.Groups.Any(g => g.Commands.Contains(command)));
+            Ribbon.Peek();
+        }
+
+        Ribbon.OpenPicker(command);
+    }
+
+    // The band was held when the document slot came on screen: whatever happens to the first picture, the band is shown after the timeout.
+    private void StartRibbonReleaseTimer()
+    {
+        if (Ribbon.IsBandHeld && !_ribbonTimerStarted)
+        {
+            _ribbonTimerStarted = true;
+            DispatcherTimer.RunOnce(Ribbon.ReleaseBand, s_ribbonReleaseTimeout);
+        }
+    }
+
+    // ---- keys ----
+
+    private IInputElement? FocusedElement() => FocusManager?.GetFocusedElement();
+
+    // The shortcuts of the catalog. A key held down repeats only where the shortcut says so. A card that is open makes the window modal.
+    private void AttachKeys()
+    {
+        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers
+            ?? (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+        Deactivated += (_, _) => _keysDown.Clear();
+        AddHandler(KeyUpEvent, (_, e) => _keysDown.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, e) => OnKey(e, command, repeat: !_keysDown.Add(e.Key)), RoutingStrategies.Tunnel);
+    }
+
+    private void OnKey(KeyEventArgs e, KeyModifiers command, bool repeat)
+    {
+        if (Host.IsOpen)
+        {
+            return;
+        }
+
+        var focused = FocusedElement();
+        if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None })
+        {
+            // Esc on Start goes back to the document behind it; a text box (the command search) and the key tips keep their Esc.
+            if (IsStartShown && Tabs.Items.Count > 0 && focused is not TextBox && !Ribbon.ShowFieldCodes)
+            {
+                e.Handled = true;
+                HideStart();
+            }
+
+            return;
+        }
+
+        if (SheetsCommandCatalog.Find(e.Key, e.KeyModifiers, command) is not { } found
+            || (found.Id == SheetsCommandIds.SelectAll && focused is TextBox)
+            || (found.Id == SheetsCommandIds.CloseTab && focused is DocumentTabItem))
+        {
+            // Not a key of the window, or one the focused control has itself: a text box selects its own text, a chip closes its own document.
+            return;
+        }
+
+        // A command that is off still takes its key.
+        e.Handled = true;
+        if (repeat && found.Shortcut?.AllowsRepeat != true)
+        {
+            return;
+        }
+
+        if (found.Id == SheetsCommandIds.CloseTab && Tabs.Items.Count == 0 && OperatingSystem.IsMacOS())
+        {
+            // Cmd+W on a Mac closes a window without documents.
+            Close();
+        }
+        else
+        {
+            RunCommand(found.Id);
+        }
+    }
+
+    // A bare Alt shows the letters of the ribbon tabs, then the codes of the commands; S is File (Start), Q the command search and 6 the left side.
+    private void AttachKeyTips()
+    {
+        if (!HasKeyTips)
+        {
+            return;
+        }
+
+        FieldCodeBadge.SetCode(Ribbon.FileTab!, StartKeyTip);
+        FieldCodeBadge.SetCode(LeftIndex, LeftSideKeyTip);
+        FieldCodeTarget[] targets =
+        [
+            new(SearchKeyTip, Bar.Search.FocusAndSelect),
+            new(LeftSideKeyTip, () => _paneFocus.Focus(LeftIndex)),
+            new(StartKeyTip, ShowStart),
+        ];
+        _keyTips = FieldCodeInput.Attach(this, new FieldCodeSession(Ribbon.Definition!), Ribbon, Status, targets);
+    }
+}
