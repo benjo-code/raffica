@@ -198,6 +198,49 @@ dotnet run bench/shell-probe/measure.cs -- check --target write --platform windo
 `size --check <rid> --target write` exits 2 the same way for a platform with no size limit. `--app` and `--dmg` are the PDF app's: the macOS bundle of Write is
 milestone 4.9's. A miss of the engine limit is a finding for the owner, never a loosened number.
 
+## Measuring the Sheets app (milestone 5.2.3)
+
+The Sheets app has the switches `--measure-startup`, `--measure-second`, `--measure-scroll`, `--measure-jump` and `--measure-memory` (each needs `--settings-file` and a file; the script gives each run a settings folder of its
+own). The first page is the first painted frame with cells of the file. `--target sheets` has these cases; the CSV column `mode` is `sheets`:
+
+| Case | What | Runs / warm-ups / pause |
+|---|---|---|
+| `cold`, `warm` | A small workbook (`excel-formulas.xlsx`) to its first cells. | 10 / 0 / 5 s and 10 / 3 / 500 ms |
+| `csv-1m`, `xlsx-1m` | A file of 1,000,000 rows to its first cells. | 10 / 2 / 500 ms |
+| `second` | A second launch hands `generated-values.xlsx` to the running instance. | 10 / 1 / 500 ms |
+| `second-csv-1m`, `second-xlsx-1m` | The same with a file of 1,000,000 rows, handed to an instance that shows the small one. | 10 / 2 / 500 ms |
+| `scroll-csv`, `scroll-xlsx` | 600 wheel steps down a file of 1,000,000 rows: the cost of a frame. Rows `<case>/p95`, `p99`, `max`, `gap-p99`, `gen2`, `gc-pause`. | 5 / 1 / 500 ms |
+| `jump-csv`, `jump-xlsx` | 20 jumps to the last cell and back, on a file read to its end. Rows `<case>/end`, `home`, `max`, `latency`. | 5 / 1 / 500 ms |
+| `memory-csv`, `memory-xlsx` | The memory two seconds after a file of 1,000,000 rows was read to its end. | 10 / 0 / 500 ms |
+
+The script waits 45 s for a startup case and 165 s for every other, above the watchdog of the app (30 s and 150 s), so that the app says itself why a run did not end.
+
+**Two folders of test files.** The small files are those of `testdata/sheets-corpus`, so run the script from the repository root. The files of 1,000,000 rows (`firewall-1m.csv` and `formulas-1m.xlsx`) are not in the
+repository; `--testdata <folder>` names their folder, by default `artifacts/sheets-corpus`, where this command makes them:
+
+```
+dotnet run --project bench/sheets-corpus -c Release -- generate --large --out artifacts/sheets-corpus
+dotnet publish src/Raffica.Sheets -c Release -r win-x64 -o artifacts/sheets/win-x64
+dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe artifacts/sheets/win-x64/RafficaSheets.exe --case warm --out artifacts/sheets/warm.csv
+dotnet run bench/shell-probe/measure.cs -- size --target sheets --publish-dir artifacts/sheets/win-x64 --fonts-dir src/Raffica.Shell/Assets/Fonts --out artifacts/sheets/size.csv
+dotnet run bench/shell-probe/measure.cs -- check --target sheets --platform windows --in "artifacts/sheets/*.csv" --summary artifacts/sheets/summary.md
+```
+
+`check` judges these metrics, each the median over the runs of its case:
+
+| Metric | From | Limit |
+|---|---|---|
+| `cold`, `warm`, `csv-1m`, `xlsx-1m`, `second` | the case | budget x 1.25, not recorded yet |
+| `second-csv`, `second-xlsx` | `second-csv-1m`, `second-xlsx-1m` | 100 ms, fixed |
+| `scroll-p95`, `scroll-p99` | the worse of the two scroll cases | 16 ms and 25 ms, fixed |
+| `jump` | the worst of `end` and `home` of both jump cases | 50 ms, fixed |
+| `memory-csv`, `memory-xlsx` | the case, in MiB | budget x 1.25, not recorded yet |
+| `size`, `zip` | the published folder (main file `RafficaSheets`) | budget x 1.25, not recorded yet |
+
+A metric whose parts are not all there is `missing`, so half a run never passes. **The limit table (`s_sheetsBudgets` in `CheckCommand` of `measure.cs`) holds the fixed limits only, and for Linux only**: on Windows and
+macOS `check` prints the medians and exits 2 ("no limits recorded for target sheets"), and `size --check <rid> --target sheets` does the same on every platform. On Linux the app metrics are `not judged` until the first
+app budget is entered; from then on an app metric without one is `unrecorded` and fails the check.
+
 ## Measuring another commit (the `ref` input)
 
 The workflow file runs from the dispatch ref (`--ref dev`; the runner group allows only `dev`), but the optional input `ref` names the commit
