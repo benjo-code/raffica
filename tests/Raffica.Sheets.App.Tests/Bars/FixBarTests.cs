@@ -191,6 +191,46 @@ public sealed class FixBarTests
         Rect PlaceOf(Control c) => new(c.TranslatePoint(default, bar)!.Value, c.Bounds.Size);
     }
 
+    // The longest there is: every number at its limit, the longest words and every warning that can stand together.
+    [AvaloniaTheory]
+    [InlineData("en", false)]
+    [InlineData("de", false)]
+    [InlineData("en", true)]
+    [InlineData("de", true)]
+    public async Task NoWordOfTheLongestSentenceIsCut(string language, bool isWindows1252)
+    {
+        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, Prices);
+        var csv = tab.Session.Csv!;
+        var (number, text) = (new CsvColumn(ColumnType.Number, DateStyle.None), new CsvColumn(ColumnType.Text, DateStyle.None));
+        bar.Show(
+            csv with
+            {
+                Format = csv.Format with { Separator = '|', Kind = isWindows1252 ? CsvEncodingKind.Windows1252 : CsvEncodingKind.Utf8 },
+                Columns = [.. Enumerable.Repeat(number, 8_888), .. Enumerable.Repeat(text, 7_496)],
+                RowsNotLoaded = 888_888_888,
+                FellBackToWindows1252 = isWindows1252,
+                HasInvalidBytes = !isWindows1252,
+            },
+            16_383,
+            change: new ColumnChange(16_383, 888_888, 159_687));
+        var block = bar.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Text == bar.Sentence);
+        var heights = new List<double>();
+        for (var width = 800; width <= 2_000; width += 20)
+        {
+            window.Width = width;
+            Layout(window);
+            var lines = block.TextLayout.TextLines;
+            Assert.True(lines.Sum(l => l.Length) >= bar.Sentence.Length && !lines.Any(l => l.HasCollapsed), $"cut at {width} after {lines.Sum(l => l.Length)} of {bar.Sentence.Length}");
+            Assert.True(lines.Sum(l => l.Height) <= block.Bounds.Height, $"{lines.Count} lines in {block.Bounds.Height} at {width}");
+            heights.Add(bar.Bounds.Height);
+        }
+
+        // A wider window never has a higher bar.
+        Assert.Equal(heights.OrderDescending(), heights);
+    }
+
     [AvaloniaFact]
     public async Task ItCanBeClosedAndComesBackWithItsCommand()
     {
@@ -220,6 +260,17 @@ public sealed class FixBarTests
         Assert.True(tab.View.Cells.IsFocused);
         window.RunCommand(SheetsCommandIds.CsvBar);
         Assert.False(bar.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task NothingIsReadOutOnceTheTabIsClosed()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, Prices);
+        bar.Announcer.Say("before");
+        window.Workspace.Close(tab);
+        bar.Announcer.Say("after");
+        Assert.Equal("before", bar.Announcer.Last);
     }
 
     [AvaloniaFact]
@@ -375,7 +426,145 @@ public sealed class FixBarTests
         Assert.Same(csv, tab.Session.Csv);
     }
 
+    // The first letter of a choice picks it in a closed list, also one that is off.
+    [AvaloniaFact]
+    public async Task TheLetterOfAChoiceThatIsOffChangesNothing()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, "a,b\n1.5,x\n2.5,y\n");
+        var session = tab.Session;
+        bar.DecimalMarks!.Focus();
+        window.KeyTextInput("c");
+        Pump();
+        Assert.Equal("Point", Shown(bar.DecimalMarks));
+        Assert.Same(session, tab.Session);
+    }
+
+    // Every notch would read the file again and forget the types set by hand.
+    [AvaloniaFact]
+    public async Task TheWheelChangesNoClosedList()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, Prices);
+        GoTo(tab, "B2");
+        var (session, csv) = (tab.Session, tab.Session.Csv);
+        foreach (var box in new[] { bar.Separators!, bar.DecimalMarks!, bar.Types! })
+        {
+            var shown = Shown(box);
+            box.Focus();
+            foreach (var notch in new[] { -1, 1, 1 })
+            {
+                window.MouseWheel(box.TranslatePoint(new Point(20, 10), window)!.Value, new Vector(0, notch));
+                Assert.Equal(shown, Shown(box));
+            }
+
+            Pump();
+            Assert.Same(session, tab.Session);
+            Assert.Same(csv, tab.Session.Csv);
+        }
+    }
+
     // ---- the type of a column ----
+
+    [AvaloniaFact]
+    public async Task ATypeCountsAsChosenWhileItIsApplied()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, Prices);
+        var picker = CommandOf(window, SheetsCommandIds.CsvColumnType).Picker!;
+        GoTo(tab, "C3");
+
+        // Nothing is pumped in between, so no word of the worker has arrived.
+        Take("Number");
+        Take("Text");
+        Take("Number");
+        tab.View.Cells.GoTo(SheetKit.Range("B2:B2"));
+        Assert.Equal("Text", Shown(bar.Types));
+        tab.View.Cells.GoTo(SheetKit.Range("C2:C2"));
+        Take("Bool");
+
+        // The last one wins.
+        await WaitAsync(() => tab.LastChange == new ColumnChange(2, 0, 3));
+        Pump();
+        Assert.Equal((ColumnType.Bool, ColumnType.Text), (tab.Session.Csv!.Columns[2].Type, tab.Session.Csv.Columns[1].Type));
+        Assert.Equal("Bool", picker.SelectedId!());
+        Assert.Equal("Column C: no value converted, 3 left as text.", bar.Announcer.Last);
+
+        void Take(string id)
+        {
+            bar.Types!.SelectedIndex = bar.Types.Items.Cast<ComboBoxItem>().ToList().FindIndex(i => (string?)i.Tag == id);
+            Assert.Equal((id, id), ((string?)((ComboBoxItem)bar.Types.SelectedItem!).Tag, picker.SelectedId!()));
+        }
+    }
+
+    // ---- with the bar closed ----
+
+    [AvaloniaFact]
+    public async Task WithTheBarClosedTheStatusBarSaysWhatATypeChangeDid()
+    {
+        const string Counts = "Column C: 2 values converted, 1 left as text.";
+        using var fixture = new WindowFixture();
+        var (window, tab, bar) = await OpenAsync(fixture, Prices);
+        GoTo(tab, "C2");
+        await SetAsync(ColumnType.Number);
+        Assert.Null(window.Status.Message);
+
+        window.RunCommand(SheetsCommandIds.CsvBar);
+        await SetAsync(ColumnType.Text);
+        Assert.Equal("Column C: 3 values converted.", window.Status.Message);
+        await SetAsync(ColumnType.Number);
+        Assert.Equal(Counts, window.Status.Message);
+        Assert.Equal(1, bar.Announcer.Count);
+
+        // It is about the column and not about the cell.
+        GoTo(tab, "A1");
+        Assert.Equal(Counts, window.Status.Message);
+
+        // The bar says it itself.
+        window.RunCommand(SheetsCommandIds.CsvBar);
+        Assert.Null(window.Status.Message);
+        Assert.StartsWith(Counts, bar.Sentence, StringComparison.Ordinal);
+
+        window.RunCommand(SheetsCommandIds.CsvBar);
+        GoTo(tab, "C2");
+        await SetAsync(ColumnType.Text);
+        Assert.NotNull(window.Status.Message);
+        await tab.ReopenCsvAsync(tab.Session.Csv!.Options);
+        Pump();
+        Assert.Null(window.Status.Message);
+
+        async Task SetAsync(ColumnType type)
+        {
+            await WaitAsync(() => tab.Session.Csv!.IsComplete);
+            window.RunCommand(SheetsCommandIds.CsvColumnType, type.ToString());
+            await WaitAsync(() => tab.Session.Csv!.Columns[2].Type == type && tab.LastChange?.Column == 2);
+            Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheCountsInTheStatusBarGiveWayToALaterRefusalAndToAnotherTab()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab, _) = await OpenAsync(fixture, Prices);
+        window.RunCommand(SheetsCommandIds.CsvBar);
+        GoTo(tab, "C2");
+
+        // An earlier refusal goes, one that comes while the type is changed stays.
+        window.Status.Message = "earlier";
+        window.RunCommand(SheetsCommandIds.CsvColumnType, "Number");
+        window.Status.Message = "later";
+        await WaitAsync(() => tab.LastChange is not null);
+        Pump();
+        Assert.Equal("later", window.Status.Message);
+
+        window.Status.Message = "earlier";
+        window.RunCommand(SheetsCommandIds.CsvColumnType, "Text");
+        await WaitAsync(() => window.Status.Message == "Column C: 3 values converted.");
+        await window.OpenFilesAsync([fixture.NewFile("b.csv")]);
+        Pump();
+        Assert.Null(window.Status.Message);
+    }
 
     [AvaloniaFact]
     public async Task ATypeChangeShowsHowManyStayedText()

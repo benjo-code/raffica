@@ -13,7 +13,8 @@ namespace Raffica.Sheets.Commands;
 /// <param name="Column">The column whose type is asked for.</param>
 /// <param name="IsBroken">Whether the rest of the file cannot be read.</param>
 /// <param name="Pending">What the file is being read again with, or null. It counts as chosen.</param>
-internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = false, CsvOptions? Pending = null)
+/// <param name="PendingType">The type the column is being given, or null. It counts as chosen.</param>
+internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = false, CsvOptions? Pending = null, ColumnType? PendingType = null)
 {
     private static readonly ColumnType[] s_types = [ColumnType.Text, ColumnType.Number, ColumnType.Date, ColumnType.Bool];
 
@@ -21,7 +22,7 @@ internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = fa
 
     private char DecimalMark => Pending?.DecimalMark ?? Csv.Format.DecimalMark;
 
-    private ColumnType? Type => Column < Csv.Columns.Count ? Csv.Columns[Column].Type : null;
+    private ColumnType? Type => PendingType ?? (Column < Csv.Columns.Count ? Csv.Columns[Column].Type : null);
 
     /// <summary>The letters of a column: A, AB.</summary>
     public static string LettersOf(int column) => new CellRef(0, column).ToString()[..^1];

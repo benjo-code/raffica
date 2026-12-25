@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Raffica.Sheets.Bars;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
@@ -182,6 +183,8 @@ internal sealed partial class SheetsTab : IDisposable
         _isDisposed = true;
         View.Cells.EndDrag();
         View.Cells.Announcer.Release();
+        (View.FixBar as FixBar)?.Announcer.Release();
+        (View.Notes as NotesBar)?.Announcer.Release();
         _arrivals.Stop();
         _quiet?.Dispose();
         _reopening?.Cancel();
@@ -197,6 +200,7 @@ internal sealed partial class SheetsTab : IDisposable
         ActiveSheet = session.FirstSheet;
         _isFailureTold = false;
         LastChange = null;
+        _pendingTypes.Clear();
         _arrivals = Follow(session);
         ShowState();
         Changed?.Invoke();

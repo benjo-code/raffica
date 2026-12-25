@@ -12,6 +12,9 @@ namespace Raffica.Sheets;
 /// </summary>
 internal sealed partial class SheetsWindow
 {
+    // What a change of a type did, while the status bar says it in place of a closed bar.
+    private string? _saidCounts;
+
     private bool IsFixBarShown => Workspace.Active?.View.FixBar is { IsVisible: true };
 
     // The bar holds its place from the start and gets its content when the first rows are on screen.
@@ -29,6 +32,19 @@ internal sealed partial class SheetsWindow
         bar.TypeChosen += type => Choose(SheetsCommandIds.CsvColumnType, type.ToString());
         bar.Closed += () => ShowFixBar(isShown: false);
         bar.Left += () => FocusCells(tab);
+
+        var said = tab.LastChange;
+        tab.Changed += () =>
+        {
+            if (!ReferenceEquals(tab.LastChange, said))
+            {
+                said = tab.LastChange;
+                if (ReferenceEquals(Workspace.Active, tab))
+                {
+                    SayCounts(bar.IsVisible ? null : said);
+                }
+            }
+        };
 
         var cells = tab.View.Cells;
         var column = -1;
@@ -50,7 +66,7 @@ internal sealed partial class SheetsWindow
             if (tab.Choices is { } choices)
             {
                 column = choices.Column;
-                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange);
+                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType);
             }
         }
 
@@ -63,7 +79,27 @@ internal sealed partial class SheetsWindow
         }
     }
 
-    // The bar is made for the first note there is.
+    // Takes the place of the counts before, never that of a refusal.
+    private void SayCounts(ColumnChange? change)
+    {
+        if (Status.Message == _saidCounts)
+        {
+            // Out first, so that the same words again are read out again.
+            Status.Message = null;
+            Status.Message = _saidCounts = change is null ? null : FixBarText.Of(change);
+        }
+    }
+
+    /// <summary>Takes a refusal out of the status bar. The counts of a changed column are no refusal and stay.</summary>
+    private void ClearRefusal()
+    {
+        if (Status.Message != _saidCounts)
+        {
+            Status.Message = _saidCounts = null;
+        }
+    }
+
+    // The bar is made for the first note there is. One that comes late moves the cells down: colour rules are known only after the sheet was read to its end, and an empty row kept for them in every workbook would cost more.
     private void AttachNotes(SheetsTab tab)
     {
         NotesBar? bar = null;
@@ -103,6 +139,11 @@ internal sealed partial class SheetsWindow
         {
             var hadKeyboard = bar.IsKeyboardFocusWithin;
             bar.IsVisible = isShown;
+            if (isShown)
+            {
+                SayCounts(null);
+            }
+
             if (hadKeyboard && !isShown)
             {
                 FocusCells(tab);
@@ -118,6 +159,7 @@ internal sealed partial class SheetsWindow
     {
         if (Workspace.Active is { } tab)
         {
+            ClearRefusal();
             _ = GuardAsync(() => tab.ChooseAsync(id, value as string));
         }
     }

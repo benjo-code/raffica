@@ -10,13 +10,19 @@ internal sealed partial class SheetsTab
     // What the file is being read again with.
     private CsvOptions? _pending;
 
+    // The last type chosen for a column, until the worker has applied it. The number tells it from a later choice of the same column.
+    private readonly Dictionary<int, (ColumnType Type, int Number)> _pendingTypes = [];
+    private int _typeChoices;
+
     /// <summary>What can be chosen for the text file, for the column of the cell that has the input; null for a workbook.</summary>
     public CsvChoices? Choices
     {
         get
         {
             var isBroken = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
-            return Session.Csv is { } csv ? new CsvChoices(csv, View.Cells.Position.Selection.Input.Col, isBroken, _pending) : null;
+            var column = View.Cells.Position.Selection.Input.Col;
+            ColumnType? type = _pendingTypes.TryGetValue(column, out var chosen) ? chosen.Type : null;
+            return Session.Csv is { } csv ? new CsvChoices(csv, column, isBroken, _pending, type) : null;
         }
     }
 
@@ -47,11 +53,15 @@ internal sealed partial class SheetsTab
 
     private async Task SetTypeAsync(int column, ColumnType type)
     {
-        var session = Session;
+        var (session, number) = (Session, ++_typeChoices);
+        _pendingTypes[column] = (type, number);
         try
         {
-            var change = await session.SetColumnTypeAsync(column, type);
-            if (ReferenceEquals(session, Session))
+            // The worker applies them one after the other, so the last one stays.
+            var applying = session.SetColumnTypeAsync(column, type);
+            Changed?.Invoke();
+            var change = await applying;
+            if (IsLast())
             {
                 LastChange = new ColumnChange(column, change.Converted, change.LeftAsText);
             }
@@ -62,6 +72,11 @@ internal sealed partial class SheetsTab
         }
         finally
         {
+            if (IsLast())
+            {
+                _pendingTypes.Remove(column);
+            }
+
             if (!_isDisposed)
             {
                 // With the new cells, or with the old type when it did not work.
@@ -69,5 +84,8 @@ internal sealed partial class SheetsTab
                 Changed?.Invoke();
             }
         }
+
+        // Neither a later choice for the column nor another read of the file came in between.
+        bool IsLast() => _pendingTypes.TryGetValue(column, out var chosen) && chosen.Number == number;
     }
 }

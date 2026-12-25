@@ -128,7 +128,7 @@ internal sealed partial class SheetsWindow
             FocusDocument(evenFromAnotherPart: true);
         }
 
-        Status.Message = null;
+        Status.Message = _saidCounts = null;
         ShowZoom();
         ShowFigures();
         UpdateTitle();

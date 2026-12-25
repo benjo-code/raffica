@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using Raffica.Hosting;
 using Raffica.Shell.Controls;
 
 namespace Raffica.Sheets.Bars;
@@ -11,6 +13,7 @@ namespace Raffica.Sheets.Bars;
 internal sealed class NotesBar : UserControl
 {
     private readonly HashSet<(int Sheet, SheetNoteKind Kind)> _closed = [];
+    private readonly HashSet<(int Sheet, SheetNoteKind Kind)> _said = [];
     private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private int _sheet;
     private IReadOnlyList<SheetNote> _notes = [];
@@ -31,6 +34,7 @@ internal sealed class NotesBar : UserControl
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = new Avalonia.Controls.Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { icon, _text, CloseButton } },
         };
+        Announcer = new LiveAnnouncer(((Panel)frame.Child).Children.Add);
         frame.Bind(Border.BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Band"));
         frame.Bind(Border.BorderBrushProperty, this.GetResourceObservable("Raffica.Brush.Edge.Sheet"));
         Content = frame;
@@ -43,6 +47,9 @@ internal sealed class NotesBar : UserControl
 
     internal string? Text => _text.Text;
 
+    /// <summary>Reads out each note once.</summary>
+    internal LiveAnnouncer Announcer { get; }
+
     /// <summary>Shows what was not closed yet of the notes of a sheet, and nothing when there is none.</summary>
     public void Show(int sheet, IReadOnlyList<SheetNote> notes)
     {
@@ -50,6 +57,25 @@ internal sealed class NotesBar : UserControl
         (_sheet, _notes) = (sheet, [.. notes.Where(n => !_closed.Contains((sheet, n.Kind)))]);
         _text.Text = string.Join(' ', _notes.Select(n => n.Text));
         IsVisible = _notes.Count > 0;
+        if (this.IsAttachedToVisualTree())
+        {
+            SayNew();
+        }
+    }
+
+    // In a tab that is not shown nobody hears it, so it is said when the tab is.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SayNew();
+    }
+
+    private void SayNew()
+    {
+        if (_notes.Where(n => _said.Add((_sheet, n.Kind))).ToList() is { Count: > 0 } added)
+        {
+            Announcer.Say(string.Join(' ', added.Select(n => n.Text)));
+        }
     }
 
     private void Close()

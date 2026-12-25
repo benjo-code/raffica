@@ -92,6 +92,44 @@ public sealed class SheetNotesTests
     }
 
     [AvaloniaFact]
+    public async Task ANoteIsReadOutOnceWhenItAppears()
+    {
+        using var fixture = new WindowFixture();
+        var (window, tab) = await OpenAsync(fixture, new XlsxBuilder().Sheet(OneRow, before: RightToLeft).Sheet(OneRow, after: Rules(1)).Sheet(OneRow));
+        var bar = (NotesBar)tab.View.Notes!;
+        Assert.Equal((LeftToRight, 1), (bar.Announcer.Last, bar.Announcer.Count));
+
+        // One that joins is said alone.
+        tab.View.Cells.PaintGuard.Painter = static (_, _, _) => throw new InvalidOperationException();
+        await DrawAsync(window, tab);
+        Assert.Equal((NotDrawn, 2), (bar.Announcer.Last, bar.Announcer.Count));
+
+        // What stood already is not said again, neither with its sheet nor with its tab.
+        tab.ShowSheet(2);
+        tab.ShowSheet(0);
+        await window.OpenFilesAsync([fixture.NewFile("b.xlsx")]);
+        Layout(window);
+        window.Workspace.Select(tab);
+        Layout(window);
+        Assert.NotNull(Shown(tab));
+        Assert.Equal(2, bar.Announcer.Count);
+
+        // In a tab that is not shown nobody would hear it, so it waits.
+        window.Workspace.Select(window.Workspace.Tabs[1]);
+        Layout(window);
+        tab.ShowSheet(1);
+        Assert.Equal(2, bar.Announcer.Count);
+        window.Workspace.Select(tab);
+        Layout(window);
+        Assert.Equal(3, bar.Announcer.Count);
+        Assert.StartsWith(OneRule, bar.Announcer.Last, StringComparison.Ordinal);
+
+        window.Workspace.Close(tab);
+        bar.Announcer.Say("after");
+        Assert.StartsWith(OneRule, bar.Announcer.Last, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
     public async Task AFrameThatCannotBePaintedIsSaidOnce()
     {
         using var fixture = new WindowFixture();

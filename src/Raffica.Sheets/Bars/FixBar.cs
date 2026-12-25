@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Hosting;
@@ -24,6 +25,7 @@ internal sealed class FixBar : UserControl
     private readonly Row _row = new();
     private TextBlock? _text;
     private TextBlock? _typeLabel;
+    private CsvChoices? _choices;
     private ColumnChange? _change;
     private bool _isShowing;
 
@@ -68,7 +70,8 @@ internal sealed class FixBar : UserControl
     /// <param name="isBroken">Whether the rest of the file cannot be read.</param>
     /// <param name="pending">What the file is being read again with, or null.</param>
     /// <param name="change">What the last change of a type did, or null.</param>
-    public void Show(CsvDetails csv, int activeColumn, bool isBroken = false, CsvOptions? pending = null, ColumnChange? change = null)
+    /// <param name="pendingType">The type the column is being given, or null.</param>
+    public void Show(CsvDetails csv, int activeColumn, bool isBroken = false, CsvOptions? pending = null, ColumnChange? change = null, ColumnType? pendingType = null)
     {
         ArgumentNullException.ThrowIfNull(csv);
         if (_text is null)
@@ -89,13 +92,13 @@ internal sealed class FixBar : UserControl
             ToolTip.SetTip(_text, text);
         }
 
-        var choices = new CsvChoices(csv, activeColumn, isBroken, pending);
-        Show(Separators!, choices, SheetsCommandIds.CsvSeparator);
-        Show(DecimalMarks!, choices, SheetsCommandIds.CsvDecimalMark);
-        Show(Types!, choices, SheetsCommandIds.CsvColumnType);
+        _choices = new CsvChoices(csv, activeColumn, isBroken, pending, pendingType);
+        Show(Separators!, _choices, SheetsCommandIds.CsvSeparator);
+        Show(DecimalMarks!, _choices, SheetsCommandIds.CsvDecimalMark);
+        Show(Types!, _choices, SheetsCommandIds.CsvColumnType);
         _typeLabel!.Text = SheetsStrings.Fill(SheetsStrings.TypeOfColumn, CsvChoices.LettersOf(activeColumn));
         AutomationProperties.SetName(Types!, _typeLabel.Text);
-        if (change is not null && !ReferenceEquals(change, _change))
+        if (IsVisible && change is not null && !ReferenceEquals(change, _change))
         {
             Announcer.Say(FixBarText.Of(change));
         }
@@ -115,10 +118,10 @@ internal sealed class FixBar : UserControl
 
     private void Fill()
     {
-        _text = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        Separators = ListOf(136, SheetsStrings.CmdSeparator, id => SeparatorChosen?.Invoke(id[0]));
-        DecimalMarks = ListOf(88, SheetsStrings.CmdDecimalMark, id => DecimalMarkChosen?.Invoke(id[0]));
-        Types = ListOf(132, SheetsStrings.CmdColumnType, id => TypeChosen?.Invoke(Enum.Parse<ColumnType>(id)));
+        _text = new TextBlock { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        Separators = ListOf(136, SheetsCommandIds.CsvSeparator, SheetsStrings.CmdSeparator, id => SeparatorChosen?.Invoke(id[0]));
+        DecimalMarks = ListOf(88, SheetsCommandIds.CsvDecimalMark, SheetsStrings.CmdDecimalMark, id => DecimalMarkChosen?.Invoke(id[0]));
+        Types = ListOf(132, SheetsCommandIds.CsvColumnType, SheetsStrings.CmdColumnType, id => TypeChosen?.Invoke(Enum.Parse<ColumnType>(id)));
         _typeLabel = LabelOf(string.Empty);
         var choices = new StackPanel
         {
@@ -137,17 +140,30 @@ internal sealed class FixBar : UserControl
         return label;
     }
 
-    private SelectBox ListOf(double width, string name, Action<string> chosen)
+    private SelectBox ListOf(double width, string command, string name, Action<string> chosen)
     {
         var box = new SelectBox { Width = width, FontSize = SmallText, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, name);
         box.SelectionChanged += (_, _) =>
         {
-            if (!_isShowing && box.SelectedItem is ComboBoxItem { IsEnabled: true, Tag: string id })
+            if (_isShowing || box.SelectedItem is not ComboBoxItem { Tag: string id } item)
+            {
+                return;
+            }
+
+            if (item.IsEnabled)
             {
                 chosen(id);
             }
+            else
+            {
+                // The keyboard reaches it by its first letter.
+                Show(box, _choices!, command);
+            }
         };
+
+        // A choice reads the file again, which nobody wants for every notch over a closed list.
+        box.AddHandler(PointerWheelChangedEvent, (_, e) => e.Handled |= !box.IsDropDownOpen, RoutingStrategies.Tunnel);
         return box;
     }
 
@@ -176,13 +192,15 @@ internal sealed class FixBar : UserControl
     }
 
     /// <summary>
-    /// The sentence with the lists beside it, or below it in a narrow window, and the close button at the end. Its height comes from its width alone: what the sentence says
-    /// moves nothing.
+    /// The sentence with the lists below it, or beside it in a very wide window, and the close button at the end. Its height comes from its width alone, so that what the
+    /// sentence says moves nothing, and holds the longest sentence there is: a warning that is cut warns nobody.
     /// </summary>
     private sealed class Row : Panel
     {
-        private const double WideFrom = 1150;
-        private const double TextHeight = 43;
+        private const double WideFrom = 1700;
+        private const double TwoLinesFrom = 1040;
+        private const double TwoLines = 43;
+        private const double ThreeLines = 62;
         private const double ListHeight = 34;
         private const double Gap = 10;
 
@@ -203,12 +221,12 @@ internal sealed class FixBar : UserControl
             {
                 if (child != _text)
                 {
-                    child.Measure(new Size(double.PositiveInfinity, TextHeight));
+                    child.Measure(new Size(double.PositiveInfinity, TwoLines));
                 }
             }
 
-            _text?.Measure(new Size(RoomOfText(width), TextHeight));
-            return new Size(width, width >= WideFrom ? TextHeight : TextHeight + ListHeight);
+            _text?.Measure(new Size(RoomOfText(width), HeightOfText(width)));
+            return new Size(width, HeightOfText(width) + (width >= WideFrom ? 0 : ListHeight));
         }
 
         protected override Size ArrangeOverride(Size finalSize)
@@ -224,14 +242,16 @@ internal sealed class FixBar : UserControl
                 return finalSize;
             }
 
-            var (choices, close) = (_choices.DesiredSize.Width, _close.DesiredSize.Width);
-            _text.Arrange(new Rect(0, 0, RoomOfText(finalSize.Width), TextHeight));
-            _close.Arrange(new Rect(Math.Max(0, finalSize.Width - close), 0, close, TextHeight));
+            var (choices, close, text) = (_choices.DesiredSize.Width, _close.DesiredSize.Width, HeightOfText(finalSize.Width));
+            _text.Arrange(new Rect(0, 0, RoomOfText(finalSize.Width), text));
+            _close.Arrange(new Rect(Math.Max(0, finalSize.Width - close), 0, close, TwoLines));
             _choices.Arrange(finalSize.Width >= WideFrom
-                ? new Rect(finalSize.Width - close - Gap - choices, 0, choices, TextHeight)
-                : new Rect(-6, TextHeight, choices, ListHeight));
+                ? new Rect(finalSize.Width - close - Gap - choices, 0, choices, text)
+                : new Rect(-6, text, choices, ListHeight));
             return finalSize;
         }
+
+        private static double HeightOfText(double width) => width >= TwoLinesFrom ? TwoLines : ThreeLines;
 
         private double RoomOfText(double width) =>
             Math.Max(0, width - Gap - (_close?.DesiredSize.Width ?? 0) - (width >= WideFrom ? Gap + (_choices?.DesiredSize.Width ?? 0) : 0));
