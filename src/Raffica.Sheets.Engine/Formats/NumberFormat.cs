@@ -115,21 +115,31 @@ public sealed class NumberFormat
             var format = section is { Shape: SectionShape.Date, ShowsDay: false } ? s_hours : this;
             if (format.Format(number, context) is { IsOverflow: false } shown && shown.Text.Trim() is { Length: > 0 } text)
             {
-                return value < 0 && !hasSign && !text.StartsWith('-') && HidesSign(section, -value) && text != Format(CellValue.Num(0), context).Text.Trim() ? "-" + text : text;
+                return value < 0 && !hasSign && !text.StartsWith('-') && HidesSign(section, text, -value) ? "-" + text : text;
             }
         }
 
         return General.Format(number, context).Text;
     }
 
-    /// <summary>Whether the section of a negative number has the same words as the one of its size, so that only a colour or the number of digits tells them apart.</summary>
-    private bool HidesSign(FormatSection section, double size)
+    /// <summary>
+    /// Whether nothing in the text of a negative number says that it is one: its section has no word that the one of its size lacks, a bracket or a minus among them,
+    /// so that only a colour, the number of digits or a missing word tells the two apart. A number that is shown as zero has no sign.
+    /// </summary>
+    private bool HidesSign(FormatSection section, string text, double size)
     {
-        var other = SectionOf(size).Section;
-        return other is not null && Words(section).SequenceEqual(Words(other));
+        // A digit can be one of a word too, as in m2.
+        if (NumberRenderer.ShowsZero(section, size) || !text.AsSpan().ContainsAnyInRange('1', '9'))
+        {
+            return false;
+        }
 
-        static IEnumerable<char> Words(FormatSection section) =>
-            section.Tokens.Where(t => t.Kind == TokenKind.Literal && t.Character != '%' && !char.IsWhiteSpace(t.Character)).Select(t => t.Character);
+        var other = SectionOf(size).Section;
+        return !Words(section).Except(other is null ? [] : Words(other)).Any();
+
+        static string[] Words(FormatSection section) =>
+            string.Concat(section.Tokens.Select(t => t.Kind == TokenKind.Literal && t.Character != '%' && !char.IsWhiteSpace(t.Character) ? t.Character : ' '))
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static NumberKind KindOf(FormatSection? section) =>

@@ -176,6 +176,17 @@ public sealed class EditTextTests
     [InlineData("0;(0)", -5, "(5)")]
     [InlineData("0.00", -0.001, "0,00")]
     [InlineData("0.00;[Red]0.00", -0.001, "0,00")]
+    [InlineData("0%;[Red]0%", -0.05, "-5%")]
+    [InlineData("€ #,##0;[Red]#,##0", -123, "-123")]
+    [InlineData("#,##0 \"net\" \\€;[Red]#,##0 \\€", -123, "-123 €")]
+    [InlineData("0;0 \"EUR\"", -5, "5 EUR")]
+    [InlineData("0 \"credit\";0 \"direct\"", -5, "5 direct")]
+    [InlineData("€ 0;[Red]€ -0", -5, "€ -5")]
+    [InlineData("0;[Red]0-", -5, "5-")]
+    [InlineData("[<0]0;[>10]0", -5, "-5")]
+    [InlineData("0.00\\ €;[Red]0.00\\ €;\"-\"", -0.001, "0,00 €")]
+    [InlineData("0 \"m2\";[Red]0 \"m2\";\"-\"", -0.001, "0 m2")]
+    [InlineData("0;[Red]0;\"5\"", -5, "-5")]
     public void ANegativeFigureNeverReadsAsAPositiveOne(string code, double value, string expected) => Assert.Equal(expected, FigureOf(code, value));
 
     // Excel was asked about a negative date, ";;;" and "0;;", which have no figure there, and about a word alone, which is the figure there. The other rows are our own.
