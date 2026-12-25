@@ -41,7 +41,7 @@ Log of architecture and technology decisions. Newest entries on top.
 - A click or drag on headers takes exactly those columns or rows, also when a merged cell reaches out of them; Shift with an arrow key, Ctrl+Space and Shift+Space grow over the merge.
 - **One difference on purpose:** with a format such as `0.00;[Red]0.00` Excel shows a negative figure without its sign, because the colour is missing in the status bar. Sheets adds the minus sign, because the figure would be wrong without a word.
 
-**What the look found** (`Docs/sheets-app-look.md`, the published Native AOT app on the Windows PC with real keys and mouse, 2026-12-25, commit 7b64e6f7). Fixed: after a command from the search the keyboard stayed in the search field; the same with a file opened from the search on Start; a header click beside a merged cell took all its columns; Shift+Right on whole columns jumped to the last row. Fixed on macOS: the application menu had no About, Settings and Open (Avalonia reads that menu once, right after `Initialize`); Chinese and Japanese text was missing, because Skia refuses the bytes of the system font, which the face now draws with directly (`Raffica.Fonts`, so Write has the fix too). Linux and macOS: <<HOSTED>>
+**What the look found** (`Docs/sheets-app-look.md`, the published Native AOT app on the Windows PC with real keys and mouse, 2026-12-25, commit 7b64e6f7). Fixed: after a command from the search the keyboard stayed in the search field; the same with a file opened from the search on Start; a header click beside a merged cell took all its columns; Shift+Right on whole columns jumped to the last row. Fixed on macOS: the application menu had no About, Settings and Open (Avalonia reads that menu once, right after `Initialize`); Chinese and Japanese text was missing, because Skia refuses the bytes of the system font, which the face now draws with directly (`Raffica.Fonts`, so Write has the fix too). Linux and macOS: looked at on GitHub-hosted machines on the same day with real keys, mouse and wheel (Ubuntu 24.04 with X11 at 100, 125 and 150 percent, macOS 15 on Apple silicon and Intel at a backing scale of 1.0; runs 51787900131, 51789461247, 51792074837). Text and grid lines are sharp at all three scales on Linux, each shortcut of the macOS menu acts once, and beside the two macOS faults above no other fault of Sheets was found. Differences that all apps share and that stay: Control+Tab does nothing on macOS (the system keeps the key), the labels of the ribbon lose the lowest pixel of g and p at 100 percent, the result list of the command search has the font of the system. Raffica PDF and Raffica Write still have the fault of the macOS application menu.
 
 **Measured, Windows PC (Core i5-9500T), 2026-12-25, Native AOT.** Recorded, not judged; the limits are milestone 5.2.3.
 
@@ -57,7 +57,18 @@ Log of architecture and technology decisions. Newest entries on top.
 
 Building a frame took 0.6 to 0.9 ms and painting it 1.5 to 1.9 ms (medians, instrumented copy), so most long gaps between frames arise outside of these two; the cause was not looked for.
 
-The shared code of Raffica PDF and Raffica Write moved, so both were measured before (2a113df2) and after: <<A/B>>
+The shared code of Raffica PDF and Raffica Write moved, so both were measured before (2a113df2) and after: medians on the Windows PC on 2026-12-25, rounds of old and new in turn (`measure.cs`, 10 runs a round; scrolling 5 runs):
+
+| Case | Raffica PDF, before and after | Raffica Write, before and after |
+|---|---|---|
+| Warm start | 266.1 and 265.1 ms (n = 40, 30) | 265.2 and 264.3 ms (n = 30) |
+| Long file (1,000 pages; the thesis) | 249.0 and 246.3 ms (n = 40, 30) | 276.9 and 280.1 ms (n = 40) |
+| Cold start | 265.5 and 257.0 ms (n = 10) | not comparable: half of the old runs were disturbed |
+| Second file | 58.2 and 57.8 ms (n = 30) | see below |
+| Scrolling, p99 | 37.6 and 37.3 ms | 31.9 and 31.8 ms |
+| Memory | 44.4 and 44.5 MiB | 87.5 and 86.3 MiB |
+
+The second file of Write read 55.8 ms before and 76.2 ms after (n = 30 each), but a control says that this is not the change: the same old source built once more gave 75.2 ms and the new one built once more 56.2 ms (n = 40 each). Every build lands near 55 or near 75 ms, whatever its source; why was not looked for. So a difference of 20 ms in this case between two builds proves nothing without a second build of each.
 
 **Known limits, opening and reading:** a path that hangs (a dead share, a named pipe) holds back the files opened after it; a file on a drive that is not connected leaves the recent list, as in Write; a missing and a damaged file that arrive together give two cards; a text file that another program changes while it is read is not noticed; a text file starts later than a workbook; the memory of a file of 1,000,000 rows is about 1 GiB.
 

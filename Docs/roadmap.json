@@ -1635,7 +1635,7 @@
           ],
           "acceptance": [
             { "text": "The 1,000,000-row CSV opens at once with the fix bar", "done": true, "evidence": "Look at the published (Native AOT) app on the Windows PC (Core i5-9500T), 2026-12-25, commit 7b64e6f7 (`Docs/sheets-app-look.md`): the first rows and the fix bar stand while the bar still says \"Still reading.\"; ten runs of `--measure-startup` with the CSV of 1,000,000 rows, process start to the first rows: median 426 ms, 394.9 to 477.6 ms, with other programs running (recorded, the limits are milestone 5.2.3). Tests: `WorkbookSessionTests.AMillionRowCsvShowsItsFirstScreenBeforeTheRest`, `FixBarTests.TheBarShowsWhatTheFileIs`." },
-            { "text": "A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)", "done": false, "evidence": "Open. Done: Windows at 100 percent, light and dark, English and German, with real keys, mouse and wheel (2026-12-25, `Docs/sheets-app-look.md`, section Windows; the four faults it found are fixed). Waiting: 125 and 150 percent on Windows (needs a display setting of the PC and the owner's yes), the recorded look on Linux and macOS, and a person's word on whether scrolling looks smooth." }
+            { "text": "A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded)", "done": false, "evidence": "Open. Done, recorded in `Docs/sheets-app-look.md` (2026-12-25, real keys, mouse and wheel, light and dark, English and German; the faults it found in Sheets are fixed): Windows at 100 percent; hosted Ubuntu with X11 at 100, 125 and 150 percent; hosted macOS 15 on Apple silicon and Intel, which have no such scales (runs 51787900131, 51789461247, 51792074837). Waiting for the owner: 125 and 150 percent on Windows (needs a display setting of the PC and the owner's yes), and a person's word on whether scrolling looks smooth." }
           ]
         },
         {
@@ -1812,6 +1812,14 @@
     }
   ],
   "backlog": [
+    {
+      "title": "macOS: the application menu of PDF and Write has no About and Settings",
+      "text": "Found in the hosted look of 5.2b (macOS 15): Avalonia reads the application menu once, right after `Initialize`, and both apps make it later, so it shows \"About Avalonia\" of the framework only. Raffica Sheets has the fix (`App.axaml.cs`, test `SheetsMacMenuTests.TheMenuOfTheApplicationIsThereAfterInitialize`). The items of Avalonia (Services, Hide, Show All, Quit) stay English in a German app."
+    },
+    {
+      "title": "All apps: small faults found in the look of 5.2b",
+      "text": "The labels of the ribbon lose the lowest pixel of g and p at 100 percent on Linux and macOS (line height 14 in `RibbonButton`); the result list of the command search has the font of the system; Control+Tab does nothing on macOS, because the system keeps the key; the names of the scroll bar buttons are English in the German app and the slider buttons have none."
+    },
     {
       "title": "Sheets: German function names and `;` in the formula bar",
       "text": "Wanted by the owner for certain, after release 1 (2026-12-23): typing and showing `=SUMME(A1;A2)` in a German UI. Only what is typed and shown is translated; the file keeps English names and commas."
