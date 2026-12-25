@@ -167,6 +167,19 @@ public sealed class ScrollTests
     }
 
     [Fact]
+    public void TheRoomIsWhatHeadersAndFrozenCellsLeave()
+    {
+        _sheet.View = new SheetView(3, 2, 100, true, false, null);
+        var sheet = Capture();
+
+        // The columns are 64 wide, the rows 20 high; headers of three digits are 31 wide, of four 38.
+        Assert.Equal((Width - 31 - 128, Height - 20 - 60), GridScroll.Room(Geometry(sheet), sheet, s_view));
+        Assert.Equal((Width - 38 - 128, Height - 20 - 60), GridScroll.Room(Geometry(sheet), sheet, s_view with { ScrollY = 30_000 }));
+        Assert.Equal((0, 5), GridScroll.Room(Geometry(sheet), sheet, new GridViewport(100, 85, 0, 0)));
+        Assert.Equal((0, 0), GridScroll.Room(Geometry(sheet), sheet, new GridViewport(0, 0, 0, 0)));
+    }
+
+    [Fact]
     public void ClampKeepsTheScrollInsideTheSheet()
     {
         var sheet = Capture();

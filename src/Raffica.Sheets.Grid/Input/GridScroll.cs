@@ -17,6 +17,15 @@ public static class GridScroll
         return (Clamp(g.Columns, ViewPanes.Of(g, s, v with { ScrollY = y }).Across, v.ScrollX), y);
     }
 
+    /// <summary>What headers and frozen cells leave of a view for the part that scrolls. In a direction where that is 0 every scroll is clamped to 0.</summary>
+    public static (double X, double Y) Room(GridGeometry g, GridSheet s, in GridViewport v)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        ArgumentNullException.ThrowIfNull(s);
+        var panes = ViewPanes.Of(g, s, v);
+        return (panes.Across.Room, panes.Down.Room);
+    }
+
     /// <summary>
     /// The smallest scroll that shows a cell or its merge whole; a larger one than the view from its start. A frozen cell and one before the frozen ones, which
     /// is never shown, scroll nothing.
