@@ -17,14 +17,14 @@ public sealed class FontFace : IDisposable
     private readonly Blob _blob;
     private readonly Face _face;
 
-    private FontFace(string family, bool bold, bool italic, IntPtr memory, int length, byte[]? pinnedBytes, int faceIndex)
+    private FontFace(string family, bool bold, bool italic, IntPtr memory, int length, byte[]? pinnedBytes, int faceIndex, Func<SKData, int, SKTypeface?>? load = null)
     {
         Family = family;
         Bold = bold;
         Italic = italic;
         _pinnedBytes = pinnedBytes;
         _data = SKData.Create(memory, length) ?? throw new InvalidDataException("Skia cannot hold the font data of " + family);
-        Typeface = SKTypeface.FromData(_data, faceIndex) ?? throw new InvalidDataException("Skia cannot load the font " + family);
+        Typeface = (load ?? SKTypeface.FromData)(_data, faceIndex) ?? throw new InvalidDataException("Skia cannot load the font " + family);
         _blob = new Blob(memory, length, MemoryMode.ReadOnly, null);
         _face = new Face(_blob, faceIndex);
         Shaper = new Font(_face);
@@ -78,15 +78,23 @@ public sealed class FontFace : IDisposable
         new(family, bold, italic, memory, length, null, 0);
 
     /// <summary>Makes a face over a copy of the font bytes in a pinned array that the face keeps alive.</summary>
-    internal static FontFace FromBytes(string family, bool bold, bool italic, ReadOnlySpan<byte> bytes, int faceIndex = 0)
+    internal static FontFace FromBytes(string family, bool bold, bool italic, ReadOnlySpan<byte> bytes, int faceIndex = 0, Func<SKData, int, SKTypeface?>? load = null)
     {
         var pinned = GC.AllocateUninitializedArray<byte>(bytes.Length, pinned: true);
         bytes.CopyTo(pinned);
-        return new FontFace(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, faceIndex);
+        return new FontFace(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, faceIndex, load);
     }
 
-    /// <summary>Makes a face for an installed typeface (for an <see cref="ISystemFonts"/> implementation). The font bytes are read once.</summary>
-    public static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic)
+    /// <summary>
+    /// Makes a face for an installed typeface (for an <see cref="ISystemFonts"/> implementation). The font bytes are read once. Skia
+    /// refuses the bytes of some fonts that the system itself draws (PingFang on macOS 15, its answer for Chinese and Japanese): such
+    /// a face draws with <paramref name="typeface"/> itself, so the caller must not dispose it.
+    /// </summary>
+    public static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic) =>
+        FromTypeface(typeface, family, bold, italic, SKTypeface.FromData);
+
+    /// <summary>The same with the step that makes a typeface of the bytes as a parameter, for a test of a font it refuses.</summary>
+    internal static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic, Func<SKData, int, SKTypeface?> load)
     {
         ArgumentNullException.ThrowIfNull(typeface);
         ArgumentNullException.ThrowIfNull(family);
@@ -102,6 +110,6 @@ public sealed class FontFace : IDisposable
             return null;
         }
 
-        return FromBytes(family, bold, italic, bytes, faceIndex);
+        return FromBytes(family, bold, italic, bytes, faceIndex, (data, index) => load(data, index) ?? typeface);
     }
 }

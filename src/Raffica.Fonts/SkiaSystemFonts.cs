@@ -37,7 +37,8 @@ internal sealed class SkiaSystemFonts : ISystemFonts
     {
         try
         {
-            using var typeface = SKFontManager.Default.MatchCharacter(null, StyleOf(bold, italic), null, codepoint);
+            // Not disposed here: a face may draw with it, and Skia hands out one object for one font.
+            var typeface = SKFontManager.Default.MatchCharacter(null, StyleOf(bold, italic), null, codepoint);
 
             // A font manager may answer its default font for a character it has no font for.
             if (typeface is null || !typeface.ContainsGlyph(codepoint))

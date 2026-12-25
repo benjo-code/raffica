@@ -1,5 +1,6 @@
 using System.Reflection;
 using Raffica.Write.Layout;
+using SkiaSharp;
 using Xunit;
 
 namespace Raffica.Write.Tests.Layout;
@@ -211,6 +212,38 @@ public sealed class FontCatalogTests
         {
             Assert.Same(a, b);
         }
+    }
+
+    [Fact]
+    public void AnInstalledFontWhoseBytesSkiaRefusesIsDrawnFromTheInstalledFont()
+    {
+        // PingFang on macOS 15: the system draws it, but no typeface can be made of its bytes.
+        var installed = Catalog().Resolve("Carlito", false, false).Typeface;
+
+        var face = FontFace.FromTypeface(installed, "PingFang SC", false, false, (_, _) => null);
+
+        Assert.NotNull(face);
+        Assert.Same(installed, face.Typeface);
+        Assert.Equal("PingFang SC", face.Family);
+        Assert.True(face.Ascent > 0);
+        Assert.True(face.Shaper.TryGetGlyph('A', out var glyph));
+        Assert.Equal(installed.GetGlyph('A'), glyph);
+    }
+
+    [Theory]
+    [InlineData(0x65E5)]
+    [InlineData(0xD55C)]
+    [InlineData(0x5D0)]
+    [InlineData(0xE01)]
+    [InlineData(0x1F600)]
+    public void ACharacterTheSystemHasAFontForHasAFace(int codepoint)
+    {
+        using var typeface = SKFontManager.Default.MatchCharacter(null, SKFontStyle.Normal, null, codepoint);
+        var face = FontCatalog.CreateShipped().ResolveFallback(codepoint, false, false);
+
+        // Which fonts a machine has differs: a hosted Linux has none for some of these.
+        Assert.Equal(typeface is not null && typeface.ContainsGlyph(codepoint), face is not null);
+        Assert.True(face is null || face.Typeface.ContainsGlyph(codepoint));
     }
 
     [Fact]
