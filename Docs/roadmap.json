@@ -1842,7 +1842,7 @@
     },
     {
       "title": "Tests that depend on the load of the machine",
-      "text": "`WriteStatusBarTests.AKeyLeavesTheCountsAndTheLanguageToThePause` fails when five cores are busy, because a real 100 ms timer can end between two typed keys; a held clock cures it. `MeasurementRunTests` uses the real watchdog of 3 s, which can fire under load."
+      "text": "`WriteStatusBarTests.AKeyLeavesTheCountsAndTheLanguageToThePause` fails when five cores are busy, because a real 100 ms timer can end between two typed keys; a held clock cures it. `MeasurementRunTests` uses the real watchdog of 3 s, which can fire under load. `TypingWithSpellingTests.TypingWithSpellingOnStaysInTheKeyBudgetOnTheThesis` has little room on hosted macOS: in 36 runs on three machines (run 51814456395, 2026-12-25, before and after the Sheets app) the 95th percentile of the first pass was 9 to 21 ms against 16, and one run failed with all three passes over the limit. The median of a key is 4.4 ms, so find what the slow keys wait for before changing anything about the limit."
     },
     {
       "title": "Sheets: one unexplained scroll run (5.2.3)",
