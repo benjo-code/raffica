@@ -153,7 +153,7 @@ public sealed partial class PdfExportTests
         var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
         var installed = SKFontManager.Default.MatchCharacter(null, style, null, 'R');
         Assert.SkipWhen(installed is null, "This system has no installed font.");
-        var face = FontFace.FromTypeface(installed, "Installed", bold, italic, (_, _) => null);
+        var face = FontFace.FromBytesOf(installed, "Installed", bold, italic, (_, _) => null);
         Assert.NotNull(face);
         Assert.Same(installed, face.Typeface);
 

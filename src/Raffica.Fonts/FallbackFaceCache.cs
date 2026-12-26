@@ -4,9 +4,9 @@ using SkiaSharp;
 namespace Raffica.Fonts;
 
 /// <summary>
-/// The fallback faces read so far, by installed typeface and requested style. A face holds a copy of the whole font file (an emoji
-/// or CJK font is tens of MB), so a typeface is read once, and once more at most: two faces of one collection can report the same
-/// name and style and differ in their characters.
+/// The fallback faces read so far, by installed typeface and requested style. A face can hold a copy of the whole font file (tens of
+/// MB for a CJK font), so a typeface is read once, and once more at most: two faces of one collection can report the same name and
+/// style and differ in their characters.
 /// </summary>
 internal sealed class FallbackFaceCache
 {
