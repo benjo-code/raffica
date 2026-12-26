@@ -230,6 +230,25 @@ public sealed class FontCatalogTests
         Assert.Equal(installed.GetGlyph('A'), glyph);
     }
 
+    [Fact]
+    public void AnInstalledFontIsReadIntoMemoryOnce()
+    {
+        // The emoji font of Windows has 13 MB, and the first cell that needs it is waited for: a second copy cost 8 ms there.
+        var installed = Catalog().Resolve("Carlito", false, false).Typeface;
+        int length;
+        using (var stream = installed.OpenStream(out _))
+        {
+            length = stream.Length;
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        using var face = FontFace.FromTypeface(installed, "Installed", false, false);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.NotNull(face);
+        Assert.InRange(allocated, length, length * 3L / 2);
+    }
+
     [Theory]
     [InlineData(0x65E5)]
     [InlineData(0xD55C)]

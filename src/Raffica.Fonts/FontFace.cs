@@ -82,7 +82,7 @@ public sealed class FontFace : IDisposable
     {
         var pinned = GC.AllocateUninitializedArray<byte>(bytes.Length, pinned: true);
         bytes.CopyTo(pinned);
-        return new FontFace(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, faceIndex, load);
+        return FromPinned(family, bold, italic, pinned, faceIndex, load);
     }
 
     /// <summary>
@@ -104,12 +104,16 @@ public sealed class FontFace : IDisposable
             return null;
         }
 
-        var bytes = new byte[stream.Length];
-        if (stream.Read(bytes, bytes.Length) != bytes.Length)
+        // Read straight into the array the face keeps: a font for emoji or for Chinese has 10 MB and more, and the text that needs it is waited for.
+        var pinned = GC.AllocateUninitializedArray<byte>(stream.Length, pinned: true);
+        if (stream.Read(pinned, pinned.Length) != pinned.Length)
         {
             return null;
         }
 
-        return FromBytes(family, bold, italic, bytes, faceIndex, (data, index) => load(data, index) ?? typeface);
+        return FromPinned(family, bold, italic, pinned, faceIndex, (data, index) => load(data, index) ?? typeface);
     }
+
+    private static FontFace FromPinned(string family, bool bold, bool italic, byte[] pinned, int faceIndex, Func<SKData, int, SKTypeface?>? load) =>
+        new(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, faceIndex, load);
 }
