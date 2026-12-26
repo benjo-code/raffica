@@ -86,6 +86,53 @@ public sealed class CellStoreTests
     }
 
     [Fact]
+    public void ReadingCellsMakesNoStrings()
+    {
+        const int Rows = 2_000;
+        var store = new CellStore(new StringPool());
+        for (var row = 0; row < Rows; row++)
+        {
+            store.Set(row, 0, CellValue.Str($"text {row}"));
+        }
+
+        var values = new CellValue[Rows];
+        var cells = store.Snapshot();
+        cells.Read(0, 0, 1, 1, values);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        cells.Read(0, 0, Rows, 1, values);
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(Enumerable.Range(0, Rows).Select(row => $"text {row}"), values.Select(v => v.Text));
+        Assert.Same(values[7].Text, cells.Get(7, 0).Text);
+    }
+
+    [Fact]
+    public void AValueReadFromACellEqualsOneMadeOfAString()
+    {
+        var (pool, other) = (new StringPool(), new StringPool());
+        var (store, stranger) = (new CellStore(pool), new CellStore(other));
+        store.SetTextId(0, 0, pool.AddShared(0, "a", null));
+        store.SetTextId(1, 0, pool.AddShared(1, "a", null));
+        store.SetTextId(2, 0, pool.AddShared(2, "b", null));
+        store.SetTextId(3, 0, pool.AddShared(3, string.Empty, null));
+        stranger.SetTextId(0, 0, other.AddShared(9, "a", null));
+        var a = store.Get(0, 0);
+
+        Assert.Equal((CellKind.Text, 0d, "a", CellError.None), (a.Kind, a.Number, a.Text, a.Error));
+        Assert.All([store.Get(0, 0), store.Get(1, 0), stranger.Get(0, 0), CellValue.Str("a")], same =>
+        {
+            Assert.True(a == same && same == a);
+            Assert.Equal(a.GetHashCode(), same.GetHashCode());
+            Assert.Equal(CellValue.Str("a").ToString(), same.ToString());
+        });
+        Assert.All([store.Get(2, 0), store.Get(3, 0), CellValue.Str("A"), default, CellValue.Num(0)], another => Assert.True(a != another && another != a));
+
+        // An empty text is not a missing one.
+        Assert.Equal(CellValue.Str(string.Empty), store.Get(3, 0));
+        Assert.NotEqual(new CellValue(CellKind.Text, 0, null, CellError.None), store.Get(3, 0));
+    }
+
+    [Fact]
     public void ReadGivesARectangleInRowMajorOrder()
     {
         var store = NewStore();

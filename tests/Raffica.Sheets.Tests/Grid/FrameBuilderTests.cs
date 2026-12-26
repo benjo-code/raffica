@@ -1261,6 +1261,29 @@ public sealed class FrameBuilderTests
         Assert.False(Box(Build(), "A1").HasTinyText);
     }
 
+    // At a small zoom a view shows more cells than the pool keeps strings for, so each frame would make them again.
+    [Fact]
+    public void TextsTooSmallToReadAreNotMade()
+    {
+        const int Rows = 100;
+        const int Length = 10_000;
+        for (var row = 0; row < Rows; row++)
+        {
+            _sheet.SetValue(new CellRef(row, 0), CellValue.Str($"{row}" + new string('x', Length)));
+        }
+
+        long Allocated(double zoom)
+        {
+            var builder = Builder(zoom);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Equal(Rows, Region(builder.Build(new GridViewport(400, 2_100, 0, 0), GridSelection.At(default)), RegionKind.Body).Cells.Count);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        Assert.InRange(Allocated(0.1), 0, Rows * Length);
+        Assert.InRange(Allocated(1), 2 * Rows * Length, int.MaxValue);
+    }
+
     [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(float.NaN, float.PositiveInfinity, double.NaN)]

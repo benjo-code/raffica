@@ -255,8 +255,9 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
                     Count(_numbers, RuleNumbers.Rounded(value.Number));
                     break;
                 case CellKind.Text:
-                    Count(_texts, RuleText.Fold(value.Text!));
-                    if (RuleNumbers.TryRead(value.Text!, culture, date1904, out var number))
+                    var text = value.Text!;
+                    Count(_texts, RuleText.Fold(text));
+                    if (RuleNumbers.TryRead(text, culture, date1904, out var number))
                     {
                         Count(_numbers, RuleNumbers.Rounded(number));
                     }

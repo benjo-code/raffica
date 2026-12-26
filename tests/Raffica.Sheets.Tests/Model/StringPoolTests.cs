@@ -165,6 +165,62 @@ public sealed class StringPoolTests
         }
     }
 
+    // A frame that shows new texts asks for hundreds of them: what is kept beside each string is work for the garbage collector of that frame.
+    [Fact]
+    public void ATextAskedForCostsLittleMoreThanItsString()
+    {
+        const int Texts = 32_768;
+        const int StringBytes = 40;
+        var pool = new StringPool();
+        for (var i = 0; i < Texts; i++)
+        {
+            pool.AddPlain($"{i:D8}");
+        }
+
+        long AskForAll()
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < Texts; i++)
+            {
+                pool.TextOf(i);
+            }
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        Assert.InRange(AskForAll(), Texts * StringBytes, Texts * (StringBytes + 16));
+        Assert.Equal(0, AskForAll());
+    }
+
+    // The worst place for texts that are kept in groups of neighbours: each one alone in its group.
+    [Theory]
+    [InlineData(16)]
+    [InlineData(37)]
+    [InlineData(64)]
+    public void TextsFarApartKeepTheirInstanceToo(int step)
+    {
+        const int Kept = 32_768;
+        var pool = new StringPool();
+        for (var i = 0; i < Kept * step; i++)
+        {
+            pool.AddPlain(i % step == 0 ? $"{i}" : string.Empty);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var texts = new string[Kept];
+        for (var i = 0; i < Kept; i++)
+        {
+            texts[i] = pool.TextOf(i * step);
+        }
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 10 * 1024 * 1024);
+        for (var i = 0; i < Kept; i++)
+        {
+            Assert.Equal($"{i * step}", texts[i]);
+            Assert.Same(texts[i], pool.TextOf(i * step));
+        }
+    }
+
     [Fact]
     public void TextsOfEveryShapeComeBackAsTheyWere()
     {

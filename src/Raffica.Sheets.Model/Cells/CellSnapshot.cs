@@ -92,7 +92,7 @@ public sealed class CellSnapshot
     }
 
     /// <summary>
-    /// <see cref="VisitColumn"/> for who needs no texts, so that no string is made: the same cells and the same count. <paramref name="visit"/> gets the kind
+    /// <see cref="VisitColumn"/> for who needs no texts: the same cells and the same count. <paramref name="visit"/> gets the kind
     /// and the number, which is 0 for a text, an error and an empty value.
     /// </summary>
     public int VisitNumbers(int col, int firstRow, int lastRow, Func<CellKind, double, bool> visit)

@@ -1,6 +1,3 @@
-using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
-
 namespace Raffica.Sheets.Model;
 
 /// <summary>A text of the pool. <paramref name="RichXml"/> keeps the runs of a formatted text (what is inside its <c>si</c> or <c>is</c> element); <paramref name="SharedIndex"/> is its place in the shared strings of the file, -1 for a text that did not come from there.</summary>
@@ -48,7 +45,7 @@ public sealed class StringPool : ITextList
     public string TextOf(int id)
     {
         var chunk = ChunkOf(id);
-        return _recent.TryGet(id, out var text) ? text : _recent.GetOrMake(id, _arena, chunk.Places[id & (ChunkSize - 1)]);
+        return _recent.Find(id) ?? _recent.GetOrMake(id, _arena, chunk.Places[id & (ChunkSize - 1)]);
     }
 
     /// <summary>The characters of an entry. Nothing is allocated, and they never change.</summary>
@@ -197,49 +194,5 @@ public sealed class StringPool : ITextList
         public string? RichXmlAt(int index) => RichXml?[index];
 
         public int SharedIndexAt(int index) => ~(SharedIndexes?[index] ?? 0);
-    }
-
-    /// <summary>
-    /// The strings that were asked for last, in two generations: a full one becomes the older one, and the older one is forgotten. A text of the older one that is
-    /// asked for again moves to the younger one.
-    /// </summary>
-    private sealed class RecentTexts
-    {
-        private const int MaxTexts = 32_768;
-
-        // Only one thread at a time adds, so two threads that ask for a new text get one instance. Finding one of the younger generation takes no lock.
-        private readonly Lock _gate = new();
-        private ConcurrentDictionary<int, string> _younger = new();
-        private ConcurrentDictionary<int, string>? _older;
-        private int _youngerCount;
-
-        public bool TryGet(int id, [MaybeNullWhen(false)] out string text) => Volatile.Read(ref _younger).TryGetValue(id, out text);
-
-        public string GetOrMake(int id, TextArena arena, TextPlace place)
-        {
-            lock (_gate)
-            {
-                if (_younger.TryGetValue(id, out var text))
-                {
-                    return text;
-                }
-
-                if (_older is null || !_older.TryGetValue(id, out text))
-                {
-                    text = arena[place].ToString();
-                }
-
-                if (_youngerCount == MaxTexts)
-                {
-                    _older = _younger;
-                    Volatile.Write(ref _younger, new ConcurrentDictionary<int, string>());
-                    _youngerCount = 0;
-                }
-
-                _younger.TryAdd(id, text);
-                _youngerCount++;
-                return text;
-            }
-        }
     }
 }
