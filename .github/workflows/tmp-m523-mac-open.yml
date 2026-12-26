@@ -6,7 +6,38 @@ on:
 permissions:
   contents: read
 jobs:
+  probe:
+    if: contains(github.event.head_commit.message, '[probe]')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fonts
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji fonts-noto-cjk fonts-noto-core && fc-list | wc -l
+      - name: Probe
+        run: |
+          mkdir -p out/log/pictures
+          dotnet build src/Raffica.Sheets -c Release | tail -3
+          TMP_PICTURES=out/log/pictures dotnet src/Raffica.Sheets/bin/Release/net10.0/RafficaSheets.dll --tmp-font-probe > out/log/fonts.txt 2>&1
+          grep family= out/log/fonts.txt | cut -c1-260
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: probe-${{ matrix.runner }}
+          path: out/log
+          retention-days: 14
   mac:
+    if: contains(github.event.head_commit.message, '[full]')
     strategy:
       fail-fast: false
       matrix:
