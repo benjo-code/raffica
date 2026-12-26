@@ -83,7 +83,7 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
         var isKnown = true;
         bool Visit(CellValue value)
         {
-            _work += 1 + ((value.Text?.Length ?? 0) / TextLength);
+            _work += 1 + (value.TextLength / TextLength);
             if (++Cells % CheckEvery == 0)
             {
                 token.ThrowIfCancellationRequested();

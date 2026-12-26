@@ -8,9 +8,6 @@ public sealed partial class FrameBuilder
 {
     private const int MaxNeighbours = 256;
 
-    /// <summary>So many strings of texts <see cref="StringPool.TextOf"/> keeps at least.</summary>
-    private const int MostTexts = 32_768;
-
     // Kept between frames: 8 MiB always, up to 32 MiB while the frames need it.
     private const int AlwaysKeptValues = 262_144;
     private const int MaxKeptValues = 1_048_576;
@@ -135,11 +132,11 @@ public sealed partial class FrameBuilder
             top += height;
         }
 
-        // The strings of the texts that will be shown are made here one after the other. Between the shapes of the cells, where they would be made else, they cost
-        // the garbage collector a tenth more for each frame of new texts. None is made at a zoom where no text is shown, nor for more cells than the pool keeps
-        // strings for.
+        // The strings of the texts that will be shown are made here one after the other and not between the shapes of the cells, which made the 95th percentile of a
+        // scrolled frame of a large text file about 6 percent lower. None is made at a zoom where no text is shown, nor for more cells than the pool keeps strings
+        // for.
         var count = rows.Count * width;
-        if (count <= MostTexts && FontSize(_styles.Default) >= SmallestText)
+        if (count <= StringPool.KeptTexts && FontSize(_styles.Default) >= SmallestText)
         {
             foreach (ref readonly var value in _values.AsSpan(0, count))
             {

@@ -10,6 +10,9 @@ public readonly record struct PooledText(string Text, string? RichXml, int Share
 /// </summary>
 public sealed class StringPool : ITextList
 {
+    /// <summary>So many texts asked for last keep their string at least (<see cref="TextOf"/>).</summary>
+    public const int KeptTexts = 32_768;
+
     // 2,048 entries of 8 bytes, and their side arrays, stay below the large object heap.
     private const int ChunkShift = 11;
     private const int ChunkSize = 1 << ChunkShift;
@@ -39,7 +42,7 @@ public sealed class StringPool : ITextList
     }
 
     /// <summary>
-    /// The text of an entry. Whoever asks again gets the same instance as long as fewer than 32,768 other texts were asked for since then, on any thread:
+    /// The text of an entry. Whoever asks again gets the same instance as long as fewer than <see cref="KeptTexts"/> other texts were asked for since then, on any thread:
     /// caches of what was made of a text may compare by it. To read many texts once, use <see cref="SpanOf"/>.
     /// </summary>
     public string TextOf(int id)

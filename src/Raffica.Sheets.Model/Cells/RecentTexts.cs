@@ -3,13 +3,11 @@ using System.Runtime.CompilerServices;
 namespace Raffica.Sheets.Model;
 
 /// <summary>
-/// The strings that were asked for last, in two generations: a full one becomes the older one, and the older one is forgotten. A text of the older one that is
+/// The strings that were asked for last, in two generations: a full one (<see cref="StringPool.KeptTexts"/>) becomes the older one, and the older one is forgotten. A text of the older one that is
 /// asked for again moves to the younger one. For any number of threads.
 /// </summary>
 internal sealed class RecentTexts
 {
-    private const int MaxTexts = 32_768;
-
     // Only one thread at a time adds, so two threads that ask for a new text get one instance. Finding one of the younger generation takes no lock.
     private readonly Lock _gate = new();
     private Generation _younger = new();
@@ -29,7 +27,7 @@ internal sealed class RecentTexts
             }
 
             var text = _older?.Find(id) ?? arena[place].ToString();
-            if (_youngerCount == MaxTexts)
+            if (_youngerCount == StringPool.KeptTexts)
             {
                 _older = _younger;
                 Volatile.Write(ref _younger, new Generation());

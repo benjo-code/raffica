@@ -742,6 +742,25 @@ public sealed class ConditionalRulesTests
         Assert.Equal(Red, Fill(rules, "A200000"));
     }
 
+    // Such a rule asks for the length of a text and not for the text; only the rules about duplicates compare texts.
+    [Theory]
+    [InlineData("top10", "rank=1")]
+    [InlineData("aboveAverage", "")]
+    public void ARuleAboutNumbersMakesNoStringsOfTheTexts(string type, string attributes)
+    {
+        const int Rows = 100_000;
+        SetColumn(Enumerable.Range(0, Rows).Select(i => i < 2 ? CellValue.Num(i) : CellValue.Str($"text {i}")));
+        Add($"A1:A{Rows}", Rule(type, attributes: attributes));
+        var rules = Rules(prepared: false);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        rules.Prepare(TestContext.Current.CancellationToken);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal((Rows, null, Red, 0), ((int)rules.PreparedCells, Fill(rules, "A1"), Fill(rules, "A2"), rules.SkippedRules));
+        Assert.InRange(allocated, 0, 1024 * 1024);
+    }
+
     [Fact]
     public void LongTextsCountAsWorkOfPrepare()
     {

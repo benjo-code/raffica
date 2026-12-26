@@ -54,6 +54,9 @@ public readonly record struct CellValue
     /// <summary>The text, null for a value of another kind. For one read from a cell this is <see cref="StringPool.TextOf"/>, with what it says about instances.</summary>
     public string? Text => _text is StringPool pool ? pool.TextOf((int)_number) : (string?)_text;
 
+    /// <summary>The number of characters of <see cref="Text"/>, without making a string of a text that was read from a cell; 0 for a value of another kind.</summary>
+    public int TextLength => Characters.Length;
+
     public CellError Error { get; }
 
     private ReadOnlySpan<char> Characters => _text is StringPool pool ? pool.SpanOf((int)_number) : (string?)_text;

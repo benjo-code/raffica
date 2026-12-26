@@ -109,6 +109,24 @@ public sealed class StringPoolTests
     }
 
     [Fact]
+    public void TheLengthOfATextNeedsNoString()
+    {
+        var sheet = new Workbook().AddSheet("S");
+        sheet.Cells.Set(0, 0, CellValue.Str(new string('x', 100_000)));
+        sheet.Cells.Set(0, 1, CellValue.Str(string.Empty));
+        sheet.Cells.Set(0, 2, CellValue.Num(12));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var length = sheet.Cells.Get(0, 0).TextLength;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(100_000, length);
+        Assert.InRange(allocated, 0, 1024);
+        Assert.Equal((0, 0, 0), (sheet.Cells.Get(0, 1).TextLength, sheet.Cells.Get(0, 2).TextLength, default(CellValue).TextLength));
+        Assert.Equal(3, CellValue.Str("abc").TextLength);
+    }
+
+    [Fact]
     public void ATextReadAgainIsTheSameInstance()
     {
         var pool = new StringPool();

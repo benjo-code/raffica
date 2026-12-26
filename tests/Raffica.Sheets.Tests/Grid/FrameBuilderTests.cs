@@ -1284,6 +1284,29 @@ public sealed class FrameBuilderTests
         Assert.InRange(Allocated(1), 2 * Rows * Length, int.MaxValue);
     }
 
+    // Every row of every frame looks for the next text on both sides of the view. These are aligned away from it, so what they say is never asked.
+    [Fact]
+    public void TheSearchForATextOutsideTheViewMakesNoString()
+    {
+        const int Rows = 15;
+        const int Length = 100_000;
+        var style = Style("horizontal=\"right\"");
+        for (var row = 0; row < Rows; row++)
+        {
+            _sheet.SetValue(new CellRef(row, 0), CellValue.Str($"{row}" + new string('x', Length)));
+            _sheet.SetStyle(new CellRef(row, 0), style);
+            _sheet.SetValue(new CellRef(row, 20), CellValue.Str($"{row}" + new string('y', Length)));
+        }
+
+        var builder = Builder();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var frame = builder.Build(new GridViewport(400, 300, 4 * Column, 0), GridSelection.At(default));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Empty(Region(frame, RegionKind.Body).Cells);
+        Assert.InRange(allocated, 0, Rows * Length);
+    }
+
     [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(float.NaN, float.PositiveInfinity, double.NaN)]
