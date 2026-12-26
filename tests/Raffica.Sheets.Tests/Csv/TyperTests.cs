@@ -75,7 +75,7 @@ public sealed class TyperTests
     [Theory]
     [InlineData('.')]
     [InlineData(',')]
-    public void ATextOfTheWorkbookIsReadTheSameFromAStringAndFromItsCharacters(char mark)
+    public void ATextOfTheWorkbookIsReadAsItsBytesInTheFile(char mark)
     {
         string[] written =
         [
@@ -93,13 +93,14 @@ public sealed class TyperTests
         {
             foreach (var column in columns)
             {
-                var fromString = ColumnTyper.TryParse(text, column, mark, out var first);
-                var fromSpan = ColumnTyper.TryParse(("<" + text + ">").AsSpan(1, text.Length), column, mark, out var second);
+                var fromFile = ColumnTyper.TryParse(Encoding.UTF8.GetBytes(text), column, (byte)mark, out var first);
+                var fromCell = ColumnTyper.TryParse(text, column, mark, out var second);
 
-                Assert.Equal((text, column, fromString, first), (text, column, fromSpan, second));
-                if (fromSpan)
+                Assert.Equal((text, column, fromFile), (text, column, fromCell));
+                if (fromCell)
                 {
                     values++;
+                    Assert.Equal(first, second);
                     Assert.Equal(text, ColumnTyper.Show(column, second, mark));
                 }
             }

@@ -325,7 +325,7 @@ public sealed class ColumnTypesTests : IDisposable
 
         Assert.Equal((0, Rows), (retype.Converted, retype.LeftAsText));
 
-        // The new blocks of the column; a string for each text would take twice as much again.
+        // The new blocks of the column; a string for each text would add about 7 times as much.
         Assert.InRange(allocated, 0, 4 * 1024 * 1024);
     }
 
