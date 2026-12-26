@@ -33,8 +33,8 @@
 // write-layout-bench run, one row). check --target write judges only the metrics that have a limit (see s_writeBudgets).
 // The Sheets app (--target sheets) writes the mode sheets. Its small files are those of testdata/sheets-corpus (run from the repository root), its large ones those of --testdata (default artifacts/sheets-corpus,
 // made by sheets-corpus generate --large). The cases: cold and warm (the first cells of a small file), csv-1m and xlsx-1m (those of a file of 1,000,000 rows), second, second-csv-1m and second-xlsx-1m (a file handed
-// to the running instance), scroll-csv and scroll-xlsx (--measure-scroll, rows <case>/p95, p99, max, gap-p99, gen2, gc-pause), jump-csv and jump-xlsx (--measure-jump, rows <case>/end, home, max, latency) and memory-csv
-// and memory-xlsx. check --target sheets judges against s_sheetsBudgets (see CheckCommand).
+// to the running instance; also the rows <case>-cells/<run>, the time to the end of the painting that first showed its cells, recorded and never judged), scroll-csv and
+// scroll-xlsx (--measure-scroll, rows <case>/p95, p99, max, gap-p99, gen2, gc-pause), jump-csv and jump-xlsx (--measure-jump, rows <case>/end, home, max, latency) and memory-csv and memory-xlsx. check --target sheets judges against s_sheetsBudgets (see CheckCommand).
 //
 // Exit codes: 0 ok, 1 a failed run, a value above its limit (or a failed selftest), 2 usage error (or no limits recorded for the binding
 // platform of target pdf or sheets, or none of the judged metrics of target write: a table without limits never passes).
@@ -164,6 +164,14 @@ static class Lines
         ms = 0;
         var parts = line.Split(' ');
         return parts is ["second-page", var a] && TryValue(a, "ms=", out ms);
+    }
+
+    /// <summary>Reads <c>second-cells ms=…</c> of the Sheets app (invariant culture).</summary>
+    public static bool TryParseSecondCells(string line, out double ms)
+    {
+        ms = 0;
+        var parts = line.Split(' ');
+        return parts is ["second-cells", var a] && TryValue(a, "ms=", out ms);
     }
 
     /// <summary>Reads <c>grid-scroll p95-ms=… p99-ms=… max-ms=… gap-p99-ms=… gen2=… gc-pause-ms=…</c> of the Sheets app (invariant culture); the keys are the words without <c>-ms</c>.</summary>
@@ -1083,13 +1091,20 @@ static class PdfRun
             {
                 var unit = c.Line == "memory-bytes" ? "bytes" : "ms";
                 var v = result.Value!.Value;
-                Console.WriteLine(unit == "ms"
+                Console.WriteLine(result.Second is { } shown
+                    ? string.Create(CultureInfo.InvariantCulture, $"  {label}: {v:0.0} ms, cells painted after {shown:0.0} ms (no limit)")
+                    : unit == "ms"
                     ? string.Create(CultureInfo.InvariantCulture, $"  {label}: {v:0.0} ms")
                     : string.Create(CultureInfo.InvariantCulture, $"  {label}: {v / Stats.MiB:0.0} MiB"));
                 if (run > 0)
                 {
                     values.Add(v);
                     rows.Add(Lines.Csv(machine, target, RunCommand.Label(o), run.ToString(CultureInfo.InvariantCulture), v, unit));
+                    if (result.Second is { } cells)
+                    {
+                        // A case of its own, so that it never gets into the median that is judged.
+                        rows.Add(Lines.Csv(machine, target, RunCommand.Label(o) + "-cells", run.ToString(CultureInfo.InvariantCulture), cells, unit));
+                    }
                 }
             }
 
@@ -1205,13 +1220,13 @@ static class PdfRun
         return (rows.Where(r => r.Case != "snapshot" && r.Run.EndsWith("-p95", StringComparison.Ordinal)).Max(r => r.Value), rows.Where(r => r.Case != "snapshot" && r.Run.EndsWith("-median", StringComparison.Ordinal)).Max(r => r.Value), null);
     }
 
-    /// <summary>One run: the value (ms for the time cases and the scroll p99, bytes for memory), the scroll maximum and an error text.</summary>
+    /// <summary>One run: the value (ms for the time cases and the scroll p99, bytes for memory), the scroll maximum or the time to the cells of a second file (Sheets alone) and an error text.</summary>
     private static (double? Value, double? Second, string? Error) RunOnce(string exe, Case c, string settingsFile, string testdata)
     {
         if (c.Second is { } secondFile)
         {
-            var (ms, secondError) = RunSecond(exe, ArgumentsOf(c, settingsFile, testdata), SecondArguments(settingsFile, testdata, secondFile));
-            return (ms, null, secondError);
+            var (ms, cells, secondError) = RunSecond(exe, ArgumentsOf(c, settingsFile, testdata), SecondArguments(settingsFile, testdata, secondFile));
+            return (ms, cells, secondError);
         }
 
         var (output, lineMs, error) = Runner.RunOnce(exe, ArgumentsOf(c, settingsFile, testdata), c.Line);
@@ -1235,20 +1250,21 @@ static class PdfRun
     /// <summary>
     /// The case <c>second</c>: starts the app with the first file, waits for its <c>first-page</c>, starts a second launch with the second
     /// file (it hands the file over and ends), and reads the <c>second-page ms=…</c> line of the running instance, which times itself from
-    /// the arrival of the hand-over.
+    /// the arrival of the hand-over. Cells is the time of <c>second-cells ms=…</c>, a line of the Sheets app alone.
     /// </summary>
-    public static (double? Ms, string? Error) RunSecond(string exe, string[] primaryArguments, string[] secondArguments)
+    public static (double? Ms, double? Cells, string? Error) RunSecond(string exe, string[] primaryArguments, string[] secondArguments)
     {
         var timeout = Runner.Timeout;
         using var primary = Start(exe, primaryArguments);
         if (primary is null)
         {
-            return (null, $"{exe} could not be started");
+            return (null, null, $"{exe} could not be started");
         }
 
         using var firstSeen = new ManualResetEventSlim();
         using var secondSeen = new ManualResetEventSlim();
         string? secondLine = null;
+        string? cellsLine = null;
         var reader = new Thread(() =>
         {
             while (primary.StandardOutput.ReadLine() is { } line)
@@ -1262,6 +1278,10 @@ static class PdfRun
                     secondLine = line.Trim();
                     secondSeen.Set();
                 }
+                else if (line.StartsWith("second-cells", StringComparison.Ordinal))
+                {
+                    cellsLine = line.Trim();
+                }
             }
         })
         { IsBackground = true };
@@ -1271,7 +1291,7 @@ static class PdfRun
         {
             if (!firstSeen.Wait(timeout))
             {
-                return (null, $"no line \"first-page\" within {timeout.TotalSeconds:0} s");
+                return (null, null, $"no line \"first-page\" within {timeout.TotalSeconds:0} s");
             }
 
             // The pipe of the running instance opens right after the first sharp page; a moment of grace.
@@ -1279,7 +1299,7 @@ static class PdfRun
             using var second = Start(exe, secondArguments);
             if (second is null)
             {
-                return (null, "the second launch could not be started");
+                return (null, null, "the second launch could not be started");
             }
 
             _ = second.StandardOutput.ReadToEndAsync();
@@ -1287,26 +1307,31 @@ static class PdfRun
             if (!second.WaitForExit(TimeSpan.FromSeconds(15)))
             {
                 second.Kill(entireProcessTree: true);
-                return (null, "the second launch did not end: it found no running instance to hand the file to");
+                return (null, null, "the second launch did not end: it found no running instance to hand the file to");
             }
 
             if (!secondSeen.Wait(timeout))
             {
-                return (null, $"no line \"second-page\" within {timeout.TotalSeconds:0} s");
+                return (null, null, $"no line \"second-page\" within {timeout.TotalSeconds:0} s");
             }
 
             if (!primary.WaitForExit(timeout))
             {
-                return (null, "the running instance did not end after second-page");
+                return (null, null, "the running instance did not end after second-page");
             }
 
             reader.Join(TimeSpan.FromSeconds(5));
             if (primary.ExitCode != 0)
             {
-                return (null, $"exit code {primary.ExitCode}, stderr: {errorTask.GetAwaiter().GetResult().Trim()}");
+                return (null, null, $"exit code {primary.ExitCode}, stderr: {errorTask.GetAwaiter().GetResult().Trim()}");
             }
 
-            return Lines.TryParseSecond(secondLine!, out var ms) ? (ms, null) : (null, $"unreadable line: {secondLine}");
+            if (!Lines.TryParseSecond(secondLine!, out var ms))
+            {
+                return (null, null, $"unreadable line: {secondLine}");
+            }
+
+            return cellsLine is null ? (ms, null, null) : Lines.TryParseSecondCells(cellsLine, out var cells) ? (ms, cells, null) : (null, null, $"unreadable line: {cellsLine}");
         }
         finally
         {
@@ -5089,19 +5114,19 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         return script;
     }
 
-    /// <summary>A stand-in for the hand-over: the launch with <c>--measure-second</c> writes its two lines with a wait between them, the second launch ends at once.</summary>
-    private static string FakeHandover(string folder)
+    /// <summary>A stand-in for the hand-over: the launch with <c>--measure-second</c> writes <c>first-page</c> and after a wait these lines, the second launch ends at once.</summary>
+    private static string FakeHandover(string folder, string name, params string[] lines)
     {
         Directory.CreateDirectory(folder);
         if (OperatingSystem.IsWindows())
         {
-            var path = Path.Combine(folder, "handover.cmd");
-            File.WriteAllText(path, "@echo off\r\nif not \"%1\"==\"--measure-second\" exit /b 0\r\necho first-page\r\nping -n 3 127.0.0.1 >nul\r\necho second-page ms=12.50\r\n");
+            var path = Path.Combine(folder, name + ".cmd");
+            File.WriteAllText(path, "@echo off\r\nif not \"%1\"==\"--measure-second\" exit /b 0\r\necho first-page\r\nping -n 3 127.0.0.1 >nul\r\n" + string.Concat(lines.Select(l => $"echo {l}\r\n")));
             return path;
         }
 
-        var script = Path.Combine(folder, "handover.sh");
-        File.WriteAllText(script, "#!/bin/sh\n[ \"$1\" = \"--measure-second\" ] || exit 0\necho first-page\nsleep 2\necho 'second-page ms=12.50'\n");
+        var script = Path.Combine(folder, name + ".sh");
+        File.WriteAllText(script, "#!/bin/sh\n[ \"$1\" = \"--measure-second\" ] || exit 0\necho first-page\nsleep 2\n" + string.Concat(lines.Select(l => $"echo '{l}'\n")));
         File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return script;
     }
@@ -5119,6 +5144,9 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
     {
         static string Words(IReadOnlyList<(string Key, double Value)> values) => string.Join('|', values.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v.Key}={v.Value}")));
 
+        Expect("parse second-cells line", Lines.TryParseSecondCells("second-cells ms=78.10", out var cells) ? cells : -1, 78.1);
+        Expect("parse second-page line as second-cells", Lines.TryParseSecondCells("second-page ms=78.10", out _), false);
+        Expect("parse second-cells line as second-page", Lines.TryParseSecond("second-cells ms=78.10", out _), false);
         Expect("parse grid-scroll line", Lines.TryParseGridScroll("grid-scroll p95-ms=7.82 p99-ms=14.21 max-ms=40.00 gap-p99-ms=17.10 gen2=1 gc-pause-ms=3.50", out var scroll) ? Words(scroll) : "-", "p95=7.82|p99=14.21|max=40|gap-p99=17.1|gen2=1|gc-pause=3.5");
         Expect("parse grid-scroll line without a word", Lines.TryParseGridScroll("grid-scroll p95-ms=7.82 p99-ms=14.21 max-ms=40.00 gap-p99-ms=17.10 gen2=1", out _), false);
         Expect("parse grid-scroll line with a bad number", Lines.TryParseGridScroll("grid-scroll p95-ms=x p99-ms=14.21 max-ms=40.00 gap-p99-ms=17.10 gen2=1 gc-pause-ms=3.50", out _), false);
@@ -5185,9 +5213,24 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         var broken = FakeApp(folder, "broken", "first-page", "grid-jump end-ms=x");
         var (brokenExit, brokenMessage) = Capture(() => Run(broken, "jump-csv", large));
         Expect("sheets run: an unreadable grid line fails the run", brokenExit == 1 && brokenMessage.Contains("unreadable line", StringComparison.Ordinal), true);
-        var handover = FakeHandover(folder);
+        var handover = FakeHandover(folder, "handover", "second-page ms=12.50", "second-cells ms=9.25");
         Expect("sheets run: a hand-over case exits 0", Run(handover, "second", large), 0);
-        Expect("sheets run: a hand-over case records the second page", Csv(), "pc,sheets,second,1,12.5,ms");
+        Expect("sheets run: a hand-over case records the second page and the time to its cells", Csv(), "pc,sheets,second,1,12.5,ms|pc,sheets,second-cells,1,9.25,ms");
+        Expect("sheets run: the row of the cells has the name of its case", Run(handover, "second-csv-1m", large) == 0 ? Csv() : "-", "pc,sheets,second-csv-1m,1,12.5,ms|pc,sheets,second-csv-1m-cells,1,9.25,ms");
+        var noCells = FakeHandover(folder, "nocells", "second-page ms=12.50");
+        Expect("sheets run: an app without the line of the cells has the row of the page alone", Run(noCells, "second", large) == 0 ? Csv() : "-", "pc,sheets,second,1,12.5,ms");
+        var badCells = FakeHandover(folder, "badcells", "second-page ms=12.50", "second-cells ms=x");
+        var (cellsExit, cellsMessage) = Capture(() => Run(badCells, "second", large));
+        Expect("sheets run: an unreadable line of the cells fails the run", cellsExit == 1 && cellsMessage.Contains("unreadable line: second-cells", StringComparison.Ordinal), true);
+
+        var pages = Path.Combine(folder, "pages");
+        Directory.CreateDirectory(pages);
+        foreach (var file in PdfRun.Cases.Where(c => c.Name == "second").SelectMany(c => new[] { c.File, c.Second! }))
+        {
+            File.WriteAllBytes(Path.Combine(pages, file), new byte[4]);
+        }
+
+        Expect("pdf run: the hand-over case has one row as before", RunCommand.Execute(Options.Parse(["--target", "pdf", "--exe", noCells, "--case", "second", "--testdata", pages, "--runs", "1", "--machine", "pc", "--out", output], out _)!) == 0 ? Csv() : "-", "pc,pdf,second,1,12.5,ms");
         Expect("sheets run: a missing large file is a usage error", Run(memory, "memory-csv", Path.Combine(folder, "nope")), 2);
         Expect("sheets run: a hand-over case needs the large file", Run(handover, "second-xlsx-1m", Path.Combine(folder, "nope")), 2);
         Expect("sheets run: an unknown case is a usage error", Run(memory, "memory", large), 2);
@@ -5214,6 +5257,8 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("sheets check: jump is the worst of the medians of end and home of both files", Measured(hand, "jump"), 33.0);
         Expect("sheets check: scroll p95 is the worse of the two medians", Measured(hand, "scroll-p95"), 8.0);
         Expect("sheets check: memory is the median in MiB", Measured(hand, "memory-xlsx"), 350.0);
+        Expect("sheets check: the time to the cells of a second file is no part of the judged time",
+            Measured(CheckCommand.EvaluateSheets("linux", [Row("second-csv-1m", "1", 90), Row("second-csv-1m-cells", "1", 999)]), "second-csv"), 90.0);
         Expect("sheets check: a scroll figure needs both files", Measured(CheckCommand.EvaluateSheets("linux", [Row("scroll-csv", "p95", 7)]), "scroll-p95"), null);
 
         CheckCommand.SheetsTableForTests = SheetsTestTable();

@@ -778,6 +778,7 @@ public sealed class GridViewTests : IDisposable
         Render(window);
         WindowFixture.Pump();
         Assert.Equal((1, 0), (frames, cells));
+        Assert.Equal(0, view.CellsDrawnAt);
 
         var kit = new SheetKit().Fill(100);
         var painter = view.PaintGuard.Painter;
@@ -787,15 +788,22 @@ public sealed class GridViewTests : IDisposable
         WindowFixture.Pump();
         Assert.Equal(0, cells);
 
+        var before = Stopwatch.GetTimestamp();
         view.PaintGuard.Painter = painter;
+        long drawnAt = 0;
         for (var i = 0; i < 3; i++)
         {
             view.ScrollBy(0, 40);
             Render(window);
             WindowFixture.Pump();
+            if (i == 0)
+            {
+                drawnAt = view.CellsDrawnAt;
+                Assert.InRange(drawnAt, before, Stopwatch.GetTimestamp());
+            }
         }
 
-        Assert.Equal((1, 1), (frames, cells));
+        Assert.Equal((1, 1, drawnAt), (frames, cells, view.CellsDrawnAt));
     }
 
     [AvaloniaFact]

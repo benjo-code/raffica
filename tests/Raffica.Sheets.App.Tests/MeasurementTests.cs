@@ -1,8 +1,12 @@
+using System.Diagnostics;
+using System.Globalization;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Raffica.Core.Hosting;
 using Raffica.Hosting;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
+using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Settings;
@@ -54,12 +58,12 @@ public sealed class MeasurementTests
     }
 
     [AvaloniaTheory]
-    [InlineData("--measure-startup", null)]
-    [InlineData("--measure-second", @"^second-page ms=\d+\.\d\d$")]
+    [InlineData("--measure-startup")]
+    [InlineData("--measure-second", @"^second-page ms=\d+\.\d\d$", @"^second-cells ms=\d+\.\d\d$")]
     [InlineData("--measure-scroll", @"^grid-scroll p95-ms=\d+\.\d\d p99-ms=\d+\.\d\d max-ms=\d+\.\d\d gap-p99-ms=\d+\.\d\d gen2=\d+ gc-pause-ms=\d+\.\d\d$")]
     [InlineData("--measure-jump", @"^grid-jump end-ms=\d+\.\d\d home-ms=\d+\.\d\d max-ms=\d+\.\d\d latency-ms=\d+\.\d\d$")]
     [InlineData("--measure-memory", @"^memory-bytes [1-9]\d+$")]
-    public async Task EachSwitchPrintsItsLine(string name, string? line)
+    public async Task EachSwitchPrintsItsLines(string name, params string[] lines)
     {
         using var files = new WindowFixture();
         using var rig = new Rig(name);
@@ -72,12 +76,9 @@ public sealed class MeasurementTests
 
         await rig.EndAsync();
 
-        Assert.Equal((string.Empty, line is null ? 1 : 2), (rig.Error, rig.Lines.Length));
+        Assert.Equal((string.Empty, lines.Length + 1), (rig.Error, rig.Lines.Length));
         Assert.Equal("first-page", rig.Lines[0]);
-        if (line is not null)
-        {
-            Assert.Matches(line, rig.Lines[1]);
-        }
+        Assert.All(lines.Zip(rig.Lines.Skip(1)), l => Assert.Matches(l.First, l.Second));
 
         Assert.Equal([MeasurementRun.Success], rig.Exits);
         Assert.Equal(name == "--measure-second" ? 2 : 1, window.Workspace.Tabs.Count);
@@ -178,6 +179,39 @@ public sealed class MeasurementTests
         window.OnHandover([path]);
         await rig.EndAsync();
         Assert.Equal(("error: the second file is open already\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
+    // Whoever clicks into a window that is measured spoils the figures, but no other run waits for a file that is not open yet.
+    [AvaloniaFact]
+    public async Task OnlyASecondFileRunMindsAnOpenFileThatIsChosen()
+    {
+        using var files = new WindowFixture();
+        var path = files.NewFile("a.csv");
+        using var rig = new Rig("--measure-memory");
+        var window = rig.Fixture.Show(path);
+        await WaitAsync(() => rig.Lines.Length == 1);
+        var chosen = 0;
+        window.Workspace.Selected += () => chosen++;
+        window.OnHandover([path]);
+        await WaitAsync(() => chosen > 0);
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 2, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
+    }
+
+    // The second figure is that of the first one without the two animation frames behind the painting.
+    [AvaloniaFact]
+    public async Task TheTimeToTheSecondCellsHoldsTheirPainting()
+    {
+        using var files = new WindowFixture();
+        using var rig = new Rig("--measure-second");
+        var window = rig.Fixture.Show(files.NewFile("a.csv"));
+        await WaitAsync(() => rig.Lines.Length == 1);
+        window.Workspace.ActiveChanged += () => PaintSlowly(window.Workspace.Active!.View.Cells);
+        window.OnHandover([files.NewFile("b.xlsx")]);
+        await rig.EndAsync();
+
+        Assert.Equal(["first-page", "second-page", "second-cells"], rig.Lines.Select(l => l.Split(' ')[0]));
+        Assert.InRange(Figure(rig.Lines[2], "ms"), SlowMs, Figure(rig.Lines[1], "ms"));
     }
 
     // The second launch finds the run by its lock, and two that share it would hand their files to each other.
@@ -307,6 +341,53 @@ public sealed class MeasurementTests
         Assert.Equal(("error: a frame could not be painted\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
     }
 
+    // What the limits judge is the call, the build and the painting together.
+    [AvaloniaTheory]
+    [InlineData("--measure-scroll", "p95-ms")]
+    [InlineData("--measure-jump", "end-ms", "home-ms")]
+    public async Task ThePaintingIsPartOfTheCostOfAStep(string name, params string[] figures)
+    {
+        using var rig = new Rig(name);
+        rig.Fixture.BeforeShow += window => window.FirstCellsDrawn += () => PaintSlowly(window.Workspace.Active!.View.Cells);
+        rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000)));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 2), (rig.Error, rig.Lines.Length));
+        Assert.All(figures, figure => Assert.InRange(Figure(rig.Lines[1], figure), SlowMs, 100 * SlowMs));
+    }
+
+    // The word of a frame that was drawn before a step can come after it.
+    [AvaloniaFact]
+    public async Task AFrameFromBeforeAStepIsNotItsCost()
+    {
+        const double Old = 1_000_000;
+        using var rig = new Rig("--measure-jump");
+        var sent = 0;
+        rig.Fixture.BeforeShow += window => window.Workspace.ActiveChanged += () =>
+        {
+            // The jump tells of its selection while it is made, so this frame is the last one from before it, and its word comes before that of any later one.
+            var cells = window.Workspace.Active!.View.Cells;
+            cells.SelectionChanged += () =>
+            {
+                var number = cells.MeasuredFrames;
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        if (cells.FrameMeasured is { } measured)
+                        {
+                            sent++;
+                            measured(new FrameCost(Old, Old) { Number = number, PaintedAt = Stopwatch.GetTimestamp() });
+                        }
+                    },
+                    DispatcherPriority.Send);
+            };
+        };
+        rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000)));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 2), (rig.Error, rig.Lines.Length));
+        Assert.True(sent >= 40, $"{sent}");
+        Assert.InRange(Figure(rig.Lines[1], "max-ms"), 0, Old / 2);
+    }
+
     [Theory]
     [InlineData("--measure-startup", 30)]
     [InlineData("--measure-second", 150)]
@@ -395,6 +476,23 @@ public sealed class MeasurementTests
         List<(string, string)> Settings() =>
             [.. Directory.EnumerateFiles(fixture.Folder, "*.json").Order(StringComparer.Ordinal).Select(f => (Path.GetFileName(f), File.ReadAllText(f)))];
     }
+
+    // The painter of the app, and some time.
+    private const int SlowMs = 25;
+
+    private static void PaintSlowly(GridView cells)
+    {
+        var painter = cells.PaintGuard.Painter;
+        cells.PaintGuard.Painter = (canvas, frame, scale) =>
+        {
+            Thread.Sleep(SlowMs + 5);
+            painter(canvas, frame, scale);
+        };
+    }
+
+    /// <summary>A figure of a line of <c>key=value</c> pairs.</summary>
+    private static double Figure(string line, string key) =>
+        double.Parse(line.Split(' ').Single(w => w.StartsWith(key + "=", StringComparison.Ordinal))[(key.Length + 1)..], CultureInfo.InvariantCulture);
 
     // Time for a line that must not come.
     private static async Task PassAsync()

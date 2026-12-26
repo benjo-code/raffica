@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using Avalonia;
 using Raffica.Sheets.Grid;
 using SkiaSharp;
@@ -17,6 +18,35 @@ public sealed class GridDrawOperationTests
 
     // Far from the cells that a test looks at.
     private static readonly GridSelection s_away = GridSelection.At(Cell("E8"));
+
+    // On a graphics card the canvas only notes what is drawn, and the flush does the work.
+    [Fact]
+    public void WhatIsTimedEndsBehindTheFlush()
+    {
+        var steps = new List<string>();
+        long flushed = 0;
+        var guard = new GridPaintGuard { Painter = (_, _, _) => steps.Add("paint") };
+        var frame = new SheetKit().Frame(new GridViewport(Width, Height, 0, 0), s_away);
+        using var bitmap = new SKBitmap(Width, Height);
+        using var canvas = new SKCanvas(bitmap);
+
+        var operation = new GridDrawOperation(new Rect(0, 0, Width, Height), frame, guard, null, null, (from, to) =>
+        {
+            steps.Add("timed");
+            Assert.InRange(flushed, from, to);
+        });
+        operation.PaintTimed(canvas, () =>
+        {
+            steps.Add("flush");
+            flushed = Stopwatch.GetTimestamp();
+        });
+        Assert.Equal(["paint", "flush", "timed"], steps);
+
+        // Without a graphics card there is nothing to flush.
+        operation = new GridDrawOperation(new Rect(0, 0, Width, Height), frame, guard, null, null, (_, _) => steps.Add("timed"));
+        operation.PaintTimed(canvas, null);
+        Assert.Equal(["paint", "timed"], steps.Skip(3));
+    }
 
     [Theory]
     [InlineData(1f, 0f, 0f)]

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using Raffica.Hosting;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Grid;
@@ -6,7 +8,8 @@ namespace Raffica.Sheets;
 
 /// <summary>
 /// The measurement switches of the Sheets app. <c>--measure-startup</c>, <c>--measure-second</c> and <c>--measure-memory</c> are the runs every app has, with the lines and exit codes of
-/// <see cref="MeasurementRun"/>. The first page is the first picture with cells of the file, so Start, an empty grid and the word that a sheet is loading are none; the second file is one that a
+/// <see cref="MeasurementRun"/>; <c>--measure-second</c> writes <c>second-cells ms=...</c> too, the time to the end of the painting that first showed cells of the second file, without the two
+/// animation frames <c>second-page</c> ends with. The first page is the first picture with cells of the file, so Start, an empty grid and the word that a sheet is loading are none; the second file is one that a
 /// second launch hands over; the memory is that of a file that was read to its end. <c>--measure-scroll</c> and <c>--measure-jump</c> tell what a frame of the grid costs (see
 /// <c>Measurement.Grid.cs</c>). A file that does not open or cannot be read to its end ends the run with <see cref="MeasurementRun.Failed"/>; a sheet without cells has no first page, and the
 /// watchdog ends the run. A normal run makes none of this.
@@ -42,12 +45,20 @@ internal sealed partial class Measurement : MeasurementRun
         return TimeSpan.FromSeconds(options.MeasureSwitch == "--measure-startup" ? 30 : 150);
     }
 
+    /// <summary>The line <c>second-cells ms=...</c>.</summary>
+    internal static string SecondCellsLine(double milliseconds) => string.Create(CultureInfo.InvariantCulture, $"second-cells ms={milliseconds:0.00}");
+
     /// <summary>Starts the run the command line asks for.</summary>
     public void Start()
     {
         _window.FileFailed += OnFileFailed;
-        _window.Workspace.Selected += OnOpenFileSelected;
-        Start(KindOf(_options.MeasureSwitch), secondFile: null);
+        var kind = KindOf(_options.MeasureSwitch);
+        if (kind == MeasurementKind.Second)
+        {
+            _window.Workspace.Selected += OnOpenFileSelected;
+        }
+
+        Start(kind, secondFile: null);
     }
 
     public override void Dispose()
@@ -77,10 +88,18 @@ internal sealed partial class Measurement : MeasurementRun
         }
     }
 
+    protected override void AfterSecondPage(long from)
+    {
+        if (_window.Workspace.Active is { } tab)
+        {
+            Write(SecondCellsLine(Stopwatch.GetElapsedTime(from, tab.View.Cells.CellsDrawnAt).TotalMilliseconds));
+        }
+    }
+
     // Only the reason: the file has a name, and a message could hold what is in it.
     private void OnFileFailed(OpenError error) => Fail($"the file could not be opened ({error})");
 
-    // A file that is open already is shown again and draws no first page. Nobody else chooses a tab in a run.
+    // A file that is open already is shown again and draws no first page, so a run that waits for the one of a second file would wait until its watchdog.
     private void OnOpenFileSelected() => Fail("the second file is open already");
 
     // Every sheet is there, the last one is on its way to the screen or on it, and the worker has nothing left to do. A sheet that cannot be read ends the run (OnFileFailed).

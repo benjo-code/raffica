@@ -63,6 +63,12 @@ internal sealed partial class GridView
     /// <summary>Counts the frames that could not be painted.</summary>
     internal GridPaintGuard PaintGuard { get; } = new();
 
+    /// <summary>
+    /// When the painting ended that <see cref="FirstCellsDrawn"/> tells of, as <see cref="Stopwatch.GetTimestamp"/> gives it; 0 before. That event comes later, when the UI
+    /// thread has time for it.
+    /// </summary>
+    internal long CellsDrawnAt { get; private set; }
+
     /// <summary>Whether a frame of the sheet could not be painted since the sheet is shown.</summary>
     public bool IsDrawnInPart => _losses.HasFailed;
 
@@ -121,9 +127,15 @@ internal sealed partial class GridView
             _dispatcher.Post(() => FirstFrameDrawn?.Invoke(), DispatcherPriority.Background);
         }
 
-        if (Volatile.Read(ref _areCellsDrawn) == 0 && painted is not null && HasCells(painted) && Interlocked.Exchange(ref _areCellsDrawn, 1) == 0)
+        if (Volatile.Read(ref _areCellsDrawn) == 0 && painted is not null)
         {
-            _dispatcher.Post(() => FirstCellsDrawn?.Invoke(), DispatcherPriority.Background);
+            var now = Stopwatch.GetTimestamp();
+            if (HasCells(painted) && Interlocked.Exchange(ref _areCellsDrawn, 1) == 0)
+            {
+                // Written before the event is posted, and never again.
+                CellsDrawnAt = now;
+                _dispatcher.Post(() => FirstCellsDrawn?.Invoke(), DispatcherPriority.Background);
+            }
         }
     }
 

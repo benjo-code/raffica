@@ -78,12 +78,29 @@ internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintG
 
         using (var lease = feature.Lease())
         {
-            var from = timed is null ? 0 : Stopwatch.GetTimestamp();
-            Paint(lease.SkCanvas);
-            timed?.Invoke(from, Stopwatch.GetTimestamp());
+            if (timed is null)
+            {
+                Paint(lease.SkCanvas);
+            }
+            else
+            {
+                PaintTimed(lease.SkCanvas, lease.GrContext is { } gpu ? () => gpu.Flush() : null);
+            }
         }
 
         drawn?.Invoke();
+    }
+
+    /// <summary>
+    /// <see cref="Paint"/> with its time told. A canvas of a graphics card may only note what is drawn and work it off later, so the time ends behind
+    /// <paramref name="flush"/>, which has that done now; null for a canvas that draws at once.
+    /// </summary>
+    internal void PaintTimed(SKCanvas canvas, Action? flush)
+    {
+        var from = Stopwatch.GetTimestamp();
+        Paint(canvas);
+        flush?.Invoke();
+        timed?.Invoke(from, Stopwatch.GetTimestamp());
     }
 
     /// <summary>

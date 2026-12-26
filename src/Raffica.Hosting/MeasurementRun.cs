@@ -188,6 +188,12 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
         }
     }
 
+    /// <summary>Called when <c>second-page</c> is written, before the run ends. An app overrides it for a line that only it has.</summary>
+    /// <param name="from">The start of the time of the second file, as <see cref="Stopwatch.GetTimestamp"/> gives it.</param>
+    protected virtual void AfterSecondPage(long from)
+    {
+    }
+
     /// <summary>Writes a result line; nothing once the run has ended.</summary>
     protected void Write(string line)
     {
@@ -279,6 +285,7 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
             AfterTwoFrames(() =>
             {
                 Write(SecondLine(Stopwatch.GetElapsedTime(from).TotalMilliseconds));
+                AfterSecondPage(from);
                 Finish(Success);
             });
         }

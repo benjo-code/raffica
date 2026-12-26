@@ -213,6 +213,9 @@ own). The first page is the first painted frame with cells of the file. `--targe
 | `jump-csv`, `jump-xlsx` | 20 jumps to the last cell and back, on a file read to its end. Rows `<case>/end`, `home`, `max`, `latency`. | 5 / 1 / 500 ms |
 | `memory-csv`, `memory-xlsx` | The memory two seconds after a file of 1,000,000 rows was read to its end. | 10 / 0 / 500 ms |
 
+The three hand-over cases also write the rows `<case>-cells` (`second-cells ms=` of the app): the time to the end of the painting that first showed cells of the second file. `second-page` ends two animation frames later, as
+in the other apps. The rows are recorded and never judged.
+
 The script waits 45 s for a startup case and 165 s for every other, above the watchdog of the app (30 s and 150 s), so that the app says itself why a run did not end.
 
 **Two folders of test files.** The small files are those of `testdata/sheets-corpus`, so run the script from the repository root. The files of 1,000,000 rows (`firewall-1m.csv` and `formulas-1m.xlsx`) are not in the
