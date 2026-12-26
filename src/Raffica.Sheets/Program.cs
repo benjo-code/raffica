@@ -22,6 +22,12 @@ internal static class Program
             return 0;
         }
 
+        if (args is ["--tmp-emoji-probe", var way])
+        {
+            Raffica.Fonts.TmpEmojiProbe.Run(Console.Out, way);
+            return 0;
+        }
+
         SheetsOptions options;
         try
         {
