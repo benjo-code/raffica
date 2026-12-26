@@ -233,7 +233,7 @@ public sealed class FontCatalogTests
     [Fact]
     public void AnInstalledFontIsReadIntoMemoryOnce()
     {
-        // The emoji font of Windows has 13 MB, and the first cell that needs it is waited for: a second copy cost 8 ms there.
+        // The emoji font of Windows has 13 MB, and the first cell that needs it is waited for, so it is not copied a second time.
         var installed = Catalog().Resolve("Carlito", false, false).Typeface;
         int length;
         using (var stream = installed.OpenStream(out _))
