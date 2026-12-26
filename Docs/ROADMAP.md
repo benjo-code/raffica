@@ -64,7 +64,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | 2026-12-24 |
 | 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | 2026-12-25 |
-| 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | – |
+| 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1162,13 +1162,13 @@ Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 - [x] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded) – Recorded in `Docs/sheets-app-look.md` (2026-12-25, done by Claude on the owner's instruction, real keys, mouse and wheel, light and dark, English and German; the faults it found in Sheets are fixed): Windows PC at 100, 125 and 150 percent, with Narrator (its silence about the cells is fixed, `ReaderNodeTests`); hosted Ubuntu with X11 at 100, 125 and 150 percent; hosted macOS 15 on Apple silicon and Intel, which have no such scales (runs 51787900131, 51789461247, 51792074837). Not seen: the owner's Linux laptop and Intel Mac (offline), and no person has said whether scrolling looks smooth; Sheets misses display steps as often as Write.
 
 ## Milestone 5.2.3 – Sheets: speed and memory budgets (5.2c)
-**Status:** 🟡 planned · **Plan:** [2026-12-25-milestone-05-2c-sheets-budgets.md](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) · **Prerequisites:** M5.2.2
+**Status:** 🔵 in progress · **Plan:** [2026-12-25-milestone-05-2c-sheets-budgets.md](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) · **Prerequisites:** M5.2.2
 
 Goal: The speed and memory of the Sheets app are measured, limited and checked.
 
 **Tasks**
 - [ ] The app speed and memory budgets
-- [ ] Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read
+- [x] Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read
 
 **Acceptance criteria**
 - [ ] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop

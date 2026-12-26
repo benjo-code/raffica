@@ -19,8 +19,8 @@
 #   branch while the workflow file runs from the dispatch ref (the runner group allows `dev` only). It is checked before anything is fetched:
 #   empty, a 40-hex commit id or a plain branch name, never pull/N/head or refs/pull/... (the check of linux-update-check.yml and
 #   windows-update-check.yml). Only the app comes from `ref`: it is checked out into `measured/` and published from there. The measuring tool
-#   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs, testdata/write-corpus) and this file stay those of the dispatch ref, so the
-#   limits are always the current ones. The exception is the library bench of the target `sheets` (bench/sheets-bench): it holds its own limits and is built from `ref` too, as is the corpus tool that writes its large files;
+#   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs, testdata/write-corpus, testdata/sheets-corpus) and this file stay those of
+#   the dispatch ref, so the limits are always the current ones. The exception is the library bench of the target `sheets` (bench/sheets-bench): it holds its own limits and is built from `ref` too, as is the corpus tool that writes its large files;
 #   the app of that target is judged by measure.cs of the dispatch ref like the other apps. The target `reference` takes its commit from `reference_ref` and rejects a `ref`.
 # Procedure: bench/shell-probe/RUNNERS.md and bench/shell-probe/README.md; spec section 9.3.
 #

@@ -1652,13 +1652,13 @@
         {
           "id": "5.2.3",
           "title": "Sheets: speed and memory budgets (5.2c)",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md",
           "prerequisites": ["5.2.2"],
           "goal": "The speed and memory of the Sheets app are measured, limited and checked.",
           "tasks": [
             { "text": "The app speed and memory budgets", "done": false },
-            { "text": "Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read", "done": false }
+            { "text": "Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read", "done": true }
           ],
           "acceptance": [
             { "text": "The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop", "done": false },
