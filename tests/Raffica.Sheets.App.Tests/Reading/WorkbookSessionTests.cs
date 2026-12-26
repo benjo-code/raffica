@@ -106,7 +106,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ALargeFileIsCompactedOnceAfterItsLastSheet()
+    public async Task ALargeTextFileIsCompactedOnceAfterItsRead()
     {
         // Rows alone, no text: exactly as many as it takes.
         var text = await OpenAsync(Text(string.Concat(Enumerable.Repeat("1;2\n", WorkbookSession.CompactFrom))), hold: true);
@@ -121,14 +121,23 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await text.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(s_patience, Token);
         Assert.Equal(1, text.Compactions);
 
-        // The rows of all sheets and the texts of the pool are counted together, and no sheet alone has enough of them.
-        var quarter = WorkbookSession.CompactFrom / 4;
-        var workbook = await OpenAsync(Workbook(Texts(quarter), Texts(quarter, first: quarter + 1)), hold: true);
-        Assert.Equal(0, workbook.Compactions);
-        _rest.Set();
-        await UntilAsync(workbook, () => workbook.Outline.IsComplete);
+        // The rows and the texts of the pool are counted together, and neither alone is enough.
+        var half = WorkbookSession.CompactFrom / 2;
+        var both = await ReadAsync(Text(string.Concat(Enumerable.Range(0, half).Select(i => $"1;t{i}\n"))));
+        await both.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        Assert.Equal((half, 1), (both.Scene(0)!.Sheet.UsedRows, both.Compactions));
+    }
+
+    // Its read leaves little behind that could be given back, less than the pause is worth.
+    [Fact]
+    public async Task ALargeWorkbookIsNotCompacted()
+    {
+        var half = WorkbookSession.CompactFrom / 2;
+        var workbook = await ReadAsync(Workbook(Texts(half), Texts(half, first: half + 1)));
+
+        // Answered after what follows the last step.
         await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
-        Assert.Equal(1, workbook.Compactions);
+        Assert.Equal((0, true), (workbook.Compactions, workbook.HasReadAll));
     }
 
     [Fact]

@@ -15,7 +15,7 @@ namespace Raffica.Sheets.Reading;
 /// </summary>
 internal sealed class WorkbookSession : IDisposable
 {
-    /// <summary>From this many texts of the pool and rows of all sheets together, the heap is compacted when the whole file was read.</summary>
+    /// <summary>From this many texts of the pool and rows together, the heap is compacted when a text file was read to its end. A workbook never causes it.</summary>
     internal const int CompactFrom = 200_000;
 
     /// <summary>
@@ -394,19 +394,20 @@ internal sealed class WorkbookSession : IDisposable
             // No step is taken any more once every sheet was read to its end, so this happens once.
             if (failure is null && _sheetsToRead == 0)
             {
-                CompactLargeWorkbook();
+                CompactAfterLargeText();
                 _hasReadAll = true;
             }
         }
     }
 
     /// <summary>
-    /// A large read leaves the heap far larger than what is kept: this gives the rest back to the system. It stops every thread for a moment, so it is made once, outside
-    /// the gate, never on the way to the first screen (<see cref="Open"/>) and not for a small file, which must not be held up by it.
+    /// The read of a large text file leaves the heap far larger than what is kept: this gives the rest back to the system. It stops every thread for a moment, so it is made
+    /// once, outside the gate, never on the way to the first screen (<see cref="Open"/>) and not for a small file, which must not be held up by it. The read of a large
+    /// workbook leaves too little behind for that.
     /// </summary>
-    private void CompactLargeWorkbook()
+    private void CompactAfterLargeText()
     {
-        if (_workbook.Strings.Count + _workbook.Sheets.Sum(sheet => (long)sheet.Cells.RowCount) < CompactFrom)
+        if (_textFile is null || _workbook.Strings.Count + _workbook.Sheets[0].Cells.RowCount < CompactFrom)
         {
             return;
         }
