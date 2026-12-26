@@ -1,4 +1,7 @@
+using System.Buffers.Binary;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using Raffica.Write.Layout;
 using SkiaSharp;
 using Xunit;
@@ -247,6 +250,25 @@ public sealed class FontCatalogTests
         Assert.Equal(Shape(Catalog().Resolve("Carlito", false, false), "Raffica 123"), shaped);
     }
 
+    [Theory]
+    [InlineData("sbix")]
+    [InlineData("CBDT")]
+    public void ThePicturesOfAnEmojiFontAreNotCopiedForTheShaping(string pictures)
+    {
+        // The copies for HarfBuzz are native memory, which the tests of the allocated bytes do not see.
+        const int length = 100_000;
+        using var data = SKData.CreateCopy(WithTable(pictures, length));
+        using var typeface = SKTypeface.FromData(data);
+        Assert.NotNull(typeface);
+        Assert.Equal(length, typeface.GetTableSize(TagOf(pictures)));
+
+        using var copied = FontFace.TableOf(typeface, TagOf(pictures));
+        using var head = FontFace.TableOf(typeface, TagOf("head"));
+
+        Assert.Equal(0, copied.Length);
+        Assert.Equal(typeface.GetTableSize(TagOf("head")), head.Length);
+    }
+
     [Fact]
     public void AFaceThatIsDisposedLeavesTheInstalledTypeface()
     {
@@ -319,6 +341,41 @@ public sealed class FontCatalogTests
         }
     }
 
+    // The way of a font a document names, drawn with the coloured edges that Write and Sheets ask for.
+    [Fact]
+    public void AnInstalledFamilyDrawsAsItsFontFileDoes()
+    {
+        const string text = "Raffica AVAT office \u00E4\u00F6\u00FC 123";
+        var fonts = new SkiaSystemFonts();
+        var compared = 0;
+        foreach (var family in new[] { "Arial", "Times New Roman", "Courier New", "Georgia", "Impact", "Segoe UI", "Helvetica", "Menlo", "DejaVu Sans", "Liberation Serif" })
+        {
+            foreach (var (bold, italic) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                if (fonts.Match(family, bold, italic) is not { } face)
+                {
+                    continue;
+                }
+
+                var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+                using var ofFile = FontFace.FromBytesOf(SKFontManager.Default.MatchFamily(family, style), family, bold, italic);
+                Assert.NotNull(ofFile);
+
+                Assert.Equal((ofFile.Ascent, ofFile.Descent, ofFile.LineGap), (face.Ascent, face.Descent, face.LineGap));
+                var glyphs = Shape(ofFile, text);
+                Assert.Equal(glyphs, Shape(face, text));
+                foreach (var size in new[] { 11f, 14.667f, 22f })
+                {
+                    AssertDrawnAlike(ofFile, face, glyphs, size, $"{family} bold={bold} italic={italic} size={size}");
+                }
+
+                compared++;
+            }
+        }
+
+        Assert.SkipWhen(compared == 0, "This system has none of the families.");
+    }
+
     [Fact]
     public void TheEmojiFontOfMacOsIsNotReadIntoMemory()
     {
@@ -349,12 +406,75 @@ public sealed class FontCatalogTests
         return glyphs;
     }
 
-    private static byte[] Pixels(FontFace face, (uint Glyph, int Advance, int Offset)[] glyphs, float size)
+    // Windows does not draw an installed font alike in every process: a point of an outline can stand 0.0001 pixels off, which changed up
+    // to 9 pixels of a line in Georgia. A style the system adds changes most of them. Elsewhere every pixel is equal.
+    private static void AssertDrawnAlike(FontFace expected, FontFace actual, (uint Glyph, int Advance, int Offset)[] glyphs, float size, string what)
+    {
+        var a = MemoryMarshal.Cast<byte, uint>(Pixels(expected, glyphs, size, SKFontEdging.SubpixelAntialias));
+        var b = MemoryMarshal.Cast<byte, uint>(Pixels(actual, glyphs, size, SKFontEdging.SubpixelAntialias));
+        var inked = 0;
+        var different = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            inked += a[i] != 0xFFFFFFFF ? 1 : 0;
+            different += a[i] != b[i] ? 1 : 0;
+        }
+
+        Assert.True(inked > 100, $"{what}: nothing is drawn");
+        Assert.True(different <= (OperatingSystem.IsWindows() ? inked / 50 : 0), $"{what}: {different} of {inked} pixels differ");
+    }
+
+    private static uint TagOf(string name) => BinaryPrimitives.ReadUInt32BigEndian(Encoding.ASCII.GetBytes(name));
+
+    // Carlito with one more table: a font with pictures that needs no font of the system.
+    private static byte[] WithTable(string name, int length)
+    {
+        using var stream = Catalog().Resolve("Carlito", false, false).Typeface.OpenStream();
+        var font = new byte[stream.Length];
+        Assert.Equal(font.Length, stream.Read(font, font.Length));
+
+        const int header = 12;
+        const int record = 16;
+        var tables = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
+        var records = new List<byte[]>();
+        for (var i = 0; i < tables; i++)
+        {
+            var entry = font.AsSpan(header + (i * record), record).ToArray();
+            BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(8), BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(8)) + record);
+            records.Add(entry);
+        }
+
+        var padded = (font.Length + 3) & ~3;
+        var added = new byte[record];
+        BinaryPrimitives.WriteUInt32BigEndian(added, TagOf(name));
+        BinaryPrimitives.WriteUInt32BigEndian(added.AsSpan(8), (uint)(padded + record));
+        BinaryPrimitives.WriteUInt32BigEndian(added.AsSpan(12), (uint)length);
+        records.Add(added);
+
+        var result = new byte[padded + record + length];
+        font.AsSpan(0, header).CopyTo(result);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(4), (ushort)records.Count);
+        var at = header;
+        foreach (var entry in records.OrderBy(e => BinaryPrimitives.ReadUInt32BigEndian(e)))
+        {
+            entry.CopyTo(result, at);
+            at += record;
+        }
+
+        font.AsSpan(header + (tables * record)).CopyTo(result.AsSpan(at));
+        return result;
+    }
+
+    private static byte[] Pixels(FontFace face, (uint Glyph, int Advance, int Offset)[] glyphs, float size, SKFontEdging edging = SKFontEdging.Antialias)
     {
         using var bitmap = new SKBitmap(400, 120, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(bitmap);
+
+        // Without an order of the subpixels Skia draws grey edges, whatever the font asks for.
+        using var properties = new SKSurfaceProperties(edging == SKFontEdging.SubpixelAntialias ? SKPixelGeometry.RgbHorizontal : SKPixelGeometry.Unknown);
+        using var surface = SKSurface.Create(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, properties);
+        var canvas = surface.Canvas;
         canvas.Clear(SKColors.White);
-        using var font = new SKFont(face.Typeface, size) { Subpixel = true, Hinting = SKFontHinting.None };
+        using var font = new SKFont(face.Typeface, size) { Subpixel = true, Hinting = SKFontHinting.None, Edging = edging };
         using var paint = new SKPaint();
         using var builder = new SKTextBlobBuilder();
         var run = builder.AllocateHorizontalRun(font, glyphs.Length, 0);

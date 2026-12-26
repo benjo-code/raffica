@@ -202,8 +202,8 @@ public sealed class FontFace : IDisposable
         return HasStyleInFile(typeface.FontWeight, typeface.FontSlant, fileWeight, selection, BinaryPrimitives.ReadUInt16BigEndian(head.AsSpan(44)));
     }
 
-    // A table for HarfBuzz, which asks for each one when it first needs it, keeps it and frees it itself.
-    private static Blob TableOf(SKTypeface typeface, uint tag)
+    /// <summary>A table for HarfBuzz, which asks for each one when it first needs it, keeps it and frees it itself. Empty when the font has none, and for the pictures of an emoji font.</summary>
+    internal static Blob TableOf(SKTypeface typeface, uint tag)
     {
         // The pictures of an emoji font are nearly the whole file. The shaping asks for them only for the extents of a glyph.
         var size = tag is TagSbix or TagCbdt ? 0 : typeface.GetTableSize(tag);
