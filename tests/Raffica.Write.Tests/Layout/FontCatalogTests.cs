@@ -220,7 +220,7 @@ public sealed class FontCatalogTests
         // PingFang on macOS 15: the system draws it, but no typeface can be made of its bytes.
         var installed = Catalog().Resolve("Carlito", false, false).Typeface;
 
-        var face = FontFace.FromTypeface(installed, "PingFang SC", false, false, (_, _) => null);
+        var face = FontFace.FromBytesOf(installed, "PingFang SC", false, false, (_, _) => null);
 
         Assert.NotNull(face);
         Assert.Same(installed, face.Typeface);
@@ -231,22 +231,146 @@ public sealed class FontCatalogTests
     }
 
     [Fact]
-    public void AnInstalledFontIsReadIntoMemoryOnce()
+    public void AnInstalledFontIsNotReadIntoMemory()
     {
-        // The emoji font of Windows has 13 MB, and the first cell that needs it is waited for, so it is not copied a second time.
+        // The emoji font of macOS has 188 MB, and the first frame of a file with an emoji waits for it.
         var installed = Catalog().Resolve("Carlito", false, false).Typeface;
-        int length;
-        using (var stream = installed.OpenStream(out _))
-        {
-            length = stream.Length;
-        }
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         using var face = FontFace.FromTypeface(installed, "Installed", false, false);
+        Assert.NotNull(face);
+        var shaped = Shape(face, "Raffica 123");
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
+        Assert.Same(installed, face.Typeface);
+        Assert.InRange(allocated, 0, 64 * 1024);
+        Assert.Equal(Shape(Catalog().Resolve("Carlito", false, false), "Raffica 123"), shaped);
+    }
+
+    [Fact]
+    public void AFaceThatIsDisposedLeavesTheInstalledTypeface()
+    {
+        // Skia hands out one object for one installed font, so another face may draw with it.
+        var installed = Catalog().Resolve("Carlito", true, false).Typeface;
+
+        FontFace.FromTypeface(installed, "Installed", true, false)!.Dispose();
+
+        Assert.NotEqual(IntPtr.Zero, installed.Handle);
+        Assert.True(installed.ContainsGlyph('A'));
+    }
+
+    [Fact]
+    public void TheTablesOfAnInstalledFontOutliveACollection()
+    {
+        // HarfBuzz keeps the tables it asked for and asks for others later.
+        using var face = FontFace.FromTypeface(Catalog().Resolve("Caladea", false, false).Typeface, "Installed", false, false);
         Assert.NotNull(face);
-        Assert.InRange(allocated, length, length * 3L / 2);
+        var first = Shape(face, "AVAT office");
+        for (var i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.Equal(first, Shape(face, "AVAT office"));
+        Assert.Equal(Shape(Catalog().Resolve("Caladea", false, false), "\u00C4\u00D6 To"), Shape(face, "\u00C4\u00D6 To"));
+    }
+
+    [Theory]
+    [InlineData(400, SKFontStyleSlant.Upright, 400, 0x40, 0, true)]
+    [InlineData(700, SKFontStyleSlant.Upright, 700, 0x20, 1, true)]
+    [InlineData(400, SKFontStyleSlant.Italic, 400, 0x01, 2, true)]
+    [InlineData(400, SKFontStyleSlant.Oblique, 400, 0x200, 0, true)]
+    [InlineData(400, SKFontStyleSlant.Upright, 500, 0x40, 0, true)]
+    [InlineData(700, SKFontStyleSlant.Upright, 400, 0x40, 0, false)]
+    [InlineData(400, SKFontStyleSlant.Oblique, 400, 0x40, 0, false)]
+    [InlineData(700, SKFontStyleSlant.Oblique, 700, 0x20, 1, false)]
+    public void ABoldOrItalicTheSystemMakesItselfIsNotInTheFile(int weight, SKFontStyleSlant slant, int fileWeight, int selection, int macStyle, bool inTheFile) =>
+        Assert.Equal(inTheFile, FontFace.HasStyleInFile(weight, slant, fileWeight, selection, macStyle));
+
+    // Drawing with the installed typeface must not change what is seen: not the style the system adds to a font that has none,
+    // and not the larger pictures the system draws for small emoji on macOS, which overlap the next character.
+    [Theory]
+    [InlineData("\u65E5\u672C\u8A9E")]
+    [InlineData("\uD55C\uAD6D\uC5B4")]
+    [InlineData("\u05E2\u05D1\u05E8")]
+    [InlineData("\u0E20\u0E32\u0E29\u0E32")]
+    [InlineData("\u0928\u092E\u0938\u094D\u0924\u0947")]
+    [InlineData("\u2713\u279C")]
+    [InlineData("\U0001F4BE\U0001F600")]
+    public void AFallbackFaceDrawsAsItsFontFileDoes(string text)
+    {
+        var codepoint = char.ConvertToUtf32(text, 0);
+        foreach (var (bold, italic) in new[] { (false, false), (true, false), (false, true) })
+        {
+            var face = FontCatalog.CreateShipped().ResolveFallback(codepoint, bold, italic);
+            Assert.SkipWhen(face is null, "This system has no font for the text.");
+            var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+            using var ofFile = FontFace.FromBytesOf(SKFontManager.Default.MatchCharacter(null, style, null, codepoint), face.Family, bold, italic);
+            Assert.NotNull(ofFile);
+
+            Assert.Equal((ofFile.Ascent, ofFile.Descent, ofFile.LineGap), (face.Ascent, face.Descent, face.LineGap));
+            var glyphs = Shape(ofFile, text);
+            Assert.Equal(glyphs, Shape(face, text));
+            foreach (var size in new[] { 11f, 14.667f, 22f, 64f })
+            {
+                Assert.True(Pixels(ofFile, glyphs, size).AsSpan().SequenceEqual(Pixels(face, glyphs, size)), $"{face.Family} bold={bold} italic={italic} size={size}");
+            }
+        }
+    }
+
+    [Fact]
+    public void TheEmojiFontOfMacOsIsNotReadIntoMemory()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "The font is part of macOS.");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var face = FontCatalog.CreateShipped().ResolveFallback(0x1F4BE, false, false);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("Apple Color Emoji", face?.Family);
+        Assert.InRange(allocated, 0, 1024 * 1024);
+    }
+
+    private static (uint Glyph, int Advance, int Offset)[] Shape(FontFace face, string text)
+    {
+        using var buffer = new HarfBuzzSharp.Buffer();
+        buffer.AddUtf16(text);
+        buffer.GuessSegmentProperties();
+        face.Shaper.Shape(buffer);
+        var infos = buffer.GetGlyphInfoSpan();
+        var positions = buffer.GetGlyphPositionSpan();
+        var glyphs = new (uint, int, int)[infos.Length];
+        for (var i = 0; i < glyphs.Length; i++)
+        {
+            glyphs[i] = (infos[i].Codepoint, positions[i].XAdvance, positions[i].XOffset);
+        }
+
+        return glyphs;
+    }
+
+    private static byte[] Pixels(FontFace face, (uint Glyph, int Advance, int Offset)[] glyphs, float size)
+    {
+        using var bitmap = new SKBitmap(400, 120, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.White);
+        using var font = new SKFont(face.Typeface, size) { Subpixel = true, Hinting = SKFontHinting.None };
+        using var paint = new SKPaint();
+        using var builder = new SKTextBlobBuilder();
+        var run = builder.AllocateHorizontalRun(font, glyphs.Length, 0);
+        face.Shaper.GetScale(out var scale, out _);
+        var x = 4f;
+        for (var i = 0; i < glyphs.Length; i++)
+        {
+            run.Glyphs[i] = (ushort)glyphs[i].Glyph;
+            run.Positions[i] = x;
+            x += glyphs[i].Advance * size / scale;
+        }
+
+        using var blob = builder.Build();
+        canvas.DrawText(blob, 0, 80, paint);
+        canvas.Flush();
+        return bitmap.GetPixelSpan().ToArray();
     }
 
     [Theory]

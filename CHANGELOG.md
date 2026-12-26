@@ -35,6 +35,7 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 - **Raffica Write speaks to Narrator when the caret moves.** With the Windows screen reader the arrow keys said nothing; now the character, word, line or selection is read. Messages in the status bar of Raffica Write and Raffica PDF are read too.
 - **Opening the Comments or the Outline pane in Raffica Write is faster.** The pane no longer makes the window lay itself out again before it appears (15 to 25 ms on a Windows PC).
+- **Emoji and Chinese or Japanese text need far less memory in Raffica Write.** The font of the system for such characters is no longer read into memory whole; on a Mac the emoji font alone took about 540 MB.
 
 ## [0.3.0] – 2026-12-08
 
