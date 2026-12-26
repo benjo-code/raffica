@@ -151,8 +151,10 @@ internal sealed partial class GridView
         }
 
         var from = FrameMeasured is null ? 0 : Stopwatch.GetTimestamp();
+        Raffica.Fonts.TmpTrace.Mark("frame build begins");
         _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
         LastFrame = _builder.Build(viewport, _selection);
+        Raffica.Fonts.TmpTrace.Mark("frame build done");
         _buildMs = from == 0 ? 0 : _buildMs + Stopwatch.GetElapsedTime(from).TotalMilliseconds;
         (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;

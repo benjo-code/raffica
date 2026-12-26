@@ -1,0 +1,40 @@
+# Throwaway (branch tmp/m523-mac-open, never merged): where the time and the memory of a large file go on GitHub-hosted Macs.
+name: tmp-m523-mac-open
+on:
+  push:
+    branches: [tmp/m523-mac-open]
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, rid: osx-x64 }
+          - { runner: macos-15, rid: osx-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish
+        run: |
+          dotnet publish src/Raffica.Sheets -c Release -r ${{ matrix.rid }} -o out/app | tail -3
+          dotnet publish bench/sheets-corpus -c Release -r ${{ matrix.rid }} -o out/sheets-corpus | tail -3
+          out/sheets-corpus/sheets-corpus generate --large --out out/sheets-data
+      - name: Run
+        timeout-minutes: 25
+        run: bash tmp-mac/run.sh 2>&1 | tee out/run.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-${{ matrix.rid }}
+          path: |
+            out/run.txt
+            out/log
+          retention-days: 14

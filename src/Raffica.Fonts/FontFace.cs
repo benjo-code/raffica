@@ -17,6 +17,91 @@ public sealed class FontFace : IDisposable
     private readonly Blob _blob;
     private readonly Face _face;
 
+#pragma warning disable
+    private FontFace(string family, bool bold, bool italic, SKTypeface typeface)
+    {
+        Family = family;
+        Bold = bold;
+        Italic = italic;
+        Typeface = typeface;
+        _face = new Face((_, tag) =>
+        {
+            uint name = tag;
+            if (name is 0x73626978 or 0x43424454 or 0x53564720)
+            {
+                return Blob.Empty;
+            }
+
+            var size = typeface.GetTableSize(name);
+            if (size <= 0)
+            {
+                return Blob.Empty;
+            }
+
+            var at = System.Diagnostics.Stopwatch.GetTimestamp();
+            var memory = Marshal.AllocCoTaskMem(size);
+            var ok = typeface.TryGetTableData(name, 0, size, memory);
+            TmpTrace.Mark($"font table {tag} {size} bytes ok={ok} {System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds:0.00} ms");
+            return ok ? new Blob(memory, size, MemoryMode.ReadOnly, () => Marshal.FreeCoTaskMem(memory)) : Blob.Empty;
+        });
+        _face.UnitsPerEm = typeface.UnitsPerEm;
+        _face.GlyphCount = typeface.GlyphCount;
+        Shaper = new Font(_face);
+        const float probe = 1000f;
+        using var font = new SKFont(Typeface, probe);
+        font.GetFontMetrics(out var metrics);
+        Ascent = -metrics.Ascent / probe;
+        Descent = metrics.Descent / probe;
+        LineGap = Math.Max(0f, metrics.Leading / probe);
+    }
+
+    internal static FontFace? FromTypefaceAs(string way, SKTypeface typeface, string family, bool bold, bool italic)
+    {
+        var at = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (way == "tables")
+        {
+            var face = new FontFace(family, bold, italic, typeface);
+            TmpTrace.Mark($"font face by tables {System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds:0.00} ms");
+            return face;
+        }
+
+        using var stream = typeface.OpenStream(out var faceIndex);
+        var opened = System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+        if (stream is null || stream.Length <= 0)
+        {
+            return null;
+        }
+
+        FontFace made;
+        double read;
+        if (way == "old")
+        {
+            var bytes = new byte[stream.Length];
+            if (stream.Read(bytes, bytes.Length) != bytes.Length)
+            {
+                return null;
+            }
+
+            read = System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds - opened;
+            made = FromBytes(family, bold, italic, bytes, faceIndex, (data, index) => SKTypeface.FromData(data, index) ?? typeface);
+        }
+        else
+        {
+            var pinned = GC.AllocateUninitializedArray<byte>(stream.Length, pinned: true);
+            if (stream.Read(pinned, pinned.Length) != pinned.Length)
+            {
+                return null;
+            }
+
+            read = System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds - opened;
+            made = FromPinned(family, bold, italic, pinned, faceIndex, (data, index) => SKTypeface.FromData(data, index) ?? typeface);
+        }
+
+        var total = System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+        TmpTrace.Mark($"font file way={way} {stream.Length} bytes open={opened:0.00} read={read:0.00} make={total - opened - read:0.00} total={total:0.00} ms");
+        return made;
+    }
+
     private FontFace(string family, bool bold, bool italic, IntPtr memory, int length, byte[]? pinnedBytes, int faceIndex, Func<SKData, int, SKTypeface?>? load = null)
     {
         Family = family;
@@ -67,9 +152,9 @@ public sealed class FontFace : IDisposable
     {
         Shaper.Dispose();
         _face.Dispose();
-        _blob.Dispose();
+        _blob?.Dispose();
         Typeface.Dispose();
-        _data.Dispose();
+        _data?.Dispose();
         GC.KeepAlive(_pinnedBytes);
     }
 
@@ -91,7 +176,7 @@ public sealed class FontFace : IDisposable
     /// a face draws with <paramref name="typeface"/> itself, so the caller must not dispose it.
     /// </summary>
     public static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic) =>
-        FromTypeface(typeface, family, bold, italic, SKTypeface.FromData);
+        FromTypefaceAs(TmpTrace.Font, typeface, family, bold, italic);
 
     /// <summary>The same with the step that makes a typeface of the bytes as a parameter, for a test of a font it refuses.</summary>
     internal static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic, Func<SKData, int, SKTypeface?> load)

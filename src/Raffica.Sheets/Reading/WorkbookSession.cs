@@ -412,7 +412,9 @@ internal sealed class WorkbookSession : IDisposable
             return;
         }
 
+        Raffica.Fonts.TmpTrace.Mark("before compaction " + Raffica.Fonts.TmpTrace.Memory() + $" ws={Environment.WorkingSet / 1048576.0:0.0}");
         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        Raffica.Fonts.TmpTrace.Mark("after compaction " + Raffica.Fonts.TmpTrace.Memory() + $" ws={Environment.WorkingSet / 1048576.0:0.0}");
         _compactions++;
     }
 
@@ -476,6 +478,7 @@ internal sealed class WorkbookSession : IDisposable
         // A text file has two steps: a read of a part of the rest would not know the types of its columns.
         var stopRow = _textFile is not null && Scene(index) is not null ? int.MaxValue : ReadSteps.Next(Scene(index)?.Sheet.LoadedRows ?? 0);
         _beforeStep?.Invoke(new ReadStep(index, stopRow, token));
+        Raffica.Fonts.TmpTrace.Mark($"read begins, to row {stopRow}");
         if (_textFile is not null && stopRow == int.MaxValue)
         {
             _import = _textFile.ReadRest(token);
@@ -484,6 +487,8 @@ internal sealed class WorkbookSession : IDisposable
 
         var sheet = _workbook.Sheets[index];
         _workbookFile?.ReadRows(sheet, stopRow, token);
+
+        Raffica.Fonts.TmpTrace.Mark($"read done, to row {stopRow}");
 
         // Blank lines at the end of the first screen of a text file have no cells, so that the rows of its cells are all that is sure to be read.
         Publish(sheet, sheet.IsLoaded ? int.MaxValue : _textFile is null ? stopRow : sheet.Cells.RowCount);

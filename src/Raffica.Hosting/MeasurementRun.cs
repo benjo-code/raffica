@@ -190,6 +190,8 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
 
     /// <summary>Called when <c>second-page</c> is written, before the run ends. An app overrides it for a line that only it has.</summary>
     /// <param name="from">The start of the time of the second file, as <see cref="Stopwatch.GetTimestamp"/> gives it.</param>
+    internal static Action? MemoryWritten;
+
     protected virtual void AfterSecondPage(long from)
     {
     }
@@ -313,6 +315,7 @@ internal class MeasurementRun(Window window, IMeasuredWindow measured, TextWrite
         using var process = Process.GetCurrentProcess();
         process.Refresh();
         Write(MemoryLine(OperatingSystem.IsWindows() ? process.PrivateMemorySize64 : process.WorkingSet64));
+        MemoryWritten?.Invoke();
         Finish(Success);
     }
 

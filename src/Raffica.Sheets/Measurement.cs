@@ -51,6 +51,12 @@ internal sealed partial class Measurement : MeasurementRun
     /// <summary>Starts the run the command line asks for.</summary>
     public void Start()
     {
+        MemoryWritten = () =>
+        {
+            Console.Error.WriteLine("GC " + Raffica.Fonts.TmpTrace.Memory());
+            Console.Error.WriteLine("READY");
+            Thread.Sleep(TimeSpan.FromSeconds(Raffica.Fonts.TmpTrace.Pause));
+        };
         _window.FileFailed += OnFileFailed;
         var kind = KindOf(_options.MeasureSwitch);
         if (kind == MeasurementKind.Second)
@@ -92,6 +98,7 @@ internal sealed partial class Measurement : MeasurementRun
     {
         if (_window.Workspace.Active is { } tab)
         {
+            Raffica.Fonts.TmpTrace.Mark("second page " + Raffica.Fonts.TmpTrace.Memory());
             Write(SecondCellsLine(Stopwatch.GetElapsedTime(from, tab.View.Cells.CellsDrawnAt).TotalMilliseconds));
         }
     }

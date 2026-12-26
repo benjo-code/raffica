@@ -35,6 +35,12 @@ internal sealed class SkiaSystemFonts : ISystemFonts
 
     public FontFace? MatchCharacter(int codepoint, bool bold, bool italic)
     {
+        if (TmpTrace.NoFallback)
+        {
+            return null;
+        }
+
+        TmpTrace.Mark("fallback asked");
         try
         {
             // Not disposed here: a face may draw with it, and Skia hands out one object for one font.
@@ -46,6 +52,7 @@ internal sealed class SkiaSystemFonts : ISystemFonts
                 return null;
             }
 
+            TmpTrace.Mark("fallback matched: " + typeface.FamilyName);
             var key = (typeface.FamilyName, typeface.FontWeight, typeface.FontWidth, typeface.FontSlant, bold, italic);
             return _fallbackFaces.Find(key, codepoint, () => FontFace.FromTypeface(typeface, typeface.FamilyName, bold, italic));
         }

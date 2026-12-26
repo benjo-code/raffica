@@ -47,7 +47,7 @@ internal sealed partial class SheetsWindow
         return new OpenFlow(
             Workspace,
             static (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
-                path, isCsv, csv, CultureInfo.CurrentCulture, DateOnly.FromDateTime(DateTime.Now), null, null, token, WorkbookSession.RestHold),
+                path, isCsv, csv, CultureInfo.CurrentCulture, DateOnly.FromDateTime(DateTime.Now), null, null, token, TimeSpan.FromMilliseconds(TmpTrace.Hold)),
             CreateTab,
             ReportFailures);
     }
@@ -81,15 +81,18 @@ internal sealed partial class SheetsWindow
 
     private SheetsTab CreateTab(string path, WorkbookSession session)
     {
+        TmpTrace.Mark("tab begins");
         var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
         tab.View.Cells.FirstCellsDrawn += () =>
         {
+            TmpTrace.Mark("event FirstCellsDrawn");
             ReleaseBandInTwoFrames();
             FirstCellsDrawn?.Invoke();
         };
         tab.View.Cells.FirstFrameDrawn += () =>
         {
             // The rest of the file was waiting for this picture.
+            TmpTrace.Mark("event FirstFrameDrawn, release");
             tab.Session.ReleaseRead();
 
             // An empty sheet has no cells to wait for.

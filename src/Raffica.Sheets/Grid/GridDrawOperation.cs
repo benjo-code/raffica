@@ -76,6 +76,7 @@ internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintG
             return;
         }
 
+        Raffica.Fonts.TmpTrace.Mark("paint begins");
         using (var lease = feature.Lease())
         {
             if (timed is null)
@@ -88,6 +89,7 @@ internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintG
             }
         }
 
+        Raffica.Fonts.TmpTrace.Mark("paint done");
         drawn?.Invoke();
     }
 

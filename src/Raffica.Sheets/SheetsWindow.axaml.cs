@@ -289,7 +289,12 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     // The files of a later launch, on the thread of the pipe.
     internal void OnHandover(IReadOnlyList<string> paths)
     {
-        Dispatcher.Post(() => HandoverArrived?.Invoke());
+        Raffica.Fonts.TmpTrace.Mark("handover on the pipe");
+        Dispatcher.Post(() =>
+        {
+            Raffica.Fonts.TmpTrace.Zero();
+            HandoverArrived?.Invoke();
+        });
         _handover.Receive(paths);
     }
 

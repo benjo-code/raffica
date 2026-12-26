@@ -99,7 +99,9 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
 
             if (found.Session is { } session)
             {
+                Raffica.Fonts.TmpTrace.Mark("session on the UI thread");
                 Add(full, session);
+                Raffica.Fonts.TmpTrace.Mark("tab added");
             }
 
             return found.Error;
@@ -129,6 +131,8 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
 
     private async Task<Found> ReadAsync(string path, IReadOnlyList<string> open, CancellationToken token)
     {
+        Raffica.Fonts.TmpTrace.Mark("open begins");
+
         // To open one is refused as if the user might not read it.
         if (Directory.Exists(path))
         {

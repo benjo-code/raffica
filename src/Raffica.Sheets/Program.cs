@@ -16,6 +16,12 @@ internal static class Program
         // Native AOT: AppContext must be initialized before any other thread starts.
         _ = AppContext.GetData("System.GC.Server");
 
+        if (args is ["--tmp-font-probe"])
+        {
+            Raffica.Fonts.TmpFontProbe.Run(Console.Out);
+            return 0;
+        }
+
         SheetsOptions options;
         try
         {
