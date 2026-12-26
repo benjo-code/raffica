@@ -5,6 +5,9 @@ namespace Raffica.Fonts;
 /// <summary>The installed fonts of the operating system, through Skia's font manager.</summary>
 internal sealed class SkiaSystemFonts : ISystemFonts
 {
+    private const string AppleEmoji = "Apple Color Emoji";
+    private const string AppleEmojiPath = "/System/Library/Fonts/Apple Color Emoji.ttc";
+
     private readonly FallbackFaceCache _fallbackFaces = new();
 
     public FontFace? Match(string family, bool bold, bool italic)
@@ -25,7 +28,7 @@ internal sealed class SkiaSystemFonts : ISystemFonts
                 return null;
             }
 
-            return FontFace.FromTypeface(typeface, family, bold, italic);
+            return FaceOf(typeface, family, bold, italic);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         {
@@ -47,13 +50,19 @@ internal sealed class SkiaSystemFonts : ISystemFonts
             }
 
             var key = (typeface.FamilyName, typeface.FontWeight, typeface.FontWidth, typeface.FontSlant, bold, italic);
-            return _fallbackFaces.Find(key, codepoint, () => FontFace.FromTypeface(typeface, typeface.FamilyName, bold, italic));
+            return _fallbackFaces.Find(key, codepoint, () => FaceOf(typeface, typeface.FamilyName, bold, italic));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         {
             return null;
         }
     }
+
+    // The installed emoji font of macOS draws small pictures larger than their advance, so it cannot be drawn with, and it has 188 MB, so
+    // it cannot be read either. The font opened from its file draws the pictures in their own size.
+    private static FontFace? FaceOf(SKTypeface typeface, string family, bool bold, bool italic) =>
+        (OperatingSystem.IsMacOS() && typeface.FamilyName == AppleEmoji ? FontFace.FromFile(AppleEmojiPath, typeface, family, bold, italic) : null)
+        ?? FontFace.FromTypeface(typeface, family, bold, italic);
 
     private static SKFontStyle StyleOf(bool bold, bool italic) => new(
         bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
