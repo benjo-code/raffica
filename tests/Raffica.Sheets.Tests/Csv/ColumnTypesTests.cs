@@ -307,6 +307,29 @@ public sealed class ColumnTypesTests : IDisposable
     }
 
     [Fact]
+    public void ATypeIsAskedOfTextsWithoutAStringForEach()
+    {
+        const int Rows = 100_000;
+        var text = new StringBuilder("n\n");
+        for (var i = 0; i < Rows; i++)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"text {i}\n");
+        }
+
+        var import = _files.ReadText(text.ToString());
+
+        // Dates, so that the pass that finds their style runs too.
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var retype = Set(import, 0, ColumnType.Date);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal((0, Rows), (retype.Converted, retype.LeftAsText));
+
+        // The new blocks of the column; a string for each text would add about 7 times as much.
+        Assert.InRange(allocated, 0, 4 * 1024 * 1024);
+    }
+
+    [Fact]
     public void WhatCannotBeChangedIsRefused()
     {
         var import = _files.ReadText("n\n1\n2\n");

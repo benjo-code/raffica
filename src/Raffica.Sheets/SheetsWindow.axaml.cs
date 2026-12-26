@@ -102,6 +102,9 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     /// <summary>Raised when files reach the window, whatever way they came.</summary>
     internal event Action<IReadOnlyList<string>>? FilesArrived;
 
+    /// <summary>Raised when the files of a later launch arrive, before anything is checked or opened: where the time of a second file begins (see <see cref="Measurement"/>).</summary>
+    internal event Action? HandoverArrived;
+
     /// <summary>The title bar: the spine label, the chips and the command search.</summary>
     internal TitleBar Bar { get; }
 
@@ -284,7 +287,11 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     }
 
     // The files of a later launch, on the thread of the pipe.
-    internal void OnHandover(IReadOnlyList<string> paths) => _handover.Receive(paths);
+    internal void OnHandover(IReadOnlyList<string> paths)
+    {
+        Dispatcher.Post(() => HandoverArrived?.Invoke());
+        _handover.Receive(paths);
+    }
 
     /// <summary>The files of the host (macOS) are checked off the UI thread, like the files of the pipe.</summary>
     public void Handover(IReadOnlyList<string> paths) => _ = Task.Run(() => OnHandover(paths));

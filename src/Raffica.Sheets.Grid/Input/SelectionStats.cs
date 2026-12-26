@@ -39,7 +39,7 @@ public sealed record SelectionStats(long Count, long Numbers, double Sum, double
         ranges.Sort((a, b) => a.First.Row.CompareTo(b.First.Row));
         var total = new Total(token);
         (int First, int Last)[] shown = [.. sheet.Lines.Rows.Shown()];
-        Func<CellValue, bool> add = total.Add;
+        Func<CellKind, double, bool> add = total.Add;
         for (var col = 0; col < sheet.Cells.ColumnCount; col++)
         {
             token.ThrowIfCancellationRequested();
@@ -77,7 +77,7 @@ public sealed record SelectionStats(long Count, long Numbers, double Sum, double
                 }
 
                 var end = Math.Min(last, shown[index].Last);
-                sheet.Cells.VisitColumn(col, Math.Max(row, shown[index].First), end, add);
+                sheet.Cells.VisitNumbers(col, Math.Max(row, shown[index].First), end, add);
                 row = end < last ? sheet.Cells.FindRow(col, end + 1, last, filled: true) : -1;
             }
         }
@@ -100,21 +100,21 @@ public sealed record SelectionStats(long Count, long Numbers, double Sum, double
 
         public double Max { get; private set; } = double.NegativeInfinity;
 
-        public bool Add(CellValue value)
+        public bool Add(CellKind kind, double number)
         {
             if (++Count % CellsPerCheck == 0)
             {
                 token.ThrowIfCancellationRequested();
             }
 
-            if (value.Kind == CellKind.Number)
+            if (kind == CellKind.Number)
             {
                 Numbers++;
-                Sum += value.Number;
-                Min = Math.Min(Min, value.Number);
-                Max = Math.Max(Max, value.Number);
+                Sum += number;
+                Min = Math.Min(Min, number);
+                Max = Math.Max(Max, number);
             }
-            else if (value.Kind == CellKind.Error)
+            else if (kind == CellKind.Error)
             {
                 Errors++;
             }

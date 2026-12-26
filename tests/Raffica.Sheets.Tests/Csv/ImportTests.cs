@@ -134,6 +134,22 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(46095, sheet.Cells.Get(1, 1).Number);
     }
 
+    [Fact]
+    public void TextsAreSharedWithinAColumnAndNotAcrossColumns()
+    {
+        var import = _files.ReadText("h,i\na,a\na,b\n");
+        var (strings, cells) = (import.Workbook.Strings, import.Workbook.Sheets[0].Cells);
+
+        Assert.Equal(5, strings.Count);
+        Assert.Equal(cells.TextId(1, 0), cells.TextId(2, 0));
+        Assert.NotEqual(cells.TextId(1, 0), cells.TextId(1, 1));
+
+        // The ids are those of one column after the other, in the order of the first cell of each text.
+        Assert.Equal([0, 1, 1], Enumerable.Range(0, 3).Select(row => cells.TextId(row, 0)));
+        Assert.Equal([2, 3, 4], Enumerable.Range(0, 3).Select(row => cells.TextId(row, 1)));
+        Assert.Equal(["h", "a", "i", "a", "b"], Enumerable.Range(0, strings.Count).Select(strings.TextOf));
+    }
+
     // A column that becomes one of dates later adds no style, because others read the table by then.
     [Theory]
     [InlineData("")]

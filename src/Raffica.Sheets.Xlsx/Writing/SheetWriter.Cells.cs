@@ -96,7 +96,6 @@ internal sealed partial class SheetWriter
         var kind = block is null ? CellKind.Empty : (CellKind)block.Kinds[index];
         var style = block?.StyleAt(index) ?? 0;
         var formula = block?.FormulaAt(index) ?? -1;
-        var text = kind == CellKind.Text && extra.RawValue is null ? _workbook.Strings[block!.Codes![index]] : default;
 
         writer.Start("c");
         writer.Reference("r", at.Row, at.Col);
@@ -105,7 +104,7 @@ internal sealed partial class SheetWriter
             writer.Attribute("s", style);
         }
 
-        writer.Attribute("t", extra.RawValue is not null ? extra.RawType == "n" ? null : extra.RawType : TypeOf(kind, text, formula >= 0));
+        writer.Attribute("t", extra.RawValue is not null ? extra.RawType == "n" ? null : extra.RawType : TypeOf(kind, block, index, formula >= 0));
         writer.Attribute("cm", extra.CellMetadata);
         writer.Attribute("vm", extra.ValueMetadata);
         writer.Flag("ph", extra.Phonetic);
@@ -122,7 +121,7 @@ internal sealed partial class SheetWriter
         }
         else if (kind != CellKind.Empty)
         {
-            WriteValue(writer, kind, text, block!, index, formula >= 0);
+            WriteValue(writer, kind, block!, index, formula >= 0);
         }
 
         writer.Raw(extra.ChildXml);
@@ -130,27 +129,30 @@ internal sealed partial class SheetWriter
     }
 
     // A formatted text is no result a formula can have, but a file may say so.
-    private static string? TypeOf(CellKind kind, in PooledText text, bool isResult) => kind switch
+    private string? TypeOf(CellKind kind, CellBlock? block, int index, bool isResult) => kind switch
     {
-        CellKind.Text when isResult && text.RichXml is null => "str",
-        CellKind.Text => text.SharedIndex >= 0 ? "s" : "inlineStr",
+        CellKind.Text when isResult && _workbook.Strings.RichXmlOf(block!.Codes![index]) is null => "str",
+        CellKind.Text => _workbook.Strings.SharedIndexOf(block!.Codes![index]) >= 0 ? "s" : "inlineStr",
         CellKind.Bool => "b",
         CellKind.Error => "e",
         _ => null,
     };
 
-    private void WriteValue(PartWriter writer, CellKind kind, in PooledText text, CellBlock block, int index, bool isResult)
+    private void WriteValue(PartWriter writer, CellKind kind, CellBlock block, int index, bool isResult)
     {
-        if (kind == CellKind.Text && !(isResult && text.RichXml is null))
+        // A cell that refers to the shared strings needs no text, so none is read for it.
+        if (kind == CellKind.Text && !(isResult && _workbook.Strings.RichXmlOf(block.Codes![index]) is null))
         {
-            if (text.SharedIndex < 0)
+            var id = block.Codes![index];
+            var sharedIndex = _workbook.Strings.SharedIndexOf(id);
+            if (sharedIndex < 0)
             {
-                WriteInline(writer, text);
+                WriteInline(writer, id);
                 return;
             }
 
             writer.Start("v");
-            writer.Number(text.SharedIndex);
+            writer.Number(sharedIndex);
             writer.End();
             return;
         }
@@ -159,8 +161,9 @@ internal sealed partial class SheetWriter
         switch (kind)
         {
             case CellKind.Text:
-                CellLimits.CheckText(text.Text.Length, _partName);
-                writer.Text(text.Text);
+                var text = _workbook.Strings.TextOf(block.Codes![index]);
+                CellLimits.CheckText(text.Length, _partName);
+                writer.Text(text);
                 break;
             case CellKind.Error:
                 writer.Xml.WriteString(NameOf((CellError)block.Codes![index]));
@@ -173,17 +176,17 @@ internal sealed partial class SheetWriter
         writer.End();
     }
 
-    private void WriteInline(PartWriter writer, in PooledText text)
+    private void WriteInline(PartWriter writer, int id)
     {
-        CellLimits.CheckText(text.Text.Length, _partName);
+        CellLimits.CheckText(_workbook.Strings.SpanOf(id).Length, _partName);
         writer.Start("is");
-        if (text.RichXml is null)
+        if (_workbook.Strings.RichXmlOf(id) is { } richXml)
         {
-            writer.Element("t", text.Text);
+            writer.Raw(richXml);
         }
         else
         {
-            writer.Raw(text.RichXml);
+            writer.Element("t", _workbook.Strings.TextOf(id));
         }
 
         writer.End();

@@ -83,21 +83,30 @@ internal static class Samples
         return nodes > 0 ? 0 : 1;
     }
 
-    /// <summary>The 95th percentile of reading 5,000 values of a fresh snapshot, at places all over the sheet that were not looked at before.</summary>
+    /// <summary>The 95th percentile of reading 5,000 values of a fresh snapshot with the strings of their texts, at places all over the sheet that were not looked at before.</summary>
     private static double ReadViewports(CellStore cells)
     {
         var cols = Math.Min(cells.ColumnCount, 50);
         var rows = Math.Min(cells.RowCount, (ViewportValues + cols - 1) / cols);
         var values = new CellValue[rows * cols];
         var times = new double[Viewports];
+        var characters = 0L;
         for (var i = 0; i < times.Length; i++)
         {
             var top = (int)((cells.RowCount - rows) * (long)i / times.Length);
             var start = Stopwatch.GetTimestamp();
             cells.Snapshot().Read(top, 0, rows, cols, values);
+
+            // A value read from a cell makes its string only when it is asked for, as a view does.
+            foreach (ref readonly var value in values.AsSpan())
+            {
+                characters += value.Text?.Length ?? 0;
+            }
+
             times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
 
+        GC.KeepAlive(characters);
         return Percentile(times, 95);
     }
 

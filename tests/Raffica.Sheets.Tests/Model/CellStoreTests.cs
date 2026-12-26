@@ -86,6 +86,53 @@ public sealed class CellStoreTests
     }
 
     [Fact]
+    public void ReadingCellsMakesNoStrings()
+    {
+        const int Rows = 2_000;
+        var store = new CellStore(new StringPool());
+        for (var row = 0; row < Rows; row++)
+        {
+            store.Set(row, 0, CellValue.Str($"text {row}"));
+        }
+
+        var values = new CellValue[Rows];
+        var cells = store.Snapshot();
+        cells.Read(0, 0, 1, 1, values);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        cells.Read(0, 0, Rows, 1, values);
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(Enumerable.Range(0, Rows).Select(row => $"text {row}"), values.Select(v => v.Text));
+        Assert.Same(values[7].Text, cells.Get(7, 0).Text);
+    }
+
+    [Fact]
+    public void AValueReadFromACellEqualsOneMadeOfAString()
+    {
+        var (pool, other) = (new StringPool(), new StringPool());
+        var (store, stranger) = (new CellStore(pool), new CellStore(other));
+        store.SetTextId(0, 0, pool.AddShared(0, "a", null));
+        store.SetTextId(1, 0, pool.AddShared(1, "a", null));
+        store.SetTextId(2, 0, pool.AddShared(2, "b", null));
+        store.SetTextId(3, 0, pool.AddShared(3, string.Empty, null));
+        stranger.SetTextId(0, 0, other.AddShared(9, "a", null));
+        var a = store.Get(0, 0);
+
+        Assert.Equal((CellKind.Text, 0d, "a", CellError.None), (a.Kind, a.Number, a.Text, a.Error));
+        Assert.All([store.Get(0, 0), store.Get(1, 0), stranger.Get(0, 0), CellValue.Str("a")], same =>
+        {
+            Assert.True(a == same && same == a);
+            Assert.Equal(a.GetHashCode(), same.GetHashCode());
+            Assert.Equal(CellValue.Str("a").ToString(), same.ToString());
+        });
+        Assert.All([store.Get(2, 0), store.Get(3, 0), CellValue.Str("A"), default, CellValue.Num(0)], another => Assert.True(a != another && another != a));
+
+        // An empty text is not a missing one.
+        Assert.Equal(CellValue.Str(string.Empty), store.Get(3, 0));
+        Assert.NotEqual(new CellValue(CellKind.Text, 0, null, CellError.None), store.Get(3, 0));
+    }
+
+    [Fact]
     public void ReadGivesARectangleInRowMajorOrder()
     {
         var store = NewStore();
@@ -439,5 +486,45 @@ public sealed class CellStoreTests
         Assert.Throws<ArgumentOutOfRangeException>(() => cells.FindRow(2, 0, CellRef.MaxRows, true));
 
         int Find(int from, int to, bool filled) => cells.FindRow(2, from, to, filled);
+    }
+
+    [Fact]
+    public void KindsAndNumbersOfASnapshotAreThoseOfItsValues()
+    {
+        var store = new CellStore(new StringPool());
+        store.Set(0, 1, CellValue.Num(-2.5));
+        store.Set(1, 1, CellValue.Str("7"));
+        store.Set(2, 1, CellValue.Bool(true));
+        store.Set(3, 1, CellValue.Err(CellError.NA));
+        store.SetStyle(4, 1, 3);
+        store.SetFormula(5, 1, 0);
+        store.Set(5_000, 1, CellValue.Num(9));
+        var cells = store.Snapshot();
+
+        int[] rows = [0, 1, 2, 3, 4, 5, 6, 2_000, 5_000];
+        Assert.All(rows, row => Assert.Equal(cells.Get(row, 1).Kind, cells.KindOf(row, 1)));
+        Assert.Equal(CellKind.Empty, cells.KindOf(0, 9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => cells.KindOf(CellRef.MaxRows, 0));
+
+        foreach (var (first, last) in new[] { (0, CellRef.MaxRows - 1), (2, 5), (4, 4), (6, 4_999) })
+        {
+            var (values, numbers) = (new List<(CellKind, double)>(), new List<(CellKind, double)>());
+            var lookedAtValues = cells.VisitColumn(1, first, last, value =>
+            {
+                values.Add((value.Kind, value.Number));
+                return true;
+            });
+            var lookedAtNumbers = cells.VisitNumbers(1, first, last, (kind, number) =>
+            {
+                numbers.Add((kind, number));
+                return true;
+            });
+
+            Assert.Equal(values, numbers);
+            Assert.Equal(lookedAtValues, lookedAtNumbers);
+        }
+
+        // It stops where it is told to, and a column that was never written is not looked at.
+        Assert.Equal((2, 0), (cells.VisitNumbers(1, 0, 100, (kind, _) => kind == CellKind.Number), cells.VisitNumbers(9, 0, 100, (_, _) => true)));
     }
 }

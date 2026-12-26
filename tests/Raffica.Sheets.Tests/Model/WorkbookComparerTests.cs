@@ -306,4 +306,31 @@ public sealed class WorkbookComparerTests
             return workbook;
         }
     }
+
+    [Fact]
+    public void EqualTextsAreComparedWithoutAStringForEach()
+    {
+        const int Rows = 100_000;
+        var (expected, actual) = (Filled(), Filled());
+        WorkbookComparer.Differences(Sample(), Sample());
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Empty(WorkbookComparer.Differences(expected, actual));
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // The table of compared texts takes 4 bytes for each; two strings for each would take over 80.
+        Assert.True(bytes < 8 * Rows, bytes + " bytes for " + Rows + " texts");
+
+        static Workbook Filled()
+        {
+            var workbook = new Workbook();
+            var sheet = workbook.AddSheet("s");
+            for (var row = 0; row < Rows; row++)
+            {
+                sheet.Cells.Set(row, 0, CellValue.Str("text " + row));
+            }
+
+            return workbook;
+        }
+    }
 }

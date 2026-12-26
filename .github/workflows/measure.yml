@@ -1,4 +1,4 @@
-# Speed measurement of the shell probe, of the gallery app's frame, of the PDF app, of the Write app, of the Sheets libraries and of a reference app (the predecessor,
+# Speed measurement of the shell probe, of the gallery app's frame, of the PDF app, of the Write app, of the Sheets app with its libraries and of a reference app (the predecessor,
 # pinned by commit) on the project owner's own machines (real GPU, active display).
 #
 # SECURITY: This workflow executes repository code on personal machines, with the owner's user rights.
@@ -19,8 +19,9 @@
 #   branch while the workflow file runs from the dispatch ref (the runner group allows `dev` only). It is checked before anything is fetched:
 #   empty, a 40-hex commit id or a plain branch name, never pull/N/head or refs/pull/... (the check of linux-update-check.yml and
 #   windows-update-check.yml). Only the app comes from `ref`: it is checked out into `measured/` and published from there. The measuring tool
-#   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs, testdata/write-corpus) and this file stay those of the dispatch ref, so the
-#   limits are always the current ones. The exception is the target `sheets`: its bench holds the limits and is built from `ref` too. The target `reference` takes its commit from `reference_ref` and rejects a `ref`.
+#   (bench/shell-probe/measure.cs with its limit tables), the test files (testdata/pdfs, testdata/write-corpus, testdata/sheets-corpus) and this file stay those of
+#   the dispatch ref, so the limits are always the current ones. The exception is the library bench of the target `sheets` (bench/sheets-bench): it holds its own limits and is built from `ref` too, as is the corpus tool that writes its large files;
+#   the app of that target is judged by measure.cs of the dispatch ref like the other apps. The target `reference` takes its commit from `reference_ref` and rejects a `ref`.
 # Procedure: bench/shell-probe/RUNNERS.md and bench/shell-probe/README.md; spec section 9.3.
 #
 #   gh workflow run measure.yml --ref dev -f platform=linux -f target=pdf -f note="<machine note>"
@@ -51,7 +52,7 @@ on:
         type: string
         required: true
       target:
-        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the Sheets libraries (headless, two files of 1,000,000 rows; milestone 5.1), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
+        description: What to measure, the gallery app's frame (default), the PDF app (the cases of milestone 2.1), the Write app (the cases of milestone 4.2, with the engine benchmark, and the typing case of 4.3a), the Sheets app (the cases of milestone 5.2.3, after the headless bench of its libraries on two files of 1,000,000 rows, milestone 5.1), the throwaway shell probe or a reference app (the predecessor, by its own startup protocol)
         type: choice
         default: gallery
         options: [gallery, probe, pdf, write, sheets, reference]
@@ -61,7 +62,7 @@ on:
         default: all
         options: [all, cold-reboot]
       rendering:
-        description: 'PDF and Write app on Windows and macOS: rendering path. app = the app''s own default (nothing set: software on Windows, Avalonia''s own path on macOS), software = RAFFICA_RENDERING=software, default = Avalonia''s default path (ANGLE on Windows) via RAFFICA_RENDERING=default'
+        description: 'PDF, Write and Sheets app on Windows and macOS: rendering path. app = the app''s own default (nothing set: software on Windows, Avalonia''s own path on macOS), software = RAFFICA_RENDERING=software, default = Avalonia''s default path (ANGLE on Windows) via RAFFICA_RENDERING=default'
         type: choice
         default: app
         options: [app, software, default]
@@ -95,18 +96,20 @@ permissions:
 env:
   AVALONIA_TELEMETRY_OPTOUT: '1'
   RID: ${{ fromJSON('{"windows":"win-x64","linux":"linux-x64","macos":"osx-x64","macos-hosted":"osx-arm64"}')[inputs.platform] }}
-  EXE: out/app/${{ inputs.target == 'gallery' && 'RafficaGallery' || inputs.target == 'pdf' && 'RafficaPdf' || inputs.target == 'write' && 'RafficaWrite' || inputs.target == 'sheets' && 'sheets-bench' || 'ShellProbe' }}${{ inputs.platform == 'windows' && '.exe' || '' }}
-  PROJECT: ${{ inputs.target == 'gallery' && 'src/Raffica.Gallery' || inputs.target == 'pdf' && 'src/Raffica.Pdf' || inputs.target == 'write' && 'src/Raffica.Write' || inputs.target == 'sheets' && 'bench/sheets-bench' || 'bench/shell-probe/ShellProbe' }}
+  EXE: out/app/${{ inputs.target == 'gallery' && 'RafficaGallery' || inputs.target == 'pdf' && 'RafficaPdf' || inputs.target == 'write' && 'RafficaWrite' || inputs.target == 'sheets' && 'RafficaSheets' || 'ShellProbe' }}${{ inputs.platform == 'windows' && '.exe' || '' }}
+  PROJECT: ${{ inputs.target == 'gallery' && 'src/Raffica.Gallery' || inputs.target == 'pdf' && 'src/Raffica.Pdf' || inputs.target == 'write' && 'src/Raffica.Write' || inputs.target == 'sheets' && 'src/Raffica.Sheets' || 'bench/shell-probe/ShellProbe' }}
   # The engine benchmark of the target write (bench/write-layout, published to out/engine next to the app).
   ENGINE_EXE: out/engine/write-layout-bench${{ inputs.platform == 'windows' && '.exe' || '' }}
+  # The library bench of the target sheets (bench/sheets-bench, published to out/bench next to the app).
+  BENCH_EXE: out/bench/sheets-bench${{ inputs.platform == 'windows' && '.exe' || '' }}
   OUT: out/measure-${{ github.run_id }}
   # The folder of the measured app inside the workspace: "measured/" when `ref` is given (never for the target reference), else the root.
   MEASURED_PREFIX: ${{ inputs.ref != '' && inputs.target != 'reference' && 'measured/' || '' }}
   FONTS: ${{ inputs.target == 'probe' && 'bench/shell-probe/ShellProbe/Assets/Fonts' || 'src/Raffica.Shell/Assets/Fonts' }}
-  # Only the PDF and the Write app on Windows and macOS read it (bench/shell-probe/README.md; the Write app takes the same choice as the PDF app); the child processes of measure.cs inherit it. Empty for every
+  # Only the PDF, the Write and the Sheets app on Windows and macOS read it (bench/shell-probe/README.md; the Write and the Sheets app take the same choice as the PDF app); the child processes of measure.cs inherit it. Empty for every
   # other target and platform (Linux ignores it) and for the input "app" (the app's own default: software on Windows, Avalonia's own path on
   # macOS); "software" asks for software rendering, "default" opts out to Avalonia's own default path on Windows.
-  RAFFICA_RENDERING: ${{ (inputs.target == 'pdf' || inputs.target == 'write') && (inputs.platform == 'windows' || inputs.platform == 'macos' || inputs.platform == 'macos-hosted') && inputs.rendering != 'app' && inputs.rendering || '' }}
+  RAFFICA_RENDERING: ${{ (inputs.target == 'pdf' || inputs.target == 'write' || inputs.target == 'sheets') && (inputs.platform == 'windows' || inputs.platform == 'macos' || inputs.platform == 'macos-hosted') && inputs.rendering != 'app' && inputs.rendering || '' }}
 
 jobs:
   measure:
@@ -310,7 +313,13 @@ jobs:
         working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
         run: dotnet publish bench/write-layout -c Release -r ${{ env.RID }} -o "${{ github.workspace }}/out/engine"
 
-      # The corpus tool of the target sheets writes the two large files the bench reads (the "app" of this target is the bench).
+      # The library bench of the target sheets, from the same folder (Native AOT; it refuses a JIT build).
+      - name: Publish the library bench (Native AOT, sheets)
+        if: inputs.target == 'sheets'
+        working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
+        run: dotnet publish bench/sheets-bench -c Release -r ${{ env.RID }} -o "${{ github.workspace }}/out/bench"
+
+      # The corpus tool of the target sheets writes the two large files that the library bench and the app cases read.
       - name: Publish the corpus tool (Native AOT, sheets)
         if: inputs.target == 'sheets'
         working-directory: ${{ inputs.ref != '' && 'measured' || '.' }}
@@ -349,7 +358,7 @@ jobs:
             $lines += "GPU: $($gpu.Name), driver $($gpu.DriverVersion), $($gpu.CurrentHorizontalResolution) x $($gpu.CurrentVerticalResolution) at $($gpu.CurrentRefreshRate) Hz"
           }
           $lines += "Power plan: " + ((powercfg /getactivescheme) -join ' ')
-          if ($env:TARGET -eq 'pdf' -or $env:TARGET -eq 'write') {
+          if ($env:TARGET -eq 'pdf' -or $env:TARGET -eq 'write' -or $env:TARGET -eq 'sheets') {
             $rendering = if ($env:RAFFICA_RENDERING) { $env:RAFFICA_RENDERING } else { 'app' }
             $lines += "Rendering override: $rendering"
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "Rendering override: $rendering" -Encoding utf8
@@ -411,7 +420,7 @@ jobs:
             echo "Processor: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.logicalcpu) logical processors"
             echo "RAM: $(sysctl -n hw.memsize | awk '{ printf "%.1f", $1 / 1073741824 }') GiB"
             echo "Power source: $(pmset -g batt 2>/dev/null | head -1 | sed -e "s/^Now drawing from //" || echo unknown)"
-            if [ "$TARGET" = pdf ] || [ "$TARGET" = write ]; then echo "Rendering override: ${RAFFICA_RENDERING:-app}"; fi
+            if [ "$TARGET" = pdf ] || [ "$TARGET" = write ] || [ "$TARGET" = sheets ]; then echo "Rendering override: ${RAFFICA_RENDERING:-app}"; fi
           } | tee "$OUT/machine.txt"
 
       # The measured app: the full commit id that was published (a branch name moves, so it is recorded), appended to the machine notes written
@@ -1107,9 +1116,10 @@ jobs:
         shell: bash
         run: dotnet run bench/shell-probe/measure.cs -- check --target write --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$GITHUB_STEP_SUMMARY"
 
-      # The Sheets libraries (bench/sheets-bench): both large files are generated (about 300 MB, not uploaded), then 2 warm-ups and 10 runs, each sample a process of its
+      # The target sheets, first the libraries (bench/sheets-bench): both large files are generated (about 300 MB, not uploaded), then 2 warm-ups and 10 runs, each sample a process of its
       # own. `--check` judges the first screens (100 ms), the span reader over a bare XmlReader (2 times), a viewport of 5,000 values (2 ms) and a scrolled frame, built and painted (95th percentile 16 ms, 99th 25 ms), and fails the job over a
       # limit; whole files, saves and memory are recorded (Docs/DECISIONS.md, "Raffica Sheets: model and XLSX layer (M5.1)"). On a hosted runner nothing is judged.
+      # The CSV of the bench has columns of its own and goes to the folder bench/ of the output: the CSVs directly in the output folder are those of measure.cs, which the check and the hosted summary of the app read.
       - name: Generate the large files (sheets)
         if: inputs.cases == 'all' && inputs.target == 'sheets'
         run: out/sheets-corpus/sheets-corpus${{ inputs.platform == 'windows' && '.exe' || '' }} generate --large --out out/sheets-data
@@ -1121,7 +1131,7 @@ jobs:
           MEASURED_DIR: ${{ inputs.ref != '' && 'measured' || '.' }}
         run: |
           $commit = ("$(git -C $env:MEASURED_DIR rev-parse HEAD)").Trim()
-          & "$env:EXE" run --data out/sheets-data --runs 10 --warmup 2 --machine windows --commit $commit --out "$env:OUT/sheets.csv" --check | Tee-Object -FilePath "$env:OUT/sheets.txt"
+          & "$env:BENCH_EXE" run --data out/sheets-data --runs 10 --warmup 2 --machine windows --commit $commit --out "$env:OUT/bench/sheets.csv" --check | Tee-Object -FilePath "$env:OUT/sheets.txt"
           $code = $LASTEXITCODE
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value (@('```') + @(Get-Content "$env:OUT/sheets.txt" | Where-Object { $_ -notmatch '^run ' }) + @('```')) -Encoding utf8
           exit $code
@@ -1136,10 +1146,82 @@ jobs:
           check=--check
           if [ "$PLATFORM" = macos-hosted ]; then check=; fi
           code=0
-          "$EXE" run --data out/sheets-data --runs 10 --warmup 2 --machine "$PLATFORM" --commit "$(git -C "$MEASURED_DIR" rev-parse HEAD)" --out "$OUT/sheets.csv" $check > "$OUT/sheets.txt" || code=$?
+          "$BENCH_EXE" run --data out/sheets-data --runs 10 --warmup 2 --machine "$PLATFORM" --commit "$(git -C "$MEASURED_DIR" rev-parse HEAD)" --out "$OUT/bench/sheets.csv" $check > "$OUT/sheets.txt" || code=$?
           cat "$OUT/sheets.txt"
           { echo '```'; grep -v '^run ' "$OUT/sheets.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
+
+      # The Sheets app (target sheets), the cases of milestone 5.2.3 (bench/shell-probe/README.md, "Measuring the Sheets app"). Every run gets a settings folder of its own, so a measurement never reads or writes the
+      # settings or the instance pipe of the user. The mode in the CSV is "sheets". The small files come from testdata/sheets-corpus of the checkout, the files of 1,000,000 rows from out/sheets-data (generated above).
+      # A failing case does not stop the others.
+      - name: Cold start (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case cold --testdata out/sheets-data --out ${{ env.OUT }}/cold.csv
+
+      - name: Warm start (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case warm --testdata out/sheets-data --out ${{ env.OUT }}/warm.csv
+
+      - name: CSV of 1,000,000 rows to the first cells (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case csv-1m --testdata out/sheets-data --out ${{ env.OUT }}/csv-1m.csv
+
+      - name: XLSX of 1,000,000 rows to the first cells (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case xlsx-1m --testdata out/sheets-data --out ${{ env.OUT }}/xlsx-1m.csv
+
+      - name: Second file in a running instance (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second --testdata out/sheets-data --out ${{ env.OUT }}/second.csv
+
+      - name: Second file, CSV of 1,000,000 rows (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second-csv-1m --testdata out/sheets-data --out ${{ env.OUT }}/second-csv-1m.csv
+
+      - name: Second file, XLSX of 1,000,000 rows (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second-xlsx-1m --testdata out/sheets-data --out ${{ env.OUT }}/second-xlsx-1m.csv
+
+      - name: Scrolling the CSV of 1,000,000 rows (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case scroll-csv --testdata out/sheets-data --out ${{ env.OUT }}/scroll-csv.csv
+
+      - name: Scrolling the XLSX of 1,000,000 rows (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case scroll-xlsx --testdata out/sheets-data --out ${{ env.OUT }}/scroll-xlsx.csv
+
+      - name: Jumps to the last cell and back, CSV (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-csv --testdata out/sheets-data --out ${{ env.OUT }}/jump-csv.csv
+
+      - name: Jumps to the last cell and back, XLSX (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-xlsx --testdata out/sheets-data --out ${{ env.OUT }}/jump-xlsx.csv
+
+      - name: Memory with the CSV of 1,000,000 rows open (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-csv --testdata out/sheets-data --out ${{ env.OUT }}/memory-csv.csv
+
+      - name: Memory with the XLSX of 1,000,000 rows open (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-xlsx --testdata out/sheets-data --out ${{ env.OUT }}/memory-xlsx.csv
+
+      - name: Size (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- size --target sheets --publish-dir out/app --fonts-dir ${{ env.MEASURED_PREFIX }}${{ env.FONTS }} --out ${{ env.OUT }}/size.csv
+
+      # The verdict against the limits of the Sheets app (s_sheetsBudgets in measure.cs; the library bench above judges its own). The table holds the fixed limits of milestone 5.2 only, and for Linux only (the second file with
+      # 1,000,000 rows, the scroll frames and the jump), until the budgets of milestone 5.2.3 are recorded. On Linux the check judges those and lists the app metrics as "not judged". On Windows and macOS it has no limit
+      # at all: it prints the medians into the job summary and fails with "no limits recorded for target sheets" (exit code 2), never a pass.
+      - name: Check against the limits (sheets, Windows)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' && runner.os == 'Windows' }}
+        shell: powershell
+        run: dotnet run bench/shell-probe/measure.cs -- check --target sheets --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$env:GITHUB_STEP_SUMMARY"
+
+      - name: Check against the limits (sheets, Linux, macOS)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' && runner.os != 'Windows' && inputs.platform != 'macos-hosted' }}
+        shell: bash
+        run: dotnet run bench/shell-probe/measure.cs -- check --target sheets --platform ${{ inputs.platform }} --in "${{ env.OUT }}/*.csv" --summary "$GITHUB_STEP_SUMMARY"
 
       # The verdict against the limits of Docs/DECISIONS.md ("Speed targets of the frame (M1)"), written to the job summary. It
       # fails the job above a limit or with a missing CSV; macOS has no limits and is indicative only. Two steps, because the
@@ -1156,9 +1238,9 @@ jobs:
 
       # The hosted macOS record (platform macos-hosted): no check step judges it, so the job summary lists the median of every case from the
       # CSVs (the same text is kept as summary.md in the artifact). Recorded, not judged. Written for macOS bash 3.2 and BSD awk: the values
-      # are sorted by sort first, awk reads the median per group.
+      # are sorted by sort first, awk reads the median per group. For the target sheets these are the CSVs of the app; the figures of the library bench are in its own step above and in bench/sheets.csv.
       - name: Summary of the hosted macOS record
-        if: ${{ !cancelled() && inputs.platform == 'macos-hosted' && inputs.target != 'reference' && inputs.target != 'sheets' }}
+        if: ${{ !cancelled() && inputs.platform == 'macos-hosted' && inputs.target != 'reference' }}
         shell: bash
         env:
           TARGET: ${{ inputs.target }}

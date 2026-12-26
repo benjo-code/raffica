@@ -95,6 +95,41 @@ public sealed class TextShaperTests
         Assert.True(shaper.Shape(new string('a', 32_767), Font(), Size, float.PositiveInfinity).IsCut);
     }
 
+    [Fact]
+    public void AStringIsKeptAndNotCopied()
+    {
+        const int Length = 4_000;
+        var text = string.Concat(Enumerable.Repeat("ab ", Length))[..Length];
+        _ = Shaper().Shape(text, Font(), Size, float.PositiveInfinity);
+
+        long Allocated(Func<TextShaper, ShapedText> shape)
+        {
+            var shaper = Shaper();
+            _ = shaper.Shape("warm up", Font(), Size, float.PositiveInfinity);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            _ = shape(shaper);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        var ofString = Allocated(shaper => shaper.Shape(text, Font(), Size, float.PositiveInfinity));
+        var ofCharacters = Allocated(shaper => shaper.Shape(text.AsSpan(), Font(), Size, float.PositiveInfinity));
+        Assert.InRange(ofCharacters - ofString, 2 * Length, 3 * Length);
+    }
+
+    [Fact]
+    public void AStringAndItsCharactersAreOneText()
+    {
+        var shaper = Shaper();
+        var shaped = shaper.Shape("Total", Font(), Size, 500);
+
+        Assert.Same(shaped, shaper.Shape("Total".AsSpan(), Font(), Size, 500));
+        Assert.Same(shaped, shaper.Shape("Subtotal Total".AsSpan(9), Font(), Size, 500));
+
+        // Of a long string only the characters that were looked at count, as before.
+        var start = new string('a', 2_000);
+        Assert.Same(shaper.Shape(start + "b", Font(), Size, 100), shaper.Shape(start + "c", Font(), Size, 100));
+    }
+
     [Theory]
     [InlineData('\u200B')]
     [InlineData('\u0301')]

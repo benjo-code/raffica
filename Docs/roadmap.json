@@ -458,6 +458,16 @@
       "date": "2026-12-25",
       "context": "Milestone 5.2b",
       "text": "More code moved into `Raffica.Hosting` than the common part of `Measurement`: the hand-over of files from a later launch, the start of a macOS app with files, the hidden live region and the close signal, so Raffica PDF and Raffica Write were changed too and are measured before and after. The type of a column in the fix bar can be set once the file is read to its end and until a cell is edited; the spec says \"afterwards\" without a limit, and milestone 5.3 decides what happens after an edit. Decision \"Raffica Sheets: the app (M5.2b)\" in `Docs/DECISIONS.md`."
+    },
+    {
+      "date": "2026-12-25",
+      "context": "Milestone 5.2.3",
+      "text": "The first-screen limit of section 5 of the Sheets spec (\"process start to the first 100 rows, at most 100 ms\") is read in the app as at most 100 ms from a file being handed to an already running Sheets to its first rows (owner). Cold and warm start get their own budgets from measurement, as PDF and Write do. Starting the app alone took longer than 100 ms in the measurements of milestone 5.2.2."
+    },
+    {
+      "date": "2026-12-25",
+      "context": "Milestone 5.2.3",
+      "text": "The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner)."
     }
   ],
   "subprojects": [
@@ -1642,11 +1652,13 @@
         {
           "id": "5.2.3",
           "title": "Sheets: speed and memory budgets (5.2c)",
-          "status": "open",
+          "status": "in-progress",
+          "plan": "superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md",
           "prerequisites": ["5.2.2"],
           "goal": "The speed and memory of the Sheets app are measured, limited and checked.",
           "tasks": [
-            { "text": "The app speed and memory budgets", "done": false }
+            { "text": "The app speed and memory budgets", "done": false },
+            { "text": "Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read", "done": true }
           ],
           "acceptance": [
             { "text": "The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop", "done": false },

@@ -45,7 +45,7 @@ internal sealed class CellBlock(long generation)
     public CellValue ValueAt(int index, StringPool strings) => (CellKind)Kinds[index] switch
     {
         CellKind.Number => CellValue.Num(Numbers![index]),
-        CellKind.Text => CellValue.Str(strings[Codes![index]].Text),
+        CellKind.Text => CellValue.Pooled(strings, Codes![index]),
         CellKind.Bool => CellValue.Bool(Numbers![index] != 0),
         CellKind.Error => CellValue.Err((CellError)Codes![index]),
         _ => default,

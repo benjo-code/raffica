@@ -10,9 +10,19 @@ namespace Raffica.Sheets.Reading;
 /// An open file and the one thread that uses it. The worker reads the sheets step by step (<see cref="ReadSteps"/>), the one asked for first, and answers questions in
 /// between: a job that can be answered interrupts the read, which then goes on where it was. The file and its model belong to the worker alone; everybody else reads
 /// what it publishes, immutable objects that each step replaces. Every member may be used from any thread, and none waits for the worker.
+/// A session can be opened with a hold: then what follows the first screen is not read before its frame was drawn, so that the read does not compete with that
+/// frame (<see cref="ReleaseRead"/>).
 /// </summary>
 internal sealed class WorkbookSession : IDisposable
 {
+    /// <summary>From this many texts of the pool and rows together, the heap is compacted when a text file was read to its end. A workbook never causes it.</summary>
+    internal const int CompactFrom = 200_000;
+
+    /// <summary>
+    /// How long the app's sessions wait at most for the first frame before they read on by themselves: the file of a tab that is never drawn is read all the same.
+    /// </summary>
+    internal static readonly TimeSpan RestHold = TimeSpan.FromMilliseconds(500);
+
     private readonly CultureInfo _culture;
     private readonly DateOnly _today;
     private readonly Action<ReadStep>? _beforeStep;
@@ -27,6 +37,8 @@ internal sealed class WorkbookSession : IDisposable
     private Workbook _workbook = null!;
     private CellStyles _styles = null!;
     private int _sheetsToRead;
+    private volatile int _compactions;
+    private volatile bool _hasReadAll;
 
     // Written by the worker, read by everybody. The order of the writes is a promise, because nobody waits for the event: first the scene, then what says something
     // about it (_csv, and the failures before any later step), and _outline last. So who sees a complete outline sees every scene complete.
@@ -45,8 +57,11 @@ internal sealed class WorkbookSession : IDisposable
     private int _wanted;
     private bool _isDisposed;
 
-    private WorkbookSession(CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, Func<string, XlsxFile>? openWorkbook) =>
-        (_culture, _today, _beforeStep, _openWorkbook) = (culture, today, beforeStep, openWorkbook ?? (path => XlsxFile.Open(path)));
+    // Until then, by Environment.TickCount64, no read is picked; 0, or a time gone by, holds nothing back.
+    private long _heldUntil;
+
+    private WorkbookSession(CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, Func<string, XlsxFile>? openWorkbook, TimeSpan restHold) =>
+        (_culture, _today, _beforeStep, _openWorkbook, Hold) = (culture, today, beforeStep, openWorkbook ?? (path => XlsxFile.Open(path)), restHold);
 
     /// <summary>
     /// Raised by the worker after each step, each change of a column and a failure; the state is there already, and the task of a changed column may have ended.
@@ -69,6 +84,18 @@ internal sealed class WorkbookSession : IDisposable
     /// </summary>
     public Exception? Failure => _failure;
 
+    /// <summary>For tests: how long the session waits at most for the first frame.</summary>
+    internal TimeSpan Hold { get; }
+
+    /// <summary>For tests: how often the heap was compacted (<see cref="CompactFrom"/>).</summary>
+    internal int Compactions => _compactions;
+
+    /// <summary>
+    /// Whether every sheet of cells was read to its end and what follows that is over too (<see cref="CompactFrom"/>). Nothing is raised for it, and it stays false when a sheet
+    /// cannot be read. For a measurement, which must not take the work of the read for its own.
+    /// </summary>
+    internal bool HasReadAll => _hasReadAll;
+
     /// <summary>Ends when the worker has stopped and the file is closed.</summary>
     internal Task Stopped { get; private set; } = Task.CompletedTask;
 
@@ -89,17 +116,19 @@ internal sealed class WorkbookSession : IDisposable
         OpenAsync(path, isCsv, csv, culture, today, null, null, token);
 
     /// <summary>
-    /// For tests: <paramref name="beforeStep"/> is called by the worker in front of each step, the first screen included, and can hold it back.
-    /// <paramref name="openWorkbook"/> opens an XLSX file in place of <see cref="XlsxFile.Open(string, XlsxLimits?)"/>.
+    /// With <paramref name="restHold"/> the read behind the first screen waits for <see cref="ReleaseRead"/>, at most that long from the first screen on; the app
+    /// gives <see cref="RestHold"/>, zero waits for nothing. For tests: <paramref name="beforeStep"/> is called by the worker in front of each step, the first
+    /// screen included, and can hold it back. <paramref name="openWorkbook"/> opens an XLSX file in place of <see cref="XlsxFile.Open(string, XlsxLimits?)"/>.
     /// </summary>
     internal static async Task<WorkbookSession> OpenAsync(
-        string path, bool isCsv, CsvOptions? csv, CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, Func<string, XlsxFile>? openWorkbook, CancellationToken token)
+        string path, bool isCsv, CsvOptions? csv, CultureInfo culture, DateOnly today, Action<ReadStep>? beforeStep, Func<string, XlsxFile>? openWorkbook, CancellationToken token,
+        TimeSpan restHold = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(culture);
         token.ThrowIfCancellationRequested();
 
-        var session = new WorkbookSession(culture, today, beforeStep, openWorkbook) { _options = (csv ?? new CsvOptions()) with { FirstRows = ReadSteps.First } };
+        var session = new WorkbookSession(culture, today, beforeStep, openWorkbook, restHold) { _options = (csv ?? new CsvOptions()) with { FirstRows = ReadSteps.First } };
         session.Stopped = Task.Factory.StartNew(() => session.Run(path, isCsv), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         using (token.Register(() => session.CancelOpening(token)))
         {
@@ -125,12 +154,16 @@ internal sealed class WorkbookSession : IDisposable
         return Volatile.Read(ref _failures[sheet]);
     }
 
-    /// <summary>Reads this sheet before all others from now on. One that is loaded or has no cells changes nothing.</summary>
+    /// <summary>
+    /// Reads this sheet before all others from now on. One that is loaded or has no cells changes nothing but the wait for the first frame, which ends.
+    /// </summary>
     public void Activate(int sheet)
     {
         CheckSheet(sheet);
         lock (_gate)
         {
+            // Somebody is at work: the frame of another sheet may never be drawn.
+            EndHold();
             _wanted = sheet;
             if (_reading != sheet && HasRowsToRead(sheet))
             {
@@ -161,6 +194,17 @@ internal sealed class WorkbookSession : IDisposable
     public Task<CsvRetype> SetColumnTypeAsync(int column, ColumnType type) => _csv is null
         ? throw new InvalidOperationException("Only a text file has columns with a type.")
         : Add(new Job<CsvRetype>(0, int.MaxValue, () => Retype(column, type)));
+
+    /// <summary>
+    /// The first frame is drawn, so the rest is read from now on. A session without a hold, one that was released and a disposed one ignore it.
+    /// </summary>
+    internal void ReleaseRead()
+    {
+        lock (_gate)
+        {
+            EndHold();
+        }
+    }
 
     /// <summary>Returns at once; what waits is cancelled, and the worker closes the file when it stops (<see cref="Stopped"/>). What was published can be read on.</summary>
     public void Dispose()
@@ -208,9 +252,21 @@ internal sealed class WorkbookSession : IDisposable
                 _interrupt?.Cancel();
                 Monitor.Pulse(_gate);
             }
+            else
+            {
+                // And the read must not wait for a frame.
+                EndHold();
+            }
 
             return job.Result;
         }
+    }
+
+    // Under the gate.
+    private void EndHold()
+    {
+        _heldUntil = 0;
+        Monitor.Pulse(_gate);
     }
 
     // Under the gate.
@@ -236,6 +292,8 @@ internal sealed class WorkbookSession : IDisposable
                 return;
             }
 
+            // Before anybody has the session, so that no release can be overwritten.
+            _heldUntil = Environment.TickCount64 + (long)Hold.TotalMilliseconds;
             _opened.TrySetResult();
             Work();
         }
@@ -280,6 +338,9 @@ internal sealed class WorkbookSession : IDisposable
         {
             ReadOn(FirstSheet, _stop.Token);
         }
+
+        // A small file, of which the worker takes no step any more.
+        _hasReadAll = _sheetsToRead == 0;
     }
 
     /// <summary>Answers the jobs and reads the rest until the session is disposed.</summary>
@@ -329,7 +390,30 @@ internal sealed class WorkbookSession : IDisposable
             }
 
             RaiseChanged();
+
+            // No step is taken any more once every sheet was read to its end, so this happens once.
+            if (failure is null && _sheetsToRead == 0)
+            {
+                CompactAfterLargeText();
+                _hasReadAll = true;
+            }
         }
+    }
+
+    /// <summary>
+    /// The read of a large text file leaves the heap far larger than what is kept: this gives the rest back to the system. It stops every thread for a moment, so it is made
+    /// once, outside the gate, never on the way to the first screen (<see cref="Open"/>) and not for a small file, which must not be held up by it. The read of a large
+    /// workbook leaves too little behind for that.
+    /// </summary>
+    private void CompactAfterLargeText()
+    {
+        if (_textFile is null || _workbook.Strings.Count + _workbook.Sheets[0].Cells.RowCount < CompactFrom)
+        {
+            return;
+        }
+
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        _compactions++;
     }
 
     /// <summary>Waits for something to do: a job that can be answered, else the sheet to read on. False when the session is disposed.</summary>
@@ -355,6 +439,14 @@ internal sealed class WorkbookSession : IDisposable
                 sheet = HasRowsToRead(_wanted) ? _wanted : Enumerable.Range(0, _scenes.Length).FirstOrDefault(HasRowsToRead, -1);
                 if (sheet >= 0)
                 {
+                    // Only the read waits for the first frame: every job that can end was taken above.
+                    var held = _heldUntil - Environment.TickCount64;
+                    if (held > 0)
+                    {
+                        Monitor.Wait(_gate, TimeSpan.FromMilliseconds(held));
+                        continue;
+                    }
+
                     _reading = sheet;
                     _interrupt = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                     token = _interrupt.Token;

@@ -204,6 +204,21 @@ public sealed class SheetsWindowTests
         Assert.Equal([file], window.TakeUndelivered());
     }
 
+    [AvaloniaFact]
+    public async Task TheFilesOfALaterLaunchAreAnnouncedBeforeTheyOpen()
+    {
+        using var fixture = new WindowFixture();
+        var file = fixture.NewFile("a.xlsx");
+        var window = fixture.Show();
+        var tabsAtArrival = new List<int>();
+        window.HandoverArrived += () => tabsAtArrival.Add(window.Workspace.Tabs.Count);
+
+        // As the pipe calls it.
+        await Task.Run(() => window.OnHandover([file]), TestContext.Current.CancellationToken);
+        await WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        Assert.Equal([0], tabsAtArrival);
+    }
+
     // Cmd+Q on macOS ends the app through its lifetime, which closes the window for that reason; the host then makes no window for a file that still waits.
     [AvaloniaFact]
     public void AWindowTheEndOfTheAppClosesSaysSo()

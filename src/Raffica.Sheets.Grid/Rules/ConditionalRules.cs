@@ -528,7 +528,10 @@ public sealed class ConditionalRules
     /// <summary>What the rules make of a cell.</summary>
     private readonly record struct Outcome(CellLook Look, CellDecoration? Decoration);
 
-    /// <summary>What decides which rules hold. A text is compared as an instance: the pool of the workbook keeps one, and comparing long ones takes long.</summary>
+    /// <summary>
+    /// What decides which rules hold. A text is compared as an instance, because comparing long ones takes long: the pool of the workbook gives the same one
+    /// while it was asked for lately, and another one only means that the rules are asked again.
+    /// </summary>
     private readonly record struct OutcomeKey(RuleList List, CellLook Look, CellValue Value)
     {
         public bool Equals(OutcomeKey other) =>

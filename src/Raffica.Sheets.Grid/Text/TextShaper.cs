@@ -44,7 +44,11 @@ public sealed class TextShaper
     /// <paramref name="maxWidth"/>, which is rounded up to a step of 16 pixels. No more characters are looked at than
     /// eight for each em of that width and 256, at most 8,192, so a text of characters without width is cut too.
     /// </summary>
-    public ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth) => Shape(text, font, sizePx, maxWidth, keep: true);
+    public ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth) => Shape(text, null, font, sizePx, maxWidth, keep: true);
+
+    /// <inheritdoc cref="Shape(ReadOnlySpan{char}, FontSpec, float, float)"/>
+    /// <remarks>The string is kept with the result instead of a copy of its characters.</remarks>
+    public ShapedText Shape(string text, FontSpec font, float sizePx, float maxWidth) => Shape(text, font, sizePx, maxWidth, keep: true);
 
     /// <summary>How many texts were shaped and not found in the cache.</summary>
     internal long ShapeCount { get; private set; }
@@ -53,7 +57,14 @@ public sealed class TextShaper
     internal void Reserve(int cells) => _limit = FrameCache<Key, ShapedText>.LimitFor(cells);
 
     /// <summary>With <paramref name="keep"/> false the result is not kept: for a text that is only measured on the way to the one that is shown.</summary>
-    internal ShapedText Shape(ReadOnlySpan<char> text, FontSpec font, float sizePx, float maxWidth, bool keep)
+    internal ShapedText Shape(string text, FontSpec font, float sizePx, float maxWidth, bool keep)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Shape(text, text, font, sizePx, maxWidth, keep);
+    }
+
+    /// <summary>The text is all of <paramref name="whole"/>, or characters of a caller that has no string of them.</summary>
+    private ShapedText Shape(ReadOnlySpan<char> text, string? whole, FontSpec font, float sizePx, float maxWidth, bool keep)
     {
         ArgumentNullException.ThrowIfNull(font);
         var size = float.IsFinite(sizePx) && sizePx > 0 ? Math.Min(sizePx, MaxSize) : 0f;
@@ -89,7 +100,8 @@ public sealed class TextShaper
             _currentChars = 0;
         }
 
-        _current[new Key(text.ToString(), font.Family, font.Bold, font.Italic, size, bucket)] = shaped;
+        // A string that is longer than what was looked at is not held on to.
+        _current[new Key(whole?.Length == text.Length ? whole : text.ToString(), font.Family, font.Bold, font.Italic, size, bucket)] = shaped;
         _currentChars += text.Length;
         return shaped;
     }

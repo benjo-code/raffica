@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -5,6 +6,16 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 
 namespace Raffica.Sheets.Grid;
+
+/// <summary>What a frame cost: the time to build it on the UI thread, none when it was built before, and the time to paint it on the render thread.</summary>
+internal readonly record struct FrameCost(double BuildMs, double PaintMs)
+{
+    /// <summary>The frames are counted from 1 as they are drawn (<see cref="GridView.MeasuredFrames"/>). One that is painted again keeps its number.</summary>
+    public int Number { get; init; }
+
+    /// <summary>The end of the painting, as <see cref="Stopwatch.GetTimestamp"/> gives it.</summary>
+    public long PaintedAt { get; init; }
+}
 
 // The frame of what is in view, and its way to the render thread.
 internal sealed partial class GridView
@@ -29,6 +40,9 @@ internal sealed partial class GridView
     private int _isDrawn;
     private int _areCellsDrawn;
 
+    // What the frames cost that were built since the last one was drawn. Only while somebody measures.
+    private double _buildMs;
+
     // What became of the sheet since it is shown; another one gets another of these.
     private Losses _losses = new();
 
@@ -37,8 +51,23 @@ internal sealed partial class GridView
 
     internal int FrameBuilds { get; private set; }
 
+    /// <summary>Set by a measurement alone: told on the UI thread what a frame cost once it was painted. While it is null nothing is timed.</summary>
+    internal Action<FrameCost>? FrameMeasured { get; set; }
+
+    /// <summary>
+    /// How many frames were drawn while <see cref="FrameMeasured"/> was there. The word of one that was drawn earlier can still be on its way: what is done now is seen in the
+    /// first with a higher number.
+    /// </summary>
+    internal int MeasuredFrames { get; private set; }
+
     /// <summary>Counts the frames that could not be painted.</summary>
     internal GridPaintGuard PaintGuard { get; } = new();
+
+    /// <summary>
+    /// When the painting ended that <see cref="FirstCellsDrawn"/> tells of, as <see cref="Stopwatch.GetTimestamp"/> gives it; 0 before. That event comes later, when the UI
+    /// thread has time for it.
+    /// </summary>
+    internal long CellsDrawnAt { get; private set; }
 
     /// <summary>Whether a frame of the sheet could not be painted since the sheet is shown.</summary>
     public bool IsDrawnInPart => _losses.HasFailed;
@@ -67,7 +96,17 @@ internal sealed partial class GridView
             {
                 painted = null;
                 OnPaintFailed(losses);
-            }));
+            },
+            FrameMeasured is null ? null : TimeFrame()));
+    }
+
+    /// <summary>What the render thread calls with the start and the end of the painting of this frame.</summary>
+    private Action<long, long> TimeFrame()
+    {
+        var (number, buildMs) = (++MeasuredFrames, _buildMs);
+        _buildMs = 0;
+        return (from, to) => _dispatcher.Post(
+            () => FrameMeasured?.Invoke(new FrameCost(buildMs, Stopwatch.GetElapsedTime(from, to).TotalMilliseconds) { Number = number, PaintedAt = to }));
     }
 
     // On the render thread, as OnDrawn is.
@@ -88,9 +127,15 @@ internal sealed partial class GridView
             _dispatcher.Post(() => FirstFrameDrawn?.Invoke(), DispatcherPriority.Background);
         }
 
-        if (Volatile.Read(ref _areCellsDrawn) == 0 && painted is not null && HasCells(painted) && Interlocked.Exchange(ref _areCellsDrawn, 1) == 0)
+        if (Volatile.Read(ref _areCellsDrawn) == 0 && painted is not null)
         {
-            _dispatcher.Post(() => FirstCellsDrawn?.Invoke(), DispatcherPriority.Background);
+            var now = Stopwatch.GetTimestamp();
+            if (HasCells(painted) && Interlocked.Exchange(ref _areCellsDrawn, 1) == 0)
+            {
+                // Written before the event is posted, and never again.
+                CellsDrawnAt = now;
+                _dispatcher.Post(() => FirstCellsDrawn?.Invoke(), DispatcherPriority.Background);
+            }
         }
     }
 
@@ -105,8 +150,10 @@ internal sealed partial class GridView
             return last;
         }
 
+        var from = FrameMeasured is null ? 0 : Stopwatch.GetTimestamp();
         _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
         LastFrame = _builder.Build(viewport, _selection);
+        _buildMs = from == 0 ? 0 : _buildMs + Stopwatch.GetElapsedTime(from).TotalMilliseconds;
         (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;
         if (Scene!.Rules.SkippedRules is var skipped && skipped != _losses.SkippedRules)

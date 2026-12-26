@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -54,7 +55,8 @@ internal sealed class GridPaintGuard
 /// <param name="bounds">Where the frame stands in the view.</param>
 /// <param name="drawn">Called on the render thread after the painting.</param>
 /// <param name="failed">Called on the render thread when the frame could not be painted.</param>
-internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintGuard guard, Action? drawn, Action? failed = null) : ICustomDrawOperation
+/// <param name="timed">Called on the render thread with the start and the end of each painting (<see cref="Stopwatch.GetTimestamp"/>); null, as in every normal run: nothing is timed.</param>
+internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintGuard guard, Action? drawn, Action? failed = null, Action<long, long>? timed = null) : ICustomDrawOperation
 {
     public Rect Bounds => bounds;
 
@@ -76,10 +78,29 @@ internal sealed class GridDrawOperation(Rect bounds, GridFrame frame, GridPaintG
 
         using (var lease = feature.Lease())
         {
-            Paint(lease.SkCanvas);
+            if (timed is null)
+            {
+                Paint(lease.SkCanvas);
+            }
+            else
+            {
+                PaintTimed(lease.SkCanvas, lease.GrContext is { } gpu ? () => gpu.Flush() : null);
+            }
         }
 
         drawn?.Invoke();
+    }
+
+    /// <summary>
+    /// <see cref="Paint"/> with its time told. A canvas of a graphics card may only note what is drawn and work it off later, so the time ends behind
+    /// <paramref name="flush"/>, which has that done now; null for a canvas that draws at once.
+    /// </summary>
+    internal void PaintTimed(SKCanvas canvas, Action? flush)
+    {
+        var from = Stopwatch.GetTimestamp();
+        Paint(canvas);
+        flush?.Invoke();
+        timed?.Invoke(from, Stopwatch.GetTimestamp());
     }
 
     /// <summary>

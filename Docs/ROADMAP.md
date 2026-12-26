@@ -64,7 +64,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.1 | Sheets: model and XLSX round trip | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-23-milestone-05-1-sheets-model-xlsx.md) | 2026-12-24 |
 | 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | 2026-12-25 |
-| 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | – |
 | 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -169,6 +169,8 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-21 (Milestone 5):** Milestone 5 starts with four measured spikes, as milestone 4 did. The Rust candidate of the engine spike is Formualizer, because IronCalc owns a full workbook model that Sheets would have to mirror; IronCalc is read and run as a third opinion on the results. The binding numbers come from a temporary target `sheets-spikes` of `measure.yml`. See the spike design `superpowers/specs/2026-12-21-raffica-sheets-spikes-design.md`.
 - **2026-12-24 (Milestone 5.2):** Milestone 5.2 is split into 5.2a (the grid library, id 5.2.1), 5.2b (the app, 5.2.2) and 5.2c (speed and memory budgets, 5.2.3), decided by the owner when planning. Also decided: 5.2 renders the built-in and common number formats (the full Excel oracle stays in 5.6), and colour rules that need a formula are not applied until 5.3, with their number shown.
 - **2026-12-25 (Milestone 5.2b):** More code moved into `Raffica.Hosting` than the common part of `Measurement`: the hand-over of files from a later launch, the start of a macOS app with files, the hidden live region and the close signal, so Raffica PDF and Raffica Write were changed too and are measured before and after. The type of a column in the fix bar can be set once the file is read to its end and until a cell is edited; the spec says "afterwards" without a limit, and milestone 5.3 decides what happens after an edit. Decision "Raffica Sheets: the app (M5.2b)" in `Docs/DECISIONS.md`.
+- **2026-12-25 (Milestone 5.2.3):** The first-screen limit of section 5 of the Sheets spec ("process start to the first 100 rows, at most 100 ms") is read in the app as at most 100 ms from a file being handed to an already running Sheets to its first rows (owner). Cold and warm start get their own budgets from measurement, as PDF and Write do. Starting the app alone took longer than 100 ms in the measurements of milestone 5.2.2.
+- **2026-12-25 (Milestone 5.2.3):** The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner).
 
 ---
 
@@ -1160,12 +1162,13 @@ Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 - [x] A look at the Native AOT app on each system, with 125 % and 150 % display scaling (owner or recorded) – Recorded in `Docs/sheets-app-look.md` (2026-12-25, done by Claude on the owner's instruction, real keys, mouse and wheel, light and dark, English and German; the faults it found in Sheets are fixed): Windows PC at 100, 125 and 150 percent, with Narrator (its silence about the cells is fixed, `ReaderNodeTests`); hosted Ubuntu with X11 at 100, 125 and 150 percent; hosted macOS 15 on Apple silicon and Intel, which have no such scales (runs 51787900131, 51789461247, 51792074837). Not seen: the owner's Linux laptop and Intel Mac (offline), and no person has said whether scrolling looks smooth; Sheets misses display steps as often as Write.
 
 ## Milestone 5.2.3 – Sheets: speed and memory budgets (5.2c)
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.2
+**Status:** 🔵 in progress · **Plan:** [2026-12-25-milestone-05-2c-sheets-budgets.md](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) · **Prerequisites:** M5.2.2
 
 Goal: The speed and memory of the Sheets app are measured, limited and checked.
 
 **Tasks**
 - [ ] The app speed and memory budgets
+- [x] Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read
 
 **Acceptance criteria**
 - [ ] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop

@@ -18,6 +18,10 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     // Only a test that fails waits as long.
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(60);
 
+    // A hold that no test sits out, and what is waited for something that must come before it is over.
+    private static readonly TimeSpan s_hold = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_beforeTheHold = TimeSpan.FromSeconds(10);
+
     private readonly TempFolder _folder = new();
     private readonly List<WorkbookSession> _sessions = [];
 
@@ -99,6 +103,56 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         Assert.Equal((CellValue.Num(Rows), "even"), (last.Sheet.Cells.Get(Rows, 0), last.Sheet.Cells.Get(Rows, 1).Text));
         Assert.Equal((true, 0L), (session.Csv.IsComplete, session.Csv.RowsNotLoaded));
         Assert.Equal([ColumnType.Number, ColumnType.Text], session.Csv.Columns.Select(c => c.Type));
+    }
+
+    [Fact]
+    public async Task ALargeTextFileIsCompactedOnceAfterItsRead()
+    {
+        // Rows alone, no text: exactly as many as it takes.
+        var text = await OpenAsync(Text(string.Concat(Enumerable.Repeat("1;2\n", WorkbookSession.CompactFrom))), hold: true);
+        Assert.Equal((0, false), (text.Compactions, text.HasReadAll));
+        _rest.Set();
+        await UntilAsync(text, () => text.Outline.IsComplete);
+        Assert.Equal(WorkbookSession.CompactFrom, text.Scene(0)!.Sheet.UsedRows);
+
+        // A job behind the read is answered after what follows the last step, and one behind a change after what follows that.
+        await text.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        Assert.Equal((1, true), (text.Compactions, text.HasReadAll));
+        await text.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(s_patience, Token);
+        Assert.Equal(1, text.Compactions);
+
+        // The rows and the texts of the pool are counted together, and neither alone is enough.
+        var half = WorkbookSession.CompactFrom / 2;
+        var both = await ReadAsync(Text(string.Concat(Enumerable.Range(0, half).Select(i => $"1;t{i}\n"))));
+        await both.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        Assert.Equal((half, 1), (both.Scene(0)!.Sheet.UsedRows, both.Compactions));
+    }
+
+    // Its read leaves little behind that could be given back, less than the pause is worth.
+    [Fact]
+    public async Task ALargeWorkbookIsNotCompacted()
+    {
+        var half = WorkbookSession.CompactFrom / 2;
+        var workbook = await ReadAsync(Workbook(Texts(half), Texts(half, first: half + 1)));
+
+        // Answered after what follows the last step.
+        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+        Assert.Equal((0, true), (workbook.Compactions, workbook.HasReadAll));
+    }
+
+    [Fact]
+    public async Task ASmallFileIsNeverCompacted()
+    {
+        var large = await ReadAsync(Text(string.Concat(Enumerable.Repeat("1;2\n", WorkbookSession.CompactFrom))));
+
+        var small = await ReadAsync(Text(Records(3_000)));
+        await small.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
+        var workbook = await ReadAsync(Workbook(Numbers(3_000)));
+        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+
+        Assert.Equal((0, 0), (small.Compactions, workbook.Compactions));
+        Assert.True(small.HasReadAll && workbook.HasReadAll);
+        GC.KeepAlive(large);
     }
 
     [Fact]
@@ -456,6 +510,57 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheRestWaitsForTheFirstFrame()
+    {
+        var session = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
+
+        // A job that can end is answered all the same, and it starts no read.
+        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(s_beforeTheHold, Token));
+        await Task.Delay(200, Token);
+        Assert.Equal([(0, 200)], _steps);
+
+        session.ReleaseRead();
+
+        await UntilStepAsync((0, 2_000), s_beforeTheHold);
+    }
+
+    [Fact]
+    public async Task AnotherSheetOrAQuestionEndsTheWait()
+    {
+        var switched = await OpenAsync(Workbook(Numbers(300), Numbers(300)), restHold: s_hold);
+        switched.Activate(1);
+        await UntilStepAsync((1, 200), s_beforeTheHold);
+
+        var asked = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
+        Assert.Null(await asked.FormulaAsync(0, new CellRef(5_000, 0)).WaitAsync(s_beforeTheHold, Token));
+    }
+
+    [Fact]
+    public async Task ASessionThatIsNeverDrawnReadsOnByItself()
+    {
+        var session = await OpenAsync(Workbook(Numbers(5_000), Numbers(10)), restHold: TimeSpan.FromMilliseconds(100));
+
+        await UntilAsync(session, () => session.Outline.IsComplete);
+    }
+
+    [Fact]
+    public async Task ClosingWhileItWaitsStopsAtOnce()
+    {
+        var path = Workbook(Numbers(5_000));
+        var session = await OpenAsync(path, restHold: s_hold);
+
+        // Time for the worker to begin its wait.
+        await Task.Delay(100, Token);
+        session.Dispose();
+        await session.Stopped.WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        Assert.Equal([(0, 200)], _steps);
+        await using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+        }
+    }
+
+    [Fact]
     public async Task NothingIsRaisedAfterDispose()
     {
         WorkbookSession session = null!;
@@ -783,6 +888,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     private static string Formulas(int count) =>
         string.Concat(Enumerable.Range(1, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c><c r=\"B{i}\"><f>A{i}*2</f><v>{2 * i}</v></c></row>")));
 
+    private static string Texts(int count, int first = 1) => string.Concat(Enumerable.Range(first, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i - first + 1}\"><c r=\"A{i - first + 1}\" t=\"inlineStr\"><is><t>n{i}</t></is></c></row>")));
+
     private static string Records(int count) => "id;name\n" + string.Concat(Enumerable.Range(1, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i};n{i}\n")));
 
     private static byte[] Noise(int count)
@@ -807,7 +914,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
     private string Workbook(params string[] sheets) => Write(sheets.Aggregate(new XlsxBuilder(), (builder, rows) => builder.Sheet(rows)).Build());
 
-    private async Task<WorkbookSession> OpenAsync(string path, bool hold = false, CsvOptions? options = null, Func<string, XlsxFile>? openWorkbook = null, CancellationToken? token = null)
+    private async Task<WorkbookSession> OpenAsync(
+        string path, bool hold = false, CsvOptions? options = null, Func<string, XlsxFile>? openWorkbook = null, CancellationToken? token = null, TimeSpan restHold = default)
     {
         if (hold)
         {
@@ -821,7 +929,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             {
                 _rest.Wait(step.Token);
             }
-        }, openWorkbook, token ?? Token).WaitAsync(s_patience, Token);
+        }, openWorkbook, token ?? Token, restHold).WaitAsync(s_patience, Token);
         _sessions.Add(session);
         return session;
     }
@@ -852,9 +960,9 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         }
     }
 
-    private async Task UntilStepAsync((int Sheet, int StopRow) step)
+    private async Task UntilStepAsync((int Sheet, int StopRow) step, TimeSpan? patience = null)
     {
-        var end = Environment.TickCount64 + (long)s_patience.TotalMilliseconds;
+        var end = Environment.TickCount64 + (long)(patience ?? s_patience).TotalMilliseconds;
         while (!_steps.Contains(step))
         {
             Assert.True(Environment.TickCount64 < end, "the step was not begun");

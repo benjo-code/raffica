@@ -24,7 +24,7 @@ public static class WorkbookComparer
         CompareWorkbook(expected, actual, report);
         CompareStyles(expected.Styles, actual.Styles, report);
 
-        var texts = new EqualPairs(expected.Strings.Count, (e, a) => Same(expected.Strings[e], actual.Strings[a]));
+        var texts = new EqualPairs(expected.Strings.Count, (e, a) => SameText(expected.Strings, e, actual.Strings, a));
         for (var i = 0; i < Math.Min(expected.Sheets.Count, actual.Sheets.Count) && !report.IsFull; i++)
         {
             CompareSheet(expected, actual, i, texts, report);
@@ -57,7 +57,7 @@ public static class WorkbookComparer
         var report = new Report(1);
         var expectedCells = expected.Sheets[index].Cells;
         var sheet = actual.Sheets[index];
-        var texts = new EqualPairs(expected.Strings.Count, (e, a) => Same(expected.Strings[e], actual.Strings[a]));
+        var texts = new EqualPairs(expected.Strings.Count, (e, a) => SameText(expected.Strings, e, actual.Strings, a));
         var cells = new CellComparison(expected, actual, index, texts, string.Empty, report);
         for (var top = 0; !report.IsFull && (!sheet.IsLoaded || top < Math.Max(expectedCells.RowCount, sheet.Cells.RowCount)); top += CellBlock.Rows)
         {
@@ -172,7 +172,7 @@ public static class WorkbookComparer
                     return null;
                 }
 
-                return string.Equals(expectedStrings[e].Text, actualStrings[a].Text, StringComparison.Ordinal) ? "rich text" : "value";
+                return expectedStrings.SpanOf(e).SequenceEqual(actualStrings.SpanOf(a)) ? "rich text" : "value";
             default:
                 return null;
         }
@@ -298,9 +298,9 @@ public static class WorkbookComparer
             ? e is null && a is null
             : e.Kind == a.Kind && e.Range == a.Range && Same(e.OtherAttributes, a.OtherAttributes);
 
-    /// <summary>The place in the shared strings does not count: a save may move a text.</summary>
-    private static bool Same(in PooledText e, in PooledText a) =>
-        string.Equals(e.Text, a.Text, StringComparison.Ordinal) && string.Equals(e.RichXml, a.RichXml, StringComparison.Ordinal);
+    /// <summary>The place in the shared strings does not count: a save may move a text. No string is made, as a save compares every text.</summary>
+    private static bool SameText(StringPool expected, int e, StringPool actual, int a) =>
+        expected.SpanOf(e).SequenceEqual(actual.SpanOf(a)) && string.Equals(expected.RichXmlOf(e), actual.RichXmlOf(a), StringComparison.Ordinal);
 
     /// <summary>Equal attributes in any order, as XML gives the order no meaning.</summary>
     private static bool Same(IReadOnlyList<RawAttr> e, IReadOnlyList<RawAttr> a)

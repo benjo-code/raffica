@@ -488,6 +488,25 @@ public sealed class WriterTests
     }
 
     [Fact]
+    public void ACellOfASharedStringIsWrittenWithoutReadingItsText()
+    {
+        const int Rows = 100_000;
+        using var file = OpenAll(new XlsxBuilder().Sheet().Build());
+        var sheet = file.Workbook.Sheets[0];
+        for (var row = 0; row < Rows; row++)
+        {
+            sheet.Cells.Fill(row, 0, CellKind.Text, 0, file.Workbook.Strings.AddShared(row, "text " + row, null), 0, -1);
+        }
+
+        var writer = new SheetWriter(file.Workbook, sheet, [], [], SheetOne, XlsxLimits.Default);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        writer.Write(Stream.Null, Token);
+
+        // The buffers of the writer; a string for each text would take megabytes.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1024 * 1024);
+    }
+
+    [Fact]
     public void PackageWriterKeepsReplacesRemovesAndAdds()
     {
         var before = new XlsxBuilder().Sheet().Part("xl/a.bin", new byte[100]).Build();

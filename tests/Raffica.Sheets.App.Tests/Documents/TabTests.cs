@@ -588,6 +588,33 @@ public sealed class TabTests
         Assert.Contains(Card(window).GetVisualDescendants().OfType<TextBlock>(), t => t.Text == SheetsStrings.ReadFailedReason);
     }
 
+    // The hold is far longer than the patience of the test, so that only a drawn frame lets the rest be read. A file read again gets another session and no
+    // other first frame: the view has drawn its own.
+    [AvaloniaFact]
+    public async Task TheRestIsReadOnceTheFirstFrameIsDrawnAlsoWhenTheFileIsReadAgain()
+    {
+        using var fixture = new WindowFixture();
+        fixture.BeforeShow = window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
+            path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), null, null, token, TimeSpan.FromMinutes(5));
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv", SampleFiles.Records(1_000)));
+        var tab = window.Workspace.Active!;
+        await WaitAsync(() => tab.Session.Outline.IsComplete);
+
+        var first = tab.Session;
+        await tab.ReopenCsvAsync(new CsvOptions { Separator = ',' }).WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.NotSame(first, tab.Session);
+        await WaitAsync(() => tab.Session.Outline.IsComplete);
+    }
+
+    [AvaloniaFact]
+    public async Task TheSessionsOfTheAppWaitForTheFirstFrame()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv"));
+        Assert.Equal(WorkbookSession.RestHold, window.Workspace.Active!.Session.Hold);
+    }
+
     [AvaloniaFact]
     public async Task AFileThatIsGoneKeepsWhatIsShown()
     {
