@@ -92,3 +92,71 @@ jobs:
           name: emoji
           path: out/log
           retention-days: 14
+  proof:
+    if: contains(github.event.head_commit.message, '[proof]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, rid: osx-x64 }
+          - { runner: macos-15, rid: osx-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish
+        run: |
+          set -e
+          mkdir -p out
+          root=$PWD
+          for b in before after; do
+            git worktree add ../$b ef57a9c9
+            if [ $b = after ]; then git -C ../$b apply $root/tmp-mac/fix.patch; fi
+            (cd ../$b && dotnet publish src/Raffica.Sheets -c Release -r ${{ matrix.rid }} -o $root/out/$b > $root/out/publish-$b.txt; tail -2 $root/out/publish-$b.txt; ! grep -E 'IL[23][0-9]{3}' $root/out/publish-$b.txt)
+          done
+          (cd ../after && dotnet publish bench/sheets-corpus -c Release -r ${{ matrix.rid }} -o $root/out/sheets-corpus | tail -2)
+          out/sheets-corpus/sheets-corpus generate --large --out out/sheets-data
+      - name: Run
+        timeout-minutes: 30
+        run: bash tmp-mac/proof.sh 2>&1 | tee out/run.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-${{ matrix.rid }}
+          path: out/run.txt
+          retention-days: 14
+  tests:
+    if: contains(github.event.head_commit.message, '[tests]')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fonts
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji fonts-noto-cjk fonts-noto-core
+      - name: Tests of fonts, export and grid text
+        run: |
+          set -e
+          git worktree add ../after ef57a9c9
+          git -C ../after apply $PWD/tmp-mac/fix.patch
+          cd ../after
+          dotnet build tests/Raffica.Write.Tests -c Release | tail -2
+          dotnet build tests/Raffica.Sheets.Tests -c Release | tail -2
+          dotnet test tests/Raffica.Write.Tests -c Release --no-build --filter-class "*FontCatalogTests" --filter-class "*PdfExportTests" --filter-class "*FallbackFaceCacheTests" --filter-class "*GlyphRunTextTests"
+          dotnet test tests/Raffica.Sheets.Tests -c Release --no-build --filter-namespace "*Grid*"
