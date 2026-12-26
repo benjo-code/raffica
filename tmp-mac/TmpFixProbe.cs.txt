@@ -1,0 +1,53 @@
+#pragma warning disable
+using SkiaSharp;
+namespace Raffica.Fonts;
+/// <summary>Throwaway: whether the fixed faces of this system draw and shape as their files do, with the Skia of the app (fontconfig on Linux).</summary>
+public static class TmpFixProbe
+{
+    public static int Run(TextWriter o)
+    {
+        var bad = 0;
+        string[] texts = ["日本語", "한국어", "עבר", "العربية", "ภาษา", "नमस्ते", "✓➜", "\U0001F4BE\U0001F600"];
+        foreach (var text in texts)
+        foreach (var bold in new[] { false, true })
+        foreach (var italic in new[] { false, true })
+        {
+            var c = char.ConvertToUtf32(text, 0);
+            var t = SKFontManager.Default.MatchCharacter(null, new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright), null, c);
+            if (t is null) { o.WriteLine($"F {text} none"); continue; }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var face = new SkiaSystemFonts().MatchCharacter(c, bold, italic);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var file = FontFace.FromBytesOf(t, "x", bold, italic);
+            var same = true;
+            foreach (var size in new[] { 11f, 14.667f, 22f, 64f }) same &= Draw(face, text, size).SequenceEqual(Draw(file, text, size));
+            var metrics = (face.Ascent, face.Descent, face.LineGap) == (file.Ascent, file.Descent, file.LineGap);
+            if (!same || !metrics) bad++;
+            o.WriteLine($"F {text} bold={bold} italic={italic} {t.FamilyName} {t.FontWeight} {t.FontSlant} installed={ReferenceEquals(face.Typeface, t)} allocated={allocated} equal={same} metrics={metrics}");
+        }
+        o.WriteLine($"F different: {bad}");
+        return bad;
+    }
+
+    private static byte[] Draw(FontFace face, string text, float size)
+    {
+        using var buffer = new HarfBuzzSharp.Buffer();
+        buffer.AddUtf16(text);
+        buffer.GuessSegmentProperties();
+        face.Shaper.Shape(buffer);
+        face.Shaper.GetScale(out var scale, out _);
+        using var bitmap = new SKBitmap(500, 120, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.White);
+        using var font = new SKFont(face.Typeface, size) { Subpixel = true, Hinting = SKFontHinting.None };
+        using var builder = new SKTextBlobBuilder();
+        var infos = buffer.GetGlyphInfoSpan();
+        var at = buffer.GetGlyphPositionSpan();
+        var run = builder.AllocateHorizontalRun(font, infos.Length, 0);
+        var x = 4f;
+        for (var i = 0; i < infos.Length; i++) { run.Glyphs[i] = (ushort)infos[i].Codepoint; run.Positions[i] = x + at[i].XOffset * size / scale; x += at[i].XAdvance * size / scale; }
+        canvas.DrawText(builder.Build(), 0, 80, new SKPaint());
+        canvas.Flush();
+        return bitmap.GetPixelSpan().ToArray();
+    }
+}
