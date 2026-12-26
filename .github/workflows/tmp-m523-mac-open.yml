@@ -183,3 +183,47 @@ jobs:
           sed -i '0,/_ = AppContext.GetData/s//if (args is ["--tmp-fix-probe"]) { return Raffica.Fonts.TmpFixProbe.Run(Console.Out); }\n        _ = AppContext.GetData/' src/Raffica.Sheets/Program.cs
           dotnet build src/Raffica.Sheets -c Release | tail -5
           dotnet src/Raffica.Sheets/bin/Release/net10.0/RafficaSheets.dll --tmp-fix-probe
+  family:
+    if: contains(github.event.head_commit.message, '[family]')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fonts
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu fonts-liberation fonts-noto-color-emoji fonts-noto-cjk fonts-noto-core
+      - run: |
+          set -e
+          root=$PWD
+          git worktree add ../after ef57a9c9
+          cd ../after
+          git apply $root/tmp-mac/fix1.patch
+          if [ "$RUNNER_OS" = Linux ]; then
+            # The Skia of the app (fontconfig) in place of the one of the tests, which sees no installed font.
+            sed -i.bak 's/SkiaSharp.NativeAssets.Linux.NoDependencies/SkiaSharp.NativeAssets.Linux/' Directory.Packages.props $(git grep -l 'SkiaSharp.NativeAssets.Linux.NoDependencies' -- '*.csproj')
+          fi
+          python3 - <<'P' || python - <<'P2'
+          p='tests/Raffica.Write.Tests/Layout/FontCatalogTests.cs'
+          s=open(p,encoding='utf-8').read()
+          s=s.replace('                compared++;\n','                compared++;\n                File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "seen.txt"), $"{family} bold={bold} italic={italic} installed={ReferenceEquals(face.Typeface, SKFontManager.Default.MatchFamily(family, style))}\\n");\n')
+          open(p,'w',encoding='utf-8').write(s)
+          P
+          raise SystemExit(1)
+          P2
+          dotnet build tests/Raffica.Write.Tests -c Release | tail -4
+          for i in 1 2 3; do dotnet test tests/Raffica.Write.Tests -c Release --no-build --filter-class "*FontCatalogTests" --filter-class "*PdfExportTests" || failed=1; done
+          sort tests/Raffica.Write.Tests/bin/Release/net10.0/seen.txt | uniq -c || true
+          exit ${failed:-0}

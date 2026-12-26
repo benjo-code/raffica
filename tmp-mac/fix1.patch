@@ -1,0 +1,605 @@
+diff --git a/src/Raffica.Fonts/FallbackFaceCache.cs b/src/Raffica.Fonts/FallbackFaceCache.cs
+index 68964a34..e8c54c67 100644
+--- a/src/Raffica.Fonts/FallbackFaceCache.cs
++++ b/src/Raffica.Fonts/FallbackFaceCache.cs
+@@ -4,9 +4,9 @@ using SkiaSharp;
+ namespace Raffica.Fonts;
+ 
+ /// <summary>
+-/// The fallback faces read so far, by installed typeface and requested style. A face holds a copy of the whole font file (an emoji
+-/// or CJK font is tens of MB), so a typeface is read once, and once more at most: two faces of one collection can report the same
+-/// name and style and differ in their characters.
++/// The fallback faces read so far, by installed typeface and requested style. A face can hold a copy of the whole font file (tens of
++/// MB for a CJK font), so a typeface is read once, and once more at most: two faces of one collection can report the same name and
++/// style and differ in their characters.
+ /// </summary>
+ internal sealed class FallbackFaceCache
+ {
+diff --git a/src/Raffica.Fonts/FontFace.cs b/src/Raffica.Fonts/FontFace.cs
+index b762dc45..cd80486a 100644
+--- a/src/Raffica.Fonts/FontFace.cs
++++ b/src/Raffica.Fonts/FontFace.cs
+@@ -1,3 +1,4 @@
++using System.Buffers.Binary;
+ using System.Runtime.InteropServices;
+ using HarfBuzzSharp;
+ using SkiaSharp;
+@@ -10,32 +11,48 @@ namespace Raffica.Fonts;
+ /// </summary>
+ public sealed class FontFace : IDisposable
+ {
+-    // The font bytes are shared by Skia and HarfBuzz without a copy. They are either part of the loaded assembly (never moves,
++    private const uint TagHead = 0x68656164;
++    private const uint TagOs2 = 0x4F532F32;
++    private const uint TagFvar = 0x66766172;
++    private const uint TagHvgl = 0x6876676C;
++    private const uint TagSbix = 0x73626978;
++    private const uint TagCbdt = 0x43424454;
++
++    // Font bytes are shared by Skia and HarfBuzz without a copy. They are either part of the loaded assembly (never moves,
+     // never unloads) or a pinned array that this field keeps alive; the SKData and the Blob stay referenced for the same reason.
++    // A face that takes the tables from its typeface has none of the three.
+     private readonly byte[]? _pinnedBytes;
+-    private readonly SKData _data;
+-    private readonly Blob _blob;
++    private readonly SKData? _data;
++    private readonly Blob? _blob;
+     private readonly Face _face;
++    private readonly bool _ownsTypeface;
+ 
+-    private FontFace(string family, bool bold, bool italic, IntPtr memory, int length, byte[]? pinnedBytes, int faceIndex, Func<SKData, int, SKTypeface?>? load = null)
++    private FontFace(string family, bool bold, bool italic, IntPtr memory, int length, byte[]? pinnedBytes, int faceIndex, SKTypeface? installed = null, Func<SKData, int, SKTypeface?>? load = null)
+     {
+         Family = family;
+         Bold = bold;
+         Italic = italic;
+         _pinnedBytes = pinnedBytes;
+         _data = SKData.Create(memory, length) ?? throw new InvalidDataException("Skia cannot hold the font data of " + family);
+-        Typeface = (load ?? SKTypeface.FromData)(_data, faceIndex) ?? throw new InvalidDataException("Skia cannot load the font " + family);
++        var made = (load ?? SKTypeface.FromData)(_data, faceIndex);
++        Typeface = made ?? installed ?? throw new InvalidDataException("Skia cannot load the font " + family);
++        _ownsTypeface = made is not null;
+         _blob = new Blob(memory, length, MemoryMode.ReadOnly, null);
+         _face = new Face(_blob, faceIndex);
+         Shaper = new Font(_face);
++        (Ascent, Descent, LineGap) = MetricsOf(Typeface);
++    }
+ 
+-        // Metrics at a large size, divided back, so hinting and rounding do not matter.
+-        const float probe = 1000f;
+-        using var font = new SKFont(Typeface, probe);
+-        font.GetFontMetrics(out var metrics);
+-        Ascent = -metrics.Ascent / probe;
+-        Descent = metrics.Descent / probe;
+-        LineGap = Math.Max(0f, metrics.Leading / probe);
++    private FontFace(string family, bool bold, bool italic, SKTypeface typeface, bool ownsTypeface)
++    {
++        Family = family;
++        Bold = bold;
++        Italic = italic;
++        Typeface = typeface;
++        _ownsTypeface = ownsTypeface;
++        _face = new Face((_, tag) => TableOf(typeface, tag));
++        Shaper = new Font(_face);
++        (Ascent, Descent, LineGap) = MetricsOf(Typeface);
+     }
+ 
+     /// <summary>The family name this face stands for (the shipped family, not the name a document asked for).</summary>
+@@ -67,9 +84,13 @@ public sealed class FontFace : IDisposable
+     {
+         Shaper.Dispose();
+         _face.Dispose();
+-        _blob.Dispose();
+-        Typeface.Dispose();
+-        _data.Dispose();
++        _blob?.Dispose();
++        if (_ownsTypeface)
++        {
++            Typeface.Dispose();
++        }
++
++        _data?.Dispose();
+         GC.KeepAlive(_pinnedBytes);
+     }
+ 
+@@ -78,42 +99,135 @@ public sealed class FontFace : IDisposable
+         new(family, bold, italic, memory, length, null, 0);
+ 
+     /// <summary>Makes a face over a copy of the font bytes in a pinned array that the face keeps alive.</summary>
+-    internal static FontFace FromBytes(string family, bool bold, bool italic, ReadOnlySpan<byte> bytes, int faceIndex = 0, Func<SKData, int, SKTypeface?>? load = null)
++    internal static FontFace FromBytes(string family, bool bold, bool italic, ReadOnlySpan<byte> bytes)
+     {
+         var pinned = GC.AllocateUninitializedArray<byte>(bytes.Length, pinned: true);
+         bytes.CopyTo(pinned);
+-        return FromPinned(family, bold, italic, pinned, faceIndex, load);
++        return new(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, 0);
+     }
+ 
+     /// <summary>
+-    /// Makes a face for an installed typeface (for an <see cref="ISystemFonts"/> implementation). The font bytes are read once. Skia
+-    /// refuses the bytes of some fonts that the system itself draws (PingFang on macOS 15, its answer for Chinese and Japanese): such
+-    /// a face draws with <paramref name="typeface"/> itself, so the caller must not dispose it.
++    /// Makes a face for an installed typeface (for an <see cref="ISystemFonts"/> implementation). The face draws with
++    /// <paramref name="typeface"/> itself, so the caller must not dispose it, and the shaping reads single tables of it: the file is
++    /// not read, because a font for emoji or for Chinese has 10 to 190 MB and the first text that needs it is waited for. Only a
++    /// typeface that the system draws differently from its file is read whole (<see cref="FromBytesOf"/>).
+     /// </summary>
+-    public static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic) =>
+-        FromTypeface(typeface, family, bold, italic, SKTypeface.FromData);
+-
+-    /// <summary>The same with the step that makes a typeface of the bytes as a parameter, for a test of a font it refuses.</summary>
+-    internal static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic, Func<SKData, int, SKTypeface?> load)
++    public static FontFace? FromTypeface(SKTypeface typeface, string family, bool bold, bool italic)
+     {
+         ArgumentNullException.ThrowIfNull(typeface);
+         ArgumentNullException.ThrowIfNull(family);
++        return DrawsAsItsFile(typeface) ? new(family, bold, italic, typeface, ownsTypeface: false) : FromBytesOf(typeface, family, bold, italic);
++    }
++
++    /// <summary>Makes a face of the first font of a file. The system maps the file, so only what is drawn and shaped is read. Null when it is not the font <paramref name="like"/> is.</summary>
++    internal static FontFace? FromFile(string path, SKTypeface like, string family, bool bold, bool italic)
++    {
++        if (!File.Exists(path) || SKTypeface.FromFile(path) is not { } typeface)
++        {
++            return null;
++        }
++
++        if (typeface.GlyphCount == like.GlyphCount && string.Equals(typeface.FamilyName, like.FamilyName, StringComparison.Ordinal))
++        {
++            return new(family, bold, italic, typeface, ownsTypeface: true);
++        }
++
++        typeface.Dispose();
++        return null;
++    }
++
++    /// <summary>
++    /// Makes a face of the bytes of an installed typeface, which are read once and whole. Skia refuses the bytes of some fonts that the
++    /// system itself draws: such a face draws with <paramref name="typeface"/>, so the caller must not dispose it.
++    /// <paramref name="load"/> makes the typeface of the bytes, for a test of a font that Skia refuses.
++    /// </summary>
++    internal static FontFace? FromBytesOf(SKTypeface typeface, string family, bool bold, bool italic, Func<SKData, int, SKTypeface?>? load = null)
++    {
+         using var stream = typeface.OpenStream(out var faceIndex);
+         if (stream is null || stream.Length <= 0)
+         {
+             return null;
+         }
+ 
+-        // Read straight into the array the face keeps: a font for emoji or for Chinese has 10 MB and more, and the text that needs it is waited for.
+         var pinned = GC.AllocateUninitializedArray<byte>(stream.Length, pinned: true);
+         if (stream.Read(pinned, pinned.Length) != pinned.Length)
+         {
+             return null;
+         }
+ 
+-        return FromPinned(family, bold, italic, pinned, faceIndex, (data, index) => load(data, index) ?? typeface);
++        return new(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, faceIndex, typeface, load);
++    }
++
++    /// <summary>
++    /// Whether the system says a style that the font file has. Windows and Linux answer a font without a bold or italic with one they
++    /// thicken or slant while drawing; the shaping and a PDF know nothing of that.
++    /// </summary>
++    internal static bool HasStyleInFile(int weight, SKFontStyleSlant slant, int fileWeight, int selection, int macStyle)
++    {
++        const int boldFrom = 600;
++        var bold = weight < boldFrom || fileWeight >= boldFrom || (macStyle & 1) != 0;
++        var slanted = slant == SKFontStyleSlant.Upright || (selection & 0x201) != 0 || (macStyle & 2) != 0;
++        return bold && slanted;
++    }
++
++    // Whether the installed typeface gives the glyphs that its tables describe to the shaping.
++    private static bool DrawsAsItsFile(SKTypeface typeface)
++    {
++        if (!typeface.TryGetTableTags(out var tags))
++        {
++            return false;
++        }
++
++        // The outlines of PingFang (macOS, its answer for Chinese and Japanese), which only the system can draw.
++        if (tags.Contains(TagHvgl))
++        {
++            return true;
++        }
++
++        // A variable font is drawn in the installed instance and shaped in the default one. macOS enlarges the pictures of small
++        // emoji, by a quarter at 11 points, over the advance the font has for them.
++        if (tags.Contains(TagFvar) || tags.Contains(TagSbix))
++        {
++            return false;
++        }
++
++        if (!typeface.TryGetTableData(TagHead, out var head) || head.Length < 46)
++        {
++            return false;
++        }
++
++        var (fileWeight, selection) = typeface.TryGetTableData(TagOs2, out var os2) && os2.Length >= 64
++            ? (BinaryPrimitives.ReadUInt16BigEndian(os2.AsSpan(4)), BinaryPrimitives.ReadUInt16BigEndian(os2.AsSpan(62)))
++            : default;
++        return HasStyleInFile(typeface.FontWeight, typeface.FontSlant, fileWeight, selection, BinaryPrimitives.ReadUInt16BigEndian(head.AsSpan(44)));
+     }
+ 
+-    private static FontFace FromPinned(string family, bool bold, bool italic, byte[] pinned, int faceIndex, Func<SKData, int, SKTypeface?>? load) =>
+-        new(family, bold, italic, Marshal.UnsafeAddrOfPinnedArrayElement(pinned, 0), pinned.Length, pinned, faceIndex, load);
++    /// <summary>A table for HarfBuzz, which asks for each one when it first needs it, keeps it and frees it itself. Empty when the font has none, and for the pictures of an emoji font.</summary>
++    internal static Blob TableOf(SKTypeface typeface, uint tag)
++    {
++        // The pictures of an emoji font are nearly the whole file. The shaping asks for them only for the extents of a glyph.
++        var size = tag is TagSbix or TagCbdt ? 0 : typeface.GetTableSize(tag);
++        if (size <= 0)
++        {
++            return Blob.Empty;
++        }
++
++        var memory = Marshal.AllocCoTaskMem(size);
++        if (typeface.TryGetTableData(tag, 0, size, memory))
++        {
++            return new Blob(memory, size, MemoryMode.ReadOnly, () => Marshal.FreeCoTaskMem(memory));
++        }
++
++        Marshal.FreeCoTaskMem(memory);
++        return Blob.Empty;
++    }
++
++    // Metrics at a large size, divided back, so hinting and rounding do not matter.
++    private static (float Ascent, float Descent, float LineGap) MetricsOf(SKTypeface typeface)
++    {
++        const float probe = 1000f;
++        using var font = new SKFont(typeface, probe);
++        font.GetFontMetrics(out var metrics);
++        return (-metrics.Ascent / probe, metrics.Descent / probe, Math.Max(0f, metrics.Leading / probe));
++    }
+ }
+diff --git a/src/Raffica.Fonts/SkiaSystemFonts.cs b/src/Raffica.Fonts/SkiaSystemFonts.cs
+index 9ac44c4b..f47fe9fd 100644
+--- a/src/Raffica.Fonts/SkiaSystemFonts.cs
++++ b/src/Raffica.Fonts/SkiaSystemFonts.cs
+@@ -5,6 +5,9 @@ namespace Raffica.Fonts;
+ /// <summary>The installed fonts of the operating system, through Skia's font manager.</summary>
+ internal sealed class SkiaSystemFonts : ISystemFonts
+ {
++    private const string AppleEmoji = "Apple Color Emoji";
++    private const string AppleEmojiPath = "/System/Library/Fonts/Apple Color Emoji.ttc";
++
+     private readonly FallbackFaceCache _fallbackFaces = new();
+ 
+     public FontFace? Match(string family, bool bold, bool italic)
+@@ -25,7 +28,7 @@ internal sealed class SkiaSystemFonts : ISystemFonts
+                 return null;
+             }
+ 
+-            return FontFace.FromTypeface(typeface, family, bold, italic);
++            return FaceOf(typeface, family, bold, italic);
+         }
+         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
+         {
+@@ -47,7 +50,7 @@ internal sealed class SkiaSystemFonts : ISystemFonts
+             }
+ 
+             var key = (typeface.FamilyName, typeface.FontWeight, typeface.FontWidth, typeface.FontSlant, bold, italic);
+-            return _fallbackFaces.Find(key, codepoint, () => FontFace.FromTypeface(typeface, typeface.FamilyName, bold, italic));
++            return _fallbackFaces.Find(key, codepoint, () => FaceOf(typeface, typeface.FamilyName, bold, italic));
+         }
+         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
+         {
+@@ -55,6 +58,12 @@ internal sealed class SkiaSystemFonts : ISystemFonts
+         }
+     }
+ 
++    // The installed emoji font of macOS draws small pictures larger than their advance, so it cannot be drawn with, and it has 188 MB, so
++    // it cannot be read either. The font opened from its file draws the pictures in their own size.
++    private static FontFace? FaceOf(SKTypeface typeface, string family, bool bold, bool italic) =>
++        (OperatingSystem.IsMacOS() && typeface.FamilyName == AppleEmoji ? FontFace.FromFile(AppleEmojiPath, typeface, family, bold, italic) : null)
++        ?? FontFace.FromTypeface(typeface, family, bold, italic);
++
+     private static SKFontStyle StyleOf(bool bold, bool italic) => new(
+         bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
+         SKFontStyleWidth.Normal,
+diff --git a/tests/Raffica.Write.Tests/Layout/FontCatalogTests.cs b/tests/Raffica.Write.Tests/Layout/FontCatalogTests.cs
+index b635c8fd..a5168314 100644
+--- a/tests/Raffica.Write.Tests/Layout/FontCatalogTests.cs
++++ b/tests/Raffica.Write.Tests/Layout/FontCatalogTests.cs
+@@ -1,4 +1,7 @@
++using System.Buffers.Binary;
+ using System.Reflection;
++using System.Runtime.InteropServices;
++using System.Text;
+ using Raffica.Write.Layout;
+ using SkiaSharp;
+ using Xunit;
+@@ -220,7 +223,7 @@ public sealed class FontCatalogTests
+         // PingFang on macOS 15: the system draws it, but no typeface can be made of its bytes.
+         var installed = Catalog().Resolve("Carlito", false, false).Typeface;
+ 
+-        var face = FontFace.FromTypeface(installed, "PingFang SC", false, false, (_, _) => null);
++        var face = FontFace.FromBytesOf(installed, "PingFang SC", false, false, (_, _) => null);
+ 
+         Assert.NotNull(face);
+         Assert.Same(installed, face.Typeface);
+@@ -231,22 +234,263 @@ public sealed class FontCatalogTests
+     }
+ 
+     [Fact]
+-    public void AnInstalledFontIsReadIntoMemoryOnce()
++    public void AnInstalledFontIsNotReadIntoMemory()
+     {
+-        // The emoji font of Windows has 13 MB, and the first cell that needs it is waited for, so it is not copied a second time.
++        // The emoji font of macOS has 188 MB, and the first frame of a file with an emoji waits for it.
+         var installed = Catalog().Resolve("Carlito", false, false).Typeface;
+-        int length;
+-        using (var stream = installed.OpenStream(out _))
+-        {
+-            length = stream.Length;
+-        }
+ 
+         var before = GC.GetAllocatedBytesForCurrentThread();
+         using var face = FontFace.FromTypeface(installed, "Installed", false, false);
++        Assert.NotNull(face);
++        var shaped = Shape(face, "Raffica 123");
+         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+ 
++        Assert.Same(installed, face.Typeface);
++        Assert.InRange(allocated, 0, 64 * 1024);
++        Assert.Equal(Shape(Catalog().Resolve("Carlito", false, false), "Raffica 123"), shaped);
++    }
++
++    [Theory]
++    [InlineData("sbix")]
++    [InlineData("CBDT")]
++    public void ThePicturesOfAnEmojiFontAreNotCopiedForTheShaping(string pictures)
++    {
++        // The copies for HarfBuzz are native memory, which the tests of the allocated bytes do not see.
++        const int length = 100_000;
++        using var data = SKData.CreateCopy(WithTable(pictures, length));
++        using var typeface = SKTypeface.FromData(data);
++        Assert.NotNull(typeface);
++        Assert.Equal(length, typeface.GetTableSize(TagOf(pictures)));
++
++        using var copied = FontFace.TableOf(typeface, TagOf(pictures));
++        using var head = FontFace.TableOf(typeface, TagOf("head"));
++
++        Assert.Equal(0, copied.Length);
++        Assert.Equal(typeface.GetTableSize(TagOf("head")), head.Length);
++    }
++
++    [Fact]
++    public void AFaceThatIsDisposedLeavesTheInstalledTypeface()
++    {
++        // Skia hands out one object for one installed font, so another face may draw with it.
++        var installed = Catalog().Resolve("Carlito", true, false).Typeface;
++
++        FontFace.FromTypeface(installed, "Installed", true, false)!.Dispose();
++
++        Assert.NotEqual(IntPtr.Zero, installed.Handle);
++        Assert.True(installed.ContainsGlyph('A'));
++    }
++
++    [Fact]
++    public void TheTablesOfAnInstalledFontOutliveACollection()
++    {
++        // HarfBuzz keeps the tables it asked for and asks for others later.
++        using var face = FontFace.FromTypeface(Catalog().Resolve("Caladea", false, false).Typeface, "Installed", false, false);
+         Assert.NotNull(face);
+-        Assert.InRange(allocated, length, length * 3L / 2);
++        var first = Shape(face, "AVAT office");
++        for (var i = 0; i < 3; i++)
++        {
++            GC.Collect();
++            GC.WaitForPendingFinalizers();
++        }
++
++        Assert.Equal(first, Shape(face, "AVAT office"));
++        Assert.Equal(Shape(Catalog().Resolve("Caladea", false, false), "\u00C4\u00D6 To"), Shape(face, "\u00C4\u00D6 To"));
++    }
++
++    [Theory]
++    [InlineData(400, SKFontStyleSlant.Upright, 400, 0x40, 0, true)]
++    [InlineData(700, SKFontStyleSlant.Upright, 700, 0x20, 1, true)]
++    [InlineData(400, SKFontStyleSlant.Italic, 400, 0x01, 2, true)]
++    [InlineData(400, SKFontStyleSlant.Oblique, 400, 0x200, 0, true)]
++    [InlineData(400, SKFontStyleSlant.Upright, 500, 0x40, 0, true)]
++    [InlineData(700, SKFontStyleSlant.Upright, 400, 0x40, 0, false)]
++    [InlineData(400, SKFontStyleSlant.Oblique, 400, 0x40, 0, false)]
++    [InlineData(700, SKFontStyleSlant.Oblique, 700, 0x20, 1, false)]
++    public void ABoldOrItalicTheSystemMakesItselfIsNotInTheFile(int weight, SKFontStyleSlant slant, int fileWeight, int selection, int macStyle, bool inTheFile) =>
++        Assert.Equal(inTheFile, FontFace.HasStyleInFile(weight, slant, fileWeight, selection, macStyle));
++
++    // Drawing with the installed typeface must not change what is seen: not the style the system adds to a font that has none,
++    // and not the larger pictures the system draws for small emoji on macOS, which overlap the next character.
++    [Theory]
++    [InlineData("\u65E5\u672C\u8A9E")]
++    [InlineData("\uD55C\uAD6D\uC5B4")]
++    [InlineData("\u05E2\u05D1\u05E8")]
++    [InlineData("\u0E20\u0E32\u0E29\u0E32")]
++    [InlineData("\u0928\u092E\u0938\u094D\u0924\u0947")]
++    [InlineData("\u2713\u279C")]
++    [InlineData("\U0001F4BE\U0001F600")]
++    public void AFallbackFaceDrawsAsItsFontFileDoes(string text)
++    {
++        var codepoint = char.ConvertToUtf32(text, 0);
++        foreach (var (bold, italic) in new[] { (false, false), (true, false), (false, true) })
++        {
++            var face = FontCatalog.CreateShipped().ResolveFallback(codepoint, bold, italic);
++            Assert.SkipWhen(face is null, "This system has no font for the text.");
++            var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
++            using var ofFile = FontFace.FromBytesOf(SKFontManager.Default.MatchCharacter(null, style, null, codepoint), face.Family, bold, italic);
++            Assert.NotNull(ofFile);
++
++            Assert.Equal((ofFile.Ascent, ofFile.Descent, ofFile.LineGap), (face.Ascent, face.Descent, face.LineGap));
++            var glyphs = Shape(ofFile, text);
++            Assert.Equal(glyphs, Shape(face, text));
++            foreach (var size in new[] { 11f, 14.667f, 22f, 64f })
++            {
++                Assert.True(Pixels(ofFile, glyphs, size).AsSpan().SequenceEqual(Pixels(face, glyphs, size)), $"{face.Family} bold={bold} italic={italic} size={size}");
++            }
++        }
++    }
++
++    // The way of a font a document names, drawn with the coloured edges that Write and Sheets ask for.
++    [Fact]
++    public void AnInstalledFamilyDrawsAsItsFontFileDoes()
++    {
++        const string text = "Raffica AVAT office \u00E4\u00F6\u00FC 123";
++        var fonts = new SkiaSystemFonts();
++        var compared = 0;
++        foreach (var family in new[] { "Arial", "Times New Roman", "Courier New", "Georgia", "Impact", "Segoe UI", "Helvetica", "Menlo", "DejaVu Sans", "Liberation Serif" })
++        {
++            foreach (var (bold, italic) in new[] { (false, false), (true, false), (false, true), (true, true) })
++            {
++                if (fonts.Match(family, bold, italic) is not { } face)
++                {
++                    continue;
++                }
++
++                var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
++                using var ofFile = FontFace.FromBytesOf(SKFontManager.Default.MatchFamily(family, style), family, bold, italic);
++                Assert.NotNull(ofFile);
++
++                Assert.Equal((ofFile.Ascent, ofFile.Descent, ofFile.LineGap), (face.Ascent, face.Descent, face.LineGap));
++                var glyphs = Shape(ofFile, text);
++                Assert.Equal(glyphs, Shape(face, text));
++                foreach (var size in new[] { 11f, 14.667f, 22f })
++                {
++                    AssertDrawnAlike(ofFile, face, glyphs, size, $"{family} bold={bold} italic={italic} size={size}");
++                }
++
++                compared++;
++            }
++        }
++
++        Assert.SkipWhen(compared == 0, "This system has none of the families.");
++    }
++
++    [Fact]
++    public void TheEmojiFontOfMacOsIsNotReadIntoMemory()
++    {
++        Assert.SkipUnless(OperatingSystem.IsMacOS(), "The font is part of macOS.");
++
++        var before = GC.GetAllocatedBytesForCurrentThread();
++        var face = FontCatalog.CreateShipped().ResolveFallback(0x1F4BE, false, false);
++        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
++
++        Assert.Equal("Apple Color Emoji", face?.Family);
++        Assert.InRange(allocated, 0, 1024 * 1024);
++    }
++
++    private static (uint Glyph, int Advance, int Offset)[] Shape(FontFace face, string text)
++    {
++        using var buffer = new HarfBuzzSharp.Buffer();
++        buffer.AddUtf16(text);
++        buffer.GuessSegmentProperties();
++        face.Shaper.Shape(buffer);
++        var infos = buffer.GetGlyphInfoSpan();
++        var positions = buffer.GetGlyphPositionSpan();
++        var glyphs = new (uint, int, int)[infos.Length];
++        for (var i = 0; i < glyphs.Length; i++)
++        {
++            glyphs[i] = (infos[i].Codepoint, positions[i].XAdvance, positions[i].XOffset);
++        }
++
++        return glyphs;
++    }
++
++    // Windows does not draw an installed font alike in every process: a point of an outline can stand 0.0001 pixels off, which changed up
++    // to 9 pixels of a line in Georgia. A style the system adds changes most of them. Elsewhere every pixel is equal.
++    private static void AssertDrawnAlike(FontFace expected, FontFace actual, (uint Glyph, int Advance, int Offset)[] glyphs, float size, string what)
++    {
++        var a = MemoryMarshal.Cast<byte, uint>(Pixels(expected, glyphs, size, SKFontEdging.SubpixelAntialias));
++        var b = MemoryMarshal.Cast<byte, uint>(Pixels(actual, glyphs, size, SKFontEdging.SubpixelAntialias));
++        var inked = 0;
++        var different = 0;
++        for (var i = 0; i < a.Length; i++)
++        {
++            inked += a[i] != 0xFFFFFFFF ? 1 : 0;
++            different += a[i] != b[i] ? 1 : 0;
++        }
++
++        Assert.True(inked > 100, $"{what}: nothing is drawn");
++        Assert.True(different <= (OperatingSystem.IsWindows() ? inked / 50 : 0), $"{what}: {different} of {inked} pixels differ");
++    }
++
++    private static uint TagOf(string name) => BinaryPrimitives.ReadUInt32BigEndian(Encoding.ASCII.GetBytes(name));
++
++    // Carlito with one more table: a font with pictures that needs no font of the system.
++    private static byte[] WithTable(string name, int length)
++    {
++        using var stream = Catalog().Resolve("Carlito", false, false).Typeface.OpenStream();
++        var font = new byte[stream.Length];
++        Assert.Equal(font.Length, stream.Read(font, font.Length));
++
++        const int header = 12;
++        const int record = 16;
++        var tables = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
++        var records = new List<byte[]>();
++        for (var i = 0; i < tables; i++)
++        {
++            var entry = font.AsSpan(header + (i * record), record).ToArray();
++            BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(8), BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(8)) + record);
++            records.Add(entry);
++        }
++
++        var padded = (font.Length + 3) & ~3;
++        var added = new byte[record];
++        BinaryPrimitives.WriteUInt32BigEndian(added, TagOf(name));
++        BinaryPrimitives.WriteUInt32BigEndian(added.AsSpan(8), (uint)(padded + record));
++        BinaryPrimitives.WriteUInt32BigEndian(added.AsSpan(12), (uint)length);
++        records.Add(added);
++
++        var result = new byte[padded + record + length];
++        font.AsSpan(0, header).CopyTo(result);
++        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(4), (ushort)records.Count);
++        var at = header;
++        foreach (var entry in records.OrderBy(e => BinaryPrimitives.ReadUInt32BigEndian(e)))
++        {
++            entry.CopyTo(result, at);
++            at += record;
++        }
++
++        font.AsSpan(header + (tables * record)).CopyTo(result.AsSpan(at));
++        return result;
++    }
++
++    private static byte[] Pixels(FontFace face, (uint Glyph, int Advance, int Offset)[] glyphs, float size, SKFontEdging edging = SKFontEdging.Antialias)
++    {
++        using var bitmap = new SKBitmap(400, 120, SKColorType.Bgra8888, SKAlphaType.Premul);
++
++        // Without an order of the subpixels Skia draws grey edges, whatever the font asks for.
++        using var properties = new SKSurfaceProperties(edging == SKFontEdging.SubpixelAntialias ? SKPixelGeometry.RgbHorizontal : SKPixelGeometry.Unknown);
++        using var surface = SKSurface.Create(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, properties);
++        var canvas = surface.Canvas;
++        canvas.Clear(SKColors.White);
++        using var font = new SKFont(face.Typeface, size) { Subpixel = true, Hinting = SKFontHinting.None, Edging = edging };
++        using var paint = new SKPaint();
++        using var builder = new SKTextBlobBuilder();
++        var run = builder.AllocateHorizontalRun(font, glyphs.Length, 0);
++        face.Shaper.GetScale(out var scale, out _);
++        var x = 4f;
++        for (var i = 0; i < glyphs.Length; i++)
++        {
++            run.Glyphs[i] = (ushort)glyphs[i].Glyph;
++            run.Positions[i] = x;
++            x += glyphs[i].Advance * size / scale;
++        }
++
++        using var blob = builder.Build();
++        canvas.DrawText(blob, 0, 80, paint);
++        canvas.Flush();
++        return bitmap.GetPixelSpan().ToArray();
+     }
+ 
+     [Theory]
+diff --git a/tests/Raffica.Write.Tests/Layout/PdfExportTests.cs b/tests/Raffica.Write.Tests/Layout/PdfExportTests.cs
+index 9fede46c..3e7424f0 100644
+--- a/tests/Raffica.Write.Tests/Layout/PdfExportTests.cs
++++ b/tests/Raffica.Write.Tests/Layout/PdfExportTests.cs
+@@ -153,7 +153,7 @@ public sealed partial class PdfExportTests
+         var style = new SKFontStyle(bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+         var installed = SKFontManager.Default.MatchCharacter(null, style, null, 'R');
+         Assert.SkipWhen(installed is null, "This system has no installed font.");
+-        var face = FontFace.FromTypeface(installed, "Installed", bold, italic, (_, _) => null);
++        var face = FontFace.FromBytesOf(installed, "Installed", bold, italic, (_, _) => null);
+         Assert.NotNull(face);
+         Assert.Same(installed, face.Typeface);
+ 
