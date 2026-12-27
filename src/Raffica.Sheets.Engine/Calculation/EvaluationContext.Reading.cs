@@ -3,6 +3,12 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Engine.Calculation;
 
+/// <summary>What takes the numbers of a range one by one.</summary>
+internal interface INumbers
+{
+    void Add(double number);
+}
+
 // The cells are read in blocks of the store: what was never written costs nothing.
 internal sealed partial class EvaluationContext
 {
@@ -26,7 +32,7 @@ internal sealed partial class EvaluationContext
     // The values of a range as an array, with its empty cells; #NUM! for more than an array takes.
     private FormulaValue ReadArray(int target, CellRange range)
     {
-        if (!ValueArray.TryCreate(range.Last.Row - range.First.Row + 1, range.Last.Col - range.First.Col + 1, out var array))
+        if (!TryCreate(range.Last.Row - range.First.Row + 1, range.Last.Col - range.First.Col + 1, out var array))
         {
             return FormulaValue.Error(CellError.Num);
         }
@@ -53,7 +59,55 @@ internal sealed partial class EvaluationContext
         return worksheet.Cells;
     }
 
+    /// <summary>
+    /// Gives <paramref name="into"/> the numbers of a range, row by row, without making values of the cells; the first error there is otherwise.
+    /// </summary>
+    public CellError Numbers<T>(int target, CellRange range, ref T into)
+        where T : struct, INumbers
+    {
+        var lastRow = Math.Min(range.Last.Row, workbook.Sheets[target].Cells.RowCount - 1);
+        foreach (var (top, blocks) in Blocks(target, range))
+        {
+            for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
+            {
+                foreach (var (_, block) in blocks)
+                {
+                    var i = row - top;
+                    if (block.Kinds[i] == (byte)CellKind.Number)
+                    {
+                        into.Add(block.Numbers![i]);
+                    }
+                    else if (block.Kinds[i] == (byte)CellKind.Error)
+                    {
+                        return (CellError)block.Codes![i];
+                    }
+                }
+            }
+        }
+
+        return CellError.None;
+    }
+
     private IEnumerable<(int Row, int Col, CellValue Value)> Stored(int target, CellRange range)
+    {
+        var lastRow = Math.Min(range.Last.Row, workbook.Sheets[target].Cells.RowCount - 1);
+        foreach (var (top, blocks) in Blocks(target, range))
+        {
+            for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
+            {
+                foreach (var (col, block) in blocks)
+                {
+                    if (block.Kinds[row - top] != (byte)CellKind.Empty)
+                    {
+                        yield return (row, col, block.ValueAt(row - top, workbook.Strings));
+                    }
+                }
+            }
+        }
+    }
+
+    // The blocks of the columns of a range that have cells, a band of 1,024 rows at a time, with the first row of the band. The list is used again.
+    private IEnumerable<(int Top, List<(int Col, CellBlock Block)> Blocks)> Blocks(int target, CellRange range)
     {
         var cells = Cells(target, range);
         CheckInterrupted();
@@ -79,22 +133,10 @@ internal sealed partial class EvaluationContext
                 }
             }
 
-            if (blocks.Count == 0)
+            if (blocks.Count > 0)
             {
-                continue;
-            }
-
-            CheckInterrupted();
-            var top = i << CellBlock.Shift;
-            for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
-            {
-                foreach (var (col, block) in blocks)
-                {
-                    if (block.Kinds[row - top] != (byte)CellKind.Empty)
-                    {
-                        yield return (row, col, block.ValueAt(row - top, workbook.Strings));
-                    }
-                }
+                CheckInterrupted();
+                yield return (i << CellBlock.Shift, blocks);
             }
         }
     }

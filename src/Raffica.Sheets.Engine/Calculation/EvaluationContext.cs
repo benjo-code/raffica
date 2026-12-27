@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Raffica.Sheets.Engine.Formulas;
@@ -23,6 +24,12 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     /// <summary>The smallest number a cell holds; Excel makes 0 of what is nearer to it.</summary>
     private const double SmallestNumber = 2.2250738585072014e-308;
 
+    private long _values;
+    private long _characters;
+
+    // A normal formula: whether an IF with an array condition takes its ranges whole here (an argument of SUM) or intersects them (an operand of "+").
+    private bool _takesRanges;
+
     public CultureInfo Culture => options.Culture;
 
     public bool Date1904 => workbook.Date1904;
@@ -32,9 +39,12 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         ? CellValue.Err(CellError.Num)
         : CellValue.Num(Math.Abs(number) < SmallestNumber ? 0 : number);
 
-    /// <summary>A text as a result, cut where a cell ends as Excel cuts it.</summary>
-    public static CellValue Text(string text) =>
-        CellValue.Str(text.Length > LongestText ? text[..LongestText] : text);
+    /// <summary>A text a function made, cut where a cell ends as Excel cuts it and counted against what the formula may hold.</summary>
+    public CellValue Text(string text)
+    {
+        Hold(text.Length);
+        return Cut(text);
+    }
 
     /// <summary><paramref name="sum"/>, or 0 when it is all that is left of adding to <paramref name="first"/> what cancels it.</summary>
     public static double Cancelled(double first, double sum) =>
@@ -128,7 +138,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         var values = new FormulaValue[arguments.Length];
         for (var i = 0; i < values.Length; i++)
         {
-            values[i] = Value(arguments[i]);
+            values[i] = Value(arguments[i], takesRanges: false);
         }
 
         return Map(values, body);
@@ -162,7 +172,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
             return FormulaValue.Of(body(this, single));
         }
 
-        if (!ValueArray.TryCreate(rows, columns, out var result))
+        if (!TryCreate(rows, columns, out var result))
         {
             return FormulaValue.Error(CellError.Num);
         }
@@ -205,13 +215,62 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     {
         CellKind.Empty => CellValue.Num(0),
         // A text of a cell or constant may be longer than a result may be.
-        CellKind.Text when value.TextLength > LongestText => Text(value.Text!),
+        CellKind.Text when value.TextLength > LongestText => Cut(value.Text!),
         _ => value,
     };
+
+    /// <summary>A node whose value is one operand: there an IF with an array condition intersects the ranges of a normal formula.</summary>
+    public FormulaValue Value(Node node, bool takesRanges)
+    {
+        var before = _takesRanges;
+        _takesRanges = takesRanges;
+        var value = Value(node);
+        _takesRanges = before;
+        return value;
+    }
+
+    /// <summary>A node whose result goes on as it is, inside an IF with an array condition or as a branch of an IF.</summary>
+    public FormulaValue Evaluate(Node node, bool takesRanges)
+    {
+        var before = _takesRanges;
+        _takesRanges = takesRanges;
+        var value = Evaluate(node);
+        _takesRanges = before;
+        return value;
+    }
+
+    public bool TakesRanges => _takesRanges;
+
+    public bool IsArrayFormula => isArray;
+
+    /// <summary>All values of a node, also of a normal formula: the branch of an IF that takes its ranges whole.</summary>
+    public FormulaValue Whole(FormulaValue value) =>
+        value.Kind == FormulaValueKind.Reference && value.Range.First != value.Range.Last ? ReadArray(value.Sheet, value.Range) : Dereference(value);
 
     public CellError ToNumber(in CellValue value, out double number) => Coercion.ToNumber(value, Culture, Date1904, out number);
 
     private static CalculationStoppedException Refused() => new(Outcome.Refused);
+
+    private static CellValue Cut(string text) => CellValue.Str(text.Length > LongestText ? text[..LongestText] : text);
+
+    private void Hold(int characters)
+    {
+        if ((_characters += characters) > options.MaxCharactersHeld)
+        {
+            throw Refused();
+        }
+    }
+
+    // #NUM! is the caller's for an array that is too large; one too many for the formula ends it.
+    private bool TryCreate(int rows, int columns, [NotNullWhen(true)] out ValueArray? array)
+    {
+        if ((long)rows * columns <= ValueArray.MaxValues && (_values += (long)rows * columns) > options.MaxValuesHeld)
+        {
+            throw Refused();
+        }
+
+        return ValueArray.TryCreate(rows, columns, out array);
+    }
 
     private void CheckInterrupted()
     {
@@ -232,7 +291,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     private FormulaValue Signed(UnaryNode unary)
     {
-        var value = Evaluate(unary.Operand);
+        var value = Evaluate(unary.Operand, takesRanges: false);
         for (var i = unary.Operators.Count - 1; i >= 0; i--)
         {
             value = unary.Operators[i] switch
@@ -262,7 +321,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     private FormulaValue Percent(PercentNode percent)
     {
-        var value = Value(percent.Operand);
+        var value = Value(percent.Operand, takesRanges: false);
         for (var i = 0; i < percent.Count; i++)
         {
             value = Map(

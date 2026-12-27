@@ -16,7 +16,7 @@ internal sealed partial class EvaluationContext
             throw Refused();
         }
 
-        var result = Evaluate(operands[0]);
+        var result = Evaluate(operands[0], takesRanges: false);
         if (operators[0] is Operator.Range or Operator.Intersect)
         {
             for (var i = 0; i < operators.Count; i++)
@@ -31,7 +31,7 @@ internal sealed partial class EvaluationContext
         for (var i = 0; i < operators.Count; i++)
         {
             var body = BodyOf(operators[i], cancels && i == operators.Count - 1);
-            result = Map([result, Value(operands[i + 1])], body);
+            result = Map([result, Value(operands[i + 1], takesRanges: false)], body);
         }
 
         return result;
@@ -123,7 +123,14 @@ internal sealed partial class EvaluationContext
         }
 
         error = Coercion.ToText(right, Culture, out var second);
-        return error != CellError.None ? CellValue.Err(error) : Text(string.Concat(first, second));
+        if (error != CellError.None)
+        {
+            return CellValue.Err(error);
+        }
+
+        // Counted before it is made.
+        Hold(Math.Min(first.Length + second.Length, LongestText));
+        return Cut(string.Concat(first, second));
     }
 
     private CellValue Compared(ReadOnlySpan<CellValue> values, Func<int, bool> holds)

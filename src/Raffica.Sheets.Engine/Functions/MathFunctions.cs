@@ -17,6 +17,9 @@ internal static class MathFunctions
 
     private const int Digits = 15;
 
+    /// <summary>From this size on INT takes the number as it is, not by its 15 digits.</summary>
+    private const double ExactFrom = 1E+15;
+
     public static FormulaValue Sum(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var error = Numbers(context, arguments, out var numbers);
@@ -77,7 +80,7 @@ internal static class MathFunctions
         arguments,
         static (context, values) => context.ToNumber(values[0], out var number) is var error and not CellError.None
             ? CellValue.Err(error)
-            : EvaluationContext.Number(Math.Floor(ExcelNumbers.Rounded(number))));
+            : EvaluationContext.Number(Math.Floor(Math.Abs(number) < ExactFrom ? ExcelNumbers.Rounded(number) : number)));
 
     public static FormulaValue Mod(EvaluationContext context, ReadOnlySpan<Node> arguments) => context.Lift(
         arguments,
@@ -101,7 +104,13 @@ internal static class MathFunctions
 
             // The exact remainder, with the sign of the divisor.
             var rest = number % divisor;
-            return EvaluationContext.Number(rest != 0 && (rest < 0) != (divisor < 0) ? rest + divisor : rest);
+            if (rest != 0 && (rest < 0) != (divisor < 0))
+            {
+                // A rest too small to change the divisor is none.
+                rest = rest + divisor == divisor ? 0 : rest + divisor;
+            }
+
+            return EvaluationContext.Number(rest);
         });
 
     public static FormulaValue Round(EvaluationContext context, ReadOnlySpan<Node> arguments) => context.Lift(
@@ -161,21 +170,35 @@ internal static class MathFunctions
             }
         }
 
-        foreach (var (value, isDirect) in context.Items(values))
+        foreach (var argument in values)
         {
-            if (value.Kind == CellKind.Error)
+            // A range can be a whole column: its numbers are taken from the store.
+            if (argument.Kind == FormulaValueKind.Reference)
             {
-                return value.Error;
+                if (context.Numbers(argument.Sheet, argument.Range, ref totals) is var inRange and not CellError.None)
+                {
+                    return inRange;
+                }
+
+                continue;
             }
 
-            if (isDirect)
+            foreach (var (value, isDirect) in context.Items([argument]))
             {
-                context.ToNumber(value, out var number);
-                totals.Add(number);
-            }
-            else if (value.Kind == CellKind.Number)
-            {
-                totals.Add(value.Number);
+                if (value.Kind == CellKind.Error)
+                {
+                    return value.Error;
+                }
+
+                if (isDirect)
+                {
+                    context.ToNumber(value, out var number);
+                    totals.Add(number);
+                }
+                else if (value.Kind == CellKind.Number)
+                {
+                    totals.Add(value.Number);
+                }
             }
         }
 
@@ -183,7 +206,7 @@ internal static class MathFunctions
         return CellError.None;
     }
 
-    private struct Totals
+    private struct Totals : INumbers
     {
         private double _before;
 

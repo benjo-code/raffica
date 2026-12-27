@@ -42,11 +42,17 @@ public sealed class ExcelFunctionTests
                 continue;
             }
 
-            book.Set(fields[0], Input(fields[1]));
+            book.Set(fields[0], Input(InEnglish(fields[1])));
         }
 
         return book;
     }
+
+    // The logical values are asked for as texts in the words of the Excel that answers; Raffica Sheets has the English ones.
+    private static string InEnglish(string text) => text
+        .Replace("\"WAHR\"", "\"TRUE\"", StringComparison.OrdinalIgnoreCase)
+        .Replace("\"FALSCH\"", "\"FALSE\"", StringComparison.OrdinalIgnoreCase)
+        .Replace("'WAHR", "'TRUE", StringComparison.Ordinal);
 
     private static object Input(string value)
     {
@@ -97,7 +103,9 @@ public sealed class ExcelFunctionTests
         for (var i = 0; i < cases.Length; i++)
         {
             var excel = expected[i + 1].ToList();
-            var result = book.Evaluator.Evaluate(1, default, cases[i], isArray: true);
+            // A line that starts with "=" is a normal formula, the others are array formulas.
+            var isArray = !cases[i].StartsWith('=');
+            var result = book.Evaluator.Evaluate(1, default, InEnglish(isArray ? cases[i] : cases[i][1..]), isArray);
             var rows = excel.Count == 0 ? 0 : excel.Max(f => int.Parse(f[1], CultureInfo.InvariantCulture)) + 1;
             var columns = excel.Count == 0 ? 0 : excel.Max(f => int.Parse(f[2], CultureInfo.InvariantCulture)) + 1;
             if ((result.GetLength(0), result.GetLength(1)) != (rows, columns))

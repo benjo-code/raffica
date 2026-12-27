@@ -5,8 +5,8 @@
 .DESCRIPTION
   The input file fills the sheet "Inputs": "cell<TAB>value" per line. A value is a number with a decimal point, TRUE or FALSE, an error by its
   English name, a text behind an apostrophe, a formula behind "=" or else a text; a line "hidden<TAB>row" hides a row of that sheet.
-  Each line of the case file is one formula in its file form, without "=". The script enters it through Range.Formula2 into A1 of the empty
-  sheet "Case" and writes one line per result cell to the output file: "line<TAB>row<TAB>col<TAB>kind<TAB>value<TAB>text", row and column
+  Each line of the case file is one formula in its file form, without "=". The script enters it into A1 of the empty sheet "Case": as an array
+  formula through Range.Formula2, or, when the line starts with "=", as a normal formula through Range.Formula (which intersects ranges). It writes one line per result cell to the output file: "line<TAB>row<TAB>col<TAB>kind<TAB>value<TAB>text", row and column
   counted from 0 in the spilled range, kind number, text, bool or error, errors by their English name, text as Range.Text shows the cell
   in the General format. ExcelFunctionTests compares Raffica Sheets with that file, which is never edited by hand.
 
@@ -135,7 +135,10 @@ try {
             $anchor = $caseSheet.Range('A1')
             try {
                 Set-ComProperty $anchor 'ColumnWidth' ([double]60)
-                try { Set-ComProperty $anchor 'Formula2' ('=' + $case.Formula) } catch { $refused += $case.Number; continue }
+                $normal = $case.Formula.StartsWith('=')
+                $property = if ($normal) { 'Formula' } else { 'Formula2' }
+                $formula = if ($normal) { $case.Formula } else { '=' + $case.Formula }
+                try { Set-ComProperty $anchor $property $formula } catch { $refused += $case.Number; continue }
                 $rows = 1; $columns = 1
                 if (Get-ComProperty $anchor 'HasSpill') {
                     $spill = Get-ComProperty $anchor 'SpillingToRange'

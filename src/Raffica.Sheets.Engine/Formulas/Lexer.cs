@@ -193,6 +193,14 @@ internal sealed class Lexer
         Add(new Token { Kind = TokenKind.Error, Start = start, Length = 0, Error = error, IsFileOnly = isFileOnly, Text = "" });
     }
 
+    // Excel reads a constant below the smallest normal number as 0.
+    private static bool IsNearZero(string text, out double number)
+    {
+        var isNumber = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var read);
+        number = 0;
+        return isNumber && Math.Abs(read) < 2.2250738585072014e-308;
+    }
+
     /// <summary>The place behind the quote that closes the one at <paramref name="start"/>; a doubled quote is part of the text.</summary>
     private int QuotedEnd(int start)
     {
@@ -382,7 +390,8 @@ internal sealed class Lexer
         }
 
         _at = i;
-        if (IsWordChar(CharAt(i)) || !Coercion.TryNumber(_text[start..i], CultureInfo.InvariantCulture, false, out var number))
+        var written = _text[start..i];
+        if (IsWordChar(CharAt(i)) || !(Coercion.TryNumber(written, CultureInfo.InvariantCulture, false, out var number) || IsNearZero(written, out number)))
         {
             throw Fail(start);
         }

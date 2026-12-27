@@ -29,7 +29,7 @@ internal sealed partial class EvaluationContext
             }
             else
             {
-                values.Add(Evaluate(node));
+                values.Add(Evaluate(node, takesRanges: true));
             }
         }
     }

@@ -122,18 +122,49 @@ public sealed class EvaluatorTests
     [Fact]
     public void ADeepTreeIsCalculatedOrRefusedOnASmallStack()
     {
-        var formula = "1";
-        for (var i = 0; i < 64; i++)
+        static string Nested(int depth)
         {
-            formula = $"ABS(-(1+2*(1&{formula})^1))";
+            var formula = "1";
+            for (var i = 0; i < depth; i++)
+            {
+                formula = $"ABS(-(1+0*(1&{formula})^1))";
+            }
+
+            return formula;
         }
 
-        var result = OnASmallStack(() => CalcBook.With().One(formula));
+        Assert.Equal(Num(1), OnASmallStack(() => CalcBook.With().One(Nested(4))));
 
-        // Refused (#NAME?) or what a large stack gives, never another value.
-        var expected = CalcBook.With().One(formula);
-        Assert.True(result == expected || result == Err(CellError.Name), $"{result.Kind} {result.Error}");
+        var deep = OnASmallStack(() => CalcBook.With().One(Nested(64)));
+
+        // Refused (#NAME?) or the value, never another one.
+        Assert.True(deep == Num(1) || deep == Err(CellError.Name), $"{deep.Kind} {deep.Error}");
     }
+
+    [Fact]
+    public void AFormulaThatWouldHoldTooManyCharactersIsRefused()
+    {
+        var book = CalcBook.With(("A1", 1), ("B1", new string('a', 32_767)));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(Err(CellError.Name), book.One("SUM((A1:A100000&B1)=1)"));
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 1_000_000_000);
+    }
+
+    [Fact]
+    public void AFormulaThatWouldHoldTooManyValuesIsRefused()
+    {
+        var book = CalcBook.With(("A1", 1));
+        var options = new CalcOptions(book.Culture, () => default) { MaxValuesHeld = 1_000 };
+        var evaluator = new FormulaEvaluator(book.Workbook, options);
+
+        // 400 cells read and 400 results; then more than 1,000 together.
+        Assert.Equal(Num(1), evaluator.Evaluate(0, default, "SUM(A1:J40*1)", isArray: true)[0, 0]);
+        Assert.Equal(Err(CellError.Name), evaluator.Evaluate(0, default, "SUM(A1:J40*1)+SUM(A1:J20*1)", isArray: true)[0, 0]);
+    }
+
+    [Fact]
+    public void AConstantBelowTheSmallestNormalNumberIsZero() => Assert.Equal(Num(1), CalcBook.With().One("1E-320*1E+300+5E-324+1E-400+1"));
 
     [Fact]
     public void GermanCultureReadsAndWritesCommas()
