@@ -15,7 +15,8 @@ pwsh tools/excel-function-probe.ps1
 ```
 
 Numbers are compared as Excel compares them and as the General format shows them; texts, logical values and errors exactly.
-The words of logical values are those of the Excel that answers (`"WAHR"`, `"FALSCH"`); the test puts `"TRUE"` and `"FALSE"` in their place, in the formulas and in the inputs.
+The words of logical values are those of the Excel that answers (`"WAHR"`, `"FALSCH"`); the test puts `"TRUE"` and `"FALSE"` in their place, in the formulas and in the inputs, also behind the operator of a criterion (`">WAHR"`); `"#NV"` becomes `"#N/A"`, and the German R1C1 form `"Z(2)S"` of `INDIRECT(…,FALSE)` becomes `"R[2]C"`.
+An input `=SEQUENCE(…)` spills, as in Excel. The script takes the `_xlpm.` mark of the names of a `LET` out of a formula, since Excel does not take it where a formula is typed.
 A function has at least five cases. There is no case whose result changes between two runs (`NOW` and `TODAY` are tested on their own).
 The answers are those of Excel 16.0 build 20625 with a German user interface (2026-12-27).
 
@@ -30,7 +31,15 @@ These are not in `cases.tsv`.
 | `(-1)^10000000000`, `(-1)^1000000000000`, `(-1)^1E+15`, `(-1)^2^50` | `#NUM!` | 1 |
 | `(-1)^2^31`, `(-1)^2^40`, `(-1)^2^53` | 1 | 1 (the same; only the exponents above are refused by Excel) |
 | Several areas, `(A1,A2)`, outside of a function that takes any number of values | calculated by some functions, such as `COUNT` | taken by the aggregate functions only, elsewhere refused |
-| `LET`, `A1#` and functions that are not implemented yet | calculated | refused |
+| Functions that are not implemented | calculated | refused |
+| `INDIRECT(…,FALSE)` with the R1C1 letters of another language (`"Z2S3"`), and every text there that could be one (`"N3"`) | read in the language of the user interface, else `#REF!` | only the English `R`, `C` and `[ ]` are read; such a text is refused |
+| `INDIRECT` of a structured reference (`"Table1[Name]"`) | the range | refused |
+| `OFFSET` with several numbers or `INDIRECT` with several texts (`OFFSET(A1,{1,2},0)`) | an array of references | refused |
+| Match mode 3 (regular expression) of `XMATCH` and `XLOOKUP` | read | refused |
+| `#` behind the cell of an array formula of the older kind (not spilling) with several cells | not asked | refused |
+| `SUBTOTAL(1 to 11, …)` over hidden rows of a sheet or table with a filter | the filtered rows do not count | refused (which rows a filter hides is not known yet) |
+| `SORT` with another number of orders than of sort columns (more than one order), an array as a yes or no argument of `SORT` or `UNIQUE` | not asked | refused |
+| A criterion of `COUNTIF` and its like that may be a date, or a numeric criterion meeting a text that may be one | the number of the date | refused |
 | `LEN`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH` of a text with a character outside the Basic Multilingual Plane (an emoji), in a workbook with compatibility version 2 (new workbooks) | it counts as one character | refused (in a file without that setting both count two) |
 | A text that names a date with the name of a month (`YEAR("4. März 2026")`, `"Mär 4"`), without a year (`"4/3"`, `"4.3"`), as month and year (`"3/2026"`) or with spaces (`"4. 3. 2026"`), where a number is wanted | the number of the date (which names it knows depends on its language) | refused |
 | A text that only looks like one of those (`"Item 4 May"`, `"13/13"`, `"Mittwoch 4. März 2026"`) | `#VALUE!` in a German Excel | refused |

@@ -49,10 +49,27 @@ public sealed class ExcelFunctionTests
     }
 
     // The logical values are asked for as texts in the words of the Excel that answers; Raffica Sheets has the English ones.
-    private static string InEnglish(string text) => text
+    private static string InEnglish(string text) => EnglishR1C1(EnglishCriteria(text))
         .Replace("\"WAHR\"", "\"TRUE\"", StringComparison.OrdinalIgnoreCase)
         .Replace("\"FALSCH\"", "\"FALSE\"", StringComparison.OrdinalIgnoreCase)
         .Replace("'WAHR", "'TRUE", StringComparison.Ordinal);
+
+    // The words of a criterion behind an operator, and the German name of #N/A.
+    private static string EnglishCriteria(string text) => Regex.Replace(
+            text,
+            "\"(<>|<=|>=|=|<|>)(WAHR|FALSCH)\"",
+            match => $"\"{match.Groups[1].Value}{(match.Groups[2].Value == "WAHR" ? "TRUE" : "FALSE")}\"",
+            RegexOptions.CultureInvariant)
+        .Replace("#NV\"", "#N/A\"", StringComparison.Ordinal);
+
+    // The German Excel writes R1C1 references as "Z(2)S(3)"; Raffica Sheets reads "R[2]C[3]".
+    private static string EnglishR1C1(string text) => !text.Contains("\",FALSE)", StringComparison.Ordinal)
+        ? text
+        : Regex.Replace(
+            text,
+            "(?<=INDIRECT\\(\"(?:[A-Za-z]+!)?)[ZS0-9():]+(?=\")",
+            match => match.Value.Replace('Z', 'R').Replace('S', 'C').Replace('(', '[').Replace(')', ']'),
+            RegexOptions.CultureInvariant);
 
     private static object Input(string value)
     {
@@ -140,6 +157,13 @@ public sealed class ExcelFunctionTests
 
         Assert.Empty(tooFew);
         Assert.True(FunctionTable.All.Count(function => function.Body is not null) >= 20);
+    }
+
+    [Fact]
+    public void EveryFunctionHasABody()
+    {
+        // LET is no call: the parser makes a node of its own of it.
+        Assert.Empty(FunctionTable.All.Where(function => function.Body is null && function.Name != "LET").Select(function => function.Name));
     }
 
     [Fact]

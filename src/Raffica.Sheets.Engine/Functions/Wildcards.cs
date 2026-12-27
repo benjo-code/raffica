@@ -27,6 +27,42 @@ internal static class Wildcards
         return first;
     }
 
+    /// <summary>A pattern that a whole text has to fit, as MATCH and COUNTIF take it.</summary>
+    public static Predicate<string> Whole(string pattern)
+    {
+        var segments = Segments(pattern);
+        return text => Fits(text, segments);
+    }
+
+    private static bool Fits(string text, List<List<char?>> segments)
+    {
+        var (first, last) = (segments[0], segments[^1]);
+        if (segments.Count == 1)
+        {
+            return text.Length == first.Count && IsAt(text, first, 0);
+        }
+
+        var end = text.Length - last.Count;
+        if (end < first.Count || !IsAt(text, first, 0) || !IsAt(text, last, end))
+        {
+            return false;
+        }
+
+        var at = first.Count;
+        for (var i = 1; i < segments.Count - 1; i++)
+        {
+            var found = Find(text, segments[i], at);
+            if (found < 0 || found + segments[i].Count > end)
+            {
+                return false;
+            }
+
+            at = found + segments[i].Count;
+        }
+
+        return true;
+    }
+
     // The characters between the "*", with null for "?". A pattern that begins with "*" has an empty first segment, so its match begins at the start.
     private static List<List<char?>> Segments(string pattern)
     {
@@ -61,18 +97,31 @@ internal static class Wildcards
     {
         for (var at = start; at <= text.Length - segment.Count; at++)
         {
-            var i = 0;
-            while (i < segment.Count && (segment[i] is not { } wanted || wanted == text[at + i]))
-            {
-                i++;
-            }
-
-            if (i == segment.Count)
+            if (IsAt(text, segment, at))
             {
                 return at;
             }
         }
 
         return -1;
+    }
+
+    // Whether the segment stands at this place, which leaves room for it.
+    private static bool IsAt(string text, List<char?> segment, int at)
+    {
+        if (at + segment.Count > text.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < segment.Count; i++)
+        {
+            if (segment[i] is { } wanted && wanted != text[at + i])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

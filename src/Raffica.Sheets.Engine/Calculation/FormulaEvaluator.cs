@@ -12,6 +12,9 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
 {
     private readonly TreeCache _trees = new(workbook);
 
+    /// <summary>How many texts criteria such as those of COUNTIFS have looked at.</summary>
+    internal long TextsJudged { get; private set; }
+
     /// <summary>
     /// The result of a formula in its file form, without "=", of the cell <paramref name="at"/>: one value, or for an array formula the rows and columns it has.
     /// A formula that cannot be calculated gives #NAME?.
@@ -31,7 +34,7 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
             return Outcome.Refused;
         }
 
-        var context = new EvaluationContext(workbook, options, sheet, at, isArray, watcher);
+        var context = new EvaluationContext(workbook, options, sheet, at, isArray, watcher, _trees);
         try
         {
             result = context.Result(tree);
@@ -40,6 +43,10 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
         catch (CalculationStoppedException stopped)
         {
             return stopped.Outcome;
+        }
+        finally
+        {
+            TextsJudged += context.TextsJudged;
         }
     }
 }

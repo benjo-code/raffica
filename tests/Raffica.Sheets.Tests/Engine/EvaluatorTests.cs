@@ -70,7 +70,7 @@ public sealed class EvaluatorTests
     {
         var book = CalcBook.With(("A1", 1));
 
-        foreach (var formula in new[] { "MEDIAN(A1)", "IFERROR(MEDIAN(A1),1)", "IFERROR(SEQUENCE(3),1)", "IFERROR(A1#,1)", "IFERROR(_xlfn.LET(_xlpm.x,1,_xlpm.x),1)", "IFERROR((A1,A1),1)" })
+        foreach (var formula in new[] { "MEDIAN(A1)", "IFERROR(MEDIAN(A1),1)", "IFERROR(SUM(OFFSET(A1,{0,1},0)),1)", "IFERROR(INDIRECT({\"A1\",\"A2\"}),1)", "IFERROR(_xlfn.XMATCH(1,A1:A2,3),1)", "IFERROR((A1,A1),1)" })
         {
             var outcome = book.Evaluator.Calculate(Tree(book, formula), 0, default, isArray: false, null, out var result);
 

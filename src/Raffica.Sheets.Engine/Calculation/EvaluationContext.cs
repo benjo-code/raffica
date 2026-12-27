@@ -11,7 +11,7 @@ namespace Raffica.Sheets.Engine.Calculation;
 internal delegate CellValue ScalarBody(EvaluationContext context, ReadOnlySpan<CellValue> values);
 
 /// <summary>The calculation of one formula: its cell, and what the nodes of its tree give there.</summary>
-internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions options, int sheet, CellRef at, bool isArray, IReadWatcher? watcher)
+internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions options, int sheet, CellRef at, bool isArray, IReadWatcher? watcher, TreeCache trees)
 {
     /// <summary>A sum or difference this many binary places below its first operand is what is left of numbers that cancel.</summary>
     private const int CancelledPlaces = 50;
@@ -30,6 +30,9 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     // A normal formula: whether an IF with an array condition takes its ranges whole here (an argument of SUM) or intersects them (an operand of "+").
     private bool _takesRanges;
+
+    // What the names of the LETs of the formula stand for.
+    private FormulaValue[] _locals = [];
 
     public CultureInfo Culture => options.Culture;
 
@@ -56,6 +59,8 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     public CellValue[,] Result(FormulaTree tree)
     {
+        _locals = tree.LocalCount == 0 ? [] : new FormulaValue[tree.LocalCount];
+
         // Only the last step of a whole formula cancels to 0.
         var value = tree.Root is OperatorNode { Operators: var operators } chain && !tree.IsEnclosed && operators[^1] is Operator.Add or Operator.Subtract
             ? Chain(chain, cancels: true)
@@ -100,9 +105,35 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
             PercentNode percent => Percent(percent),
             ArrayNode array => FormulaValue.Of(array.Values),
             OmittedNode => FormulaValue.Omitted,
+            LetNode let => Let(let),
+            LocalNode local => _locals[local.Slot],
+            SpillNode spill => Spilled(spill),
             _ => throw Refused(),
         };
     }
+
+    /// <summary>A node as an array formula reads it, a reference staying one: where Excel takes arrays in a normal formula too.</summary>
+    public FormulaValue AsArray(Node node)
+    {
+        var before = isArray;
+        isArray = true;
+        var value = Evaluate(node, takesRanges: true);
+        isArray = before;
+        return value;
+    }
+
+    /// <summary>All values of <see cref="AsArray"/>: a single value or an array.</summary>
+    public FormulaValue ArrayOf(Node node)
+    {
+        var before = isArray;
+        isArray = true;
+        var value = Value(node, takesRanges: true);
+        isArray = before;
+        return value;
+    }
+
+    /// <summary>The row and column of the cell of the formula.</summary>
+    public CellRef At => at;
 
     /// <summary>What a node gives where values are wanted: a single value or an array.</summary>
     public FormulaValue Value(Node node) => Dereference(Evaluate(node));
@@ -281,7 +312,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         return error;
     }
 
-    private static CalculationStoppedException Refused() => new(Outcome.Refused);
+    public static CalculationStoppedException Refused() => new(Outcome.Refused);
 
     private static CellValue Cut(string text) => CellValue.Str(text.Length > LongestText ? text[..LongestText] : text);
 
@@ -294,7 +325,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     }
 
     // #NUM! is the caller's for an array that is too large; one too many for the formula ends it.
-    private bool TryCreate(int rows, int columns, [NotNullWhen(true)] out ValueArray? array)
+    public bool TryCreate(int rows, int columns, [NotNullWhen(true)] out ValueArray? array)
     {
         if ((long)rows * columns <= ValueArray.MaxValues && (_values += (long)rows * columns) > options.MaxValuesHeld)
         {
@@ -304,12 +335,86 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         return ValueArray.TryCreate(rows, columns, out array);
     }
 
-    private void CheckInterrupted()
+    public void CheckInterrupted()
     {
         if (watcher is { IsInterrupted: true })
         {
             throw new CalculationStoppedException(Outcome.Interrupted);
         }
+    }
+
+    private FormulaValue Let(LetNode let)
+    {
+        for (var i = 0; i < let.Slots.Count; i++)
+        {
+            _locals[let.Slots[i]] = Evaluate(let.Values[i], takesRanges: true);
+        }
+
+        return Evaluate(let.Body);
+    }
+
+    private FormulaValue Spilled(SpillNode spill)
+    {
+        var value = Evaluate(spill.Operand, takesRanges: true);
+        for (var i = 0; i < spill.Count; i++)
+        {
+            value = Spill(value);
+        }
+
+        return value;
+    }
+
+    /// <summary>
+    /// "#": the range that the formula of one cell has spilled into, the cell itself when its formula is not one that spills, #REF! without a formula. The result of
+    /// the formula is read, since it gives the range.
+    /// </summary>
+    public FormulaValue Spill(FormulaValue value)
+    {
+        if (value.Kind != FormulaValueKind.Reference)
+        {
+            return value is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error } ? value : FormulaValue.Error(CellError.Ref);
+        }
+
+        var (target, range) = (value.Sheet, value.Range);
+        if (range.First != range.Last)
+        {
+            return FormulaValue.Error(CellError.Ref);
+        }
+
+        var cell = range.First;
+        var result = Read(target, cell);
+        var worksheet = workbook.Sheets[target];
+        var id = worksheet.Cells.Formula(cell.Row, cell.Col);
+        if (id < 0)
+        {
+            return FormulaValue.Error(CellError.Ref);
+        }
+
+        ref readonly var formula = ref worksheet.Formulas.At(id);
+        if (formula.More is { Kind: FormulaKind.DataTable })
+        {
+            throw Refused();
+        }
+
+        if (formula.More is not { Kind: FormulaKind.Array } array)
+        {
+            return value;
+        }
+
+        if (formula.Anchor != cell)
+        {
+            return FormulaValue.Error(CellError.Ref);
+        }
+
+        var spilled = array.Range ?? range;
+        if (worksheet.IsDynamicArray(cell))
+        {
+            // A formula that could not spill keeps the range it had.
+            return result is { Kind: CellKind.Error, Error: CellError.Spill } ? value : FormulaValue.OfReference(target, spilled);
+        }
+
+        // What "#" gives for an array formula of the older kind was not asked of Excel.
+        return spilled.First == spilled.Last ? value : throw Refused();
     }
 
     // The implicit intersection: the cell of the range in the row or column of the formula.

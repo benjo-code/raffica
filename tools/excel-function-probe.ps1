@@ -137,7 +137,8 @@ try {
                 Set-ComProperty $anchor 'ColumnWidth' ([double]60)
                 $normal = $case.Formula.StartsWith('=')
                 $property = if ($normal) { 'Formula' } else { 'Formula2' }
-                $formula = if ($normal) { $case.Formula } else { '=' + $case.Formula }
+                # The names of a LET are typed without the mark that a file has for them; Excel writes it again.
+                $formula = $(if ($normal) { $case.Formula } else { '=' + $case.Formula }) -creplace '_xlpm\.', ''
                 try { Set-ComProperty $anchor $property $formula } catch { $refused += $case.Number; continue }
                 $rows = 1; $columns = 1
                 if (Get-ComProperty $anchor 'HasSpill') {

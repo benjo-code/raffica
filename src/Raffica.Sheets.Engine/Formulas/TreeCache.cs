@@ -55,6 +55,19 @@ internal sealed class TreeCache(Workbook workbook)
         return tree;
     }
 
+    /// <summary>The tree of a text that a formula made, which is not kept.</summary>
+    public FormulaTree Parse(int sheet, CellRef at, string text, List<Token> tokens)
+    {
+        try
+        {
+            return Parser.Tree(workbook, Names, text, tokens, sheet, at);
+        }
+        catch (FormulaException)
+        {
+            return FormulaTree.Unreadable;
+        }
+    }
+
     /// <summary>The tree of a formula of the table of a sheet. A shared formula is read once, as its first cell has it.</summary>
     public FormulaTree OfFormula(int sheet, int formulaId)
     {

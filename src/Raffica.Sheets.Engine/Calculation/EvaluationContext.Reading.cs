@@ -1,3 +1,4 @@
+using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Engine.Values;
 using Raffica.Sheets.Model;
 
@@ -19,6 +20,27 @@ internal sealed partial class EvaluationContext
         CheckInterrupted();
         return cells.Get(cell.Row, cell.Col);
     }
+
+    /// <summary>
+    /// The cells of a sheet, for who reads only <paramref name="range"/> of them and reads it itself: the range counts as read.
+    /// </summary>
+    public CellStore Access(int target, CellRange range)
+    {
+        var cells = Cells(target, range);
+        CheckInterrupted();
+        return cells;
+    }
+
+    public Workbook Workbook => workbook;
+
+    /// <summary>The texts that <see cref="Functions.Criteria"/> looked at, one for each text and criterion.</summary>
+    public long TextsJudged { get; set; }
+
+    /// <summary>A text as a formula of this cell, for INDIRECT.</summary>
+    public FormulaTree Parse(List<Token> tokens, string text) => trees.Parse(sheet, at, text, tokens);
+
+    /// <summary>The sheet of the cell of the formula.</summary>
+    public int SheetIndex => sheet;
 
     /// <summary>The values of a range that are not empty, row by row.</summary>
     public IEnumerable<CellValue> StoredValues(int target, CellRange range)
@@ -88,7 +110,7 @@ internal sealed partial class EvaluationContext
         return CellError.None;
     }
 
-    private IEnumerable<(int Row, int Col, CellValue Value)> Stored(int target, CellRange range)
+    public IEnumerable<(int Row, int Col, CellValue Value)> Stored(int target, CellRange range)
     {
         var lastRow = Math.Min(range.Last.Row, workbook.Sheets[target].Cells.RowCount - 1);
         foreach (var (top, blocks) in Blocks(target, range))
