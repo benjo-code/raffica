@@ -23,6 +23,9 @@ public sealed partial class Calculator
     private RangeIndex _wanted = new();
     private readonly Dictionary<int, Obstacles> _obstacles = [];
 
+    // The ranges of arrays that are stale and too large for a bit per cell. The cells that are there have one all the same.
+    private readonly Dictionary<Cell, CellRange> _largeStale = [];
+
     // The arrays whose range has changed since the calculation began, and those to calculate again after one has changed.
     private readonly List<ArrayCells> _changedArrays = [];
     private readonly List<ArrayCells> _toMark = [];
@@ -52,6 +55,8 @@ public sealed partial class Calculator
     }
 
     private static CellRange OneCell(CellRef at) => new(at, at);
+
+    private static long AreaOf(CellRange range) => (range.Last.Row - range.First.Row + 1L) * (range.Last.Col - range.First.Col + 1);
 
     private static bool Overlap(CellRange a, CellRange b) =>
         a.First.Row <= b.Last.Row && b.First.Row <= a.Last.Row && a.First.Col <= b.Last.Col && b.First.Col <= a.Last.Col;
@@ -111,7 +116,7 @@ public sealed partial class Calculator
         {
             Range = range,
             CanCalculate = formula.Kind == FormulaKind.Array && range.First == at && !worksheet.HasLostFormulas
-                && (range.Last.Row - at.Row + 1L) * (range.Last.Col - at.Col + 1) <= ValueArray.MaxValues && !HasOtherFormula(worksheet, range),
+                && AreaOf(range) <= ValueArray.MaxValues && !HasOtherFormula(worksheet, range),
         };
         if (range.First != range.Last)
         {
@@ -237,8 +242,7 @@ public sealed partial class Calculator
         Want(array, null);
         _ranged.Remove(sheet, anchor);
         _filled.Remove(sheet, anchor);
-        _stale.RemoveRange(sheet, array.Range);
-        _cycles.RemoveRange(sheet, array.Range);
+        ForgetStates(array.Cell, array.Range);
         Miss(sheet, array.Range);
         _spread.Push((sheet, array.Range));
         MarkWanting(sheet, array.Range);
@@ -247,6 +251,33 @@ public sealed partial class Calculator
         var formulas = new List<FormulaCells>();
         _graph.FormulasIn(sheet, array.Range, formulas);
         formulas.ForEach(Mark);
+    }
+
+    private void ForgetStates(Cell anchor, CellRange range)
+    {
+        _stale.RemoveRange(anchor.Sheet, range);
+        _cycles.RemoveRange(anchor.Sheet, range);
+        _largeStale.Remove(anchor);
+    }
+
+    private bool HasStale(int sheet, CellRange range) =>
+        _stale.Any(sheet, range) || (_largeStale.Count > 0 && _largeStale.Any(large => large.Key.Sheet == sheet && Overlap(large.Value, range)));
+
+    // The other cells of an array too, whether they have a value or not. Only what a file says can be larger than any result, up to the whole sheet.
+    private void MarkStale(ArrayCells array)
+    {
+        var range = array.Range;
+        if (AreaOf(range) <= ValueArray.MaxValues)
+        {
+            AddRange(_stale, array.Cell.Sheet, range);
+            return;
+        }
+
+        _largeStale[array.Cell] = range;
+        foreach (var (_, col, first, last) in BlocksOf(workbook.Sheets[array.Cell.Sheet], range))
+        {
+            _stale.AddRows(new FormulaCells(array.Cell.Sheet, col, first, last), null);
+        }
     }
 
     // The formulas that would spill if these cells were free.
@@ -338,14 +369,30 @@ public sealed partial class Calculator
         }
     }
 
+    // What reads "D2#" has a reference to D2 only, so a change of any cell or of the range is known by that one.
+    private void AddMoved(ArrayCells array)
+    {
+        var (sheet, at) = array.Cell;
+        if (_edited?.Contains(sheet, at) == false)
+        {
+            // A change that has reached the formula has reached what reads it.
+            _movedArrays.Add(sheet, at);
+        }
+
+        if (_lacksSheet)
+        {
+            _missedResults.Add(sheet, at);
+        }
+    }
+
     private void Write(ArrayCells array, CellValue[,] result)
     {
         var ((sheet, _), range) = (array.Cell, array.Range);
         var worksheet = workbook.Sheets[sheet];
         var (rows, columns) = (result.GetLength(0), result.GetLength(1));
 
-        // A change that has reached the formula has reached what reads it.
         var hasMoved = _edited?.Contains(sheet, array.Cell.At) == false;
+        var hasChanged = false;
         for (var row = range.First.Row; row <= range.Last.Row; row++)
         {
             for (var col = range.First.Col; col <= range.Last.Col; col++)
@@ -356,6 +403,7 @@ public sealed partial class Calculator
                 var at = new CellRef(row, col);
                 if ((hasMoved || _lacksSheet) && worksheet.Cells.Get(row, col) != value)
                 {
+                    hasChanged = true;
                     if (hasMoved)
                     {
                         _moved.Add(sheet, at);
@@ -369,6 +417,11 @@ public sealed partial class Calculator
 
                 worksheet.PutResult(at, value);
             }
+        }
+
+        if (hasChanged)
+        {
+            AddMoved(array);
         }
     }
 
@@ -388,6 +441,7 @@ public sealed partial class Calculator
         }
 
         Release(array);
+        AddMoved(array);
         var hasMoved = _edited?.Contains(sheet, at) == false;
         foreach (var lost in Beyond(old, range))
         {

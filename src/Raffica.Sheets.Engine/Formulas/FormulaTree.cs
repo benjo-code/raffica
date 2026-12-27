@@ -23,6 +23,9 @@ internal sealed class FormulaTree
     /// </summary>
     public bool IsVolatile { get; init; }
 
+    /// <summary>Whether "#" is in it: it may read more cells than its references have, those that the array formula of one of them fills.</summary>
+    public bool ReadsSpills { get; init; }
+
     /// <summary>
     /// The names it asks the workbook for, whether they are there or not, in any case: defined names and tables, sheets with "!" behind them, and functions that Sheets
     /// does not know, because a name can be called like one.

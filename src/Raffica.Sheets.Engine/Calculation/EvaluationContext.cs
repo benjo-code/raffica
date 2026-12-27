@@ -408,7 +408,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         }
 
         var cell = range.First;
-        var result = Read(target, cell);
+        _ = Read(target, cell); // Only to wait for it: the range is known when it has been calculated.
         var worksheet = workbook.Sheets[target];
         var id = worksheet.Cells.Formula(cell.Row, cell.Col);
         if (id < 0)
@@ -432,8 +432,8 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
             return FormulaValue.Error(CellError.Ref);
         }
 
-        // A formula that could not spill has its own cell only.
-        return result is { Kind: CellKind.Error, Error: CellError.Spill } ? value : FormulaValue.OfReference(target, array.Range ?? range);
+        // One cell for a formula that could not spill. Its value does not tell: the #SPILL! of another cell may be the first value of a spill.
+        return FormulaValue.OfReference(target, array.Range ?? range);
     }
 
     // The implicit intersection: the cell of the range in the row or column of the formula.

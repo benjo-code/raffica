@@ -54,6 +54,7 @@ internal sealed class Parser
             Root = root,
             References = session.References,
             IsVolatile = session.IsVolatile,
+            ReadsSpills = session.ReadsSpills,
             Names = session.Asked.Count == 0 ? [] : [.. session.Asked],
             IsEnclosed = ReferenceEquals(root, session.Enclosed),
             NotSupported = session.NotSupported,
@@ -310,6 +311,7 @@ internal sealed class Parser
             Edit(hash.Start, 1, ")");
         }
 
+        _session.ReadsSpills |= count > 0;
         return count == 0 ? node : Made(new SpillNode(node, count), _tokens[_next - 1]);
     }
 
@@ -582,6 +584,7 @@ internal sealed class Parser
             }
 
             Edit(token.Start, token.Length, "_xlfn." + name);
+            _session.ReadsSpills |= name != "SINGLE";
             return name == "SINGLE"
                 ? (Made(new UnaryNode([UnaryOperator.Implicit], operands[0]), token), false)
                 : (Made(new SpillNode(operands[0], 1), token), true);
@@ -799,6 +802,8 @@ internal sealed class Parser
         public List<DefinedName> Open { get; } = [];
 
         public bool IsVolatile { get; set; }
+
+        public bool ReadsSpills { get; set; }
 
         /// <summary>See <see cref="FormulaTree.Names"/>.</summary>
         public HashSet<string> Asked { get; } = new(StringComparer.OrdinalIgnoreCase);

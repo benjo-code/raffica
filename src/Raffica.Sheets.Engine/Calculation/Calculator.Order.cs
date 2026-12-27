@@ -304,14 +304,14 @@ public sealed partial class Calculator
             return;
         }
 
-        var member = cell;
-        do
+        // All of them before one is settled: a formula that gives up cells then lets others wait again, and nothing is known of who waits for whom any more.
+        var members = new List<Cell>();
+        for (var member = cell; members.Count == 0 || member != cell; member = _waitsFor[member])
         {
-            var next = _waitsFor[member];
-            SettleCircle(member);
-            member = next;
+            members.Add(member);
         }
-        while (member != cell);
+
+        members.ForEach(SettleCircle);
     }
 
     private void SettleCircle(Cell cell)
@@ -409,7 +409,7 @@ public sealed partial class Calculator
 
         if (ArrayAt(cell) is { HasOthers: true, CanCalculate: true } array)
         {
-            MarkStale(cell.Sheet, array.Range);
+            MarkStale(array);
             Miss(cell.Sheet, array.Range);
         }
     }
@@ -433,16 +433,18 @@ public sealed partial class Calculator
     private bool Decide()
     {
         var before = _waiting.Count;
-        if (_moved.Count > 0)
+        if (_moved.Count + _movedArrays.Count > 0)
         {
             foreach (var cells in _undecided.Pieces())
             {
                 for (var row = cells.FirstRow; row <= cells.LastRow; row++)
                 {
                     var cell = new Cell(cells.Sheet, new CellRef(row, cells.Col));
-                    foreach (var reference in TreeOf(cell)?.References ?? [])
+                    var tree = TreeOf(cell);
+                    foreach (var reference in tree?.References ?? [])
                     {
-                        if (reference.TryResolve(cell.Sheet, cell.At, out var sheet, out var range) && _moved.Any(sheet, range))
+                        if (reference.TryResolve(cell.Sheet, cell.At, out var sheet, out var range)
+                            && (_moved.Any(sheet, range) || (tree!.ReadsSpills && _movedArrays.Any(sheet, range))))
                         {
                             Mark(cells with { FirstRow = row, LastRow = row });
                             break;
@@ -452,6 +454,7 @@ public sealed partial class Calculator
             }
 
             _moved.Clear();
+            _movedArrays.Clear();
             Spread();
         }
 
@@ -496,7 +499,7 @@ public sealed partial class Calculator
                 if (!_owner._waiting.TryFirst(sheet, range, range.First, null, out var first))
                 {
                     // The value of a circular reference is what it should be, unless iterations would have given another one.
-                    HasReadStale |= _owner._stale.Any(sheet, range) || (_owner._isIterative && _owner._cycles.Any(sheet, range));
+                    HasReadStale |= _owner.HasStale(sheet, range) || (_owner._isIterative && _owner._cycles.Any(sheet, range));
                     return;
                 }
 

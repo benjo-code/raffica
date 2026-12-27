@@ -606,12 +606,13 @@ public sealed class SpillTests
         Assert.Contains("ref=\"D2\"", saved.Text("xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
         Assert.True(saved.Report!.FullCalcOnLoad);
 
-        // It reads as #VALUE!, until a change shows what it is.
+        // It reads as #VALUE!, until the full calculation that the file asks for.
         using var again = saved.Open();
         Assert.Equal(["sheet 1 D2: value"], WorkbookComparer.Differences(file.Workbook, again.Workbook));
         calculator = new Calculator(again.Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => new DateTime(2026, 6, 15)));
         Assert.True(calculator.Run(() => false));
-        Assert.Equal(CellValue.Err(CellError.Value), again.Workbook.Sheets[0].Cells.Get(1, 3));
+        Assert.Equal(CellValue.Err(CellError.Spill), again.Workbook.Sheets[0].Cells.Get(1, 3));
+        Assert.True(calculator.CachedValuesAreCurrent);
         sheet = again.Workbook.Sheets[0];
         Edit("D7", default);
         Assert.True(calculator.Run(() => false));
@@ -674,6 +675,186 @@ public sealed class SpillTests
     }
 
     // Two numbers above 4 in A2:A5, and a third one to come.
+    // D2# has a reference to D2 alone, whose value is the same before and after.
+    [Theory]
+    [InlineData("D2:D3", 1, 2)]
+    [InlineData("D2:D5", 1, 2, 3, 9)]
+    [InlineData("D2:D6", 1, 2, 3, 4, 5)]
+    public void AFullCalculationTellsReadersOfTheHashThatTheSpillChanged(string range, params int[] stored)
+    {
+        var book = new CalculatedBook().FillDynamic(range, "=SEQUENCE(4)", [.. stored.Cast<object>()]).Fill("F1", "=MEDIAN(D2#)", 2).Fill("G1", "=F1+1", 3).Open();
+
+        book.Calculator.MarkAll();
+        book.Run();
+
+        Assert.Equal("F1=2 Stale, G1=3 Stale", book.Show("F1", "G1"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Theory]
+    [InlineData("D2:D4", 1, 2, 99)]
+    [InlineData("D2:D3", 1, 2)]
+    [InlineData("D2:D5", 1, 2, 3, 96)]
+    public void ASheetThatIsLoadedLaterFollowsTheSpill(string range, params int[] stored)
+    {
+        var book = new CalculatedBook("One", "Late").FillDynamic(range, "=SEQUENCE(3)", [.. stored.Cast<object>()]).Fill("A1", "=SUM(One!D2#)", 102, 1);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Open();
+        book.Calculator.MarkAll();
+        book.Run();
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal((CellValue.Num(6), CellState.Current), (book["A1", 1], book.State("A1", 1)));
+    }
+
+    [Fact]
+    public void ASpillThatBeginsWithTheSpillErrorOfAnotherCellIsWhole()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).FillDynamic("B1", "=SEQUENCE(1,2)*A1", CellValue.Err(CellError.Spill)).Fill("C1", "x").Fill("B2", 5).Fill("B3", 6)
+            .FillDynamic("H2:H4", "=B1:B3*A1", CellValue.Err(CellError.Spill), 5, 6).Fill("J1", "=ROWS(H2#)", 3).Fill("J2", "=COUNT(H2#)", 2).Fill("J3", "=ROWS(B1#)", 1).Open();
+
+        book.EditAndRun("A1", 2);
+
+        Assert.Equal("H2=#Spill Current, H3=10 Current, J1=3 Current, J2=2 Current, J3=1 Current", book.Show("H2", "H3", "J1", "J2", "J3"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnArrayWithoutValuesOnASheetWithLostFormulasIsStaleInEveryCell(bool hasFirst)
+    {
+        var book = new CalculatedBook("Lost", "Whole").Fill("A1", 1).FillArray("C1:D2", "=A1:B2", hasFirst ? [1] : []).Fill("A1", "=Lost!D1+1", 1, 1).Fill("A2", "=SUM(Lost!D2:D9)", 0, 1);
+        book.Workbook.Sheets[0].HasLostFormulas = true;
+        book.Open();
+
+        book.Run();
+
+        Assert.Equal((CellState.Stale, CellState.Stale, CellState.Stale, CellState.Stale), (book.State("C1"), book.State("D1"), book.State("C2"), book.State("D2")));
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("A1", 1), book.State("A2", 1)));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
+    public void ArraysThatOverlapWithoutValuesAreStaleInEveryCell()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).FillArray("C1:D3", "=A1+1").FillArray("D2:E4", "=A1+2").Fill("G1", "=E4+1", 1).Fill("G2", "=D1+1", 1).Open();
+
+        book.Run();
+
+        Assert.Equal("D1=- Stale, D3=- Stale, E4=- Stale, G1=1 Stale, G2=1 Stale", book.Show("D1", "D3", "E4", "G1", "G2"));
+    }
+
+    [Fact]
+    public void AnArrayThatIsTooLargeIsStaleInEveryCell()
+    {
+        var book = new CalculatedBook("One", "Two").FillDynamic("C1:XFD1048576", "=A1+1").Fill("A1", "=One!AA500000+1", 1, 1).Fill("A2", "=SUM(One!ZZ7:ZZ9)", 0, 1).Fill("A3", "=One!B7+1", 1, 1).Open();
+        book.Run();
+
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("C1"), book.State("AA500000")));
+        Assert.Equal((CellState.Stale, CellState.Stale, CellState.Current), (book.State("A1", 1), book.State("A2", 1), book.State("A3", 1)));
+
+        // It is known after the formulas are read again, and gone with the array.
+        book.Calculator.Reset();
+        book.Changed("ZZ8");
+        book.Run();
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("AA500000"), book.State("A2", 1)));
+        book.EditAndRun("C1", 5);
+        Assert.Equal((CellState.Current, CellState.Current, CellState.Current), (book.State("AA500000"), book.State("A1", 1), book.State("A2", 1)));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
+    public void AnArrayThatIsTakenOutBeforeTheFormulasAreReadLeavesNothingStale()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).FillDynamic("D1:D2", "=MEDIAN(A1)*A1:A2", 7, 8).Fill("F1", "=SUM(D1:D2)", 15).Open();
+        book.EditAndRun("A1", 2);
+        Assert.Equal("D2=8 Stale, F1=15 Stale", book.Show("D2", "F1"));
+
+        book.Calculator.Reset();
+        book.EditAndRun("D1", 3);
+
+        Assert.Equal("D1=3 Current, D2=- Current, F1=3 Current", book.Show("D1", "D2", "F1"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("D2")]
+    [InlineData("F1")]
+    [InlineData("C3")]
+    [InlineData("D4")]
+    public void ACircleWithIterationsThatFreesCellsEnds(string? first)
+    {
+        var book = new CalculatedBook().Fill("A1", 1).FillDynamic("D2:D4", "=SEQUENCE(3)*F1").Fill("F1", "=D3").FillDynamic("C3", "=SEQUENCE(1,2)*A1", CellValue.Err(CellError.Spill)).Open();
+        book.Workbook.Calc = book.Workbook.Calc with { OtherAttributes = [new RawAttr("", "iterate", "", "1")] };
+        var view = first is null ? default : new CellRange(CalcBook.At(first), CalcBook.At(first));
+
+        book.Changed("A1");
+        Assert.True(book.Calculator.Run(() => false, first is null ? -1 : 0, view));
+
+        // Which of the values iterations end with is not known, so the circle is marked. It has its cells still, and all the same wherever the calculation began.
+        Assert.Equal(("D2:D4", "C3"), (book.Spill("D2"), book.Spill("C3")));
+        Assert.Equal("D2=2 Cycle, D3=4 Cycle, D4=6 Cycle, F1=2 Cycle, C3=#Spill Current", book.Show("D2", "D3", "D4", "F1", "C3"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    // Excel writes #VALUE! for #SPILL! and #CALC!, and so does Sheets, which asks for a full calculation then.
+    [Fact]
+    public void AFileThatAsksForAFullCalculationGetsOne()
+    {
+        var book = Flagged(new CalculatedBook().Fill("A1", 1).Fill("A2", 2).Fill("B1", "=SUM(FILTER(A1:A3,A1:A3>9))", CellValue.Err(CellError.Value)).Fill("C1", "=MEDIAN(A1)", 1)
+            .FillDynamic("D1", "=SEQUENCE(3)", CellValue.Err(CellError.Value)).Fill("D2", "x"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+        Assert.Equal(CellState.Waiting, book.State("B1"));
+
+        book.Run();
+
+        Assert.Equal("B1=#Calc Current, C1=1 NotSupported, D1=#Spill Current", book.Show("B1", "C1", "D1"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+
+        // Once: the workbook says so still. Only the formula without room is asked again after its text was read.
+        var evaluations = book.Calculator.Evaluations;
+        book.Calculator.Reset();
+        book.Run();
+        Assert.Equal(evaluations + 1, book.Calculator.Evaluations);
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetThatIsLoadedLaterGetsTheFullCalculationOfTheFileToo(bool isDone)
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", 1).Fill("B1", "=Late!C1+1", 77).Fill("B2", "=B1", 77)
+            .Fill("A1", 5, null, 1).Fill("C1", "=A1*2", 77, 1).Fill("C2", "=MEDIAN(A1)", 5, 1).Fill("C3", "=MEDIAN(C1)", 77, 1).Fill("C4", "=C3+1", 78, 1);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        Flagged(book);
+        Assert.Equal(isDone, book.Calculator.Run(() => !isDone));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal("B1=11 Current, B2=11 Current", book.Show("B1", "B2"));
+        Assert.Equal((CellValue.Num(10), CellState.Current), (book["C1", 1], book.State("C1", 1)));
+        Assert.Equal((CellState.NotSupported, CellState.Stale, CellState.Stale), (book.State("C2", 1), book.State("C3", 1), book.State("C4", 1)));
+
+        var evaluations = book.Calculator.Evaluations;
+        book.Calculator.Reset();
+        book.Run();
+        Assert.Equal(evaluations, book.Calculator.Evaluations);
+    }
+
+    private static CalculatedBook Flagged(CalculatedBook book)
+    {
+        book.Workbook.Calc = book.Workbook.Calc with { FullCalcOnLoad = true };
+        return book.Reopen();
+    }
+
     private static CalculatedBook Hits() =>
         new CalculatedBook().Fill("A2", 5).Fill("A3", 1).Fill("A4", 7).Fill("A5", 2).FillDynamic("D2:D3", "=_xlfn._xlws.FILTER(A2:A9,A2:A9>4)", 5, 7);
 }
