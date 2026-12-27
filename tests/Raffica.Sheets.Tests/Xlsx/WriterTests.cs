@@ -71,6 +71,24 @@ public sealed class WriterTests
         Assert.Equal("1+1", read.Workbook.Sheets[1].FormulaText(new CellRef(0, 0)));
     }
 
+    // Excel does not open a file that names one of the newer errors. It writes #VALUE! for them itself, and calculates again when it is asked to.
+    [Theory]
+    [InlineData(CellError.Spill)]
+    [InlineData(CellError.Calc)]
+    public async Task AnErrorThatExcelDoesNotReadIsWrittenAsValue(CellError error)
+    {
+        using var file = OpenAll(new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f>B1</f><v>1</v></c></row>").Build());
+        var sheet = file.Workbook.Sheets[0];
+        sheet.SetResult(new CellRef(0, 0), CellValue.Err(error));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+
+        Assert.Contains("<c r=\"A1\" t=\"e\"><f>B1</f><v>#VALUE!</v></c>", saved.Text(SheetOne), StringComparison.Ordinal);
+        Assert.True(saved.Report!.FullCalcOnLoad);
+        Assert.Contains("fullCalcOnLoad=\"1\"", saved.Text(WorkbookPart), StringComparison.Ordinal);
+        Assert.Equal(CellValue.Err(error), sheet.Cells.Get(0, 0));
+    }
+
     [Fact]
     public async Task ASheetWithoutNewResultsIsCopiedByteForByte()
     {

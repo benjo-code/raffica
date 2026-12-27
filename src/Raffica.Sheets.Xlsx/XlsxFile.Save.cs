@@ -7,7 +7,7 @@ namespace Raffica.Sheets.Xlsx;
 
 /// <summary>How a workbook is saved.</summary>
 /// <param name="OverwriteChangedOriginal">Whether the opened file is replaced although another program changed it since it was opened.</param>
-/// <param name="CachedValuesAreCurrent">Whether the caller has calculated: the results the formulas have belong to the changed cells, and no program needs to calculate when it opens the file.</param>
+/// <param name="CachedValuesAreCurrent">Whether the caller has calculated: the results the formulas have belong to the changed cells, and no program needs to calculate when it opens the file. It does all the same when an error such as #SPILL! had to be written as #VALUE!.</param>
 /// <param name="RewriteAll">Whether every sheet, the styles and the workbook part are written from the model, changed or not. Reads the whole file first.</param>
 public sealed record XlsxSaveOptions(bool OverwriteChangedOriginal = false, bool CachedValuesAreCurrent = false, bool RewriteAll = false);
 

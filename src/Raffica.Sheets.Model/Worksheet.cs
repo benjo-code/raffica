@@ -390,7 +390,7 @@ public sealed partial class Worksheet : IChangeOwner
             }
 
             // Also of cells that hold nothing but an extra, so the store does not know them.
-            foreach (var cell in _extras.Items.Keys.Where(range.Contains).ToList())
+            foreach (var cell in ExtrasIn(range).ToList())
             {
                 _extras.DropValue(cell);
             }

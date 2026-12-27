@@ -20,6 +20,12 @@ public sealed partial class Worksheet
             throw new InvalidOperationException("Only a cell with a formula, or one an array formula fills, takes a result.");
         }
 
+        PutResult(at, value);
+    }
+
+    /// <summary>As <see cref="SetResult"/> for a caller that knows that a formula fills the cell: nothing is looked up for that.</summary>
+    internal void PutResult(CellRef at, in CellValue value)
+    {
         var hasRawValue = _extras.Items.TryGetValue(at, out var extra) && extra.RawValue is not null;
         if (!hasRawValue && Holds(at, value))
         {
@@ -81,10 +87,21 @@ public sealed partial class Worksheet
             SetEmptyResult(cell);
         }
 
-        foreach (var cell in _extras.Items.Keys.Where(c => old.Contains(c) && !range.Contains(c) && Cells.Formula(c.Row, c.Col) < 0).ToList())
+        foreach (var cell in ExtrasIn(old).Where(c => !range.Contains(c) && Cells.Formula(c.Row, c.Col) < 0).ToList())
         {
             _extras.DropResult(cell);
         }
+    }
+
+    // The fewer: the cells of the range, or all with an extra. Every formula that spills has one.
+    private IEnumerable<CellRef> ExtrasIn(CellRange range)
+    {
+        var columns = range.Last.Col - range.First.Col + 1L;
+        var rows = range.Last.Row - range.First.Row + 1L;
+        return columns * rows > _extras.Count
+            ? _extras.Items.Keys.Where(range.Contains)
+            : Enumerable.Range(range.First.Row, (int)rows).SelectMany(row => Enumerable.Range(range.First.Col, (int)columns).Select(col => new CellRef(row, col)))
+                .Where(_extras.Items.ContainsKey);
     }
 
     /// <summary>Whether a cell holds an array formula that spills: one with cell metadata.</summary>

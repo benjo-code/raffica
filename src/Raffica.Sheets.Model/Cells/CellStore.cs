@@ -88,6 +88,26 @@ public sealed class CellStore
         }
     }
 
+    /// <summary>Whether a cell holds one of the newer errors, for which a file has no name that Excel reads (<see cref="CellErrors.IsWithoutName"/>).</summary>
+    internal bool HasErrorsWithoutName()
+    {
+        foreach (var column in _columns.AsSpan(0, ColumnCount))
+        {
+            foreach (var block in column?.Blocks ?? [])
+            {
+                for (var i = block?.Codes is null ? -1 : block.Kinds.IndexOf((byte)CellKind.Error); i >= 0 && i < CellBlock.Rows; i++)
+                {
+                    if (block!.Kinds[i] == (byte)CellKind.Error && ((CellError)block.Codes![i]).IsWithoutName())
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The smallest range that holds every cell that is there (<see cref="Contains"/>), null for none.</summary>
     internal CellRange? UsedRange()
     {

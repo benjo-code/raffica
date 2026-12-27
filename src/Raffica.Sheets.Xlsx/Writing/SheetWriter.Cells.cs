@@ -242,13 +242,12 @@ internal sealed partial class SheetWriter
     {
         CellError.Null => "#NULL!",
         CellError.Div0 => "#DIV/0!",
+        _ when error.IsWithoutName() => "#VALUE!",
         CellError.Value => "#VALUE!",
         CellError.Ref => "#REF!",
         CellError.Name => "#NAME?",
         CellError.Num => "#NUM!",
         CellError.NA => "#N/A",
-        CellError.Spill => "#SPILL!",
-        CellError.Calc => "#CALC!",
         _ => throw new InvalidOperationException("An error value needs an error."),
     };
 }

@@ -444,7 +444,7 @@ internal static partial class LookupFunctions
     {
         if (arguments.Length == 0)
         {
-            return FormulaValue.Of(CellValue.Num((down ? context.At.Row : context.At.Col) + 1));
+            return Places(context, context.Fills ?? new CellRange(context.At, context.At), down);
         }
 
         if (IsUnion(arguments[0]))
@@ -458,7 +458,11 @@ internal static partial class LookupFunctions
             return value is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error } ? value : FormulaValue.Error(CellError.Value);
         }
 
-        var range = value.Range;
+        return Places(context, value.Range, down);
+    }
+
+    private static FormulaValue Places(EvaluationContext context, CellRange range, bool down)
+    {
         var (first, last) = down ? (range.First.Row, range.Last.Row) : (range.First.Col, range.Last.Col);
         if (first == last || !context.IsArrayFormula)
         {

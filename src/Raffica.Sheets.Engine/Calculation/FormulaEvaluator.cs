@@ -28,8 +28,11 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
         return result ?? new[,] { { CellValue.Err(CellError.Name) } };
     }
 
-    /// <summary>As <see cref="Evaluate"/> for a parsed formula; there is a result only when it was calculated.</summary>
-    internal Outcome Calculate(FormulaTree tree, int sheet, CellRef at, bool isArray, IReadWatcher? watcher, out CellValue[,]? result)
+    /// <summary>
+    /// As <see cref="Evaluate"/> for a parsed formula; there is a result only when it was calculated. <paramref name="fills"/> is the range of an array formula of the
+    /// older kind with several cells.
+    /// </summary>
+    internal Outcome Calculate(FormulaTree tree, int sheet, CellRef at, bool isArray, IReadWatcher? watcher, out CellValue[,]? result, CellRange? fills = null)
     {
         result = null;
         if (tree.NotSupported != NotSupported.None || tree.UnknownFunction is not null)
@@ -37,7 +40,7 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
             return Outcome.Refused;
         }
 
-        var context = new EvaluationContext(workbook, options, sheet, at, isArray, watcher, _trees);
+        var context = new EvaluationContext(workbook, options, sheet, at, isArray, fills, watcher, _trees);
         try
         {
             result = context.Result(tree);

@@ -45,18 +45,23 @@ public sealed partial class Calculator
 
         do
         {
-            for (var sheet = 0; _waiting.Count > 0 && sheet < workbook.Sheets.Count; sheet++)
+            // More than once when a range that has grown makes cells wait that were passed already.
+            while (_waiting.Count > 0)
             {
-                if (!Calculate(sheet, s_wholeSheet, pause))
+                for (var sheet = 0; _waiting.Count > 0 && sheet < workbook.Sheets.Count; sheet++)
                 {
-                    return false;
+                    if (!Calculate(sheet, s_wholeSheet, pause))
+                    {
+                        return false;
+                    }
                 }
             }
         }
-        while (Decide());
+        while (AskVolatile() || Decide());
 
         _edited = null;
         _undecided.Clear();
+        EndRounds();
         _isRunning = false;
         return true;
     }
@@ -90,6 +95,20 @@ public sealed partial class Calculator
 
         _isRunning = true;
         _isIterative = workbook.Calc.OtherAttributes.Any(a => a.Prefix.Length == 0 && a.LocalName == "iterate" && a.Value is "1" or "true");
+    }
+
+    // The volatile formulas again after ranges have changed; true when there are some.
+    private bool AskVolatile()
+    {
+        if (!_hasMovedRanges)
+        {
+            return false;
+        }
+
+        _hasMovedRanges = false;
+        _volatile.Pieces().ForEach(Mark);
+        Spread();
+        return _waiting.Count > 0;
     }
 
     private void DropWalk()
@@ -143,14 +162,26 @@ public sealed partial class Calculator
                 continue;
             }
 
+            if (OwnerOf(cell) is var owner && owner != cell)
+            {
+                _stack.Pop();
+                _stack.Push(Frame.Of(owner));
+                continue;
+            }
+
+            var array = ArrayAt(cell);
             if (TreeOf(cell) is not { } tree)
             {
                 // Whoever took the formula out has not said so.
                 Done(cell);
             }
-            else if (tree.NotSupported != NotSupported.None || workbook.Sheets[cell.Sheet].HasLostFormulas || _ranged.Contains(cell.Sheet, cell.At))
+            else if (tree.NotSupported != NotSupported.None || workbook.Sheets[cell.Sheet].HasLostFormulas || array is { CanCalculate: false })
             {
                 Refuse(cell);
+            }
+            else if (array is { IsSealed: true })
+            {
+                Settle(array, null);
             }
             else if (!PushWhatItReads(cell, tree) && !Calculate(cell, tree))
             {
@@ -186,7 +217,7 @@ public sealed partial class Calculator
 
             if (!isOpen)
             {
-                _open.Add(cell.Sheet, cell.At);
+                Open(cell);
                 isOpen = true;
             }
 
@@ -200,16 +231,27 @@ public sealed partial class Calculator
         return isPushed;
     }
 
+    private void Open(Cell cell)
+    {
+        _open.Add(cell.Sheet, cell.At);
+        if (ArrayAt(cell) is { HasOthers: true } array)
+        {
+            AddOthers(_open, array);
+        }
+    }
+
     // Calculates a formula, or finds out what it waits for; false for a pause.
     private bool Calculate(Cell cell, FormulaTree tree)
     {
         Evaluations++;
         _watcher.BeginFormula();
-        var outcome = _evaluator.Calculate(tree, cell.Sheet, cell.At, _arrays.Contains(cell.Sheet, cell.At), _watcher, out var result);
+        var array = ArrayAt(cell);
+        var outcome = _evaluator.Calculate(
+            tree, cell.Sheet, cell.At, array is not null || _arrays.Contains(cell.Sheet, cell.At), _watcher, out var result, array is { IsDynamic: false } ? array.Range : null);
         if (_watcher.WaitsFor is { } first)
         {
             // Whatever it gave came from old values.
-            Wait(cell, first);
+            Wait(cell, OwnerOf(first));
             return true;
         }
 
@@ -221,7 +263,15 @@ public sealed partial class Calculator
                 Refuse(cell);
                 return true;
             default:
-                Settle(cell, result![0, 0]);
+                if (array is null)
+                {
+                    Settle(cell, result![0, 0]);
+                }
+                else
+                {
+                    Settle(array, result);
+                }
+
                 if (_watcher.HasReadStale)
                 {
                     AddStale(cell);
@@ -233,7 +283,7 @@ public sealed partial class Calculator
 
     private void Wait(Cell cell, Cell first)
     {
-        _open.Add(cell.Sheet, cell.At);
+        Open(cell);
         _waitsFor[cell] = first;
 
         // To the end of what waits for each other. A cell whose own first cell has got its value meanwhile is calculated again to see what it waits for now.
@@ -249,16 +299,43 @@ public sealed partial class Calculator
             at = next;
         }
 
+        if (!_isIterative && TryShrink(cell))
+        {
+            return;
+        }
+
         var member = cell;
         do
         {
             var next = _waitsFor[member];
-            var value = workbook.Sheets[member.Sheet].Cells.Get(member.At.Row, member.At.Col);
-            Settle(member, _isIterative && value.Kind != CellKind.Empty ? value : CellValue.Num(0));
-            _cycles.Add(member.Sheet, member.At);
+            SettleCircle(member);
             member = next;
         }
         while (member != cell);
+    }
+
+    private void SettleCircle(Cell cell)
+    {
+        var value = workbook.Sheets[cell.Sheet].Cells.Get(cell.At.Row, cell.At.Col);
+        var keeps = _isIterative && value.Kind != CellKind.Empty;
+        if (ArrayAt(cell) is not { } array)
+        {
+            Settle(cell, keeps ? value : CellValue.Num(0));
+            _cycles.Add(cell.Sheet, cell.At);
+            return;
+        }
+
+        if (keeps)
+        {
+            _stale.RemoveRange(cell.Sheet, array.Range);
+            Done(cell);
+        }
+        else
+        {
+            Settle(array, new[,] { { CellValue.Num(0) } });
+        }
+
+        AddRange(_cycles, cell.Sheet, array.Range);
     }
 
     // A formula without a result keeps its value.
@@ -271,9 +348,18 @@ public sealed partial class Calculator
 
         var worksheet = workbook.Sheets[cell.Sheet];
         var hasValue = worksheet.Cells.Get(cell.At.Row, cell.At.Col).Kind != CellKind.Empty;
-        if (!hasValue && !worksheet.HasLostFormulas && !_ranged.Contains(cell.Sheet, cell.At))
+        var array = ArrayAt(cell);
+        if (!hasValue && !worksheet.HasLostFormulas && array is null or { CanCalculate: true })
         {
-            Settle(cell, CellValue.Err(CellError.Name));
+            if (array is null)
+            {
+                Settle(cell, CellValue.Err(CellError.Name));
+            }
+            else
+            {
+                Settle(array, new[,] { { CellValue.Err(CellError.Name) } });
+            }
+
             AddStale(cell);
             return;
         }
@@ -284,7 +370,7 @@ public sealed partial class Calculator
         }
         else
         {
-            _cycles.Remove(cell.Sheet, cell.At);
+            _cycles.RemoveRange(cell.Sheet, array?.Range ?? OneCell(cell.At));
             AddStale(cell);
         }
 
@@ -320,10 +406,21 @@ public sealed partial class Calculator
         {
             _missedResults.Add(cell.Sheet, cell.At);
         }
+
+        if (ArrayAt(cell) is { HasOthers: true, CanCalculate: true } array)
+        {
+            MarkStale(cell.Sheet, array.Range);
+            Miss(cell.Sheet, array.Range);
+        }
     }
 
     private void Done(Cell cell)
     {
+        if (ArrayAt(cell) is { } array)
+        {
+            Release(array);
+        }
+
         _waiting.Remove(cell.Sheet, cell.At);
 
         // The next change may reach it again before a full calculation has ended.

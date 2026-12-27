@@ -50,7 +50,8 @@ public static class WorkbookComparer
 
     /// <summary>
     /// Whether a sheet differs from one that is read meanwhile and used for nothing else: <paramref name="readTo"/> is asked for the rows below an index, again and again
-    /// until the sheet is loaded. Cells and formulas that were compared are let go, so of a sheet of any size only a few rows are there twice.
+    /// until the sheet is loaded. Cells and formulas that were compared are let go, so of a sheet of any size only a few rows are there twice. An error that a file has
+    /// no name for (<see cref="CellStore.HasErrorsWithoutName"/>) is #VALUE! there.
     /// </summary>
     internal static bool SheetDiffers(Workbook expected, Workbook actual, int index, Action<int> readTo)
     {
@@ -58,7 +59,7 @@ public static class WorkbookComparer
         var expectedCells = expected.Sheets[index].Cells;
         var sheet = actual.Sheets[index];
         var texts = new EqualPairs(expected.Strings.Count, (e, a) => SameText(expected.Strings, e, actual.Strings, a));
-        var cells = new CellComparison(expected, actual, index, texts, string.Empty, report);
+        var cells = new CellComparison(expected, actual, index, texts, string.Empty, report) { IsFromFile = true };
         for (var top = 0; !report.IsFull && (!sheet.IsLoaded || top < Math.Max(expectedCells.RowCount, sheet.Cells.RowCount)); top += CellBlock.Rows)
         {
             readTo(top + CellBlock.Rows);
@@ -151,7 +152,7 @@ public static class WorkbookComparer
     }
 
     /// <summary>What differs between the values of two cells, null for equal ones.</summary>
-    private static string? ValueDifference(CellBlock expected, CellBlock actual, int index, StringPool expectedStrings, StringPool actualStrings, EqualPairs texts)
+    private static string? ValueDifference(CellBlock expected, CellBlock actual, int index, StringPool expectedStrings, StringPool actualStrings, EqualPairs texts, bool isFromFile)
     {
         var kind = (CellKind)expected.Kinds[index];
         if (kind != (CellKind)actual.Kinds[index])
@@ -165,7 +166,8 @@ public static class WorkbookComparer
                 // By their bits, so that -0 is not 0.
                 return BitConverter.DoubleToInt64Bits(expected.Numbers![index]) == BitConverter.DoubleToInt64Bits(actual.Numbers![index]) ? null : "value";
             case CellKind.Error:
-                return expected.Codes![index] == actual.Codes![index] ? null : "value";
+                var error = (CellError)expected.Codes![index];
+                return (isFromFile && error.IsWithoutName() ? CellError.Value : error) == (CellError)actual.Codes![index] ? null : "value";
             case CellKind.Text:
                 var (e, a) = (expected.Codes![index], actual.Codes![index]);
                 if (texts.Contains(e, a))
@@ -360,6 +362,9 @@ public static class WorkbookComparer
         private readonly EqualPairs _formulas = new(
             expectedBook.Sheets[index].Formulas.Count, (e, a) => Same(expectedBook.Sheets[index].Formulas.At(e), actualBook.Sheets[index].Formulas.At(a)));
 
+        /// <summary>Whether the actual cells were written from the expected ones, in the words a file has.</summary>
+        public bool IsFromFile { get; init; }
+
         /// <summary>Compares the rows of the blocks that begin at <paramref name="top"/>.</summary>
         public void CompareRows(int top)
         {
@@ -377,7 +382,7 @@ public static class WorkbookComparer
                 a ??= s_emptyBlock;
                 for (var i = 0; i < CellBlock.Rows; i++)
                 {
-                    var value = ValueDifference(e, a, i, expectedBook.Strings, actualBook.Strings, texts);
+                    var value = ValueDifference(e, a, i, expectedBook.Strings, actualBook.Strings, texts, IsFromFile);
                     var style = e.StyleAt(i) != a.StyleAt(i);
                     var formula = FormulaDiffers(e.FormulaAt(i), a.FormulaAt(i), _formulas);
                     var blank = value is null && !style && !formula && e.IsUsed(i) != a.IsUsed(i);

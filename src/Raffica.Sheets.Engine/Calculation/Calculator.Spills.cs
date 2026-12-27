@@ -1,0 +1,631 @@
+using Raffica.Sheets.Engine.Values;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Engine.Calculation;
+
+// Formulas that fill more than their own cell. The other cells of such a range have no formula: they wait, are stale and are in a circle together with the cell that
+// has it, so whatever reads one of them waits for that one. A formula of the older kind has a fixed range. One that spills gets the range of its result where that has
+// room, else it shows #SPILL! and what it wants is remembered: a cell that comes free there makes it wait again. A range that grows makes the readers of its new
+// cells wait, which nothing has said before, so parts of the sheets may be calculated more than once in a run.
+public sealed partial class Calculator
+{
+    /// <summary>How often a range may change in one calculation. Excel stops earlier, with values that do not belong to each other.</summary>
+    private const int MostRounds = 32;
+
+    /// <summary>How often merged cells and tables are gone through before they get an index.</summary>
+    private const int MostScans = 16;
+
+    // The cells that wait with the array formula that fills them.
+    private readonly CellBits _filledWaiting = new();
+
+    // The ranges with more than one cell, and those that a formula with #SPILL! wants.
+    private RangeIndex _filled = new();
+    private RangeIndex _wanted = new();
+    private readonly Dictionary<int, Obstacles> _obstacles = [];
+
+    // The arrays whose range has changed since the calculation began, and those to calculate again after one has changed.
+    private readonly List<ArrayCells> _changedArrays = [];
+    private readonly List<ArrayCells> _toMark = [];
+
+    // Whether cells have got into a range or out of one since the volatile formulas were calculated. What these read is not known, so they are asked once more.
+    private bool _hasMovedRanges;
+
+    /// <summary>How many ranges were compared with the cells asked for so far. The tests hold it against the number of array formulas.</summary>
+    internal long SpillLooks => _filled.Examined + _wanted.Examined + _obstacles.Values.Sum(obstacles => obstacles.Examined);
+
+    /// <summary>
+    /// The cells that the array formula of a cell fills now: that cell alone when it shows #SPILL!, and null when it has no array formula of its own. A formula that
+    /// waits has the range of its last result.
+    /// </summary>
+    public CellRange? SpillOf(int sheet, CellRef anchor)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        var worksheet = workbook.Sheets[sheet];
+        var id = worksheet.Cells.Formula(anchor.Row, anchor.Col);
+        if (id < 0)
+        {
+            return null;
+        }
+
+        ref readonly var formula = ref worksheet.Formulas.At(id);
+        return formula is { More: { Kind: FormulaKind.Array } array } && formula.Anchor == anchor ? array.Range ?? OneCell(anchor) : null;
+    }
+
+    private static CellRange OneCell(CellRef at) => new(at, at);
+
+    private static bool Overlap(CellRange a, CellRange b) =>
+        a.First.Row <= b.Last.Row && b.First.Row <= a.Last.Row && a.First.Col <= b.Last.Col && b.First.Col <= a.Last.Col;
+
+    private static CellRange Common(CellRange a, CellRange b) => new(
+        new CellRef(Math.Max(a.First.Row, b.First.Row), Math.Max(a.First.Col, b.First.Col)),
+        new CellRef(Math.Min(a.Last.Row, b.Last.Row), Math.Min(a.Last.Col, b.Last.Col)));
+
+    // What a range has beyond another one that begins in the same cell: to the right of it, and below it.
+    private static IEnumerable<CellRange> Beyond(CellRange range, CellRange other)
+    {
+        if (range.Last.Col > other.Last.Col)
+        {
+            yield return range with { First = range.First with { Col = other.Last.Col + 1 } };
+        }
+
+        if (range.Last.Row > other.Last.Row)
+        {
+            yield return new CellRange(range.First with { Row = other.Last.Row + 1 }, range.Last with { Col = Math.Min(range.Last.Col, other.Last.Col) });
+        }
+    }
+
+    private ArrayCells? ArrayAt(Cell cell) => _ranged.Contains(cell.Sheet, cell.At) ? _ranges[cell] : null;
+
+    private Cell OwnerOf(Cell cell)
+    {
+        if (!_filledWaiting.Contains(cell.Sheet, cell.At))
+        {
+            return cell;
+        }
+
+        foreach (var anchor in _filled.Keys(cell.Sheet, OneCell(cell.At)))
+        {
+            var owner = new Cell(cell.Sheet, anchor);
+            if (_ranges[owner].CanCalculate)
+            {
+                return owner;
+            }
+        }
+
+        throw new InvalidOperationException("A cell waits for an array formula that is gone.");
+    }
+
+    // The array formula of a cell that was read; null for one of a single cell that does not spill.
+    private ArrayCells? AddArray(int sheet, CellRef at, FormulaMore formula)
+    {
+        var worksheet = workbook.Sheets[sheet];
+        var range = formula.Range ?? OneCell(at);
+        var isDynamic = worksheet.IsDynamicArray(at);
+        if (formula.Kind == FormulaKind.Array && range.First == range.Last && !isDynamic)
+        {
+            _arrays.Add(sheet, at);
+            return null;
+        }
+
+        var array = new ArrayCells(new Cell(sheet, at), isDynamic)
+        {
+            Range = range,
+            CanCalculate = formula.Kind == FormulaKind.Array && range.First == at && !worksheet.HasLostFormulas
+                && (range.Last.Row - at.Row + 1L) * (range.Last.Col - at.Col + 1) <= ValueArray.MaxValues && !HasOtherFormula(worksheet, range),
+        };
+        if (range.First != range.Last)
+        {
+            // Two array formulas with the same cell are of no program. Which one it belongs to is not known, so both keep what they have.
+            foreach (var other in _filled.Keys(sheet, range).Select(anchor => _ranges[new Cell(sheet, anchor)]))
+            {
+                array.CanCalculate = false;
+                Release(other);
+                other.CanCalculate = false;
+            }
+
+            _filled.Set(sheet, at, range);
+        }
+
+        _ranged.Add(sheet, at);
+        _ranges[array.Cell] = array;
+
+        // A file does not say what a formula wanted that had no room, nor that it had none: its #VALUE! may be #SPILL!.
+        if (isDynamic && range.First == range.Last && worksheet.Cells.Get(at.Row, at.Col) is { Kind: CellKind.Error, Error: CellError.Spill or CellError.Value })
+        {
+            _blind.Add(sheet, at);
+        }
+
+        return array;
+    }
+
+    private static bool HasOtherFormula(Worksheet worksheet, CellRange range)
+    {
+        foreach (var (block, col, first, last) in BlocksOf(worksheet, range))
+        {
+            for (var row = first; block.Formulas is not null && row <= last; row++)
+            {
+                if (block.FormulaAt(row & CellBlock.Mask) >= 0 && new CellRef(row, col) != range.First)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasEmptyCell(Worksheet worksheet, CellRange range)
+    {
+        for (var col = range.First.Col; col <= range.Last.Col; col++)
+        {
+            for (var row = range.First.Row; row <= range.Last.Row; row++)
+            {
+                if (worksheet.Cells.BlockAt(row, col) is not { } block || block.Kinds[row & CellBlock.Mask] == (byte)CellKind.Empty)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // The blocks that a range has cells in, with the column and the first and last row of the range there.
+    private static IEnumerable<(CellBlock Block, int Col, int First, int Last)> BlocksOf(Worksheet worksheet, CellRange range)
+    {
+        var lastRow = Math.Min(range.Last.Row, worksheet.Cells.RowCount - 1);
+        for (var col = range.First.Col; col <= Math.Min(range.Last.Col, worksheet.Cells.ColumnCount - 1); col++)
+        {
+            for (var row = range.First.Row; row <= lastRow; row = (row | CellBlock.Mask) + 1)
+            {
+                if (worksheet.Cells.BlockAt(row, col) is { } block)
+                {
+                    yield return (block, col, row, Math.Min(row | CellBlock.Mask, lastRow));
+                }
+            }
+        }
+    }
+
+    // The other cells of an array wait as its first one does.
+    private void WaitWith(ArrayCells array)
+    {
+        AddOthers(_waiting, array);
+        AddOthers(_filledWaiting, array);
+    }
+
+    private static void AddOthers(CellBits cells, ArrayCells array)
+    {
+        foreach (var range in Beyond(array.Range, OneCell(array.Cell.At)))
+        {
+            AddRange(cells, array.Cell.Sheet, range);
+        }
+    }
+
+    private static void AddRange(CellBits cells, int sheet, CellRange range)
+    {
+        for (var col = range.First.Col; col <= range.Last.Col; col++)
+        {
+            cells.AddRows(new FormulaCells(sheet, col, range.First.Row, range.Last.Row), null);
+        }
+    }
+
+    private void Release(ArrayCells array)
+    {
+        if (!array.CanCalculate)
+        {
+            // Its other cells do not wait with it, and one may have a formula of its own.
+            return;
+        }
+
+        foreach (var range in Beyond(array.Range, OneCell(array.Cell.At)))
+        {
+            _waiting.RemoveRange(array.Cell.Sheet, range);
+            _filledWaiting.RemoveRange(array.Cell.Sheet, range);
+            _open.RemoveRange(array.Cell.Sheet, range);
+        }
+    }
+
+    // An array whose first cell was changed may be gone with all its results.
+    private void ForgetArray(int sheet, CellRef anchor)
+    {
+        if (!_ranges.Remove(new Cell(sheet, anchor), out var array))
+        {
+            return;
+        }
+
+        Release(array);
+        Want(array, null);
+        _ranged.Remove(sheet, anchor);
+        _filled.Remove(sheet, anchor);
+        _stale.RemoveRange(sheet, array.Range);
+        _cycles.RemoveRange(sheet, array.Range);
+        Miss(sheet, array.Range);
+        _spread.Push((sheet, array.Range));
+        MarkWanting(sheet, array.Range);
+
+        // Cells with a formula of their own do not belong to it.
+        var formulas = new List<FormulaCells>();
+        _graph.FormulasIn(sheet, array.Range, formulas);
+        formulas.ForEach(Mark);
+    }
+
+    // The formulas that would spill if these cells were free.
+    private void MarkWanting(int sheet, CellRange range)
+    {
+        foreach (var anchor in _wanted.Keys(sheet, range))
+        {
+            Mark(_ranges[new Cell(sheet, anchor)]);
+        }
+    }
+
+    private void Mark(ArrayCells array) => Mark(new FormulaCells(array.Cell.Sheet, array.Cell.At.Col, array.Cell.At.Row, array.Cell.At.Row));
+
+    private void Want(ArrayCells array, CellRange? range)
+    {
+        if (array.Wanted != range)
+        {
+            array.Wanted = range;
+            if (range is { } wanted)
+            {
+                _wanted.Set(array.Cell.Sheet, array.Cell.At, wanted);
+            }
+            else
+            {
+                _wanted.Remove(array.Cell.Sheet, array.Cell.At);
+            }
+        }
+    }
+
+    // Puts a result into the cells of an array formula, null for one that has no room whatever it gives.
+    private void Settle(ArrayCells array, CellValue[,]? result)
+    {
+        var (sheet, at) = array.Cell;
+        var range = array.Range;
+        CellRange? wanted = null;
+        var inTheWay = new List<ArrayCells>();
+        if (array.IsDynamic)
+        {
+            var place = result is null ? null : PlaceOf(array, result, inTheWay, out wanted);
+            if (place is { } other && other != range && array.Rounds >= MostRounds)
+            {
+                Seal(array);
+                place = null;
+            }
+
+            if (place is null)
+            {
+                result = new[,] { { CellValue.Err(CellError.Spill) } };
+                inTheWay.Clear();
+            }
+            else
+            {
+                wanted = null;
+            }
+
+            range = place ?? OneCell(at);
+        }
+
+        foreach (var other in inTheWay)
+        {
+            _spread.Push((sheet, other.Range));
+            SetRange(other, OneCell(other.Cell.At));
+            _toMark.Add(other);
+        }
+
+        SetRange(array, range);
+        Want(array, wanted);
+        Write(array, result!);
+        _stale.RemoveRange(sheet, range);
+        _cycles.RemoveRange(sheet, range);
+        Done(array.Cell);
+        if (array.IsSealed)
+        {
+            // The next change tries it anew.
+            AddStale(array.Cell);
+            _blind.Add(sheet, at);
+        }
+
+        // Only now, because it may be among those that wait again.
+        if (_toMark.Count > 0 || _spread.Count > 0)
+        {
+            _hasMovedRanges = true;
+
+            // Who was found to wait for whom may be over.
+            _waitsFor.Clear();
+            _toMark.ForEach(Mark);
+            _toMark.Clear();
+            Spread();
+        }
+    }
+
+    private void Write(ArrayCells array, CellValue[,] result)
+    {
+        var ((sheet, _), range) = (array.Cell, array.Range);
+        var worksheet = workbook.Sheets[sheet];
+        var (rows, columns) = (result.GetLength(0), result.GetLength(1));
+
+        // A change that has reached the formula has reached what reads it.
+        var hasMoved = _edited?.Contains(sheet, array.Cell.At) == false;
+        for (var row = range.First.Row; row <= range.Last.Row; row++)
+        {
+            for (var col = range.First.Col; col <= range.Last.Col; col++)
+            {
+                // A single value, row or column repeats, and where there is nothing it is #N/A. A formula that spills has the range of its result.
+                var (r, c) = (rows == 1 ? 0 : row - range.First.Row, columns == 1 ? 0 : col - range.First.Col);
+                var value = r < rows && c < columns ? result[r, c] : CellValue.Err(CellError.NA);
+                var at = new CellRef(row, col);
+                if ((hasMoved || _lacksSheet) && worksheet.Cells.Get(row, col) != value)
+                {
+                    if (hasMoved)
+                    {
+                        _moved.Add(sheet, at);
+                    }
+
+                    if (_lacksSheet)
+                    {
+                        _missedResults.Add(sheet, at);
+                    }
+                }
+
+                worksheet.PutResult(at, value);
+            }
+        }
+    }
+
+    // Gives an array another range. The cells it loses are empty then. Those that want them, and those that read the new ones, are calculated again.
+    private void SetRange(ArrayCells array, CellRange range)
+    {
+        var ((sheet, at), old) = (array.Cell, array.Range);
+        if (old == range)
+        {
+            return;
+        }
+
+        if (array.Rounds++ == 0)
+        {
+            array.Before = old;
+            _changedArrays.Add(array);
+        }
+
+        Release(array);
+        var hasMoved = _edited?.Contains(sheet, at) == false;
+        foreach (var lost in Beyond(old, range))
+        {
+            _stale.RemoveRange(sheet, lost);
+            _cycles.RemoveRange(sheet, lost);
+            if (hasMoved)
+            {
+                AddRange(_moved, sheet, lost);
+            }
+
+            _toMark.AddRange(_wanted.Keys(sheet, lost).Where(anchor => anchor != at).Select(anchor => _ranges[new Cell(sheet, anchor)]));
+        }
+
+        foreach (var gained in Beyond(range, old))
+        {
+            _spread.Push((sheet, gained));
+        }
+
+        Miss(sheet, old);
+        Miss(sheet, range);
+        workbook.Sheets[sheet].SetArrayRange(at, range);
+        array.Range = range;
+        if (range.First == range.Last)
+        {
+            _filled.Remove(sheet, at);
+        }
+        else
+        {
+            _filled.Set(sheet, at, range);
+        }
+    }
+
+    // The range of a result, null without room for it. Then "wanted" are the cells that would have to be free; none where the sheet is too small.
+    private CellRange? PlaceOf(ArrayCells array, CellValue[,] result, List<ArrayCells> inTheWay, out CellRange? wanted)
+    {
+        wanted = null;
+        var at = array.Cell.At;
+        var (rows, columns) = (result.GetLength(0), result.GetLength(1));
+        if (rows == 1 && columns == 1)
+        {
+            return OneCell(at);
+        }
+
+        if (rows > CellRef.MaxRows - at.Row || columns > CellRef.MaxColumns - at.Col)
+        {
+            return null;
+        }
+
+        var range = new CellRange(at, new CellRef(at.Row + rows - 1, at.Col + columns - 1));
+        wanted = range;
+        return HasRoom(array, range, inTheWay) ? range : null;
+    }
+
+    private bool HasRoom(ArrayCells array, CellRange range, List<ArrayCells> inTheWay)
+    {
+        var (sheet, at) = array.Cell;
+        foreach (var anchor in _filled.Keys(sheet, range).Where(anchor => anchor != at))
+        {
+            var other = _ranges[new Cell(sheet, anchor)];
+            if (!GoesBefore(array, other, Common(range, other.Range)))
+            {
+                return false;
+            }
+
+            inTheWay.Add(other);
+        }
+
+        var worksheet = workbook.Sheets[sheet];
+        if (IsObstructed(worksheet, range))
+        {
+            return false;
+        }
+
+        foreach (var (block, col, first, last) in BlocksOf(worksheet, range))
+        {
+            // Below the cells it has already.
+            for (var row = col <= array.Range.Last.Col ? Math.Max(first, array.Range.Last.Row + 1) : first; row <= last; row++)
+            {
+                if ((block.Kinds[row & CellBlock.Mask] != (byte)CellKind.Empty || block.FormulaAt(row & CellBlock.Mask) >= 0)
+                    && !inTheWay.Any(other => other.Range.Contains(new CellRef(row, col))))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    // Whether an array may take cells from another one. Who had them before the calculation has them still, as in Excel. What both have got since then goes to the
+    // one that stands before the other, by column and row, or it would depend on where the calculation began.
+    private static bool GoesBefore(ArrayCells array, ArrayCells other, CellRange cells) =>
+        other is { IsDynamic: true, CanCalculate: true }
+        && !Overlap(other.Before ?? other.Range, cells)
+        && (Overlap(array.Before ?? array.Range, cells) || (array.Cell.At.Col, array.Cell.At.Row).CompareTo((other.Cell.At.Col, other.Cell.At.Row)) < 0);
+
+    // Whether a range has a cell of merged ones or of a table, even an empty one.
+    private bool IsObstructed(Worksheet worksheet, CellRange range)
+    {
+        if (worksheet.Merges.Count + worksheet.Tables.Count == 0)
+        {
+            return false;
+        }
+
+        if (!_obstacles.TryGetValue(worksheet.Index, out var obstacles))
+        {
+            _obstacles[worksheet.Index] = obstacles = new Obstacles();
+        }
+
+        return obstacles.Any(worksheet, range);
+    }
+
+    // Two that take each other's cells again and again have no end. Which of them would be left with some depends on where they began, so all of the quarrel stop.
+    private void Seal(ArrayCells array)
+    {
+        array.IsSealed = true;
+        foreach (var other in _changedArrays.Where(other => other.Rounds >= MostRounds / 2 && other is { IsSealed: false, IsDynamic: true }))
+        {
+            other.IsSealed = true;
+            _toMark.Add(other);
+        }
+    }
+
+    // A circle that goes through the cells a formula has spilled into may be over with another size: it is calculated as if it had not spilled yet. False when no
+    // formula of the circle has.
+    private bool TryShrink(Cell cell)
+    {
+        var arrays = new List<ArrayCells>();
+        var member = cell;
+        do
+        {
+            if (ArrayAt(member) is { IsDynamic: true, HasOthers: true } array)
+            {
+                arrays.Add(array);
+            }
+
+            member = _waitsFor[member];
+        }
+        while (member != cell);
+
+        foreach (var array in arrays)
+        {
+            SetRange(array, OneCell(array.Cell.At));
+            if (array.Rounds > MostRounds)
+            {
+                Seal(array);
+            }
+        }
+
+        if (arrays.Count > 0)
+        {
+            _hasMovedRanges = true;
+            _waitsFor.Clear();
+            _toMark.ForEach(Mark);
+            _toMark.Clear();
+            Spread();
+        }
+
+        return arrays.Count > 0;
+    }
+
+    private void EndRounds()
+    {
+        _changedArrays.ForEach(array => (array.Rounds, array.Before, array.IsSealed) = (0, null, false));
+        _changedArrays.Clear();
+        _toMark.Clear();
+    }
+
+    /// <summary>An array formula or data table and the cells it fills.</summary>
+    private sealed class ArrayCells(Cell cell, bool isDynamic)
+    {
+        public Cell Cell { get; } = cell;
+
+        /// <summary>Whether its range is that of its result.</summary>
+        public bool IsDynamic { get; } = isDynamic;
+
+        /// <summary>False for one that keeps its values whatever its formula is, so that they are stale after a change.</summary>
+        public bool CanCalculate { get; set; }
+
+        /// <summary>The cells it fills now.</summary>
+        public CellRange Range { get; set; }
+
+        /// <summary>The cells it would fill if they were free.</summary>
+        public CellRange? Wanted { get; set; }
+
+        /// <summary>How often its range has changed since the calculation began, the range before the first time, and whether that was too often.</summary>
+        public int Rounds { get; set; }
+
+        public CellRange? Before { get; set; }
+
+        public bool IsSealed { get; set; }
+
+        public bool HasOthers => Range.First != Range.Last;
+    }
+
+    /// <summary>The merged cells and tables of a sheet. They are gone through one by one until that is done often.</summary>
+    private sealed class Obstacles
+    {
+        private long _revision = -1;
+        private int _scans;
+        private long _examined;
+        private RangeIndex? _index;
+
+        public long Examined => _examined + (_index?.Examined ?? 0);
+
+        public bool Any(Worksheet worksheet, CellRange range)
+        {
+            if (_revision != worksheet.Revision)
+            {
+                (_revision, _scans, _examined, _index) = (worksheet.Revision, 0, Examined, null);
+            }
+
+            var ranges = worksheet.Merges.Concat(worksheet.Tables.Select(table => table.Range));
+            if (_scans++ < MostScans)
+            {
+                foreach (var obstacle in ranges)
+                {
+                    _examined++;
+                    if (Overlap(obstacle, range))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            if (_index is null)
+            {
+                _index = new RangeIndex();
+                foreach (var (i, obstacle) in ranges.Index())
+                {
+                    // Known by a number.
+                    _index.Set(0, new CellRef(i % CellRef.MaxRows, i / CellRef.MaxRows), obstacle);
+                }
+            }
+
+            return _index.Keys(0, range).Count > 0;
+        }
+    }
+}

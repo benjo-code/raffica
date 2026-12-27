@@ -45,7 +45,7 @@ internal sealed class CalculatedBook
         return this;
     }
 
-    /// <summary>An array formula with the range and the values of a file.</summary>
+    /// <summary>An array formula of the older kind with the range and the values of a file, row by row.</summary>
     public CalculatedBook FillArray(string range, string formula, params object[] stored)
     {
         Assert.True(CellRange.TryParse(range, out var cells));
@@ -53,11 +53,31 @@ internal sealed class CalculatedBook
         target.Cells.SetFormula(cells.First.Row, cells.First.Col, target.Formulas.Add(new CellFormula(FormulaKind.Array, formula[1..], cells.First, cells, [])));
         for (var i = 0; i < stored.Length; i++)
         {
-            target.SetResult(new CellRef(cells.First.Row + i, cells.First.Col), ValueOf(stored[i]));
+            var width = cells.Last.Col - cells.First.Col + 1;
+            target.SetResult(new CellRef(cells.First.Row + (i / width), cells.First.Col + (i % width)), ValueOf(stored[i]));
         }
 
         return this;
     }
+
+    /// <summary>As <see cref="FillArray"/> for a formula that spills: its cell has metadata.</summary>
+    public CalculatedBook FillDynamic(string range, string formula, params object[] stored)
+    {
+        FillArray(range, formula, stored);
+        Assert.True(CellRange.TryParse(range, out var cells));
+        Workbook.Sheets[0].Extras[cells.First] = new CellExtra("1", null, false, null, null, null);
+        return this;
+    }
+
+    /// <summary>A formula that spills, as it is typed: without results.</summary>
+    public void EditDynamic(string cell, string formula)
+    {
+        FillDynamic(cell, formula);
+        Changed(cell);
+    }
+
+    /// <summary>The range that a formula fills now, null when it is no array formula.</summary>
+    public string? Spill(string anchor) => Calculator.SpillOf(0, CalcBook.At(anchor))?.ToString();
 
     /// <summary>What is there now counts as the content of a file that was opened, and its formulas are read.</summary>
     public CalculatedBook Open()

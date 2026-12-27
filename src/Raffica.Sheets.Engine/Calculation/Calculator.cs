@@ -25,7 +25,8 @@ public enum CellState
 /// <summary>
 /// Keeps the results of the formulas of a workbook. It starts from the values of the file and calculates only what a change reaches; the results are those of a full
 /// calculation. Whoever changes the workbook says so with <see cref="CellsChanged"/> or <see cref="Reset"/> and calls <see cref="Run"/> then; the names, the tables
-/// of loaded sheets and the list of sheets have to be there when it is made. One thread uses it, the one that uses the workbook. Array formulas of several cells and those that spill keep their values for now and are <see cref="CellState.Stale"/> after a change.
+/// of loaded sheets and the list of sheets have to be there when it is made. One thread uses it, the one that uses the workbook. A data table keeps its values and is
+/// <see cref="CellState.Stale"/> after a change. What a formula spills into may be merged or become a table: that is a change of those cells too.
 /// </summary>
 public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 {
@@ -48,10 +49,10 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private readonly CellBits _volatile = new();
     private readonly CellBits _blind = new();
 
-    // Array formulas: of one cell, and those with other cells for their results.
+    // Array formulas: of one cell, and those that fill others or may do so.
     private readonly CellBits _arrays = new();
     private readonly CellBits _ranged = new();
-    private readonly Dictionary<(int Sheet, CellRef Anchor), CellRange> _ranges = [];
+    private readonly Dictionary<Cell, ArrayCells> _ranges = [];
 
     // A full calculation until its end: the waiting cells that a change has reached (null when there is none, and all have been), those that got another value without
     // that, and the formulas without a result, whose values count unless something they read is among these.
@@ -89,15 +90,16 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// <summary>Whether the formulas have been read. Before that only what waits from before is known.</summary>
     public bool IsPrepared { get; private set; }
 
-    /// <summary>The number of cells the next <see cref="Run"/> calculates, without the volatile ones and what reads these.</summary>
-    public long WaitingCells => _waiting.Count;
+    /// <summary>The number of formulas the next <see cref="Run"/> calculates, without the volatile ones and what reads these.</summary>
+    public long WaitingCells => _waiting.Count - _filledWaiting.Count;
 
     /// <summary>The number of cells whose value is not the one Excel would show: stale ones and those of a circular reference.</summary>
     public int NotCurrentCells => (int)Math.Min(int.MaxValue, _stale.Count + _cycles.Count);
 
     /// <summary>Whether every formula has the value it should have, so that no program needs to calculate when it opens the saved file.</summary>
     public bool CachedValuesAreCurrent =>
-        IsPrepared && _edited is null && _waiting.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0) && !(_hasChanged && _hasUnread);
+        IsPrepared && _edited is null && _waiting.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0)
+        && !(_hasMovedRanges && _volatile.Count > 0) && !(_hasChanged && _hasUnread);
 
     /// <summary>How often a formula was calculated, those that had to wait for another cell included.</summary>
     internal long Evaluations { get; private set; }
@@ -208,7 +210,14 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         _volatile.Clear();
         _blind.Clear();
         _arrays.Clear();
+        foreach (var array in _ranges.Values)
+        {
+            Release(array);
+        }
+
         _ranged.Clear();
+        _ranges.Clear();
+        (_filled, _wanted) = (new RangeIndex(), new RangeIndex());
         _named.Clear();
         _next = default;
 
@@ -246,7 +255,16 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// Why the formula of a cell can never be calculated, from its text alone. It is None for a <see cref="CellState.Stale"/> cell that only reads another one, or
     /// whose formula meets something at the values it reads now that Sheets does not calculate.
     /// </summary>
-    public NotSupported ReasonOf(int sheet, CellRef at) => _graph.TreeAt(sheet, at)?.NotSupported ?? NotSupported.None;
+    public NotSupported ReasonOf(int sheet, CellRef at)
+    {
+        if (_graph.TreeAt(sheet, at) is { } tree)
+        {
+            return tree.NotSupported;
+        }
+
+        // A cell that an array formula fills has no other reason than that one.
+        return _filled.Keys(sheet, OneCell(at)).Select(anchor => _graph.TreeAt(sheet, anchor)?.NotSupported ?? NotSupported.None).FirstOrDefault();
+    }
 
     /// <summary>
     /// What a formula in its file form, without "=", gives in a cell, from the values the cells have now: one value, or the rows and columns of an array formula.
@@ -267,6 +285,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         _isRunning = false;
         _lastRun = null;
         DropWalk();
+        EndRounds();
     }
 
     private static bool IsLacking(Worksheet sheet) => !sheet.IsLoaded && sheet.Kind == SheetKind.Cells;
@@ -333,12 +352,12 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // Reads the formulas of a range again and marks them and what reads the range.
     private void Apply(int sheet, CellRange range)
     {
-        if (_ranged.Any(sheet, range))
+        // The arrays there, and those whose results or wanted cells are.
+        var filling = _filled.Keys(sheet, range).Where(anchor => !range.Contains(anchor)).ToList();
+        var wanting = _wanted.Keys(sheet, range).Where(anchor => !range.Contains(anchor)).ToList();
+        foreach (var anchor in _ranged.In(sheet, range).ToList().Concat(filling))
         {
-            foreach (var anchor in _ranged.In(sheet, range).ToList())
-            {
-                ForgetArray(sheet, anchor);
-            }
+            ForgetArray(sheet, anchor);
         }
 
         _graph.Remove(sheet, range);
@@ -353,8 +372,10 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             ReadFormulas(sheet, col, range.First.Row, Math.Min(range.Last.Row, worksheet.Cells.RowCount - 1));
         }
 
+        filling.ForEach(anchor => ReadFormulas(sheet, anchor.Col, anchor.Row, anchor.Row));
         var formulas = new List<FormulaCells>();
         _graph.FormulasIn(sheet, range, formulas);
+        filling.Concat(wanting).ToList().ForEach(anchor => _graph.FormulasIn(sheet, OneCell(anchor), formulas));
         formulas.ForEach(Mark);
         _spread.Push((sheet, range));
         Spread();
@@ -385,15 +406,16 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             }
 
             var at = new CellRef(row, col);
-            if (worksheet.Formulas.At(id).More is { Kind: FormulaKind.Array or FormulaKind.DataTable } more)
-            {
-                AddArray(sheet, at, more);
-            }
-
-            if (block!.Kinds[index] == (byte)CellKind.Empty)
+            var array = worksheet.Formulas.At(id).More is { Kind: FormulaKind.Array or FormulaKind.DataTable } more ? AddArray(sheet, at, more) : null;
+            if (block!.Kinds[index] == (byte)CellKind.Empty || (array is { CanCalculate: true, HasOthers: true } && HasEmptyCell(worksheet, array.Range)))
             {
                 _waiting.Add(sheet, at);
                 _unfilled.Add(sheet, at);
+            }
+
+            if (array is { CanCalculate: true } && _waiting.Contains(sheet, at))
+            {
+                WaitWith(array);
             }
         }
 
@@ -419,19 +441,6 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
     }
 
-    private void AddArray(int sheet, CellRef at, FormulaMore formula)
-    {
-        var range = formula.Range ?? new CellRange(at, at);
-        if (formula.Kind == FormulaKind.Array && range.First == range.Last && !workbook.Sheets[sheet].IsDynamicArray(at))
-        {
-            _arrays.Add(sheet, at);
-            return;
-        }
-
-        _ranged.Add(sheet, at);
-        _ranges[(sheet, at)] = range;
-    }
-
     // An array that was taken out before Prepare came to it: its results went with it. The formula itself stays in the table of the sheet.
     private void SpreadLostArrays(int sheet, CellRange range)
     {
@@ -447,29 +456,22 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
     }
 
-    // An array whose first cell was changed may be gone with all its results.
-    private void ForgetArray(int sheet, CellRef anchor)
-    {
-        if (_ranges.Remove((sheet, anchor), out var results))
-        {
-            _ranged.Remove(sheet, anchor);
-            _stale.RemoveRange(sheet, results);
-            Miss(sheet, results);
-            _spread.Push((sheet, results));
-
-            // Cells with a formula of their own do not belong to it.
-            var formulas = new List<FormulaCells>();
-            _graph.FormulasIn(sheet, results, formulas);
-            formulas.ForEach(Mark);
-        }
-    }
-
     private void WaitForAll()
     {
-        _edited ??= _waiting.Clone();
+        if (_edited is null)
+        {
+            _edited = _waiting.Clone();
+            _filledWaiting.Pieces().ForEach(cells => _edited.RemoveRange(cells.Sheet, RangeOf(cells)));
+        }
+
         foreach (var cells in AllFormulas())
         {
             _waiting.AddRows(cells, null);
+        }
+
+        foreach (var array in _ranges.Values.Where(array => array.CanCalculate))
+        {
+            WaitWith(array);
         }
     }
 
@@ -512,11 +514,23 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
         foreach (var anchor in _ranged.In(cells.Sheet, RangeOf(cells)))
         {
-            // The results of an array have no formula to wait with, so they are stale at once.
-            var results = _ranges[(cells.Sheet, anchor)];
-            MarkStale(cells.Sheet, results);
-            Miss(cells.Sheet, results);
-            _spread.Push((cells.Sheet, results));
+            var array = _ranges[new Cell(cells.Sheet, anchor)];
+            if (!array.HasOthers)
+            {
+                continue;
+            }
+
+            if (array.CanCalculate)
+            {
+                WaitWith(array);
+            }
+            else
+            {
+                MarkStale(cells.Sheet, array.Range);
+            }
+
+            Miss(cells.Sheet, array.Range);
+            _spread.Push((cells.Sheet, array.Range));
         }
     }
 

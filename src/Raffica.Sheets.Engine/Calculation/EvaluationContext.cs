@@ -11,7 +11,7 @@ namespace Raffica.Sheets.Engine.Calculation;
 internal delegate CellValue ScalarBody(EvaluationContext context, ReadOnlySpan<CellValue> values);
 
 /// <summary>The calculation of one formula: its cell, and what the nodes of its tree give there.</summary>
-internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions options, int sheet, CellRef at, bool isArray, IReadWatcher? watcher, TreeCache trees)
+internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions options, int sheet, CellRef at, bool isArray, CellRange? fills, IReadWatcher? watcher, TreeCache trees)
 {
     /// <summary>A sum or difference this many binary places below its first operand is what is left of numbers that cancel.</summary>
     private const int CancelledPlaces = 50;
@@ -157,6 +157,9 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     /// <summary>The row and column of the cell of the formula.</summary>
     public CellRef At => at;
+
+    /// <summary>The range of an array formula of the older kind with several cells, which ROW() and COLUMN() give the places of.</summary>
+    public CellRange? Fills => fills;
 
     /// <summary>What a node gives where values are wanted: a single value or an array.</summary>
     public FormulaValue Value(Node node) => Dereference(Evaluate(node));
@@ -388,8 +391,8 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     }
 
     /// <summary>
-    /// "#": the range that the formula of one cell has spilled into, the cell itself when its formula is not one that spills, #REF! without a formula. The result of
-    /// the formula is read, since it gives the range.
+    /// "#": the range that the array formula of one cell fills, the cell itself when its formula is a normal one, #REF! without a formula. The result of the formula is
+    /// read, since it gives the range.
     /// </summary>
     public FormulaValue Spill(FormulaValue value)
     {
@@ -429,15 +432,8 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
             return FormulaValue.Error(CellError.Ref);
         }
 
-        var spilled = array.Range ?? range;
-        if (worksheet.IsDynamicArray(cell))
-        {
-            // A formula that could not spill keeps the range it had.
-            return result is { Kind: CellKind.Error, Error: CellError.Spill } ? value : FormulaValue.OfReference(target, spilled);
-        }
-
-        // What "#" gives for an array formula of the older kind was not asked of Excel.
-        return spilled.First == spilled.Last ? value : throw Refused();
+        // A formula that could not spill has its own cell only.
+        return result is { Kind: CellKind.Error, Error: CellError.Spill } ? value : FormulaValue.OfReference(target, array.Range ?? range);
     }
 
     // The implicit intersection: the cell of the range in the row or column of the formula.

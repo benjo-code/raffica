@@ -38,7 +38,6 @@ These are not in `cases.tsv`.
 | `INDEX` of several areas with several area numbers, `SORTBY` with several orders for one column, in an array formula (a normal formula takes the first) | a value of each | refused |
 | The order of signs that are not in the list of `ExcelText` (arrows, other symbols and punctuation) | not asked | as the culture orders them |
 | Match mode 3 (regular expression) of `XMATCH` and `XLOOKUP` | read | refused |
-| `#` behind the cell of an array formula of the older kind (not spilling) with several cells | not asked | refused |
 | `SUBTOTAL(1 to 11, …)` over hidden rows of a sheet or table with a filter | the filtered rows do not count | refused (which rows a filter hides is not known yet) |
 | An array as a yes or no argument of `SORT` or `UNIQUE` in an array formula (a normal formula takes the first) | calculated by rules that are not understood | refused |
 | A criterion of `COUNTIF` and its like that may be a date, or a numeric criterion meeting a text that may be one | the number of the date | refused |

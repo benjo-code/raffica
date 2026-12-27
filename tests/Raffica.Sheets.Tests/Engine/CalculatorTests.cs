@@ -244,25 +244,25 @@ public sealed class CalculatorTests
     }
 
     [Fact]
-    public void AnArrayFormulaOfOneCellIsCalculatedAndALargerOneKeepsItsValues()
+    public void AnArrayFormulaOfOneCellAndALargerOneAreCalculated()
     {
         var book = new CalculatedBook().Fill("A1", 1).Fill("A2", 2).FillArray("B1", "=SUM(A1:A2*A1:A2)", 5).FillArray("C1:C2", "=A1:A2*2", 2, 4).Fill("D1", "=C2+1", 5).Open();
 
         book.EditAndRun("A2", 3);
 
-        Assert.Equal("B1=10 Current, C1=2 Stale, C2=4 Stale, D1=5 Stale", book.Show("B1", "C1", "C2", "D1"));
-        Assert.Equal(3, book.Calculator.NotCurrentCells);
+        Assert.Equal("B1=10 Current, C1=2 Current, C2=6 Current, D1=7 Current", book.Show("B1", "C1", "C2", "D1"));
+        Assert.Equal(0, book.Calculator.NotCurrentCells);
     }
 
     [Fact]
-    public void ANewArrayWithoutValuesMakesItsReadersStale()
+    public void ANewArrayWithoutValuesIsCalculatedWithItsReaders()
     {
         var book = new CalculatedBook().Fill("A1", 1).Fill("A2", 2).Fill("E1", "=D2+1", 1).Open();
 
         book.FillArray("D1:D2", "=A1:A2*2").Changed("D1:D2");
         book.Run();
 
-        Assert.Equal("D1=- Stale, D2=- Stale, E1=1 Stale", book.Show("D1", "D2", "E1"));
+        Assert.Equal("D1=2 Current, D2=4 Current, E1=5 Current", book.Show("D1", "D2", "E1"));
     }
 
     [Fact]
@@ -558,7 +558,7 @@ public sealed class CalculatorTests
         book.Run();
 
         Assert.Equal("B1=2 Current, B2=3 Current, C1=2 NotSupported, C2=77 Stale, D1=2 Current, D2=77 Stale", book.Show("B1", "B2", "C1", "C2", "D1", "D2"));
-        Assert.Equal("E1=2 Stale, E2=77 Stale, F1=77 Stale", book.Show("E1", "E2", "F1"));
+        Assert.Equal("E1=2 Current, E2=3 Current, F1=3 Current", book.Show("E1", "E2", "F1"));
 
         // What an edit has reached is stale in a full calculation too.
         var edited = new CalculatedBook().Fill("A1", 1).Fill("C1", "=MEDIAN(A1)", 1).Open();

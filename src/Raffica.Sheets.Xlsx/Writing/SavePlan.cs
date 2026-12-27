@@ -57,7 +57,8 @@ internal sealed class SavePlan
         // the sheet that is written, and Excel refuses a chain that names its cell.
         var chain = !keepCalcChain && (workbook.Sheets.Any(s => s.FormulasChanged) || sheets.Exists(s => s.HasLostFormulas)) ? package.CalcChain : null;
 
-        FullCalcOnLoad = workbook.Calc.FullCalcOnLoad || (workbook.ChangedCells && !options.CachedValuesAreCurrent);
+        // An error that is written as another one is calculated by whoever opens the file.
+        FullCalcOnLoad = workbook.Calc.FullCalcOnLoad || (workbook.ChangedCells && !options.CachedValuesAreCurrent) || sheets.Exists(s => s.Cells.HasErrorsWithoutName());
         if (FullCalcOnLoad && !workbook.Calc.FullCalcOnLoad)
         {
             workbook.Calc = workbook.Calc with { FullCalcOnLoad = true };
