@@ -137,6 +137,28 @@ public sealed class FormulaGraphTests
     }
 
     [Fact]
+    public void ARangeThatHasGrownAndOneWithTheCellsItHadAreTwo()
+    {
+        Fill("B1", "SUM($A1)");
+        Fill("B2:B3", "SUM($A2)");
+        Fill("C1", "SUM($A1)*2");
+        Fill("D1", "SUM($A1)*3");
+        Fill("E1:E3", "SUM($A1)*4");
+        Assert.Equal(["0!B1", "0!C1", "0!D1", "0!E1"], Dependents("A1"));
+        Assert.Equal(["0!B3", "0!E3"], Dependents("A3"));
+
+        _graph.Remove(0, Range("B1:B3"));
+        Assert.Equal(["0!C1", "0!D1", "0!E1"], Dependents("A1"));
+        Assert.Equal(["0!E2"], Dependents("A2"));
+
+        _graph.Remove(0, Range("C1:E1"));
+        Assert.Empty(Dependents("A1"));
+        Assert.Equal(["0!E2:E3"], Dependents("A1:A9"));
+        Fill("E1", "SUM($A1)*4");
+        Assert.Equal(["0!E1:E3"], Dependents("A1:A9"));
+    }
+
+    [Fact]
     public void AnotherFormulaTakesThePlaceOfTheOneThere()
     {
         Fill("B1:B10", "A1+1");
@@ -229,6 +251,67 @@ public sealed class FormulaGraphTests
         Assert.Empty(Dependents("A1:XFD1048576"));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{watch.Elapsed.TotalSeconds} s");
     }
+
+    [Fact]
+    public void AChangeBesideTablesThatHalfAMillionRunsReadLooksAtNoneOfTheRuns()
+    {
+        Fill("A1", "SUM($D$1:$F$60000,$H$3:$M$50,$P$100:$P$110)");
+        var trees = new FormulaTree[2];
+        for (var i = 0; i < 2; i++)
+        {
+            trees[i] = _trees.Of(0, new CellRef(1, 0), $"SUM($D$1:$F$60000,$H$3:$M$50,$P$100:$P$110)+{i}");
+        }
+
+        for (var row = 1; row < 500_000; row++)
+        {
+            _graph.Add(new FormulaCells(0, 0, row, row), trees[row % 2]);
+        }
+
+        Assert.Equal(500_000, _graph.RunCount);
+
+        // Beside, below, between and above them, as near as can be.
+        foreach (var beside in (string[])["C5", "G5", "D60001", "F65000", "H2", "N10", "H51", "P99", "P111", "O105", "G1:G60000", "D60001:Z60100"])
+        {
+            Assert.Empty(Dependents(beside));
+        }
+
+        Assert.True(_graph.Examined < 500, $"{_graph.Examined} looked at");
+        Assert.Equal(500_000, Dependents("D60000").Length);
+    }
+
+    [Theory]
+    [InlineData("$D$1:$F$60000")]
+    [InlineData("$D1:$F1")]
+    [InlineData("$D$1:$F1")]
+    [InlineData("$D1:$F$60000")]
+    [InlineData("$B$1:$B$60000")]
+    [InlineData("$D$1:$XFD1")]
+    public void AChainBesideTheTableItReadsIsFollowedInStepsThatCostTheSame(string table)
+    {
+        // Two formulas by turns, so that each row is a run of its own.
+        const int Rows = 20_000;
+        for (var row = 1; row < Rows; row++)
+        {
+            var at = new CellRef(row, 2);
+            _graph.Add(new FormulaCells(0, 2, row, row), _trees.Of(0, at, $"C{row}+SUM({Filled(table, row)}){(row % 2 == 0 ? "" : "*2")}"));
+        }
+
+        Assert.Equal(Rows - 1, _graph.RunCount);
+        var found = new List<FormulaCells>();
+        for (var row = 0; row < Rows - 1; row++)
+        {
+            found.Clear();
+            _graph.Dependents(0, new CellRange(new CellRef(row, 2), new CellRef(row, 2)), found);
+            Assert.True(found.Count == 1 && found[0] == new FormulaCells(0, 2, row + 1, row + 1), $"after row {row}: {string.Join(' ', found)}");
+        }
+
+        // The 64 cells of a tile and a few more.
+        Assert.True(_graph.Examined < 200L * Rows, $"{_graph.Examined / Rows} looked at in each step");
+    }
+
+    // The text of a reference of row 2 in the row below the given number of rows.
+    private static string Filled(string table, int row) =>
+        string.Join(':', table.Split(':').Select(end => end.EndsWith('1') && !end.Contains("$1", StringComparison.Ordinal) ? end[..^1] + (row + 1) : end));
 
     private static FormulaTree Tree(params Reference[] references) => new() { Root = OmittedNode.Instance, References = references };
 

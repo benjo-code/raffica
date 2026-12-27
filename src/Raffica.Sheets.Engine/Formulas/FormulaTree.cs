@@ -12,8 +12,9 @@ internal sealed class FormulaTree
     public required Node Root { get; init; }
 
     /// <summary>
-    /// Every reference in the text, those of the names it uses included, and what it reads besides (<see cref="ReadAreas"/>). They may hold more cells than it reads,
-    /// but none is missing unless <see cref="IsVolatile"/> is set. Only the range that "#" stands for is not in them.
+    /// Every reference in the text, those of the names it uses included, and what it reads besides (<see cref="ReadAreas"/>). No cell that it reads is
+    /// missing unless <see cref="IsVolatile"/> is set or "#" stands for it. They may hold cells that it does not read, even the one that the formula is in: whether
+    /// it is a circular reference is told by what it does read and not by these.
     /// </summary>
     public required IReadOnlyList<Reference> References { get; init; }
 

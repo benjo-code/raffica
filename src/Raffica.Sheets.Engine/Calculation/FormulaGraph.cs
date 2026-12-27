@@ -18,6 +18,9 @@ internal sealed class FormulaGraph
 
     public int RunCount { get; private set; }
 
+    /// <summary>How many ranges and readings <see cref="Dependents"/> has compared with a change so far. The tests hold it against what it found.</summary>
+    public long Examined => _readers.Sum(readers => readers.Examined);
+
     /// <summary>
     /// Puts a formula into cells and takes out what was there. It joins the run above or below that has the same tree: the same object, as <see cref="TreeCache"/>
     /// gives for a formula that was filled down.
@@ -177,7 +180,7 @@ internal sealed class FormulaGraph
         RunCount--;
         for (var i = 0; i < run.Readings.Length; i++)
         {
-            if (run.Readings[i].IsIndexed)
+            if (run.Readings[i].Range is not null)
             {
                 ReadersOf(run, i).Update(run, i, 0, -1);
             }
