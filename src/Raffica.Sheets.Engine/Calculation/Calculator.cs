@@ -15,7 +15,7 @@ public enum CellState
     /// <summary>The formula cannot be calculated; its value is the one of the file, and nothing it reads has changed since.</summary>
     NotSupported,
 
-    /// <summary>The value does not belong to what the formula reads now: it cannot be calculated, or it was calculated from such a value.</summary>
+    /// <summary>The value does not belong to what the formula reads now: it cannot be calculated, or it was calculated from such a value. Also of one that such a value led into a circle.</summary>
     Stale,
 
     /// <summary>The formula reads itself, directly or through others. Its value is 0, or the one it had in a workbook with iterative calculation.</summary>

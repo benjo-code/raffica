@@ -253,11 +253,21 @@ public sealed partial class Calculator
         formulas.ForEach(Mark);
     }
 
+    // The cells that an array which is gone had. Those with a formula of their own and those of another array keep what is known of them.
     private void ForgetStates(Cell anchor, CellRange range)
     {
-        _stale.RemoveRange(anchor.Sheet, range);
-        _cycles.RemoveRange(anchor.Sheet, range);
+        var sheet = anchor.Sheet;
         _largeStale.Remove(anchor);
+        foreach (var cells in (ReadOnlySpan<CellBits>)[_stale, _cycles])
+        {
+            foreach (var at in cells.In(sheet, range))
+            {
+                if (_graph.TreeAt(sheet, at) is null && _filled.Keys(sheet, OneCell(at)).Count == 0)
+                {
+                    cells.Remove(sheet, at);
+                }
+            }
+        }
     }
 
     private bool HasStale(int sheet, CellRange range) =>
@@ -578,7 +588,7 @@ public sealed partial class Calculator
                 arrays.Add(array);
             }
 
-            member = _waitsFor[member];
+            member = _waitsFor[member].First;
         }
         while (member != cell);
 

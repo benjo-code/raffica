@@ -166,6 +166,46 @@ public sealed class CycleTests
         Assert.Equal(3, book.Calculator.NotCurrentCells);
     }
 
+    // Excel has 1 in D2 and 10 and 11 in the others: no circle. MEDIAN is not calculated.
+    [Theory]
+    [InlineData(false, "F4=0 Stale, G4=1 Stale")]
+    [InlineData(true, "F4=9 Stale, G4=10 Stale")]
+    public void ACircleThatAStaleValueLedIntoIsNotKnownToBeOne(bool iterates, string expected)
+    {
+        var book = new CalculatedBook().Fill("A1", 9).Fill("B6", 10).Fill("D2", "=MEDIAN(A1)", 9).Fill("F4", "=IF(D2>4,F4,B6)", 9).Fill("G4", "=F4+1", 10).Open();
+        book.Workbook.Calc = new CalcSettings(false, false, iterates ? [new RawAttr("", "iterate", "", "1")] : []);
+
+        book.EditAndRun("A1", 1);
+
+        Assert.Equal("D2=9 Stale, " + expected, book.Show("D2", "F4", "G4"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+
+        // It is one, or none, when the value is known.
+        book.EditAndRun("D2", 9);
+        Assert.Equal(CellState.Cycle, book.State("F4"));
+        book.EditAndRun("D2", 1);
+        Assert.Equal("F4=10 Current, G4=11 Current", book.Show("F4", "G4"));
+    }
+
+    // One of three reads the value, before it goes on to the next: from wherever the calculation begins, all of them are stale, and so is a circle behind them.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(0, 2)]
+    [InlineData(0, 4)]
+    public void EveryCellOfSuchACircleIsStale(int row, int col)
+    {
+        var book = new CalculatedBook().Fill("A1", 9).Fill("A2", "=MEDIAN(A1)", 9).Fill("B1", "=B2", 1).Fill("B2", "=IF(A2>4,B3,5)", 1).Fill("B3", "=B1", 1).Fill("C1", "=IF(B1=0,C1,5)", 1)
+            .Fill("E1", "=E1+1", 1).Fill("E2", "=E1+1", 1).Open();
+        book.Changed("A1:E2");
+        var at = new CellRef(row, col);
+
+        Assert.True(book.Calculator.Run(() => false, 0, new CellRange(at, at)));
+
+        Assert.Equal("B1=0 Stale, B2=0 Stale, B3=0 Stale, C1=0 Stale, E1=0 Cycle, E2=1 Current", book.Show("B1", "B2", "B3", "C1", "E1", "E2"));
+    }
+
     private static void RunFrom(CalculatedBook book, int row) => Assert.True(book.Calculator.Run(() => false, 0, new CellRange(new CellRef(row, 0), new CellRef(row, 0))));
 
     private static string RandomFormula(Random random)

@@ -674,7 +674,6 @@ public sealed class SpillTests
         Assert.Equal("C1=1 Stale, C2=9 Current, C3=1 Stale", book.Show("C1", "C2", "C3"));
     }
 
-    // Two numbers above 4 in A2:A5, and a third one to come.
     // D2# has a reference to D2 alone, whose value is the same before and after.
     [Theory]
     [InlineData("D2:D3", 1, 2)]
@@ -708,6 +707,62 @@ public sealed class SpillTests
         book.Run();
 
         Assert.Equal((CellValue.Num(6), CellState.Current), (book["A1", 1], book.State("A1", 1)));
+    }
+
+    // The text of an array that was replaced long ago is still in the table of the sheet.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatStandsWhereAnArrayWasOnceStaysStale(bool isArray)
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("A2", 3).FillDynamic("D2:D4", "=SEQUENCE(3)", 1, 2, 3).Fill("G1", "=D3+1", 3).Fill("G2", "=D4+1", 4).Open();
+        book.EditAndRun("D2", 7);
+        if (isArray)
+        {
+            book.FillArray("D3:D4", "=MEDIAN(A1:A2)", 2, 2);
+        }
+        else
+        {
+            book.Fill("D3", "=MEDIAN(A1:A2)", 2);
+        }
+
+        book.Changed("D3:D4");
+        book.Run();
+        book.EditAndRun("A1", 9);
+        var before = book.Show("D3", "D4", "G1", "G2");
+        Assert.Equal(isArray ? "D3=2 Stale, D4=2 Stale, G1=3 Stale, G2=3 Stale" : "D3=2 Stale, D4=- Current, G1=3 Stale, G2=1 Current", before);
+
+        book.Calculator.Reset();
+        book.EditAndRun("D2", 8);
+
+        Assert.Equal(before, book.Show("D3", "D4", "G1", "G2"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
+    public void AnArrayThatGoesLeavesTheStateOfTheOneThatOverlappedIt()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).FillDynamic("C2:E2", "=A1*2", 2, 2, 2).FillArray("D1:D3", "=A1*3", 3, 3, 3).Fill("G1", "=D2", 3).Open();
+        book.EditAndRun("A1", 2);
+
+        book.EditAndRun("C2", 5);
+
+        Assert.Equal("C2=5 Current, D1=3 Stale, D2=- Stale, D3=3 Stale, G1=0 Stale", book.Show("C2", "D1", "D2", "D3", "G1"));
+    }
+
+    // The first cell of the spill decides whether what reads "#" is in a circle, and its value is too old.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACircleThroughASpillThatAStaleValueLedIntoIsStale(bool iterates)
+    {
+        var book = new CalculatedBook().Fill("A1", 9).Fill("B1", "=MEDIAN(A1)", 9).Fill("B2", 10).FillDynamic("D2:D3", "=IF(B1>4,F1,B2)*{1;1}", 10, 10).Fill("F1", "=SUM(D2#)", 20)
+            .Fill("G1", "=F1+1", 21).Open();
+        book.Workbook.Calc = book.Workbook.Calc with { OtherAttributes = iterates ? [new RawAttr("", "iterate", "", "1")] : [] };
+
+        book.EditAndRun("A1", 1);
+
+        Assert.Equal((CellState.Stale, CellState.Stale, CellState.Stale, CellState.Stale), (book.State("B1"), book.State("D2"), book.State("F1"), book.State("G1")));
     }
 
     [Fact]
@@ -870,6 +925,7 @@ public sealed class SpillTests
         return book.Reopen();
     }
 
+    // Two numbers above 4 in A2:A5, and a third one to come.
     private static CalculatedBook Hits() =>
         new CalculatedBook().Fill("A2", 5).Fill("A3", 1).Fill("A4", 7).Fill("A5", 2).FillDynamic("D2:D3", "=_xlfn._xlws.FILTER(A2:A9,A2:A9>4)", 5, 7);
 }

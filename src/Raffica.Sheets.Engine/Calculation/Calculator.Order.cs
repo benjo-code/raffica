@@ -11,9 +11,10 @@ public sealed partial class Calculator
 {
     private readonly Stack<Frame> _stack = new();
 
-    // The formulas that were begun and wait for others, and the cell that each of those that had to be calculated for it waits for.
+    // The formulas that were begun and wait for others, and the cell that each of those that had to be calculated for it waits for, with whether it read a stale one
+    // before: then another value there may lead somewhere else.
     private readonly CellBits _open = new();
-    private readonly Dictionary<Cell, Cell> _waitsFor = [];
+    private readonly Dictionary<Cell, (Cell First, bool HasReadStale)> _waitsFor = [];
     private readonly Watcher _watcher = new();
     private (int Sheet, CellRange Range) _view = (-1, default);
     private bool _isIterative;
@@ -284,19 +285,19 @@ public sealed partial class Calculator
     private void Wait(Cell cell, Cell first)
     {
         Open(cell);
-        _waitsFor[cell] = first;
+        _waitsFor[cell] = (first, _watcher.HasReadStale);
 
         // To the end of what waits for each other. A cell whose own first cell has got its value meanwhile is calculated again to see what it waits for now.
         var at = first;
         while (at != cell)
         {
             _stack.Push(Frame.Of(at));
-            if (!_waitsFor.TryGetValue(at, out var next) || !_waiting.Contains(next.Sheet, next.At))
+            if (!_waitsFor.TryGetValue(at, out var next) || !_waiting.Contains(next.First.Sheet, next.First.At))
             {
                 return;
             }
 
-            at = next;
+            at = next.First;
         }
 
         if (!_isIterative && TryShrink(cell))
@@ -306,28 +307,31 @@ public sealed partial class Calculator
 
         // All of them before one is settled: a formula that gives up cells then lets others wait again, and nothing is known of who waits for whom any more.
         var members = new List<Cell>();
-        for (var member = cell; members.Count == 0 || member != cell; member = _waitsFor[member])
+        var isStale = false;
+        for (var member = cell; members.Count == 0 || member != cell;)
         {
             members.Add(member);
+            (member, var hasReadStale) = _waitsFor[member];
+            isStale |= hasReadStale;
         }
 
-        members.ForEach(SettleCircle);
+        members.ForEach(member => SettleCircle(member, isStale));
     }
 
-    private void SettleCircle(Cell cell)
+    // Where a stale value led into the circle, nobody knows whether there is one: its cells are stale then, and so is what reads them.
+    private void SettleCircle(Cell cell, bool isStale)
     {
         var value = workbook.Sheets[cell.Sheet].Cells.Get(cell.At.Row, cell.At.Col);
         var keeps = _isIterative && value.Kind != CellKind.Empty;
-        if (ArrayAt(cell) is not { } array)
+        var array = ArrayAt(cell);
+        if (array is null)
         {
             Settle(cell, keeps ? value : CellValue.Num(0));
-            _cycles.Add(cell.Sheet, cell.At);
-            return;
         }
-
-        if (keeps)
+        else if (keeps)
         {
             _stale.RemoveRange(cell.Sheet, array.Range);
+            _cycles.RemoveRange(cell.Sheet, array.Range);
             Done(cell);
         }
         else
@@ -335,7 +339,14 @@ public sealed partial class Calculator
             Settle(array, new[,] { { CellValue.Num(0) } });
         }
 
-        AddRange(_cycles, cell.Sheet, array.Range);
+        if (isStale)
+        {
+            AddStale(cell);
+        }
+        else
+        {
+            AddRange(_cycles, cell.Sheet, array?.Range ?? OneCell(cell.At));
+        }
     }
 
     // A formula without a result keeps its value.
