@@ -1,0 +1,30 @@
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Engine.Formulas;
+
+/// <summary>A parsed formula with what is known of it before it is calculated.</summary>
+internal sealed class FormulaTree
+{
+    public static readonly FormulaTree Unreadable = Unsupported(NotSupported.Unreadable);
+
+    public static readonly FormulaTree DataTable = Unsupported(NotSupported.DataTable);
+
+    public required Node Root { get; init; }
+
+    /// <summary>Every reference in the text, those of the names it uses included.</summary>
+    public required IReadOnlyList<Reference> References { get; init; }
+
+    public bool IsVolatile { get; init; }
+
+    /// <summary>Anything but None: the tree must not be calculated.</summary>
+    public NotSupported NotSupported { get; init; }
+
+    /// <summary>The first function that <see cref="FunctionTable"/> does not have, in upper case and without prefixes.</summary>
+    public string? UnknownFunction { get; init; }
+
+    /// <summary>The number of slots that the LET names of the tree need.</summary>
+    public int LocalCount { get; init; }
+
+    private static FormulaTree Unsupported(NotSupported why) =>
+        new() { Root = new ConstantNode(CellValue.Err(CellError.Name)), References = [], NotSupported = why };
+}

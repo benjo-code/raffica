@@ -325,3 +325,15 @@ What Sheets assumes beyond these answers:
 - The en-US forms (month before day, `$`, the decimal point in a time, `TRUE` and `FALSE` as texts) are inferred from the answers of a German system; no English Excel was asked.
 - A year of two digits is read as 1930 to 2029. Excel follows a setting of Windows.
 - Formulas and colour rules read texts differently: a colour rule (`ExcelNumbers.TryRead`, "Colour rules" above) takes a plain number, a percentage or a date, and no group separators, times, fractions, currency or parentheses.
+
+## Formulas as they are typed (5.3a)
+
+Asked on 2026-12-27 (Excel 16, German) with a throwaway script: typed texts set through `Range.Formula2`, read back, and the saved file read. The cases are in `FormulaParserTests` and `FormulaTextTests`.
+
+- **Binding:** `-2^2` is 4 and `2^3^2` is 64; the percent sign is taken before `^`. A range binds before the intersection (a space) and that before the union (a comma, also outside of parentheses).
+- **Refused:** `SUM (A1)`, `$1` and `$A` alone, `1:B`, `#` behind a number or behind `SUM(...)`, anything but constants in `{}` and a sign with a space behind it there.
+- **Rewritten:** `A01` to `A1`, `b2:a1` to `A1:B2`, `.5` to `0.5`, `1e5` to `100000`, spaces around `:` removed. Raffica Sheets keeps numbers, the order of a range and spaces as typed.
+- **Length:** `=` with 8,191 characters behind it is taken, one more is refused.
+- **Arguments:** `IF` takes 2 or 3, `INDEX` 2 to 4, `CONCAT` at most 254, `COUNTIFS` pairs, `SUMIFS` a range and pairs, `SORTBY` 2 or an odd number, `LET` an odd number from 3.
+- **In the file:** `IFNA`, `CONCAT`, `XLOOKUP`, `XMATCH`, `UNIQUE`, `SORTBY`, `SEQUENCE` and `LET` get `_xlfn.`, `SORT` and `FILTER` `_xlfn._xlws.`, the names of a `LET` `_xlpm.`; `A1#` is `_xlfn.ANCHORARRAY(A1)`, `SUM(@A:A)` is `SUM(_xlfn.SINGLE(A:A))`. An `@` that only says what a formula without it does (`=@A1:A3`) is left out by Excel; Raffica Sheets writes `_xlfn.SINGLE` there too.
+- **Names:** a relative reference of a defined name is stored as seen from `A1` and wraps around the sheet (`Sheet1!A1048576` is the cell above).

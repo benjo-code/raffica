@@ -1,0 +1,130 @@
+using System.Text;
+
+namespace Raffica.Sheets.Engine.Formulas;
+
+/// <summary>Between the formula a file holds and the one a user sees and types.</summary>
+public static class FormulaText
+{
+    /// <summary>
+    /// A formula of a file as it is shown, without "=": no prefixes, "#" for ANCHORARRAY and "@" for SINGLE. A text that cannot be read comes back as it is.
+    /// </summary>
+    public static string Shown(string fileText)
+    {
+        ArgumentNullException.ThrowIfNull(fileText);
+        if (!fileText.Contains("_xl", StringComparison.OrdinalIgnoreCase))
+        {
+            return fileText;
+        }
+
+        List<Token> tokens;
+        try
+        {
+            tokens = Lexer.Read(fileText);
+        }
+        catch (FormulaException)
+        {
+            return fileText;
+        }
+
+        var edits = new List<TextEdit>();
+        var open = new Stack<Call>();
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            switch (token.Kind)
+            {
+                case TokenKind.Function or TokenKind.Name:
+                    var start = token.Kind == TokenKind.Name ? token.TargetStart : token.Start;
+                    var word = fileText.AsSpan(start, token.End - start);
+                    var bare = word;
+                    while (bare.StartsWith("_xlfn.", StringComparison.OrdinalIgnoreCase) || bare.StartsWith("_xlws.", StringComparison.OrdinalIgnoreCase)
+                        || bare.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bare = bare[6..];
+                    }
+
+                    var sign = token.Kind != TokenKind.Function ? '\0'
+                        : bare.Equals("ANCHORARRAY", StringComparison.OrdinalIgnoreCase) ? '#'
+                        : bare.Equals("SINGLE", StringComparison.OrdinalIgnoreCase) ? '@' : '\0';
+                    if (sign == '\0')
+                    {
+                        edits.Add(new TextEdit(start, word.Length - bare.Length, ""));
+                    }
+                    else
+                    {
+                        // The "(" is the next token; what it becomes is known at the ")".
+                        open.Push(new Call(sign, token.Start, tokens[++i].End));
+                    }
+
+                    break;
+                case TokenKind.Open:
+                    open.Push(default);
+                    break;
+                case TokenKind.Comma when open.TryPop(out var call):
+                    open.Push(call.Sign == '\0' ? call : call with { HasComma = true });
+                    break;
+                case TokenKind.Operator when open.TryPop(out var around):
+                    var binary = token.Text is not (":" or "#" or "%") && tokens[i - 1].Kind is not (TokenKind.Operator or TokenKind.Open);
+                    open.Push(around with { HasOperator = around.HasOperator || binary });
+                    break;
+                case TokenKind.Close when open.TryPop(out var closed) && closed.Sign != '\0' && !closed.HasComma:
+                    var parentheses = closed.Sign == '@' && closed.HasOperator;
+                    edits.Add(new TextEdit(closed.Start, closed.Inside - closed.Start, closed.Sign == '@' ? parentheses ? "@(" : "@" : ""));
+                    edits.Add(new TextEdit(token.Start, 1, closed.Sign == '#' ? "#" : parentheses ? ")" : ""));
+                    break;
+            }
+        }
+
+        return Apply(fileText, edits);
+    }
+
+    /// <summary>A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes.</summary>
+    public static TypedFormula Read(string typed)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        var skipped = typed.StartsWith('=') ? 1 : 0;
+        var text = typed[skipped..];
+        if (text.Length > FormulaLimits.TypedLength)
+        {
+            return new TypedFormula(null, FormulaProblem.TooLong, skipped + FormulaLimits.TypedLength, null);
+        }
+
+        try
+        {
+            var (edits, unknown) = Parser.Check(text, Lexer.Read(text));
+            return new TypedFormula(Apply(text, edits), FormulaProblem.None, 0, unknown);
+        }
+        catch (FormulaException problem)
+        {
+            return new TypedFormula(null, problem.Problem, skipped + problem.Position, null);
+        }
+    }
+
+    private static string Apply(string text, List<TextEdit> edits)
+    {
+        if (edits.Count == 0)
+        {
+            return text;
+        }
+
+        var result = new StringBuilder(text.Length + 32);
+        var done = 0;
+
+        // At one place what is put in comes before what takes the place of the text there.
+        foreach (var edit in edits.OrderBy(e => e.Position).ThenBy(e => e.Remove > 0))
+        {
+            result.Append(text, done, edit.Position - done).Append(edit.Insert);
+            done = edit.Position + edit.Remove;
+        }
+
+        return result.Append(text, done, text.Length - done).ToString();
+    }
+
+    /// <summary>An open "(" of Shown: <paramref name="Sign"/> is what ANCHORARRAY or SINGLE become.</summary>
+    private record struct Call(char Sign, int Start, int Inside)
+    {
+        public bool HasComma { get; init; }
+
+        public bool HasOperator { get; init; }
+    }
+}
