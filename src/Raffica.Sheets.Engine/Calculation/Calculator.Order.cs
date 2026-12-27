@@ -69,7 +69,7 @@ public sealed partial class Calculator
             foreach (var cells in _unfilled.Pieces())
             {
                 _edited?.AddRows(cells, null);
-                _spread.Push((cells.Sheet, RangeOf(cells)));
+                Reach(cells);
             }
 
             _unfilled.Clear();
@@ -224,7 +224,7 @@ public sealed partial class Calculator
                 Settle(cell, result![0, 0]);
                 if (_watcher.HasReadStale)
                 {
-                    _stale.Add(cell.Sheet, cell.At);
+                    AddStale(cell);
                 }
 
                 return true;
@@ -264,12 +264,17 @@ public sealed partial class Calculator
     // A formula without a result keeps its value.
     private void Refuse(Cell cell)
     {
+        if (_lacksSheet && ReadsLacking(cell))
+        {
+            _lacking.Add(cell.Sheet, cell.At);
+        }
+
         var worksheet = workbook.Sheets[cell.Sheet];
         var hasValue = worksheet.Cells.Get(cell.At.Row, cell.At.Col).Kind != CellKind.Empty;
         if (!hasValue && !worksheet.HasLostFormulas && !_ranged.Contains(cell.Sheet, cell.At))
         {
             Settle(cell, CellValue.Err(CellError.Name));
-            _stale.Add(cell.Sheet, cell.At);
+            AddStale(cell);
             return;
         }
 
@@ -280,7 +285,7 @@ public sealed partial class Calculator
         else
         {
             _cycles.Remove(cell.Sheet, cell.At);
-            _stale.Add(cell.Sheet, cell.At);
+            AddStale(cell);
         }
 
         Done(cell);
@@ -289,9 +294,17 @@ public sealed partial class Calculator
     private void Settle(Cell cell, in CellValue value)
     {
         var worksheet = workbook.Sheets[cell.Sheet];
-        if (_edited is not null && !_edited.Contains(cell.Sheet, cell.At) && worksheet.Cells.Get(cell.At.Row, cell.At.Col) != value)
+        if ((_edited is not null || _lacksSheet) && worksheet.Cells.Get(cell.At.Row, cell.At.Col) != value)
         {
-            _moved.Add(cell.Sheet, cell.At);
+            if (_edited?.Contains(cell.Sheet, cell.At) == false)
+            {
+                _moved.Add(cell.Sheet, cell.At);
+            }
+
+            if (_lacksSheet)
+            {
+                _missedResults.Add(cell.Sheet, cell.At);
+            }
         }
 
         worksheet.SetResult(cell.At, value);
@@ -300,9 +313,21 @@ public sealed partial class Calculator
         Done(cell);
     }
 
+    private void AddStale(Cell cell)
+    {
+        _stale.Add(cell.Sheet, cell.At);
+        if (_lacksSheet)
+        {
+            _missedResults.Add(cell.Sheet, cell.At);
+        }
+    }
+
     private void Done(Cell cell)
     {
         _waiting.Remove(cell.Sheet, cell.At);
+
+        // The next change may reach it again before a full calculation has ended.
+        _edited?.Remove(cell.Sheet, cell.At);
         _open.Remove(cell.Sheet, cell.At);
         _waitsFor.Remove(cell);
     }

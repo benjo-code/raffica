@@ -255,6 +255,17 @@ public sealed class CalculatorTests
     }
 
     [Fact]
+    public void ANewArrayWithoutValuesMakesItsReadersStale()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("A2", 2).Fill("E1", "=D2+1", 1).Open();
+
+        book.FillArray("D1:D2", "=A1:A2*2").Changed("D1:D2");
+        book.Run();
+
+        Assert.Equal("D1=- Stale, D2=- Stale, E1=1 Stale", book.Show("D1", "D2", "E1"));
+    }
+
+    [Fact]
     public void ASheetWithLostFormulasIsNotWritten()
     {
         var book = new CalculatedBook("Lost", "Whole").Fill("A1", 1).Fill("B1", "=A1+1", 2).Fill("C1", "=A2", 0).Fill("A1", "=Lost!B1+Lost!A1", 3, 1).Fill("B1", "=A1", 3, 1);
@@ -281,6 +292,116 @@ public sealed class CalculatorTests
 
         Assert.Equal(0, book.Calculator.NotCurrentCells);
         Assert.False(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    // The second sheet is read later, as that of a large file.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetThatIsLoadedLaterFollowsTheChangesBefore(bool isEditedFirst)
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", 1).Fill("B1", "=A1+1", 2).Fill("C1", "=MEDIAN(A1)", 1).Fill("D1", "=A1+Late!H1", 5).Fill("E1", "=Late!H1", 77)
+            .Fill("F1", "=Rate", 3).Fill("G1", "=A1").Fill("H1", 3)
+            .Fill("A1", "=One!A1*2", 2, 1).Fill("B1", "=One!B1*2", 4, 1).Fill("C1", "=One!C1", 1, 1).Fill("D1", "=MEDIAN(One!A1)", 1, 1).Fill("E1", "=One!F1", 3, 1)
+            .Fill("F1", "=One!G1", 9, 1).Fill("G1", "=H1", 88, 1).Fill("H1", 4, null, 1);
+        book.Workbook.Names.Add(new DefinedName("Rate", null, "One!$H$1", false, []));
+        book.Workbook.Sheets[1].IsLoaded = false;
+        if (isEditedFirst)
+        {
+            book.Edit("A1", 5);
+        }
+
+        book.Open();
+        if (!isEditedFirst)
+        {
+            book.Edit("A1", 5);
+        }
+
+        book.Run();
+        Assert.Equal("B1=6 Current, D1=5 Stale, E1=77 Current", book.Show("B1", "D1", "E1"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+        book.Workbook.Names[0] = new DefinedName("Rate", null, "One!$A$1", false, []);
+        book.Calculator.Reset();
+        book.Run();
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal("B1=6 Current, C1=1 Stale, D1=9 Current, E1=77 Current, F1=5 Current, G1=5 Current", book.Show("B1", "C1", "D1", "E1", "F1", "G1"));
+        string[] late = [.. "ABCDEFG".Select(col => $"{col}1={CalculatedBook.Text(book[$"{col}1", 1])} {book.State($"{col}1", 1)}")];
+
+        // What nothing has reached keeps the value of the file.
+        Assert.Equal(["A1=10 Current", "B1=12 Current", "C1=1 Stale", "D1=1 Stale", "E1=5 Current", "F1=5 Current", "G1=88 Current"], late);
+    }
+
+    // The sheet arrives while cells still wait: their readers there have not been seen yet.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatWaitsWhenASheetIsLoadedReachesItsReadersThere(bool isFull)
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", 1).Fill("B1", "=A1+1", 2).Fill("C1", "=B1+1", 3).Fill("A1", "=One!C1", 3, 1).Fill("B1", "=A1*2", 6, 1);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Open();
+        if (isFull)
+        {
+            book.Calculator.MarkAll();
+        }
+
+        book.Edit("A1", 5);
+        Assert.False(book.Calculator.Run(() => true));
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        Assert.True(book.Calculator.Prepare(() => false));
+        Assert.Equal((CellState.Waiting, CellState.Waiting), (book.State("A1", 1), book.State("B1", 1)));
+        book.Run();
+
+        Assert.Equal((CellValue.Num(7), CellValue.Num(14)), (book["A1", 1], book["B1", 1]));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
+    public void ANameThatChangesBeforeASheetIsLoadedReachesItsFormulas()
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", 1).Fill("B1", 2).Fill("A1", "=Rate", 1, 1).Fill("B1", "=A1*2", 2, 1);
+        book.Workbook.Names.Add(new DefinedName("Rate", null, "One!$A$1", false, []));
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Reopen();
+        book.Workbook.Names[0] = new DefinedName("Rate", null, "One!$B$1", false, []);
+        book.Calculator.Reset();
+        book.Run();
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal((CellValue.Num(2), CellValue.Num(4)), (book["A1", 1], book["B1", 1]));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFullCalculationBeforeASheetIsLoadedReachesItToo(bool isPaused)
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", 1).Fill("B1", "=A1+1", 77).Fill("C1", "=A1+2", 3).Fill("D1", "=Late!Z1", 5)
+            .Fill("A1", "=One!B1", 77, 1).Fill("B1", "=MEDIAN(One!B1)", 77, 1).Fill("C1", "=MEDIAN(One!C1)", 3, 1).Fill("Z1", 6, null, 1);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Open();
+        book.Calculator.MarkAll();
+        Assert.Equal(!isPaused, book.Calculator.Run(() => isPaused));
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal("B1=2 Current, D1=6 Current", book.Show("B1", "D1"));
+        Assert.Equal(CellValue.Num(2), book["A1", 1]);
+        Assert.Equal(CellState.Current, book.State("A1", 1));
+        Assert.Equal(CellState.Stale, book.State("B1", 1));
+        Assert.Equal(CellState.NotSupported, book.State("C1", 1));
     }
 
     [Fact]
@@ -346,6 +467,69 @@ public sealed class CalculatorTests
         book.EditAndRun("A2", 3);
         Assert.Equal("B1=30 Current, C1=31 Current", book.Show("B1", "C1"));
         Assert.Equal(evaluations + 2, book.Calculator.Evaluations);
+    }
+
+    // A name that means something else reaches its formulas, supported or not, and no others.
+    [Fact]
+    public void AResetReachesOnlyWhatUsesAChangedName()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("B1", "=MEDIAN(A1)", 7).Fill("C1", "=MEDIAN(Rate)", 7).Fill("D1", "=Other", 7).Fill("E1", "=RAND()", 7)
+            .Fill("F1", "=Sheet1!A1", 7).Fill("G1", "=FOO(A1)", 7);
+        book.Workbook.Names.Add(new DefinedName("Rate", null, "Sheet1!$A$1", false, []));
+        book.Workbook.Names.Add(new DefinedName("Other", null, "Sheet1!$A$1", false, []));
+        book.Reopen();
+
+        // Nothing has changed.
+        book.Calculator.Reset();
+        book.Run();
+        Assert.Equal(0, book.Calculator.Evaluations);
+        Assert.Equal("B1=7 NotSupported, C1=7 NotSupported, E1=7 NotSupported", book.Show("B1", "C1", "E1"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+
+        book.Workbook.Names[0] = new DefinedName("RATE", null, "Sheet1!$A$2", false, []);
+        book.Workbook.Names.Add(new DefinedName("foo", null, "_xlfn.LAMBDA(_xlpm.x,1)", false, []));
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal("B1=7 NotSupported, C1=7 Stale, D1=7 Current, E1=7 Stale, F1=7 Current, G1=7 Stale", book.Show("B1", "C1", "D1", "E1", "F1", "G1"));
+    }
+
+    [Fact]
+    public void LoadingASheetIsNoChange()
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", "=RAND()", 7).Fill("B1", "=NOW()", 7).Fill("C1", "=SUM(Tickets[a])", 7).Fill("D1", "=MEDIAN(Late!A1)", 7)
+            .Fill("A1", "=RAND()", 7, 1);
+        book.Workbook.Sheets[1].Tables.Add(new SheetTable(1, "Tickets", new CellRange(new(4, 0), new(6, 1)), true, false, ["a", "b"], null, "<table/>"));
+        var late = book.Workbook.Sheets[1];
+        var table = late.Tables[0];
+        late.Tables.Clear();
+        late.IsLoaded = false;
+        book.Reopen();
+
+        late.IsLoaded = true;
+        late.Tables.Add(table);
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal((0, 0), (book.Calculator.Evaluations, book.Calculator.NotCurrentCells));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
+    public void WhatFollowsEveryChangeIsNotCurrentOnASheetThatIsLoadedAfterOne()
+    {
+        var book = new CalculatedBook("One", "Late").Fill("A1", "=RAND()", 7, 1);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Open();
+        book.EditAndRun("Z9", 1);
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        Assert.True(book.Calculator.Prepare(() => false));
+
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+        book.Run();
+        Assert.Equal(CellState.Stale, book.State("A1", 1));
     }
 
     [Fact]

@@ -16,12 +16,12 @@ internal sealed class CalculatedBook
             Workbook.AddSheet(name);
         }
 
-        Calculator = new Calculator(Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => Now));
+        Calculator = NewCalculator();
     }
 
     public Workbook Workbook { get; }
 
-    public Calculator Calculator { get; }
+    public Calculator Calculator { get; private set; }
 
     public DateTime Now { get; set; } = new(2026, 6, 15, 12, 0, 0);
 
@@ -67,6 +67,13 @@ internal sealed class CalculatedBook
         return this;
     }
 
+    /// <summary>As <see cref="Open"/> with another calculator, which knows nothing of what was done before.</summary>
+    public CalculatedBook Reopen()
+    {
+        Calculator = NewCalculator();
+        return Open();
+    }
+
     public void Edit(string cell, object? value, int sheet = 0)
     {
         Fill(cell, value ?? default(CellValue), null, sheet);
@@ -102,6 +109,8 @@ internal sealed class CalculatedBook
         CellKind.Error => "#" + value.Error,
         _ => "-",
     };
+
+    private Calculator NewCalculator() => new(Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => Now));
 
     private static CellValue ValueOf(object value) => value switch
     {

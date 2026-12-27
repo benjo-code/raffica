@@ -112,6 +112,58 @@ public sealed class EvaluatorTests
     }
 
     [Fact]
+    public void ARangeBelowTheLastRowHasNoNumbers()
+    {
+        var book = CalcBook.With();
+        book.Workbook.Sheets[0].SetValue(new CellRef(2, 1), Num(5));
+
+        Assert.Equal((Num(0), Num(5), Num(0)), (book.One("SUM(B10:B20)"), book.One("SUM(B3:B20)"), book.One("MAX(B1000:C2000)")));
+    }
+
+    // One column is read by another way than several. Both add in the order of the rows and give the first error.
+    [Fact]
+    public void ALongColumnIsAddedInItsOrder()
+    {
+        var random = new Random(4242);
+        var book = CalcBook.With();
+        var sheet = book.Workbook.Sheets[0];
+        var numbers = new double?[5_000];
+        for (var row = 0; row < numbers.Length; row++)
+        {
+            // No cells at all in the third block, texts and logical values in between.
+            if (row is >= 2_048 and < 3_072 || random.Next(5) == 0)
+            {
+                sheet.SetValue(new CellRef(row, 1), row is >= 2_048 and < 3_072 ? default : random.Next(2) == 0 ? CellValue.Str("1") : CellValue.Bool(true));
+                continue;
+            }
+
+            numbers[row] = (random.NextDouble() - 0.5) * Math.Pow(10, random.Next(-8, 9));
+            sheet.SetValue(new CellRef(row, 1), Num(numbers[row]!.Value));
+        }
+
+        foreach (var (first, last) in new[] { (1, 5_000), (1_024, 1_025), (1_000, 4_321), (2_049, 3_072), (3_000, 3_073), (4_999, 6_000) })
+        {
+            double[] taken = [.. numbers.Skip(first - 1).Take(last - first + 1).OfType<double>()];
+            var sum = 0.0;
+            foreach (var number in taken)
+            {
+                sum += number;
+            }
+
+            Assert.Equal(Num(sum), book.One($"SUM(B{first}:B{last})"));
+            Assert.Equal(book.One($"SUM(B{first}:C{last})"), book.One($"SUM(B{first}:B{last})"));
+            Assert.Equal(Num(taken.Length == 0 ? 0 : taken.Max()), book.One($"MAX(B{first}:B{last})"));
+            Assert.Equal(Num(taken.Length == 0 ? 0 : taken.Min()), book.One($"MIN(B{first}:B{last})"));
+        }
+
+        sheet.SetValue(new CellRef(4_100, 1), Err(CellError.Div0));
+        sheet.SetValue(new CellRef(1_500, 1), Err(CellError.NA));
+        Assert.Equal(Err(CellError.NA), book.One("SUM(B:B)"));
+        Assert.Equal(Err(CellError.Div0), book.One("SUM(B1502:B5000)"));
+        Assert.NotEqual(CellKind.Error, book.One("SUM(B4102:B5000)").Kind);
+    }
+
+    [Fact]
     public void AnArrayOverTheLimitIsNum()
     {
         var book = CalcBook.With(("A1", 1));

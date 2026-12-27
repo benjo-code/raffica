@@ -22,26 +22,26 @@ internal static class MathFunctions
 
     public static FormulaValue Sum(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var error = Numbers(context, arguments, out var numbers);
-        return error != CellError.None ? FormulaValue.Error(error) : FormulaValue.Of(EvaluationContext.Number(numbers.Sum));
+        var error = Numbers(context, arguments, out Total numbers);
+        return error != CellError.None ? FormulaValue.Error(error) : FormulaValue.Of(EvaluationContext.Number(numbers.Finished));
     }
 
     public static FormulaValue Average(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var error = Numbers(context, arguments, out var numbers);
+        var error = Numbers(context, arguments, out Total numbers);
         error = error != CellError.None ? error : numbers.Count == 0 ? CellError.Div0 : CellError.None;
-        return error != CellError.None ? FormulaValue.Error(error) : FormulaValue.Of(EvaluationContext.Number(numbers.Sum / numbers.Count));
+        return error != CellError.None ? FormulaValue.Error(error) : FormulaValue.Of(EvaluationContext.Number(numbers.Finished / numbers.Count));
     }
 
     public static FormulaValue Min(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var error = Numbers(context, arguments, out var numbers);
+        var error = Numbers(context, arguments, out Extremes numbers);
         return error != CellError.None ? FormulaValue.Error(error) : FormulaValue.Of(EvaluationContext.Number(numbers.Count == 0 ? 0 : numbers.Min));
     }
 
     public static FormulaValue Max(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var error = Numbers(context, arguments, out var numbers);
+        var error = Numbers(context, arguments, out Extremes numbers);
         return error != CellError.None ? FormulaValue.Error(error) : FormulaValue.Of(EvaluationContext.Number(numbers.Count == 0 ? 0 : numbers.Max));
     }
 
@@ -156,9 +156,10 @@ internal static class MathFunctions
     }
 
     // The numbers of SUM, AVERAGE, MIN and MAX; the first error there is otherwise.
-    private static CellError Numbers(EvaluationContext context, ReadOnlySpan<Node> arguments, out Totals totals)
+    private static CellError Numbers<T>(EvaluationContext context, ReadOnlySpan<Node> arguments, out T totals)
+        where T : struct, INumbers
     {
-        totals = new Totals();
+        totals = default;
         var values = context.Arguments(arguments);
 
         // What an argument of its own cannot give comes before the errors in ranges and arrays.
@@ -202,16 +203,29 @@ internal static class MathFunctions
             }
         }
 
-        totals.Finish();
         return CellError.None;
     }
 
-    private struct Totals : INumbers
+    private struct Total : INumbers
     {
         private double _before;
+        private double _sum;
 
-        public double Sum { get; private set; }
+        public long Count { get; private set; }
 
+        /// <summary>The sum: only the last addition cancels to 0.</summary>
+        public readonly double Finished => EvaluationContext.Cancelled(_before, _sum);
+
+        public void Add(double number)
+        {
+            _before = _sum;
+            _sum += number;
+            Count++;
+        }
+    }
+
+    private struct Extremes : INumbers
+    {
         public long Count { get; private set; }
 
         public double Min { get; private set; }
@@ -221,12 +235,7 @@ internal static class MathFunctions
         public void Add(double number)
         {
             (Min, Max) = Count == 0 ? (number, number) : (Math.Min(Min, number), Math.Max(Max, number));
-            _before = Sum;
-            Sum += number;
             Count++;
         }
-
-        // Only the last addition cancels to 0.
-        public void Finish() => Sum = EvaluationContext.Cancelled(_before, Sum);
     }
 }

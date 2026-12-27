@@ -90,6 +90,17 @@ internal sealed partial class EvaluationContext
         var lastRow = Math.Min(range.Last.Row, workbook.Sheets[target].Cells.RowCount - 1);
         foreach (var (top, blocks) in Blocks(target, range))
         {
+            if (blocks.Count == 1)
+            {
+                var error = Numbers(blocks[0].Block, Math.Max(range.First.Row - top, 0), Math.Min(lastRow - top, CellBlock.Mask), ref into);
+                if (error != CellError.None)
+                {
+                    return error;
+                }
+
+                continue;
+            }
+
             for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
             {
                 CheckWideRow(blocks.Count);
@@ -108,6 +119,35 @@ internal sealed partial class EvaluationContext
             }
         }
 
+        return CellError.None;
+    }
+
+    // One column, which is what nearly every range has. The running sums of a long column spend their time here.
+    private static CellError Numbers<T>(CellBlock block, int first, int last, ref T into)
+        where T : struct, INumbers
+    {
+        if (last < first)
+        {
+            // The range begins below the last row that has a cell.
+            return CellError.None;
+        }
+
+        var kinds = block.Kinds.AsSpan(first, last - first + 1);
+        var numbers = block.Numbers is { } stored ? stored.AsSpan(first, kinds.Length) : default;
+        var taken = into;
+        for (var i = 0; i < kinds.Length; i++)
+        {
+            if (kinds[i] == (byte)CellKind.Number)
+            {
+                taken.Add(numbers[i]);
+            }
+            else if (kinds[i] == (byte)CellKind.Error)
+            {
+                return (CellError)block.Codes![first + i];
+            }
+        }
+
+        into = taken;
         return CellError.None;
     }
 

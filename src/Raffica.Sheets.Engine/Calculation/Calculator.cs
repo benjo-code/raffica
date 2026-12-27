@@ -24,8 +24,8 @@ public enum CellState
 
 /// <summary>
 /// Keeps the results of the formulas of a workbook. It starts from the values of the file and calculates only what a change reaches; the results are those of a full
-/// calculation. Whoever changes the workbook says so with <see cref="CellsChanged"/> or <see cref="Reset"/> and calls <see cref="Run"/> then. One thread uses it, the
-/// one that uses the workbook. Array formulas of several cells and those that spill keep their values for now and are <see cref="CellState.Stale"/> after a change.
+/// calculation. Whoever changes the workbook says so with <see cref="CellsChanged"/> or <see cref="Reset"/> and calls <see cref="Run"/> then; the names, the tables
+/// of loaded sheets and the list of sheets have to be there when it is made. One thread uses it, the one that uses the workbook. Array formulas of several cells and those that spill keep their values for now and are <see cref="CellState.Stale"/> after a change.
 /// </summary>
 public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 {
@@ -53,8 +53,8 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private readonly CellBits _ranged = new();
     private readonly Dictionary<(int Sheet, CellRef Anchor), CellRange> _ranges = [];
 
-    // A full calculation: the waiting cells that a change has reached (null when all have been), those that got another value without that, and the formulas without a
-    // result, whose values count unless something they read is among these.
+    // A full calculation until its end: the waiting cells that a change has reached (null when there is none, and all have been), those that got another value without
+    // that, and the formulas without a result, whose values count unless something they read is among these.
     private CellBits? _edited;
     private readonly CellBits _moved = new();
     private readonly CellBits _undecided = new();
@@ -64,15 +64,23 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private readonly List<FormulaCells> _named = [];
     private (int Sheet, int Col, int Row) _next;
     private bool _marksAll;
-    private bool _namesChanged;
+
+    // What the names meant when the formulas were read last, and those that mean something else since then.
+    private WorkbookNames _names = new(workbook);
+    private readonly HashSet<string> _changedNames = new(StringComparer.OrdinalIgnoreCase);
 
     // Whether there was a change at all, whether the volatile formulas have to follow one, and whether a Run was paused and nothing has changed since.
     private bool _hasChanged;
     private bool _isDue;
     private bool _isRunning;
 
-    // Whether a sheet has formulas that are not known here: any change may reach them.
+    // Whether a sheet has formulas that are not known here, so that any change may reach them, and whether that is one that can still be loaded. What has changed
+    // meanwhile is kept for the formulas of that one: ranges, and cells that were reached or got another result. The last are the formulas that could not read its cells.
     private bool _hasUnread;
+    private bool _lacksSheet;
+    private readonly HashSet<(int Sheet, CellRange Range)> _missedRanges = [];
+    private readonly CellBits _missedResults = new();
+    private readonly CellBits _lacking = new();
 
     private readonly Stack<(int Sheet, CellRange Range)> _spread = new();
     private readonly List<FormulaCells> _found = [];
@@ -89,7 +97,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     /// <summary>Whether every formula has the value it should have, so that no program needs to calculate when it opens the saved file.</summary>
     public bool CachedValuesAreCurrent =>
-        IsPrepared && _waiting.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0) && !(_hasChanged && _hasUnread);
+        IsPrepared && _edited is null && _waiting.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0) && !(_hasChanged && _hasUnread);
 
     /// <summary>How often a formula was calculated, those that had to wait for another cell included.</summary>
     internal long Evaluations { get; private set; }
@@ -109,7 +117,8 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         for (; _next.Sheet < workbook.Sheets.Count; _next = (_next.Sheet + 1, 0, 0))
         {
             var sheet = workbook.Sheets[_next.Sheet];
-            _hasUnread |= sheet.HasLostFormulas || (!sheet.IsLoaded && sheet.Kind == SheetKind.Cells);
+            _lacksSheet |= IsLacking(sheet);
+            _hasUnread |= _lacksSheet || sheet.HasLostFormulas;
             for (; sheet.IsLoaded && _next.Col < sheet.Cells.ColumnCount; _next = (_next.Sheet, _next.Col + 1, 0))
             {
                 while (_next.Row < sheet.Cells.RowCount)
@@ -136,19 +145,18 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         {
             SpreadLostArrays(sheet, range);
             Apply(sheet, range);
+            Miss(sheet, range);
         }
 
-        if (_namesChanged)
-        {
-            var formulas = new List<FormulaCells>();
-            _named.ForEach(cells => _graph.FormulasIn(cells.Sheet, RangeOf(cells), formulas));
-            formulas.ForEach(Mark);
-        }
+        CatchUp();
 
+        // Some of these may have been taken out by a change.
+        var formulas = new List<FormulaCells>();
+        _named.ForEach(cells => _graph.FormulasIn(cells.Sheet, RangeOf(cells), formulas));
+        formulas.ForEach(Mark);
         Spread();
         _changes.Clear();
         _named.Clear();
-        _namesChanged = false;
         if (_marksAll)
         {
             _marksAll = false;
@@ -174,6 +182,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         if (IsPrepared)
         {
             Apply(sheet, range);
+            Miss(sheet, range);
         }
         else
         {
@@ -182,27 +191,30 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     }
 
     /// <summary>
-    /// Says that names, tables or the list of sheets have changed, or that a sheet was loaded: the formulas are to be read again. What waits goes on to wait, and the
-    /// formulas with names wait then too. The sheets that were there have to be in their places still.
+    /// Says that names, tables or the list of sheets have changed, or that a sheet was loaded: the formulas are to be read again. What waits goes on to wait. The
+    /// formulas with a name that means something else now wait then too, and those of a loaded sheet that an earlier change reaches. To load a sheet is no change
+    /// itself. The sheets that were there have to be in their places still.
     /// </summary>
     public void Reset()
     {
-        Change();
-        if (IsPrepared)
-        {
-            // A formula that named what was not there does not say so once it is.
-            var formulas = AllFormulas();
-            _named.AddRange(formulas.Where(cells => _graph.TreeAt(cells.Sheet, new CellRef(cells.FirstRow, cells.Col))!.UsesNames));
-        }
+        var names = new WorkbookNames(workbook);
+        _hasChanged |= names.AddChanges(_names, _changedNames);
+        _names = names;
+        Stop();
 
+        // The volatile formulas of a sheet that was loaded follow the changes before.
+        _isDue |= _hasChanged;
         (_evaluator, _graph) = (new FormulaEvaluator(workbook, options), new FormulaGraph());
         _volatile.Clear();
         _blind.Clear();
         _arrays.Clear();
         _ranged.Clear();
+        _named.Clear();
         _next = default;
-        _hasUnread = false;
-        _namesChanged = true;
+
+        // A full calculation that has not ended takes in a sheet that was loaded, and begins again for that.
+        _marksAll |= _lacksSheet && _edited is not null;
+        (_hasUnread, _lacksSheet) = (false, false);
         IsPrepared = false;
     }
 
@@ -246,9 +258,76 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     private void Change()
     {
-        (_hasChanged, _isDue, _isRunning) = (true, true, false);
+        (_hasChanged, _isDue) = (true, true);
+        Stop();
+    }
+
+    private void Stop()
+    {
+        _isRunning = false;
         _lastRun = null;
         DropWalk();
+    }
+
+    private static bool IsLacking(Worksheet sheet) => !sheet.IsLoaded && sheet.Kind == SheetKind.Cells;
+
+    private void Miss(int sheet, CellRange range)
+    {
+        if (_lacksSheet)
+        {
+            _missedRanges.Add((sheet, range));
+        }
+    }
+
+    // What changed while a sheet was not loaded reaches the formulas of the sheets that are there now. The others are reached a second time, which costs time only.
+    private void CatchUp()
+    {
+        foreach (var missed in _missedRanges)
+        {
+            _spread.Push(missed);
+        }
+
+        foreach (var cells in _missedResults.Pieces())
+        {
+            _spread.Push((cells.Sheet, RangeOf(cells)));
+        }
+
+        foreach (var cells in _lacking.Pieces())
+        {
+            for (var row = cells.FirstRow; row <= cells.LastRow; row++)
+            {
+                var cell = new Cell(cells.Sheet, new CellRef(row, cells.Col));
+                if (!ReadsLacking(cell))
+                {
+                    _lacking.Remove(cell.Sheet, cell.At);
+                    if (TreeOf(cell) is not null)
+                    {
+                        Mark(cells with { FirstRow = row, LastRow = row });
+                    }
+                }
+            }
+        }
+
+        if (!_lacksSheet)
+        {
+            _missedRanges.Clear();
+            _missedResults.Clear();
+            _changedNames.Clear();
+        }
+    }
+
+    // Whether the formula of a cell has a reference to a sheet that is not loaded.
+    private bool ReadsLacking(Cell cell)
+    {
+        foreach (var reference in TreeOf(cell)?.References ?? [])
+        {
+            if (reference.TryResolve(cell.Sheet, cell.At, out var sheet, out _) && IsLacking(workbook.Sheets[sheet]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Reads the formulas of a range again and marks them and what reads the range.
@@ -263,7 +342,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
 
         _graph.Remove(sheet, range);
-        foreach (var cells in (ReadOnlySpan<CellBits?>)[_waiting, _unfilled, _stale, _cycles, _volatile, _blind, _arrays, _ranged, _edited, _moved, _undecided])
+        foreach (var cells in (ReadOnlySpan<CellBits?>)[_waiting, _unfilled, _stale, _cycles, _volatile, _blind, _arrays, _ranged, _edited, _moved, _undecided, _lacking])
         {
             cells?.RemoveRange(sheet, range);
         }
@@ -334,7 +413,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             (tree.NotSupported == NotSupported.None ? _volatile : _blind).AddRows(cells, null);
         }
 
-        if (tree.UsesNames && !IsPrepared)
+        if (!IsPrepared && _changedNames.Count > 0 && tree.Names.Any(_changedNames.Contains))
         {
             _named.Add(cells);
         }
@@ -375,6 +454,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         {
             _ranged.Remove(sheet, anchor);
             _stale.RemoveRange(sheet, results);
+            Miss(sheet, results);
             _spread.Push((sheet, results));
 
             // Cells with a formula of their own do not belong to it.
@@ -416,17 +496,27 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
                 _waiting.AddRows(added, null);
             }
 
-            _spread.Push((added.Sheet, RangeOf(added)));
-            if (_ranged.Any(added.Sheet, RangeOf(added)))
-            {
-                foreach (var anchor in _ranged.In(added.Sheet, RangeOf(added)))
-                {
-                    // The results of an array have no formula to wait with, so they are stale at once.
-                    var results = _ranges[(added.Sheet, anchor)];
-                    MarkStale(added.Sheet, results);
-                    _spread.Push((added.Sheet, results));
-                }
-            }
+            Reach(added);
+        }
+    }
+
+    // Goes on from formulas that wait now to what reads them.
+    private void Reach(FormulaCells cells)
+    {
+        _spread.Push((cells.Sheet, RangeOf(cells)));
+        if (_lacksSheet)
+        {
+            // It may wait still when the sheet comes, and is not gone through again then.
+            _missedResults.AddRows(cells, null);
+        }
+
+        foreach (var anchor in _ranged.In(cells.Sheet, RangeOf(cells)))
+        {
+            // The results of an array have no formula to wait with, so they are stale at once.
+            var results = _ranges[(cells.Sheet, anchor)];
+            MarkStale(cells.Sheet, results);
+            Miss(cells.Sheet, results);
+            _spread.Push((cells.Sheet, results));
         }
     }
 

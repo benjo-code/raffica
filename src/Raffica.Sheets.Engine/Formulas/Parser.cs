@@ -54,7 +54,7 @@ internal sealed class Parser
             Root = root,
             References = session.References,
             IsVolatile = session.IsVolatile,
-            UsesNames = session.UsesNames,
+            Names = session.Asked.Count == 0 ? [] : [.. session.Asked],
             IsEnclosed = ReferenceEquals(root, session.Enclosed),
             NotSupported = session.NotSupported,
             UnknownFunction = session.UnknownFunction,
@@ -396,6 +396,7 @@ internal sealed class Parser
             return -1;
         }
 
+        _session.Asked.Add(WorkbookNames.OfSheet(name));
         for (var i = 0; i < workbook.Sheets.Count; i++)
         {
             if (string.Equals(workbook.Sheets[i].Name, name, StringComparison.OrdinalIgnoreCase))
@@ -404,7 +405,6 @@ internal sealed class Parser
             }
         }
 
-        _session.UsesNames = true;
         return -2;
     }
 
@@ -512,7 +512,7 @@ internal sealed class Parser
             return Made(new ConstantNode(CellValue.Err(CellError.Name)), token);
         }
 
-        _session.UsesNames = true;
+        _session.Asked.Add(token.Text);
         var qualified = SheetOf(token.Sheet);
         if (qualified == -2)
         {
@@ -646,7 +646,7 @@ internal sealed class Parser
         }
 
         // A name with a LAMBDA is called like a function and may read any cell.
-        _session.UsesNames = true;
+        _session.Asked.Add(name);
         _session.IsVolatile |= _session.Defined?.Contains(name) == true || (s_readMore.Contains(name) && (name != "AVERAGEIF" || arguments.Count > 2));
         _session.UnknownFunction ??= name;
         _session.Refuse(NotSupported.UnknownFunction);
@@ -800,7 +800,8 @@ internal sealed class Parser
 
         public bool IsVolatile { get; set; }
 
-        public bool UsesNames { get; set; }
+        /// <summary>See <see cref="FormulaTree.Names"/>.</summary>
+        public HashSet<string> Asked { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>What the parentheses that closed last hold.</summary>
         public Node? Enclosed { get; set; }

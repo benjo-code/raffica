@@ -23,8 +23,11 @@ internal sealed class FormulaTree
     /// </summary>
     public bool IsVolatile { get; init; }
 
-    /// <summary>Whether it says something else when the defined names, the tables or the list of sheets change.</summary>
-    public bool UsesNames { get; init; }
+    /// <summary>
+    /// The names it asks the workbook for, whether they are there or not, in any case: defined names and tables, sheets with "!" behind them, and functions that Sheets
+    /// does not know, because a name can be called like one.
+    /// </summary>
+    public IReadOnlyCollection<string> Names { get; init; } = [];
 
     /// <summary>Whether the whole formula stands in parentheses: Excel then leaves a sum that nearly cancels as it is.</summary>
     public bool IsEnclosed { get; init; }

@@ -26,7 +26,7 @@ public sealed class CalculatorPauseTests
             Assert.True(calculator.Run(() => false));
 
             // Many formulas wait, the calculation is stopped after n of them, and the next edits come.
-            for (var step = 0; step < 4; step++)
+            for (var step = 0; step < 8; step++)
             {
                 var edit = RandomEdit(random, step, kinds);
                 edits.Add(edit);
@@ -45,8 +45,49 @@ public sealed class CalculatorPauseTests
             AssertEqual(fresh, full, workbook, calculator, $"n {n}");
         }
 
-        Assert.InRange(paused, 60, 200);
-        Assert.Equal([0, 1, 2, 3, 4], kinds.Order());
+        Assert.InRange(paused, 150, 400);
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6], kinds.Order());
+    }
+
+    [Fact]
+    public void AnEditInAPausedFullCalculationReachesWhatWasCalculated()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("B1", "=A1+1", 2).Fill("C1", "=1+1", 2).Fill("D1", "=C1+1", 3).Open();
+        book.Edit("A1", 2);
+        book.Calculator.MarkAll();
+        Assert.False(book.Calculator.Run(() => book["B1"] == CellValue.Num(3)));
+
+        book.Edit("A1", 10);
+        Assert.Equal(CellState.Waiting, book.State("B1"));
+        Assert.False(book.Calculator.Run(() => book["B1"] == CellValue.Num(11)));
+        book.EditAndRun("A1", 20);
+
+        Assert.Equal("B1=21 Current, C1=2 Current, D1=3 Current", book.Show("B1", "C1", "D1"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    // Z1 has another value than in the file, so Y1 is stale, which is found at the end only.
+    [Fact]
+    public void AnUnfinishedFullCalculationIsNotCurrent()
+    {
+        var unfinished = 0;
+        for (var n = 1; n < 40; n++)
+        {
+            var book = new CalculatedBook().Fill("A1", "=IF(TRUE,1,B1)", 1).Fill("B1", "=A1+1", 2).Fill("C1", 5).Fill("Z1", "=C1*1", 4).Fill("Y1", "=MEDIAN(Z1)", 9).Open();
+            book.Calculator.MarkAll();
+            Assert.True(CellRange.TryParse("Y1:Z1", out var view));
+            var left = n;
+            if (!book.Calculator.Run(() => left-- <= 0, 0, view))
+            {
+                Assert.False(book.Calculator.CachedValuesAreCurrent);
+                unfinished += book.Calculator.WaitingCells == 0 ? 1 : 0;
+            }
+
+            book.Run();
+            Assert.Equal("Z1=5 Current, Y1=9 Stale", book.Show("Z1", "Y1"));
+        }
+
+        Assert.InRange(unfinished, 1, 39);
     }
 
     [Fact]
@@ -225,7 +266,7 @@ public sealed class CalculatorPauseTests
         var (number, formula) = (random.Next(10), RandomFormula(random));
 
         // The first ones reach many formulas.
-        var kind = step == 0 ? 0 : random.Next(5);
+        var kind = step == 0 ? 0 : random.Next(7);
         kinds.Add(kind);
         return (workbook, calculator) =>
         {
@@ -251,6 +292,12 @@ public sealed class CalculatorPauseTests
                     }
 
                     break;
+                case 5:
+                    calculator?.MarkAll();
+                    return;
+                case 6:
+                    calculator?.Reset();
+                    return;
                 default:
                     range = new CellRange(default, new CellRef(Rows / 2, 0));
                     for (var i = 0; i <= Rows / 2; i++)

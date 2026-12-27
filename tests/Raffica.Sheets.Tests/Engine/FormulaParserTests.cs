@@ -231,12 +231,16 @@ public sealed class FormulaParserTests
         Assert.Equal(expected, tree.IsVolatile);
     }
 
-    [Theory]
-    [InlineData("SUM(A1)", false)]
-    [InlineData("SUM(Nothing)", true)]
-    [InlineData("Nowhere!A1", true)]
-    [InlineData("MEDIAN(A1)", true)]
-    public void WhatAsksForNamesIsKnown(string text, bool expected) => Assert.Equal(expected, Parse(text).UsesNames);
+    [Fact]
+    public void ItsNamesAreKnownWhetherTheyAreThereOrNot()
+    {
+        _workbook.Names.Add(new DefinedName("Outer", null, "Inner*2", false, []));
+        _workbook.Names.Add(new DefinedName("Inner", null, "Data!$A$1", false, []));
+
+        Assert.Empty(Parse("SUM(A1)").Names);
+        Assert.Equal(["Nothing", "Nowhere!"], Parse("SUM(Nothing)+Nowhere!A1").Names.Order(StringComparer.Ordinal));
+        Assert.Equal(["Data!", "Inner", "MEDIAN", "Outer"], Parse("MEDIAN(Outer+OUTER)+Inner").Names.Order(StringComparer.Ordinal));
+    }
 
     [Theory]
     [InlineData("OFFSET(A1,1,1)", true)]
