@@ -138,6 +138,9 @@ public sealed class CellStore
         return _lastSnapshot;
     }
 
+    /// <summary>The blocks of a column, null for one that was never written. For reading only, and only until the next write.</summary>
+    internal CellColumn? ColumnAt(int col) => CellGrid.ColumnAt(_columns, col);
+
     /// <summary>The block that holds a cell, null when nothing was ever written there. For reading only.</summary>
     internal CellBlock? BlockAt(int row, int col) => CellGrid.BlockOf(_columns, row, col);
 

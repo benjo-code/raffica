@@ -1,0 +1,101 @@
+using Raffica.Sheets.Engine.Values;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Engine.Calculation;
+
+// The cells are read in blocks of the store: what was never written costs nothing.
+internal sealed partial class EvaluationContext
+{
+    /// <summary>The value of one cell.</summary>
+    public CellValue Read(int target, CellRef cell)
+    {
+        var cells = Cells(target, new CellRange(cell, cell));
+        CheckInterrupted();
+        return cells.Get(cell.Row, cell.Col);
+    }
+
+    /// <summary>The values of a range that are not empty, row by row.</summary>
+    public IEnumerable<CellValue> StoredValues(int target, CellRange range)
+    {
+        foreach (var (_, _, value) in Stored(target, range))
+        {
+            yield return value;
+        }
+    }
+
+    // The values of a range as an array, with its empty cells; #NUM! for more than an array takes.
+    private FormulaValue ReadArray(int target, CellRange range)
+    {
+        if (!ValueArray.TryCreate(range.Last.Row - range.First.Row + 1, range.Last.Col - range.First.Col + 1, out var array))
+        {
+            return FormulaValue.Error(CellError.Num);
+        }
+
+        foreach (var (row, col, value) in Stored(target, range))
+        {
+            array[row - range.First.Row, col - range.First.Col] = value;
+        }
+
+        return FormulaValue.Of(array);
+    }
+
+    private CellStore Cells(int target, CellRange range)
+    {
+        var worksheet = workbook.Sheets[target];
+
+        // A sheet that was not read to its end would give empty cells where the file has values.
+        if (!worksheet.IsLoaded)
+        {
+            throw Refused();
+        }
+
+        watcher?.Reads(target, range);
+        return worksheet.Cells;
+    }
+
+    private IEnumerable<(int Row, int Col, CellValue Value)> Stored(int target, CellRange range)
+    {
+        var cells = Cells(target, range);
+        CheckInterrupted();
+        var columns = new List<(int Col, CellColumn Column)>();
+        for (var col = range.First.Col; col <= Math.Min(range.Last.Col, cells.ColumnCount - 1); col++)
+        {
+            if (cells.ColumnAt(col) is { } column)
+            {
+                columns.Add((col, column));
+            }
+        }
+
+        var lastRow = Math.Min(range.Last.Row, cells.RowCount - 1);
+        var blocks = new List<(int Col, CellBlock Block)>(columns.Count);
+        for (var i = range.First.Row >> CellBlock.Shift; i <= lastRow >> CellBlock.Shift && columns.Count > 0; i++)
+        {
+            blocks.Clear();
+            foreach (var (col, column) in columns)
+            {
+                if (column.BlockAt(i) is { } block)
+                {
+                    blocks.Add((col, block));
+                }
+            }
+
+            if (blocks.Count == 0)
+            {
+                continue;
+            }
+
+            CheckInterrupted();
+            var top = i << CellBlock.Shift;
+            for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
+            {
+                foreach (var (col, block) in blocks)
+                {
+                    if (block.Kinds[row - top] != (byte)CellKind.Empty)
+                    {
+                        yield return (row, col, block.ValueAt(row - top, workbook.Strings));
+                    }
+                }
+            }
+        }
+    }
+}

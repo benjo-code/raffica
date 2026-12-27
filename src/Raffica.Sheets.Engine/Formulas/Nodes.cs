@@ -52,9 +52,14 @@ internal sealed class LetNode(IReadOnlyList<int> slots, IReadOnlyList<Node> valu
 /// <summary>A function of <see cref="FunctionTable"/> other than LET, with as many arguments as it takes.</summary>
 internal sealed class FunctionNode(FunctionInfo function, IReadOnlyList<Node> arguments) : Node
 {
+    private readonly Node[] _arguments = [.. arguments];
+
     public FunctionInfo Function { get; } = function;
 
-    public IReadOnlyList<Node> Arguments { get; } = arguments;
+    public IReadOnlyList<Node> Arguments => _arguments;
+
+    /// <summary><see cref="Arguments"/> as the body of the function takes them.</summary>
+    public ReadOnlySpan<Node> ArgumentSpan => _arguments;
 }
 
 internal enum UnaryOperator

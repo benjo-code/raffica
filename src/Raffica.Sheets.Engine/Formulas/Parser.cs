@@ -51,6 +51,7 @@ internal sealed class Parser
             Root = root,
             References = session.References,
             IsVolatile = session.IsVolatile,
+            IsEnclosed = ReferenceEquals(root, session.Enclosed),
             NotSupported = session.NotSupported,
             UnknownFunction = session.UnknownFunction,
             LocalCount = session.Slots,
@@ -335,6 +336,7 @@ internal sealed class Parser
                 Enter(token);
                 var inner = Expression(LoosestLevel, union: true);
                 Close();
+                _session.Enclosed = inner;
                 return (inner, true);
             case TokenKind.OpenBrace:
                 return (Array(), false);
@@ -778,6 +780,9 @@ internal sealed class Parser
         public List<DefinedName> Open { get; } = [];
 
         public bool IsVolatile { get; set; }
+
+        /// <summary>What the parentheses that closed last hold.</summary>
+        public Node? Enclosed { get; set; }
 
         public NotSupported NotSupported { get; private set; }
 

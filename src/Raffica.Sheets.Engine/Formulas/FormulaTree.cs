@@ -16,6 +16,9 @@ internal sealed class FormulaTree
 
     public bool IsVolatile { get; init; }
 
+    /// <summary>Whether the whole formula stands in parentheses: Excel then leaves a sum that nearly cancels as it is.</summary>
+    public bool IsEnclosed { get; init; }
+
     /// <summary>Anything but None: the tree must not be calculated.</summary>
     public NotSupported NotSupported { get; init; }
 

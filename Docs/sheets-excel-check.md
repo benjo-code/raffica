@@ -342,3 +342,13 @@ Asked on 2026-12-27 (Excel 16, German) with a throwaway script: typed texts set 
 - **`Range.Formula2` reads a text that is no A1 formula as R1C1:** `=R1C1` becomes `=$A$1`, and `=LET(a1,5,a1+C1)` becomes `LET(_xlpm.a1,5,_xlpm.a1+$A:$A)`, while `=LET(a1,5,a1+$B$1)` is refused. So a probe that Excel "takes" with such a result says nothing about typing in A1: a name of `LET` written like a cell is refused by Raffica Sheets. Whether the formula bar of a German Excel refuses it too was not tried by hand.
 - **Names of `LET` in a file:** only the words with `_xlpm.` are names; `LET(_xlpm.q1,5,_xlpm.q1+Q1)` adds the cell `Q1`.
 - **A typed name of `LET` like a column:** `x:y` is a range from the name when `x` is declared (`_xlpm.x:y`), and the columns when only `y` is; with `$` or a sheet it is always the columns.
+
+## What formulas give (5.3a)
+
+Asked on 2026-12-27 (Excel 16, German) with `tools/excel-function-probe.ps1`; the cases and answers are in `testdata/sheets-functions`, the differences in its README.
+
+- **A sum or difference that cancels** is 0 only as the last step of a whole formula that is not in parentheses (also for each value of an array) and in the final addition of `SUM` and `AVERAGE`, also inside another formula. `(1+2^-50-1)*1` keeps what is left.
+- **Texts:** `&` cuts a result at 32,767 characters without an error.
+- **Logical values:** `IF` and `NOT` never take a text, not even `"TRUE"`; `AND` and `OR` leave texts out, also one given directly (`AND("3",TRUE)` is TRUE, `AND("TRUE")` is `#VALUE!`). An empty value that a formula gives for one cell (`AND(+A8)`) is FALSE, the empty cells of a range or array are left out.
+- **References:** `IF` and `@` give a reference on, `IFERROR` and a `+` in front give its values.
+- **Arrays of different sizes:** where one has no value the result is `#N/A`, also when the other one holds an error. `IF`, `IFERROR` and `IFNA` give `#N/A` only when the missing value is the one they take; a missing value of `IFERROR` is an error and takes the fallback.

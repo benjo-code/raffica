@@ -1,4 +1,11 @@
+using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Engine.Functions;
+using Raffica.Sheets.Engine.Values;
+
 namespace Raffica.Sheets.Engine.Formulas;
+
+/// <summary>Calculates a function from the trees of its arguments, as many as the function takes.</summary>
+internal delegate FormulaValue FunctionBody(EvaluationContext context, ReadOnlySpan<Node> arguments);
 
 /// <summary>How a function takes an argument.</summary>
 internal enum ArgumentKind
@@ -19,7 +26,11 @@ internal enum ArgumentKind
 /// <summary>
 /// A function of a formula. <paramref name="Prefix"/> stands in front of the name in a file. The last entry of <paramref name="Arguments"/> repeats.
 /// </summary>
-internal sealed record FunctionInfo(string Name, string Prefix, int MinArguments, int MaxArguments, bool IsVolatile, ArgumentKind[] Arguments);
+internal sealed record FunctionInfo(string Name, string Prefix, int MinArguments, int MaxArguments, bool IsVolatile, ArgumentKind[] Arguments)
+{
+    /// <summary>Null for a function that is not calculated yet: a formula with it is refused.</summary>
+    public FunctionBody? Body { get; init; }
+}
 
 /// <summary>The functions that Raffica Sheets knows. Argument counts and prefixes are what Excel 16 takes and writes (probed 2026-12-27).</summary>
 internal static class FunctionTable
@@ -38,26 +49,26 @@ internal static class FunctionTable
 
     private static readonly FunctionInfo[] s_all =
     [
-        Of("IF", 2, 3, V, L),
-        Of("IFERROR", 2, 2, V, L),
-        Of("IFNA", Newer, 2, 2, V, L),
-        Of("AND", 1, Many, A),
-        Of("OR", 1, Many, A),
-        Of("NOT", 1, 1, V),
-        Of("SUM", 1, Many, A),
-        Of("MIN", 1, Many, A),
-        Of("MAX", 1, Many, A),
-        Of("COUNT", 1, Many, A),
-        Of("COUNTA", 1, Many, A),
-        Of("AVERAGE", 1, Many, A),
-        Of("ABS", 1, 1, V),
-        Of("INT", 1, 1, V),
-        Of("MOD", 2, 2, V),
-        Of("ROUND", 2, 2, V),
-        Of("ISBLANK", 1, 1, V),
-        Of("ISNUMBER", 1, 1, V),
-        Of("ISTEXT", 1, 1, V),
-        Of("ISERROR", 1, 1, V),
+        Of("IF", 2, 3, V, L) with { Body = LogicFunctions.If },
+        Of("IFERROR", 2, 2, V, L) with { Body = LogicFunctions.IfError },
+        Of("IFNA", Newer, 2, 2, V, L) with { Body = LogicFunctions.IfNa },
+        Of("AND", 1, Many, A) with { Body = LogicFunctions.And },
+        Of("OR", 1, Many, A) with { Body = LogicFunctions.Or },
+        Of("NOT", 1, 1, V) with { Body = LogicFunctions.Not },
+        Of("SUM", 1, Many, A) with { Body = MathFunctions.Sum },
+        Of("MIN", 1, Many, A) with { Body = MathFunctions.Min },
+        Of("MAX", 1, Many, A) with { Body = MathFunctions.Max },
+        Of("COUNT", 1, Many, A) with { Body = MathFunctions.Count },
+        Of("COUNTA", 1, Many, A) with { Body = MathFunctions.CountA },
+        Of("AVERAGE", 1, Many, A) with { Body = MathFunctions.Average },
+        Of("ABS", 1, 1, V) with { Body = MathFunctions.Abs },
+        Of("INT", 1, 1, V) with { Body = MathFunctions.Int },
+        Of("MOD", 2, 2, V) with { Body = MathFunctions.Mod },
+        Of("ROUND", 2, 2, V) with { Body = MathFunctions.Round },
+        Of("ISBLANK", 1, 1, V) with { Body = InfoFunctions.IsBlank },
+        Of("ISNUMBER", 1, 1, V) with { Body = InfoFunctions.IsNumber },
+        Of("ISTEXT", 1, 1, V) with { Body = InfoFunctions.IsText },
+        Of("ISERROR", 1, 1, V) with { Body = InfoFunctions.IsError },
         Of("LEFT", 1, 2, V),
         Of("RIGHT", 1, 2, V),
         Of("MID", 3, 3, V),
