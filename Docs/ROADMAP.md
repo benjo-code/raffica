@@ -65,7 +65,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | 2026-12-25 |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | 2026-12-27 |
-| 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
+| 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
 | 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1179,7 +1179,7 @@ Goal: The speed and memory of the Sheets app are measured, limited and checked.
 - [x] The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml` – 2026-12-27, commit 01d03921: `s_sheetsBudgets` and the decision "Raffica Sheets: speed and memory budgets (M5.2c)"; `measure.yml` run 52049243499 (Linux laptop on mains) green with the limits in force; run 52049246386 (Intel Mac): `check --target sheets` ok, the run red at the bench step (first screen of the XLSX file 117.6 ms of 100, which does not bind there); Windows by hand (no runner), `check --target sheets` ok and the bench within its limits
 
 ## Milestone 5.3.1 – Sheets: the formula engine (5.3a)
-**Status:** 🟡 planned · **Plan:** [2026-12-27-milestone-05-3a-sheets-engine.md](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) · **Prerequisites:** M5.2.3
+**Status:** 🔵 in progress · **Plan:** [2026-12-27-milestone-05-3a-sheets-engine.md](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) · **Prerequisites:** M5.2.3
 
 Goal: The formulas of a workbook are calculated as Excel does, only those an edit reaches, starting from the results stored in the file.
 

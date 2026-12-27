@@ -1679,7 +1679,7 @@
         {
           "id": "5.3.1",
           "title": "Sheets: the formula engine (5.3a)",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md",
           "prerequisites": ["5.2.3"],
           "goal": "The formulas of a workbook are calculated as Excel does, only those an edit reaches, starting from the results stored in the file.",
