@@ -43,6 +43,12 @@ public static class FormulaText
                         bare = bare[6..];
                     }
 
+                    if (token.Kind == TokenKind.Name && bare.StartsWith(BuiltInNames.Prefix, StringComparison.OrdinalIgnoreCase)
+                        && BuiltInNames.Find(bare.ToString()) is not null)
+                    {
+                        bare = bare[BuiltInNames.Prefix.Length..];
+                    }
+
                     var sign = token.Kind != TokenKind.Function ? '\0'
                         : bare.Equals("ANCHORARRAY", StringComparison.OrdinalIgnoreCase) ? '#'
                         : bare.Equals("SINGLE", StringComparison.OrdinalIgnoreCase) ? '@' : '\0';
@@ -79,6 +85,11 @@ public static class FormulaText
     }
 
     /// <summary>A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes.</summary>
+    /// <remarks>
+    /// The text must not be saved blindly. A function that <see cref="TypedFormula.UnknownFunction"/> names has lost the prefix its file had (STDEV.S is
+    /// "_xlfn.STDEV.S" there, and without it Excel does not know it), and a structured reference such as "Table1[@Qty]" comes back as typed with no hint,
+    /// although a file holds another form of it.
+    /// </remarks>
     public static TypedFormula Read(string typed)
     {
         ArgumentNullException.ThrowIfNull(typed);

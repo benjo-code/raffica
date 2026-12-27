@@ -11,7 +11,24 @@ public sealed class FormulaTextTests
     [InlineData("SORT(A1)", "_xlfn._xlws.SORT(A1)")]
     [InlineData("FILTER(A1,1)", "_xlfn._xlws.FILTER(A1,1)")]
     [InlineData("LET(x,1,y,x+1,y)", "_xlfn.LET(_xlpm.x,1,_xlpm.y,_xlpm.x+1,_xlpm.y)")]
-    [InlineData("LET(a1,1,a1)", "_xlfn.LET(_xlpm.a1,1,_xlpm.a1)")]
+    [InlineData("LET(x,B1,x#)", "_xlfn.LET(_xlpm.x,B1,_xlfn.ANCHORARRAY(_xlpm.x))")]
+    [InlineData("LET(p,B1,q,B5,SUM(p:q))", "_xlfn.LET(_xlpm.p,B1,_xlpm.q,B5,SUM(_xlpm.p:_xlpm.q))")]
+    [InlineData("LET(x,B1,SUM(x : x))", "_xlfn.LET(_xlpm.x,B1,SUM(_xlpm.x : _xlpm.x))")]
+    [InlineData("LET(p,B1,SUM(p:q))", "_xlfn.LET(_xlpm.p,B1,SUM(_xlpm.p:q))")]
+    [InlineData("LET(q,B1,SUM(P:Q))", "_xlfn.LET(_xlpm.q,B1,SUM(P:Q))")]
+    [InlineData("LET(x,B1,SUM($X:X))", "_xlfn.LET(_xlpm.x,B1,SUM($X:X))")]
+    [InlineData("SUM(A1:@INDEX(B:B,3))", "SUM(A1:_xlfn.SINGLE(INDEX(B:B,3)))")]
+    [InlineData("A1:A3 @A:A", "A1:A3 _xlfn.SINGLE(A:A)")]
+    [InlineData("A1:@B1:C1", "A1:_xlfn.SINGLE(B1:C1)")]
+    [InlineData("A1 @B1 @C1", "A1 _xlfn.SINGLE(B1 _xlfn.SINGLE(C1))")]
+    [InlineData("A1,@B1 C1", "A1,_xlfn.SINGLE(B1 C1)")]
+    [InlineData("@A1,B1", "_xlfn.SINGLE(A1),B1")]
+    [InlineData("A1:@-B1", "A1:_xlfn.SINGLE(-B1)")]
+    [InlineData("A1:@B1%", "A1:_xlfn.SINGLE(B1)%")]
+    [InlineData("#REF!#", "_xlfn.ANCHORARRAY(#REF!)")]
+    [InlineData("Sheet1!#REF!##", "_xlfn.ANCHORARRAY(_xlfn.ANCHORARRAY(Sheet1!#REF!))")]
+    [InlineData("ROWS(Print_Area)", "ROWS(_xlnm.Print_Area)")]
+    [InlineData("ROWS(Sheet1!Print_Titles)+ROWS(_FilterDatabase)", "ROWS(Sheet1!_xlnm.Print_Titles)+ROWS(_xlnm._FilterDatabase)")]
     [InlineData("A1#", "_xlfn.ANCHORARRAY(A1)")]
     [InlineData("SUM(Sheet1!A1#)", "SUM(_xlfn.ANCHORARRAY(Sheet1!A1))")]
     [InlineData("A1##", "_xlfn.ANCHORARRAY(_xlfn.ANCHORARRAY(A1))")]
@@ -35,6 +52,21 @@ public sealed class FormulaTextTests
     [InlineData("=sheet1!a1+rate", "sheet1!A1+rate")]
     [InlineData("=Table1[Qty]+[1]Sheet1!a1", "Table1[Qty]+[1]Sheet1!a1")]
     public void ReadWritesTheFileForm(string typed, string file) => Assert.Equal(file, FormulaText.Read(typed).Text);
+
+    // Excel does not take a cell for a name of LET; what Range.Formula2 makes of one is its reading of R1C1 (Docs/sheets-excel-check.md).
+    [Theory]
+    [InlineData("=LET(a1,1,a1)")]
+    [InlineData("=LET(a1,B1,a1#)")]
+    [InlineData("=LET(a1,B1,a2,B5,SUM(a1:a2))")]
+    [InlineData("=LET(x,1,a1,2,x)")]
+    [InlineData("=LET(_xlpm.a1,1,a1)")]
+    [InlineData("=SUM(A1:-B1)")]
+    [InlineData("=#N/A#")]
+    public void WhatExcelDoesNotTakeAsTypedIsRefused(string typed) => Assert.Equal(FormulaProblem.Syntax, FormulaText.Read(typed).Problem);
+
+    [Fact]
+    public void ImplicitSignsBehindRangesNestOnlySoFar() =>
+        Assert.Equal(FormulaProblem.TooDeep, FormulaText.Read("=A1" + string.Concat(Enumerable.Repeat(":@A1", 2000))).Problem);
 
     [Fact]
     public void ShownAndReadAreInverse()

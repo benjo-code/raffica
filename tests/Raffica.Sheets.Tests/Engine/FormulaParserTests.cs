@@ -59,9 +59,48 @@ public sealed class FormulaParserTests
     [Fact]
     public void TextsThatDifferInCaseAreApart() => Assert.NotSame(Parse("\"a\""), Parse("\"A\""));
 
+    // In a file only "_xlpm." words are names of a LET: Q1 is the cell, whatever a name is called.
     [Fact]
-    public void ANameOfLetWrittenLikeACellIsNotTheCellOfAnotherFormula() =>
-        Assert.NotSame(Parse("LET(a1,1,a1)", "H10"), Parse("LET(a1,1,b2)", "H10"));
+    public void ACellOfALetIsNotTheNameWrittenLikeIt()
+    {
+        var sum = Assert.IsType<OperatorNode>(Assert.IsType<LetNode>(Parse("_xlfn.LET(_xlpm.q1,5,_xlpm.q1+Q1)").Root).Body);
+
+        Assert.IsType<LocalNode>(sum.Operands[0]);
+        Assert.Equal("0!Q1", Target(Assert.IsType<ReferenceNode>(sum.Operands[1]).Reference, "H10"));
+    }
+
+    [Theory]
+    [InlineData("H10", "_xlfn.LET(_xlpm.a1,5,_xlpm.a1+B1)", "0!B1")]
+    [InlineData("G10", "_xlfn.LET(_xlpm.a1,5,_xlpm.a1+A1)", "0!A1")]
+    public void ALetFilledAcrossReadsItsOwnCell(string at, string text, string cell)
+    {
+        // The other one first: the two are the same formula filled left, and each reads its own cell.
+        Parse("_xlfn.LET(_xlpm.a1,5,_xlpm.a1+B1)", "H10");
+
+        var tree = Parse(text, at);
+
+        var sum = Assert.IsType<OperatorNode>(Assert.IsType<LetNode>(tree.Root).Body);
+        Assert.IsType<LocalNode>(sum.Operands[0]);
+        Assert.Equal(cell, Target(Assert.IsType<ReferenceNode>(sum.Operands[1]).Reference, at));
+    }
+
+    [Fact]
+    public void ALetNameOfAFileWithoutItsMarkIsUnreadable() => Assert.Equal(NotSupported.Unreadable, Parse("_xlfn.LET(x,1,x)").NotSupported);
+
+    // "@" takes the intersection behind it and ends at a union.
+    [Fact]
+    public void TheImplicitSignStandsAlsoBehindARangeAndASpace()
+    {
+        var range = Assert.IsType<OperatorNode>(Parse("A1:@B1:C1").Root);
+        Assert.IsType<ReferenceNode>(Assert.IsType<UnaryNode>(range.Operands[1]).Operand);
+
+        var space = Assert.IsType<OperatorNode>(Parse("A1 @B1 C1").Root);
+        Assert.Equal([Operator.Intersect], Assert.IsType<OperatorNode>(Assert.IsType<UnaryNode>(space.Operands[1]).Operand).Operators);
+
+        var union = Assert.IsType<OperatorNode>(Parse("@A1,B1").Root);
+        Assert.Equal([Operator.Union], union.Operators);
+        Assert.IsType<UnaryNode>(union.Operands[0]);
+    }
 
     [Theory]
     [InlineData("A1", "0!A1")]

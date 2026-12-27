@@ -31,6 +31,7 @@ internal sealed class Parser
     private int _next;
     private int _parentheses;
     private int _functions;
+    private int _implicits;
 
     private Parser(Session session, string text, List<Token> tokens, int sheet, CellRef at, bool inName)
     {
@@ -162,35 +163,7 @@ internal sealed class Parser
     /// <summary>An operand with its signs and percent signs.</summary>
     private Node Signed(bool union)
     {
-        List<UnaryOperator>? signs = null;
-        var implicits = 0;
-        while (Next.Kind == TokenKind.Operator && Next.Text is "+" or "-" or "@")
-        {
-            var sign = Take();
-            var op = sign.Text == "+" ? UnaryOperator.Plus : sign.Text == "-" ? UnaryOperator.Minus : UnaryOperator.Implicit;
-            (signs ??= []).Add(op);
-            if (op == UnaryOperator.Implicit)
-            {
-                if (++implicits > FormulaLimits.ParenthesisDepth)
-                {
-                    throw TooDeep(sign);
-                }
-
-                Edit(sign.Start, 1, "_xlfn.SINGLE(");
-            }
-        }
-
-        var node = union ? United() : Intersected();
-        for (; implicits > 0; implicits--)
-        {
-            Edit(_tokens[_next - 1].End, 0, ")");
-        }
-
-        if (signs is not null)
-        {
-            node = Made(new UnaryNode(signs, node), _tokens[_next - 1]);
-        }
-
+        var node = Next.Kind == TokenKind.Operator && Next.Text is "+" or "-" or "@" ? Prefixed(union) : union ? United(Intersected()) : Intersected();
         var percents = 0;
         while (IsNext("%"))
         {
@@ -201,9 +174,50 @@ internal sealed class Parser
         return percents == 0 ? node : Made(new PercentNode(node, percents), _tokens[_next - 1]);
     }
 
-    private Node United()
+    /// <summary>
+    /// The signs and "@" in front of an operand. "@" takes the intersection that follows, wherever it stands, and ends at a union (probed 2026-12-27);
+    /// so it may also stand behind ":" and behind the space of an intersection.
+    /// </summary>
+    private Node Prefixed(bool union)
     {
-        var node = Intersected();
+        // "A1:@A1:@A1" nests: it counts as the parentheses of the file form do.
+        if (_implicits >= FormulaLimits.ParenthesisDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw TooDeep(Next);
+        }
+
+        var signs = new List<UnaryOperator>();
+        var implicits = 0;
+        while (Next.Kind == TokenKind.Operator && Next.Text is "+" or "-" or "@")
+        {
+            var sign = Take();
+            var op = sign.Text == "+" ? UnaryOperator.Plus : sign.Text == "-" ? UnaryOperator.Minus : UnaryOperator.Implicit;
+            signs.Add(op);
+            if (op == UnaryOperator.Implicit)
+            {
+                implicits++;
+                if (++_implicits > FormulaLimits.ParenthesisDepth)
+                {
+                    throw TooDeep(sign);
+                }
+
+                Edit(sign.Start, 1, "_xlfn.SINGLE(");
+            }
+        }
+
+        var node = union && implicits == 0 ? United(Intersected()) : Intersected();
+        _implicits -= implicits;
+        for (var i = 0; i < implicits; i++)
+        {
+            Edit(_tokens[_next - 1].End, 0, ")");
+        }
+
+        node = Made(new UnaryNode(signs, node), _tokens[_next - 1]);
+        return union && implicits > 0 ? United(node) : node;
+    }
+
+    private Node United(Node node)
+    {
         if (Next.Kind != TokenKind.Comma)
         {
             return node;
@@ -216,7 +230,7 @@ internal sealed class Parser
             var comma = Take();
             CheckNotConstant(node, comma);
             var start = Next;
-            var operand = Intersected();
+            var operand = IsNext("@") ? Prefixed(union: false) : Intersected();
             CheckNotConstant(operand, start);
             operators.Add(Operator.Union);
             operands.Add(operand);
@@ -237,11 +251,12 @@ internal sealed class Parser
     {
         var node = Ranged();
         List<Node>? operands = null;
-        while (Next.SpaceBefore && Next.Kind is TokenKind.Reference or TokenKind.Name or TokenKind.Function or TokenKind.Open or TokenKind.Error or TokenKind.Unsupported)
+        while (Next.SpaceBefore && (IsNext("@")
+            || Next.Kind is TokenKind.Reference or TokenKind.Name or TokenKind.Function or TokenKind.Open or TokenKind.Error or TokenKind.Unsupported))
         {
             var start = Next;
             CheckNotConstant(node, start);
-            var operand = Ranged();
+            var operand = IsNext("@") ? Prefixed(union: false) : Ranged();
             CheckNotConstant(operand, start);
             (operands ??= [node]).Add(operand);
         }
@@ -263,7 +278,7 @@ internal sealed class Parser
             var colon = Take();
             CheckNotConstant(node, colon);
             var start = Next;
-            var operand = Spilled();
+            var operand = IsNext("@") ? Prefixed(union: false) : Spilled();
             CheckNotConstant(operand, start);
             operands.Add(operand);
         }
@@ -305,7 +320,8 @@ internal sealed class Parser
                 Edit(token.Start, token.Length, token.Text);
                 return (Made(new ConstantNode(CellValue.Bool(token.Text == "TRUE")), token), false);
             case TokenKind.Error:
-                return (ErrorConstant(token), false);
+                // "#REF!#" is what Excel leaves of "A1#" when the cell is deleted; no other error takes a "#".
+                return (ErrorConstant(token), token.Error == CellError.Ref);
             case TokenKind.Reference:
                 return (ReferenceOf(token), true);
             case TokenKind.Name:
@@ -385,14 +401,7 @@ internal sealed class Parser
 
     private Node ReferenceOf(in Token token)
     {
-        // A name of a LET may look like a cell.
-        if (_scope.Count > 0 && token.Sheet is null && token.First == token.Last && FindLocal(_text[token.Start..token.End]) is { } slot)
-        {
-            Edit(token.Start, 0, "_xlpm.");
-            return Made(new LocalNode(slot), token);
-        }
-
-        if (_session.Workbook is null)
+        if (_session.Workbook is null && !IsRangeFromLocal(token))
         {
             Edit(token.TargetStart, token.End - token.TargetStart, Canonical(_text.AsSpan(token.TargetStart, token.End - token.TargetStart)));
         }
@@ -406,6 +415,32 @@ internal sealed class Parser
         var reference = new Reference(sheet, End(token.First, 0, 0), End(token.Last, CellRef.MaxRows - 1, CellRef.MaxColumns - 1)) { Wraps = _inName };
         _session.References.Add(reference);
         return Made(new ReferenceNode(reference), token);
+    }
+
+    // In a typed LET "x:y" is a range from the name x when x is declared, and columns when only y is (probed 2026-12-27). A file says "_xlpm.x:_xlpm.y".
+    private bool IsRangeFromLocal(in Token token)
+    {
+        if (_scope.Count == 0 || token is not { Sheet: null, First: { Row: < 0, FixedColumn: false }, Last.FixedColumn: false })
+        {
+            return false;
+        }
+
+        var word = _text.AsSpan(token.Start, token.Length);
+        var colon = word.IndexOf(':');
+        var left = word[..colon].TrimEnd().ToString();
+        if (FindLocal(left) is null)
+        {
+            return false;
+        }
+
+        Edit(token.Start, 0, "_xlpm.");
+        var right = word[(colon + 1)..].TrimStart().ToString();
+        if (FindLocal(right) is not null)
+        {
+            Edit(token.End - right.Length, 0, "_xlpm.");
+        }
+
+        return true;
     }
 
     // A column has every row and a row every column, fixed.
@@ -446,7 +481,7 @@ internal sealed class Parser
 
     private Node NameOf(in Token token)
     {
-        if (token.Sheet is null && FindLocal(LocalName(token.Text)) is { } slot)
+        if (token.Sheet is null && MayBeLocal(token.Text) && FindLocal(LocalName(token.Text)) is { } slot)
         {
             Edit(token.Start, token.Length, "_xlpm." + LocalName(token.Text));
             return Made(new LocalNode(slot), token);
@@ -460,6 +495,11 @@ internal sealed class Parser
 
         if (_session.Workbook is not { } workbook)
         {
+            if (BuiltInNames.Find(token.Text) is { } builtIn)
+            {
+                Edit(token.TargetStart, token.End - token.TargetStart, BuiltInNames.Prefix + builtIn);
+            }
+
             return Made(new ConstantNode(CellValue.Err(CellError.Name)), token);
         }
 
@@ -603,7 +643,14 @@ internal sealed class Parser
         while (IsDeclaration())
         {
             var token = Take();
-            var name = token.Kind == TokenKind.Name ? LocalName(token.Text) : _text[token.Start..token.End];
+            var name = LocalName(token.Text);
+
+            // "_xlpm.a1" typed by hand: without its prefix it is a cell.
+            if (_session.Workbook is null && Lexer.Read(name) is not [{ Kind: TokenKind.Name }, _])
+            {
+                throw Fail(token);
+            }
+
             if (_scope.Skip(mark).Any(local => string.Equals(local.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 throw Fail(token);
@@ -634,14 +681,12 @@ internal sealed class Parser
         return (Made(new LetNode(slots, values, body), close), true);
     }
 
-    // A name with a "," behind it. The last argument of LET has a ")" there.
-    private bool IsDeclaration()
-    {
-        var token = Next;
-        var isName = token.Kind == TokenKind.Name
-            || (token is { Kind: TokenKind.Reference, First: { FixedRow: false, FixedColumn: false } } && token.First == token.Last);
-        return isName && token.Sheet is null && _tokens[_next + 1].Kind == TokenKind.Comma;
-    }
+    // Excel marks the names of a LET in a file with "_xlpm.": a word without it is a cell or a defined name, also when a LET name is written like it.
+    private bool MayBeLocal(string word) => _session.Workbook is null || word.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase);
+
+    // A name with a "," behind it. The last argument of LET has a ")" there. A typed word like a cell is a cell, as in Excel.
+    private bool IsDeclaration() =>
+        Next is { Kind: TokenKind.Name, Sheet: null } && MayBeLocal(Next.Text) && _tokens[_next + 1].Kind == TokenKind.Comma;
 
     /// <summary>{1,-2;"a",TRUE}: constants only.</summary>
     private ArrayNode Array()

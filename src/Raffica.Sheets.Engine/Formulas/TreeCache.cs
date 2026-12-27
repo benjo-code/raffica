@@ -85,10 +85,6 @@ internal sealed class TreeCache(Workbook workbook)
         var key = _key.Clear();
         key.Append(CultureInfo.InvariantCulture, $"{sheet}");
 
-        // In a LET a word like a cell may be a name, so which words are the same word counts too.
-        var words = tokens.Exists(t => t.Kind == TokenKind.Function && t.Text.EndsWith("LET", StringComparison.OrdinalIgnoreCase))
-            ? new List<string>()
-            : null;
         foreach (var token in tokens)
         {
             key.Append('\u0001').Append((char)('A' + (int)token.Kind)).Append(token.SpaceBefore ? ' ' : '.');
@@ -98,14 +94,6 @@ internal sealed class TreeCache(Workbook workbook)
                     AppendSheet(key, token.Sheet);
                     AppendPart(key, token.First, at);
                     AppendPart(key, token.Last, at);
-                    if (words is not null)
-                    {
-                        var word = text[token.Start..token.End].ToUpperInvariant();
-                        var first = words.IndexOf(word);
-                        key.Append(CultureInfo.InvariantCulture, $"~{(first < 0 ? words.Count : first)}");
-                        words.Add(word);
-                    }
-
                     break;
                 case TokenKind.Name or TokenKind.Function:
                     AppendSheet(key, token.Sheet);
