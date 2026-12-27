@@ -11,7 +11,7 @@ namespace SheetsCorpus;
 
 /// <summary>
 /// <c>sheets-corpus</c>: the compatibility corpus of Raffica Sheets (testdata/sheets-corpus) and the generator of its own files. Exit codes: 0 ok, 1 findings, 2 usage
-/// or an input that cannot be read. The output names files by their id or their path in the corpus, parts, sheet numbers and cells, and never holds text of a file.
+/// or an input that cannot be read. The output names files by their id or their path in the corpus, parts, sheet numbers and cells, and never holds text of a file (<c>census</c> names only functions of Excel).
 /// </summary>
 internal static partial class Program
 {
@@ -28,6 +28,8 @@ internal static partial class Program
           sheets-corpus generate --out <dir> [--large]   (the files generated-* of the corpus; with --large instead of them a CSV file and a workbook of 1,000,000 rows)
           sheets-corpus edit --in <xlsx> --out <xlsx> --set <sheet>!<cell>=<number>   (the sheets count from 0: 0!B7=12.5)
           sheets-corpus edit --in <xlsx> --out <xlsx> --clear-formula <sheet>!<cell> [--keep-calc-chain]   (puts the result in the place of the formula; with --keep-calc-chain the file is damaged on purpose)
+          sheets-corpus functions --out <md> [--cases <tsv>]   (the functions of the engine; --cases is testdata/sheets-functions/cases.tsv by default)
+          sheets-corpus census --root <dir>   (function names and counts of every .xlsx and .xlsm below the folder)
         """;
 
     private static int Main(string[] args) => Run(args, Console.Out, Console.Error);
@@ -46,6 +48,8 @@ internal static partial class Program
                 ["table", .. var rest] => Table(rest, output, error),
                 ["generate", .. var rest] => Generate(rest, output, error),
                 ["edit", .. var rest] => EditCommand.Run(rest, output, error),
+                ["functions", .. var rest] => FunctionsCommand.Run(rest, output, error),
+                ["census", .. var rest] => CensusCommand.Run(rest, output, error),
                 _ => Fail(error, "unknown command"),
             };
         }

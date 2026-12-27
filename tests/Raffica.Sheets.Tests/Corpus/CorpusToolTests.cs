@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Raffica.Sheets.Csv;
+using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
 using Raffica.Sheets.Xlsx;
@@ -296,13 +297,77 @@ public sealed class CorpusToolTests : IDisposable
     }
 
     [Fact]
+    public void TheFunctionTableIsUpToDate()
+    {
+        var cases = Path.Combine(TestData.Root, "testdata", "sheets-functions", "cases.tsv");
+
+        Assert.Equal((0, ""), Ran(Run("functions", "--out", At("functions.md"), "--cases", cases)));
+
+        var committed = File.ReadAllText(Path.Combine(TestData.Root, "Docs", "sheets-functions.md")).ReplaceLineEndings("\n");
+        Assert.Equal(committed, File.ReadAllText(At("functions.md")));
+
+        static (int, string) Ran((int Code, string Output, string Error) result) => (result.Code, result.Error);
+    }
+
+    [Fact]
+    public void TheFunctionTableCountsEachCaseOnceAndSaysTheArguments()
+    {
+        var cases = Write("cases.tsv", "SUM(1)+SUM(2)\n=_xlfn.XLOOKUP(1,A1,A1)\n\nIF(1,SUM(1))\n");
+
+        Assert.Equal(0, Run("functions", "--out", At("functions.md"), "--cases", cases).Code);
+
+        var text = File.ReadAllText(At("functions.md"));
+        Assert.Contains("| SUM | 1 to 255 | no | 2 |\n", text, StringComparison.Ordinal);
+        Assert.Contains("| XLOOKUP | 3 to 6 | no | 1 |\n", text, StringComparison.Ordinal);
+        Assert.Contains("| COUNTIFS | 2 to 254, in steps of 2 | no | 0 |\n", text, StringComparison.Ordinal);
+        Assert.Contains("| SORTBY | 2, 3, 5, 7, … 253 | no | 0 |\n", text, StringComparison.Ordinal);
+        Assert.Contains("| NOW | 0 | yes | 0 |\n", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryFunctionOfTheEngineIsAFunctionOfExcel()
+    {
+        Assert.All(FunctionTable.All, function => Assert.True(ExcelFunctions.Names.Contains(function.Name), function.Name));
+    }
+
+    [Fact]
+    public void TheCensusCountsFormulasAndNamesNothingElse()
+    {
+        var cells = "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><f t=\"shared\" ref=\"B1:B2\" si=\"0\">SUM(A1)</f><v>1</v></c>"
+            + $"<c r=\"C1\"><f>{Secret}({Secret}!A1)+MYSECRET(sum(1),SUM(2))</f><v>1</v></c><c r=\"D1\"><f>1+1</f><v>2</v></c><c r=\"E1\"><f>\"{Secret}</f><v>2</v></c></row>"
+            + "<row r=\"2\"><c r=\"B2\"><f t=\"shared\" si=\"0\"/><v>0</v></c></row>";
+        var rules = "<conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>SEARCH(\"a\",A1)</formula></cfRule></conditionalFormatting>"
+            + "<dataValidations count=\"1\"><dataValidation type=\"list\" sqref=\"A1\"><formula1>_xlfn.XLOOKUP(1,A1,A1)</formula1></dataValidation></dataValidations>";
+        var book = new XlsxBuilder()
+            .Sheet(cells, after: rules, name: Secret)
+            .Workbook(after: $"<definedNames><definedName name=\"{Secret}name\">COUNTIF({Secret}!A1,1)</definedName></definedNames>")
+            .Build();
+        var other = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f>SUM(1)</f><v>1</v></c></row>").Build();
+        Write($"files/{Secret}.xlsx", book);
+        Write($"files/{Secret}/{Secret}2.XLSM", other);
+        Write($"files/{Secret}/broken.xlsx", "no package");
+        Write($"files/{Secret}/notes.txt", "SUM(1)");
+
+        var (code, output, error) = Run("census", "--root", At("files"));
+
+        Assert.Equal((0, ""), (code, error));
+        Assert.Equal(
+            "function,files,formulas\nSUM,2,4\nCOUNTIF,1,1\nSEARCH,1,1\nXLOOKUP,1,1\nother,1,1\nunreadable,1,1\ntotal,2,9\n",
+            output.ReplaceLineEndings("\n"));
+        Assert.DoesNotContain(Secret, output, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("broken", output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void WrongArgumentsAreAUsageError()
     {
-        string[][] wrong = [[], ["nothing"], ["check"], ["check", "--root"], ["run", "--rooot", "x"], ["compare", "a.xlsx"], ["table", "--root", "x"], ["generate"], ["edit", "--in", "a", "--out", "b"]];
+        string[][] wrong = [[], ["nothing"], ["check"], ["check", "--root"], ["run", "--rooot", "x"], ["compare", "a.xlsx"], ["table", "--root", "x"], ["generate"], ["edit", "--in", "a", "--out", "b"], ["functions"], ["census"], ["census", "x"]];
 
         Assert.All(wrong, args => Assert.Equal(2, Run(args).Code));
         Assert.Equal(1, Run("check", "--root", At("nothing")).Code);
         Assert.Equal(2, Run("compare", At("a.xlsx"), At("b.xlsx")).Code);
+        Assert.Equal(2, Run("census", "--root", At("nothing")).Code);
+        Assert.Equal(2, Run("functions", "--out", At("functions.md"), "--cases", At("nothing")).Code);
     }
 
     [Fact]
