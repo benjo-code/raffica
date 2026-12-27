@@ -14,7 +14,7 @@ public enum CellChange
 /// A sheet of a workbook. Every public change raises <see cref="Revision"/> and throws <see cref="InvalidOperationException"/> while the sheet is not loaded.
 /// A reader fills it through the internal members and the cell store, which do neither, and then sets <see cref="IsLoaded"/> and calls <see cref="MarkClean"/>.
 /// </summary>
-public sealed class Worksheet : IChangeOwner
+public sealed partial class Worksheet : IChangeOwner
 {
     private readonly Workbook _workbook;
     private readonly SortedDictionary<int, RowInfo> _rows = [];
@@ -278,6 +278,7 @@ public sealed class Worksheet : IChangeOwner
     {
         _cleanRevision = Revision;
         _cleanFormulaRevision = Cells.FormulaRevision;
+        ResultsChanged = false;
     }
 
     /// <summary>

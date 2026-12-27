@@ -54,6 +54,56 @@ public sealed class WriterTests
     }
 
     [Fact]
+    public async Task ASaveWritesASheetWhoseResultsChanged()
+    {
+        var before = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Sheet("<row r=\"1\"><c r=\"A1\"><f>1+1</f><v>2</v></c></row>").Build();
+        using var file = OpenAll(before);
+        file.Workbook.Sheets[0].SetValue(new CellRef(0, 0), CellValue.Num(3));
+        file.Workbook.Sheets[1].SetResult(new CellRef(0, 0), CellValue.Num(7));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+
+        Assert.Contains("xl/worksheets/sheet2.xml", saved.Report!.Rewritten);
+        Assert.False(saved.Report.FullCalcOnLoad);
+        using var read = saved.Open();
+        Assert.False(read.Workbook.Calc.FullCalcOnLoad);
+        Assert.Equal(CellValue.Num(7), read.Workbook.Sheets[1].Cells.Get(0, 0));
+        Assert.Equal("1+1", read.Workbook.Sheets[1].FormulaText(new CellRef(0, 0)));
+    }
+
+    [Fact]
+    public async Task ASheetWithoutNewResultsIsCopiedByteForByte()
+    {
+        var before = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f>1+1</f><v>2</v></c></row>").Build();
+        using var file = OpenAll(before);
+        file.Workbook.Sheets[0].SetResult(new CellRef(0, 0), CellValue.Num(2));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+
+        Assert.Empty(saved.ChangedSince(before));
+    }
+
+    [Fact]
+    public async Task ASaveWritesAChangedArrayRangeAndItsResults()
+    {
+        var before = FullWorkbook.Builder().Build();
+        using var file = OpenAll(before);
+        var sheet = file.Workbook.Sheets[0];
+        var anchor = new CellRef(3, 1);
+        Assert.True(sheet.IsDynamicArray(anchor));
+        sheet.SetArrayRange(anchor, Range("B4:B6"));
+        sheet.SetResult(anchor, CellValue.Str("first"));
+        sheet.SetResult(new CellRef(4, 1), CellValue.Err(CellError.NA));
+        sheet.SetResult(new CellRef(5, 1), CellValue.Str("last"));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+
+        Assert.Equal([SheetOne], saved.ChangedSince(before));
+        Assert.Contains("cm=\"1\"><f t=\"array\" ref=\"B4:B6\"", saved.Text(SheetOne), StringComparison.Ordinal);
+        saved.AssertHolds(file.Workbook);
+    }
+
+    [Fact]
     public async Task UnreadSheetsStayByteIdentical()
     {
         // The others are not even XML, so reading one would fail.

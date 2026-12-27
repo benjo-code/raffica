@@ -72,6 +72,33 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
         return true;
     }
 
+    /// <summary>
+    /// Removes what belongs to the value a formula had (a type or value the model has no form for, the value metadata) without raising the revision. The cell metadata
+    /// stays: it belongs to the formula.
+    /// </summary>
+    public void DropResult(CellRef key)
+    {
+        if (!_items.TryGetValue(key, out var old))
+        {
+            return;
+        }
+
+        var kept = old with { ValueMetadata = null, RawType = null, RawValue = null };
+        if (kept == old)
+        {
+            return;
+        }
+
+        if (kept.CellMetadata is not null || kept.Phonetic || kept.ChildXml is not null)
+        {
+            _items[key] = kept;
+        }
+        else
+        {
+            _items.Remove(key);
+        }
+    }
+
     public void Add(CellRef key, CellExtra value)
     {
         Check(key, value);

@@ -67,6 +67,17 @@ public sealed class FormulaTable
         return id;
     }
 
+    /// <summary>Gives an array or data table formula another range.</summary>
+    internal void SetRange(int id, CellRange range)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
+        ref var entry = ref _chunks[id >> Shift][id & (ChunkSize - 1)];
+        var more = entry.More is { Kind: FormulaKind.Array or FormulaKind.DataTable } ranged
+            ? ranged
+            : throw new InvalidOperationException("Only an array or data table formula has a range that can be changed.");
+        entry = entry with { More = more with { Range = range } };
+    }
+
     /// <summary>
     /// Lets go of the texts of all normal formulas so far, for a reader that is done with their cells. The others stay, because a cell to come can belong to one.
     /// </summary>
