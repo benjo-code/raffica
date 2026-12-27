@@ -95,8 +95,9 @@ The runs before are 51902671784 (Linux), 51902674721 (Intel Mac) and 51902668839
 - Windows drew an installed italic slightly differently in the first process than later (at most 9 pixels of a line); the cause is not proven. `AFallbackFaceDrawsAsItsFontFileDoes` asks for equal pixels there and could fail for that reason. `AnInstalledFamilyDrawsAsItsFontFileDoes` tolerates 2 percent and could miss a lost accent.
 - `ConditionalRulesTests.ThousandsOfRulesCostAViewLittle` judges elapsed time and failed once on a hosted Intel Mac (7.2 against 5 ms) and once on the Windows PC.
 
+**With these limits in force** (commit 01d03921, 2026-12-27), `check --target sheets` passes on all three machines: the Linux laptop on mains (`measure.yml` run 52049243499, green, the fixed limits included), the Intel Mac (run 52049246386; the run itself ends red at the bench step, first screen of the XLSX file 117.6 ms) and the Windows PC (by hand, the bench within its limits; some app cases had brief activity of another program).
+
 **Open:**
-- The runs of `measure.yml` with these limits in force, on the Linux laptop and the Intel Mac, and the Windows check; they follow the merge.
 - Every budget rests on one run a machine, and the times of the Windows PC differed by up to 21 ms between two sets. A later run that replaces a budget is a new entry.
 - A start after a reboot. Whether scrolling looks smooth to a person.
 
