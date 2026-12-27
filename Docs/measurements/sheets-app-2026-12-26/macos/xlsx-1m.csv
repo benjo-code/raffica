@@ -1,0 +1,11 @@
+machine,mode,case,run,value,unit
+macos,sheets,xlsx-1m,1,813.33,ms
+macos,sheets,xlsx-1m,2,781.29,ms
+macos,sheets,xlsx-1m,3,780.89,ms
+macos,sheets,xlsx-1m,4,816.39,ms
+macos,sheets,xlsx-1m,5,827.3,ms
+macos,sheets,xlsx-1m,6,822.91,ms
+macos,sheets,xlsx-1m,7,809.98,ms
+macos,sheets,xlsx-1m,8,815,ms
+macos,sheets,xlsx-1m,9,807.55,ms
+macos,sheets,xlsx-1m,10,787.41,ms

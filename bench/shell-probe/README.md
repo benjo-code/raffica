@@ -233,16 +233,21 @@ dotnet run bench/shell-probe/measure.cs -- check --target sheets --platform wind
 
 | Metric | From | Limit |
 |---|---|---|
-| `cold`, `warm`, `csv-1m`, `xlsx-1m`, `second` | the case | budget x 1.25, not recorded yet |
+| `cold`, `warm`, `csv-1m`, `xlsx-1m`, `second` | the case | budget x 1.25 |
 | `second-csv`, `second-xlsx` | `second-csv-1m`, `second-xlsx-1m` | 100 ms, fixed |
 | `scroll-p95`, `scroll-p99` | the worse of the two scroll cases | 16 ms and 25 ms, fixed |
 | `jump` | the worst of `end` and `home` of both jump cases | 50 ms, fixed |
-| `memory-csv`, `memory-xlsx` | the case, in MiB | budget x 1.25, not recorded yet |
-| `size`, `zip` | the published folder (main file `RafficaSheets`) | budget x 1.25, not recorded yet |
+| `memory-csv`, `memory-xlsx` | the case, in MiB | budget x 1.25 |
+| `size`, `zip` | the published folder (main file `RafficaSheets`) | budget x 1.25 |
 
-A metric whose parts are not all there is `missing`, so half a run never passes. **The limit table (`s_sheetsBudgets` in `CheckCommand` of `measure.cs`) holds the fixed limits only, and for Linux only**: on Windows and
-macOS `check` prints the medians and exits 2 ("no limits recorded for target sheets"), and `size --check <rid> --target sheets` does the same on every platform. On Linux the app metrics are `not judged` until the first
-app budget is entered; from then on an app metric without one is `unrecorded` and fails the check.
+A metric whose parts are not all there is `missing`, so half a run never passes. The limit table is `s_sheetsBudgets` in `CheckCommand` of `measure.cs`
+(`Docs/DECISIONS.md`, "Raffica Sheets: speed and memory budgets (M5.2c)"). It holds the app budgets of Windows, Linux and macOS, medians of the runs in
+`Docs/measurements/sheets-app-2026-12-26/`, and **the fixed limits for Linux only**: Windows and macOS list those five as `not judged`. The time and memory
+budgets bind the machine they were measured on (the Linux laptop on mains, the Windows PC, the Intel Mac). CI judges the size alone
+(`size --check <rid> --target sheets`).
+
+CSVs that are committed carry the platform in the column `machine`: pass `--machine windows|linux|macos|macos-hosted` (`measure.yml` does), because the
+default is the host name, which can hold the name of a person.
 
 ## Measuring another commit (the `ref` input)
 

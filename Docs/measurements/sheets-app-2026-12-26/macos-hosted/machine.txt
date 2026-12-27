@@ -1,0 +1,11 @@
+Note: Hosted Apple-silicon record, after the font fix (00ee38b2)
+Platform: macos-hosted
+Date (UTC): 2026-12-26 22:13:46
+Commit: 00ee38b214215865bb653b952b65a3b91deab03e (refs/heads/dev)
+OS: macOS 15.8.3 (build 24H241), arm64
+Processor: Apple M1 (Virtual), 3 logical processors
+RAM: 7.0 GiB
+Power source: 'AC Power'
+Rendering override: app
+Measured app: commit 00ee38b214215865bb653b952b65a3b91deab03e (from ref input 00ee38b214215865bb653b952b65a3b91deab03e)
+Measuring tool, limits and test files: the commit on the line "Commit" above (the dispatch ref)

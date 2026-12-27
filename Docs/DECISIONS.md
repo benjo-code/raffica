@@ -15,6 +15,97 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-27 – Raffica Sheets: speed and memory budgets (M5.2c)
+
+**Context:** Milestone 5.2.3 measures the Sheets app, sets its budgets and brings its memory down before editing is built in 5.3. Spec: `Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, section 5; plan: `Docs/superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md`. Before it (Windows PC, 2026-12-25) a CSV of 1,000,000 rows took 426 ms from the start of the process to its first rows, and the process then had a working set of 1,004 MiB (one reading). The Windows memory figures below are private bytes, so they do not compare with that one.
+
+**Decision: the budgets.** Budget = median, rounded up (time to 10 ms, memory to 5 MiB, size to 1 MiB), limit = budget x 1.25, as for Raffica PDF and Raffica Write. The table is `s_sheetsBudgets` in `CheckCommand` of `bench/shell-probe/measure.cs`; its selftest checks the table against the committed CSVs. No workflow runs that selftest: run it by hand after a change (`dotnet run bench/shell-probe/measure.cs -- selftest`).
+
+| Metric | Windows: measured, budget, limit | Linux: measured, budget, limit | macOS (Intel): measured, budget, limit |
+|---|---|---|---|
+| Cold start, small workbook (ms) | 234.0, 240, 300 | 282.8, 290, 362.5 | 761.3, 770, 962.5 |
+| Warm start, small workbook (ms) | 237.6, 240, 300 | 276.7, 280, 350 | 769.2, 770, 962.5 |
+| Start with the CSV of 1,000,000 rows, first cells (ms) | 302.4, 310, 387.5 | 315.5, 320, 400 | 870.005, 880, 1100 |
+| Start with the XLSX of 1,000,000 rows, first cells (ms) | 275.2, 280, 350 | 282.2, 290, 362.5 | 811.7, 820, 1025 |
+| Second file, small workbook (ms) | 35.9, 40, 50 | 25.2, 30, 37.5 | 59.3, 60, 75 |
+| Memory with the CSV open (MiB) | 261.1, 265, 331.25 | 372.8, 375, 468.75 | 338.9, 340, 425 |
+| Memory with the XLSX open (MiB) | 459.9, 460, 575 | 564.8, 565, 706.25 | 528.8, 530, 662.5 |
+| Published size (MiB) | 53.87, 54, 67.5 | 51.05, 52, 65 | 52.30, 53, 66.25 |
+| Published size as a zip (MiB) | 22.60, 23, 28.75 | 22.88, 23, 28.75 | 23.81, 24, 30 |
+
+Memory is private bytes on Windows and the working set on Linux and macOS, so the columns cannot be compared with each other. The time and memory budgets bind the machine they were measured on. The size budgets of macOS come from the Intel build and hold for the Apple silicon build too (51.44 and 22.86 MiB). `ci.yml` checks the size of all four builds.
+
+**The fixed limits** of section 5 of the spec bind on the Linux laptop only and did not change. The first-screen limit is read as the owner decided on 2026-12-25: at most 100 ms from a file being handed to a running Sheets to its first rows.
+
+| Metric (ms) | Limit | Linux laptop | Windows PC | Intel Mac | Hosted Apple silicon |
+|---|---|---|---|---|---|
+| Second file, CSV of 1,000,000 rows | 100 | 77.4 | 86.8 | **140.7** | 178.0 |
+| Second file, XLSX of 1,000,000 rows | 100 | 63.1 | 75.0 | **146.4** | 76.8 |
+| The same two, until the first cells are painted (recorded) | none | 30.2 and 45.7 | 39.8 and 55.0 | 92.2 and 128.1 | 51.2 and 63.3 |
+| Scrolled frame, 95th percentile, worse file | 16 | 9.11 | 5.11 | 5.25 | 3.50 |
+| Scrolled frame, 99th percentile, worse file | 25 | 18.45 | 6.90 | 9.07 | 8.21 |
+| Jump to the last cell and back, worst | 50 | 6.47 | 2.45 | 2.05 | 1.88 |
+
+- **All fixed limits hold on the Linux laptop.** The second large file is above 100 ms on the Intel Mac (141 and 146 ms) and, for the CSV, on hosted Apple silicon (178 ms, recorded only). The limit does not bind there; the Intel Mac is a finding for the owner, not a pass.
+- **A start with a large file takes longer than 100 ms on every machine** (275 to 870 ms to the first cells). The limit is read as a file handed to a running Sheets; a start has the budgets above.
+- **The library bench misses a limit on the Intel Mac:** the first screen of the XLSX file takes 118.2 ms (117.2 to 123.2) against 100. The bench judges every machine by the same numbers, so the macOS run of the target `sheets` ends red at the bench step. The check stays as it is. On the Linux laptop the bench is green: first screens 5.8 and 37.6 ms, reader over a raw pass 1.745, viewport 0.273 ms, scrolled frame p95 8.01 and p99 14.42 ms at most.
+
+**How it was measured.** Native AOT publishes of commit 00ee38b2 on 2026-12-26 (the Windows PC in the night to 2026-12-27, the date in the rows of its bench), one run a machine, medians of 10 runs a case (5 for scrolling and jumps), CSVs in `Docs/measurements/sheets-app-2026-12-26/`:
+- Linux laptop (Core i5-8265U) on mains: `measure.yml` run 52016211147. Intel Mac (Core i5-6360U, 8 GiB): run 52016215016. Hosted Apple silicon: run 52016206876, recorded and never judged.
+- Windows PC (Core i5-9500T): by hand with the steps of `measure.yml`. Another session used the PC at the same time; the first pass was set aside, and in the second one the steps that were disturbed were repeated.
+- A cold start is a start after a pause of 5 seconds, not after a reboot. The files of 1,000,000 rows come from `sheets-corpus generate --large`.
+- The figure for a second file ends two animation frames after the first painted cells, as in the other two apps. A scrolled frame or a jump counts building the frame, painting it and handing the drawing commands to the graphics processor (`Flush`, which does not wait for it). On Windows the app draws in software, so there is nothing to hand over.
+- The CSV is scrolled after its read has ended, the XLSX while it is still read, which is the harder case.
+
+**Decision: texts live in large buffers.** A text of a workbook was a string of its own (3.9 million in the CSV, 2.9 million in the XLSX). `StringPool` now keeps the characters in large shared buffers (`TextArena`) and finds equal texts through `TextSet`; a string is made only when one is asked for, and the last ones are kept (`RecentTexts`). On the Windows PC the bench's memory after a whole read went from 825 to 857 MiB to about 400 (CSV) and from about 540 to 434 (XLSX), and the CSV is read in about 615 ms instead of 1,870. The price: a viewport of 5,000 values takes about 0.3 ms instead of 0.1 (limit 2), and the 99th percentile of a scrolled frame in the bench is 0.4 to 0.5 ms higher (Windows PC, median of 8: 15.4 to 15.8 ms with the XLSX, 15.7 to 16.2 with the CSV, limit 25).
+
+**Decision: one compaction after the read, for text files only.** Reading leaves garbage that the runtime keeps. After the read of a text file with at least 200,000 texts and rows (`WorkbookSession.CompactFrom`) the heap is compacted once (`CompactAfterLargeText`). On the Windows PC this takes the CSV from 472 to 275 MiB, at a pause of 78.5 ms (median). On the XLSX it saved 13 MiB at 44 ms, below the 50 MiB that the plan asks for, so workbooks are not compacted; only one workbook was measured.
+
+**Decision: the read of the rest waits for the first frame,** at most 500 ms (`WorkbookSession.RestHold`, `ReleaseRead`). On the Windows PC the first cells after a start came at 325 instead of 346 ms (CSV) and 296 instead of 313 (XLSX).
+
+**Decision: an installed font is not read into memory.** The first runs showed about 600 ms for a second large file on the Intel Mac and more than 1 GiB for the XLSX. The cause was an emoji in the first rows: `FontFace` read the whole font that draws it on the UI thread, and Apple Color Emoji has 188 MB. A face now draws with the installed typeface and gives HarfBuzz single tables (`FontFace.FromTypeface`). Apple Color Emoji itself is opened from its path (`FontFace.FromFile`), because the installed one draws small emoji too large; the system maps the file, so only what is used is read, and the whole font is read only if that fails. The fonts that are still read whole are listed below (`DrawsAsItsFile`). Raffica Write shares the code.
+
+| Before (9175e059) and after (00ee38b2) | Linux laptop | Intel Mac | Hosted Apple silicon |
+|---|---|---|---|
+| Second file, CSV (ms) | 74.6, 77.4 | 605, 141 | 287, 178 |
+| Second file, XLSX (ms) | 69.4, 63.1 | 641, 146 | 154, 77 |
+| Start with the CSV (ms) | 300.9, 315.5 | 1,411, 870 | 648, 510 |
+| Memory, CSV (MiB) | 383, 373 | 870, 339 | 899, 358 |
+| Memory, XLSX (MiB) | 595, 565 | 1,069, 529 | 1,092, 549 |
+
+The runs before are 51902671784 (Linux), 51902674721 (Intel Mac) and 51902668839 (hosted). On Linux only the memory changed clearly; the times are within the scatter. On the Windows PC (2e13cb7c against 00ee38b2) the second files went from 103 to 87 and from 92 to 75 ms and the memory from 275 to 261 and from 489 to 460 MiB.
+
+**The unexplained scroll run of 2026-12-25** (95.9 ms between two frames, "Raffica Sheets: the app (M5.2b)") was not seen again in 20 runs of the same file on the Windows PC (99th percentile 32.1 to 35.0 ms). Five more runs of 00ee38b2, set aside because another program loaded the PC, had 39.0, 37.3, 67.8, 40.4 and 44.3 ms. So load from outside is the best lead for the 95.9 ms; it is not proven. Single steps of 31 to 38 ms occur in some runs and were not traced.
+
+**Known limits, memory:**
+- The memory that is judged is the settled one. The peak during the read and what is kept after a large file is closed were not measured.
+- A large text file with a failed sheet, or one that is read whole while it is opened, is not compacted. `CompactFrom` counts rows up to the last one that has a value, so a text file of 200,000 rows that are nearly all empty is compacted too, where little is gained (reasoned, not measured).
+- A small file that is opened exactly when a large text file has been read can wait for the compaction, about 80 ms (reasoned, not measured).
+- A sparse text column keeps a page of about 1 KiB, so 16,384 of them take about 16 MiB.
+- The bytes of an opened XLSX file stay in memory; letting go of them belongs to 5.3.
+
+**Known limits, speed:**
+- A view with more than 32,768 different readable texts (`StringPool.KeptTexts`), possible at a very small zoom or with colour rules, makes its strings again for each frame. Reasoned, not measured. The kept texts are limited by number and not by length.
+- A workbook that was saved scrolled below row 200 shows its rows about one frame later, and a tab that is never drawn waits 500 ms before the rest is read.
+- On hosted Macs the end of a second CSV comes 130 to 150 ms after its first cells, while the rest is read.
+- `second-cells` is stamped before the drawing commands are handed over, so it can be slightly low. It is never judged.
+
+**Known limits, fonts:**
+- A bold or italic that the system makes itself is still read whole (the bold emoji of Windows and Linux: 11 to 13 MB), and so are a variable font and a font with an `sbix` table. Two large fonts of macOS are not: Apple Color Emoji (`sbix`, opened from its path) and PingFang (variable, drawn as installed).
+- Windows drew an installed italic slightly differently in the first process than later (at most 9 pixels of a line); the cause is not proven. `AFallbackFaceDrawsAsItsFontFileDoes` asks for equal pixels there and could fail for that reason. `AnInstalledFamilyDrawsAsItsFontFileDoes` tolerates 2 percent and could miss a lost accent.
+- `ConditionalRulesTests.ThousandsOfRulesCostAViewLittle` judges elapsed time and failed once on a hosted Intel Mac (7.2 against 5 ms) and once on the Windows PC.
+
+**Open:**
+- The runs of `measure.yml` with these limits in force, on the Linux laptop and the Intel Mac, and the Windows check; they follow the merge.
+- Every budget rests on one run a machine, and the times of the Windows PC differed by up to 21 ms between two sets. A later run that replaces a budget is a new entry.
+- A start after a reboot. Whether scrolling looks smooth to a person.
+
+**Rejected alternatives:**
+- A budget from the runs before the font fix: it would have made a 600 ms open on the Intel Mac the norm.
+- Entering the fixed limits for the Intel Mac, or loosening the bench there: the spec says that its misses are findings and never a reason to change a limit.
+- Compacting after every large read: see above.
+- A larger first generation of the garbage collector: 13 to 14 ms of a second CSV are the first collection of the process, and a trial brought the first cells from 57 to 45 ms, but what it costs in memory was not measured.
+
 ## 2026-12-25 – Raffica: live regions that Narrator hears
 
 **Context:** The first run of a real screen reader (Narrator, Windows 11 build 26300, the published Native AOT apps, 2026-12-25) said nothing when the active cell of Raffica Sheets or the caret of Raffica Write moved, and nothing of a message in the status bar of Sheets. Write has had this since 4.8, so 0.3.0 has it. The live region was right, but Avalonia (12.1.6, `AutomationNode`) passes the changes of an element on to UI Automation only when the element has a node, and it makes the node when a reader asks for the element. Narrator asks for the element with the focus and what is around it, and never for a hidden text or one in the status bar. Proof: after another program had read the tree of the app once, Narrator said every move.

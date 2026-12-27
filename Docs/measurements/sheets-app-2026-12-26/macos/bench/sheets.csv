@@ -1,0 +1,19 @@
+date,machine,os,metric,file,median,min,max,runs,unit,limit,commit
+2026-12-26,macos,macOS 15.8.2,first-screen,firewall-1m.csv,69.779,69.171,71.256,10,ms,100.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,first-screen,formulas-1m.xlsx,118.201,117.185,123.163,10,ms,100.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,span-over-raw,formulas-1m.xlsx,1.684,1.684,1.684,1,ratio,2.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,viewport,formulas-1m.xlsx,0.364,0.351,0.385,10,ms,2.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,scroll-p95,firewall-1m.csv,12.539,12.434,12.602,10,ms,16.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,scroll-p99,firewall-1m.csv,19.856,19.449,20.166,10,ms,25.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,scroll-p95,formulas-1m.xlsx,10.120,9.562,12.206,10,ms,16.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,scroll-p99,formulas-1m.xlsx,19.771,19.545,20.576,10,ms,25.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,read,firewall-1m.csv,1188.303,1170.827,1421.226,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,read-memory,firewall-1m.csv,250.800,250.700,250.800,10,MiB,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,read,formulas-1m.xlsx,11336.316,11264.352,11611.333,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,read-cpu,formulas-1m.xlsx,14737.642,14657.454,15044.049,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,read-memory,formulas-1m.xlsx,451.400,447.600,452.100,10,MiB,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,save-unchanged,formulas-1m.xlsx,13450.240,13303.078,13748.232,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,save-one-cell,formulas-1m.xlsx,32644.276,32346.820,32847.309,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,save-memory,formulas-1m.xlsx,555.650,545.600,561.300,10,MiB,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,raw,formulas-1m.xlsx,6731.307,6707.895,6990.633,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos,macOS 15.8.2,raw-cpu,formulas-1m.xlsx,6784.730,6762.570,7025.925,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
