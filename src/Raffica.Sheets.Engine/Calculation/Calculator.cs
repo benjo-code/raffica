@@ -464,6 +464,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             {
                 ForgetArray(sheet, formula.Anchor);
                 ForgetStates(new Cell(sheet, formula.Anchor), results);
+                Miss(sheet, results);
                 _spread.Push((sheet, results));
             }
         }

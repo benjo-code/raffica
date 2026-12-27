@@ -711,6 +711,21 @@ public sealed class SpillTests
     }
 
     [Fact]
+    public void ASheetThatIsLoadedLaterKnowsOfAnArrayThatWasTakenOutBeforeTheFormulasWereRead()
+    {
+        var book = new CalculatedBook("One", "Late").FillDynamic("D2:D4", "=SEQUENCE(3)", 1, 2, 3).Fill("A1", "=SUM(One!D3:D9)", 5, 1);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Workbook.MarkClean();
+        book.EditAndRun("D2", 7);
+
+        book.Workbook.Sheets[1].IsLoaded = true;
+        book.Calculator.Reset();
+        book.Run();
+
+        Assert.Equal((CellValue.Num(0), CellState.Current), (book["A1", 1], book.State("A1", 1)));
+    }
+
+    [Fact]
     public void ASpillThatBeginsWithTheSpillErrorOfAnotherCellIsWhole()
     {
         var book = new CalculatedBook().Fill("A1", 1).FillDynamic("B1", "=SEQUENCE(1,2)*A1", CellValue.Err(CellError.Spill)).Fill("C1", "x").Fill("B2", 5).Fill("B3", 6)
