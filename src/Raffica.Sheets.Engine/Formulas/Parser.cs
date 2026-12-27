@@ -44,7 +44,7 @@ internal sealed class Parser
     /// <summary>The tree of a formula of the cell <paramref name="at"/> of <paramref name="sheet"/>. Throws <see cref="FormulaException"/>.</summary>
     public static FormulaTree Tree(Workbook workbook, ILookup<string, DefinedName> names, string text, List<Token> tokens, int sheet, CellRef at)
     {
-        var session = new Session(workbook, names);
+        var session = new Session(workbook, names, sheet);
         var root = new Parser(session, text, tokens, sheet, at, inName: false).Whole();
         return new FormulaTree
         {
@@ -61,7 +61,7 @@ internal sealed class Parser
     /// <summary>Checks a typed formula without a workbook and collects what turns it into the file form. Throws <see cref="FormulaException"/>.</summary>
     public static (List<TextEdit> Edits, string? UnknownFunction) Check(string text, List<Token> tokens)
     {
-        var session = new Session(null, null);
+        var session = new Session(null, null, 0);
         new Parser(session, text, tokens, 0, default, inName: false).Whole();
         return (session.Edits, session.UnknownFunction);
     }
@@ -284,7 +284,9 @@ internal sealed class Parser
             operands.Add(operand);
         }
 
-        return Made(new OperatorNode(operands, [.. Enumerable.Repeat(Operator.Range, operands.Count - 1)]), _tokens[_next - 1]);
+        var range = Made(new OperatorNode(operands, [.. Enumerable.Repeat(Operator.Range, operands.Count - 1)]), _tokens[_next - 1]);
+        _session.IsVolatile |= !_session.Areas.TryAddRange(range, _session.References);
+        return range;
     }
 
     private Node Spilled()
@@ -623,6 +625,11 @@ internal sealed class Parser
             }
 
             _session.IsVolatile |= function.IsVolatile;
+            if (function.Name == "SUMIF" && arguments.Count > 2)
+            {
+                _session.IsVolatile |= !_session.Areas.TryAddSum(arguments[0], arguments[2], _session.References);
+            }
+
             return (Made(new FunctionNode(function, arguments), close), name is "INDEX" or "OFFSET" or "INDIRECT" or "XLOOKUP" or "IF");
         }
 
@@ -669,6 +676,7 @@ internal sealed class Parser
 
             // After the value: a LET inside it has taken its slots.
             slots.Add(_session.Slots++);
+            _session.Areas.AddLocal(values[^1]);
             _scope.Add((name, slots[^1]));
         }
 
@@ -763,7 +771,7 @@ internal sealed class Parser
     }
 
     /// <summary>What a formula and the names it uses share while they are parsed.</summary>
-    private sealed class Session(Workbook? workbook, ILookup<string, DefinedName>? names)
+    private sealed class Session(Workbook? workbook, ILookup<string, DefinedName>? names, int sheet)
     {
         /// <summary>Null when a typed formula is checked.</summary>
         public Workbook? Workbook { get; } = workbook;
@@ -772,6 +780,8 @@ internal sealed class Parser
         public ILookup<string, DefinedName>? Defined { get; } = names;
 
         public List<Reference> References { get; } = [];
+
+        public ReadAreas Areas { get; } = new(sheet);
 
         public List<TextEdit> Edits { get; } = [];
 

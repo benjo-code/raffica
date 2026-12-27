@@ -11,9 +11,13 @@ internal sealed class FormulaTree
 
     public required Node Root { get; init; }
 
-    /// <summary>Every reference in the text, those of the names it uses included.</summary>
+    /// <summary>
+    /// Every reference in the text, those of the names it uses included, and what it reads besides (<see cref="ReadAreas"/>). They may hold more cells than it reads,
+    /// but none is missing unless <see cref="IsVolatile"/> is set. Only the range that "#" stands for is not in them.
+    /// </summary>
     public required IReadOnlyList<Reference> References { get; init; }
 
+    /// <summary>Whether it is calculated after every change: it has a volatile function, or what it reads is known only when it is calculated.</summary>
     public bool IsVolatile { get; init; }
 
     /// <summary>Whether the whole formula stands in parentheses: Excel then leaves a sum that nearly cancels as it is.</summary>
