@@ -34,11 +34,13 @@ These are not in `cases.tsv`.
 | Functions that are not implemented | calculated | refused |
 | `INDIRECT(…,FALSE)` with the R1C1 letters of another language (`"Z2S3"`), and every text there that could be one (`"N3"`) | read in the language of the user interface, else `#REF!` | only the English `R`, `C` and `[ ]` are read; such a text is refused |
 | `INDIRECT` of a structured reference (`"Table1[Name]"`) | the range | refused |
-| `OFFSET` with several numbers or `INDIRECT` with several texts (`OFFSET(A1,{1,2},0)`) | an array of references | refused |
+| `OFFSET` with several numbers (`OFFSET(A1,{1,2},0)`), or `INDIRECT` with several texts in an array formula or under a function that takes arrays (a normal formula otherwise takes the first text, as Excel does) | an array of references | refused |
+| `INDEX` of several areas with several area numbers, `SORTBY` with several orders for one column, in an array formula (a normal formula takes the first) | a value of each | refused |
+| The order of signs that are not in the list of `ExcelText` (arrows, other symbols and punctuation) | not asked | as the culture orders them |
 | Match mode 3 (regular expression) of `XMATCH` and `XLOOKUP` | read | refused |
 | `#` behind the cell of an array formula of the older kind (not spilling) with several cells | not asked | refused |
 | `SUBTOTAL(1 to 11, …)` over hidden rows of a sheet or table with a filter | the filtered rows do not count | refused (which rows a filter hides is not known yet) |
-| `SORT` with another number of orders than of sort columns (more than one order), an array as a yes or no argument of `SORT` or `UNIQUE` | not asked | refused |
+| An array as a yes or no argument of `SORT` or `UNIQUE` in an array formula (a normal formula takes the first) | calculated by rules that are not understood | refused |
 | A criterion of `COUNTIF` and its like that may be a date, or a numeric criterion meeting a text that may be one | the number of the date | refused |
 | `LEN`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH` of a text with a character outside the Basic Multilingual Plane (an emoji), in a workbook with compatibility version 2 (new workbooks) | it counts as one character | refused (in a file without that setting both count two) |
 | A text that names a date with the name of a month (`YEAR("4. März 2026")`, `"Mär 4"`), without a year (`"4/3"`, `"4.3"`), as month and year (`"3/2026"`) or with spaces (`"4. 3. 2026"`), where a number is wanted | the number of the date (which names it knows depends on its language) | refused |

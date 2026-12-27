@@ -22,7 +22,9 @@ internal static partial class LookupFunctions
         var type = arguments.Length < 3 ? FormulaValue.Of(CellValue.Num(1)) : context.Value(arguments[2], takesRanges: false);
         if (source.Kind == FormulaValueKind.Scalar)
         {
-            return source.Scalar.Kind == CellKind.Error ? source : FormulaValue.Error(CellError.NA);
+            // A single value in place of the array: a text is another error than a number.
+            return source.Scalar.Kind == CellKind.Error ? source
+                : FormulaValue.Error(source.Scalar.Kind == CellKind.Text ? CellError.Value : CellError.NA);
         }
 
         var (rows, columns) = Size(source);
@@ -47,11 +49,8 @@ internal static partial class LookupFunctions
                     return CellValue.Err(error);
                 }
 
-                if (sought.Kind == CellKind.Empty)
-                {
-                    return CellValue.Err(CellError.NA);
-                }
-
+                // MATCH and VLOOKUP look for 0 when the value is an empty one.
+                sought = sought.Kind == CellKind.Empty ? CellValue.Num(0) : sought;
                 if (sought.TextLength > LongestSought)
                 {
                     return CellValue.Err(CellError.Value);
@@ -60,7 +59,7 @@ internal static partial class LookupFunctions
                 var key = new Sought(sought, context);
                 var found = order > 0 ? Ascending(context, line, key)
                     : order < 0 ? Descending(context, line, key)
-                    : Linear(context, line, key, 0, reverse: false, Pattern(sought));
+                    : Linear(context, line, key, 0, reverse: false, Pattern(context, sought));
                 return Place(found);
             });
     }
@@ -99,11 +98,11 @@ internal static partial class LookupFunctions
 
     public static FormulaValue XLookup(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var value = context.Value(arguments[0], takesRanges: false);
+        var value = context.OwnValue(arguments[0]);
         var lookup = context.AsArray(arguments[1]);
         var result = context.AsArray(arguments[2]);
-        var match = Mode(context, arguments, 4, 0);
-        var search = Mode(context, arguments, 5, 1);
+        var match = arguments.Length > 4 && arguments[4] is not OmittedNode ? context.OwnValue(arguments[4]) : FormulaValue.Of(CellValue.Num(0));
+        var search = arguments.Length > 5 && arguments[5] is not OmittedNode ? context.OwnValue(arguments[5]) : FormulaValue.Of(CellValue.Num(1));
         foreach (var area in (ReadOnlySpan<FormulaValue>)[lookup, result])
         {
             if (area is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error })
@@ -188,10 +187,12 @@ internal static partial class LookupFunctions
 
     public static FormulaValue VLookup(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var value = context.Value(arguments[0], takesRanges: false);
+        var value = context.OwnValue(arguments[0]);
         var table = context.Evaluate(arguments[1], takesRanges: true);
-        var column = context.Value(arguments[2], takesRanges: false);
-        var approximate = arguments.Length < 4 ? FormulaValue.Of(CellValue.Bool(true)) : context.Value(arguments[3], takesRanges: false);
+
+        // The column, unlike the value, can be several where a function takes the result as an array.
+        var column = context.FirstInNormal(context.Value(arguments[2], takesRanges: false));
+        var approximate = arguments.Length < 4 ? FormulaValue.Of(CellValue.Bool(true)) : context.OwnValue(arguments[3]);
         if (table.Kind == FormulaValueKind.Scalar)
         {
             return table.Scalar.Kind == CellKind.Error ? table : FormulaValue.Error(CellError.NA);
@@ -223,31 +224,33 @@ internal static partial class LookupFunctions
                     return CellValue.Err(number < 1 ? CellError.Value : CellError.Ref);
                 }
 
-                if (sought.Kind == CellKind.Empty)
-                {
-                    return CellValue.Err(CellError.NA);
-                }
-
+                sought = sought.Kind == CellKind.Empty ? CellValue.Num(0) : sought;
                 if (!isApproximate && sought.TextLength > LongestSought)
                 {
                     return CellValue.Err(CellError.Value);
                 }
 
                 var key = new Sought(sought, context);
-                var found = isApproximate ? Ascending(context, first, key) : Linear(context, first, key, 0, reverse: false, Pattern(sought));
-                return found < 0 ? CellValue.Err(CellError.NA) : EvaluationContext.Filled(Cell(context, table, found, (int)number - 1));
+                var found = isApproximate ? Ascending(context, first, key) : Linear(context, first, key, 0, reverse: false, Pattern(context, sought));
+                return found < 0 ? CellValue.Err(CellError.NA) : Cell(context, table, found, (int)number - 1);
             });
     }
 
     public static FormulaValue Index(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         IReadOnlyList<FormulaValue> areas = IsUnion(arguments[0]) ? context.Arguments(arguments[..1]) : [context.AsArray(arguments[0])];
-        var row = context.Value(arguments[1], takesRanges: false);
-        var column = arguments.Length > 2 ? context.Value(arguments[2], takesRanges: false) : FormulaValue.Of(CellValue.Num(0));
+        var row = context.OwnValue(arguments[1]);
+        var column = arguments.Length > 2 ? context.OwnValue(arguments[2]) : FormulaValue.Of(CellValue.Num(0));
         var area = 1.0;
         if (arguments.Length > 3 && arguments[3] is not OmittedNode)
         {
-            var given = context.Value(arguments[3], takesRanges: false);
+            var given = context.OwnValue(arguments[3]);
+            if (given.Kind == FormulaValueKind.Array && areas.Count > 1)
+            {
+                // Excel takes a value of each of several areas, which is not done here.
+                throw EvaluationContext.Refused();
+            }
+
             var error = given.Kind == FormulaValueKind.Scalar ? context.ToNumber(given.Scalar, out area) : CellError.Value;
             if (error != CellError.None)
             {
@@ -269,6 +272,9 @@ internal static partial class LookupFunctions
         }
 
         var (rows, columns) = Size(source);
+
+        // Of an array of several rows one number takes a row, which stays an array also when it is one value: COUNT leaves an empty one out then.
+        var takesRow = arguments.Length == 2 && rows > 1 && source.Kind == FormulaValueKind.Array;
         if (arguments.Length == 2)
         {
             // One number counts along the row or column there is. Of more rows and columns an array gives the row, a reference nothing.
@@ -318,9 +324,19 @@ internal static partial class LookupFunctions
         if (row.Kind == FormulaValueKind.Scalar && column.Kind == FormulaValueKind.Scalar)
         {
             var error = Numbers(context, row.Scalar, column.Scalar, out var atRow, out var atColumn);
-            return error != CellError.None
-                ? FormulaValue.Error(error)
-                : Slice(context, source, Math.Max(atRow - 1, 0), Math.Max(atColumn - 1, 0), atRow == 0 ? rows : 1, atColumn == 0 ? columns : 1);
+            if (error != CellError.None)
+            {
+                return FormulaValue.Error(error);
+            }
+
+            var slice = Slice(context, source, Math.Max(atRow - 1, 0), Math.Max(atColumn - 1, 0), atRow == 0 ? rows : 1, atColumn == 0 ? columns : 1);
+            if (takesRow && slice.Kind == FormulaValueKind.Scalar && context.TryCreate(1, 1, out var row1))
+            {
+                row1[0, 0] = slice.Scalar;
+                return FormulaValue.Of(row1);
+            }
+
+            return slice;
         }
 
         return context.Map(
@@ -359,7 +375,8 @@ internal static partial class LookupFunctions
                 return FormulaValue.Error(error);
             }
 
-            numbers[i - 1] = Math.Truncate(number);
+            // A size that is not 0 but less than 1 is 2 cells for Excel: a positive one ends at the cell, a negative one begins there.
+            numbers[i - 1] = i >= 3 && number != 0 && Math.Abs(number) < 1 ? -2 * Math.Sign(number) : Math.Truncate(number);
         }
 
         var (row, column, height, width) = (range.First.Row + numbers[0], range.First.Col + numbers[1], numbers[2], numbers[3]);
@@ -383,8 +400,8 @@ internal static partial class LookupFunctions
 
     public static FormulaValue Indirect(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var value = context.Value(arguments[0], takesRanges: false);
-        var a1 = arguments.Length < 2 ? FormulaValue.Of(CellValue.Bool(true)) : context.Value(arguments[1], takesRanges: false);
+        var value = context.FirstInNormal(context.Value(arguments[0], takesRanges: false));
+        var a1 = arguments.Length < 2 ? FormulaValue.Of(CellValue.Bool(true)) : context.FirstInNormal(context.Value(arguments[1], takesRanges: false));
         if (value.Kind == FormulaValueKind.Array || a1.Kind == FormulaValueKind.Array)
         {
             // Excel makes an array of references of several texts, which Sheets cannot hold.
@@ -561,15 +578,15 @@ internal static partial class LookupFunctions
 
     private static CellValue Place(int found) => found < 0 ? CellValue.Err(CellError.NA) : CellValue.Num(found + 1);
 
-    private static Predicate<string>? Pattern(in CellValue sought) =>
-        sought.Kind == CellKind.Text ? Wildcards.Whole(ExcelCase.ForSearch(sought.Text ?? string.Empty)) : null;
+    private static Predicate<string>? Pattern(EvaluationContext context, in CellValue sought) =>
+        sought.Kind == CellKind.Text ? Wildcards.Whole(ExcelCase.ForSearch(sought.Text ?? string.Empty), context.CheckInterrupted) : null;
 
     private static int Search(EvaluationContext context, in Line line, in CellValue sought, int matching, int searching)
     {
         var key = new Sought(sought, context);
         return Math.Abs(searching) == 2
             ? Halved(context, line, key, matching, ascending: searching == 2)
-            : Linear(context, line, key, matching == 2 ? 0 : matching, reverse: searching < 0, matching == 2 ? Pattern(sought) : null);
+            : Linear(context, line, key, matching == 2 ? 0 : matching, reverse: searching < 0, matching == 2 ? Pattern(context, sought) : null);
     }
 
     // The first that equals the value in the order of the search; else, for -1 and 1, the first of the largest below it or the smallest above it.
@@ -580,7 +597,8 @@ internal static partial class LookupFunctions
         var (best, bestKey) = (-1, (Sought?)null);
         for (var step = 0; step < count; step++)
         {
-            if (step % ValuesPerCheck == 0)
+            // A pattern may take long for one text.
+            if (pattern is not null || step % ValuesPerCheck == 0)
             {
                 context.CheckInterrupted();
             }
@@ -715,6 +733,11 @@ internal static partial class LookupFunctions
 
     private static FormulaValue A1(EvaluationContext context, string text)
     {
+        // Excel takes spaces behind the "!" and around the ":", not in front of the text or of the "!".
+        var mark = text.LastIndexOf('!');
+        var address = text[(mark + 1)..];
+        address = SpacedColon().Replace(mark >= 0 ? address.TrimStart(' ') : address, ":");
+        text = text[..(mark + 1)] + address;
         List<Token> tokens;
         try
         {
@@ -821,6 +844,9 @@ internal static partial class LookupFunctions
         corner = (Place(match.Groups["r"], match.Groups["row"], at.Row), Place(match.Groups["c"], match.Groups["col"], at.Col));
         return true;
     }
+
+    [GeneratedRegex(" *: *", RegexOptions.CultureInvariant)]
+    private static partial Regex SpacedColon();
 
     [GeneratedRegex(@"^(?:(?<r>R)(?<row>\[-?\d{1,7}\]|\d{1,7})?)?(?:(?<c>C)(?<col>\[-?\d{1,7}\]|\d{1,7})?)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Corner();

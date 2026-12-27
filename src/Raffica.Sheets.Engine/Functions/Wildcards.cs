@@ -5,6 +5,8 @@ namespace Raffica.Sheets.Engine.Functions;
 /// </summary>
 internal static class Wildcards
 {
+    private const int PlacesPerCheck = 1_024;
+
     /// <summary>Where the first match of the pattern begins at <paramref name="start"/> or behind it, or -1. A match need not reach the end of the text.</summary>
     public static int IndexOf(string text, string pattern, int start)
     {
@@ -27,14 +29,16 @@ internal static class Wildcards
         return first;
     }
 
-    /// <summary>A pattern that a whole text has to fit, as MATCH and COUNTIF take it.</summary>
-    public static Predicate<string> Whole(string pattern)
+    /// <summary>
+    /// A pattern that a whole text has to fit, as MATCH and COUNTIF take it. <paramref name="check"/> is called while a long search runs and may throw.
+    /// </summary>
+    public static Predicate<string> Whole(string pattern, Action? check = null)
     {
         var segments = Segments(pattern);
-        return text => Fits(text, segments);
+        return text => Fits(text, segments, check);
     }
 
-    private static bool Fits(string text, List<List<char?>> segments)
+    private static bool Fits(string text, List<List<char?>> segments, Action? check)
     {
         var (first, last) = (segments[0], segments[^1]);
         if (segments.Count == 1)
@@ -51,7 +55,7 @@ internal static class Wildcards
         var at = first.Count;
         for (var i = 1; i < segments.Count - 1; i++)
         {
-            var found = Find(text, segments[i], at);
+            var found = Find(text, segments[i], at, check);
             if (found < 0 || found + segments[i].Count > end)
             {
                 return false;
@@ -93,10 +97,15 @@ internal static class Wildcards
         return segments;
     }
 
-    private static int Find(string text, List<char?> segment, int start)
+    private static int Find(string text, List<char?> segment, int start, Action? check = null)
     {
         for (var at = start; at <= text.Length - segment.Count; at++)
         {
+            if (at % PlacesPerCheck == 0)
+            {
+                check?.Invoke();
+            }
+
             if (IsAt(text, segment, at))
             {
                 return at;

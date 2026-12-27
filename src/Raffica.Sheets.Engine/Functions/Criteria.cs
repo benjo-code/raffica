@@ -92,13 +92,19 @@ internal sealed class Criteria
             return new(culture, date1904, test, CellKind.Error, error: error);
         }
 
-        if (Coercion.TryNumber(operand, culture, date1904, out var number))
+        if (!HasCurrencyInFront(operand, culture) && Coercion.TryNumber(operand, culture, date1904, out var number))
         {
             return new(culture, date1904, test, CellKind.Number, number);
         }
 
         return Coercion.MayBeADate(operand, culture) ? throw EvaluationContext.Refused() : new(culture, date1904, test, CellKind.Text, text: operand);
     }
+
+    // A criterion takes "5 €" for 5 and "€5" for a text in a culture that writes the currency behind the number, though a formula reads both as 5.
+    private static bool HasCurrencyInFront(string text, CultureInfo culture) =>
+        culture.NumberFormat.CurrencyPositivePattern is 1 or 3
+        && culture.NumberFormat.CurrencySymbol is { Length: > 0 } symbol
+        && text.AsSpan().TrimStart(" +-(").StartsWith(symbol, StringComparison.Ordinal);
 
     public bool Matches(in CellValue value)
     {
@@ -309,12 +315,24 @@ internal static class CriteriaFunctions
         var first = hasSum ? 1 : 0;
         var strings = context.Workbook.Strings;
 
-        // Behind these rows and columns every cell of every range is empty: they are counted, not walked.
-        var (rows, columns) = (0, 0);
+        // Where no range has a block every cell of every range is empty: those places are counted, not walked. Of the columns only those count in which
+        // some range has cells at all, and of the rows only the bands that a block reaches into.
+        var (rows, columns) = (0, new List<int>());
         for (var i = 0; i < areas.Length; i++)
         {
             rows = Math.Max(rows, Math.Clamp(cells[i].RowCount - areas[i].Range.First.Row, 0, shape.Rows));
-            columns = Math.Max(columns, Math.Clamp(cells[i].ColumnCount - areas[i].Range.First.Col, 0, shape.Columns));
+        }
+
+        for (var c = 0; c < shape.Columns; c++)
+        {
+            for (var i = 0; i < areas.Length; i++)
+            {
+                if (cells[i].ColumnAt(areas[i].Range.First.Col + c) is not null)
+                {
+                    columns.Add(c);
+                    break;
+                }
+            }
         }
 
         var judged = new Dictionary<int, bool>[criteria.Length];
@@ -327,25 +345,48 @@ internal static class CriteriaFunctions
             allEmpty &= empty[k];
         }
 
-        var (count, total) = (0L, 0.0);
-        if (rows > 0 && columns > 0)
+        var (count, total, walked) = (0L, 0.0, 0L);
+        var mask = Array.Empty<bool>();
+        var active = new List<int>(columns.Count);
+        for (var band = 0; band < rows && columns.Count > 0; band += CellBlock.Rows)
         {
-            var chunk = Math.Clamp(CellsPerChunk / columns, 1, CellBlock.Rows);
-            var mask = new bool[chunk * columns];
-            for (var top = 0; top < rows; top += chunk)
+            context.CheckInterrupted();
+            var bandEnd = Math.Min(rows, band + CellBlock.Rows);
+            active.Clear();
+            foreach (var c in columns)
+            {
+                if (HasBlock(cells, areas, c, band, bandEnd - 1))
+                {
+                    active.Add(c);
+                }
+            }
+
+            if (active.Count == 0)
+            {
+                continue;
+            }
+
+            var chunk = Math.Clamp(CellsPerChunk / active.Count, 1, CellBlock.Rows);
+            if (mask.Length < chunk * active.Count)
+            {
+                mask = new bool[chunk * active.Count];
+            }
+
+            for (var top = band; top < bandEnd; top += chunk)
             {
                 context.CheckInterrupted();
-                var height = Math.Min(chunk, rows - top);
+                var height = Math.Min(chunk, bandEnd - top);
+                walked += (long)height * active.Count;
                 mask.AsSpan().Fill(true);
                 for (var k = 0; k < criteria.Length; k++)
                 {
                     var start = areas[first + k].Range.First;
-                    for (var c = 0; c < columns; c++)
+                    for (var a = 0; a < active.Count; a++)
                     {
-                        var column = cells[first + k].ColumnAt(start.Col + c);
+                        var column = cells[first + k].ColumnAt(start.Col + active[a]);
                         for (var r = 0; r < height; r++)
                         {
-                            var place = (r * columns) + c;
+                            var place = (r * active.Count) + a;
                             if (!mask[place])
                             {
                                 continue;
@@ -381,9 +422,9 @@ internal static class CriteriaFunctions
                 // Row by row: the order of the additions and the first error depend on it.
                 for (var r = 0; r < height; r++)
                 {
-                    for (var c = 0; c < columns; c++)
+                    for (var a = 0; a < active.Count; a++)
                     {
-                        if (!mask[(r * columns) + c])
+                        if (!mask[(r * active.Count) + a])
                         {
                             continue;
                         }
@@ -395,7 +436,7 @@ internal static class CriteriaFunctions
                         }
 
                         var row = areas[0].Range.First.Row + top + r;
-                        var block = cells[0].ColumnAt(areas[0].Range.First.Col + c)?.BlockAt(row >> CellBlock.Shift);
+                        var block = cells[0].ColumnAt(areas[0].Range.First.Col + active[a])?.BlockAt(row >> CellBlock.Shift);
                         var index = row & CellBlock.Mask;
                         if (block is null)
                         {
@@ -420,7 +461,30 @@ internal static class CriteriaFunctions
             return EvaluationContext.Number(total);
         }
 
-        return CellValue.Num(allEmpty ? count + ((long)shape.Rows * shape.Columns) - ((long)rows * columns) : count);
+        return CellValue.Num(allEmpty ? count + ((long)shape.Rows * shape.Columns) - walked : count);
+    }
+
+    // Whether a range has a block in this column of it within these rows of it, both included.
+    private static bool HasBlock(CellStore[] cells, (int Sheet, CellRange Range)[] areas, int column, int first, int last)
+    {
+        for (var i = 0; i < areas.Length; i++)
+        {
+            var start = areas[i].Range.First;
+            if (cells[i].ColumnAt(start.Col + column) is not { } store)
+            {
+                continue;
+            }
+
+            for (var block = (start.Row + first) >> CellBlock.Shift; block <= (start.Row + last) >> CellBlock.Shift; block++)
+            {
+                if (store.BlockAt(block) is not null)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static (int Rows, int Columns) Size(CellRange range) => (range.Last.Row - range.First.Row + 1, range.Last.Col - range.First.Col + 1);

@@ -1,5 +1,6 @@
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Engine.Formulas;
+using Raffica.Sheets.Engine.Functions;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Engine.Support;
 using Xunit;
@@ -56,6 +57,28 @@ public sealed class LookupTests
     }
 
     [Fact]
+    public void ALongSearchOfAPatternCanBeInterrupted()
+    {
+        var book = Table();
+        book.Set("D1", new string('a', 30_000));
+        var watcher = new Watcher { IsInterrupted = true };
+
+        var outcome = book.Evaluator.Calculate(Tree(book, "_xlfn.XMATCH(\"*\"&REPT(\"a\",8000)&\"b\",D1,2)"), 0, CalcBook.At("E5"), isArray: false, watcher, out _);
+
+        Assert.Equal(Outcome.Interrupted, outcome);
+    }
+
+    [Fact]
+    public void APatternChecksForAnInterruptWithinOneText()
+    {
+        var checks = 0;
+        var pattern = Wildcards.Whole("*" + new string('a', 100) + "b*", () => checks++);
+
+        Assert.False(pattern(new string('a', 10_000)));
+        Assert.InRange(checks, 5, 20);
+    }
+
+    [Fact]
     public void ASubtotalLeavesOutCellsThatAreSubtotalsOfEitherKind()
     {
         var book = Table();
@@ -86,7 +109,7 @@ public sealed class LookupTests
     {
         public List<string> Read { get; } = [];
 
-        public bool IsInterrupted => false;
+        public bool IsInterrupted { get; init; }
 
         public void Reads(int sheet, CellRange range) =>
             Read.Add(range.First == range.Last ? Name(range.First) : $"{Name(range.First)}:{Name(range.Last)}");

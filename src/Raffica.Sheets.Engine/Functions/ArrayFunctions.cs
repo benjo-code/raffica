@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text;
+using System.Runtime.CompilerServices;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Engine.Values;
@@ -10,6 +10,8 @@ namespace Raffica.Sheets.Engine.Functions;
 // Read from Excel (testdata/sheets-functions). FILTER, UNIQUE, SORT and SORTBY take their arrays as an array formula does.
 internal static class ArrayFunctions
 {
+    private const int ValuesPerCheck = 65_536;
+
     public static FormulaValue Filter(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var source = context.ArrayOf(arguments[0]);
@@ -47,7 +49,13 @@ internal static class ArrayFunctions
             return Lines(context, source, kept, byRow);
         }
 
-        return arguments.Length > 2 && arguments[2] is not OmittedNode ? context.Value(arguments[2]) : FormulaValue.Error(CellError.Calc);
+        if (arguments.Length < 3 || arguments[2] is OmittedNode)
+        {
+            return FormulaValue.Error(CellError.Calc);
+        }
+
+        // Unlike a value that FILTER takes from the array, an empty one given for "nothing" is 0.
+        return context.Map([context.Value(arguments[2])], static (_, values) => EvaluationContext.Filled(values[0]));
     }
 
     public static FormulaValue Unique(EvaluationContext context, ReadOnlySpan<Node> arguments)
@@ -65,34 +73,18 @@ internal static class ArrayFunctions
         var (count, width) = byColumn ? (columns, rows) : (rows, columns);
 
         // Each line by what Excel takes for equal in it.
-        var places = new Dictionary<string, int>(StringComparer.Ordinal);
+        var places = new Dictionary<int, int>(new LineComparer(context, source, width, byColumn));
         var found = new List<(int Line, int Times)>();
-        var key = new StringBuilder();
         for (var line = 0; line < count; line++)
         {
             context.CheckInterrupted();
-            key.Clear();
-            for (var i = 0; i < width; i++)
-            {
-                var value = At(source, byColumn ? i : line, byColumn ? line : i);
-                var text = value.Kind switch
-                {
-                    CellKind.Text => ExcelText.Fold(value.Text ?? string.Empty).ToUpperInvariant(),
-                    CellKind.Number or CellKind.Bool => ExcelNumbers.Rounded(value.Number).ToString("R", CultureInfo.InvariantCulture),
-                    CellKind.Error => ((int)value.Error).ToString(CultureInfo.InvariantCulture),
-                    _ => string.Empty,
-                };
-                key.Append(CultureInfo.InvariantCulture, $"{(int)value.Kind},{text.Length}:{text}");
-            }
-
-            var lineKey = key.ToString();
-            if (places.TryGetValue(lineKey, out var place))
+            if (places.TryGetValue(line, out var place))
             {
                 found[place] = (found[place].Line, found[place].Times + 1);
             }
             else
             {
-                places.Add(lineKey, found.Count);
+                places.Add(line, found.Count);
                 found.Add((line, 1));
             }
         }
@@ -115,15 +107,10 @@ internal static class ArrayFunctions
 
         var (rows, columns) = Size(source);
         var (count, width) = byColumn ? (columns, rows) : (rows, columns);
-        if (indexes.Any(index => index < 1 || index > width) || orders.Any(order => order is not (1 or -1)))
+        if (indexes.Count > width || indexes.Any(index => index < 1 || index > width) || orders.Any(order => order is not (1 or -1))
+            || (orders.Count != 1 && orders.Count != indexes.Count))
         {
             return FormulaValue.Error(CellError.Value);
-        }
-
-        if (orders.Count != 1 && orders.Count != indexes.Count)
-        {
-            // What Excel does with more orders than columns, or fewer, was not asked.
-            throw EvaluationContext.Refused();
         }
 
         var keys = new List<(CellValue[] Values, int Direction)>(indexes.Count);
@@ -163,7 +150,13 @@ internal static class ArrayFunctions
                 return by;
             }
 
-            var error = Whole(context, arguments, i + 1, out var order);
+            var error = Whole(context, arguments, i + 1, out var order, ownValue: true);
+            if (order.Count > 1 && error == CellError.None && context.IsArrayFormula)
+            {
+                // What Excel gives for several orders of one column is not understood.
+                throw EvaluationContext.Refused();
+            }
+
             if (error != CellError.None)
             {
                 return FormulaValue.Error(error);
@@ -200,7 +193,7 @@ internal static class ArrayFunctions
         {
             values[i] = arguments.Length <= i || arguments[i] is OmittedNode
                 ? FormulaValue.Of(CellValue.Num(1))
-                : context.Value(arguments[i], takesRanges: false);
+                : context.OwnValue(arguments[i]);
             hasArray |= values[i].Kind == FormulaValueKind.Array;
         }
 
@@ -427,17 +420,17 @@ internal static class ArrayFunctions
             return CellError.None;
         }
 
-        var value = context.Value(arguments[place], takesRanges: false);
+        var value = context.OwnValue(arguments[place]);
         return value.Kind == FormulaValueKind.Scalar ? Coercion.ToBool(value.Scalar, out flag) : throw EvaluationContext.Refused();
     }
 
     // The whole numbers of an argument of SORT, which may be several; one that was left out is 1.
-    private static CellError Whole(EvaluationContext context, ReadOnlySpan<Node> arguments, int place, out List<double> numbers)
+    private static CellError Whole(EvaluationContext context, ReadOnlySpan<Node> arguments, int place, out List<double> numbers, bool ownValue = false)
     {
         numbers = [];
         var value = arguments.Length <= place || arguments[place] is OmittedNode
             ? FormulaValue.Of(CellValue.Num(1))
-            : context.Value(arguments[place], takesRanges: false);
+            : ownValue ? context.OwnValue(arguments[place]) : context.Value(arguments[place], takesRanges: false);
         var (rows, columns) = Size(value);
         for (var row = 0; row < rows; row++)
         {
@@ -513,11 +506,83 @@ internal static class ArrayFunctions
             context.CheckInterrupted();
             for (var j = 0; j < (byRow ? columns : rows); j++)
             {
-                array[byRow ? i : j, byRow ? j : i] = EvaluationContext.Filled(At(source, byRow ? lines[i] : j, byRow ? j : lines[i]));
+                array[byRow ? i : j, byRow ? j : i] = At(source, byRow ? lines[i] : j, byRow ? j : lines[i]);
             }
         }
 
         return FormulaValue.Of(array);
+    }
+
+    // The lines of UNIQUE, by their number. A text is taken for its class of equal texts, found once for each string, so nothing of it is copied or kept.
+    private sealed class LineComparer(EvaluationContext context, FormulaValue source, int width, bool byColumn) : IEqualityComparer<int>
+    {
+        private readonly ConditionalWeakTable<string, StrongBox<int>> _known = [];
+        private readonly Dictionary<string, int> _classes = new(new TextComparer());
+
+        public bool Equals(int x, int y)
+        {
+            for (var i = 0; i < width; i++)
+            {
+                if (Key(x, i) != Key(y, i))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public int GetHashCode(int line)
+        {
+            var hash = default(HashCode);
+            for (var i = 0; i < width; i++)
+            {
+                hash.Add(Key(line, i));
+            }
+
+            return hash.ToHashCode();
+        }
+
+        private (CellKind Kind, long Value) Key(int line, int i)
+        {
+            if (i % ValuesPerCheck == 0)
+            {
+                context.CheckInterrupted();
+            }
+
+            var value = At(source, byColumn ? i : line, byColumn ? line : i);
+            return (value.Kind, value.Kind switch
+            {
+                CellKind.Text => Class(value.Text ?? string.Empty),
+                CellKind.Number or CellKind.Bool => BitConverter.DoubleToInt64Bits(ExcelNumbers.Rounded(value.Number)),
+                CellKind.Error => (long)value.Error,
+                _ => 0,
+            });
+        }
+
+        private int Class(string text)
+        {
+            if (!_known.TryGetValue(text, out var box))
+            {
+                if (!_classes.TryGetValue(text, out var number))
+                {
+                    number = _classes.Count;
+                    _classes.Add(text, number);
+                }
+
+                box = new StrongBox<int>(number);
+                _known.Add(text, box);
+            }
+
+            return box.Value;
+        }
+    }
+
+    private sealed class TextComparer : IEqualityComparer<string>
+    {
+        public bool Equals(string? x, string? y) => ReferenceEquals(x, y) || (x is not null && y is not null && ExcelText.AreEqual(x, y));
+
+        public int GetHashCode(string text) => ExcelText.Fold(text).GetHashCode(StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsError(FormulaValue value) => value is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error };

@@ -30,7 +30,7 @@ internal static class LogicFunctions
             }
 
             var branch = Branch(context, arguments[taken]);
-            return whole ? branch : First(branch);
+            return whole ? branch : EvaluationContext.First(branch);
         }
 
         FormulaValue Values(Node node) => whole ? context.Whole(Branch(context, node)) : context.Dereference(Branch(context, node));
@@ -43,11 +43,8 @@ internal static class LogicFunctions
                 ? CellValue.Err(error)
                 : EvaluationContext.Filled(values[holds ? 1 : 2]),
             choosesValues: true);
-        return whole ? result : First(result);
+        return whole ? result : EvaluationContext.First(result);
     }
-
-    // What "@" makes of an array: its first value.
-    private static FormulaValue First(FormulaValue value) => value.Kind == FormulaValueKind.Array ? FormulaValue.Of(value.Array[0, 0]) : value;
 
     // An IF that is a branch of an IF takes its ranges whole, wherever the outer one stands.
     private static FormulaValue Branch(EvaluationContext context, Node node) =>
@@ -78,7 +75,7 @@ internal static class LogicFunctions
                 [value, context.Value(arguments[1], takesRanges: false)],
                 (_, values) => EvaluationContext.Filled(values[isReplaced(values[0]) ? 1 : 0]),
                 choosesValues: true);
-        return context.IsArrayFormula ? result : First(result);
+        return context.IsArrayFormula ? result : EvaluationContext.First(result);
     }
 
     // The texts and empty cells of a range or array do not count. Given on its own, an empty value is FALSE and the text TRUE or FALSE that value; other texts

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Engine.Functions;
@@ -82,6 +83,49 @@ public sealed class CriteriaTests
 
         Assert.Equal((2 * 1_048_576) - 2, book.One("COUNTIF(A:B,\"\")", "D1").Number);
         Assert.Equal(1_048_575, book.One("COUNTIFS(A:A,\"\",C:C,\"\")", "D1").Number);
+    }
+
+    [Fact]
+    public void TwoCellsFarApartAreCountedWithoutWalkingTheCellsBetween()
+    {
+        var book = CalcBook.With(("A1", 1), ("XFD100000", 2));
+        var watch = Stopwatch.StartNew();
+
+        Assert.Equal((16_384L * 100_000) - 2, book.One("COUNTIF(A1:XFD100000,\"\")", "A200000").Number);
+        Assert.Equal(1, book.One("COUNTIF(A1:XFD100000,2)", "A200000").Number);
+        Assert.Equal(2, book.One("SUMIF(A1:XFD100000,\">1\")", "A200000").Number);
+        Assert.Equal(3, book.One("SUMIF(A1:XFD100000,\"<>x\")", "A200000").Number);
+
+        // Walking the box took more than ten seconds for one of these.
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 4);
+    }
+
+    [Fact]
+    public void UniqueKeepsNoCopyOfTheTextsItCompares()
+    {
+        var book = new CalcBook();
+        var sheet = book.Workbook.Sheets[0];
+        var text = new string('\u00e4', 32_000);
+        for (var row = 0; row < 500; row++)
+        {
+            for (var column = 0; column < 20; column++)
+            {
+                sheet.SetValue(new CellRef(row, column), CellValue.Str(text));
+            }
+        }
+
+        for (var row = 0; row < 70_000; row++)
+        {
+            sheet.SetValue(new CellRef(row, 30), CellValue.Str("t"));
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(1, book.Evaluate("ROWS(_xlfn.UNIQUE(A1:T500))", "AA1")[0, 0].Number);
+        Assert.Equal(1, book.Evaluate("COLUMNS(_xlfn.UNIQUE(AE1:AE70000,TRUE))", "AA1")[0, 0].Number);
+
+        // A key of the texts of a line held 640,000 characters for each of 500 lines.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 40_000_000);
     }
 
     [Fact]

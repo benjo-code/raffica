@@ -31,6 +31,9 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     // A normal formula: whether an IF with an array condition takes its ranges whole here (an argument of SUM) or intersects them (an operand of "+").
     private bool _takesRanges;
 
+    // Whether the formula is a normal one, whatever a node of it is calculated as.
+    private bool _isNormal;
+
     // What the names of the LETs of the formula stand for.
     private FormulaValue[] _locals = [];
 
@@ -59,6 +62,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     public CellValue[,] Result(FormulaTree tree)
     {
+        _isNormal = !isArray;
         _locals = tree.LocalCount == 0 ? [] : new FormulaValue[tree.LocalCount];
 
         // Only the last step of a whole formula cancels to 0.
@@ -131,6 +135,25 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         isArray = before;
         return value;
     }
+
+    /// <summary>
+    /// A single value of a function that gives a reference or an array of its own (VLOOKUP, INDEX, XLOOKUP, SEQUENCE): in a normal formula it is read as at
+    /// the top of the formula, wherever the function stands, so a range is intersected and of an array only the first value is taken.
+    /// </summary>
+    public FormulaValue OwnValue(Node node)
+    {
+        var before = isArray;
+        isArray &= !_isNormal;
+        var value = Value(node, takesRanges: false);
+        isArray = before;
+        return _isNormal ? First(value) : value;
+    }
+
+    /// <summary>The first value of an array where the formula is a normal one and no function around takes arrays.</summary>
+    public FormulaValue FirstInNormal(FormulaValue value) => isArray ? value : First(value);
+
+    /// <summary>What "@" makes of an array: its first value.</summary>
+    public static FormulaValue First(FormulaValue value) => value.Kind == FormulaValueKind.Array ? FormulaValue.Of(value.Array[0, 0]) : value;
 
     /// <summary>The row and column of the cell of the formula.</summary>
     public CellRef At => at;
