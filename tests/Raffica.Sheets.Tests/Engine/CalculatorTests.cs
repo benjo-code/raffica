@@ -381,6 +381,24 @@ public sealed class CalculatorTests
         Assert.True(book.Calculator.CachedValuesAreCurrent);
     }
 
+    // What becomes stale at the end of a full calculation is not in the text of an INDIRECT that read it before.
+    [Theory]
+    [InlineData("INDIRECT(\"C1\")")]
+    [InlineData("INDIRECT(\"C2\")")]
+    [InlineData("OFFSET(A1,1,2)")]
+    public void AFullCalculationTellsVolatileFormulasWhatIsStale(string formula)
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("B1", "=A1+1", 77).Fill("C1", "=MEDIAN(B1)", 5).Fill("C2", "=C1+1", 6)
+            .Fill("D1", "=" + formula, 6).Fill("E1", "=D1+1", 7).Fill("F1", "=INDIRECT(\"A1\")", 77).Open();
+
+        book.Calculator.MarkAll();
+        book.Run();
+
+        Assert.Equal("B1=2 Current, C1=5 Stale, C2=6 Stale", book.Show("B1", "C1", "C2"));
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("D1"), book.State("E1")));
+        Assert.Equal("F1=1 Current", book.Show("F1"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

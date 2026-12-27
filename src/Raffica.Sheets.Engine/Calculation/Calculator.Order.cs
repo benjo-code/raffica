@@ -467,6 +467,12 @@ public sealed partial class Calculator
             _moved.Clear();
             _movedArrays.Clear();
             Spread();
+            if (_waiting.Count > before)
+            {
+                // What these read is not known.
+                _volatile.Pieces().ForEach(Mark);
+                Spread();
+            }
         }
 
         return _waiting.Count > before;
