@@ -216,6 +216,28 @@ public sealed class FormulaParserTests
     [InlineData("LET(x,1,x,2,x)")]
     public void WhatCannotBeReadIsUnreadable(string text) => Assert.Equal(NotSupported.Unreadable, Parse(text).NotSupported);
 
+    // Those cannot be calculated either, and any change may give them another value in Excel.
+    [Theory]
+    [InlineData("RAND()", true)]
+    [InlineData("AVERAGEIF(A1:A3,1,B1)", true)]
+    [InlineData("AVERAGEIF(A1:A3,1)", false)]
+    [InlineData("SUM(Tickets[a])", true)]
+    [InlineData("SUM(Data:Data!A1)", true)]
+    [InlineData("MEDIAN(A1:A3)", false)]
+    public void WhatReadsMoreThanItSaysIsVolatile(string text, bool expected)
+    {
+        var tree = Parse(text);
+        Assert.NotEqual(NotSupported.None, tree.NotSupported);
+        Assert.Equal(expected, tree.IsVolatile);
+    }
+
+    [Theory]
+    [InlineData("SUM(A1)", false)]
+    [InlineData("SUM(Nothing)", true)]
+    [InlineData("Nowhere!A1", true)]
+    [InlineData("MEDIAN(A1)", true)]
+    public void WhatAsksForNamesIsKnown(string text, bool expected) => Assert.Equal(expected, Parse(text).UsesNames);
+
     [Theory]
     [InlineData("OFFSET(A1,1,1)", true)]
     [InlineData("INDIRECT(\"A1\")", true)]

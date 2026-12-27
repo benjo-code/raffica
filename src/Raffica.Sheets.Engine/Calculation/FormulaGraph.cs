@@ -92,10 +92,13 @@ internal sealed class FormulaGraph
     }
 
     /// <summary>The tree of the formula in a cell, null without one.</summary>
-    public FormulaTree? TreeAt(int sheet, CellRef at)
+    public FormulaTree? TreeAt(int sheet, CellRef at) => RunAt(sheet, at)?.Tree;
+
+    /// <summary>The run that a cell is in, null without a formula. For reading only, and only until the next change.</summary>
+    public FormulaRun? RunAt(int sheet, CellRef at)
     {
         var columns = ColumnsOf(sheet);
-        return at.Col < columns.Length && columns[at.Col]?.Above(at.Row + 1) is { } run && run.Last >= at.Row ? run.Tree : null;
+        return at.Col < columns.Length && columns[at.Col]?.Above(at.Row + 1) is { } run && run.Last >= at.Row ? run : null;
     }
 
     /// <summary>Adds the formulas in a range to <paramref name="into"/>, a run at a time, by column and row. No cell is in it twice.</summary>

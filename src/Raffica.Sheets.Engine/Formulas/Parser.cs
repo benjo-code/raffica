@@ -21,6 +21,9 @@ internal sealed class Parser
     private const int TotalDepth = 2 * FormulaLimits.ParenthesisDepth;
     private const int TotalNodes = 100_000;
 
+    // Functions that are not calculated yet and whose result does not depend on the cells of their arguments alone. AVERAGEIF gives its third range another size.
+    private static readonly HashSet<string> s_readMore = ["AVERAGEIF", "CELL", "GETPIVOTDATA", "INFO", "RAND", "RANDARRAY", "RANDBETWEEN"];
+
     private readonly Session _session;
     private readonly string _text;
     private readonly List<Token> _tokens;
@@ -51,6 +54,7 @@ internal sealed class Parser
             Root = root,
             References = session.References,
             IsVolatile = session.IsVolatile,
+            UsesNames = session.UsesNames,
             IsEnclosed = ReferenceEquals(root, session.Enclosed),
             NotSupported = session.NotSupported,
             UnknownFunction = session.UnknownFunction,
@@ -400,6 +404,7 @@ internal sealed class Parser
             }
         }
 
+        _session.UsesNames = true;
         return -2;
     }
 
@@ -507,6 +512,7 @@ internal sealed class Parser
             return Made(new ConstantNode(CellValue.Err(CellError.Name)), token);
         }
 
+        _session.UsesNames = true;
         var qualified = SheetOf(token.Sheet);
         if (qualified == -2)
         {
@@ -639,6 +645,9 @@ internal sealed class Parser
             return (Made(new ConstantNode(CellValue.Bool(name == "TRUE")), close), false);
         }
 
+        // A name with a LAMBDA is called like a function and may read any cell.
+        _session.UsesNames = true;
+        _session.IsVolatile |= _session.Defined?.Contains(name) == true || (s_readMore.Contains(name) && (name != "AVERAGEIF" || arguments.Count > 2));
         _session.UnknownFunction ??= name;
         _session.Refuse(NotSupported.UnknownFunction);
         return (Made(new ConstantNode(CellValue.Err(CellError.Name)), close), true);
@@ -791,6 +800,8 @@ internal sealed class Parser
 
         public bool IsVolatile { get; set; }
 
+        public bool UsesNames { get; set; }
+
         /// <summary>What the parentheses that closed last hold.</summary>
         public Node? Enclosed { get; set; }
 
@@ -804,6 +815,12 @@ internal sealed class Parser
 
         public int Nodes { get; set; }
 
-        public void Refuse(NotSupported why) => NotSupported = NotSupported == NotSupported.None ? why : NotSupported;
+        public void Refuse(NotSupported why)
+        {
+            NotSupported = NotSupported == NotSupported.None ? why : NotSupported;
+
+            // The cells of these are not in the references.
+            IsVolatile |= why is NotSupported.StructuredReference or NotSupported.SheetSpan;
+        }
     }
 }

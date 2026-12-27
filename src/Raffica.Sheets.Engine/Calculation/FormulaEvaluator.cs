@@ -12,6 +12,9 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
 {
     private readonly TreeCache _trees = new(workbook);
 
+    /// <summary>The trees of the formulas of the workbook.</summary>
+    internal TreeCache Trees => _trees;
+
     /// <summary>How many texts criteria such as those of COUNTIFS have looked at.</summary>
     internal long TextsJudged { get; private set; }
 

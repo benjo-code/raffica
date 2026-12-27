@@ -18,8 +18,13 @@ internal sealed class FormulaTree
     /// </summary>
     public required IReadOnlyList<Reference> References { get; init; }
 
-    /// <summary>Whether it is calculated after every change: it has a volatile function, or what it reads is known only when it is calculated.</summary>
+    /// <summary>
+    /// Whether any change may change its result: it has a volatile function, or what it reads is known only when it is calculated, or not at all.
+    /// </summary>
     public bool IsVolatile { get; init; }
+
+    /// <summary>Whether it says something else when the defined names, the tables or the list of sheets change.</summary>
+    public bool UsesNames { get; init; }
 
     /// <summary>Whether the whole formula stands in parentheses: Excel then leaves a sum that nearly cancels as it is.</summary>
     public bool IsEnclosed { get; init; }
@@ -34,5 +39,5 @@ internal sealed class FormulaTree
     public int LocalCount { get; init; }
 
     private static FormulaTree Unsupported(NotSupported why) =>
-        new() { Root = new ConstantNode(CellValue.Err(CellError.Name)), References = [], NotSupported = why };
+        new() { Root = new ConstantNode(CellValue.Err(CellError.Name)), References = [], IsVolatile = true, NotSupported = why };
 }

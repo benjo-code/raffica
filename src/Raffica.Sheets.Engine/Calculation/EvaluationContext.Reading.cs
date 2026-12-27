@@ -92,6 +92,7 @@ internal sealed partial class EvaluationContext
         {
             for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
             {
+                CheckWideRow(blocks.Count);
                 foreach (var (_, block) in blocks)
                 {
                     var i = row - top;
@@ -117,6 +118,7 @@ internal sealed partial class EvaluationContext
         {
             for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
             {
+                CheckWideRow(blocks.Count);
                 foreach (var (col, block) in blocks)
                 {
                     if (block.Kinds[row - top] != (byte)CellKind.Empty)
@@ -125,6 +127,15 @@ internal sealed partial class EvaluationContext
                     }
                 }
             }
+        }
+    }
+
+    // A band of many columns has more cells than are read without asking.
+    private void CheckWideRow(int cells)
+    {
+        if (cells > ValuesPerCheck / CellBlock.Rows)
+        {
+            CheckInterrupted();
         }
     }
 

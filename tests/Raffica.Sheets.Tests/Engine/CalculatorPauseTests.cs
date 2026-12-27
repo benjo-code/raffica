@@ -1,0 +1,287 @@
+using System.Globalization;
+using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Tests.Engine.Support;
+using Xunit;
+
+namespace Raffica.Sheets.Tests.Engine;
+
+public sealed class CalculatorPauseTests
+{
+    private const int Rows = 40;
+    private const int Seed = 4242;
+
+    private static readonly CalcOptions s_options = new(CultureInfo.InvariantCulture, () => new DateTime(2026, 6, 15));
+
+    [Fact]
+    public void AnEditInTheMiddleEndsLikeAFullCalculation()
+    {
+        var random = new Random(Seed);
+        var (paused, kinds) = (0, new HashSet<int>());
+        for (var n = 0; n < 50; n++)
+        {
+            var (edits, seed) = (new List<Action<Workbook, Calculator?>>(), random.Next());
+            var workbook = Book(seed);
+            var calculator = new Calculator(workbook, s_options);
+            Assert.True(calculator.Run(() => false));
+
+            // Many formulas wait, the calculation is stopped after n of them, and the next edits come.
+            for (var step = 0; step < 4; step++)
+            {
+                var edit = RandomEdit(random, step, kinds);
+                edits.Add(edit);
+                edit(workbook, calculator);
+                var end = calculator.Evaluations + (n * 3);
+                paused += calculator.Run(() => calculator.Evaluations >= end) ? 0 : 1;
+            }
+
+            Assert.True(calculator.Run(() => false));
+
+            var fresh = Book(seed);
+            edits.ForEach(edit => edit(fresh, null));
+            var full = new Calculator(fresh, s_options);
+            full.MarkAll();
+            Assert.True(full.Run(() => false));
+            AssertEqual(fresh, full, workbook, calculator, $"n {n}");
+        }
+
+        Assert.InRange(paused, 60, 200);
+        Assert.Equal([0, 1, 2, 3, 4], kinds.Order());
+    }
+
+    [Fact]
+    public void TheViewIsCalculatedFirst()
+    {
+        var book = new CalculatedBook("One", "Two").Fill("A1", 1);
+        for (var row = 1; row <= 1_000; row++)
+        {
+            book.Fill($"B{row}", $"=$A$1+{row}", 0).Fill($"B{row}", $"=One!$A$1+{row}", 0, 1);
+        }
+
+        // One cell of the view needs one that is not in it.
+        book.Fill("C500", "=B900", 0, 1).Open();
+        book.Edit("A1", 2);
+        Assert.True(CellRange.TryParse("A496:Z500", out var view));
+
+        Assert.False(book.Calculator.Run(() => book["C500", 1] != CellValue.Num(0), 1, view));
+
+        Assert.Equal(CellValue.Num(498), book["B496", 1]);
+        Assert.Equal(CellValue.Num(502), book["B500", 1]);
+        Assert.Equal(CellValue.Num(902), book["C500", 1]);
+        Assert.Equal(1_994, book.Calculator.WaitingCells);
+        Assert.Equal(CellState.Waiting, book.State("B1"));
+        Assert.Equal(CellState.Waiting, book.State("B501", 1));
+
+        // Another view goes first after a pause.
+        Assert.True(CellRange.TryParse("B1000", out view));
+        Assert.False(book.Calculator.Run(() => book["B1000"] != CellValue.Num(0), 0, view));
+        Assert.Equal(CellState.Current, book.State("B1000"));
+        Assert.Equal(1_993, book.Calculator.WaitingCells);
+    }
+
+    [Fact]
+    public void AnEditBeforePrepareIsDoneIsNotLost()
+    {
+        var random = new Random(Seed);
+        // Four columns with formulas on each of two sheets.
+        for (var stop = 0; stop < 8; stop++)
+        {
+            var workbook = Book(Seed);
+            var start = new Calculator(workbook, s_options);
+            Assert.True(start.Run(() => false));
+
+            var calculator = new Calculator(workbook, s_options);
+            var asked = 0;
+            Assert.False(calculator.Prepare(() => asked++ >= stop));
+            Assert.False(calculator.IsPrepared);
+
+            var edits = new List<Action<Workbook, Calculator?>>();
+            for (var step = 0; step < 5; step++)
+            {
+                edits.Add(RandomEdit(random, step, []));
+                edits[^1](workbook, calculator);
+            }
+
+            Assert.False(calculator.CachedValuesAreCurrent);
+            Assert.True(calculator.Prepare(() => false));
+            Assert.InRange(calculator.WaitingCells, 1, 10_000);
+            Assert.True(calculator.Run(() => false));
+
+            var fresh = Book(Seed);
+            edits.ForEach(edit => edit(fresh, null));
+            var full = new Calculator(fresh, s_options);
+            full.MarkAll();
+            Assert.True(full.Run(() => false));
+            AssertEqual(fresh, full, workbook, calculator, $"stop {stop}");
+        }
+    }
+
+    [Fact]
+    public void ALongFormulaAsksOftenEnough()
+    {
+        // 200 columns of 3,000 rows: 200,000 cells in each band of rows.
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("Sheet1");
+        for (var col = 1; col <= 200; col++)
+        {
+            for (var row = 0; row < 3_000; row++)
+            {
+                sheet.Cells.Fill(row, col, CellKind.Number, 1, 0, 0, -1);
+            }
+        }
+
+        foreach (var formula in new[] { "SUM(B1:GS3000)", "COUNT(B1:GS3000)", "SUM((B1:GS3000)*1)", "COUNTIF(B1:GS3000,1)" })
+        {
+            sheet.Cells.SetFormula(0, 0, sheet.Formulas.Add(new CellFormula(FormulaKind.Array, formula, default, new CellRange(default, default), [])));
+            sheet.SetResult(default, default);
+            var calculator = new Calculator(workbook, s_options);
+            Assert.True(calculator.Prepare(() => false));
+            var asked = 0;
+            Assert.True(calculator.Run(() => asked++ < 0));
+            Assert.Equal(CellValue.Num(600_000), sheet.Cells.Get(0, 0));
+            Assert.InRange(asked, 600_000 / 65_536, 10_000);
+
+            // It begins anew after an interruption, with its old value till then.
+            sheet.SetResult(default, CellValue.Num(7));
+            calculator.CellsChanged(0, default);
+            asked = 0;
+            Assert.False(calculator.Run(() => asked++ == 5));
+            Assert.Equal(CellValue.Num(7), sheet.Cells.Get(0, 0));
+            Assert.Equal(CellState.Waiting, calculator.StateOf(0, default));
+            Assert.True(calculator.Run(() => false));
+            Assert.Equal(CellValue.Num(600_000), sheet.Cells.Get(0, 0));
+        }
+    }
+
+    [Fact]
+    public void APausedRunDoesNotBeginTheVolatileFormulasAnew()
+    {
+        var book = new CalculatedBook().Fill("A1", "=TODAY()", 0);
+        for (var row = 2; row <= 100; row++)
+        {
+            book.Fill($"A{row}", $"=A{row - 1}+1", 0);
+        }
+
+        book.Open();
+        book.Changed("Z1");
+        for (var row = 5; row <= 95; row += 5)
+        {
+            Assert.False(book.Calculator.Run(() => book[$"A{row}"] != CellValue.Num(0)));
+            Assert.Equal(100 - row, book.Calculator.WaitingCells);
+        }
+
+        Assert.True(book.Calculator.Run(() => false));
+        Assert.Equal(100, book.Calculator.Evaluations);
+        Assert.Equal(0, book.Calculator.WaitingCells);
+    }
+
+    // Three columns of formulas over one of constants, on two sheets, that read up, down, across, in ranges and in circles.
+    private static Workbook Book(int seed)
+    {
+        var random = new Random(seed);
+        var workbook = new Workbook();
+        for (var s = 0; s < 2; s++)
+        {
+            var sheet = workbook.AddSheet("Sheet" + (s + 1));
+            for (var row = 0; row < Rows; row++)
+            {
+                sheet.SetValue(new CellRef(row, 0), CellValue.Num(random.Next(10)));
+                for (var col = 1; col < 5; col++)
+                {
+                    if (random.Next(6) > 0)
+                    {
+                        sheet.SetFormula(new CellRef(row, col), RandomFormula(random));
+                    }
+                }
+            }
+        }
+
+        return workbook;
+    }
+
+    private static string RandomFormula(Random random)
+    {
+        string Cell() => (random.Next(5) == 0 ? "Sheet2!" : "") + $"{"AAABCDE"[random.Next(7)]}{random.Next(1, Rows + 1)}";
+        var row = random.Next(1, Rows - 5);
+        return random.Next(12) switch
+        {
+            0 or 1 => $"{Cell()}+{Cell()}",
+            2 => $"IF({Cell()}>4,{Cell()},{Cell()})",
+            3 => $"SUM(A{row}:B{row + random.Next(6)})",
+            4 => $"SUM(Sheet2!A{row}:A{row + 5})",
+            5 => $"COUNTIF(A1:A{Rows},{Cell()})",
+            6 => $"INDEX(A1:D{Rows},MOD(ABS({Cell()}),{Rows})+1,2)",
+            7 => $"INDIRECT(\"C\"&MOD(ABS({Cell()}),{Rows})+1)",
+            8 => $"IFERROR(1/{Cell()},\"none\")",
+            9 => $"ROWS(B1:B{row})+{Cell()}",
+            10 => $"MAX(E{row}:E{row + 3},1)",
+            _ => $"{Cell()}*2",
+        };
+    }
+
+    private static Action<Workbook, Calculator?> RandomEdit(Random random, int step, HashSet<int> kinds)
+    {
+        var (sheet, row, col) = (random.Next(4) == 0 ? 1 : 0, random.Next(Rows), random.Next(5));
+        var (number, formula) = (random.Next(10), RandomFormula(random));
+
+        // The first ones reach many formulas.
+        var kind = step == 0 ? 0 : random.Next(5);
+        kinds.Add(kind);
+        return (workbook, calculator) =>
+        {
+            var target = workbook.Sheets[sheet];
+            var first = new CellRef(row, col);
+            var range = new CellRange(first, first);
+            switch (kind)
+            {
+                case 0:
+                    target.SetValue(range.First, CellValue.Num(number));
+                    break;
+                case 1:
+                    target.SetFormula(range.First, formula);
+                    break;
+                case 2:
+                    target.SetValue(range.First, default);
+                    break;
+                case 3:
+                    range = new CellRange(first, new CellRef(row + 5, col + 1));
+                    for (var i = 0; i < 12; i++)
+                    {
+                        target.SetValue(new CellRef(row + (i / 2), col + (i % 2)), CellValue.Num(number + i));
+                    }
+
+                    break;
+                default:
+                    range = new CellRange(default, new CellRef(Rows / 2, 0));
+                    for (var i = 0; i <= Rows / 2; i++)
+                    {
+                        target.SetValue(new CellRef(i, 0), CellValue.Num((number * i) % 11));
+                    }
+
+                    break;
+            }
+
+            calculator?.CellsChanged(sheet, range);
+        };
+    }
+
+    private static void AssertEqual(Workbook expected, Calculator full, Workbook actual, Calculator calculator, string what)
+    {
+        foreach (var sheet in expected.Sheets)
+        {
+            for (var row = 0; row < Rows + 6; row++)
+            {
+                for (var col = 0; col < 7; col++)
+                {
+                    var at = new CellRef(row, col);
+                    var (left, right) = (sheet.Cells.Get(row, col), actual.Sheets[sheet.Index].Cells.Get(row, col));
+                    Assert.True(
+                        left == right && full.StateOf(sheet.Index, at) == calculator.StateOf(sheet.Index, at),
+                        $"{what}, {sheet.Name}!{at}: {CalculatedBook.Text(left)} {full.StateOf(sheet.Index, at)}, but {CalculatedBook.Text(right)} {calculator.StateOf(sheet.Index, at)}");
+                }
+            }
+        }
+
+        Assert.Equal(full.NotCurrentCells, calculator.NotCurrentCells);
+    }
+}
