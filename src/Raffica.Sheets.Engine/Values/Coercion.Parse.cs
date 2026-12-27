@@ -10,6 +10,8 @@ internal static partial class Coercion
     private const double LargestNumber = 9.99999999999999e307;
     private const double SmallestNumber = 2.2250738585072014e-308;
     private const int LargestTimePart = 9999;
+    private const int LargestFractionPart = 32767;
+    private const int LongestFractionPart = 5;
     private const int Days1904 = 1462;
 
     /// <summary>A year of two digits below this one is of this century.</summary>
@@ -21,7 +23,7 @@ internal static partial class Coercion
         number = 0;
         var trimmed = text.AsSpan().Trim(' ');
         return !trimmed.IsEmpty && trimmed.Length <= LongestText
-            && (TryAmount(trimmed, culture, out number) || TryFraction(trimmed, out number) || TryMoment(trimmed, culture, date1904, out number));
+            && (TryAmount(trimmed, culture, out number) || TryFraction(trimmed, culture.NumberFormat, out number) || TryMoment(trimmed, culture, date1904, out number));
     }
 
     /// <summary>A number with what may stand around it: a sign or parentheses, the currency of the culture and a percent sign.</summary>
@@ -168,8 +170,8 @@ internal static partial class Coercion
         }
     }
 
-    /// <summary>A whole number, a space and a fraction, as "-1 1/2".</summary>
-    private static bool TryFraction(ReadOnlySpan<char> text, out double number)
+    /// <summary>A whole number, one space and a fraction, as "-1 1/2". The whole number may have group separators.</summary>
+    private static bool TryFraction(ReadOnlySpan<char> text, NumberFormatInfo format, out double number)
     {
         number = 0;
         var negative = text[0] == '-';
@@ -180,10 +182,17 @@ internal static partial class Coercion
 
         var space = text.IndexOf(' ');
         var slash = text.IndexOf('/');
-        if (space < 0 || slash < space
-            || !TryDigits(text[..space], out var whole)
-            || !TryDigits(text[space..slash].TrimStart(' '), out var numerator)
-            || !TryDigits(text[(slash + 1)..], out var denominator)
+        if (space < 0 || slash < space)
+        {
+            return false;
+        }
+
+        var wholeText = text[..space];
+        if (wholeText.IndexOf(format.NumberDecimalSeparator, StringComparison.Ordinal) >= 0
+            || wholeText.ContainsAny('e', 'E')
+            || !TryDecimal(wholeText, format, out var whole)
+            || !TryFractionPart(text[(space + 1)..slash], out var numerator)
+            || !TryFractionPart(text[(slash + 1)..], out var denominator)
             || denominator == 0)
         {
             return false;
@@ -192,6 +201,12 @@ internal static partial class Coercion
         number = whole + ((double)numerator / denominator);
         number = negative ? -number : number;
         return true;
+    }
+
+    private static bool TryFractionPart(ReadOnlySpan<char> text, out int value)
+    {
+        value = 0;
+        return text.Length <= LongestFractionPart && TryDigits(text, out value) && value <= LargestFractionPart;
     }
 
     private static bool TryDigits(ReadOnlySpan<char> text, out int value) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
@@ -313,7 +328,7 @@ internal static partial class Coercion
 
     /// <summary>
     /// Hours, minutes and seconds as a part of a day, with AM or PM behind a space. Two parts with a fraction are minutes and seconds. One of the three
-    /// may be more than its unit holds.
+    /// may be more than its unit holds. Without AM or PM a colon or a decimal mark with nothing behind it may end the time.
     /// </summary>
     private static bool TryTime(ReadOnlySpan<char> text, CultureInfo culture, out double time)
     {
@@ -339,6 +354,7 @@ internal static partial class Coercion
         var count = 0;
         var fraction = 0.0;
         var hasFraction = false;
+        var endsInColon = false;
         while (true)
         {
             if (count == 3)
@@ -353,7 +369,7 @@ internal static partial class Coercion
             if (point >= 0)
             {
                 var decimals = part[(point + separator.Length)..];
-                if (decimals.ContainsAnyExceptInRange('0', '9'))
+                if (decimals.ContainsAnyExceptInRange('0', '9') || (decimals.IsEmpty && afternoon is not null))
                 {
                     return false;
                 }
@@ -363,13 +379,11 @@ internal static partial class Coercion
                     fraction = (fraction + (decimals[at] - '0')) / 10;
                 }
 
-                hasFraction = true;
+                hasFraction = !decimals.IsEmpty;
                 part = part[..point];
             }
 
-            // "12:" is twelve o'clock.
-            var isLeftOut = part.IsEmpty && colon < 0 && count == 1;
-            if (!isLeftOut && (!TryDigits(part, out parts[count]) || parts[count] > LargestTimePart))
+            if (!TryDigits(part, out parts[count]) || parts[count] > LargestTimePart)
             {
                 return false;
             }
@@ -381,9 +395,20 @@ internal static partial class Coercion
             }
 
             text = text[(colon + 1)..];
+            if (text.IsEmpty)
+            {
+                // "12:" is twelve o'clock, "1:2:" two minutes past one.
+                if (afternoon is not null)
+                {
+                    return false;
+                }
+
+                endsInColon = true;
+                break;
+            }
         }
 
-        if (count == 1 && afternoon is null)
+        if (count == 1 && afternoon is null && !endsInColon)
         {
             return false;
         }

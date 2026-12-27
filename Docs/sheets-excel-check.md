@@ -302,12 +302,26 @@ Asked on 2026-12-27 with `VALUE`, separators `.` and `,` set in Excel on a Germa
 | `1e308`, `1e-400` | no number |
 | `(1)`, `( 1 )`, `(1%)` | negative; `(-1)` and `-(1)` are no numbers |
 | `- 1`, `%5`, `5 %`, the currency before or behind, with or without a space | numbers; `$1` is none on a German system |
-| `1 1/2`, `-1 1/2`, `1 3/2` | 1.5, -1.5, 2.5 |
+| `1 1/2`, `-1 1/2`, `1 3/2`, `1 0/2` | 1.5, -1.5, 2.5, 1 |
+| `1 1/32767`, `1 32767/2` | numbers; `1 1/32768`, `1 32768/2`, `1 100000/7` are none: numerator and denominator go up to 32767 |
+| `1 00001/2`, `1 000001/2`, `1 1/000002` | 1.5, none, none: they have five digits at most |
+| `32768 1/2`, `2147483648 1/2`, `0000001 1/2`, `1.234 1/2` (German) | numbers: the whole part has no such limit and may have group separators; `1234567890123456789 1/2` is cut to 15 digits |
+| `1  1/2`, `1 1 /2`, `1 1/ 2`, `1e2 1/2`, `1,5 1/2` (German) | no number |
 | `25:00`, `12:99`, `1:60:00`, `1000:00` | numbers: one unit may be more than it holds; `99:99` and `10000:00` are none |
-| `12:30,5` (decimal comma) | 12 minutes 30.5 seconds |
+| `12:30,5` (decimal comma) | 12 minutes 30.5 seconds; `12:30,5 PM` is 12:12:30.5, with `AM` 0:12:30.5 |
+| `12:30,`, `12:30:45,` | 12:30 and 12:30:45: a decimal mark with no digit behind it counts for nothing |
+| `12:,`, `12:,5`, `1:,`, `12:30:,`, `12,:30`, `12:30,,5`, `12:30, PM` | no number |
+| `12 :`, `12:30:`, `1:2:`, `1:2:3:` | 12:00, 12:30, 1:02, 1:02:03 |
+| `12::`, `12::30`, `1::`, `:30`, `1:2:3::`, `12: PM`, `1:2: PM`, `12:30: PM` | no number |
 | `12:`, `1 PM`, `12:30 a`, `0:30 PM` | numbers; `12:30PM` and `13:00 PM` are none |
 | `2026-01-02 12:30`, `12:30 2026-01-02` | a date with a time; with a `T` it is none |
 | `1900-01-01`, `1900-02-29`, `1900-03-01` | 1, 60, 61 |
 | `2/1/30` (day, month, year) | a year of 1930 |
 | a tab before or behind, ` true`, `0x1A` | no number |
 | German `1.23` | a date (January 2023). **Not read by Sheets:** dates without a year or with the name of a month give `#VALUE!` |
+
+What Sheets assumes beyond these answers:
+
+- The en-US forms (month before day, `$`, the decimal point in a time, `TRUE` and `FALSE` as texts) are inferred from the answers of a German system; no English Excel was asked.
+- A year of two digits is read as 1930 to 2029. Excel follows a setting of Windows.
+- Formulas and colour rules read texts differently: a colour rule (`ExcelNumbers.TryRead`, "Colour rules" above) takes a plain number, a percentage or a date, and no group separators, times, fractions, currency or parentheses.

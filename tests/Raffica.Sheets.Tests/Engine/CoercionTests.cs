@@ -5,7 +5,10 @@ using Xunit;
 
 namespace Raffica.Sheets.Tests.Engine;
 
-/// <summary>Every expected value here was read from Excel.</summary>
+/// <summary>
+/// The texts follow what Excel answered on a German system (Docs/sheets-excel-check.md, "The engine (5.3a)"); the en-US forms are inferred from those
+/// answers. Not asked of Excel: the 1904 system, TRUE and FALSE in English, and how errors and empty values are passed on.
+/// </summary>
 public sealed class CoercionTests
 {
     private static readonly CultureInfo s_english = CultureInfo.GetCultureInfo("en-US");
@@ -53,6 +56,29 @@ public sealed class CoercionTests
     [InlineData("1:2:3", 0.0430902777777778)]
     [InlineData("12 : 30", 0.520833333333333)]
     [InlineData("12:", 0.5)]
+    [InlineData("12 :", 0.5)]
+    [InlineData("12:30:", 0.520833333333333)]
+    [InlineData("12:30 :", 0.520833333333333)]
+    [InlineData("1:2:", 0.0430555555555556)]
+    [InlineData("1:2:3:", 0.0430902777777778)]
+    [InlineData("25:2:", 1.04305555555556)]
+    [InlineData("12:99:", 0.56875)]
+    [InlineData("2026-01-02 1:2:", 46024.0430555556)]
+    [InlineData("12:30.", 0.520833333333333)]
+    [InlineData("12:30:45.", 0.521354166666667)]
+    [InlineData("2026-01-02 12:30.", 46024.5208333333)]
+    [InlineData("12:30.5 PM", 0.508686342592593)]
+    [InlineData("12:30.5 AM", 0.00868634259259259)]
+    [InlineData("1 0/2", 1)]
+    [InlineData("1 00001/2", 1.5)]
+    [InlineData("1 1/00002", 1.5)]
+    [InlineData("1 1/32767", 1.00003051850948)]
+    [InlineData("1 32767/2", 16384.5)]
+    [InlineData("0000001 1/2", 1.5)]
+    [InlineData("32768 1/2", 32768.5)]
+    [InlineData("1,234 1/2", 1234.5)]
+    [InlineData("2147483648 1/2", 2147483648.5)]
+    [InlineData("1234567890123456789 1/2", 1234567890123450000d)]
     [InlineData("25:00", 1.04166666666667)]
     [InlineData("12:99", 0.56875)]
     [InlineData("1:60:00", 0.0833333333333333)]
@@ -110,6 +136,39 @@ public sealed class CoercionTests
     [InlineData("-(1)")]
     [InlineData("(1")]
     [InlineData("1 2/0")]
+    [InlineData("1 1/32768")]
+    [InlineData("1 1/100000")]
+    [InlineData("1 32768/2")]
+    [InlineData("1 100000/7")]
+    [InlineData("1 000001/2")]
+    [InlineData("1 1/000002")]
+    [InlineData("0 1/032767")]
+    [InlineData("1  1/2")]
+    [InlineData("1 1 /2")]
+    [InlineData("1 1/ 2")]
+    [InlineData("1e2 1/2")]
+    [InlineData("1.5 1/2")]
+    [InlineData("12:.")]
+    [InlineData("12:.5")]
+    [InlineData("1:.")]
+    [InlineData("5:.")]
+    [InlineData("12:30:.")]
+    [InlineData("12.:30")]
+    [InlineData("12:30..5")]
+    [InlineData("12:30. PM")]
+    [InlineData("12:.5 PM")]
+    [InlineData("12::")]
+    [InlineData("12::30")]
+    [InlineData("1::")]
+    [InlineData(":30")]
+    [InlineData("12: PM")]
+    [InlineData("1:2: PM")]
+    [InlineData("12:30: PM")]
+    [InlineData("1:2:3: PM")]
+    [InlineData("1:2:3::")]
+    [InlineData("1:2:3:4")]
+    [InlineData("1:2.:")]
+    [InlineData("12:30:45.:")]
     [InlineData("99:99")]
     [InlineData("10000:00")]
     [InlineData("-12:30")]
@@ -134,6 +193,10 @@ public sealed class CoercionTests
     [InlineData("1.234", 1234)]
     [InlineData("1.2345", 12345)]
     [InlineData("12:30:45,5", 0.521359953703704)]
+    [InlineData("12:30,", 0.520833333333333)]
+    [InlineData("12:30:45,", 0.521354166666667)]
+    [InlineData("12:30,5 PM", 0.508686342592593)]
+    [InlineData("1.234 1/2", 1234.5)]
     [InlineData("1 \u20AC", 1)]
     [InlineData("-\u20AC1", -1)]
     [InlineData("\u20AC 1", 1)]
@@ -142,6 +205,13 @@ public sealed class CoercionTests
         Assert.True(Coercion.TryNumber(text, s_german, false, out var number));
         Assert.Equal(expected, number, Math.Max(Math.Abs(expected), 1) * 1e-13);
     }
+
+    [Theory]
+    [InlineData("12:,")]
+    [InlineData("12:,5")]
+    [InlineData("12:30, PM")]
+    [InlineData("1,5 1/2")]
+    public void AGermanTextThatIsNoNumber(string text) => Assert.False(Coercion.TryNumber(text, s_german, false, out _));
 
     [Fact]
     public void TheDollarIsNoNumberInGerman() => Assert.False(Coercion.TryNumber("$1", s_german, false, out _));
