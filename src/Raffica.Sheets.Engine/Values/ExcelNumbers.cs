@@ -1,9 +1,9 @@
 using System.Globalization;
 
-namespace Raffica.Sheets.Grid;
+namespace Raffica.Sheets.Engine.Values;
 
 /// <summary>Numbers as Excel compares and writes them: 15 digits count.</summary>
-internal static class RuleNumbers
+internal static class ExcelNumbers
 {
     private const int Digits = 15;
 

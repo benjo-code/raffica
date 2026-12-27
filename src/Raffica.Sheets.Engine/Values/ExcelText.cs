@@ -3,10 +3,10 @@ using System.Globalization;
 using System.Text;
 using Raffica.Sheets.Model;
 
-namespace Raffica.Sheets.Grid;
+namespace Raffica.Sheets.Engine.Values;
 
 /// <summary>Texts as Excel compares them.</summary>
-internal static class RuleText
+internal static class ExcelText
 {
     // Letters that are equal to two others, and the soft hyphen, which does not count.
     private static readonly (string Letter, string Same)[] s_same =
@@ -21,7 +21,7 @@ internal static class RuleText
     public static string? Of(in CellValue value, CultureInfo culture) => value.Kind switch
     {
         CellKind.Text => value.Text ?? string.Empty,
-        CellKind.Number => RuleNumbers.TextOf(value.Number, culture),
+        CellKind.Number => ExcelNumbers.TextOf(value.Number, culture),
         CellKind.Bool => value.Number != 0 ? "TRUE" : "FALSE",
         CellKind.Error => null,
         _ => string.Empty,

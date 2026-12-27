@@ -1,4 +1,5 @@
 using System.Globalization;
+using Raffica.Sheets.Engine.Values;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Grid;
@@ -51,8 +52,8 @@ internal sealed record Operand(CellKind Kind, double Number, string Text)
         var kind = value.Kind == CellKind.Empty ? Kind : value.Kind;
         return kind == CellKind.Error ? null
             : kind != Kind ? Rank(kind).CompareTo(Rank(Kind))
-            : kind == CellKind.Text ? RuleText.Compare(value.Text ?? string.Empty, Text, culture)
-            : RuleNumbers.Compare(value.Number, Number);
+            : kind == CellKind.Text ? ExcelText.Compare(value.Text ?? string.Empty, Text, culture)
+            : ExcelNumbers.Compare(value.Number, Number);
     }
 
     public CellValue ToValue() => new(Kind, Number, Kind == CellKind.Text ? Text : null, CellError.None);
