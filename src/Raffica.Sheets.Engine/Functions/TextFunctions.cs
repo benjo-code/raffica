@@ -7,12 +7,10 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Engine.Functions;
 
-// Read from Excel (testdata/sheets-functions). Positions and lengths are UTF-16 units, as in Excel for a file without a compatibility version.
+// Read from Excel (testdata/sheets-functions). Positions and lengths are UTF-16 units, as in Excel for a file without a compatibility version; where version 2
+// would count differently nothing is calculated (ToCountedText).
 internal static class TextFunctions
 {
-    /// <summary>The most characters of a cell text.</summary>
-    private const int LongestText = 32_767;
-
     /// <summary>The longest text SEARCH looks for.</summary>
     private const int LongestPattern = 255;
 
@@ -21,7 +19,7 @@ internal static class TextFunctions
 
     public static FormulaValue Len(EvaluationContext context, ReadOnlySpan<Node> arguments) => context.Lift(
         arguments,
-        static (context, values) => context.ToText(values[0], out var text) is var error and not CellError.None
+        static (context, values) => context.ToCountedText(values[0], out var text) is var error and not CellError.None
             ? CellValue.Err(error)
             : CellValue.Num(text.Length));
 
@@ -37,7 +35,7 @@ internal static class TextFunctions
         arguments,
         static (context, values) =>
         {
-            var error = context.ToText(values[0], out var text);
+            var error = context.ToCountedText(values[0], out var text);
             var (start, count) = (0.0, 0.0);
             error = error != CellError.None ? error : context.ToNumber(values[1], out start);
             error = error != CellError.None ? error : context.ToNumber(values[2], out count);
@@ -156,7 +154,7 @@ internal static class TextFunctions
 
             var times = Math.Floor(count);
             // The length is known before anything is made.
-            if (count < 0 || times >= TooMany || times * text.Length > LongestText)
+            if (count < 0 || times >= TooMany || times * text.Length > EvaluationContext.LongestText)
             {
                 return CellValue.Err(CellError.Value);
             }
@@ -197,7 +195,7 @@ internal static class TextFunctions
                 return FormulaValue.Error(error);
             }
 
-            if (result.Length + text.Length > LongestText)
+            if (result.Length + text.Length > EvaluationContext.LongestText)
             {
                 return FormulaValue.Error(CellError.Calc);
             }
@@ -223,7 +221,7 @@ internal static class TextFunctions
                         return CellValue.Err(error);
                     }
 
-                    result.Append(text.AsSpan(0, Math.Min(text.Length, LongestText - result.Length)));
+                    result.Append(text.AsSpan(0, Math.Min(text.Length, EvaluationContext.LongestText - result.Length)));
                 }
 
                 return context.Text(result.ToString());
@@ -281,7 +279,7 @@ internal static class TextFunctions
     // LEFT and RIGHT.
     private static CellValue End(EvaluationContext context, ReadOnlySpan<CellValue> values, bool fromRight)
     {
-        var error = context.ToText(values[0], out var text);
+        var error = context.ToCountedText(values[0], out var text);
         var count = 1.0;
         if (error == CellError.None && values.Length > 1)
         {
@@ -302,8 +300,8 @@ internal static class TextFunctions
     {
         start = 1;
         within = string.Empty;
-        var error = context.ToText(values[0], out find);
-        error = error != CellError.None ? error : context.ToText(values[1], out within);
+        var error = context.ToCountedText(values[0], out find);
+        error = error != CellError.None ? error : context.ToCountedText(values[1], out within);
         if (error == CellError.None && values.Length > 2)
         {
             error = context.ToNumber(values[2], out var number);
@@ -332,7 +330,7 @@ internal static class TextFunctions
             }
 
             // Stopped here the builder never holds much more than a cell takes.
-            if ((long)result.Length + at - copied + replacement.Length > LongestText)
+            if ((long)result.Length + at - copied + replacement.Length > EvaluationContext.LongestText)
             {
                 return CellValue.Err(CellError.Value);
             }
@@ -345,7 +343,7 @@ internal static class TextFunctions
             }
         }
 
-        return result.Length + text.Length - copied > LongestText
+        return result.Length + text.Length - copied > EvaluationContext.LongestText
             ? CellValue.Err(CellError.Value)
             : context.Text(result.Append(text, copied, text.Length - copied).ToString());
     }

@@ -7,7 +7,7 @@ namespace Raffica.Sheets.Engine.Values;
 internal static partial class ExcelCase
 {
     /// <summary>The characters in front of which LOWER writes the sigma that ends a word, as at the end of the text.</summary>
-    private const string EndsAWord = " !\"#$%&'+,-./:;<=>?@[\\]_{|}";
+    private const string EndsAWord = "\t\n\r !\"#$%&'+,-./:;<=>?@[\\]_{|}";
 
     public static string Upper(string text) => string.Create(text.Length, text, static (span, text) =>
     {

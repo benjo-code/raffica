@@ -89,6 +89,7 @@ public static class WorkbookComparer
 
         report.AddIf(expected.ActiveSheet != actual.ActiveSheet, Where, "active sheet");
         report.AddIf(expected.Date1904 != actual.Date1904, Where, "date1904");
+        report.AddIf(expected.CompatibilityVersion != actual.CompatibilityVersion, Where, "compatibility version");
         report.AddIf(expected.IsTruncated != actual.IsTruncated, Where, "truncated");
         report.AddIf(!Same(expected.Calc, actual.Calc), Where, "calc settings");
         report.AddIf(!Same(expected.Theme, actual.Theme), Where, "theme");

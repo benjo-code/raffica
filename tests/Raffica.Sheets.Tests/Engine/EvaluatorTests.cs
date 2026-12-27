@@ -202,4 +202,96 @@ public sealed class EvaluatorTests
 
         public void Reads(int sheet, CellRange range) => Read.Add($"{sheet}!{range}");
     }
+
+    [Theory]
+    [InlineData("LEN(\"\U0001F600\")")]
+    [InlineData("LEN(A1)")]
+    [InlineData("LEFT(\"\U0001F600ab\",2)")]
+    [InlineData("RIGHT(\"ab\U0001F600\")")]
+    [InlineData("MID(\"\U0001F600ab\",2,1)")]
+    [InlineData("FIND(\"a\",\"\U0001F600a\")")]
+    [InlineData("FIND(\"\U0001F600\",\"a\")")]
+    [InlineData("SEARCH(\"?b\",\"\U0001F600b\")")]
+    [InlineData("IFERROR(LEN(\"\U0001F600\"),1)")]
+    public void CharactersOfTwoUnitsAreNotCountedInAFileOfCompatibilityVersion2(string formula)
+    {
+        var book = CalcBook.With(("A1", "\U0001F600"));
+        book.Workbook.CompatibilityVersion = 2;
+
+        var outcome = book.Evaluator.Calculate(Tree(book, formula), 0, default, isArray: false, null, out var result);
+
+        Assert.True(outcome == Outcome.Refused && result is null, formula);
+    }
+
+    [Fact]
+    public void WithoutTheSettingACharacterOfTwoUnitsCountsAsTwo()
+    {
+        var book = new CalcBook();
+
+        Assert.Equal(Num(2), book.One("LEN(\"\U0001F600\")"));
+        book.Workbook.CompatibilityVersion = 1;
+        Assert.Equal(Num(2), book.One("LEN(\"\U0001F600\")"));
+        book.Workbook.CompatibilityVersion = 2;
+        Assert.Equal(Num(2), book.One("LEN(\"ab\")"));
+        Assert.Equal(CellValue.Str("\U0001F600"), book.One("TRIM(\" \U0001F600 \")"));
+    }
+
+    // Excel reads a date in these, or may in another language: Sheets cannot, so it gives no value.
+    [Theory]
+    [InlineData("de-DE", "4. März 2026")]
+    [InlineData("de-DE", "4.März.2026")]
+    [InlineData("de-DE", "4M\u00C4RZ")]
+    [InlineData("de-DE", "4. Mär. 2026")]
+    [InlineData("de-DE", "4. Mrz 2026")]
+    [InlineData("de-DE", "4. Septem 2026")]
+    [InlineData("de-DE", "4. Dez. 2026")]
+    [InlineData("de-DE", "4 Okt 2026")]
+    [InlineData("de-DE", "März 2026")]
+    [InlineData("de-DE", "Mär 4")]
+    [InlineData("de-DE", "4. März 2026 12:00")]
+    [InlineData("de-DE", "March 4, 2026")]
+    [InlineData("de-DE", "4-Mar")]
+    [InlineData("en-US", "4 May")]
+    [InlineData("de-DE", "4.3")]
+    [InlineData("de-DE", "4/3")]
+    [InlineData("de-DE", "4-3")]
+    [InlineData("de-DE", "4 / 3")]
+    [InlineData("de-DE", "1.20")]
+    [InlineData("de-DE", "10/20")]
+    [InlineData("de-DE", "3/2026")]
+    [InlineData("de-DE", "4. 3. 2026")]
+    [InlineData("de-DE", "4/3 12:00 PM")]
+    [InlineData("en-US", "4/3")]
+    [InlineData("en-US", "12:00 4-3")]
+    public void ADateTextThatSheetsCannotReadIsRefused(string culture, string text)
+    {
+        var book = CalcBook.With(("A1", text));
+        var evaluator = new FormulaEvaluator(book.Workbook, new CalcOptions(CultureInfo.GetCultureInfo(culture), () => default));
+
+        foreach (var formula in new[] { "A1+0", "YEAR(A1)", "-A1", "IFERROR(MONTH(A1),0)" })
+        {
+            var tree = Tree(book, formula);
+            var outcome = evaluator.Calculate(tree, 0, default, isArray: false, null, out var result);
+
+            Assert.True(outcome == Outcome.Refused && result is null, formula);
+        }
+    }
+
+    [Theory]
+    [InlineData("de-DE", "abc")]
+    [InlineData("de-DE", "März")]
+    [InlineData("de-DE", "Item 4")]
+    [InlineData("de-DE", "Marz 4")]
+    [InlineData("de-DE", "4 3")]
+    [InlineData("de-DE", "4.3.")]
+    [InlineData("de-DE", "4/3/")]
+    [InlineData("de-DE", "1/2/3/4")]
+    [InlineData("en-US", "1.2.3.4")]
+    public void AnOtherTextIsNoNumber(string culture, string text)
+    {
+        var book = CalcBook.With(("A1", text));
+        var evaluator = new FormulaEvaluator(book.Workbook, new CalcOptions(CultureInfo.GetCultureInfo(culture), () => default));
+
+        Assert.Equal(Err(CellError.Value), evaluator.Evaluate(0, default, "A1+0", isArray: false)[0, 0]);
+    }
 }

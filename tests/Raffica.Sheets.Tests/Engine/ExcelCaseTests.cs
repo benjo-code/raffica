@@ -19,4 +19,15 @@ public sealed class ExcelCaseTests
 
     [Fact]
     public void LowerIsExcels() => Assert.Equal("1616E7F142870B2853442C4A369299C3449456BDFF3333100C2DD16AFE041BB2", HashOf(ExcelCase.Lower));
+
+    // Excel's answers (probed 2026-12-27, Docs/sheets-excel-check.md): every code below U+10000 behind a capital sigma was asked.
+    [Fact]
+    public void LowerWritesTheSigmaThatEndsAWordBeforeTheSameCharactersAsExcel()
+    {
+        var enders = Enumerable.Range(1, 0xFFFF).Where(c => ExcelCase.Lower("\u03A3" + (char)c)[0] == '\u03C2');
+
+        Assert.Equal(
+            [9, 10, 13, 32, 33, 34, 35, 36, 37, 38, 39, 43, 44, 45, 46, 47, 58, 59, 60, 61, 62, 63, 64, 91, 92, 93, 95, 123, 124, 125],
+            enders);
+    }
 }

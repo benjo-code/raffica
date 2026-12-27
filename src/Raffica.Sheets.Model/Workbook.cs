@@ -41,6 +41,12 @@ public sealed class Workbook : IChangeOwner
     /// <summary>Whether day 0 of the dates is in 1904 and not in 1900. Belongs to the file: a change would move every date.</summary>
     public bool Date1904 { get; internal set; }
 
+    /// <summary>
+    /// The compatibility version the file sets, 0 without one. From 2 on Excel counts a character outside the Basic Multilingual Plane as one in the functions
+    /// that count characters. Belongs to the file.
+    /// </summary>
+    public int CompatibilityVersion { get; internal set; }
+
     /// <summary>The colours and fonts of the theme, null without a theme part that can be read. Belongs to the file.</summary>
     public WorkbookTheme? Theme { get; internal set; }
 

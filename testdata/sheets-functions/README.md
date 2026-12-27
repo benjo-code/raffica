@@ -31,7 +31,9 @@ These are not in `cases.tsv`.
 | `(-1)^2^31`, `(-1)^2^40`, `(-1)^2^53` | 1 | 1 (the same; only the exponents above are refused by Excel) |
 | Several areas, `(A1,A2)`, outside of a function that takes any number of values | calculated by some functions, such as `COUNT` | taken by the aggregate functions only, elsewhere refused |
 | `LET`, `A1#` and functions that are not implemented yet | calculated | refused |
-| `LEN`, `MID`, `FIND` and other positions of a character outside the Basic Multilingual Plane (an emoji), in a workbook with compatibility version 2 (new workbooks) | it counts as one character | two (UTF-16 units), as Excel counts in a file without that setting; the engine does not read the setting |
+| `LEN`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH` of a text with a character outside the Basic Multilingual Plane (an emoji), in a workbook with compatibility version 2 (new workbooks) | it counts as one character | refused (in a file without that setting both count two) |
+| A text that names a date with the name of a month (`YEAR("4. März 2026")`, `"Mär 4"`), without a year (`"4/3"`, `"4.3"`), as month and year (`"3/2026"`) or with spaces (`"4. 3. 2026"`), where a number is wanted | the number of the date (which names it knows depends on its language) | refused |
+| A text that only looks like one of those (`"Item 4 May"`, `"13/13"`, `"Mittwoch 4. März 2026"`) | `#VALUE!` in a German Excel | refused |
 | `SEARCH("A","ᴬ")` and other compatibility forms of a letter (superscripts, modifier letters, Arabic presentation forms, CJK radicals) | found | `#VALUE!` |
 | A formula that would hold more than 40,000,000 array values or make more than 100,000,000 characters of texts | calculated, or out of memory | refused |
 

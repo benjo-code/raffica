@@ -19,7 +19,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     private const int ValuesPerCheck = 65_536;
 
     /// <summary>The most characters of a cell text.</summary>
-    private const int LongestText = 32_767;
+    internal const int LongestText = 32_767;
 
     /// <summary>The smallest number a cell holds; Excel makes 0 of what is nearer to it.</summary>
     private const double SmallestNumber = 2.2250738585072014e-308;
@@ -251,10 +251,35 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     public FormulaValue Whole(FormulaValue value) =>
         value.Kind == FormulaValueKind.Reference && value.Range.First != value.Range.Last ? ReadArray(value.Sheet, value.Range) : Dereference(value);
 
-    public CellError ToNumber(in CellValue value, out double number) => Coercion.ToNumber(value, Culture, Date1904, out number);
+    /// <summary>The number of a value. A text that may be a date for Excel and that Sheets cannot read ends the calculation: it has no value of its own.</summary>
+    public CellError ToNumber(in CellValue value, out double number)
+    {
+        var error = Coercion.ToNumber(value, Culture, Date1904, out number);
+        if (error == CellError.Value && value.Kind == CellKind.Text && Coercion.MayBeADate(value.Text ?? string.Empty, Culture))
+        {
+            throw Refused();
+        }
+
+        return error;
+    }
 
     /// <summary>The text of a value as an argument of a text function; the error when it is one.</summary>
     public CellError ToText(in CellValue value, out string text) => Coercion.ToText(value, Culture, out text);
+
+    /// <summary>
+    /// As <see cref="ToText"/> for a function that counts characters. In a workbook of compatibility version 2 Excel counts a character of two units as one,
+    /// which Sheets does not: such a text ends the calculation.
+    /// </summary>
+    public CellError ToCountedText(in CellValue value, out string text)
+    {
+        var error = ToText(value, out text);
+        if (workbook.CompatibilityVersion >= 2 && text.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF'))
+        {
+            throw Refused();
+        }
+
+        return error;
+    }
 
     private static CalculationStoppedException Refused() => new(Outcome.Refused);
 

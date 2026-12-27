@@ -445,4 +445,20 @@ public sealed class ReaderElementTests
         Assert.True(file.IsComplete);
         Assert.Throws<InvalidOperationException>(() => file.Workbook.Sheets[1].SetValue(default, default));
     }
+
+    [Theory]
+    [InlineData("<xlwcv:version setVersion=\"2\"/>", 2)]
+    [InlineData("<xlwcv:version setVersion=\"1\"/>", 1)]
+    [InlineData("<xlwcv:version/>", 0)]
+    [InlineData("<xlwcv:version setVersion=\"new\"/>", 2)]
+    public void TheCompatibilityVersionOfTheWorkbookIsRead(string element, int expected)
+    {
+        var extensions = "<extLst><ext uri=\"{D14903EA-33C4-47F7-8F05-3474C54BE107}\" "
+            + $"xmlns:xlwcv=\"http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion\">{element}</ext></extLst>";
+
+        using var file = XlsxFile.Open(new XlsxBuilder().Sheet().Workbook(after: extensions).Build());
+
+        Assert.Equal(expected, file.Workbook.CompatibilityVersion);
+        Assert.Contains(file.Workbook.Unknown.Elements, e => e.LocalName == "extLst" && e.Xml.Contains("xlwcv:version", StringComparison.Ordinal));
+    }
 }

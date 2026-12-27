@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Raffica.Sheets.Engine.Values;
 
-// The forms were read from Excel (Docs/sheets-excel-check.md). Not read: dates without a year or with the name of a month.
+// The forms were read from Excel (Docs/sheets-excel-check.md). Not read: dates without a year, with the name of a month or with spaces (MayBeADate).
 internal static partial class Coercion
 {
     private const int LongestText = 255;
@@ -24,6 +24,124 @@ internal static partial class Coercion
         var trimmed = text.AsSpan().Trim(' ');
         return !trimmed.IsEmpty && trimmed.Length <= LongestText
             && (TryAmount(trimmed, culture, out number) || TryFraction(trimmed, culture.NumberFormat, out number) || TryMoment(trimmed, culture, date1904, out number));
+    }
+
+    /// <summary>
+    /// Whether a text that is no number for <see cref="TryNumber"/> may be a date for Excel: a name of a month of the culture or of English beside a digit,
+    /// or two or three numbers with a date separator between them, with or without a time. Wider than what Excel reads: what it is true for gets no value.
+    /// </summary>
+    public static bool MayBeADate(string text, CultureInfo culture)
+    {
+        var trimmed = text.AsSpan().Trim(' ');
+        if (trimmed.Length > LongestText || !trimmed.ContainsAnyInRange('0', '9'))
+        {
+            return false;
+        }
+
+        if (NamesAMonth(trimmed, culture.DateTimeFormat) || NamesAMonth(trimmed, DateTimeFormatInfo.InvariantInfo) || IsNumbersOfADate(trimmed, culture))
+        {
+            return true;
+        }
+
+        for (var at = 1; at < trimmed.Length - 1; at++)
+        {
+            if (trimmed[at] != ' ')
+            {
+                continue;
+            }
+
+            var first = trimmed[..at].TrimEnd(' ');
+            var second = trimmed[(at + 1)..].TrimStart(' ');
+            if ((IsNumbersOfADate(first, culture) && TryTime(second, culture, out _)) || (TryTime(first, culture, out _) && IsNumbersOfADate(second, culture)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A word that is a name or a short name of a month, or the first three letters or more of a name. "Mrz" is Excel's German short name of March.
+    private static bool NamesAMonth(ReadOnlySpan<char> text, DateTimeFormatInfo format)
+    {
+        var at = 0;
+        while (at < text.Length)
+        {
+            var start = at;
+            while (at < text.Length && char.IsLetter(text[at]))
+            {
+                at++;
+            }
+
+            if (at == start)
+            {
+                at++;
+                continue;
+            }
+
+            var word = text[start..at];
+            if (word.Equals("Mrz", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            for (var month = 0; month < 12; month++)
+            {
+                if (IsMonth(word, format.MonthNames[month], format.AbbreviatedMonthNames[month])
+                    || IsMonth(word, format.MonthGenitiveNames[month], format.AbbreviatedMonthGenitiveNames[month]))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        static bool IsMonth(ReadOnlySpan<char> word, string name, string shortName) =>
+            word.Equals(shortName.AsSpan().TrimEnd('.'), StringComparison.OrdinalIgnoreCase)
+            || (word.Length >= 3 && name.AsSpan().StartsWith(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Two or three numbers of up to four digits with "/", "-", "." or the date separator of the culture between them, with spaces or without.
+    private static bool IsNumbersOfADate(ReadOnlySpan<char> text, CultureInfo culture)
+    {
+        var separator = culture.DateTimeFormat.DateSeparator;
+        var (at, numbers) = (0, 0);
+        while (true)
+        {
+            var start = at;
+            while (at < text.Length && char.IsAsciiDigit(text[at]))
+            {
+                at++;
+            }
+
+            if (at - start is 0 or > 4)
+            {
+                return false;
+            }
+
+            numbers++;
+            if (at == text.Length)
+            {
+                return numbers is 2 or 3;
+            }
+
+            at += text[at..].Length - text[at..].TrimStart(' ').Length;
+            if (text[at..].StartsWith(separator, StringComparison.Ordinal))
+            {
+                at += separator.Length;
+            }
+            else if (at < text.Length && text[at] is '/' or '-' or '.')
+            {
+                at++;
+            }
+            else
+            {
+                return false;
+            }
+
+            at += text[at..].Length - text[at..].TrimStart(' ').Length;
+        }
     }
 
     /// <summary>A number with what may stand around it: a sign or parentheses, the currency of the culture and a percent sign.</summary>

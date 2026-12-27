@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml;
 using Raffica.Sheets.Model;
 
@@ -36,6 +37,9 @@ internal static class WorkbookReader
                     workbook.Date1904 = ElementAttributes.IsTrue(reader.GetAttribute("date1904"));
                     Keep(reader, workbook, partName, totals);
                     break;
+                case "extLst":
+                    ReadExtensions(reader, workbook, partName, totals);
+                    break;
                 case "bookViews":
                     // Element 1 is the first view, whose active tab counts.
                     Keep(reader, workbook, partName, totals, (attribute, element) => element == 1 && attribute.LocalName == "activeTab" && attribute.Prefix.Length == 0);
@@ -53,6 +57,19 @@ internal static class WorkbookReader
         var name = reader.LocalName;
         workbook.Unknown.Elements.Fill(new UnknownElement(name, XmlCapture.Element(reader, partName, leaveOut)));
     }
+
+    // The list is kept whole; only the version is read from it, the one attribute of its name.
+    private static void ReadExtensions(XmlReader reader, Workbook workbook, string partName, ReadTotals totals) =>
+        Keep(reader, workbook, partName, totals, (attribute, _) =>
+        {
+            if (attribute.LocalName == "setVersion" && attribute.Prefix.Length == 0)
+            {
+                // A version that cannot be read is taken for the one in which counting differs: then nothing is calculated that might be wrong.
+                workbook.CompatibilityVersion = int.TryParse(attribute.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : 2;
+            }
+
+            return false;
+        });
 
     private static void ReadCalc(XmlReader reader, Workbook workbook, string partName)
     {
