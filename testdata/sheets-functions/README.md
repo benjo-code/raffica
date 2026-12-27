@@ -25,13 +25,14 @@ These are not in `cases.tsv`.
 
 | Formula | Excel | Raffica Sheets |
 | --- | --- | --- |
-| `TRUE&""` | `WAHR` (the language of the user interface) | `TRUE` |
+| `TRUE&""`, `LEFT(TRUE,3)` and other texts of a logical value | `WAHR`, `WAH` (the language of the user interface) | `TRUE`, `TRU` |
 | `IF("TRUE",1,2)`, `AND("TRUE")` | `#VALUE!` in a German Excel, which takes `"WAHR"` | 1 and TRUE; `"WAHR"` is no logical value |
 | `(-1)^10000000000`, `(-1)^1000000000000`, `(-1)^1E+15`, `(-1)^2^50` | `#NUM!` | 1 |
 | `(-1)^2^31`, `(-1)^2^40`, `(-1)^2^53` | 1 | 1 (the same; only the exponents above are refused by Excel) |
 | Several areas, `(A1,A2)`, outside of a function that takes any number of values | calculated by some functions, such as `COUNT` | taken by the aggregate functions only, elsewhere refused |
 | `LET`, `A1#` and functions that are not implemented yet | calculated | refused |
-
+| `LEN`, `MID`, `FIND` and other positions of a character outside the Basic Multilingual Plane (an emoji), in a workbook with compatibility version 2 (new workbooks) | it counts as one character | two (UTF-16 units), as Excel counts in a file without that setting; the engine does not read the setting |
+| `SEARCH("A","ᴬ")` and other compatibility forms of a letter (superscripts, modifier letters, Arabic presentation forms, CJK radicals) | found | `#VALUE!` |
 | A formula that would hold more than 40,000,000 array values or make more than 100,000,000 characters of texts | calculated, or out of memory | refused |
 
 Refused means that the engine gives no value of its own: the stored result of the file stays, and a formula without one shows `#NAME?`.

@@ -26,6 +26,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     private long _values;
     private long _characters;
+    private DateTime? _now;
 
     // A normal formula: whether an IF with an array condition takes its ranges whole here (an argument of SUM) or intersects them (an operand of "+").
     private bool _takesRanges;
@@ -33,6 +34,9 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
     public CultureInfo Culture => options.Culture;
 
     public bool Date1904 => workbook.Date1904;
+
+    /// <summary>The time of the calculation, the same wherever the formula asks for it.</summary>
+    public DateTime Now => _now ??= options.Now();
 
     /// <summary>A number as a result: #NUM! when it is none, 0 when it is too small for a cell.</summary>
     public static CellValue Number(double number) => !double.IsFinite(number)
@@ -248,6 +252,9 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         value.Kind == FormulaValueKind.Reference && value.Range.First != value.Range.Last ? ReadArray(value.Sheet, value.Range) : Dereference(value);
 
     public CellError ToNumber(in CellValue value, out double number) => Coercion.ToNumber(value, Culture, Date1904, out number);
+
+    /// <summary>The text of a value as an argument of a text function; the error when it is one.</summary>
+    public CellError ToText(in CellValue value, out string text) => Coercion.ToText(value, Culture, out text);
 
     private static CalculationStoppedException Refused() => new(Outcome.Refused);
 
