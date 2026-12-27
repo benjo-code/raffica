@@ -1153,66 +1153,65 @@ jobs:
 
       # The Sheets app (target sheets), the cases of milestone 5.2.3 (bench/shell-probe/README.md, "Measuring the Sheets app"). Every run gets a settings folder of its own, so a measurement never reads or writes the
       # settings or the instance pipe of the user. The mode in the CSV is "sheets". The small files come from testdata/sheets-corpus of the checkout, the files of 1,000,000 rows from out/sheets-data (generated above).
-      # A failing case does not stop the others.
+      # A failing case does not stop the others. `--machine` writes the platform into the CSV instead of the host name, which can hold the name of a person (the CSVs are committed under Docs/measurements/).
       - name: Cold start (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case cold --testdata out/sheets-data --out ${{ env.OUT }}/cold.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case cold --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/cold.csv
 
       - name: Warm start (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case warm --testdata out/sheets-data --out ${{ env.OUT }}/warm.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case warm --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/warm.csv
 
       - name: CSV of 1,000,000 rows to the first cells (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case csv-1m --testdata out/sheets-data --out ${{ env.OUT }}/csv-1m.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case csv-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/csv-1m.csv
 
       - name: XLSX of 1,000,000 rows to the first cells (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case xlsx-1m --testdata out/sheets-data --out ${{ env.OUT }}/xlsx-1m.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case xlsx-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/xlsx-1m.csv
 
       - name: Second file in a running instance (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second --testdata out/sheets-data --out ${{ env.OUT }}/second.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/second.csv
 
       - name: Second file, CSV of 1,000,000 rows (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second-csv-1m --testdata out/sheets-data --out ${{ env.OUT }}/second-csv-1m.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second-csv-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/second-csv-1m.csv
 
       - name: Second file, XLSX of 1,000,000 rows (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second-xlsx-1m --testdata out/sheets-data --out ${{ env.OUT }}/second-xlsx-1m.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case second-xlsx-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/second-xlsx-1m.csv
 
       - name: Scrolling the CSV of 1,000,000 rows (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case scroll-csv --testdata out/sheets-data --out ${{ env.OUT }}/scroll-csv.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case scroll-csv --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/scroll-csv.csv
 
       - name: Scrolling the XLSX of 1,000,000 rows (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case scroll-xlsx --testdata out/sheets-data --out ${{ env.OUT }}/scroll-xlsx.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case scroll-xlsx --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/scroll-xlsx.csv
 
       - name: Jumps to the last cell and back, CSV (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-csv --testdata out/sheets-data --out ${{ env.OUT }}/jump-csv.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-csv --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/jump-csv.csv
 
       - name: Jumps to the last cell and back, XLSX (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-xlsx --testdata out/sheets-data --out ${{ env.OUT }}/jump-xlsx.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-xlsx --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/jump-xlsx.csv
 
       - name: Memory with the CSV of 1,000,000 rows open (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-csv --testdata out/sheets-data --out ${{ env.OUT }}/memory-csv.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-csv --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/memory-csv.csv
 
       - name: Memory with the XLSX of 1,000,000 rows open (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-xlsx --testdata out/sheets-data --out ${{ env.OUT }}/memory-xlsx.csv
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-xlsx --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/memory-xlsx.csv
 
       - name: Size (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
-        run: dotnet run bench/shell-probe/measure.cs -- size --target sheets --publish-dir out/app --fonts-dir ${{ env.MEASURED_PREFIX }}${{ env.FONTS }} --out ${{ env.OUT }}/size.csv
+        run: dotnet run bench/shell-probe/measure.cs -- size --target sheets --machine ${{ inputs.platform }} --publish-dir out/app --fonts-dir ${{ env.MEASURED_PREFIX }}${{ env.FONTS }} --out ${{ env.OUT }}/size.csv
 
-      # The verdict against the limits of the Sheets app (s_sheetsBudgets in measure.cs; the library bench above judges its own). The table holds the fixed limits of milestone 5.2 only, and for Linux only (the second file with
-      # 1,000,000 rows, the scroll frames and the jump), until the budgets of milestone 5.2.3 are recorded. On Linux the check judges those and lists the app metrics as "not judged". On Windows and macOS it has no limit
-      # at all: it prints the medians into the job summary and fails with "no limits recorded for target sheets" (exit code 2), never a pass.
+      # The verdict against the limits of the Sheets app (s_sheetsBudgets in measure.cs, Docs/DECISIONS.md, "Raffica Sheets: speed and memory budgets (M5.2c)"; the library bench above judges its own): the app budgets on all
+      # three platforms, and for Linux only also the fixed limits of milestone 5.2 (the second file with 1,000,000 rows, the scroll frames and the jump), which Windows and macOS list as "not judged".
       - name: Check against the limits (sheets, Windows)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' && runner.os == 'Windows' }}
         shell: powershell

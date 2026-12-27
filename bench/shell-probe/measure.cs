@@ -2922,13 +2922,20 @@ static class CheckCommand
     /// <summary>See <see cref="SheetsSecondLargeBudget"/>.</summary>
     public const double SheetsJumpBudget = 40;
 
-    // THE limit table of the Sheets app (target sheets), the only place for these numbers. So far it holds the fixed limits only; the budgets of the app (cold, warm, csv-1m, xlsx-1m, second, memory, size, zip)
-    // are entered from the runs on the three machines.
+    // THE limit table of the Sheets app (target sheets), the only place for these numbers (Docs/DECISIONS.md, "Raffica Sheets: speed and memory budgets (M5.2c)"). The app rows (cold, warm, csv-1m, xlsx-1m, second,
+    // memory, size, zip) are the medians of one run on each machine, all of commit 00ee38b2 (CSVs in Docs/measurements/sheets-app-2026-12-26/): the Linux laptop on mains (measure.yml run 52016211147), the Intel Mac
+    // (run 52016215016) and the Windows PC, measured by hand. They are rounded up by the PDF rule (time to 10 ms, memory to 5 MiB, size to 1 MiB) and the limit is budget x 1.25. Memory is private bytes on Windows and
+    // the working set elsewhere. The time and memory rows of macos bind the Intel Mac only; its size and zip, those of osx-x64, bind osx-arm64 too. The five fixed limits stand for Linux only. A miss is a finding for
+    // the owner, never a loosened number; a change is a new decisions entry.
     private static readonly Dictionary<string, Dictionary<string, double>> s_sheetsBudgets = new()
     {
-        ["windows"] = [],
-        ["linux"] = new() { ["second-csv"] = SheetsSecondLargeBudget, ["second-xlsx"] = SheetsSecondLargeBudget, ["scroll-p95"] = SheetsScrollP95Budget, ["scroll-p99"] = SheetsScrollP99Budget, ["jump"] = SheetsJumpBudget },
-        ["macos"] = [],
+        ["windows"] = new() { ["cold"] = 240, ["warm"] = 240, ["csv-1m"] = 310, ["xlsx-1m"] = 280, ["second"] = 40, ["memory-csv"] = 265, ["memory-xlsx"] = 460, ["size"] = 54, ["zip"] = 23 },
+        ["linux"] = new()
+        {
+            ["cold"] = 290, ["warm"] = 280, ["csv-1m"] = 320, ["xlsx-1m"] = 290, ["second"] = 30, ["memory-csv"] = 375, ["memory-xlsx"] = 565, ["size"] = 52, ["zip"] = 23,
+            ["second-csv"] = SheetsSecondLargeBudget, ["second-xlsx"] = SheetsSecondLargeBudget, ["scroll-p95"] = SheetsScrollP95Budget, ["scroll-p99"] = SheetsScrollP99Budget, ["jump"] = SheetsJumpBudget,
+        },
+        ["macos"] = new() { ["cold"] = 770, ["warm"] = 770, ["csv-1m"] = 880, ["xlsx-1m"] = 820, ["second"] = 60, ["memory-csv"] = 340, ["memory-xlsx"] = 530, ["size"] = 53, ["zip"] = 24 },
     };
 
     /// <summary>The message of a check of the Sheets app when none of the metrics it judges has a limit.</summary>
@@ -3850,13 +3857,7 @@ static class SelfTest
     /// </summary>
     private static void RecordedMeasurementsTests()
     {
-        string? folder = null;
-        for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null && folder is null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "Docs", "measurements");
-            folder = Directory.Exists(Path.Combine(candidate, "pdf-viewer-2026-11-04")) ? candidate : null;
-        }
-
+        var folder = MeasurementsFolder();
         Expect("pdf measurements: the committed CSVs are found (run the selftest from the repository)", folder is not null, true);
         if (folder is null)
         {
@@ -3873,23 +3874,34 @@ static class SelfTest
             var pattern = Path.Combine(folder, subfolder, "*.csv");
             Expect($"pdf measurements {platform}: check exits 0 on the committed CSVs", CheckCommand.Execute(Options.Parse(["--target", "pdf", "--platform", platform, "--in", pattern], out _)!), 0);
 
-            var rows = new List<BudgetsCommand.Row>();
-            foreach (var path in BudgetsCommand.Expand(pattern))
-            {
-                foreach (var line in File.ReadLines(path).Skip(1).Where(l => l.Length > 0))
-                {
-                    var p = line.Split(',');
-                    rows.Add(new BudgetsCommand.Row(p[0], p[1], p[2], p[3], double.Parse(p[4], CultureInfo.InvariantCulture), p[5]));
-                }
-            }
-
-            var results = CheckCommand.EvaluatePdf(platform, rows);
+            var results = CheckCommand.EvaluatePdf(platform, CommittedRows(pattern));
             Expect($"pdf measurements {platform}: every metric is judged ok", results.All(r => r.Verdict == "ok") && results.Count == s_pdfKeys.Length, true);
 
             // The budget is the median rounded up, so no median is above its budget.
             Expect($"pdf measurements {platform}: no median is above its budget", results.All(r => r.Measured <= r.Budget), true);
         }
     }
+
+    /// <summary>The folder <c>Docs/measurements</c>, found from the working folder upwards; null outside the repository.</summary>
+    private static string? MeasurementsFolder()
+    {
+        for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "Docs", "measurements");
+            if (Directory.Exists(Path.Combine(candidate, "pdf-viewer-2026-11-04")))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static List<BudgetsCommand.Row> CommittedRows(string pattern) =>
+    [
+        .. BudgetsCommand.Expand(pattern).SelectMany(path => File.ReadLines(path).Skip(1).Where(l => l.Length > 0)).Select(line => line.Split(','))
+            .Select(p => new BudgetsCommand.Row(p[0], p[1], p[2], p[3], double.Parse(p[4], CultureInfo.InvariantCulture), p[5])),
+    ];
 
     private static readonly string[] s_writeKeys = ["cold", "warm", "thesis", "second", "scroll", "memory", "size", "zip", "engine", "typing", "format", "structure", "sections", "objects", "gesture", "fields", "settle", "find-first", "find-next", "find-replace-all", "find-link", "review", "comments", "spell"];
 
@@ -5138,6 +5150,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         SheetsRunTests();
         SheetsVerdictTests();
         SheetsCommandTests();
+        SheetsMeasurementsTests();
     }
 
     private static void SheetsLineAndCaseTests()
@@ -5240,9 +5253,10 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
     private static void SheetsVerdictTests()
     {
         static string Recorded(string platform) => string.Join(',', CheckCommand.SheetsTable[platform].Select(e => string.Create(CultureInfo.InvariantCulture, $"{e.Key}={e.Value}")));
-        Expect("sheets table: the fixed limits stand for Linux", Recorded("linux"), "second-csv=80,second-xlsx=80,scroll-p95=12.8,scroll-p99=20,jump=40");
-        Expect("sheets table: Windows has no limit", Recorded("windows"), "");
-        Expect("sheets table: macOS has no limit", Recorded("macos"), "");
+        Expect("sheets table: Linux has the app budgets and the fixed limits", Recorded("linux"),
+            "cold=290,warm=280,csv-1m=320,xlsx-1m=290,second=30,memory-csv=375,memory-xlsx=565,size=52,zip=23,second-csv=80,second-xlsx=80,scroll-p95=12.8,scroll-p99=20,jump=40");
+        Expect("sheets table: Windows has the app budgets", Recorded("windows"), "cold=240,warm=240,csv-1m=310,xlsx-1m=280,second=40,memory-csv=265,memory-xlsx=460,size=54,zip=23");
+        Expect("sheets table: macOS has the app budgets", Recorded("macos"), "cold=770,warm=770,csv-1m=880,xlsx-1m=820,second=60,memory-csv=340,memory-xlsx=530,size=53,zip=24");
         Expect("sheets table: the fixed limits are 100, 16, 25 and 50 ms", string.Join(' ', new[] { "second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump" }.Select(k => string.Create(CultureInfo.InvariantCulture, $"{CheckCommand.LimitOf(CheckCommand.SheetsTable, "linux", k)}"))), "100 100 16 25 50");
 
         static double? Measured(List<CheckCommand.Result> results, string key) => results.Single(r => r.Key == key).Measured;
@@ -5289,18 +5303,73 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("check sheets: unrecorded fails", CheckCommand.ExitCode(partial), 1);
         CheckCommand.SheetsTableForTests = null;
 
-        var recorded = CheckCommand.EvaluateSheets("linux", SheetsRows("linux"));
-        Expect("check sheets (recorded): before an app budget, the app metrics are not judged on Linux", string.Join(',', recorded.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "cold,warm,csv-1m,xlsx-1m,second,memory-csv,memory-xlsx,size,zip");
-        Expect("check sheets (recorded): the fixed limits are judged on Linux", string.Join(',', recorded.Where(r => r.Verdict == "ok").Select(r => r.Key)), "second-csv,second-xlsx,scroll-p95,scroll-p99,jump");
-        Expect("check sheets (recorded): Linux passes at the limits", CheckCommand.ExitCode(recorded), 0);
-        foreach (var platform in new[] { "windows", "macos" })
+        // The fixed limits alone, as before the first budgets: they are judged and the app metrics are not, and they are no size limit.
+        CheckCommand.SheetsTableForTests = FixedSheetsLimitsOnly();
+        var fixedOnly = CheckCommand.EvaluateSheets("linux", SheetsRows("linux"));
+        Expect("check sheets (fixed only): the app metrics are not judged", string.Join(',', fixedOnly.Where(r => r.Verdict == "not judged").Select(r => r.Key)), string.Join(',', s_sheetsAppKeys));
+        Expect("check sheets (fixed only): the fixed limits are judged", string.Join(',', fixedOnly.Where(r => r.Verdict == "ok").Select(r => r.Key)), string.Join(',', s_sheetsFixedKeys));
+        Expect("check sheets (fixed only): it passes at the limits", CheckCommand.ExitCode(fixedOnly), 0);
+        Expect("check sheets (fixed only): there is no size limit", CheckCommand.SheetsHasNoLimits("linux", "size", "zip"), true);
+        Expect("check sheets (fixed only): the other platforms have no limits", CheckCommand.SheetsHasNoLimits("windows") && CheckCommand.SheetsHasNoLimits("macos"), true);
+        CheckCommand.SheetsTableForTests = null;
+
+        foreach (var platform in new[] { "windows", "linux", "macos" })
         {
-            Expect($"check sheets (recorded): nothing is judged on {platform}", string.Join(',', CheckCommand.EvaluateSheets(platform, SheetsRows(platform)).Select(r => r.Verdict).Distinct()), "not judged");
-            Expect($"check sheets (recorded): {platform} has no limits", CheckCommand.SheetsHasNoLimits(platform), true);
+            var recorded = CheckCommand.EvaluateSheets(platform, SheetsRows(platform));
+            Expect($"check sheets {platform} (recorded): what is judged", string.Join(',', recorded.Where(r => r.Verdict == "ok").Select(r => r.Key)), string.Join(',', platform == "linux" ? s_sheetsKeys : s_sheetsAppKeys));
+            Expect($"check sheets {platform} (recorded): only the fixed limits of Linux are not judged elsewhere", string.Join(',', recorded.Where(r => r.Verdict != "ok").Select(r => $"{r.Key}:{r.Verdict}")),
+                platform == "linux" ? "" : string.Join(',', s_sheetsFixedKeys.Select(k => k + ":not judged")));
+            Expect($"check sheets {platform} (recorded): it passes at the limits", CheckCommand.ExitCode(recorded), 0);
+            Expect($"check sheets {platform} (recorded): there is a size limit", CheckCommand.SheetsHasNoLimits(platform, "size", "zip"), false);
+            foreach (var key in s_sheetsAppKeys)
+            {
+                Expect($"check sheets {platform} (recorded): {key} above its limit fails", CheckCommand.ExitCode(CheckCommand.EvaluateSheets(platform, SheetsRows(platform, key, 0.5))), 1);
+            }
+        }
+    }
+
+    private static Dictionary<string, Dictionary<string, double>> FixedSheetsLimitsOnly() => new()
+    {
+        ["windows"] = [],
+        ["linux"] = new()
+        {
+            ["second-csv"] = CheckCommand.SheetsSecondLargeBudget, ["second-xlsx"] = CheckCommand.SheetsSecondLargeBudget,
+            ["scroll-p95"] = CheckCommand.SheetsScrollP95Budget, ["scroll-p99"] = CheckCommand.SheetsScrollP99Budget, ["jump"] = CheckCommand.SheetsJumpBudget,
+        },
+        ["macos"] = [],
+    };
+
+    /// <summary>
+    /// The committed CSVs of the Sheets app (<c>Docs/measurements/sheets-app-2026-12-26</c>) pass the recorded limits, and every app budget is the median of its platform rounded up, so neither the table nor the files
+    /// can change alone. The machine column holds the platform and no host name, which can hold the name of a person.
+    /// </summary>
+    private static void SheetsMeasurementsTests()
+    {
+        var folder = MeasurementsFolder();
+        Expect("sheets measurements: the committed CSVs are found (run the selftest from the repository)", folder is not null, true);
+        if (folder is null)
+        {
+            return;
         }
 
-        Expect("check sheets (recorded): Linux has limits", CheckCommand.SheetsHasNoLimits("linux"), false);
-        Expect("check sheets (recorded): Linux has no size limit yet", CheckCommand.SheetsHasNoLimits("linux", "size", "zip"), true);
+        string Pattern(string platform) => Path.Combine(folder, "sheets-app-2026-12-26", platform, "*.csv");
+        foreach (var platform in new[] { "windows", "linux", "macos", "macos-hosted" })
+        {
+            Expect($"sheets measurements {platform}: the machine column is the platform", string.Join(',', CommittedRows(Pattern(platform)).Select(r => r.Machine).Distinct()), platform);
+        }
+
+        foreach (var platform in new[] { "windows", "linux", "macos" })
+        {
+            Expect($"sheets measurements {platform}: check exits 0 on the committed CSVs", CheckCommand.Execute(Options.Parse(["--target", "sheets", "--platform", platform, "--in", Pattern(platform)], out _)!), 0);
+            foreach (var result in CheckCommand.EvaluateSheets(platform, CommittedRows(Pattern(platform))).Where(r => s_sheetsAppKeys.Contains(r.Key)))
+            {
+                var median = result.Measured ?? double.NaN;
+                var roundedUp = result.Key.StartsWith("memory", StringComparison.Ordinal) ? Stats.BudgetBytesMemory(median * MiBd) / MiBd
+                    : result.Key is "size" or "zip" ? Stats.BudgetBytesSize(median * MiBd) / MiBd
+                    : Stats.BudgetMs(median);
+                Expect($"sheets measurements {platform}: the budget of {result.Key} is the median rounded up", result.Budget, roundedUp);
+            }
+        }
     }
 
     private static void SheetsCommandTests()
@@ -5326,6 +5395,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
 
         var saved = Console.Out;
         var written = new StringWriter();
+        CheckCommand.SheetsTableForTests = FixedSheetsLimitsOnly();
         Console.SetOut(written);
         int windows;
         string windowsError;
@@ -5336,12 +5406,15 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         finally
         {
             Console.SetOut(saved);
+            CheckCommand.SheetsTableForTests = null;
         }
 
         Expect("check sheets command: a platform without any limit exits 2", windows, 2);
         Expect("check sheets command: it says that no limits are recorded", windowsError.Contains("no limits recorded for target sheets", StringComparison.Ordinal), true);
         Expect("check sheets command: it still prints the medians", written.ToString().Contains("## Sheets app measurement (windows)", StringComparison.Ordinal) && written.ToString().Contains("| jump, worst of end and home (ms) | 1000.0 |", StringComparison.Ordinal), true);
-        Expect("check sheets command: the fixed limits pass on Linux", CheckRows("linux", SheetsRows("linux")), 0);
+        Expect("check sheets command: Linux passes at the recorded limits", CheckRows("linux", SheetsRows("linux")), 0);
+        Expect("check sheets command: Windows passes at the recorded limits", CheckRows("windows", SheetsRows("windows")), 0);
+        Expect("check sheets command: Windows without a memory row exits 1", CheckRows("windows", SheetsRows("windows", without: "memory-csv")), 1);
         Expect("check sheets command: a jump above its limit exits 1", CheckRows("linux", SheetsRows("linux", "jump", 1)), 1);
         CheckCommand.SheetsTableForTests = new() { ["windows"] = [], ["linux"] = [], ["macos"] = [] };
         Expect("check sheets command: an empty table exits 2", CheckRows("linux", SheetsRows("linux")), 2);
@@ -5354,13 +5427,22 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         }
 
         // The fixed limits of Linux are no size limit: a size check without one must not pass.
-        Expect("size --check sheets (recorded): no size limit exits 2 on Linux", Size("linux-x64", 10), 2);
-        Expect("size --check sheets (recorded): no size limit exits 2 on Windows", Size("win-x64", 10), 2);
+        CheckCommand.SheetsTableForTests = FixedSheetsLimitsOnly();
+        Expect("size --check sheets (fixed only): no size limit exits 2 on Linux", Size("linux-x64", 10), 2);
+        Expect("size --check sheets (fixed only): no size limit exits 2 on Windows", Size("win-x64", 10), 2);
         CheckCommand.SheetsTableForTests = SheetsTestTable();
         const long Limit = 50 * 1024 * 1024; // 40 MiB x 1.25 (test table)
         Expect("size --check sheets (test table): exactly at the limit passes", Size("win-x64", Limit), 0);
         Expect("size --check sheets (test table): one byte above fails", Size("win-x64", Limit + 1), 1);
         CheckCommand.SheetsTableForTests = null;
+
+        // The recorded sizes: 54, 52 and 53 MiB x 1.25 (the zip of the stand-in file is far below its limit).
+        foreach (var (rid, budget) in new[] { ("win-x64", 54L), ("linux-x64", 52L), ("osx-x64", 53L), ("osx-arm64", 53L) })
+        {
+            var limit = budget * 1024 * 1024 * 5 / 4;
+            Expect($"size --check sheets {rid} (recorded): exactly at the limit passes", Size(rid, limit), 0);
+            Expect($"size --check sheets {rid} (recorded): one byte above fails", Size(rid, limit + 1), 1);
+        }
 
         var sizeCsv = Path.Combine(root, "size.csv");
         Expect("size --target sheets --out: exit 0", SizeCommand.Execute(Options.Parse(["--target", "sheets", "--publish-dir", publish, "--fonts-dir", fonts, "--out", sizeCsv], out _)!), 0);
@@ -5390,6 +5472,10 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
     }
 
     private static readonly string[] s_sheetsKeys = ["cold", "warm", "csv-1m", "xlsx-1m", "second", "second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump", "memory-csv", "memory-xlsx", "size", "zip"];
+
+    private static readonly string[] s_sheetsFixedKeys = ["second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump"];
+
+    private static readonly string[] s_sheetsAppKeys = [.. s_sheetsKeys.Except(s_sheetsFixedKeys)];
 
     private static void Expect<T>(string name, T actual, T expected)
     {

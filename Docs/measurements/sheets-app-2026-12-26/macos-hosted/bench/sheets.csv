@@ -1,0 +1,19 @@
+date,machine,os,metric,file,median,min,max,runs,unit,limit,commit
+2026-12-26,macos-hosted,macOS 15.8.3,first-screen,firewall-1m.csv,7.818,7.078,9.639,10,ms,100.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,first-screen,formulas-1m.xlsx,10.563,9.651,41.301,10,ms,100.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,span-over-raw,formulas-1m.xlsx,1.423,1.423,1.423,1,ratio,2.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,viewport,formulas-1m.xlsx,0.150,0.136,0.588,10,ms,2.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,scroll-p95,firewall-1m.csv,5.269,5.113,6.481,10,ms,16.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,scroll-p99,firewall-1m.csv,9.112,8.440,11.507,10,ms,25.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,scroll-p95,formulas-1m.xlsx,4.849,3.846,6.017,10,ms,16.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,scroll-p99,formulas-1m.xlsx,8.798,8.522,9.641,10,ms,25.000,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,read,firewall-1m.csv,669.226,637.803,823.362,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,read-memory,firewall-1m.csv,255.700,241.700,258.500,10,MiB,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,read,formulas-1m.xlsx,5527.871,5418.734,6005.395,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,read-cpu,formulas-1m.xlsx,7385.851,7265.688,7763.870,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,read-memory,formulas-1m.xlsx,445.350,445.200,445.800,10,MiB,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,save-unchanged,formulas-1m.xlsx,7557.603,7437.851,8336.185,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,save-one-cell,formulas-1m.xlsx,16367.431,15628.602,17614.614,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,save-memory,formulas-1m.xlsx,564.250,556.100,566.900,10,MiB,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,raw,formulas-1m.xlsx,3883.334,3748.230,4106.825,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e
+2026-12-26,macos-hosted,macOS 15.8.3,raw-cpu,formulas-1m.xlsx,3887.711,3752.674,4080.347,10,ms,,00ee38b214215865bb653b952b65a3b91deab03e

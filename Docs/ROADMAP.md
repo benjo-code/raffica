@@ -171,6 +171,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-25 (Milestone 5.2b):** More code moved into `Raffica.Hosting` than the common part of `Measurement`: the hand-over of files from a later launch, the start of a macOS app with files, the hidden live region and the close signal, so Raffica PDF and Raffica Write were changed too and are measured before and after. The type of a column in the fix bar can be set once the file is read to its end and until a cell is edited; the spec says "afterwards" without a limit, and milestone 5.3 decides what happens after an edit. Decision "Raffica Sheets: the app (M5.2b)" in `Docs/DECISIONS.md`.
 - **2026-12-25 (Milestone 5.2.3):** The first-screen limit of section 5 of the Sheets spec ("process start to the first 100 rows, at most 100 ms") is read in the app as at most 100 ms from a file being handed to an already running Sheets to its first rows (owner). Cold and warm start get their own budgets from measurement, as PDF and Write do. Starting the app alone took longer than 100 ms in the measurements of milestone 5.2.2.
 - **2026-12-25 (Milestone 5.2.3):** The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner).
+- **2026-12-27 (Milestone 5.2.3):** The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision "Raffica Sheets: speed and memory budgets (M5.2c)" in `Docs/DECISIONS.md`.
 
 ---
 
@@ -1167,11 +1168,11 @@ Goal: CSV and XLSX files open in the Sheets app and can be read and navigated.
 Goal: The speed and memory of the Sheets app are measured, limited and checked.
 
 **Tasks**
-- [ ] The app speed and memory budgets
+- [x] The app speed and memory budgets
 - [x] Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read
 
 **Acceptance criteria**
-- [ ] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop
+- [x] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop – 2026-12-26, commit 00ee38b2, Linux laptop on mains, `measure.yml` run 52016211147: a file of 1,000,000 rows handed to a running Sheets 77.4 ms (CSV) and 63.1 ms (XLSX) of 100, scrolled frame p95 9.11 of 16 and p99 18.45 of 25 ms, jump 6.47 of 50 ms; `measure.cs check --target sheets --platform linux` passes on `Docs/measurements/sheets-app-2026-12-26/linux`
 - [ ] The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml`
 
 ## Milestone 5.3 – Sheets: editing and the formula engine
@@ -1323,7 +1324,6 @@ Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, o
 - **CI: split build-macos into parallel jobs:** The job `build-macos` of `ci.yml` builds, tests and publishes the apps for two architectures one after another. Split it into jobs that run at the same time.
 - **Sheets: small problems of the viewer (5.2b):** None blocking. **Cost:** `GridGeometry` is made again for each zoom step, about 25 ms and 53 MB in a sheet with a height of its own for each of 1,048,576 rows; a change of the outline takes about 130 ms with 10,000 sheets and 60,000 names while the navigator is open. **Behaviour:** a dropped file can be lost when the part under the pointer leaves the window between the last move and the release (Avalonia raises `Drop` on the last target; to try: no `AllowDrop` on the parts that are swapped); a type change that fails unexpectedly goes back without a reason; the counts of a type change in the status bar hide the name of the pane that F6 shows there; the lists of the Data tab have no visible label; an English UI on a German system writes `33,333` in the fix bar and `1.735` in the status bar. **Ask Excel first:** the figure of a negative value with the format `[h]` (the status bar shows -1,5, the cell -36). **Test gap:** Open without a window on macOS (`App.AttachMenu`).
 - **Tests that depend on the load of the machine:** `WriteStatusBarTests.AKeyLeavesTheCountsAndTheLanguageToThePause` fails when five cores are busy, because a real 100 ms timer can end between two typed keys; a held clock cures it. `MeasurementRunTests` uses the real watchdog of 3 s, which can fire under load. `TypingWithSpellingTests.TypingWithSpellingOnStaysInTheKeyBudgetOnTheThesis` has little room on hosted macOS: in 36 runs on three machines (run 51814456395, 2026-12-25, before and after the Sheets app) the 95th percentile of the first pass was 9 to 21 ms against 16, and one run failed with all three passes over the limit. The median of a key is 4.4 ms, so find what the slow keys wait for before changing anything about the limit.
-- **Sheets: one unexplained scroll run (5.2.3):** One of four scroll runs of the workbook with 1,000,000 formulas had a 99th percentile of 95.9 ms between two frames, the others 31.5 to 34.5 ms (Windows PC, 2026-12-25). Look for the cause when milestone 5.2.3 sets the limits.
 - **Sheets: German function names and `;` in the formula bar:** Wanted by the owner for certain, after release 1 (2026-12-23): typing and showing `=SUMME(A1;A2)` in a German UI. Only what is typed and shown is translated; the file keeps English names and commas.
 - **Sheets: PivotTables, slicers and timelines:** Release 2 (owner, 2026-12-23). Release 1 keeps them and shows the stored cell values.
 - **Sheets: functions after release 1:** `LAMBDA` and its helpers, `GROUPBY`, `PIVOTBY`, `REGEX*` and the statistical and financial long tail.

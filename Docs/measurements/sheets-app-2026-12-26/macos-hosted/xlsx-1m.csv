@@ -1,0 +1,11 @@
+machine,mode,case,run,value,unit
+macos-hosted,sheets,xlsx-1m,1,444.66,ms
+macos-hosted,sheets,xlsx-1m,2,393.78,ms
+macos-hosted,sheets,xlsx-1m,3,379.3,ms
+macos-hosted,sheets,xlsx-1m,4,397.98,ms
+macos-hosted,sheets,xlsx-1m,5,428.84,ms
+macos-hosted,sheets,xlsx-1m,6,394.06,ms
+macos-hosted,sheets,xlsx-1m,7,433.43,ms
+macos-hosted,sheets,xlsx-1m,8,406.45,ms
+macos-hosted,sheets,xlsx-1m,9,385.3,ms
+macos-hosted,sheets,xlsx-1m,10,404.84,ms

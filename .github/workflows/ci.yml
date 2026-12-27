@@ -547,7 +547,7 @@ jobs:
           Write-Host 'the published Write app prints German and English strings'
 
       # Raffica Sheets: the same proofs as for the Write app, and no native file of PDFium in the publish folder (it comes in through Core and is
-      # left out by the project; Raffica.Pdfium.pdb is the symbols of the managed binding). Sheets has no speed or size limits and is not packaged yet.
+      # left out by the project; Raffica.Pdfium.pdb is the symbols of the managed binding). Its size is judged below, no time is (measure.yml, target sheets), and it is not packaged yet.
       - name: Publish the Sheets app (Native AOT, Linux)
         if: runner.os == 'Linux'
         run: |
@@ -563,6 +563,14 @@ jobs:
           dotnet publish src/Raffica.Sheets -c Release -r ${{ matrix.rid }} -o out/sheets 2>&1 | Tee-Object -FilePath out/sheets-publish.log
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with $LASTEXITCODE" }
           if (Select-String -Path out/sheets-publish.log -Pattern 'IL[23][0-9]{3}' -Quiet) { throw 'the Sheets app publish has trim or AOT warnings' }
+
+      # The same check against the budgets of the Sheets app (s_sheetsBudgets in measure.cs, Docs/DECISIONS.md, "Raffica Sheets: speed and memory budgets (M5.2c)").
+      - name: Size of the published Sheets app
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
+        run: dotnet run --no-cache bench/shell-probe/measure.cs -- size --check ${{ matrix.rid }} --target sheets --publish-dir out/sheets --fonts-dir src/Raffica.Shell/Assets/Fonts
 
       - name: Licence inventory of the Sheets app
         run: dotnet run tools/licenses.cs -- check --publish-dir out/sheets
@@ -912,6 +920,36 @@ jobs:
             fi
             if [ "$code" -ne 0 ]; then
               echo "::error title=Sizes::the published size check of the Write app $rid exited $code"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      # The Sheets app the same way, against the `macos` entry of s_sheetsBudgets (size and zip only: it has no bundle and no image yet).
+      - name: Sizes of the published Sheets app
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -uo pipefail
+          set +e
+          failed=0
+          for rid in osx-arm64 osx-x64; do
+            echo "=== Sheets sizes $rid ==="
+            out="$RUNNER_TEMP/sheets-sizes-$rid.txt"
+            dotnet run --no-cache bench/shell-probe/measure.cs -- size --target sheets --check "$rid" --publish-dir "out/sheets-$rid" --fonts-dir src/Raffica.Shell/Assets/Fonts | tee "$out"
+            code=${PIPESTATUS[0]}
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### Published sizes of the Sheets app $rid (MiB)"
+                echo
+                grep '^|' "$out" || true
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            if [ "$code" -ne 0 ]; then
+              echo "::error title=Sizes::the published size check of the Sheets app $rid exited $code"
               failed=1
             fi
           done

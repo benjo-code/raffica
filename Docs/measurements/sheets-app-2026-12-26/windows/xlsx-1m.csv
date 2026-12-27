@@ -1,0 +1,11 @@
+machine,mode,case,run,value,unit
+windows,sheets,xlsx-1m,1,262.4,ms
+windows,sheets,xlsx-1m,2,247.36,ms
+windows,sheets,xlsx-1m,3,263.34,ms
+windows,sheets,xlsx-1m,4,304.72,ms
+windows,sheets,xlsx-1m,5,332.14,ms
+windows,sheets,xlsx-1m,6,291.5,ms
+windows,sheets,xlsx-1m,7,317.69,ms
+windows,sheets,xlsx-1m,8,264.91,ms
+windows,sheets,xlsx-1m,9,263.83,ms
+windows,sheets,xlsx-1m,10,285.39,ms

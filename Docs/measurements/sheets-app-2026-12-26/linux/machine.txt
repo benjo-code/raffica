@@ -1,0 +1,15 @@
+Note: Linux laptop on mains, after the font fix (00ee38b2)
+Platform: linux
+Date (UTC): 2026-12-26 22:13:52
+Commit: 00ee38b214215865bb653b952b65a3b91deab03e (refs/heads/dev)
+OS: CachyOS, kernel 7.3.6-3-cachyos
+Processor: Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz, 8 logical processors
+RAM: 15.4 GiB
+Session: wayland (DISPLAY=':0', WAYLAND_DISPLAY='wayland-1')
+CPU governor: powersave, energy preference: balance_performance
+CPU frequency now: 3697 MHz, at most: 3900 MHz, turbo disabled: 0
+Power profile: balanced
+Mains power online (1 = plugged in): 1
+Temperature at start: 66 C
+Measured app: commit 00ee38b214215865bb653b952b65a3b91deab03e (from ref input 00ee38b214215865bb653b952b65a3b91deab03e)
+Measuring tool, limits and test files: the commit on the line "Commit" above (the dispatch ref)

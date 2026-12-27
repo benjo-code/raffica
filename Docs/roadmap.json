@@ -468,6 +468,11 @@
       "date": "2026-12-25",
       "context": "Milestone 5.2.3",
       "text": "The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner)."
+    },
+    {
+      "date": "2026-12-27",
+      "context": "Milestone 5.2.3",
+      "text": "The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision \"Raffica Sheets: speed and memory budgets (M5.2c)\" in `Docs/DECISIONS.md`."
     }
   ],
   "subprojects": [
@@ -1657,11 +1662,11 @@
           "prerequisites": ["5.2.2"],
           "goal": "The speed and memory of the Sheets app are measured, limited and checked.",
           "tasks": [
-            { "text": "The app speed and memory budgets", "done": false },
+            { "text": "The app speed and memory budgets", "done": true },
             { "text": "Less memory for a large file: the texts of a workbook in large buffers, one compaction after the read", "done": true }
           ],
           "acceptance": [
-            { "text": "The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop", "done": false },
+            { "text": "The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop", "done": true, "evidence": "2026-12-26, commit 00ee38b2, Linux laptop on mains, `measure.yml` run 52016211147: a file of 1,000,000 rows handed to a running Sheets 77.4 ms (CSV) and 63.1 ms (XLSX) of 100, scrolled frame p95 9.11 of 16 and p99 18.45 of 25 ms, jump 6.47 of 50 ms; `measure.cs check --target sheets --platform linux` passes on `Docs/measurements/sheets-app-2026-12-26/linux`" },
             { "text": "The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml`", "done": false }
           ]
         },
@@ -1856,10 +1861,6 @@
     {
       "title": "Tests that depend on the load of the machine",
       "text": "`WriteStatusBarTests.AKeyLeavesTheCountsAndTheLanguageToThePause` fails when five cores are busy, because a real 100 ms timer can end between two typed keys; a held clock cures it. `MeasurementRunTests` uses the real watchdog of 3 s, which can fire under load. `TypingWithSpellingTests.TypingWithSpellingOnStaysInTheKeyBudgetOnTheThesis` has little room on hosted macOS: in 36 runs on three machines (run 51814456395, 2026-12-25, before and after the Sheets app) the 95th percentile of the first pass was 9 to 21 ms against 16, and one run failed with all three passes over the limit. The median of a key is 4.4 ms, so find what the slow keys wait for before changing anything about the limit."
-    },
-    {
-      "title": "Sheets: one unexplained scroll run (5.2.3)",
-      "text": "One of four scroll runs of the workbook with 1,000,000 formulas had a 99th percentile of 95.9 ms between two frames, the others 31.5 to 34.5 ms (Windows PC, 2026-12-25). Look for the cause when milestone 5.2.3 sets the limits."
     },
     {
       "title": "Sheets: German function names and `;` in the formula bar",

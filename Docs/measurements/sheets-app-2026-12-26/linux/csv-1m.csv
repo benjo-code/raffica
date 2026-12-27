@@ -1,0 +1,11 @@
+machine,mode,case,run,value,unit
+linux,sheets,csv-1m,1,321.27,ms
+linux,sheets,csv-1m,2,313.34,ms
+linux,sheets,csv-1m,3,291.87,ms
+linux,sheets,csv-1m,4,318.25,ms
+linux,sheets,csv-1m,5,362.11,ms
+linux,sheets,csv-1m,6,317.69,ms
+linux,sheets,csv-1m,7,284.92,ms
+linux,sheets,csv-1m,8,319.83,ms
+linux,sheets,csv-1m,9,307.96,ms
+linux,sheets,csv-1m,10,288.22,ms
