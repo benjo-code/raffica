@@ -58,7 +58,7 @@ public sealed partial class Calculator
                 }
             }
         }
-        while (AskVolatile() || Decide());
+        while (AskVolatile() || Decide() || AskPlaces());
 
         _edited = null;
         _undecided.Clear();
@@ -107,9 +107,14 @@ public sealed partial class Calculator
         }
 
         _hasMovedRanges = false;
+        MarkVolatile();
+        return _waiting.Count > 0;
+    }
+
+    private void MarkVolatile()
+    {
         _volatile.Pieces().ForEach(Mark);
         Spread();
-        return _waiting.Count > 0;
     }
 
     private void DropWalk()
@@ -430,6 +435,10 @@ public sealed partial class Calculator
         if (ArrayAt(cell) is { } array)
         {
             Release(array);
+            if (array.IsDynamic && (array.HasOthers || array.Wanted is not null))
+            {
+                _placed.Add(cell);
+            }
         }
 
         _waiting.Remove(cell.Sheet, cell.At);
@@ -470,8 +479,7 @@ public sealed partial class Calculator
             if (_waiting.Count > before)
             {
                 // What these read is not known.
-                _volatile.Pieces().ForEach(Mark);
-                Spread();
+                MarkVolatile();
             }
         }
 

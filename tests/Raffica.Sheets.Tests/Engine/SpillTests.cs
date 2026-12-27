@@ -865,9 +865,10 @@ public sealed class SpillTests
         book.Changed("A1");
         Assert.True(book.Calculator.Run(() => false, first is null ? -1 : 0, view));
 
-        // Which of the values iterations end with is not known, so the circle is marked. It has its cells still, and all the same wherever the calculation began.
+        // Which of the values iterations end with is not known, so the circle is marked, and nobody knows then whether C3 has room. It has its cells still, and all the
+        // same wherever the calculation began.
         Assert.Equal(("D2:D4", "C3"), (book.Spill("D2"), book.Spill("C3")));
-        Assert.Equal("D2=2 Cycle, D3=4 Cycle, D4=6 Cycle, F1=2 Cycle, C3=#Spill Current", book.Show("D2", "D3", "D4", "F1", "C3"));
+        Assert.Equal("D2=2 Cycle, D3=4 Cycle, D4=6 Cycle, F1=2 Cycle, C3=#Spill Stale", book.Show("D2", "D3", "D4", "F1", "C3"));
         Assert.False(book.Calculator.CachedValuesAreCurrent);
     }
 

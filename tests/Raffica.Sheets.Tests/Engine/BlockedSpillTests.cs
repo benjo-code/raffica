@@ -1,0 +1,219 @@
+using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Tests.Engine.Support;
+using Xunit;
+
+namespace Raffica.Sheets.Tests.Engine;
+
+/// <summary>
+/// An array formula without room because of another one whose size nobody knows: that one is stale. Whether #SPILL! is right there is not known either.
+/// </summary>
+public sealed class BlockedSpillTests
+{
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void WhatAStaleSpillBlocksIsStale(bool isBlockedBefore, bool isFull)
+    {
+        // The array that is in the way cannot be calculated itself.
+        var book = new CalculatedBook().Fill("A1", 2).Fill("A2", 2).FillDynamic("D2:D4", "=SEQUENCE(MEDIAN(A1:A2)+1)", 1, 2, 3)
+            .Fill("G1", "=IF(ISERROR(C4),1,2)", 2).Fill("G2", "=IF(ISERROR(INDIRECT(\"C4\")),1,2)", 2).Fill("G3", "=ROWS(C4#)", 1).Open();
+        if (isBlockedBefore)
+        {
+            book.EditDynamic("C4", "=SEQUENCE(1,2)");
+            book.Run();
+            Assert.Equal("C4=#Spill Current, G1=1 Current, G2=1 Current", book.Show("C4", "G1", "G2"));
+        }
+
+        book.Edit("A1", 1);
+        book.Edit("A2", 1);
+        if (!isBlockedBefore)
+        {
+            book.EditDynamic("C4", "=SEQUENCE(1,2)");
+        }
+
+        if (isFull)
+        {
+            book.Calculator.MarkAll();
+        }
+
+        book.Run();
+
+        Assert.Equal("D2=1 Stale, D4=3 Stale, C4=#Spill Stale", book.Show("D2", "D4", "C4"));
+        Assert.Equal((CellState.Stale, CellState.Stale, CellState.Stale), (book.State("G1"), book.State("G2"), book.State("G3")));
+
+        // It goes on to be so, without another look at it for a change elsewhere.
+        var evaluations = book.Calculator.Evaluations;
+        book.EditAndRun("H9", 1);
+        Assert.Equal(evaluations + 1, book.Calculator.Evaluations);
+        Assert.Equal("C4=#Spill Stale", book.Show("C4"));
+
+        book.Calculator.Reset();
+        book.Run();
+        Assert.Equal("C4=#Spill Stale, G1=1 Stale, G2=1 Stale", book.Show("C4", "G1", "G2"));
+    }
+
+    [Theory]
+    [InlineData(1, "D2=1 Current, D3=2 Current, D4=2 Current, C4=1 Current, G1=2 Current, H4=3 Current")]
+    [InlineData(2, "D2=1 Current, D3=2 Current, D4=3 Current, C4=#Spill Current, G1=1 Current, H4=1 Current")]
+    public void WhenTheSpillInTheWayIsKnownAgainTheOtherIsAskedAgain(int size, string expected)
+    {
+        var book = Blocked();
+        Assert.Equal("B1=2 Stale, D4=3 Stale, C4=#Spill Stale, G1=1 Stale", book.Show("B1", "D4", "C4", "G1"));
+
+        book.EditAndRun("B1", size);
+
+        Assert.Equal(expected, book.Show("D2", "D3", "D4", "C4", "G1", "H4"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
+    public void WhenTheSpillInTheWayGoesTheOtherHasRoom()
+    {
+        var book = Blocked();
+
+        book.EditAndRun("D2", null);
+
+        Assert.Equal("C4=1 Current, D4=2 Current, E4=3 Current, G1=2 Current", book.Show("C4", "D4", "E4", "G1"));
+    }
+
+    // The cells it would have are known, so what reads one of them does not know its value either.
+    [Fact]
+    public void WhatItWouldFillIsStaleToo()
+    {
+        var book = Blocked();
+
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("H4"), book.State("H5")));
+        Assert.Equal(CellState.Stale, book.State("E4"));
+        Assert.Equal(CellState.Current, book.State("F4"));
+        Assert.Equal("H6=1 Current", book.Show("H6"));
+
+        // The formula is taken out: nothing would fill them any more.
+        book.EditAndRun("C4", null);
+        Assert.Equal("E4=- Current, H4=1 Current, H5=1 Current, G1=2 Current", book.Show("E4", "H4", "H5", "G1"));
+    }
+
+    [Theory]
+    [InlineData("a value")]
+    [InlineData("a formula")]
+    [InlineData("merged cells")]
+    [InlineData("an array of the older kind")]
+    [InlineData("the first cell of the spill")]
+    public void ASpillThatHasNoRoomInAnyCaseIsCurrent(string obstacle)
+    {
+        var book = Blocked(edit: book =>
+        {
+            switch (obstacle)
+            {
+                case "a value":
+                    book.Fill("E4", 5);
+                    break;
+                case "a formula":
+                    book.Fill("E4", "=B1", 5);
+                    break;
+                case "merged cells":
+                    book.Workbook.Sheets[0].Merges.Add(new CellRange(CalcBook.At("E4"), CalcBook.At("E5")));
+                    break;
+                case "an array of the older kind":
+                    book.FillArray("E3:E4", "=B1:B2", 1, 1);
+                    break;
+                default:
+                    book.Fill("C1", "=SEQUENCE(2,2)", 1).FillDynamic("C2", "=SEQUENCE(1,2)", CellValue.Err(CellError.Spill));
+                    break;
+            }
+        });
+
+        var cell = obstacle == "the first cell of the spill" ? "C2" : "C4";
+        Assert.Equal($"{cell}=#Spill Current", book.Show(cell));
+        Assert.Equal(CellState.Stale, book.State("D4"));
+
+        if (obstacle == "a value")
+        {
+            Assert.Equal("G1=1 Current", book.Show("G1"));
+            book.EditAndRun("E4", null);
+            Assert.Equal("C4=#Spill Stale, G1=1 Stale", book.Show("C4", "G1"));
+            book.EditAndRun("E4", 5);
+            Assert.Equal("C4=#Spill Current, G1=1 Current", book.Show("C4", "G1"));
+        }
+    }
+
+    // Both are new, and the one further to the left would take the cells of the other one.
+    [Fact]
+    public void ASpillThatHasTheCellsAsLongAsTheOtherHasNoRoomIsStale()
+    {
+        var book = Blocked(edit: book => book.FillDynamic("E3", "=SEQUENCE(2)"));
+
+        Assert.Equal("C4=#Spill Stale, E3=1 Stale, E4=2 Stale", book.Show("C4", "E3", "E4"));
+
+        book.EditAndRun("B1", 2);
+        Assert.Equal("C4=#Spill Current, E3=1 Current, E4=2 Current", book.Show("C4", "E3", "E4"));
+    }
+
+    // One blocks the next: the first is stale, so the second may have room or not, and so on.
+    [Fact]
+    public void AChainOfBlockedSpillsIsStale()
+    {
+        var book = new CalculatedBook().Fill("A1", 2).Fill("B1", "=MEDIAN(A1)", 2).FillDynamic("D2:D4", "=SEQUENCE(B1+1)", 1, 2, 3).Open();
+        book.Edit("A1", 1);
+        book.Run();
+        book.EditDynamic("C4", "=SEQUENCE(1,2)");
+        book.Edit("H1", "=IF(ISERROR(C4),1,2)");
+        book.EditDynamic("J2", "=SEQUENCE(H1+1)");
+        book.Run();
+        book.EditDynamic("I3", "=SEQUENCE(1,2)");
+        book.Run();
+        Assert.Equal("C4=#Spill Stale, H1=1 Stale, J3=2 Stale, I3=#Spill Stale", book.Show("C4", "H1", "J3", "I3"));
+
+        book.EditAndRun("B1", 1);
+        Assert.Equal("C4=1 Current, H1=2 Current, J4=3 Current, I3=#Spill Current", book.Show("C4", "H1", "J4", "I3"));
+    }
+
+    // The size of the one in the way depends on whether the other has room.
+    [Fact]
+    public void ASpillThatReadsTheOneItBlocksIsKnownAgainToo()
+    {
+        var book = new CalculatedBook().Fill("A1", 2).Fill("B1", "=MEDIAN(A1)", 2).FillDynamic("D2:D4", "=SEQUENCE(IF(ISERROR(C4),B1+1,3))", 1, 2, 3)
+            .FillDynamic("C4", "=SEQUENCE(1,2)", CellValue.Err(CellError.Spill)).Open();
+        book.EditAndRun("A1", 3);
+        Assert.Equal("D2=1 Stale, D4=3 Stale, C4=#Spill Stale", book.Show("D2", "D4", "C4"));
+
+        book.EditAndRun("B1", 2);
+        Assert.Equal("D2=1 Current, D4=3 Current, C4=#Spill Current", book.Show("D2", "D4", "C4"));
+    }
+
+    // What a circle with iterations has filled is not what Excel would have.
+    [Fact]
+    public void ACircleWithIterationsInTheWayIsAsStaleAsForAReader()
+    {
+        var book = new CalculatedBook().FillDynamic("D2:D4", "=SEQUENCE(3)+F1*0", 1, 2, 3).Fill("F1", 0).Open();
+        book.Workbook.Calc = book.Workbook.Calc with { OtherAttributes = [new RawAttr("", "iterate", "", "1")] };
+        book.EditDynamic("C4", "=SEQUENCE(1,2)");
+        book.Run();
+        Assert.Equal("C4=#Spill Current", book.Show("C4"));
+
+        book.EditAndRun("F1", "=D3");
+        Assert.Equal("D2=1 Cycle, D4=3 Cycle, C4=#Spill Stale", book.Show("D2", "D4", "C4"));
+
+        book.EditAndRun("F1", 0);
+        Assert.Equal("D2=1 Current, D4=3 Current, C4=#Spill Current", book.Show("D2", "D4", "C4"));
+    }
+
+    // C4 wants C4:E4, and D2:D4 is in the way with a size that B1 gives, which is stale.
+    private static CalculatedBook Blocked(Action<CalculatedBook>? edit = null)
+    {
+        var book = new CalculatedBook().Fill("A1", 2).Fill("B1", "=MEDIAN(A1)", 2).FillDynamic("D2:D4", "=SEQUENCE(B1+1)", 1, 2, 3)
+            .Fill("G1", "=IF(ISERROR(C4),1,2)", 2).Fill("H4", "=IF(E4=\"\",1,E4)", 1).Fill("H5", "=IF(INDIRECT(\"E4\")=\"\",1,2)", 1).Fill("H6", "=IF(F4=\"\",1,2)", 1).Open();
+        book.EditAndRun("A1", 1);
+        edit?.Invoke(book);
+        if (edit is not null)
+        {
+            book.Changed("C1:F9");
+        }
+
+        book.EditDynamic("C4", "=SEQUENCE(1,3)");
+        book.Run();
+        return book;
+    }
+}

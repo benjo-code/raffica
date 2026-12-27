@@ -104,7 +104,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     /// <summary>Whether every formula has the value it should have, so that no program needs to calculate when it opens the saved file.</summary>
     public bool CachedValuesAreCurrent =>
-        IsPrepared && _edited is null && _waiting.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0)
+        IsPrepared && _edited is null && _waiting.Count + _placed.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0)
         && !(_hasMovedRanges && _volatile.Count > 0) && !(_hasChanged && _hasUnread);
 
     /// <summary>How often a formula was calculated, those that had to wait for another cell included.</summary>
@@ -157,6 +157,14 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
 
         CatchUp();
+
+        foreach (var (cell, range) in _lostDoubts)
+        {
+            _named.Add(new FormulaCells(cell.Sheet, cell.At.Col, cell.At.Row, cell.At.Row));
+            _spread.Push((cell.Sheet, range));
+        }
+
+        _lostDoubts.Clear();
 
         // Some of these may have been taken out by a change.
         var formulas = new List<FormulaCells>();
@@ -225,11 +233,15 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         foreach (var array in _ranges.Values)
         {
             Release(array);
+            if (array.IsDoubtful)
+            {
+                _lostDoubts.Add((array.Cell, array.Wanted ?? array.Range));
+            }
         }
 
         _ranged.Clear();
         _ranges.Clear();
-        (_filled, _wanted) = (new RangeIndex(), new RangeIndex());
+        (_filled, _wanted, _doubted, _doubts) = (new RangeIndex(), new RangeIndex(), new RangeIndex(), 0);
         _named.Clear();
         _next = default;
 
@@ -545,14 +557,26 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // Step by step to the formulas that read what has changed, those that read these, and so on. Each piece of cells is gone through once.
     private void Spread()
     {
-        while (_spread.TryPop(out var changed))
+        do
         {
-            _found.Clear();
-            _graph.Dependents(changed.Sheet, changed.Range, _found);
-            foreach (var cells in _found)
+            while (_spread.TryPop(out var changed))
             {
-                Mark(cells);
+                _found.Clear();
+                _graph.Dependents(changed.Sheet, changed.Range, _found);
+                foreach (var cells in _found)
+                {
+                    Mark(cells);
+                }
+
+                if (_doubts > 0)
+                {
+                    AskDoubtful(changed.Sheet, changed.Range);
+                }
             }
+
+            _toMark.ForEach(Mark);
+            _toMark.Clear();
         }
+        while (_spread.Count > 0);
     }
 }

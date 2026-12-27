@@ -6,7 +6,9 @@ namespace Raffica.Sheets.Engine.Calculation;
 // Formulas that fill more than their own cell. The other cells of such a range have no formula: they wait, are stale and are in a circle together with the cell that
 // has it, so whatever reads one of them waits for that one. A formula of the older kind has a fixed range. One that spills gets the range of its result where that has
 // room, else it shows #SPILL! and what it wants is remembered: a cell that comes free there makes it wait again. A range that grows makes the readers of its new
-// cells wait, which nothing has said before, so parts of the sheets may be calculated more than once in a run.
+// cells wait, which nothing has said before, so parts of the sheets may be calculated more than once in a run. Whether a formula has room can depend on another one
+// whose range is not known, because that one is stale. Then its own place is in doubt: it is stale too, and so are the cells it wants.
+// Known limit: a stale one may also be larger than it is here. The cells beside it that it would have then, and what has spilled there, are not marked.
 public sealed partial class Calculator
 {
     /// <summary>How often a range may change in one calculation. Excel stops earlier, with values that do not belong to each other.</summary>
@@ -22,6 +24,14 @@ public sealed partial class Calculator
     private RangeIndex _filled = new();
     private RangeIndex _wanted = new();
     private readonly Dictionary<int, Obstacles> _obstacles = [];
+
+    // Those of these that are wanted by a formula whose place is in doubt, how many such formulas there are, and those that Reset has lost sight of with their cells.
+    private RangeIndex _doubted = new();
+    private int _doubts;
+    private readonly List<(Cell Cell, CellRange Range)> _lostDoubts = [];
+
+    // The arrays that were calculated since it was asked last whose place is in doubt.
+    private readonly HashSet<Cell> _placed = [];
 
     // The ranges of arrays that are stale and too large for a bit per cell. The cells that are there have one all the same.
     private readonly Dictionary<Cell, CellRange> _largeStale = [];
@@ -239,6 +249,7 @@ public sealed partial class Calculator
         }
 
         Release(array);
+        SetDoubt(array, false);
         Want(array, null);
         _ranged.Remove(sheet, anchor);
         _filled.Remove(sheet, anchor);
@@ -271,7 +282,8 @@ public sealed partial class Calculator
     }
 
     private bool HasStale(int sheet, CellRange range) =>
-        _stale.Any(sheet, range) || (_largeStale.Count > 0 && _largeStale.Any(large => large.Key.Sheet == sheet && Overlap(large.Value, range)));
+        _stale.Any(sheet, range) || (_largeStale.Count > 0 && _largeStale.Any(large => large.Key.Sheet == sheet && Overlap(large.Value, range)))
+        || (_doubts > 0 && _doubted.Keys(sheet, range).Count > 0);
 
     // The other cells of an array too, whether they have a value or not. Only what a file says can be larger than any result, up to the whole sheet.
     private void MarkStale(ArrayCells array)
@@ -354,6 +366,11 @@ public sealed partial class Calculator
         }
 
         SetRange(array, range);
+        if (array.Wanted != wanted)
+        {
+            SetDoubt(array, false);
+        }
+
         Want(array, wanted);
         Write(array, result!);
         _stale.RemoveRange(sheet, range);
@@ -365,6 +382,10 @@ public sealed partial class Calculator
             AddStale(array.Cell);
             _blind.Add(sheet, at);
         }
+        else if (array.IsDoubtful)
+        {
+            AddStale(array.Cell);
+        }
 
         // Only now, because it may be among those that wait again.
         if (_toMark.Count > 0 || _spread.Count > 0)
@@ -373,8 +394,6 @@ public sealed partial class Calculator
 
             // Who was found to wait for whom may be over.
             _waitsFor.Clear();
-            _toMark.ForEach(Mark);
-            _toMark.Clear();
             Spread();
         }
     }
@@ -519,10 +538,16 @@ public sealed partial class Calculator
             inTheWay.Add(other);
         }
 
-        var worksheet = workbook.Sheets[sheet];
+        return !IsTaken(array, range, inTheWay);
+    }
+
+    // Whether a range has something else than arrays, or than those given here.
+    private bool IsTaken(ArrayCells array, CellRange range, List<ArrayCells> others)
+    {
+        var worksheet = workbook.Sheets[array.Cell.Sheet];
         if (IsObstructed(worksheet, range))
         {
-            return false;
+            return true;
         }
 
         foreach (var (block, col, first, last) in BlocksOf(worksheet, range))
@@ -531,14 +556,158 @@ public sealed partial class Calculator
             for (var row = col <= array.Range.Last.Col ? Math.Max(first, array.Range.Last.Row + 1) : first; row <= last; row++)
             {
                 if ((block.Kinds[row & CellBlock.Mask] != (byte)CellKind.Empty || block.FormulaAt(row & CellBlock.Mask) >= 0)
-                    && !inTheWay.Any(other => other.Range.Contains(new CellRef(row, col))))
+                    && !others.Any(other => other.Range.Contains(new CellRef(row, col))))
                 {
-                    return false;
+                    return true;
                 }
             }
         }
 
-        return true;
+        return false;
+    }
+
+    // At the end of a calculation, when it is known who is stale: true when a formula is to be calculated again because its place is in doubt, or is no longer.
+    private bool AskPlaces()
+    {
+        var asked = new HashSet<Cell>();
+        foreach (var cell in _placed)
+        {
+            if (_ranges.TryGetValue(cell, out var array))
+            {
+                asked.Add(cell);
+                if (array.HasOthers && IsUnsure(array))
+                {
+                    asked.UnionWith(_wanted.Keys(cell.Sheet, array.Range).Select(anchor => new Cell(cell.Sheet, anchor)));
+                }
+            }
+        }
+
+        _placed.Clear();
+        var hasMore = false;
+        foreach (var array in asked.Select(cell => _ranges[cell]))
+        {
+            // One that goes on to change its mind stays in doubt.
+            var isDoubtful = IsInDoubt(array);
+            if (isDoubtful == array.IsDoubtful || (!isDoubtful && array.Doubts >= MostRounds))
+            {
+                continue;
+            }
+
+            if (array.Doubts++ == 0)
+            {
+                _changedArrays.Add(array);
+            }
+
+            SetDoubt(array, isDoubtful);
+            Mark(array);
+            hasMore = true;
+        }
+
+        if (hasMore)
+        {
+            Spread();
+            MarkVolatile();
+        }
+
+        return hasMore;
+    }
+
+    // Whether only arrays whose range is not known keep a formula from its cells, or whether it has cells that such a one would get before it.
+    private bool IsInDoubt(ArrayCells array)
+    {
+        var (sheet, at) = array.Cell;
+        if (array.IsSealed)
+        {
+            return false;
+        }
+
+        if (array.Wanted is not { } wanted)
+        {
+            return _doubts > 0 && array.HasOthers && _doubted.Keys(sheet, array.Range).Any(anchor => anchor != at);
+        }
+
+        var others = new List<ArrayCells>();
+        var isInDoubt = false;
+        foreach (var anchor in _filled.Keys(sheet, wanted).Where(anchor => anchor != at))
+        {
+            // The first cell of another one is taken whatever that one gives.
+            var other = _ranges[new Cell(sheet, anchor)];
+            if (!GoesBefore(array, other, Common(wanted, other.Range)))
+            {
+                if (wanted.Contains(anchor) || !IsUnsure(other))
+                {
+                    return false;
+                }
+
+                isInDoubt = true;
+            }
+
+            others.Add(other);
+        }
+
+        return isInDoubt && !IsTaken(array, wanted, others);
+    }
+
+    private bool IsUnsure(ArrayCells array) =>
+        array.IsDynamic && (HasStale(array.Cell.Sheet, OneCell(array.Cell.At)) || (_isIterative && _cycles.Contains(array.Cell.Sheet, array.Cell.At)));
+
+    private void SetDoubt(ArrayCells array, bool isDoubtful)
+    {
+        if (array.IsDoubtful == isDoubtful)
+        {
+            return;
+        }
+
+        array.IsDoubtful = isDoubtful;
+        _doubts += isDoubtful ? 1 : -1;
+        if (array.Wanted is not { } wanted)
+        {
+            return;
+        }
+
+        var (sheet, at) = array.Cell;
+        if (isDoubtful)
+        {
+            _doubted.Set(sheet, at, wanted);
+        }
+        else
+        {
+            _doubted.Remove(sheet, at);
+        }
+
+        Miss(sheet, wanted);
+        _spread.Push((sheet, wanted));
+        foreach (var other in _filled.Keys(sheet, wanted).Select(anchor => _ranges[new Cell(sheet, anchor)]))
+        {
+            if (isDoubtful)
+            {
+                _placed.Add(other.Cell);
+            }
+            else if (other.IsDoubtful)
+            {
+                AskAgain(other);
+            }
+        }
+    }
+
+    // The formulas in doubt that want cells of a range where something has changed.
+    private void AskDoubtful(int sheet, CellRange range)
+    {
+        foreach (var array in _wanted.Keys(sheet, range).Select(anchor => _ranges[new Cell(sheet, anchor)]).Where(array => array.IsDoubtful))
+        {
+            AskAgain(array);
+        }
+    }
+
+    // As if nothing were known of its place, but not when that was asked in this calculation: two could go on to put each other in doubt.
+    private void AskAgain(ArrayCells array)
+    {
+        if (array.Doubts == 0)
+        {
+            SetDoubt(array, false);
+        }
+
+        _toMark.Add(array);
     }
 
     // Whether an array may take cells from another one. Who had them before the calculation has them still, as in Excel. What both have got since then goes to the
@@ -605,8 +774,6 @@ public sealed partial class Calculator
         {
             _hasMovedRanges = true;
             _waitsFor.Clear();
-            _toMark.ForEach(Mark);
-            _toMark.Clear();
             Spread();
         }
 
@@ -615,7 +782,7 @@ public sealed partial class Calculator
 
     private void EndRounds()
     {
-        _changedArrays.ForEach(array => (array.Rounds, array.Before, array.IsSealed) = (0, null, false));
+        _changedArrays.ForEach(array => (array.Rounds, array.Before, array.IsSealed, array.Doubts) = (0, null, false, 0));
         _changedArrays.Clear();
         _toMark.Clear();
     }
@@ -643,6 +810,11 @@ public sealed partial class Calculator
         public CellRange? Before { get; set; }
 
         public bool IsSealed { get; set; }
+
+        /// <summary>Whether it is not known if it has room, and how often that was said since the calculation began.</summary>
+        public bool IsDoubtful { get; set; }
+
+        public int Doubts { get; set; }
 
         public bool HasOthers => Range.First != Range.Last;
     }
