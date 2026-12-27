@@ -1685,7 +1685,7 @@
           "goal": "The formulas of a workbook are calculated as Excel does, only those an edit reaches, starting from the results stored in the file.",
           "tasks": [
             { "text": "Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate", "done": false },
-            { "text": "The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census", "done": false },
+            { "text": "The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census", "done": true },
             { "text": "The dependency graph, incremental recalculation, cycles, spills and array formulas", "done": false },
             { "text": "The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`", "done": false }
           ],
