@@ -47,7 +47,7 @@ Memory is private bytes on Windows and the working set on Linux and macOS, so th
 | Jump to the last cell and back, worst | 50 | 6.47 | 2.45 | 2.05 | 1.88 |
 
 - **All fixed limits hold on the Linux laptop.** The second large file is above 100 ms on the Intel Mac (141 and 146 ms) and, for the CSV, on hosted Apple silicon (178 ms, recorded only). The limit does not bind there; the Intel Mac is a finding for the owner, not a pass.
-- **A start with a large file takes longer than 100 ms on every machine** (282 to 870 ms to the first cells). The limit is read as a file handed to a running Sheets; a start has the budgets above.
+- **A start with a large file takes longer than 100 ms on every machine** (275 to 870 ms to the first cells). The limit is read as a file handed to a running Sheets; a start has the budgets above.
 - **The library bench misses a limit on the Intel Mac:** the first screen of the XLSX file takes 118.2 ms (117.2 to 123.2) against 100. The bench judges every machine by the same numbers, so the macOS run of the target `sheets` ends red at the bench step. The check stays as it is. On the Linux laptop the bench is green: first screens 5.8 and 37.6 ms, reader over a raw pass 1.745, viewport 0.273 ms, scrolled frame p95 8.01 and p99 14.42 ms at most.
 
 **How it was measured.** Native AOT publishes of commit 00ee38b2 on 2026-12-26 (the Windows PC in the night to 2026-12-27, the date in the rows of its bench), one run a machine, medians of 10 runs a case (5 for scrolling and jumps), CSVs in `Docs/measurements/sheets-app-2026-12-26/`:
@@ -79,7 +79,7 @@ The runs before are 51902671784 (Linux), 51902674721 (Intel Mac) and 51902668839
 
 **Known limits, memory:**
 - The memory that is judged is the settled one. The peak during the read and what is kept after a large file is closed were not measured.
-- A large text file with a failed sheet, or one that is read whole while it is opened, is not compacted. `CompactFrom` counts rows up to the last one that has a value, so a text file of 200,000 rows that are nearly all empty is compacted too, where little is gained.
+- A large text file with a failed sheet, or one that is read whole while it is opened, is not compacted. `CompactFrom` counts rows up to the last one that has a value, so a text file of 200,000 rows that are nearly all empty is compacted too, where little is gained (reasoned, not measured).
 - A small file that is opened exactly when a large text file has been read can wait for the compaction, about 80 ms (reasoned, not measured).
 - A sparse text column keeps a page of about 1 KiB, so 16,384 of them take about 16 MiB.
 - The bytes of an opened XLSX file stay in memory; letting go of them belongs to 5.3.
