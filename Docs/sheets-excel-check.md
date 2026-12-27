@@ -287,3 +287,27 @@ Asked on 2026-12-25 (Excel 16.0 build 20625) with real mouse and keys, on a shee
 | click A6, Shift+Space | 5:7 | A6 |
 
 **The pointer on a header takes exactly the lines it was on; the keys take in whole merges,** also when they go on from a header. *Was a bug (the pointer took them in too), fixed:* `HeadersBesideMergesAreTakenAsInExcel`. Not asked: where Enter and Tab go in a line that cuts a merge. In Sheets the part of the merge inside the selection has one turn, in its first cell (`EnterAndTabStayInALineThatCutsAMerge`).
+
+## The engine (5.3a)
+
+### A text as a number
+
+Asked on 2026-12-27 with `VALUE`, separators `.` and `,` set in Excel on a German system (dates and the currency stayed German), and again with the system's separators:
+
+| Text | Excel |
+|---|---|
+| `1,2345`, `1234,567` | a number: a group behind a separator has three digits or more |
+| `1,23`, `1,,234`, `1,234,56` | no number |
+| `123456789012345678`, `0.1234567890123456789` | 15 digits, the rest cut off, not rounded |
+| `1e308`, `1e-400` | no number |
+| `(1)`, `( 1 )`, `(1%)` | negative; `(-1)` and `-(1)` are no numbers |
+| `- 1`, `%5`, `5 %`, the currency before or behind, with or without a space | numbers; `$1` is none on a German system |
+| `1 1/2`, `-1 1/2`, `1 3/2` | 1.5, -1.5, 2.5 |
+| `25:00`, `12:99`, `1:60:00`, `1000:00` | numbers: one unit may be more than it holds; `99:99` and `10000:00` are none |
+| `12:30,5` (decimal comma) | 12 minutes 30.5 seconds |
+| `12:`, `1 PM`, `12:30 a`, `0:30 PM` | numbers; `12:30PM` and `13:00 PM` are none |
+| `2026-01-02 12:30`, `12:30 2026-01-02` | a date with a time; with a `T` it is none |
+| `1900-01-01`, `1900-02-29`, `1900-03-01` | 1, 60, 61 |
+| `2/1/30` (day, month, year) | a year of 1930 |
+| a tab before or behind, ` true`, `0x1A` | no number |
+| German `1.23` | a date (January 2023). **Not read by Sheets:** dates without a year or with the name of a month give `#VALUE!` |
