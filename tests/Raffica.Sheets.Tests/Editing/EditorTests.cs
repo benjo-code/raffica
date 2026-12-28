@@ -249,6 +249,57 @@ public sealed class EditorTests
         Assert.Equal((0, 0, 0, Red, Bold), (book.StyleOf("F2"), book.StyleOf("F7"), book.StyleOf("G7"), book.StyleOf("F8"), book.StyleOf("H7")));
     }
 
+    // Column F and row 7 have a style.
+    [Theory]
+    [InlineData("F3", Red)]
+    [InlineData("K7", Bold)]
+    public void AnEmptyValueMakesNoCell(string cell, int style)
+    {
+        var book = Sample();
+
+        Assert.Equal(EditRefusal.Nothing, book.Set(cell, [null]).Refusal);
+        Done(book.Editor.SetValues(0, At(cell), new[,] { { default }, { CellValue.Num(1) } }));
+
+        Assert.Equal((style, false), (book.StyleOf(cell), book.Sheet.Cells.Contains(At(cell).Row, At(cell).Col)));
+    }
+
+    // Excel keeps newer rules in an extension of the sheet, whose ranges Sheets does not change.
+    [Theory]
+    [InlineData("B1:B3", true)]
+    [InlineData("C5", true)]
+    [InlineData("E100", true)]
+    [InlineData("G20:G21", true)]
+    [InlineData("A2:B2", false)]
+    [InlineData("I1:I9", false)]
+    public void FormatsUnderARuleOfAnExtensionAreNotCleared(string range, bool isUnderRule)
+    {
+        const string x14 = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+        const string extension = $"""
+            <extLst><ext uri="1" xmlns:x14="{x14}" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:conditionalFormattings>
+            <x14:conditionalFormatting><x14:cfRule type="expression"><xm:f>I1</xm:f></x14:cfRule><xm:sqref>B3:B4 C5:D6</xm:sqref></x14:conditionalFormatting>
+            <x14:conditionalFormatting><x14:cfRule type="dataBar" id="b"/><xm:sqref>E:E</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings>
+            <x14:dataValidations><x14:dataValidation type="list"><x14:formula1><xm:f>I1:I9</xm:f></x14:formula1><xm:sqref>$G$20</xm:sqref></x14:dataValidation></x14:dataValidations>
+            <x14:sparklineGroups><x14:sparklineGroup><x14:sparklines><x14:sparkline><xm:f>A1:A2</xm:f><xm:sqref>I2</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>
+            """;
+        using var file = XlsxFile.Open(new XlsxBuilder().Formats(3).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", after: extension).Build());
+        file.ReadAll(TestContext.Current.CancellationToken);
+        var book = new EditBook(file.Workbook);
+        Done(book.Editor.SetStyle(0, Columns("A1:I1"), Bold));
+        Done(book.Editor.SetValues(0, Range(range).First, Row(5)));
+        var marks = book.Marks();
+
+        foreach (var what in (ClearWhat[])[ClearWhat.Formats, ClearWhat.All])
+        {
+            Assert.Equal(isUnderRule ? EditRefusal.CannotMove : EditRefusal.None, book.Clear(range, what).Refusal);
+            Assert.Equal(isUnderRule, marks == book.Marks());
+        }
+
+        if (isUnderRule)
+        {
+            Done(book.Clear(range));
+        }
+    }
+
     [Fact]
     public void AnEditOfAWorkbookThatIsNotReadIsRefused()
     {

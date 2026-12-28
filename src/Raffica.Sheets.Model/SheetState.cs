@@ -155,7 +155,7 @@ internal sealed class SheetState
 }
 
 /// <summary>What a sheet and its workbook said of themselves before an edit.</summary>
-internal sealed record SheetMarks(CellMarks Cells, long Revision, bool ResultsChanged, bool ChangedCells, bool ChangedInputs);
+internal sealed record SheetMarks(CellMarks Cells, int Formulas, long Revision, bool ResultsChanged, bool ChangedCells, bool ChangedInputs);
 
 /// <summary>What a cell store was before an edit.</summary>
 internal sealed record CellMarks(CellSnapshot Snapshot, int RowCount, long Revision, long FormulaRevision);

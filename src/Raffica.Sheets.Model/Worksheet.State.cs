@@ -19,7 +19,7 @@ public sealed partial class Worksheet
             throw new InvalidOperationException("The edit before was not ended.");
         }
 
-        _capture = new SheetState(this, new SheetMarks(Cells.Mark(), Revision, ResultsChanged, _workbook.ChangedCells, _workbook.ChangedInputs));
+        _capture = new SheetState(this, new SheetMarks(Cells.Mark(), Formulas.Count, Revision, ResultsChanged, _workbook.ChangedCells, _workbook.ChangedInputs));
         _extras.Capture = _capture;
         foreach (var list in CapturedLists)
         {
@@ -66,6 +66,7 @@ public sealed partial class Worksheet
         }
 
         Cells.Revert(marks.Cells);
+        Formulas.TrimTo(marks.Formulas);
         (Revision, ResultsChanged) = (marks.Revision, marks.ResultsChanged);
         (_workbook.ChangedCells, _workbook.ChangedInputs) = (marks.ChangedCells, marks.ChangedInputs);
     }

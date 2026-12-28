@@ -30,7 +30,10 @@ public enum EditRefusal
     /// <summary>The edit would change the header of a table, which is the name of a column too.</summary>
     TableHeader,
 
-    /// <summary>The sheet holds something with positions that cannot be moved.</summary>
+    /// <summary>
+    /// The sheet holds something with positions that cannot be moved, or cut: formats are not cleared where a newer rule, validation or data bar of Excel applies, whose
+    /// ranges Sheets keeps as they are.
+    /// </summary>
     CannotMove,
 
     /// <summary>More than a cell, a sheet or a file can hold.</summary>

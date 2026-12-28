@@ -26,6 +26,15 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
 
     public bool CanRedo => _history.Redo is not null;
 
+    /// <summary>
+    /// How often the calculator failed while it was told of a change. It calculates everything anew then, so no value is wrong, but each is a fault: tests and tools fail
+    /// when there is one.
+    /// </summary>
+    public int Failures { get; private set; }
+
+    /// <summary>Tells the calculator of a changed range. A test puts a failing one here.</summary>
+    internal Action<int, CellRange> Tell { get; set; } = calculator.CellsChanged;
+
     /// <summary>The number of steps that can be undone or redone.</summary>
     internal int HistorySteps => _history.Steps;
 
@@ -62,13 +71,15 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <param name="changed">The ranges the user edits: what the calculator is told and the outcome says.</param>
     /// <param name="sheets">Every sheet that <paramref name="work"/> changes, once.</param>
     /// <param name="work">Changes the sheets. What it cannot do has to be refused before.</param>
-    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IEnumerable<int> sheets, Action work) =>
+    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IReadOnlyList<int> sheets, Action work) =>
         Change(
             changed,
             sheets,
             () =>
             {
+                var lists = sheets.Select(sheet => (Sheet: workbook.Sheets[sheet], Filled: UnknownXml.FilledLists(workbook.Sheets[sheet]))).ToList();
                 work();
+                lists.ForEach(each => UnknownXml.RemoveEmptied(each.Sheet, each.Filled));
                 return [];
             },
             step =>
@@ -145,13 +156,28 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
         states.ForEach(state => state.Keep());
         if (states.Any(state => state.IsReadByFormulas))
         {
-            foreach (var (sheet, range) in changed.Concat(others))
-            {
-                calculator.CellsChanged(sheet, range);
-            }
+            TellCalculator([.. changed, .. others]);
         }
 
         return new EditOutcome(EditRefusal.None, changed);
+    }
+
+    // The edit is made and recorded by now, so a calculator that knows only a part of it would show wrong values: one that fails begins anew.
+    private void TellCalculator(List<(int Sheet, CellRange Range)> ranges)
+    {
+        try
+        {
+            ranges.ForEach(each => Tell(each.Sheet, each.Range));
+        }
+        catch (Exception)
+        {
+            Failures++;
+            calculator.Reset();
+
+            // It only notes them now. Formulas that it cannot calculate have to know what has changed.
+            ranges.ForEach(each => calculator.CellsChanged(each.Sheet, each.Range));
+            calculator.MarkAll();
+        }
     }
 
     // The last one first: each has what the workbook said when it began.

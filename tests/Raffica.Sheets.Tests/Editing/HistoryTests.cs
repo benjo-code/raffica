@@ -440,7 +440,74 @@ public sealed class HistoryTests
 
         book.Run();
         AssertSame(original.Workbook, book.Workbook);
-        Assert.Equal((0, true, true), (book.Calculator.Failures, compared > 30, edits > 100));
+        Assert.Equal((0, true, true), (book.Calculator.Failures + book.Editor.Failures, compared > 30, edits > 100));
+    }
+
+    // Without its first cell a shared formula of many cells is one formula for each.
+    [Fact]
+    public void ARefusedEditLeavesNoFormulasBehind()
+    {
+        var book = Sample();
+        var formulas = book.Sheet.Formulas;
+        const int rows = 5_000;
+        var shared = formulas.Add(new CellFormula(FormulaKind.Shared, "A1*3", At("M1"), Range("M1:M" + rows), []));
+        for (var row = 0; row < rows; row++)
+        {
+            book.Sheet.Cells.SetFormula(row, 12, shared);
+        }
+
+        book.Calculator.CellsChanged(0, Range("M1:M" + rows));
+        book.Run();
+        var (count, ranged) = (formulas.Count, formulas.Ranged.ToList());
+        book.Editor.Options = new EditOptions(MaxBytes: 1_000);
+
+        Assert.Equal(EditRefusal.DoesNotFitHistory, book.Clear("M1").Refusal);
+
+        Assert.Equal(count, formulas.Count);
+        Assert.Equal(ranged, formulas.Ranged);
+        Assert.Equal("A5000*3", book.FormulaOf("M5000"));
+
+        // The ids are given again.
+        book.Editor.Options = new EditOptions();
+        Done(book.Clear("M1"));
+        Assert.Equal(count + rows - 1, formulas.Count);
+        Assert.Equal(("A2*3", "A5000*3"), (book.FormulaOf("M2"), book.FormulaOf("M5000")));
+        Done(book.Editor.Undo());
+        book.Run();
+        AssertCalculated(book);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACalculatorThatFailsToTakeAChangeInCalculatesEverything(bool isUndo)
+    {
+        var (book, told) = (Sample(), 0);
+        book.Sheet.SetFormula(At("K1"), "NOSUCHFUNCTION(A2)");
+        book.Calculator.CellsChanged(0, Range("K1"));
+        book.Run();
+        if (isUndo)
+        {
+            Done(book.Set("A2", 20));
+            book.Run();
+        }
+
+        var tell = book.Editor.Tell;
+        book.Editor.Tell = (_, _) =>
+        {
+            told++;
+            throw new InvalidOperationException("A fault of the calculator.");
+        };
+        Done(isUndo ? book.Editor.Undo() : book.Set("A2", 20));
+        book.Editor.Tell = tell;
+
+        Assert.Equal((1, 1, isUndo), (told, book.Editor.Failures, !book.Editor.CanUndo));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+        book.Run();
+        Assert.Equal((CellValue.Num(isUndo ? 36 : 54), CellValue.Num(isUndo ? 4 : 40)), (book["E2"], book["B2"]));
+
+        // What cannot be calculated reads a value that has changed.
+        Assert.Equal(CellState.Stale, book.Calculator.StateOf(0, At("K1")));
     }
 
     // Seeded edits of every kind over every workbook of the corpus. The whole oracle with Excel's answers comes with the other operations.
@@ -488,7 +555,7 @@ public sealed class HistoryTests
                 }
             }
 
-            Assert.Equal(0, book.Calculator.Failures);
+            Assert.Equal(0, book.Calculator.Failures + book.Editor.Failures);
         }
 
         Assert.All(Enumerable.Range(0, 8), kind => Assert.InRange(made.GetValueOrDefault(kind), 40, int.MaxValue));
@@ -548,6 +615,7 @@ public sealed class HistoryTests
     // Against a calculator that knows nothing of the edits and calculates everything.
     private static void AssertCalculated(EditBook book)
     {
+        Assert.Equal(0, book.Editor.Failures);
         var values = ValuesOf(book.Workbook);
         var states = StatesOf(book.Workbook, book.Calculator);
         var calculator = CalculationOracle.NewCalculator(book.Workbook);

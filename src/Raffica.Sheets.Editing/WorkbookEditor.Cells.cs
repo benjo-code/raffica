@@ -77,7 +77,10 @@ public sealed partial class WorkbookEditor
         return HasRoom(worksheet, range, 1, 1) ? Edit([(sheet, range)], [sheet], () => worksheet.PutFormula(at, text)) : EditOutcome.Refused(EditRefusal.TooLarge);
     }
 
-    /// <summary>Takes contents, formats or both out of a range. See <see cref="ClearWhat"/> for what belongs to each.</summary>
+    /// <summary>
+    /// Takes contents, formats or both out of a range. See <see cref="ClearWhat"/> for what belongs to each. Formats under a rule that Sheets cannot cut are refused with
+    /// <see cref="EditRefusal.CannotMove"/>.
+    /// </summary>
     public EditOutcome Clear(int sheet, CellRange range, ClearWhat what)
     {
         if (what is not (ClearWhat.Contents or ClearWhat.Formats or ClearWhat.All))
@@ -91,6 +94,7 @@ public sealed partial class WorkbookEditor
         if (refusal == EditRefusal.None && formats)
         {
             refusal = worksheet.Merges.Any(merge => merge.Overlaps(range) && !range.Contains(merge)) ? EditRefusal.SplitsMerge
+                : ExtensionRules.HasIn(worksheet, range) ? EditRefusal.CannotMove
                 : !HasRoomForStyle(worksheet, range, 0) ? EditRefusal.TooLarge
                 : EditRefusal.None;
         }
@@ -298,8 +302,7 @@ public sealed partial class WorkbookEditor
         {
             try
             {
-                using var reader = XmlReader.Create(new StringReader(format.Xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-                reader.MoveToContent();
+                using var reader = UnknownXml.Open(format);
                 if (double.TryParse(reader.GetAttribute("defaultColWidth"), NumberStyles.Float, CultureInfo.InvariantCulture, out var own) && own is >= 0 and <= 255)
                 {
                     width = own;

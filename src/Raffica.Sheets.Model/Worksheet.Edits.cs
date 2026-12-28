@@ -25,7 +25,7 @@ public sealed partial class Worksheet
     }
 
     /// <summary>
-    /// Puts values into cells, an empty one empties its cell. Their formulas go. A cell that was not there takes the style it showed. A formula is put in by
+    /// Puts values into cells, an empty one empties its cell and makes none. Their formulas go. A cell that was not there takes the style it showed. A formula is put in by
     /// <see cref="PutFormula"/>. The array formulas in the range must not be cut (<see cref="CutsArray"/>).
     /// </summary>
     /// <param name="at">The first cell.</param>
@@ -99,14 +99,16 @@ public sealed partial class Worksheet
     /// </summary>
     internal (long Cells, long Blocks) CellsForStyle(CellRange range, int style)
     {
+        // Cells that have only an extra get the style themselves.
+        long extras = ExtrasIn(range).Count();
         if (range == s_all)
         {
-            return default;
+            return (extras, extras);
         }
 
         if (IsWholeRows(range))
         {
-            return (range.Rows, 0);
+            return (range.Rows + extras, extras);
         }
 
         var own = RowsWithStyle(range);
@@ -114,7 +116,7 @@ public sealed partial class Worksheet
         var blocks = own.Where(row => row.Style != style).Select(row => row.Row >> CellBlock.Shift).Distinct().LongCount();
         if (IsWholeColumns(range))
         {
-            return (different * range.Columns, blocks * range.Columns);
+            return ((different * range.Columns) + extras, (blocks * range.Columns) + extras);
         }
 
         var all = (range.Last.Row >> CellBlock.Shift) - (range.First.Row >> CellBlock.Shift) + 1L;
@@ -131,7 +133,8 @@ public sealed partial class Worksheet
 
     /// <summary>
     /// Gives a range a style. Whole columns and rows keep it themselves, so that cells that are not there show it too; where a row and a column meet the last one
-    /// counts, which a cell of its own has to say for a column.
+    /// counts, which a cell of its own has to say for a column. An empty cell with the default style is there only while its row or column has another one: a save takes
+    /// every other one out, and an undo would miss it.
     /// </summary>
     /// <param name="range">The range.</param>
     /// <param name="style">0 or an index of <see cref="StyleTable.CellFormats"/>.</param>
@@ -175,8 +178,15 @@ public sealed partial class Worksheet
             if (col < Cells.ColumnCount)
             {
                 var column = new CellRange(range.First with { Col = col }, range.Last with { Col = col });
-                StoredCells(column, (block, index, _) => block.IsUsed(index) && block.StyleAt(index) != style).ForEach(cell => ShowStyle(cell, style, columnStyle));
+                StoredCells(column, (block, index, _) => block.IsUsed(index) && (block.StyleAt(index) != style || block.Styles?[index] == CellBlock.BlankStyle))
+                    .ForEach(cell => ShowStyle(cell, style, columnStyle));
             }
+        }
+
+        // Those that the store does not know.
+        foreach (var cell in ExtrasIn(range).ToList())
+        {
+            ShowStyle(cell, style, ColumnStyle(cell.Col));
         }
 
         Revision++;
@@ -188,9 +198,10 @@ public sealed partial class Worksheet
 
     private void Put(CellRef at, in CellValue value, int columnStyle)
     {
+        var isThere = Cells.Contains(at.Row, at.Col);
         if (!Holds(at, value))
         {
-            var around = Cells.Contains(at.Row, at.Col) ? 0 : StyleAround(at, columnStyle);
+            var around = isThere ? 0 : StyleAround(at, columnStyle);
             Cells.Set(at.Row, at.Col, value);
             if (around != 0)
             {
@@ -198,7 +209,11 @@ public sealed partial class Worksheet
             }
         }
 
-        KeepDefaultStyle(at, columnStyle);
+        if (isThere)
+        {
+            KeepDefaultStyle(at, columnStyle);
+        }
+
         _extras.DropValue(at);
     }
 
@@ -274,20 +289,24 @@ public sealed partial class Worksheet
     private List<(int Row, int Style)> RowsWithStyle(CellRange range) =>
         [.. from row in _rows where row.Key >= range.First.Row && row.Key <= range.Last.Row && row.Value.Style is not null select (row.Key, row.Value.Style!.Value)];
 
-    /// <summary>Lets a cell show a style. An empty one is there only when its row and column show another.</summary>
+    /// <summary>
+    /// Lets a cell show a style. An empty one is there only when its row and column show another, or when it has an extra: a file has a cell for that, which would show
+    /// the default style without one of its own.
+    /// </summary>
     private void ShowStyle(CellRef at, int style, int columnStyle)
     {
         var block = Cells.BlockAt(at.Row, at.Col);
         var index = at.Row & CellBlock.Mask;
         var around = StyleAround(at, columnStyle);
         var isThere = block?.IsUsed(index) == true;
-        if ((isThere ? block!.StyleAt(index) : around) == style)
+        if (isThere && block!.StyleAt(index) == style && (around != 0 || block.Styles?[index] != CellBlock.BlankStyle))
         {
             return;
         }
 
         var isEmpty = !isThere || (block!.Kinds[index] == 0 && block.FormulaAt(index) < 0);
-        Cells.PutStyle(at.Row, at.Col, style != 0 || !isEmpty ? isEmpty && around == style ? 0 : style : around == 0 ? 0 : CellBlock.BlankStyle);
+        var needsNone = isEmpty && around == style && (style == 0 || !_extras.Items.ContainsKey(at));
+        Cells.PutStyle(at.Row, at.Col, needsNone ? 0 : style != 0 || !isEmpty ? style : CellBlock.BlankStyle);
     }
 
     private void PutRowStyle(int row, int? style)
