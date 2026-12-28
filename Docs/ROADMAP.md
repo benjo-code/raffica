@@ -1184,7 +1184,7 @@ Goal: The speed and memory of the Sheets app are measured, limited and checked.
 Goal: The formulas of a workbook are calculated as Excel does, only those an edit reaches, starting from the results stored in the file.
 
 **Tasks**
-- [ ] Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate
+- [x] Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate
 - [x] The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census
 - [x] The dependency graph, incremental recalculation, cycles, spills and array formulas
 - [ ] The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`
