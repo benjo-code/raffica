@@ -66,6 +66,75 @@ public sealed class MovedStateTests
         }
     }
 
+    // What a shift leaves with an old value says so at once: no one has to prepare or calculate first.
+    [Fact]
+    public void AnOldValueIsNotCurrentRightAfterAShiftOrItsUndo()
+    {
+        // The text of K1 stays, so an undo and a redo do not bring its value back. That of E2 comes with the text.
+        var book = Sample();
+        Done(book.Formula("K1", "SUM(A:A)"));
+        Done(book.Set("A20", null as object));
+        Done(book.Set("A6", 100));
+        book.Run();
+        Assert.Equal((CellValue.Num(130), CellValue.Num(130), CellState.Current), (book["E2"], book["K1"], book.Calculator.StateOf(0, At("E2"))));
+
+        AssertWaits(book.Editor.Delete(0, Range("A6"), ShiftKind.DeleteRows), (130, 130), 30);
+        AssertWaits(book.Editor.Undo(), (130, 30), 130);
+        AssertWaits(book.Editor.Redo(), (30, 130), 30);
+
+        void AssertWaits(EditOutcome outcome, (int E2, int K1) old, int now)
+        {
+            Done(outcome);
+            Assert.Equal((CellValue.Num(old.E2), CellValue.Num(old.K1)), (book["E2"], book["K1"]));
+            AssertStates(CellState.Waiting);
+            Assert.False(book.Calculator.CachedValuesAreCurrent);
+            Assert.True(book.Calculator.Prepare(() => false));
+            AssertStates(CellState.Waiting);
+            book.Run();
+            Assert.Equal((CellValue.Num(now), CellValue.Num(now)), (book["E2"], book["K1"]));
+            AssertStates(CellState.Current);
+        }
+
+        void AssertStates(CellState state) =>
+            Assert.Equal((state, state, CellState.Current), (book.Calculator.StateOf(0, At("E2")), book.Calculator.StateOf(0, At("K1")), book.Calculator.StateOf(0, At("A1"))));
+    }
+
+    [Theory]
+    [InlineData(ShiftKind.InsertRows, "A6")]
+    [InlineData(ShiftKind.InsertColumns, "B1")]
+    [InlineData(ShiftKind.InsertCellsDown, "A6")]
+    [InlineData(ShiftKind.InsertCellsRight, "A6")]
+    [InlineData(ShiftKind.DeleteRows, "A6")]
+    [InlineData(ShiftKind.DeleteColumns, "A1")]
+    [InlineData(ShiftKind.DeleteCellsUp, "A6")]
+    [InlineData(ShiftKind.DeleteCellsLeft, "A6")]
+    public void WhatIsCurrentRightAfterAShiftHasItsValue(ShiftKind kind, string area)
+    {
+        // K1 fills cells below it, M1:M2 is an older array formula, and L1 cannot be calculated and is stale already.
+        var calculated = new CalculatedBook("Sheet1", "Sheet2").Fill("A1", 1).Fill("A5", 2).Fill("A6", 3).Fill("A7", 4).Fill("H1", 1).Fill("H8", 1)
+            .FillDynamic("K1", "=SEQUENCE(3)*SUM(A5:A8)").FillArray("M1:M2", "=H1:H2+SUM(A5:A8)").Fill("L1", "=NOSUCHFUNCTION(H8)", 7).Fill("N1", "=SUM(K1:K3)").Open();
+        calculated.Calculator.MarkAll();
+        calculated.Run();
+        calculated.EditAndRun("H8", 2);
+        var book = new EditBook(calculated);
+
+        AssertHonest(kind is ShiftKind.InsertRows or ShiftKind.InsertColumns or ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight
+            ? book.Editor.Insert(0, Range(area), kind)
+            : book.Editor.Delete(0, Range(area), kind));
+        AssertHonest(book.Editor.Undo());
+        AssertHonest(book.Editor.Redo());
+
+        void AssertHonest(EditOutcome outcome)
+        {
+            Done(outcome);
+            var before = book.Sheet.Cells.CellsInRowOrder().Select(at => (At: at, Value: book.Sheet.Cells.Get(at.Row, at.Col), State: book.Calculator.StateOf(0, at))).ToList();
+            Assert.Single(before, each => each.State == CellState.Stale);
+            book.Run();
+            Assert.All(before, each => Assert.True(each.State != CellState.Current || each.Value == book.Sheet.Cells.Get(each.At.Row, each.At.Col), $"{each.At} is {each.State}"));
+            Assert.All(before, each => Assert.True(each.State is CellState.Waiting or CellState.Stale || book.Sheet.FormulaText(each.At) is null, $"{each.At} is {each.State}"));
+        }
+    }
+
     // An unsupported formula whose cells only went elsewhere keeps the value of the file, but one can tell where it is, so it cannot be vouched for any more.
     [Fact]
     public void WhatCannotBeCalculatedIsNotCurrentAfterItMoved()

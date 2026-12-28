@@ -15,7 +15,7 @@ internal sealed class FormulaFollower
     private readonly string _name;
     private readonly string _quotedName;
 
-    // The names of tables that go, and of those that lose columns with the names of these; both with the "[" that a formula has behind the name.
+    // The names of tables that go, and of those that lose columns with the names of these.
     private readonly List<(string Table, IReadOnlyList<string> Columns)> _lost = [];
 
     public FormulaFollower(Workbook workbook, Shift shift)
@@ -28,7 +28,7 @@ internal sealed class FormulaFollower
     /// <summary>Notes that a table goes, or that columns of it do. A formula that reads them would name something that is not there, which Excel refuses in a file.</summary>
     /// <param name="table">The name of the table.</param>
     /// <param name="columns">The columns, none for the whole table.</param>
-    public void Lose(string table, IReadOnlyList<string> columns) => _lost.Add((table + "[", columns));
+    public void Lose(string table, IReadOnlyList<string> columns) => _lost.Add((table, columns));
 
     /// <summary>Whether a formula can have a reference to the sheet of the shift.</summary>
     public bool MayRefer(int sheet, string text) => sheet == _shift.Sheet || HasSheetName(text);
@@ -70,7 +70,17 @@ internal sealed class FormulaFollower
     {
         foreach (var (table, columns) in _lost)
         {
-            if (text.Contains(table, StringComparison.OrdinalIgnoreCase)
+            if (!text.Contains(table, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (columns.Count == 0 && NamesWhole(text, table))
+            {
+                return true;
+            }
+
+            if (text.Contains(table + "[", StringComparison.OrdinalIgnoreCase)
                 && (columns.Count == 0 || columns.Any(column => column.AsSpan().ContainsAny(s_signs) || text.Contains(column, StringComparison.OrdinalIgnoreCase))))
             {
                 return true;
@@ -78,5 +88,18 @@ internal sealed class FormulaFollower
         }
 
         return false;
+    }
+
+    // "Table1" alone is the same as "Table1[]". A formula that cannot be read counts as one that says so.
+    private static bool NamesWhole(string text, string table)
+    {
+        try
+        {
+            return Lexer.Read(text).Exists(token => token.Kind == TokenKind.Name && string.Equals(token.Text, table, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (FormulaException)
+        {
+            return true;
+        }
     }
 }

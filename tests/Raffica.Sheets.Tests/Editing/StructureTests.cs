@@ -34,6 +34,8 @@ public sealed class StructureTests
         ["fixed parts"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.HasFixedParts = true), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
         ["rules of an extension"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", $"<extLst xmlns=\"{XlsxBuilder.Main}\"><ext uri=\"{{A}}\"/></extLst>"))),
             book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
+        ["a table that a formula names"] = (EditRefusal.CannotMove, () => WithTableNamedBy("SUM(Table1)"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
+        ["a table that a name stands for"] = (EditRefusal.CannotMove, () => WithTableNamedBy(null, "Table1"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
         ["too many cells"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.Insert(0, Range("C8:CV1000000"), ShiftKind.InsertCellsDown)),
         ["nothing hidden"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.SetHidden(0, 1, 3, rows: false, hidden: false)),
     };
@@ -301,6 +303,32 @@ public sealed class StructureTests
         Assert.True(File.Exists(path));
     }
 
+    // A table goes only when nothing names it, with a column behind the name or without.
+    [Theory]
+    [InlineData("SUM(Table1)", true)]
+    [InlineData("SUM(Table1[])", true)]
+    [InlineData("ROWS(table1)+1", true)]
+    [InlineData("SUM(Table1:Table1,2)", true)]
+    [InlineData("SUM(Table1,\"x", true)]
+    [InlineData("LEN(\"Table1\")", false)]
+    [InlineData("Table10+MyTable1+Table1.a", false)]
+    public void ATableThatAFormulaNamesDoesNotGo(string formula, bool isNamed)
+    {
+        foreach (var book in (EditBook[])[WithTableNamedBy(formula), WithTableNamedBy(null, formula)])
+        {
+            // One of its columns can go: the name stands for the others then.
+            if (!formula.EndsWith('x'))
+            {
+                Done(book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteColumns));
+                Done(book.Editor.Undo());
+            }
+
+            var outcome = book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns);
+
+            Assert.Equal((isNamed ? EditRefusal.CannotMove : EditRefusal.None, isNamed ? 1 : 0), (outcome.Refusal, book.Sheet.Tables.Count));
+        }
+    }
+
     // Three columns of a million rows, one of them of formulas: too much for the history, and still bounded without it.
     [Fact]
     public void AWholeLineOfALargeSheetIsMovedInTime()
@@ -365,6 +393,25 @@ public sealed class StructureTests
     }
 
     private static EditBook WithTable() => new(Open(TableFile().Build()).Workbook);
+
+    /// <summary>The table with nothing that reads it but a formula on another sheet, or a defined name.</summary>
+    private static EditBook WithTableNamedBy(string? formula, string? name = null)
+    {
+        var workbook = Open(TableFile().Build()).Workbook;
+        workbook.Sheets[0].SetFormula(At("D1"), "1+1");
+        workbook.AddSheet("Other");
+        if (formula is not null)
+        {
+            workbook.Sheets[1].SetFormula(At("A1"), formula);
+        }
+
+        if (name is not null)
+        {
+            workbook.Names.Add(new DefinedName("Whole", null, name, false, []));
+        }
+
+        return new EditBook(workbook);
+    }
 
     // A1:B4 is a table, D1 reads it, and B6 has a colour rule and a link.
     private static XlsxBuilder TableFile() => new XlsxBuilder()
