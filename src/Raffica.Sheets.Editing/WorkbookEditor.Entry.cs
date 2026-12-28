@@ -37,14 +37,17 @@ public sealed partial class WorkbookEditor
             return TypedReferences.CanBeWritten(formula, workbook) ? SetFormula(sheet, at, formula) : EditOutcome.Refused(EditRefusal.BadFormula);
         }
 
-        var outcome = entry.NumberFormatCode is { } code
-            ? SetWithFormat(sheet, at, entry.Value, style, code)
+        // Without room for one more format a number goes in with the mark of a quoted text, which says nothing there.
+        var losesQuote = entry.Value.Kind is not (CellKind.Text or CellKind.Empty) && EntryStyles.IsQuoted(workbook.Styles, style)
+            && (workbook.Styles.CellFormats.Count < SheetLimits.MaxCellFormats || EntryStyles.Find(workbook.Styles, style, null) is not null);
+        var outcome = entry.NumberFormatCode is not null || losesQuote
+            ? SetWithFormat(sheet, at, entry.Value, style, entry.NumberFormatCode)
             : SetValues(sheet, at, new[,] { { entry.Value } });
         return outcome with { KeptAsText = outcome.IsDone && entry.KeptAsText };
     }
 
-    /// <summary>Puts a value into a cell and gives it a number format, as one step. When that is refused, the formats are as they were too.</summary>
-    private EditOutcome SetWithFormat(int sheet, CellRef at, CellValue value, int style, string code)
+    /// <summary>Puts a value that is no text into a cell and gives it the style for that and a number format, as one step. When that is refused, the formats are as they were too.</summary>
+    private EditOutcome SetWithFormat(int sheet, CellRef at, CellValue value, int style, string? code)
     {
         var (worksheet, range, styles) = (workbook.Sheets[sheet], new CellRange(at, at), workbook.Styles);
         var found = EntryStyles.Find(styles, style, code);

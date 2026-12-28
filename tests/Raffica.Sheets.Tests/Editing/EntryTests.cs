@@ -101,6 +101,11 @@ public sealed class EntryTests
             if (entry.Value.Kind == CellKind.Number)
             {
                 numbers++;
+                if (!typed.Contains(':', StringComparison.Ordinal) && typed.Split('E')[0].TrimStart('-', '0', ',').Count(char.IsAsciiDigit) > 15)
+                {
+                    problems.Add($"{typed} has more digits than Excel keeps");
+                }
+
                 var format = NumberFormat.Parse(entry.NumberFormatCode ?? code);
                 var form = new FormatContext(date1904, s_german);
                 if (format.Format(entry.Value, form).Text.Trim(' ') != typed && (entry.NumberFormatCode is not null || format.EditText(entry.Value.Number, form) != typed))
@@ -116,7 +121,7 @@ public sealed class EntryTests
         }
 
         Assert.True(problems.Count == 0, $"{problems.Count} of {lines.Length} entries:\n" + string.Join('\n', problems));
-        Assert.True(lines.Length >= 570);
+        Assert.True(lines.Length >= 618);
         Assert.True(numbers >= 170, $"Only {numbers} entries became numbers.");
         Assert.True(kept >= 150, $"Only {kept} entries are kept with a note.");
     }
@@ -148,6 +153,15 @@ public sealed class EntryTests
     [InlineData("3.4.10")]
     [InlineData("1.10")]
     [InlineData("1234567890123456")]
+    [InlineData("4000123412341230")]
+    [InlineData("1234567890123450")]
+    [InlineData("1000000000000000")]
+    [InlineData("-1000000000000000")]
+    [InlineData("1.234.567.890.123.450")]
+    [InlineData("1.000.000.000.000.000,00")]
+    [InlineData("1000000000000000%")]
+    [InlineData("1000000000000000 €")]
+    [InlineData("1,000000000000000E+05")]
     [InlineData("1E5")]
     [InlineData("1,50")]
     [InlineData("+5")]
@@ -162,8 +176,22 @@ public sealed class EntryTests
     public void WhatWouldPrintBackOtherwiseIsKeptAsText(string typed) =>
         Assert.Equal(new TypedEntry(CellValue.Str(typed), null, null, true), Parse(typed));
 
+    /// <summary>An id of 16 digits is one also when the last ones are 0, whatever the format of the cell is.</summary>
+    [Fact]
+    public void FifteenDigitsAreANumberAndSixteenAreNone()
+    {
+        Assert.Equal(new TypedEntry(CellValue.Num(123456789012345), null, null, false), Parse("123456789012345"));
+        Assert.Equal(new TypedEntry(CellValue.Num(100000000000000), null, "#,##0", false), Parse("100.000.000.000.000"));
+        Assert.Equal(new TypedEntry(CellValue.Num(0.000123456789012345), null, null, false), Parse("0,000123456789012345"));
+        Assert.Equal(new TypedEntry(CellValue.Str("1234567890123450"), null, null, true), Parse("1234567890123450", "0"));
+        Assert.Equal(new TypedEntry(CellValue.Str("1.234.567.890.123.450"), null, null, true), Parse("1.234.567.890.123.450", "#,##0"));
+        Assert.Equal("dd.mm.yyyy hh:mm:ss.000", Parse("24.12.2026 09:05:07,123").NumberFormatCode);
+    }
+
     [Theory]
     [InlineData("5%", 0.05, "0%")]
+    [InlineData("1,1%", 0.011, "0.0%")]
+    [InlineData("0,57%", 0.0057, "0.00%")]
     [InlineData("12,50%", 0.125, "0.00%")]
     [InlineData("5 %", 0.05, "0\\ %")]
     [InlineData("1.234%", 12.34, "#,##0%")]
@@ -220,6 +248,28 @@ public sealed class EntryTests
     public void AmericanTextsAreKept(string typed, bool hasNote = true) =>
         Assert.Equal(new TypedEntry(CellValue.Str(typed), null, null, hasNote), Parse(typed, culture: s_american));
 
+    /// <summary>Inferred, as no such Excel was asked. The patterns are written out, because the language data of .NET differs between the systems.</summary>
+    [Theory]
+    [InlineData("ja-JP", "yyyy/MM/dd", "2026/12/24", "yyyy/mm/dd")]
+    [InlineData("ja-JP", "yyyy/MM/dd", "2026/02/01", "yyyy/mm/dd")]
+    [InlineData("ja-JP", "yyyy/MM/dd", "2026/2/1", "yyyy/m/d")]
+    [InlineData("zh-CN", "yyyy/M/d", "2026/12/24", "yyyy/m/d")]
+    [InlineData("zh-CN", "yyyy/M/d", "2026/02/01", "yyyy/mm/dd")]
+    [InlineData("zh-CN", "yyyy/M/d", "2026-02-01", "yyyy-mm-dd")]
+    [InlineData("en-ZA", "yyyy/MM/dd", "2026/12/24", "yyyy/mm/dd")]
+    [InlineData("en-ZA", "yyyy/MM/dd", "2026/12/24 9:05", "yyyy/mm/dd h:mm")]
+    [InlineData("en-ZA", "yyyy/MM/dd", "2026-12-24", "yyyy-mm-dd")]
+    [InlineData("sv-SE", "yyyy-MM-dd", "2026-12-24", "yyyy-mm-dd")]
+    public void ADateThatBeginsWithTheYearIsReadInTheFormOfItsCulture(string name, string pattern, string typed, string code)
+    {
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
+        (culture.DateTimeFormat.ShortDatePattern, culture.DateTimeFormat.DateSeparator) = (pattern, pattern[4..5]);
+        var entry = Parse(typed, culture: culture);
+        Assert.Equal((CellKind.Number, code, false), (entry.Value.Kind, entry.NumberFormatCode, entry.KeptAsText));
+        Assert.Equal(typed.Contains("12", StringComparison.Ordinal) ? 46380 : 46054, Math.Floor(entry.Value.Number));
+        Assert.Equal(typed, NumberFormat.Parse(code).Format(entry.Value, new FormatContext(false, culture)).Text);
+    }
+
     [Theory]
     [InlineData("'0443", "0443")]
     [InlineData("'=1+1", "=1+1")]
@@ -259,6 +309,12 @@ public sealed class EntryTests
     [InlineData("=1,5")]
     [InlineData("=\"HALF\"")]
     [InlineData("=HALF")]
+    [InlineData("=LAMBDA(x,x+1)(1)")]
+    [InlineData("=LAMBDA(x,x+1)")]
+    [InlineData("=LET(f,LAMBDA(x,x),f(1))")]
+    [InlineData("=LET(days,LAMBDA(x,x),days(1))")]
+    [InlineData("=MAP(A1:A3,_xlfn.lambda(x,x))")]
+    [InlineData("=LET(f,1,F(1))")]
     public void AFormulaThatDoesNotParseIsRefused(string typed)
     {
         // Half of a character that has two, which an attribute cannot hold.
@@ -410,6 +466,43 @@ public sealed class EntryTests
         Assert.Equal(CellValue.Num(46381), book["F1"]);
         Assert.True(Enter(book, "F1", "5%").KeptAsText);
         Assert.Equal((CellValue.Str("5%"), "dd.mm.yyyy"), (book["F1"], CodeOf(book, "F1")));
+    }
+
+    /// <summary>The mark says that a text was typed behind an apostrophe. With a number it says nothing.</summary>
+    [Fact]
+    public void ANumberTakesTheMarkOfAQuotedTextAway()
+    {
+        var book = Sample();
+        var quoted = book.Workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" quotePrefix=\"1\"/>"));
+        Done(book.Style("J1:J5", quoted));
+        Done(Enter(book, "J1", "5"));
+        Done(Enter(book, "J2", "5%"));
+        Done(Enter(book, "J3", "TRUE"));
+        Done(Enter(book, "J4", "0443"));
+
+        string XmlOf(string cell) => book.Workbook.Styles.CellFormats[book.StyleOf(cell)].Xml;
+        Assert.DoesNotContain("quotePrefix", XmlOf("J1") + XmlOf("J2") + XmlOf("J3"), StringComparison.Ordinal);
+        Assert.Equal(("General", "0%"), (CodeOf(book, "J1"), CodeOf(book, "J2")));
+        Assert.Equal((quoted, quoted), (book.StyleOf("J4"), book.StyleOf("J5")));
+        Assert.DoesNotContain("applyNumberFormat", XmlOf("J1"), StringComparison.Ordinal);
+
+        // One step, and the mark is there again.
+        for (var i = 0; i < 4; i++)
+        {
+            Done(book.Editor.Undo());
+        }
+
+        Assert.Equal((quoted, CellKind.Empty), (book.StyleOf("J1"), book["J1"].Kind));
+
+        // Without room for another format the number goes in with the mark.
+        while (book.Workbook.Styles.CellFormats.Count < XlsxLimits.Default.MaxCellFormats)
+        {
+            book.Workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf fontId=\"0\" quotePrefix=\"1\" applyFont=\"1\"/>"));
+        }
+
+        Done(book.Style("J5", book.Workbook.Styles.CellFormats.Count - 1));
+        Done(Enter(book, "J5", "5"));
+        Assert.Equal((5, book.Workbook.Styles.CellFormats.Count - 1), (book["J5"].Number, book.StyleOf("J5")));
     }
 
     [Fact]

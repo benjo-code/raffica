@@ -449,12 +449,14 @@ Asked on 2026-12-27 (Excel 16, German) with `tools/excel-function-probe.ps1`; th
 
 ## What a typed text becomes (5.3b)
 
-Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Entry`; the 570 cases and answers are in `testdata/sheets-entry`, the differences in its README. English (en-US) forms are inferred from them.
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Entry`; the 618 cases and answers are in `testdata/sheets-entry`, the differences in its README. English (en-US) forms are inferred from them.
 
-- **Excel converts much more than it shows again:** 347 of the 570 entries become numbers there, 183 of them in Sheets, always with the same value; the others stay the text that was typed. `12.2026` is the number 122,026 in German Excel, `12.34` December 1934, `1.2` the first of February, `12:60` 13:00 and `Mai 5` May 2005.
+- **Excel converts much more than it shows again:** 395 of the 618 entries become numbers there, 215 of them in Sheets, always with the same value; the others stay the text that was typed. `12.2026` is the number 122,026 in German Excel, `12.34` December 1934, `1.2` the first of February, `12:60` 13:00 and `Mai 5` May 2005.
+- **More than 15 digits:** Excel makes a number of them all, `1234567890123450` too, which it shows as `1,23457E+15`. Sheets keeps them as text, whatever the last digits are.
+- **`1,1%` is 0.011,** the nearest number, typed and as a text in a formula (`"1,1%"+0`, `VALUE`). `=1.1%` and `=1.1/100` are 0.011000000000000001.
 - **Formats that Excel sets:** none for a plain number, `#,##0` or `#,##0.00` with group separators, `0%` or `0.00%`, the red currency formats 6 and 8 (only for the currency behind the number, `€5` gets none), 14 for every date of three numbers, `h:mm`, `h:mm:ss`, from 24 hours on `[h]:mm:ss`, `mm:ss.0`, `0.00E+00`, `# ?/?` and `# ??/??`. A cell with a format of its own keeps it, only a date typed into `0%` replaces it.
 - **Not dates, not numbers:** a day before 1900 (1904 in a workbook with that date system), a day that is none (`31.04.2026`), `2026-12`, `1:30PM`, `-1:30`, English month names, `1E308`, `5 EUR`, `1 234`, `2026-12-24T12:30:45`.
-- **Apostrophe:** the first one goes and the rest is a text, also in a cell with `@`; `'` alone is an empty text. `=` alone is a text.
+- **Apostrophe:** the first one goes and the rest is a text, also in a cell with `@`; `'` alone is an empty text. `=` alone is a text. A number, a word or a formula typed over a text with an apostrophe has none any more, but Excel leaves `quotePrefix="1"` in the style it saves. Sheets takes it out for a value that is no text.
 - **What Sheets writes was read by Excel:** the 447 entries that a General cell takes were saved through the editor, and Excel opened the file with no repair and shows them as they were typed, except numbers of more than 11 characters (the formula bar has them), words in its own language and formulas. A cell with the built-in formats 20 and 21 shows `09:05` for `9:05` in German Excel, so an entry never gets those two but a code of its own.
 
 ### References and names in a formula of a file
@@ -465,3 +467,5 @@ Asked the same day with files whose formula was changed by hand:
 - **`[1]Sheet1!A1`** without a first link: Excel does not open the file. `[Other.xlsx]Sheet1!A1` opens and is `#REF!`. Sheets takes only the number of a link that the workbook has.
 - **`Missing!A1`** opens and is `#REF!`, in Sheets too.
 - **Newer functions:** of 527 functions 167 have `_xlfn.` in a file (`FILTER` and `SORT` `_xlfn._xlws.`). `STDEV.S(B2:B3)` without it is `#NAME?`. Sheets writes the prefix for all of them, also for those it does not calculate.
+- **`LAMBDA` and names of `LET`:** a file marks every parameter and every use of it (`_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1),_xlpm.f(1))`). Sheets does not read the parameters yet and refuses a typed `LAMBDA` and the call of a name of `LET`. One of a file stays as it is.
+- **The word of a function with `(` behind it is always the function,** whatever name is written like it: `LET(sum,5,SUM(1,2)+sum)` is 8, and `MEDIAN(4)` stays 4 beside a defined name MEDIAN with a `LAMBDA`. Excel refuses `DAYS(4)` and `LET(days,LAMBDA(x,x),days(1))`, because DAYS takes two arguments.

@@ -568,3 +568,51 @@ abc	@	0
 25:30	General	1
 02.01.1904	General	1
 01.01.1900	General	1
+1,1%	General	0
+0,57%	General	0
+-1,1%	General	0
+1,1 %	General	0
+2,3%	General	0
+4,35%	General	0
+8,7%	General	0
+33,3%	General	0
+0,07%	General	0
+0,29%	General	0
+1,15%	General	0
+99,9%	General	0
+1234,56%	General	0
+1.234,57%	General	0
+0,001%	General	0
+12,3456789%	General	0
+0,1%	General	0
+0,3%	General	0
+14%	General	0
+28%	General	0
+29%	General	0
+57%	General	0
+58%	General	0
+1,005%	General	0
+110,1%	General	0
+4000123412341230	General	0
+1234567890123450	General	0
+1000000000000000	General	0
+1.234.567.890.123.450	General	0
+1.000.000.000.000.000	General	0
+-1234567890123450	General	0
+1.000.000.000.000,00	General	0
+1.000.000.000.000.000,00	General	0
+1000000000000000%	General	0
+0,1000000000000000	General	0
+123456789012345,0	General	0
+1,00000000000000E+05	General	0
+1,000000000000000E+05	General	0
+1000000000000000 €	General	0
+1234567890123450 1/2	General	0
+24.12.2026 09:05:07,123	General	0
+100000000000000000000	General	0
+1,1%	0%	0
+1,1%	0.0%	0
+0,57%	0.00%	0
+1234567890123450	0	0
+1.234.567.890.123.450	#,##0	0
+123456789012345	0	0

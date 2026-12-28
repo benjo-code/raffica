@@ -84,7 +84,10 @@ public static class FormulaText
         return Apply(fileText, edits);
     }
 
-    /// <summary>A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes.</summary>
+    /// <summary>
+    /// A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes. A LAMBDA and a call of a name of LET
+    /// are refused: a file marks each parameter, and Sheets does not read them.
+    /// </summary>
     /// <remarks>
     /// The text must not be saved blindly. A structured reference such as "Table1[@Qty]" comes back as typed with no hint, although a file holds another form of it,
     /// and so does one to another workbook, which a file names by the number of its link. The editor refuses those that a file cannot hold.
@@ -106,7 +109,7 @@ public static class FormulaText
 
         try
         {
-            var (edits, unknown) = Parser.Check(text, Lexer.Read(text));
+            var (edits, unknown) = Parser.Check(text, Lexer.Read(text), isTyped: true);
             return new TypedFormula(Apply(text, edits), FormulaProblem.None, 0, unknown);
         }
         catch (FormulaException problem)
@@ -131,7 +134,7 @@ public static class FormulaText
 
         try
         {
-            Parser.Check(fileText, Lexer.Read(fileText));
+            Parser.Check(fileText, Lexer.Read(fileText), isTyped: false);
             return FormulaProblem.None;
         }
         catch (FormulaException problem)

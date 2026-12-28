@@ -103,6 +103,30 @@ public sealed class FormulaTextTests
         Assert.DoesNotContain("_xl", FormulaText.Shown(file), StringComparison.Ordinal);
     }
 
+    /// <summary>A file marks every parameter of a LAMBDA, which is not read yet, so a typed one would be lost. One of a file is good as it is.</summary>
+    [Theory]
+    [InlineData("=LAMBDA(x,x+1)(1)", 1)]
+    [InlineData("=1+_xlfn.lambda(x,x)", 3)]
+    [InlineData("=LET(f,1,f(1))", 9)]
+    [InlineData("=LET(f,1,LET(g,2,F(1)))", 17)]
+    [InlineData("=_xlpm.f(1)", 1)]
+    public void ATypedLambdaAndTheCallOfANameOfLetAreRefused(string typed, int position) =>
+        Assert.Equal(new TypedFormula(null, FormulaProblem.Syntax, position, null), FormulaText.Read(typed));
+
+    [Fact]
+    public void ALambdaOfAFileIsGood()
+    {
+        Assert.Equal(FormulaProblem.None, FormulaText.Check("_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1),_xlpm.f(1))"));
+        Assert.Equal(FormulaProblem.None, FormulaText.Check("_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.x,_xlpm.x))"));
+    }
+
+    /// <summary>A word of a function with "(" behind it is the function in Excel, also where a name of LET is written like it (probed).</summary>
+    [Theory]
+    [InlineData("=LET(sum,5,SUM(1,2)+sum)", "_xlfn.LET(_xlpm.sum,5,SUM(1,2)+_xlpm.sum)")]
+    [InlineData("=LET(ifs,5,IFS(TRUE,2)+ifs)", "_xlfn.LET(_xlpm.ifs,5,_xlfn.IFS(TRUE,2)+_xlpm.ifs)")]
+    [InlineData("=LET(f,1,f)+f(1)", "_xlfn.LET(_xlpm.f,1,_xlpm.f)+F(1)")]
+    public void AFunctionIsNoCallOfANameThatIsWrittenLikeIt(string typed, string file) => Assert.Equal(file, FormulaText.Read(typed).Text);
+
     [Fact]
     public void HalfOfACharacterIsRefused()
     {

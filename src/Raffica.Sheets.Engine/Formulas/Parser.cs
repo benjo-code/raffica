@@ -63,10 +63,13 @@ internal sealed class Parser
         };
     }
 
-    /// <summary>Checks a typed formula without a workbook and collects what turns it into the file form. Throws <see cref="FormulaException"/>.</summary>
-    public static (List<TextEdit> Edits, string? UnknownFunction) Check(string text, List<Token> tokens)
+    /// <summary>
+    /// Checks a formula without a workbook and collects what turns a typed one into the file form. Throws <see cref="FormulaException"/>, also for what only a file may
+    /// hold when the formula <paramref name="isTyped"/>.
+    /// </summary>
+    public static (List<TextEdit> Edits, string? UnknownFunction) Check(string text, List<Token> tokens, bool isTyped)
     {
-        var session = new Session(null, null, 0);
+        var session = new Session(null, null, 0) { IsTyped = isTyped };
         new Parser(session, text, tokens, 0, default, inName: false).Whole();
         return (session.Edits, session.UnknownFunction);
     }
@@ -574,6 +577,11 @@ internal sealed class Parser
         var open = Take();
         Enter(open);
         var function = FunctionTable.Find(name);
+        if (_session.IsTyped && (name == "LAMBDA" || (function is null && IsCallOfLocal(token.Text, name))))
+        {
+            throw Fail(token);
+        }
+
         if (name is "SINGLE" or "ANCHORARRAY")
         {
             var operands = Arguments();
@@ -601,6 +609,10 @@ internal sealed class Parser
         _functions--;
         return result;
     }
+
+    // What a name of LET holds can be called only when it is a LAMBDA. The word of a function is the function in Excel, whatever name is written like it (probed).
+    private bool IsCallOfLocal(string word, string name) =>
+        word.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase) || (FindLocal(name) is not null && FunctionTable.PrefixOf(name).Length == 0);
 
     private List<Node> Arguments()
     {
@@ -787,6 +799,9 @@ internal sealed class Parser
     {
         /// <summary>Null when a typed formula is checked.</summary>
         public Workbook? Workbook { get; } = workbook;
+
+        /// <summary>Whether a user typed the formula: a LAMBDA is refused then, because its parameters are not read, which a file marks one by one.</summary>
+        public bool IsTyped { get; init; }
 
         /// <summary>The defined names of <see cref="Workbook"/> by their name.</summary>
         public ILookup<string, DefinedName>? Defined { get; } = names;

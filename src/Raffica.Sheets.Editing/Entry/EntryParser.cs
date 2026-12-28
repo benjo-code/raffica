@@ -12,6 +12,9 @@ namespace Raffica.Sheets.Editing.Entry;
 /// </summary>
 public static class EntryParser
 {
+    /// <summary>The digits that Excel keeps of a number.</summary>
+    private const int MaxDigits = 15;
+
     /// <summary>The words that Sheets shows for these values, in every language.</summary>
     private static readonly Dictionary<string, CellValue> s_words = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -72,6 +75,11 @@ public static class EntryParser
             return Text(typed, MayBeADate(typed, culture) || IsGermanWord(typed, culture));
         }
 
+        if (HasMoreDigitsThanANumber(typed))
+        {
+            return Text(typed, true);
+        }
+
         var context = new FormatContext(date1904, culture);
         var value = CellValue.Num(number);
         if (Shows(current, value, typed, context) || current.EditText(number, context) == typed)
@@ -88,6 +96,29 @@ public static class EntryParser
     /// <summary>Whether a cell shows what was typed, besides the room that a format leaves at the sides.</summary>
     private static bool Shows(NumberFormat format, CellValue value, string typed, in FormatContext context) =>
         format.Format(value, context) is { IsOverflow: false } shown && (shown.FillAt < 0 || shown.FillChar == ' ') && shown.Text.AsSpan().Trim(' ').SequenceEqual(typed);
+
+    /// <summary>Whether a number was typed with more digits than Excel keeps, also when the last ones are 0: an id is not shown as one. A time has its digits in parts.</summary>
+    private static bool HasMoreDigitsThanANumber(string typed)
+    {
+        var digits = 0;
+        foreach (var c in typed)
+        {
+            if (c == ':')
+            {
+                return false;
+            }
+
+            // The exponent does not count. In front of the digits it is a letter of the currency.
+            if (c is 'e' or 'E' && digits > 0)
+            {
+                break;
+            }
+
+            digits += char.IsAsciiDigit(c) && (digits > 0 || c != '0') ? 1 : 0;
+        }
+
+        return digits > MaxDigits;
+    }
 
     private static bool IsGermanWord(string typed, CultureInfo culture) =>
         culture.TwoLetterISOLanguageName == "de" && s_germanWords.Contains(typed, StringComparer.OrdinalIgnoreCase);

@@ -87,18 +87,19 @@ internal static class EntryFormats
     /// </summary>
     private static string? OfDate(string typed, CultureInfo culture)
     {
-        var parts = typed.Split(typed.FirstOrDefault(c => !char.IsAsciiDigit(c)));
+        var separator = typed.FirstOrDefault(c => !char.IsAsciiDigit(c));
+        var parts = typed.Split(separator);
         if (parts.Length != 3)
         {
             return null;
         }
 
-        if (parts[0].Length == 4)
+        var pattern = BuiltInFormats.CodeOf(14, culture)!;
+        if (parts[0].Length == 4 && !(pattern.StartsWith('y') && pattern.Contains(separator, StringComparison.Ordinal)))
         {
             return "yyyy-mm-dd";
         }
 
-        var pattern = BuiltInFormats.CodeOf(14, culture)!;
         var code = new StringBuilder();
         var (part, isQuoted) = (0, false);
         for (var i = 0; i < pattern.Length;)

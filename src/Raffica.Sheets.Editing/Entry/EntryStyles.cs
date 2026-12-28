@@ -10,6 +10,7 @@ namespace Raffica.Sheets.Editing.Entry;
 internal static class EntryStyles
 {
     private const string NumberFormatAttribute = "numFmtId";
+    private const string QuoteAttribute = "quotePrefix";
 
     /// <summary>The numbers of formats that Excel shows alike in every language and that an entry can get. Those of days and times are not among them.</summary>
     private static readonly int[] s_builtIn = [1, 2, 3, 4, 9, 10, 11, 12, 13, 46];
@@ -24,15 +25,19 @@ internal static class EntryStyles
         return NumberFormat.Parse(code ?? "0");
     }
 
-    /// <summary>The style that is as another one but for its number format; null when the table has none yet.</summary>
-    public static int? Find(StyleTable styles, int style, string code)
+    /// <summary>Whether a style says that its text was typed behind an apostrophe.</summary>
+    public static bool IsQuoted(StyleTable styles, int style) =>
+        Of(styles, style) is var format && format.Xml.Contains(QuoteAttribute, StringComparison.Ordinal) && Read(format.Xml).Attribute(QuoteAttribute)?.Value is "1" or "true";
+
+    /// <summary>The style for a value that is no text: as another one, but with a number format unless <paramref name="code"/> is null; null when the table has none yet.</summary>
+    public static int? Find(StyleTable styles, int style, string? code)
     {
-        if (IdOf(styles, code) is not { } id)
+        if (code is not null && IdOf(styles, code) is null)
         {
             return null;
         }
 
-        var wanted = With(Of(styles, style), id);
+        var wanted = With(Of(styles, style), code is null ? null : IdOf(styles, code));
         XElement? xml = null;
         for (var i = 0; i < styles.CellFormats.Count; i++)
         {
@@ -48,7 +53,7 @@ internal static class EntryStyles
     }
 
     /// <summary>Adds the style that <see cref="Find"/> did not find, and gives its index.</summary>
-    public static int Add(StyleTable styles, int style, string code)
+    public static int Add(StyleTable styles, int style, string? code)
     {
         // The first entry is the default of every cell, so it cannot be this one.
         var basis = Of(styles, style);
@@ -57,7 +62,7 @@ internal static class EntryStyles
             styles.AddCellFormat(basis);
         }
 
-        return styles.AddCellFormat(With(basis, IdOf(styles, code) ?? styles.AddNumberFormat(code)));
+        return styles.AddCellFormat(With(basis, code is null ? null : IdOf(styles, code) ?? styles.AddNumberFormat(code)));
     }
 
     private static CellFormat Of(StyleTable styles, int style) =>
@@ -84,12 +89,17 @@ internal static class EntryStyles
         return null;
     }
 
-    private static CellFormat With(CellFormat format, int numberFormat)
+    private static CellFormat With(CellFormat format, int? numberFormat)
     {
         var element = Read(format.Xml);
-        element.SetAttributeValue(NumberFormatAttribute, numberFormat.ToString(CultureInfo.InvariantCulture));
-        element.SetAttributeValue("applyNumberFormat", "1");
-        return format with { NumberFormatId = numberFormat, Xml = element.ToString(SaveOptions.DisableFormatting) };
+        element.SetAttributeValue(QuoteAttribute, null);
+        if (numberFormat is { } id)
+        {
+            element.SetAttributeValue(NumberFormatAttribute, id.ToString(CultureInfo.InvariantCulture));
+            element.SetAttributeValue("applyNumberFormat", "1");
+        }
+
+        return format with { NumberFormatId = numberFormat ?? format.NumberFormatId, Xml = element.ToString(SaveOptions.DisableFormatting) };
     }
 
     private static XElement Read(string xml)

@@ -10,13 +10,14 @@ What Raffica Sheets makes of an entry (`src/Raffica.Sheets.Editing/Entry`) is co
 `EntryTests.EveryProbedEntryIsExcelsOrKeptAsText` compares every line. An entry is a number or a date only when Excel has the same one, and when the cell then shows what was typed or the formula bar does. Everything else is the text that was typed, and has the note "kept as text" where Excel makes something else of it.
 
 - **The year of the probe is in the answers.** A day without a year (`1-2`, `24.12`, `24. Dezember`) is one of the current year in Excel, so these lines change when the script runs in another year. Sheets keeps all of them as text.
+- **Dates that begin with the year and have slashes** (`2026/12/24` in ja-JP, zh-CN and en-ZA) are inferred too. A short date with spaces or with a point at the end (hr-HR, hu-HU, ko-KR, sk-SK) and the Arabic one with marks of direction are not read and stay a text.
 - **American forms are inferred.** The Excel that was asked has German settings. `EntryTests.AmericanFormsAreReadInTheirWay` holds the same forms with the separators, the currency and the order of the date of en-US, and no Excel has confirmed them.
 
 ## Where Sheets differs on purpose
 
 | Typed | Excel | Sheets |
 |---|---|---|
-| `0443`, `+5`, `1,50`, ` 5`, `(5)`, more than 15 digits | a number | text with the note: it would be shown otherwise |
+| `0443`, `+5`, `1,50`, ` 5`, `(5)`, more than 15 digits (also with zeros at the end, and in a cell with `0`) | a number | text with the note: it would be shown otherwise, or be no id any more |
 | `1-2`, `3.4.10`, `24. Dez 2026`, `24/12/2026` | a date | text with the note; a date has a year of four digits and the form of the culture or of ISO 8601 |
 | `1E5`, `1:2`, `1:30 pm` | a number or a time | text with the note; with a sign in the exponent (`1E+05`), two digits for the minutes and capitals it is one |
 | `12,5%`, `5,5 €`, `1.234,5` | shown with two decimals | the format has the decimals that were typed |
@@ -26,6 +27,7 @@ What Raffica Sheets makes of an entry (`src/Raffica.Sheets.Editing/Entry`) is co
 | `TRUE`, `#N/A` and the other English words | text (German Excel) | the value: Sheets shows these words in every language |
 | `WAHR`, `#NV` and the other German words | the value | text with the note |
 | `=SUMME(1;2)`, `=1,5` | a formula (German Excel) | refused: formulas are typed with English names and commas |
+| `=LAMBDA(x,x+1)(1)`, `=LET(f,LAMBDA(x,x),f(1))` | a formula | refused: a file marks the parameters, which Sheets does not read yet |
 
 ## Not in the cases
 
