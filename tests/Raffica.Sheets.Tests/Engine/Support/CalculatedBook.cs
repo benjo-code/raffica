@@ -8,6 +8,9 @@ namespace Raffica.Sheets.Tests.Engine.Support;
 /// <summary>A workbook with its calculator. Cells that are filled have the value a file would give them, those that are edited are told to the calculator.</summary>
 internal sealed class CalculatedBook
 {
+    private long? _maxCells;
+    private int _maxBlocks;
+
     public CalculatedBook(params string[] sheets)
     {
         Workbook = new Workbook();
@@ -90,6 +93,13 @@ internal sealed class CalculatedBook
         return this;
     }
 
+    /// <summary>As <see cref="Open"/> with little room for array formulas.</summary>
+    public CalculatedBook OpenWithRoomFor(long cells, int blocks = 1_000)
+    {
+        (_maxCells, _maxBlocks) = (cells, blocks);
+        return Reopen();
+    }
+
     /// <summary>As <see cref="Open"/> with another calculator, which knows nothing of what was done before.</summary>
     public CalculatedBook Reopen()
     {
@@ -137,7 +147,11 @@ internal sealed class CalculatedBook
         _ => "-",
     };
 
-    private Calculator NewCalculator() => new(Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => Clock?.Invoke() ?? Now));
+    private Calculator NewCalculator()
+    {
+        var options = new CalcOptions(CultureInfo.InvariantCulture, () => Clock?.Invoke() ?? Now);
+        return new Calculator(Workbook, _maxCells is { } cells ? options with { MaxCells = cells, MaxCellBlocks = _maxBlocks } : options);
+    }
 
     private static CellValue ValueOf(object value) => value switch
     {

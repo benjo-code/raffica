@@ -108,6 +108,40 @@ public sealed class CellStore
         return false;
     }
 
+    /// <summary>The number of cells that are there (<see cref="Contains"/>) and of blocks that have one. Lets go of the blocks in which every cell was emptied.</summary>
+    internal (long Cells, int Blocks) CountUsed()
+    {
+        var cells = 0L;
+        for (var col = 0; col < ColumnCount; col++)
+        {
+            for (var i = 0; _columns[col] is { } column && i < column.Blocks.Length; i++)
+            {
+                if (column.Blocks[i] is not { } block)
+                {
+                    continue;
+                }
+
+                var used = block.CountUsed();
+                cells += used;
+                if (used > 0)
+                {
+                    continue;
+                }
+
+                if (column.Generation != _generation)
+                {
+                    // A snapshot keeps the one it has.
+                    _columns[col] = column = new CellColumn(_generation, (CellBlock?[])column.Blocks.Clone());
+                }
+
+                column.Blocks[i] = null;
+                BlockCount--;
+            }
+        }
+
+        return (cells, BlockCount);
+    }
+
     /// <summary>The smallest range that holds every cell that is there (<see cref="Contains"/>), null for none.</summary>
     internal CellRange? UsedRange()
     {

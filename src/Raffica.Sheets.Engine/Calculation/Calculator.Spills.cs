@@ -17,6 +17,9 @@ public sealed partial class Calculator
     /// <summary>How often merged cells and tables are gone through before they get an index.</summary>
     private const int MostScans = 16;
 
+    /// <summary>How many cells of a result are written before it is asked whether to pause.</summary>
+    private const int CellsPerCheck = 16_384;
+
     // The cells that wait with the array formula that fills them.
     private readonly CellBits _filledWaiting = new();
 
@@ -36,8 +39,9 @@ public sealed partial class Calculator
     // The arrays that were calculated since it was asked last whose place is in doubt.
     private readonly HashSet<Cell> _placed = [];
 
-    // The ranges of arrays that are stale and too large for a bit per cell. The cells that are there have one all the same.
-    private readonly Dictionary<Cell, CellRange> _largeStale = [];
+    // The arrays that are stale and too large for a bit per cell, with their ranges. The cells that are there have one all the same.
+    private readonly HashSet<Cell> _largeStale = [];
+    private readonly RangeIndex _largeStaleRanges = new();
 
     // The arrays whose range has changed since the calculation began, and those to calculate again after one has changed.
     private readonly List<ArrayCells> _changedArrays = [];
@@ -128,15 +132,14 @@ public sealed partial class Calculator
         var array = new ArrayCells(new Cell(sheet, at), isDynamic)
         {
             Range = range,
-            CanCalculate = formula.Kind == FormulaKind.Array && range.First == at && !worksheet.HasLostFormulas
-                && AreaOf(range) <= ValueArray.MaxValues && !HasOtherFormula(worksheet, range),
+            IsFormula = formula.Kind == FormulaKind.Array,
         };
+        array.IsTracked = AreaOf(range) <= ValueArray.MaxValues && Track(array);
         if (range.First != range.Last)
         {
             // Two array formulas with the same cell are of no program. Which one it belongs to is not known, so both keep what they have.
             foreach (var other in _filled.Keys(sheet, range).Select(anchor => _ranges[new Cell(sheet, anchor)]))
             {
-                array.CanCalculate = false;
                 Release(other);
                 other.CanCalculate = false;
             }
@@ -144,8 +147,15 @@ public sealed partial class Calculator
             _filled.Set(sheet, at, range);
         }
 
+        array.CanCalculate = IsCalculable(array);
         _ranged.Add(sheet, at);
         _ranges[array.Cell] = array;
+        if (array.IsTracked ? RemoveLargeStale(array.Cell) : AreaOf(range) <= ValueArray.MaxValues)
+        {
+            // With a place in the count now it is stale only because it had none.
+            MarkStale(array);
+            _crowded[array.Cell] = new Need(array.IsTracked ? 0 : AreaOf(range), 0, 0);
+        }
 
         // A file does not say what a formula wanted that had no room, nor that it had none: its #VALUE! may be #SPILL!.
         if (isDynamic && range.First == range.Last && worksheet.Cells.Get(at.Row, at.Col) is { Kind: CellKind.Error, Error: CellError.Spill or CellError.Value })
@@ -154,6 +164,14 @@ public sealed partial class Calculator
         }
 
         return array;
+    }
+
+    private bool IsCalculable(ArrayCells array)
+    {
+        var (sheet, at) = array.Cell;
+        var worksheet = workbook.Sheets[sheet];
+        return array is { IsFormula: true, IsTracked: true } && array.Range.First == at && !worksheet.HasLostFormulas && !HasOtherFormula(worksheet, array.Range)
+            && (!array.HasOthers || _filled.Keys(sheet, array.Range).TrueForAll(anchor => anchor == at));
     }
 
     private static bool HasOtherFormula(Worksheet worksheet, CellRange range)
@@ -254,6 +272,10 @@ public sealed partial class Calculator
         Release(array);
         SetDoubt(array, false);
         Want(array, null);
+        _crowded.Remove(array.Cell);
+        _tracked -= array.IsTracked ? AreaOf(array.Range) : 0;
+        _hasFreed = true;
+        _used = null;
         _ranged.Remove(sheet, anchor);
         _filled.Remove(sheet, anchor);
         ForgetStates(array.Cell, array.Range);
@@ -271,7 +293,7 @@ public sealed partial class Calculator
     private void ForgetStates(Cell anchor, CellRange range)
     {
         var sheet = anchor.Sheet;
-        _largeStale.Remove(anchor);
+        RemoveLargeStale(anchor);
         foreach (var cells in (ReadOnlySpan<CellBits>)[_stale, _cycles])
         {
             foreach (var at in cells.In(sheet, range))
@@ -285,7 +307,7 @@ public sealed partial class Calculator
     }
 
     private bool HasStale(int sheet, CellRange range) =>
-        _stale.Any(sheet, range) || (_largeStale.Count > 0 && _largeStale.Any(large => large.Key.Sheet == sheet && Overlap(large.Value, range)))
+        _stale.Any(sheet, range) || (_largeStale.Count > 0 && _largeStaleRanges.Keys(sheet, range).Count > 0)
         || (_doubts > 0 && _doubted.Keys(sheet, range).Count > 0 && (range.First != range.Last || IsFree(sheet, range.First)));
 
     // What is in a cell already stays there, unless it was spilled: then its formula is in doubt too.
@@ -295,17 +317,21 @@ public sealed partial class Calculator
         return cells.Formula(at.Row, at.Col) < 0 && cells.Get(at.Row, at.Col).Kind == CellKind.Empty && _filled.Keys(sheet, OneCell(at)).Count == 0;
     }
 
-    // The other cells of an array too, whether they have a value or not. Only what a file says can be larger than any result, up to the whole sheet.
+    // The other cells of an array too, whether they have a value or not. What a file says can be larger than any result, up to the whole sheet, and be there many times.
     private void MarkStale(ArrayCells array)
     {
         var range = array.Range;
-        if (AreaOf(range) <= ValueArray.MaxValues)
+        if (array.IsTracked)
         {
             AddRange(_stale, array.Cell.Sheet, range);
             return;
         }
 
-        _largeStale[array.Cell] = range;
+        if (_largeStale.Add(array.Cell))
+        {
+            _largeStaleRanges.Set(array.Cell.Sheet, array.Cell.At, range);
+        }
+
         foreach (var (_, col, first, last) in BlocksOf(workbook.Sheets[array.Cell.Sheet], range))
         {
             _stale.AddRows(new FormulaCells(array.Cell.Sheet, col, first, last), null);
@@ -339,8 +365,9 @@ public sealed partial class Calculator
         }
     }
 
-    // Puts a result into the cells of an array formula.
-    private void Settle(ArrayCells array, CellValue[,] result)
+    // Puts a result into the cells of an array formula. Without room for it the formula keeps its value and is stale. After a pause it waits still, with all its cells,
+    // some of which have a new value then.
+    private Settled Settle(ArrayCells array, CellValue[,] result, bool mayPause)
     {
         var (sheet, at) = array.Cell;
         var range = array.Range;
@@ -372,6 +399,14 @@ public sealed partial class Calculator
             range = place ?? OneCell(at);
         }
 
+        if (range.First != range.Last && !HasRoomToFill(array, range, inTheWay))
+        {
+            KeepWithoutRoom(array);
+            return Settled.NoRoom;
+        }
+
+        var used = _used;
+
         foreach (var other in inTheWay)
         {
             _spread.Push((sheet, other.Range));
@@ -396,7 +431,31 @@ public sealed partial class Calculator
             SetDoubt(array, false);
         }
 
-        Write(array, result);
+        if (range.First != range.Last)
+        {
+            // With the cells that the new range takes and the old one has given up.
+            _used = used;
+        }
+
+        _crowded.Remove(array.Cell);
+        var isWritten = false;
+        try
+        {
+            isWritten = Write(array, result, mayPause);
+        }
+        finally
+        {
+            if (!isWritten)
+            {
+                WaitAgain(array);
+            }
+        }
+
+        if (!isWritten)
+        {
+            return Settled.Paused;
+        }
+
         _stale.RemoveRange(sheet, range);
         _cycles.RemoveRange(sheet, range);
         Done(array.Cell);
@@ -406,6 +465,12 @@ public sealed partial class Calculator
         }
 
         // Only now, because it may be among those that wait again.
+        SpreadMoved();
+        return Settled.Done;
+    }
+
+    private void SpreadMoved()
+    {
         if (_toMark.Count > 0 || _spread.Count > 0)
         {
             _hasMovedRanges = true;
@@ -414,6 +479,33 @@ public sealed partial class Calculator
             _waitsFor.Clear();
             Spread();
         }
+    }
+
+    // A result that was written in part: the next calculation begins the formula anew. Its cells have values of two calculations until then, so nothing counts as if no
+    // change had reached it.
+    private void WaitAgain(ArrayCells array)
+    {
+        WaitWith(array);
+        if (_edited is not null)
+        {
+            Mark(array);
+        }
+
+        SpreadMoved();
+    }
+
+    private void KeepWithoutRoom(ArrayCells array)
+    {
+        var (sheet, at) = array.Cell;
+        var worksheet = workbook.Sheets[sheet];
+        if (worksheet.Cells.Get(at.Row, at.Col).Kind == CellKind.Empty)
+        {
+            worksheet.PutResult(at, CellValue.Err(CellError.Name));
+        }
+
+        _cycles.RemoveRange(sheet, array.Range);
+        AddStale(array.Cell);
+        Done(array.Cell);
     }
 
     // What reads "D2#" has a reference to D2 only, so a change of any cell or of the range is known by that one.
@@ -432,17 +524,18 @@ public sealed partial class Calculator
         }
     }
 
-    private void Write(ArrayCells array, CellValue[,] result)
+    // False for a pause.
+    private bool Write(ArrayCells array, CellValue[,] result, bool mayPause)
     {
         var ((sheet, _), range) = (array.Cell, array.Range);
         var worksheet = workbook.Sheets[sheet];
         var (rows, columns) = (result.GetLength(0), result.GetLength(1));
 
         var hasMoved = _edited?.Contains(sheet, array.Cell.At) == false;
-        var hasChanged = false;
-        for (var row = range.First.Row; row <= range.Last.Row; row++)
+        var (hasChanged, isPaused, written) = (false, false, 0);
+        for (var row = range.First.Row; !isPaused && row <= range.Last.Row; row++)
         {
-            for (var col = range.First.Col; col <= range.Last.Col; col++)
+            for (var col = range.First.Col; !isPaused && col <= range.Last.Col; col++)
             {
                 // A single value, row or column repeats, and where there is nothing it is #N/A. A formula that spills has the range of its result.
                 var (r, c) = (rows == 1 ? 0 : row - range.First.Row, columns == 1 ? 0 : col - range.First.Col);
@@ -463,6 +556,7 @@ public sealed partial class Calculator
                 }
 
                 worksheet.PutResult(at, value);
+                isPaused = mayPause && ++written % CellsPerCheck == 0 && _watcher.IsPaused();
             }
         }
 
@@ -470,6 +564,8 @@ public sealed partial class Calculator
         {
             AddMoved(array);
         }
+
+        return !isPaused;
     }
 
     // Gives an array another range. The cells it loses are empty then. Those that want them, and those that read the new ones, are calculated again.
@@ -489,6 +585,9 @@ public sealed partial class Calculator
 
         Release(array);
         AddMoved(array);
+        _tracked += AreaOf(range) - AreaOf(old);
+        _hasFreed |= !range.Contains(old.Last);
+        _used = null;
         var hasMoved = _edited?.Contains(sheet, at) == false;
         foreach (var lost in Beyond(old, range))
         {
@@ -851,6 +950,14 @@ public sealed partial class Calculator
         _changedArrays.ForEach(array => (array.Rounds, array.Before, array.Doubts, array.IsUnsteady) = (0, null, 0, false));
         _changedArrays.Clear();
         _toMark.Clear();
+        _crowdedRounds = 0;
+    }
+
+    private enum Settled
+    {
+        Done,
+        NoRoom,
+        Paused,
     }
 
     /// <summary>An array formula or data table and the cells it fills.</summary>
@@ -860,6 +967,12 @@ public sealed partial class Calculator
 
         /// <summary>Whether its range is that of its result.</summary>
         public bool IsDynamic { get; } = isDynamic;
+
+        /// <summary>False for a data table.</summary>
+        public bool IsFormula { get; init; }
+
+        /// <summary>Whether its cells are in the count of those that have a bit each. One that is not keeps its values.</summary>
+        public bool IsTracked { get; set; }
 
         /// <summary>False for one that keeps its values whatever its formula is, so that they are stale after a change.</summary>
         public bool CanCalculate { get; set; }

@@ -38,6 +38,23 @@ internal sealed class CellBlock(long generation)
 
     public bool IsUsed(int index) => Kinds[index] != 0 || (Styles is not null && Styles[index] != 0) || FormulaAt(index) >= 0;
 
+    /// <summary>The number of cells that are there.</summary>
+    public int CountUsed()
+    {
+        if (Styles is null && Formulas is null)
+        {
+            return Rows - Kinds.AsSpan().Count((byte)0);
+        }
+
+        var count = 0;
+        for (var i = 0; i < Rows; i++)
+        {
+            count += IsUsed(i) ? 1 : 0;
+        }
+
+        return count;
+    }
+
     public int StyleAt(int index) => Styles is null ? 0 : Math.Max(0, Styles[index]);
 
     public int FormulaAt(int index) => Formulas is null ? -1 : Formulas[index] - 1;

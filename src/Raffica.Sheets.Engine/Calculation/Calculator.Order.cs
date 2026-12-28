@@ -58,7 +58,7 @@ public sealed partial class Calculator
                 }
             }
         }
-        while (AskVolatile() || Decide() || AskPlaces());
+        while (AskVolatile() || Decide() || AskPlaces() || AskCrowdedAgain());
 
         _edited = null;
         _undecided.Clear();
@@ -91,6 +91,7 @@ public sealed partial class Calculator
 
             _blind.Clear();
             _isDue = false;
+            AskCrowded();
             if (_asksDoubts)
             {
                 AskAllDoubtful();
@@ -188,7 +189,10 @@ public sealed partial class Calculator
             }
             else if (tree.NotSupported != NotSupported.None || workbook.Sheets[cell.Sheet].HasLostFormulas || array is { CanCalculate: false })
             {
-                Refuse(cell);
+                if (!Refuse(cell))
+                {
+                    return false;
+                }
             }
             else if (!PushWhatItReads(cell, tree) && !Calculate(cell, tree))
             {
@@ -267,19 +271,17 @@ public sealed partial class Calculator
             case Outcome.Interrupted:
                 return false;
             case Outcome.Refused:
-                Refuse(cell);
-                return true;
+                return Refuse(cell);
             case Outcome.Failed:
-                Refuse(cell, hasFailed: true);
-                return true;
+                return Refuse(cell, hasFailed: true);
             default:
                 if (array is null)
                 {
                     Settle(cell, result![0, 0]);
                 }
-                else
+                else if (Settle(array, result!, mayPause: true) == Settled.Paused)
                 {
-                    Settle(array, result!);
+                    return false;
                 }
 
                 if (_watcher.HasReadStale)
@@ -345,7 +347,8 @@ public sealed partial class Calculator
         }
         else
         {
-            Settle(array, new[,] { { CellValue.Num(0) } });
+            // Without a pause, which would leave half a circle. The value it keeps without room is not the one of a circle, so nothing may count on it.
+            isStale |= Settle(array, new[,] { { CellValue.Num(0) } }, mayPause: false) == Settled.NoRoom;
         }
 
         if (isStale)
@@ -358,8 +361,8 @@ public sealed partial class Calculator
         }
     }
 
-    // A formula without a result keeps its value. Of one that failed nothing is known, so its value counts for nothing.
-    private void Refuse(Cell cell, bool hasFailed = false)
+    // A formula without a result keeps its value. Of one that failed nothing is known, so its value counts for nothing. False for a pause.
+    private bool Refuse(Cell cell, bool hasFailed = false)
     {
         if (_lacksSheet && ReadsLacking(cell))
         {
@@ -375,13 +378,13 @@ public sealed partial class Calculator
             {
                 Settle(cell, CellValue.Err(CellError.Name));
             }
-            else
+            else if (Settle(array, new[,] { { CellValue.Err(CellError.Name) } }, mayPause: true) == Settled.Paused)
             {
-                Settle(array, new[,] { { CellValue.Err(CellError.Name) } });
+                return false;
             }
 
             AddStale(cell);
-            return;
+            return true;
         }
 
         if (!hasFailed && _edited is not null && !_edited.Contains(cell.Sheet, cell.At))
@@ -395,6 +398,7 @@ public sealed partial class Calculator
         }
 
         Done(cell);
+        return true;
     }
 
     private void Settle(Cell cell, in CellValue value)
@@ -521,7 +525,8 @@ public sealed partial class Calculator
 
         public void Begin(Calculator owner, Func<bool> pause) => (_owner, _pause) = (owner, pause);
 
-        private bool IsPaused()
+        /// <summary>Asks the caller whether to pause.</summary>
+        public bool IsPaused()
         {
             // It stays asked when the question throws.
             IsAsked = true;

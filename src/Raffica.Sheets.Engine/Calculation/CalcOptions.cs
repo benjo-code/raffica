@@ -12,4 +12,13 @@ public sealed record CalcOptions(CultureInfo Culture, Func<DateTime> Now)
 
     /// <summary>The most characters the texts one formula makes have together.</summary>
     internal long MaxCharactersHeld { get; init; } = 100_000_000;
+
+    // What the cells of a workbook may come to when array formulas fill them, with all that is there already. Below what a file may hold, or it could not be saved any
+    // more, and with some room left for what is typed after that.
+
+    /// <summary>The most cells; a row with something of its own counts as one.</summary>
+    internal long MaxCells { get; init; } = 40_000_000;
+
+    /// <summary>The most blocks of 1,024 rows of a column that have a cell.</summary>
+    internal int MaxCellBlocks { get; init; } = 200_000;
 }

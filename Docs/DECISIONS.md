@@ -32,6 +32,8 @@ Log of architecture and technology decisions. Newest entries on top.
 
 **Decision: what the work added.**
 - A formula refused by a budget keeps its value: 40,000,000 array values or 100,000,000 characters of made texts in one calculation. A small file must not end the app.
+- **There is a bound on the cells that array formulas fill, over the whole workbook:** 40,000,000 cells and 200,000 blocks, with every cell that is in use on the sheets read so far. The reader's limits (`XlsxLimits`, 50,000,000 and 250,000) are higher, so a calculated workbook can be saved and opened again, with room for what is typed later. It is asked before anything is written. A formula without room keeps its value, is `Stale`, and is asked again when cells come free. A file of 2 KB with 60 array formulas over 9 whole columns each now takes 370 MiB instead of 5.1 GiB and can be saved.
+- Writing a large result asks to pause every 16,384 cells. After a pause the array and all its cells wait, and the next `Run` begins the formula anew.
 - The references of a tree cover everything the formula can read; where that is not known from the text, the formula is volatile.
 - A file that asks for a calculation (`fullCalcOnLoad`, or `forceFullCalc`, which Excel honours at every open) is calculated whole by the first `Run`. A formula there that cannot be calculated is `Stale`, so the flag stays.
 - Excel does not open a file whose cell holds `#SPILL!` or `#CALC!` as its error. The writer writes `#VALUE!` and sets `fullCalcOnLoad`.
@@ -68,6 +70,7 @@ Edits of the first workbook with many dependents, recorded and not judged: a cha
 **Known limits, refused or different from Excel:**
 - Refused and marked: structured references, references to other workbooks and over several sheets, data tables, calls of a defined name (`LAMBDA`), a union outside the aggregates, functions not in the table, dates written with month names or without a year, `LEN` and its like on emoji in a workbook of compatibility version 2, and the rows of the README.
 - Formulas and colour rules read texts differently (`Coercion.TryNumber`, `ExcelNumbers.TryRead`). The en-US forms are inferred from a German Excel.
+- Which of several arrays gets the last room depends on the order of calculation. A workbook that is opened with more cells than the bound gives new cells no room. Sheets that are not loaded are not counted.
 - A size that depends on its own spill can end as a flagged `#SPILL!`. Many spills of sizes that do not settle are slow (1,000 took 1.7 s, JIT).
 - A file of Excel with `#SPILL!` or `#CALC!` shows `#VALUE!` until a change reaches the cell, unless it asks for a calculation: the rich value records are not read. A calculated error equal to the stored one keeps its value metadata.
 - Typing into a spill is still refused by the model.
@@ -75,7 +78,7 @@ Edits of the first workbook with many dependents, recorded and not judged: a cha
 **Known limits, cost:**
 - There is no lookup index and there are no prefix sums (5.5).
 - Texts that results make stay in the pool of the workbook, which never shrinks.
-- `CellsChanged` and `Reset` cannot be paused (about 145 ms for 1,000,000 dependents; `Reset` reads all formulas again). `SORT` cannot be interrupted inside the sort.
+- `CellsChanged` and `Reset` cannot be paused (about 145 ms for 1,000,000 dependents; `Reset` reads all formulas again). `SORT` cannot be interrupted inside the sort, nor the emptying of the cells of a spill that gets smaller, nor the writing of a large array that is part of a cycle.
 
 **Carried to 5.3b and 5.3c:**
 - 5.3b: the compatibility version of a new workbook.

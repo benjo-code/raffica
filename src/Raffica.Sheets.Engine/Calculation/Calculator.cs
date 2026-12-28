@@ -251,6 +251,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
         _ranged.Clear();
         _ranges.Clear();
+        (_tracked, _used) = (0, null);
         (_filled, _wanted, _doubted, _doubts) = (new RangeIndex(), new RangeIndex(), new RangeIndex(), 0);
         _named.Clear();
         _next = default;
@@ -313,7 +314,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     {
         // What waits already is not marked again, so a formula in doubt would not hear of it.
         _asksDoubts |= _isRunning;
-        (_hasChanged, _isDue) = (true, true);
+        (_hasChanged, _isDue, _used) = (true, true, null);
         Stop();
     }
 
