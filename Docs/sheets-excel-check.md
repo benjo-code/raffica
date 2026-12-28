@@ -535,3 +535,13 @@ Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-prob
 - **Merged cells** that are copied from the first cell on are merged in the copy, also when only a part of them is copied.
 - **Crash:** Excel ends itself when a script moves a formula that fills other cells to another sheet.
 - **Saved files:** the 41 files that Sheets saved after the edits of the list opened in Excel without repair (`tools/excel-open-check.ps1`), and so did 53 of 74 files saved after random moves, copies and fills on the workbooks of the corpus. At the 54th, `poi-47889` with a formula that reads itself (its file allows circles), Excel had the workbook open and the script waited without an end; why is not known. That file and the 20 behind it are open: `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-method "*AfterMovesAndCopies*"`, then the script on the `shifted-moves10-poi-*` files.
+
+## What is pasted (5.3b)
+
+Not asked yet, because an Excel of the user was open. Until it is, Sheets does what is written here; each point needs a probe.
+
+- **Copied text:** the text has what the cells show, whatever the width of their columns. A field with a tab, a line break or a quotation mark at its start stands in quotation marks. Whole columns and rows end with the last cell of the sheet, and rows that a filter hides are left out.
+- **Pasted text:** each field is read as if it was typed. An apostrophe at the start stays a character, a formula that cannot be read is a text, and a quotation mark without an end is a character. An empty field empties its cell; cells beside the end of a shorter line stay as they are.
+- **Cells from another workbook:** formulas that read other sheets, names, tables or other workbooks, results that spill, and dates between workbooks that count from 1900 and 1904 are refused (`CannotMove`). Excel is known to make links to the other workbook of such references, which Sheets cannot write.
+- **Styles from another workbook:** a cell without a format gets the look of its new workbook. Colours of the theme stay colours of the theme, so they are those of the new one. The name of a named style is not taken along, only what it looks like.
+- **Files to open in Excel:** `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ClipboardTests"`, then `pwsh tools/excel-open-check.ps1` on `pasted-from-another-workbook.xlsx`.

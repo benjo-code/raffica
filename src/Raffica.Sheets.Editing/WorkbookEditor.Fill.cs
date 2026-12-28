@@ -24,19 +24,20 @@ public sealed partial class WorkbookEditor
         }
 
         var (from, to) = (SheetAt(sheet, source), SheetAt(toSheet, target));
+        return TilingOf(source, target, what) is not { } tiling ? EditOutcome.Refused(EditRefusal.TooLarge)
+            : from == to && tiling.Target == source && what is not (PasteWhat.Values or PasteWhat.Transposed) ? EditOutcome.Refused(EditRefusal.Nothing)
+            : MakeCopy(CopySource.Of(workbook, calculator, from, to), to, tiling, tiling.Target, what);
+    }
+
+    /// <summary>Where copied cells go, once or several times, when a user has chosen <paramref name="target"/> for them; null when they would leave the sheet.</summary>
+    private static Tiling? TilingOf(CellRange source, CellRange target, PasteWhat what)
+    {
         var isTransposed = what == PasteWhat.Transposed;
         var (rows, columns) = isTransposed ? (source.Columns, source.Rows) : (source.Rows, source.Columns);
         var isFilled = (target.Rows == 1 || target.Rows % rows == 0) && (target.Columns == 1 || target.Columns % columns == 0);
         var (height, width) = isFilled ? (Math.Max(target.Rows, rows), Math.Max(target.Columns, columns)) : (rows, columns);
-        if (height > CellRef.MaxRows - target.First.Row || width > CellRef.MaxColumns - target.First.Col)
-        {
-            return EditOutcome.Refused(EditRefusal.TooLarge);
-        }
-
-        target = target with { Last = new CellRef(target.First.Row + height - 1, target.First.Col + width - 1) };
-
-        return from == to && target == source && what is not (PasteWhat.Values or PasteWhat.Transposed) ? EditOutcome.Refused(EditRefusal.Nothing)
-            : MakeCopy(from, to, new Tiling(source, target, isTransposed), target, what);
+        return height > CellRef.MaxRows - target.First.Row || width > CellRef.MaxColumns - target.First.Col ? null
+            : new Tiling(source, target with { Last = new CellRef(target.First.Row + height - 1, target.First.Col + width - 1) }, isTransposed);
     }
 
     /// <summary>
@@ -47,7 +48,7 @@ public sealed partial class WorkbookEditor
         var worksheet = SheetAt(sheet, range);
         var row = range.Rows == 1 ? range.First.Row - 1 : range.First.Row;
         return row < 0 ? EditOutcome.Refused(EditRefusal.Nothing)
-            : MakeCopy(worksheet, worksheet, new Tiling(new CellRange(range.First with { Row = row }, range.Last with { Row = row }), range with { First = range.First with { Row = row + 1 } }), range, PasteWhat.All, isFill: true);
+            : MakeCopy(CopySource.Of(workbook, calculator, worksheet, worksheet), worksheet, new Tiling(new CellRange(range.First with { Row = row }, range.Last with { Row = row }), range with { First = range.First with { Row = row + 1 } }), range, PasteWhat.All, isFill: true);
     }
 
     /// <summary>Copies the first column of a range into the ones on its right, or the column on the left into a range of one column. Series do not go on.</summary>
@@ -56,7 +57,7 @@ public sealed partial class WorkbookEditor
         var worksheet = SheetAt(sheet, range);
         var col = range.Columns == 1 ? range.First.Col - 1 : range.First.Col;
         return col < 0 ? EditOutcome.Refused(EditRefusal.Nothing)
-            : MakeCopy(worksheet, worksheet, new Tiling(new CellRange(range.First with { Col = col }, range.Last with { Col = col }), range with { First = range.First with { Col = col + 1 } }), range, PasteWhat.All, isFill: true);
+            : MakeCopy(CopySource.Of(workbook, calculator, worksheet, worksheet), worksheet, new Tiling(new CellRange(range.First with { Col = col }, range.Last with { Col = col }), range with { First = range.First with { Col = col + 1 } }), range, PasteWhat.All, isFill: true);
     }
 
     /// <summary>
@@ -84,12 +85,12 @@ public sealed partial class WorkbookEditor
         return !target.Contains(source) || source.First.Row > source.Last.Row || source.First.Col > source.Last.Col || sides > 1
             ? throw new ArgumentOutOfRangeException(nameof(target), "Cells are filled on one side of those that are there.")
             : sides == 0 ? EditOutcome.Refused(EditRefusal.Nothing)
-            : MakeCopy(worksheet, worksheet, new Tiling(source, filled, origin: source.First), target, PasteWhat.All, isFill: true, new SeriesOrder(target.Columns == source.Columns, culture));
+            : MakeCopy(CopySource.Of(workbook, calculator, worksheet, worksheet), worksheet, new Tiling(source, filled, origin: source.First), target, PasteWhat.All, isFill: true, new SeriesOrder(target.Columns == source.Columns, culture));
     }
 
-    private EditOutcome MakeCopy(Worksheet from, Worksheet to, Tiling tiling, CellRange changed, PasteWhat what, bool isFill = false, SeriesOrder? series = null)
+    private EditOutcome MakeCopy(CopySource source, Worksheet to, Tiling tiling, CellRange changed, PasteWhat what, bool isFill = false, SeriesOrder? series = null)
     {
-        var plan = new CopyPlan(workbook, calculator, from, to, tiling, what, isFill, series);
+        var plan = new CopyPlan(workbook, source, to, tiling, what, isFill, series);
         var refusal = plan.Make(cells => HasRoom(to, tiling.Target, cells, Math.Min(cells, BlocksOf(tiling.Target))));
         return refusal == EditRefusal.None ? Edit([(to.Index, changed)], [to.Index], plan.Apply) : EditOutcome.Refused(refusal);
     }

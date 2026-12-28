@@ -12,6 +12,26 @@ internal static class Rectangles
     public static CellRange? Common(CellRange a, CellRange b) => !a.Overlaps(b) ? null : new CellRange(
         new CellRef(Math.Max(a.First.Row, b.First.Row), Math.Max(a.First.Col, b.First.Col)), new CellRef(Math.Min(a.Last.Row, b.Last.Row), Math.Min(a.Last.Col, b.Last.Col)));
 
+    /// <summary>Whether no cell is in two of the ranges.</summary>
+    public static bool AreApart(IReadOnlyCollection<CellRange> ranges)
+    {
+        // From top to bottom, with the last row of each column that one of them has had.
+        var ends = new int[CellRef.MaxColumns];
+        Array.Fill(ends, -1);
+        foreach (var range in ranges.OrderBy(range => range.First.Row))
+        {
+            var columns = ends.AsSpan(range.First.Col, range.Columns);
+            if (columns.ContainsAnyInRange(range.First.Row, int.MaxValue))
+            {
+                return false;
+            }
+
+            columns.Fill(range.Last.Row);
+        }
+
+        return true;
+    }
+
     /// <summary>What is left of a range without another: above, on the left, on the right and below.</summary>
     public static List<CellRange> Without(CellRange range, CellRange cut)
     {

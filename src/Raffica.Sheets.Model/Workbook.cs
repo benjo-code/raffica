@@ -8,6 +8,9 @@ public sealed class Workbook : IChangeOwner
     private CalcSettings _calc = new(false, false, []);
     private long _cleanRevision;
     private readonly List<RecordedShift> _shifts = [];
+    private readonly Stack<long> _formerPlaces = [];
+    private long _lastPlaces;
+    private Guid? _id;
 
     public Workbook()
     {
@@ -91,6 +94,12 @@ public sealed class Workbook : IChangeOwner
     /// </summary>
     internal IReadOnlyList<RecordedShift> Shifts => _shifts;
 
+    /// <summary>What copied cells know the workbook by, for as long as it is open. The same file opened again is another one.</summary>
+    internal Guid Id => _id ??= Guid.NewGuid();
+
+    /// <summary>The same number as long as every cell is where it was: another one after each shift, and the former one again when the last shift is taken back.</summary>
+    internal long Places { get; private set; }
+
     /// <summary>
     /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
     /// </summary>
@@ -128,7 +137,12 @@ public sealed class Workbook : IChangeOwner
         _sheets[index] = new Worksheet(this, index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
     }
 
-    internal void AddShift(RecordedShift shift) => _shifts.Add(shift);
+    internal void AddShift(RecordedShift shift)
+    {
+        _shifts.Add(shift);
+        _formerPlaces.Push(Places);
+        Places = ++_lastPlaces;
+    }
 
     /// <summary>Takes the last shift back out. False when it is another one, or was saved.</summary>
     internal bool RemoveShift(RecordedShift shift)
@@ -139,6 +153,7 @@ public sealed class Workbook : IChangeOwner
         }
 
         _shifts.RemoveAt(_shifts.Count - 1);
+        Places = _formerPlaces.Pop();
         return true;
     }
 
@@ -155,6 +170,7 @@ public sealed class Workbook : IChangeOwner
     internal void MarkClean()
     {
         _shifts.Clear();
+        _formerPlaces.Clear();
         _cleanRevision = Revision;
         ChangedCells = false;
         ChangedInputs = false;

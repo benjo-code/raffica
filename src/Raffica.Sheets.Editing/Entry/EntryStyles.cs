@@ -70,7 +70,8 @@ internal static class EntryStyles
     private static CellFormat Of(StyleTable styles, int style) =>
         style >= 0 && style < styles.CellFormats.Count ? styles.CellFormats[style] : new CellFormat(0, 0, 0, 0, 0, "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>");
 
-    private static int? IdOf(StyleTable styles, string code)
+    /// <summary>The id of a number format that shows the same in every language, null when the table has none.</summary>
+    public static int? IdOf(StyleTable styles, string code)
     {
         foreach (var id in s_builtIn)
         {

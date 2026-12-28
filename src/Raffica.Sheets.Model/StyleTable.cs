@@ -6,8 +6,8 @@ public sealed record CellFormat(int NumberFormatId, int FontId, int FillId, int 
 /// <summary>A font, fill, border or differential format as XML.</summary>
 public sealed record StyleEntry(string Xml);
 
-/// <summary>How far the cell formats and number formats of a <see cref="StyleTable"/> went at some time.</summary>
-internal readonly record struct StyleMarks(int CellFormats, int NumberFormats, int NextNumberFormat, long Revision);
+/// <summary>How far the lists of a <see cref="StyleTable"/> went at some time.</summary>
+internal readonly record struct StyleMarks(int CellFormats, int Fonts, int Fills, int Borders, int NumberFormats, int NextNumberFormat, long Revision);
 
 /// <summary>The formats of a workbook. Entries are only added: an index once given never changes its meaning.</summary>
 public sealed class StyleTable : IChangeOwner
@@ -96,15 +96,18 @@ public sealed class StyleTable : IChangeOwner
 
     public int AddDifferential(string xml) => AddEntry(_differentials, xml);
 
-    internal StyleMarks Mark() => new(_cellFormats.Count, _addedNumberFormats.Count, _nextNumberFormat, Revision);
+    internal StyleMarks Mark() => new(_cellFormats.Count, _fonts.Count, _fills.Count, _borders.Count, _addedNumberFormats.Count, _nextNumberFormat, Revision);
 
     /// <summary>
-    /// Takes the cell formats and number formats out that an edit has added before it was refused, as if they had never been there. Nothing may use one of them, and
-    /// nothing else may have been added since.
+    /// Takes everything out that an edit has added before it was refused, as if it had never been there: cell formats with their parts, and number formats. Nothing may use
+    /// one of them.
     /// </summary>
     internal void Revert(StyleMarks marks)
     {
         _cellFormats.RemoveRange(marks.CellFormats, _cellFormats.Count - marks.CellFormats);
+        _fonts.RemoveRange(marks.Fonts, _fonts.Count - marks.Fonts);
+        _fills.RemoveRange(marks.Fills, _fills.Count - marks.Fills);
+        _borders.RemoveRange(marks.Borders, _borders.Count - marks.Borders);
         foreach (var id in _addedNumberFormats.Skip(marks.NumberFormats))
         {
             _numberFormatIds.Remove(_numberFormats[id]);

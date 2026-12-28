@@ -142,7 +142,9 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>The sheet at a place; what is not on a sheet is an error of the caller and no refusal.</summary>
-    private Worksheet SheetAt(int sheet, CellRange range)
+    private Worksheet SheetAt(int sheet, CellRange range) => SheetAt(workbook, sheet, range);
+
+    internal static Worksheet SheetAt(Workbook workbook, int sheet, CellRange range)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
         if (!s_wholeSheet.Contains(range) || range.First.Row > range.Last.Row || range.First.Col > range.Last.Col)

@@ -17,11 +17,13 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     // Each cell with a formula is listed here, and then known to the calculator. Those with a text of their own take several times as much.
     private const long MostCells = 5_000_000;
     private const long MostTexts = 2_000_000;
+    private const long MostCharacters = 1 << 27;
 
     // An array formula is looked at for each cell that is typed into.
     private const int MostArrays = 100_000;
 
     private long _texts;
+    private long _characters;
 
     private readonly TransposedReferences _transposed = new(from.Name, tiling.Source);
 
@@ -181,7 +183,8 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
                 }
 
                 own = tiling.IsTransposed ? own : FormulaShift.Shift(text, to.Row - at.Row, to.Col - at.Col);
-                if (own.Length > FormulaLimits.Length)
+                _characters += own.Length;
+                if (own.Length > FormulaLimits.Length || _characters > MostCharacters)
                 {
                     return EditRefusal.TooLarge;
                 }

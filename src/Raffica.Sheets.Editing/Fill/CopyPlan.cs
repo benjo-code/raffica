@@ -9,6 +9,18 @@ namespace Raffica.Sheets.Editing.Fill;
 /// <summary>That a copy goes on with the series that its cells begin: down or up, or to a side, with the names and dates of a language.</summary>
 internal sealed record SeriesOrder(bool AlongRows, CultureInfo Culture);
 
+/// <summary>Where copied cells come from: a sheet of the workbook, or one that was made of a fragment.</summary>
+/// <param name="Sheet">The sheet.</param>
+/// <param name="Names">The names that mean something else where the cells go.</param>
+/// <param name="IsKnown">Whether the result of a cell with a formula is right.</param>
+internal sealed record CopySource(Worksheet Sheet, SheetNames Names, Func<CellRef, bool> IsKnown)
+{
+    /// <summary>A sheet of the workbook. A formula that cannot be calculated has the value of the file as long as that is right.</summary>
+    public static CopySource Of(Workbook workbook, Calculator calculator, Worksheet from, Worksheet to) => new(from, new SheetNames(workbook, from, to), KnownIn(calculator, from.Index));
+
+    public static Func<CellRef, bool> KnownIn(Calculator calculator, int sheet) => cell => calculator.StateOf(sheet, cell) is CellState.Current or CellState.NotSupported or CellState.Cycle;
+}
+
 /// <summary>
 /// Copies cells into a range that they fill once or several times, with all that belongs to them, as Excel does (probed, testdata/sheets-copies). <see cref="Make"/>
 /// finds out what the target is afterwards and changes nothing; <see cref="Apply"/> does it and cannot be refused any more.
@@ -19,7 +31,7 @@ internal sealed class CopyPlan
     private const int MostMerges = 100_000;
 
     private readonly Workbook _workbook;
-    private readonly Calculator _calculator;
+    private readonly CopySource _source;
     private readonly Worksheet _from;
     private readonly Worksheet _to;
     private readonly Tiling _tiling;
@@ -27,7 +39,6 @@ internal sealed class CopyPlan
     private readonly SeriesOrder? _series;
     private readonly bool _isFill;
     private readonly Func<CellRef, bool> _isLeftOut;
-    private readonly SheetNames _names;
     private readonly CopiedFormulas _formulas;
     private readonly HashSet<CellRef> _filled = [];
 
@@ -39,21 +50,19 @@ internal sealed class CopyPlan
     private List<UnknownElement>? _elements;
 
     /// <param name="workbook">The workbook.</param>
-    /// <param name="calculator">Its calculator, which knows what the results of formulas are worth.</param>
-    /// <param name="from">The sheet of the copied cells.</param>
+    /// <param name="source">The sheet of the copied cells.</param>
     /// <param name="to">The sheet they go to.</param>
     /// <param name="tiling">The cells, and those they go to.</param>
     /// <param name="what">What is copied.</param>
     /// <param name="isFill">Whether the cells are filled on beside themselves.</param>
     /// <param name="series">How series go on, null when they do not.</param>
-    public CopyPlan(Workbook workbook, Calculator calculator, Worksheet from, Worksheet to, Tiling tiling, PasteWhat what, bool isFill, SeriesOrder? series = null)
+    public CopyPlan(Workbook workbook, CopySource source, Worksheet to, Tiling tiling, PasteWhat what, bool isFill, SeriesOrder? series = null)
     {
-        (_workbook, _calculator, _from, _to, _tiling, _what, _isFill, _series) = (workbook, calculator, from, to, tiling, what, isFill, series);
+        (_workbook, _source, _from, _to, _tiling, _what, _isFill, _series) = (workbook, source, source.Sheet, to, tiling, what, isFill, series);
 
         // What is pasted without merged ranges leaves the cells under those of the target empty.
         _isLeftOut = what is PasteWhat.Values or PasteWhat.Formulas && to.IsLoaded ? WorkbookEditor.CoveredIn(to, tiling.Target) : _ => false;
-        _names = new SheetNames(workbook, from, to);
-        _formulas = new CopiedFormulas(from, tiling, _isLeftOut, _names);
+        _formulas = new CopiedFormulas(_from, tiling, _isLeftOut, source.Names);
     }
 
     private bool TakesAll => _what is PasteWhat.All or PasteWhat.Transposed;
@@ -220,7 +229,7 @@ internal sealed class CopyPlan
                 continue;
             }
 
-            if (_what == PasteWhat.Values && !IsKnown(range.First))
+            if (_what == PasteWhat.Values && !_source.IsKnown(range.First))
             {
                 return EditRefusal.NotCalculated;
             }
@@ -234,11 +243,8 @@ internal sealed class CopyPlan
             }
         }
 
-        return _what == PasteWhat.Values && !_from.FormulaCells(_tiling.Source).TrueForAll(IsKnown) ? EditRefusal.NotCalculated : EditRefusal.None;
+        return _what == PasteWhat.Values && !_from.FormulaCells(_tiling.Source).TrueForAll(cell => _source.IsKnown(cell)) ? EditRefusal.NotCalculated : EditRefusal.None;
     }
-
-    // One that cannot be calculated has the value of the file as long as that is right.
-    private bool IsKnown(CellRef cell) => _calculator.StateOf(_from.Index, cell) is CellState.Current or CellState.NotSupported or CellState.Cycle;
 
     private EditRefusal PlaceFormulas()
     {
@@ -285,13 +291,13 @@ internal sealed class CopyPlan
             return EditRefusal.None;
         }
 
-        var refusal = CopiedRules.Paste(_from, _to, _tiling, _names, _isFill, out _formats);
+        var refusal = CopiedRules.Paste(_from, _to, _tiling, _source.Names, _isFill, out _formats);
         if (refusal != EditRefusal.None || !TakesAll)
         {
             return refusal;
         }
 
-        refusal = CopiedRules.Paste(_from, _to, _tiling, _names, out _validations);
+        refusal = CopiedRules.Paste(_from, _to, _tiling, _source.Names, out _validations);
         refusal = refusal != EditRefusal.None ? refusal : CopiedRules.Paste(_from, _to, _tiling, out _links);
         return refusal != EditRefusal.None ? refusal : CopiedElements.TryPaste(_from, _to, _tiling, out _elements) ? EditRefusal.None : EditRefusal.CannotMove;
     }

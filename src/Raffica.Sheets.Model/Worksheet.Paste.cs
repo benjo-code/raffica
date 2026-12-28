@@ -43,25 +43,7 @@ public sealed partial class Worksheet
         var columnStyles = ColumnStyles();
         if (contents)
         {
-            RemoveFormulas(tiling.Target, isLeftOut);
-            foreach (var cell in StoredCells(tiling.Target, (block, index, cell) => block.Kinds[index] != 0 && !isLeftOut(cell)))
-            {
-                Cells.Set(cell.Row, cell.Col, default);
-                KeepDefaultStyle(cell, columnStyles[cell.Col]);
-            }
-
-            foreach (var cell in ExtrasIn(tiling.Target).Where(cell => !isLeftOut(cell)).ToList())
-            {
-                if (looks)
-                {
-                    _extras.Fill(cell, null);
-                }
-                else
-                {
-                    _extras.DropValue(cell);
-                }
-            }
-
+            Empty(tiling.Target, isLeftOut, columnStyles, withExtras: looks);
             PasteValues(cells, tiling, looks, takesValue, isLeftOut, columnStyles);
             putFormulas();
         }
@@ -75,6 +57,54 @@ public sealed partial class Worksheet
         if (contents)
         {
             RaiseCellChanged();
+        }
+    }
+
+    /// <summary>
+    /// Empties a range and puts entries into it, as one pass over them. An empty cell of it is there only while its row or column has a style. The range must not cut an
+    /// array formula (<see cref="CutsArray"/>).
+    /// </summary>
+    /// <param name="range">The range.</param>
+    /// <param name="entries">The cells that get something: a value, or a formula of their own without "=", and their style when it is another one than now.</param>
+    /// <param name="isLeftOut">Which cells of the range stay as they are. None of them has an entry.</param>
+    internal void PutEntries(CellRange range, IReadOnlyList<(CellRef At, CellValue Value, string? Formula, int? Style)> entries, Func<CellRef, bool> isLeftOut)
+    {
+        var columnStyles = ColumnStyles();
+        Empty(range, isLeftOut, columnStyles, withExtras: false);
+        foreach (var (at, value, formula, style) in entries)
+        {
+            var shown = Cells.Contains(at.Row, at.Col) ? Cells.Style(at.Row, at.Col) : StyleAround(at, columnStyles[at.Col]);
+            Put(at, value, columnStyles[at.Col]);
+            if (formula is not null)
+            {
+                Cells.SetFormula(at.Row, at.Col, Formulas.Add(new CellFormula(FormulaKind.Normal, formula, at, null, [])));
+            }
+
+            ShowStyle(at, style ?? shown, columnStyles[at.Col]);
+        }
+
+        RaiseCellChanged();
+    }
+
+    private void Empty(CellRange range, Func<CellRef, bool> isLeftOut, int[] columnStyles, bool withExtras)
+    {
+        RemoveFormulas(range, isLeftOut);
+        foreach (var cell in StoredCells(range, (block, index, cell) => block.Kinds[index] != 0 && !isLeftOut(cell)))
+        {
+            Cells.Set(cell.Row, cell.Col, default);
+            KeepDefaultStyle(cell, columnStyles[cell.Col]);
+        }
+
+        foreach (var cell in ExtrasIn(range).Where(cell => !isLeftOut(cell)).ToList())
+        {
+            if (withExtras)
+            {
+                _extras.Fill(cell, null);
+            }
+            else
+            {
+                _extras.DropValue(cell);
+            }
         }
     }
 
