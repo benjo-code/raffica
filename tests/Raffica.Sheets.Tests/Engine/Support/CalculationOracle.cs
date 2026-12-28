@@ -10,13 +10,14 @@ internal enum EditKind
 {
     Value,
     Formula,
+    Spill,
     Emptied,
 }
 
-/// <summary>What was typed into a cell: a value, a formula in its file form without "=", or nothing, which empties the cell.</summary>
-internal sealed record Edit(int Sheet, CellRef At, CellValue Value, string? Formula = null)
+/// <summary>What was typed into a cell: a value, a formula in its file form without "=", which spills or not, or nothing, which empties the cell.</summary>
+internal sealed record Edit(int Sheet, CellRef At, CellValue Value, string? Formula = null, bool Spills = false)
 {
-    public EditKind Kind => Formula is not null ? EditKind.Formula : Value.Kind == CellKind.Empty ? EditKind.Emptied : EditKind.Value;
+    public EditKind Kind => Spills ? EditKind.Spill : Formula is not null ? EditKind.Formula : Value.Kind == CellKind.Empty ? EditKind.Emptied : EditKind.Value;
 
     /// <summary>Changes the workbook and says so to its calculator; false when the cell belongs to an array formula, and nothing has changed then.</summary>
     public bool TryApply(Workbook workbook, Calculator calculator)
@@ -25,6 +26,13 @@ internal sealed record Edit(int Sheet, CellRef At, CellValue Value, string? Form
         if ((Formula is null ? sheet.SetValue(At, Value) : sheet.SetFormula(At, Formula)) == CellChange.PartOfArray)
         {
             return false;
+        }
+
+        if (Spills)
+        {
+            // As a file has it: an array formula of one cell with cell metadata.
+            sheet.Cells.SetFormula(At.Row, At.Col, sheet.Formulas.Add(new CellFormula(FormulaKind.Array, Formula!, At, new CellRange(At, At), [])));
+            sheet.Extras[At] = new CellExtra("1", null, false, null, null, null);
         }
 
         calculator.CellsChanged(Sheet, new CellRange(At, At));
@@ -43,6 +51,9 @@ internal sealed class OracleTally
     /// <summary>The spills of more than one cell compared.</summary>
     public long Spills { get; set; }
 
+    /// <summary>The formulas compared that spill and have no room.</summary>
+    public long Blocked { get; set; }
+
     /// <summary>How often the calculator said that a file saved now needs no calculation.</summary>
     public int SaidCurrent { get; set; }
 
@@ -55,14 +66,19 @@ internal sealed class OracleTally
     /// <summary>The edits that a full calculation of the opened file had to make room for first.</summary>
     public long RoomMade { get; set; }
 
+    /// <summary>The comparisons in which the order of the edits counts for a spill, so that each edit got a full calculation of its own.</summary>
+    public int OneByOne { get; set; }
+
     public void Add(OracleTally other)
     {
         Comparisons += other.Comparisons;
         Spills += other.Spills;
+        Blocked += other.Blocked;
         SaidCurrent += other.SaidCurrent;
         KeptValues += other.KeptValues;
         KeptInCircles += other.KeptInCircles;
         RoomMade += other.RoomMade;
+        OneByOne += other.OneByOne;
         foreach (var (state, count) in other.Formulas)
         {
             Formulas[state] = Formulas.GetValueOrDefault(state) + count;
@@ -71,7 +87,74 @@ internal sealed class OracleTally
 
     public override string ToString() => string.Create(
         CultureInfo.InvariantCulture,
-        $"{Comparisons} comparisons, formulas {string.Join(", ", Formulas.OrderBy(f => f.Key).Select(f => $"{f.Key} {f.Value}"))}, {Spills} spills, current {SaidCurrent}, kept values {KeptValues}, in circles {KeptInCircles}, room made {RoomMade}");
+        $"{Comparisons} comparisons, formulas {string.Join(", ", Formulas.OrderBy(f => f.Key).Select(f => $"{f.Key} {f.Value}"))}, {Spills} spills, {Blocked} blocked, current {SaidCurrent}, kept values {KeptValues}, in circles {KeptInCircles}, room made {RoomMade}, one by one {OneByOne}");
+}
+
+/// <summary>
+/// The other two ways to the results of a file with edits, both by full calculations. <paramref name="startsCalculated"/> says whether the workbook they are held
+/// against was calculated whole before the first edit.
+/// </summary>
+internal sealed class FullCalculations(Func<Workbook> open, bool startsCalculated)
+{
+    private Workbook? _followed;
+    private Calculator? _calculator;
+    private int _edits;
+
+    /// <summary>
+    /// The file with all edits, calculated once. Null when a cell cannot be edited, because a spill has it that had no room for it when the edits came one by one.
+    /// </summary>
+    public (Workbook Workbook, Calculator Calculator)? AtOnce(IReadOnlyList<Edit> edits, OracleTally tally)
+    {
+        var workbook = open();
+        var calculator = CalculationOracle.NewCalculator(workbook);
+        Assert.True(calculator.Prepare(() => false));
+        foreach (var edit in edits)
+        {
+            if (!edit.TryApply(workbook, calculator))
+            {
+                // An array formula still has the range of the file there. A calculation of the edits before this one takes it back.
+                CalculateAll(calculator);
+                if (!edit.TryApply(workbook, calculator))
+                {
+                    return null;
+                }
+
+                tally.RoomMade++;
+            }
+        }
+
+        CalculateAll(calculator);
+        return (workbook, calculator);
+    }
+
+    /// <summary>The file with a full calculation after each edit. Of two spills that want the same cells the one that had them keeps them, so the order counts.</summary>
+    public (Workbook Workbook, Calculator Calculator) OneByOne(IReadOnlyList<Edit> edits, string label)
+    {
+        if (_followed is null || _calculator is null)
+        {
+            _followed = open();
+            _calculator = CalculationOracle.NewCalculator(_followed);
+            Assert.True(_calculator.Prepare(() => false));
+            if (startsCalculated)
+            {
+                CalculateAll(_calculator);
+            }
+        }
+
+        for (; _edits < edits.Count; _edits++)
+        {
+            Assert.True(edits[_edits].TryApply(_followed, _calculator), $"{label}: edit {_edits + 1} is refused after a full calculation only.");
+            CalculateAll(_calculator);
+        }
+
+        return (_followed, _calculator);
+    }
+
+    private static void CalculateAll(Calculator calculator)
+    {
+        calculator.MarkAll();
+        CalculationOracle.Run(calculator);
+    }
 }
 
 /// <summary>
@@ -89,39 +172,53 @@ internal static class CalculationOracle
         Assert.Equal(0, calculator.Failures);
     }
 
+    /// <summary>The formulas that show #SPILL! because they have no room.</summary>
+    public static List<(int Sheet, CellRef At)> BlockedSpills(Workbook workbook, Calculator calculator) =>
+        [.. from sheet in workbook.Sheets
+            from id in sheet.Formulas.Ranged
+            let at = sheet.Formulas[id].Anchor
+            where sheet.Cells.Formula(at.Row, at.Col) == id && calculator.SpillOf(sheet.Index, at) is not null
+                && sheet.Cells.Get(at.Row, at.Col) is { Kind: CellKind.Error, Error: CellError.Spill }
+            select (sheet.Index, at)];
+
     /// <summary>
     /// Opens the workbook again, makes the same edits, calculates everything, and compares every value (numbers by their bits), every state and every range of an array
     /// formula. Two differences are allowed and counted, both of values that no calculator calls current and that depend on what was there before by design: a formula
     /// that cannot be calculated keeps its last value, and what reads it is stale too; and the cells of a circle keep theirs with iterative calculation.
-    /// Not allowed, but no new fault either: a stale spill that cannot be calculated keeps its last range too (the known limit in Calculator.Spills.cs). The seeds in
-    /// use do not meet it.
+    /// Where a spill is stale or has another range or state the order of the edits may be the reason: one keeps the cells it had, or the range it had when it cannot be calculated
+    /// any more, and two that are typed together can be in a circle that is none for the second of them alone. Then the workbook is held against one that got a full
+    /// calculation after each edit (<see cref="FullCalculations.OneByOne"/>), and that one has to have the same.
+    /// Not allowed, but no new fault either: two spills in each other's way that keep each other stale after what was not known has become known (the known limit in
+    /// Calculator.Spills.cs). The seeds in use do not meet it.
     /// </summary>
-    public static void AssertEqualToFull(Workbook incremental, Calculator calculator, Func<Workbook> reopen, IReadOnlyList<Edit> edits, string label, OracleTally tally)
+    public static void AssertEqualToFull(Workbook incremental, Calculator calculator, FullCalculations calculations, IReadOnlyList<Edit> edits, string label, OracleTally tally)
     {
-        var full = reopen();
-        var fullCalculator = NewCalculator(full);
-        Assert.True(fullCalculator.Prepare(() => false));
-        foreach (var edit in edits)
+        if (calculations.AtOnce(edits, tally) is not { } full || !HaveSamePlaces(full.Workbook, full.Calculator, incremental, calculator))
         {
-            if (!edit.TryApply(full, fullCalculator))
-            {
-                // An array formula still has the range of the file there. A calculation of the edits before this one takes it back.
-                fullCalculator.MarkAll();
-                Run(fullCalculator);
-                Assert.True(edit.TryApply(full, fullCalculator), $"{label}: {Place(edit.Sheet, edit.At)} belongs to an array formula after a full calculation only.");
-                tally.RoomMade++;
-            }
+            full = calculations.OneByOne(edits, label);
+            tally.OneByOne++;
         }
 
-        fullCalculator.MarkAll();
-        Run(fullCalculator);
-        Compare(new Side(full, fullCalculator), new Side(incremental, calculator), label, tally);
+        Compare(new Side(full.Workbook, full.Calculator), new Side(incremental, calculator), label, tally);
     }
+
+    // Not where one is stale: who is so with it depends on the order as well.
+    private static bool HaveSamePlaces(Workbook one, Calculator calculator, Workbook other, Calculator otherCalculator) =>
+        one.Sheets.All(sheet => PlacesOf(sheet, calculator) is var places && places.SetEquals(PlacesOf(other.Sheets[sheet.Index], otherCalculator))
+            && places.All(place => place.State != CellState.Stale));
+
+    private static HashSet<(CellRange Range, CellState State)> PlacesOf(Worksheet sheet, Calculator calculator) =>
+        [.. from id in sheet.Formulas.Ranged
+            let at = sheet.Formulas[id].Anchor
+            let range = calculator.SpillOf(sheet.Index, at)
+            where range is not null
+            select (range.Value, calculator.StateOf(sheet.Index, at))];
 
     private static void Compare(Side full, Side incremental, string label, OracleTally tally)
     {
         tally.Comparisons++;
         var kept = new HashSet<(int Sheet, CellRef At)>();
+        var (current, stale) = (new List<(int Sheet, CellRef At)>(), new List<(int Sheet, CellRef At)>());
         var allCurrent = true;
         Assert.Equal(full.Workbook.Sheets.Count, incremental.Workbook.Sheets.Count);
         for (var sheet = 0; sheet < full.Workbook.Sheets.Count; sheet++)
@@ -142,13 +239,31 @@ internal static class CalculationOracle
                 }
 
                 allCurrent &= actualState is CellState.Current or CellState.NotSupported;
+                if (actualState == CellState.Stale)
+                {
+                    stale.Add((sheet, at));
+                }
 
                 if (incremental.Workbook.Sheets[sheet].Cells.Formula(at.Row, at.Col) >= 0)
                 {
+                    if (actualState == CellState.Current)
+                    {
+                        current.Add((sheet, at));
+                    }
+
                     tally.Formulas[actualState] = tally.Formulas.GetValueOrDefault(actualState) + 1;
                     tally.Spills += actualRange is { } range && range.First != range.Last ? 1 : 0;
+                    tally.Blocked += actual is { Kind: CellKind.Error, Error: CellError.Spill } && actualRange is not null ? 1 : 0;
                 }
             }
+        }
+
+        // Both calculators could agree on this and be wrong.
+        foreach (var (sheet, at) in stale.Count > 0 ? current : [])
+        {
+            Assert.False(
+                incremental.ReadsOf(sheet, at)?.Any(read => stale.Exists(cell => cell.Sheet == read.Sheet && read.Range.Contains(cell.At))) == true,
+                $"{label}: {Place(sheet, at)} is called current and reads a stale cell.");
         }
 
         // A cell of a circle has no other reason to give.

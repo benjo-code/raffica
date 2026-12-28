@@ -40,6 +40,30 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         }
     }
 
+    /// <summary>
+    /// A formula that spills, which may be refused as above. Its size comes from other cells mostly, so later edits change it, and it stands where it gets into the way of
+    /// another one or has that in its own as often as not.
+    /// </summary>
+    public Edit NextSpill()
+    {
+        var (sheet, at) = Target();
+        var spills = Formulas().Where(cell => workbook.Sheets[cell.Sheet].IsDynamicArray(cell.At)).ToList();
+        if (spills.Count > 0 && random.Next(2) == 0)
+        {
+            (sheet, at) = One(spills);
+            var last = calculator.SpillOf(sheet, at)!.Value.Last;
+            at = random.Next(3) switch
+            {
+                0 => new CellRef(random.Next(at.Row, last.Row + 1), Math.Max(0, at.Col - 1)),
+                1 => new CellRef(Math.Max(0, at.Row - 1), random.Next(at.Col, last.Col + 1)),
+                _ => Inside(new CellRange(at, last), 2),
+            };
+        }
+
+        _edited.Add((sheet, at));
+        return new Edit(sheet, at, default, Spill(sheet), Spills: true);
+    }
+
     private T One<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];
 
     private List<(int Sheet, CellRef At)> Formulas() =>
@@ -47,6 +71,11 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
 
     private (int Sheet, CellRef At) Target()
     {
+        if (random.Next(4) == 0 && InTheWay() is { } array)
+        {
+            return (random.Next(3) == 0 ? null : Read(array.Sheet, array.At)) ?? array;
+        }
+
         var formulas = Formulas();
         var choice = random.Next(20);
         if (formulas.Count > 0 && choice < 15)
@@ -62,8 +91,9 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
                     var arrays = formulas.Where(cell => calculator.SpillOf(cell.Sheet, cell.At) is not null).ToList();
                     if (arrays.Count > 0)
                     {
+                        // What it reads may give it another size.
                         (sheet, at) = One(arrays);
-                        return (sheet, Inside(calculator.SpillOf(sheet, at)!.Value, 1));
+                        return (random.Next(2) == 0 ? Read(sheet, at) : null) ?? (sheet, Inside(calculator.SpillOf(sheet, at)!.Value, 1));
                     }
 
                     break;
@@ -71,6 +101,23 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         }
 
         return choice < 17 && _edited.Count > 0 ? One(_edited) : Anywhere();
+    }
+
+    // The spill that is next to one without room, so that an edit of it or of what it reads may give the other one room.
+    private (int Sheet, CellRef At)? InTheWay()
+    {
+        var blocked = CalculationOracle.BlockedSpills(workbook, calculator);
+        if (blocked.Count == 0)
+        {
+            return null;
+        }
+
+        var (sheet, at) = One(blocked);
+        var formulas = workbook.Sheets[sheet].Formulas;
+        var next = formulas.Ranged.Select(id => calculator.SpillOf(sheet, formulas[id].Anchor)).OfType<CellRange>().Where(range => range.First != range.Last)
+            .OrderBy(range => Math.Max(Math.Max(range.First.Row - at.Row, at.Row - range.Last.Row), Math.Max(range.First.Col - at.Col, at.Col - range.Last.Col)))
+            .Select(range => (CellRef?)range.First).FirstOrDefault();
+        return next is { } first ? (sheet, first) : null;
     }
 
     // A cell of the used part of a sheet, or just outside of it.
@@ -137,6 +184,22 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         return new CellRange(new CellRef(Math.Min(a.Row, b.Row), Math.Min(a.Col, b.Col)), last) is var range && range.First == range.Last
             ? range.First + ":" + range.First
             : range.ToString();
+    }
+
+    private string Spill(int sheet)
+    {
+        var (a, b) = (Near(sheet), Near(sheet));
+        var range = new CellRange(a, new CellRef(Math.Min(CellRef.MaxRows - 1, a.Row + random.Next(1, 5)), Math.Min(CellRef.MaxColumns - 1, a.Col + random.Next(3))));
+        return random.Next(10) switch
+        {
+            < 4 => $"SEQUENCE(IFERROR(MOD(INT({a}),5)+1,3),{random.Next(1, 4)})",
+            4 => $"SEQUENCE(1,IFERROR(MOD(INT({a}),4)+1,2),{b})",
+            5 => $"SEQUENCE({a})",
+            6 => $"{range}",
+            7 => $"_xlfn._xlws.SORT({range})",
+            8 => $"_xlfn.UNIQUE({range})&{b}",
+            _ => $"_xlfn._xlws.FILTER({range},{range with { Last = range.Last with { Col = range.First.Col } }}<>{b},\"none\")",
+        };
     }
 
     private string Formula(int sheet, CellRef at)

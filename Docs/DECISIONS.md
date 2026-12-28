@@ -46,7 +46,7 @@ Log of architecture and technology decisions. Newest entries on top.
 
 **Against Excel** (2026-12-28, Windows PC, Excel 16.0 build 20625, German): 0 differences on the two large workbooks (510,225 and 1,000,000 formulas) and the generated corpus workbooks with formulas; 9 formulas of two of those have no result of Sheets (5 structured references, `MEDIAN` and its reader, another workbook, a structured reference) and were compared by their stored values, and 8 volatile ones were left out. Every function has expected values from Excel (7,652 cases) that CI compares; `NOW` and `TODAY` have their own tests. Corpus files that are not generated were not recalculated by Excel for this comparison.
 
-**Incremental equals full:** `CorpusCalculationTests` makes seeded edits in every corpus file, from a full calculation and from the stored values, and compares values, states and array ranges with a full calculation. It leaves out, only where both sides are flagged, the values of refused formulas and their readers and of cycles with iterative calculation (together at most 0.1 percent of the formulas compared). Its edits type no spilling formula, and two faults planted on purpose (a stale value not passed on, a blocked spill not asked again) are found by unit tests only.
+**Incremental equals full:** `CorpusCalculationTests` makes seeded edits in every corpus file, from a full calculation and from the stored values, and compares values, states and array ranges with a full calculation. It leaves out, only where both sides are flagged, the values of refused formulas and their readers and of cycles with iterative calculation (together at most 0.1 percent of the formulas compared). Since 5.3b every fifth edit types a formula that spills, and a cell called current must not read a stale one, so the oracle also finds the two planted faults that only unit tests found before (a stale value not passed on, a blocked spill not asked again). Which of two spills gets a cell depends on the order of the edits: where that matters, the workbook is held against one that got a full calculation after each edit.
 
 **Speed** (`sheets-bench run --check`, Native AOT, Windows PC i5-9500T, 2026-12-28, median of 10 runs after 2 warm-ups). Limits: the first edit and an edit with few dependents 16 ms, a viewport of 5,000 values 2 ms.
 
@@ -75,12 +75,10 @@ Edits of the first workbook with many dependents, recorded and not judged: a cha
 - A size that depends on its own spill can end as a flagged `#SPILL!`. Many spills of sizes that do not settle are slow (1,000 took 1.7 s, JIT).
 - A file of Excel with `#SPILL!` or `#CALC!` shows `#VALUE!` until a change reaches the cell, unless it asks for a calculation: the rich value records are not read. A calculated error equal to the stored one keeps its value metadata.
 - Typing into a spill is still refused by the model.
-- A run that is paused while an array is written counts that array twice if the next `Run` comes without a change. Within its own size of the bound on filled cells it can then be refused and stay half written and `Stale` until an edit.
-- When a change frees cells, an array without room can stay `Stale` until the next `Run`, although the arrays asked before it took less than was held for them.
+- Two spills in each other's way that keep each other in doubt stay `Stale` after an edit that ends the doubt, until `MarkAll` (one case in 180 extra rounds of the oracle in 5.3b; its values were right).
 
 **Known limits, cost:**
 - There is no lookup index and there are no prefix sums (5.5).
-- Above about 39,000 cell blocks, the used cells are counted again for each spill that changes its size. 300 such spills in a workbook of 42,000 blocks took 1.4 s with numbers and 20 s with formulas in them (JIT, Windows PC); the run can be paused. To fix before editing ships (5.3b).
 - Texts that results make stay in the pool of the workbook, which never shrinks.
 - `CellsChanged` and `Reset` cannot be paused (about 145 ms for 1,000,000 dependents; `Reset` reads all formulas again). `SORT` cannot be interrupted inside the sort, nor the emptying of the cells of a spill that gets smaller, nor the writing of a large array that is part of a cycle.
 

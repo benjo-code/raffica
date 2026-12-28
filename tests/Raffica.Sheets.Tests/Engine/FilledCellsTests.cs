@@ -130,6 +130,154 @@ public sealed class FilledCellsTests
         Assert.True(book.Calculator.CachedValuesAreCurrent);
     }
 
+    // The first calculation holds back what C1 wanted before: 94 cells that it does not take. D1 has to have room in the same one.
+    [Fact]
+    public void AnArrayThatFitsAfterAnotherShrankIsAskedInTheSameRun()
+    {
+        var book = new CalculatedBook("One", "Two").Fill("A1", 95).FillDynamic("C1", "=SEQUENCE(A1)").FillDynamic("D1", "=SEQUENCE(50)").Fill("F1", "=SUM(D1#)");
+        for (var row = 1; row <= 60; row++)
+        {
+            book.Fill($"B{row}", row, null, 1);
+        }
+
+        book.OpenWithRoomFor(100);
+        book.Run();
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("C1"), book.State("D1")));
+
+        for (var row = 1; row <= 60; row++)
+        {
+            book.Edit($"B{row}", null, 1);
+        }
+
+        book.EditAndRun("A1", 5);
+
+        Assert.Equal(("C1:C5", "D1:D50"), (book.Spill("C1"), book.Spill("D1")));
+        Assert.Equal("F1=1275 Current", book.Show("F1"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    // As above for one that takes nothing at all, because it has another place or no result now.
+    [Theory]
+    [InlineData("=IF(A1=95,SEQUENCE(95),7)", "C1=7 Current")]
+    [InlineData("=IF(A1=95,SEQUENCE(95),SEQUENCE(1,2))", "C1=#Spill Current")]
+    [InlineData("=SEQUENCE(IF(A1=95,95,99))", "C1=#Name Stale")]
+    public void WhatWasHeldForAnArrayThatTakesNothingIsForTheOthers(string formula, string expected)
+    {
+        var book = new CalculatedBook("One", "Two").Fill("A1", 95).FillDynamic("C1", formula).FillDynamic("D1", "=SEQUENCE(50)");
+        for (var row = 1; row <= 60; row++)
+        {
+            book.Fill($"B{row}", row, null, 1);
+        }
+
+        book.OpenWithRoomFor(100);
+        book.Run();
+        for (var row = 1; row <= 60; row++)
+        {
+            book.Edit($"B{row}", null, 1);
+        }
+
+        book.EditAndRun("A1", 5);
+
+        Assert.Equal(expected, book.Show("C1"));
+        Assert.Equal("D1:D50", book.Spill("D1"));
+        Assert.Equal(CellState.Current, book.State("D50"));
+    }
+
+    // Each is of one cell at times and of several at others, over cells that were empty, and beside cells that keep a style.
+    [Fact]
+    public void ManyResizingSpillsInAWideWorkbookCountTheCellsOnce()
+    {
+        const int spills = 300;
+        var book = new CalculatedBook().Fill("A1", 1);
+        var sheet = book.Workbook.Sheets[0];
+        sheet.Columns.Add(new ColumnInfo(20, 39, null, false, false, 1, []));
+        for (var i = 0; i < spills; i++)
+        {
+            book.FillDynamic(new CellRef(1, 2 + (i * 2)).ToString(), $"=SEQUENCE(MOD(A1*{(i % 7) + 1},5)+1,1+MOD(A1+{i},2))");
+        }
+
+        // Room for all of it, but not when each block counts whole: 602 of them have 616,448 cells.
+        book.OpenWithRoomFor(300_000);
+        book.Run();
+        Assert.InRange(book.Calculator.UsedCounts, 0, 1);
+        for (var value = 2; value <= 12; value++)
+        {
+            var before = book.Calculator.UsedCounts;
+            book.EditAndRun("A1", value);
+
+            Assert.Equal(1, book.Calculator.UsedCounts - before);
+            Assert.True(book.Calculator.CachedValuesAreCurrent);
+            Assert.Equal(CountedAgain(book), book.Calculator.KnownUsed);
+        }
+    }
+
+    // What is kept has to be what a count gives, also when spills take each other's cells, go, and are without room.
+    [Fact]
+    public void TheKeptCountIsThatOfTheCells()
+    {
+        var random = new Random(11);
+        var known = 0;
+        var book = new CalculatedBook().Fill("A1", 1).Fill("A2", 1);
+        var sheet = book.Workbook.Sheets[0];
+        sheet.Columns.Add(new ColumnInfo(4, 5, null, false, false, 1, []));
+        sheet.Cells.SetStyle(8, 6, 1);
+        for (var i = 0; i < 12; i++)
+        {
+            book.FillDynamic(new CellRef(random.Next(1_000, 1_040), 2 + random.Next(8)).ToString(), $"=SEQUENCE(MOD(A1*{i + 3},{(i * 5) + 2})+1,MOD(A2+{i},4)+1)");
+        }
+
+        book.OpenWithRoomFor(350);
+        for (var step = 0; step < 200; step++)
+        {
+            book.Edit(random.Next(2) == 0 ? "A1" : "A2", random.Next(40));
+            if (random.Next(4) == 0)
+            {
+                var left = random.Next(1, 40);
+                book.Calculator.Run(() => --left == 0);
+            }
+
+            book.Run();
+            if (book.Calculator.KnownUsed is { } used)
+            {
+                known++;
+                Assert.Equal((step, CountedAgain(book)), (step, used));
+            }
+        }
+
+        Assert.InRange(known, 150, 200);
+    }
+
+    private static (long Cells, long Blocks) CountedAgain(CalculatedBook book)
+    {
+        var (cells, blocks) = (0L, 0L);
+        foreach (var sheet in book.Workbook.Sheets)
+        {
+            var (used, count) = sheet.Cells.CountUsed();
+            (cells, blocks) = (cells + sheet.RowInfos.Count + used, blocks + count);
+        }
+
+        return (cells, blocks);
+    }
+
+    // The part that was written before the pause is in the cells, so it is not to count a second time.
+    [Fact]
+    public void APausedArrayNearTheBoundIsFinishedByTheNextRun()
+    {
+        for (var pauseAt = 1; pauseAt <= 5; pauseAt++)
+        {
+            var book = new CalculatedBook().Fill("A1", 1).FillDynamic("C1", "=SEQUENCE(100000)*A1").Fill("E1", "=SUM(C1#)").OpenWithRoomFor(101_000);
+            var left = pauseAt;
+            Assert.False(book.Calculator.Run(() => book["C2"].Kind != CellKind.Empty && --left == 0));
+            Assert.Equal(CellKind.Empty, book["C100000"].Kind);
+
+            book.Run();
+
+            Assert.Equal("C1:C100000", book.Spill("C1"));
+            Assert.Equal("C1=1 Current, C50000=50000 Current, C100000=100000 Current, E1=5000050000 Current", book.Show("C1", "C50000", "C100000", "E1"));
+            Assert.True(book.Calculator.CachedValuesAreCurrent);
+        }
+    }
+
     // Its own cells and those of a spill it goes before are free for it.
     [Fact]
     public void AResultOfAnotherShapeTakesThePlaceOfTheOneBefore()
