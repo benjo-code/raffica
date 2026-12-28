@@ -96,6 +96,13 @@ public sealed partial class Calculator
 
         var before = UsedBeyond(worksheet, old, range);
         worksheet.SetArrayRange(anchor, range);
+
+        // A block without a used cell is not in the count, so it may not stay in memory either: nothing counts all cells again and lets go of it.
+        foreach (var lost in Beyond(old, range))
+        {
+            worksheet.Cells.ReleaseEmptyBlocks(lost);
+        }
+
         var after = UsedBeyond(worksheet, old, range);
         _used = (used.Cells + after.Cells - before.Cells, used.Blocks + after.Blocks - before.Blocks);
     }

@@ -395,6 +395,35 @@ public sealed class CellStoreTests
         Assert.Equal((2, formulas + 1), (store.BlockCount, store.FormulaRevision));
     }
 
+    [Fact]
+    public void OnlyTheEmptiedBlocksOfTheRangeAreReleasedAndASnapshotKeepsThem()
+    {
+        var store = new CellStore(new StringPool());
+        (int Row, int Col)[] emptied = [(5, 1), (CellBlock.Rows, 1), (5, 2), (CellBlock.Rows * 2, 1), (5, 3)];
+        foreach (var (row, col) in emptied)
+        {
+            store.Set(row, col, CellValue.Num(1));
+        }
+
+        store.Set(6, 2, CellValue.Num(2));
+        var snapshot = store.Snapshot();
+        foreach (var (row, col) in emptied)
+        {
+            store.Set(row, col, default);
+        }
+
+        Assert.Equal(5, store.BlockCount);
+        store.ReleaseEmptyBlocks(new CellRange(new CellRef(3, 1), new CellRef(CellBlock.Rows + 3, 2)));
+
+        // Column 2 has another cell there; row 2,048 and column 3 are beside the range.
+        Assert.Equal((3, CellValue.Num(2)), (store.BlockCount, store.Get(6, 2)));
+        Assert.All(emptied, cell => Assert.Equal((CellValue.Num(1), default), (snapshot.Get(cell.Row, cell.Col), store.Get(cell.Row, cell.Col))));
+        store.ReleaseEmptyBlocks(new CellRange(new CellRef(0, 0), new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)));
+        Assert.Equal((1L, 1), store.CountUsed());
+        store.Set(5, 1, CellValue.Num(3));
+        Assert.Equal((2, CellValue.Num(3)), (store.BlockCount, store.Get(5, 1)));
+    }
+
     [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]

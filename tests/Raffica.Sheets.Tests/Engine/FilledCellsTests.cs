@@ -211,6 +211,34 @@ public sealed class FilledCellsTests
         }
     }
 
+    // Each spill grows to 1,000 columns, reads a cell of its own and is one cell again. The blocks it leaves empty are memory as long as the sheet has them.
+    [Theory]
+    [InlineData(2_000)]
+    [InlineData(1_100)]
+    public void BlocksThatSpillsLeaveEmptyDoNotPileUpInARun(int maxBlocks)
+    {
+        const int spills = 40;
+        var book = new CalculatedBook();
+        for (var i = 0; i < spills; i++)
+        {
+            var row = (i * CellBlock.Rows) + 1;
+            book.FillDynamic($"C{row}", $"=SEQUENCE(1,IF(ISNUMBER(E{row}),1,1000))");
+        }
+
+        book.OpenWithRoomFor(10_000_000, maxBlocks);
+        var cells = book.Workbook.Sheets[0].Cells;
+        var peak = 0;
+        Assert.True(book.Calculator.Run(() =>
+        {
+            peak = Math.Max(peak, cells.BlockCount);
+            return false;
+        }));
+
+        Assert.Equal(0, book.Calculator.Failures);
+        Assert.InRange(peak, 1_000, maxBlocks);
+        Assert.Equal(CountedAgain(book), book.Calculator.KnownUsed);
+    }
+
     // What is kept has to be what a count gives, also when spills take each other's cells, go, and are without room.
     [Fact]
     public void TheKeptCountIsThatOfTheCells()

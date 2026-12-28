@@ -42,6 +42,8 @@ public sealed class CorpusCalculationTests
         Assert.InRange(files.Count(file => file is { HasFormulas: true, AsksForCalculation: false }), 15, files.Count);
     }
 
+    // Not the guard of every way a blocked spill gets room: when it is not asked after another spill became smaller, one edit of one file shows it. The unit tests in
+    // SpillTests and BlockedSpillTests are the guard of that.
     [Fact]
     public void TheOracleTypesSpills()
     {
@@ -82,7 +84,7 @@ public sealed class CorpusCalculationTests
         Assert.InRange(tally.SaidCurrent, tally.Comparisons / 2, tally.Comparisons);
 
         // What was left out stays the exception, and so are the files whose edits had to be calculated one by one.
-        Assert.InRange(tally.OneByOne, 0, tally.Comparisons / 4);
+        Assert.InRange(tally.OneByOne, 0, tally.Comparisons / 10);
         Assert.InRange(tally.KeptValues + tally.KeptInCircles, 0, tally.Formulas.Values.Sum() / 1000);
         return files;
     }

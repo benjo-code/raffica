@@ -76,8 +76,11 @@ Edits of the first workbook with many dependents, recorded and not judged: a cha
 - A file of Excel with `#SPILL!` or `#CALC!` shows `#VALUE!` until a change reaches the cell, unless it asks for a calculation: the rich value records are not read. A calculated error equal to the stored one keeps its value metadata.
 - Typing into a spill is still refused by the model.
 - Two spills in each other's way that keep each other in doubt stay `Stale` after an edit that ends the doubt, until `MarkAll` (one case in 180 extra rounds of the oracle in 5.3b; its values were right).
+- An array without room is asked again at most 32 times in a calculation. After that it stays `Stale` until the next change, also when there is room.
+- A run that is paused while an array is written leaves it half written. If the next `Run` reaches another array first and that one takes the room, the first stays so and `Stale` until room comes free (from reading the code, no test).
 
 **Known limits, cost:**
+- Above about 39,000 cell blocks, the first spill that changes its size after an edit still counts all used cells once; the others of that run do not (fixed in 5.3b, before it was once for each).
 - There is no lookup index and there are no prefix sums (5.5).
 - Texts that results make stay in the pool of the workbook, which never shrinks.
 - `CellsChanged` and `Reset` cannot be paused (about 145 ms for 1,000,000 dependents; `Reset` reads all formulas again). `SORT` cannot be interrupted inside the sort, nor the emptying of the cells of a spill that gets smaller, nor the writing of a large array that is part of a cycle.
