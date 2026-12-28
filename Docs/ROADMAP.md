@@ -68,6 +68,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
 | 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) | – |
 | 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.6 | Sheets: cell formatting and number formats | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -176,6 +177,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-27 (Milestone 5.2.3):** The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision "Raffica Sheets: speed and memory budgets (M5.2c)" in `Docs/DECISIONS.md`.
 - **2026-12-27 (Milestone 5.3):** Milestone 5.3 is split into three, as section 7 of the Sheets spec allows and as 5.2 was: 5.3.1 the formula engine, 5.3.2 the editing library with undo and the missing parts of a save, 5.3.3 editing in the app with save and recovery. Each gets its own plan, written when the one before it is done; its tasks and criteria are distributed, none is dropped. The backlog item about the comparer test for sheets that are not loaded is a task of 5.3.2.
 - **2026-12-28 (Milestone 5.3.2):** 5.3.2 is planned and may be built before 5.3.1 is closed: its only open criterion is the measurement on the Linux laptop, which the owner cannot reach for now.
+- **2026-12-28 (Milestone 5.3.4):** New milestone 5.3.4, managing sheets (add, rename, delete, reorder): neither the spec nor the roadmap had it in any milestone.
 
 ---
 
@@ -1231,8 +1233,22 @@ Goal: A workbook can be edited, calculated and saved in the app, with undo and r
 - [ ] A file the app saved after editing opens in Excel without repair (recorded)
 - [ ] The Write tests stay green after the recovery store has moved
 
-## Milestone 5.4 – Sheets: sort, filter and colour rules
+## Milestone 5.3.4 – Sheets: managing sheets
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.3
+
+Goal: Sheets of a workbook can be added, renamed, deleted and reordered, with undo, and saved.
+
+**Tasks**
+- [ ] Add, rename, delete and reorder sheets in the editing library; references follow a new name, and a deleted sheet gives `#REF!` as in Excel
+- [ ] Save the changed sheet list, with new and removed parts
+- [ ] The commands of the sheet tabs in the app
+
+**Acceptance criteria**
+- [ ] A workbook with added, renamed, deleted and reordered sheets opens in Excel without repair and shows the values Sheets shows
+- [ ] Undo after each sheet operation gives the workbook back (test)
+
+## Milestone 5.4 – Sheets: sort, filter and colour rules
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.4
 
 Goal: The owner's everyday work (CSV, colour rules, sort, filter, save as XLSX) can be done in Sheets.
 

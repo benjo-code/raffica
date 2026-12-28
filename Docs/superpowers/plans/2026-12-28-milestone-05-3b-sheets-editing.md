@@ -24,7 +24,7 @@
 - Code, comments and docs in English. No suppressed warnings, no loosened test or limit. LF line endings.
 - Build `dotnet build Raffica.slnx -c Release`; format `dotnet format Raffica.slnx --verify-no-changes`; one class with `dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*Name"` and check the count.
 
-**Out of scope:** anything in the app, background scheduling, recovery, the system clipboard (5.3c); HTML paste (5.6); paste special beyond values, formulas, formats and transposed; sort and filter commands (5.4); adding, renaming, deleting or reordering sheets (in no milestone; open for the owner); iterative calculation.
+**Out of scope:** anything in the app, background scheduling, recovery, the system clipboard (5.3c); HTML paste (5.6); paste special beyond values, formulas, formats and transposed; sort and filter commands (5.4); adding, renaming, deleting or reordering sheets (5.3.4); iterative calculation.
 
 **Calls of this plan** (record in `Docs/DECISIONS.md`, Task 11):
 1. Undo stores the replaced blocks and lists, not inverse operations. Shared strings and styles stay after an undo.
