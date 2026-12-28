@@ -13,8 +13,10 @@
   -References asks what inserted, deleted and moved cells make of the references in formulas and names. The folder has the sheets of the
   workbook (sheets.txt, one name a line), the formulas (formulas.tsv, "set<TAB>home<TAB>formula") and the shifts (shifts.tsv,
   "kind<TAB>sheet<TAB>area<TAB>to sheet<TAB>to<TAB>sets", sheets by their zero-based place). Every shift is done in a workbook of its own that
-  holds the formulas of its sets: on the sheet with the number "home", inside the moved cells ("moved") or as defined names ("name"). The output
-  has a line for each: the first five fields of the shift, the home, and the formula as Excel shows it before and after.
+  holds the formulas of its sets: on the sheet with the number "home", inside the moved cells ("moved") or as defined names ("name"). The homes
+  "plain" (the first sheet) and "movedplain" get their formulas as files of older versions of Excel have them: a range where one value is wanted
+  stands for the cell in the row or column of the formula, and Excel shows it as "@C5:C9". The output has a line for each: the first five fields
+  of the shift, the home, and the formula as Excel shows it before and after.
   ReferenceRewriteTests compares Raffica Sheets with that file. testdata/sheets-shifts/README.md says more.
 
   Excel runs hidden in an instance of the script's own; the script refuses to run while another Excel is open. The output holds counts, nothing
@@ -194,15 +196,19 @@ function Read-Shift {
                 $places[$where] = @{ Before = @(Get-NamesOf $App $workbook $formulas.Count) }
                 continue
             }
-            if ($where -eq 'moved') {
-                $place = @{ Sheet = $shifted; Row = $top + 100; Column = $left + $columns - 1 }
+            $isPlain = $where -in 'plain', 'movedplain'
+            if ($where -in 'moved', 'movedplain') {
+                $right = $columns - $(if ($isPlain) { 2 } else { 1 })
+                $place = @{ Sheet = $shifted; Row = $top + 100; Column = $left + $right }
                 $target = $sheets.Item([int]$toSheet + 1)
-                $place.SheetAfter, $place.RowAfter, $place.ColumnAfter = $target, ($target.Range($to).Row + 100), ($target.Range($to).Column + $columns - 1)
+                $place.SheetAfter, $place.RowAfter, $place.ColumnAfter = $target, ($target.Range($to).Row + 100), ($target.Range($to).Column + $right)
             }
             else {
-                $place = @{ Sheet = $sheets.Item([int]$where + 1); Row = 2001; Column = 300 }
-                $place.SheetAfter, $place.RowAfter, $place.ColumnAfter = $place.Sheet, 2001, 300
-                if ($where -eq $sheetIndex) {
+                $number = $(if ($isPlain) { 0 } else { [int]$where })
+                $column = $(if ($isPlain) { 310 } else { 300 })
+                $place = @{ Sheet = $sheets.Item($number + 1); Row = 2001; Column = $column }
+                $place.SheetAfter, $place.RowAfter, $place.ColumnAfter = $place.Sheet, 2001, $column
+                if ($number -eq $sheetIndex) {
                     if ($top -lt 2001) { $place.RowAfter += $(switch ($kind) { 'InsertRows' { $rows } 'DeleteRows' { - $rows } default { 0 } }) }
                     if ($left -lt 300) { $place.ColumnAfter += $(switch ($kind) { 'InsertColumns' { $columns } 'DeleteColumns' { - $columns } default { 0 } }) }
                 }
@@ -210,7 +216,7 @@ function Read-Shift {
             $texts = [object[, ]]::new($formulas.Count, 1)
             for ($i = 0; $i -lt $formulas.Count; $i++) { $texts[$i, 0] = '=' + $formulas[$i] }
             $cells = $place.Sheet.Range($place.Sheet.Cells.Item($place.Row, $place.Column), $place.Sheet.Cells.Item($place.Row + $formulas.Count - 1, $place.Column))
-            [void][System.__ComObject].InvokeMember('Formula2', [Reflection.BindingFlags]::SetProperty, $null, $cells, [object[]]@(, $texts), $english)
+            [void][System.__ComObject].InvokeMember($(if ($isPlain) { 'Formula' } else { 'Formula2' }), [Reflection.BindingFlags]::SetProperty, $null, $cells, [object[]]@(, $texts), $english)
             $place.Before = @(Get-FormulasOf $place.Sheet $place.Row $place.Column $formulas.Count)
             $places[$where] = $place
         }

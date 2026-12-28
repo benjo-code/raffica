@@ -8,7 +8,7 @@ internal static class SheetPrefix
     private static readonly SearchValues<char> s_forbidden = SearchValues.Create("[]:*?/\\");
 
     /// <summary>
-    /// The name with its "!", in quotes when it needs them. Excel leaves them out for a few more names ("½", "😀", "R0", "XFE1") and reads both forms.
+    /// The name with its "!", in quotes when it needs them. Excel leaves them out for a few more names ("½", "😀", "R0", "XFE1") and reads all of them with quotes.
     /// Null for a name that no formula can hold; Excel makes none of them.
     /// </summary>
     public static string? Of(string name)

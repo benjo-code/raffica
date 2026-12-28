@@ -10175,6 +10175,16 @@ InsertRows	0	3:4			name	Data!$C$3:Data!$E$8	Data!$C$5:Data!$E$10
 InsertRows	0	3:4			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$7)+'Other sheet'!$C$5
 InsertRows	0	3:4			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 InsertRows	0	3:4			name	Data!$A$1:$F$9	Data!$A$1:$F$11
+InsertRows	0	3:4			name	Data!$C:C	Data!$C:C
+InsertRows	0	3:4			name	Data!C:$C	Data!C:$C
+InsertRows	0	3:4			name	Data!$B:E	Data!$B:E
+InsertRows	0	3:4			name	Data!$3:5	Data!$5:5
+InsertRows	0	3:4			name	Data!3:$5	Data!3:$7
+InsertRows	0	3:4			name	Data!$5:5	Data!$7:5
+InsertRows	0	3:4			name	Data!C:C	Data!C:C
+InsertRows	0	3:4			name	Data!B:E	Data!B:E
+InsertRows	0	3:4			name	Data!3:3	Data!3:3
+InsertRows	0	3:4			name	Data!3:5	Data!3:5
 DeleteRows	0	3:4			0	A1	A1
 DeleteRows	0	3:4			0	$A$1	$A$1
 DeleteRows	0	3:4			0	A$5	A$3
@@ -10240,6 +10250,16 @@ DeleteRows	0	3:4			name	Data!$C$3:Data!$E$8	Data!#REF!:Data!$E$6
 DeleteRows	0	3:4			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$3)+'Other sheet'!$C$5
 DeleteRows	0	3:4			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteRows	0	3:4			name	Data!$A$1:$F$9	Data!$A$1:$F$7
+DeleteRows	0	3:4			name	Data!$C:C	Data!$C:C
+DeleteRows	0	3:4			name	Data!C:$C	Data!C$1:$C$1048574
+DeleteRows	0	3:4			name	Data!$B:E	Data!$B:E
+DeleteRows	0	3:4			name	Data!$3:5	Data!#REF!
+DeleteRows	0	3:4			name	Data!3:$5	Data!3:$3
+DeleteRows	0	3:4			name	Data!$5:5	Data!$3:5
+DeleteRows	0	3:4			name	Data!C:C	Data!C:C
+DeleteRows	0	3:4			name	Data!B:E	Data!B:E
+DeleteRows	0	3:4			name	Data!3:3	Data!3:3
+DeleteRows	0	3:4			name	Data!3:5	Data!3:5
 InsertRows	0	5:5			0	A1	A1
 InsertRows	0	5:5			0	$A$1	$A$1
 InsertRows	0	5:5			0	A$5	A$6
@@ -10305,6 +10325,16 @@ InsertRows	0	5:5			name	Data!$C$3:Data!$E$8	Data!$C$3:Data!$E$9
 InsertRows	0	5:5			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$6)+'Other sheet'!$C$5
 InsertRows	0	5:5			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 InsertRows	0	5:5			name	Data!$A$1:$F$9	Data!$A$1:$F$10
+InsertRows	0	5:5			name	Data!$C:C	Data!$C:C
+InsertRows	0	5:5			name	Data!C:$C	Data!C:$C
+InsertRows	0	5:5			name	Data!$B:E	Data!$B:E
+InsertRows	0	5:5			name	Data!$3:5	Data!$3:5
+InsertRows	0	5:5			name	Data!3:$5	Data!3:$6
+InsertRows	0	5:5			name	Data!$5:5	Data!$6:5
+InsertRows	0	5:5			name	Data!C:C	Data!C:C
+InsertRows	0	5:5			name	Data!B:E	Data!B:E
+InsertRows	0	5:5			name	Data!3:3	Data!3:3
+InsertRows	0	5:5			name	Data!3:5	Data!3:5
 DeleteRows	0	5:5			0	A1	A1
 DeleteRows	0	5:5			0	$A$1	$A$1
 DeleteRows	0	5:5			0	A$5	#REF!
@@ -10370,6 +10400,16 @@ DeleteRows	0	5:5			name	Data!$C$3:Data!$E$8	Data!$C$3:Data!$E$7
 DeleteRows	0	5:5			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!#REF!)+'Other sheet'!$C$5
 DeleteRows	0	5:5			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteRows	0	5:5			name	Data!$A$1:$F$9	Data!$A$1:$F$8
+DeleteRows	0	5:5			name	Data!$C:C	Data!$C:C
+DeleteRows	0	5:5			name	Data!C:$C	Data!C$1:$C$1048575
+DeleteRows	0	5:5			name	Data!$B:E	Data!$B:E
+DeleteRows	0	5:5			name	Data!$3:5	Data!$3:5
+DeleteRows	0	5:5			name	Data!3:$5	Data!#REF!
+DeleteRows	0	5:5			name	Data!$5:5	Data!#REF!
+DeleteRows	0	5:5			name	Data!C:C	Data!C:C
+DeleteRows	0	5:5			name	Data!B:E	Data!B:E
+DeleteRows	0	5:5			name	Data!3:3	Data!3:3
+DeleteRows	0	5:5			name	Data!3:5	Data!3:5
 DeleteRows	0	3:3			name	Data!C5	Data!C5
 DeleteRows	0	3:3			name	Data!$C$5	Data!$C$4
 DeleteRows	0	3:3			name	Data!$C5	Data!$C5
@@ -10390,6 +10430,16 @@ DeleteRows	0	3:3			name	Data!$C$3:Data!$E$8	Data!#REF!:Data!$E$7
 DeleteRows	0	3:3			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$4)+'Other sheet'!$C$5
 DeleteRows	0	3:3			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteRows	0	3:3			name	Data!$A$1:$F$9	Data!$A$1:$F$8
+DeleteRows	0	3:3			name	Data!$C:C	Data!$C:C
+DeleteRows	0	3:3			name	Data!C:$C	Data!C$1:$C$1048575
+DeleteRows	0	3:3			name	Data!$B:E	Data!$B:E
+DeleteRows	0	3:3			name	Data!$3:5	Data!#REF!
+DeleteRows	0	3:3			name	Data!3:$5	Data!3:$4
+DeleteRows	0	3:3			name	Data!$5:5	Data!$4:5
+DeleteRows	0	3:3			name	Data!C:C	Data!C:C
+DeleteRows	0	3:3			name	Data!B:E	Data!B:E
+DeleteRows	0	3:3			name	Data!3:3	Data!3:3
+DeleteRows	0	3:3			name	Data!3:5	Data!3:5
 DeleteRows	0	7:9			name	Data!C5	Data!C5
 DeleteRows	0	7:9			name	Data!$C$5	Data!$C$5
 DeleteRows	0	7:9			name	Data!$C5	Data!$C5
@@ -10410,6 +10460,16 @@ DeleteRows	0	7:9			name	Data!$C$3:Data!$E$8	Data!$C$3:Data!#REF!
 DeleteRows	0	7:9			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$5)+'Other sheet'!$C$5
 DeleteRows	0	7:9			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteRows	0	7:9			name	Data!$A$1:$F$9	Data!$A$1:$F$6
+DeleteRows	0	7:9			name	Data!$C:C	Data!$C:C
+DeleteRows	0	7:9			name	Data!C:$C	Data!C$1:$C$1048573
+DeleteRows	0	7:9			name	Data!$B:E	Data!$B:E
+DeleteRows	0	7:9			name	Data!$3:5	Data!$3:5
+DeleteRows	0	7:9			name	Data!3:$5	Data!3:$5
+DeleteRows	0	7:9			name	Data!$5:5	Data!$5:5
+DeleteRows	0	7:9			name	Data!C:C	Data!C:C
+DeleteRows	0	7:9			name	Data!B:E	Data!B:E
+DeleteRows	0	7:9			name	Data!3:3	Data!3:3
+DeleteRows	0	7:9			name	Data!3:5	Data!3:5
 InsertColumns	0	B:B			0	A1	A1
 InsertColumns	0	B:B			0	$A$1	$A$1
 InsertColumns	0	B:B			0	A$5	A$5
@@ -10475,6 +10535,16 @@ InsertColumns	0	B:B			name	Data!$C$3:Data!$E$8	Data!$D$3:Data!$F$8
 InsertColumns	0	B:B			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$D$5)+'Other sheet'!$C$5
 InsertColumns	0	B:B			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 InsertColumns	0	B:B			name	Data!$A$1:$F$9	Data!$A$1:$G$9
+InsertColumns	0	B:B			name	Data!$C:C	Data!$D:C
+InsertColumns	0	B:B			name	Data!C:$C	Data!C:$D
+InsertColumns	0	B:B			name	Data!$B:E	Data!$C:E
+InsertColumns	0	B:B			name	Data!$3:5	Data!$3:5
+InsertColumns	0	B:B			name	Data!3:$5	Data!3:$5
+InsertColumns	0	B:B			name	Data!$5:5	Data!$5:5
+InsertColumns	0	B:B			name	Data!C:C	Data!C:C
+InsertColumns	0	B:B			name	Data!B:E	Data!B:E
+InsertColumns	0	B:B			name	Data!3:3	Data!3:3
+InsertColumns	0	B:B			name	Data!3:5	Data!3:5
 DeleteColumns	0	C:C			0	A1	A1
 DeleteColumns	0	C:C			0	$A$1	$A$1
 DeleteColumns	0	C:C			0	A$5	A$5
@@ -10540,6 +10610,16 @@ DeleteColumns	0	C:C			name	Data!$C$3:Data!$E$8	Data!#REF!:Data!$D$8
 DeleteColumns	0	C:C			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!#REF!)+'Other sheet'!$C$5
 DeleteColumns	0	C:C			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteColumns	0	C:C			name	Data!$A$1:$F$9	Data!$A$1:$E$9
+DeleteColumns	0	C:C			name	Data!$C:C	Data!#REF!
+DeleteColumns	0	C:C			name	Data!C:$C	Data!#REF!
+DeleteColumns	0	C:C			name	Data!$B:E	Data!$B:E
+DeleteColumns	0	C:C			name	Data!$3:5	Data!$3:5
+DeleteColumns	0	C:C			name	Data!3:$5	Data!$A3:$XFC$5
+DeleteColumns	0	C:C			name	Data!$5:5	Data!$5:5
+DeleteColumns	0	C:C			name	Data!C:C	Data!C:C
+DeleteColumns	0	C:C			name	Data!B:E	Data!B:E
+DeleteColumns	0	C:C			name	Data!3:3	Data!3:3
+DeleteColumns	0	C:C			name	Data!3:5	Data!3:5
 InsertColumns	0	C:D			name	Data!C5	Data!C5
 InsertColumns	0	C:D			name	Data!$C$5	Data!$E$5
 InsertColumns	0	C:D			name	Data!$C5	Data!$E5
@@ -10560,6 +10640,16 @@ InsertColumns	0	C:D			name	Data!$C$3:Data!$E$8	Data!$E$3:Data!$G$8
 InsertColumns	0	C:D			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$E$5)+'Other sheet'!$C$5
 InsertColumns	0	C:D			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 InsertColumns	0	C:D			name	Data!$A$1:$F$9	Data!$A$1:$H$9
+InsertColumns	0	C:D			name	Data!$C:C	Data!$E:C
+InsertColumns	0	C:D			name	Data!C:$C	Data!C:$E
+InsertColumns	0	C:D			name	Data!$B:E	Data!$B:E
+InsertColumns	0	C:D			name	Data!$3:5	Data!$3:5
+InsertColumns	0	C:D			name	Data!3:$5	Data!3:$5
+InsertColumns	0	C:D			name	Data!$5:5	Data!$5:5
+InsertColumns	0	C:D			name	Data!C:C	Data!C:C
+InsertColumns	0	C:D			name	Data!B:E	Data!B:E
+InsertColumns	0	C:D			name	Data!3:3	Data!3:3
+InsertColumns	0	C:D			name	Data!3:5	Data!3:5
 DeleteColumns	0	A:D			0	A1	#REF!
 DeleteColumns	0	A:D			0	$A$1	#REF!
 DeleteColumns	0	A:D			0	A$5	#REF!
@@ -10670,6 +10760,16 @@ InsertCellsDown	0	A3:D4			name	Data!$C$3:Data!$E$8	Data!$C$5:Data!$E$8
 InsertCellsDown	0	A3:D4			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$7)+'Other sheet'!$C$5
 InsertCellsDown	0	A3:D4			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 InsertCellsDown	0	A3:D4			name	Data!$A$1:$F$9	Data!$A$1:$F$9
+InsertCellsDown	0	A3:D4			name	Data!$C:C	Data!$C:C
+InsertCellsDown	0	A3:D4			name	Data!C:$C	Data!C:$C
+InsertCellsDown	0	A3:D4			name	Data!$B:E	Data!$B:E
+InsertCellsDown	0	A3:D4			name	Data!$3:5	Data!$5:5
+InsertCellsDown	0	A3:D4			name	Data!3:$5	Data!3:$5
+InsertCellsDown	0	A3:D4			name	Data!$5:5	Data!$7:5
+InsertCellsDown	0	A3:D4			name	Data!C:C	Data!C:C
+InsertCellsDown	0	A3:D4			name	Data!B:E	Data!B:E
+InsertCellsDown	0	A3:D4			name	Data!3:3	Data!3:3
+InsertCellsDown	0	A3:D4			name	Data!3:5	Data!3:5
 InsertCellsRight	0	B1:B9			0	A1	A1
 InsertCellsRight	0	B1:B9			0	$A$1	$A$1
 InsertCellsRight	0	B1:B9			0	A$5	A$5
@@ -10735,6 +10835,16 @@ InsertCellsRight	0	B1:B9			name	Data!$C$3:Data!$E$8	Data!$D$3:Data!$F$8
 InsertCellsRight	0	B1:B9			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$D$5)+'Other sheet'!$C$5
 InsertCellsRight	0	B1:B9			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 InsertCellsRight	0	B1:B9			name	Data!$A$1:$F$9	Data!$A$1:$G$9
+InsertCellsRight	0	B1:B9			name	Data!$C:C	Data!$D:C
+InsertCellsRight	0	B1:B9			name	Data!C:$C	Data!C:$C
+InsertCellsRight	0	B1:B9			name	Data!$B:E	Data!$C:E
+InsertCellsRight	0	B1:B9			name	Data!$3:5	Data!$3:5
+InsertCellsRight	0	B1:B9			name	Data!3:$5	Data!3:$5
+InsertCellsRight	0	B1:B9			name	Data!$5:5	Data!$5:5
+InsertCellsRight	0	B1:B9			name	Data!C:C	Data!C:C
+InsertCellsRight	0	B1:B9			name	Data!B:E	Data!B:E
+InsertCellsRight	0	B1:B9			name	Data!3:3	Data!3:3
+InsertCellsRight	0	B1:B9			name	Data!3:5	Data!3:5
 DeleteCellsUp	0	A3:C4			0	A1	A1
 DeleteCellsUp	0	A3:C4			0	$A$1	$A$1
 DeleteCellsUp	0	A3:C4			0	A$5	A$3
@@ -10800,6 +10910,16 @@ DeleteCellsUp	0	A3:C4			name	Data!$C$3:Data!$E$8	Data!#REF!:Data!$E$8
 DeleteCellsUp	0	A3:C4			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$3)+'Other sheet'!$C$5
 DeleteCellsUp	0	A3:C4			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteCellsUp	0	A3:C4			name	Data!$A$1:$F$9	Data!$A$1:$F$9
+DeleteCellsUp	0	A3:C4			name	Data!$C:C	Data!$C:C
+DeleteCellsUp	0	A3:C4			name	Data!C:$C	Data!C$1:$C$1048574
+DeleteCellsUp	0	A3:C4			name	Data!$B:E	Data!$B:E
+DeleteCellsUp	0	A3:C4			name	Data!$3:5	Data!#REF!
+DeleteCellsUp	0	A3:C4			name	Data!3:$5	Data!3:$5
+DeleteCellsUp	0	A3:C4			name	Data!$5:5	Data!$3:5
+DeleteCellsUp	0	A3:C4			name	Data!C:C	Data!C:C
+DeleteCellsUp	0	A3:C4			name	Data!B:E	Data!B:E
+DeleteCellsUp	0	A3:C4			name	Data!3:3	Data!3:3
+DeleteCellsUp	0	A3:C4			name	Data!3:5	Data!3:5
 DeleteCellsLeft	0	C5:C5			0	A1	A1
 DeleteCellsLeft	0	C5:C5			0	$A$1	$A$1
 DeleteCellsLeft	0	C5:C5			0	A$5	A$5
@@ -10865,6 +10985,16 @@ DeleteCellsLeft	0	C5:C5			name	Data!$C$3:Data!$E$8	Data!$C$3:Data!$E$8
 DeleteCellsLeft	0	C5:C5			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!#REF!)+'Other sheet'!$C$5
 DeleteCellsLeft	0	C5:C5			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 DeleteCellsLeft	0	C5:C5			name	Data!$A$1:$F$9	Data!$A$1:$F$9
+DeleteCellsLeft	0	C5:C5			name	Data!$C:C	Data!$C:C
+DeleteCellsLeft	0	C5:C5			name	Data!C:$C	Data!C:$C
+DeleteCellsLeft	0	C5:C5			name	Data!$B:E	Data!$B:E
+DeleteCellsLeft	0	C5:C5			name	Data!$3:5	Data!$3:5
+DeleteCellsLeft	0	C5:C5			name	Data!3:$5	Data!$A3:$XFC$5
+DeleteCellsLeft	0	C5:C5			name	Data!$5:5	Data!$5:5
+DeleteCellsLeft	0	C5:C5			name	Data!C:C	Data!C:C
+DeleteCellsLeft	0	C5:C5			name	Data!B:E	Data!B:E
+DeleteCellsLeft	0	C5:C5			name	Data!3:3	Data!3:3
+DeleteCellsLeft	0	C5:C5			name	Data!3:5	Data!3:5
 Move	0	C5:C5	0	F9	0	A1	A1
 Move	0	C5:C5	0	F9	0	$A$1	$A$1
 Move	0	C5:C5	0	F9	0	A$5	A$5
@@ -10930,6 +11060,16 @@ Move	0	C5:C5	0	F9	name	Data!$C$3:Data!$E$8	Data!$C$3:Data!$E$8
 Move	0	C5:C5	0	F9	name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$F$9)+'Other sheet'!$C$5
 Move	0	C5:C5	0	F9	name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 Move	0	C5:C5	0	F9	name	Data!$A$1:$F$9	Data!$A$1:$F$9
+Move	0	C5:C5	0	F9	name	Data!$C:C	Data!$C:C
+Move	0	C5:C5	0	F9	name	Data!C:$C	Data!C:$C
+Move	0	C5:C5	0	F9	name	Data!$B:E	Data!$B:E
+Move	0	C5:C5	0	F9	name	Data!$3:5	Data!$3:5
+Move	0	C5:C5	0	F9	name	Data!3:$5	Data!3:$5
+Move	0	C5:C5	0	F9	name	Data!$5:5	Data!$5:5
+Move	0	C5:C5	0	F9	name	Data!C:C	Data!C:C
+Move	0	C5:C5	0	F9	name	Data!B:E	Data!B:E
+Move	0	C5:C5	0	F9	name	Data!3:3	Data!3:3
+Move	0	C5:C5	0	F9	name	Data!3:5	Data!3:5
 Move	0	F9:F9	0	C5	0	A1	A1
 Move	0	F9:F9	0	C5	0	$A$1	$A$1
 Move	0	F9:F9	0	C5	0	A$5	A$5
@@ -10995,6 +11135,16 @@ Move	0	F9:F9	0	C5	name	Data!$C$3:Data!$E$8	Data!$C$3:Data!$E$8
 Move	0	F9:F9	0	C5	name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!#REF!)+'Other sheet'!$C$5
 Move	0	F9:F9	0	C5	name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 Move	0	F9:F9	0	C5	name	Data!$A$1:$F$9	Data!$A$1:$F$9
+Move	0	F9:F9	0	C5	name	Data!$C:C	Data!$C:C
+Move	0	F9:F9	0	C5	name	Data!C:$C	Data!C:$C
+Move	0	F9:F9	0	C5	name	Data!$B:E	Data!$B:E
+Move	0	F9:F9	0	C5	name	Data!$3:5	Data!$3:5
+Move	0	F9:F9	0	C5	name	Data!3:$5	Data!3:$5
+Move	0	F9:F9	0	C5	name	Data!$5:5	Data!$5:5
+Move	0	F9:F9	0	C5	name	Data!C:C	Data!C:C
+Move	0	F9:F9	0	C5	name	Data!B:E	Data!B:E
+Move	0	F9:F9	0	C5	name	Data!3:3	Data!3:3
+Move	0	F9:F9	0	C5	name	Data!3:5	Data!3:5
 Move	0	C5:C5	1	F9	0	A1	A1
 Move	0	C5:C5	1	F9	0	$A$1	$A$1
 Move	0	C5:C5	1	F9	0	A$5	A$5
@@ -11105,6 +11255,16 @@ Move	0	A1:D3	1	F9	name	Data!$C$3:Data!$E$8	'Other sheet'!$H$11:Data!$E$8
 Move	0	A1:D3	1	F9	name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$5)+'Other sheet'!$C$5
 Move	0	A1:D3	1	F9	name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
 Move	0	A1:D3	1	F9	name	Data!$A$1:$F$9	Data!$A$1:$F$9
+Move	0	A1:D3	1	F9	name	Data!$C:C	Data!$H$9:C$1048576
+Move	0	A1:D3	1	F9	name	Data!C:$C	Data!C:$C
+Move	0	A1:D3	1	F9	name	Data!$B:E	Data!$G$9:E$1048576
+Move	0	A1:D3	1	F9	name	Data!$3:5	Data!$F$11:$XFD5
+Move	0	A1:D3	1	F9	name	Data!3:$5	Data!3:$5
+Move	0	A1:D3	1	F9	name	Data!$5:5	Data!$5:5
+Move	0	A1:D3	1	F9	name	Data!C:C	Data!C:C
+Move	0	A1:D3	1	F9	name	Data!B:E	Data!B:E
+Move	0	A1:D3	1	F9	name	Data!3:3	Data!3:3
+Move	0	A1:D3	1	F9	name	Data!3:5	Data!3:5
 Move	0	A1:H20	2	F9	0	A1	Last!F9
 Move	0	A1:H20	2	F9	0	$A$1	Last!$F$9
 Move	0	A1:H20	2	F9	0	A$5	Last!F$13
@@ -11893,5 +12053,2221 @@ Move	0	C5:C5	51	F9	0	C5	'A01'!F9
 Move	0	C5:C5	51	F9	0	Data!C5:D6	Data!C5:D6
 Move	0	C5:C5	52	F9	0	C5	A0!F9
 Move	0	C5:C5	52	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	53	F9	0	C5	'C5–x'!F9
+Move	0	C5:C5	53	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	54	F9	0	C5	'A1–B2'!F9
+Move	0	C5:C5	54	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	55	F9	0	C5	–x!F9
+Move	0	C5:C5	55	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	56	F9	0	C5	x–!F9
+Move	0	C5:C5	56	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	57	F9	0	C5	°!F9
+Move	0	C5:C5	57	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	58	F9	0	C5	§a!F9
+Move	0	C5:C5	58	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	59	F9	0	C5	…!F9
+Move	0	C5:C5	59	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	60	F9	0	C5	“a”!F9
+Move	0	C5:C5	60	F9	0	Data!C5:D6	Data!C5:D6
+Move	0	C5:C5	61	F9	0	C5	x·y!F9
+Move	0	C5:C5	61	F9	0	Data!C5:D6	Data!C5:D6
 Move	0	A1:D9	3	F9	0	C5	'A1'!H13
 Move	0	A1:D9	3	F9	0	Data!C5:D6	'A1'!H13:I14
+Move	0	C5:C9	0	F9	plain	@C5:C9	@C5:C9
+Move	0	C5:C9	0	F9	plain	@C5:C9*2	@C5:C9*2
+Move	0	C5:C9	0	F9	plain	-@C5:C9	-@C5:C9
+Move	0	C5:C9	0	F9	plain	+@C5:C9	+@C5:C9
+Move	0	C5:C9	0	F9	plain	(@C5:C9)	(@C5:C9)
+Move	0	C5:C9	0	F9	plain	@Data!C5:C9*2	@Data!C5:C9*2
+Move	0	C5:C9	0	F9	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	C5:C9	0	F9	plain	@C5:C9=1	@C5:C9=1
+Move	0	C5:C9	0	F9	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	C5:C9	0	F9	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	C5:C9	0	F9	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	C5:C9	0	F9	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	C5:C9	0	F9	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	C5:C9	0	F9	plain	@IF(TRUE,C5:C9)	@IF(TRUE,F9:F13)
+Move	0	C5:C9	0	F9	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	C5:C9	0	F9	plain	SUM(C5:C9)	SUM(F9:F13)
+Move	0	C5:C9	0	F9	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	C5:C9	0	F9	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	C5:C9	0	F9	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,D1:D3)
+Move	0	C5:C9	0	F9	plain	SUM((C5:C9))	SUM((F9:F13))
+Move	0	C5:C9	0	F9	plain	SUM((C5:C9,D5:D6))	SUM((F9:F13,D5:D6))
+Move	0	C5:C9	0	F9	plain	SUM(C5:C9 B5:D5)	SUM(F9:F13 B5:D5)
+Move	0	C5:C9	0	F9	plain	@C5:C9 B5:D5	@F9:F13 B5:D5
+Move	0	C5:C9	0	F9	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	C5:C9	0	F9	plain	INDEX(C5:C9,2)	INDEX(F9:F13,2)
+Move	0	C5:C9	0	F9	plain	@INDEX(C5:C9*2,2)	@INDEX(F9:F13*2,2)
+Move	0	C5:C9	0	F9	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@C5:C9)
+Move	0	C5:C9	0	F9	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))
+Move	0	C5:C9	0	F9	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(F9:F13,1):F13)
+Move	0	C5:C9	0	F9	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	C5:C9	0	F9	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+Move	0	C5:C9	0	F9	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	C5:C9	0	F9	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,F9:F13,D5:D9)
+Move	0	C5:C9	0	F9	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	C5:C9	0	F9	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(F9:F13>1),F9:F13)
+Move	0	C5:C9	0	F9	plain	SUMIF(C5:C9,1)	SUMIF(F9:F13,1)
+Move	0	C5:C9	0	F9	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@C5:C9)
+Move	0	C5:C9	0	F9	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@C5:C9)
+Move	0	C5:C9	0	F9	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@C5:C9))
+Move	0	C5:C9	0	F9	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,F9:F13)
+Move	0	C5:C9	0	F9	plain	ROWS(C5:C9)	ROWS(F9:F13)
+Move	0	C5:C9	0	F9	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(F9:F13,F9:F13)
+Move	0	C5:C9	0	F9	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((F9:F13>1)*(D5:D9<9))
+Move	0	C5:C9	0	F9	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(F9:F13,1)="a"))
+Move	0	C5:C9	0	F9	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",F9:F13)))
+Move	0	C5:C9	0	F9	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	C5:C9	0	F9	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	C5:C9	0	F9	plain	MEDIAN(C5:C9)	MEDIAN(F9:F13)
+Move	0	C5:C9	0	F9	plain	LARGE(C5:C9,2)	LARGE(F9:F13,2)
+Move	0	C5:C9	0	F9	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@C5:C9)
+Move	0	C5:C9	0	F9	plain	RANK(1,C5:C9)	RANK(1,F9:F13)
+Move	0	C5:C9	0	F9	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,F9:F13)
+Move	0	C5:C9	0	F9	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	C5:C9	0	F9	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	C5:C9	0	F9	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	C5:C9	0	F9	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	C5:C9	0	F9	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(F9:F13,F9:F13>1)
+Move	0	C5:C9	0	F9	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(F9:F13*2))
+Move	0	C5:C9	0	F9	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	C5:C9	0	F9	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@F9:F13*2)
+Move	0	C5:C9	0	F9	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	C5:C9	0	F9	plain	@C:C*2	@C:C*2
+Move	0	C5:C9	0	F9	plain	@5:5*2	@5:5*2
+Move	0	C5:C9	0	F9	plain	C5*2	F9*2
+Move	0	C5:C9	0	F9	plain	@C5:C5*2	@F9:F9*2
+Move	0	C5:C9	0	F9	plain	@C5:C9*2+C6	@F9:F13*2+F10
+Move	0	C5:C9	0	F9	plain	@C5:C9*2+D1	@C5:C9*2+D1
+Move	0	C5:C9	0	F9	plain	@C5:C9*2+SUM(C6:C7)	@F9:F13*2+SUM(F10:F11)
+Move	0	C5:C9	0	F9	plain	@C5:C9*2+SUM(C6:C12)	@F9:F13*2+SUM(C6:C12)
+Move	0	C5:C9	0	F9	plain	@C5:C9*2+NOW()	@F9:F13*2+NOW()
+Move	0	C5:C9	0	F9	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	C5:C9	0	F9	plain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	C5:C9	0	F9	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	C5:C9	0	F9	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	C5:C9	0	F9	plain	CONCAT(C5:C9)	CONCAT(F9:F13)
+Move	0	C5:C9	0	F9	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	C5:C9	0	F9	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,F9:F13)
+Move	0	C5:C9	1	F9	plain	@C5:C9	@C5:C9
+Move	0	C5:C9	1	F9	plain	@C5:C9*2	@C5:C9*2
+Move	0	C5:C9	1	F9	plain	-@C5:C9	-@C5:C9
+Move	0	C5:C9	1	F9	plain	+@C5:C9	+@C5:C9
+Move	0	C5:C9	1	F9	plain	(@C5:C9)	(@C5:C9)
+Move	0	C5:C9	1	F9	plain	@Data!C5:C9*2	@'Other sheet'!F9:F13*2
+Move	0	C5:C9	1	F9	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	C5:C9	1	F9	plain	@C5:C9=1	@C5:C9=1
+Move	0	C5:C9	1	F9	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	C5:C9	1	F9	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	C5:C9	1	F9	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	C5:C9	1	F9	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	C5:C9	1	F9	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	C5:C9	1	F9	plain	@IF(TRUE,C5:C9)	@IF(TRUE,'Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	C5:C9	1	F9	plain	SUM(C5:C9)	SUM('Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	C5:C9	1	F9	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	C5:C9	1	F9	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,D1:D3)
+Move	0	C5:C9	1	F9	plain	SUM((C5:C9))	SUM(('Other sheet'!F9:F13))
+Move	0	C5:C9	1	F9	plain	SUM((C5:C9,D5:D6))	SUM(('Other sheet'!F9:F13,D5:D6))
+Move	0	C5:C9	1	F9	plain	SUM(C5:C9 B5:D5)	SUM('Other sheet'!F9:F13 B5:D5)
+Move	0	C5:C9	1	F9	plain	@C5:C9 B5:D5	@'Other sheet'!F9:F13 B5:D5
+Move	0	C5:C9	1	F9	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	C5:C9	1	F9	plain	INDEX(C5:C9,2)	INDEX('Other sheet'!F9:F13,2)
+Move	0	C5:C9	1	F9	plain	@INDEX(C5:C9*2,2)	@INDEX('Other sheet'!F9:F13*2,2)
+Move	0	C5:C9	1	F9	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@C5:C9)
+Move	0	C5:C9	1	F9	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))
+Move	0	C5:C9	1	F9	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX('Other sheet'!F9:F13,1):'Other sheet'!F13)
+Move	0	C5:C9	1	F9	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	C5:C9	1	F9	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,D5:D9,2)
+Move	0	C5:C9	1	F9	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	C5:C9	1	F9	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,'Other sheet'!F9:F13,D5:D9)
+Move	0	C5:C9	1	F9	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	C5:C9	1	F9	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/('Other sheet'!F9:F13>1),'Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	SUMIF(C5:C9,1)	SUMIF('Other sheet'!F9:F13,1)
+Move	0	C5:C9	1	F9	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@C5:C9)
+Move	0	C5:C9	1	F9	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@C5:C9)
+Move	0	C5:C9	1	F9	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@C5:C9))
+Move	0	C5:C9	1	F9	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,'Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	ROWS(C5:C9)	ROWS('Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT('Other sheet'!F9:F13,'Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT(('Other sheet'!F9:F13>1)*(D5:D9<9))
+Move	0	C5:C9	1	F9	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT('Other sheet'!F9:F13,1)="a"))
+Move	0	C5:C9	1	F9	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",'Other sheet'!F9:F13)))
+Move	0	C5:C9	1	F9	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	C5:C9	1	F9	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	C5:C9	1	F9	plain	MEDIAN(C5:C9)	MEDIAN('Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	LARGE(C5:C9,2)	LARGE('Other sheet'!F9:F13,2)
+Move	0	C5:C9	1	F9	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@C5:C9)
+Move	0	C5:C9	1	F9	plain	RANK(1,C5:C9)	RANK(1,'Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,'Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	C5:C9	1	F9	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	C5:C9	1	F9	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	C5:C9	1	F9	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	C5:C9	1	F9	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER('Other sheet'!F9:F13,'Other sheet'!F9:F13>1)
+Move	0	C5:C9	1	F9	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE('Other sheet'!F9:F13*2))
+Move	0	C5:C9	1	F9	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	C5:C9	1	F9	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@'Other sheet'!F9:F13*2)
+Move	0	C5:C9	1	F9	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	C5:C9	1	F9	plain	@C:C*2	@C:C*2
+Move	0	C5:C9	1	F9	plain	@5:5*2	@5:5*2
+Move	0	C5:C9	1	F9	plain	C5*2	'Other sheet'!F9*2
+Move	0	C5:C9	1	F9	plain	@C5:C5*2	@'Other sheet'!F9:F9*2
+Move	0	C5:C9	1	F9	plain	@C5:C9*2+C6	@'Other sheet'!F9:F13*2+'Other sheet'!F10
+Move	0	C5:C9	1	F9	plain	@C5:C9*2+D1	@C5:C9*2+D1
+Move	0	C5:C9	1	F9	plain	@C5:C9*2+SUM(C6:C7)	@'Other sheet'!F9:F13*2+SUM('Other sheet'!F10:F11)
+Move	0	C5:C9	1	F9	plain	@C5:C9*2+SUM(C6:C12)	@'Other sheet'!F9:F13*2+SUM(C10:C12)
+Move	0	C5:C9	1	F9	plain	@C5:C9*2+NOW()	@'Other sheet'!F9:F13*2+NOW()
+Move	0	C5:C9	1	F9	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	C5:C9	1	F9	plain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	C5:C9	1	F9	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	C5:C9	1	F9	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	C5:C9	1	F9	plain	CONCAT(C5:C9)	CONCAT('Other sheet'!F9:F13)
+Move	0	C5:C9	1	F9	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	C5:C9	1	F9	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,'Other sheet'!F9:F13)
+Move	0	C4:D10	1	B2	plain	@C5:C9	@C5:C9
+Move	0	C4:D10	1	B2	plain	@C5:C9*2	@C5:C9*2
+Move	0	C4:D10	1	B2	plain	-@C5:C9	-@C5:C9
+Move	0	C4:D10	1	B2	plain	+@C5:C9	+@C5:C9
+Move	0	C4:D10	1	B2	plain	(@C5:C9)	(@C5:C9)
+Move	0	C4:D10	1	B2	plain	@Data!C5:C9*2	@'Other sheet'!B3:B7*2
+Move	0	C4:D10	1	B2	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	C4:D10	1	B2	plain	@C5:C9=1	@C5:C9=1
+Move	0	C4:D10	1	B2	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	C4:D10	1	B2	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	C4:D10	1	B2	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	C4:D10	1	B2	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	C4:D10	1	B2	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	C4:D10	1	B2	plain	@IF(TRUE,C5:C9)	@IF(TRUE,'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	C4:D10	1	B2	plain	SUM(C5:C9)	SUM('Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	C4:D10	1	B2	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	C4:D10	1	B2	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,D1:D3)
+Move	0	C4:D10	1	B2	plain	SUM((C5:C9))	SUM(('Other sheet'!B3:B7))
+Move	0	C4:D10	1	B2	plain	SUM((C5:C9,D5:D6))	SUM(('Other sheet'!B3:B7,'Other sheet'!C3:C4))
+Move	0	C4:D10	1	B2	plain	SUM(C5:C9 B5:D5)	SUM('Other sheet'!B3:B7 B5:B5)
+Move	0	C4:D10	1	B2	plain	@C5:C9 B5:D5	@'Other sheet'!B3:B7 B5:B5
+Move	0	C4:D10	1	B2	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	C4:D10	1	B2	plain	INDEX(C5:C9,2)	INDEX('Other sheet'!B3:B7,2)
+Move	0	C4:D10	1	B2	plain	@INDEX(C5:C9*2,2)	@INDEX('Other sheet'!B3:B7*2,2)
+Move	0	C4:D10	1	B2	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D3,@'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D3,MATCH(1,(@'Other sheet'!B3:B7=1)*1,0))
+Move	0	C4:D10	1	B2	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX('Other sheet'!B3:B7,1):'Other sheet'!B7)
+Move	0	C4:D10	1	B2	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	C4:D10	1	B2	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,'Other sheet'!B3:C7,2)
+Move	0	C4:D10	1	B2	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	C4:D10	1	B2	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,'Other sheet'!B3:B7,'Other sheet'!C3:C7)
+Move	0	C4:D10	1	B2	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	C4:D10	1	B2	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/('Other sheet'!B3:B7>1),'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	SUMIF(C5:C9,1)	SUMIF('Other sheet'!B3:B7,1)
+Move	0	C4:D10	1	B2	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D3,@'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D3,@'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D3,@'Other sheet'!B3:B7))
+Move	0	C4:D10	1	B2	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	ROWS(C5:C9)	ROWS('Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT('Other sheet'!B3:B7,'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT(('Other sheet'!B3:B7>1)*('Other sheet'!C3:C7<9))
+Move	0	C4:D10	1	B2	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT('Other sheet'!B3:B7,1)="a"))
+Move	0	C4:D10	1	B2	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",'Other sheet'!B3:B7)))
+Move	0	C4:D10	1	B2	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	C4:D10	1	B2	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	C4:D10	1	B2	plain	MEDIAN(C5:C9)	MEDIAN('Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	LARGE(C5:C9,2)	LARGE('Other sheet'!B3:B7,2)
+Move	0	C4:D10	1	B2	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D3,@'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	RANK(1,C5:C9)	RANK(1,'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,'Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	C4:D10	1	B2	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	C4:D10	1	B2	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	C4:D10	1	B2	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	C4:D10	1	B2	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER('Other sheet'!B3:B7,'Other sheet'!B3:B7>1)
+Move	0	C4:D10	1	B2	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE('Other sheet'!B3:B7*2))
+Move	0	C4:D10	1	B2	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	C4:D10	1	B2	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@'Other sheet'!B3:B7*2)
+Move	0	C4:D10	1	B2	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	C4:D10	1	B2	plain	@C:C*2	@C:C*2
+Move	0	C4:D10	1	B2	plain	@5:5*2	@5:5*2
+Move	0	C4:D10	1	B2	plain	C5*2	'Other sheet'!B3*2
+Move	0	C4:D10	1	B2	plain	@C5:C5*2	@'Other sheet'!B3:B3*2
+Move	0	C4:D10	1	B2	plain	@C5:C9*2+C6	@'Other sheet'!B3:B7*2+'Other sheet'!B4
+Move	0	C4:D10	1	B2	plain	@C5:C9*2+D1	@C5:C9*2+D1
+Move	0	C4:D10	1	B2	plain	@C5:C9*2+SUM(C6:C7)	@'Other sheet'!B3:B7*2+SUM('Other sheet'!B4:B5)
+Move	0	C4:D10	1	B2	plain	@C5:C9*2+SUM(C6:C12)	@'Other sheet'!B3:B7*2+SUM(C11:C12)
+Move	0	C4:D10	1	B2	plain	@C5:C9*2+NOW()	@'Other sheet'!B3:B7*2+NOW()
+Move	0	C4:D10	1	B2	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	C4:D10	1	B2	plain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	C4:D10	1	B2	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	C4:D10	1	B2	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	C4:D10	1	B2	plain	CONCAT(C5:C9)	CONCAT('Other sheet'!B3:B7)
+Move	0	C4:D10	1	B2	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	C4:D10	1	B2	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,'Other sheet'!B3:B7)
+Move	0	A1:D5	0	A3	plain	@C5:C9	@C5:C9
+Move	0	A1:D5	0	A3	plain	@C5:C9*2	@C5:C9*2
+Move	0	A1:D5	0	A3	plain	-@C5:C9	-@C5:C9
+Move	0	A1:D5	0	A3	plain	+@C5:C9	+@C5:C9
+Move	0	A1:D5	0	A3	plain	(@C5:C9)	(@C5:C9)
+Move	0	A1:D5	0	A3	plain	@Data!C5:C9*2	@Data!C5:C9*2
+Move	0	A1:D5	0	A3	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	A1:D5	0	A3	plain	@C5:C9=1	@C5:C9=1
+Move	0	A1:D5	0	A3	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	A1:D5	0	A3	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	A1:D5	0	A3	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	A1:D5	0	A3	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	A1:D5	0	A3	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	A1:D5	0	A3	plain	@IF(TRUE,C5:C9)	@IF(TRUE,C7:C9)
+Move	0	A1:D5	0	A3	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	A1:D5	0	A3	plain	SUM(C5:C9)	SUM(C7:C9)
+Move	0	A1:D5	0	A3	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	A1:D5	0	A3	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	A1:D5	0	A3	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C7:C9,D3:D5)
+Move	0	A1:D5	0	A3	plain	SUM((C5:C9))	SUM((C7:C9))
+Move	0	A1:D5	0	A3	plain	SUM((C5:C9,D5:D6))	SUM((C7:C9,D6:D7))
+Move	0	A1:D5	0	A3	plain	SUM(C5:C9 B5:D5)	SUM(C7:C9 B7:D7)
+Move	0	A1:D5	0	A3	plain	@C5:C9 B5:D5	@C7:C9 B7:D7
+Move	0	A1:D5	0	A3	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	A1:D5	0	A3	plain	INDEX(C5:C9,2)	INDEX(C7:C9,2)
+Move	0	A1:D5	0	A3	plain	@INDEX(C5:C9*2,2)	@INDEX(C7:C9*2,2)
+Move	0	A1:D5	0	A3	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D3:D9,@C7:C9)
+Move	0	A1:D5	0	A3	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D3:D9,MATCH(1,(@C7:C9=1)*1,0))
+Move	0	A1:D5	0	A3	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C7:C9,1):C9)
+Move	0	A1:D5	0	A3	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C7:C9,A:B,2)
+Move	0	A1:D5	0	A3	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C7:D9,2)
+Move	0	A1:D5	0	A3	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C7:C9,A:A,B:B)
+Move	0	A1:D5	0	A3	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C7:C9,D7:D9)
+Move	0	A1:D5	0	A3	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	A1:D5	0	A3	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C7:C9>1),C7:C9)
+Move	0	A1:D5	0	A3	plain	SUMIF(C5:C9,1)	SUMIF(C7:C9,1)
+Move	0	A1:D5	0	A3	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D3:D9,@C7:C9)
+Move	0	A1:D5	0	A3	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D3:D9,@C7:C9)
+Move	0	A1:D5	0	A3	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D3:D9,@C7:C9))
+Move	0	A1:D5	0	A3	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C7:C9)
+Move	0	A1:D5	0	A3	plain	ROWS(C5:C9)	ROWS(C7:C9)
+Move	0	A1:D5	0	A3	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C7:C9,C7:C9)
+Move	0	A1:D5	0	A3	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C7:C9>1)*(D7:D9<9))
+Move	0	A1:D5	0	A3	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C7:C9,1)="a"))
+Move	0	A1:D5	0	A3	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C7:C9)))
+Move	0	A1:D5	0	A3	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	A1:D5	0	A3	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	A1:D5	0	A3	plain	MEDIAN(C5:C9)	MEDIAN(C7:C9)
+Move	0	A1:D5	0	A3	plain	LARGE(C5:C9,2)	LARGE(C7:C9,2)
+Move	0	A1:D5	0	A3	plain	LARGE(D1:D9,@C5:C9)	LARGE(D3:D9,@C7:C9)
+Move	0	A1:D5	0	A3	plain	RANK(1,C5:C9)	RANK(1,C7:C9)
+Move	0	A1:D5	0	A3	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C7:C9)
+Move	0	A1:D5	0	A3	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	A1:D5	0	A3	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	A1:D5	0	A3	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	A1:D5	0	A3	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	A1:D5	0	A3	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C7:C9,C7:C9>1)
+Move	0	A1:D5	0	A3	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C7:C9*2))
+Move	0	A1:D5	0	A3	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	A1:D5	0	A3	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C7:C9*2)
+Move	0	A1:D5	0	A3	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	A1:D5	0	A3	plain	@C:C*2	@C:C*2
+Move	0	A1:D5	0	A3	plain	@5:5*2	@5:5*2
+Move	0	A1:D5	0	A3	plain	C5*2	C7*2
+Move	0	A1:D5	0	A3	plain	@C5:C5*2	@C7:C7*2
+Move	0	A1:D5	0	A3	plain	@C5:C9*2+C6	@C7:C9*2+#REF!
+Move	0	A1:D5	0	A3	plain	@C5:C9*2+D1	@C7:C9*2+D3
+Move	0	A1:D5	0	A3	plain	@C5:C9*2+SUM(C6:C7)	@C7:C9*2+SUM(#REF!)
+Move	0	A1:D5	0	A3	plain	@C5:C9*2+SUM(C6:C12)	@C7:C9*2+SUM(C8:C12)
+Move	0	A1:D5	0	A3	plain	@C5:C9*2+NOW()	@C7:C9*2+NOW()
+Move	0	A1:D5	0	A3	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	A1:D5	0	A3	plain	global_name+@C5:C9	global_name+@C7:C9
+Move	0	A1:D5	0	A3	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	A1:D5	0	A3	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	A1:D5	0	A3	plain	CONCAT(C5:C9)	CONCAT(C7:C9)
+Move	0	A1:D5	0	A3	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	A1:D5	0	A3	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C7:C9)
+Move	0	A1:D5	1	A3	plain	@C5:C9	@C5:C9
+Move	0	A1:D5	1	A3	plain	@C5:C9*2	@C5:C9*2
+Move	0	A1:D5	1	A3	plain	-@C5:C9	-@C5:C9
+Move	0	A1:D5	1	A3	plain	+@C5:C9	+@C5:C9
+Move	0	A1:D5	1	A3	plain	(@C5:C9)	(@C5:C9)
+Move	0	A1:D5	1	A3	plain	@Data!C5:C9*2	@Data!C6:C9*2
+Move	0	A1:D5	1	A3	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	A1:D5	1	A3	plain	@C5:C9=1	@C5:C9=1
+Move	0	A1:D5	1	A3	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	A1:D5	1	A3	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	A1:D5	1	A3	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	A1:D5	1	A3	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	A1:D5	1	A3	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	A1:D5	1	A3	plain	@IF(TRUE,C5:C9)	@IF(TRUE,C6:C9)
+Move	0	A1:D5	1	A3	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	A1:D5	1	A3	plain	SUM(C5:C9)	SUM(C6:C9)
+Move	0	A1:D5	1	A3	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	A1:D5	1	A3	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	A1:D5	1	A3	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C6:C9,'Other sheet'!D3:D5)
+Move	0	A1:D5	1	A3	plain	SUM((C5:C9))	SUM((C6:C9))
+Move	0	A1:D5	1	A3	plain	SUM((C5:C9,D5:D6))	SUM((C6:C9,D6:D6))
+Move	0	A1:D5	1	A3	plain	SUM(C5:C9 B5:D5)	SUM(C6:C9 'Other sheet'!B7:D7)
+Move	0	A1:D5	1	A3	plain	@C5:C9 B5:D5	@C6:C9 'Other sheet'!B7:D7
+Move	0	A1:D5	1	A3	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	A1:D5	1	A3	plain	INDEX(C5:C9,2)	INDEX(C6:C9,2)
+Move	0	A1:D5	1	A3	plain	@INDEX(C5:C9*2,2)	@INDEX(C6:C9*2,2)
+Move	0	A1:D5	1	A3	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D6:D9,@C6:C9)
+Move	0	A1:D5	1	A3	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D6:D9,MATCH(1,(@C6:C9=1)*1,0))
+Move	0	A1:D5	1	A3	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C6:C9,1):C9)
+Move	0	A1:D5	1	A3	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C6:C9,A:B,2)
+Move	0	A1:D5	1	A3	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C6:D9,2)
+Move	0	A1:D5	1	A3	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C6:C9,A:A,B:B)
+Move	0	A1:D5	1	A3	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C6:C9,D6:D9)
+Move	0	A1:D5	1	A3	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	A1:D5	1	A3	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C6:C9>1),C6:C9)
+Move	0	A1:D5	1	A3	plain	SUMIF(C5:C9,1)	SUMIF(C6:C9,1)
+Move	0	A1:D5	1	A3	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D6:D9,@C6:C9)
+Move	0	A1:D5	1	A3	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D6:D9,@C6:C9)
+Move	0	A1:D5	1	A3	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D6:D9,@C6:C9))
+Move	0	A1:D5	1	A3	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C6:C9)
+Move	0	A1:D5	1	A3	plain	ROWS(C5:C9)	ROWS(C6:C9)
+Move	0	A1:D5	1	A3	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C6:C9,C6:C9)
+Move	0	A1:D5	1	A3	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C6:C9>1)*(D6:D9<9))
+Move	0	A1:D5	1	A3	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C6:C9,1)="a"))
+Move	0	A1:D5	1	A3	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C6:C9)))
+Move	0	A1:D5	1	A3	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	A1:D5	1	A3	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	A1:D5	1	A3	plain	MEDIAN(C5:C9)	MEDIAN(C6:C9)
+Move	0	A1:D5	1	A3	plain	LARGE(C5:C9,2)	LARGE(C6:C9,2)
+Move	0	A1:D5	1	A3	plain	LARGE(D1:D9,@C5:C9)	LARGE(D6:D9,@C6:C9)
+Move	0	A1:D5	1	A3	plain	RANK(1,C5:C9)	RANK(1,C6:C9)
+Move	0	A1:D5	1	A3	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C6:C9)
+Move	0	A1:D5	1	A3	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	A1:D5	1	A3	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	A1:D5	1	A3	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	A1:D5	1	A3	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	A1:D5	1	A3	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C6:C9,C6:C9>1)
+Move	0	A1:D5	1	A3	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C6:C9*2))
+Move	0	A1:D5	1	A3	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	A1:D5	1	A3	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C6:C9*2)
+Move	0	A1:D5	1	A3	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	A1:D5	1	A3	plain	@C:C*2	@C:C*2
+Move	0	A1:D5	1	A3	plain	@5:5*2	@5:5*2
+Move	0	A1:D5	1	A3	plain	C5*2	'Other sheet'!C7*2
+Move	0	A1:D5	1	A3	plain	@C5:C5*2	@'Other sheet'!C7:C7*2
+Move	0	A1:D5	1	A3	plain	@C5:C9*2+C6	@C5:C9*2+C6
+Move	0	A1:D5	1	A3	plain	@C5:C9*2+D1	@C6:C9*2+'Other sheet'!D3
+Move	0	A1:D5	1	A3	plain	@C5:C9*2+SUM(C6:C7)	@C5:C9*2+SUM(C6:C7)
+Move	0	A1:D5	1	A3	plain	@C5:C9*2+SUM(C6:C12)	@C5:C9*2+SUM(C6:C12)
+Move	0	A1:D5	1	A3	plain	@C5:C9*2+NOW()	@C6:C9*2+NOW()
+Move	0	A1:D5	1	A3	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	A1:D5	1	A3	plain	global_name+@C5:C9	global_name+@C6:C9
+Move	0	A1:D5	1	A3	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	A1:D5	1	A3	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	A1:D5	1	A3	plain	CONCAT(C5:C9)	CONCAT(C6:C9)
+Move	0	A1:D5	1	A3	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	A1:D5	1	A3	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C6:C9)
+Move	0	C5:C6	0	F9	plain	@C5:C9	@C5:C9
+Move	0	C5:C6	0	F9	plain	@C5:C9*2	@C5:C9*2
+Move	0	C5:C6	0	F9	plain	-@C5:C9	-@C5:C9
+Move	0	C5:C6	0	F9	plain	+@C5:C9	+@C5:C9
+Move	0	C5:C6	0	F9	plain	(@C5:C9)	(@C5:C9)
+Move	0	C5:C6	0	F9	plain	@Data!C5:C9*2	@Data!C5:C9*2
+Move	0	C5:C6	0	F9	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	C5:C6	0	F9	plain	@C5:C9=1	@C5:C9=1
+Move	0	C5:C6	0	F9	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	C5:C6	0	F9	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	C5:C6	0	F9	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	C5:C6	0	F9	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	C5:C6	0	F9	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	C5:C6	0	F9	plain	@IF(TRUE,C5:C9)	@IF(TRUE,C5:C9)
+Move	0	C5:C6	0	F9	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	C5:C6	0	F9	plain	SUM(C5:C9)	SUM(C5:C9)
+Move	0	C5:C6	0	F9	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	C5:C6	0	F9	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	C5:C6	0	F9	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,D1:D3)
+Move	0	C5:C6	0	F9	plain	SUM((C5:C9))	SUM((C5:C9))
+Move	0	C5:C6	0	F9	plain	SUM((C5:C9,D5:D6))	SUM((C5:C9,D5:D6))
+Move	0	C5:C6	0	F9	plain	SUM(C5:C9 B5:D5)	SUM(C5:C9 B5:D5)
+Move	0	C5:C6	0	F9	plain	@C5:C9 B5:D5	@C5:C9 B5:D5
+Move	0	C5:C6	0	F9	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	C5:C6	0	F9	plain	INDEX(C5:C9,2)	INDEX(C5:C9,2)
+Move	0	C5:C6	0	F9	plain	@INDEX(C5:C9*2,2)	@INDEX(C5:C9*2,2)
+Move	0	C5:C6	0	F9	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@C5:C9)
+Move	0	C5:C6	0	F9	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))
+Move	0	C5:C6	0	F9	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C5:C9,1):C9)
+Move	0	C5:C6	0	F9	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	C5:C6	0	F9	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+Move	0	C5:C6	0	F9	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	C5:C6	0	F9	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C5:C9,D5:D9)
+Move	0	C5:C6	0	F9	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	C5:C6	0	F9	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C5:C9>1),C5:C9)
+Move	0	C5:C6	0	F9	plain	SUMIF(C5:C9,1)	SUMIF(C5:C9,1)
+Move	0	C5:C6	0	F9	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@C5:C9)
+Move	0	C5:C6	0	F9	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@C5:C9)
+Move	0	C5:C6	0	F9	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@C5:C9))
+Move	0	C5:C6	0	F9	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C5:C9)
+Move	0	C5:C6	0	F9	plain	ROWS(C5:C9)	ROWS(C5:C9)
+Move	0	C5:C6	0	F9	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C5:C9,C5:C9)
+Move	0	C5:C6	0	F9	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C5:C9>1)*(D5:D9<9))
+Move	0	C5:C6	0	F9	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))
+Move	0	C5:C6	0	F9	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))
+Move	0	C5:C6	0	F9	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	C5:C6	0	F9	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	C5:C6	0	F9	plain	MEDIAN(C5:C9)	MEDIAN(C5:C9)
+Move	0	C5:C6	0	F9	plain	LARGE(C5:C9,2)	LARGE(C5:C9,2)
+Move	0	C5:C6	0	F9	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@C5:C9)
+Move	0	C5:C6	0	F9	plain	RANK(1,C5:C9)	RANK(1,C5:C9)
+Move	0	C5:C6	0	F9	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C5:C9)
+Move	0	C5:C6	0	F9	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	C5:C6	0	F9	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	C5:C6	0	F9	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	C5:C6	0	F9	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	C5:C6	0	F9	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C5:C9,C5:C9>1)
+Move	0	C5:C6	0	F9	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C5:C9*2))
+Move	0	C5:C6	0	F9	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	C5:C6	0	F9	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C5:C9*2)
+Move	0	C5:C6	0	F9	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	C5:C6	0	F9	plain	@C:C*2	@C:C*2
+Move	0	C5:C6	0	F9	plain	@5:5*2	@5:5*2
+Move	0	C5:C6	0	F9	plain	C5*2	F9*2
+Move	0	C5:C6	0	F9	plain	@C5:C5*2	@F9:F9*2
+Move	0	C5:C6	0	F9	plain	@C5:C9*2+C6	@C5:C9*2+F10
+Move	0	C5:C6	0	F9	plain	@C5:C9*2+D1	@C5:C9*2+D1
+Move	0	C5:C6	0	F9	plain	@C5:C9*2+SUM(C6:C7)	@C5:C9*2+SUM(C6:C7)
+Move	0	C5:C6	0	F9	plain	@C5:C9*2+SUM(C6:C12)	@C5:C9*2+SUM(C6:C12)
+Move	0	C5:C6	0	F9	plain	@C5:C9*2+NOW()	@C5:C9*2+NOW()
+Move	0	C5:C6	0	F9	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	C5:C6	0	F9	plain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	C5:C6	0	F9	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	C5:C6	0	F9	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	C5:C6	0	F9	plain	CONCAT(C5:C9)	CONCAT(C5:C9)
+Move	0	C5:C6	0	F9	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	C5:C6	0	F9	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C5:C9)
+Move	0	H9:H13	0	C5	plain	@C5:C9	@C5:C9
+Move	0	H9:H13	0	C5	plain	@C5:C9*2	@C5:C9*2
+Move	0	H9:H13	0	C5	plain	-@C5:C9	-@C5:C9
+Move	0	H9:H13	0	C5	plain	+@C5:C9	+@C5:C9
+Move	0	H9:H13	0	C5	plain	(@C5:C9)	(@C5:C9)
+Move	0	H9:H13	0	C5	plain	@Data!C5:C9*2	@Data!C5:C9*2
+Move	0	H9:H13	0	C5	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	H9:H13	0	C5	plain	@C5:C9=1	@C5:C9=1
+Move	0	H9:H13	0	C5	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	H9:H13	0	C5	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	H9:H13	0	C5	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	H9:H13	0	C5	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	H9:H13	0	C5	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	H9:H13	0	C5	plain	@IF(TRUE,C5:C9)	@IF(TRUE,#REF!)
+Move	0	H9:H13	0	C5	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	H9:H13	0	C5	plain	SUM(C5:C9)	SUM(#REF!)
+Move	0	H9:H13	0	C5	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	H9:H13	0	C5	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	H9:H13	0	C5	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,D1:D3)
+Move	0	H9:H13	0	C5	plain	SUM((C5:C9))	SUM((#REF!))
+Move	0	H9:H13	0	C5	plain	SUM((C5:C9,D5:D6))	SUM((#REF!,D5:D6))
+Move	0	H9:H13	0	C5	plain	SUM(C5:C9 B5:D5)	SUM(#REF! B5:D5)
+Move	0	H9:H13	0	C5	plain	@C5:C9 B5:D5	@#REF! B5:D5
+Move	0	H9:H13	0	C5	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	H9:H13	0	C5	plain	INDEX(C5:C9,2)	INDEX(#REF!,2)
+Move	0	H9:H13	0	C5	plain	@INDEX(C5:C9*2,2)	@INDEX(#REF!*2,2)
+Move	0	H9:H13	0	C5	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@C5:C9)
+Move	0	H9:H13	0	C5	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))
+Move	0	H9:H13	0	C5	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(#REF!,1):#REF!)
+Move	0	H9:H13	0	C5	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	H9:H13	0	C5	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+Move	0	H9:H13	0	C5	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	H9:H13	0	C5	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,#REF!,D5:D9)
+Move	0	H9:H13	0	C5	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	H9:H13	0	C5	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(#REF!>1),#REF!)
+Move	0	H9:H13	0	C5	plain	SUMIF(C5:C9,1)	SUMIF(#REF!,1)
+Move	0	H9:H13	0	C5	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@C5:C9)
+Move	0	H9:H13	0	C5	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@C5:C9)
+Move	0	H9:H13	0	C5	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@C5:C9))
+Move	0	H9:H13	0	C5	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,#REF!)
+Move	0	H9:H13	0	C5	plain	ROWS(C5:C9)	ROWS(#REF!)
+Move	0	H9:H13	0	C5	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(#REF!,#REF!)
+Move	0	H9:H13	0	C5	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((#REF!>1)*(D5:D9<9))
+Move	0	H9:H13	0	C5	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(#REF!,1)="a"))
+Move	0	H9:H13	0	C5	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",#REF!)))
+Move	0	H9:H13	0	C5	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	H9:H13	0	C5	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	H9:H13	0	C5	plain	MEDIAN(C5:C9)	MEDIAN(#REF!)
+Move	0	H9:H13	0	C5	plain	LARGE(C5:C9,2)	LARGE(#REF!,2)
+Move	0	H9:H13	0	C5	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@C5:C9)
+Move	0	H9:H13	0	C5	plain	RANK(1,C5:C9)	RANK(1,#REF!)
+Move	0	H9:H13	0	C5	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,#REF!)
+Move	0	H9:H13	0	C5	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	H9:H13	0	C5	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	H9:H13	0	C5	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	H9:H13	0	C5	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	H9:H13	0	C5	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(#REF!,#REF!>1)
+Move	0	H9:H13	0	C5	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(#REF!*2))
+Move	0	H9:H13	0	C5	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	H9:H13	0	C5	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@#REF!*2)
+Move	0	H9:H13	0	C5	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	H9:H13	0	C5	plain	@C:C*2	@C:C*2
+Move	0	H9:H13	0	C5	plain	@5:5*2	@5:5*2
+Move	0	H9:H13	0	C5	plain	C5*2	#REF!*2
+Move	0	H9:H13	0	C5	plain	@C5:C5*2	@#REF!*2
+Move	0	H9:H13	0	C5	plain	@C5:C9*2+C6	@#REF!*2+#REF!
+Move	0	H9:H13	0	C5	plain	@C5:C9*2+D1	@C5:C9*2+D1
+Move	0	H9:H13	0	C5	plain	@C5:C9*2+SUM(C6:C7)	@#REF!*2+SUM(#REF!)
+Move	0	H9:H13	0	C5	plain	@C5:C9*2+SUM(C6:C12)	@#REF!*2+SUM(C10:C12)
+Move	0	H9:H13	0	C5	plain	@C5:C9*2+NOW()	@#REF!*2+NOW()
+Move	0	H9:H13	0	C5	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	H9:H13	0	C5	plain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	H9:H13	0	C5	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	H9:H13	0	C5	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	H9:H13	0	C5	plain	CONCAT(C5:C9)	CONCAT(#REF!)
+Move	0	H9:H13	0	C5	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	H9:H13	0	C5	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,#REF!)
+Move	1	C5:C9	0	C5	plain	@C5:C9	@#REF!
+Move	1	C5:C9	0	C5	plain	@C5:C9*2	@#REF!*2
+Move	1	C5:C9	0	C5	plain	-@C5:C9	-@#REF!
+Move	1	C5:C9	0	C5	plain	+@C5:C9	+@#REF!
+Move	1	C5:C9	0	C5	plain	(@C5:C9)	(@#REF!)
+Move	1	C5:C9	0	C5	plain	@Data!C5:C9*2	@Data!#REF!*2
+Move	1	C5:C9	0	C5	plain	@C5:C9&@C5:C9	@#REF!&@#REF!
+Move	1	C5:C9	0	C5	plain	@C5:C9=1	@#REF!=1
+Move	1	C5:C9	0	C5	plain	ABS(@C5:C9)	ABS(@#REF!)
+Move	1	C5:C9	0	C5	plain	LEFT(@C5:C9,1)	LEFT(@#REF!,1)
+Move	1	C5:C9	0	C5	plain	ROUND(@C5:C9,1)	ROUND(@#REF!,1)
+Move	1	C5:C9	0	C5	plain	ISERR(@C5:C9)	ISERR(@#REF!)
+Move	1	C5:C9	0	C5	plain	IF(@C5:C9>1,1,2)	IF(@#REF!>1,1,2)
+Move	1	C5:C9	0	C5	plain	@IF(TRUE,C5:C9)	@IF(TRUE,#REF!)
+Move	1	C5:C9	0	C5	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@#REF!)
+Move	1	C5:C9	0	C5	plain	SUM(C5:C9)	SUM(#REF!)
+Move	1	C5:C9	0	C5	plain	SUM(@C5:C9*2)	SUM(@#REF!*2)
+Move	1	C5:C9	0	C5	plain	SUM(ABS(@C5:C9))	SUM(ABS(@#REF!))
+Move	1	C5:C9	0	C5	plain	SUM(-@C5:C9,D1:D3)	SUM(-@#REF!,D1:D3)
+Move	1	C5:C9	0	C5	plain	SUM((C5:C9))	SUM((#REF!))
+Move	1	C5:C9	0	C5	plain	SUM((C5:C9,D5:D6))	SUM((#REF!,D5:D6))
+Move	1	C5:C9	0	C5	plain	SUM(C5:C9 B5:D5)	SUM(#REF! B5:D5)
+Move	1	C5:C9	0	C5	plain	@C5:C9 B5:D5	@#REF! B5:D5
+Move	1	C5:C9	0	C5	plain	AND(@C5:C9>1)	AND(@#REF!>1)
+Move	1	C5:C9	0	C5	plain	INDEX(C5:C9,2)	INDEX(#REF!,2)
+Move	1	C5:C9	0	C5	plain	@INDEX(C5:C9*2,2)	@INDEX(#REF!*2,2)
+Move	1	C5:C9	0	C5	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@#REF!)
+Move	1	C5:C9	0	C5	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@#REF!=1)*1,0))
+Move	1	C5:C9	0	C5	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(#REF!,1):#REF!)
+Move	1	C5:C9	0	C5	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@#REF!,A:B,2)
+Move	1	C5:C9	0	C5	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+Move	1	C5:C9	0	C5	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@#REF!,A:A,B:B)
+Move	1	C5:C9	0	C5	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,#REF!,D5:D9)
+Move	1	C5:C9	0	C5	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@#REF!*2,0)
+Move	1	C5:C9	0	C5	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(#REF!>1),#REF!)
+Move	1	C5:C9	0	C5	plain	SUMIF(C5:C9,1)	SUMIF(#REF!,1)
+Move	1	C5:C9	0	C5	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@#REF!)
+Move	1	C5:C9	0	C5	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@#REF!)
+Move	1	C5:C9	0	C5	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@#REF!))
+Move	1	C5:C9	0	C5	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,#REF!)
+Move	1	C5:C9	0	C5	plain	ROWS(C5:C9)	ROWS(#REF!)
+Move	1	C5:C9	0	C5	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(#REF!,#REF!)
+Move	1	C5:C9	0	C5	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((#REF!>1)*(D5:D9<9))
+Move	1	C5:C9	0	C5	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(#REF!,1)="a"))
+Move	1	C5:C9	0	C5	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",#REF!)))
+Move	1	C5:C9	0	C5	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@#REF!>1,1,2))
+Move	1	C5:C9	0	C5	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@#REF!,0))
+Move	1	C5:C9	0	C5	plain	MEDIAN(C5:C9)	MEDIAN(#REF!)
+Move	1	C5:C9	0	C5	plain	LARGE(C5:C9,2)	LARGE(#REF!,2)
+Move	1	C5:C9	0	C5	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@#REF!)
+Move	1	C5:C9	0	C5	plain	RANK(1,C5:C9)	RANK(1,#REF!)
+Move	1	C5:C9	0	C5	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,#REF!)
+Move	1	C5:C9	0	C5	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@#REF!,1,2)
+Move	1	C5:C9	0	C5	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@#REF!)
+Move	1	C5:C9	0	C5	plain	@IFS(@C5:C9>1,2)	@IFS(@#REF!>1,2)
+Move	1	C5:C9	0	C5	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@#REF!)
+Move	1	C5:C9	0	C5	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(#REF!,#REF!>1)
+Move	1	C5:C9	0	C5	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(#REF!*2))
+Move	1	C5:C9	0	C5	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@#REF!*2,SUM(x))
+Move	1	C5:C9	0	C5	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@#REF!*2)
+Move	1	C5:C9	0	C5	plain	HYPERLINK(@C5:C9)	HYPERLINK(@#REF!)
+Move	1	C5:C9	0	C5	plain	@C:C*2	@C:C*2
+Move	1	C5:C9	0	C5	plain	@5:5*2	@5:5*2
+Move	1	C5:C9	0	C5	plain	C5*2	#REF!*2
+Move	1	C5:C9	0	C5	plain	@C5:C5*2	@#REF!*2
+Move	1	C5:C9	0	C5	plain	@C5:C9*2+C6	@#REF!*2+#REF!
+Move	1	C5:C9	0	C5	plain	@C5:C9*2+D1	@#REF!*2+D1
+Move	1	C5:C9	0	C5	plain	@C5:C9*2+SUM(C6:C7)	@#REF!*2+SUM(#REF!)
+Move	1	C5:C9	0	C5	plain	@C5:C9*2+SUM(C6:C12)	@#REF!*2+SUM(C10:C12)
+Move	1	C5:C9	0	C5	plain	@C5:C9*2+NOW()	@#REF!*2+NOW()
+Move	1	C5:C9	0	C5	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@#REF!
+Move	1	C5:C9	0	C5	plain	global_name+@C5:C9	global_name+@#REF!
+Move	1	C5:C9	0	C5	plain	ISBLANK(@C5:C9)	ISBLANK(@#REF!)
+Move	1	C5:C9	0	C5	plain	YEAR(@C5:C9)	YEAR(@#REF!)
+Move	1	C5:C9	0	C5	plain	CONCAT(C5:C9)	CONCAT(#REF!)
+Move	1	C5:C9	0	C5	plain	CONCATENATE(@C5:C9)	CONCATENATE(@#REF!)
+Move	1	C5:C9	0	C5	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,#REF!)
+Move	0	H9:H10	0	C5	plain	@C5:C9	@C5:C9
+Move	0	H9:H10	0	C5	plain	@C5:C9*2	@C5:C9*2
+Move	0	H9:H10	0	C5	plain	-@C5:C9	-@C5:C9
+Move	0	H9:H10	0	C5	plain	+@C5:C9	+@C5:C9
+Move	0	H9:H10	0	C5	plain	(@C5:C9)	(@C5:C9)
+Move	0	H9:H10	0	C5	plain	@Data!C5:C9*2	@Data!C5:C9*2
+Move	0	H9:H10	0	C5	plain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	H9:H10	0	C5	plain	@C5:C9=1	@C5:C9=1
+Move	0	H9:H10	0	C5	plain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	H9:H10	0	C5	plain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	H9:H10	0	C5	plain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	H9:H10	0	C5	plain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	H9:H10	0	C5	plain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	H9:H10	0	C5	plain	@IF(TRUE,C5:C9)	@IF(TRUE,C5:C9)
+Move	0	H9:H10	0	C5	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	H9:H10	0	C5	plain	SUM(C5:C9)	SUM(C5:C9)
+Move	0	H9:H10	0	C5	plain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	H9:H10	0	C5	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	H9:H10	0	C5	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,D1:D3)
+Move	0	H9:H10	0	C5	plain	SUM((C5:C9))	SUM((C5:C9))
+Move	0	H9:H10	0	C5	plain	SUM((C5:C9,D5:D6))	SUM((C5:C9,D5:D6))
+Move	0	H9:H10	0	C5	plain	SUM(C5:C9 B5:D5)	SUM(C5:C9 B5:D5)
+Move	0	H9:H10	0	C5	plain	@C5:C9 B5:D5	@C5:C9 B5:D5
+Move	0	H9:H10	0	C5	plain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	H9:H10	0	C5	plain	INDEX(C5:C9,2)	INDEX(C5:C9,2)
+Move	0	H9:H10	0	C5	plain	@INDEX(C5:C9*2,2)	@INDEX(C5:C9*2,2)
+Move	0	H9:H10	0	C5	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@C5:C9)
+Move	0	H9:H10	0	C5	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))
+Move	0	H9:H10	0	C5	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C5:C9,1):C9)
+Move	0	H9:H10	0	C5	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	H9:H10	0	C5	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+Move	0	H9:H10	0	C5	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	H9:H10	0	C5	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C5:C9,D5:D9)
+Move	0	H9:H10	0	C5	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	H9:H10	0	C5	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C5:C9>1),C5:C9)
+Move	0	H9:H10	0	C5	plain	SUMIF(C5:C9,1)	SUMIF(C5:C9,1)
+Move	0	H9:H10	0	C5	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@C5:C9)
+Move	0	H9:H10	0	C5	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@C5:C9)
+Move	0	H9:H10	0	C5	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@C5:C9))
+Move	0	H9:H10	0	C5	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C5:C9)
+Move	0	H9:H10	0	C5	plain	ROWS(C5:C9)	ROWS(C5:C9)
+Move	0	H9:H10	0	C5	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C5:C9,C5:C9)
+Move	0	H9:H10	0	C5	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C5:C9>1)*(D5:D9<9))
+Move	0	H9:H10	0	C5	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))
+Move	0	H9:H10	0	C5	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))
+Move	0	H9:H10	0	C5	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	H9:H10	0	C5	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	H9:H10	0	C5	plain	MEDIAN(C5:C9)	MEDIAN(C5:C9)
+Move	0	H9:H10	0	C5	plain	LARGE(C5:C9,2)	LARGE(C5:C9,2)
+Move	0	H9:H10	0	C5	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@C5:C9)
+Move	0	H9:H10	0	C5	plain	RANK(1,C5:C9)	RANK(1,C5:C9)
+Move	0	H9:H10	0	C5	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C5:C9)
+Move	0	H9:H10	0	C5	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	H9:H10	0	C5	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	H9:H10	0	C5	plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	H9:H10	0	C5	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	H9:H10	0	C5	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C5:C9,C5:C9>1)
+Move	0	H9:H10	0	C5	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C5:C9*2))
+Move	0	H9:H10	0	C5	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	H9:H10	0	C5	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C5:C9*2)
+Move	0	H9:H10	0	C5	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	H9:H10	0	C5	plain	@C:C*2	@C:C*2
+Move	0	H9:H10	0	C5	plain	@5:5*2	@5:5*2
+Move	0	H9:H10	0	C5	plain	C5*2	#REF!*2
+Move	0	H9:H10	0	C5	plain	@C5:C5*2	@#REF!*2
+Move	0	H9:H10	0	C5	plain	@C5:C9*2+C6	@C5:C9*2+#REF!
+Move	0	H9:H10	0	C5	plain	@C5:C9*2+D1	@C5:C9*2+D1
+Move	0	H9:H10	0	C5	plain	@C5:C9*2+SUM(C6:C7)	@C5:C9*2+SUM(C7:C7)
+Move	0	H9:H10	0	C5	plain	@C5:C9*2+SUM(C6:C12)	@C5:C9*2+SUM(C7:C12)
+Move	0	H9:H10	0	C5	plain	@C5:C9*2+NOW()	@C5:C9*2+NOW()
+Move	0	H9:H10	0	C5	plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	H9:H10	0	C5	plain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	H9:H10	0	C5	plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	H9:H10	0	C5	plain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	H9:H10	0	C5	plain	CONCAT(C5:C9)	CONCAT(C5:C9)
+Move	0	H9:H10	0	C5	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	H9:H10	0	C5	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C5:C9)
+Move	0	A5:XFD9	0	A11	plain	@C5:C9	@C11:C15
+Move	0	A5:XFD9	0	A11	plain	@C5:C9*2	@C11:C15*2
+Move	0	A5:XFD9	0	A11	plain	-@C5:C9	-@C11:C15
+Move	0	A5:XFD9	0	A11	plain	+@C5:C9	+@C11:C15
+Move	0	A5:XFD9	0	A11	plain	(@C5:C9)	(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	@Data!C5:C9*2	@Data!C11:C15*2
+Move	0	A5:XFD9	0	A11	plain	@C5:C9&@C5:C9	@C11:C15&@C11:C15
+Move	0	A5:XFD9	0	A11	plain	@C5:C9=1	@C11:C15=1
+Move	0	A5:XFD9	0	A11	plain	ABS(@C5:C9)	ABS(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	LEFT(@C5:C9,1)	LEFT(@C11:C15,1)
+Move	0	A5:XFD9	0	A11	plain	ROUND(@C5:C9,1)	ROUND(@C11:C15,1)
+Move	0	A5:XFD9	0	A11	plain	ISERR(@C5:C9)	ISERR(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	IF(@C5:C9>1,1,2)	IF(@C11:C15>1,1,2)
+Move	0	A5:XFD9	0	A11	plain	@IF(TRUE,C5:C9)	@IF(TRUE,C11:C15)
+Move	0	A5:XFD9	0	A11	plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	SUM(C5:C9)	SUM(C11:C15)
+Move	0	A5:XFD9	0	A11	plain	SUM(@C5:C9*2)	SUM(@C11:C15*2)
+Move	0	A5:XFD9	0	A11	plain	SUM(ABS(@C5:C9))	SUM(ABS(@C11:C15))
+Move	0	A5:XFD9	0	A11	plain	SUM(-@C5:C9,D1:D3)	SUM(-@C11:C15,D1:D3)
+Move	0	A5:XFD9	0	A11	plain	SUM((C5:C9))	SUM((C11:C15))
+Move	0	A5:XFD9	0	A11	plain	SUM((C5:C9,D5:D6))	SUM((C11:C15,D11:D12))
+Move	0	A5:XFD9	0	A11	plain	SUM(C5:C9 B5:D5)	SUM(C11:C15 B11:D11)
+Move	0	A5:XFD9	0	A11	plain	@C5:C9 B5:D5	@C11:C15 B11:D11
+Move	0	A5:XFD9	0	A11	plain	AND(@C5:C9>1)	AND(@C11:C15>1)
+Move	0	A5:XFD9	0	A11	plain	INDEX(C5:C9,2)	INDEX(C11:C15,2)
+Move	0	A5:XFD9	0	A11	plain	@INDEX(C5:C9*2,2)	@INDEX(C11:C15*2,2)
+Move	0	A5:XFD9	0	A11	plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D15,@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D15,MATCH(1,(@C11:C15=1)*1,0))
+Move	0	A5:XFD9	0	A11	plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C11:C15,1):C15)
+Move	0	A5:XFD9	0	A11	plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C11:C15,A:B,2)
+Move	0	A5:XFD9	0	A11	plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C11:D15,2)
+Move	0	A5:XFD9	0	A11	plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C11:C15,A:A,B:B)
+Move	0	A5:XFD9	0	A11	plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C11:C15,D11:D15)
+Move	0	A5:XFD9	0	A11	plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C11:C15*2,0)
+Move	0	A5:XFD9	0	A11	plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C11:C15>1),C11:C15)
+Move	0	A5:XFD9	0	A11	plain	SUMIF(C5:C9,1)	SUMIF(C11:C15,1)
+Move	0	A5:XFD9	0	A11	plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D15,@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D15,@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D15,@C11:C15))
+Move	0	A5:XFD9	0	A11	plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C11:C15)
+Move	0	A5:XFD9	0	A11	plain	ROWS(C5:C9)	ROWS(C11:C15)
+Move	0	A5:XFD9	0	A11	plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C11:C15,C11:C15)
+Move	0	A5:XFD9	0	A11	plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C11:C15>1)*(D11:D15<9))
+Move	0	A5:XFD9	0	A11	plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C11:C15,1)="a"))
+Move	0	A5:XFD9	0	A11	plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C11:C15)))
+Move	0	A5:XFD9	0	A11	plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C11:C15>1,1,2))
+Move	0	A5:XFD9	0	A11	plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C11:C15,0))
+Move	0	A5:XFD9	0	A11	plain	MEDIAN(C5:C9)	MEDIAN(C11:C15)
+Move	0	A5:XFD9	0	A11	plain	LARGE(C5:C9,2)	LARGE(C11:C15,2)
+Move	0	A5:XFD9	0	A11	plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D15,@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	RANK(1,C5:C9)	RANK(1,C11:C15)
+Move	0	A5:XFD9	0	A11	plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C11:C15)
+Move	0	A5:XFD9	0	A11	plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C11:C15,1,2)
+Move	0	A5:XFD9	0	A11	plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	@IFS(@C5:C9>1,2)	@IFS(@C11:C15>1,2)
+Move	0	A5:XFD9	0	A11	plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C11:C15,C11:C15>1)
+Move	0	A5:XFD9	0	A11	plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C11:C15*2))
+Move	0	A5:XFD9	0	A11	plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C11:C15*2,SUM(x))
+Move	0	A5:XFD9	0	A11	plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C11:C15*2)
+Move	0	A5:XFD9	0	A11	plain	HYPERLINK(@C5:C9)	HYPERLINK(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	@C:C*2	@C:C*2
+Move	0	A5:XFD9	0	A11	plain	@5:5*2	@11:11*2
+Move	0	A5:XFD9	0	A11	plain	C5*2	C11*2
+Move	0	A5:XFD9	0	A11	plain	@C5:C5*2	@C11:C11*2
+Move	0	A5:XFD9	0	A11	plain	@C5:C9*2+C6	@C11:C15*2+C12
+Move	0	A5:XFD9	0	A11	plain	@C5:C9*2+D1	@C11:C15*2+D1
+Move	0	A5:XFD9	0	A11	plain	@C5:C9*2+SUM(C6:C7)	@C11:C15*2+SUM(C12:C13)
+Move	0	A5:XFD9	0	A11	plain	@C5:C9*2+SUM(C6:C12)	@C11:C15*2+SUM(C10:C15)
+Move	0	A5:XFD9	0	A11	plain	@C5:C9*2+NOW()	@C11:C15*2+NOW()
+Move	0	A5:XFD9	0	A11	plain	@A5:A9*2+@C5:C9	@A11:A15*2+@C11:C15
+Move	0	A5:XFD9	0	A11	plain	global_name+@C5:C9	global_name+@C11:C15
+Move	0	A5:XFD9	0	A11	plain	ISBLANK(@C5:C9)	ISBLANK(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	YEAR(@C5:C9)	YEAR(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	CONCAT(C5:C9)	CONCAT(C11:C15)
+Move	0	A5:XFD9	0	A11	plain	CONCATENATE(@C5:C9)	CONCATENATE(@C11:C15)
+Move	0	A5:XFD9	0	A11	plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C11:C15)
+InsertRows	0	3:4			plain	@C5:C9	@C7:C11
+InsertRows	0	3:4			plain	@C5:C9*2	@C7:C11*2
+InsertRows	0	3:4			plain	-@C5:C9	-@C7:C11
+InsertRows	0	3:4			plain	+@C5:C9	+@C7:C11
+InsertRows	0	3:4			plain	(@C5:C9)	(@C7:C11)
+InsertRows	0	3:4			plain	@Data!C5:C9*2	@Data!C7:C11*2
+InsertRows	0	3:4			plain	@C5:C9&@C5:C9	@C7:C11&@C7:C11
+InsertRows	0	3:4			plain	@C5:C9=1	@C7:C11=1
+InsertRows	0	3:4			plain	ABS(@C5:C9)	ABS(@C7:C11)
+InsertRows	0	3:4			plain	LEFT(@C5:C9,1)	LEFT(@C7:C11,1)
+InsertRows	0	3:4			plain	ROUND(@C5:C9,1)	ROUND(@C7:C11,1)
+InsertRows	0	3:4			plain	ISERR(@C5:C9)	ISERR(@C7:C11)
+InsertRows	0	3:4			plain	IF(@C5:C9>1,1,2)	IF(@C7:C11>1,1,2)
+InsertRows	0	3:4			plain	@IF(TRUE,C5:C9)	@IF(TRUE,C7:C11)
+InsertRows	0	3:4			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C7:C11)
+InsertRows	0	3:4			plain	SUM(C5:C9)	SUM(C7:C11)
+InsertRows	0	3:4			plain	SUM(@C5:C9*2)	SUM(@C7:C11*2)
+InsertRows	0	3:4			plain	SUM(ABS(@C5:C9))	SUM(ABS(@C7:C11))
+InsertRows	0	3:4			plain	SUM(-@C5:C9,D1:D3)	SUM(-@C7:C11,D1:D5)
+InsertRows	0	3:4			plain	SUM((C5:C9))	SUM((C7:C11))
+InsertRows	0	3:4			plain	SUM((C5:C9,D5:D6))	SUM((C7:C11,D7:D8))
+InsertRows	0	3:4			plain	SUM(C5:C9 B5:D5)	SUM(C7:C11 B7:D7)
+InsertRows	0	3:4			plain	@C5:C9 B5:D5	@C7:C11 B7:D7
+InsertRows	0	3:4			plain	AND(@C5:C9>1)	AND(@C7:C11>1)
+InsertRows	0	3:4			plain	INDEX(C5:C9,2)	INDEX(C7:C11,2)
+InsertRows	0	3:4			plain	@INDEX(C5:C9*2,2)	@INDEX(C7:C11*2,2)
+InsertRows	0	3:4			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D11,@C7:C11)
+InsertRows	0	3:4			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D11,MATCH(1,(@C7:C11=1)*1,0))
+InsertRows	0	3:4			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C7:C11,1):C11)
+InsertRows	0	3:4			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C7:C11,A:B,2)
+InsertRows	0	3:4			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C7:D11,2)
+InsertRows	0	3:4			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C7:C11,A:A,B:B)
+InsertRows	0	3:4			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C7:C11,D7:D11)
+InsertRows	0	3:4			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C7:C11*2,0)
+InsertRows	0	3:4			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C7:C11>1),C7:C11)
+InsertRows	0	3:4			plain	SUMIF(C5:C9,1)	SUMIF(C7:C11,1)
+InsertRows	0	3:4			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D11,@C7:C11)
+InsertRows	0	3:4			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D11,@C7:C11)
+InsertRows	0	3:4			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D11,@C7:C11))
+InsertRows	0	3:4			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C7:C11)
+InsertRows	0	3:4			plain	ROWS(C5:C9)	ROWS(C7:C11)
+InsertRows	0	3:4			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C7:C11,C7:C11)
+InsertRows	0	3:4			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C7:C11>1)*(D7:D11<9))
+InsertRows	0	3:4			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C7:C11,1)="a"))
+InsertRows	0	3:4			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C7:C11)))
+InsertRows	0	3:4			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C7:C11>1,1,2))
+InsertRows	0	3:4			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C7:C11,0))
+InsertRows	0	3:4			plain	MEDIAN(C5:C9)	MEDIAN(C7:C11)
+InsertRows	0	3:4			plain	LARGE(C5:C9,2)	LARGE(C7:C11,2)
+InsertRows	0	3:4			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D11,@C7:C11)
+InsertRows	0	3:4			plain	RANK(1,C5:C9)	RANK(1,C7:C11)
+InsertRows	0	3:4			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C7:C11)
+InsertRows	0	3:4			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C7:C11,1,2)
+InsertRows	0	3:4			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C7:C11)
+InsertRows	0	3:4			plain	@IFS(@C5:C9>1,2)	@IFS(@C7:C11>1,2)
+InsertRows	0	3:4			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C7:C11)
+InsertRows	0	3:4			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C7:C11,C7:C11>1)
+InsertRows	0	3:4			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C7:C11*2))
+InsertRows	0	3:4			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C7:C11*2,SUM(x))
+InsertRows	0	3:4			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C7:C11*2)
+InsertRows	0	3:4			plain	HYPERLINK(@C5:C9)	HYPERLINK(@C7:C11)
+InsertRows	0	3:4			plain	@C:C*2	@C:C*2
+InsertRows	0	3:4			plain	@5:5*2	@7:7*2
+InsertRows	0	3:4			plain	C5*2	C7*2
+InsertRows	0	3:4			plain	@C5:C5*2	@C7:C7*2
+InsertRows	0	3:4			plain	@C5:C9*2+C6	@C7:C11*2+C8
+InsertRows	0	3:4			plain	@C5:C9*2+D1	@C7:C11*2+D1
+InsertRows	0	3:4			plain	@C5:C9*2+SUM(C6:C7)	@C7:C11*2+SUM(C8:C9)
+InsertRows	0	3:4			plain	@C5:C9*2+SUM(C6:C12)	@C7:C11*2+SUM(C8:C14)
+InsertRows	0	3:4			plain	@C5:C9*2+NOW()	@C7:C11*2+NOW()
+InsertRows	0	3:4			plain	@A5:A9*2+@C5:C9	@A7:A11*2+@C7:C11
+InsertRows	0	3:4			plain	global_name+@C5:C9	global_name+@C7:C11
+InsertRows	0	3:4			plain	ISBLANK(@C5:C9)	ISBLANK(@C7:C11)
+InsertRows	0	3:4			plain	YEAR(@C5:C9)	YEAR(@C7:C11)
+InsertRows	0	3:4			plain	CONCAT(C5:C9)	CONCAT(C7:C11)
+InsertRows	0	3:4			plain	CONCATENATE(@C5:C9)	CONCATENATE(@C7:C11)
+InsertRows	0	3:4			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C7:C11)
+InsertRows	0	7:7			plain	@C5:C9	@C5:C10
+InsertRows	0	7:7			plain	@C5:C9*2	@C5:C10*2
+InsertRows	0	7:7			plain	-@C5:C9	-@C5:C10
+InsertRows	0	7:7			plain	+@C5:C9	+@C5:C10
+InsertRows	0	7:7			plain	(@C5:C9)	(@C5:C10)
+InsertRows	0	7:7			plain	@Data!C5:C9*2	@Data!C5:C10*2
+InsertRows	0	7:7			plain	@C5:C9&@C5:C9	@C5:C10&@C5:C10
+InsertRows	0	7:7			plain	@C5:C9=1	@C5:C10=1
+InsertRows	0	7:7			plain	ABS(@C5:C9)	ABS(@C5:C10)
+InsertRows	0	7:7			plain	LEFT(@C5:C9,1)	LEFT(@C5:C10,1)
+InsertRows	0	7:7			plain	ROUND(@C5:C9,1)	ROUND(@C5:C10,1)
+InsertRows	0	7:7			plain	ISERR(@C5:C9)	ISERR(@C5:C10)
+InsertRows	0	7:7			plain	IF(@C5:C9>1,1,2)	IF(@C5:C10>1,1,2)
+InsertRows	0	7:7			plain	@IF(TRUE,C5:C9)	@IF(TRUE,C5:C10)
+InsertRows	0	7:7			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C10)
+InsertRows	0	7:7			plain	SUM(C5:C9)	SUM(C5:C10)
+InsertRows	0	7:7			plain	SUM(@C5:C9*2)	SUM(@C5:C10*2)
+InsertRows	0	7:7			plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C10))
+InsertRows	0	7:7			plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C10,D1:D3)
+InsertRows	0	7:7			plain	SUM((C5:C9))	SUM((C5:C10))
+InsertRows	0	7:7			plain	SUM((C5:C9,D5:D6))	SUM((C5:C10,D5:D6))
+InsertRows	0	7:7			plain	SUM(C5:C9 B5:D5)	SUM(C5:C10 B5:D5)
+InsertRows	0	7:7			plain	@C5:C9 B5:D5	@C5:C10 B5:D5
+InsertRows	0	7:7			plain	AND(@C5:C9>1)	AND(@C5:C10>1)
+InsertRows	0	7:7			plain	INDEX(C5:C9,2)	INDEX(C5:C10,2)
+InsertRows	0	7:7			plain	@INDEX(C5:C9*2,2)	@INDEX(C5:C10*2,2)
+InsertRows	0	7:7			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D10,@C5:C10)
+InsertRows	0	7:7			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D10,MATCH(1,(@C5:C10=1)*1,0))
+InsertRows	0	7:7			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C5:C10,1):C10)
+InsertRows	0	7:7			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C10,A:B,2)
+InsertRows	0	7:7			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D10,2)
+InsertRows	0	7:7			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C10,A:A,B:B)
+InsertRows	0	7:7			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C5:C10,D5:D10)
+InsertRows	0	7:7			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C10*2,0)
+InsertRows	0	7:7			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C5:C10>1),C5:C10)
+InsertRows	0	7:7			plain	SUMIF(C5:C9,1)	SUMIF(C5:C10,1)
+InsertRows	0	7:7			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D10,@C5:C10)
+InsertRows	0	7:7			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D10,@C5:C10)
+InsertRows	0	7:7			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D10,@C5:C10))
+InsertRows	0	7:7			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C5:C10)
+InsertRows	0	7:7			plain	ROWS(C5:C9)	ROWS(C5:C10)
+InsertRows	0	7:7			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C5:C10,C5:C10)
+InsertRows	0	7:7			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C5:C10>1)*(D5:D10<9))
+InsertRows	0	7:7			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C5:C10,1)="a"))
+InsertRows	0	7:7			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C10)))
+InsertRows	0	7:7			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C10>1,1,2))
+InsertRows	0	7:7			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C10,0))
+InsertRows	0	7:7			plain	MEDIAN(C5:C9)	MEDIAN(C5:C10)
+InsertRows	0	7:7			plain	LARGE(C5:C9,2)	LARGE(C5:C10,2)
+InsertRows	0	7:7			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D10,@C5:C10)
+InsertRows	0	7:7			plain	RANK(1,C5:C9)	RANK(1,C5:C10)
+InsertRows	0	7:7			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C5:C10)
+InsertRows	0	7:7			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C10,1,2)
+InsertRows	0	7:7			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C10)
+InsertRows	0	7:7			plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C10>1,2)
+InsertRows	0	7:7			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C10)
+InsertRows	0	7:7			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C5:C10,C5:C10>1)
+InsertRows	0	7:7			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C5:C10*2))
+InsertRows	0	7:7			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C10*2,SUM(x))
+InsertRows	0	7:7			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C5:C10*2)
+InsertRows	0	7:7			plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C10)
+InsertRows	0	7:7			plain	@C:C*2	@C:C*2
+InsertRows	0	7:7			plain	@5:5*2	@5:5*2
+InsertRows	0	7:7			plain	C5*2	C5*2
+InsertRows	0	7:7			plain	@C5:C5*2	@C5:C5*2
+InsertRows	0	7:7			plain	@C5:C9*2+C6	@C5:C10*2+C6
+InsertRows	0	7:7			plain	@C5:C9*2+D1	@C5:C10*2+D1
+InsertRows	0	7:7			plain	@C5:C9*2+SUM(C6:C7)	@C5:C10*2+SUM(C6:C8)
+InsertRows	0	7:7			plain	@C5:C9*2+SUM(C6:C12)	@C5:C10*2+SUM(C6:C13)
+InsertRows	0	7:7			plain	@C5:C9*2+NOW()	@C5:C10*2+NOW()
+InsertRows	0	7:7			plain	@A5:A9*2+@C5:C9	@A5:A10*2+@C5:C10
+InsertRows	0	7:7			plain	global_name+@C5:C9	global_name+@C5:C10
+InsertRows	0	7:7			plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C10)
+InsertRows	0	7:7			plain	YEAR(@C5:C9)	YEAR(@C5:C10)
+InsertRows	0	7:7			plain	CONCAT(C5:C9)	CONCAT(C5:C10)
+InsertRows	0	7:7			plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C10)
+InsertRows	0	7:7			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C5:C10)
+DeleteRows	0	5:6			plain	@C5:C9	@C5:C7
+DeleteRows	0	5:6			plain	@C5:C9*2	@C5:C7*2
+DeleteRows	0	5:6			plain	-@C5:C9	-@C5:C7
+DeleteRows	0	5:6			plain	+@C5:C9	+@C5:C7
+DeleteRows	0	5:6			plain	(@C5:C9)	(@C5:C7)
+DeleteRows	0	5:6			plain	@Data!C5:C9*2	@Data!C5:C7*2
+DeleteRows	0	5:6			plain	@C5:C9&@C5:C9	@C5:C7&@C5:C7
+DeleteRows	0	5:6			plain	@C5:C9=1	@C5:C7=1
+DeleteRows	0	5:6			plain	ABS(@C5:C9)	ABS(@C5:C7)
+DeleteRows	0	5:6			plain	LEFT(@C5:C9,1)	LEFT(@C5:C7,1)
+DeleteRows	0	5:6			plain	ROUND(@C5:C9,1)	ROUND(@C5:C7,1)
+DeleteRows	0	5:6			plain	ISERR(@C5:C9)	ISERR(@C5:C7)
+DeleteRows	0	5:6			plain	IF(@C5:C9>1,1,2)	IF(@C5:C7>1,1,2)
+DeleteRows	0	5:6			plain	@IF(TRUE,C5:C9)	@IF(TRUE,C5:C7)
+DeleteRows	0	5:6			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C7)
+DeleteRows	0	5:6			plain	SUM(C5:C9)	SUM(C5:C7)
+DeleteRows	0	5:6			plain	SUM(@C5:C9*2)	SUM(@C5:C7*2)
+DeleteRows	0	5:6			plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C7))
+DeleteRows	0	5:6			plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C7,D1:D3)
+DeleteRows	0	5:6			plain	SUM((C5:C9))	SUM((C5:C7))
+DeleteRows	0	5:6			plain	SUM((C5:C9,D5:D6))	SUM((C5:C7,#REF!))
+DeleteRows	0	5:6			plain	SUM(C5:C9 B5:D5)	SUM(C5:C7 #REF!)
+DeleteRows	0	5:6			plain	@C5:C9 B5:D5	@C5:C7 #REF!
+DeleteRows	0	5:6			plain	AND(@C5:C9>1)	AND(@C5:C7>1)
+DeleteRows	0	5:6			plain	INDEX(C5:C9,2)	INDEX(C5:C7,2)
+DeleteRows	0	5:6			plain	@INDEX(C5:C9*2,2)	@INDEX(C5:C7*2,2)
+DeleteRows	0	5:6			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D7,@C5:C7)
+DeleteRows	0	5:6			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D7,MATCH(1,(@C5:C7=1)*1,0))
+DeleteRows	0	5:6			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C5:C7,1):C7)
+DeleteRows	0	5:6			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C7,A:B,2)
+DeleteRows	0	5:6			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D7,2)
+DeleteRows	0	5:6			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C7,A:A,B:B)
+DeleteRows	0	5:6			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C5:C7,D5:D7)
+DeleteRows	0	5:6			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C7*2,0)
+DeleteRows	0	5:6			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C5:C7>1),C5:C7)
+DeleteRows	0	5:6			plain	SUMIF(C5:C9,1)	SUMIF(C5:C7,1)
+DeleteRows	0	5:6			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D7,@C5:C7)
+DeleteRows	0	5:6			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D7,@C5:C7)
+DeleteRows	0	5:6			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D7,@C5:C7))
+DeleteRows	0	5:6			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C5:C7)
+DeleteRows	0	5:6			plain	ROWS(C5:C9)	ROWS(C5:C7)
+DeleteRows	0	5:6			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C5:C7,C5:C7)
+DeleteRows	0	5:6			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C5:C7>1)*(D5:D7<9))
+DeleteRows	0	5:6			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C5:C7,1)="a"))
+DeleteRows	0	5:6			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C7)))
+DeleteRows	0	5:6			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C7>1,1,2))
+DeleteRows	0	5:6			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C7,0))
+DeleteRows	0	5:6			plain	MEDIAN(C5:C9)	MEDIAN(C5:C7)
+DeleteRows	0	5:6			plain	LARGE(C5:C9,2)	LARGE(C5:C7,2)
+DeleteRows	0	5:6			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D7,@C5:C7)
+DeleteRows	0	5:6			plain	RANK(1,C5:C9)	RANK(1,C5:C7)
+DeleteRows	0	5:6			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C5:C7)
+DeleteRows	0	5:6			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C7,1,2)
+DeleteRows	0	5:6			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C7)
+DeleteRows	0	5:6			plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C7>1,2)
+DeleteRows	0	5:6			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C7)
+DeleteRows	0	5:6			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C5:C7,C5:C7>1)
+DeleteRows	0	5:6			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C5:C7*2))
+DeleteRows	0	5:6			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C7*2,SUM(x))
+DeleteRows	0	5:6			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C5:C7*2)
+DeleteRows	0	5:6			plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C7)
+DeleteRows	0	5:6			plain	@C:C*2	@C:C*2
+DeleteRows	0	5:6			plain	@5:5*2	@#REF!*2
+DeleteRows	0	5:6			plain	C5*2	#REF!*2
+DeleteRows	0	5:6			plain	@C5:C5*2	@#REF!*2
+DeleteRows	0	5:6			plain	@C5:C9*2+C6	@C5:C7*2+#REF!
+DeleteRows	0	5:6			plain	@C5:C9*2+D1	@C5:C7*2+D1
+DeleteRows	0	5:6			plain	@C5:C9*2+SUM(C6:C7)	@C5:C7*2+SUM(C5:C5)
+DeleteRows	0	5:6			plain	@C5:C9*2+SUM(C6:C12)	@C5:C7*2+SUM(C5:C10)
+DeleteRows	0	5:6			plain	@C5:C9*2+NOW()	@C5:C7*2+NOW()
+DeleteRows	0	5:6			plain	@A5:A9*2+@C5:C9	@A5:A7*2+@C5:C7
+DeleteRows	0	5:6			plain	global_name+@C5:C9	global_name+@C5:C7
+DeleteRows	0	5:6			plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C7)
+DeleteRows	0	5:6			plain	YEAR(@C5:C9)	YEAR(@C5:C7)
+DeleteRows	0	5:6			plain	CONCAT(C5:C9)	CONCAT(C5:C7)
+DeleteRows	0	5:6			plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C7)
+DeleteRows	0	5:6			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C5:C7)
+DeleteRows	0	5:9			plain	@C5:C9	@#REF!
+DeleteRows	0	5:9			plain	@C5:C9*2	@#REF!*2
+DeleteRows	0	5:9			plain	-@C5:C9	-@#REF!
+DeleteRows	0	5:9			plain	+@C5:C9	+@#REF!
+DeleteRows	0	5:9			plain	(@C5:C9)	(@#REF!)
+DeleteRows	0	5:9			plain	@Data!C5:C9*2	@Data!#REF!*2
+DeleteRows	0	5:9			plain	@C5:C9&@C5:C9	@#REF!&@#REF!
+DeleteRows	0	5:9			plain	@C5:C9=1	@#REF!=1
+DeleteRows	0	5:9			plain	ABS(@C5:C9)	ABS(@#REF!)
+DeleteRows	0	5:9			plain	LEFT(@C5:C9,1)	LEFT(@#REF!,1)
+DeleteRows	0	5:9			plain	ROUND(@C5:C9,1)	ROUND(@#REF!,1)
+DeleteRows	0	5:9			plain	ISERR(@C5:C9)	ISERR(@#REF!)
+DeleteRows	0	5:9			plain	IF(@C5:C9>1,1,2)	IF(@#REF!>1,1,2)
+DeleteRows	0	5:9			plain	@IF(TRUE,C5:C9)	@IF(TRUE,#REF!)
+DeleteRows	0	5:9			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@#REF!)
+DeleteRows	0	5:9			plain	SUM(C5:C9)	SUM(#REF!)
+DeleteRows	0	5:9			plain	SUM(@C5:C9*2)	SUM(@#REF!*2)
+DeleteRows	0	5:9			plain	SUM(ABS(@C5:C9))	SUM(ABS(@#REF!))
+DeleteRows	0	5:9			plain	SUM(-@C5:C9,D1:D3)	SUM(-@#REF!,D1:D3)
+DeleteRows	0	5:9			plain	SUM((C5:C9))	SUM((#REF!))
+DeleteRows	0	5:9			plain	SUM((C5:C9,D5:D6))	SUM((#REF!,#REF!))
+DeleteRows	0	5:9			plain	SUM(C5:C9 B5:D5)	SUM(#REF! #REF!)
+DeleteRows	0	5:9			plain	@C5:C9 B5:D5	@#REF! #REF!
+DeleteRows	0	5:9			plain	AND(@C5:C9>1)	AND(@#REF!>1)
+DeleteRows	0	5:9			plain	INDEX(C5:C9,2)	INDEX(#REF!,2)
+DeleteRows	0	5:9			plain	@INDEX(C5:C9*2,2)	@INDEX(#REF!*2,2)
+DeleteRows	0	5:9			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D4,@#REF!)
+DeleteRows	0	5:9			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D4,MATCH(1,(@#REF!=1)*1,0))
+DeleteRows	0	5:9			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(#REF!,1):#REF!)
+DeleteRows	0	5:9			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@#REF!,A:B,2)
+DeleteRows	0	5:9			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,#REF!,2)
+DeleteRows	0	5:9			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@#REF!,A:A,B:B)
+DeleteRows	0	5:9			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,#REF!,#REF!)
+DeleteRows	0	5:9			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@#REF!*2,0)
+DeleteRows	0	5:9			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(#REF!>1),#REF!)
+DeleteRows	0	5:9			plain	SUMIF(C5:C9,1)	SUMIF(#REF!,1)
+DeleteRows	0	5:9			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D4,@#REF!)
+DeleteRows	0	5:9			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D4,@#REF!)
+DeleteRows	0	5:9			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D4,@#REF!))
+DeleteRows	0	5:9			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,#REF!)
+DeleteRows	0	5:9			plain	ROWS(C5:C9)	ROWS(#REF!)
+DeleteRows	0	5:9			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(#REF!,#REF!)
+DeleteRows	0	5:9			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((#REF!>1)*(#REF!<9))
+DeleteRows	0	5:9			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(#REF!,1)="a"))
+DeleteRows	0	5:9			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",#REF!)))
+DeleteRows	0	5:9			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@#REF!>1,1,2))
+DeleteRows	0	5:9			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@#REF!,0))
+DeleteRows	0	5:9			plain	MEDIAN(C5:C9)	MEDIAN(#REF!)
+DeleteRows	0	5:9			plain	LARGE(C5:C9,2)	LARGE(#REF!,2)
+DeleteRows	0	5:9			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D4,@#REF!)
+DeleteRows	0	5:9			plain	RANK(1,C5:C9)	RANK(1,#REF!)
+DeleteRows	0	5:9			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,#REF!)
+DeleteRows	0	5:9			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@#REF!,1,2)
+DeleteRows	0	5:9			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@#REF!)
+DeleteRows	0	5:9			plain	@IFS(@C5:C9>1,2)	@IFS(@#REF!>1,2)
+DeleteRows	0	5:9			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@#REF!)
+DeleteRows	0	5:9			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(#REF!,#REF!>1)
+DeleteRows	0	5:9			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(#REF!*2))
+DeleteRows	0	5:9			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@#REF!*2,SUM(x))
+DeleteRows	0	5:9			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@#REF!*2)
+DeleteRows	0	5:9			plain	HYPERLINK(@C5:C9)	HYPERLINK(@#REF!)
+DeleteRows	0	5:9			plain	@C:C*2	@C:C*2
+DeleteRows	0	5:9			plain	@5:5*2	@#REF!*2
+DeleteRows	0	5:9			plain	C5*2	#REF!*2
+DeleteRows	0	5:9			plain	@C5:C5*2	@#REF!*2
+DeleteRows	0	5:9			plain	@C5:C9*2+C6	@#REF!*2+#REF!
+DeleteRows	0	5:9			plain	@C5:C9*2+D1	@#REF!*2+D1
+DeleteRows	0	5:9			plain	@C5:C9*2+SUM(C6:C7)	@#REF!*2+SUM(#REF!)
+DeleteRows	0	5:9			plain	@C5:C9*2+SUM(C6:C12)	@#REF!*2+SUM(C5:C7)
+DeleteRows	0	5:9			plain	@C5:C9*2+NOW()	@#REF!*2+NOW()
+DeleteRows	0	5:9			plain	@A5:A9*2+@C5:C9	@#REF!*2+@#REF!
+DeleteRows	0	5:9			plain	global_name+@C5:C9	global_name+@#REF!
+DeleteRows	0	5:9			plain	ISBLANK(@C5:C9)	ISBLANK(@#REF!)
+DeleteRows	0	5:9			plain	YEAR(@C5:C9)	YEAR(@#REF!)
+DeleteRows	0	5:9			plain	CONCAT(C5:C9)	CONCAT(#REF!)
+DeleteRows	0	5:9			plain	CONCATENATE(@C5:C9)	CONCATENATE(@#REF!)
+DeleteRows	0	5:9			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,#REF!)
+InsertColumns	0	B:B			plain	@C5:C9	@D5:D9
+InsertColumns	0	B:B			plain	@C5:C9*2	@D5:D9*2
+InsertColumns	0	B:B			plain	-@C5:C9	-@D5:D9
+InsertColumns	0	B:B			plain	+@C5:C9	+@D5:D9
+InsertColumns	0	B:B			plain	(@C5:C9)	(@D5:D9)
+InsertColumns	0	B:B			plain	@Data!C5:C9*2	@Data!D5:D9*2
+InsertColumns	0	B:B			plain	@C5:C9&@C5:C9	@D5:D9&@D5:D9
+InsertColumns	0	B:B			plain	@C5:C9=1	@D5:D9=1
+InsertColumns	0	B:B			plain	ABS(@C5:C9)	ABS(@D5:D9)
+InsertColumns	0	B:B			plain	LEFT(@C5:C9,1)	LEFT(@D5:D9,1)
+InsertColumns	0	B:B			plain	ROUND(@C5:C9,1)	ROUND(@D5:D9,1)
+InsertColumns	0	B:B			plain	ISERR(@C5:C9)	ISERR(@D5:D9)
+InsertColumns	0	B:B			plain	IF(@C5:C9>1,1,2)	IF(@D5:D9>1,1,2)
+InsertColumns	0	B:B			plain	@IF(TRUE,C5:C9)	@IF(TRUE,D5:D9)
+InsertColumns	0	B:B			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@D5:D9)
+InsertColumns	0	B:B			plain	SUM(C5:C9)	SUM(D5:D9)
+InsertColumns	0	B:B			plain	SUM(@C5:C9*2)	SUM(@D5:D9*2)
+InsertColumns	0	B:B			plain	SUM(ABS(@C5:C9))	SUM(ABS(@D5:D9))
+InsertColumns	0	B:B			plain	SUM(-@C5:C9,D1:D3)	SUM(-@D5:D9,E1:E3)
+InsertColumns	0	B:B			plain	SUM((C5:C9))	SUM((D5:D9))
+InsertColumns	0	B:B			plain	SUM((C5:C9,D5:D6))	SUM((D5:D9,E5:E6))
+InsertColumns	0	B:B			plain	SUM(C5:C9 B5:D5)	SUM(D5:D9 C5:E5)
+InsertColumns	0	B:B			plain	@C5:C9 B5:D5	@D5:D9 C5:E5
+InsertColumns	0	B:B			plain	AND(@C5:C9>1)	AND(@D5:D9>1)
+InsertColumns	0	B:B			plain	INDEX(C5:C9,2)	INDEX(D5:D9,2)
+InsertColumns	0	B:B			plain	@INDEX(C5:C9*2,2)	@INDEX(D5:D9*2,2)
+InsertColumns	0	B:B			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(E1:E9,@D5:D9)
+InsertColumns	0	B:B			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(E1:E9,MATCH(1,(@D5:D9=1)*1,0))
+InsertColumns	0	B:B			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(D5:D9,1):D9)
+InsertColumns	0	B:B			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@D5:D9,A:C,2)
+InsertColumns	0	B:B			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,D5:E9,2)
+InsertColumns	0	B:B			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@D5:D9,A:A,C:C)
+InsertColumns	0	B:B			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,D5:D9,E5:E9)
+InsertColumns	0	B:B			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@D5:D9*2,0)
+InsertColumns	0	B:B			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(D5:D9>1),D5:D9)
+InsertColumns	0	B:B			plain	SUMIF(C5:C9,1)	SUMIF(D5:D9,1)
+InsertColumns	0	B:B			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(E1:E9,@D5:D9)
+InsertColumns	0	B:B			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(E1:E9,@D5:D9)
+InsertColumns	0	B:B			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(E1:E9,@D5:D9))
+InsertColumns	0	B:B			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,D5:D9)
+InsertColumns	0	B:B			plain	ROWS(C5:C9)	ROWS(D5:D9)
+InsertColumns	0	B:B			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(D5:D9,D5:D9)
+InsertColumns	0	B:B			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((D5:D9>1)*(E5:E9<9))
+InsertColumns	0	B:B			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(D5:D9,1)="a"))
+InsertColumns	0	B:B			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",D5:D9)))
+InsertColumns	0	B:B			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@D5:D9>1,1,2))
+InsertColumns	0	B:B			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@D5:D9,0))
+InsertColumns	0	B:B			plain	MEDIAN(C5:C9)	MEDIAN(D5:D9)
+InsertColumns	0	B:B			plain	LARGE(C5:C9,2)	LARGE(D5:D9,2)
+InsertColumns	0	B:B			plain	LARGE(D1:D9,@C5:C9)	LARGE(E1:E9,@D5:D9)
+InsertColumns	0	B:B			plain	RANK(1,C5:C9)	RANK(1,D5:D9)
+InsertColumns	0	B:B			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,D5:D9)
+InsertColumns	0	B:B			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@D5:D9,1,2)
+InsertColumns	0	B:B			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@D5:D9)
+InsertColumns	0	B:B			plain	@IFS(@C5:C9>1,2)	@IFS(@D5:D9>1,2)
+InsertColumns	0	B:B			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@D5:D9)
+InsertColumns	0	B:B			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(D5:D9,D5:D9>1)
+InsertColumns	0	B:B			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(D5:D9*2))
+InsertColumns	0	B:B			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@D5:D9*2,SUM(x))
+InsertColumns	0	B:B			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@D5:D9*2)
+InsertColumns	0	B:B			plain	HYPERLINK(@C5:C9)	HYPERLINK(@D5:D9)
+InsertColumns	0	B:B			plain	@C:C*2	@D:D*2
+InsertColumns	0	B:B			plain	@5:5*2	@5:5*2
+InsertColumns	0	B:B			plain	C5*2	D5*2
+InsertColumns	0	B:B			plain	@C5:C5*2	@D5:D5*2
+InsertColumns	0	B:B			plain	@C5:C9*2+C6	@D5:D9*2+D6
+InsertColumns	0	B:B			plain	@C5:C9*2+D1	@D5:D9*2+E1
+InsertColumns	0	B:B			plain	@C5:C9*2+SUM(C6:C7)	@D5:D9*2+SUM(D6:D7)
+InsertColumns	0	B:B			plain	@C5:C9*2+SUM(C6:C12)	@D5:D9*2+SUM(D6:D12)
+InsertColumns	0	B:B			plain	@C5:C9*2+NOW()	@D5:D9*2+NOW()
+InsertColumns	0	B:B			plain	@A5:A9*2+@C5:C9	@A5:A9*2+@D5:D9
+InsertColumns	0	B:B			plain	global_name+@C5:C9	global_name+@D5:D9
+InsertColumns	0	B:B			plain	ISBLANK(@C5:C9)	ISBLANK(@D5:D9)
+InsertColumns	0	B:B			plain	YEAR(@C5:C9)	YEAR(@D5:D9)
+InsertColumns	0	B:B			plain	CONCAT(C5:C9)	CONCAT(D5:D9)
+InsertColumns	0	B:B			plain	CONCATENATE(@C5:C9)	CONCATENATE(@D5:D9)
+InsertColumns	0	B:B			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,D5:D9)
+DeleteColumns	0	C:C			plain	@C5:C9	@#REF!
+DeleteColumns	0	C:C			plain	@C5:C9*2	@#REF!*2
+DeleteColumns	0	C:C			plain	-@C5:C9	-@#REF!
+DeleteColumns	0	C:C			plain	+@C5:C9	+@#REF!
+DeleteColumns	0	C:C			plain	(@C5:C9)	(@#REF!)
+DeleteColumns	0	C:C			plain	@Data!C5:C9*2	@Data!#REF!*2
+DeleteColumns	0	C:C			plain	@C5:C9&@C5:C9	@#REF!&@#REF!
+DeleteColumns	0	C:C			plain	@C5:C9=1	@#REF!=1
+DeleteColumns	0	C:C			plain	ABS(@C5:C9)	ABS(@#REF!)
+DeleteColumns	0	C:C			plain	LEFT(@C5:C9,1)	LEFT(@#REF!,1)
+DeleteColumns	0	C:C			plain	ROUND(@C5:C9,1)	ROUND(@#REF!,1)
+DeleteColumns	0	C:C			plain	ISERR(@C5:C9)	ISERR(@#REF!)
+DeleteColumns	0	C:C			plain	IF(@C5:C9>1,1,2)	IF(@#REF!>1,1,2)
+DeleteColumns	0	C:C			plain	@IF(TRUE,C5:C9)	@IF(TRUE,#REF!)
+DeleteColumns	0	C:C			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@#REF!)
+DeleteColumns	0	C:C			plain	SUM(C5:C9)	SUM(#REF!)
+DeleteColumns	0	C:C			plain	SUM(@C5:C9*2)	SUM(@#REF!*2)
+DeleteColumns	0	C:C			plain	SUM(ABS(@C5:C9))	SUM(ABS(@#REF!))
+DeleteColumns	0	C:C			plain	SUM(-@C5:C9,D1:D3)	SUM(-@#REF!,C1:C3)
+DeleteColumns	0	C:C			plain	SUM((C5:C9))	SUM((#REF!))
+DeleteColumns	0	C:C			plain	SUM((C5:C9,D5:D6))	SUM((#REF!,C5:C6))
+DeleteColumns	0	C:C			plain	SUM(C5:C9 B5:D5)	SUM(#REF! B5:C5)
+DeleteColumns	0	C:C			plain	@C5:C9 B5:D5	@#REF! B5:C5
+DeleteColumns	0	C:C			plain	AND(@C5:C9>1)	AND(@#REF!>1)
+DeleteColumns	0	C:C			plain	INDEX(C5:C9,2)	INDEX(#REF!,2)
+DeleteColumns	0	C:C			plain	@INDEX(C5:C9*2,2)	@INDEX(#REF!*2,2)
+DeleteColumns	0	C:C			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(C1:C9,@#REF!)
+DeleteColumns	0	C:C			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(C1:C9,MATCH(1,(@#REF!=1)*1,0))
+DeleteColumns	0	C:C			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(#REF!,1):#REF!)
+DeleteColumns	0	C:C			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@#REF!,A:B,2)
+DeleteColumns	0	C:C			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:C9,2)
+DeleteColumns	0	C:C			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@#REF!,A:A,B:B)
+DeleteColumns	0	C:C			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,#REF!,C5:C9)
+DeleteColumns	0	C:C			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@#REF!*2,0)
+DeleteColumns	0	C:C			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(#REF!>1),#REF!)
+DeleteColumns	0	C:C			plain	SUMIF(C5:C9,1)	SUMIF(#REF!,1)
+DeleteColumns	0	C:C			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(C1:C9,@#REF!)
+DeleteColumns	0	C:C			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(C1:C9,@#REF!)
+DeleteColumns	0	C:C			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(C1:C9,@#REF!))
+DeleteColumns	0	C:C			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,#REF!)
+DeleteColumns	0	C:C			plain	ROWS(C5:C9)	ROWS(#REF!)
+DeleteColumns	0	C:C			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(#REF!,#REF!)
+DeleteColumns	0	C:C			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((#REF!>1)*(C5:C9<9))
+DeleteColumns	0	C:C			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(#REF!,1)="a"))
+DeleteColumns	0	C:C			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",#REF!)))
+DeleteColumns	0	C:C			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@#REF!>1,1,2))
+DeleteColumns	0	C:C			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@#REF!,0))
+DeleteColumns	0	C:C			plain	MEDIAN(C5:C9)	MEDIAN(#REF!)
+DeleteColumns	0	C:C			plain	LARGE(C5:C9,2)	LARGE(#REF!,2)
+DeleteColumns	0	C:C			plain	LARGE(D1:D9,@C5:C9)	LARGE(C1:C9,@#REF!)
+DeleteColumns	0	C:C			plain	RANK(1,C5:C9)	RANK(1,#REF!)
+DeleteColumns	0	C:C			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,#REF!)
+DeleteColumns	0	C:C			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@#REF!,1,2)
+DeleteColumns	0	C:C			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@#REF!)
+DeleteColumns	0	C:C			plain	@IFS(@C5:C9>1,2)	@IFS(@#REF!>1,2)
+DeleteColumns	0	C:C			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@#REF!)
+DeleteColumns	0	C:C			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(#REF!,#REF!>1)
+DeleteColumns	0	C:C			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(#REF!*2))
+DeleteColumns	0	C:C			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@#REF!*2,SUM(x))
+DeleteColumns	0	C:C			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@#REF!*2)
+DeleteColumns	0	C:C			plain	HYPERLINK(@C5:C9)	HYPERLINK(@#REF!)
+DeleteColumns	0	C:C			plain	@C:C*2	@#REF!*2
+DeleteColumns	0	C:C			plain	@5:5*2	@5:5*2
+DeleteColumns	0	C:C			plain	C5*2	#REF!*2
+DeleteColumns	0	C:C			plain	@C5:C5*2	@#REF!*2
+DeleteColumns	0	C:C			plain	@C5:C9*2+C6	@#REF!*2+#REF!
+DeleteColumns	0	C:C			plain	@C5:C9*2+D1	@#REF!*2+C1
+DeleteColumns	0	C:C			plain	@C5:C9*2+SUM(C6:C7)	@#REF!*2+SUM(#REF!)
+DeleteColumns	0	C:C			plain	@C5:C9*2+SUM(C6:C12)	@#REF!*2+SUM(#REF!)
+DeleteColumns	0	C:C			plain	@C5:C9*2+NOW()	@#REF!*2+NOW()
+DeleteColumns	0	C:C			plain	@A5:A9*2+@C5:C9	@A5:A9*2+@#REF!
+DeleteColumns	0	C:C			plain	global_name+@C5:C9	global_name+@#REF!
+DeleteColumns	0	C:C			plain	ISBLANK(@C5:C9)	ISBLANK(@#REF!)
+DeleteColumns	0	C:C			plain	YEAR(@C5:C9)	YEAR(@#REF!)
+DeleteColumns	0	C:C			plain	CONCAT(C5:C9)	CONCAT(#REF!)
+DeleteColumns	0	C:C			plain	CONCATENATE(@C5:C9)	CONCATENATE(@#REF!)
+DeleteColumns	0	C:C			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,#REF!)
+InsertCellsDown	0	C3:C4			plain	@C5:C9	@C7:C11
+InsertCellsDown	0	C3:C4			plain	@C5:C9*2	@C7:C11*2
+InsertCellsDown	0	C3:C4			plain	-@C5:C9	-@C7:C11
+InsertCellsDown	0	C3:C4			plain	+@C5:C9	+@C7:C11
+InsertCellsDown	0	C3:C4			plain	(@C5:C9)	(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	@Data!C5:C9*2	@Data!C7:C11*2
+InsertCellsDown	0	C3:C4			plain	@C5:C9&@C5:C9	@C7:C11&@C7:C11
+InsertCellsDown	0	C3:C4			plain	@C5:C9=1	@C7:C11=1
+InsertCellsDown	0	C3:C4			plain	ABS(@C5:C9)	ABS(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	LEFT(@C5:C9,1)	LEFT(@C7:C11,1)
+InsertCellsDown	0	C3:C4			plain	ROUND(@C5:C9,1)	ROUND(@C7:C11,1)
+InsertCellsDown	0	C3:C4			plain	ISERR(@C5:C9)	ISERR(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	IF(@C5:C9>1,1,2)	IF(@C7:C11>1,1,2)
+InsertCellsDown	0	C3:C4			plain	@IF(TRUE,C5:C9)	@IF(TRUE,C7:C11)
+InsertCellsDown	0	C3:C4			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C7:C11)
+InsertCellsDown	0	C3:C4			plain	SUM(C5:C9)	SUM(C7:C11)
+InsertCellsDown	0	C3:C4			plain	SUM(@C5:C9*2)	SUM(@C7:C11*2)
+InsertCellsDown	0	C3:C4			plain	SUM(ABS(@C5:C9))	SUM(ABS(@C7:C11))
+InsertCellsDown	0	C3:C4			plain	SUM(-@C5:C9,D1:D3)	SUM(-@C7:C11,D1:D3)
+InsertCellsDown	0	C3:C4			plain	SUM((C5:C9))	SUM((C7:C11))
+InsertCellsDown	0	C3:C4			plain	SUM((C5:C9,D5:D6))	SUM((C7:C11,D5:D6))
+InsertCellsDown	0	C3:C4			plain	SUM(C5:C9 B5:D5)	SUM(C7:C11 B5:D5)
+InsertCellsDown	0	C3:C4			plain	@C5:C9 B5:D5	@C7:C11 B5:D5
+InsertCellsDown	0	C3:C4			plain	AND(@C5:C9>1)	AND(@C7:C11>1)
+InsertCellsDown	0	C3:C4			plain	INDEX(C5:C9,2)	INDEX(C7:C11,2)
+InsertCellsDown	0	C3:C4			plain	@INDEX(C5:C9*2,2)	@INDEX(C7:C11*2,2)
+InsertCellsDown	0	C3:C4			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@C7:C11)
+InsertCellsDown	0	C3:C4			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@C7:C11=1)*1,0))
+InsertCellsDown	0	C3:C4			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C7:C11,1):C11)
+InsertCellsDown	0	C3:C4			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C7:C11,A:B,2)
+InsertCellsDown	0	C3:C4			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+InsertCellsDown	0	C3:C4			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C7:C11,A:A,B:B)
+InsertCellsDown	0	C3:C4			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C7:C11,D5:D9)
+InsertCellsDown	0	C3:C4			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C7:C11*2,0)
+InsertCellsDown	0	C3:C4			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C7:C11>1),C7:C11)
+InsertCellsDown	0	C3:C4			plain	SUMIF(C5:C9,1)	SUMIF(C7:C11,1)
+InsertCellsDown	0	C3:C4			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@C7:C11)
+InsertCellsDown	0	C3:C4			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@C7:C11)
+InsertCellsDown	0	C3:C4			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@C7:C11))
+InsertCellsDown	0	C3:C4			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C7:C11)
+InsertCellsDown	0	C3:C4			plain	ROWS(C5:C9)	ROWS(C7:C11)
+InsertCellsDown	0	C3:C4			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C7:C11,C7:C11)
+InsertCellsDown	0	C3:C4			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C7:C11>1)*(D5:D9<9))
+InsertCellsDown	0	C3:C4			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C7:C11,1)="a"))
+InsertCellsDown	0	C3:C4			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C7:C11)))
+InsertCellsDown	0	C3:C4			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C7:C11>1,1,2))
+InsertCellsDown	0	C3:C4			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C7:C11,0))
+InsertCellsDown	0	C3:C4			plain	MEDIAN(C5:C9)	MEDIAN(C7:C11)
+InsertCellsDown	0	C3:C4			plain	LARGE(C5:C9,2)	LARGE(C7:C11,2)
+InsertCellsDown	0	C3:C4			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@C7:C11)
+InsertCellsDown	0	C3:C4			plain	RANK(1,C5:C9)	RANK(1,C7:C11)
+InsertCellsDown	0	C3:C4			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C7:C11)
+InsertCellsDown	0	C3:C4			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C7:C11,1,2)
+InsertCellsDown	0	C3:C4			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	@IFS(@C5:C9>1,2)	@IFS(@C7:C11>1,2)
+InsertCellsDown	0	C3:C4			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C7:C11,C7:C11>1)
+InsertCellsDown	0	C3:C4			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C7:C11*2))
+InsertCellsDown	0	C3:C4			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C7:C11*2,SUM(x))
+InsertCellsDown	0	C3:C4			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C7:C11*2)
+InsertCellsDown	0	C3:C4			plain	HYPERLINK(@C5:C9)	HYPERLINK(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	@C:C*2	@C:C*2
+InsertCellsDown	0	C3:C4			plain	@5:5*2	@5:5*2
+InsertCellsDown	0	C3:C4			plain	C5*2	C7*2
+InsertCellsDown	0	C3:C4			plain	@C5:C5*2	@C7:C7*2
+InsertCellsDown	0	C3:C4			plain	@C5:C9*2+C6	@C7:C11*2+C8
+InsertCellsDown	0	C3:C4			plain	@C5:C9*2+D1	@C7:C11*2+D1
+InsertCellsDown	0	C3:C4			plain	@C5:C9*2+SUM(C6:C7)	@C7:C11*2+SUM(C8:C9)
+InsertCellsDown	0	C3:C4			plain	@C5:C9*2+SUM(C6:C12)	@C7:C11*2+SUM(C8:C14)
+InsertCellsDown	0	C3:C4			plain	@C5:C9*2+NOW()	@C7:C11*2+NOW()
+InsertCellsDown	0	C3:C4			plain	@A5:A9*2+@C5:C9	@A5:A9*2+@C7:C11
+InsertCellsDown	0	C3:C4			plain	global_name+@C5:C9	global_name+@C7:C11
+InsertCellsDown	0	C3:C4			plain	ISBLANK(@C5:C9)	ISBLANK(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	YEAR(@C5:C9)	YEAR(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	CONCAT(C5:C9)	CONCAT(C7:C11)
+InsertCellsDown	0	C3:C4			plain	CONCATENATE(@C5:C9)	CONCATENATE(@C7:C11)
+InsertCellsDown	0	C3:C4			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C7:C11)
+InsertCellsDown	0	A6:D6			plain	@C5:C9	@C5:C10
+InsertCellsDown	0	A6:D6			plain	@C5:C9*2	@C5:C10*2
+InsertCellsDown	0	A6:D6			plain	-@C5:C9	-@C5:C10
+InsertCellsDown	0	A6:D6			plain	+@C5:C9	+@C5:C10
+InsertCellsDown	0	A6:D6			plain	(@C5:C9)	(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	@Data!C5:C9*2	@Data!C5:C10*2
+InsertCellsDown	0	A6:D6			plain	@C5:C9&@C5:C9	@C5:C10&@C5:C10
+InsertCellsDown	0	A6:D6			plain	@C5:C9=1	@C5:C10=1
+InsertCellsDown	0	A6:D6			plain	ABS(@C5:C9)	ABS(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	LEFT(@C5:C9,1)	LEFT(@C5:C10,1)
+InsertCellsDown	0	A6:D6			plain	ROUND(@C5:C9,1)	ROUND(@C5:C10,1)
+InsertCellsDown	0	A6:D6			plain	ISERR(@C5:C9)	ISERR(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	IF(@C5:C9>1,1,2)	IF(@C5:C10>1,1,2)
+InsertCellsDown	0	A6:D6			plain	@IF(TRUE,C5:C9)	@IF(TRUE,C5:C10)
+InsertCellsDown	0	A6:D6			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C10)
+InsertCellsDown	0	A6:D6			plain	SUM(C5:C9)	SUM(C5:C10)
+InsertCellsDown	0	A6:D6			plain	SUM(@C5:C9*2)	SUM(@C5:C10*2)
+InsertCellsDown	0	A6:D6			plain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C10))
+InsertCellsDown	0	A6:D6			plain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C10,D1:D3)
+InsertCellsDown	0	A6:D6			plain	SUM((C5:C9))	SUM((C5:C10))
+InsertCellsDown	0	A6:D6			plain	SUM((C5:C9,D5:D6))	SUM((C5:C10,D5:D7))
+InsertCellsDown	0	A6:D6			plain	SUM(C5:C9 B5:D5)	SUM(C5:C10 B5:D5)
+InsertCellsDown	0	A6:D6			plain	@C5:C9 B5:D5	@C5:C10 B5:D5
+InsertCellsDown	0	A6:D6			plain	AND(@C5:C9>1)	AND(@C5:C10>1)
+InsertCellsDown	0	A6:D6			plain	INDEX(C5:C9,2)	INDEX(C5:C10,2)
+InsertCellsDown	0	A6:D6			plain	@INDEX(C5:C9*2,2)	@INDEX(C5:C10*2,2)
+InsertCellsDown	0	A6:D6			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D10,@C5:C10)
+InsertCellsDown	0	A6:D6			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D10,MATCH(1,(@C5:C10=1)*1,0))
+InsertCellsDown	0	A6:D6			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C5:C10,1):C10)
+InsertCellsDown	0	A6:D6			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C10,A:B,2)
+InsertCellsDown	0	A6:D6			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D10,2)
+InsertCellsDown	0	A6:D6			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C10,A:A,B:B)
+InsertCellsDown	0	A6:D6			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C5:C10,D5:D10)
+InsertCellsDown	0	A6:D6			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C10*2,0)
+InsertCellsDown	0	A6:D6			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C5:C10>1),C5:C10)
+InsertCellsDown	0	A6:D6			plain	SUMIF(C5:C9,1)	SUMIF(C5:C10,1)
+InsertCellsDown	0	A6:D6			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D10,@C5:C10)
+InsertCellsDown	0	A6:D6			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D10,@C5:C10)
+InsertCellsDown	0	A6:D6			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D10,@C5:C10))
+InsertCellsDown	0	A6:D6			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C5:C10)
+InsertCellsDown	0	A6:D6			plain	ROWS(C5:C9)	ROWS(C5:C10)
+InsertCellsDown	0	A6:D6			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C5:C10,C5:C10)
+InsertCellsDown	0	A6:D6			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C5:C10>1)*(D5:D10<9))
+InsertCellsDown	0	A6:D6			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C5:C10,1)="a"))
+InsertCellsDown	0	A6:D6			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C10)))
+InsertCellsDown	0	A6:D6			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C10>1,1,2))
+InsertCellsDown	0	A6:D6			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C10,0))
+InsertCellsDown	0	A6:D6			plain	MEDIAN(C5:C9)	MEDIAN(C5:C10)
+InsertCellsDown	0	A6:D6			plain	LARGE(C5:C9,2)	LARGE(C5:C10,2)
+InsertCellsDown	0	A6:D6			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D10,@C5:C10)
+InsertCellsDown	0	A6:D6			plain	RANK(1,C5:C9)	RANK(1,C5:C10)
+InsertCellsDown	0	A6:D6			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C5:C10)
+InsertCellsDown	0	A6:D6			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C10,1,2)
+InsertCellsDown	0	A6:D6			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	@IFS(@C5:C9>1,2)	@IFS(@C5:C10>1,2)
+InsertCellsDown	0	A6:D6			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C5:C10,C5:C10>1)
+InsertCellsDown	0	A6:D6			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C5:C10*2))
+InsertCellsDown	0	A6:D6			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C10*2,SUM(x))
+InsertCellsDown	0	A6:D6			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C5:C10*2)
+InsertCellsDown	0	A6:D6			plain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	@C:C*2	@C:C*2
+InsertCellsDown	0	A6:D6			plain	@5:5*2	@5:5*2
+InsertCellsDown	0	A6:D6			plain	C5*2	C5*2
+InsertCellsDown	0	A6:D6			plain	@C5:C5*2	@C5:C5*2
+InsertCellsDown	0	A6:D6			plain	@C5:C9*2+C6	@C5:C10*2+C7
+InsertCellsDown	0	A6:D6			plain	@C5:C9*2+D1	@C5:C10*2+D1
+InsertCellsDown	0	A6:D6			plain	@C5:C9*2+SUM(C6:C7)	@C5:C10*2+SUM(C7:C8)
+InsertCellsDown	0	A6:D6			plain	@C5:C9*2+SUM(C6:C12)	@C5:C10*2+SUM(C7:C13)
+InsertCellsDown	0	A6:D6			plain	@C5:C9*2+NOW()	@C5:C10*2+NOW()
+InsertCellsDown	0	A6:D6			plain	@A5:A9*2+@C5:C9	@A5:A10*2+@C5:C10
+InsertCellsDown	0	A6:D6			plain	global_name+@C5:C9	global_name+@C5:C10
+InsertCellsDown	0	A6:D6			plain	ISBLANK(@C5:C9)	ISBLANK(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	YEAR(@C5:C9)	YEAR(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	CONCAT(C5:C9)	CONCAT(C5:C10)
+InsertCellsDown	0	A6:D6			plain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C10)
+InsertCellsDown	0	A6:D6			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C5:C10)
+InsertCellsRight	0	A5:A9			plain	@C5:C9	@D5:D9
+InsertCellsRight	0	A5:A9			plain	@C5:C9*2	@D5:D9*2
+InsertCellsRight	0	A5:A9			plain	-@C5:C9	-@D5:D9
+InsertCellsRight	0	A5:A9			plain	+@C5:C9	+@D5:D9
+InsertCellsRight	0	A5:A9			plain	(@C5:C9)	(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	@Data!C5:C9*2	@Data!D5:D9*2
+InsertCellsRight	0	A5:A9			plain	@C5:C9&@C5:C9	@D5:D9&@D5:D9
+InsertCellsRight	0	A5:A9			plain	@C5:C9=1	@D5:D9=1
+InsertCellsRight	0	A5:A9			plain	ABS(@C5:C9)	ABS(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	LEFT(@C5:C9,1)	LEFT(@D5:D9,1)
+InsertCellsRight	0	A5:A9			plain	ROUND(@C5:C9,1)	ROUND(@D5:D9,1)
+InsertCellsRight	0	A5:A9			plain	ISERR(@C5:C9)	ISERR(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	IF(@C5:C9>1,1,2)	IF(@D5:D9>1,1,2)
+InsertCellsRight	0	A5:A9			plain	@IF(TRUE,C5:C9)	@IF(TRUE,D5:D9)
+InsertCellsRight	0	A5:A9			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@D5:D9)
+InsertCellsRight	0	A5:A9			plain	SUM(C5:C9)	SUM(D5:D9)
+InsertCellsRight	0	A5:A9			plain	SUM(@C5:C9*2)	SUM(@D5:D9*2)
+InsertCellsRight	0	A5:A9			plain	SUM(ABS(@C5:C9))	SUM(ABS(@D5:D9))
+InsertCellsRight	0	A5:A9			plain	SUM(-@C5:C9,D1:D3)	SUM(-@D5:D9,D1:D3)
+InsertCellsRight	0	A5:A9			plain	SUM((C5:C9))	SUM((D5:D9))
+InsertCellsRight	0	A5:A9			plain	SUM((C5:C9,D5:D6))	SUM((D5:D9,E5:E6))
+InsertCellsRight	0	A5:A9			plain	SUM(C5:C9 B5:D5)	SUM(D5:D9 C5:E5)
+InsertCellsRight	0	A5:A9			plain	@C5:C9 B5:D5	@D5:D9 C5:E5
+InsertCellsRight	0	A5:A9			plain	AND(@C5:C9>1)	AND(@D5:D9>1)
+InsertCellsRight	0	A5:A9			plain	INDEX(C5:C9,2)	INDEX(D5:D9,2)
+InsertCellsRight	0	A5:A9			plain	@INDEX(C5:C9*2,2)	@INDEX(D5:D9*2,2)
+InsertCellsRight	0	A5:A9			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@D5:D9)
+InsertCellsRight	0	A5:A9			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@D5:D9=1)*1,0))
+InsertCellsRight	0	A5:A9			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(D5:D9,1):D9)
+InsertCellsRight	0	A5:A9			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@D5:D9,A:B,2)
+InsertCellsRight	0	A5:A9			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,D5:E9,2)
+InsertCellsRight	0	A5:A9			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@D5:D9,A:A,B:B)
+InsertCellsRight	0	A5:A9			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,D5:D9,E5:E9)
+InsertCellsRight	0	A5:A9			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@D5:D9*2,0)
+InsertCellsRight	0	A5:A9			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(D5:D9>1),D5:D9)
+InsertCellsRight	0	A5:A9			plain	SUMIF(C5:C9,1)	SUMIF(D5:D9,1)
+InsertCellsRight	0	A5:A9			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@D5:D9)
+InsertCellsRight	0	A5:A9			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@D5:D9)
+InsertCellsRight	0	A5:A9			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@D5:D9))
+InsertCellsRight	0	A5:A9			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,D5:D9)
+InsertCellsRight	0	A5:A9			plain	ROWS(C5:C9)	ROWS(D5:D9)
+InsertCellsRight	0	A5:A9			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(D5:D9,D5:D9)
+InsertCellsRight	0	A5:A9			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((D5:D9>1)*(E5:E9<9))
+InsertCellsRight	0	A5:A9			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(D5:D9,1)="a"))
+InsertCellsRight	0	A5:A9			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",D5:D9)))
+InsertCellsRight	0	A5:A9			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@D5:D9>1,1,2))
+InsertCellsRight	0	A5:A9			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@D5:D9,0))
+InsertCellsRight	0	A5:A9			plain	MEDIAN(C5:C9)	MEDIAN(D5:D9)
+InsertCellsRight	0	A5:A9			plain	LARGE(C5:C9,2)	LARGE(D5:D9,2)
+InsertCellsRight	0	A5:A9			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@D5:D9)
+InsertCellsRight	0	A5:A9			plain	RANK(1,C5:C9)	RANK(1,D5:D9)
+InsertCellsRight	0	A5:A9			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,D5:D9)
+InsertCellsRight	0	A5:A9			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@D5:D9,1,2)
+InsertCellsRight	0	A5:A9			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	@IFS(@C5:C9>1,2)	@IFS(@D5:D9>1,2)
+InsertCellsRight	0	A5:A9			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(D5:D9,D5:D9>1)
+InsertCellsRight	0	A5:A9			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(D5:D9*2))
+InsertCellsRight	0	A5:A9			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@D5:D9*2,SUM(x))
+InsertCellsRight	0	A5:A9			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@D5:D9*2)
+InsertCellsRight	0	A5:A9			plain	HYPERLINK(@C5:C9)	HYPERLINK(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	@C:C*2	@C:C*2
+InsertCellsRight	0	A5:A9			plain	@5:5*2	@5:5*2
+InsertCellsRight	0	A5:A9			plain	C5*2	D5*2
+InsertCellsRight	0	A5:A9			plain	@C5:C5*2	@D5:D5*2
+InsertCellsRight	0	A5:A9			plain	@C5:C9*2+C6	@D5:D9*2+D6
+InsertCellsRight	0	A5:A9			plain	@C5:C9*2+D1	@D5:D9*2+D1
+InsertCellsRight	0	A5:A9			plain	@C5:C9*2+SUM(C6:C7)	@D5:D9*2+SUM(D6:D7)
+InsertCellsRight	0	A5:A9			plain	@C5:C9*2+SUM(C6:C12)	@D5:D9*2+SUM(C6:C12)
+InsertCellsRight	0	A5:A9			plain	@C5:C9*2+NOW()	@D5:D9*2+NOW()
+InsertCellsRight	0	A5:A9			plain	@A5:A9*2+@C5:C9	@B5:B9*2+@D5:D9
+InsertCellsRight	0	A5:A9			plain	global_name+@C5:C9	global_name+@D5:D9
+InsertCellsRight	0	A5:A9			plain	ISBLANK(@C5:C9)	ISBLANK(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	YEAR(@C5:C9)	YEAR(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	CONCAT(C5:C9)	CONCAT(D5:D9)
+InsertCellsRight	0	A5:A9			plain	CONCATENATE(@C5:C9)	CONCATENATE(@D5:D9)
+InsertCellsRight	0	A5:A9			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,D5:D9)
+DeleteCellsUp	0	A3:D5			plain	@C5:C9	@C3:C6
+DeleteCellsUp	0	A3:D5			plain	@C5:C9*2	@C3:C6*2
+DeleteCellsUp	0	A3:D5			plain	-@C5:C9	-@C3:C6
+DeleteCellsUp	0	A3:D5			plain	+@C5:C9	+@C3:C6
+DeleteCellsUp	0	A3:D5			plain	(@C5:C9)	(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	@Data!C5:C9*2	@Data!C3:C6*2
+DeleteCellsUp	0	A3:D5			plain	@C5:C9&@C5:C9	@C3:C6&@C3:C6
+DeleteCellsUp	0	A3:D5			plain	@C5:C9=1	@C3:C6=1
+DeleteCellsUp	0	A3:D5			plain	ABS(@C5:C9)	ABS(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	LEFT(@C5:C9,1)	LEFT(@C3:C6,1)
+DeleteCellsUp	0	A3:D5			plain	ROUND(@C5:C9,1)	ROUND(@C3:C6,1)
+DeleteCellsUp	0	A3:D5			plain	ISERR(@C5:C9)	ISERR(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	IF(@C5:C9>1,1,2)	IF(@C3:C6>1,1,2)
+DeleteCellsUp	0	A3:D5			plain	@IF(TRUE,C5:C9)	@IF(TRUE,C3:C6)
+DeleteCellsUp	0	A3:D5			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	SUM(C5:C9)	SUM(C3:C6)
+DeleteCellsUp	0	A3:D5			plain	SUM(@C5:C9*2)	SUM(@C3:C6*2)
+DeleteCellsUp	0	A3:D5			plain	SUM(ABS(@C5:C9))	SUM(ABS(@C3:C6))
+DeleteCellsUp	0	A3:D5			plain	SUM(-@C5:C9,D1:D3)	SUM(-@C3:C6,D1:D2)
+DeleteCellsUp	0	A3:D5			plain	SUM((C5:C9))	SUM((C3:C6))
+DeleteCellsUp	0	A3:D5			plain	SUM((C5:C9,D5:D6))	SUM((C3:C6,D3:D3))
+DeleteCellsUp	0	A3:D5			plain	SUM(C5:C9 B5:D5)	SUM(C3:C6 #REF!)
+DeleteCellsUp	0	A3:D5			plain	@C5:C9 B5:D5	@C3:C6 #REF!
+DeleteCellsUp	0	A3:D5			plain	AND(@C5:C9>1)	AND(@C3:C6>1)
+DeleteCellsUp	0	A3:D5			plain	INDEX(C5:C9,2)	INDEX(C3:C6,2)
+DeleteCellsUp	0	A3:D5			plain	@INDEX(C5:C9*2,2)	@INDEX(C3:C6*2,2)
+DeleteCellsUp	0	A3:D5			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D6,@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D6,MATCH(1,(@C3:C6=1)*1,0))
+DeleteCellsUp	0	A3:D5			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C3:C6,1):C6)
+DeleteCellsUp	0	A3:D5			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C3:C6,A:B,2)
+DeleteCellsUp	0	A3:D5			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C3:D6,2)
+DeleteCellsUp	0	A3:D5			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C3:C6,A:A,B:B)
+DeleteCellsUp	0	A3:D5			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C3:C6,D3:D6)
+DeleteCellsUp	0	A3:D5			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C3:C6*2,0)
+DeleteCellsUp	0	A3:D5			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C3:C6>1),C3:C6)
+DeleteCellsUp	0	A3:D5			plain	SUMIF(C5:C9,1)	SUMIF(C3:C6,1)
+DeleteCellsUp	0	A3:D5			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D6,@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D6,@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D6,@C3:C6))
+DeleteCellsUp	0	A3:D5			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C3:C6)
+DeleteCellsUp	0	A3:D5			plain	ROWS(C5:C9)	ROWS(C3:C6)
+DeleteCellsUp	0	A3:D5			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C3:C6,C3:C6)
+DeleteCellsUp	0	A3:D5			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C3:C6>1)*(D3:D6<9))
+DeleteCellsUp	0	A3:D5			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C3:C6,1)="a"))
+DeleteCellsUp	0	A3:D5			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C3:C6)))
+DeleteCellsUp	0	A3:D5			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C3:C6>1,1,2))
+DeleteCellsUp	0	A3:D5			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C3:C6,0))
+DeleteCellsUp	0	A3:D5			plain	MEDIAN(C5:C9)	MEDIAN(C3:C6)
+DeleteCellsUp	0	A3:D5			plain	LARGE(C5:C9,2)	LARGE(C3:C6,2)
+DeleteCellsUp	0	A3:D5			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D6,@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	RANK(1,C5:C9)	RANK(1,C3:C6)
+DeleteCellsUp	0	A3:D5			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C3:C6)
+DeleteCellsUp	0	A3:D5			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C3:C6,1,2)
+DeleteCellsUp	0	A3:D5			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	@IFS(@C5:C9>1,2)	@IFS(@C3:C6>1,2)
+DeleteCellsUp	0	A3:D5			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C3:C6,C3:C6>1)
+DeleteCellsUp	0	A3:D5			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C3:C6*2))
+DeleteCellsUp	0	A3:D5			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C3:C6*2,SUM(x))
+DeleteCellsUp	0	A3:D5			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C3:C6*2)
+DeleteCellsUp	0	A3:D5			plain	HYPERLINK(@C5:C9)	HYPERLINK(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	@C:C*2	@C:C*2
+DeleteCellsUp	0	A3:D5			plain	@5:5*2	@5:5*2
+DeleteCellsUp	0	A3:D5			plain	C5*2	#REF!*2
+DeleteCellsUp	0	A3:D5			plain	@C5:C5*2	@#REF!*2
+DeleteCellsUp	0	A3:D5			plain	@C5:C9*2+C6	@C3:C6*2+C3
+DeleteCellsUp	0	A3:D5			plain	@C5:C9*2+D1	@C3:C6*2+D1
+DeleteCellsUp	0	A3:D5			plain	@C5:C9*2+SUM(C6:C7)	@C3:C6*2+SUM(C3:C4)
+DeleteCellsUp	0	A3:D5			plain	@C5:C9*2+SUM(C6:C12)	@C3:C6*2+SUM(C3:C9)
+DeleteCellsUp	0	A3:D5			plain	@C5:C9*2+NOW()	@C3:C6*2+NOW()
+DeleteCellsUp	0	A3:D5			plain	@A5:A9*2+@C5:C9	@A3:A6*2+@C3:C6
+DeleteCellsUp	0	A3:D5			plain	global_name+@C5:C9	global_name+@C3:C6
+DeleteCellsUp	0	A3:D5			plain	ISBLANK(@C5:C9)	ISBLANK(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	YEAR(@C5:C9)	YEAR(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	CONCAT(C5:C9)	CONCAT(C3:C6)
+DeleteCellsUp	0	A3:D5			plain	CONCATENATE(@C5:C9)	CONCATENATE(@C3:C6)
+DeleteCellsUp	0	A3:D5			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C3:C6)
+DeleteCellsUp	0	C5:C9			plain	@C5:C9	@#REF!
+DeleteCellsUp	0	C5:C9			plain	@C5:C9*2	@#REF!*2
+DeleteCellsUp	0	C5:C9			plain	-@C5:C9	-@#REF!
+DeleteCellsUp	0	C5:C9			plain	+@C5:C9	+@#REF!
+DeleteCellsUp	0	C5:C9			plain	(@C5:C9)	(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	@Data!C5:C9*2	@Data!#REF!*2
+DeleteCellsUp	0	C5:C9			plain	@C5:C9&@C5:C9	@#REF!&@#REF!
+DeleteCellsUp	0	C5:C9			plain	@C5:C9=1	@#REF!=1
+DeleteCellsUp	0	C5:C9			plain	ABS(@C5:C9)	ABS(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	LEFT(@C5:C9,1)	LEFT(@#REF!,1)
+DeleteCellsUp	0	C5:C9			plain	ROUND(@C5:C9,1)	ROUND(@#REF!,1)
+DeleteCellsUp	0	C5:C9			plain	ISERR(@C5:C9)	ISERR(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	IF(@C5:C9>1,1,2)	IF(@#REF!>1,1,2)
+DeleteCellsUp	0	C5:C9			plain	@IF(TRUE,C5:C9)	@IF(TRUE,#REF!)
+DeleteCellsUp	0	C5:C9			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@#REF!)
+DeleteCellsUp	0	C5:C9			plain	SUM(C5:C9)	SUM(#REF!)
+DeleteCellsUp	0	C5:C9			plain	SUM(@C5:C9*2)	SUM(@#REF!*2)
+DeleteCellsUp	0	C5:C9			plain	SUM(ABS(@C5:C9))	SUM(ABS(@#REF!))
+DeleteCellsUp	0	C5:C9			plain	SUM(-@C5:C9,D1:D3)	SUM(-@#REF!,D1:D3)
+DeleteCellsUp	0	C5:C9			plain	SUM((C5:C9))	SUM((#REF!))
+DeleteCellsUp	0	C5:C9			plain	SUM((C5:C9,D5:D6))	SUM((#REF!,D5:D6))
+DeleteCellsUp	0	C5:C9			plain	SUM(C5:C9 B5:D5)	SUM(#REF! B5:D5)
+DeleteCellsUp	0	C5:C9			plain	@C5:C9 B5:D5	@#REF! B5:D5
+DeleteCellsUp	0	C5:C9			plain	AND(@C5:C9>1)	AND(@#REF!>1)
+DeleteCellsUp	0	C5:C9			plain	INDEX(C5:C9,2)	INDEX(#REF!,2)
+DeleteCellsUp	0	C5:C9			plain	@INDEX(C5:C9*2,2)	@INDEX(#REF!*2,2)
+DeleteCellsUp	0	C5:C9			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@#REF!)
+DeleteCellsUp	0	C5:C9			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@#REF!=1)*1,0))
+DeleteCellsUp	0	C5:C9			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(#REF!,1):#REF!)
+DeleteCellsUp	0	C5:C9			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@#REF!,A:B,2)
+DeleteCellsUp	0	C5:C9			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,D5:D9,2)
+DeleteCellsUp	0	C5:C9			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@#REF!,A:A,B:B)
+DeleteCellsUp	0	C5:C9			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,#REF!,D5:D9)
+DeleteCellsUp	0	C5:C9			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@#REF!*2,0)
+DeleteCellsUp	0	C5:C9			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(#REF!>1),#REF!)
+DeleteCellsUp	0	C5:C9			plain	SUMIF(C5:C9,1)	SUMIF(#REF!,1)
+DeleteCellsUp	0	C5:C9			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@#REF!)
+DeleteCellsUp	0	C5:C9			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@#REF!)
+DeleteCellsUp	0	C5:C9			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@#REF!))
+DeleteCellsUp	0	C5:C9			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,#REF!)
+DeleteCellsUp	0	C5:C9			plain	ROWS(C5:C9)	ROWS(#REF!)
+DeleteCellsUp	0	C5:C9			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(#REF!,#REF!)
+DeleteCellsUp	0	C5:C9			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((#REF!>1)*(D5:D9<9))
+DeleteCellsUp	0	C5:C9			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(#REF!,1)="a"))
+DeleteCellsUp	0	C5:C9			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",#REF!)))
+DeleteCellsUp	0	C5:C9			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@#REF!>1,1,2))
+DeleteCellsUp	0	C5:C9			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@#REF!,0))
+DeleteCellsUp	0	C5:C9			plain	MEDIAN(C5:C9)	MEDIAN(#REF!)
+DeleteCellsUp	0	C5:C9			plain	LARGE(C5:C9,2)	LARGE(#REF!,2)
+DeleteCellsUp	0	C5:C9			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@#REF!)
+DeleteCellsUp	0	C5:C9			plain	RANK(1,C5:C9)	RANK(1,#REF!)
+DeleteCellsUp	0	C5:C9			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,#REF!)
+DeleteCellsUp	0	C5:C9			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@#REF!,1,2)
+DeleteCellsUp	0	C5:C9			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	@IFS(@C5:C9>1,2)	@IFS(@#REF!>1,2)
+DeleteCellsUp	0	C5:C9			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(#REF!,#REF!>1)
+DeleteCellsUp	0	C5:C9			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(#REF!*2))
+DeleteCellsUp	0	C5:C9			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@#REF!*2,SUM(x))
+DeleteCellsUp	0	C5:C9			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@#REF!*2)
+DeleteCellsUp	0	C5:C9			plain	HYPERLINK(@C5:C9)	HYPERLINK(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	@C:C*2	@C:C*2
+DeleteCellsUp	0	C5:C9			plain	@5:5*2	@5:5*2
+DeleteCellsUp	0	C5:C9			plain	C5*2	#REF!*2
+DeleteCellsUp	0	C5:C9			plain	@C5:C5*2	@#REF!*2
+DeleteCellsUp	0	C5:C9			plain	@C5:C9*2+C6	@#REF!*2+#REF!
+DeleteCellsUp	0	C5:C9			plain	@C5:C9*2+D1	@#REF!*2+D1
+DeleteCellsUp	0	C5:C9			plain	@C5:C9*2+SUM(C6:C7)	@#REF!*2+SUM(#REF!)
+DeleteCellsUp	0	C5:C9			plain	@C5:C9*2+SUM(C6:C12)	@#REF!*2+SUM(C5:C7)
+DeleteCellsUp	0	C5:C9			plain	@C5:C9*2+NOW()	@#REF!*2+NOW()
+DeleteCellsUp	0	C5:C9			plain	@A5:A9*2+@C5:C9	@A5:A9*2+@#REF!
+DeleteCellsUp	0	C5:C9			plain	global_name+@C5:C9	global_name+@#REF!
+DeleteCellsUp	0	C5:C9			plain	ISBLANK(@C5:C9)	ISBLANK(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	YEAR(@C5:C9)	YEAR(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	CONCAT(C5:C9)	CONCAT(#REF!)
+DeleteCellsUp	0	C5:C9			plain	CONCATENATE(@C5:C9)	CONCATENATE(@#REF!)
+DeleteCellsUp	0	C5:C9			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9	@#REF!
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9*2	@#REF!*2
+DeleteCellsLeft	0	C5:C9			plain	-@C5:C9	-@#REF!
+DeleteCellsLeft	0	C5:C9			plain	+@C5:C9	+@#REF!
+DeleteCellsLeft	0	C5:C9			plain	(@C5:C9)	(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@Data!C5:C9*2	@Data!#REF!*2
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9&@C5:C9	@#REF!&@#REF!
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9=1	@#REF!=1
+DeleteCellsLeft	0	C5:C9			plain	ABS(@C5:C9)	ABS(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	LEFT(@C5:C9,1)	LEFT(@#REF!,1)
+DeleteCellsLeft	0	C5:C9			plain	ROUND(@C5:C9,1)	ROUND(@#REF!,1)
+DeleteCellsLeft	0	C5:C9			plain	ISERR(@C5:C9)	ISERR(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	IF(@C5:C9>1,1,2)	IF(@#REF!>1,1,2)
+DeleteCellsLeft	0	C5:C9			plain	@IF(TRUE,C5:C9)	@IF(TRUE,#REF!)
+DeleteCellsLeft	0	C5:C9			plain	IF(TRUE,-@C5:C9)	IF(TRUE,-@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	SUM(C5:C9)	SUM(#REF!)
+DeleteCellsLeft	0	C5:C9			plain	SUM(@C5:C9*2)	SUM(@#REF!*2)
+DeleteCellsLeft	0	C5:C9			plain	SUM(ABS(@C5:C9))	SUM(ABS(@#REF!))
+DeleteCellsLeft	0	C5:C9			plain	SUM(-@C5:C9,D1:D3)	SUM(-@#REF!,D1:D3)
+DeleteCellsLeft	0	C5:C9			plain	SUM((C5:C9))	SUM((#REF!))
+DeleteCellsLeft	0	C5:C9			plain	SUM((C5:C9,D5:D6))	SUM((#REF!,C5:C6))
+DeleteCellsLeft	0	C5:C9			plain	SUM(C5:C9 B5:D5)	SUM(#REF! B5:C5)
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9 B5:D5	@#REF! B5:C5
+DeleteCellsLeft	0	C5:C9			plain	AND(@C5:C9>1)	AND(@#REF!>1)
+DeleteCellsLeft	0	C5:C9			plain	INDEX(C5:C9,2)	INDEX(#REF!,2)
+DeleteCellsLeft	0	C5:C9			plain	@INDEX(C5:C9*2,2)	@INDEX(#REF!*2,2)
+DeleteCellsLeft	0	C5:C9			plain	@INDEX(D1:D9,@C5:C9)	@INDEX(D1:D9,@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(D1:D9,MATCH(1,(@#REF!=1)*1,0))
+DeleteCellsLeft	0	C5:C9			plain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(#REF!,1):#REF!)
+DeleteCellsLeft	0	C5:C9			plain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@#REF!,A:B,2)
+DeleteCellsLeft	0	C5:C9			plain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:C9,2)
+DeleteCellsLeft	0	C5:C9			plain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@#REF!,A:A,B:B)
+DeleteCellsLeft	0	C5:C9			plain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,#REF!,C5:C9)
+DeleteCellsLeft	0	C5:C9			plain	MATCH(1,@C5:C9*2,0)	MATCH(1,@#REF!*2,0)
+DeleteCellsLeft	0	C5:C9			plain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(#REF!>1),#REF!)
+DeleteCellsLeft	0	C5:C9			plain	SUMIF(C5:C9,1)	SUMIF(#REF!,1)
+DeleteCellsLeft	0	C5:C9			plain	SUMIF(D1:D9,@C5:C9)	SUMIF(D1:D9,@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(D1:D9,@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(D1:D9,@#REF!))
+DeleteCellsLeft	0	C5:C9			plain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,#REF!)
+DeleteCellsLeft	0	C5:C9			plain	ROWS(C5:C9)	ROWS(#REF!)
+DeleteCellsLeft	0	C5:C9			plain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(#REF!,#REF!)
+DeleteCellsLeft	0	C5:C9			plain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((#REF!>1)*(C5:C9<9))
+DeleteCellsLeft	0	C5:C9			plain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(#REF!,1)="a"))
+DeleteCellsLeft	0	C5:C9			plain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",#REF!)))
+DeleteCellsLeft	0	C5:C9			plain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@#REF!>1,1,2))
+DeleteCellsLeft	0	C5:C9			plain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@#REF!,0))
+DeleteCellsLeft	0	C5:C9			plain	MEDIAN(C5:C9)	MEDIAN(#REF!)
+DeleteCellsLeft	0	C5:C9			plain	LARGE(C5:C9,2)	LARGE(#REF!,2)
+DeleteCellsLeft	0	C5:C9			plain	LARGE(D1:D9,@C5:C9)	LARGE(D1:D9,@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	RANK(1,C5:C9)	RANK(1,#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@CHOOSE(1,C5:C9)	@CHOOSE(1,#REF!)
+DeleteCellsLeft	0	C5:C9			plain	CHOOSE(@C5:C9,1,2)	CHOOSE(@#REF!,1,2)
+DeleteCellsLeft	0	C5:C9			plain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@IFS(@C5:C9>1,2)	@IFS(@#REF!>1,2)
+DeleteCellsLeft	0	C5:C9			plain	@SEQUENCE(@C5:C9)	@SEQUENCE(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@FILTER(C5:C9,C5:C9>1)	@FILTER(#REF!,#REF!>1)
+DeleteCellsLeft	0	C5:C9			plain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(#REF!*2))
+DeleteCellsLeft	0	C5:C9			plain	LET(x,@C5:C9*2,SUM(x))	LET(x,@#REF!*2,SUM(x))
+DeleteCellsLeft	0	C5:C9			plain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@#REF!*2)
+DeleteCellsLeft	0	C5:C9			plain	HYPERLINK(@C5:C9)	HYPERLINK(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@C:C*2	@C:C*2
+DeleteCellsLeft	0	C5:C9			plain	@5:5*2	@5:5*2
+DeleteCellsLeft	0	C5:C9			plain	C5*2	#REF!*2
+DeleteCellsLeft	0	C5:C9			plain	@C5:C5*2	@#REF!*2
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9*2+C6	@#REF!*2+#REF!
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9*2+D1	@#REF!*2+D1
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9*2+SUM(C6:C7)	@#REF!*2+SUM(#REF!)
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9*2+SUM(C6:C12)	@#REF!*2+SUM(C10:C12)
+DeleteCellsLeft	0	C5:C9			plain	@C5:C9*2+NOW()	@#REF!*2+NOW()
+DeleteCellsLeft	0	C5:C9			plain	@A5:A9*2+@C5:C9	@A5:A9*2+@#REF!
+DeleteCellsLeft	0	C5:C9			plain	global_name+@C5:C9	global_name+@#REF!
+DeleteCellsLeft	0	C5:C9			plain	ISBLANK(@C5:C9)	ISBLANK(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	YEAR(@C5:C9)	YEAR(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	CONCAT(C5:C9)	CONCAT(#REF!)
+DeleteCellsLeft	0	C5:C9			plain	CONCATENATE(@C5:C9)	CONCATENATE(@#REF!)
+DeleteCellsLeft	0	C5:C9			plain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,#REF!)
+Move	0	A1:J200	1	B3	movedplain	@C5:C9	@D7:D11
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2	@D7:D11*2
+Move	0	A1:J200	1	B3	movedplain	-@C5:C9	-@D7:D11
+Move	0	A1:J200	1	B3	movedplain	+@C5:C9	+@D7:D11
+Move	0	A1:J200	1	B3	movedplain	(@C5:C9)	(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	@C5:C9&@C5:C9	@D7:D11&@D7:D11
+Move	0	A1:J200	1	B3	movedplain	@C5:C9=1	@D7:D11=1
+Move	0	A1:J200	1	B3	movedplain	ABS(@C5:C9)	ABS(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	LEFT(@C5:C9,1)	LEFT(@D7:D11,1)
+Move	0	A1:J200	1	B3	movedplain	ROUND(@C5:C9,1)	ROUND(@D7:D11,1)
+Move	0	A1:J200	1	B3	movedplain	ISERR(@C5:C9)	ISERR(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	IF(@C5:C9>1,1,2)	IF(@D7:D11>1,1,2)
+Move	0	A1:J200	1	B3	movedplain	@IF(TRUE,C5:C9)	@IF(TRUE,D7:D11)
+Move	0	A1:J200	1	B3	movedplain	IF(TRUE,-@C5:C9)	IF(TRUE,-@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	SUM(C5:C9)	SUM(D7:D11)
+Move	0	A1:J200	1	B3	movedplain	SUM(@C5:C9*2)	SUM(@D7:D11*2)
+Move	0	A1:J200	1	B3	movedplain	SUM(ABS(@C5:C9))	SUM(ABS(@D7:D11))
+Move	0	A1:J200	1	B3	movedplain	SUM(-@C5:C9,D1:D3)	SUM(-@D7:D11,E3:E5)
+Move	0	A1:J200	1	B3	movedplain	SUM((C5:C9))	SUM((D7:D11))
+Move	0	A1:J200	1	B3	movedplain	SUM((C5:C9,D5:D6))	SUM((D7:D11,E7:E8))
+Move	0	A1:J200	1	B3	movedplain	SUM(C5:C9 B5:D5)	SUM(D7:D11 C7:E7)
+Move	0	A1:J200	1	B3	movedplain	@C5:C9 B5:D5	@D7:D11 C7:E7
+Move	0	A1:J200	1	B3	movedplain	AND(@C5:C9>1)	AND(@D7:D11>1)
+Move	0	A1:J200	1	B3	movedplain	INDEX(C5:C9,2)	INDEX(D7:D11,2)
+Move	0	A1:J200	1	B3	movedplain	@INDEX(C5:C9*2,2)	@INDEX(D7:D11*2,2)
+Move	0	A1:J200	1	B3	movedplain	@INDEX(D1:D9,@C5:C9)	@INDEX(E3:E11,@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(E3:E11,MATCH(1,(@D7:D11=1)*1,0))
+Move	0	A1:J200	1	B3	movedplain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(D7:D11,1):D11)
+Move	0	A1:J200	1	B3	movedplain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@D7:D11,B$3:C$202,2)
+Move	0	A1:J200	1	B3	movedplain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,D7:E11,2)
+Move	0	A1:J200	1	B3	movedplain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@D7:D11,B$3:B$202,C$3:C$202)
+Move	0	A1:J200	1	B3	movedplain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,D7:D11,E7:E11)
+Move	0	A1:J200	1	B3	movedplain	MATCH(1,@C5:C9*2,0)	MATCH(1,@D7:D11*2,0)
+Move	0	A1:J200	1	B3	movedplain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(D7:D11>1),D7:D11)
+Move	0	A1:J200	1	B3	movedplain	SUMIF(C5:C9,1)	SUMIF(D7:D11,1)
+Move	0	A1:J200	1	B3	movedplain	SUMIF(D1:D9,@C5:C9)	SUMIF(E3:E11,@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(E3:E11,@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(E3:E11,@D7:D11))
+Move	0	A1:J200	1	B3	movedplain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,D7:D11)
+Move	0	A1:J200	1	B3	movedplain	ROWS(C5:C9)	ROWS(D7:D11)
+Move	0	A1:J200	1	B3	movedplain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(D7:D11,D7:D11)
+Move	0	A1:J200	1	B3	movedplain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((D7:D11>1)*(E7:E11<9))
+Move	0	A1:J200	1	B3	movedplain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(D7:D11,1)="a"))
+Move	0	A1:J200	1	B3	movedplain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",D7:D11)))
+Move	0	A1:J200	1	B3	movedplain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@D7:D11>1,1,2))
+Move	0	A1:J200	1	B3	movedplain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@D7:D11,0))
+Move	0	A1:J200	1	B3	movedplain	MEDIAN(C5:C9)	MEDIAN(D7:D11)
+Move	0	A1:J200	1	B3	movedplain	LARGE(C5:C9,2)	LARGE(D7:D11,2)
+Move	0	A1:J200	1	B3	movedplain	LARGE(D1:D9,@C5:C9)	LARGE(E3:E11,@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	RANK(1,C5:C9)	RANK(1,D7:D11)
+Move	0	A1:J200	1	B3	movedplain	@CHOOSE(1,C5:C9)	@CHOOSE(1,D7:D11)
+Move	0	A1:J200	1	B3	movedplain	CHOOSE(@C5:C9,1,2)	CHOOSE(@D7:D11,1,2)
+Move	0	A1:J200	1	B3	movedplain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	@IFS(@C5:C9>1,2)	@IFS(@D7:D11>1,2)
+Move	0	A1:J200	1	B3	movedplain	@SEQUENCE(@C5:C9)	@SEQUENCE(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	@FILTER(C5:C9,C5:C9>1)	@FILTER(D7:D11,D7:D11>1)
+Move	0	A1:J200	1	B3	movedplain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(D7:D11*2))
+Move	0	A1:J200	1	B3	movedplain	LET(x,@C5:C9*2,SUM(x))	LET(x,@D7:D11*2,SUM(x))
+Move	0	A1:J200	1	B3	movedplain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@D7:D11*2)
+Move	0	A1:J200	1	B3	movedplain	HYPERLINK(@C5:C9)	HYPERLINK(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	@C:C*2	@D$3:D$202*2
+Move	0	A1:J200	1	B3	movedplain	@5:5*2	@$B7:$K7*2
+Move	0	A1:J200	1	B3	movedplain	C5*2	D7*2
+Move	0	A1:J200	1	B3	movedplain	@C5:C5*2	@D7:D7*2
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2+C6	@D7:D11*2+D8
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2+D1	@D7:D11*2+E3
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2+SUM(C6:C7)	@D7:D11*2+SUM(D8:D9)
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2+SUM(C6:C12)	@D7:D11*2+SUM(D8:D14)
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2+NOW()	@D7:D11*2+NOW()
+Move	0	A1:J200	1	B3	movedplain	@A5:A9*2+@C5:C9	@B7:B11*2+@D7:D11
+Move	0	A1:J200	1	B3	movedplain	global_name+@C5:C9	global_name+@D7:D11
+Move	0	A1:J200	1	B3	movedplain	ISBLANK(@C5:C9)	ISBLANK(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	YEAR(@C5:C9)	YEAR(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	CONCAT(C5:C9)	CONCAT(D7:D11)
+Move	0	A1:J200	1	B3	movedplain	CONCATENATE(@C5:C9)	CONCATENATE(@D7:D11)
+Move	0	A1:J200	1	B3	movedplain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,D7:D11)
+Move	0	A1:J200	1	B3	movedplain	@L5:L9*2	@Data!L5:L9*2
+Move	0	A1:J200	1	B3	movedplain	SUM(L5:L9)	SUM(Data!L5:L9)
+Move	0	A1:J200	1	B3	movedplain	@A:A*2	@B$3:B$202*2
+Move	0	A1:J200	1	B3	movedplain	@C5:C9*2+L5	@D7:D11*2+Data!L5
+Move	0	A1:J200	1	B3	movedplain	SUM(-@H5:L5)	SUM(-@I7:K7)
+Move	0	A1:J200	0	C4	movedplain	@C5:C9	@E8:E12
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2	@E8:E12*2
+Move	0	A1:J200	0	C4	movedplain	-@C5:C9	-@E8:E12
+Move	0	A1:J200	0	C4	movedplain	+@C5:C9	+@E8:E12
+Move	0	A1:J200	0	C4	movedplain	(@C5:C9)	(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	@C5:C9&@C5:C9	@E8:E12&@E8:E12
+Move	0	A1:J200	0	C4	movedplain	@C5:C9=1	@E8:E12=1
+Move	0	A1:J200	0	C4	movedplain	ABS(@C5:C9)	ABS(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	LEFT(@C5:C9,1)	LEFT(@E8:E12,1)
+Move	0	A1:J200	0	C4	movedplain	ROUND(@C5:C9,1)	ROUND(@E8:E12,1)
+Move	0	A1:J200	0	C4	movedplain	ISERR(@C5:C9)	ISERR(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	IF(@C5:C9>1,1,2)	IF(@E8:E12>1,1,2)
+Move	0	A1:J200	0	C4	movedplain	@IF(TRUE,C5:C9)	@IF(TRUE,E8:E12)
+Move	0	A1:J200	0	C4	movedplain	IF(TRUE,-@C5:C9)	IF(TRUE,-@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	SUM(C5:C9)	SUM(E8:E12)
+Move	0	A1:J200	0	C4	movedplain	SUM(@C5:C9*2)	SUM(@E8:E12*2)
+Move	0	A1:J200	0	C4	movedplain	SUM(ABS(@C5:C9))	SUM(ABS(@E8:E12))
+Move	0	A1:J200	0	C4	movedplain	SUM(-@C5:C9,D1:D3)	SUM(-@E8:E12,F4:F6)
+Move	0	A1:J200	0	C4	movedplain	SUM((C5:C9))	SUM((E8:E12))
+Move	0	A1:J200	0	C4	movedplain	SUM((C5:C9,D5:D6))	SUM((E8:E12,F8:F9))
+Move	0	A1:J200	0	C4	movedplain	SUM(C5:C9 B5:D5)	SUM(E8:E12 D8:F8)
+Move	0	A1:J200	0	C4	movedplain	@C5:C9 B5:D5	@E8:E12 D8:F8
+Move	0	A1:J200	0	C4	movedplain	AND(@C5:C9>1)	AND(@E8:E12>1)
+Move	0	A1:J200	0	C4	movedplain	INDEX(C5:C9,2)	INDEX(E8:E12,2)
+Move	0	A1:J200	0	C4	movedplain	@INDEX(C5:C9*2,2)	@INDEX(E8:E12*2,2)
+Move	0	A1:J200	0	C4	movedplain	@INDEX(D1:D9,@C5:C9)	@INDEX(F4:F12,@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(F4:F12,MATCH(1,(@E8:E12=1)*1,0))
+Move	0	A1:J200	0	C4	movedplain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(E8:E12,1):E12)
+Move	0	A1:J200	0	C4	movedplain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@E8:E12,A:B,2)
+Move	0	A1:J200	0	C4	movedplain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,E8:F12,2)
+Move	0	A1:J200	0	C4	movedplain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@E8:E12,A:A,B:B)
+Move	0	A1:J200	0	C4	movedplain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,E8:E12,F8:F12)
+Move	0	A1:J200	0	C4	movedplain	MATCH(1,@C5:C9*2,0)	MATCH(1,@E8:E12*2,0)
+Move	0	A1:J200	0	C4	movedplain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(E8:E12>1),E8:E12)
+Move	0	A1:J200	0	C4	movedplain	SUMIF(C5:C9,1)	SUMIF(E8:E12,1)
+Move	0	A1:J200	0	C4	movedplain	SUMIF(D1:D9,@C5:C9)	SUMIF(F4:F12,@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(F4:F12,@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(F4:F12,@E8:E12))
+Move	0	A1:J200	0	C4	movedplain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,E8:E12)
+Move	0	A1:J200	0	C4	movedplain	ROWS(C5:C9)	ROWS(E8:E12)
+Move	0	A1:J200	0	C4	movedplain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(E8:E12,E8:E12)
+Move	0	A1:J200	0	C4	movedplain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((E8:E12>1)*(F8:F12<9))
+Move	0	A1:J200	0	C4	movedplain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(E8:E12,1)="a"))
+Move	0	A1:J200	0	C4	movedplain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",E8:E12)))
+Move	0	A1:J200	0	C4	movedplain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@E8:E12>1,1,2))
+Move	0	A1:J200	0	C4	movedplain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@E8:E12,0))
+Move	0	A1:J200	0	C4	movedplain	MEDIAN(C5:C9)	MEDIAN(E8:E12)
+Move	0	A1:J200	0	C4	movedplain	LARGE(C5:C9,2)	LARGE(E8:E12,2)
+Move	0	A1:J200	0	C4	movedplain	LARGE(D1:D9,@C5:C9)	LARGE(F4:F12,@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	RANK(1,C5:C9)	RANK(1,E8:E12)
+Move	0	A1:J200	0	C4	movedplain	@CHOOSE(1,C5:C9)	@CHOOSE(1,E8:E12)
+Move	0	A1:J200	0	C4	movedplain	CHOOSE(@C5:C9,1,2)	CHOOSE(@E8:E12,1,2)
+Move	0	A1:J200	0	C4	movedplain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	@IFS(@C5:C9>1,2)	@IFS(@E8:E12>1,2)
+Move	0	A1:J200	0	C4	movedplain	@SEQUENCE(@C5:C9)	@SEQUENCE(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	@FILTER(C5:C9,C5:C9>1)	@FILTER(E8:E12,E8:E12>1)
+Move	0	A1:J200	0	C4	movedplain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(E8:E12*2))
+Move	0	A1:J200	0	C4	movedplain	LET(x,@C5:C9*2,SUM(x))	LET(x,@E8:E12*2,SUM(x))
+Move	0	A1:J200	0	C4	movedplain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@E8:E12*2)
+Move	0	A1:J200	0	C4	movedplain	HYPERLINK(@C5:C9)	HYPERLINK(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	@C:C*2	@C:C*2
+Move	0	A1:J200	0	C4	movedplain	@5:5*2	@5:5*2
+Move	0	A1:J200	0	C4	movedplain	C5*2	E8*2
+Move	0	A1:J200	0	C4	movedplain	@C5:C5*2	@E8:E8*2
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2+C6	@E8:E12*2+E9
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2+D1	@E8:E12*2+F4
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2+SUM(C6:C7)	@E8:E12*2+SUM(E9:E10)
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2+SUM(C6:C12)	@E8:E12*2+SUM(E9:E15)
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2+NOW()	@E8:E12*2+NOW()
+Move	0	A1:J200	0	C4	movedplain	@A5:A9*2+@C5:C9	@C8:C12*2+@E8:E12
+Move	0	A1:J200	0	C4	movedplain	global_name+@C5:C9	global_name+@E8:E12
+Move	0	A1:J200	0	C4	movedplain	ISBLANK(@C5:C9)	ISBLANK(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	YEAR(@C5:C9)	YEAR(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	CONCAT(C5:C9)	CONCAT(E8:E12)
+Move	0	A1:J200	0	C4	movedplain	CONCATENATE(@C5:C9)	CONCATENATE(@E8:E12)
+Move	0	A1:J200	0	C4	movedplain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,E8:E12)
+Move	0	A1:J200	0	C4	movedplain	@L5:L9*2	@#REF!*2
+Move	0	A1:J200	0	C4	movedplain	SUM(L5:L9)	SUM(#REF!)
+Move	0	A1:J200	0	C4	movedplain	@A:A*2	@A:A*2
+Move	0	A1:J200	0	C4	movedplain	@C5:C9*2+L5	@E8:E12*2+#REF!
+Move	0	A1:J200	0	C4	movedplain	SUM(-@H5:L5)	SUM(-@J8:L8)
+Move	0	D1:K200	1	B3	movedplain	@C5:C9	@Data!C5:C9
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2	@Data!C5:C9*2
+Move	0	D1:K200	1	B3	movedplain	-@C5:C9	-@Data!C5:C9
+Move	0	D1:K200	1	B3	movedplain	+@C5:C9	+@Data!C5:C9
+Move	0	D1:K200	1	B3	movedplain	(@C5:C9)	(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	@C5:C9&@C5:C9	@Data!C5:C9&@Data!C5:C9
+Move	0	D1:K200	1	B3	movedplain	@C5:C9=1	@Data!C5:C9=1
+Move	0	D1:K200	1	B3	movedplain	ABS(@C5:C9)	ABS(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	LEFT(@C5:C9,1)	LEFT(@Data!C5:C9,1)
+Move	0	D1:K200	1	B3	movedplain	ROUND(@C5:C9,1)	ROUND(@Data!C5:C9,1)
+Move	0	D1:K200	1	B3	movedplain	ISERR(@C5:C9)	ISERR(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	IF(@C5:C9>1,1,2)	IF(@Data!C5:C9>1,1,2)
+Move	0	D1:K200	1	B3	movedplain	@IF(TRUE,C5:C9)	@IF(TRUE,Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	IF(TRUE,-@C5:C9)	IF(TRUE,-@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	SUM(C5:C9)	SUM(Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	SUM(@C5:C9*2)	SUM(@Data!C5:C9*2)
+Move	0	D1:K200	1	B3	movedplain	SUM(ABS(@C5:C9))	SUM(ABS(@Data!C5:C9))
+Move	0	D1:K200	1	B3	movedplain	SUM(-@C5:C9,D1:D3)	SUM(-@Data!C5:C9,B3:B5)
+Move	0	D1:K200	1	B3	movedplain	SUM((C5:C9))	SUM((Data!C5:C9))
+Move	0	D1:K200	1	B3	movedplain	SUM((C5:C9,D5:D6))	SUM((Data!C5:C9,B7:B8))
+Move	0	D1:K200	1	B3	movedplain	SUM(C5:C9 B5:D5)	SUM(Data!C5:C9 B7:B7)
+Move	0	D1:K200	1	B3	movedplain	@C5:C9 B5:D5	@Data!C5:C9 B7:B7
+Move	0	D1:K200	1	B3	movedplain	AND(@C5:C9>1)	AND(@Data!C5:C9>1)
+Move	0	D1:K200	1	B3	movedplain	INDEX(C5:C9,2)	INDEX(Data!C5:C9,2)
+Move	0	D1:K200	1	B3	movedplain	@INDEX(C5:C9*2,2)	@INDEX(Data!C5:C9*2,2)
+Move	0	D1:K200	1	B3	movedplain	@INDEX(D1:D9,@C5:C9)	@INDEX(B3:B11,@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(B3:B11,MATCH(1,(@Data!C5:C9=1)*1,0))
+Move	0	D1:K200	1	B3	movedplain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(Data!C5:C9,1):Data!C9)
+Move	0	D1:K200	1	B3	movedplain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@Data!C5:C9,Data!A:B,2)
+Move	0	D1:K200	1	B3	movedplain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,B7:B11,2)
+Move	0	D1:K200	1	B3	movedplain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@Data!C5:C9,Data!A:A,Data!B:B)
+Move	0	D1:K200	1	B3	movedplain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,Data!C5:C9,B7:B11)
+Move	0	D1:K200	1	B3	movedplain	MATCH(1,@C5:C9*2,0)	MATCH(1,@Data!C5:C9*2,0)
+Move	0	D1:K200	1	B3	movedplain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(Data!C5:C9>1),Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	SUMIF(C5:C9,1)	SUMIF(Data!C5:C9,1)
+Move	0	D1:K200	1	B3	movedplain	SUMIF(D1:D9,@C5:C9)	SUMIF(B3:B11,@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(B3:B11,@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(B3:B11,@Data!C5:C9))
+Move	0	D1:K200	1	B3	movedplain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	ROWS(C5:C9)	ROWS(Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(Data!C5:C9,Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((Data!C5:C9>1)*(B7:B11<9))
+Move	0	D1:K200	1	B3	movedplain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(Data!C5:C9,1)="a"))
+Move	0	D1:K200	1	B3	movedplain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",Data!C5:C9)))
+Move	0	D1:K200	1	B3	movedplain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@Data!C5:C9>1,1,2))
+Move	0	D1:K200	1	B3	movedplain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@Data!C5:C9,0))
+Move	0	D1:K200	1	B3	movedplain	MEDIAN(C5:C9)	MEDIAN(Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	LARGE(C5:C9,2)	LARGE(Data!C5:C9,2)
+Move	0	D1:K200	1	B3	movedplain	LARGE(D1:D9,@C5:C9)	LARGE(B3:B11,@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	RANK(1,C5:C9)	RANK(1,Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	@CHOOSE(1,C5:C9)	@CHOOSE(1,Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	CHOOSE(@C5:C9,1,2)	CHOOSE(@Data!C5:C9,1,2)
+Move	0	D1:K200	1	B3	movedplain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	@IFS(@C5:C9>1,2)	@IFS(@Data!C5:C9>1,2)
+Move	0	D1:K200	1	B3	movedplain	@SEQUENCE(@C5:C9)	@SEQUENCE(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	@FILTER(C5:C9,C5:C9>1)	@FILTER(Data!C5:C9,Data!C5:C9>1)
+Move	0	D1:K200	1	B3	movedplain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(Data!C5:C9*2))
+Move	0	D1:K200	1	B3	movedplain	LET(x,@C5:C9*2,SUM(x))	LET(x,@Data!C5:C9*2,SUM(x))
+Move	0	D1:K200	1	B3	movedplain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@Data!C5:C9*2)
+Move	0	D1:K200	1	B3	movedplain	HYPERLINK(@C5:C9)	HYPERLINK(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	@C:C*2	@Data!C:C*2
+Move	0	D1:K200	1	B3	movedplain	@5:5*2	@$B7:$I7*2
+Move	0	D1:K200	1	B3	movedplain	C5*2	Data!C5*2
+Move	0	D1:K200	1	B3	movedplain	@C5:C5*2	@Data!C5:C5*2
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2+C6	@Data!C5:C9*2+Data!C6
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2+D1	@Data!C5:C9*2+B3
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2+SUM(C6:C7)	@Data!C5:C9*2+SUM(Data!C6:C7)
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2+SUM(C6:C12)	@Data!C5:C9*2+SUM(Data!C6:C12)
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2+NOW()	@Data!C5:C9*2+NOW()
+Move	0	D1:K200	1	B3	movedplain	@A5:A9*2+@C5:C9	@Data!A5:A9*2+@Data!C5:C9
+Move	0	D1:K200	1	B3	movedplain	global_name+@C5:C9	global_name+@Data!C5:C9
+Move	0	D1:K200	1	B3	movedplain	ISBLANK(@C5:C9)	ISBLANK(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	YEAR(@C5:C9)	YEAR(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	CONCAT(C5:C9)	CONCAT(Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	CONCATENATE(@C5:C9)	CONCATENATE(@Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,Data!C5:C9)
+Move	0	D1:K200	1	B3	movedplain	@L5:L9*2	@Data!L5:L9*2
+Move	0	D1:K200	1	B3	movedplain	SUM(L5:L9)	SUM(Data!L5:L9)
+Move	0	D1:K200	1	B3	movedplain	@A:A*2	@Data!A:A*2
+Move	0	D1:K200	1	B3	movedplain	@C5:C9*2+L5	@Data!C5:C9*2+Data!L5
+Move	0	D1:K200	1	B3	movedplain	SUM(-@H5:L5)	SUM(-@F7:I7)
+Move	0	D1:K200	0	F6	movedplain	@C5:C9	@C5:C9
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2	@C5:C9*2
+Move	0	D1:K200	0	F6	movedplain	-@C5:C9	-@C5:C9
+Move	0	D1:K200	0	F6	movedplain	+@C5:C9	+@C5:C9
+Move	0	D1:K200	0	F6	movedplain	(@C5:C9)	(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	@C5:C9&@C5:C9	@C5:C9&@C5:C9
+Move	0	D1:K200	0	F6	movedplain	@C5:C9=1	@C5:C9=1
+Move	0	D1:K200	0	F6	movedplain	ABS(@C5:C9)	ABS(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	LEFT(@C5:C9,1)	LEFT(@C5:C9,1)
+Move	0	D1:K200	0	F6	movedplain	ROUND(@C5:C9,1)	ROUND(@C5:C9,1)
+Move	0	D1:K200	0	F6	movedplain	ISERR(@C5:C9)	ISERR(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	IF(@C5:C9>1,1,2)	IF(@C5:C9>1,1,2)
+Move	0	D1:K200	0	F6	movedplain	@IF(TRUE,C5:C9)	@IF(TRUE,C5:C9)
+Move	0	D1:K200	0	F6	movedplain	IF(TRUE,-@C5:C9)	IF(TRUE,-@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	SUM(C5:C9)	SUM(C5:C9)
+Move	0	D1:K200	0	F6	movedplain	SUM(@C5:C9*2)	SUM(@C5:C9*2)
+Move	0	D1:K200	0	F6	movedplain	SUM(ABS(@C5:C9))	SUM(ABS(@C5:C9))
+Move	0	D1:K200	0	F6	movedplain	SUM(-@C5:C9,D1:D3)	SUM(-@C5:C9,F6:F8)
+Move	0	D1:K200	0	F6	movedplain	SUM((C5:C9))	SUM((C5:C9))
+Move	0	D1:K200	0	F6	movedplain	SUM((C5:C9,D5:D6))	SUM((C5:C9,F10:F11))
+Move	0	D1:K200	0	F6	movedplain	SUM(C5:C9 B5:D5)	SUM(C5:C9 B5:D5)
+Move	0	D1:K200	0	F6	movedplain	@C5:C9 B5:D5	@C5:C9 B5:D5
+Move	0	D1:K200	0	F6	movedplain	AND(@C5:C9>1)	AND(@C5:C9>1)
+Move	0	D1:K200	0	F6	movedplain	INDEX(C5:C9,2)	INDEX(C5:C9,2)
+Move	0	D1:K200	0	F6	movedplain	@INDEX(C5:C9*2,2)	@INDEX(C5:C9*2,2)
+Move	0	D1:K200	0	F6	movedplain	@INDEX(D1:D9,@C5:C9)	@INDEX(F6:F14,@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	INDEX(D1:D9,MATCH(1,(@C5:C9=1)*1,0))	INDEX(F6:F14,MATCH(1,(@C5:C9=1)*1,0))
+Move	0	D1:K200	0	F6	movedplain	SUM(INDEX(C5:C9,1):C9)	SUM(INDEX(C5:C9,1):C9)
+Move	0	D1:K200	0	F6	movedplain	VLOOKUP(@C5:C9,A:B,2)	VLOOKUP(@C5:C9,A:B,2)
+Move	0	D1:K200	0	F6	movedplain	VLOOKUP(1,C5:D9,2)	VLOOKUP(1,C5:D9,2)
+Move	0	D1:K200	0	F6	movedplain	XLOOKUP(@C5:C9,A:A,B:B)	XLOOKUP(@C5:C9,A:A,B:B)
+Move	0	D1:K200	0	F6	movedplain	XLOOKUP(1,C5:C9,D5:D9)	XLOOKUP(1,C5:C9,F10:F14)
+Move	0	D1:K200	0	F6	movedplain	MATCH(1,@C5:C9*2,0)	MATCH(1,@C5:C9*2,0)
+Move	0	D1:K200	0	F6	movedplain	LOOKUP(2,1/(C5:C9>1),C5:C9)	LOOKUP(2,1/(C5:C9>1),C5:C9)
+Move	0	D1:K200	0	F6	movedplain	SUMIF(C5:C9,1)	SUMIF(C5:C9,1)
+Move	0	D1:K200	0	F6	movedplain	SUMIF(D1:D9,@C5:C9)	SUMIF(F6:F14,@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	COUNTIF(D1:D9,@C5:C9)	COUNTIF(F6:F14,@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	SUM(1/COUNTIF(D1:D9,@C5:C9))	SUM(1/COUNTIF(F6:F14,@C5:C9))
+Move	0	D1:K200	0	F6	movedplain	SUBTOTAL(9,C5:C9)	SUBTOTAL(9,C5:C9)
+Move	0	D1:K200	0	F6	movedplain	ROWS(C5:C9)	ROWS(C5:C9)
+Move	0	D1:K200	0	F6	movedplain	SUMPRODUCT(C5:C9,C5:C9)	SUMPRODUCT(C5:C9,C5:C9)
+Move	0	D1:K200	0	F6	movedplain	SUMPRODUCT((C5:C9>1)*(D5:D9<9))	SUMPRODUCT((C5:C9>1)*(F10:F14<9))
+Move	0	D1:K200	0	F6	movedplain	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))	SUMPRODUCT(--(LEFT(C5:C9,1)="a"))
+Move	0	D1:K200	0	F6	movedplain	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))	SUMPRODUCT(--ISNUMBER(FIND("a",C5:C9)))
+Move	0	D1:K200	0	F6	movedplain	SUMPRODUCT(IF(@C5:C9>1,1,2))	SUMPRODUCT(IF(@C5:C9>1,1,2))
+Move	0	D1:K200	0	F6	movedplain	SUMPRODUCT(IFERROR(@C5:C9,0))	SUMPRODUCT(IFERROR(@C5:C9,0))
+Move	0	D1:K200	0	F6	movedplain	MEDIAN(C5:C9)	MEDIAN(C5:C9)
+Move	0	D1:K200	0	F6	movedplain	LARGE(C5:C9,2)	LARGE(C5:C9,2)
+Move	0	D1:K200	0	F6	movedplain	LARGE(D1:D9,@C5:C9)	LARGE(F6:F14,@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	RANK(1,C5:C9)	RANK(1,C5:C9)
+Move	0	D1:K200	0	F6	movedplain	@CHOOSE(1,C5:C9)	@CHOOSE(1,C5:C9)
+Move	0	D1:K200	0	F6	movedplain	CHOOSE(@C5:C9,1,2)	CHOOSE(@C5:C9,1,2)
+Move	0	D1:K200	0	F6	movedplain	@TRANSPOSE(@C5:C9)	@TRANSPOSE(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	@IFS(@C5:C9>1,2)	@IFS(@C5:C9>1,2)
+Move	0	D1:K200	0	F6	movedplain	@SEQUENCE(@C5:C9)	@SEQUENCE(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	@FILTER(C5:C9,C5:C9>1)	@FILTER(C5:C9,C5:C9>1)
+Move	0	D1:K200	0	F6	movedplain	@SORT(UNIQUE(C5:C9*2))	@SORT(UNIQUE(C5:C9*2))
+Move	0	D1:K200	0	F6	movedplain	LET(x,@C5:C9*2,SUM(x))	LET(x,@C5:C9*2,SUM(x))
+Move	0	D1:K200	0	F6	movedplain	@UNKNOWN_FN(@C5:C9*2)	@UNKNOWN_FN(@C5:C9*2)
+Move	0	D1:K200	0	F6	movedplain	HYPERLINK(@C5:C9)	HYPERLINK(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	@C:C*2	@C:C*2
+Move	0	D1:K200	0	F6	movedplain	@5:5*2	@5:5*2
+Move	0	D1:K200	0	F6	movedplain	C5*2	C5*2
+Move	0	D1:K200	0	F6	movedplain	@C5:C5*2	@C5:C5*2
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2+C6	@C5:C9*2+C6
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2+D1	@C5:C9*2+F6
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2+SUM(C6:C7)	@C5:C9*2+SUM(C6:C7)
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2+SUM(C6:C12)	@C5:C9*2+SUM(C6:C12)
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2+NOW()	@C5:C9*2+NOW()
+Move	0	D1:K200	0	F6	movedplain	@A5:A9*2+@C5:C9	@A5:A9*2+@C5:C9
+Move	0	D1:K200	0	F6	movedplain	global_name+@C5:C9	global_name+@C5:C9
+Move	0	D1:K200	0	F6	movedplain	ISBLANK(@C5:C9)	ISBLANK(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	YEAR(@C5:C9)	YEAR(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	CONCAT(C5:C9)	CONCAT(C5:C9)
+Move	0	D1:K200	0	F6	movedplain	CONCATENATE(@C5:C9)	CONCATENATE(@C5:C9)
+Move	0	D1:K200	0	F6	movedplain	TEXTJOIN(",",TRUE,C5:C9)	TEXTJOIN(",",TRUE,C5:C9)
+Move	0	D1:K200	0	F6	movedplain	@L5:L9*2	@L5:L5*2
+Move	0	D1:K200	0	F6	movedplain	SUM(L5:L9)	SUM(L5:L5)
+Move	0	D1:K200	0	F6	movedplain	@A:A*2	@A:A*2
+Move	0	D1:K200	0	F6	movedplain	@C5:C9*2+L5	@C5:C9*2+L5
+Move	0	D1:K200	0	F6	movedplain	SUM(-@H5:L5)	SUM(-@H5:L5)
+Move	0	A:C	0	F1	name	Data!C5	Data!C5
+Move	0	A:C	0	F1	name	Data!$C$5	Data!$H$5
+Move	0	A:C	0	F1	name	Data!$C5	Data!$H5
+Move	0	A:C	0	F1	name	Data!C$5	Data!C$5
+Move	0	A:C	0	F1	name	Data!C5:D9	Data!C5:D9
+Move	0	A:C	0	F1	name	Data!$C$5:$D$9	Data!$C$5:$D$9
+Move	0	A:C	0	F1	name	Data!$C$5:D9	Data!$H$5:D9
+Move	0	A:C	0	F1	name	Data!$C$3:$C8	Data!$H$3:$H8
+Move	0	A:C	0	F1	name	Data!C$3:C$8	Data!C$3:C$8
+Move	0	A:C	0	F1	name	Data!$B2:$D2	Data!$B2:$D2
+Move	0	A:C	0	F1	name	Data!C$3:$D$8	Data!C$3:$D$8
+Move	0	A:C	0	F1	name	Data!$C$3:C$8	Data!$H$3:C$8
+Move	0	A:C	0	F1	name	Data!$C3:$E8	Data!$C3:$E8
+Move	0	A:C	0	F1	name	Data!$C:$E	Data!$C:$E
+Move	0	A:C	0	F1	name	Data!$3:$5	Data!$3:$5
+Move	0	A:C	0	F1	name	Data!$A$3:$D$3	Data!$A$3:$D$3
+Move	0	A:C	0	F1	name	Data!$C$3:Data!$E$8	Data!$H$3:Data!$E$8
+Move	0	A:C	0	F1	name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$H$5)+'Other sheet'!$C$5
+Move	0	A:C	0	F1	name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
+Move	0	A:C	0	F1	name	Data!$A$1:$F$9	Data!$D$1:$H$9
+Move	0	A:C	0	F1	name	Data!$C:C	Data!$H:C
+Move	0	A:C	0	F1	name	Data!C:$C	Data!C:$H
+Move	0	A:C	0	F1	name	Data!$B:E	Data!$G:E
+Move	0	A:C	0	F1	name	Data!$3:5	Data!$F$3:$XFD5
+Move	0	A:C	0	F1	name	Data!3:$5	Data!$F3:$XFD$5
+Move	0	A:C	0	F1	name	Data!$5:5	Data!$F$5:$XFD5
+Move	0	A:C	0	F1	name	Data!C:C	Data!C:C
+Move	0	A:C	0	F1	name	Data!B:E	Data!B:E
+Move	0	A:C	0	F1	name	Data!3:3	Data!3:3
+Move	0	A:C	0	F1	name	Data!3:5	Data!3:5
+Move	0	C:C	0	H1	name	Data!C5	Data!C5
+Move	0	C:C	0	H1	name	Data!$C$5	Data!$H$5
+Move	0	C:C	0	H1	name	Data!$C5	Data!$H5
+Move	0	C:C	0	H1	name	Data!C$5	Data!C$5
+Move	0	C:C	0	H1	name	Data!C5:D9	Data!C5:D9
+Move	0	C:C	0	H1	name	Data!$C$5:$D$9	Data!$C$5:$D$9
+Move	0	C:C	0	H1	name	Data!$C$5:D9	Data!$H$5:D9
+Move	0	C:C	0	H1	name	Data!$C$3:$C8	Data!$H$3:$H8
+Move	0	C:C	0	H1	name	Data!C$3:C$8	Data!C$3:C$8
+Move	0	C:C	0	H1	name	Data!$B2:$D2	Data!$B2:$D2
+Move	0	C:C	0	H1	name	Data!C$3:$D$8	Data!C$3:$D$8
+Move	0	C:C	0	H1	name	Data!$C$3:C$8	Data!$H$3:C$8
+Move	0	C:C	0	H1	name	Data!$C3:$E8	Data!$C3:$E8
+Move	0	C:C	0	H1	name	Data!$C:$E	Data!$C:$E
+Move	0	C:C	0	H1	name	Data!$3:$5	Data!$3:$5
+Move	0	C:C	0	H1	name	Data!$A$3:$D$3	Data!$A$3:$D$3
+Move	0	C:C	0	H1	name	Data!$C$3:Data!$E$8	Data!$H$3:Data!$E$8
+Move	0	C:C	0	H1	name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$H$5)+'Other sheet'!$C$5
+Move	0	C:C	0	H1	name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
+Move	0	C:C	0	H1	name	Data!$A$1:$F$9	Data!$A$1:$F$9
+Move	0	C:C	0	H1	name	Data!$C:C	Data!$H:C
+Move	0	C:C	0	H1	name	Data!C:$C	Data!C:$H
+Move	0	C:C	0	H1	name	Data!$B:E	Data!$B:E
+Move	0	C:C	0	H1	name	Data!$3:5	Data!$3:5
+Move	0	C:C	0	H1	name	Data!3:$5	Data!3:$5
+Move	0	C:C	0	H1	name	Data!$5:5	Data!$5:5
+Move	0	C:C	0	H1	name	Data!C:C	Data!C:C
+Move	0	C:C	0	H1	name	Data!B:E	Data!B:E
+Move	0	C:C	0	H1	name	Data!3:3	Data!3:3
+Move	0	C:C	0	H1	name	Data!3:5	Data!3:5
+Move	0	3:5	0	A9	name	Data!C5	Data!C5
+Move	0	3:5	0	A9	name	Data!$C$5	Data!$C$11
+Move	0	3:5	0	A9	name	Data!$C5	Data!$C5
+Move	0	3:5	0	A9	name	Data!C$5	Data!C$11
+Move	0	3:5	0	A9	name	Data!C5:D9	Data!C5:D9
+Move	0	3:5	0	A9	name	Data!$C$5:$D$9	Data!$C$6:$D$11
+Move	0	3:5	0	A9	name	Data!$C$5:D9	Data!$C$11:D9
+Move	0	3:5	0	A9	name	Data!$C$3:$C8	Data!$C$9:$C8
+Move	0	3:5	0	A9	name	Data!C$3:C$8	Data!C$3:C$8
+Move	0	3:5	0	A9	name	Data!$B2:$D2	Data!$B2:$D2
+Move	0	3:5	0	A9	name	Data!C$3:$D$8	Data!C$9:$D$8
+Move	0	3:5	0	A9	name	Data!$C$3:C$8	Data!$C$9:C$8
+Move	0	3:5	0	A9	name	Data!$C3:$E8	Data!$C3:$E8
+Move	0	3:5	0	A9	name	Data!$C:$E	Data!$C:$E
+Move	0	3:5	0	A9	name	Data!$3:$5	Data!$9:$11
+Move	0	3:5	0	A9	name	Data!$A$3:$D$3	Data!$A$9:$D$9
+Move	0	3:5	0	A9	name	Data!$C$3:Data!$E$8	Data!$C$9:Data!$E$8
+Move	0	3:5	0	A9	name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$11)+'Other sheet'!$C$5
+Move	0	3:5	0	A9	name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
+Move	0	3:5	0	A9	name	Data!$A$1:$F$9	Data!$A$1:$F$8
+Move	0	3:5	0	A9	name	Data!$C:C	Data!$C:C
+Move	0	3:5	0	A9	name	Data!C:$C	Data!C:$C
+Move	0	3:5	0	A9	name	Data!$B:E	Data!$B:E
+Move	0	3:5	0	A9	name	Data!$3:5	Data!$9:5
+Move	0	3:5	0	A9	name	Data!3:$5	Data!3:$11
+Move	0	3:5	0	A9	name	Data!$5:5	Data!$11:5
+Move	0	3:5	0	A9	name	Data!C:C	Data!C:C
+Move	0	3:5	0	A9	name	Data!B:E	Data!B:E
+Move	0	3:5	0	A9	name	Data!3:3	Data!3:3
+Move	0	3:5	0	A9	name	Data!3:5	Data!3:5
+InsertRows	0	4:4			name	Data!C5	Data!C5
+InsertRows	0	4:4			name	Data!$C$5	Data!$C$6
+InsertRows	0	4:4			name	Data!$C5	Data!$C5
+InsertRows	0	4:4			name	Data!C$5	Data!C$6
+InsertRows	0	4:4			name	Data!C5:D9	Data!C5:D9
+InsertRows	0	4:4			name	Data!$C$5:$D$9	Data!$C$6:$D$10
+InsertRows	0	4:4			name	Data!$C$5:D9	Data!$C$6:D9
+InsertRows	0	4:4			name	Data!$C$3:$C8	Data!$C$3:$C8
+InsertRows	0	4:4			name	Data!C$3:C$8	Data!C$3:C$9
+InsertRows	0	4:4			name	Data!$B2:$D2	Data!$B2:$D2
+InsertRows	0	4:4			name	Data!C$3:$D$8	Data!C$3:$D$9
+InsertRows	0	4:4			name	Data!$C$3:C$8	Data!$C$3:C$9
+InsertRows	0	4:4			name	Data!$C3:$E8	Data!$C3:$E8
+InsertRows	0	4:4			name	Data!$C:$E	Data!$C:$E
+InsertRows	0	4:4			name	Data!$3:$5	Data!$3:$6
+InsertRows	0	4:4			name	Data!$A$3:$D$3	Data!$A$3:$D$3
+InsertRows	0	4:4			name	Data!$C$3:Data!$E$8	Data!$C$3:Data!$E$9
+InsertRows	0	4:4			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$C$6)+'Other sheet'!$C$5
+InsertRows	0	4:4			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
+InsertRows	0	4:4			name	Data!$A$1:$F$9	Data!$A$1:$F$10
+InsertRows	0	4:4			name	Data!$C:C	Data!$C:C
+InsertRows	0	4:4			name	Data!C:$C	Data!C:$C
+InsertRows	0	4:4			name	Data!$B:E	Data!$B:E
+InsertRows	0	4:4			name	Data!$3:5	Data!$3:5
+InsertRows	0	4:4			name	Data!3:$5	Data!3:$6
+InsertRows	0	4:4			name	Data!$5:5	Data!$6:5
+InsertRows	0	4:4			name	Data!C:C	Data!C:C
+InsertRows	0	4:4			name	Data!B:E	Data!B:E
+InsertRows	0	4:4			name	Data!3:3	Data!3:3
+InsertRows	0	4:4			name	Data!3:5	Data!3:5
+InsertColumns	0	A:A			name	Data!C5	Data!C5
+InsertColumns	0	A:A			name	Data!$C$5	Data!$D$5
+InsertColumns	0	A:A			name	Data!$C5	Data!$D5
+InsertColumns	0	A:A			name	Data!C$5	Data!C$5
+InsertColumns	0	A:A			name	Data!C5:D9	Data!C5:D9
+InsertColumns	0	A:A			name	Data!$C$5:$D$9	Data!$D$5:$E$9
+InsertColumns	0	A:A			name	Data!$C$5:D9	Data!$D$5:D9
+InsertColumns	0	A:A			name	Data!$C$3:$C8	Data!$D$3:$D8
+InsertColumns	0	A:A			name	Data!C$3:C$8	Data!C$3:C$8
+InsertColumns	0	A:A			name	Data!$B2:$D2	Data!$C2:$E2
+InsertColumns	0	A:A			name	Data!C$3:$D$8	Data!C$3:$E$8
+InsertColumns	0	A:A			name	Data!$C$3:C$8	Data!$D$3:C$8
+InsertColumns	0	A:A			name	Data!$C3:$E8	Data!$D3:$F8
+InsertColumns	0	A:A			name	Data!$C:$E	Data!$D:$F
+InsertColumns	0	A:A			name	Data!$3:$5	Data!$3:$5
+InsertColumns	0	A:A			name	Data!$A$3:$D$3	Data!$B$3:$E$3
+InsertColumns	0	A:A			name	Data!$C$3:Data!$E$8	Data!$D$3:Data!$F$8
+InsertColumns	0	A:A			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$D$5)+'Other sheet'!$C$5
+InsertColumns	0	A:A			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
+InsertColumns	0	A:A			name	Data!$A$1:$F$9	Data!$B$1:$G$9
+InsertColumns	0	A:A			name	Data!$C:C	Data!$D:C
+InsertColumns	0	A:A			name	Data!C:$C	Data!C:$D
+InsertColumns	0	A:A			name	Data!$B:E	Data!$C:E
+InsertColumns	0	A:A			name	Data!$3:5	Data!$B$3:$XFD5
+InsertColumns	0	A:A			name	Data!3:$5	Data!$B3:$XFD$5
+InsertColumns	0	A:A			name	Data!$5:5	Data!$B$5:$XFD5
+InsertColumns	0	A:A			name	Data!C:C	Data!C:C
+InsertColumns	0	A:A			name	Data!B:E	Data!B:E
+InsertColumns	0	A:A			name	Data!3:3	Data!3:3
+InsertColumns	0	A:A			name	Data!3:5	Data!3:5
+DeleteColumns	0	B:B			name	Data!C5	Data!C5
+DeleteColumns	0	B:B			name	Data!$C$5	Data!$B$5
+DeleteColumns	0	B:B			name	Data!$C5	Data!$B5
+DeleteColumns	0	B:B			name	Data!C$5	Data!C$5
+DeleteColumns	0	B:B			name	Data!C5:D9	Data!C5:D9
+DeleteColumns	0	B:B			name	Data!$C$5:$D$9	Data!$B$5:$C$9
+DeleteColumns	0	B:B			name	Data!$C$5:D9	Data!$B$5:D9
+DeleteColumns	0	B:B			name	Data!$C$3:$C8	Data!$B$3:$B8
+DeleteColumns	0	B:B			name	Data!C$3:C$8	Data!C$3:C$8
+DeleteColumns	0	B:B			name	Data!$B2:$D2	Data!$B2:$C2
+DeleteColumns	0	B:B			name	Data!C$3:$D$8	Data!C$3:$C$8
+DeleteColumns	0	B:B			name	Data!$C$3:C$8	Data!$B$3:C$8
+DeleteColumns	0	B:B			name	Data!$C3:$E8	Data!$B3:$D8
+DeleteColumns	0	B:B			name	Data!$C:$E	Data!$B:$D
+DeleteColumns	0	B:B			name	Data!$3:$5	Data!$3:$5
+DeleteColumns	0	B:B			name	Data!$A$3:$D$3	Data!$A$3:$C$3
+DeleteColumns	0	B:B			name	Data!$C$3:Data!$E$8	Data!$B$3:Data!$D$8
+DeleteColumns	0	B:B			name	SUM(Data!$C$5)+'Other sheet'!$C$5	SUM(Data!$B$5)+'Other sheet'!$C$5
+DeleteColumns	0	B:B			name	SUM(Data:Last!$C$5)	SUM(Data:Last!$C$5)
+DeleteColumns	0	B:B			name	Data!$A$1:$F$9	Data!$A$1:$E$9
+DeleteColumns	0	B:B			name	Data!$C:C	Data!$B:C
+DeleteColumns	0	B:B			name	Data!C:$C	Data!C:$B
+DeleteColumns	0	B:B			name	Data!$B:E	Data!#REF!
+DeleteColumns	0	B:B			name	Data!$3:5	Data!$3:5
+DeleteColumns	0	B:B			name	Data!3:$5	Data!$A3:$XFC$5
+DeleteColumns	0	B:B			name	Data!$5:5	Data!$5:5
+DeleteColumns	0	B:B			name	Data!C:C	Data!C:C
+DeleteColumns	0	B:B			name	Data!B:E	Data!B:E
+DeleteColumns	0	B:B			name	Data!3:3	Data!3:3
+DeleteColumns	0	B:B			name	Data!3:5	Data!3:5

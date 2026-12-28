@@ -206,4 +206,45 @@ Move	0	C5:C5	49	F9	quote
 Move	0	C5:C5	50	F9	quote
 Move	0	C5:C5	51	F9	quote
 Move	0	C5:C5	52	F9	quote
+Move	0	C5:C5	53	F9	quote
+Move	0	C5:C5	54	F9	quote
+Move	0	C5:C5	55	F9	quote
+Move	0	C5:C5	56	F9	quote
+Move	0	C5:C5	57	F9	quote
+Move	0	C5:C5	58	F9	quote
+Move	0	C5:C5	59	F9	quote
+Move	0	C5:C5	60	F9	quote
+Move	0	C5:C5	61	F9	quote
 Move	0	A1:D9	3	F9	quote
+Move	0	C5:C9	0	F9	plain
+Move	0	C5:C9	1	F9	plain
+Move	0	C4:D10	1	B2	plain
+Move	0	A1:D5	0	A3	plain
+Move	0	A1:D5	1	A3	plain
+Move	0	C5:C6	0	F9	plain
+Move	0	H9:H13	0	C5	plain
+Move	1	C5:C9	0	C5	plain
+Move	0	H9:H10	0	C5	plain
+Move	0	A5:XFD9	0	A11	plain
+InsertRows	0	3:4			plain
+InsertRows	0	7:7			plain
+DeleteRows	0	5:6			plain
+DeleteRows	0	5:9			plain
+InsertColumns	0	B:B			plain
+DeleteColumns	0	C:C			plain
+InsertCellsDown	0	C3:C4			plain
+InsertCellsDown	0	A6:D6			plain
+InsertCellsRight	0	A5:A9			plain
+DeleteCellsUp	0	A3:D5			plain
+DeleteCellsUp	0	C5:C9			plain
+DeleteCellsLeft	0	C5:C9			plain
+Move	0	A1:J200	1	B3	plainmoved
+Move	0	A1:J200	0	C4	plainmoved
+Move	0	D1:K200	1	B3	plainmoved
+Move	0	D1:K200	0	F6	plainmoved
+Move	0	A:C	0	F1	name
+Move	0	C:C	0	H1	name
+Move	0	3:5	0	A9	name
+InsertRows	0	4:4			name
+InsertColumns	0	A:A			name
+DeleteColumns	0	B:B			name

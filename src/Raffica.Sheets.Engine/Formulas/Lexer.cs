@@ -50,6 +50,9 @@ internal sealed class Lexer
     private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || char.IsSurrogate(c) || c is '_' or '.' or '\\' or '?' or '$'
         || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
 
+    // Excel writes "½!A1", "x–y!A1" and "x²!A1" without quotes.
+    private static bool IsSheetSign(char c) => c >= '\u0080' && !IsWordChar(c) && !char.IsWhiteSpace(c) && !char.IsControl(c);
+
     private static FormulaException Fail(int position) => new(FormulaProblem.Syntax, position);
 
     private char CharAt(int i) => i < _text.Length ? _text[i] : '\0';
@@ -67,6 +70,16 @@ internal sealed class Lexer
     private int WordEnd(int i)
     {
         while (i < _text.Length && IsWordChar(_text[i]))
+        {
+            i++;
+        }
+
+        return i;
+    }
+
+    private int SheetEnd(int i)
+    {
+        while (i < _text.Length && (IsWordChar(_text[i]) || IsSheetSign(_text[i])))
         {
             i++;
         }
@@ -139,7 +152,7 @@ internal sealed class Lexer
                 {
                     Word();
                 }
-                else
+                else if (!IsSheetSign(c) || !TryBareSheet())
                 {
                     throw Fail(_at);
                 }
@@ -257,16 +270,17 @@ internal sealed class Lexer
     private void Bracket(int start)
     {
         _at = BracketEnd(_at);
-        var mark = WordEnd(_at);
+        var mark = SheetEnd(_at);
         if (CharAt(mark) == ':')
         {
-            mark = WordEnd(mark + 1);
+            mark = SheetEnd(mark + 1);
         }
 
         if (CharAt(mark) == '!')
         {
             _at = mark + 1;
             Unsupported(start, NotSupported.ExternalReference);
+            MarkBareSheet(start, mark);
         }
         else
         {
@@ -414,6 +428,11 @@ internal sealed class Lexer
         var start = _at;
         var end = WordEnd(start);
         var next = CharAt(end);
+        if (IsSheetSign(next) && TryBareSheet())
+        {
+            return;
+        }
+
         var word = _text.AsSpan(start, end - start);
         var hasDollar = word.Contains('$');
         if (next is '(' or '!' or '[' && hasDollar)
@@ -438,6 +457,7 @@ internal sealed class Lexer
             case ':' when !hasDollar && IsSheetSpan(start, end, out var mark):
                 _at = mark + 1;
                 Unsupported(start, NotSupported.SheetSpan);
+                MarkBareSheet(start, mark);
                 return;
         }
 
@@ -456,10 +476,48 @@ internal sealed class Lexer
         Name(start, null, start, end);
     }
 
+    /// <summary>What begins with a sheet, or two, that would be no name: "x–y!A1".</summary>
+    private bool TryBareSheet()
+    {
+        var start = _at;
+        var end = SheetEnd(start);
+        var isSpan = CharAt(end) == ':';
+        var mark = isSpan ? SheetEnd(end + 1) : end;
+        if (CharAt(mark) != '!' || (isSpan && mark == end + 1) || _text.AsSpan(start, mark - start).Contains('$'))
+        {
+            return false;
+        }
+
+        _at = mark + 1;
+        if (isSpan)
+        {
+            Unsupported(start, NotSupported.SheetSpan);
+        }
+        else
+        {
+            Target(start, _text[start..mark]);
+        }
+
+        MarkBareSheet(start, mark);
+        return true;
+    }
+
+    private void MarkBareSheet(int start, int mark)
+    {
+        for (var i = start; i < mark; i++)
+        {
+            if (IsSheetSign(_text[i]))
+            {
+                _tokens[^1] = _tokens[^1] with { BareSheet = mark - start };
+                return;
+            }
+        }
+    }
+
     /// <summary>"First:Last!A1" names two sheets, unless the first word is a cell and the second is not: a sheet named like a cell is quoted.</summary>
     private bool IsSheetSpan(int start, int end, out int mark)
     {
-        mark = WordEnd(end + 1);
+        mark = SheetEnd(end + 1);
         return mark > end + 1 && CharAt(mark) == '!'
             && !(Parse(start, end, out _) == Shape.Cell && Parse(end + 1, mark, out _) != Shape.Cell);
     }

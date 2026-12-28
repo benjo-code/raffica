@@ -185,6 +185,49 @@ public sealed class FormulaTextTests
         Assert.Equal(expected, FormulaText.Read("=" + string.Concat(Enumerable.Repeat("ABS(", calls)) + "1" + new string(')', calls)).Problem);
     }
 
+    /// <summary>What Excel leaves of a reference when its sheet is deleted. It reads the text of a file and takes it from nobody who types it.</summary>
+    [Theory]
+    [InlineData("#REF!A1")]
+    [InlineData("SUM(#REF!$A$1:B2)+1")]
+    public void AReferenceToADeletedSheetIsReadFromAFile(string formula)
+    {
+        Assert.Equal(FormulaProblem.None, FormulaText.Check(formula));
+        Assert.Equal(FormulaProblem.Syntax, FormulaText.Read("=" + formula).Problem);
+    }
+
+    /// <summary>Sheet names that Excel writes without quotes though they hold no letters, digits or points only (testdata/sheets-shifts).</summary>
+    [Theory]
+    [InlineData("½")]
+    [InlineData("x–y")]
+    [InlineData("x²")]
+    [InlineData("C5–x")]
+    [InlineData("x–")]
+    [InlineData("😀")]
+    public void ASheetNameWithOtherSignsNeedsNoQuotes(string name)
+    {
+        foreach (var target in new[] { "F9", "$A:B", "some_name", "#REF!" })
+        {
+            var formula = $"SUM({name}!{target},1)";
+            Assert.Equal(FormulaProblem.None, FormulaText.Check(formula));
+            var isWord = name == "😀";
+            Assert.Equal(isWord ? formula : $"SUM('{name}'!{target},1)", FormulaText.Read("=" + formula).Text);
+        }
+
+        Assert.Equal(FormulaProblem.None, FormulaText.Check($"[1]{name}!F9+{name}:Last!F9"));
+        var token = Lexer.Read($"{name}!F9")[0];
+        Assert.Equal((TokenKind.Reference, name), (token.Kind, token.Sheet));
+        Assert.Equal(NotSupported.SheetSpan, Lexer.Read($"Data:{name}!F9")[0].Unsupported);
+    }
+
+    [Theory]
+    [InlineData("½")]
+    [InlineData("A1–B2")]
+    [InlineData("1+x–y")]
+    [InlineData("½(1)")]
+    [InlineData("x–y !F9")]
+    [InlineData("x–\u00A0y!F9")]
+    public void SuchSignsAreReadInFrontOfAnExclamationMarkOnly(string formula) => Assert.Equal(FormulaProblem.Syntax, FormulaText.Check(formula));
+
     [Fact]
     public void LongRunsOfSignsDoNotOverflow()
     {

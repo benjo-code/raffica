@@ -58,9 +58,9 @@ public sealed class ReferenceRewriteTests
     private static Shift Shift(ShiftKind kind, string area, int toSheet = -1, string to = "A1", int sheet = Data) =>
         new(sheet, kind, Area(area), toSheet, Area(to).First);
 
-    private static string Rewritten(string formula, Shift shift, int home = Data)
+    private static string Rewritten(string formula, Shift shift, int home = Data, bool isArray = false)
     {
-        Assert.True(ReferenceRewrite.TryRewrite(formula, home, shift, Book(), out var result), "The formula was refused.");
+        Assert.True(ReferenceRewrite.TryRewrite(formula, home, shift, Book(), out var result, isArray), "The formula was refused.");
         return result;
     }
 
@@ -126,13 +126,20 @@ public sealed class ReferenceRewriteTests
             var kind = Enum.Parse<ShiftKind>(f[0]);
             var shift = Shift(kind, f[2], f[3].Length == 0 ? -1 : int.Parse(f[3], CultureInfo.InvariantCulture), f[4].Length == 0 ? "A1" : f[4],
                 int.Parse(f[1], CultureInfo.InvariantCulture));
+            if (home.Contains("plain", StringComparison.Ordinal))
+            {
+                // A file has no "@" where Excel reads one cell of a range because the formula is no array formula.
+                (before, after) = (before.Replace("@", "", StringComparison.Ordinal), after.Replace("@", "", StringComparison.Ordinal));
+            }
+
             var text = FileForm(before);
             string result;
             var isRead = home switch
             {
-                "moved" => ReferenceRewrite.TryRewriteMoved(text, shift, workbook, out result),
+                "moved" or "movedplain" => ReferenceRewrite.TryRewriteMoved(text, shift, workbook, out result),
                 "name" => ReferenceRewrite.TryRewriteName(text, null, shift, workbook, out result),
-                _ => ReferenceRewrite.TryRewrite(text, int.Parse(home, CultureInfo.InvariantCulture), shift, workbook, out result),
+                "plain" => ReferenceRewrite.TryRewrite(text, Data, shift, workbook, out result),
+                _ => ReferenceRewrite.TryRewrite(text, int.Parse(home, CultureInfo.InvariantCulture), shift, workbook, out result, isArray: true),
             };
             var sheets = isRead ? FormulaText.Shown(result) : null;
             if (sheets is not null && IsSame(sheets, after))
@@ -140,7 +147,7 @@ public sealed class ReferenceRewriteTests
                 continue;
             }
 
-            var why = Difference(shift, home, before, after, sheets);
+            var why = Difference(shift, home, f[6], after, sheets);
             if (why is null)
             {
                 problems.Add($"{line} -> {sheets ?? "refused"}");
@@ -154,11 +161,13 @@ public sealed class ReferenceRewriteTests
         Assert.True(problems.Count == 0, $"{problems.Count} of {lines.Length}:\n{string.Join('\n', problems.Take(60))}");
         Assert.Equal(
             [
-                "3 @ before a range on another sheet",
                 "3 a name of the old sheet",
-                "6 cells inserted beside a part of a range to the end",
                 "23 refused: a LAMBDA that is called where it stands",
-                "27 refused: a diagonal move",
+                "28 refused: a diagonal move",
+                "24 refused: a range in parentheses or with another one",
+                "335 refused: a range that stands for one cell",
+                "17 refused: cells inserted beside a part of a range to the end",
+                "123 refused: columns or rows of a name with one dollar sign",
                 "2 refused: one end of a name on another sheet",
             ],
             known.Select(k => $"{k.Value} {k.Key}"));
@@ -171,14 +180,17 @@ public sealed class ReferenceRewriteTests
         if (sheets is null)
         {
             return before.StartsWith("LAMBDA(", StringComparison.Ordinal) ? "refused: a LAMBDA that is called where it stands"
+                : shift.Kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight && home == "0" ? "refused: cells inserted beside a part of a range to the end"
+                : home == "name" && before is "Data!$C:C" or "Data!C:$C" or "Data!$B:E" or "Data!$3:5" or "Data!3:$5" or "Data!$5:5"
+                    ? "refused: columns or rows of a name with one dollar sign"
+                : isMove && home is "0" or "plain" && before.Contains('@', StringComparison.Ordinal) ? "refused: a range that stands for one cell"
+                : isMove && home == "plain" ? "refused: a range in parentheses or with another one"
                 : isMove && home == "name" && shift.ToSheet != shift.Sheet ? "refused: one end of a name on another sheet"
                 : isMove && shift.ToSheet == shift.Sheet && shift.Area.First.Row != shift.To.Row && shift.Area.First.Col != shift.To.Col ? "refused: a diagonal move"
                 : null;
         }
 
-        return sheets == before && shift.Kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight ? "cells inserted beside a part of a range to the end"
-            : after == before && isMove && before.StartsWith('@') && shift.ToSheet != shift.Sheet ? "@ before a range on another sheet"
-            : home == "moved" && after == "local_name" && sheets == "Data!local_name" ? "a name of the old sheet"
+        return home == "moved" && after == "local_name" && sheets == "Data!local_name" ? "a name of the old sheet"
             : null;
     }
 
@@ -260,6 +272,20 @@ public sealed class ReferenceRewriteTests
         Assert.Equal(expected, Moved(formula, Shift(ShiftKind.Move, "B2:C4", toSheet: Other, to: "F9")));
 
     [Fact]
+    public void TheNamesOfASheetAreReadOnceForAMove()
+    {
+        var workbook = Book();
+        var shift = Shift(ShiftKind.Move, "B2:C4", toSheet: Other, to: "F9");
+        var names = ReferenceRewrite.NamesOf(workbook, Data);
+        Assert.Equal(["local_name"], names);
+        workbook.Names.Clear();
+        Assert.True(ReferenceRewrite.TryRewriteMoved("LOCAL_NAME+global_name", shift, workbook, out var result, names));
+        Assert.Equal("Data!LOCAL_NAME+global_name", result);
+        Assert.True(ReferenceRewrite.TryRewriteMoved("LOCAL_NAME", shift, workbook, out result));
+        Assert.Equal("LOCAL_NAME", result);
+    }
+
+    [Fact]
     public void AMoveToTheSamePlaceChangesNothing()
     {
         foreach (var formula in new[] { "B2", "A1:B3", "B3:D9", "B:B", "Data!$C$4", "B2:C4" })
@@ -273,10 +299,10 @@ public sealed class ReferenceRewriteTests
     {
         // The cells of D2:D7 are moved but for the last one, which is covered: what moved is left. C5:D7 loses only a corner of its last row.
         var shift = Shift(ShiftKind.Move, "C1:D6", to: "D7");
-        Assert.Equal("E8:E12", Rewritten("D2:D7", shift));
-        Assert.Equal("B1:E9", Rewritten("B1:E9", shift));
-        Assert.False(ReferenceRewrite.TryRewrite("1+C5:D7", Data, shift, Book(), out var result));
-        Assert.Equal("1+C5:D7", result);
+        Assert.Equal("SUM(E8:E12)", Rewritten("SUM(D2:D7)", shift));
+        Assert.Equal("SUM(B1:E9)", Rewritten("SUM(B1:E9)", shift));
+        Assert.False(ReferenceRewrite.TryRewrite("1+SUM(C5:D7)", Data, shift, Book(), out var result));
+        Assert.Equal("1+SUM(C5:D7)", result);
     }
 
     [Fact]
@@ -328,6 +354,95 @@ public sealed class ReferenceRewriteTests
     [InlineData("Data!$A:$C,Data!$1:$3", "Data!$A:$C,Data!$1:$6")]
     [InlineData("OFFSET(Data!$B$2,0,0,COUNTA(Data!$B:$B),1)", "OFFSET(Data!$B$5,0,0,COUNTA(Data!$B:$B),1)")]
     public void ANameFollowsWithItsFixedParts(string formula, string expected) => Assert.Equal(expected, Name(formula, Shift(ShiftKind.InsertRows, "2:4")));
+
+    [Theory]
+    [InlineData("Data!$C5", "C:C", "H1", "Data!$H5")]
+    [InlineData("Data!$C$3:$C8", "A:C", "F1", "Data!$H$3:$H8")]
+    [InlineData("Data!C$3:$D$8", "3:5", "A9", "Data!C$9:$D$8")]
+    [InlineData("Data!C$5+Data!C5", "3:5", "A9", "Data!C$11+Data!C5")]
+    public void WholeRowsAndColumnsTakeThePartsOfANameWithADollarSignAlong(string formula, string area, string to, string expected)
+    {
+        Assert.Equal(expected, Name(formula, Shift(ShiftKind.Move, area, to: to)));
+        Assert.False(ReferenceRewrite.TryRewriteName(formula, null, Shift(ShiftKind.Move, area, Other, to), Book(), out _));
+    }
+
+    /// <summary>Columns or rows of a name with one dollar sign: Excel makes other cells or "#REF!" of them ("Data!$C:C" becomes "Data!$D$2:C$1048576").</summary>
+    [Theory]
+    [InlineData("Data!$C:C", ShiftKind.InsertColumns, "B:B", false)]
+    [InlineData("Data!C:$C", ShiftKind.DeleteColumns, "A:A", false)]
+    [InlineData("SUM(Data!$3:5)+1", ShiftKind.InsertRows, "2:2", false)]
+    [InlineData("Data!3:$5", ShiftKind.DeleteRows, "3:5", false)]
+    [InlineData("Data!$C:C", ShiftKind.Move, "A:D", false)]
+    [InlineData("'Other sheet'!$C:C", ShiftKind.InsertColumns, "B:B", true)]
+    public void ColumnsOrRowsOfANameWithOneDollarSignAreRefused(string formula, ShiftKind kind, string area, bool isRead)
+    {
+        Assert.Equal(isRead, ReferenceRewrite.TryRewriteName(formula, null, Shift(kind, area, to: "H9"), Book(), out var result));
+        Assert.Same(formula, result);
+    }
+
+    /// <summary>Excel moves the start of some ranges when their end would leave the sheet, and leaves others. The last three it never changes.</summary>
+    [Theory]
+    [InlineData(ShiftKind.InsertCellsDown, "B3", "B5:D1048576", false)]
+    [InlineData(ShiftKind.InsertCellsDown, "A1:E1", "1048575:1048576", false)]
+    [InlineData(ShiftKind.InsertCellsRight, "B1:B3", "B2:XFD4", false)]
+    [InlineData(ShiftKind.InsertCellsRight, "A1:A8", "XFB:XFD", false)]
+    [InlineData(ShiftKind.InsertCellsDown, "B3:B5", "B5:D1048574", false)]
+    [InlineData(ShiftKind.InsertCellsDown, "B3:B5", "B5:D1048573", true)]
+    [InlineData(ShiftKind.InsertCellsDown, "B6", "B5:D1048576", true)]
+    [InlineData(ShiftKind.InsertCellsDown, "E3", "B5:D1048576", true)]
+    public void CellsInsertedBesideAPartOfARangeToTheEndOfTheSheetAreRefused(ShiftKind kind, string area, string formula, bool isRead)
+    {
+        Assert.Equal(isRead, ReferenceRewrite.TryRewrite(formula, Data, Shift(kind, area), Book(), out var result));
+        Assert.Same(formula, result);
+    }
+
+    /// <summary>
+    /// "C5:C9*2" stands for the cell in the row of the formula. When such cells move, Excel changes the formula only when it reads one of them by something else too.
+    /// </summary>
+    [Theory]
+    [InlineData("C5:C9*2")]
+    [InlineData("-C5:C9")]
+    [InlineData("ABS(C5:C9)")]
+    [InlineData("SUM(C5:C9*2)")]
+    [InlineData("IF(C5:C9>1,1,2)+D1")]
+    [InlineData("VLOOKUP(C5:C9,A:B,2)")]
+    [InlineData("SUMPRODUCT(IF(C5:C9>1,1,2))")]
+    [InlineData("INDEX(D1:D9,MATCH(1,(C5:C9=1)*1,0))")]
+    public void ARangeThatStandsForOneCellMovesOnlyInAnArrayFormula(string formula)
+    {
+        foreach (var toSheet in new[] { Data, Other, 2 })
+        {
+            var shift = Shift(ShiftKind.Move, "C5:C9", toSheet, "F9");
+            Assert.False(ReferenceRewrite.TryRewrite(formula, Data, shift, Book(), out var result));
+            Assert.Same(formula, result);
+            var there = toSheet == Data ? "F9:F13" : SheetPrefix.Of(s_sheets[toSheet]) + "F9:F13";
+            Assert.Equal(formula.Replace("C5:C9", there, StringComparison.Ordinal), Rewritten(formula, shift, isArray: true));
+        }
+
+        Assert.NotEqual(formula, Rewritten(formula, Shift(ShiftKind.InsertRows, "2:2")));
+        Assert.NotEqual(formula, Moved(formula, Shift(ShiftKind.Move, "A1:F9", Other, "B1")));
+    }
+
+    [Theory]
+    [InlineData("SUM(C5:C9)", "SUM(F9:F13)")]
+    [InlineData("C5:C9*2+C6", "F9:F13*2+F10")]
+    [InlineData("C5:C5*2", "F9:F9*2")]
+    [InlineData("COUNTIF(C5:C9,C5:C9)", "COUNTIF(F9:F13,F9:F13)")]
+    [InlineData("_xlfn.XLOOKUP(1,C5:C9,D5:D9)", "_xlfn.XLOOKUP(1,F9:F13,D5:D9)")]
+    [InlineData("SUMPRODUCT((C5:C9>1)*(D5:D9<9))", "SUMPRODUCT((F9:F13>1)*(D5:D9<9))")]
+    [InlineData("SUMPRODUCT(--(LEFT(C5:C9,{1,2})=\"a\"))", "SUMPRODUCT(--(LEFT(F9:F13,{1,2})=\"a\"))")]
+    [InlineData("LOOKUP(2,1/(C5:C9>1))", "LOOKUP(2,1/(F9:F13>1))")]
+    [InlineData("C:C*2+SUM(C5:C9)", "C:C*2+SUM(F9:F13)")]
+    public void AFormulaThatReadsWholeRangesFollows(string formula, string expected) =>
+        Assert.Equal(expected, Rewritten(formula, Shift(ShiftKind.Move, "C5:C9", to: "F9")));
+
+    [Fact]
+    public void TheFirstValueOfARangeInAnArrayFormulaIsRefused()
+    {
+        var shift = Shift(ShiftKind.Move, "C5:C9", Other, "F9");
+        Assert.False(ReferenceRewrite.TryRewrite("_xlfn.SINGLE(C5:C9)*D5:D9", Data, shift, Book(), out _, isArray: true));
+        Assert.Equal("_xlfn.SINGLE('Other sheet'!F9:F13)*'Other sheet'!F9:F13", Rewritten("_xlfn.SINGLE(C5:C9)*C5:C9", shift, isArray: true));
+    }
 
     [Fact]
     public void ANameThatExcelWritesWrongIsRefused()

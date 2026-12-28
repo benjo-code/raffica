@@ -12,7 +12,7 @@ namespace Raffica.Sheets.Engine.Formulas;
 /// <remarks>
 /// <para>
 /// All methods are false, with the formula itself as the result, when the formula cannot be read, when a move would leave the sheet, when the result would be too long
-/// or could be read in another way, and for the few moves whose result in Excel follows no known rule. The caller then refuses the whole shift.
+/// or could be read in another way, and where Excel's result follows no known rule or could mean something else. The caller then refuses the whole shift.
 /// </para>
 /// <para>References to several sheets ("Data:Last!A1"), to other workbooks and to columns of tables never change; Excel leaves the first two as they are too.</para>
 /// </remarks>
@@ -21,18 +21,39 @@ public static class ReferenceRewrite
     private const string Gone = "#REF!";
 
     /// <summary>
-    /// Rewrites a formula that stays on the sheet <paramref name="formulaSheet"/>, wherever its own cell goes: a formula does not depend on the place of its cell. One
-    /// that moves with the area to another sheet belongs to <see cref="TryRewriteMoved"/>.
+    /// Rewrites a formula that stays on the sheet <paramref name="formulaSheet"/>, wherever its own cell goes. One that a move takes along belongs to
+    /// <see cref="TryRewriteMoved"/>.
     /// </summary>
-    public static bool TryRewrite(string formula, int formulaSheet, Shift shift, Workbook workbook, out string result) =>
-        new Pass(formula, formulaSheet, shift, workbook).TryRun(out result);
+    /// <param name="formula">The formula.</param>
+    /// <param name="formulaSheet">The sheet of the formula.</param>
+    /// <param name="shift">What happens to the cells.</param>
+    /// <param name="workbook">The workbook before the shift.</param>
+    /// <param name="result">The formula afterwards.</param>
+    /// <param name="isArray">
+    /// Whether it is an array formula. In any other one "C5:C9*2" stands for the cell in the row or column of the formula, and Excel leaves such a range when its cells
+    /// move, unless the formula reads one of them in another way too. So a move that would change nothing but such ranges is refused.
+    /// </param>
+    public static bool TryRewrite(string formula, int formulaSheet, Shift shift, Workbook workbook, out string result, bool isArray = false) =>
+        new Pass(formula, formulaSheet, shift, workbook) { IsArray = isArray }.TryRun(out result);
 
     /// <summary>
     /// Rewrites a formula of a cell that a <see cref="ShiftKind.Move"/> takes along. On another sheet a reference to cells that stayed gets the name of the old sheet, one
     /// to cells that moved too stays without a name, and a range of which only a part moved keeps that part, as in Excel.
     /// </summary>
-    public static bool TryRewriteMoved(string formula, Shift shift, Workbook workbook, out string result) =>
-        new Pass(formula, shift.Sheet, shift, workbook) { IsMoved = true }.TryRun(out result);
+    /// <param name="formula">The formula.</param>
+    /// <param name="shift">The move.</param>
+    /// <param name="workbook">The workbook before the move.</param>
+    /// <param name="result">The formula afterwards.</param>
+    /// <param name="sheetNames">What <see cref="NamesOf"/> gives for the sheet that the cells leave: made once for all formulas of a move, or anew for each without it.</param>
+    public static bool TryRewriteMoved(string formula, Shift shift, Workbook workbook, out string result, IReadOnlySet<string>? sheetNames = null) =>
+        new Pass(formula, shift.Sheet, shift, workbook) { IsMoved = true, SheetNames = sheetNames }.TryRun(out result);
+
+    /// <summary>The defined names that are limited to a sheet.</summary>
+    public static IReadOnlySet<string> NamesOf(Workbook workbook, int sheet)
+    {
+        ArgumentNullException.ThrowIfNull(workbook);
+        return workbook.Names.Where(n => n.SheetIndex == sheet).Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Rewrites what a defined name stands for; <paramref name="nameSheet"/> is the sheet the name is limited to, null for the whole workbook. Only what has a dollar
@@ -75,7 +96,8 @@ public static class ReferenceRewrite
         private readonly string _target;
         private StringBuilder? _written;
         private int _copied;
-        private HashSet<string>? _oldNames;
+        private bool _isFollowed;
+        private bool _isInDoubt;
 
         public Pass(string formula, int home, Shift shift, Workbook workbook)
         {
@@ -92,10 +114,14 @@ public static class ReferenceRewrite
 
         public bool IsName { get; init; }
 
+        public bool IsArray { get; init; }
+
+        public IReadOnlySet<string>? SheetNames { get; set; }
+
         public bool TryRun(out string result)
         {
             result = _formula;
-            if (!_rules.IsPossible || !IsReadable(_formula, out var tokens) || !TryAll(tokens))
+            if (!_rules.IsPossible || !IsReadable(_formula, out var tokens) || !TryAll(tokens) || (_isInDoubt && !_isFollowed))
             {
                 return false;
             }
@@ -149,8 +175,11 @@ public static class ReferenceRewrite
 
         private bool TryAll(List<Token> tokens)
         {
-            foreach (var token in tokens)
+            bool[]? wholes = null;
+            for (var i = 0; i < tokens.Count; i++)
             {
+                var token = tokens[i];
+                var length = _written?.Length ?? 0;
                 var isDone = token.Kind switch
                 {
                     TokenKind.Reference => TryReference(token),
@@ -162,6 +191,14 @@ public static class ReferenceRewrite
                 {
                     return false;
                 }
+
+                if (_rules.Kind == ShiftKind.Move && !IsMoved && !IsName && (_written?.Length ?? 0) > length)
+                {
+                    var isOneCell = token.First.Row >= 0 && token.First.Col >= 0 && (token.First.Row, token.First.Col) == (token.Last.Row, token.Last.Col);
+                    var isWhole = isOneCell || (wholes ??= WholeRanges.Of(tokens, IsArray))[i];
+                    _isFollowed |= isWhole;
+                    _isInDoubt |= !isWhole;
+                }
             }
 
             return true;
@@ -170,8 +207,8 @@ public static class ReferenceRewrite
         /// <summary>Whether a name is one of the old sheet: on another sheet it needs the sheet in front of it. Excel makes a second name there instead.</summary>
         private bool IsOldName(string word)
         {
-            _oldNames ??= _workbook.Names.Where(n => n.SheetIndex == _shift.Sheet).Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return _oldNames.Contains(word);
+            SheetNames ??= NamesOf(_workbook, _shift.Sheet);
+            return SheetNames.Contains(word);
         }
 
         private int SheetOf(in Token token)
@@ -242,42 +279,36 @@ public static class ReferenceRewrite
         private ShiftOutcome OfName(in Token token, bool isRange, int sheet, ref Ends ends)
         {
             var (first, last) = (token.First, token.Last);
-            if (_rules.Kind is ShiftKind.InsertRows or ShiftKind.DeleteRows or ShiftKind.InsertColumns or ShiftKind.DeleteColumns)
+            var hasOneSign = first.FixedRow != last.FixedRow || first.FixedColumn != last.FixedColumn;
+            if (hasOneSign && (first.Col < 0 || (first.Row < 0 && _rules.Kind != ShiftKind.InsertRows)))
             {
-                var rows = _rules.Kind is ShiftKind.InsertRows or ShiftKind.DeleteRows;
+                // Excel makes other cells of "$C:C", also when rows are deleted, and has no rule for it that was found.
+                return ShiftOutcome.Unclear;
+            }
+
+            var isFirst = (first.FixedRow || first.Row < 0) && (first.FixedColumn || first.Col < 0);
+            var isLast = (last.FixedRow || last.Row < 0) && (last.FixedColumn || last.Col < 0);
+            if (_rules.WholeRows is { } rows)
+            {
                 if ((rows ? first.Row : first.Col) < 0)
                 {
                     return ShiftOutcome.Kept;
                 }
 
-                var (isFirstFixed, isLastFixed) = rows ? (first.FixedRow, last.FixedRow) : (first.FixedColumn, last.FixedColumn);
-                if (first.FixedRow == last.FixedRow && first.FixedColumn == last.FixedColumn)
-                {
-                    return isFirstFixed ? Of(isRange, sheet, ref ends) : ShiftOutcome.Kept;
-                }
-
-                var (from, to) = (ends.First, ends.Last);
-                var outcome = isFirstFixed ? OfCell(sheet, ref from) : ShiftOutcome.Kept;
-                if (outcome == ShiftOutcome.Kept && isLastFixed)
-                {
-                    outcome = OfCell(sheet, ref to);
-                }
-
-                ends = new Ends(from, to);
-                return outcome;
+                var old = ends;
+                var outcome = OfNameAlong(token, isRange, sheet, rows, hasOneSign, ref ends);
+                return _rules.LeavesSheet && !(isFirst && isLast) && (outcome != ShiftOutcome.Kept || ends != old) ? ShiftOutcome.Unclear : outcome;
             }
 
-            var isFirst = (first.FixedRow || first.Row < 0) && (first.FixedColumn || first.Col < 0);
-            var isLast = (last.FixedRow || last.Row < 0) && (last.FixedColumn || last.Col < 0);
             if (isFirst == isLast)
             {
                 return isFirst ? Of(isRange, sheet, ref ends) : ShiftOutcome.Kept;
             }
 
-            // Columns or rows with one dollar sign, and one end that goes to another sheet alone: Excel writes something that is wrong.
+            // When one end goes to another sheet alone, Excel writes something that is wrong.
             var cell = isFirst ? ends.First : ends.Last;
             var before = cell;
-            var one = first.Row < 0 || first.Col < 0 ? OfHalfFixedLines(sheet, ends) : OfCell(sheet, ref cell);
+            var one = OfCell(sheet, ref cell);
             if (one == ShiftOutcome.Carried && _rules.LeavesSheet)
             {
                 return ShiftOutcome.Unclear;
@@ -287,10 +318,19 @@ public static class ReferenceRewrite
             return one;
         }
 
-        private ShiftOutcome OfHalfFixedLines(int sheet, Ends ends)
+        /// <summary>Whole rows or columns take along each part that has a dollar sign on their axis.</summary>
+        private ShiftOutcome OfNameAlong(in Token token, bool isRange, int sheet, bool rows, bool hasOneSign, ref Ends ends)
         {
-            var before = ends;
-            return _rules.Kind == ShiftKind.Move && (Of(true, sheet, ref ends) != ShiftOutcome.Kept || ends != before) ? ShiftOutcome.Unclear : ShiftOutcome.Kept;
+            var (isFirstFixed, isLastFixed) = rows ? (token.First.FixedRow, token.Last.FixedRow) : (token.First.FixedColumn, token.Last.FixedColumn);
+            if (!hasOneSign)
+            {
+                return isFirstFixed ? Of(isRange, sheet, ref ends) : ShiftOutcome.Kept;
+            }
+
+            var (from, to) = (ends.First, ends.Last);
+            var isDeleted = (isFirstFixed && OfCell(sheet, ref from) == ShiftOutcome.Deleted) || (isLastFixed && OfCell(sheet, ref to) == ShiftOutcome.Deleted);
+            ends = new Ends(from, to);
+            return isDeleted ? ShiftOutcome.Deleted : ShiftOutcome.Kept;
         }
 
         private ShiftOutcome OfCell(int sheet, ref CellRef cell)

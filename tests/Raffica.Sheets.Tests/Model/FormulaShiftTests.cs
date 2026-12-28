@@ -43,6 +43,7 @@ public sealed class FormulaShiftTests
     [InlineData("SUM(A1:Sheet1!B2)", 1, 0, "SUM(A2:Sheet1!B3)")]
     [InlineData("Sheet1!A1:LOG10!B2", 1, 0, "Sheet1!A2:LOG10!B3")]
     [InlineData("First:Last!A1", 1, 0, "First:Last!A2")]
+    [InlineData("A1\u2013x!A1+\u00BD!A1+x\u2013A1!A1", 1, 0, "A1\u2013x!A2+\u00BD!A2+x\u2013A1!A2")]
     [InlineData("A1\u00A0B2", 1, 0, "A2\u00A0B3")]
     [InlineData("A1\u2009+\u3000B2", 1, 0, "A2\u2009+\u3000B3")]
     [InlineData("\u00DCbersicht!A1+Cafe\u0301A1+\U00020000A1", 1, 0, "\u00DCbersicht!A2+Cafe\u0301A1+\U00020000A1")]

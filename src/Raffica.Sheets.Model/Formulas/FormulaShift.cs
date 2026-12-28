@@ -59,7 +59,9 @@ internal static class FormulaShift
 
     private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || char.IsSurrogate(c) || c is '_' or '.' or '\\' or '?' or '$'
         // Accents written as marks of their own belong to their letter; a space of another script ends a word.
-        || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+        || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark
+        // Only a sheet has other signs, and Excel writes "x–C5!A1" without quotes.
+        || (c >= '\u0080' && !char.IsWhiteSpace(c) && !char.IsControl(c));
 
     private static int WordEnd(string text, int start)
     {

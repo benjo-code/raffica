@@ -109,8 +109,12 @@ public static class FormulaText
 
         try
         {
-            var (edits, unknown) = Parser.Check(text, Lexer.Read(text), isTyped: true);
-            return new TypedFormula(Apply(text, edits), FormulaProblem.None, 0, unknown);
+            var tokens = Lexer.Read(text);
+            var (edits, unknown) = Parser.Check(text, tokens, isTyped: true);
+            var fileText = Apply(text, edits);
+            var bare = tokens.Count(token => token.BareSheet > 0);
+            return text.Length + (2 * bare) > FormulaLimits.TypedLength ? new TypedFormula(null, FormulaProblem.TooLong, skipped, null)
+                : new TypedFormula(bare > 0 ? WithQuotes(fileText) : fileText, FormulaProblem.None, 0, unknown);
         }
         catch (FormulaException problem)
         {
@@ -142,6 +146,10 @@ public static class FormulaText
             return problem.Problem;
         }
     }
+
+    // Excel reads "x–y!A1" and not "€!A1"; with quotes it reads both.
+    private static string WithQuotes(string fileText) => Apply(fileText, [.. Lexer.Read(fileText).Where(token => token.BareSheet > 0)
+        .SelectMany(token => new[] { new TextEdit(token.Start, 0, "'"), new TextEdit(token.Start + token.BareSheet, 0, "'") })]);
 
     /// <summary>The place of a half of a character that has two, -1 for none: no file can hold it as it is.</summary>
     private static int LoneSurrogateIn(string text)

@@ -89,6 +89,9 @@ internal readonly struct ShiftRules
 
     public ShiftKind Kind { get; }
 
+    /// <summary>Whether whole rows (true) or whole columns (false) come, go or move; null for cells.</summary>
+    public bool? WholeRows => _area.IsWhole(rows: false) ? true : _area.IsWhole(rows: true) ? false : null;
+
     /// <summary>How far a move goes.</summary>
     public int Rows { get; }
 
@@ -116,7 +119,8 @@ internal readonly struct ShiftRules
                 box = box.With(across, Rest(box.Along(across), _area.Along(across), withEnd: true));
             }
 
-            return ShiftOutcome.Kept;
+            // Cells that would push a part of a range out of the sheet: Excel changes some of these ranges and leaves others, with no rule that was found.
+            return _isInsert && _area.Along(across).Overlaps(box.Along(across)) && IsPushedOut(box.Along(_alongRows)) ? ShiftOutcome.Unclear : ShiftOutcome.Kept;
         }
 
         if (box.IsWhole(_alongRows))
@@ -162,6 +166,12 @@ internal readonly struct ShiftRules
 
         box = ByOffset(box.Common(_area));
         return true;
+    }
+
+    private bool IsPushedOut(Lines lines)
+    {
+        var (area, limit) = (_area.Along(_alongRows), Box.Limit(_alongRows));
+        return lines != new Lines(0, limit) && lines.First >= area.First && lines.Last + (area.Last - area.First + 1) > limit;
     }
 
     private static bool IsInSheet(Box box) =>
