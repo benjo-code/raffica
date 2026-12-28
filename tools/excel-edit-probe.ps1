@@ -10,17 +10,28 @@
   then and what it shows in a column 60 wide. Numbers have a decimal point and all their digits, errors and formulas their English form.
   EntryTests compares Raffica Sheets with that file, which is never edited by hand. testdata/sheets-entry/README.md says more.
 
+  -References asks what inserted, deleted and moved cells make of the references in formulas and names. The folder has the sheets of the
+  workbook (sheets.txt, one name a line), the formulas (formulas.tsv, "set<TAB>home<TAB>formula") and the shifts (shifts.tsv,
+  "kind<TAB>sheet<TAB>area<TAB>to sheet<TAB>to<TAB>sets", sheets by their zero-based place). Every shift is done in a workbook of its own that
+  holds the formulas of its sets: on the sheet with the number "home", inside the moved cells ("moved") or as defined names ("name"). The output
+  has a line for each: the first five fields of the shift, the home, and the formula as Excel shows it before and after.
+  ReferenceRewriteTests compares Raffica Sheets with that file. testdata/sheets-shifts/README.md says more.
+
   Excel runs hidden in an instance of the script's own; the script refuses to run while another Excel is open. The output holds counts, nothing
   else. The exit code is 0, or 101 for bad arguments, an Excel that cannot be used or any other failure; the output file is written only when
   it is 0.
 
 .EXAMPLE
   pwsh tools/excel-edit-probe.ps1 -Entry
+.EXAMPLE
+  pwsh tools/excel-edit-probe.ps1 -References
 #>
 param(
     [switch]$Entry,
+    [switch]$References,
     [string]$Cases = (Join-Path $PSScriptRoot '../testdata/sheets-entry/inputs.tsv'),
-    [string]$Out = (Join-Path $PSScriptRoot '../testdata/sheets-entry/excel.tsv')
+    [string]$Shifts = (Join-Path $PSScriptRoot '../testdata/sheets-shifts'),
+    [string]$Out = (Join-Path $PSScriptRoot $(if ($References) { '../testdata/sheets-shifts/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
 )
 
 $ErrorActionPreference = 'Stop'
@@ -108,7 +119,152 @@ function Read-Entries {
     }
 }
 
-if (-not $Entry) { Stop-WithUsage 'say what to ask: -Entry' }
+function Read-Table {
+    <# The lines of a file of the folder of the shifts, cut at the tabs. #>
+    param([string]$Name, [int]$Fields)
+    $path = Join-Path $Shifts $Name
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Stop-WithUsage "$Name does not exist" }
+    $number = 0
+    foreach ($line in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $path).Path)) {
+        $number++
+        $cut = $line.Split("`t")
+        if ($cut.Count -ne $Fields) { Stop-WithUsage "line $number of $Name has not $Fields fields" }
+        , $cut
+    }
+}
+
+function Get-FormulasOf {
+    <# The formulas of a column of cells as Excel shows them, without "=". #>
+    param($Sheet, [int]$Row, [int]$Column, [int]$Count)
+    $cells = $Sheet.Range($Sheet.Cells.Item($Row, $Column), $Sheet.Cells.Item($Row + $Count - 1, $Column))
+    $read = @(Get-EnglishProperty $cells 'Formula2')   # the array of two dimensions comes back as a list
+    if ($read.Count -ne $Count) { throw 'a column of formulas was not read' }
+    foreach ($text in $read) {
+        if (-not ([string]$text).StartsWith('=')) { throw 'a formula is not where it should be' }
+        ([string]$text).Substring(1)
+    }
+}
+
+function Get-NamesOf {
+    <# What the probed names refer to, without "=", as cell A1 of the first sheet sees it. #>
+    param($App, $Workbook, [int]$Count)
+    [void]$App.Goto($Workbook.Worksheets.Item(1).Range('A1'))
+    for ($i = 1; $i -le $Count; $i++) { ([string](Get-EnglishProperty $Workbook.Names.Item("probed_$i") 'RefersTo')).Substring(1) }
+}
+
+function Invoke-Shift {
+    <# Does what a line of shifts.tsv says. #>
+    param($Workbook, [string]$Kind, $Area, [string]$ToSheet, [string]$To)
+    switch ($Kind) {
+        'InsertRows' { [void]$Area.EntireRow.Insert() }
+        'DeleteRows' { [void]$Area.EntireRow.Delete() }
+        'InsertColumns' { [void]$Area.EntireColumn.Insert() }
+        'DeleteColumns' { [void]$Area.EntireColumn.Delete() }
+        'InsertCellsDown' { [void]$Area.Insert(-4121) }    # xlShiftDown
+        'InsertCellsRight' { [void]$Area.Insert(-4161) }   # xlShiftToRight
+        'DeleteCellsUp' { [void]$Area.Delete(-4162) }      # xlShiftUp
+        'DeleteCellsLeft' { [void]$Area.Delete(-4159) }    # xlShiftToLeft
+        'Move' { [void]$Area.Cut($Workbook.Worksheets.Item([int]$ToSheet + 1).Range($To)) }
+        default { throw 'a shift has no kind' }
+    }
+}
+
+function Read-Shift {
+    <# The formulas of some homes before and after a shift, in a workbook of their own: lines of the output file. #>
+    param($App, [string[]]$SheetNames, [string[]]$Shift, [Collections.IDictionary]$Homes)
+    $kind, $sheetIndex, $areaText, $toSheet, $to = $Shift[0..4]
+    $workbook = $App.Workbooks.Add()
+    try {
+        $sheets = $workbook.Worksheets
+        while ($sheets.Count -lt $SheetNames.Count) { [void]$sheets.Add([Type]::Missing, $sheets.Item($sheets.Count)) }
+        for ($i = 0; $i -lt $SheetNames.Count; $i++) { $sheets.Item($i + 1).Name = $SheetNames[$i] }
+        [void]$workbook.Names.Add('global_name', '=Data!$A$1')
+        [void]$sheets.Item(1).Names.Add('local_name', '=Data!$A$1')
+        $shifted = $sheets.Item([int]$sheetIndex + 1)
+        $area = $shifted.Range($areaText)
+        $rows, $columns, $top, $left = $area.Rows.Count, $area.Columns.Count, $area.Row, $area.Column
+
+        # Far from everything the formulas read. The rows and columns that a shift adds or takes in front of them move them.
+        $places = [ordered]@{}
+        foreach ($where in $Homes.Keys) {
+            $formulas = $Homes[$where]
+            if ($where -eq 'name') {
+                [void]$App.Goto($sheets.Item(1).Range('A1'))
+                for ($i = 1; $i -le $formulas.Count; $i++) { [void]$workbook.Names.Add("probed_$i", '=' + $formulas[$i - 1]) }
+                $places[$where] = @{ Before = @(Get-NamesOf $App $workbook $formulas.Count) }
+                continue
+            }
+            if ($where -eq 'moved') {
+                $place = @{ Sheet = $shifted; Row = $top + 100; Column = $left + $columns - 1 }
+                $target = $sheets.Item([int]$toSheet + 1)
+                $place.SheetAfter, $place.RowAfter, $place.ColumnAfter = $target, ($target.Range($to).Row + 100), ($target.Range($to).Column + $columns - 1)
+            }
+            else {
+                $place = @{ Sheet = $sheets.Item([int]$where + 1); Row = 2001; Column = 300 }
+                $place.SheetAfter, $place.RowAfter, $place.ColumnAfter = $place.Sheet, 2001, 300
+                if ($where -eq $sheetIndex) {
+                    if ($top -lt 2001) { $place.RowAfter += $(switch ($kind) { 'InsertRows' { $rows } 'DeleteRows' { - $rows } default { 0 } }) }
+                    if ($left -lt 300) { $place.ColumnAfter += $(switch ($kind) { 'InsertColumns' { $columns } 'DeleteColumns' { - $columns } default { 0 } }) }
+                }
+            }
+            $texts = [object[, ]]::new($formulas.Count, 1)
+            for ($i = 0; $i -lt $formulas.Count; $i++) { $texts[$i, 0] = '=' + $formulas[$i] }
+            $cells = $place.Sheet.Range($place.Sheet.Cells.Item($place.Row, $place.Column), $place.Sheet.Cells.Item($place.Row + $formulas.Count - 1, $place.Column))
+            [void][System.__ComObject].InvokeMember('Formula2', [Reflection.BindingFlags]::SetProperty, $null, $cells, [object[]]@(, $texts), $english)
+            $place.Before = @(Get-FormulasOf $place.Sheet $place.Row $place.Column $formulas.Count)
+            $places[$where] = $place
+        }
+
+        Invoke-Shift $workbook $kind $area $toSheet $to
+
+        foreach ($where in $places.Keys) {
+            $place = $places[$where]
+            $count = $place.Before.Count
+            $after = @(if ($where -eq 'name') { Get-NamesOf $App $workbook $count } else { Get-FormulasOf $place.SheetAfter $place.RowAfter $place.ColumnAfter $count })
+            for ($i = 0; $i -lt $count; $i++) { ($Shift[0..4] + $where + $place.Before[$i] + $after[$i]) -join "`t" }
+        }
+    }
+    finally { $workbook.Close($false) }
+}
+
+function Read-AllShifts {
+    <# The lines of the output file of -References. #>
+    param($App, [string[]]$SheetNames, [object[]]$Formulas, [object[]]$Lines)
+    foreach ($line in $Lines) {
+        $homes = [ordered]@{}
+        foreach ($set in $line[5].Split(',')) {
+            foreach ($formula in $Formulas) {
+                if ($formula[0] -cne $set) { continue }
+                if (-not $homes.Contains($formula[1])) { $homes[$formula[1]] = [System.Collections.Generic.List[string]]::new() }
+                $homes[$formula[1]].Add($formula[2])
+            }
+        }
+        if ($homes.Count -eq 0) { throw 'a shift has no formulas' }
+        Read-Shift $App $SheetNames $line $homes
+        [GC]::Collect()   # lets go of the objects of Excel
+    }
+}
+
+if ($Entry -eq $References) { Stop-WithUsage 'say what to ask: -Entry or -References' }
+if ($References) {
+    $names = @(Read-Table 'sheets.txt' 1 | ForEach-Object { $_[0] })
+    $formulas = @(Read-Table 'formulas.tsv' 3)
+    $lines = @(Read-Table 'shifts.tsv' 6)
+    $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
+    try {
+        'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
+        $answers = @(Read-AllShifts $instance.App $names $formulas $lines)
+    }
+    catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
+    finally { Stop-ExcelInstance $instance }
+    "shifts: $($lines.Count)"
+    "formulas: $($answers.Count)"
+    try { [IO.File]::WriteAllText($Out, (($answers | ForEach-Object { $_ + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
+    catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }
+    exit 0
+}
+
 if (-not (Test-Path -LiteralPath $Cases -PathType Leaf)) { Stop-WithUsage 'the case file does not exist' }
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 

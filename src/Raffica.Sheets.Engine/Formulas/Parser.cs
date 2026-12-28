@@ -381,7 +381,7 @@ internal sealed class Parser
     {
         if (_session.Workbook is null)
         {
-            if (token.IsFileOnly)
+            if (token.IsFileOnly && _session.IsTyped)
             {
                 throw Fail(token);
             }
