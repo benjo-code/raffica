@@ -17,8 +17,9 @@ internal sealed class FormulaPlan
 
     private readonly Workbook _workbook;
     private readonly Worksheet _sheet;
+    private readonly Worksheet _target;
     private readonly FormulaFollower _follower;
-    private readonly ShiftPlaces? _places;
+    private readonly ICellPlaces? _places;
     private readonly IReadOnlyCollection<string> _names;
     private readonly List<CellFormula> _formulas = [];
     private readonly List<(CellRef At, int Formula)> _cells = [];
@@ -30,11 +31,15 @@ internal sealed class FormulaPlan
     /// <param name="follower">What becomes of a formula.</param>
     /// <param name="places">Where the cells of the sheet go, null when they stay.</param>
     /// <param name="names">The defined names that stand for something else now.</param>
-    public FormulaPlan(Workbook workbook, Worksheet sheet, FormulaFollower follower, ShiftPlaces? places, IReadOnlyCollection<string> names) =>
-        (_workbook, _sheet, _follower, _places, _names) = (workbook, sheet, follower, places, names);
+    /// <param name="target">The sheet that the cells go to, null when they stay on theirs.</param>
+    public FormulaPlan(Workbook workbook, Worksheet sheet, FormulaFollower follower, ICellPlaces? places, IReadOnlyCollection<string> names, Worksheet? target = null) =>
+        (_workbook, _sheet, _follower, _places, _names, _target) = (workbook, sheet, follower, places, names, target ?? sheet);
 
     /// <summary>Whether the sheet gets other formulas.</summary>
     public bool HasChanges => _cells.Count + _collapsed.Count > 0;
+
+    /// <summary>The ranges that array formulas entered the old way have where a move takes them.</summary>
+    public List<CellRange> CarriedArrays { get; } = [];
 
     /// <summary>
     /// The cells whose formulas mean something else now, or whose results went, as the calculator has to know, but for the ones that the shift can have moved. They are
@@ -53,11 +58,11 @@ internal sealed class FormulaPlan
 
         var told = new List<CellRef>();
         var shared = new Dictionary<int, List<(CellRef From, CellRef To)>>();
-        foreach (var cell in _sheet.FormulaCells(new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1))))
+        foreach (var cell in _sheet.FormulaCells(_places?.Cells ?? MovePlaces.WholeSheet))
         {
             var id = _sheet.Cells.Formula(cell.Row, cell.Col);
             var to = cell;
-            var stays = _places is null || _places.Value.TryMove(cell, out to);
+            var stays = _places is null || _places.TryMove(cell, out to);
             ref readonly var formula = ref _sheet.Formulas.At(id);
             if (formula.More?.Kind == FormulaKind.Shared)
             {
@@ -77,7 +82,7 @@ internal sealed class FormulaPlan
             }
 
             var isArray = formula.More?.Kind == FormulaKind.Array;
-            if (!_follower.TryFollow(_sheet.Index, formula.Text, out var text, isArray))
+            if (!TryFollow(cell, formula.Text, out var text, isArray))
             {
                 return EditRefusal.CannotMove;
             }
@@ -85,10 +90,14 @@ internal sealed class FormulaPlan
             CellRange? range = isArray ? formula.More!.Range ?? new CellRange(cell, cell) : null;
             var newRange = isArray && arrays.TryGetValue(id, out var moved) ? moved : range;
             var isOther = !ReferenceEquals(text, formula.Text);
-            if (isOther || (isArray && (to != cell || newRange != range)))
+            if (isOther || IsAnew(cell) || (isArray && (to != cell || newRange != range)))
             {
                 _cells.Add((to, _formulas.Count));
                 _formulas.Add(new CellFormula(isArray ? FormulaKind.Array : FormulaKind.Normal, text, to, newRange, formula.More?.OtherAttributes ?? []));
+                if (isArray && IsAnew(cell) && !_sheet.IsDynamicArray(cell))
+                {
+                    CarriedArrays.Add(newRange!.Value);
+                }
             }
 
             if (isOther || ReadsChangedName(formula.Text))
@@ -113,13 +122,19 @@ internal sealed class FormulaPlan
     public void BeforeMove() => _collapsed.ForEach(anchor => _sheet.SetArrayRange(anchor, new CellRange(anchor, anchor)));
 
     /// <summary>Gives the cells their formulas, at their new places.</summary>
-    public void AfterMove() => _sheet.ReplaceFormulas(_formulas, _cells);
+    public void AfterMove() => _target.ReplaceFormulas(_formulas, _cells);
+
+    // The cells of a move are emptied and filled again, those that keep their formulas too.
+    private bool IsAnew(CellRef cell) => _places is { } places && places.IsCarried(cell);
+
+    private bool TryFollow(CellRef cell, string text, out string now, bool isArray) =>
+        IsAnew(cell) ? _follower.TryFollowMoved(text, out now) : _follower.TryFollow(_sheet.Index, text, out now, isArray);
 
     /// <summary>
     /// Finds the new ranges of the array formulas, null for one that goes. One that was entered the old way has to stay in one piece; the results of a dynamic one are
     /// made again.
     /// </summary>
-    private EditRefusal PlaceArrays(ShiftPlaces places, Dictionary<int, CellRange?> arrays)
+    private EditRefusal PlaceArrays(ICellPlaces places, Dictionary<int, CellRange?> arrays)
     {
         TreeCache? trees = null;
         var pieces = new List<CellRange>();
@@ -128,6 +143,11 @@ internal sealed class FormulaPlan
             if (_sheet.Formulas.At(id).More!.Kind == FormulaKind.DataTable)
             {
                 return EditRefusal.CannotMove;
+            }
+
+            if (!range.Overlaps(places.Cells))
+            {
+                continue;
             }
 
             pieces.Clear();
@@ -139,7 +159,7 @@ internal sealed class FormulaPlan
             }
 
             trees ??= new TreeCache(_workbook);
-            if (!_sheet.IsDynamicArray(range.First) || trees.OfFormula(_sheet.Index, id).NotSupported != NotSupported.None)
+            if (!places.CanCut(range) || !_sheet.IsDynamicArray(range.First) || trees.OfFormula(_sheet.Index, id).NotSupported != NotSupported.None)
             {
                 return EditRefusal.PartOfArray;
             }
@@ -169,14 +189,14 @@ internal sealed class FormulaPlan
         var texts = new List<(CellRef At, string Text)>(members.Count);
         foreach (var (from, to) in members)
         {
-            isTouched |= from != to;
+            isTouched |= from != to || IsAnew(from);
             if (to.Row < 0)
             {
                 continue;
             }
 
             var old = _sheet.Formulas.TextAt(id, from);
-            if (!_follower.TryFollow(_sheet.Index, old, out var text))
+            if (!TryFollow(from, old, out var text, isArray: false))
             {
                 return false;
             }
@@ -204,8 +224,8 @@ internal sealed class FormulaPlan
         var (groups, open) = (new List<SharedGroup>(), new List<SharedGroup>());
         foreach (var (at, text) in texts)
         {
-            // A reference that is gone is gone for one cell only.
-            var isAlone = text.Contains("#REF!", StringComparison.Ordinal);
+            // A reference that is gone is gone for one cell only, and Excel takes no shared formula that names a sheet.
+            var isAlone = text.Contains('!');
             var group = isAlone ? null : open.Find(each => each.Takes(at, text));
             if (group is null)
             {
@@ -248,7 +268,7 @@ internal sealed class FormulaPlan
     {
         if (_places is { } places)
         {
-            cells.RemoveAll(places.Region.Contains);
+            cells.RemoveAll(places.IsKnown);
         }
 
         cells.Sort((a, b) => a.Col != b.Col ? a.Col.CompareTo(b.Col) : a.Row.CompareTo(b.Row));

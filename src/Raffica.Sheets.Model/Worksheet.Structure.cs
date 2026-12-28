@@ -105,7 +105,7 @@ public sealed partial class Worksheet
     internal List<(int Id, CellRange Range)> ArrayRanges() => [.. Formulas.Ranged.Where(IsLive).Select(id => (id, RangeOf(id)))];
 
     /// <summary>
-    /// Gives cells other formulas for the ones they have; values and styles stay. A formula of several cells, a shared one, is added once.
+    /// Gives cells other formulas for the ones they have; values stay, and what the cells look like. A formula of several cells, a shared one, is added once.
     /// </summary>
     /// <param name="formulas">The formulas.</param>
     /// <param name="cells">The cells, each with the place of its formula in <paramref name="formulas"/>.</param>
@@ -125,7 +125,12 @@ public sealed partial class Worksheet
 
         foreach (var (at, formula) in cells)
         {
+            var around = Cells.Contains(at.Row, at.Col) ? 0 : StyleAround(at, ColumnStyle(at.Col));
             Cells.SetFormula(at.Row, at.Col, first + formula);
+            if (around != 0)
+            {
+                Cells.SetStyle(at.Row, at.Col, around);
+            }
         }
 
         RaiseCellChanged();
@@ -240,7 +245,8 @@ public sealed partial class Worksheet
         }
     }
 
-    private int[] ColumnStyles()
+    /// <summary>The style of each column of the sheet.</summary>
+    internal int[] ColumnStyles()
     {
         var styles = new int[CellRef.MaxColumns];
 

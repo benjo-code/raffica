@@ -26,6 +26,19 @@
   of the shift "None", which has to be the first.
   ExcelStructureTests compares Raffica Sheets with that file. testdata/sheets-structure/README.md says more.
 
+  -Series asks what the fill handle makes of some cells. Each line of the case file is "direction<TAB>count<TAB>cells": down, up, right or left,
+  how many cells are filled, and the cells that are dragged with "|" between them: n:number@format, t:text, b:TRUE, f:formula or e: for an empty
+  one, the format only when it is not General. Cells beside each other that are dragged together have "||" between their columns or rows. The
+  output has the filled cells behind them, the nearest one first.
+  SeriesTests compares Raffica Sheets with that file. testdata/sheets-series/README.md says more.
+
+  -Copies asks what moved, copied, pasted and filled cells take along. The folder has the objects as for -Structure (objects.tsv) and the edits
+  (edits.tsv, "kind<TAB>cells<TAB>sheet<TAB>target", the sheet 0 for that of the object and 1 for an empty one of its own). The output has a
+  line for each edit of each object with the summary of its sheet as for -Structure, and when the edit goes to the other sheet a line with
+  "to_" before the name of the object for that one. Some edits go through the clipboard: the script does nothing when there is something in it.
+  Excel ends itself when a script moves a formula that fills other cells to another sheet: those edits are not asked and have no line.
+  ExcelCopyTests compares Raffica Sheets with that file. testdata/sheets-copies/README.md says more.
+
   Excel runs hidden in an instance of the script's own; the script refuses to run while another Excel is open. The output holds counts, nothing
   else. The exit code is 0, or 101 for bad arguments, an Excel that cannot be used or any other failure; the output file is written only when
   it is 0.
@@ -36,14 +49,20 @@
   pwsh tools/excel-edit-probe.ps1 -References
 .EXAMPLE
   pwsh tools/excel-edit-probe.ps1 -Structure
+.EXAMPLE
+  pwsh tools/excel-edit-probe.ps1 -Series
+.EXAMPLE
+  pwsh tools/excel-edit-probe.ps1 -Copies
 #>
 param(
     [switch]$Entry,
     [switch]$References,
     [switch]$Structure,
-    [string]$Cases = (Join-Path $PSScriptRoot '../testdata/sheets-entry/inputs.tsv'),
-    [string]$Shifts = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure' } else { '../testdata/sheets-shifts' })),
-    [string]$Out = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure/excel.tsv' } elseif ($References) { '../testdata/sheets-shifts/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
+    [switch]$Series,
+    [switch]$Copies,
+    [string]$Cases = (Join-Path $PSScriptRoot $(if ($Series) { '../testdata/sheets-series/cases.tsv' } else { '../testdata/sheets-entry/inputs.tsv' })),
+    [string]$Shifts = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure' } elseif ($Copies) { '../testdata/sheets-copies' } else { '../testdata/sheets-shifts' })),
+    [string]$Out = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure/excel.tsv' } elseif ($References) { '../testdata/sheets-shifts/excel.tsv' } elseif ($Series) { '../testdata/sheets-series/excel.tsv' } elseif ($Copies) { '../testdata/sheets-copies/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
 )
 
 $ErrorActionPreference = 'Stop'
@@ -295,6 +314,12 @@ function Write-StructureBook {
     $parts['xl/workbook.xml'] = "<workbook xmlns=""$main"" xmlns:r=""$rel""><sheets>$sheets</sheets><definedNames>$names</definedNames></workbook>"
     $parts['_rels/.rels'] = "<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships""><Relationship Id=""rId1"" Type=""$rel/officeDocument"" Target=""xl/workbook.xml""/></Relationships>"
     $parts['[Content_Types].xml'] = "<Types xmlns=""http://schemas.openxmlformats.org/package/2006/content-types""><Default Extension=""rels"" ContentType=""application/vnd.openxmlformats-package.relationships+xml""/><Default Extension=""xml"" ContentType=""application/xml""/><Override PartName=""/xl/workbook.xml"" ContentType=""${content}sheet.main+xml""/><Override PartName=""/xl/styles.xml"" ContentType=""${content}styles+xml""/>$types</Types>"
+    if ($Objects.Where({ $_[2].Contains(' cm="1"') })) {
+        # The cells that Excel's formulas of today fill: cm="1" says so by way of this part.
+        $parts['xl/metadata.xml'] = "<metadata xmlns=""$main"" xmlns:xda=""http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray""><metadataTypes count=""1""><metadataType name=""XLDAPR"" minSupportedVersion=""120000"" copy=""1"" pasteAll=""1"" pasteValues=""1"" merge=""1"" splitFirst=""1"" rowColShift=""1"" clearFormats=""1"" clearComments=""1"" assign=""1"" coerce=""1"" cellMeta=""1""/></metadataTypes><futureMetadata name=""XLDAPR"" count=""1""><bk><extLst><ext uri=""{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}""><xda:dynamicArrayProperties fDynamic=""1"" fCollapsed=""0""/></ext></extLst></bk></futureMetadata><cellMetadata count=""1""><bk><rc t=""1"" v=""0""/></bk></cellMetadata></metadata>"
+        $parts['xl/_rels/workbook.xml.rels'] = $parts['xl/_rels/workbook.xml.rels'].Replace('</Relationships>', "<Relationship Id=""rIdMetadata"" Type=""$rel/sheetMetadata"" Target=""metadata.xml""/></Relationships>")
+        $parts['[Content_Types].xml'] = $parts['[Content_Types].xml'].Replace('</Types>', "<Override PartName=""/xl/metadata.xml"" ContentType=""${content}sheetMetadata+xml""/></Types>")
+    }
     $zip = [IO.Compression.ZipFile]::Open($Path, 'Create')
     try {
         foreach ($part in $parts.Keys) {
@@ -411,7 +436,175 @@ function Read-AllStructures {
     finally { Remove-Item -LiteralPath $folder -Recurse -Force }
 }
 
-if (@($Entry, $References, $Structure | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References or -Structure' }
+function Invoke-Edit {
+    <# Does what a line of edits.tsv says. #>
+    param($App, [string]$Kind, $Source, $Target)
+    $paste = @{ Values = -4163; Formulas = -4123; Formats = -4122; Transposed = -4104 }
+    switch ($Kind) {
+        'Move' { [void]$Source.Cut($Target) }
+        'Copy' { [void]$Source.Copy($Target) }
+        'FillDown' { [void]$Source.FillDown() }
+        'FillRight' { [void]$Source.FillRight() }
+        'Fill' { [void]$Source.AutoFill($Target, 0) }
+        { $paste.ContainsKey($_) } {
+            [void]$Source.Copy()
+            try { [void]$Target.PasteSpecial($paste[$Kind], -4142, $false, $Kind -ceq 'Transposed') } finally { $App.CutCopyMode = 0 }
+        }
+        default { throw 'an edit has no kind' }
+    }
+}
+
+function Read-Copies {
+    <# What an edit, done on each sheet, makes of the workbook: lines of the output file. #>
+    param($App, [string[]]$Edit, [string]$Base, [string]$Saved, [int]$Count, [Collections.IDictionary]$Unedited, [string[]]$Dynamic)
+    $kind, $cells, $other, $to = $Edit
+    $refused = @{}
+    $workbook = $App.Workbooks.Open($Base)
+    try {
+        for ($i = 1; $kind -cne 'None' -and $i -le $Count; $i++) {
+            $sheet = $workbook.Worksheets.Item($i)
+            # Excel ends itself when the script moves a cell with a formula that fills others to another sheet.
+            if ($kind -ceq 'Move' -and $other -ceq '1' -and $sheet.Name -cin $Dynamic) { continue }
+            try { Invoke-Edit $App $kind $sheet.Range($cells) $workbook.Worksheets.Item($i + $Count * [int]$other).Range($to) }
+            catch {
+                $cause = $_.Exception
+                while ($null -ne $cause.InnerException) { $cause = $cause.InnerException }
+                if ($cause.HResult -ne $CannotEnter) { throw }
+                $refused[$sheet.Name] = $true
+            }
+        }
+        $workbook.SaveAs($Saved, 51)
+    }
+    finally { $workbook.Close($false) }
+    $answers = Read-StructureBook $Saved
+    foreach ($name in $answers.Keys) {
+        if ($kind -ceq 'None') { $Unedited[$name] = $answers[$name] }
+        if ($kind -ceq 'Move' -and $other -ceq '1' -and ($name -creplace '^to_') -cin $Dynamic) { continue }
+        if ($name.StartsWith('to_') -and ($other -ceq '0' -or $refused[$name.Substring(3)])) { continue }
+        $answer = $(if ($refused[$name]) { 'refused' } elseif ($kind -cne 'None' -and $answers[$name] -ceq $Unedited[$name]) { 'same' } else { $answers[$name] })
+        ($kind, $cells, $other, $to, $name, $answer) -join "`t"
+    }
+}
+
+function Read-AllCopies {
+    <# The lines of the output file of -Copies. #>
+    param($App, [object[]]$Objects, [object[]]$Lines)
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('excel-copies-' + [guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $folder)
+    try {
+        $base = Join-Path $folder 'base.xlsx'
+        Write-StructureBook $base @($Objects; $Objects | ForEach-Object { , @("to_$($_[0])", '', '', '', '', '') })
+        $unedited = @{}
+        $dynamic = @($Objects | Where-Object { $_[2].Contains(' cm="1"') } | ForEach-Object { $_[0] })
+        $number = 0
+        foreach ($line in $Lines) {
+            $number++
+            Read-Copies $App $line $base (Join-Path $folder "$number.xlsx") $Objects.Count $unedited $dynamic
+            [GC]::Collect()   # lets go of the objects of Excel
+        }
+    }
+    finally { Remove-Item -LiteralPath $folder -Recurse -Force }
+}
+
+function Set-SeriesCell {
+    <# Puts what a case says of a cell into it. A text that Excel would take for something else goes in behind an apostrophe. #>
+    param($Cell, [string]$Said)
+    $kind, $text = $Said.Split(':', 2)
+    switch -CaseSensitive ($kind) {
+        'e' { }
+        'b' { Set-ComProperty $Cell 'Value2' ($text -ceq 'TRUE') }
+        'f' { Set-ComProperty $Cell 'Formula' "=$text" }
+        't' {
+            Set-ComProperty $Cell 'Value2' $text
+            $now = Get-ComProperty $Cell 'Value2'
+            if ($now -isnot [string] -or $now -cne $text) {
+                [void]$Cell.Clear()
+                Set-ComProperty $Cell 'Value2' "'$text"
+            }
+        }
+        'n' {
+            $number, $code = $text.Split('@', 2)
+            if ($code) { Set-ComProperty $Cell 'NumberFormat' $code }
+            Set-ComProperty $Cell 'Value2' ([double]::Parse($number, $invariant))
+        }
+        default { throw 'a cell of a case has no kind' }
+    }
+}
+
+function Get-SeriesCell {
+    <# A cell in the form of a case. #>
+    param($Cell)
+    if (Get-ComProperty $Cell 'HasFormula') { return 'f:' + ([string](Get-EnglishProperty $Cell 'Formula')).Substring(1) }
+    $value = Get-ComProperty $Cell 'Value2'
+    if ($value -is [double]) {
+        $code = [string](Get-EnglishProperty $Cell 'NumberFormat')
+        return 'n:' + $value.ToString('R', $invariant) + $(if ($code -cne 'General') { "@$code" })
+    }
+    if ($value -is [bool]) { return $(if ($value) { 'b:TRUE' } else { 'b:FALSE' }) }
+    if ($value -is [string]) { return "t:$value" }
+    if ($null -eq $value) { return 'e:' }
+    "x:$($errorNames[$value])"
+}
+
+function Read-Series {
+    <# Fills in what the fill handle makes of each case. Each has columns of its own, or rows. #>
+    param($App, [object[]]$List)
+    $workbook = $App.Workbooks.Add()
+    try {
+        $sheets = $workbook.Worksheets
+        while ($sheets.Count -lt 2) { [void]$sheets.Add() }
+        $line = 0
+        foreach ($case in $List) {
+            $line += 2   # with an empty one between two cases
+            $first = $line
+            $line += $case.Lanes.Count - 1
+            $isDown = $case.Way -cin 'down', 'up'
+            $cells = $sheets.Item($(if ($isDown) { 1 } else { 2 })).Cells
+            $at = { param([int]$lane, [int]$place) if ($isDown) { $cells.Item(100 + $place, $first + $lane) } else { $cells.Item($first + $lane, 100 + $place) } }
+            $last = $case.Lanes[0].Count - 1
+            $end = $case.Lanes.Count - 1
+            for ($lane = 0; $lane -le $end; $lane++) {
+                for ($i = 0; $i -le $last; $i++) { Set-SeriesCell (& $at $lane $i) $case.Lanes[$lane][$i] }
+            }
+            $isBack = $case.Way -cin 'up', 'left'
+            $sheet = $cells.Parent
+            $source = $sheet.Range((& $at 0 0), (& $at $end $last))
+            $target = $sheet.Range((& $at 0 $(if ($isBack) { - $case.Count } else { 0 })), (& $at $end $(if ($isBack) { $last } else { $last + $case.Count })))
+            # xlFillDefault. Excel says no to a few cases, as when two times differ only in their days.
+            try { [void]$source.AutoFill($target, 0) } catch { $case.Answer = 'refused'; continue }
+            $case.Answer = @(for ($lane = 0; $lane -le $end; $lane++) {
+                    @(for ($i = 1; $i -le $case.Count; $i++) { Get-SeriesCell (& $at $lane $(if ($isBack) { - $i } else { $last + $i })) }) -join '|'
+                }) -join '||'
+        }
+    }
+    finally { $workbook.Close($false) }
+}
+
+if (@($Entry, $References, $Structure, $Series, $Copies | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References, -Structure, -Series or -Copies' }
+if ($Series) {
+    if (-not (Test-Path -LiteralPath $Cases -PathType Leaf)) { Stop-WithUsage 'the case file does not exist' }
+    $list = @(foreach ($line in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Cases).Path)) {
+            $way, $count, $cells = $line.Split("`t")
+            if ($way -cnotin 'down', 'up', 'right', 'left' -or $count -notmatch '^[1-9][0-9]?$' -or -not $cells) { Stop-WithUsage 'a line is no case' }
+            $lanes = @(foreach ($lane in $cells.Split('||')) { , $lane.Split('|') })
+            if (@($lanes | Where-Object { $_.Count -ne $lanes[0].Count }).Count -gt 0) { Stop-WithUsage 'a line is no case' }
+            [pscustomobject]@{ Line = $line; Way = $way; Count = [int]$count; Lanes = $lanes; Answer = $null }
+        })
+    if ($list.Count -eq 0) { Stop-WithUsage 'the case file is empty' }
+    $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
+    try {
+        'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
+        Read-Series $instance.App $list
+    }
+    catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
+    finally { Stop-ExcelInstance $instance }
+    "cases: $($list.Count)"
+    try { [IO.File]::WriteAllText($Out, (($list | ForEach-Object { $_.Line + "`t" + $_.Answer + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
+    catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }
+    exit 0
+}
+
 if ($Structure) {
     $objects = @(Read-Table 'objects.tsv' 6)
     $lines = @(Read-Table 'shifts.tsv' 2)
@@ -425,6 +618,28 @@ if ($Structure) {
     catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
     finally { Stop-ExcelInstance $instance }
     "shifts: $($lines.Count)"
+    "answers: $($answers.Count)"
+    try { [IO.File]::WriteAllText($Out, (($answers | ForEach-Object { $_ + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
+    catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }
+    exit 0
+}
+
+if ($Copies) {
+    $objects = @(Read-Table 'objects.tsv' 6)
+    $lines = @(Read-Table 'edits.tsv' 4)
+    if ($lines.Count -eq 0 -or $lines[0][0] -cne 'None') { Stop-WithUsage 'the first edit is not None' }
+    Add-Type -AssemblyName System.Windows.Forms
+    $held = [Windows.Forms.Clipboard]::GetDataObject()
+    if ($null -ne $held -and $held.GetFormats().Count -gt 0) { Stop-WithUsage 'the clipboard is not empty, and what is in it would be lost' }
+    $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
+    try {
+        'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
+        $answers = @(Read-AllCopies $instance.App $objects $lines)
+    }
+    catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
+    finally { Stop-ExcelInstance $instance }
+    "edits: $($lines.Count)"
     "answers: $($answers.Count)"
     try { [IO.File]::WriteAllText($Out, (($answers | ForEach-Object { $_ + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
     catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }

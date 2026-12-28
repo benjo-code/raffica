@@ -64,6 +64,41 @@ public sealed partial class WorkbookEditor
             });
     }
 
+    /// <summary>
+    /// Moves cells to another place, where they replace what is there. What refers to them follows, wherever it is, and formulas among them go on reading the same cells.
+    /// Whole rows and columns take along what they have of their own. When something cannot follow, nothing is changed.
+    /// </summary>
+    /// <param name="sheet">The place of the sheet with the cells.</param>
+    /// <param name="source">The cells.</param>
+    /// <param name="toSheet">The place of the sheet they go to, which may be the same.</param>
+    /// <param name="to">Where the first of them goes.</param>
+    public EditOutcome Move(int sheet, CellRange source, int toSheet, CellRef to)
+    {
+        SheetAt(sheet, source);
+        var target = SheetAt(toSheet, new CellRange(to, to));
+        if (source.Rows > CellRef.MaxRows - to.Row || source.Columns > CellRef.MaxColumns - to.Col)
+        {
+            return EditOutcome.Refused(EditRefusal.TooLarge);
+        }
+
+        if (toSheet == sheet && to == source.First)
+        {
+            return EditOutcome.Refused(EditRefusal.Nothing);
+        }
+
+        var shift = new Shift(sheet, ShiftKind.Move, source, toSheet, to);
+        var plan = new MovePlan(workbook, shift);
+        if (plan.Make() is var refusal and not EditRefusal.None)
+        {
+            return EditOutcome.Refused(refusal);
+        }
+
+        var (cells, blocks) = plan.Room();
+        var back = new Shift(toSheet, ShiftKind.Move, plan.Target, sheet, source.First);
+        return !HasRoom(target, plan.Target, cells, Math.Min(blocks, BlocksOf(plan.Target))) ? EditOutcome.Refused(EditRefusal.TooLarge)
+            : Edit([(sheet, source), (toSheet, plan.Target)], plan.Sheets, plan.Apply, new MovedCells(Recorded(shift), Recorded(back), plan.Told));
+    }
+
     private EditOutcome MakeShift(int sheet, CellRange area, ShiftKind kind)
     {
         var worksheet = SheetAt(sheet, area);

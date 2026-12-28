@@ -27,7 +27,9 @@ public sealed partial class CellStore
     /// </summary>
     /// <param name="before">The older snapshot.</param>
     /// <param name="isSame">Whether two formulas, by their ids, say the same in a cell, so that its value is the result of both.</param>
-    /// <param name="emptied">Ranges that are emptied before the patches are applied: the value of each of their cells counts, whether it is the same now or not.</param>
+    /// <param name="emptied">
+    /// Ranges that are emptied before the patches are applied: the value and the style of each of their cells count, whether they are the same now or not.
+    /// </param>
     internal List<CellPatch> PatchesTo(CellSnapshot before, Func<CellRef, int, int, bool> isSame, IReadOnlyList<CellRange> emptied)
     {
         var patches = new List<CellPatch>();
@@ -148,8 +150,8 @@ public sealed partial class CellStore
 
             var values = count == 0 ? null : new PatchRows<byte>(_rows.AsSpan(0, count), _kinds.AsSpan(0, count));
             var numbers = count == 0 ? null : new PatchRows<long>(_rows.AsSpan(0, count), _bits.AsSpan(0, count));
-            var styles = Compare(was?.Styles, now?.Styles);
-            var formulas = Compare(was?.Formulas, now?.Formulas);
+            var styles = CompareIds(was?.Styles, now?.Styles, hasEmptied ? i => now?.Kinds[i] > 0 && Emptied.Exists(range => range.First.Row <= top + i && range.Last.Row >= top + i) : null);
+            var formulas = CompareIds(was?.Formulas, now?.Formulas, null);
             return values is null && styles is null && formulas is null ? null : new CellPatch(col, top, values, numbers, styles, formulas);
         }
 
@@ -163,9 +165,10 @@ public sealed partial class CellStore
             _ => block!.Codes![index],
         };
 
-        private PatchRows<int>? Compare(int[]? was, int[]? now)
+        // A cell that is emptied goes on to show its style, with one of its own where its row has another. So the style of such a cell counts even if it is the same now.
+        private PatchRows<int>? CompareIds(int[]? was, int[]? now, Func<int, bool>? isEmptied)
         {
-            if (was == now)
+            if (was == now && isEmptied is null)
             {
                 return null;
             }
@@ -173,7 +176,7 @@ public sealed partial class CellStore
             var count = 0;
             for (var i = 0; i < CellBlock.Rows; i++)
             {
-                if ((was?[i] ?? 0) != (now?[i] ?? 0))
+                if ((was?[i] ?? 0) != (now?[i] ?? 0) || isEmptied?.Invoke(i) == true)
                 {
                     (_rows[count], _ids[count++]) = ((ushort)i, was?[i] ?? 0);
                 }

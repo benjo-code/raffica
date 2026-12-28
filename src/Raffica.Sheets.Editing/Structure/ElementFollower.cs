@@ -25,7 +25,7 @@ internal enum Followed
 internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift shift)
 {
     // Those that hold no place of a cell. The lists that the model reads leave an element without their items; pictures and charts follow in a save.
-    private static readonly HashSet<string> s_withoutPlaces = new(StringComparer.Ordinal)
+    internal static readonly HashSet<string> s_withoutPlaces = new(StringComparer.Ordinal)
     {
         "sheetPr", "sheetFormatPr", "cols", "sheetCalcPr", "sheetProtection", "mergeCells", "phoneticPr", "dataValidations", "hyperlinks", "printOptions", "pageMargins",
         "pageSetup", "headerFooter", "customProperties", "drawing", "legacyDrawing", "legacyDrawingHF", "drawingHF", "picture", "tableParts",
@@ -60,8 +60,8 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         var followed = name switch
         {
             "extLst" => Followed.Kept,
-            "protectedRanges" => Ranges(root, "protectedRange", takesInserted: true),
-            "ignoredErrors" => Ranges(root, "ignoredError", takesInserted: false),
+            "protectedRanges" => Ranges(root, "protectedRange", ranges => _rules.Follow(ranges, takesInserted: true)),
+            "ignoredErrors" => Ranges(root, "ignoredError", ranges => _rules.Follow(ranges, takesInserted: false)),
             "scenarios" => Scenarios(root),
             "autoFilter" => SheetFilter(root),
             "sortState" => SheetOrder(root),
@@ -78,19 +78,13 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
     }
 
     /// <summary>
-    /// Whether an element of another sheet, or of a sheet that keeps its cells, is right after the shift too: the newer rules and sparklines of Excel, and controls, have
-    /// formulas that Sheets cannot write anew.
+    /// Whether the elements of another sheet are right after a shift too: the newer rules and sparklines of Excel, and controls, have formulas that Sheets cannot write
+    /// anew.
     /// </summary>
-    public bool Stays(UnknownElement element)
-    {
-        if (s_withoutPlaces.Contains(element.LocalName) || (!follower.HasSheetName(element.Xml) && !element.Xml.Contains('&')))
-        {
-            return true;
-        }
-
-        return KeptXml.TryParse(element.Xml, out var root)
-            && root.DescendantsAndSelf().SelectMany(each => each.Attributes().Select(a => a.Value).Concat(each.HasElements ? [] : [each.Value])).All(StaysFormula);
-    }
+    public static bool Stay(FormulaFollower follower, Worksheet sheet) => sheet.Unknown.Elements.All(element =>
+        s_withoutPlaces.Contains(element.LocalName) || (!follower.HasSheetName(element.Xml) && !element.Xml.Contains('&'))
+        || (KeptXml.TryParse(element.Xml, out var root)
+            && root.DescendantsAndSelf().SelectMany(each => each.Attributes().Select(a => a.Value).Concat(each.HasElements ? [] : [each.Value])).All(text => StaysFormula(follower, sheet.Index, text))));
 
     /// <summary>
     /// Makes a filter follow: its range, the places of its columns in it, and its order. It goes with the row of its arrows.
@@ -330,7 +324,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         }
     }
 
-    private bool StaysFormula(string text)
+    private static bool StaysFormula(FormulaFollower follower, int sheet, string text)
     {
         if (!follower.HasSheetName(text) || !text.Contains('!'))
         {
@@ -383,7 +377,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         !_places.IsWhole && KeptXml.TryRange(sort.Attribute("ref"), out var range) && !IsCovered(range) ? Followed.Kept : SortState(sort);
 
     /// <summary>Items with some ranges each. One without any goes, and the element with the last of them.</summary>
-    private Followed Ranges(XElement root, string item, bool takesInserted)
+    internal static Followed Ranges(XElement root, string item, Func<List<CellRange>, List<CellRange>?> change)
     {
         foreach (var each in root.Elements(KeptXml.Main + item).ToList())
         {
@@ -392,7 +386,11 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
                 return Followed.Refused;
             }
 
-            var now = _rules.Follow(ranges, takesInserted);
+            if (change(ranges) is not { } now)
+            {
+                return Followed.Refused;
+            }
+
             if (now.Count == 0)
             {
                 each.Remove();
@@ -408,6 +406,27 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
 
     private Followed Scenarios(XElement root)
     {
+        if (Inputs(root, new ShiftedCells(_places)) is var followed and not Followed.Kept)
+        {
+            return followed;
+        }
+
+        if (root.Attribute("sqref") is { } results)
+        {
+            if (!KeptXml.TryRanges(results, out var ranges))
+            {
+                return Followed.Refused;
+            }
+
+            root.SetAttributeValue("sqref", _rules.Follow(ranges, takesInserted: false) is { Count: > 0 } now ? KeptXml.TextOf(now) : null);
+        }
+
+        return Followed.Kept;
+    }
+
+    /// <summary>The cells that scenarios put their values into. One without any goes.</summary>
+    internal static Followed Inputs(XElement root, ICellPlaces places)
+    {
         var before = root.Elements(KeptXml.Main + "scenario").ToList();
         foreach (var scenario in before)
         {
@@ -418,7 +437,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
                     return Followed.Refused;
                 }
 
-                if (_places.TryMove(at, out var to))
+                if (places.TryMove(at, out var to))
                 {
                     cell.SetAttributeValue("r", to.ToString());
                 }
@@ -450,16 +469,6 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         {
             var chosen = int.TryParse(attribute.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < before.Count ? after.IndexOf(before[index]) : -1;
             attribute.Value = Math.Max(chosen, 0).ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (root.Attribute("sqref") is { } results)
-        {
-            if (!KeptXml.TryRanges(results, out var ranges))
-            {
-                return Followed.Refused;
-            }
-
-            root.SetAttributeValue("sqref", _rules.Follow(ranges, takesInserted: false) is { Count: > 0 } now ? KeptXml.TextOf(now) : null);
         }
 
         return Followed.Kept;
@@ -525,6 +534,12 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
             }
         }
 
+        return CountBreaks(root);
+    }
+
+    /// <summary>Says how many page breaks there are. An element without one goes.</summary>
+    internal static Followed CountBreaks(XElement root)
+    {
         var left = root.Elements(KeptXml.Main + "brk").ToList();
         if (left.Count == 0)
         {
@@ -544,7 +559,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         return Followed.Kept;
     }
 
-    private static (bool IsKnown, int Value) Number(XElement element, string name) =>
+    internal static (bool IsKnown, int Value) Number(XElement element, string name) =>
         element.Attribute(name) is not { } attribute ? (name != "id", 0)
         : (int.TryParse(attribute.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var value), value);
 }

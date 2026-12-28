@@ -1,0 +1,1320 @@
+down	8	n:1
+up	8	n:1
+right	8	n:1
+left	8	n:1
+down	8	n:1|n:2
+up	8	n:1|n:2
+right	8	n:1|n:2
+left	8	n:1|n:2
+down	8	n:1|n:3
+up	8	n:1|n:3
+down	8	n:2|n:1
+up	8	n:2|n:1
+down	8	n:5.5
+down	8	n:0
+down	8	n:-3
+down	8	n:1|n:2|n:4
+up	8	n:1|n:2|n:4
+down	8	n:1|n:2|n:3|n:10
+up	8	n:1|n:2|n:3|n:10
+down	8	n:1|n:1
+up	8	n:1|n:1
+down	8	n:10|n:20|n:30
+up	8	n:10|n:20|n:30
+down	8	n:0.1|n:0.2
+up	8	n:0.1|n:0.2
+down	8	n:0.1|n:0.3|n:0.7
+up	8	n:0.1|n:0.3|n:0.7
+down	8	n:0.1|n:0.2|n:0.3
+up	8	n:0.1|n:0.2|n:0.3
+down	8	n:-1|n:-2
+up	8	n:-1|n:-2
+down	8	n:100|n:50|n:25
+up	8	n:100|n:50|n:25
+down	8	n:0.00001|n:0.00002
+up	8	n:0.00001|n:0.00002
+down	8	n:1.1|n:2.2
+up	8	n:1.1|n:2.2
+down	8	n:0.3333333333333333|n:0.6666666666666666
+up	8	n:0.3333333333333333|n:0.6666666666666666
+down	8	n:1|n:5|n:2
+up	8	n:1|n:5|n:2
+down	8	n:3|n:3|n:4
+up	8	n:3|n:3|n:4
+down	8	n:7|n:7.5
+up	8	n:7|n:7.5
+down	8	n:1E+15|n:2E+15
+up	8	n:1E+15|n:2E+15
+down	8	n:1|n:1|n:2|n:2
+up	8	n:1|n:1|n:2|n:2
+down	8	n:1E+300|n:1E+308
+up	8	n:1E+300|n:1E+308
+down	8	n:5|n:4|n:3
+up	8	n:5|n:4|n:3
+down	8	n:2|n:4|n:6|n:8
+up	8	n:2|n:4|n:6|n:8
+down	8	n:1|n:2|n:3|n:4|n:5|n:6
+up	8	n:1|n:2|n:3|n:4|n:5|n:6
+down	8	n:1|e:
+down	8	n:1|e:|n:2
+up	8	n:1|e:|n:2
+down	8	n:1|e:|n:3|e:
+up	8	n:1|e:|n:3|e:
+down	8	e:|n:1|n:2
+up	8	e:|n:1|n:2
+down	8	n:1|n:2|e:|e:
+down	8	e:
+down	8	n:1|e:|n:3|n:5
+down	8	e:|n:5
+down	8	n:1|e:|e:|n:2
+down	8	n:1|t:a
+up	8	n:1|t:a
+down	8	n:1|n:2|t:a
+up	8	n:1|n:2|t:a
+down	8	n:1|t:a|n:3|t:a
+up	8	n:1|t:a|n:3|t:a
+down	8	n:1|t:a|n:3|t:b
+down	8	n:1|n:2|t:a|n:5|n:7
+down	8	t:a|n:1
+down	8	t:a|n:1|n:2|n:4
+down	8	n:1|t:a|n:3|t:a|n:4
+down	8	n:1|b:TRUE
+down	8	b:TRUE
+down	8	b:TRUE|b:FALSE
+down	8	n:1|n:2|b:TRUE|n:3|n:4
+down	8	n:0.1@0%
+down	8	n:0.1@0%|n:0.2@0%
+down	8	n:1@0.00|n:2
+down	8	n:5@@
+down	8	n:1@0 "d"
+down	8	n:5@#,##0.00 "€"
+down	14	n:46380@yyyy-mm-dd
+up	14	n:46380@yyyy-mm-dd
+right	14	n:46380@yyyy-mm-dd
+left	14	n:46380@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46387@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46387@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46384@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46384@yyyy-mm-dd
+down	8	n:46381@yyyy-mm-dd|n:46380@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd
+down	14	n:46037@yyyy-mm-dd|n:46096@yyyy-mm-dd
+up	14	n:46037@yyyy-mm-dd|n:46096@yyyy-mm-dd
+down	14	n:45672@yyyy-mm-dd|n:46037@yyyy-mm-dd
+up	14	n:45672@yyyy-mm-dd|n:46037@yyyy-mm-dd
+down	14	n:45351@yyyy-mm-dd|n:45716@yyyy-mm-dd
+up	14	n:45351@yyyy-mm-dd|n:45716@yyyy-mm-dd
+down	14	n:45351@yyyy-mm-dd|n:46812@yyyy-mm-dd
+up	14	n:45351@yyyy-mm-dd|n:46812@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46055@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46055@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46082@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46082@yyyy-mm-dd
+down	14	n:46082@yyyy-mm-dd|n:46054@yyyy-mm-dd
+up	14	n:46082@yyyy-mm-dd|n:46054@yyyy-mm-dd
+down	14	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	14	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	14	n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	14	n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46173@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46173@yyyy-mm-dd
+down	14	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd
+up	14	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd
+down	14	n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd
+up	14	n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd
+down	14	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd
+up	14	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd
+down	14	n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd
+up	14	n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd
+down	14	n:45292@yyyy-mm-dd|n:46023@yyyy-mm-dd
+up	14	n:45292@yyyy-mm-dd|n:46023@yyyy-mm-dd
+down	14	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd
+up	14	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46142@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46142@yyyy-mm-dd
+down	14	n:46203@yyyy-mm-dd|n:46387@yyyy-mm-dd
+up	14	n:46203@yyyy-mm-dd|n:46387@yyyy-mm-dd
+down	14	n:46022@yyyy-mm-dd|n:46387@yyyy-mm-dd
+up	14	n:46022@yyyy-mm-dd|n:46387@yyyy-mm-dd
+down	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44562@yyyy-mm-dd
+up	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44562@yyyy-mm-dd
+down	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd
+up	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd
+down	14	n:46051@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	14	n:46051@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd
+down	5	n:46053@yyyy-mm-dd
+down	5	n:46380@mmm yyyy
+down	5	n:46357@yyyy
+down	5	n:46380@d/m
+down	8	n:46380@dddd
+down	8	n:46380@mmmm
+down	8	n:46380.5@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.5@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.5@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm
+down	14	n:0.5@hh:mm
+up	14	n:0.5@hh:mm
+down	14	n:0.5@h:mm:ss
+up	14	n:0.5@h:mm:ss
+down	14	n:0.5@[h]:mm
+up	14	n:0.5@[h]:mm
+down	14	n:0.5@mm:ss
+up	14	n:0.5@mm:ss
+down	14	n:0.5@h:mm AM/PM
+up	14	n:0.5@h:mm AM/PM
+down	14	n:0.5@mm:ss.0
+up	14	n:0.5@mm:ss.0
+down	14	n:0.5@[mm]
+up	14	n:0.5@[mm]
+down	8	n:0.5@hh:mm|n:0.75@hh:mm
+up	8	n:0.5@hh:mm|n:0.75@hh:mm
+down	8	n:0.375@hh:mm|n:0.3958333333333333@hh:mm
+up	8	n:0.375@hh:mm|n:0.3958333333333333@hh:mm
+down	4	n:0.9583333333333334@hh:mm
+up	4	n:0.9583333333333334@hh:mm
+down	4	n:0@hh:mm
+up	4	n:0@hh:mm
+down	4	n:1.5@hh:mm
+up	4	n:1.5@hh:mm
+down	8	n:0.5@hh:mm|n:0.5@hh:mm
+down	4	n:5@hh:mm
+down	8	n:0.25@[h]:mm|n:0.5@[h]:mm|n:1@[h]:mm
+down	8	n:46380@yyyy-mm-dd|n:5
+down	8	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|t:a
+down	8	n:46380@yyyy-mm-dd|t:a|n:46382@yyyy-mm-dd|t:a
+down	8	n:5|n:46380@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46382@d/m/yyyy
+down	8	n:46380@yyyy-mm-dd|n:0.5@hh:mm
+down	8	n:46023@yyyy-mm-dd|n:46054
+down	8	n:46023|n:46054@yyyy-mm-dd
+down	4	n:59@yyyy-mm-dd
+up	4	n:61@yyyy-mm-dd
+up	5	n:2@yyyy-mm-dd
+down	5	n:2@yyyy-mm-dd|n:1@yyyy-mm-dd
+down	5	n:2958464@yyyy-mm-dd
+down	5	n:2958374@yyyy-mm-dd|n:2958405@yyyy-mm-dd
+down	4	n:75@yyyy-mm-dd|n:47@yyyy-mm-dd
+down	4	n:31@yyyy-mm-dd|n:60@yyyy-mm-dd
+down	3	n:0@yyyy-mm-dd
+down	3	n:-1@yyyy-mm-dd
+down	3	n:2958465.5@yyyy-mm-dd hh:mm
+down	5	n:32@yyyy-mm-dd|n:59@yyyy-mm-dd
+down	14	t:Montag
+down	14	t:Mo
+down	8	t:montag
+down	8	t:MONTAG
+down	8	t:mOntag
+down	8	t:MO
+down	8	t:mo
+down	8	t:mO
+down	8	t:Sonntag
+down	8	t:Samstag
+down	14	t:Januar
+down	14	t:Jan
+down	8	t:JAN
+down	8	t:jan
+down	14	t:Mai
+down	8	t:März
+down	8	t:Mrz
+down	8	t:Mär
+down	8	t:Dezember
+down	8	t:Dez
+down	8	t:Jänner
+down	8	t:Sept
+down	8	t:Mo.
+down	8	t: Mo
+down	8	t:Mo 
+down	8	t:Montag 1
+down	8	t:Montag,
+down	8	t:Jan 26
+down	8	t:Jan 2026
+down	8	t:Januar 2026
+down	8	t:1. Januar
+down	8	t:MÄRZ
+down	8	t:MäRZ
+down	8	t:März 1
+down	8	t:Mon
+down	14	t:Monday
+down	8	t:monday
+down	8	t:MONDAY
+down	8	t:Sunday
+down	14	t:January
+down	8	t:Mar
+down	8	t:March
+down	8	t:May
+down	8	t:Dec
+down	8	t:Oct
+down	8	t:JANUARY
+down	8	t:Sep
+up	8	t:Montag
+right	8	t:Montag
+left	8	t:Montag
+up	14	t:Jan
+up	14	t:Mai
+down	8	t:Mo|t:Mi
+up	8	t:Mo|t:Mi
+down	8	t:Montag|t:Dienstag
+up	8	t:Montag|t:Dienstag
+down	8	t:Montag|t:Mittwoch
+up	8	t:Montag|t:Mittwoch
+down	8	t:Jan|t:Apr
+up	8	t:Jan|t:Apr
+down	8	t:Jan|t:Mrz|t:Mai
+up	8	t:Jan|t:Mrz|t:Mai
+down	8	t:Mo|t:Mo
+up	8	t:Mo|t:Mo
+down	8	t:Di|t:Mo
+up	8	t:Di|t:Mo
+down	8	t:Montag|t:Mi
+up	8	t:Montag|t:Mi
+down	8	t:Mo|t:Jan
+up	8	t:Mo|t:Jan
+down	8	t:Jan|t:Feb|t:Apr
+up	8	t:Jan|t:Feb|t:Apr
+down	8	t:Mo|t:Di|t:Fr
+up	8	t:Mo|t:Di|t:Fr
+down	8	t:Januar|t:Februar
+up	8	t:Januar|t:Februar
+down	8	t:Jan|t:Februar
+up	8	t:Jan|t:Februar
+down	8	t:Mai|t:Juni
+up	8	t:Mai|t:Juni
+down	8	t:Mai|t:Jun
+up	8	t:Mai|t:Jun
+down	8	t:Mai|t:Mai
+up	8	t:Mai|t:Mai
+down	8	t:Jun|t:Mai
+up	8	t:Jun|t:Mai
+down	8	t:Dez|t:Jan
+up	8	t:Dez|t:Jan
+down	8	t:Nov|t:Dez|t:Jan
+up	8	t:Nov|t:Dez|t:Jan
+down	8	t:So|t:Mo
+up	8	t:So|t:Mo
+down	8	t:Jan|t:Jul
+up	8	t:Jan|t:Jul
+down	8	t:Mo|t:Sa
+up	8	t:Mo|t:Sa
+down	8	t:Mo|t:So
+up	8	t:Mo|t:So
+down	8	t:Mo|t:Mi|t:Fr
+up	8	t:Mo|t:Mi|t:Fr
+down	8	t:mo|t:Di
+up	8	t:mo|t:Di
+down	8	t:Mo|t:DI
+up	8	t:Mo|t:DI
+down	8	t:MONTAG|t:dienstag
+up	8	t:MONTAG|t:dienstag
+down	8	t:Jan|t:Dez
+up	8	t:Jan|t:Dez
+down	8	t:Jan|t:Feb|t:Mrz|t:Apr
+up	8	t:Jan|t:Feb|t:Mrz|t:Apr
+down	8	t:Mo|t:x
+up	8	t:Mo|t:x
+down	8	t:Mo|e:
+down	8	t:Mo|n:1
+down	8	t:Mo|n:1|n:2
+down	8	t:x|t:Mo|t:Di
+down	8	t:Mo|t:x|t:Di|t:x
+down	8	t:Mo|t:x|t:Mi|t:x
+down	8	t:Mo|e:|t:Mi
+down	8	t:Mon|t:Tue
+down	8	t:Mon|t:Wed
+down	8	t:January|t:March
+down	8	t:Januar|n:2026
+down	8	t:Mo|t:Item 1
+down	8	t:Mo|t:Di|t:Item 1|t:Item 2
+down	6	t:Item 1
+down	6	t:Item1
+down	6	t:Item 0
+down	6	t:Item 09
+down	6	t:Item 009
+down	6	t:Item 99
+down	6	t:Item 099
+down	6	t:Item 1.5
+down	6	t:Item 1,5
+down	6	t:Item -1
+down	6	t:Item-1
+down	6	t:Item -5
+down	6	t:Item +1
+down	6	t:Item 1.
+down	6	t:Item 1 
+down	6	t:A1
+down	6	t:A1B2
+down	6	t:1 Item
+down	6	t:1Item
+down	6	t:01 Item
+down	6	t:1. Item
+down	6	t:1.Item
+down	6	t:2x
+down	6	t:1st
+down	6	t:2nd
+down	6	t:11th
+down	6	t:1st Item
+down	6	t:21st
+down	6	t:1.
+down	6	t:v1.2
+down	6	t:1.2
+down	6	t:1,2
+down	6	t:1.2.3
+down	6	t:Item 1/2
+down	6	t:1/2
+down	6	t:Item 99999999999
+down	6	t:Item 4294967295
+down	6	t:Item 2147483647
+down	6	t:Item 999999999999999
+down	6	t:Item 9999999999999999
+down	6	t:Item 999999999999999999
+down	6	t:Item 99999999999999999999
+down	6	t:2026-12-24
+down	6	t:24.12.2026
+down	6	t:192.168.1.1
+down	6	t:a1b
+down	6	t:(1)
+down	6	t:Item (1)
+down	6	t:Item #5
+down	6	t:Item 1%
+down	6	t:12
+down	6	t:007
+down	6	t:0
+down	6	t:-5
+down	6	t:Kapitel 1.1
+down	6	t:1 von 3
+down	6	t:Item １
+down	6	t:Item ١
+down	6	t:½
+down	6	t:Q1
+down	6	t:Q4
+down	6	t:Q5
+down	6	t:q1
+down	6	t:Q2
+down	6	t:Q 1
+down	6	t:Q01
+down	6	t:Quartal 1
+down	6	t:Quartal 4
+down	6	t:1. Quartal
+down	6	t:4. Quartal
+down	6	t:5. Quartal
+down	6	t:3. quartal
+down	6	t:1. QUARTAL
+down	6	t:1. Quartal 2026
+down	6	t:Q1 2026
+down	6	t:Q4 2026
+down	6	t:2026 Q1
+down	6	t:Quarter 1
+down	6	t:Quarter 4
+down	6	t:Qtr 1
+down	6	t:Qtr 4
+down	6	t:Qtr1
+down	6	t:Qrtr 1
+down	6	t:Qtl 1
+down	6	t:Qtl. 4
+down	6	t:Qu 4
+down	6	t:Quart 4
+down	6	t:1 Quartal
+down	6	t:4 Quartal
+down	6	t:4.Quartal
+down	6	t:QUARTAL 4
+down	6	t:Trimester 4
+down	6	t:Q4a
+down	6	t:xQ4
+down	6	t:x Q4
+down	6	t:KW 52
+down	6	t:Woche 52
+down	6	t:Item 1a
+down	6	t:-1
+down	6	t:- 1
+down	6	t:1-1
+down	6	t:1e5
+down	6	t:Item 1e5
+down	6	t:$1
+down	6	t:5 €
+down	6	t:Tag 1 von 3
+down	6	t:it's 1
+down	6	t:10%
+down	6	t:Item 0001
+down	6	t:Item 10
+down	6	t:0 Item
+down	6	t:Item 1 
+down	6	t:1:30
+down	6	t:Item 000
+down	6	t:+1
+down	6	t:Item 1-2
+down	6	t:100 %
+down	6	t:1 2 3
+down	6	t:Item  1
+down	6	t:Item_1
+down	6	t:Item1x
+up	6	t:Item 3
+up	6	t:Item 03
+up	6	t:3 Item
+up	6	t:Q2
+up	6	t:1. Quartal
+up	6	t:Item 0
+up	6	t:Item -1
+up	6	t:1st
+up	6	t:2. Item
+up	6	t:Item 100
+up	6	t:Item 010
+up	6	t:Item 1.1
+right	8	t:Item 1
+left	8	t:Item 1
+down	8	t:Item 1|t:Item 3
+up	8	t:Item 1|t:Item 3
+down	8	t:Item 1|t:Item 2
+up	8	t:Item 1|t:Item 2
+down	8	t:Item 1|t:Item 2|t:Item 4
+up	8	t:Item 1|t:Item 2|t:Item 4
+down	8	t:Item 1|t:Thing 1
+up	8	t:Item 1|t:Thing 1
+down	8	t:Item 1|t:Thing 2|t:Item 3|t:Thing 4
+up	8	t:Item 1|t:Thing 2|t:Item 3|t:Thing 4
+down	8	t:Item 1|t:Thing 2|t:Item 3
+up	8	t:Item 1|t:Thing 2|t:Item 3
+down	8	t:Item 1|t:item 2
+up	8	t:Item 1|t:item 2
+down	8	t:Item 01|t:Item 2
+down	8	t:Item 1|t:Item 02
+up	8	t:Item 1|t:Item 02
+down	8	t:Item 08|t:Item 09
+down	8	t:Item 098|t:Item 099
+down	8	t:A1|t:B1
+down	8	t:A1|t:A2
+down	8	t:1 Item|t:3 Item
+down	8	t:1 Item|t:2 Thing
+down	8	t:Item 10|t:Item 8
+up	8	t:Item 10|t:Item 8
+down	8	t:Item 2|t:Item 1
+down	8	t:Item 1|t:Item 1
+up	8	t:Item 1|t:Item 1
+down	8	t:Item|t:Item 1
+down	8	t:Item 1|t:Item
+up	8	t:Item 1|t:Item
+down	8	t:1|t:2
+down	8	t:007|t:008
+down	8	t:Q1|t:Q2
+up	8	t:Q1|t:Q2
+down	8	t:Q1|t:Q3
+up	8	t:Q1|t:Q3
+down	8	t:Q3|t:Q4
+down	8	t:Q2|t:Q1
+down	8	t:Q1|t:Q2|t:Q3|t:Q4
+up	8	t:Q1|t:Q2|t:Q3|t:Q4
+down	8	t:1. Quartal|t:2. Quartal
+up	8	t:1. Quartal|t:2. Quartal
+down	8	t:Q1|t:Q4
+up	8	t:Q1|t:Q4
+down	8	t:1st|t:2nd
+down	8	t:1st|t:3rd
+down	8	t:Item 1|t:Item 1.5
+up	8	t:Item 1|t:Item 1.5
+down	8	t:Item 5|t:Item 5|t:Item 6
+down	8	t:Item 1 |t:Item 2 
+down	8	t:a1|t:a3|t:a5
+down	8	t:Item 100|t:Item 50
+down	8	t:x1|t:1x
+down	8	t:1.1|t:1.2
+down	8	t:1. Item|t:2. Item
+down	8	t:Item 1|t:Item 2|t:Thing 1|t:Thing 2
+up	8	t:Item 1|t:Item 2|t:Thing 1|t:Thing 2
+down	8	t:Item 1|t:Item 5|t:Item 6
+up	8	t:Item 1|t:Item 5|t:Item 6
+down	8	t:Item 1|e:
+down	8	t:Item 1|n:1
+down	8	t:Item 1|n:1|n:2
+down	8	t:Item 1|t:x|t:Item 3|t:x
+down	8	t:Item 1|e:|t:Item 2
+down	8	n:1|t:Item 1|n:2|t:Item 2
+down	4	t:a
+down	4	t:Hello
+down	4	t:x y
+down	4	t:Total
+down	4	t:Nord
+down	4	t:Klasse
+down	8	t:a|t:b
+up	8	t:a|t:b|e:
+down	8	f:$A$1+1
+down	8	n:1|f:$A$1+1|n:3
+down	8	n:1|n:2|f:$A$1+1
+down	8	f:$A$1+1|f:$A$1+2
+up	8	n:1|f:$A$1+1
+down	8	t:Item 1|f:$A$1+1|t:Item 2
+down	8	n:1|e:|n:2|e:|n:3
+up	8	n:1|e:|n:2|e:|n:3
+down	8	n:1|n:2|e:|n:4
+up	8	n:1|n:2|e:|n:4
+down	8	n:1|e:|n:3|n:5|e:
+up	8	n:1|e:|n:3|n:5|e:
+down	8	e:|n:1|n:2|n:4
+up	8	e:|n:1|n:2|n:4
+down	8	n:1|e:|n:2|n:3|e:|n:4
+up	8	n:1|e:|n:2|n:3|e:|n:4
+down	8	n:1|n:2|e:|e:|n:3|e:
+up	8	n:1|n:2|e:|e:|n:3|e:
+down	8	n:1|e:|e:|n:2|n:3
+up	8	n:1|e:|e:|n:2|n:3
+down	8	n:1|e:|n:3|n:5|t:a
+down	8	t:a|n:1|e:|n:2
+down	8	n:1|e:|n:2|t:a
+down	8	n:1|e:|t:a
+down	8	n:1|e:|t:a|n:3
+down	8	t:a|e:|n:1
+down	8	n:1|e:|t:Item 1
+down	8	n:1|e:|t:Item 1|e:|t:Item 2
+down	8	f:$A$1+1|e:
+down	8	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|e:|n:46382@yyyy-mm-dd|n:46386@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|e:|e:|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd
+down	8	t:Item 1|e:|t:Item 2|t:Item 3
+up	8	t:Item 1|e:|t:Item 2|t:Item 3
+down	8	t:Item 1|e:|t:Item 3|t:Item 4
+down	8	t:Mo|e:|t:Di|t:Mi
+up	8	t:Mo|e:|t:Di|t:Mi
+down	8	t:Mo|e:|t:Mi|t:Do
+down	8	t:Item 1|e:|e:|t:Item 2|e:
+down	8	n:46053@mmm yyyy
+up	8	n:46053@mmm yyyy
+down	8	n:46053@mm/yyyy
+down	8	n:46053@mmmm yy
+down	8	n:46053@d mmm yyyy
+down	8	n:46053@yyyy-mm-dd;@
+down	8	n:46380.5@mmm yyyy
+down	8	n:46053@mmm yyyy hh:mm
+down	8	n:46380@ddd yyyy
+down	8	n:46380.5@d/m hh:mm
+down	8	n:46380.5@yyyy hh
+down	8	n:46380@mmm yyyy;hh:mm
+down	8	n:46380.5@hh:mm;yyyy
+down	8	n:46380@mmm yyyy|n:46387@mmm yyyy
+down	8	n:46053@mmm yyyy|n:46081@mmm yyyy
+down	14	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd
+up	14	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd
+down	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46812@yyyy-mm-dd
+down	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd
+up	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46265@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46264@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46265@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46262@yyyy-mm-dd
+down	8	n:45350@yyyy-mm-dd|n:45716@yyyy-mm-dd
+down	8	n:45350@yyyy-mm-dd|n:45715@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46085@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd
+down	8	n:45688@yyyy-mm-dd|n:46053@yyyy-mm-dd
+up	8	n:45688@yyyy-mm-dd|n:46053@yyyy-mm-dd
+down	8	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45382@yyyy-mm-dd
+up	8	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45382@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd|n:46381.5@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd|n:46381.25@yyyy-mm-dd
+up	8	n:46380.5@yyyy-mm-dd|n:46381.25@yyyy-mm-dd
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46380.8@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46443@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46442.5@yyyy-mm-dd hh:mm
+down	8	n:0.25@hh:mm|n:0.5@hh:mm|n:0.75@hh:mm
+up	8	n:0.25@hh:mm|n:0.5@hh:mm|n:0.75@hh:mm
+down	8	n:0.375@hh:mm|n:0.416666666666667@hh:mm|n:0.458333333333333@hh:mm
+up	8	n:0.375@hh:mm|n:0.416666666666667@hh:mm|n:0.458333333333333@hh:mm
+down	8	n:0.375@hh:mm|n:0.416666@hh:mm|n:0.458333333333333@hh:mm
+down	8	n:0.375@hh:mm|n:0.4166@hh:mm|n:0.458333333333333@hh:mm
+down	8	n:0.5@hh:mm|n:46380.5@hh:mm
+down	8	n:0.75@hh:mm|n:0.5@hh:mm
+up	8	n:0.75@hh:mm|n:0.5@hh:mm
+down	8	n:-0.5@hh:mm
+up	30	n:0.5@[h]:mm
+down	8	n:2958465.99@hh:mm
+down	8	n:0.5@hh:mm|e:
+down	8	n:0.5@hh:mm;@
+up	8	n:0.010416666666666666@hh:mm|n:0.03125@hh:mm
+down	8	n:46380@yyyy-mm-dd|n:-5@yyyy-mm-dd
+down	8	n:-5@yyyy-mm-dd|n:-4@yyyy-mm-dd
+down	8	n:-5@yyyy-mm-dd|t:a
+down	6	n:2958465@yyyy-mm-dd|t:a
+down	6	n:2958464@yyyy-mm-dd|n:2958465@yyyy-mm-dd
+down	7	n:2@yyyy-mm-dd|n:1@yyyy-mm-dd|n:0@yyyy-mm-dd
+up	5	n:61@yyyy-mm-dd|n:92@yyyy-mm-dd
+down	5	n:60@yyyy-mm-dd|n:91@yyyy-mm-dd
+up	5	n:60@yyyy-mm-dd|n:91@yyyy-mm-dd
+down	8	n:5|n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd
+down	8	n:1@@|n:2@@
+down	8	n:1E+308|n:1.5E+308
+down	8	n:1E+308|n:0
+up	8	n:1E+308|n:0
+down	8	n:-1E+308|n:-1.7E+308
+down	8	n:1E+308|n:1.5E+308|n:5
+down	8	n:123456789012345|n:123456789012346
+down	8	n:0.7|n:0.8|n:0.9
+down	8	n:1.005|n:1.01
+up	8	n:5|e:
+down	8	n:1E-300|n:2E-300
+down	4	t:Marz
+down	4	t:Montäg
+down	4	t:Jän
+down	4	t:Jan.
+down	4	t:Montag.
+down	4	t:Mon.
+down	4	t:Mrz.
+down	4	t:Januar.
+down	4	t:Monday.
+down	4	t:Mo..
+down	4	t:  Mo
+down	4	t:Mo  
+down	4	t: Montag
+down	4	t:Apr
+down	4	t:April
+down	4	t:Nov
+down	4	t:Jun
+down	4	t:Juli
+down	4	t:Sat
+down	4	t:Sa
+down	4	t:mAi
+down	4	t:MAi
+down	4	t:MaI
+down	4	t:JaN
+down	4	t:Mo 
+down	4	t:DONNERSTAG
+down	4	t:Feb
+down	4	t:FeB
+down	4	t:fEB
+down	4	t:Tu
+down	4	t:Thur
+down	4	t:Sonnabend
+down	4	t:Ｍｏ
+down	4	t:Juní
+down	4	t:okt
+down	4	t:Sept.
+down	4	t:Mittwoch
+down	4	t:Mi.
+up	13	t:Mär
+up	13	t:May
+up	13	t: Mo
+up	13	t:Mo.
+up	13	t:Sep
+up	13	t:Oct
+down	6	t:Apr|t:Mai
+up	6	t:Apr|t:Mai
+down	6	t:April|t:Mai
+up	6	t:April|t:Mai
+down	6	t:Sep|t:Oct
+up	6	t:Sep|t:Oct
+down	6	t:Sep|t:Okt
+up	6	t:Sep|t:Okt
+down	6	t:Mar|t:Apr
+up	6	t:Mar|t:Apr
+down	6	t:Mai|t:Jul
+up	6	t:Mai|t:Jul
+down	6	t:Mai|t:September
+up	6	t:Mai|t:September
+down	6	t:Mai|t:Sep
+up	6	t:Mai|t:Sep
+down	6	t:Mai|t:Mai|t:Jun
+up	6	t:Mai|t:Mai|t:Jun
+down	6	t:Mo|t:Tue
+up	6	t:Mo|t:Tue
+down	6	t:Mon|t:Di
+up	6	t:Mon|t:Di
+down	6	t: Mo|t:Di
+up	6	t: Mo|t:Di
+down	6	t:Mo|t: Di
+up	6	t:Mo|t: Di
+down	6	t:Mo.|t:Di.
+up	6	t:Mo.|t:Di.
+down	6	t:Mo|t:DI|t:mi
+up	6	t:Mo|t:DI|t:mi
+down	6	t:Mai|t:May
+up	6	t:Mai|t:May
+down	6	t:April|t:Apr
+up	6	t:April|t:Apr
+down	6	t:Apr|t:Apr
+up	6	t:Apr|t:Apr
+down	6	t:Apr|t:May
+up	6	t:Apr|t:May
+down	6	t:April|t:May
+up	6	t:April|t:May
+down	6	t:August|t:Aug
+up	6	t:August|t:Aug
+down	6	t:Mo|t:Mo|t:Di
+up	6	t:Mo|t:Mo|t:Di
+down	6	t:Jan|t:Februar|t:Mrz
+up	6	t:Jan|t:Februar|t:Mrz
+down	6	t:MAI|t:JUN
+up	6	t:MAI|t:JUN
+down	6	t:Mai|e:|t:Jun
+up	6	t:Mai|e:|t:Jun
+down	6	t:Mo|t:x|t:Montag
+up	6	t:Mo|t:x|t:Montag
+down	6	t:Item 9999999999
+down	6	t:Item 4294967296
+down	6	t:Item 4294967294
+down	6	t:Item 00000000001
+down	6	t:Item 0000000001
+down	6	t:4294967296 x
+down	6	t:4294967295 x
+down	6	t:99999999999 x
+down	6	t:0000000001 x
+down	6	t:00000000001 x
+down	6	t:Item 0099999999999
+down	6	t:Item  
+down	6	t:1 Item
+down	6	t:1 
+down	6	t:1  Item
+down	6	t:1. 
+down	6	t:01. Item
+down	6	t:1.  Item
+down	6	t:1, Item
+down	6	t:1) Item
+down	6	t:1: Item
+down	6	t:1- Item
+down	6	t:-1 Item
+down	6	t:+1 Item
+down	6	t:(1 Item
+down	6	t:1 1
+down	6	t:1 Item 5
+down	6	t:1. Item 5
+down	6	t:1.5 Item
+down	6	t:1,5 Item
+down	6	t:5€
+down	6	t:5 %
+down	6	t:1/2 Item
+down	6	t:10. Januar 2026
+down	6	t:1. Mo
+down	6	t:Mo 1
+down	6	t:1 Mo
+down	6	t:Item 1.0
+down	6	t:Item 1.00
+down	6	t:Item 1
+down	6	t:00
+down	6	t:1 Quartal 2026
+down	6	t:2. Quartal 2026
+down	6	t:4. Quartal 2026
+down	6	t:4. Quartal 26
+down	6	t:4. Quartal 0026
+down	6	t:4. Quartal/2026
+down	6	t:4. Quartal, 2026
+down	6	t:4. Quartal  2026
+down	6	t:4. Quartal 2026 x
+down	6	t:4. Quartal x
+down	6	t:4.  Quartal
+down	6	t:Quartal  4
+down	6	t:Quartal4
+down	6	t:Quartal 04
+down	6	t:04. Quartal
+down	6	t:4. Q
+down	6	t:4 Q
+down	6	t:Q  4
+down	6	t:Q.4
+down	6	t:Q-4
+down	6	t:4. quartal 2026
+down	6	t:5. Quartal 2026
+down	6	t:4. Quartal 9999
+down	6	t:4. Quartal 99
+down	6	t:4. Quartal 1
+down	6	t:4. Quartal2026
+down	6	t:4 Quartal 2026
+down	6	t:Quartal 4 2026
+down	6	t:Quartal 4/2026
+down	6	t:Quartal 0
+down	6	t:Q0
+down	6	t:0. Quartal
+down	6	t:x Quartal 4
+down	6	t:4. Quartal 2026 
+down	6	t:Quartale 4
+down	6	t:Quartal -4
+up	6	t:1. Quartal 2026
+up	6	t:3. Quartal 2026
+up	6	t:1. Quartal 0
+up	6	t:Quartal 1
+up	6	t:Q0
+up	6	t:Quartal 5
+up	6	t:5. Quartal
+up	6	t:Item 4294967295
+up	6	t:Item 01
+up	6	t:01 Item
+up	6	t:Item 001
+up	6	t:4. Quartal
+down	6	t:1. Quartal 2026|t:2. Quartal 2026
+up	6	t:1. Quartal 2026|t:2. Quartal 2026
+down	6	t:4. Quartal 2026|t:1. Quartal 2027
+up	6	t:4. Quartal 2026|t:1. Quartal 2027
+down	6	t:1. Quartal 2026|t:1. Quartal 2027
+up	6	t:1. Quartal 2026|t:1. Quartal 2027
+down	6	t:1. Quartal 2026|t:3. Quartal 2026
+up	6	t:1. Quartal 2026|t:3. Quartal 2026
+down	6	t:1. Quartal 2026|t:2. Quartal 2027
+up	6	t:1. Quartal 2026|t:2. Quartal 2027
+down	6	t:2. Quartal 2026|t:1. Quartal 2026
+up	6	t:2. Quartal 2026|t:1. Quartal 2026
+down	6	t:1. Quartal 2026|t:2. Quartal 2026|t:3. Quartal 2026
+up	6	t:1. Quartal 2026|t:2. Quartal 2026|t:3. Quartal 2026
+down	6	t:1. Quartal 2026|t:2. Quartal 2026|t:4. Quartal 2026
+up	6	t:1. Quartal 2026|t:2. Quartal 2026|t:4. Quartal 2026
+down	6	t:Q1|t:Q5
+up	6	t:Q1|t:Q5
+down	6	t:Q1|t:Q2|t:Q4
+up	6	t:Q1|t:Q2|t:Q4
+down	6	t:Q1|t:Q1
+up	6	t:Q1|t:Q1
+down	6	t:Q4|t:Q5
+up	6	t:Q4|t:Q5
+down	6	t:Q1|t:q2
+up	6	t:Q1|t:q2
+down	6	t:Q1|t:Q 2
+up	6	t:Q1|t:Q 2
+down	6	t:Q1|t:Quartal 2
+up	6	t:Q1|t:Quartal 2
+down	6	t:Quartal 1|t:Quartal 2
+up	6	t:Quartal 1|t:Quartal 2
+down	6	t:Q1|t:Q02
+up	6	t:Q1|t:Q02
+down	6	t:1 Quartal|t:2. Quartal
+up	6	t:1 Quartal|t:2. Quartal
+down	6	t:Q5|t:Q6
+up	6	t:Q5|t:Q6
+down	6	t:1. Quartal|t:5. Quartal
+up	6	t:1. Quartal|t:5. Quartal
+down	6	t:Item 1|t:Item 010
+up	6	t:Item 1|t:Item 010
+down	6	t:Item 01|t:Item 10
+up	6	t:Item 01|t:Item 10
+down	6	t:Item 1|t: Item 2
+up	6	t:Item 1|t: Item 2
+down	6	t:Item 1|t:Item 2 
+up	6	t:Item 1|t:Item 2 
+down	6	t:Item 1|t:item 3
+up	6	t:Item 1|t:item 3
+down	6	t:ITEM 1|t:Item 3
+up	6	t:ITEM 1|t:Item 3
+down	6	t:Item 0|t:Item 4294967295
+up	6	t:Item 0|t:Item 4294967295
+down	6	t:Item 4294967290|t:Item 4294967294
+up	6	t:Item 4294967290|t:Item 4294967294
+down	6	t:Item 2147483647|t:Item 2147483649
+up	6	t:Item 2147483647|t:Item 2147483649
+down	6	t:1 Item|t:2 item
+up	6	t:1 Item|t:2 item
+down	6	t:1. Item|t:2 Item
+up	6	t:1. Item|t:2 Item
+down	6	t:1 Item|t:01 Item
+up	6	t:1 Item|t:01 Item
+down	6	t:Item 1|t:2 Item
+up	6	t:Item 1|t:2 Item
+down	6	t:Item 3|t:Item 2|t:Item 1
+up	6	t:Item 3|t:Item 2|t:Item 1
+down	6	t:1|t:Item 2
+up	6	t:1|t:Item 2
+down	6	t:1 Item|t:2 Item|t:4 Item
+up	6	t:1 Item|t:2 Item|t:4 Item
+down	6	t:Mär 1|t:Mar 2
+up	6	t:Mär 1|t:Mar 2
+down	6	t:Ä1|t:ä2
+up	6	t:Ä1|t:ä2
+down	6	t:ß1|t:SS2
+up	6	t:ß1|t:SS2
+down	6	t:Item 1|t:Item 1|t:Item 2|t:Item 2
+up	6	t:Item 1|t:Item 1|t:Item 2|t:Item 2
+down	6	t:Item 100|t:Item 099
+up	6	t:Item 100|t:Item 099
+down	8	t:1|n:2
+down	8	n:1|t:2
+down	8	b:TRUE|n:1|b:FALSE|n:2
+down	8	t:a|e:|t:b
+down	3	n:46053@mmm-yy
+down	3	n:46053@mmm yy
+down	3	n:46053@mmmm yyyy
+down	3	n:46053@mmm-yyyy
+down	3	n:46053@mmm/yy
+down	3	n:46053@yyyy mmm
+down	3	n:46053@mmm, yyyy
+down	3	n:46053@mmm
+down	3	n:46053@mmmyy
+down	3	n:46053@mmm yyyy;@
+down	3	n:46053@[$-407]mmm yyyy
+down	3	n:46053@[$-407]mmmm yy;@
+down	3	n:46053@[$-409]mmm-yy;@
+down	3	n:46053@m/yy
+down	3	n:46053@mm/yy
+down	3	n:46053@mmmmm yy
+down	3	n:46053@yy-mmm
+down	3	n:46053@"x"mmm yyyy
+down	3	n:46053@mmm.yy
+down	3	n:46053@[$-409]mmmm yyyy
+down	3	n:46053@[$-407]mmm. yy;@
+down	3	n:46053@mmmm
+down	3	n:46053@yyyy-mm
+down	3	n:46053@mm.yy
+down	8	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46143@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46204@yyyy-mm-dd
+down	8	n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd
+down	8	n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	8	n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	8	n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46110@yyyy-mm-dd
+down	8	n:46022@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46084@yyyy-mm-dd
+down	8	n:45688@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45772@yyyy-mm-dd
+down	8	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd
+down	8	n:46051@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46111@yyyy-mm-dd
+down	8	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45380@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd|e:|n:46082@yyyy-mm-dd|n:46113@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|e:|n:46113@yyyy-mm-dd
+down	8	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46050@yyyy-mm-dd
+down	8	n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd
+down	8	n:46082@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46026@yyyy-mm-dd
+down	8	n:46022@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd hh:mm|n:46054@yyyy-mm-dd hh:mm
+down	8	n:45322@yyyy-mm-dd|n:45350@yyyy-mm-dd|n:45378@yyyy-mm-dd
+down	8	n:45716@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45772@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd|n:46202@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46442.75@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46382.25@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46382.75@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46383.25@yyyy-mm-dd hh:mm
+down	8	n:46380@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46383@yyyy-mm-dd hh:mm
+down	8	n:0.25@hh:mm|n:1.25@hh:mm
+down	8	n:0.25@hh:mm|n:2.5@hh:mm
+down	8	n:0.25@hh:mm|n:0.5@hh:mm|n:1.25@hh:mm
+down	8	n:0.25@hh:mm|e:|n:0.5@hh:mm|n:0.75@hh:mm
+down	8	n:0.25@[h]:mm|n:1.5@[h]:mm|n:3@[h]:mm
+down	8	n:0.5@hh:mm|n:46380@hh:mm
+down	8	n:1@hh:mm|n:2@hh:mm
+down	8	n:1@hh:mm|n:3@hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.7@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm
+down	8	n:1|e:|n:2|n:2.5
+down	8	n:1|n:2|e:|e:|n:5
+down	8	n:0.1|n:0.2|e:|n:0.4
+down	8	n:1|n:2|e:|n:4|n:7
+down	8	n:1|n:1|e:|n:1
+down	8	n:1|e:|n:1|n:1
+down	8	n:1|n:2|e:|n:4|t:a|n:7
+down	8	t:Mo|e:|e:|t:Do|t:Fr
+down	8	t:Q1|e:|t:Q3|t:Q4
+down	8	t:1. Quartal 2026|e:|t:3. Quartal 2026|t:4. Quartal 2026
+down	4	t:999999999 x
+down	4	t:000000001 x
+down	4	t:1000000000 x
+down	4	t:123456789. x
+down	4	t: Item 1
+down	4	t: 1 Item
+down	4	t: Q1
+down	4	t:  1. Item
+down	4	t: 1
+down	4	t:Q. 4
+down	4	t:Q.  4
+down	4	t:Q - 4
+down	4	t:Q -4
+down	4	t:Q- 4
+down	4	t:Q..4
+down	4	t:Q 4 
+down	4	t:Quartal.4
+down	4	t:Quartal_4
+down	4	t:Q/4
+down	4	t:4. Quartal 
+down	4	t:4 Quartal 
+down	4	t: 4. Quartal
+down	4	t:4.   Q 2026
+down	4	t:4. Q 2026
+down	4	t:4. Quartal 1899
+down	4	t:4. Quartal 1900
+down	4	t:4. Quartal 1000
+down	4	t:4. Quartal 999
+down	4	t:4. Quartal 9998
+down	4	t:4. Quartal 02
+down	4	t:4. Quartal 00
+down	4	t:4. Quartal 2026
+down	4	t:04. Quartal 2026
+down	4	t:4. Quartal -26
+down	4	t:4. Quartal 26
+down	4	t:4. Quartal 1904
+down	4	t:4. Quartal 2078
+down	4	t:4. Quartal 2079
+down	4	t:4. Quartal 2099
+down	4	t:4. Quartal 2100
+down	4	t:4. Quartal 3000
+down	4	t:0004 x
+down	4	t:Item 1  
+down	4	t:Item1 
+down	4	t:Mo-
+down	4	t:Mo,
+down	4	t:.Mo
+down	4	t:Mo .
+down	4	t:JanuarFebruar
+down	4	t:Sep.
+down	4	t:sept
+down	4	t:Mar.
+down	4	t:Item 1.
+down	4	t:4. Quartale
+down	4	t:4. Quart
+down	4	t:Qu4
+down	4	t:4. QUARTAL 26
+down	4	t:Quartal 4.
+up	9	t:4. Quartal 1900
+up	3	t:1. Quartal 00
+up	6	t:1. Quartal 01
+down	3	t:Item 999999998
+down	3	t:999999998 x
+down	4	t:Item  1|t:Item 2
+down	4	t:Item 1|t:Item 2
+down	4	t:Item-1|t:Item 2
+down	4	t:1 Item|t:2  Item
+down	4	t:1. Quartal 26|t:2. Quartal 26
+down	4	t:4. Quartal 99|t:1. Quartal 00
+down	4	t:1. Quartal 26|t:2. Quartal 2026
+down	4	t:1. Quartal|t:2. Quartal 2026
+down	4	t:Q1|t:Q-2
+down	4	t:Q1|t:Q2 
+down	4	t: Q1|t:Q2
+down	4	t:Q5|t:Q 6
+down	4	t:1. Quartal 2026|t:2. Quartal  2026
+down	4	t:4. Quartal 2026|t:2. Quartal 2026
+down	4	t:Item 1|t:Item 2|e:|e:
+down	4	t:Item 2|t:Item 4|t:Item 6
+down	4	t:a1|t:á2
+down	4	t:a 1|t:a2
+down	4	t:x-1|t:x 2
+down	3	t:99999998 x
+down	3	t:9999998 x
+down	3	t:999998 x
+down	3	t:99998 x
+down	3	t:9998 x
+down	3	t:32767 x
+down	3	t:65535 x
+down	3	t:65534 x
+down	3	t:00000001 x
+down	3	t:99999999. Quartal
+down	4	t:a-b 1|t:ab 2
+down	4	t:it's 1|t:its 2
+down	4	t:a b 1|t:ab 2
+down	4	t:a  b 1|t:a b 2
+down	4	t:Item_1|t:Item 2
+down	4	t:Item.1|t:Item 2
+down	4	t:Item. 1|t:Item 2
+down	4	t:1 a-b|t:2 ab
+down	4	t:1 a b|t:2 ab
+down	4	t:1 Item|t:2 Item 
+down	4	t:1 Item|t:2. Item
+down	4	t:1. Item|t:2.  Item
+down	4	t:Item- 1|t:Item -2
+down	4	t:-1|t:2
+down	4	t:- 1|t:2
+down	4	t:Item #1|t:Item 2
+down	4	t:Item (1|t:Item 2
+down	4	t:1 Item|t:2 Item.
+down	4	t:Item­1|t:Item 2
+down	4	t:Straße 1|t:Strasse 2
+down	4	t:Æ1|t:ae2
+down	4	t:ı1|t:i2
+down	4	t:Q1|t:Q.2
+down	4	t:Œ1|t:OE2
+down	4	t:ﬁ1|t:fi2
+down	4	t:Item+1|t:Item 2
+down	4	t:Item/1|t:Item 2
+down	8	n:0.5@hh:mm|n:1.25@hh:mm
+down	8	n:0.5@hh:mm|n:0@hh:mm
+down	8	n:0.5@hh:mm|n:1@hh:mm
+down	8	n:0.75@hh:mm|n:1.25@hh:mm
+down	8	n:0.75@hh:mm|n:1@hh:mm|n:1.25@hh:mm
+down	8	n:0.75@hh:mm|n:0@hh:mm|n:0.25@hh:mm
+down	8	n:1.25@hh:mm|n:0.5@hh:mm
+down	8	n:0.75@[h]:mm|n:1.25@[h]:mm
+down	8	n:1@[h]:mm|n:1.5@[h]:mm|n:2@[h]:mm
+down	8	n:24@[h]:mm|n:36@[h]:mm
+down	8	n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm
+down	8	n:46380.75@yyyy-mm-dd hh:mm|n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm
+down	8	n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm
+up	8	n:46380.9@yyyy-mm-dd hh:mm|n:46381.1@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46387.25@yyyy-mm-dd hh:mm|n:46394.25@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm
+down	8	n:1.23456789012345|n:2.34567890123456
+down	8	n:1E+15|n:1
+down	8	n:0.1|n:0.35|n:0.7|n:1.3
+up	8	n:0.1|n:0.35|n:0.7|n:1.3
+down	6	n:1||e:
+down	6	e:||n:1
+down	6	n:1||n:2
+down	6	n:1||n:1
+down	6	n:0.5||n:0.7
+down	6	n:1||t:x
+down	6	t:x||n:1
+down	6	n:1||t:x||n:2
+down	6	n:1||t:h1
+down	6	n:1||t:h1||n:2
+down	6	n:1||e:||n:2
+down	6	n:1||n:2||e:
+down	6	n:1||n:2||t:x
+down	6	n:1||n:5||t:h1
+down	6	n:1||f:5+1
+down	6	f:5+1||n:1
+down	6	n:1||f:5+1||n:2
+down	6	n:1||b:TRUE
+down	6	n:1||b:TRUE||n:2
+down	6	n:1||e:||e:
+down	6	t:h1||e:
+down	6	t:h1||t:h2
+down	6	t:h1||t:h1||e:
+down	6	t:h1||t:h5||t:h2
+down	6	t:h1||t:h5||t:h6
+down	6	t:h1||t:x||t:h2
+down	6	t:h1||t:g1
+down	6	t:h1||t:g1||t:h2
+down	6	t:h1||n:5
+down	6	t:h1||f:5
+down	6	t:h1||f:5||t:h2
+down	6	t:h||t:h1
+down	6	t:h01||t:h2
+down	6	t:Q1||t:Q2
+down	6	t:Q1||e:
+down	6	t:Mo||e:
+down	6	t:Mo||t:Di
+down	6	t:Mo||t:Mi||t:Sa
+down	6	t:Mo||t:Jan
+down	6	t:Mo||t:Montag
+down	6	t:Mo||t:h1||t:Di
+down	6	t:Mo||n:1
+down	6	t:Jan||t:Feb||e:
+down	6	t:Januar||t:März
+down	6	t:1||e:
+down	6	t:1||t:2
+down	6	n:1||t:1
+down	6	n:46000@yyyy-mm-dd||e:
+down	6	n:46000@yyyy-mm-dd||n:46001@yyyy-mm-dd
+down	6	n:46000@yyyy-mm-dd||n:46031@yyyy-mm-dd||n:46100@yyyy-mm-dd
+down	6	n:46000@yyyy-mm-dd||n:1
+down	6	n:46000@yyyy-mm-dd||n:1||n:46001@yyyy-mm-dd
+down	6	n:0.5@hh:mm||e:
+down	6	n:0.5@hh:mm||n:0.6@hh:mm
+down	6	n:0.5@hh:mm||n:46000@yyyy-mm-dd
+down	6	n:0.5@hh:mm||n:3
+down	6	n:1|e:||e:|e:
+down	6	n:1|n:2||e:|e:
+down	6	n:1|e:||e:|n:3
+down	6	n:1|t:x||e:|e:
+down	6	n:1|n:3||n:2|n:4
+down	6	n:1|n:3||n:2|e:
+down	6	n:1|e:||n:2|n:4
+down	6	e:|n:1||n:2|n:4
+down	6	n:1|t:x||n:2|n:4
+down	6	n:1|t:x|n:3||n:2|t:y|n:4
+down	6	n:1|n:3|t:x||n:2|n:4|t:y
+down	6	n:1|n:2|t:x||e:|n:3|e:
+down	6	t:h1|n:60||t:h2|n:61
+down	6	t:h1|n:60||e:|e:
+down	6	t:h1|n:60||t:h2|n:61||e:|e:
+down	6	t:h1|t:x||t:h2|t:h4
+down	6	t:h1|t:x||t:h2|t:x
+down	6	t:h1|n:60|n:70||t:h2|n:61|n:71
+down	6	t:Jan|e:||n:1|n:2
+down	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:
+up	6	n:1||e:
+up	6	e:||n:1
+up	6	n:1||n:2
+up	6	n:1||n:1
+up	6	n:0.5||n:0.7
+up	6	n:1||t:x
+up	6	t:x||n:1
+up	6	n:1||t:x||n:2
+up	6	n:1||t:h1
+up	6	n:1||t:h1||n:2
+up	6	n:1||e:||n:2
+up	6	n:1||n:2||e:
+up	6	n:1|e:||e:|e:
+up	6	n:1|n:2||e:|e:
+up	6	n:1|e:||e:|n:3
+up	6	n:1|t:x||e:|e:
+up	6	n:1|n:3||n:2|n:4
+up	6	n:1|n:3||n:2|e:
+up	6	n:1|e:||n:2|n:4
+up	6	e:|n:1||n:2|n:4
+up	6	n:1|t:x||n:2|n:4
+up	6	n:1|t:x|n:3||n:2|t:y|n:4
+up	6	t:h1|n:60||t:h2|n:61||e:|e:
+up	6	t:h1|t:x||t:h2|t:h4
+up	6	t:h1|t:x||t:h2|t:x
+up	6	t:h1|n:60|n:70||t:h2|n:61|n:71
+up	6	t:Jan|e:||n:1|n:2
+up	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:
+right	6	n:1||e:
+right	6	e:||n:1
+right	6	n:1||n:2
+right	6	n:1||n:1
+right	6	n:0.5||n:0.7
+right	6	n:1||t:x
+right	6	t:x||n:1
+right	6	n:1||t:x||n:2
+right	6	n:1||t:h1
+right	6	n:1||t:h1||n:2
+right	6	n:1||e:||n:2
+right	6	n:1||n:2||e:
+right	6	n:1|e:||e:|e:
+right	6	n:1|n:2||e:|e:
+right	6	n:1|e:||e:|n:3
+right	6	n:1|t:x||e:|e:
+right	6	n:1|n:3||n:2|n:4
+right	6	n:1|n:3||n:2|e:
+right	6	n:1|e:||n:2|n:4
+right	6	e:|n:1||n:2|n:4
+right	6	n:1|t:x||n:2|n:4
+right	6	n:1|t:x|n:3||n:2|t:y|n:4
+right	6	t:h1|n:60||t:h2|n:61||e:|e:
+right	6	t:h1|t:x||t:h2|t:h4
+right	6	t:h1|t:x||t:h2|t:x
+right	6	t:h1|n:60|n:70||t:h2|n:61|n:71
+right	6	t:Jan|e:||n:1|n:2
+right	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:
+left	6	n:1||e:
+left	6	e:||n:1
+left	6	n:1||n:2
+left	6	n:1||n:1
+left	6	n:0.5||n:0.7
+left	6	n:1||t:x
+left	6	t:x||n:1
+left	6	n:1||t:x||n:2
+left	6	n:1||t:h1
+left	6	n:1||t:h1||n:2
+left	6	n:1||e:||n:2
+left	6	n:1||n:2||e:
+left	6	n:1|e:||e:|e:
+left	6	n:1|n:2||e:|e:
+left	6	n:1|e:||e:|n:3
+left	6	n:1|t:x||e:|e:
+left	6	n:1|n:3||n:2|n:4
+left	6	n:1|n:3||n:2|e:
+left	6	n:1|e:||n:2|n:4
+left	6	e:|n:1||n:2|n:4
+left	6	n:1|t:x||n:2|n:4
+left	6	n:1|t:x|n:3||n:2|t:y|n:4
+left	6	t:h1|n:60||t:h2|n:61||e:|e:
+left	6	t:h1|t:x||t:h2|t:h4
+left	6	t:h1|t:x||t:h2|t:x
+left	6	t:h1|n:60|n:70||t:h2|n:61|n:71
+left	6	t:Jan|e:||n:1|n:2
+left	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:

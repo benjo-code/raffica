@@ -46,7 +46,7 @@ internal sealed class SavePlan
             throw new NotSupportedException("A sheet or a styles part cannot be added to a file yet.");
         }
 
-        if (workbook.Shifts.Count > 0 && package.FixedParts.HasToMove(workbook.Shifts.Select(each => package.Sheets[each.Shift.Sheet].Part).Distinct()))
+        if (workbook.Shifts.Count > 0 && package.FixedParts.HasToMove(workbook.Shifts.SelectMany(SheetsOf).Select(sheet => package.Sheets[sheet].Part).Distinct()))
         {
             throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
         }
@@ -108,6 +108,9 @@ internal sealed class SavePlan
 
     /// <summary>Whether each sheet is selected in the new file, for the sheets this save was about; the others are as they were.</summary>
     public Dictionary<int, bool> Selection { get; } = [];
+
+    /// <summary>The sheets on which cells went to other places. A move can take them to a second one.</summary>
+    private static IEnumerable<int> SheetsOf(RecordedShift each) => each.Shift is { Kind: ShiftKind.Move, ToSheet: >= 0 and var to } shift ? [shift.Sheet, to] : [each.Shift.Sheet];
 
     // A result counts as a change of its own: a calculation that stopped, or that could not give every formula one, has written some and left others.
     private static bool MayHoldOldResults(Workbook workbook, CachedValues values) => values switch

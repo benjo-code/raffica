@@ -70,5 +70,17 @@ internal static class KeptXml
 
     public static bool TryRange(XAttribute? attribute, out CellRange range) => RangeText.TryParse(attribute?.Value, out range);
 
+    /// <summary>Gives an attribute the place that a move takes its range to. False when it cannot be read.</summary>
+    public static bool TryMove(XAttribute? attribute, MovePlaces places)
+    {
+        if (!TryRange(attribute, out var range))
+        {
+            return false;
+        }
+
+        attribute!.Value = places.Moved(range).ToString();
+        return true;
+    }
+
     public static string TextOf(IEnumerable<CellRange> ranges) => string.Join(' ', ranges);
 }

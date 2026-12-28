@@ -502,3 +502,35 @@ Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-prob
 - **Frozen panes** get bigger when lines are inserted among the frozen ones and smaller when some of these are deleted. The selections stay where they were.
 - **Array formulas** are refused when the shift would cut their range; one whose whole range moves goes along.
 - **Saved files:** 130 files that Sheets saved after shifts (every shift of the list on all 36 sheets, and some twenty random edits on each workbook of the corpus) opened in Excel without repair (`tools/excel-open-check.ps1`), among them files with a deleted table and with rules that were split and have the same priority.
+
+## What the fill handle continues (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Series`; the 1,320 answers and the differences are in `testdata/sheets-series`.
+
+- **Kinds:** numbers, dates, times, names of days and months, quarters, and texts with a number at one end. Cells of one kind that follow each other go on together, with empty ones between them or not; each group goes on by itself, and everything else is copied (formulas with their references shifted).
+- **One number alone is copied;** beside another column with something else in it, or with an empty cell, it goes on by 1. One date goes on by days, one with the format `mmm-yy` or `mmm yyyy` by months (`mmm yy` and `mm/yyyy` by days), one time by an hour, one name or text by one.
+- **Several numbers** go on along a line: the step when it is the same everywhere, otherwise the line closest to all of them (`1, 2, 4` gives 5.33, 6.83). In that case the gaps between them are filled too.
+- **Dates** with the same day of the month go on by months or years, two last days of months by last days (`2026-01-31, 2026-02-28` gives 03-31, 04-30), others by days.
+- **Names and quarters** that do not lie on a line are copied (`Q1, Q2, Q4`).
+- **Names** go on in a circle and are written as the first one is: small, in capitals or as usual. The long names, the short ones and those of the two languages do not mix.
+- **Quarters:** `Q4` is followed by `Q1`; `Q4 2026` by `Q4 2027`, because there the year is the number at the end, but `1. Quartal 2026` by `2. Quartal 2026`.
+- **A number in a text** keeps its zeros (`Item 09`, `Item 10`) and never gets below 0: what comes before `Item 0` is `Item 1`.
+- **Cells beside each other** that belong together, such as the heads `Q1` and `Q2` of two columns, are copied and not continued down. In whole columns or rows Excel looks at each one alone.
+
+## What copied, filled and moved cells take along (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Copies`: 40 edits on 52 sheets; the 2,479 answers and the differences are in `testdata/sheets-copies`. What is marked with (once) was asked with single files that are not in the repository.
+
+- **A copy** takes values, formulas, styles, merged cells, colour rules, validations, links and protected ranges; whole rows and columns take their size and style too. Values and formulas alone leave everything else of the target as it is; formats take styles, merged cells and colour rules. What the target had itself goes first, except where only a part of a link is written over. An error that the user has chosen to ignore is shown again in the target of a copy and of a move.
+- **A target that is a multiple** of the copied cells in both directions is filled with copies. Any other one only says where the first cell goes.
+- **Colour rules:** filled cells, and copies that touch the cells of the rule, belong to the rule afterwards. Other copies get a rule of their own behind all others, so a colour scale compares only the copied cells. A copied reference that would leave the sheet goes on at its other end in Excel; Sheets refuses that.
+- **Turned cells:** a reference with a relative part, and every reference to the copied cells, fixed ones too, is turned; a fixed one to other cells stays (once).
+- **A move** takes the same along and leaves empty cells without a style. The cells that are moved onto lose everything, and references to them become `#REF!`.
+- **Rules and validations when cells move:** each cell of a rule follows what it reads. For `A1:A30` with `C1>1`, the move of `C5:E9` to `J12` gives `A5:A9` the formula `J12>1`; with `J1>1` it gives `A12:A16` the formula `#REF!>1`, and with `$J$12>1` all of them (once). A rule for `J1:K30` keeps the cells that are moved onto when its formula reads nothing of either place, and loses them when its formula changes (once). Whole rows and columns that are moved always take the target out of the rules that are there (once).
+- **To another sheet:** a rule keeps its text there, `$E$7` too, which then is a cell of the other sheet. The rules that the other sheet has for the target stay as they are.
+- **Links** go with all of their cells. When a part of them moves on the same sheet, the link stays, except with whole rows or columns. Where a link leads to never changes.
+- **A filter, a table and a sort state** move only with all of their cells. A filter that stays keeps its range. A print area cannot go to another sheet (once).
+- **Page breaks** move only with whole rows or columns; those of the target go (once). The changing cells of a scenario move with their cells (once).
+- **Merged cells** that are copied from the first cell on are merged in the copy, also when only a part of them is copied.
+- **Crash:** Excel ends itself when a script moves a formula that fills other cells to another sheet.
+- **Saved files:** the 41 files that Sheets saved after the edits of the list opened in Excel without repair (`tools/excel-open-check.ps1`), and so did 53 of 74 files saved after random moves, copies and fills on the workbooks of the corpus. At the 54th, `poi-47889` with a formula that reads itself (its file allows circles), Excel had the workbook open and the script waited without an end; why is not known. That file and the 20 behind it are open: `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-method "*AfterMovesAndCopies*"`, then the script on the `shifted-moves10-poi-*` files.

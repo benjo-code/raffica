@@ -42,6 +42,9 @@ public enum EditRefusal
     /// <summary>The formula cannot be read.</summary>
     BadFormula,
 
+    /// <summary>Values are copied of formulas whose results are not calculated, or cannot be: they would stay wrong for good.</summary>
+    NotCalculated,
+
     /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>
     Nothing,
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml;
+using Raffica.Sheets.Editing.Structure;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 
@@ -163,13 +164,13 @@ public sealed partial class WorkbookEditor
     };
 
     /// <summary>Why the values and formulas of a range cannot be changed.</summary>
-    private static EditRefusal RefusalForContents(Worksheet sheet, CellRange range) =>
+    internal static EditRefusal RefusalForContents(Worksheet sheet, CellRange range) =>
         sheet.Tables.Any(table => table.HasHeader && range.Overlaps(new CellRange(table.Range.First, table.Range.Last with { Row = table.Range.First.Row }))) ? EditRefusal.TableHeader
         : sheet.CutsArray(range) ? EditRefusal.PartOfArray
         : EditRefusal.None;
 
     /// <summary>Whether a cell of a range is under a merged one, which shows its first cell only.</summary>
-    private static Func<CellRef, bool> CoveredIn(Worksheet sheet, CellRange range)
+    internal static Func<CellRef, bool> CoveredIn(Worksheet sheet, CellRange range)
     {
         var merges = sheet.Merges.Where(merge => merge.Overlaps(range)).ToList();
         return cell => merges.Exists(merge => merge.Contains(cell) && merge.First != cell);
@@ -234,7 +235,7 @@ public sealed partial class WorkbookEditor
                 continue;
             }
 
-            var after = before.SelectMany(each => Without(each, range)).ToList();
+            var after = before.SelectMany(each => Rectangles.Without(each, range)).ToList();
             if (after.Count > 0)
             {
                 // The formulas are those of the first cell of all ranges together.
@@ -243,39 +244,6 @@ public sealed partial class WorkbookEditor
         }
 
         rules.Replace(kept);
-    }
-
-    /// <summary>What is left of a range without another: above, on the left, on the right and below.</summary>
-    private static List<CellRange> Without(CellRange range, CellRange cut)
-    {
-        if (!range.Overlaps(cut))
-        {
-            return [range];
-        }
-
-        var (top, bottom) = (Math.Max(range.First.Row, cut.First.Row), Math.Min(range.Last.Row, cut.Last.Row));
-        var parts = new List<CellRange>();
-        if (range.First.Row < top)
-        {
-            parts.Add(range with { Last = range.Last with { Row = top - 1 } });
-        }
-
-        if (range.First.Col < cut.First.Col)
-        {
-            parts.Add(new CellRange(new CellRef(top, range.First.Col), new CellRef(bottom, cut.First.Col - 1)));
-        }
-
-        if (range.Last.Col > cut.Last.Col)
-        {
-            parts.Add(new CellRange(new CellRef(top, cut.Last.Col + 1), new CellRef(bottom, range.Last.Col)));
-        }
-
-        if (range.Last.Row > bottom)
-        {
-            parts.Add(range with { First = range.First with { Row = bottom + 1 } });
-        }
-
-        return parts;
     }
 
     private static ConditionalFormat Without(ConditionalFormat format, List<CellRange> ranges, int rows, int columns) => format with

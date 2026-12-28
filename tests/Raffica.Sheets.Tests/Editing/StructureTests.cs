@@ -77,39 +77,13 @@ public sealed class StructureTests
     public void EveryRefusalLeavesTheWorkbookAsItWas(string name)
     {
         var (refusal, make, edit) = s_refused[name];
-        var (expected, book) = (make(), make());
-        foreach (var each in (EditBook[])[expected, book])
-        {
-            // Something to undo, something to redo and something that waits.
-            if (each.Sheet.IsLoaded && each.Editor.Options.MaxBytes > 1_000)
-            {
-                Done(each.Set("A3", 30));
-                Done(each.Set("A4", 2));
-                Done(each.Editor.Undo());
-            }
-        }
-
-        var marks = book.Marks();
-        var outcome = edit(book);
-
-        Assert.Equal((refusal, 0), (outcome.Refusal, outcome.Changed.Count));
-        Assert.Equal(marks, book.Marks());
-        Assert.Empty(book.Workbook.Shifts);
-        AssertSame(expected.Workbook, book.Workbook);
-        Assert.Equal(0, book.Editor.Failures);
-        while (book.Editor.CanUndo)
-        {
-            Done(book.Editor.Undo());
-            Done(expected.Editor.Undo());
-        }
-
-        AssertSame(expected.Workbook, book.Workbook);
+        AssertRefused(refusal, make, edit);
     }
 
-    // Only a formula that is typed can be a bad one.
+    // Only a formula that is typed can be a bad one, and only a copy of values asks whether they are calculated.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.NotCalculated]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
     [Fact]
@@ -155,6 +129,24 @@ public sealed class StructureTests
         Assert.Equal((0, Bold, Bold), (book.StyleOf("K7"), book.StyleOf("K8"), book.StyleOf("L7")));
 
         Done(book.Editor.Undo());
+        Done(book.Editor.Undo());
+        AssertSame(Sample().Workbook, book.Workbook);
+    }
+
+    // Row 7 is bold and the results are not, so they stand there with a style of their own. Without them nothing does.
+    [Fact]
+    public void AnUndoLeavesNoCellWhereResultsWere()
+    {
+        var book = Sample();
+
+        Done(book.Editor.Insert(0, Range("C1:C4"), ShiftKind.InsertCellsDown));
+        Assert.Equal((CellValue.Num(3), 0), (book["C7"], book.StyleOf("C7")));
+        Done(book.Editor.Undo());
+
+        Assert.False(book.Sheet.Cells.Contains(6, 2));
+        AssertSame(Sample().Workbook, book.Workbook);
+        Done(book.Editor.Redo());
+        Assert.Equal((CellValue.Num(3), 0), (book["C7"], book.StyleOf("C7")));
         Done(book.Editor.Undo());
         AssertSame(Sample().Workbook, book.Workbook);
     }
@@ -385,17 +377,49 @@ public sealed class StructureTests
         }
     }
 
-    private static EditBook With(Action<EditBook> change)
+    /// <summary>An edit is refused and changes nothing: no cell, no revision, no step of the history and nothing that the calculator knows.</summary>
+    internal static void AssertRefused(EditRefusal refusal, Func<EditBook> make, Func<EditBook, EditOutcome> edit)
+    {
+        var (expected, book) = (make(), make());
+        foreach (var each in (EditBook[])[expected, book])
+        {
+            // Something to undo, something to redo and something that waits.
+            if (each.Sheet.IsLoaded && each.Editor.Options.MaxBytes > 1_000)
+            {
+                Done(each.Set("A3", 30));
+                Done(each.Set("A4", 2));
+                Done(each.Editor.Undo());
+            }
+        }
+
+        var marks = book.Marks();
+        var outcome = edit(book);
+
+        Assert.Equal((refusal, 0), (outcome.Refusal, outcome.Changed.Count));
+        Assert.Equal(marks, book.Marks());
+        Assert.Empty(book.Workbook.Shifts);
+        AssertSame(expected.Workbook, book.Workbook);
+        Assert.Equal(0, book.Editor.Failures);
+        while (book.Editor.CanUndo)
+        {
+            Done(book.Editor.Undo());
+            Done(expected.Editor.Undo());
+        }
+
+        AssertSame(expected.Workbook, book.Workbook);
+    }
+
+    internal static EditBook With(Action<EditBook> change)
     {
         var book = Sample();
         change(book);
         return book;
     }
 
-    private static EditBook WithTable() => new(Open(TableFile().Build()).Workbook);
+    internal static EditBook WithTable() => new(Open(TableFile().Build()).Workbook);
 
     /// <summary>The table with nothing that reads it but a formula on another sheet, or a defined name.</summary>
-    private static EditBook WithTableNamedBy(string? formula, string? name = null)
+    internal static EditBook WithTableNamedBy(string? formula, string? name = null)
     {
         var workbook = Open(TableFile().Build()).Workbook;
         workbook.Sheets[0].SetFormula(At("D1"), "1+1");
@@ -414,7 +438,7 @@ public sealed class StructureTests
     }
 
     // A1:B4 is a table, D1 reads it, and B6 has a colour rule and a link.
-    private static XlsxBuilder TableFile() => new XlsxBuilder()
+    internal static XlsxBuilder TableFile() => new XlsxBuilder()
         .Sheet(
             "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>one</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>two</t></is></c><c r=\"D1\"><f>SUM(Table1[two])</f><v>60</v></c></row>"
             + string.Concat(Enumerable.Range(2, 3).Select(row => $"<row r=\"{row}\"><c r=\"A{row}\"><v>{row}</v></c><c r=\"B{row}\"><v>{(row - 1) * 10}</v></c></row>"))
@@ -430,20 +454,20 @@ public sealed class StructureTests
             Sheet1,
             XlsxBuilder.Rel + "/table");
 
-    private static XlsxFile Open(byte[] content)
+    internal static XlsxFile Open(byte[] content)
     {
         var file = XlsxFile.Open(content.AsMemory());
         file.ReadAll();
         return file;
     }
 
-    private static void AssertRestored(Workbook original, Workbook workbook)
+    internal static void AssertRestored(Workbook original, Workbook workbook)
     {
         workbook.Calc = original.Calc;
         AssertSame(original, workbook);
     }
 
-    private static async Task SaveAndCompare(XlsxFile file)
+    internal static async Task SaveAndCompare(XlsxFile file)
     {
         await file.SaveAsync(file.Path!, new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent), TestContext.Current.CancellationToken);
         using var saved = XlsxFile.Open(file.Path!);

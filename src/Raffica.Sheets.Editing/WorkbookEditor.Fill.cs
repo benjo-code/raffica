@@ -1,0 +1,101 @@
+using System.Globalization;
+using Raffica.Sheets.Editing.Fill;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Editing;
+
+public sealed partial class WorkbookEditor
+{
+    /// <summary>
+    /// Copies cells. A target that is a multiple of them in both directions is filled with copies; otherwise its first cell says where the only one goes. References of
+    /// formulas that are not fixed shift with them. The values are read before the first one is written, so source and target may overlap.
+    /// </summary>
+    /// <param name="sheet">The place of the sheet with the cells.</param>
+    /// <param name="source">The cells.</param>
+    /// <param name="toSheet">The place of the sheet they go to.</param>
+    /// <param name="target">Where they go.</param>
+    /// <param name="what">What of them.</param>
+    public EditOutcome Copy(int sheet, CellRange source, int toSheet, CellRange target, PasteWhat what)
+    {
+        if (!Enum.IsDefined(what))
+        {
+            throw new ArgumentOutOfRangeException(nameof(what));
+        }
+
+        var (from, to) = (SheetAt(sheet, source), SheetAt(toSheet, target));
+        var isTransposed = what == PasteWhat.Transposed;
+        var (rows, columns) = isTransposed ? (source.Columns, source.Rows) : (source.Rows, source.Columns);
+        if (target.Rows % rows != 0 || target.Columns % columns != 0)
+        {
+            if (rows > CellRef.MaxRows - target.First.Row || columns > CellRef.MaxColumns - target.First.Col)
+            {
+                return EditOutcome.Refused(EditRefusal.TooLarge);
+            }
+
+            target = target with { Last = new CellRef(target.First.Row + rows - 1, target.First.Col + columns - 1) };
+        }
+
+        return from == to && target == source && what is not (PasteWhat.Values or PasteWhat.Transposed) ? EditOutcome.Refused(EditRefusal.Nothing)
+            : MakeCopy(from, to, new Tiling(source, target, isTransposed), target, what);
+    }
+
+    /// <summary>
+    /// Copies the first row of a range into the rows below it, or the row above into a range of one row. Series do not go on.
+    /// </summary>
+    public EditOutcome FillDown(int sheet, CellRange range)
+    {
+        var worksheet = SheetAt(sheet, range);
+        var row = range.Rows == 1 ? range.First.Row - 1 : range.First.Row;
+        return row < 0 ? EditOutcome.Refused(EditRefusal.Nothing)
+            : MakeCopy(worksheet, worksheet, new Tiling(new CellRange(range.First with { Row = row }, range.Last with { Row = row }), range with { First = range.First with { Row = row + 1 } }), range, PasteWhat.All, isFill: true);
+    }
+
+    /// <summary>Copies the first column of a range into the ones on its right, or the column on the left into a range of one column. Series do not go on.</summary>
+    public EditOutcome FillRight(int sheet, CellRange range)
+    {
+        var worksheet = SheetAt(sheet, range);
+        var col = range.Columns == 1 ? range.First.Col - 1 : range.First.Col;
+        return col < 0 ? EditOutcome.Refused(EditRefusal.Nothing)
+            : MakeCopy(worksheet, worksheet, new Tiling(new CellRange(range.First with { Col = col }, range.Last with { Col = col }), range with { First = range.First with { Col = col + 1 } }), range, PasteWhat.All, isFill: true);
+    }
+
+    /// <summary>
+    /// Does what the fill handle does: goes on with the series that cells begin (numbers, dates, times, names of days and months, texts with a number) and repeats
+    /// everything else, formats and rules too.
+    /// </summary>
+    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="source">The cells that are there.</param>
+    /// <param name="target">These and the ones to be filled, on one side of them.</param>
+    /// <param name="culture">The language of the user: how the formats of dates are read, and which of two languages a name is taken for.</param>
+    public EditOutcome Fill(int sheet, CellRange source, CellRange target, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        var worksheet = SheetAt(sheet, target);
+        var ((top, left), (bottom, right)) = target;
+        var sides = 0;
+        var filled = target;
+        foreach (var (isThere, range) in ((bool, CellRange)[])[
+            (top < source.First.Row, target with { Last = target.Last with { Row = source.First.Row - 1 } }), (bottom > source.Last.Row, target with { First = target.First with { Row = source.Last.Row + 1 } }),
+            (left < source.First.Col, target with { Last = target.Last with { Col = source.First.Col - 1 } }), (right > source.Last.Col, target with { First = target.First with { Col = source.Last.Col + 1 } })])
+        {
+            (sides, filled) = isThere ? (sides + 1, range) : (sides, filled);
+        }
+
+        return !target.Contains(source) || source.First.Row > source.Last.Row || source.First.Col > source.Last.Col || sides > 1
+            ? throw new ArgumentOutOfRangeException(nameof(target), "Cells are filled on one side of those that are there.")
+            : sides == 0 ? EditOutcome.Refused(EditRefusal.Nothing)
+            : MakeCopy(worksheet, worksheet, new Tiling(source, filled, origin: source.First), target, PasteWhat.All, isFill: true, new SeriesOrder(target.Columns == source.Columns, culture));
+    }
+
+    private EditOutcome MakeCopy(Worksheet from, Worksheet to, Tiling tiling, CellRange changed, PasteWhat what, bool isFill = false, SeriesOrder? series = null)
+    {
+        var plan = new CopyPlan(workbook, calculator, from, to, tiling, what, isFill, series);
+        if (plan.Make() is var refusal and not EditRefusal.None)
+        {
+            return EditOutcome.Refused(refusal);
+        }
+
+        var (cells, blocks) = plan.Room();
+        return HasRoom(to, tiling.Target, cells, Math.Min(blocks, BlocksOf(tiling.Target))) ? Edit([(to.Index, changed)], [to.Index], plan.Apply) : EditOutcome.Refused(EditRefusal.TooLarge);
+    }
+}

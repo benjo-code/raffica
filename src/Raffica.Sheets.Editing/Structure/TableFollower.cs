@@ -5,6 +5,9 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Editing.Structure;
 
+/// <summary>The text of a formula afterwards. False when it cannot be followed.</summary>
+internal delegate bool FormulaChange(string text, bool isArray, out string now);
+
 /// <summary>
 /// Makes the tables of a sheet follow a shift: the range, the columns with new ones for inserted cells, the filter, the order, and the formulas that a table keeps for
 /// its columns. The XML of a table says the same as its other properties afterwards, so that a save has nothing to find out.
@@ -101,13 +104,13 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
                 continue;
             }
 
-            if (!moves && !(table.Xml.Contains("Formula>", StringComparison.Ordinal) || table.Xml.Contains("Formula ", StringComparison.Ordinal)))
+            if (!moves && !MayHaveFormulas(table))
             {
                 tables.Add(table);
                 continue;
             }
 
-            if (!KeptXml.TryParse(table.Xml, out var root) || !TryFormulas(root))
+            if (!KeptXml.TryParse(table.Xml, out var root) || !TryFormulas(root, (string text, bool isArray, out string now) => follower.TryFollow(sheet.Index, text, out now, isArray)))
             {
                 return false;
             }
@@ -125,12 +128,15 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
         return true;
     }
 
+    /// <summary>Whether a table can keep a formula for its columns.</summary>
+    internal static bool MayHaveFormulas(SheetTable table) => table.Xml.Contains("Formula>", StringComparison.Ordinal) || table.Xml.Contains("Formula ", StringComparison.Ordinal);
+
     /// <summary>Follows the formulas that the table keeps for new rows and for the totals.</summary>
-    private bool TryFormulas(XElement root)
+    internal static bool TryFormulas(XElement root, FormulaChange change)
     {
         foreach (var formula in Columns(root).Elements().Where(each => each.Name.LocalName is "calculatedColumnFormula" or "totalsRowFormula" && !each.IsEmpty))
         {
-            if (!follower.TryFollow(sheet.Index, formula.Value, out var text, IsArray(formula)))
+            if (!change(formula.Value, IsArray(formula), out var text))
             {
                 return false;
             }

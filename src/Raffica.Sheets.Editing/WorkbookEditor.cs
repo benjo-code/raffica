@@ -1,4 +1,5 @@
 using Raffica.Sheets.Editing.History;
+using Raffica.Sheets.Editing.Structure;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Model;
 
@@ -204,12 +205,27 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             // It only notes them now. Formulas that it cannot calculate have to know what has changed.
             if (moved is { } shift)
             {
-                calculator.CellsChanged(shift.Sheet, new ShiftPlaces(shift).Region);
+                foreach (var (sheet, range) in RangesOf(shift))
+                {
+                    calculator.CellsChanged(sheet, range);
+                }
             }
 
             ranges.ForEach(each => calculator.CellsChanged(each.Sheet, each.Range));
             calculator.MarkAll();
         }
+    }
+
+    /// <summary>The ranges in which a cell can be another one after a shift.</summary>
+    private static IReadOnlyList<(int Sheet, CellRange Range)> RangesOf(Shift shift)
+    {
+        if (shift.Kind != ShiftKind.Move)
+        {
+            return [(shift.Sheet, new ShiftPlaces(shift).Region)];
+        }
+
+        var places = new MovePlaces(shift);
+        return [(places.FromSheet, places.Source), (places.ToSheet, places.Target)];
     }
 
     // The last one first: each has what the workbook said when it began.

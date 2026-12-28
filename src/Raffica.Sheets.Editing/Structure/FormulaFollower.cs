@@ -12,8 +12,10 @@ internal sealed class FormulaFollower
 
     private readonly Workbook _workbook;
     private readonly Shift _shift;
-    private readonly string _name;
-    private readonly string _quotedName;
+    private readonly string[] _names;
+
+    // The names that are limited to the sheet that cells leave.
+    private readonly IReadOnlySet<string>? _sheetNames;
 
     // The names of tables that go, and of those that lose columns with the names of these.
     private readonly List<(string Table, IReadOnlyList<string> Columns)> _lost = [];
@@ -21,8 +23,11 @@ internal sealed class FormulaFollower
     public FormulaFollower(Workbook workbook, Shift shift)
     {
         (_workbook, _shift) = (workbook, shift);
-        _name = workbook.Sheets[shift.Sheet].Name;
-        _quotedName = _name.Replace("'", "''", StringComparison.Ordinal);
+        string[] names = shift.Kind == ShiftKind.Move && shift.ToSheet >= 0 && shift.ToSheet != shift.Sheet
+            ? [workbook.Sheets[shift.Sheet].Name, workbook.Sheets[shift.ToSheet].Name]
+            : [workbook.Sheets[shift.Sheet].Name];
+        _names = [.. names.Concat(names.Select(name => name.Replace("'", "''", StringComparison.Ordinal))).Distinct()];
+        _sheetNames = names.Length > 1 ? ReferenceRewrite.NamesOf(workbook, shift.Sheet) : null;
     }
 
     /// <summary>Notes that a table goes, or that columns of it do. A formula that reads them would name something that is not there, which Excel refuses in a file.</summary>
@@ -30,12 +35,11 @@ internal sealed class FormulaFollower
     /// <param name="columns">The columns, none for the whole table.</param>
     public void Lose(string table, IReadOnlyList<string> columns) => _lost.Add((table, columns));
 
-    /// <summary>Whether a formula can have a reference to the sheet of the shift.</summary>
-    public bool MayRefer(int sheet, string text) => sheet == _shift.Sheet || HasSheetName(text);
+    /// <summary>Whether a formula can have a reference to a sheet of the shift.</summary>
+    public bool MayRefer(int sheet, string text) => sheet == _shift.Sheet || (_shift.Kind == ShiftKind.Move && sheet == _shift.ToSheet) || HasSheetName(text);
 
-    /// <summary>Whether the name of the sheet of the shift is in a text.</summary>
-    public bool HasSheetName(string text) =>
-        text.Contains(_name, StringComparison.OrdinalIgnoreCase) || text.Contains(_quotedName, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether the name of a sheet of the shift is in a text.</summary>
+    public bool HasSheetName(string text) => Array.Exists(_names, name => text.Contains(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The formula of a sheet after the shift; the same string when it stays. False when it cannot be followed.</summary>
     public bool TryFollow(int sheet, string text, out string result, bool isArray = false)
@@ -43,6 +47,9 @@ internal sealed class FormulaFollower
         result = text;
         return !ReadsLost(text) && (!MayRefer(sheet, text) || ReferenceRewrite.TryRewrite(text, sheet, _shift, _workbook, out result, isArray));
     }
+
+    /// <summary>The formula of something that a move takes along: a cell, a rule, a table. False when it cannot be followed.</summary>
+    public bool TryFollowMoved(string text, out string result) => ReferenceRewrite.TryRewriteMoved(text, _shift, _workbook, out result, _sheetNames);
 
     /// <summary>What a defined name stands for after the shift.</summary>
     public bool TryFollow(DefinedName name, out string result)

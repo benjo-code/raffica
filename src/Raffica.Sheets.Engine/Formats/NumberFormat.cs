@@ -64,6 +64,12 @@ public sealed class NumberFormat
     /// <summary>Whether a section of the code shows a date or a time. For one number ask <see cref="KindOf(double)"/>.</summary>
     public bool IsDate { get; }
 
+    /// <summary>Whether a section of the code shows a day, a month or a year.</summary>
+    internal bool ShowsDay => Array.Exists(_numbers, section => section.ShowsDay);
+
+    /// <summary>Whether a section of the code shows a part of the time.</summary>
+    internal bool ShowsTime => Array.Exists(_numbers, section => section.ShowsTime);
+
     /// <summary>Whether the code has a section for texts only, as "@". Excel then lays out a number like a text.</summary>
     public bool IsText => _numbers.Length == 0 && _text is not null;
 

@@ -11,11 +11,11 @@ internal sealed record RuleGroup(IReadOnlyList<CellRange> Ranges, IReadOnlyList<
 /// their left. The formulas of a rule are those of its first cell and every other cell reads them from its own place, so where a shift changes that distance for some
 /// cells and not for others the rule comes apart, as in Excel (probed, testdata/sheets-structure).
 /// </summary>
-internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift shift)
+internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift shift) : IRuleFollower
 {
     // A rule that comes apart into more pieces than this is refused. Excel would make thousands of rules of it.
-    private const int MostPieces = 4_096;
-    private const int MostGroups = 256;
+    internal const int MostPieces = 4_096;
+    internal const int MostGroups = 256;
 
     private readonly ShiftPlaces _places = new(shift);
     private readonly bool _movesHere = sheet == shift.Sheet;
@@ -51,9 +51,7 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
         return Joined(pieces);
     }
 
-    /// <summary>
-    /// Finds what becomes of a rule: nothing when all its cells are gone, one group nearly always, more when it comes apart. False when a formula cannot be followed.
-    /// </summary>
+    /// <inheritdoc/>
     public bool TryFollow(IReadOnlyList<CellRange> ranges, IReadOnlyList<string> formulas, out List<RuleGroup> groups)
     {
         groups = [];
@@ -74,7 +72,7 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
             return formulas.All(formula => follower.TryFollow(sheet, formula, out _));
         }
 
-        var first = Corner(ranges);
+        var first = Rectangles.Corner(ranges);
         var last = new CellRef(ranges.Max(range => range.Last.Row), ranges.Max(range => range.Last.Col));
         var references = new List<Token>();
         if (!formulas.All(formula => FormulaFollower.TryReferences(formula, references))
@@ -171,7 +169,7 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
         foreach (var group in found)
         {
             var joined = Joined(group.Pieces);
-            var corner = Corner(joined);
+            var corner = Rectangles.Corner(joined);
             var texts = group.Texts.Select(text => Shifted(text, group.At, corner)).ToList();
 
             // The first cell of several ranges can be none of them, and too near to the edge of the sheet for the formula.
@@ -186,9 +184,7 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
         return true;
     }
 
-    private static CellRef Corner(IReadOnlyList<CellRange> ranges) => new(ranges.Min(range => range.First.Row), ranges.Min(range => range.First.Col));
-
-    private static string Shifted(string formula, CellRef from, CellRef to) => FormulaShift.Shift(formula, to.Row - from.Row, to.Col - from.Col);
+    internal static string Shifted(string formula, CellRef from, CellRef to) => FormulaShift.Shift(formula, to.Row - from.Row, to.Col - from.Col);
 
     /// <summary>The inserted cells that go to a range, null without any: the range has the row above them or the column on their left.</summary>
     private CellRange? Inserted(CellRange range)
@@ -293,7 +289,8 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
         return true;
     }
 
-    private static IEnumerable<CellRange> Cut(CellRange range, List<int> rows, List<int> columns)
+    /// <summary>A range in pieces that none of the lines goes through; each line begins one.</summary>
+    internal static IEnumerable<CellRange> Cut(CellRange range, List<int> rows, List<int> columns)
     {
         foreach (var (left, right) in Parts(range.First.Col, range.Last.Col, columns))
         {
@@ -318,7 +315,8 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
         yield return (first, last);
     }
 
-    private static bool IsOnSheet(List<Token> references, CellRef first, CellRef at) => references.TrueForAll(token => IsOnSheet(token.First, first, at) && IsOnSheet(token.Last, first, at));
+    /// <summary>Whether the references of a formula of the cell <paramref name="first"/> are on the sheet for another cell too.</summary>
+    internal static bool IsOnSheet(List<Token> references, CellRef first, CellRef at) => references.TrueForAll(token => IsOnSheet(token.First, first, at) && IsOnSheet(token.Last, first, at));
 
     private static bool IsOnSheet(RefPart part, CellRef first, CellRef at) =>
         (part.Row < 0 || part.FixedRow || part.Row + at.Row - first.Row is >= 0 and < CellRef.MaxRows)
@@ -328,47 +326,10 @@ internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift sh
     /// The pieces, those that make a rectangle together as one. With whole rows or columns only pieces of the same range are joined, so that ranges that a file has beside
     /// each other stay as they are; other cells cut ranges into pieces that a later shift can bring together again.
     /// </summary>
-    private List<CellRange> Joined(List<(int Origin, CellRange Range)> pieces)
-    {
-        var joined = pieces.Select(piece => (Origin: _places.IsWhole || !_movesHere ? piece.Origin : 0, piece.Range)).ToList();
-        for (var before = joined.Count + 1; joined.Count < before && joined.Count > 1;)
-        {
-            before = joined.Count;
-            joined = JoinedAlong(joined, rows: true);
-            joined = JoinedAlong(joined, rows: false);
-        }
-
-        return [.. joined.Select(piece => piece.Range)];
-    }
-
-    private static List<(int Origin, CellRange Range)> JoinedAlong(List<(int Origin, CellRange Range)> pieces, bool rows)
-    {
-        // In the order of the ranges they come from; those of one that are beside each other follow each other.
-        var ordered = rows
-            ? pieces.OrderBy(p => p.Origin).ThenBy(p => p.Range.First.Col).ThenBy(p => p.Range.Last.Col).ThenBy(p => p.Range.First.Row)
-            : pieces.OrderBy(p => p.Origin).ThenBy(p => p.Range.First.Row).ThenBy(p => p.Range.Last.Row).ThenBy(p => p.Range.First.Col);
-        var joined = new List<(int Origin, CellRange Range)>();
-        foreach (var piece in ordered)
-        {
-            if (joined.Count > 0 && joined[^1] is var last && last.Origin == piece.Origin && IsBehind(last.Range, piece.Range, rows))
-            {
-                joined[^1] = last with { Range = last.Range with { Last = piece.Range.Last } };
-            }
-            else
-            {
-                joined.Add(piece);
-            }
-        }
-
-        return joined;
-    }
-
-    private static bool IsBehind(CellRange a, CellRange b, bool rows) => rows
-        ? a.First.Col == b.First.Col && a.Last.Col == b.Last.Col && b.First.Row == a.Last.Row + 1
-        : a.First.Row == b.First.Row && a.Last.Row == b.Last.Row && b.First.Col == a.Last.Col + 1;
+    private List<CellRange> Joined(List<(int Origin, CellRange Range)> pieces) => Rectangles.Joined(pieces.Select(piece => (_places.IsWhole || !_movesHere ? piece.Origin : 0, piece.Range)));
 
     /// <summary>Cells that read the same formulas, seen from their places.</summary>
-    private sealed class Group(CellRef at, string[] texts)
+    internal sealed class Group(CellRef at, string[] texts)
     {
         public CellRef At { get; } = at;
 

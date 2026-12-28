@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Xml.Linq;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 
@@ -11,16 +9,6 @@ namespace Raffica.Sheets.Editing.Structure;
 /// </summary>
 internal sealed class ShiftPlan
 {
-    // A formula is searched for each name that stands for something else now. With more of them every formula counts as one that reads such a name.
-    private const int MostNames = 32;
-
-    // Excel's name for the range of the filter of a sheet.
-    private const string FilterName = "_xlnm._FilterDatabase";
-
-    // Which cells get a colour from these depends on all cells of the rule together, so two rules would not be the same.
-    private static readonly HashSet<string> s_ofAllCells =
-        new(StringComparer.Ordinal) { "colorScale", "dataBar", "iconSet", "top10", "aboveAverage", "duplicateValues", "uniqueValues" };
-
     private readonly Workbook _workbook;
     private readonly Shift _shift;
     private readonly ShiftPlaces _places;
@@ -78,7 +66,7 @@ internal sealed class ShiftPlan
 
         var elements = new ElementFollower(_follower, _home.Index, _shift);
         if (!TryFollowElements(elements, out var unknown) || !elements.TryView(_home.View, out var view) || !TryPlaceLinks(out var links)
-            || !TryFollowNames(elements.HasLostFilter, out var changedNames))
+            || !NameFollower.TryFollow(_workbook, _follower, elements.HasLostFilter ? [_home.Index] : [], areLost: true, out _names, out var changedNames))
         {
             return EditRefusal.CannotMove;
         }
@@ -87,28 +75,28 @@ internal sealed class ShiftPlan
         {
             var sheet = sheets[i];
             var isHome = sheet == _home;
-            var formulas = new FormulaPlan(_workbook, sheet, _follower, isHome ? _places : null, changedNames);
+            var formulas = new FormulaPlan(_workbook, sheet, _follower, isHome ? new ShiftedCells(_places) : null, changedNames);
             refusal = formulas.Make();
             if (refusal != EditRefusal.None)
             {
                 return refusal;
             }
 
-            if (!tables[i].TryFollow(out var newTables) || !TryFollowRules(sheet, out var formats, out var validations)
-                || (!isHome && !StayElements(new ElementFollower(_follower, sheet.Index, _shift), sheet)))
+            if (!tables[i].TryFollow(out var newTables) || !RuleLists.TryFollow(sheet, new RuleFollower(_follower, sheet.Index, _shift), out var formats, out var validations)
+                || (!isHome && !ElementFollower.Stay(_follower, sheet)))
             {
                 return EditRefusal.CannotMove;
             }
 
             var lists = new List<Action>();
-            Note(sheet.ConditionalFormats, formats, lists);
-            Note(sheet.Validations, validations, lists);
-            Note(sheet.Tables, newTables, lists);
+            SheetLists.Note(sheet.ConditionalFormats, formats, lists);
+            SheetLists.Note(sheet.Validations, validations, lists);
+            SheetLists.Note(sheet.Tables, newTables, lists);
             if (isHome)
             {
-                Note(sheet.Merges, merges, lists);
-                Note(sheet.Hyperlinks, links, lists);
-                Note(sheet.Unknown.Elements, unknown, lists);
+                SheetLists.Note(sheet.Merges, merges, lists);
+                SheetLists.Note(sheet.Hyperlinks, links, lists);
+                SheetLists.Note(sheet.Unknown.Elements, unknown, lists);
                 lists.Add(() => sheet.View = view);
             }
 
@@ -177,22 +165,6 @@ internal sealed class ShiftPlan
             _workbook.Names.Replace(_names);
         }
     }
-
-    private static void Note<T>(TrackedList<T> list, List<T> now, List<Action> changes)
-    {
-        var isSame = list.Count == now.Count;
-        for (var i = 0; i < now.Count && isSame; i++)
-        {
-            isSame = typeof(T).IsValueType ? EqualityComparer<T>.Default.Equals(list[i], now[i]) : ReferenceEquals(list[i], now[i]);
-        }
-
-        if (!isSame)
-        {
-            changes.Add(() => list.Replace(now));
-        }
-    }
-
-    private static bool StayElements(ElementFollower elements, Worksheet sheet) => sheet.Unknown.Elements.All(elements.Stays);
 
     /// <summary>Finds the new places of the merged ranges. Excel does not cut one, and one of a single cell is none.</summary>
     private EditRefusal PlaceMerges(out List<CellRange> merges)
@@ -295,155 +267,6 @@ internal sealed class ShiftPlan
         return true;
     }
 
-    /// <summary>Finds what the defined names stand for, and which of them for something else, directly or by another name.</summary>
-    private bool TryFollowNames(bool hasLostFilter, out List<string> changed)
-    {
-        changed = [];
-        var (now, isOther) = (new List<DefinedName>(), false);
-        foreach (var name in _workbook.Names)
-        {
-            if (hasLostFilter && name.SheetIndex == _home.Index && string.Equals(name.Name, FilterName, StringComparison.OrdinalIgnoreCase))
-            {
-                isOther = true;
-                continue;
-            }
-
-            if (!_follower.TryFollow(name, out var text))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(text, name.Formula))
-            {
-                now.Add(name);
-                continue;
-            }
-
-            now.Add(name with { Formula = text });
-            changed.Add(name.Name);
-            isOther = true;
-        }
-
-        _names = isOther ? now : null;
-        for (var i = 0; i < changed.Count && changed.Count <= MostNames; i++)
-        {
-            var name = changed[i];
-            changed.AddRange(_workbook.Names.Where(other => other.Formula.Contains(name, StringComparison.OrdinalIgnoreCase)).Select(other => other.Name)
-                .Except(changed, StringComparer.OrdinalIgnoreCase).ToList());
-        }
-
-        if (changed.Count > MostNames)
-        {
-            changed = [string.Empty];
-        }
-
-        return true;
-    }
-
-    private bool TryFollowRules(Worksheet sheet, out List<ConditionalFormat> formats, out List<DataValidation> validations)
-    {
-        var rules = new RuleFollower(_follower, sheet.Index, _shift);
-        (formats, validations) = ([], []);
-        foreach (var format in sheet.ConditionalFormats)
-        {
-            if (!TryFollow(rules, format, formats))
-            {
-                return false;
-            }
-        }
-
-        foreach (var validation in sheet.Validations)
-        {
-            if (!TryFollow(rules, validation, validations))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool TryFollow(RuleFollower rules, ConditionalFormat format, List<ConditionalFormat> now)
-    {
-        // The limits of scales, bars and icons can be formulas too.
-        var limits = new List<Limits>();
-        var texts = format.Rules.SelectMany(rule => rule.Formulas).ToList();
-        foreach (var rule in format.Rules)
-        {
-            if (!Limits.TryRead(rule.ChildXml, out var read))
-            {
-                return false;
-            }
-
-            limits.Add(read);
-            texts.AddRange(read.Formulas);
-        }
-
-        if (!rules.TryFollow(format.Ranges, texts, out var groups) || (groups.Count > 1 && format.Rules.Any(rule => s_ofAllCells.Contains(rule.Type))))
-        {
-            return false;
-        }
-
-        foreach (var group in groups)
-        {
-            var isOther = !group.Formulas.SequenceEqual(texts, StringComparer.Ordinal);
-            if (!isOther && group.Ranges.SequenceEqual(format.Ranges))
-            {
-                now.Add(format);
-                continue;
-            }
-
-            var changed = format with { Ranges = group.Ranges };
-            if (isOther)
-            {
-                var (next, nextLimit, newRules) = (0, format.Rules.Sum(rule => rule.Formulas.Count), new List<ConditionalRule>());
-                for (var i = 0; i < format.Rules.Count; i++)
-                {
-                    var rule = format.Rules[i];
-                    newRules.Add(rule with
-                    {
-                        Formulas = [.. group.Formulas.Skip(next).Take(rule.Formulas.Count)],
-                        ChildXml = limits[i].With(rule.ChildXml, group.Formulas.Skip(nextLimit)),
-                    });
-                    (next, nextLimit) = (next + rule.Formulas.Count, nextLimit + limits[i].Formulas.Count);
-                }
-
-                changed = changed with { Rules = newRules };
-            }
-
-            now.Add(changed);
-        }
-
-        return true;
-    }
-
-    private static bool TryFollow(RuleFollower rules, DataValidation validation, List<DataValidation> now)
-    {
-        string[] texts = [.. new[] { validation.Formula1, validation.Formula2 }.OfType<string>()];
-        if (!rules.TryFollow(validation.Ranges, texts, out var groups))
-        {
-            return false;
-        }
-
-        foreach (var group in groups)
-        {
-            if (group.Formulas.SequenceEqual(texts, StringComparer.Ordinal))
-            {
-                now.Add(group.Ranges.SequenceEqual(validation.Ranges) ? validation : validation with { Ranges = group.Ranges });
-                continue;
-            }
-
-            now.Add(validation with
-            {
-                Ranges = group.Ranges,
-                Formula1 = validation.Formula1 is null ? null : group.Formulas[0],
-                Formula2 = validation.Formula2 is null ? null : group.Formulas[^1],
-            });
-        }
-
-        return true;
-    }
-
     /// <summary>
     /// Moves what the columns have of their own. New ones get that of the one on their left, and pieces that a shift brings together again become one.
     /// </summary>
@@ -512,51 +335,4 @@ internal sealed class ShiftPlan
     private static CellRange RangeOf(Box box) => new(new CellRef(box.Rows.First, box.Columns.First), new CellRef(box.Rows.Last, box.Columns.Last));
 
     private sealed record SheetPlan(Worksheet Sheet, FormulaPlan Formulas, TableFollower Tables, List<Action> Lists);
-
-    /// <summary>The formulas among the limits of a colour scale, data bar or icon set.</summary>
-    private sealed class Limits
-    {
-        private static readonly Limits s_none = new([], []);
-
-        private readonly List<XNode> _nodes;
-        private readonly List<XAttribute> _values;
-
-        private Limits(List<XNode> nodes, List<XAttribute> values) => (_nodes, _values, Formulas) = (nodes, values, values.ConvertAll(value => value.Value));
-
-        public List<string> Formulas { get; }
-
-        public static bool TryRead(string? xml, out Limits limits)
-        {
-            limits = s_none;
-            if (xml?.Contains("cfvo", StringComparison.Ordinal) != true)
-            {
-                return true;
-            }
-
-            if (!KeptXml.TryParseAll(xml, out var nodes))
-            {
-                return false;
-            }
-
-            limits = new Limits(nodes, [.. nodes.OfType<XElement>().SelectMany(node => node.DescendantsAndSelf(KeptXml.Main + "cfvo")).Select(node => node.Attribute("val")).OfType<XAttribute>()
-                .Where(value => value.Value.Length > 0 && !double.TryParse(value.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))]);
-            return true;
-        }
-
-        /// <summary>The XML with other formulas, the first of <paramref name="formulas"/>.</summary>
-        public string? With(string? xml, IEnumerable<string> formulas)
-        {
-            if (_values.Count == 0)
-            {
-                return xml;
-            }
-
-            foreach (var (value, formula) in _values.Zip(formulas))
-            {
-                value.Value = formula;
-            }
-
-            return KeptXml.TextOf(_nodes);
-        }
-    }
 }

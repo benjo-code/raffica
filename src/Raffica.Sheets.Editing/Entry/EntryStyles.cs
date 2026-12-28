@@ -16,13 +16,15 @@ internal static class EntryStyles
     private static readonly int[] s_builtIn = [1, 2, 3, 4, 9, 10, 11, 12, 13, 46];
 
     /// <summary>The number format of a style.</summary>
-    public static NumberFormat FormatOf(StyleTable styles, int style, CultureInfo culture)
+    public static NumberFormat FormatOf(StyleTable styles, int style, CultureInfo culture) => NumberFormat.Parse(CodeOf(styles, style, culture));
+
+    /// <summary>The code of the number format of a style.</summary>
+    public static string CodeOf(StyleTable styles, int style, CultureInfo culture)
     {
         var id = style >= 0 && style < styles.CellFormats.Count ? styles.CellFormats[style].NumberFormatId : 0;
-        var code = styles.NumberFormats.GetValueOrDefault(id) ?? BuiltInFormats.CodeOf(id, culture);
 
         // A currency format of a language whose code is not known: a number, but no General one that an entry may replace.
-        return NumberFormat.Parse(code ?? "0");
+        return styles.NumberFormats.GetValueOrDefault(id) ?? BuiltInFormats.CodeOf(id, culture) ?? "0";
     }
 
     /// <summary>Whether a style says that its text was typed behind an apostrophe.</summary>

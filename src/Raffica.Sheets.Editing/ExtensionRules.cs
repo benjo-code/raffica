@@ -12,14 +12,17 @@ internal static class ExtensionRules
     private const string X14 = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
 
     /// <summary>Whether one applies to a cell of a range. What cannot be read may do so.</summary>
-    public static bool HasIn(Worksheet sheet, CellRange range)
+    /// <param name="sheet">The sheet.</param>
+    /// <param name="range">The range.</param>
+    /// <param name="withSparklines">Whether a sparkline in a cell of the range counts too.</param>
+    public static bool HasIn(Worksheet sheet, CellRange range, bool withSparklines = false)
     {
         foreach (var extensions in sheet.Unknown.Elements.Where(element => element.LocalName == "extLst"))
         {
             try
             {
                 using var reader = UnknownXml.Open(extensions);
-                if (HasIn(reader, range))
+                if (HasIn(reader, range, withSparklines))
                 {
                     return true;
                 }
@@ -33,7 +36,7 @@ internal static class ExtensionRules
         return false;
     }
 
-    private static bool HasIn(XmlReader reader, CellRange range)
+    private static bool HasIn(XmlReader reader, CellRange range, bool withSparklines)
     {
         // The depth of the rule the reader is in. A sparkline has a cell of its own, which is no rule.
         var rule = -1;
@@ -49,7 +52,7 @@ internal static class ExtensionRules
                 continue;
             }
 
-            if (reader.LocalName is "conditionalFormatting" or "dataValidation" && reader.NamespaceURI == X14)
+            if (reader.LocalName is "conditionalFormatting" or "dataValidation" or "sparkline" && (withSparklines || reader.LocalName != "sparkline") && reader.NamespaceURI == X14)
             {
                 rule = reader.Depth;
             }
