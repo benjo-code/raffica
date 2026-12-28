@@ -36,69 +36,36 @@ internal static partial class ExcelCase
         }
     });
 
-    private static char UpperOf(char c) => c switch
-    {
-        < '\u0080' => char.ToUpperInvariant(c),
-        '\u0131' => 'I',
-        '\u0390' => '\u03AA',
-        '\u03AC' => '\u0391',
-        '\u03AD' => '\u0395',
-        '\u03AE' => '\u0397',
-        '\u03AF' => '\u0399',
-        '\u03B0' => '\u03AB',
-        '\u03CC' => '\u039F',
-        '\u03CD' => '\u03A5',
-        '\u03CE' => '\u03A9',
-        _ => Holds(s_upperKeeps, c) ? c : char.ToUpperInvariant(c),
-    };
+    private static char UpperOf(char c) => c < '\u0080' ? char.ToUpperInvariant(c) : Mapped(s_upper, c);
 
-    private static char LowerOf(char c) => c switch
-    {
-        < '\u0080' => char.ToLowerInvariant(c),
-        '\u0130' => 'i',
-        '\u03D2' => '\u03C5',
-        '\u03D3' => '\u03CD',
-        '\u03D4' => '\u03CB',
-        // The Georgian capitals of old script.
-        >= '\u10A0' and <= '\u10C5' => (char)(c + ('\u10D0' - '\u10A0')),
-        _ => Holds(s_lowerKeeps, c) ? c : char.ToLowerInvariant(c),
-    };
+    private static char LowerOf(char c) => c < '\u0080' ? char.ToLowerInvariant(c) : Mapped(s_lower, c);
 
     // SEARCH knows more letters than UPPER does. Excel also takes many compatibility forms for their letter (superscripts, Arabic presentation forms,
     // CJK radicals), which this does not.
-    private static char SearchOf(char c) => c switch
-    {
-        < '\u0080' => char.ToUpperInvariant(c),
-        '\u1E9E' => '\u00DF',
-        '\u03F4' => '\u03D1',
-        '\u1C85' => '\u1C84',
-        '\u037E' => ';',
-        '\u1FEF' => '`',
-        '\u0387' => '\u00B7',
-        _ => Holds(s_searchAlone, c) ? c : char.ToUpperInvariant(c),
-    };
+    private static char SearchOf(char c) => c < '\u0080' ? char.ToUpperInvariant(c) : Mapped(s_search, c);
 
-    // The ranges are pairs of first and last character, in order.
-    private static bool Holds(string ranges, char c)
+    // The runs are in order of their characters and do not overlap.
+    private static char Mapped(string runs, char c)
     {
-        var (low, high) = (0, (ranges.Length / 2) - 1);
+        var (low, high) = (0, (runs.Length / 4) - 1);
         while (low <= high)
         {
             var middle = (low + high) / 2;
-            if (c < ranges[2 * middle])
+            var at = 4 * middle;
+            if (c < runs[at])
             {
                 high = middle - 1;
             }
-            else if (c > ranges[(2 * middle) + 1])
+            else if (c > runs[at + 1])
             {
                 low = middle + 1;
             }
             else
             {
-                return true;
+                return (c - runs[at]) % runs[at + 2] == 0 ? (char)(c + runs[at + 3]) : c;
             }
         }
 
-        return false;
+        return c;
     }
 }

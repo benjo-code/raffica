@@ -20,6 +20,10 @@ public sealed class ExcelCaseTests
     [Fact]
     public void LowerIsExcels() => Assert.Equal("1616E7F142870B2853442C4A369299C3449456BDFF3333100C2DD16AFE041BB2", HashOf(ExcelCase.Lower));
 
+    // SEARCH's folding, pinned as it stands: it may not differ between systems.
+    [Fact]
+    public void SearchFoldsTheSameOnEverySystem() => Assert.Equal("11BBCFAA751A7FCA08333FB25E149004B03621C20F9219D4184F53337C2751AF", HashOf(ExcelCase.ForSearch));
+
     // Excel's answers (probed 2026-12-27, Docs/sheets-excel-check.md): every code below U+10000 behind a capital sigma was asked.
     [Fact]
     public void LowerWritesTheSigmaThatEndsAWordBeforeTheSameCharactersAsExcel()

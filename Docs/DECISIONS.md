@@ -65,6 +65,7 @@ Edits of the first workbook with many dependents, recorded and not judged: a cha
 - A spill that is refused keeps its last range; the cells a calculation would have added or emptied are `Current`. `CachedValuesAreCurrent` is false in both cases.
 - A lost formula (`Worksheet.HasLostFormulas`) is a plain value to the model: a formula on another sheet that reads it is calculated with the stored value.
 - A comparison of texts is not transitive where zero-width characters mix with signs.
+- `=`, sorting and lookups of texts use the case and collation data of the system (.NET and ICU), so a few characters can compare differently between systems. `UPPER`, `LOWER` and the folding of `SEARCH` have their own complete tables.
 - Volatile formulas, `OFFSET` and `INDIRECT` among them, were not compared with Excel in the large workbooks.
 
 **Known limits, refused or different from Excel:**
