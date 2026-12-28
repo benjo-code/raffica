@@ -346,7 +346,9 @@ public sealed class EditorTests
 
         // The cells would fill more than a file may hold.
         Assert.Equal(EditRefusal.TooLarge, book.Style("A1:CV1048000", Bold).Refusal);
-        Assert.Equal((SheetLimits.MaxCells, SheetLimits.MaxCellBlocks), (XlsxLimits.Default.MaxCells, XlsxLimits.Default.MaxCellBlocks));
+        Assert.Equal(
+            (SheetLimits.MaxCells, SheetLimits.MaxCellBlocks, SheetLimits.MaxCellFormats),
+            (XlsxLimits.Default.MaxCells, XlsxLimits.Default.MaxCellBlocks, XlsxLimits.Default.MaxCellFormats));
     }
 
     [Fact]

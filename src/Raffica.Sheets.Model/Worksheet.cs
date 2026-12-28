@@ -289,6 +289,9 @@ public sealed partial class Worksheet : IChangeOwner
     private bool KeepDefaultStyle(CellRef at, int columnStyle) =>
         StyleAround(at, columnStyle) != 0 && Cells.SetBlank(at.Row, at.Col);
 
+    /// <summary>The style a cell is shown with, whether it is there or not.</summary>
+    internal int ShownStyle(CellRef at) => Cells.Contains(at.Row, at.Col) ? Cells.Style(at.Row, at.Col) : StyleAround(at, ColumnStyle(at.Col));
+
     /// <summary>The style a cell shows that is not there.</summary>
     private int StyleAround(CellRef at, int columnStyle) => _rows.TryGetValue(at.Row, out var row) && row.Style is { } style ? style : columnStyle;
 

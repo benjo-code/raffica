@@ -91,6 +91,28 @@ public sealed class FormulaTextTests
     public void ReadNamesTheUnknownFunction() =>
         Assert.Equal(new TypedFormula("FOO(1)", FormulaProblem.None, 0, "FOO"), FormulaText.Read("=foo(1)"));
 
+    /// <summary>Excel writes the prefix, and shows #NAME? for a file without it.</summary>
+    [Theory]
+    [InlineData("=stdev.s(1)", "_xlfn.STDEV.S(1)", "STDEV.S")]
+    [InlineData("=_xlfn.stdev.s(1)", "_xlfn.STDEV.S(1)", "STDEV.S")]
+    [InlineData("=_xlws.ifs(1)", "_xlws.IFS(1)", "IFS")]
+    [InlineData("=SUM(textjoin(1),median(1))", "SUM(_xlfn.TEXTJOIN(1),MEDIAN(1))", "TEXTJOIN")]
+    public void ANewerFunctionGetsItsPrefixAlsoWhenItIsNotCalculated(string typed, string file, string unknown)
+    {
+        Assert.Equal(new TypedFormula(file, FormulaProblem.None, 0, unknown), FormulaText.Read(typed));
+        Assert.DoesNotContain("_xl", FormulaText.Shown(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HalfOfACharacterIsRefused()
+    {
+        Assert.Equal(new TypedFormula(null, FormulaProblem.Syntax, 3, null), FormulaText.Read("=\"a\uD83D\""));
+        Assert.Equal(new TypedFormula(null, FormulaProblem.Syntax, 4, null), FormulaText.Read("=\"\U0001F600\uDE00\""));
+        Assert.Equal(FormulaProblem.Syntax, FormulaText.Check("\uDE00\uD83D"));
+        Assert.Equal(FormulaProblem.None, FormulaText.Read("=\"\U0001F600\U0001F600\"").Problem);
+        Assert.Equal(FormulaProblem.None, FormulaText.Check("\"\U0001F600\""));
+    }
+
     [Theory]
     [InlineData("=SUM(A1", 7)]
     [InlineData("=1+*2", 3)]

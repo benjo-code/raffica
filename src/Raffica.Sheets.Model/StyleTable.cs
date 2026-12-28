@@ -6,6 +6,9 @@ public sealed record CellFormat(int NumberFormatId, int FontId, int FillId, int 
 /// <summary>A font, fill, border or differential format as XML.</summary>
 public sealed record StyleEntry(string Xml);
 
+/// <summary>How far the cell formats and number formats of a <see cref="StyleTable"/> went at some time.</summary>
+internal readonly record struct StyleMarks(int CellFormats, int NumberFormats, int NextNumberFormat, long Revision);
+
 /// <summary>The formats of a workbook. Entries are only added: an index once given never changes its meaning.</summary>
 public sealed class StyleTable : IChangeOwner
 {
@@ -20,6 +23,9 @@ public sealed class StyleTable : IChangeOwner
     private readonly Dictionary<int, string> _numberFormats = [];
     private readonly Dictionary<int, IReadOnlyList<RawAttr>> _numberFormatAttributes = [];
     private readonly Dictionary<string, int> _numberFormatIds = new(StringComparer.Ordinal);
+
+    /// <summary>The ids that <see cref="AddNumberFormat"/> has given, in their order.</summary>
+    private readonly List<int> _addedNumberFormats = [];
     private int _nextNumberFormat = FirstCustomNumberFormat;
     private long _cleanRevision;
 
@@ -68,6 +74,7 @@ public sealed class StyleTable : IChangeOwner
         }
 
         FillNumberFormat(_nextNumberFormat, code);
+        _addedNumberFormats.Add(_nextNumberFormat);
         Revision++;
         return _nextNumberFormat;
     }
@@ -88,6 +95,25 @@ public sealed class StyleTable : IChangeOwner
     public int AddBorder(string xml) => AddEntry(_borders, xml);
 
     public int AddDifferential(string xml) => AddEntry(_differentials, xml);
+
+    internal StyleMarks Mark() => new(_cellFormats.Count, _addedNumberFormats.Count, _nextNumberFormat, Revision);
+
+    /// <summary>
+    /// Takes the cell formats and number formats out that an edit has added before it was refused, as if they had never been there. Nothing may use one of them, and
+    /// nothing else may have been added since.
+    /// </summary>
+    internal void Revert(StyleMarks marks)
+    {
+        _cellFormats.RemoveRange(marks.CellFormats, _cellFormats.Count - marks.CellFormats);
+        foreach (var id in _addedNumberFormats.Skip(marks.NumberFormats))
+        {
+            _numberFormatIds.Remove(_numberFormats[id]);
+            _numberFormats.Remove(id);
+        }
+
+        _addedNumberFormats.RemoveRange(marks.NumberFormats, _addedNumberFormats.Count - marks.NumberFormats);
+        (_nextNumberFormat, Revision) = (marks.NextNumberFormat, marks.Revision);
+    }
 
     void IChangeOwner.CheckCanChange()
     {

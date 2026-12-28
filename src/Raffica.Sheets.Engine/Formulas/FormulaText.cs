@@ -86,9 +86,8 @@ public static class FormulaText
 
     /// <summary>A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes.</summary>
     /// <remarks>
-    /// The text must not be saved blindly. A function that <see cref="TypedFormula.UnknownFunction"/> names has lost the prefix its file had (STDEV.S is
-    /// "_xlfn.STDEV.S" there, and without it Excel does not know it), and a structured reference such as "Table1[@Qty]" comes back as typed with no hint,
-    /// although a file holds another form of it.
+    /// The text must not be saved blindly. A structured reference such as "Table1[@Qty]" comes back as typed with no hint, although a file holds another form of it,
+    /// and so does one to another workbook, which a file names by the number of its link. The editor refuses those that a file cannot hold.
     /// </remarks>
     public static TypedFormula Read(string typed)
     {
@@ -98,6 +97,11 @@ public static class FormulaText
         if (text.Length > FormulaLimits.TypedLength)
         {
             return new TypedFormula(null, FormulaProblem.TooLong, skipped + FormulaLimits.TypedLength, null);
+        }
+
+        if (LoneSurrogateIn(text) is >= 0 and var half)
+        {
+            return new TypedFormula(null, FormulaProblem.Syntax, skipped + half, null);
         }
 
         try
@@ -120,6 +124,11 @@ public static class FormulaText
             return FormulaProblem.TooLong;
         }
 
+        if (LoneSurrogateIn(fileText) >= 0)
+        {
+            return FormulaProblem.Syntax;
+        }
+
         try
         {
             Parser.Check(fileText, Lexer.Read(fileText));
@@ -129,6 +138,24 @@ public static class FormulaText
         {
             return problem.Problem;
         }
+    }
+
+    /// <summary>The place of a half of a character that has two, -1 for none: no file can hold it as it is.</summary>
+    private static int LoneSurrogateIn(string text)
+    {
+        for (var i = text.AsSpan().IndexOfAnyInRange('\uD800', '\uDFFF'); i >= 0 && i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static string Apply(string text, List<TextEdit> edits)

@@ -591,7 +591,7 @@ internal sealed class Parser
         }
 
         var prefix = token.Text[..^WithoutPrefixes(token.Text).Length].ToLowerInvariant();
-        Edit(token.Start, token.Length, function is null ? prefix + name : function.Prefix + function.Name);
+        Edit(token.Start, token.Length, function is not null ? function.Prefix + function.Name : (prefix.Length > 0 ? prefix : FunctionTable.PrefixOf(name)) + name);
         if (++_functions > FormulaLimits.FunctionDepth)
         {
             throw TooDeep(token);

@@ -1,0 +1,570 @@
+0	General	0	number	0	General	0
+5	General	0	number	5	General	5
+-5	General	0	number	-5	General	-5
++5	General	0	number	5	General	5
+007	General	0	number	7	General	7
+0443	General	0	number	443	General	443
+-0	General	0	number	0	General	0
+-007	General	0	number	-7	General	-7
+00	General	0	number	0	General	0
+0,5	General	0	number	0.5	General	0,5
+,5	General	0	number	0.5	General	0,5
+-,5	General	0	number	-0.5	General	-0,5
+5,	General	0	number	5	General	5
+1,5	General	0	number	1.5	General	1,5
+1,50	General	0	number	1.5	General	1,5
+1,10	General	0	number	1.1	General	1,1
+10,00	General	0	number	10	General	10
+-1,25	General	0	number	-1.25	General	-1,25
+0,1	General	0	number	0.1	General	0,1
+0,10	General	0	number	0.1	General	0,1
+0,30000000000000004	General	0	number	0.3	General	0,3
+123456789012345	General	0	number	123456789012345	General	1,23457E+14
+1234567890123456	General	0	number	1234567890123450	General	1,23457E+15
+12345678901234567890	General	0	number	1.23456789012345E+19	General	1,23457E+19
+-123456789012345	General	0	number	-123456789012345	General	-1,23457E+14
+0,123456789012345	General	0	number	0.123456789012345	General	0,123456789
+0,1234567890123456	General	0	number	0.123456789012345	General	0,123456789
+1,23456789012345	General	0	number	1.23456789012345	General	1,23456789
+12345,6789012345	General	0	number	12345.6789012345	General	12345,6789
+99999999999	General	0	number	99999999999	General	99999999999
+100000000000	General	0	number	100000000000	General	1E+11
+1234567890123	General	0	number	1234567890123	General	1,23457E+12
+0,0001	General	0	number	0.0001	General	0,0001
+0,00001	General	0	number	1E-05	General	0,00001
+0,000000001	General	0	number	1E-09	General	0,000000001
+1.234	General	0	number	1234	#,##0	1.234
+12.345	General	0	number	12345	#,##0	12.345
+1.234.567	General	0	number	1234567	#,##0	1.234.567
+-1.234	General	0	number	-1234	#,##0	-1.234
+1.234,5	General	0	number	1234.5	#,##0.00	1.234,50
+1.234,50	General	0	number	1234.5	#,##0.00	1.234,50
+1.234,56	General	0	number	1234.56	#,##0.00	1.234,56
+1234,56	General	0	number	1234.56	General	1234,56
+-1.234,56	General	0	number	-1234.56	#,##0.00	-1.234,56
+1.234,567	General	0	number	1234.567	#,##0.00	1.234,57
+0.123	General	0	text	0.123	General	0.123
+1.23	General	0	number	44927	mmm-yy	Jan 23
+1.2	General	0	number	46054	d-mmm	01. Feb
+1.10	General	0	number	46296	d-mmm	01. Okt
+12.34	General	0	number	12754	mmm-yy	Dez 34
+1,234	General	0	number	1.234	General	1,234
+1,234.5	General	0	text	1,234.5	General	1,234.5
+1,234,567	General	0	text	1,234,567	General	1,234,567
+1'234	General	0	text	1'234	General	1'234
+1_000	General	0	text	1_000	General	1_000
+1.2345	General	0	number	12345	#,##0	12.345
+1.23.456	General	0	text	1.23.456	General	1.23.456
+ 5	General	0	number	5	General	5
+5 	General	0	number	5	General	5
+ 5 	General	0	number	5	General	5
+5 5	General	0	text	5 5	General	5 5
+- 5	General	0	number	-5	General	-5
+5-	General	0	text	5-	General	5-
+(5)	General	0	number	-5	General	-5
+(1,5)	General	0	number	-1.5	General	-1,5
+-(5)	General	0	text	-(5)	General	-(5)
+(-5)	General	0	text	(-5)	General	(-5)
+1 234	General	0	text	1 234	General	1 234
+1 234	General	0	text	1 234	General	1 234
+ 5	General	0	text	 5	General	 5
+5 	General	0	text	5 	General	5 
+--5	General	0	text	--5	General	--5
++-5	General	0	text	+-5	General	+-5
+−5	General	0	text	−5	General	−5
+５	General	0	text	５	General	５
+5a	General	0	text	5a	General	5a
+a5	General	0	text	a5	General	a5
+0x1A	General	0	text	0x1A	General	0x1A
+1e	General	0	text	1e	General	1e
+e1	General	0	text	e1	General	e1
+E5	General	0	text	E5	General	E5
+12 kg	General	0	text	12 kg	General	12 kg
+#1	General	0	text	#1	General	#1
+1/0	General	0	text	1/0	General	1/0
+1:0	General	0	number	0.041666666666666664	h:mm	01:00
+1E5	General	0	number	100000	0.00E+00	1,00E+05
+1e5	General	0	number	100000	0.00E+00	1,00E+05
+1E+5	General	0	number	100000	0.00E+00	1,00E+05
+1E+05	General	0	number	100000	0.00E+00	1,00E+05
+1,00E+05	General	0	number	100000	0.00E+00	1,00E+05
+1,5E+3	General	0	number	1500	0.00E+00	1,50E+03
+1,50E+03	General	0	number	1500	0.00E+00	1,50E+03
+1E-5	General	0	number	1E-05	0.00E+00	1,00E-05
+1,00E-05	General	0	number	1E-05	0.00E+00	1,00E-05
+1E+21	General	0	number	1E+21	0.00E+00	1,00E+21
+1,5E+25	General	0	number	1.5E+25	0.00E+00	1,50E+25
+1E+20	General	0	number	1E+20	0.00E+00	1,00E+20
+1E20	General	0	number	1E+20	0.00E+00	1,00E+20
+12E3	General	0	number	12000	0.00E+00	1,20E+04
+1E308	General	0	text	1E308	0.00E+00	1E308
+1E309	General	0	text	1E309	0.00E+00	1E309
+1E-400	General	0	text	1E-400	0.00E+00	1E-400
+1E400	General	0	text	1E400	0.00E+00	1E400
+-1,00E+05	General	0	number	-100000	0.00E+00	-1,00E+05
+0E0	General	0	number	0	0.00E+00	0,00E+00
+5E	General	0	text	5E	General	5E
+12E34	General	0	number	1.2E+35	0.00E+00	1,20E+35
+1E+100	General	0	number	1E+100	0.00E+00	1,00E+100
+2E-10	General	0	number	2E-10	0.00E+00	2,00E-10
+3E0	General	0	number	3	0.00E+00	3,00E+00
+5%	General	0	number	0.05	0%	5%
+50%	General	0	number	0.5	0%	50%
+12,5%	General	0	number	0.125	0.00%	12,50%
+12,50%	General	0	number	0.125	0.00%	12,50%
+12,34%	General	0	number	0.1234	0.00%	12,34%
+0,5%	General	0	number	0.005	0.00%	0,50%
+0,05%	General	0	number	0.0005	0.00%	0,05%
+-5%	General	0	number	-0.05	0%	-5%
+-12,50%	General	0	number	-0.125	0.00%	-12,50%
+100%	General	0	number	1	0%	100%
+1250%	General	0	number	12.5	0%	1250%
+05%	General	0	number	0.05	0%	5%
+1.234%	General	0	number	12.34	0%	1234%
+1.234,50%	General	0	number	12.345	0.00%	1234,50%
+5,0%	General	0	number	0.05	0.00%	5,00%
+0%	General	0	number	0	0%	0%
+0,00%	General	0	number	0	0.00%	0,00%
+7%	General	0	number	0.07	0%	7%
+12,345%	General	0	number	0.12345	0.00%	12,35%
+5 %	General	0	number	0.05	0%	5%
+%5	General	0	number	0.05	0%	5%
+% 5	General	0	number	0.05	0%	5%
+5%%	General	0	text	5%%	General	5%%
+-5 %	General	0	number	-0.05	0%	-5%
+(5%)	General	0	number	-0.05	0%	-5%
++5%	General	0	number	0.05	0%	5%
+5 €	General	0	number	5	$#,##0_);[Red]($#,##0)	5 €
+5€	General	0	number	5	$#,##0_);[Red]($#,##0)	5 €
+€5	General	0	number	5	General	5
+€ 5	General	0	number	5	General	5
+5,50 €	General	0	number	5.5	$#,##0.00_);[Red]($#,##0.00)	5,50 €
+5,5 €	General	0	number	5.5	$#,##0.00_);[Red]($#,##0.00)	5,50 €
+1.234 €	General	0	number	1234	$#,##0_);[Red]($#,##0)	1.234 €
+1.234,50 €	General	0	number	1234.5	$#,##0.00_);[Red]($#,##0.00)	1.234,50 €
+1234 €	General	0	number	1234	$#,##0_);[Red]($#,##0)	1.234 €
+1234,50 €	General	0	number	1234.5	$#,##0.00_);[Red]($#,##0.00)	1.234,50 €
+-5 €	General	0	number	-5	$#,##0_);[Red]($#,##0)	-5 €
+-5,50 €	General	0	number	-5.5	$#,##0.00_);[Red]($#,##0.00)	-5,50 €
+-1.234,50 €	General	0	number	-1234.5	$#,##0.00_);[Red]($#,##0.00)	-1.234,50 €
+5,00 €	General	0	number	5	$#,##0.00_);[Red]($#,##0.00)	5,00 €
+5,555 €	General	0	number	5.555	$#,##0.00_);[Red]($#,##0.00)	5,56 €
+0 €	General	0	number	0	$#,##0_);[Red]($#,##0)	0 €
+0,00 €	General	0	number	0	$#,##0.00_);[Red]($#,##0.00)	0,00 €
+05 €	General	0	number	5	$#,##0_);[Red]($#,##0)	5 €
+(5 €)	General	0	number	-5	$#,##0_);[Red]($#,##0)	-5 €
+$5	General	0	text	$5	General	$5
+$5,50	General	0	text	$5,50	General	$5,50
+5 $	General	0	text	5 $	General	5 $
+£5	General	0	text	£5	General	£5
+5 EUR	General	0	text	5 EUR	General	5 EUR
+EUR 5	General	0	text	EUR 5	General	EUR 5
+5 ¢	General	0	text	5 ¢	General	5 ¢
+- 5 €	General	0	number	-5	$#,##0_);[Red]($#,##0)	-5 €
+€-5	General	0	number	-5	General	-5
+-€5	General	0	number	-5	General	-5
+5 Euro	General	0	text	5 Euro	General	5 Euro
+24.12.2026	General	0	number	46380	m/d/yyyy	24.12.2026
+1.2.2026	General	0	number	46054	m/d/yyyy	01.02.2026
+01.02.2026	General	0	number	46054	m/d/yyyy	01.02.2026
+1.02.2026	General	0	number	46054	m/d/yyyy	01.02.2026
+01.2.2026	General	0	number	46054	m/d/yyyy	01.02.2026
+3.4.2026	General	0	number	46115	m/d/yyyy	03.04.2026
+31.12.1999	General	0	number	36525	m/d/yyyy	31.12.1999
+01.01.1900	General	0	number	1	m/d/yyyy	01.01.1900
+28.02.1900	General	0	number	59	m/d/yyyy	28.02.1900
+29.02.1900	General	0	number	60	m/d/yyyy	29.02.1900
+01.03.1900	General	0	number	61	m/d/yyyy	01.03.1900
+31.12.1899	General	0	text	31.12.1899	General	31.12.1899
+31.12.9999	General	0	number	2958465	m/d/yyyy	31.12.9999
+01.01.10000	General	0	text	01.01.10000	General	01.01.10000
+29.02.2024	General	0	number	45351	m/d/yyyy	29.02.2024
+29.02.2026	General	0	text	29.02.2026	General	29.02.2026
+31.04.2026	General	0	text	31.04.2026	General	31.04.2026
+32.01.2026	General	0	text	32.01.2026	General	32.01.2026
+13.13.2026	General	0	text	13.13.2026	General	13.13.2026
+12.31.2026	General	0	text	12.31.2026	General	12.31.2026
+24.12.26	General	0	number	46380	m/d/yyyy	24.12.2026
+3.4.10	General	0	number	40271	m/d/yyyy	03.04.2010
+1.1.30	General	0	number	10959	m/d/yyyy	01.01.1930
+1.1.29	General	0	number	47119	m/d/yyyy	01.01.2029
+01.02.03	General	0	number	37653	m/d/yyyy	01.02.2003
+2026-12-24	General	0	number	46380	m/d/yyyy	24.12.2026
+2026-1-2	General	0	number	46024	m/d/yyyy	02.01.2026
+2026-01-02	General	0	number	46024	m/d/yyyy	02.01.2026
+1899-12-31	General	0	text	1899-12-31	General	1899-12-31
+1900-01-01	General	0	number	1	m/d/yyyy	01.01.1900
+1900-02-29	General	0	number	60	m/d/yyyy	29.02.1900
+2026-02-30	General	0	text	2026-02-30	General	2026-02-30
+26-12-24	General	0	number	45652	m/d/yyyy	26.12.2024
+24-12-2026	General	0	number	46380	m/d/yyyy	24.12.2026
+24-12-26	General	0	number	46380	m/d/yyyy	24.12.2026
+24/12/2026	General	0	number	46380	m/d/yyyy	24.12.2026
+3/4/2026	General	0	number	46115	m/d/yyyy	03.04.2026
+12/24/2026	General	0	text	12/24/2026	General	12/24/2026
+2026/12/24	General	0	number	46380	m/d/yyyy	24.12.2026
+2026.12.24	General	0	number	46380	m/d/yyyy	24.12.2026
+24.12.226	General	0	text	24.12.226	General	24.12.226
+24.12.	General	0	text	24.12.	General	24.12.
+24.12	General	0	number	46380	d-mmm	24. Dez
+1-2	General	0	number	46054	d-mmm	01. Feb
+1/2	General	0	number	46054	d-mmm	01. Feb
+5-10	General	0	number	46300	d-mmm	05. Okt
+10-5	General	0	number	46152	d-mmm	10. Mai
+13-14	General	0	text	13-14	General	13-14
+31-12	General	0	number	46387	d-mmm	31. Dez
+1-2026	General	0	number	46023	mmm-yy	Jan 26
+12-2026	General	0	number	46357	mmm-yy	Dez 26
+13-2026	General	0	text	13-2026	General	13-2026
+12/2026	General	0	number	46357	mmm-yy	Dez 26
+1/2026	General	0	number	46023	mmm-yy	Jan 26
+12.2026	General	0	number	122026	#,##0	122.026
+1.2026	General	0	number	12026	#,##0	12.026
+2026-12	General	0	text	2026-12	General	2026-12
+2026-1	General	0	text	2026-1	General	2026-1
+1-2-3	General	0	number	37653	m/d/yyyy	01.02.2003
+10-11-12	General	0	number	41223	m/d/yyyy	10.11.2012
+1-2-3-4	General	0	text	1-2-3-4	General	1-2-3-4
+1.2.3.4	General	0	text	1.2.3.4	General	1.2.3.4
+10.0.0.1	General	0	text	10.0.0.1	General	10.0.0.1
+192.168.1.1	General	0	text	192.168.1.1	General	192.168.1.1
+443-445	General	0	text	443-445	General	443-445
+80/443	General	0	text	80/443	General	80/443
+24.12.2026.	General	0	text	24.12.2026.	General	24.12.2026.
+24.12.02026	General	0	text	24.12.02026	General	24.12.02026
+24. 12. 2026	General	0	number	46380	m/d/yyyy	24.12.2026
+24 12 2026	General	0	text	24 12 2026	General	24 12 2026
+24. Dezember 2026	General	0	number	46380	d-mmm-yy	24. Dez 26
+24. Dez 2026	General	0	number	46380	d-mmm-yy	24. Dez 26
+24 Dez 2026	General	0	number	46380	d-mmm-yy	24. Dez 26
+24. Dez. 2026	General	0	number	46380	d-mmm-yy	24. Dez 26
+24.Dez.2026	General	0	number	46380	d-mmm-yy	24. Dez 26
+24-Dez-2026	General	0	number	46380	d-mmm-yy	24. Dez 26
+24-Dez-26	General	0	number	46380	d-mmm-yy	24. Dez 26
+Dez 2026	General	0	number	46357	mmm-yy	Dez 26
+Dezember 2026	General	0	number	46357	mmm-yy	Dez 26
+Dez 26	General	0	number	46357	mmm-yy	Dez 26
+24. Dezember	General	0	number	46380	d-mmm	24. Dez
+24 Dez	General	0	number	46380	d-mmm	24. Dez
+3 Mär	General	0	number	46084	d-mmm	03. Mrz
+3 Mrz	General	0	number	46084	d-mmm	03. Mrz
+1. Mai	General	0	number	46143	d-mmm	01. Mai
+Mai 5	General	0	number	38473	mmm-yy	Mai 05
+MAI2026	General	0	number	46143	mmm-yy	Mai 26
+1MAI	General	0	number	46143	d-mmm	01. Mai
+5Jan	General	0	number	46027	d-mmm	05. Jan
+Jan5	General	0	number	38353	mmm-yy	Jan 05
+JAN 1	General	0	number	36892	mmm-yy	Jan 01
+24 Dec 2026	General	0	text	24 Dec 2026	General	24 Dec 2026
+December 24, 2026	General	0	text	December 24, 2026	General	December 24, 2026
+Dec 24	General	0	text	Dec 24	General	Dec 24
+1 May	General	0	text	1 May	General	1 May
+SEPT1	General	0	number	37135	mmm-yy	Sep 01
+MARCH1	General	0	text	MARCH1	General	MARCH1
+Do, 24.12.2026	General	0	text	Do, 24.12.2026	General	Do, 24.12.2026
+Donnerstag, 24. Dezember 2026	General	0	text	Donnerstag, 24. Dezember 2026	General	Donnerstag, 24. Dezember 2026
+Montag	General	0	text	Montag	General	Montag
+Mai	General	0	text	Mai	General	Mai
+2026	General	0	number	2026	General	2026
+12:30	General	0	number	0.5208333333333334	h:mm	12:30
+9:05	General	0	number	0.3784722222222222	h:mm	09:05
+09:05	General	0	number	0.3784722222222222	h:mm	09:05
+0:00	General	0	number	0	h:mm	00:00
+00:00	General	0	number	0	h:mm	00:00
+23:59	General	0	number	0.9993055555555556	h:mm	23:59
+24:00	General	0	number	1	[h]:mm:ss	24:00:00
+25:30	General	0	number	1.0625	[h]:mm:ss	25:30:00
+12:30:45	General	0	number	0.5213541666666667	h:mm:ss	12:30:45
+9:05:07	General	0	number	0.37855324074074076	h:mm:ss	09:05:07
+09:05:07	General	0	number	0.37855324074074076	h:mm:ss	09:05:07
+12:30:45,5	General	0	number	0.5213599537037037	mm:ss.0	30:45,5
+12:30,5	General	0	number	0.008686342592592593	mm:ss.0	12:30,5
+1:2	General	0	number	0.043055555555555555	h:mm	01:02
+1:2:3	General	0	number	0.043090277777777776	h:mm:ss	01:02:03
+12:	General	0	number	0.5	h:mm	12:00
+12:60	General	0	number	0.5416666666666666	General	0,541666667
+12:99	General	0	number	0.56875	General	0,56875
+99:99	General	0	text	99:99	General	99:99
+100:00	General	0	number	4.166666666666667	[h]:mm:ss	100:00:00
+1000:00	General	0	number	41.666666666666664	[h]:mm:ss	1000:00:00
+9999:59	General	0	number	416.6659722222222	[h]:mm:ss	9999:59:00
+10000:00	General	0	text	10000:00	General	10000:00
+12:3	General	0	number	0.5020833333333333	h:mm	12:03
+:30	General	0	text	:30	General	:30
+12:30:60	General	0	number	0.5215277777777778	General	0,521527778
+12:30:99	General	0	number	0.5219791666666667	General	0,521979167
+27:46:40	General	0	number	1.1574074074074074	[h]:mm:ss	27:46:40
+-1:30	General	0	text	-1:30	General	-1:30
+12.30	General	0	number	11293	mmm-yy	Dez 30
+1:30 PM	General	0	number	0.5625	h:mm AM/PM	1:30 PM
+1:30 pm	General	0	number	0.5625	h:mm AM/PM	1:30 PM
+1:30PM	General	0	text	1:30PM	General	1:30PM
+01:30 PM	General	0	number	0.5625	h:mm AM/PM	1:30 PM
+1:30:05 PM	General	0	number	0.5625578703703704	h:mm:ss AM/PM	1:30:05 PM
+13:30 PM	General	0	text	13:30 PM	General	13:30 PM
+12:00 AM	General	0	number	0	h:mm AM/PM	12:00 AM
+1 PM	General	0	number	0.5416666666666666	h:mm AM/PM	1:00 PM
+12 Uhr	General	0	text	12 Uhr	General	12 Uhr
+12:30 Uhr	General	0	text	12:30 Uhr	General	12:30 Uhr
+9h	General	0	text	9h	General	9h
+24.12.2026 12:30	General	0	number	46380.520833333336	m/d/yyyy h:mm	24.12.2026 12:30
+24.12.2026 9:05	General	0	number	46380.37847222222	m/d/yyyy h:mm	24.12.2026 09:05
+24.12.2026  12:30:00	General	0	number	46380.520833333336	m/d/yyyy h:mm	24.12.2026 12:30
+24.12.2026 12:30:45	General	0	number	46380.52135416667	m/d/yyyy h:mm	24.12.2026 12:30
+24.12.2026 00:00	General	0	number	46380	m/d/yyyy h:mm	24.12.2026 00:00
+2026-12-24 12:30	General	0	number	46380.520833333336	m/d/yyyy h:mm	24.12.2026 12:30
+2026-12-24 12:30:45	General	0	number	46380.52135416667	m/d/yyyy h:mm	24.12.2026 12:30
+2026-12-24T12:30:45	General	0	text	2026-12-24T12:30:45	General	2026-12-24T12:30:45
+2026-12-24T12:30:45Z	General	0	text	2026-12-24T12:30:45Z	General	2026-12-24T12:30:45Z
+12:30 24.12.2026	General	0	number	46380.520833333336	m/d/yyyy h:mm	24.12.2026 12:30
+1.2.2026 9:05	General	0	number	46054.37847222222	m/d/yyyy h:mm	01.02.2026 09:05
+24.12.2026 25:00	General	0	number	46381.041666666664	General	46381,04167
+24.12.2026 1:30 PM	General	0	number	46380.5625	m/d/yyyy h:mm	24.12.2026 13:30
+1 1/2	General	0	number	1.5	# ?/?	1 1/2
+0 1/2	General	0	number	0.5	# ?/?	 1/2
+-1 1/2	General	0	number	-1.5	# ?/?	-1 1/2
+2 3/4	General	0	number	2.75	# ?/?	2 3/4
+1 5/16	General	0	number	1.3125	# ??/??	1  5/16
+1 15/16	General	0	number	1.9375	# ??/??	1 15/16
+1 50/100	General	0	number	1.5	# ??/??	1  1/2 
+1 2/4	General	0	number	1.5	# ?/?	1 1/2
+1 1/3	General	0	number	1.3333333333333333	# ?/?	1 1/3
+3 0/2	General	0	number	3	# ?/?	3    
+12 1/100	General	0	number	12.01	# ??/??	12      
+1/3	General	0	number	46082	d-mmm	01. Mrz
+1/32	General	0	number	11689	mmm-yy	Jan 32
+15/16	General	0	text	15/16	General	15/16
+ 1/2	General	0	text	 1/2	General	 1/2
+1  1/2	General	0	text	1  1/2	General	1  1/2
+1 3/2	General	0	number	2.5	# ?/?	2 1/2
+TRUE	General	0	text	TRUE	General	TRUE
+FALSE	General	0	text	FALSE	General	FALSE
+true	General	0	text	true	General	true
+True	General	0	text	True	General	True
+WAHR	General	0	bool	TRUE	General	WAHR
+FALSCH	General	0	bool	FALSE	General	FALSCH
+wahr	General	0	bool	TRUE	General	WAHR
+Falsch	General	0	bool	FALSE	General	FALSCH
+WAHR()	General	0	text	WAHR()	General	WAHR()
+VRAI	General	0	text	VRAI	General	VRAI
+JA	General	0	text	JA	General	JA
+NEIN	General	0	text	NEIN	General	NEIN
+#N/A	General	0	text	#N/A	General	#N/A
+#NV	General	0	error	#N/A	General	#NV
+#nv	General	0	error	#N/A	General	#NV
+#DIV/0!	General	0	error	#DIV/0!	General	#DIV/0!
+#WERT!	General	0	error	#VALUE!	General	#WERT!
+#VALUE!	General	0	text	#VALUE!	General	#VALUE!
+#BEZUG!	General	0	error	#REF!	General	#BEZUG!
+#REF!	General	0	text	#REF!	General	#REF!
+#NAME?	General	0	error	#NAME?	General	#NAME?
+#ZAHL!	General	0	error	#NUM!	General	#ZAHL!
+#NUM!	General	0	text	#NUM!	General	#NUM!
+#NULL!	General	0	error	#NULL!	General	#NULL!
+#SPILL!	General	0	text	#SPILL!	General	#SPILL!
+#ÜBERLAUF!	General	0	text	#ÜBERLAUF!	General	#ÜBERLAUF!
+#CALC!	General	0	text	#CALC!	General	#CALC!
+#KALK!	General	0	text	#KALK!	General	#KALK!
+#BLOCKIERT!	General	0	text	#BLOCKIERT!	General	#BLOCKIERT!
+=1+1	General	0	formula	=1+1	General	2
+=1+	General	0	refused			
+=	General	0	text	=	General	=
+==1	General	0	refused			
+= 1+1	General	0	formula	= 1+1	General	2
+ =1+1	General	0	text	 =1+1	General	 =1+1
+=A1	General	0	formula	=A1	General	0
+=SUMME(1;2)	General	0	formula	=SUM(1,2)	General	3
+=SUM(1,2)	General	0	formula	=SUM(1.2)	General	#NAME?
+=(1	General	0	refused			
+=1)	General	0	refused			
+="a"&"b"	General	0	formula	="a"&"b"	General	ab
+=foo	General	0	formula	=foo	General	#NAME?
+=foo(1)	General	0	formula	=foo(1)	General	#NAME?
+=1,5	General	0	formula	=1.5	General	1,5
+='x	General	0	refused			
++1+1	General	0	text	+1+1	General	+1+1
++A1	General	0	text	+A1	General	+A1
+-A1	General	0	text	-A1	General	-A1
+-1-1	General	0	text	-1-1	General	-1-1
++	General	0	text	+	General	+
+-	General	0	text	-	General	-
+--	General	0	text	--	General	--
++a	General	0	text	+a	General	+a
+-a	General	0	text	-a	General	-a
+- a b	General	0	text	- a b	General	- a b
+-milk	General	0	text	-milk	General	-milk
++49 170 1234567	General	0	text	+49 170 1234567	General	+49 170 1234567
++4917012345	General	0	number	4917012345	General	4917012345
+-5-	General	0	text	-5-	General	-5-
++foo(	General	0	text	+foo(	General	+foo(
+@	General	0	text	@	General	@
+@a	General	0	text	@a	General	@a
+@A1	General	0	text	@A1	General	@A1
+@SUMME(1;2)	General	0	text	@SUMME(1;2)	General	@SUMME(1;2)
+@user name	General	0	text	@user name	General	@user name
+-1 Grad	General	0	text	-1 Grad	General	-1 Grad
+-/-	General	0	text	-/-	General	-/-
++/-	General	0	text	+/-	General	+/-
+*	General	0	text	*	General	*
+/	General	0	text	/	General	/
+//	General	0	text	//	General	//
+***	General	0	text	***	General	***
+abc	General	0	text	abc	General	abc
+a b	General	0	text	a b	General	a b
+'0443	General	0	text	0443	General	0443
+'=1+1	General	0	text	=1+1	General	=1+1
+'	General	0	text		General	
+''	General	0	text	'	General	'
+'a'	General	0	text	a'	General	a'
+'5	General	0	text	5	General	5
+"5"	General	0	text	"5"	General	"5"
+5"	General	0	text	5"	General	5"
+1st	General	0	text	1st	General	1st
+1.	General	0	text	1.	General	1.
+1..2	General	0	text	1..2	General	1..2
+1,2,3	General	0	text	1,2,3	General	1,2,3
+1;2	General	0	text	1;2	General	1;2
+..	General	0	text	..	General	..
+.	General	0	text	.	General	.
+,	General	0	text	,	General	,
+.5	General	0	text	.5	General	.5
+5.	General	0	text	5.	General	5.
+0,	General	0	number	0	General	0
+–	General	0	text	–	General	–
+10.0.0.0/8	General	0	text	10.0.0.0/8	General	10.0.0.0/8
+10.0.0.0/24	General	0	text	10.0.0.0/24	General	10.0.0.0/24
+fe80::1	General	0	text	fe80::1	General	fe80::1
+00:1A:2B:3C:4D:5E	General	0	text	00:1A:2B:3C:4D:5E	General	00:1A:2B:3C:4D:5E
+1A:2B	General	0	text	1A:2B	General	1A:2B
+3E8	General	0	number	300000000	0.00E+00	3,00E+08
+1D5	General	0	text	1D5	General	1D5
+2F4	General	0	text	2F4	General	2F4
+5d3	General	0	text	5d3	General	5d3
+12:34:56:78	General	0	text	12:34:56:78	General	12:34:56:78
+0815-4711	General	0	text	0815-4711	General	0815-4711
+978-3-16-148410-0	General	0	text	978-3-16-148410-0	General	978-3-16-148410-0
+1e10x	General	0	text	1e10x	General	1e10x
+NaN	General	0	text	NaN	General	NaN
+INF	General	0	text	INF	General	INF
+∞	General	0	text	∞	General	∞
+I	General	0	text	I	General	I
+IV	General	0	text	IV	General	IV
+½	General	0	text	½	General	½
+1½	General	0	text	1½	General	1½
+²	General	0	text	²	General	²
+5	0.00	0	number	5	0.00	5,00
+5,5	0.00	0	number	5.5	0.00	5,50
+5,50	0.00	0	number	5.5	0.00	5,50
+10,555	0.00	0	number	10.555	0.00	10,56
+1.234	0.00	0	number	1234	0.00	1234,00
+1.234,50	0.00	0	number	1234.5	0.00	1234,50
+1,234	0.00	0	number	1.234	0.00	1,23
+5%	0.00	0	number	0.05	0.00	0,05
+5 €	0.00	0	number	5	0.00	5,00
+24.12.2026	0.00	0	number	46380	0.00	46380,00
+1-2	0.00	0	number	46054	0.00	46054,00
+1.1.10	0.00	0	number	40179	0.00	40179,00
+12:30	0.00	0	number	0.5208333333333334	0.00	0,52
+=1+1	0.00	0	formula	=1+1	0.00	2,00
+0443	0.00	0	number	443	0.00	443,00
+1E5	0.00	0	number	100000	0.00	100000,00
+abc	0.00	0	text	abc	0.00	abc
+WAHR	0.00	0	bool	TRUE	0.00	WAHR
+5	#,##0	0	number	5	#,##0	5
+1234	#,##0	0	number	1234	#,##0	1.234
+1.234	#,##0	0	number	1234	#,##0	1.234
+5,5	#,##0	0	number	5.5	#,##0	6
+1.234,56	#,##0	0	number	1234.56	#,##0	1.235
+0,5	#,##0	0	number	0.5	#,##0	1
+5	0%	0	number	5	0%	500%
+0,5	0%	0	number	0.5	0%	50%
+50%	0%	0	number	0.5	0%	50%
+12,5%	0%	0	number	0.125	0%	13%
+12,50%	0%	0	number	0.125	0%	13%
+0,125	0%	0	number	0.125	0%	13%
+500	0%	0	number	500	0%	50000%
+1	0%	0	number	1	0%	100%
+5,5	0%	0	number	5.5	0%	550%
+abc	0%	0	text	abc	0%	abc
+24.12.2026	0%	0	number	46380	m/d/yyyy	24.12.2026
+5	0.00%	0	number	5	0.00%	500,00%
+0,5	0.00%	0	number	0.5	0.00%	50,00%
+50%	0.00%	0	number	0.5	0.00%	50,00%
+12,5%	0.00%	0	number	0.125	0.00%	12,50%
+12,50%	0.00%	0	number	0.125	0.00%	12,50%
+50,00%	0.00%	0	number	0.5	0.00%	50,00%
+24.12.2026	yyyy-mm-dd	0	number	46380	yyyy-mm-dd	2026-12-24
+2026-12-24	yyyy-mm-dd	0	number	46380	yyyy-mm-dd	2026-12-24
+24.12.26	yyyy-mm-dd	0	number	46380	yyyy-mm-dd	2026-12-24
+1.2.2026	yyyy-mm-dd	0	number	46054	yyyy-mm-dd	2026-02-01
+5	yyyy-mm-dd	0	number	5	yyyy-mm-dd	1900-01-05
+46380	yyyy-mm-dd	0	number	46380	yyyy-mm-dd	2026-12-24
+0443	yyyy-mm-dd	0	number	443	yyyy-mm-dd	1901-03-18
+12:30	yyyy-mm-dd	0	number	0.5208333333333334	yyyy-mm-dd	1900-01-00
+1-2	yyyy-mm-dd	0	number	46054	yyyy-mm-dd	2026-02-01
+5%	yyyy-mm-dd	0	number	0.05	yyyy-mm-dd	1900-01-00
+24.12.2026 12:30	yyyy-mm-dd	0	number	46380.520833333336	yyyy-mm-dd	2026-12-24
+1,5	yyyy-mm-dd	0	number	1.5	yyyy-mm-dd	1900-01-01
+24.12.2026	dd/mm/yyyy	0	number	46380	dd/mm/yyyy	24.12.2026
+2026-12-24	dd/mm/yyyy	0	number	46380	dd/mm/yyyy	24.12.2026
+24.12.26	dd/mm/yyyy	0	number	46380	dd/mm/yyyy	24.12.2026
+1.2.2026	dd/mm/yyyy	0	number	46054	dd/mm/yyyy	01.02.2026
+24.12.26	dd/mm/yy	0	number	46380	dd/mm/yy	24.12.26
+24.12.2026	dd/mm/yy	0	number	46380	dd/mm/yy	24.12.26
+3.4.10	dd/mm/yy	0	number	40271	dd/mm/yy	03.04.10
+12:30	hh:mm	0	number	0.5208333333333334	hh:mm	12:30
+12:30:00	hh:mm	0	number	0.5208333333333334	hh:mm	12:30
+9:05	hh:mm	0	number	0.3784722222222222	hh:mm	09:05
+0,5	hh:mm	0	number	0.5	hh:mm	12:00
+24.12.2026	hh:mm	0	number	46380	hh:mm	00:00
+1	hh:mm	0	number	1	hh:mm	00:00
+25:30	hh:mm	0	number	1.0625	hh:mm	01:30
+25:30	[h]:mm	0	number	1.0625	[h]:mm	25:30
+25:30:00	[h]:mm	0	number	1.0625	[h]:mm	25:30
+12:30	[h]:mm	0	number	0.5208333333333334	[h]:mm	12:30
+1,5	# ?/?	0	number	1.5	# ?/?	1 1/2
+1 1/2	# ?/?	0	number	1.5	# ?/?	1 1/2
+1/2	# ?/?	0	number	0.5	# ?/?	 1/2
+0,5	# ?/?	0	number	0.5	# ?/?	 1/2
+1/4	# ?/?	0	number	0.25	# ?/?	 1/4
+5	#,##0.00\ "€"	0	number	5	#,##0.00 "€"	5,00 €
+5,50 €	#,##0.00\ "€"	0	number	5.5	#,##0.00 "€"	5,50 €
+5 €	#,##0.00\ "€"	0	number	5	#,##0.00 "€"	5,00 €
+5,00 €	#,##0.00\ "€"	0	number	5	#,##0.00 "€"	5,00 €
+1.234,50 €	#,##0.00\ "€"	0	number	1234.5	#,##0.00 "€"	1.234,50 €
+5,5	#,##0.00\ "€"	0	number	5.5	#,##0.00 "€"	5,50 €
+1E5	0.00E+00	0	number	100000	0.00E+00	1,00E+05
+1,00E+05	0.00E+00	0	number	100000	0.00E+00	1,00E+05
+100000	0.00E+00	0	number	100000	0.00E+00	1,00E+05
+5	0.00E+00	0	number	5	0.00E+00	5,00E+00
+5	0000	0	number	5	0000	0005
+0005	0000	0	number	5	0000	0005
+5,0	0000	0	number	5	0000	0005
+7	0000	0	number	7	0000	0007
+00005	0000	0	number	5	0000	0005
+5	0" kg"	0	number	5	0" kg"	5 kg
+5 kg	0" kg"	0	text	5 kg	0" kg"	5 kg
+5,0 kg	0" kg"	0	text	5,0 kg	0" kg"	5,0 kg
+5	@	0	text	5	@	5
+0443	@	0	text	0443	@	0443
+=1+1	@	0	text	=1+1	@	=1+1
+24.12.2026	@	0	text	24.12.2026	@	24.12.2026
+WAHR	@	0	text	WAHR	@	WAHR
+'abc	@	0	text	abc	@	abc
+'5	@	0	text	5	@	5
+#N/A	@	0	text	#N/A	@	#N/A
+#DIV/0!	@	0	text	#DIV/0!	@	#DIV/0!
+1-2	@	0	text	1-2	@	1-2
+abc	@	0	text	abc	@	abc
+5%	@	0	text	5%	@	5%
+12:30	@	0	text	12:30	@	12:30
+ 5	@	0	text	 5	@	 5
+24.12.2026	General	1	number	44918	m/d/yyyy	24.12.2026
+01.01.1904	General	1	number	0	m/d/yyyy	01.01.1904
+31.12.1903	General	1	text	31.12.1903	General	31.12.1903
+2026-12-24	General	1	number	44918	m/d/yyyy	24.12.2026
+24.12.2026 12:30	General	1	number	44918.520833333336	m/d/yyyy h:mm	24.12.2026 12:30
+12:30	General	1	number	0.5208333333333334	h:mm	12:30
+25:30	General	1	number	1.0625	[h]:mm:ss	25:30:00
+02.01.1904	General	1	number	1	m/d/yyyy	02.01.1904
+01.01.1900	General	1	text	01.01.1900	General	01.01.1900

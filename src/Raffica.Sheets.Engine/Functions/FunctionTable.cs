@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Engine.Functions;
 using Raffica.Sheets.Engine.Values;
@@ -121,6 +122,11 @@ internal static class FunctionTable
 
     public static IReadOnlyList<FunctionInfo> All => s_all;
 
+    /// <summary>
+    /// What stands in a file in front of a function that is none of <see cref="All"/>, given by its name in upper case: without it Excel does not know a newer one.
+    /// </summary>
+    public static string PrefixOf(string name) => OtherNames.Newer.Contains(name) ? Newer : "";
+
     /// <summary>The function of a name without prefixes, in any case of letters.</summary>
     public static FunctionInfo? Find(ReadOnlySpan<char> name) => s_byName.TryGetValue(name, out var function) ? function : null;
 
@@ -133,6 +139,24 @@ internal static class FunctionTable
             "SORTBY" => count == 2 || count % 2 == 1,
             _ => true,
         };
+
+    /// <summary>The functions that are not calculated yet and have a prefix in a file, as Excel 16 writes them (probed 2026-12-28 with all its functions).</summary>
+    private static class OtherNames
+    {
+        public static readonly FrozenSet<string> Newer = (
+            "ACOT ACOTH AGGREGATE ARABIC ARRAYTOTEXT BASE BETA.DIST BETA.INV BINOM.DIST BINOM.DIST.RANGE BINOM.INV BITAND BITLSHIFT BITOR BITRSHIFT " +
+            "BITXOR BYCOL BYROW CEILING.MATH CEILING.PRECISE CHISQ.DIST CHISQ.DIST.RT CHISQ.INV CHISQ.INV.RT CHISQ.TEST CHOOSECOLS CHOOSEROWS COMBINA " +
+            "CONFIDENCE.NORM CONFIDENCE.T COT COTH COVARIANCE.P COVARIANCE.S CSC CSCH DAYS DECIMAL DETECTLANGUAGE DROP ENCODEURL ERF.PRECISE ERFC.PRECISE " +
+            "EXPAND EXPON.DIST F.DIST F.DIST.RT F.INV F.INV.RT F.TEST FIELDVALUE FILTERXML FLOOR.MATH FLOOR.PRECISE FORECAST.ETS FORECAST.ETS.CONFINT " +
+            "FORECAST.ETS.SEASONALITY FORECAST.ETS.STAT FORECAST.LINEAR FORMULATEXT GAMMA GAMMA.DIST GAMMA.INV GAMMALN.PRECISE GAUSS GROUPBY HSTACK " +
+            "HYPGEOM.DIST IFS IMAGE IMCOSH IMCOT IMCSC IMCSCH IMPORTCSV IMPORTTEXT IMSEC IMSECH IMSINH IMTAN ISFORMULA ISOMITTED ISOWEEKNUM LAMBDA " +
+            "LOGNORM.DIST LOGNORM.INV MAKEARRAY MAP MAXIFS MINIFS MODE.MULT MODE.SNGL MUNIT NEGBINOM.DIST NORM.DIST NORM.INV NORM.S.DIST NORM.S.INV " +
+            "NUMBERVALUE PDURATION PERCENTILE.EXC PERCENTILE.INC PERCENTOF PERCENTRANK.EXC PERCENTRANK.INC PERMUTATIONA PHI PIVOTBY POISSON.DIST " +
+            "QUARTILE.EXC QUARTILE.INC RANDARRAY RANK.AVG RANK.EQ REDUCE REGEXEXTRACT REGEXREPLACE REGEXTEST RRI SCAN SEC SECH SHEET SHEETS SKEW.P " +
+            "STDEV.P STDEV.S STOCKHISTORY SWITCH T.DIST T.DIST.2T T.DIST.RT T.INV T.INV.2T T.TEST TAKE TEXTAFTER TEXTBEFORE TEXTJOIN TEXTSPLIT TOCOL " +
+            "TOROW TRANSLATE TRIMRANGE UNICHAR UNICODE VALUETOTEXT VAR.P VAR.S VSTACK WEBSERVICE WEIBULL.DIST WRAPCOLS WRAPROWS XOR Z.TEST")
+            .Split(' ').ToFrozenSet(StringComparer.Ordinal);
+    }
 
     // The first arguments, then the pair over and over.
     private static ArgumentKind[] Pattern(int length, ArgumentKind[] first, ArgumentKind[] pair) =>

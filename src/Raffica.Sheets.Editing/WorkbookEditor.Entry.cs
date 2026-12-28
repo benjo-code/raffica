@@ -1,0 +1,83 @@
+using System.Globalization;
+using Raffica.Sheets.Editing.Entry;
+using Raffica.Sheets.Engine.Formulas;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Editing;
+
+public sealed partial class WorkbookEditor
+{
+    /// <summary>
+    /// Enters what a user typed into a cell: a value, with the number format that shows it as it was typed when the cell has the General one, or a formula. See
+    /// <see cref="EntryParser.Parse"/>. An empty text empties the cell. A formula whose result Excel would spill gives one value here.
+    /// </summary>
+    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="at">The cell.</param>
+    /// <param name="typed">What was typed.</param>
+    /// <param name="culture">How numbers and dates are written.</param>
+    public EditOutcome Enter(int sheet, CellRef at, string typed, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        ArgumentNullException.ThrowIfNull(culture);
+        var worksheet = SheetAt(sheet, new CellRange(at, at));
+        if (!worksheet.IsLoaded)
+        {
+            return EditOutcome.Refused(EditRefusal.SheetNotLoaded);
+        }
+
+        var style = worksheet.ShownStyle(at);
+        var entry = EntryParser.Parse(typed, culture, EntryStyles.FormatOf(workbook.Styles, style, culture), workbook.Date1904);
+        if (entry.Problem != FormulaProblem.None)
+        {
+            return EditOutcome.Refused(entry.Problem == FormulaProblem.TooLong ? EditRefusal.TooLarge : EditRefusal.BadFormula);
+        }
+
+        if (entry.Formula is { } formula)
+        {
+            return TypedReferences.CanBeWritten(formula, workbook) ? SetFormula(sheet, at, formula) : EditOutcome.Refused(EditRefusal.BadFormula);
+        }
+
+        var outcome = entry.NumberFormatCode is { } code
+            ? SetWithFormat(sheet, at, entry.Value, style, code)
+            : SetValues(sheet, at, new[,] { { entry.Value } });
+        return outcome with { KeptAsText = outcome.IsDone && entry.KeptAsText };
+    }
+
+    /// <summary>Puts a value into a cell and gives it a number format, as one step. When that is refused, the formats are as they were too.</summary>
+    private EditOutcome SetWithFormat(int sheet, CellRef at, CellValue value, int style, string code)
+    {
+        var (worksheet, range, styles) = (workbook.Sheets[sheet], new CellRange(at, at), workbook.Styles);
+        var found = EntryStyles.Find(styles, style, code);
+
+        // A table without an entry gets the default one too.
+        var refusal = RefusalForContents(worksheet, range) is var contents and not EditRefusal.None ? contents
+            : CoveredIn(worksheet, range)(at) ? EditRefusal.Nothing
+            : !HasRoom(worksheet, range, 1, 1) || (found is null && Math.Max(styles.CellFormats.Count, 1) >= SheetLimits.MaxCellFormats) ? EditRefusal.TooLarge
+            : EditRefusal.None;
+        if (refusal != EditRefusal.None)
+        {
+            return EditOutcome.Refused(refusal);
+        }
+
+        var marks = styles.Mark();
+        var isDone = false;
+        try
+        {
+            var shown = found ?? EntryStyles.Add(styles, style, code);
+            var outcome = Edit([(sheet, range)], [sheet], () =>
+            {
+                worksheet.PutValues(at, new[,] { { value } }, _ => false);
+                worksheet.PutStyle(range, shown, DefaultWidth(worksheet));
+            });
+            isDone = outcome.IsDone;
+            return outcome;
+        }
+        finally
+        {
+            if (!isDone)
+            {
+                styles.Revert(marks);
+            }
+        }
+    }
+}

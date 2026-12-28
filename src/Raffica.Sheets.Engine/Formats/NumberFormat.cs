@@ -67,6 +67,9 @@ public sealed class NumberFormat
     /// <summary>Whether the code has a section for texts only, as "@". Excel then lays out a number like a text.</summary>
     public bool IsText => _numbers.Length == 0 && _text is not null;
 
+    /// <summary>Whether the code is the General form and nothing else, which leaves the form to the number.</summary>
+    internal bool IsGeneral => _numbers is [{ Shape: SectionShape.General, Tokens.Length: 1, Color: null, Condition: null }] && _text is null;
+
     /// <summary>Reads a code and never throws: one that is unsupported or broken behaves as <see cref="General"/>.</summary>
     public static NumberFormat Parse(string code)
     {

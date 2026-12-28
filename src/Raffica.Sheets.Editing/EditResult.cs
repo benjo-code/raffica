@@ -14,6 +14,9 @@ public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(in
     /// <summary>Whether the edit was made.</summary>
     public bool IsDone => Refusal == EditRefusal.None;
 
+    /// <summary>Whether what was typed looks like something else than a text and was kept as one, because it would have been shown otherwise: the user is told so.</summary>
+    public bool KeptAsText { get; init; }
+
     internal static EditOutcome Refused(EditRefusal refusal) => new(refusal, []);
 }
 

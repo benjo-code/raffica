@@ -11,4 +11,7 @@ internal static class SheetLimits
 
     /// <summary>The most characters of a text in a cell.</summary>
     public const int MaxText = 32_767;
+
+    /// <summary>The most formats of cells.</summary>
+    public const int MaxCellFormats = 65_490;
 }

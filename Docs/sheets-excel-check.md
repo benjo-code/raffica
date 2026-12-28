@@ -446,3 +446,22 @@ Asked on 2026-12-27 (Excel 16, German) with `tools/excel-function-probe.ps1`; th
 - **`#SPILL!` and `#CALC!` in a file:** Excel does not open a file whose cell has one of them as its error value (`t="e"`, with and without a formula of an array, tried without repair). It writes `#VALUE!` itself, with value metadata (`vm`) and a record in `xl/richData`. Raffica Sheets writes `#VALUE!` without the record and asks for a full calculation; Excel shows `#SPILL!` and `#CALC!` then, and Raffica Sheets calculates everything too when it opens a file that asks for it. Excel's own files without that flag keep the stored `#VALUE!` until a change reaches the cell, because the rich value records are not read. Files saved after a spill had grown, shrunk to one cell, been blocked, and with an older array with repeated values and `#N/A` were opened by `tools/excel-open-check.ps1` with no repair and the expected values, and so were two files of Excel with blocked spills after a full calculation in Raffica Sheets.
 - **`SUBTOTAL`** leaves out every cell whose formula holds `SUBTOTAL` or `AGGREGATE` anywhere, and with 101 to 111 hidden rows.
 - **`INDEX`, `OFFSET`, `SEQUENCE`:** `INDEX` cuts numbers as `LEFT` does; `OFFSET` cuts towards zero; `SEQUENCE` of more than 1,048,576 rows or columns is `#VALUE!`, of 0 `#CALC!`, and empty cells sort last in either direction.
+
+## What a typed text becomes (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Entry`; the 570 cases and answers are in `testdata/sheets-entry`, the differences in its README. English (en-US) forms are inferred from them.
+
+- **Excel converts much more than it shows again:** 347 of the 570 entries become numbers there, 183 of them in Sheets, always with the same value; the others stay the text that was typed. `12.2026` is the number 122,026 in German Excel, `12.34` December 1934, `1.2` the first of February, `12:60` 13:00 and `Mai 5` May 2005.
+- **Formats that Excel sets:** none for a plain number, `#,##0` or `#,##0.00` with group separators, `0%` or `0.00%`, the red currency formats 6 and 8 (only for the currency behind the number, `€5` gets none), 14 for every date of three numbers, `h:mm`, `h:mm:ss`, from 24 hours on `[h]:mm:ss`, `mm:ss.0`, `0.00E+00`, `# ?/?` and `# ??/??`. A cell with a format of its own keeps it, only a date typed into `0%` replaces it.
+- **Not dates, not numbers:** a day before 1900 (1904 in a workbook with that date system), a day that is none (`31.04.2026`), `2026-12`, `1:30PM`, `-1:30`, English month names, `1E308`, `5 EUR`, `1 234`, `2026-12-24T12:30:45`.
+- **Apostrophe:** the first one goes and the rest is a text, also in a cell with `@`; `'` alone is an empty text. `=` alone is a text.
+- **What Sheets writes was read by Excel:** the 447 entries that a General cell takes were saved through the editor, and Excel opened the file with no repair and shows them as they were typed, except numbers of more than 11 characters (the formula bar has them), words in its own language and formulas. A cell with the built-in formats 20 and 21 shows `09:05` for `9:05` in German Excel, so an entry never gets those two but a code of its own.
+
+### References and names in a formula of a file
+
+Asked the same day with files whose formula was changed by hand:
+
+- **`Table1[@Qty]`** opens and is `#REF!`: the form of a file is `Table1[[#This Row],[Qty]]`. The same goes for `[@Qty]` and for a table that is not there. Sheets refuses to enter these, and a column that the table does not have.
+- **`[1]Sheet1!A1`** without a first link: Excel does not open the file. `[Other.xlsx]Sheet1!A1` opens and is `#REF!`. Sheets takes only the number of a link that the workbook has.
+- **`Missing!A1`** opens and is `#REF!`, in Sheets too.
+- **Newer functions:** of 527 functions 167 have `_xlfn.` in a file (`FILTER` and `SORT` `_xlfn._xlws.`). `STDEV.S(B2:B3)` without it is `#NAME?`. Sheets writes the prefix for all of them, also for those it does not calculate.

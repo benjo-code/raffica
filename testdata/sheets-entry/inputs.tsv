@@ -1,0 +1,570 @@
+0	General	0
+5	General	0
+-5	General	0
++5	General	0
+007	General	0
+0443	General	0
+-0	General	0
+-007	General	0
+00	General	0
+0,5	General	0
+,5	General	0
+-,5	General	0
+5,	General	0
+1,5	General	0
+1,50	General	0
+1,10	General	0
+10,00	General	0
+-1,25	General	0
+0,1	General	0
+0,10	General	0
+0,30000000000000004	General	0
+123456789012345	General	0
+1234567890123456	General	0
+12345678901234567890	General	0
+-123456789012345	General	0
+0,123456789012345	General	0
+0,1234567890123456	General	0
+1,23456789012345	General	0
+12345,6789012345	General	0
+99999999999	General	0
+100000000000	General	0
+1234567890123	General	0
+0,0001	General	0
+0,00001	General	0
+0,000000001	General	0
+1.234	General	0
+12.345	General	0
+1.234.567	General	0
+-1.234	General	0
+1.234,5	General	0
+1.234,50	General	0
+1.234,56	General	0
+1234,56	General	0
+-1.234,56	General	0
+1.234,567	General	0
+0.123	General	0
+1.23	General	0
+1.2	General	0
+1.10	General	0
+12.34	General	0
+1,234	General	0
+1,234.5	General	0
+1,234,567	General	0
+1'234	General	0
+1_000	General	0
+1.2345	General	0
+1.23.456	General	0
+ 5	General	0
+5 	General	0
+ 5 	General	0
+5 5	General	0
+- 5	General	0
+5-	General	0
+(5)	General	0
+(1,5)	General	0
+-(5)	General	0
+(-5)	General	0
+1 234	General	0
+1 234	General	0
+ 5	General	0
+5 	General	0
+--5	General	0
++-5	General	0
+−5	General	0
+５	General	0
+5a	General	0
+a5	General	0
+0x1A	General	0
+1e	General	0
+e1	General	0
+E5	General	0
+12 kg	General	0
+#1	General	0
+1/0	General	0
+1:0	General	0
+1E5	General	0
+1e5	General	0
+1E+5	General	0
+1E+05	General	0
+1,00E+05	General	0
+1,5E+3	General	0
+1,50E+03	General	0
+1E-5	General	0
+1,00E-05	General	0
+1E+21	General	0
+1,5E+25	General	0
+1E+20	General	0
+1E20	General	0
+12E3	General	0
+1E308	General	0
+1E309	General	0
+1E-400	General	0
+1E400	General	0
+-1,00E+05	General	0
+0E0	General	0
+5E	General	0
+12E34	General	0
+1E+100	General	0
+2E-10	General	0
+3E0	General	0
+5%	General	0
+50%	General	0
+12,5%	General	0
+12,50%	General	0
+12,34%	General	0
+0,5%	General	0
+0,05%	General	0
+-5%	General	0
+-12,50%	General	0
+100%	General	0
+1250%	General	0
+05%	General	0
+1.234%	General	0
+1.234,50%	General	0
+5,0%	General	0
+0%	General	0
+0,00%	General	0
+7%	General	0
+12,345%	General	0
+5 %	General	0
+%5	General	0
+% 5	General	0
+5%%	General	0
+-5 %	General	0
+(5%)	General	0
++5%	General	0
+5 €	General	0
+5€	General	0
+€5	General	0
+€ 5	General	0
+5,50 €	General	0
+5,5 €	General	0
+1.234 €	General	0
+1.234,50 €	General	0
+1234 €	General	0
+1234,50 €	General	0
+-5 €	General	0
+-5,50 €	General	0
+-1.234,50 €	General	0
+5,00 €	General	0
+5,555 €	General	0
+0 €	General	0
+0,00 €	General	0
+05 €	General	0
+(5 €)	General	0
+$5	General	0
+$5,50	General	0
+5 $	General	0
+£5	General	0
+5 EUR	General	0
+EUR 5	General	0
+5 ¢	General	0
+- 5 €	General	0
+€-5	General	0
+-€5	General	0
+5 Euro	General	0
+24.12.2026	General	0
+1.2.2026	General	0
+01.02.2026	General	0
+1.02.2026	General	0
+01.2.2026	General	0
+3.4.2026	General	0
+31.12.1999	General	0
+01.01.1900	General	0
+28.02.1900	General	0
+29.02.1900	General	0
+01.03.1900	General	0
+31.12.1899	General	0
+31.12.9999	General	0
+01.01.10000	General	0
+29.02.2024	General	0
+29.02.2026	General	0
+31.04.2026	General	0
+32.01.2026	General	0
+13.13.2026	General	0
+12.31.2026	General	0
+24.12.26	General	0
+3.4.10	General	0
+1.1.30	General	0
+1.1.29	General	0
+01.02.03	General	0
+2026-12-24	General	0
+2026-1-2	General	0
+2026-01-02	General	0
+1899-12-31	General	0
+1900-01-01	General	0
+1900-02-29	General	0
+2026-02-30	General	0
+26-12-24	General	0
+24-12-2026	General	0
+24-12-26	General	0
+24/12/2026	General	0
+3/4/2026	General	0
+12/24/2026	General	0
+2026/12/24	General	0
+2026.12.24	General	0
+24.12.226	General	0
+24.12.	General	0
+24.12	General	0
+1-2	General	0
+1/2	General	0
+5-10	General	0
+10-5	General	0
+13-14	General	0
+31-12	General	0
+1-2026	General	0
+12-2026	General	0
+13-2026	General	0
+12/2026	General	0
+1/2026	General	0
+12.2026	General	0
+1.2026	General	0
+2026-12	General	0
+2026-1	General	0
+1-2-3	General	0
+10-11-12	General	0
+1-2-3-4	General	0
+1.2.3.4	General	0
+10.0.0.1	General	0
+192.168.1.1	General	0
+443-445	General	0
+80/443	General	0
+24.12.2026.	General	0
+24.12.02026	General	0
+24. 12. 2026	General	0
+24 12 2026	General	0
+24. Dezember 2026	General	0
+24. Dez 2026	General	0
+24 Dez 2026	General	0
+24. Dez. 2026	General	0
+24.Dez.2026	General	0
+24-Dez-2026	General	0
+24-Dez-26	General	0
+Dez 2026	General	0
+Dezember 2026	General	0
+Dez 26	General	0
+24. Dezember	General	0
+24 Dez	General	0
+3 Mär	General	0
+3 Mrz	General	0
+1. Mai	General	0
+Mai 5	General	0
+MAI2026	General	0
+1MAI	General	0
+5Jan	General	0
+Jan5	General	0
+JAN 1	General	0
+24 Dec 2026	General	0
+December 24, 2026	General	0
+Dec 24	General	0
+1 May	General	0
+SEPT1	General	0
+MARCH1	General	0
+Do, 24.12.2026	General	0
+Donnerstag, 24. Dezember 2026	General	0
+Montag	General	0
+Mai	General	0
+2026	General	0
+12:30	General	0
+9:05	General	0
+09:05	General	0
+0:00	General	0
+00:00	General	0
+23:59	General	0
+24:00	General	0
+25:30	General	0
+12:30:45	General	0
+9:05:07	General	0
+09:05:07	General	0
+12:30:45,5	General	0
+12:30,5	General	0
+1:2	General	0
+1:2:3	General	0
+12:	General	0
+12:60	General	0
+12:99	General	0
+99:99	General	0
+100:00	General	0
+1000:00	General	0
+9999:59	General	0
+10000:00	General	0
+12:3	General	0
+:30	General	0
+12:30:60	General	0
+12:30:99	General	0
+27:46:40	General	0
+-1:30	General	0
+12.30	General	0
+1:30 PM	General	0
+1:30 pm	General	0
+1:30PM	General	0
+01:30 PM	General	0
+1:30:05 PM	General	0
+13:30 PM	General	0
+12:00 AM	General	0
+1 PM	General	0
+12 Uhr	General	0
+12:30 Uhr	General	0
+9h	General	0
+24.12.2026 12:30	General	0
+24.12.2026 9:05	General	0
+24.12.2026  12:30:00	General	0
+24.12.2026 12:30:45	General	0
+24.12.2026 00:00	General	0
+2026-12-24 12:30	General	0
+2026-12-24 12:30:45	General	0
+2026-12-24T12:30:45	General	0
+2026-12-24T12:30:45Z	General	0
+12:30 24.12.2026	General	0
+1.2.2026 9:05	General	0
+24.12.2026 25:00	General	0
+24.12.2026 1:30 PM	General	0
+1 1/2	General	0
+0 1/2	General	0
+-1 1/2	General	0
+2 3/4	General	0
+1 5/16	General	0
+1 15/16	General	0
+1 50/100	General	0
+1 2/4	General	0
+1 1/3	General	0
+3 0/2	General	0
+12 1/100	General	0
+1/3	General	0
+1/32	General	0
+15/16	General	0
+ 1/2	General	0
+1  1/2	General	0
+1 3/2	General	0
+TRUE	General	0
+FALSE	General	0
+true	General	0
+True	General	0
+WAHR	General	0
+FALSCH	General	0
+wahr	General	0
+Falsch	General	0
+WAHR()	General	0
+VRAI	General	0
+JA	General	0
+NEIN	General	0
+#N/A	General	0
+#NV	General	0
+#nv	General	0
+#DIV/0!	General	0
+#WERT!	General	0
+#VALUE!	General	0
+#BEZUG!	General	0
+#REF!	General	0
+#NAME?	General	0
+#ZAHL!	General	0
+#NUM!	General	0
+#NULL!	General	0
+#SPILL!	General	0
+#ÜBERLAUF!	General	0
+#CALC!	General	0
+#KALK!	General	0
+#BLOCKIERT!	General	0
+=1+1	General	0
+=1+	General	0
+=	General	0
+==1	General	0
+= 1+1	General	0
+ =1+1	General	0
+=A1	General	0
+=SUMME(1;2)	General	0
+=SUM(1,2)	General	0
+=(1	General	0
+=1)	General	0
+="a"&"b"	General	0
+=foo	General	0
+=foo(1)	General	0
+=1,5	General	0
+='x	General	0
++1+1	General	0
++A1	General	0
+-A1	General	0
+-1-1	General	0
++	General	0
+-	General	0
+--	General	0
++a	General	0
+-a	General	0
+- a b	General	0
+-milk	General	0
++49 170 1234567	General	0
++4917012345	General	0
+-5-	General	0
++foo(	General	0
+@	General	0
+@a	General	0
+@A1	General	0
+@SUMME(1;2)	General	0
+@user name	General	0
+-1 Grad	General	0
+-/-	General	0
++/-	General	0
+*	General	0
+/	General	0
+//	General	0
+***	General	0
+abc	General	0
+a b	General	0
+'0443	General	0
+'=1+1	General	0
+'	General	0
+''	General	0
+'a'	General	0
+'5	General	0
+"5"	General	0
+5"	General	0
+1st	General	0
+1.	General	0
+1..2	General	0
+1,2,3	General	0
+1;2	General	0
+..	General	0
+.	General	0
+,	General	0
+.5	General	0
+5.	General	0
+0,	General	0
+–	General	0
+10.0.0.0/8	General	0
+10.0.0.0/24	General	0
+fe80::1	General	0
+00:1A:2B:3C:4D:5E	General	0
+1A:2B	General	0
+3E8	General	0
+1D5	General	0
+2F4	General	0
+5d3	General	0
+12:34:56:78	General	0
+0815-4711	General	0
+978-3-16-148410-0	General	0
+1e10x	General	0
+NaN	General	0
+INF	General	0
+∞	General	0
+I	General	0
+IV	General	0
+½	General	0
+1½	General	0
+²	General	0
+5	0.00	0
+5,5	0.00	0
+5,50	0.00	0
+10,555	0.00	0
+1.234	0.00	0
+1.234,50	0.00	0
+1,234	0.00	0
+5%	0.00	0
+5 €	0.00	0
+24.12.2026	0.00	0
+1-2	0.00	0
+1.1.10	0.00	0
+12:30	0.00	0
+=1+1	0.00	0
+0443	0.00	0
+1E5	0.00	0
+abc	0.00	0
+WAHR	0.00	0
+5	#,##0	0
+1234	#,##0	0
+1.234	#,##0	0
+5,5	#,##0	0
+1.234,56	#,##0	0
+0,5	#,##0	0
+5	0%	0
+0,5	0%	0
+50%	0%	0
+12,5%	0%	0
+12,50%	0%	0
+0,125	0%	0
+500	0%	0
+1	0%	0
+5,5	0%	0
+abc	0%	0
+24.12.2026	0%	0
+5	0.00%	0
+0,5	0.00%	0
+50%	0.00%	0
+12,5%	0.00%	0
+12,50%	0.00%	0
+50,00%	0.00%	0
+24.12.2026	yyyy-mm-dd	0
+2026-12-24	yyyy-mm-dd	0
+24.12.26	yyyy-mm-dd	0
+1.2.2026	yyyy-mm-dd	0
+5	yyyy-mm-dd	0
+46380	yyyy-mm-dd	0
+0443	yyyy-mm-dd	0
+12:30	yyyy-mm-dd	0
+1-2	yyyy-mm-dd	0
+5%	yyyy-mm-dd	0
+24.12.2026 12:30	yyyy-mm-dd	0
+1,5	yyyy-mm-dd	0
+24.12.2026	dd/mm/yyyy	0
+2026-12-24	dd/mm/yyyy	0
+24.12.26	dd/mm/yyyy	0
+1.2.2026	dd/mm/yyyy	0
+24.12.26	dd/mm/yy	0
+24.12.2026	dd/mm/yy	0
+3.4.10	dd/mm/yy	0
+12:30	hh:mm	0
+12:30:00	hh:mm	0
+9:05	hh:mm	0
+0,5	hh:mm	0
+24.12.2026	hh:mm	0
+1	hh:mm	0
+25:30	hh:mm	0
+25:30	[h]:mm	0
+25:30:00	[h]:mm	0
+12:30	[h]:mm	0
+1,5	# ?/?	0
+1 1/2	# ?/?	0
+1/2	# ?/?	0
+0,5	# ?/?	0
+1/4	# ?/?	0
+5	#,##0.00\ "€"	0
+5,50 €	#,##0.00\ "€"	0
+5 €	#,##0.00\ "€"	0
+5,00 €	#,##0.00\ "€"	0
+1.234,50 €	#,##0.00\ "€"	0
+5,5	#,##0.00\ "€"	0
+1E5	0.00E+00	0
+1,00E+05	0.00E+00	0
+100000	0.00E+00	0
+5	0.00E+00	0
+5	0000	0
+0005	0000	0
+5,0	0000	0
+7	0000	0
+00005	0000	0
+5	0" kg"	0
+5 kg	0" kg"	0
+5,0 kg	0" kg"	0
+5	@	0
+0443	@	0
+=1+1	@	0
+24.12.2026	@	0
+WAHR	@	0
+'abc	@	0
+'5	@	0
+#N/A	@	0
+#DIV/0!	@	0
+1-2	@	0
+abc	@	0
+5%	@	0
+12:30	@	0
+ 5	@	0
+24.12.2026	General	1
+01.01.1904	General	1
+31.12.1903	General	1
+2026-12-24	General	1
+24.12.2026 12:30	General	1
+12:30	General	1
+25:30	General	1
+02.01.1904	General	1
+01.01.1900	General	1
