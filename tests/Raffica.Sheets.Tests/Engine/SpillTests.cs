@@ -390,7 +390,8 @@ public sealed class SpillTests
 
         book.EditAndRun("A1", 1);
 
-        Assert.Equal("B4=#Spill Stale, C4=- Current, D2=#Spill Stale, D3=- Current", book.Show("B4", "C4", "D2", "D3"));
+        // D2 wants D3 to the end, and may get it in another program.
+        Assert.Equal("B4=#Spill Stale, C4=- Current, D2=#Spill Stale, D3=- Stale", book.Show("B4", "C4", "D2", "D3"));
         Assert.Equal(0, book.Calculator.WaitingCells);
         Assert.InRange(book.Calculator.Evaluations, 32, 200);
         Assert.False(book.Calculator.CachedValuesAreCurrent);

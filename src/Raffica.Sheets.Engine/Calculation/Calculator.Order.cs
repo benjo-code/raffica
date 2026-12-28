@@ -185,10 +185,6 @@ public sealed partial class Calculator
             {
                 Refuse(cell);
             }
-            else if (array is { IsSealed: true })
-            {
-                Settle(array, null);
-            }
             else if (!PushWhatItReads(cell, tree) && !Calculate(cell, tree))
             {
                 return false;
@@ -275,7 +271,7 @@ public sealed partial class Calculator
                 }
                 else
                 {
-                    Settle(array, result);
+                    Settle(array, result!);
                 }
 
                 if (_watcher.HasReadStale)

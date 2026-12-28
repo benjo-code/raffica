@@ -25,6 +25,9 @@ internal sealed class CalculatedBook
 
     public DateTime Now { get; set; } = new(2026, 6, 15, 12, 0, 0);
 
+    /// <summary>What a formula gets instead of <see cref="Now"/>, asked each time one is calculated.</summary>
+    public Func<DateTime>? Clock { get; set; }
+
     /// <summary>A constant, or a formula with the value that the file has for it: null for none.</summary>
     public CalculatedBook Fill(string cell, object value, object? stored = null, int sheet = 0)
     {
@@ -130,7 +133,7 @@ internal sealed class CalculatedBook
         _ => "-",
     };
 
-    private Calculator NewCalculator() => new(Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => Now));
+    private Calculator NewCalculator() => new(Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => Clock?.Invoke() ?? Now));
 
     private static CellValue ValueOf(object value) => value switch
     {
