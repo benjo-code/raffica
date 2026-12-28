@@ -19,6 +19,9 @@ public sealed class CellSnapshot
     /// <summary>One past the last column that was ever written.</summary>
     public int ColumnCount => _columns.Length;
 
+    /// <summary>The blocks of a column, null for one that was never written. For reading only.</summary>
+    internal CellColumn? ColumnAt(int col) => CellGrid.ColumnAt(_columns, col);
+
     /// <inheritdoc cref="CellStore.Contains"/>
     public bool Contains(int row, int col) => CellGrid.Contains(_columns, row, col);
 

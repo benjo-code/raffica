@@ -6,7 +6,7 @@ namespace Raffica.Sheets.Model;
 /// A block or column that a snapshot holds is copied by the first write to it, so a snapshot costs little and never changes.
 /// A row or column outside a sheet throws <see cref="ArgumentOutOfRangeException"/>.
 /// </summary>
-public sealed class CellStore
+public sealed partial class CellStore
 {
     private readonly StringPool _strings;
     private CellColumn?[] _columns = new CellColumn?[16];

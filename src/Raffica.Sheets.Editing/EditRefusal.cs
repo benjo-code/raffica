@@ -1,0 +1,44 @@
+namespace Raffica.Sheets.Editing;
+
+/// <summary>Why an edit was not made. Whenever it is not <see cref="None"/>, nothing has changed.</summary>
+public enum EditRefusal
+{
+    /// <summary>The edit was made.</summary>
+    None,
+
+    /// <summary>The edit would change a part of the range of an array formula, or of a data table.</summary>
+    PartOfArray,
+
+    /// <summary>A sheet the edit has to change is not read to its end, or holds no cells.</summary>
+    SheetNotLoaded,
+
+    /// <summary>A sheet has formulas the model has no text for, so their references cannot be followed.</summary>
+    LostFormulas,
+
+    /// <summary>What undoing the edit takes is more than the history may hold. With <see cref="EditOptions.AllowUnrecorded"/> it is made and the history is emptied.</summary>
+    DoesNotFitHistory,
+
+    /// <summary>Cells with something in them would leave the sheet.</summary>
+    WouldPushCellsOff,
+
+    /// <summary>The edit would cut a merged range in two.</summary>
+    SplitsMerge,
+
+    /// <summary>The edit would cut a table in two.</summary>
+    SplitsTable,
+
+    /// <summary>The edit would change the header of a table, which is the name of a column too.</summary>
+    TableHeader,
+
+    /// <summary>The sheet holds something with positions that cannot be moved.</summary>
+    CannotMove,
+
+    /// <summary>More than a cell, a sheet or a file can hold.</summary>
+    TooLarge,
+
+    /// <summary>The formula cannot be read.</summary>
+    BadFormula,
+
+    /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>
+    Nothing,
+}

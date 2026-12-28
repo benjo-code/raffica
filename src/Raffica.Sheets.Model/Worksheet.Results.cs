@@ -78,6 +78,7 @@ public sealed partial class Worksheet
             return;
         }
 
+        _capture?.KeepArray(id, old);
         Formulas.SetRange(id, range);
         ResultsChanged = true;
 

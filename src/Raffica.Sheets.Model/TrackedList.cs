@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 
 namespace Raffica.Sheets.Model;
 
@@ -24,10 +25,21 @@ internal sealed class InputOwner(IChangeOwner owner, Workbook workbook) : IChang
     }
 }
 
+/// <summary>A list that notes its items during an edit, see <see cref="Worksheet.Capture"/>.</summary>
+internal interface ICapturedList
+{
+    void Capture();
+
+    /// <summary>The former items when they are others now.</summary>
+    ListState? EndCapture();
+}
+
 /// <summary>A list of a sheet, the workbook or the style table. Every change raises the revision of its owner and is refused while the owner cannot be changed.</summary>
-public sealed class TrackedList<T> : Collection<T>
+public sealed class TrackedList<T> : Collection<T>, ICapturedList
 {
     private readonly IChangeOwner _owner;
+    private bool _isCaptured;
+    private T[]? _former;
 
     internal TrackedList(IChangeOwner owner) => _owner = owner;
 
@@ -44,9 +56,28 @@ public sealed class TrackedList<T> : Collection<T>
         }
     }
 
+    /// <summary>Replaces all items as one change.</summary>
+    internal void Replace(IReadOnlyList<T> items)
+    {
+        _owner.CheckCanChange();
+        KeepFormer();
+        Refill([.. items]);
+        _owner.RaiseChanged();
+    }
+
+    void ICapturedList.Capture() => (_isCaptured, _former) = (true, null);
+
+    ListState? ICapturedList.EndCapture()
+    {
+        var former = _former;
+        (_isCaptured, _former) = (false, null);
+        return former is null || former.SequenceEqual(this) ? null : new State(this, former);
+    }
+
     protected override void InsertItem(int index, T item)
     {
         _owner.CheckCanChange();
+        KeepFormer();
         base.InsertItem(index, item);
         _owner.RaiseChanged();
     }
@@ -54,6 +85,7 @@ public sealed class TrackedList<T> : Collection<T>
     protected override void SetItem(int index, T item)
     {
         _owner.CheckCanChange();
+        KeepFormer();
         base.SetItem(index, item);
         _owner.RaiseChanged();
     }
@@ -61,6 +93,7 @@ public sealed class TrackedList<T> : Collection<T>
     protected override void RemoveItem(int index)
     {
         _owner.CheckCanChange();
+        KeepFormer();
         base.RemoveItem(index);
         _owner.RaiseChanged();
     }
@@ -70,8 +103,32 @@ public sealed class TrackedList<T> : Collection<T>
         _owner.CheckCanChange();
         if (Count > 0)
         {
+            KeepFormer();
             base.ClearItems();
             _owner.RaiseChanged();
         }
+    }
+
+    private void KeepFormer() => _former ??= _isCaptured ? [.. this] : null;
+
+    private sealed class State : ListState
+    {
+        private readonly TrackedList<T> _list;
+        private readonly T[] _items;
+
+        public State(TrackedList<T> list, T[] items)
+        {
+            (_list, _items) = (list, items);
+
+            // An item that is in the list still takes no memory of its own.
+            var kept = new HashSet<object>(typeof(T).IsValueType ? [] : list.Cast<object>(), ReferenceEqualityComparer.Instance);
+            Bytes = 64 + ((long)Unsafe.SizeOf<T>() * items.Length) + (typeof(T).IsValueType ? 0 : items.Where(item => !kept.Contains(item!)).Sum(item => SheetState.SizeOf(item)));
+        }
+
+        public override bool IsReadByFormulas => _list._owner is InputOwner;
+
+        public override void Restore() => _list.Replace(_items);
+
+        public override void Revert() => _list.Refill(_items);
     }
 }

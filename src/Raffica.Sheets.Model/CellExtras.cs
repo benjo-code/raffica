@@ -8,6 +8,9 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
 {
     private readonly Dictionary<CellRef, CellExtra> _items = [];
 
+    /// <summary>Notes what a change replaces, during an edit.</summary>
+    public SheetState? Capture { get; set; }
+
     /// <summary>The same cells for reading only.</summary>
     public IReadOnlyDictionary<CellRef, CellExtra> Items => _items;
 
@@ -27,6 +30,7 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
             Check(key, value);
             if (!_items.TryGetValue(key, out var old) || old != value)
             {
+                Capture?.KeepExtra(key, old);
                 _items[key] = value;
                 owner.RaiseChanged();
             }
@@ -36,6 +40,7 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
     /// <summary>Sets an extra for a reader, null removes it: no revision, and allowed while the sheet is not loaded.</summary>
     public void Fill(CellRef key, CellExtra? value)
     {
+        Capture?.KeepExtra(key, _items.GetValueOrDefault(key));
         if (value is null)
         {
             _items.Remove(key);
@@ -60,6 +65,7 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
             return false;
         }
 
+        Capture?.KeepExtra(key, old);
         if (kept.Phonetic || kept.ChildXml is not null)
         {
             _items[key] = kept;
@@ -89,6 +95,7 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
             return;
         }
 
+        Capture?.KeepExtra(key, old);
         if (kept.CellMetadata is not null || kept.Phonetic || kept.ChildXml is not null)
         {
             _items[key] = kept;
@@ -103,17 +110,19 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
     {
         Check(key, value);
         _items.Add(key, value);
+        Capture?.KeepExtra(key, null);
         owner.RaiseChanged();
     }
 
     public bool Remove(CellRef key)
     {
         owner.CheckCanChange();
-        if (!_items.Remove(key))
+        if (!_items.Remove(key, out var old))
         {
             return false;
         }
 
+        Capture?.KeepExtra(key, old);
         owner.RaiseChanged();
         return true;
     }
@@ -123,6 +132,11 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
         owner.CheckCanChange();
         if (_items.Count > 0)
         {
+            foreach (var (key, value) in _items)
+            {
+                Capture?.KeepExtra(key, value);
+            }
+
             _items.Clear();
             owner.RaiseChanged();
         }

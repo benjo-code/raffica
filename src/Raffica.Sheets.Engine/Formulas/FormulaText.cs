@@ -111,6 +111,26 @@ public static class FormulaText
         }
     }
 
+    /// <summary>What keeps Excel from reading a formula in its file form, without "=". What it cannot calculate only is no problem here.</summary>
+    public static FormulaProblem Check(string fileText)
+    {
+        ArgumentNullException.ThrowIfNull(fileText);
+        if (fileText.Length > FormulaLimits.Length && Shown(fileText).Length > FormulaLimits.Length)
+        {
+            return FormulaProblem.TooLong;
+        }
+
+        try
+        {
+            Parser.Check(fileText, Lexer.Read(fileText));
+            return FormulaProblem.None;
+        }
+        catch (FormulaException problem)
+        {
+            return problem.Problem;
+        }
+    }
+
     private static string Apply(string text, List<TextEdit> edits)
     {
         if (edits.Count == 0)
