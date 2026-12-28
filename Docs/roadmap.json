@@ -478,6 +478,11 @@
       "date": "2026-12-27",
       "context": "Milestone 5.3",
       "text": "Milestone 5.3 is split into three, as section 7 of the Sheets spec allows and as 5.2 was: 5.3.1 the formula engine, 5.3.2 the editing library with undo and the missing parts of a save, 5.3.3 editing in the app with save and recovery. Each gets its own plan, written when the one before it is done; its tasks and criteria are distributed, none is dropped. The backlog item about the comparer test for sheets that are not loaded is a task of 5.3.2."
+    },
+    {
+      "date": "2026-12-28",
+      "context": "Milestone 5.3.2",
+      "text": "5.3.2 is planned and may be built before 5.3.1 is closed: its only open criterion is the measurement on the Linux laptop, which the owner cannot reach for now."
     }
   ],
   "subprojects": [
@@ -1699,7 +1704,8 @@
         {
           "id": "5.3.2",
           "title": "Sheets: the editing library (5.3b)",
-          "status": "open",
+          "status": "planned",
+          "plan": "superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md",
           "prerequisites": ["5.3.1"],
           "goal": "Every edit of 5.3 is an operation on the model that can be undone and saved.",
           "tasks": [

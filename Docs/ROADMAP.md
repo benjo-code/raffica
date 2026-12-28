@@ -66,7 +66,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | 2026-12-25 |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | 2026-12-27 |
 | 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
-| 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) | – |
 | 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -175,6 +175,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-25 (Milestone 5.2.3):** The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner).
 - **2026-12-27 (Milestone 5.2.3):** The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision "Raffica Sheets: speed and memory budgets (M5.2c)" in `Docs/DECISIONS.md`.
 - **2026-12-27 (Milestone 5.3):** Milestone 5.3 is split into three, as section 7 of the Sheets spec allows and as 5.2 was: 5.3.1 the formula engine, 5.3.2 the editing library with undo and the missing parts of a save, 5.3.3 editing in the app with save and recovery. Each gets its own plan, written when the one before it is done; its tasks and criteria are distributed, none is dropped. The backlog item about the comparer test for sheets that are not loaded is a task of 5.3.2.
+- **2026-12-28 (Milestone 5.3.2):** 5.3.2 is planned and may be built before 5.3.1 is closed: its only open criterion is the measurement on the Linux laptop, which the owner cannot reach for now.
 
 ---
 
@@ -1196,7 +1197,7 @@ Goal: The formulas of a workbook are calculated as Excel does, only those an edi
 - [x] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded) – `SaveOfResultsTests`; Excel script, `Docs/sheets-excel-check.md`, section The engine (5.3a)
 
 ## Milestone 5.3.2 – Sheets: the editing library (5.3b)
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.1
+**Status:** 🟡 planned · **Plan:** [2026-12-28-milestone-05-3b-sheets-editing.md](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) · **Prerequisites:** M5.3.1
 
 Goal: Every edit of 5.3 is an operation on the model that can be undone and saved.
 
