@@ -486,3 +486,19 @@ Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-prob
 - **Colour rules and data validation:** Excel follows the formula for each cell of the range with the rules for cells, and splits the range of a colour rule when its cells no longer agree. A validation goes by its top left cell.
 - **Sheet names without quotes:** letters, digits, `_` and `.`, not beginning with a digit or a point. Quotes come around names like a cell (`A1`, `A01`), like the R1C1 form (`R`, `c`, `RC2`, `R12`, `R1C`) and `TRUE` and `false`. Many other signs need none either (`½`, `x–y`, `x²`, `°`, `“a”`), some do (`€`, `©`, `«`, a space that does not break), and so do names that begin like a cell (`C5–x`); Excel does not read those without quotes.
 - **Excel crashed** three times in a hidden instance (access violation): moving `B:B` to `A1` and `C:F` to `B1`, `A:B` to another sheet while formulas had ranges such as `B2:XFD1048576`, and `A1:XFD1` to another sheet.
+
+## What a shift makes of the rest of a sheet (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Structure`: 55 insertions and deletions on 36 sheets; the 2,016 answers and the differences are in `testdata/sheets-structure`.
+
+- **New cells** look like the ones above them, or on their left in new columns: each cell takes the style of its neighbour, a new row the style, the height and the outline level of the row above, a new column the style, the width and the outline level of the one before it. Being hidden is not taken over. In front of the first row or column nothing is taken over.
+- **Cells that are not there** look as their row or column does, and keep that look when they are moved to a place where the row or column has another: Excel writes them as empty cells with a style.
+- **The end of the sheet:** columns that come in from behind the last one after a deletion look like the last one did.
+- **Merged cells, links and tables** are cells: they go along, get bigger when cells are inserted inside of them, smaller when a part goes, and one merged cell that is left is none. A merge or a table at the end of the sheet moves, while a reference to it would stay there. Where a link leads to does not change.
+- **Colour rules and validations** follow like the ranges in formulas, and a rule is split when its cells no longer agree. A rule for whole columns stays one.
+- **A filter** goes along with whole rows and columns; without its header row it is gone, with the hidden name `_FilterDatabase`. A deleted column takes its criterion with it.
+- **The sort state** of a sheet stays as it is when cells are moved that do not cover its whole width. The cells of a scenario move one by one, and a deleted one leaves the scenario.
+- **Page breaks** move with whole rows and columns, and one on a deleted line goes. A break of a part of the sheet (from a print area) follows cells that cover that part.
+- **Frozen panes** get bigger when lines are inserted among the frozen ones and smaller when some of these are deleted. The selections stay where they were.
+- **Array formulas** are refused when the shift would cut their range; one whose whole range moves goes along.
+- **Saved files:** 130 files that Sheets saved after shifts (every shift of the list on all 36 sheets, and some twenty random edits on each workbook of the corpus) opened in Excel without repair (`tools/excel-open-check.ps1`), among them files with a deleted table and with rules that were split and have the same priority.

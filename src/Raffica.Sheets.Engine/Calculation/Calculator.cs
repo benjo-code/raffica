@@ -44,9 +44,9 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     // The cells to calculate. A cell that reads a waiting one waits too, but for the readers of _unfilled, which are found by the next Run.
     private CellBits _waiting = new();
-    private readonly CellBits _unfilled = new();
-    private readonly CellBits _stale = new();
-    private readonly CellBits _cycles = new();
+    private CellBits _unfilled = new();
+    private CellBits _stale = new();
+    private CellBits _cycles = new();
 
     // The formulas that every change reaches: those that are calculated, and those that cannot be, which are reached once and are stale from then on.
     private readonly CellBits _volatile = new();
@@ -61,9 +61,9 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // that, the arrays that have such a cell or another range, by their first cell, and the formulas without a result, whose values count unless something they read is
     // among these.
     private CellBits? _edited;
-    private readonly CellBits _moved = new();
-    private readonly CellBits _movedArrays = new();
-    private readonly CellBits _undecided = new();
+    private CellBits _moved = new();
+    private CellBits _movedArrays = new();
+    private CellBits _undecided = new();
 
     // Where Prepare is, and what it does at its end.
     private readonly List<(int Sheet, CellRange Range)> _changes = [];
@@ -88,8 +88,8 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private bool _hasUnread;
     private bool _lacksSheet;
     private readonly HashSet<(int Sheet, CellRange Range)> _missedRanges = [];
-    private readonly CellBits _missedResults = new();
-    private readonly CellBits _lacking = new();
+    private CellBits _missedResults = new();
+    private CellBits _lacking = new();
 
     private readonly Stack<(int Sheet, CellRange Range)> _spread = new();
     private readonly List<FormulaCells> _found = [];

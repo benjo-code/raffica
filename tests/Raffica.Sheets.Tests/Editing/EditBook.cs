@@ -92,6 +92,18 @@ internal sealed class EditBook
             .Append($"{Editor.CanUndo}/{Editor.CanRedo}/{Editor.HistoryBytes}/{Editor.HistorySteps}")
             .Append($"{Calculator.WaitingCells}/{Calculator.NotCurrentCells}/{Calculator.CachedValuesAreCurrent}/{Calculator.Evaluations}"));
 
+    /// <summary>
+    /// Keeps a saved workbook in the folder of the environment variable RAFFICA_EXCEL_CHECK_DIR, for a look with Excel: <c>pwsh tools/excel-open-check.ps1</c>. Does
+    /// nothing without it.
+    /// </summary>
+    public static void KeepForExcel(string name, byte[] saved)
+    {
+        if (Environment.GetEnvironmentVariable("RAFFICA_EXCEL_CHECK_DIR") is { Length: > 0 } folder)
+        {
+            File.WriteAllBytes(Path.Combine(folder, name.Replace(':', '-').Replace(' ', '-') + ".xlsx"), saved);
+        }
+    }
+
     public static void AssertSame(Workbook expected, Workbook actual) => Assert.Empty(WorkbookComparer.Differences(expected, actual));
 
     /// <summary>

@@ -27,14 +27,16 @@ public sealed partial class CellStore
     /// </summary>
     /// <param name="before">The older snapshot.</param>
     /// <param name="isSame">Whether two formulas, by their ids, say the same in a cell, so that its value is the result of both.</param>
-    internal List<CellPatch> PatchesTo(CellSnapshot before, Func<CellRef, int, int, bool> isSame)
+    /// <param name="emptied">Ranges that are emptied before the patches are applied: the value of each of their cells counts, whether it is the same now or not.</param>
+    internal List<CellPatch> PatchesTo(CellSnapshot before, Func<CellRef, int, int, bool> isSame, IReadOnlyList<CellRange> emptied)
     {
         var patches = new List<CellPatch>();
         var maker = new PatchMaker(isSame);
         for (var col = 0; col < ColumnCount; col++)
         {
             var old = before.ColumnAt(col);
-            if (old == _columns[col])
+            maker.Emptied = [.. emptied.Where(range => range.First.Col <= col && range.Last.Col >= col)];
+            if (old == _columns[col] && maker.Emptied.Count == 0)
             {
                 continue;
             }
@@ -42,7 +44,7 @@ public sealed partial class CellStore
             for (var i = 0; i < Math.Max(old?.Blocks.Length ?? 0, _columns[col]?.Blocks.Length ?? 0); i++)
             {
                 var (was, now) = (old?.BlockAt(i), _columns[col]?.BlockAt(i));
-                if (was == now)
+                if (was == now && !maker.IsEmptiedIn(i << CellBlock.Shift))
                 {
                     continue;
                 }
@@ -125,13 +127,20 @@ public sealed partial class CellStore
         private readonly long[] _bits = new long[CellBlock.Rows];
         private readonly int[] _ids = new int[CellBlock.Rows];
 
+        /// <summary>The ranges of the column that are emptied.</summary>
+        public List<CellRange> Emptied { get; set; } = [];
+
+        public bool IsEmptiedIn(int top) => Emptied.Exists(range => range.First.Row <= top + CellBlock.Mask && range.Last.Row >= top);
+
         public CellPatch? Compare(CellBlock? was, CellBlock? now, int col, int top)
         {
             var count = 0;
+            var hasEmptied = Emptied.Count > 0 && IsEmptiedIn(top);
             for (var i = 0; i < CellBlock.Rows; i++)
             {
                 var (kind, bits) = (was?.Kinds[i] ?? 0, BitsOf(was, i));
-                if (kind != (now?.Kinds[i] ?? 0) || bits != BitsOf(now, i) || HasOtherResults(was?.FormulaAt(i) ?? -1, now?.FormulaAt(i) ?? -1, new CellRef(top + i, col)))
+                if (kind != (now?.Kinds[i] ?? 0) || bits != BitsOf(now, i) || HasOtherResults(was?.FormulaAt(i) ?? -1, now?.FormulaAt(i) ?? -1, new CellRef(top + i, col))
+                    || (hasEmptied && kind != 0 && Emptied.Exists(range => range.First.Row <= top + i && range.Last.Row >= top + i)))
                 {
                     (_rows[count], _kinds[count], _bits[count++]) = ((ushort)i, kind, bits);
                 }

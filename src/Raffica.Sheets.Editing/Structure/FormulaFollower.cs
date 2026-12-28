@@ -1,0 +1,82 @@
+using System.Buffers;
+using Raffica.Sheets.Engine.Formulas;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Editing.Structure;
+
+/// <summary>What the formulas of a workbook are after a shift, wherever they stand: in cells, names, rules, validations and tables.</summary>
+internal sealed class FormulaFollower
+{
+    // What a formula writes in another way in the name of a column.
+    private static readonly SearchValues<char> s_signs = SearchValues.Create("[]#'@\n\r");
+
+    private readonly Workbook _workbook;
+    private readonly Shift _shift;
+    private readonly string _name;
+    private readonly string _quotedName;
+
+    // The names of tables that go, and of those that lose columns with the names of these; both with the "[" that a formula has behind the name.
+    private readonly List<(string Table, IReadOnlyList<string> Columns)> _lost = [];
+
+    public FormulaFollower(Workbook workbook, Shift shift)
+    {
+        (_workbook, _shift) = (workbook, shift);
+        _name = workbook.Sheets[shift.Sheet].Name;
+        _quotedName = _name.Replace("'", "''", StringComparison.Ordinal);
+    }
+
+    /// <summary>Notes that a table goes, or that columns of it do. A formula that reads them would name something that is not there, which Excel refuses in a file.</summary>
+    /// <param name="table">The name of the table.</param>
+    /// <param name="columns">The columns, none for the whole table.</param>
+    public void Lose(string table, IReadOnlyList<string> columns) => _lost.Add((table + "[", columns));
+
+    /// <summary>Whether a formula can have a reference to the sheet of the shift.</summary>
+    public bool MayRefer(int sheet, string text) => sheet == _shift.Sheet || HasSheetName(text);
+
+    /// <summary>Whether the name of the sheet of the shift is in a text.</summary>
+    public bool HasSheetName(string text) =>
+        text.Contains(_name, StringComparison.OrdinalIgnoreCase) || text.Contains(_quotedName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The formula of a sheet after the shift; the same string when it stays. False when it cannot be followed.</summary>
+    public bool TryFollow(int sheet, string text, out string result, bool isArray = false)
+    {
+        result = text;
+        return !ReadsLost(text) && (!MayRefer(sheet, text) || ReferenceRewrite.TryRewrite(text, sheet, _shift, _workbook, out result, isArray));
+    }
+
+    /// <summary>What a defined name stands for after the shift.</summary>
+    public bool TryFollow(DefinedName name, out string result)
+    {
+        result = name.Formula;
+        return !ReadsLost(name.Formula) && ReferenceRewrite.TryRewriteName(name.Formula, name.SheetIndex, _shift, _workbook, out result);
+    }
+
+    /// <summary>The references in a formula. False when it cannot be read.</summary>
+    public static bool TryReferences(string text, List<Token> references)
+    {
+        try
+        {
+            references.AddRange(Lexer.Read(text).Where(token => token.Kind == TokenKind.Reference));
+            return true;
+        }
+        catch (FormulaException)
+        {
+            return false;
+        }
+    }
+
+    // A name of a column with a sign that is written in another way in a formula cannot be looked for, so it counts as read.
+    private bool ReadsLost(string text)
+    {
+        foreach (var (table, columns) in _lost)
+        {
+            if (text.Contains(table, StringComparison.OrdinalIgnoreCase)
+                && (columns.Count == 0 || columns.Any(column => column.AsSpan().ContainsAny(s_signs) || text.Contains(column, StringComparison.OrdinalIgnoreCase))))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

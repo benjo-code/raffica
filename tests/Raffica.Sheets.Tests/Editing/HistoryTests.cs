@@ -35,6 +35,21 @@ public sealed class HistoryTests
         ["style of columns"] = book => book.Editor.SetStyle(0, Columns("E1:K1"), Bold),
         ["style of rows"] = book => book.Editor.SetStyle(0, Rows("A2:A9"), Red),
         ["style of the sheet"] = book => book.Editor.SetStyle(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), Red),
+        ["inserted rows"] = book => book.Editor.Insert(0, Range("A5:B6"), ShiftKind.InsertRows),
+        ["inserted rows below a styled one"] = book => book.Editor.Insert(0, Range("A8"), ShiftKind.InsertRows),
+        ["inserted columns"] = book => book.Editor.Insert(0, Range("A1:B1"), ShiftKind.InsertColumns),
+        ["inserted columns beside a styled one"] = book => book.Editor.Insert(0, Range("G1"), ShiftKind.InsertColumns),
+        ["inserted cells down"] = book => book.Editor.Insert(0, Range("A3:B4"), ShiftKind.InsertCellsDown),
+        ["inserted cells to the right"] = book => book.Editor.Insert(0, Range("A5:B6"), ShiftKind.InsertCellsRight),
+        ["deleted rows"] = book => book.Editor.Delete(0, Range("A5:B7"), ShiftKind.DeleteRows),
+        ["deleted rows of an array"] = book => book.Editor.Delete(0, Range("A1:A4"), ShiftKind.DeleteRows),
+        ["deleted column that formulas read"] = book => book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteColumns),
+        ["deleted columns with arrays"] = book => book.Editor.Delete(0, Range("B1:D1"), ShiftKind.DeleteColumns),
+        ["deleted cells up"] = book => book.Editor.Delete(0, Range("A2:B3"), ShiftKind.DeleteCellsUp),
+        ["deleted cells to the left"] = book => book.Editor.Delete(0, Range("A5:A6"), ShiftKind.DeleteCellsLeft),
+        ["shift of a sheet that others read"] = book => book.Editor.Insert(1, Range("A1"), ShiftKind.InsertColumns),
+        ["hidden rows"] = book => book.Editor.SetHidden(0, 2, 3, rows: true, hidden: true),
+        ["hidden columns"] = book => book.Editor.SetHidden(0, 4, 3, rows: false, hidden: true),
     };
 
     private static readonly Dictionary<EditRefusal, Func<EditBook, EditOutcome>> s_refused = new()
@@ -613,7 +628,7 @@ public sealed class HistoryTests
     }
 
     // Against a calculator that knows nothing of the edits and calculates everything.
-    private static void AssertCalculated(EditBook book)
+    internal static void AssertCalculated(EditBook book)
     {
         Assert.Equal(0, book.Editor.Failures);
         var values = ValuesOf(book.Workbook);

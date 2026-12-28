@@ -5,7 +5,7 @@ namespace Raffica.Sheets.Model;
 /// <summary>
 /// What an edit has replaced in a sheet, for its undo. It is made by <see cref="Worksheet.Capture"/> before the edit and holds, once <see cref="Shrink"/> was called
 /// after it, only what is different now: the former values, styles and formulas of cells, each kind of them on its own, so that a result that was calculated since
-/// then is not put back with a style; rows, extras of cells, ranges of array formulas; and whole lists.
+/// then is not put back with a style; rows, extras of cells, ranges of array formulas; whole lists; and the view, which changes when frozen rows or columns come or go.
 /// </summary>
 internal sealed class SheetState
 {
@@ -33,10 +33,16 @@ internal sealed class SheetState
 
     public IReadOnlyList<ListState> Lists { get; private set; } = [];
 
+    /// <summary>The view before and after the edit, null when it is the same one. What the user did with the view since then is not taken back.</summary>
+    public (SheetView Before, SheetView After)? View { get; private set; }
+
+    /// <summary>Whether cells went to other places, and the normal formulas with them, which know where they are.</summary>
+    public bool HasMoved { get; private set; }
+
     /// <summary>About the memory this takes.</summary>
     public long Bytes { get; private set; }
 
-    public bool IsEmpty => Cells.Count + _rows.Count + _extras.Count + _arrays.Count + Lists.Count == 0;
+    public bool IsEmpty => Cells.Count + _rows.Count + _extras.Count + _arrays.Count + Lists.Count == 0 && View is null;
 
     /// <summary>Whether a value or a formula is among it.</summary>
     public bool HasContents => Cells.Any(patch => patch.Values is not null || patch.Formulas is not null);
@@ -54,6 +60,8 @@ internal sealed class SheetState
     public void KeepExtra(CellRef at, CellExtra? extra) => _extras.TryAdd(at, extra);
 
     public void KeepArray(int formula, CellRange range) => _arrays.TryAdd(formula, range);
+
+    public void KeepMove() => HasMoved = true;
 
     /// <summary>Ends the edit: lets go of all that is the same as before.</summary>
     public void Shrink()
@@ -75,6 +83,7 @@ internal sealed class SheetState
             }
         }
 
+        var emptied = EmptiedByRestore();
         foreach (var (formula, range) in _arrays.ToList())
         {
             if (_sheet.Formulas.At(formula).More?.Range == range)
@@ -83,10 +92,22 @@ internal sealed class SheetState
             }
         }
 
-        Cells = _sheet.Cells.PatchesTo(Marks.Cells.Snapshot, HasSameText);
+        View = _sheet.View == Marks.View ? null : (Marks.View, _sheet.View);
+        Cells = _sheet.Cells.PatchesTo(Marks.Cells.Snapshot, HasSameText, emptied);
         IsReadByFormulas = HasContents || _arrays.Count > 0 || Lists.Any(list => list.IsReadByFormulas)
             || _rows.Any(row => row.Value is { Hidden: true } != _sheet.RowInfos.GetValueOrDefault(row.Key) is { Hidden: true });
-        Bytes = 512 + Cells.Sum(patch => patch.Bytes) + Lists.Sum(list => list.Bytes) + (_rows.Values.Sum(row => 64 + SizeOf(row))) + _extras.Values.Sum(extra => 64 + SizeOf(extra)) + (_arrays.Count * 64L);
+
+        // What has only gone to another place takes no memory of its own.
+        var kept = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (HasMoved)
+        {
+            kept.UnionWith(_sheet.RowInfos.Values);
+            kept.UnionWith(_sheet.ExtraItems.Values);
+        }
+
+        Bytes = 512 + Cells.Sum(patch => patch.Bytes) + Lists.Sum(list => list.Bytes) + (_arrays.Count * 64L)
+            + _rows.Values.Sum(row => 64 + (row is null || kept.Contains(row) ? 0 : SizeOf(row))) + _extras.Values.Sum(extra => 64 + (extra is null || kept.Contains(extra) ? 0 : SizeOf(extra)))
+            + (View is { } view ? 256 + SizeOf(view.Before.Xml) + SizeOf(view.After.Xml) : 0);
     }
 
     /// <summary>Takes the edit back at once, as if it had not been made: revisions too. Nothing else may have changed the sheet since <see cref="Worksheet.Capture"/>.</summary>
@@ -129,9 +150,43 @@ internal sealed class SheetState
         return false;
     }
 
-    /// <summary>Whether two formulas of single cells read the same in a cell: a shared one, and the one that a cell got instead when the first of the group went.</summary>
+    /// <summary>
+    /// The ranges that <see cref="Worksheet.Restore"/> empties before it puts the values back: those of array formulas that come, go or get another range.
+    /// </summary>
+    private List<CellRange> EmptiedByRestore()
+    {
+        var ranges = new List<CellRange>();
+        foreach (var id in _sheet.Formulas.Ranged)
+        {
+            ref readonly var formula = ref _sheet.Formulas.At(id);
+            var (anchor, now) = (formula.Anchor, formula.More!.Range ?? new CellRange(formula.Anchor, formula.Anchor));
+            var before = _arrays.GetValueOrDefault(id, now);
+            var (wasLive, isLive) = (id < Marks.Formulas && Marks.Cells.Snapshot.Formula(anchor.Row, anchor.Col) == id, _sheet.Cells.Formula(anchor.Row, anchor.Col) == id);
+            if (wasLive == isLive && (before == now || !isLive))
+            {
+                continue;
+            }
+
+            if (wasLive && before.First != before.Last)
+            {
+                ranges.Add(before);
+            }
+
+            if (isLive && now.First != now.Last)
+            {
+                ranges.Add(now);
+            }
+        }
+
+        return ranges;
+    }
+
+    /// <summary>
+    /// Whether two formulas of single cells read the same in a cell: a shared one, and the one that a cell got instead when the first of the group went. After a move the
+    /// other one is the formula of another cell, which an undo needs there.
+    /// </summary>
     private bool HasSameText(CellRef at, int a, int b) =>
-        _sheet.Formulas[a].Kind is FormulaKind.Normal or FormulaKind.Shared && _sheet.Formulas[b].Kind is FormulaKind.Normal or FormulaKind.Shared
+        !HasMoved && _sheet.Formulas[a].Kind is FormulaKind.Normal or FormulaKind.Shared && _sheet.Formulas[b].Kind is FormulaKind.Normal or FormulaKind.Shared
         && string.Equals(_sheet.Formulas.TextAt(a, at), _sheet.Formulas.TextAt(b, at), StringComparison.Ordinal);
 
     /// <summary>About the memory of something a list, a row or a cell has.</summary>
@@ -149,13 +204,14 @@ internal sealed class SheetState
         Hyperlink link => 80 + SizeOf(link.Target) + SizeOf(link.Location) + SizeOf(link.Display) + SizeOf(link.Tooltip) + SizeOf(link.OtherAttributes),
         SheetTable table => 96 + SizeOf(table.Name) + table.Columns.Sum(SizeOf) + SizeOf(table.StyleName) + SizeOf(table.Xml),
         UnknownElement element => 40 + SizeOf(element.LocalName) + SizeOf(element.Xml),
+        DefinedName name => 72 + SizeOf(name.Name) + SizeOf(name.Formula) + SizeOf(name.OtherAttributes),
         IReadOnlyList<RawAttr> attributes => attributes.Sum(a => 32 + SizeOf(a.Value)),
         _ => 64,
     };
 }
 
 /// <summary>What a sheet and its workbook said of themselves before an edit.</summary>
-internal sealed record SheetMarks(CellMarks Cells, int Formulas, long Revision, bool ResultsChanged, bool ChangedCells, bool ChangedInputs);
+internal sealed record SheetMarks(CellMarks Cells, int Formulas, SheetView View, long Revision, bool ResultsChanged, bool ChangedCells, bool ChangedInputs);
 
 /// <summary>What a cell store was before an edit.</summary>
 internal sealed record CellMarks(CellSnapshot Snapshot, int RowCount, long Revision, long FormulaRevision);

@@ -65,6 +65,12 @@ public sealed partial class Worksheet : IChangeOwner
     /// <summary>Whether a cell of the read file has a formula this model has no text for, so that the cell is a plain value here and in every file written from it.</summary>
     public bool HasLostFormulas { get; internal set; }
 
+    /// <summary>
+    /// Whether the file has something with places on this sheet that no edit can move: a pivot table that stands here or takes its data from here, cells of an XML map,
+    /// or a part that is not known.
+    /// </summary>
+    internal bool HasFixedParts { get; set; }
+
     public CellStore Cells { get; }
 
     public FormulaTable Formulas { get; } = new();
@@ -260,19 +266,7 @@ public sealed partial class Worksheet : IChangeOwner
             GiveOwnFormula(cell, Cells.Formula(cell.Row, cell.Col));
         }
 
-        var (col, columnStyle) = (-1, 0);
-        foreach (var cell in StoredCells(s_all, (block, index, _) => block.Styles?[index] == CellBlock.BlankStyle && block.Kinds[index] == 0 && block.FormulaAt(index) < 0))
-        {
-            if (cell.Col != col)
-            {
-                (col, columnStyle) = (cell.Col, ColumnStyle(cell.Col));
-            }
-
-            if (StyleAround(cell, columnStyle) == 0)
-            {
-                Cells.ClearBlank(cell.Row, cell.Col);
-            }
-        }
+        TidyBlanks(s_all);
     }
 
     internal void MarkClean()

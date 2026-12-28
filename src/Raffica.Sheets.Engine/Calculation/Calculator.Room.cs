@@ -15,7 +15,7 @@ public sealed partial class Calculator
     private (long Cells, long Blocks)? _used;
 
     // The arrays without room with what they need, whether cells have come free since they were asked last, and how often they were asked in this calculation.
-    private readonly Dictionary<Cell, Need> _crowded = [];
+    private Dictionary<Cell, Need> _crowded = [];
     private bool _hasFreed;
     private int _crowdedRounds;
 

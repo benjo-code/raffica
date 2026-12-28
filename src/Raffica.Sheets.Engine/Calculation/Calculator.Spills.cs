@@ -22,7 +22,7 @@ public sealed partial class Calculator
     private const int CellsPerCheck = 16_384;
 
     // The cells that wait with the array formula that fills them.
-    private readonly CellBits _filledWaiting = new();
+    private CellBits _filledWaiting = new();
 
     // The ranges with more than one cell, and those that a formula with #SPILL! wants.
     private RangeIndex _filled = new();
@@ -32,17 +32,17 @@ public sealed partial class Calculator
     // Those of these that are wanted by a formula whose place is in doubt, how many such formulas there are, and those that Reset has lost sight of with their cells.
     private RangeIndex _doubted = new();
     private int _doubts;
-    private readonly List<(Cell Cell, CellRange Range)> _lostDoubts = [];
+    private List<(Cell Cell, CellRange Range)> _lostDoubts = [];
 
     // Whether the next calculation asks all that are in doubt again.
     private bool _asksDoubts;
 
     // The arrays that were calculated since it was asked last whose place is in doubt.
-    private readonly HashSet<Cell> _placed = [];
+    private HashSet<Cell> _placed = [];
 
     // The arrays that are stale and too large for a bit per cell, with their ranges. The cells that are there have one all the same.
-    private readonly HashSet<Cell> _largeStale = [];
-    private readonly RangeIndex _largeStaleRanges = new();
+    private HashSet<Cell> _largeStale = [];
+    private RangeIndex _largeStaleRanges = new();
 
     // The arrays whose range has changed since the calculation began, and those to calculate again after one has changed.
     private readonly List<ArrayCells> _changedArrays = [];

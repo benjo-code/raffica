@@ -9,7 +9,6 @@ public sealed partial class Worksheet
 
     /// <summary>
     /// Begins an edit. What it changes, wherever that is, is found by comparing afterwards, so no range is asked for: cells far from an edited one can change with it.
-    /// The view of the sheet is not part of it.
     /// </summary>
     internal SheetState Capture()
     {
@@ -19,7 +18,7 @@ public sealed partial class Worksheet
             throw new InvalidOperationException("The edit before was not ended.");
         }
 
-        _capture = new SheetState(this, new SheetMarks(Cells.Mark(), Formulas.Count, Revision, ResultsChanged, _workbook.ChangedCells, _workbook.ChangedInputs));
+        _capture = new SheetState(this, new SheetMarks(Cells.Mark(), Formulas.Count, _view, Revision, ResultsChanged, _workbook.ChangedCells, _workbook.ChangedInputs));
         _extras.Capture = _capture;
         foreach (var list in CapturedLists)
         {
@@ -66,7 +65,13 @@ public sealed partial class Worksheet
         }
 
         Cells.Revert(marks.Cells);
+        if (state.HasMoved)
+        {
+            SetAnchors(s_all);
+        }
+
         Formulas.TrimTo(marks.Formulas);
+        _view = marks.View;
         (Revision, ResultsChanged) = (marks.Revision, marks.ResultsChanged);
         (_workbook.ChangedCells, _workbook.ChangedInputs) = (marks.ChangedCells, marks.ChangedInputs);
     }
@@ -99,6 +104,24 @@ public sealed partial class Worksheet
         foreach (var patch in state.Cells)
         {
             Cells.Apply(patch);
+            for (var i = 0; i < patch.Formulas?.Count; i++)
+            {
+                if (patch.Formulas[i] > 0)
+                {
+                    Formulas.SetAnchor(patch.Formulas[i] - 1, new CellRef(patch.Top + patch.Formulas.RowAt(i), patch.Col));
+                }
+            }
+        }
+
+        if (state.HasMoved)
+        {
+            _capture?.KeepMove();
+        }
+
+        if (state.View is { } view && (view.After.FrozenRows, view.After.FrozenColumns) == (_view.FrozenRows, _view.FrozenColumns))
+        {
+            // Only the panes are part of an edit. What is changed beside the history stays: how the sheet is shown, by the user, and the text of the XML, by a save.
+            _view = view.Before with { ZoomPercent = _view.ZoomPercent, ShowGridLines = _view.ShowGridLines, RightToLeft = _view.RightToLeft };
         }
 
         foreach (var (row, info) in state.Rows)
@@ -139,7 +162,7 @@ public sealed partial class Worksheet
 
             if (state.FormulaOf(anchor) is { } other && other != id)
             {
-                EmptyResults(anchor, range);
+                EmptyResults(anchor, range, keepsExtras: true);
                 freed.Add(range);
             }
             else if (!state.Arrays.ContainsKey(id) && IsDynamicArray(Formulas[id]) && state.HasContentsIn(range))

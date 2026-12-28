@@ -115,11 +115,17 @@ public enum XlsxSaveProblem
 
     /// <summary>A part written from the workbook cannot be read back, or holds something else than the workbook.</summary>
     ModelNotReadable,
+
+    /// <summary>
+    /// Rows, columns or cells came or went, and the file has pictures, charts, notes or controls that would have to follow them. Such a file cannot be saved yet, not under
+    /// another name either.
+    /// </summary>
+    CellsMoved,
 }
 
 /// <summary>
 /// The file would have been damaged or refused by Excel, so the target was left as it was. A <see cref="XlsxSaveProblem.TableHeader"/> can be put right by the user at
-/// <see cref="Cell"/>; the other problems were found in the written file before it took the place of the target, and name a part.
+/// <see cref="Cell"/>, and <see cref="XlsxSaveProblem.CellsMoved"/> by an undo; the other problems were found in the written file before it took the place of the target, and name a part.
 /// The message is a fixed sentence with at most a part name, and there is no inner exception, whose message could hold content.
 /// </summary>
 public sealed class XlsxSaveException : Exception
@@ -127,6 +133,9 @@ public sealed class XlsxSaveException : Exception
     public XlsxSaveException(XlsxSaveProblem problem, string partName)
         : base($"The written file failed its check ({problem}) at the part '{XlsxLimitException.Printable(partName)}'.") =>
         (Problem, PartName) = (problem, XlsxLimitException.Printable(partName));
+
+    internal XlsxSaveException(XlsxSaveProblem problem)
+        : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName) = (problem, string.Empty);
 
     internal XlsxSaveException(XlsxSaveProblem problem, int sheetIndex, CellRef cell)
         : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName, SheetIndex, Cell) = (problem, string.Empty, sheetIndex, cell);

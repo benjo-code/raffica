@@ -19,6 +19,13 @@
   of the shift, the home, and the formula as Excel shows it before and after.
   ReferenceRewriteTests compares Raffica Sheets with that file. testdata/sheets-shifts/README.md says more.
 
+  -Structure asks what inserted and deleted cells make of everything else on a sheet. The folder has the objects (objects.tsv, "name<TAB>XML
+  before the rows<TAB>rows<TAB>XML after them<TAB>names<TAB>table") and the shifts (shifts.tsv, "kind<TAB>area"). The script writes a workbook
+  with a sheet for each object, lets Excel do each shift on every sheet of a copy and saves it. The output has a line for each: the two fields
+  of the shift, the object and a summary of its sheet in the saved file, "refused" when Excel does not do it, or "same" when the summary is that
+  of the shift "None", which has to be the first.
+  ExcelStructureTests compares Raffica Sheets with that file. testdata/sheets-structure/README.md says more.
+
   Excel runs hidden in an instance of the script's own; the script refuses to run while another Excel is open. The output holds counts, nothing
   else. The exit code is 0, or 101 for bad arguments, an Excel that cannot be used or any other failure; the output file is written only when
   it is 0.
@@ -27,13 +34,16 @@
   pwsh tools/excel-edit-probe.ps1 -Entry
 .EXAMPLE
   pwsh tools/excel-edit-probe.ps1 -References
+.EXAMPLE
+  pwsh tools/excel-edit-probe.ps1 -Structure
 #>
 param(
     [switch]$Entry,
     [switch]$References,
+    [switch]$Structure,
     [string]$Cases = (Join-Path $PSScriptRoot '../testdata/sheets-entry/inputs.tsv'),
-    [string]$Shifts = (Join-Path $PSScriptRoot '../testdata/sheets-shifts'),
-    [string]$Out = (Join-Path $PSScriptRoot $(if ($References) { '../testdata/sheets-shifts/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
+    [string]$Shifts = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure' } else { '../testdata/sheets-shifts' })),
+    [string]$Out = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure/excel.tsv' } elseif ($References) { '../testdata/sheets-shifts/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,7 +57,9 @@ $errorNames = @{
     -2146826288 = '#NULL!'; -2146826281 = '#DIV/0!'; -2146826273 = '#VALUE!'; -2146826265 = '#REF!'; -2146826259 = '#NAME?'
     -2146826252 = '#NUM!'; -2146826246 = '#N/A'; -2146826243 = '#SPILL!'; -2146826238 = '#CALC!'
 }
-$CannotEnter = -2146827284   # what Excel answers to an entry it does not take
+$CannotEnter = -2146827284   # what Excel answers to an entry or a shift it does not take
+$main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+$rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 
 function Stop-WithUsage { param([string]$Message) [Console]::Error.WriteLine("excel-edit-probe: $Message"); exit $Failed }
 
@@ -251,7 +263,174 @@ function Read-AllShifts {
     }
 }
 
-if ($Entry -eq $References) { Stop-WithUsage 'say what to ask: -Entry or -References' }
+function Write-StructureBook {
+    <# A workbook with a sheet for each object of objects.tsv: "name, XML before the rows, rows, XML after them, names, table". #>
+    param([string]$Path, [object[]]$Objects)
+    $content = 'application/vnd.openxmlformats-officedocument.spreadsheetml.'
+    $parts = [ordered]@{}
+    $types, $sheets, $names, $links = '', '', '', ''
+    for ($i = 1; $i -le $Objects.Count; $i++) {
+        $name, $before, $rows, $after, $sheetNames, $table = $Objects[$i - 1]
+        $sheets += "<sheet name=""$name"" sheetId=""$i"" r:id=""rId$i""/>"
+        $links += "<Relationship Id=""rId$i"" Type=""$rel/worksheet"" Target=""worksheets/sheet$i.xml""/>"
+        $types += "<Override PartName=""/xl/worksheets/sheet$i.xml"" ContentType=""${content}worksheet+xml""/>"
+        foreach ($entry in $sheetNames.Split(';', [StringSplitOptions]::RemoveEmptyEntries)) {
+            $key, $hidden, $formula = $entry.Split('|')
+            $names += "<definedName name=""$key"" localSheetId=""$($i - 1)"" hidden=""$hidden"">$formula</definedName>"
+        }
+        if ($table) {
+            $after += '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>'
+            $parts["xl/worksheets/_rels/sheet$i.xml.rels"] = "<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships""><Relationship Id=""rId1"" Type=""$rel/table"" Target=""../tables/table$i.xml""/></Relationships>"
+            $parts["xl/tables/table$i.xml"] = $table
+            $types += "<Override PartName=""/xl/tables/table$i.xml"" ContentType=""${content}table+xml""/>"
+        }
+        $parts["xl/worksheets/sheet$i.xml"] = "<worksheet xmlns=""$main"" xmlns:r=""$rel"">$before<sheetData>$rows</sheetData>$after</worksheet>"
+    }
+    $formats = (1..4 | ForEach-Object { "<numFmt numFmtId=""$(200 + $_)"" formatCode=""&quot;s$_&quot;0""/>" }) -join ''
+    $xfs = (1..4 | ForEach-Object { "<xf numFmtId=""$(200 + $_)"" fontId=""0"" fillId=""0"" borderId=""0"" xfId=""0"" applyNumberFormat=""1""/>" }) -join ''
+    $plain = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0"'
+    $parts['xl/styles.xml'] = "<styleSheet xmlns=""$main""><numFmts count=""4"">$formats</numFmts><fonts count=""1""><font><sz val=""11""/><name val=""Calibri""/></font></fonts><fills count=""2""><fill><patternFill patternType=""none""/></fill><fill><patternFill patternType=""gray125""/></fill></fills><borders count=""1""><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=""1"">$plain/></cellStyleXfs><cellXfs count=""5"">$plain xfId=""0""/>$xfs</cellXfs><cellStyles count=""1""><cellStyle name=""Normal"" xfId=""0"" builtinId=""0""/></cellStyles><dxfs count=""1""><dxf><font><color rgb=""FF9C0006""/></font></dxf></dxfs></styleSheet>"
+    $links += "<Relationship Id=""rIdStyles"" Type=""$rel/styles"" Target=""styles.xml""/>"
+    $parts['xl/_rels/workbook.xml.rels'] = "<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships"">$links</Relationships>"
+    $parts['xl/workbook.xml'] = "<workbook xmlns=""$main"" xmlns:r=""$rel""><sheets>$sheets</sheets><definedNames>$names</definedNames></workbook>"
+    $parts['_rels/.rels'] = "<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships""><Relationship Id=""rId1"" Type=""$rel/officeDocument"" Target=""xl/workbook.xml""/></Relationships>"
+    $parts['[Content_Types].xml'] = "<Types xmlns=""http://schemas.openxmlformats.org/package/2006/content-types""><Default Extension=""rels"" ContentType=""application/vnd.openxmlformats-package.relationships+xml""/><Default Extension=""xml"" ContentType=""application/xml""/><Override PartName=""/xl/workbook.xml"" ContentType=""${content}sheet.main+xml""/><Override PartName=""/xl/styles.xml"" ContentType=""${content}styles+xml""/>$types</Types>"
+    $zip = [IO.Compression.ZipFile]::Open($Path, 'Create')
+    try {
+        foreach ($part in $parts.Keys) {
+            $writer = [IO.StreamWriter]::new($zip.CreateEntry($part).Open(), [Text.UTF8Encoding]::new($false))
+            try { $writer.Write($parts[$part]) } finally { $writer.Dispose() }
+        }
+    }
+    finally { $zip.Dispose() }
+}
+
+function Read-Part {
+    param($Zip, [string]$Name)
+    $entry = $Zip.GetEntry($Name)
+    if ($null -eq $entry) { return $null }
+    $reader = [IO.StreamReader]::new($entry.Open())
+    try { $xml = [xml]::new(); $xml.PreserveWhitespace = $true; $xml.LoadXml($reader.ReadToEnd()); , $xml } finally { $reader.Dispose() }
+}
+
+function Get-Summary {
+    <# An element as "name(attribute=value,...){children}", the attributes in ordinal order and without those that say nothing of a place. #>
+    param($Element, [string[]]$Styles)
+    $leftOut = 'spans', 'dyDescent', 'uid', 'customFormat', 'count', 'manualBreakCount', 'tabSelected', 'workbookViewId', 't', 'bestFit', 'id', 'priority', 'dxfId', 'headerRowCount'
+    $attributes = [Collections.Generic.List[string]]::new()
+    foreach ($attribute in $Element.Attributes) {
+        if ($attribute.Prefix -eq 'xmlns' -or $attribute.Name -eq 'xmlns') { continue }
+        if ($attribute.LocalName -cin $leftOut -and -not ($Element.LocalName -ceq 'brk' -and $attribute.LocalName -ceq 'id')) { continue }
+        $value = $attribute.Value
+        if ($attribute.LocalName -cin 's', 'style') { $value = $Styles[[int]$value]; if ($value -eq '') { continue } }
+        if ($attribute.LocalName -cin 'ht', 'width') { $value = [Math]::Round([double]::Parse($value, [Globalization.CultureInfo]::InvariantCulture)).ToString([Globalization.CultureInfo]::InvariantCulture) }
+        $attributes.Add($attribute.LocalName + '=' + $value)
+    }
+    $attributes.Sort([StringComparer]::Ordinal)
+    $children = foreach ($child in $Element.ChildNodes) { if ($child -is [Xml.XmlElement]) { Get-Summary $child $Styles } else { $child.Value } }
+    $Element.LocalName + $(if ($attributes.Count) { '(' + ($attributes -join ',') + ')' }) + $(if ($children) { '{' + (@($children) -join ' ') + '}' })
+}
+
+function Read-StructureBook {
+    <# The summary of every sheet of a saved workbook, by its name. #>
+    param([string]$Path)
+    $kept = 'sheetViews', 'cols', 'sheetData', 'protectedRanges', 'scenarios', 'autoFilter', 'sortState', 'mergeCells', 'conditionalFormatting', 'dataValidations', 'hyperlinks', 'rowBreaks', 'colBreaks', 'ignoredErrors'
+    $zip = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $styles = Read-Part $zip 'xl/styles.xml'
+        $codes = @{}
+        foreach ($format in $styles.GetElementsByTagName('numFmt', $main)) { $codes[$format.GetAttribute('numFmtId')] = $format.GetAttribute('formatCode').Trim('0').Trim('"') }
+        $xfs = @(foreach ($xf in $styles.GetElementsByTagName('cellXfs', $main)[0].ChildNodes) { [string]$codes[$xf.GetAttribute('numFmtId')] })
+        $book = Read-Part $zip 'xl/workbook.xml'
+        $table = Read-Part $zip 'xl/sharedStrings.xml'   # none without a text
+        $strings = @(if ($null -ne $table) { foreach ($item in $table.GetElementsByTagName('si', $main)) { $item.InnerText } })
+        $answers = [ordered]@{}
+        $index = 0
+        foreach ($sheet in $book.GetElementsByTagName('sheet', $main)) {
+            $index++
+            $xml = Read-Part $zip "xl/worksheets/sheet$index.xml"
+            foreach ($value in @($xml.GetElementsByTagName('v', $main))) { if ($value.ParentNode.GetAttribute('t') -ceq 's') { $value.InnerText = $strings[[int]$value.InnerText] } }
+            $items = [Collections.Generic.List[string]]::new()
+            foreach ($child in $xml.DocumentElement.ChildNodes) { if ($child.LocalName -cin $kept) { $items.Add((Get-Summary $child $xfs)) } }
+            $links = Read-Part $zip "xl/worksheets/_rels/sheet$index.xml.rels"
+            foreach ($link in @(if ($null -ne $links) { $links.DocumentElement.ChildNodes })) {
+                if ($link.GetAttribute('Type').EndsWith('/table')) { $items.Add((Get-Summary (Read-Part $zip ('xl/' + $link.GetAttribute('Target').Substring(3))).DocumentElement $xfs)) }
+            }
+            foreach ($name in $book.GetElementsByTagName('definedName', $main)) {
+                if ($name.GetAttribute('localSheetId') -eq "$($index - 1)") { $items.Add($name.GetAttribute('name') + '=' + $name.InnerText) }
+            }
+            $answers[$sheet.GetAttribute('name')] = $items -join ' '
+        }
+        $answers
+    }
+    finally { $zip.Dispose() }
+}
+
+function Read-Structure {
+    <# What a shift, done on each sheet, makes of the workbook: lines of the output file. #>
+    param($App, [string[]]$Shift, [string]$Base, [string]$Folder, [Collections.IDictionary]$Unshifted)
+    $saved = Join-Path $Folder ("$($Shift[0])-$($Shift[1])".Replace(':', '-') + '.xlsx')
+    $refused = @{}
+    $workbook = $App.Workbooks.Open($Base)
+    try {
+        foreach ($sheet in @($workbook.Worksheets)) {
+            if ($Shift[0] -ceq 'None') { continue }
+            try { Invoke-Shift $workbook $Shift[0] $sheet.Range($Shift[1]) '' '' }
+            catch {
+                $cause = $_.Exception
+                while ($null -ne $cause.InnerException) { $cause = $cause.InnerException }
+                if ($cause.HResult -ne $CannotEnter) { throw }
+                $refused[$sheet.Name] = $true
+            }
+        }
+        $workbook.SaveAs($saved, 51)
+    }
+    finally { $workbook.Close($false) }
+    $answers = Read-StructureBook $saved
+    foreach ($name in $answers.Keys) {
+        if ($Shift[0] -ceq 'None') { $Unshifted[$name] = $answers[$name] }
+        $answer = $(if ($refused[$name]) { 'refused' } elseif ($Shift[0] -cne 'None' -and $answers[$name] -ceq $Unshifted[$name]) { 'same' } else { $answers[$name] })
+        ($Shift[0], $Shift[1], $name, $answer) -join "`t"
+    }
+}
+
+function Read-AllStructures {
+    <# The lines of the output file of -Structure. #>
+    param($App, [object[]]$Objects, [object[]]$Lines)
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('excel-structure-' + [guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $folder)
+    try {
+        $base = Join-Path $folder 'base.xlsx'
+        Write-StructureBook $base $Objects
+        $unshifted = @{}
+        foreach ($line in $Lines) {
+            Read-Structure $App $line $base $folder $unshifted
+            [GC]::Collect()   # lets go of the objects of Excel
+        }
+    }
+    finally { Remove-Item -LiteralPath $folder -Recurse -Force }
+}
+
+if (@($Entry, $References, $Structure | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References or -Structure' }
+if ($Structure) {
+    $objects = @(Read-Table 'objects.tsv' 6)
+    $lines = @(Read-Table 'shifts.tsv' 2)
+    if ($lines.Count -eq 0 -or $lines[0][0] -cne 'None') { Stop-WithUsage 'the first shift is not None' }
+    $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
+    try {
+        'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
+        $answers = @(Read-AllStructures $instance.App $objects $lines)
+    }
+    catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
+    finally { Stop-ExcelInstance $instance }
+    "shifts: $($lines.Count)"
+    "answers: $($answers.Count)"
+    try { [IO.File]::WriteAllText($Out, (($answers | ForEach-Object { $_ + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
+    catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }
+    exit 0
+}
+
 if ($References) {
     $names = @(Read-Table 'sheets.txt' 1 | ForEach-Object { $_[0] })
     $formulas = @(Read-Table 'formulas.tsv' 3)

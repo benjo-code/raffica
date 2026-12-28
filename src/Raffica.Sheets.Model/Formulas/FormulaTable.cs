@@ -67,6 +67,17 @@ public sealed class FormulaTable
         return id;
     }
 
+    /// <summary>Says where the cell of a normal formula is now. Its text is the one that this cell reads.</summary>
+    internal void SetAnchor(int id, CellRef anchor)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
+        ref var entry = ref _chunks[id >> Shift][id & (ChunkSize - 1)];
+        if ((entry.More?.Kind ?? FormulaKind.Normal) == FormulaKind.Normal)
+        {
+            entry = entry with { Anchor = anchor };
+        }
+    }
+
     /// <summary>Gives an array or data table formula another range.</summary>
     internal void SetRange(int id, CellRange range)
     {

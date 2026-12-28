@@ -46,6 +46,11 @@ internal sealed class SavePlan
             throw new NotSupportedException("A sheet or a styles part cannot be added to a file yet.");
         }
 
+        if (workbook.Shifts.Count > 0 && package.FixedParts.HasToMove(workbook.Shifts.Select(each => package.Sheets[each.Shift.Sheet].Part).Distinct()))
+        {
+            throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
+        }
+
         var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll)).ToList();
         Sheets = sheets;
         var tables = sheets.ConvertAll(sheet => MatchTables(sheet, tableParts(sheet)));

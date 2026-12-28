@@ -7,6 +7,7 @@ public sealed class Workbook : IChangeOwner
     private int _activeSheet;
     private CalcSettings _calc = new(false, false, []);
     private long _cleanRevision;
+    private readonly List<RecordedShift> _shifts = [];
 
     public Workbook()
     {
@@ -86,6 +87,11 @@ public sealed class Workbook : IChangeOwner
     public bool ChangedInputs { get; internal set; }
 
     /// <summary>
+    /// The shifts of cells since the workbook was read or saved, in their order. What the model does not hold (pictures, charts, notes) has to follow them in a save.
+    /// </summary>
+    internal IReadOnlyList<RecordedShift> Shifts => _shifts;
+
+    /// <summary>
     /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
     /// </summary>
     public int FirstSheetToShow() => IsToShow(_activeSheet) ? _activeSheet : _sheets.FindIndex(IsToShow);
@@ -122,9 +128,33 @@ public sealed class Workbook : IChangeOwner
         _sheets[index] = new Worksheet(this, index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
     }
 
+    internal void AddShift(RecordedShift shift) => _shifts.Add(shift);
+
+    /// <summary>Takes the last shift back out. False when it is another one, or was saved.</summary>
+    internal bool RemoveShift(RecordedShift shift)
+    {
+        if (_shifts.Count == 0 || !ReferenceEquals(_shifts[^1], shift))
+        {
+            return false;
+        }
+
+        _shifts.RemoveAt(_shifts.Count - 1);
+        return true;
+    }
+
+    /// <summary>Begins an edit that changes names, as <see cref="Worksheet.Capture"/> does for a sheet. It is taken back after the sheets.</summary>
+    internal WorkbookState Capture()
+    {
+        ((ICapturedList)Names).Capture();
+        return new WorkbookState(this, Revision, ChangedCells, ChangedInputs);
+    }
+
+    internal void Revert(WorkbookState state) => (Revision, ChangedCells, ChangedInputs) = (state.Revision, state.ChangedCells, state.ChangedInputs);
+
     /// <summary>Makes the present state the clean one, of the workbook, its styles and every sheet.</summary>
     internal void MarkClean()
     {
+        _shifts.Clear();
         _cleanRevision = Revision;
         ChangedCells = false;
         ChangedInputs = false;

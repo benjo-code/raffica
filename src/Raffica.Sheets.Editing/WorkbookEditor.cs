@@ -70,17 +70,19 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <summary>Makes an edit as one step.</summary>
     /// <param name="changed">The ranges the user edits: what the calculator is told and the outcome says.</param>
     /// <param name="sheets">Every sheet that <paramref name="work"/> changes, once.</param>
-    /// <param name="work">Changes the sheets. What it cannot do has to be refused before.</param>
-    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IReadOnlyList<int> sheets, Action work) =>
+    /// <param name="work">Changes the sheets, and the names when cells move. What it cannot do has to be refused before.</param>
+    /// <param name="moved">Where cells go, null when they stay.</param>
+    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IReadOnlyList<int> sheets, Action work, MovedCells? moved = null) =>
         Change(
             changed,
             sheets,
+            moved,
             () =>
             {
                 var lists = sheets.Select(sheet => (Sheet: workbook.Sheets[sheet], Filled: UnknownXml.FilledLists(workbook.Sheets[sheet]))).ToList();
                 work();
                 lists.ForEach(each => UnknownXml.RemoveEmptied(each.Sheet, each.Filled));
-                return [];
+                return moved?.Told ?? [];
             },
             step =>
             {
@@ -102,7 +104,13 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
         Change(
             step.Changed,
             step.States.Select(state => state.Sheet),
-            () => [.. step.States.SelectMany(state => workbook.Sheets[state.Sheet].Restore(state).Select(range => (state.Sheet, range)))],
+            step.Moved?.Inverse,
+            () =>
+            {
+                List<(int, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheets[state.Sheet].Restore(state).Select(range => (state.Sheet, range)))];
+                step.Names?.Restore();
+                return [.. freed, .. step.Moved?.Told ?? []];
+            },
             accept);
 
     // The steps before would be undone from another workbook than the one they left.
@@ -122,14 +130,20 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// </summary>
     /// <param name="changed">The ranges of the edit.</param>
     /// <param name="sheets">The sheets.</param>
+    /// <param name="moved">Where cells go, null when they stay. Only such a change can have to do with names.</param>
     /// <param name="work">Makes the change. Gives the ranges outside of <paramref name="changed"/> that the calculator has to know of.</param>
     /// <param name="accept">Gets what was replaced and puts it into the history.</param>
     private EditOutcome Change(
-        IReadOnlyList<(int Sheet, CellRange Range)> changed, IEnumerable<int> sheets, Func<IReadOnlyList<(int Sheet, CellRange Range)>> work, Func<EditStep, EditRefusal> accept)
+        IReadOnlyList<(int Sheet, CellRange Range)> changed,
+        IEnumerable<int> sheets,
+        MovedCells? moved,
+        Func<IReadOnlyList<(int Sheet, CellRange Range)>> work,
+        Func<EditStep, EditRefusal> accept)
     {
         var states = new List<SheetState>();
         var refusal = EditRefusal.Nothing;
         IReadOnlyList<(int Sheet, CellRange Range)> others;
+        var names = moved is null ? null : workbook.Capture();
         try
         {
             foreach (var sheet in sheets)
@@ -139,34 +153,47 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
 
             others = work();
             states.ForEach(state => state.Shrink());
-            refusal = accept(new EditStep(changed, states));
+            names?.Shrink();
+            refusal = accept(new EditStep(changed, states, names, moved));
         }
         catch
         {
-            TakeBack(states);
+            TakeBack(states, names);
             throw;
         }
 
         if (refusal != EditRefusal.None)
         {
-            TakeBack(states);
+            TakeBack(states, names);
             return EditOutcome.Refused(refusal);
         }
 
         states.ForEach(state => state.Keep());
-        if (states.Any(state => state.IsReadByFormulas))
+
+        // One that takes back a shift that no save has seen leaves nothing to follow.
+        if (moved is not null && !workbook.RemoveShift(moved.Back))
         {
-            TellCalculator([.. changed, .. others]);
+            workbook.AddShift(moved.Done);
+        }
+
+        if (moved is not null || states.Any(state => state.IsReadByFormulas))
+        {
+            TellCalculator([.. changed, .. others], moved?.Done.Shift);
         }
 
         return new EditOutcome(EditRefusal.None, changed);
     }
 
     // The edit is made and recorded by now, so a calculator that knows only a part of it would show wrong values: one that fails begins anew.
-    private void TellCalculator(List<(int Sheet, CellRange Range)> ranges)
+    private void TellCalculator(List<(int Sheet, CellRange Range)> ranges, Shift? moved)
     {
         try
         {
+            if (moved is { } shift)
+            {
+                calculator.Moved(shift);
+            }
+
             ranges.ForEach(each => Tell(each.Sheet, each.Range));
         }
         catch (Exception)
@@ -175,17 +202,24 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             calculator.Reset();
 
             // It only notes them now. Formulas that it cannot calculate have to know what has changed.
+            if (moved is { } shift)
+            {
+                calculator.CellsChanged(shift.Sheet, new ShiftPlaces(shift).Region);
+            }
+
             ranges.ForEach(each => calculator.CellsChanged(each.Sheet, each.Range));
             calculator.MarkAll();
         }
     }
 
     // The last one first: each has what the workbook said when it began.
-    private static void TakeBack(List<SheetState> states)
+    private static void TakeBack(List<SheetState> states, WorkbookState? names)
     {
         for (var i = states.Count - 1; i >= 0; i--)
         {
             states[i].Revert();
         }
+
+        names?.Revert();
     }
 }

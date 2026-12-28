@@ -264,7 +264,10 @@ public sealed partial class Worksheet
     }
 
     /// <summary>Empties the cells that an array formula fills which is gone, all but its own.</summary>
-    private void EmptyResults(CellRef anchor, CellRange range)
+    /// <param name="anchor">The cell of the formula.</param>
+    /// <param name="range">The cells it fills.</param>
+    /// <param name="keepsExtras">Whether what they have besides stays: an undo knows which of it goes.</param>
+    private void EmptyResults(CellRef anchor, CellRange range, bool keepsExtras = false)
     {
         // They come column by column.
         var (col, columnStyle) = (-1, 0);
@@ -280,7 +283,7 @@ public sealed partial class Worksheet
         }
 
         // Also of cells that hold nothing but an extra, so the store does not know them.
-        foreach (var cell in ExtrasIn(range).ToList())
+        foreach (var cell in keepsExtras ? [] : ExtrasIn(range).ToList())
         {
             _extras.DropValue(cell);
         }
