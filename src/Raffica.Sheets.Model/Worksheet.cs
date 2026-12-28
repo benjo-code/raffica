@@ -30,11 +30,11 @@ public sealed partial class Worksheet : IChangeOwner
         Name = name;
         Cells = new CellStore(workbook.Strings);
         Columns = new TrackedList<ColumnInfo>(this);
-        Merges = new TrackedList<CellRange>(this);
+        Merges = new TrackedList<CellRange>(new InputOwner(this, workbook));
         ConditionalFormats = new TrackedList<ConditionalFormat>(this);
         Validations = new TrackedList<DataValidation>(this);
         Hyperlinks = new TrackedList<Hyperlink>(this);
-        Tables = new TrackedList<SheetTable>(this);
+        Tables = new TrackedList<SheetTable>(new InputOwner(this, workbook));
         Unknown = new UnknownContent(this);
         _extras = new CellExtras(this);
     }
@@ -118,6 +118,7 @@ public sealed partial class Worksheet : IChangeOwner
         {
             FillRow(row, info);
             Revision++;
+            _workbook.ChangedInputs |= old is { Hidden: true } != info is { Hidden: true };
         }
     }
 

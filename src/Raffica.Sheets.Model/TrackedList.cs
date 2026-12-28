@@ -12,6 +12,18 @@ internal interface IChangeOwner
     void RaiseChanged();
 }
 
+/// <summary>The owner of a list that formulas can read, see <see cref="Workbook.ChangedInputs"/>.</summary>
+internal sealed class InputOwner(IChangeOwner owner, Workbook workbook) : IChangeOwner
+{
+    public void CheckCanChange() => owner.CheckCanChange();
+
+    public void RaiseChanged()
+    {
+        owner.RaiseChanged();
+        workbook.ChangedInputs = true;
+    }
+}
+
 /// <summary>A list of a sheet, the workbook or the style table. Every change raises the revision of its owner and is refused while the owner cannot be changed.</summary>
 public sealed class TrackedList<T> : Collection<T>
 {

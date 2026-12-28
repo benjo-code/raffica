@@ -41,20 +41,20 @@ internal static class EditCommand
         }
 
         file.KeepCalcChain = options.Has(KeepChain);
-        var isCurrent = false;
+        var values = CachedValues.NotCalculated;
         if (calculator is not null)
         {
             calculator.CellsChanged(sheet.Index, new CellRange(cell, cell));
             calculator.Run(() => false);
-            isCurrent = calculator.CachedValuesAreCurrent;
-            if (isCurrent)
+            values = calculator.CachedValuesAreCurrent ? CachedValues.Current : CachedValues.NotCurrent;
+            if (values == CachedValues.Current)
             {
                 // The file has got what it may have asked for, and a save keeps the question.
                 workbook.Calc = workbook.Calc with { FullCalcOnLoad = false };
             }
         }
 
-        file.SaveAsync(target, new XlsxSaveOptions(CachedValuesAreCurrent: isCurrent)).GetAwaiter().GetResult();
+        file.SaveAsync(target, new XlsxSaveOptions(CachedValues: values)).GetAwaiter().GetResult();
         output.WriteLine("sheets-corpus edit: written");
         if (calculator is { Failures: > 0 })
         {

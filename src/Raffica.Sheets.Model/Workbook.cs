@@ -10,7 +10,7 @@ public sealed class Workbook : IChangeOwner
 
     public Workbook()
     {
-        Names = new TrackedList<DefinedName>(this);
+        Names = new TrackedList<DefinedName>(new InputOwner(this, this));
         Unknown = new UnknownContent(this);
     }
 
@@ -80,6 +80,12 @@ public sealed class Workbook : IChangeOwner
     public bool ChangedCells { get; internal set; }
 
     /// <summary>
+    /// Whether something else that a formula can read changed since the workbook was read or saved: a name, a merged range (a result does not spill over one), a table, or
+    /// whether a row is hidden.
+    /// </summary>
+    public bool ChangedInputs { get; internal set; }
+
+    /// <summary>
     /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
     /// </summary>
     public int FirstSheetToShow() => IsToShow(_activeSheet) ? _activeSheet : _sheets.FindIndex(IsToShow);
@@ -121,6 +127,7 @@ public sealed class Workbook : IChangeOwner
     {
         _cleanRevision = Revision;
         ChangedCells = false;
+        ChangedInputs = false;
         Styles.MarkClean();
         foreach (var sheet in _sheets)
         {

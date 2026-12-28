@@ -139,7 +139,7 @@ public sealed class CorpusCalculationTests
         file.Workbook.Calc = file.Workbook.Calc with { FullCalcOnLoad = !calculator.CachedValuesAreCurrent };
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "calculated.xlsx");
-        file.SaveAsync(path, new XlsxSaveOptions(CachedValuesAreCurrent: calculator.CachedValuesAreCurrent)).GetAwaiter().GetResult();
+        file.SaveAsync(path, new XlsxSaveOptions(CachedValues: calculator.CachedValuesAreCurrent ? CachedValues.Current : CachedValues.NotCurrent)).GetAwaiter().GetResult();
         return File.ReadAllBytes(path);
     }
 

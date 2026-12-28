@@ -63,7 +63,7 @@ internal static class FormulaBooks
             throw new InvalidOperationException("The engine failed in a formula of the book.");
         }
 
-        file.SaveAsync(path, new XlsxSaveOptions(CachedValuesAreCurrent: calculator.CachedValuesAreCurrent)).GetAwaiter().GetResult();
+        file.SaveAsync(path, new XlsxSaveOptions(CachedValues: calculator.CachedValuesAreCurrent ? CachedValues.Current : CachedValues.NotCurrent)).GetAwaiter().GetResult();
     }
 
     private static void WriteLookup(CellWriter cells)

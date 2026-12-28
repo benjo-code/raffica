@@ -119,7 +119,7 @@ public sealed class CalcChainTests
         using var file = OpenAll(before);
         file.Workbook.Sheets[0].SetValue(new CellRef(0, 1), CellValue.Num(5));
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
         Assert.False(saved.Report!.FullCalcOnLoad);
         Assert.Equal(["xl/worksheets/sheet1.xml"], saved.ChangedSince(before));
@@ -131,7 +131,7 @@ public sealed class CalcChainTests
         using var file = OpenAll(new XlsxBuilder().Sheet().Workbook(after: "<calcPr fullCalcOnLoad=\"1\"/>").Build());
         file.Workbook.Names.Add(new DefinedName("n", null, "1", false, []));
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
         Assert.True(saved.Report!.FullCalcOnLoad);
         saved.AssertHolds(file.Workbook);

@@ -62,7 +62,7 @@ public sealed class WriterTests
         file.Workbook.Sheets[0].SetValue(new CellRef(0, 0), CellValue.Num(3));
         file.Workbook.Sheets[1].SetResult(new CellRef(0, 0), CellValue.Num(7));
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
         Assert.Contains("xl/worksheets/sheet2.xml", saved.Report!.Rewritten);
         Assert.False(saved.Report.FullCalcOnLoad);
@@ -107,7 +107,7 @@ public sealed class WriterTests
         var sheet = file.Workbook.Sheets[0];
         sheet.SetResult(new CellRef(0, 0), CellValue.Err(error));
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
         Assert.Contains("<c r=\"A1\" t=\"e\"><f>B1</f><v>#VALUE!</v></c>", saved.Text(SheetOne), StringComparison.Ordinal);
         Assert.True(saved.Report!.FullCalcOnLoad);
@@ -122,7 +122,7 @@ public sealed class WriterTests
         using var file = OpenAll(before);
         file.Workbook.Sheets[0].SetResult(new CellRef(0, 0), CellValue.Num(2));
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
         Assert.Empty(saved.ChangedSince(before));
     }
@@ -140,7 +140,7 @@ public sealed class WriterTests
         sheet.SetResult(new CellRef(4, 1), CellValue.Err(CellError.NA));
         sheet.SetResult(new CellRef(5, 1), CellValue.Str("last"));
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
         Assert.Equal([SheetOne], saved.ChangedSince(before));
         Assert.Contains("cm=\"1\"><f t=\"array\" ref=\"B4:B6\"", saved.Text(SheetOne), StringComparison.Ordinal);

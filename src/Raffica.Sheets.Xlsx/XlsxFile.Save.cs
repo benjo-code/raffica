@@ -5,11 +5,30 @@ using Raffica.Sheets.Xlsx.Writing;
 
 namespace Raffica.Sheets.Xlsx;
 
+/// <summary>What the caller of a save knows of the results the formulas have. A save never leaves a result that may be old as a current one.</summary>
+public enum CachedValues
+{
+    /// <summary>
+    /// Nobody calculated, so the results are those of the file. Whoever opens it calculates when something changed that a formula can read: a cell, a result, a name, a
+    /// merged range, a table, or whether a row is hidden.
+    /// </summary>
+    NotCalculated,
+
+    /// <summary>The caller calculated, or began to, and some results are not what they should be. Whoever opens the file calculates when anything at all changed.</summary>
+    NotCurrent,
+
+    /// <summary>
+    /// Every formula has the result that belongs to the workbook as it is, and no program needs to calculate when it opens the file. It does all the same when an error
+    /// such as #SPILL! had to be written as #VALUE!.
+    /// </summary>
+    Current,
+}
+
 /// <summary>How a workbook is saved.</summary>
 /// <param name="OverwriteChangedOriginal">Whether the opened file is replaced although another program changed it since it was opened.</param>
-/// <param name="CachedValuesAreCurrent">Whether the caller has calculated: the results the formulas have belong to the changed cells, and no program needs to calculate when it opens the file. It does all the same when an error such as #SPILL! had to be written as #VALUE!.</param>
+/// <param name="CachedValues">What the caller knows of the results. An untouched workbook is saved unchanged whatever this says.</param>
 /// <param name="RewriteAll">Whether every sheet, the styles and the workbook part are written from the model, changed or not. Reads the whole file first.</param>
-public sealed record XlsxSaveOptions(bool OverwriteChangedOriginal = false, bool CachedValuesAreCurrent = false, bool RewriteAll = false);
+public sealed record XlsxSaveOptions(bool OverwriteChangedOriginal = false, CachedValues CachedValues = CachedValues.NotCalculated, bool RewriteAll = false);
 
 /// <summary>What a save did.</summary>
 /// <param name="Rewritten">The entries of the package that were written anew or added, in the order of the package. Every other one has the content it had.</param>

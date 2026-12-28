@@ -27,7 +27,7 @@ Log of architecture and technology decisions. Newest entries on top.
 3. A cycle is decided by what a formula really reads (`A1 =IF(TRUE,1,A1)` is 1 and no cycle). Every cell of a cycle is 0 and flagged, and what reads it calculates with that 0. Excel shows 0 or the last value, depending on what was calculated before, so its value cannot be copied.
 4. A normal `<f>` formula uses implicit intersection; only an array formula and a dynamic array calculate with whole arrays.
 5. In a file with iterative calculation on, a cycle keeps its stored values and is flagged. Sheets does not iterate.
-6. A save with a stale or circular cell sets `fullCalcOnLoad`: the caller passes `CachedValuesAreCurrent` of the calculator as `XlsxSaveOptions.CachedValuesAreCurrent`, and the writer sets the flag when cells were changed and that is false. A file that had the flag keeps it.
+6. A save with a stale or circular cell sets `fullCalcOnLoad`: the caller says in `XlsxSaveOptions.CachedValues` what it knows of the results. `Current` (`Calculator.CachedValuesAreCurrent` is true) sets no flag. `NotCurrent` (it is false) sets it when anything changed since the file was read or saved: a cell, a result, a name, a row, a sheet. `NotCalculated`, the default, sets it when something changed that a formula can read: a cell, a result, a name, a merged range, a table, or whether a row is hidden (`Workbook.ChangedInputs`). An untouched file is saved unchanged in all three. A file that had the flag keeps it, so a flag set by one save is still there for the next.
 7. The list has 65 functions: the 61 of the spike and `SUBTOTAL`, `REPT`, `HEX2DEC` and `SEARCH` from the census of the corpus; `#` is an operator. The table with the number of Excel cases is `Docs/sheets-functions.md`.
 
 **Decision: what the work added.**
@@ -329,7 +329,7 @@ The 99th percentile is a jump that meets a collection of generation 1 (about 10 
 **The seven calls of the plan:**
 1. The CSV reader is its own project.
 2. A new text is saved as an inline string, so the shared strings part is never rewritten.
-3. Without an engine, every save after a changed value or formula sets `fullCalcOnLoad="1"`; `XlsxSaveOptions.CachedValuesAreCurrent` switches it off for 5.3.
+3. Without an engine, every save after a changed value or formula sets `fullCalcOnLoad="1"`; `XlsxSaveOptions.CachedValuesAreCurrent` switches it off for 5.3 (since 5.3.1 `XlsxSaveOptions.CachedValues`, see "the formula engine library (M5.3a)", call 6).
 4. A rewritten `workbook.xml` has no `fileVersion`: Sheets never says that Excel wrote the file.
 5. A sheet that was not read to its end cannot be changed.
 6. `-5` in a CSV column of numbers is a number (it prints back exactly); it is never a formula.

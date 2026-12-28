@@ -593,7 +593,7 @@ public sealed class SpillTests
         Assert.Equal("D2:D6", calculator.SpillOf(0, CalcBook.At("D2")).ToString());
         Assert.Equal("F2:G6", calculator.SpillOf(0, CalcBook.At("F2")).ToString());
 
-        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
         saved.AssertHolds(file.Workbook);
         Assert.False(saved.Report!.FullCalcOnLoad);
         Assert.Contains("ref=\"F2:G6\"", saved.Text("xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
@@ -603,7 +603,7 @@ public sealed class SpillTests
         Edit("A4", CellValue.Str("newer"));
         Assert.True(calculator.Run(() => false));
         Assert.Equal(CellValue.Err(CellError.Spill), sheet.Cells.Get(1, 3));
-        saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValuesAreCurrent: true));
+        saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
         Assert.Contains("ref=\"D2\"", saved.Text("xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
         Assert.True(saved.Report!.FullCalcOnLoad);
 
