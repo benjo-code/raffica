@@ -1686,7 +1686,7 @@
           "tasks": [
             { "text": "Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate", "done": false },
             { "text": "The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census", "done": true },
-            { "text": "The dependency graph, incremental recalculation, cycles, spills and array formulas", "done": false },
+            { "text": "The dependency graph, incremental recalculation, cycles, spills and array formulas", "done": true },
             { "text": "The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`", "done": false }
           ],
           "acceptance": [
