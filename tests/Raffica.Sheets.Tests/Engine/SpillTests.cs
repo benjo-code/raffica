@@ -877,14 +877,14 @@ public sealed class SpillTests
     [Fact]
     public void AFileThatAsksForAFullCalculationGetsOne()
     {
-        var book = Flagged(new CalculatedBook().Fill("A1", 1).Fill("A2", 2).Fill("B1", "=SUM(FILTER(A1:A3,A1:A3>9))", CellValue.Err(CellError.Value)).Fill("C1", "=MEDIAN(A1)", 1)
+        var book = Flagged(new CalculatedBook().Fill("A1", 1).Fill("A2", 2).Fill("B1", "=SUM(FILTER(A1:A3,A1:A3>9))", CellValue.Err(CellError.Value))
             .FillDynamic("D1", "=SEQUENCE(3)", CellValue.Err(CellError.Value)).Fill("D2", "x"));
         Assert.False(book.Calculator.CachedValuesAreCurrent);
         Assert.Equal(CellState.Waiting, book.State("B1"));
 
         book.Run();
 
-        Assert.Equal("B1=#Calc Current, C1=1 NotSupported, D1=#Spill Current", book.Show("B1", "C1", "D1"));
+        Assert.Equal("B1=#Calc Current, D1=#Spill Current", book.Show("B1", "D1"));
         Assert.True(book.Calculator.CachedValuesAreCurrent);
 
         // Once: the workbook says so still. Only the formula without room is asked again after its text was read.
@@ -913,12 +913,30 @@ public sealed class SpillTests
 
         Assert.Equal("B1=11 Current, B2=11 Current", book.Show("B1", "B2"));
         Assert.Equal((CellValue.Num(10), CellState.Current), (book["C1", 1], book.State("C1", 1)));
-        Assert.Equal((CellState.NotSupported, CellState.Stale, CellState.Stale), (book.State("C2", 1), book.State("C3", 1), book.State("C4", 1)));
+        Assert.Equal((CellState.Stale, CellState.Stale, CellState.Stale), (book.State("C2", 1), book.State("C3", 1), book.State("C4", 1)));
 
         var evaluations = book.Calculator.Evaluations;
         book.Calculator.Reset();
         book.Run();
         Assert.Equal(evaluations, book.Calculator.Evaluations);
+    }
+
+    // A save asks for the calculation when such a value is an old one, and the file does not say which.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFormulaThatCannotBeCalculatedIsStaleInAFileThatAsksForACalculation(bool marksAll)
+    {
+        var book = Flagged(new CalculatedBook().Fill("A1", 9).Fill("B1", "=MEDIAN(A1)", 3).Fill("B2", "=B1*2", 6).Fill("B3", "=A1+1", 77));
+        if (marksAll)
+        {
+            book.Calculator.MarkAll();
+        }
+
+        book.Run();
+
+        Assert.Equal("B1=3 Stale, B2=6 Stale, B3=10 Current", book.Show("B1", "B2", "B3"));
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
     }
 
     private static CalculatedBook Flagged(CalculatedBook book)

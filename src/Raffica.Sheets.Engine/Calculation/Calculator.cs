@@ -12,7 +12,7 @@ public enum CellState
     /// <summary>It is calculated by the next <see cref="Calculator.Run"/>.</summary>
     Waiting,
 
-    /// <summary>The formula cannot be calculated; its value is the one of the file, and nothing it reads has changed since.</summary>
+    /// <summary>The formula cannot be calculated; its value is the one of the file, which did not ask for a calculation, and nothing it reads has changed since.</summary>
     NotSupported,
 
     /// <summary>The value does not belong to what the formula reads now: it cannot be calculated, or it was calculated from such a value. Also of one that such a value led into a circle.</summary>
@@ -24,10 +24,11 @@ public enum CellState
 
 /// <summary>
 /// Keeps the results of the formulas of a workbook. It starts from the values of the file and calculates only what a change reaches; the results are those of a full
-/// calculation. One that asks for a full calculation when it is opened gets it with the first <see cref="Run"/>, and each sheet that is loaded later with the next.
-/// Whoever changes the workbook says so with <see cref="CellsChanged"/> or <see cref="Reset"/> and calls <see cref="Run"/> then; the names, the tables
-/// of loaded sheets and the list of sheets have to be there when it is made. One thread uses it, the one that uses the workbook. A data table keeps its values and is
-/// <see cref="CellState.Stale"/> after a change. What a formula spills into may be merged or become a table: that is a change of those cells too.
+/// calculation. One that asks for a full calculation when it is opened gets it with the first <see cref="Run"/>, and each sheet that is loaded later with the next;
+/// what cannot be calculated is <see cref="CellState.Stale"/> there. Whoever changes the workbook says so with <see cref="CellsChanged"/> or <see cref="Reset"/> and
+/// calls <see cref="Run"/> then; the names, the tables of loaded sheets and the list of sheets have to be there when it is made. One thread uses it, the one that uses
+/// the workbook. A data table keeps its values and is <see cref="CellState.Stale"/> after a change. What a formula spills into may be merged or become a table: that is
+/// a change of those cells too.
 /// </summary>
 public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 {
@@ -180,11 +181,12 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             _marksAll = false;
             WaitForAll();
         }
-        else if (loaded.Count > 0)
-        {
-            WaitFor(loaded);
-        }
 
+        // Not one of the values of these counts, as if a change had reached them all: a file asks for the calculation also because one that cannot be calculated is old.
+        var wanted = new List<FormulaCells>();
+        loaded.ForEach(sheet => _graph.FormulasIn(sheet, s_wholeSheet, wanted));
+        wanted.ForEach(Mark);
+        Spread();
         return true;
     }
 
@@ -485,10 +487,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
     }
 
-    private void WaitForAll() => WaitFor(Enumerable.Range(0, workbook.Sheets.Count));
-
-    // A full calculation of some sheets, or of more of them if there is one. What reads them on others waits already: it was refused as long as they were not there.
-    private void WaitFor(IEnumerable<int> sheets)
+    private void WaitForAll()
     {
         if (_edited is null)
         {
@@ -497,7 +496,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
 
         var formulas = new List<FormulaCells>();
-        foreach (var sheet in sheets)
+        for (var sheet = 0; sheet < workbook.Sheets.Count; sheet++)
         {
             _graph.FormulasIn(sheet, s_wholeSheet, formulas);
         }
