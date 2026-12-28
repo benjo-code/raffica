@@ -205,7 +205,9 @@ public sealed class ReadsInsideReferencesTests
             foreach (var at in (CellRef[])[default, new CellRef(4, 2)])
             {
                 var tree = Trees.Of(1, at, text);
-                volatiles += tree.IsVolatile ? 1 : 0;
+
+                // OFFSET and INDIRECT always are.
+                volatiles += tree.IsVolatile && !text.Contains("OFFSET(", StringComparison.Ordinal) && !text.Contains("INDIRECT(", StringComparison.Ordinal) ? 1 : 0;
                 foreach (var isArray in (bool[])[true, false])
                 {
                     var (found, count) = Check(tree, 1, at, isArray);

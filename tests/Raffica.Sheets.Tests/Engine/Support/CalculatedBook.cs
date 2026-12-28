@@ -109,7 +109,11 @@ internal sealed class CalculatedBook
         Calculator.CellsChanged(sheet, cells);
     }
 
-    public void Run() => Assert.True(Calculator.Run(() => false));
+    public void Run()
+    {
+        Assert.True(Calculator.Run(() => false));
+        Assert.Equal(0, Calculator.Failures);
+    }
 
     public void EditAndRun(string cell, object? value, int sheet = 0)
     {

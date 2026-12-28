@@ -64,13 +64,13 @@ internal static class LogicFunctions
 
     public static FormulaValue Or(EvaluationContext context, ReadOnlySpan<Node> arguments) => All(context, arguments, isAnd: false);
 
-    // IFERROR and IFNA give values, never a reference.
+    // IFERROR and IFNA give values, never a reference. An argument that was left out stays left out for the function that takes the result.
     // In a normal formula an array they give is its first value, as with "@".
     private static FormulaValue Replaced(EvaluationContext context, ReadOnlySpan<Node> arguments, Func<CellValue, bool> isReplaced)
     {
-        var value = context.Value(arguments[0], takesRanges: false);
-        var result = value.Kind == FormulaValueKind.Scalar
-            ? isReplaced(value.Scalar) ? context.Value(arguments[1], takesRanges: false) : value
+        var value = context.Replaceable(arguments[0], first: true);
+        var result = value.Kind != FormulaValueKind.Array
+            ? value.Kind == FormulaValueKind.Scalar && isReplaced(value.Scalar) ? context.Replaceable(arguments[1], first: false) : value
             : context.Map(
                 [value, context.Value(arguments[1], takesRanges: false)],
                 (_, values) => EvaluationContext.Filled(values[isReplaced(values[0]) ? 1 : 0]),

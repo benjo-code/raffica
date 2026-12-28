@@ -10,6 +10,9 @@ internal interface IReadWatcher
 
     /// <summary>Told before the values of a range are read.</summary>
     void Reads(int sheet, CellRange range);
+
+    /// <summary>Whether the watcher itself is at work. What goes wrong there is no fault of the formula.</summary>
+    bool IsAsked => false;
 }
 
 /// <summary>How a calculation ended.</summary>
@@ -19,6 +22,9 @@ internal enum Outcome
 
     /// <summary>The formula has something that cannot be calculated: there is no result, and no value may stand in for one.</summary>
     Refused,
+
+    /// <summary>A function threw an exception, which is a fault of the engine: there is no result, and it was counted.</summary>
+    Failed,
 
     Interrupted,
 }

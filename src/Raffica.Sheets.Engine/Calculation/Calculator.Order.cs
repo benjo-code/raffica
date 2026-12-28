@@ -269,6 +269,9 @@ public sealed partial class Calculator
             case Outcome.Refused:
                 Refuse(cell);
                 return true;
+            case Outcome.Failed:
+                Refuse(cell, hasFailed: true);
+                return true;
             default:
                 if (array is null)
                 {
@@ -355,8 +358,8 @@ public sealed partial class Calculator
         }
     }
 
-    // A formula without a result keeps its value.
-    private void Refuse(Cell cell)
+    // A formula without a result keeps its value. Of one that failed nothing is known, so its value counts for nothing.
+    private void Refuse(Cell cell, bool hasFailed = false)
     {
         if (_lacksSheet && ReadsLacking(cell))
         {
@@ -381,7 +384,7 @@ public sealed partial class Calculator
             return;
         }
 
-        if (_edited is not null && !_edited.Contains(cell.Sheet, cell.At))
+        if (!hasFailed && _edited is not null && !_edited.Contains(cell.Sheet, cell.At))
         {
             _undecided.Add(cell.Sheet, cell.At);
         }
@@ -512,11 +515,22 @@ public sealed partial class Calculator
 
         public bool HasReadStale { get; private set; }
 
-        public bool IsInterrupted => (WaitsFor is not null && (_cells > MostCells || ++_questions > MostQuestions)) || _pause();
+        public bool IsInterrupted => (WaitsFor is not null && (_cells > MostCells || ++_questions > MostQuestions)) || IsPaused();
+
+        public bool IsAsked { get; private set; }
 
         public void Begin(Calculator owner, Func<bool> pause) => (_owner, _pause) = (owner, pause);
 
-        public void BeginFormula() => (WaitsFor, HasReadStale, _cells, _questions) = (null, false, 0, 0);
+        private bool IsPaused()
+        {
+            // It stays asked when the question throws.
+            IsAsked = true;
+            var isPaused = _pause();
+            IsAsked = false;
+            return isPaused;
+        }
+
+        public void BeginFormula() => (IsAsked, WaitsFor, HasReadStale, _cells, _questions) = (false, null, false, 0, 0);
 
         public void Reads(int sheet, CellRange range)
         {

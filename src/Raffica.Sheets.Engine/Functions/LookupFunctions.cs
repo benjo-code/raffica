@@ -15,47 +15,40 @@ internal static partial class LookupFunctions
 
     private const int ValuesPerCheck = 65_536;
 
+    // An error of what is looked for comes first, then one of the array, then one of the type. An array that was left out, a single value and a table have no line to
+    // look in.
     public static FormulaValue Match(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var value = context.Value(arguments[0], takesRanges: false);
         var source = context.Evaluate(arguments[1], takesRanges: true);
         var type = arguments.Length < 3 ? FormulaValue.Of(CellValue.Num(1)) : context.Value(arguments[2], takesRanges: false);
-        if (source.Kind == FormulaValueKind.Scalar)
-        {
-            // A single value in place of the array: a text is another error than a number.
-            return source.Scalar.Kind == CellKind.Error ? source
-                : FormulaValue.Error(source.Scalar.Kind == CellKind.Text ? CellError.Value : CellError.NA);
-        }
-
+        var wrong = NoTable(source);
         var (rows, columns) = Size(source);
-        if (rows > 1 && columns > 1)
-        {
-            return FormulaValue.Error(CellError.NA);
-        }
-
-        var line = Line.Of(context, source, 0, across: rows == 1);
+        var hasLine = IsTable(source) && (rows == 1 || columns == 1);
+        var line = hasLine ? Line.Of(context, source, 0, across: rows == 1) : default;
         return context.Map(
             [value, type],
             (context, values) =>
             {
                 var sought = values[0];
-                if (sought.Kind == CellKind.Error)
+                var error = TooLong(sought) ?? wrong;
+                if (error is { } given)
                 {
-                    return sought;
+                    return given;
                 }
 
-                if (context.ToNumber(values[1], out var order) is var error and not CellError.None)
+                if (context.ToNumber(values[1], out var order) is var failed and not CellError.None)
                 {
-                    return CellValue.Err(error);
+                    return CellValue.Err(failed);
+                }
+
+                if (!hasLine)
+                {
+                    return CellValue.Err(CellError.NA);
                 }
 
                 // MATCH and VLOOKUP look for 0 when the value is an empty one.
                 sought = sought.Kind == CellKind.Empty ? CellValue.Num(0) : sought;
-                if (sought.TextLength > LongestSought)
-                {
-                    return CellValue.Err(CellError.Value);
-                }
-
                 var key = new Sought(sought, context);
                 var found = order > 0 ? Ascending(context, line, key)
                     : order < 0 ? Descending(context, line, key)
@@ -64,113 +57,87 @@ internal static partial class LookupFunctions
             });
     }
 
+    // Judged in this order for each value: what is looked for, the array, the modes, and last whether the array is a row or column.
     public static FormulaValue XMatch(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var value = context.Value(arguments[0], takesRanges: false);
         var source = context.AsArray(arguments[1]);
         var match = Mode(context, arguments, 2, 0);
         var search = Mode(context, arguments, 3, 1);
-        if (source is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error })
-        {
-            return source;
-        }
-
+        var wrong = NoArray(source);
         var (rows, columns) = Size(source);
-        if (rows > 1 && columns > 1)
-        {
-            return FormulaValue.Error(CellError.Value);
-        }
-
-        var line = Line.Of(context, source, 0, across: rows == 1);
+        var hasLine = wrong is null && (rows == 1 || columns == 1);
+        var line = hasLine ? Line.Of(context, source, 0, across: rows == 1) : default;
         return context.Map(
             [value, match, search],
             (context, values) =>
             {
-                if (values[0].Kind == CellKind.Error)
+                if (values[0].Kind == CellKind.Error || wrong is not null)
                 {
-                    return values[0];
+                    return values[0].Kind == CellKind.Error ? values[0] : wrong!.Value;
                 }
 
-                var error = Modes(context, values[1], values[2], out var matching, out var searching);
+                var error = Modes(context, values[1], values[2], hasLine, out var matching, out var searching);
                 return error != CellError.None ? CellValue.Err(error) : Place(Search(context, line, values[0], matching, searching));
             });
     }
 
+    // Judged in this order for each value: what is looked for, the two arrays, the modes, and last whether the arrays fit each other.
     public static FormulaValue XLookup(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var value = context.OwnValue(arguments[0]);
         var lookup = context.AsArray(arguments[1]);
         var result = context.AsArray(arguments[2]);
-        var match = arguments.Length > 4 && arguments[4] is not OmittedNode ? context.OwnValue(arguments[4]) : FormulaValue.Of(CellValue.Num(0));
-        var search = arguments.Length > 5 && arguments[5] is not OmittedNode ? context.OwnValue(arguments[5]) : FormulaValue.Of(CellValue.Num(1));
-        foreach (var area in (ReadOnlySpan<FormulaValue>)[lookup, result])
-        {
-            if (area is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error })
-            {
-                return area;
-            }
-        }
-
+        var match = arguments.Length > 4 ? context.OwnValue(arguments[4]) : FormulaValue.Of(CellValue.Num(0));
+        var search = arguments.Length > 5 ? context.OwnValue(arguments[5], CellValue.Num(1)) : FormulaValue.Of(CellValue.Num(1));
+        var wrong = NoArray(lookup) ?? NoArray(result);
         var (rows, columns) = Size(lookup);
         var (resultRows, resultColumns) = Size(result);
-        bool isRow;
-        if (columns == 1 && resultRows == rows)
-        {
-            isRow = true;
-        }
-        else if (rows == 1 && resultColumns == columns)
-        {
-            isRow = false;
-        }
-        else
-        {
-            return FormulaValue.Error(CellError.Value);
-        }
+        var isRow = columns == 1 && resultRows == rows;
+        var hasLine = wrong is null && (isRow || (rows == 1 && resultColumns == columns));
+        var line = hasLine ? Line.Of(context, lookup, 0, across: !isRow) : default;
 
-        var line = Line.Of(context, lookup, 0, across: !isRow);
-        var hasDefault = arguments.Length > 3 && arguments[3] is not OmittedNode;
-        if (value.Kind == FormulaValueKind.Scalar && match.Kind == FormulaValueKind.Scalar && search.Kind == FormulaValueKind.Scalar)
+        CellValue? Find(EvaluationContext context, in CellValue sought, in CellValue matchMode, in CellValue searchMode, out int found)
         {
-            if (value.Scalar.Kind == CellKind.Error)
+            found = -1;
+            if (sought.Kind == CellKind.Error || wrong is not null)
             {
-                return value;
+                return sought.Kind == CellKind.Error ? sought : wrong;
             }
 
-            var error = Modes(context, match.Scalar, search.Scalar, out var matching, out var searching);
+            var error = Modes(context, matchMode, searchMode, hasLine, out var matching, out var searching);
             if (error != CellError.None)
             {
-                return FormulaValue.Error(error);
+                return CellValue.Err(error);
             }
 
-            var found = Search(context, line, value.Scalar, matching, searching);
+            found = Search(context, line, sought, matching, searching);
+            return null;
+        }
+
+        if (value.Kind == FormulaValueKind.Scalar && match.Kind == FormulaValueKind.Scalar && search.Kind == FormulaValueKind.Scalar)
+        {
+            if (Find(context, value.Scalar, match.Scalar, search.Scalar, out var found) is { } error)
+            {
+                return FormulaValue.Of(error);
+            }
+
             if (found >= 0)
             {
                 return Slice(context, result, isRow ? found : 0, isRow ? 0 : found, isRow ? 1 : resultRows, isRow ? resultColumns : 1);
             }
 
-            return hasDefault ? context.Evaluate(arguments[3], takesRanges: true) : FormulaValue.Error(CellError.NA);
+            var instead = arguments.Length > 3 ? context.Evaluate(arguments[3], takesRanges: true) : FormulaValue.Omitted;
+            return instead.Kind == FormulaValueKind.Omitted ? FormulaValue.Error(CellError.NA) : instead;
         }
 
         // Several values are looked for: each takes the first cell of its row or column, and each that is not found the first value of the default.
-        var otherwise = hasDefault ? Fallback(context, arguments[3]) : CellValue.Err(CellError.NA);
+        var otherwise = arguments.Length > 3 ? Fallback(context, arguments[3]) : CellValue.Err(CellError.NA);
         return context.Map(
             [value, match, search],
-            (context, values) =>
-            {
-                if (values[0].Kind == CellKind.Error)
-                {
-                    return values[0];
-                }
-
-                var error = Modes(context, values[1], values[2], out var matching, out var searching);
-                if (error != CellError.None)
-                {
-                    return CellValue.Err(error);
-                }
-
-                var found = Search(context, line, values[0], matching, searching);
-                return found < 0 ? otherwise : Cell(context, result, isRow ? found : 0, isRow ? 0 : found);
-            });
+            (context, values) => Find(context, values[0], values[1], values[2], out var found) is { } error ? error
+                : found < 0 ? otherwise
+                : Cell(context, result, isRow ? found : 0, isRow ? 0 : found));
     }
 
     // What XLOOKUP of several values gives for one it does not find: a range of several cells is #VALUE!, of an array its first value.
@@ -179,154 +146,196 @@ internal static partial class LookupFunctions
         var value = context.Evaluate(node, takesRanges: true);
         return value.Kind switch
         {
+            FormulaValueKind.Omitted => CellValue.Err(CellError.NA),
             FormulaValueKind.Array => value.Array[0, 0],
             FormulaValueKind.Reference when value.Range.First != value.Range.Last => CellValue.Err(CellError.Value),
             _ => context.Dereference(value).Scalar,
         };
     }
 
+    // Judged in this order for each value: what is looked for, the table, the column and the kind of the search where they are no number and logical value, whether the
+    // value is found, and only then whether the table has the column.
     public static FormulaValue VLookup(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var value = context.OwnValue(arguments[0]);
         var table = context.Evaluate(arguments[1], takesRanges: true);
-
-        // The column, unlike the value, can be several where a function takes the result as an array.
         var column = context.FirstInNormal(context.Value(arguments[2], takesRanges: false));
         var approximate = arguments.Length < 4 ? FormulaValue.Of(CellValue.Bool(true)) : context.OwnValue(arguments[3]);
-        if (table.Kind == FormulaValueKind.Scalar)
+        var wrong = NoTable(table);
+        var hasTable = IsTable(table);
+        var width = Size(table).Columns;
+        var first = hasTable ? Line.Of(context, table, 0, across: false) : default;
+
+        // Of several columns an error or text among them is as wrong as one the table does not have.
+        var several = column.Kind == FormulaValueKind.Array ? column.Array : null;
+
+        CellValue? Find(EvaluationContext context, CellValue sought, in CellValue number, in CellValue kind, out int found, out double at)
         {
-            return table.Scalar.Kind == CellKind.Error ? table : FormulaValue.Error(CellError.NA);
+            (found, at) = (-1, 0);
+            var error = TooLong(sought) ?? wrong;
+            if (error is not null)
+            {
+                return error;
+            }
+
+            var failed = several is null ? context.ToNumber(number, out at) : CellError.None;
+            var isApproximate = false;
+            failed = failed != CellError.None ? failed : Coercion.ToBool(kind, out isApproximate);
+            if (failed != CellError.None)
+            {
+                return CellValue.Err(failed);
+            }
+
+            if (hasTable)
+            {
+                sought = sought.Kind == CellKind.Empty ? CellValue.Num(0) : sought;
+                var key = new Sought(sought, context);
+                found = isApproximate ? Ascending(context, first, key) : Linear(context, first, key, 0, reverse: false, Pattern(context, sought));
+            }
+
+            return found < 0 ? CellValue.Err(CellError.NA) : null;
         }
 
-        var width = Size(table).Columns;
-        var first = Line.Of(context, table, 0, across: false);
+        CellValue At(EvaluationContext context, int row, double number)
+        {
+            number = WholeNumber.Of(number);
+            return number < 1 ? CellValue.Err(CellError.Value)
+                : number > width ? CellValue.Err(CellError.Ref)
+                : Cell(context, table, row, (int)number - 1);
+        }
+
+        CellError ColumnOf(EvaluationContext context, in CellValue given, out double number)
+        {
+            if (context.ToNumber(given, out number) != CellError.None || WholeNumber.Of(number) > width)
+            {
+                return CellError.Ref;
+            }
+
+            return WholeNumber.Of(number) < 1 ? CellError.Value : CellError.None;
+        }
+
+        if (several is null)
+        {
+            return context.Map(
+                [value, column, approximate],
+                (context, values) => Find(context, values[0], values[1], values[2], out var found, out var number) ?? At(context, found, number));
+        }
+
+        // For several values Excel takes only the first of several columns.
+        if (value.Kind == FormulaValueKind.Array || approximate.Kind == FormulaValueKind.Array)
+        {
+            return context.Map(
+                [value, approximate],
+                (context, values) => Find(context, values[0], default, values[1], out var found, out _) is { } error ? error
+                    : ColumnOf(context, several[0, 0], out var number) is var failed and not CellError.None ? CellValue.Err(failed)
+                    : At(context, found, number));
+        }
+
+        if (Find(context, value.Scalar, default, approximate.Scalar, out var row, out _) is { } none)
+        {
+            return FormulaValue.Of(none);
+        }
+
+        // One column that is wrong is the result of all.
+        for (var i = 0; i < several.Rows * several.Columns; i++)
+        {
+            if (ColumnOf(context, several[i / several.Columns, i % several.Columns], out _) is var failed and not CellError.None)
+            {
+                return FormulaValue.Error(failed);
+            }
+        }
+
         return context.Map(
-            [value, column, approximate],
+            [column],
             (context, values) =>
             {
-                var sought = values[0];
-                if (sought.Kind == CellKind.Error)
-                {
-                    return sought;
-                }
-
-                var error = context.ToNumber(values[1], out var number);
-                var isApproximate = false;
-                error = error != CellError.None ? error : Coercion.ToBool(values[2], out isApproximate);
-                if (error != CellError.None)
-                {
-                    return CellValue.Err(error);
-                }
-
-                number = WholeNumber.Of(number);
-                if (number < 1 || number > width)
-                {
-                    return CellValue.Err(number < 1 ? CellError.Value : CellError.Ref);
-                }
-
-                sought = sought.Kind == CellKind.Empty ? CellValue.Num(0) : sought;
-                if (!isApproximate && sought.TextLength > LongestSought)
-                {
-                    return CellValue.Err(CellError.Value);
-                }
-
-                var key = new Sought(sought, context);
-                var found = isApproximate ? Ascending(context, first, key) : Linear(context, first, key, 0, reverse: false, Pattern(context, sought));
-                return found < 0 ? CellValue.Err(CellError.NA) : Cell(context, table, found, (int)number - 1);
+                context.ToNumber(values[0], out var number);
+                return At(context, row, number);
             });
     }
 
+    // Judged in this order for each value: the source, the numbers where they are none, those below 0, the area, and last whether the area has the place.
     public static FormulaValue Index(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         IReadOnlyList<FormulaValue> areas = IsUnion(arguments[0]) ? context.Arguments(arguments[..1]) : [context.AsArray(arguments[0])];
         var row = context.OwnValue(arguments[1]);
         var column = arguments.Length > 2 ? context.OwnValue(arguments[2]) : FormulaValue.Of(CellValue.Num(0));
-        var area = 1.0;
-        if (arguments.Length > 3 && arguments[3] is not OmittedNode)
+
+        // An area that was left out is the area 0, which there is not.
+        var area = arguments.Length > 3 ? context.OwnValue(arguments[3]) : FormulaValue.Of(CellValue.Num(1));
+        var source = areas[0];
+        if (areas.Count > 1)
         {
-            var given = context.OwnValue(arguments[3]);
-            if (given.Kind == FormulaValueKind.Array && areas.Count > 1)
+            if (area.Kind == FormulaValueKind.Array)
             {
                 // Excel takes a value of each of several areas, which is not done here.
                 throw EvaluationContext.Refused();
             }
 
-            var error = given.Kind == FormulaValueKind.Scalar ? context.ToNumber(given.Scalar, out area) : CellError.Value;
-            if (error != CellError.None)
-            {
-                return FormulaValue.Error(error);
-            }
-
-            area = WholeNumber.Of(area);
+            var isNumber = context.ToNumber(area.Scalar, out var chosen) == CellError.None;
+            chosen = WholeNumber.Of(chosen);
+            source = isNumber && chosen >= 1 && chosen <= areas.Count ? areas[(int)chosen - 1] : source;
         }
 
-        if (area < 1 || area > areas.Count)
-        {
-            return FormulaValue.Error(area < 1 ? CellError.Value : CellError.Ref);
-        }
-
-        var source = areas[(int)area - 1];
-        if (source is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error })
-        {
-            return source;
-        }
-
+        var wrong = NoArray(source);
         var (rows, columns) = Size(source);
 
         // Of an array of several rows one number takes a row, which stays an array also when it is one value: COUNT leaves an empty one out then.
         var takesRow = arguments.Length == 2 && rows > 1 && source.Kind == FormulaValueKind.Array;
-        if (arguments.Length == 2)
+
+        // One number counts along the row or column there is. Of more rows and columns an array gives the row, a reference nothing.
+        var hasNoPlace = arguments.Length == 2 && rows > 1 && columns > 1 && source.Kind == FormulaValueKind.Reference;
+        if (arguments.Length == 2 && rows == 1)
         {
-            // One number counts along the row or column there is. Of more rows and columns an array gives the row, a reference nothing.
-            if (rows == 1)
-            {
-                (row, column) = (FormulaValue.Of(CellValue.Num(1)), row);
-            }
-            else if (columns == 1)
-            {
-                column = FormulaValue.Of(CellValue.Num(1));
-            }
-            else if (source.Kind == FormulaValueKind.Reference)
-            {
-                // What is wrong with the number itself comes first.
-                return row.Kind == FormulaValueKind.Scalar && context.ToNumber(row.Scalar, out _) is var wrong and not CellError.None
-                    ? FormulaValue.Error(wrong)
-                    : FormulaValue.Error(CellError.Ref);
-            }
+            (row, column) = (FormulaValue.Of(CellValue.Num(1)), row);
+        }
+        else if (arguments.Length == 2 && columns == 1)
+        {
+            column = FormulaValue.Of(CellValue.Num(1));
         }
 
-        CellError Numbers(EvaluationContext context, in CellValue first, in CellValue second, out int atRow, out int atColumn)
+        CellValue? Numbers(EvaluationContext context, in CellValue first, in CellValue second, in CellValue third, out int atRow, out int atColumn)
         {
             (atRow, atColumn) = (0, 0);
+            if (wrong is not null)
+            {
+                return wrong;
+            }
+
+            var (across, at) = (0.0, 0.0);
             var error = context.ToNumber(first, out var down);
-            var across = 0.0;
             error = error != CellError.None ? error : context.ToNumber(second, out across);
+            error = error != CellError.None ? error : context.ToNumber(third, out at);
             if (error != CellError.None)
             {
-                return error;
+                return CellValue.Err(error);
             }
 
-            (down, across) = (WholeNumber.Of(down), WholeNumber.Of(across));
-            if (down < 0 || across < 0)
+            (down, across, at) = (WholeNumber.Of(down), WholeNumber.Of(across), WholeNumber.Of(at));
+            if (hasNoPlace)
             {
-                return CellError.Value;
+                return CellValue.Err(CellError.Ref);
             }
 
-            if (down > rows || across > columns)
+            if (down < 0 || across < 0 || at < 1)
             {
-                return CellError.Ref;
+                return CellValue.Err(CellError.Value);
+            }
+
+            if (at > areas.Count || down > rows || across > columns)
+            {
+                return CellValue.Err(CellError.Ref);
             }
 
             (atRow, atColumn) = ((int)down, (int)across);
-            return CellError.None;
+            return null;
         }
 
-        if (row.Kind == FormulaValueKind.Scalar && column.Kind == FormulaValueKind.Scalar)
+        if (row.Kind == FormulaValueKind.Scalar && column.Kind == FormulaValueKind.Scalar && area.Kind == FormulaValueKind.Scalar)
         {
-            var error = Numbers(context, row.Scalar, column.Scalar, out var atRow, out var atColumn);
-            if (error != CellError.None)
+            if (Numbers(context, row.Scalar, column.Scalar, area.Scalar, out var atRow, out var atColumn) is { } error)
             {
-                return FormulaValue.Error(error);
+                return FormulaValue.Of(error);
             }
 
             var slice = Slice(context, source, Math.Max(atRow - 1, 0), Math.Max(atColumn - 1, 0), atRow == 0 ? rows : 1, atColumn == 0 ? columns : 1);
@@ -340,14 +349,14 @@ internal static partial class LookupFunctions
         }
 
         return context.Map(
-            [row, column],
-            (context, values) => Numbers(context, values[0], values[1], out var atRow, out var atColumn) is var error and not CellError.None
-                ? CellValue.Err(error)
-                : Cell(context, source, Math.Max(atRow - 1, 0), Math.Max(atColumn - 1, 0)));
+            [row, column, area],
+            (context, values) => Numbers(context, values[0], values[1], values[2], out var atRow, out var atColumn)
+                ?? Cell(context, source, Math.Max(atRow - 1, 0), Math.Max(atColumn - 1, 0)));
     }
 
     public static FormulaValue Offset(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
+        EvaluationContext.RequireRanges(arguments[..1]);
         var start = context.Evaluate(arguments[0], takesRanges: true);
         if (start.Kind != FormulaValueKind.Reference)
         {
@@ -358,12 +367,13 @@ internal static partial class LookupFunctions
         Span<double> numbers = [0, 0, range.Last.Row - range.First.Row + 1, range.Last.Col - range.First.Col + 1];
         for (var i = 1; i < arguments.Length; i++)
         {
-            if (arguments[i] is OmittedNode)
+            var value = context.Evaluate(arguments[i], takesRanges: false);
+            if (value.Kind == FormulaValueKind.Omitted)
             {
                 continue;
             }
 
-            var value = context.Value(arguments[i], takesRanges: false);
+            value = context.Dereference(value);
             if (value.Kind == FormulaValueKind.Array)
             {
                 // Excel makes an array of references of several numbers, which Sheets cannot hold.
@@ -491,14 +501,31 @@ internal static partial class LookupFunctions
         }
 
         var value = context.AsArray(arguments[0]);
-        if (value is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error })
+        if (NoArray(value) is { } error)
         {
-            return value;
+            return FormulaValue.Of(error);
         }
 
         var (rows, columns) = Size(value);
         return FormulaValue.Of(CellValue.Num(down ? rows : columns));
     }
+
+    // What stands for the result where a function of today's Excel gets no array: an error itself, and #VALUE! for nothing. A single value is an array of one.
+    private static CellValue? NoArray(FormulaValue source) =>
+        source is { Kind: FormulaValueKind.Scalar, Scalar.Kind: CellKind.Error } ? source.Scalar : source.IsNothing ? CellValue.Err(CellError.Value) : null;
+
+    // The same for MATCH and VLOOKUP, which take no single value for a table: a text is #VALUE!, and in anything else there is just nothing to be found.
+    private static CellValue? NoTable(FormulaValue source) => source.Kind != FormulaValueKind.Scalar ? null
+        : source.Scalar.Kind == CellKind.Error ? source.Scalar
+        : source.Scalar.Kind == CellKind.Text ? CellValue.Err(CellError.Value)
+        : null;
+
+    private static bool IsTable(FormulaValue source) => source.Kind is FormulaValueKind.Reference or FormulaValueKind.Array;
+
+    // What MATCH and VLOOKUP do not look for: an error, and a text of more characters than they take.
+    private static CellValue? TooLong(in CellValue sought) => sought.Kind == CellKind.Error ? sought
+        : sought.TextLength > LongestSought ? CellValue.Err(CellError.Value)
+        : null;
 
     private static (int Rows, int Columns) Size(FormulaValue value) => value.Kind switch
     {
@@ -548,12 +575,11 @@ internal static partial class LookupFunctions
 
     // The match or search mode: one that is not given has its default, an empty cell is 0.
     private static FormulaValue Mode(EvaluationContext context, ReadOnlySpan<Node> arguments, int place, int fallback) =>
-        arguments.Length <= place || arguments[place] is OmittedNode
-            ? FormulaValue.Of(CellValue.Num(fallback))
-            : context.Value(arguments[place], takesRanges: false);
+        arguments.Length <= place ? FormulaValue.Of(CellValue.Num(fallback)) : context.Value(arguments[place], CellValue.Num(fallback));
 
     // match_mode 0 (exact), -1 and 1 (else the next smaller or larger), 2 (wildcards); search_mode 1 and -1 (from the start or end), 2 and -2 (halving).
-    private static CellError Modes(EvaluationContext context, in CellValue match, in CellValue search, out int matching, out int searching)
+    // Without a line to look in only what is no number is told from the #VALUE! of the line.
+    private static CellError Modes(EvaluationContext context, in CellValue match, in CellValue search, bool hasLine, out int matching, out int searching)
     {
         (matching, searching) = (0, 1);
         var error = context.ToNumber(match, out var first);
@@ -562,6 +588,11 @@ internal static partial class LookupFunctions
         if (error != CellError.None)
         {
             return error;
+        }
+
+        if (!hasLine)
+        {
+            return CellError.Value;
         }
 
         (first, second) = (WholeNumber.Of(first), WholeNumber.Of(second));

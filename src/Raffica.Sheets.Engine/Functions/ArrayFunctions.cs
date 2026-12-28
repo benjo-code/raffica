@@ -14,12 +14,19 @@ internal static class ArrayFunctions
 
     public static FormulaValue Filter(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var source = context.ArrayOf(arguments[0]);
-        var include = context.ArrayOf(arguments[1]);
+        var (source, include) = (context.AsArray(arguments[0]), context.AsArray(arguments[1]));
+        if (!IsError(source) && (source.IsNothing || include.IsNothing))
+        {
+            return FormulaValue.Error(CellError.Value);
+        }
+
         if (IsError(source) || IsError(include))
         {
             return IsError(source) ? source : include;
         }
+
+        // The error of a cell that is given counts only where it is kept.
+        (source, include) = (context.Whole(source), context.Whole(include));
 
         var (rows, columns) = Size(source);
         var (includeRows, includeColumns) = Size(include);
@@ -49,13 +56,11 @@ internal static class ArrayFunctions
             return Lines(context, source, kept, byRow);
         }
 
-        if (arguments.Length < 3 || arguments[2] is OmittedNode)
-        {
-            return FormulaValue.Error(CellError.Calc);
-        }
-
         // Unlike a value that FILTER takes from the array, an empty one given for "nothing" is 0.
-        return context.Map([context.Value(arguments[2])], static (_, values) => EvaluationContext.Filled(values[0]));
+        var otherwise = arguments.Length < 3 ? FormulaValue.Omitted : context.Evaluate(arguments[2]);
+        return otherwise.Kind == FormulaValueKind.Omitted
+            ? FormulaValue.Error(CellError.Calc)
+            : context.Map([context.Dereference(otherwise)], static (_, values) => EvaluationContext.Filled(values[0]));
     }
 
     public static FormulaValue Unique(EvaluationContext context, ReadOnlySpan<Node> arguments)
@@ -191,9 +196,7 @@ internal static class ArrayFunctions
         var hasArray = false;
         for (var i = 0; i < values.Length; i++)
         {
-            values[i] = arguments.Length <= i || arguments[i] is OmittedNode
-                ? FormulaValue.Of(CellValue.Num(1))
-                : context.OwnValue(arguments[i]);
+            values[i] = arguments.Length <= i ? FormulaValue.Of(CellValue.Num(1)) : context.OwnValue(arguments[i], CellValue.Num(1));
             hasArray |= values[i].Kind == FormulaValueKind.Array;
         }
 
@@ -233,6 +236,7 @@ internal static class ArrayFunctions
     public static FormulaValue Subtotal(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var function = context.Value(arguments[0], takesRanges: false);
+        EvaluationContext.RequireRanges(arguments[1..]);
         var areas = context.Arguments(arguments[1..]);
         foreach (var area in areas)
         {
@@ -428,9 +432,8 @@ internal static class ArrayFunctions
     private static CellError Whole(EvaluationContext context, ReadOnlySpan<Node> arguments, int place, out List<double> numbers, bool ownValue = false)
     {
         numbers = [];
-        var value = arguments.Length <= place || arguments[place] is OmittedNode
-            ? FormulaValue.Of(CellValue.Num(1))
-            : ownValue ? context.OwnValue(arguments[place]) : context.Value(arguments[place], takesRanges: false);
+        var one = CellValue.Num(1);
+        var value = arguments.Length <= place ? FormulaValue.Of(one) : ownValue ? context.OwnValue(arguments[place], one) : context.Value(arguments[place], one);
         var (rows, columns) = Size(value);
         for (var row = 0; row < rows; row++)
         {

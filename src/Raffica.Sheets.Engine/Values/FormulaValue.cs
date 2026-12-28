@@ -31,6 +31,12 @@ internal readonly struct FormulaValue
 
     public FormulaValueKind Kind { get; }
 
+    /// <summary>
+    /// Whether nothing is given where a function wants an array: an argument that was left out, or the empty value that is left of an empty cell (<c>+A1</c>). A
+    /// reference to an empty cell is an array of one value.
+    /// </summary>
+    public bool IsNothing => Kind == FormulaValueKind.Omitted || (Kind == FormulaValueKind.Scalar && _scalar.Kind == CellKind.Empty);
+
     public CellValue Scalar => Kind == FormulaValueKind.Scalar ? _scalar : throw WrongKind();
 
     public ValueArray Array => Kind == FormulaValueKind.Array ? _array! : throw WrongKind();

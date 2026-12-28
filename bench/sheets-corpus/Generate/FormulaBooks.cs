@@ -58,6 +58,11 @@ internal static class FormulaBooks
         var calculator = new Calculator(file.Workbook, new CalcOptions(CultureInfo.InvariantCulture, () => s_now));
         calculator.MarkAll();
         calculator.Run(() => false);
+        if (calculator.Failures > 0)
+        {
+            throw new InvalidOperationException("The engine failed in a formula of the book.");
+        }
+
         file.SaveAsync(path, new XlsxSaveOptions(CachedValuesAreCurrent: calculator.CachedValuesAreCurrent)).GetAwaiter().GetResult();
     }
 

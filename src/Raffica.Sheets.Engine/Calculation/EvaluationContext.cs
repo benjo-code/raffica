@@ -138,15 +138,30 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
     /// <summary>
     /// A single value of a function that gives a reference or an array of its own (VLOOKUP, INDEX, XLOOKUP, SEQUENCE): in a normal formula it is read as at
-    /// the top of the formula, wherever the function stands, so a range is intersected and of an array only the first value is taken.
+    /// the top of the formula, wherever the function stands, so a range is intersected and of an array only the first value is taken. An argument that was left
+    /// out is <paramref name="leftOut"/>.
     /// </summary>
-    public FormulaValue OwnValue(Node node)
+    public FormulaValue OwnValue(Node node, in CellValue leftOut = default)
     {
         var before = isArray;
         isArray &= !_isNormal;
-        var value = Value(node, takesRanges: false);
+        var value = Value(node, leftOut);
         isArray = before;
         return _isNormal ? First(value) : value;
+    }
+
+    /// <summary>
+    /// What an argument of IFERROR or IFNA is, left out or a value. The ranges of the <paramref name="first"/> one are intersected in a normal formula also inside a
+    /// function that takes arrays; an array stays one.
+    /// </summary>
+    public FormulaValue Replaceable(Node node, bool first)
+    {
+        var before = isArray;
+        isArray &= !first || !_isNormal;
+        var value = Evaluate(node, takesRanges: false);
+        value = value.Kind == FormulaValueKind.Omitted ? value : Dereference(value);
+        isArray = before;
+        return value;
     }
 
     /// <summary>The first value of an array where the formula is a normal one and no function around takes arrays.</summary>
@@ -288,6 +303,16 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         var value = Value(node);
         _takesRanges = before;
         return value;
+    }
+
+    /// <summary>
+    /// The value of an argument that stands for <paramref name="leftOut"/> when it was left out. Excel takes it for left out also behind an IF, IFERROR or IFNA that
+    /// gives an argument of its own that was left out; an empty cell is 0.
+    /// </summary>
+    public FormulaValue Value(Node node, in CellValue leftOut)
+    {
+        var value = Evaluate(node, takesRanges: false);
+        return value.Kind == FormulaValueKind.Omitted ? FormulaValue.Of(leftOut) : Dereference(value);
     }
 
     /// <summary>A node whose result goes on as it is, inside an IF with an array condition or as a branch of an IF.</summary>
@@ -452,7 +477,8 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
         {
             value = unary.Operators[i] switch
             {
-                UnaryOperator.Plus => Dereference(value),
+                // What was left out stays left out behind a "+".
+                UnaryOperator.Plus => value.Kind == FormulaValueKind.Omitted ? value : Dereference(value),
                 UnaryOperator.Minus => Map(
                     [Dereference(value)],
                     static (context, values) => context.ToNumber(values[0], out var number) is var error and not CellError.None

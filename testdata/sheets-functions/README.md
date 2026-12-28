@@ -18,7 +18,7 @@ Numbers are compared as Excel compares them and as the General format shows them
 The words of logical values are those of the Excel that answers (`"WAHR"`, `"FALSCH"`); the test puts `"TRUE"` and `"FALSE"` in their place, in the formulas and in the inputs, also behind the operator of a criterion (`">WAHR"`); `"#NV"` becomes `"#N/A"`, and the German R1C1 form `"Z(2)S"` of `INDIRECT(…,FALSE)` becomes `"R[2]C"`.
 An input `=SEQUENCE(…)` spills, as in Excel. The script takes the `_xlpm.` mark of the names of a `LET` out of a formula, since Excel does not take it where a formula is typed.
 A function has at least five cases. There is no case whose result changes between two runs (`NOW` and `TODAY` are tested on their own).
-The answers are those of Excel 16.0 build 20625 with a German user interface (2026-12-27).
+The answers are those of Excel 16.0 build 20625 with a German user interface (2026-12-27 and 2026-12-28).
 
 ## Where Raffica Sheets differs from Excel
 
@@ -45,6 +45,8 @@ These are not in `cases.tsv`.
 | A text that names a date with the name of a month (`YEAR("4. März 2026")`, `"Mär 4"`), without a year (`"4/3"`, `"4.3"`), as month and year (`"3/2026"`) or with spaces (`"4. 3. 2026"`), where a number is wanted | the number of the date (which names it knows depends on its language) | refused |
 | A text that only looks like one of those (`"Item 4 May"`, `"13/13"`, `"Mittwoch 4. März 2026"`) | `#VALUE!` in a German Excel | refused |
 | `SEARCH("A","ᴬ")` and other compatibility forms of a letter (superscripts, modifier letters, Arabic presentation forms, CJK radicals) | found | `#VALUE!` |
+| `LET` with a value or result that is left out (`LET(x,,x+1)`) | the value is left out wherever the name stands | refused |
+| An argument left out in the place of a range (`OFFSET(,1,1)`, `COUNTIF(,1)`, `SUMIF(A1:A3,1,)`, `SUBTOTAL(9,)`) | not taken when it is typed | refused |
 | A formula that would hold more than 40,000,000 array values or make more than 100,000,000 characters of texts | calculated, or out of memory | refused |
 
 Refused means that the engine gives no value of its own: the stored result of the file stays, and a formula without one shows `#NAME?`.

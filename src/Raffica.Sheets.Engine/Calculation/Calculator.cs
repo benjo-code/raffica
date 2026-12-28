@@ -38,6 +38,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private static readonly CellRange s_wholeSheet = new(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
 
     private FormulaEvaluator _evaluator = new(workbook, options);
+    private int _failuresBefore;
     private FormulaGraph _graph = new();
     private FormulaRun? _lastRun;
 
@@ -110,6 +111,12 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     /// <summary>How often a formula was calculated, those that had to wait for another cell included.</summary>
     internal long Evaluations { get; private set; }
+
+    /// <summary>
+    /// How often the calculation of a formula ended in an exception that nobody expected, since the calculator was made. Its cell is <see cref="CellState.Stale"/>, so no
+    /// value is wrong, but each is a fault of the engine: tests and tools fail when there is one.
+    /// </summary>
+    public int Failures => _failuresBefore + _evaluator.Failures;
 
     /// <summary>
     /// Reads the formulas of the sheets that are loaded, without changing a value. When <paramref name="pause"/> gives true it stops and goes on there the next time;
@@ -228,6 +235,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
         // The volatile formulas of a sheet that was loaded follow the changes before.
         _isDue |= _hasChanged;
+        _failuresBefore += _evaluator.Failures;
         (_evaluator, _graph) = (new FormulaEvaluator(workbook, options), new FormulaGraph());
         _volatile.Clear();
         _blind.Clear();

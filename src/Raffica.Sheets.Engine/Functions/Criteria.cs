@@ -208,7 +208,7 @@ internal static class CriteriaFunctions
 
     public static FormulaValue SumIf(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
-        var sum = arguments.Length > 2 && arguments[2] is not OmittedNode ? arguments[2] : arguments[0];
+        var sum = arguments.Length > 2 ? arguments[2] : arguments[0];
         return Tally(context, [arguments[0]], [arguments[1]], sum, resize: true);
     }
 
@@ -233,6 +233,7 @@ internal static class CriteriaFunctions
     {
         // The range to add up comes first, as SUMIFS has it.
         var nodes = sum is null ? rangeNodes : [sum, .. rangeNodes];
+        EvaluationContext.RequireRanges(nodes);
         var areas = new (int Sheet, CellRange Range)[nodes.Length];
         for (var i = 0; i < nodes.Length; i++)
         {

@@ -8,68 +8,68 @@ A volatile function is calculated again after every change. "Excel cases" is the
 
 | Function | Arguments | Volatile | Excel cases |
 | --- | --- | --- | --- |
-| ABS | 1 | no | 37 |
-| AND | 1 to 255 | no | 66 |
-| AVERAGE | 1 to 255 | no | 34 |
-| COLUMN | 0 to 1 | no | 8 |
-| COLUMNS | 1 | no | 34 |
-| CONCAT | 1 to 254 | no | 16 |
-| CONCATENATE | 1 to 255 | no | 12 |
-| COUNT | 1 to 255 | no | 68 |
-| COUNTA | 1 to 255 | no | 206 |
-| COUNTIF | 2 | no | 193 |
-| COUNTIFS | 2 to 254, in steps of 2 | no | 12 |
-| DATE | 3 | no | 45 |
-| DAY | 1 | no | 15 |
-| FILTER | 2 to 3 | no | 113 |
-| FIND | 2 to 3 | no | 20 |
-| HEX2DEC | 1 | no | 27 |
-| HOUR | 1 | no | 10 |
-| IF | 2 to 3 | no | 170 |
-| IFERROR | 2 | no | 64 |
-| IFNA | 2 | no | 19 |
-| INDEX | 2 to 4 | no | 229 |
-| INDIRECT | 1 to 2 | yes | 98 |
-| INT | 1 | no | 35 |
-| ISBLANK | 1 | no | 56 |
-| ISERROR | 1 | no | 16 |
-| ISNUMBER | 1 | no | 33 |
-| ISTEXT | 1 | no | 16 |
-| LEFT | 1 to 2 | no | 25 |
-| LEN | 1 | no | 84 |
-| LET | 3 to 253, in steps of 2 | no | 39 |
-| LOWER | 1 | no | 19 |
-| MATCH | 2 to 3 | no | 357 |
-| MAX | 1 to 255 | no | 33 |
-| MID | 3 | no | 21 |
-| MIN | 1 to 255 | no | 33 |
-| MINUTE | 1 | no | 10 |
-| MOD | 2 | no | 53 |
-| MONTH | 1 | no | 10 |
-| NOT | 1 | no | 22 |
+| ABS | 1 | no | 195 |
+| AND | 1 to 255 | no | 78 |
+| AVERAGE | 1 to 255 | no | 52 |
+| COLUMN | 0 to 1 | no | 10 |
+| COLUMNS | 1 | no | 40 |
+| CONCAT | 1 to 254 | no | 30 |
+| CONCATENATE | 1 to 255 | no | 22 |
+| COUNT | 1 to 255 | no | 82 |
+| COUNTA | 1 to 255 | no | 334 |
+| COUNTIF | 2 | no | 207 |
+| COUNTIFS | 2 to 254, in steps of 2 | no | 32 |
+| DATE | 3 | no | 65 |
+| DAY | 1 | no | 17 |
+| FILTER | 2 to 3 | no | 297 |
+| FIND | 2 to 3 | no | 49 |
+| HEX2DEC | 1 | no | 49 |
+| HOUR | 1 | no | 12 |
+| IF | 2 to 3 | no | 834 |
+| IFERROR | 2 | no | 419 |
+| IFNA | 2 | no | 91 |
+| INDEX | 2 to 4 | no | 636 |
+| INDIRECT | 1 to 2 | yes | 108 |
+| INT | 1 | no | 37 |
+| ISBLANK | 1 | no | 181 |
+| ISERROR | 1 | no | 126 |
+| ISNUMBER | 1 | no | 37 |
+| ISTEXT | 1 | no | 18 |
+| LEFT | 1 to 2 | no | 40 |
+| LEN | 1 | no | 86 |
+| LET | 3 to 253, in steps of 2 | no | 51 |
+| LOWER | 1 | no | 21 |
+| MATCH | 2 to 3 | no | 738 |
+| MAX | 1 to 255 | no | 45 |
+| MID | 3 | no | 40 |
+| MIN | 1 to 255 | no | 47 |
+| MINUTE | 1 | no | 12 |
+| MOD | 2 | no | 63 |
+| MONTH | 1 | no | 12 |
+| NOT | 1 | no | 23 |
 | NOW | 0 | yes | 2 |
-| OFFSET | 3 to 5 | yes | 122 |
-| OR | 1 to 255 | no | 32 |
-| REPT | 2 | no | 48 |
-| RIGHT | 1 to 2 | no | 12 |
-| ROUND | 2 | no | 53 |
-| ROW | 0 to 1 | no | 25 |
-| ROWS | 1 | no | 109 |
-| SEARCH | 2 to 3 | no | 50 |
-| SECOND | 1 | no | 13 |
-| SEQUENCE | 1 to 4 | no | 65 |
-| SORT | 1 to 4 | no | 152 |
-| SORTBY | 2, 3, 5, 7, … 253 | no | 36 |
-| SUBSTITUTE | 3 to 4 | no | 23 |
-| SUBTOTAL | 2 to 255 | no | 50 |
-| SUM | 1 to 255 | no | 565 |
-| SUMIF | 2 to 3 | no | 90 |
-| SUMIFS | 3 to 255, in steps of 2 | no | 12 |
+| OFFSET | 3 to 5 | yes | 156 |
+| OR | 1 to 255 | no | 46 |
+| REPT | 2 | no | 112 |
+| RIGHT | 1 to 2 | no | 23 |
+| ROUND | 2 | no | 63 |
+| ROW | 0 to 1 | no | 27 |
+| ROWS | 1 | no | 198 |
+| SEARCH | 2 to 3 | no | 80 |
+| SECOND | 1 | no | 15 |
+| SEQUENCE | 1 to 4 | no | 181 |
+| SORT | 1 to 4 | no | 260 |
+| SORTBY | 2, 3, 5, 7, … 253 | no | 128 |
+| SUBSTITUTE | 3 to 4 | no | 85 |
+| SUBTOTAL | 2 to 255 | no | 66 |
+| SUM | 1 to 255 | no | 899 |
+| SUMIF | 2 to 3 | no | 110 |
+| SUMIFS | 3 to 255, in steps of 2 | no | 20 |
 | TODAY | 0 | yes | 1 |
-| TRIM | 1 | no | 12 |
-| UNIQUE | 1 to 3 | no | 41 |
-| UPPER | 1 | no | 12 |
-| VLOOKUP | 3 to 4 | no | 147 |
-| XLOOKUP | 3 to 6 | no | 127 |
-| XMATCH | 2 to 4 | no | 1195 |
-| YEAR | 1 | no | 14 |
+| TRIM | 1 | no | 14 |
+| UNIQUE | 1 to 3 | no | 119 |
+| UPPER | 1 | no | 14 |
+| VLOOKUP | 3 to 4 | no | 718 |
+| XLOOKUP | 3 to 6 | no | 477 |
+| XMATCH | 2 to 4 | no | 1477 |
+| YEAR | 1 | no | 16 |

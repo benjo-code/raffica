@@ -56,6 +56,12 @@ internal static class EditCommand
 
         file.SaveAsync(target, new XlsxSaveOptions(CachedValuesAreCurrent: isCurrent)).GetAwaiter().GetResult();
         output.WriteLine("sheets-corpus edit: written");
+        if (calculator is { Failures: > 0 })
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"sheets-corpus edit: {calculator.Failures} failure(s) of the engine"));
+            return 1;
+        }
+
         return 0;
     }
 

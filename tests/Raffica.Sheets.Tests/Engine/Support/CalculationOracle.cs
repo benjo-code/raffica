@@ -83,7 +83,11 @@ internal static class CalculationOracle
 
     public static Calculator NewCalculator(Workbook workbook) => new(workbook, s_options);
 
-    public static void Run(Calculator calculator) => Assert.True(calculator.Run(() => false));
+    public static void Run(Calculator calculator)
+    {
+        Assert.True(calculator.Run(() => false));
+        Assert.Equal(0, calculator.Failures);
+    }
 
     /// <summary>
     /// Opens the workbook again, makes the same edits, calculates everything, and compares every value (numbers by their bits), every state and every range of an array

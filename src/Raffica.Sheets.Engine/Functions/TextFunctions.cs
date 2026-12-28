@@ -231,6 +231,11 @@ internal static class TextFunctions
     public static FormulaValue HexToDecimal(EvaluationContext context, ReadOnlySpan<Node> arguments)
     {
         var value = context.Evaluate(arguments[0], takesRanges: false);
+        if (value.Kind == FormulaValueKind.Omitted)
+        {
+            return FormulaValue.Error(CellError.NA);
+        }
+
         return value.Kind == FormulaValueKind.Reference && value.Range.First != value.Range.Last
             ? FormulaValue.Error(CellError.Value)
             : context.Map([context.Dereference(value)], static (context, values) => Hexadecimal(context, values[0]));

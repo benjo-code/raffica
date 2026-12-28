@@ -7,6 +7,21 @@ namespace Raffica.Sheets.Engine.Calculation;
 // The arguments of the functions that take any number of values, ranges and arrays.
 internal sealed partial class EvaluationContext
 {
+    /// <summary>
+    /// Refuses a formula that leaves out an argument in the place of a range: Excel does not take it, so it has no value there. One that is only calculated to nothing,
+    /// as by an IF, is another matter.
+    /// </summary>
+    public static void RequireRanges(ReadOnlySpan<Node> arguments)
+    {
+        foreach (var argument in arguments)
+        {
+            if (argument is OmittedNode)
+            {
+                throw Refused();
+            }
+        }
+    }
+
     /// <summary>What each argument gives; the areas of a union count as arguments of their own.</summary>
     public IReadOnlyList<FormulaValue> Arguments(ReadOnlySpan<Node> arguments)
     {

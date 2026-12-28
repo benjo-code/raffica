@@ -117,12 +117,13 @@ public sealed class ExcelFunctionTests
         var cases = Lines("cases.tsv");
         var expected = Lines("excel.tsv").Select(line => line.Split('\t')).ToLookup(fields => int.Parse(fields[0], CultureInfo.InvariantCulture));
         var differences = new List<string>();
+        var evaluator = book.Evaluator;
         for (var i = 0; i < cases.Length; i++)
         {
             var excel = expected[i + 1].ToList();
             // A line that starts with "=" is a normal formula, the others are array formulas.
             var isArray = !cases[i].StartsWith('=');
-            var result = book.Evaluator.Evaluate(1, default, InEnglish(isArray ? cases[i] : cases[i][1..]), isArray);
+            var result = evaluator.Evaluate(1, default, InEnglish(isArray ? cases[i] : cases[i][1..]), isArray);
             var rows = excel.Count == 0 ? 0 : excel.Max(f => int.Parse(f[1], CultureInfo.InvariantCulture)) + 1;
             var columns = excel.Count == 0 ? 0 : excel.Max(f => int.Parse(f[2], CultureInfo.InvariantCulture)) + 1;
             if ((result.GetLength(0), result.GetLength(1)) != (rows, columns))
@@ -141,6 +142,7 @@ public sealed class ExcelFunctionTests
             }
         }
 
+        Assert.Equal(0, evaluator.Failures);
         Assert.True(cases.Length >= 600);
         Assert.True(differences.Count == 0, $"{differences.Count} differences:\n" + string.Join('\n', differences));
     }

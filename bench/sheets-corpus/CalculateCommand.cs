@@ -65,7 +65,13 @@ internal static class CalculateCommand
         output.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
             $"sheets-corpus calculate: {comparison.Formulas} formulas, {comparison.NotCalculated} not calculated, {comparison.Volatile} volatile cells left out, {comparison.Differences} difference(s)"));
-        return comparison.Differences == 0 ? 0 : 1;
+        if (calculator.Failures > 0)
+        {
+            // Their cells count as not calculated, but no formula may end so.
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"sheets-corpus calculate: {calculator.Failures} failure(s) of the engine"));
+        }
+
+        return comparison.Differences == 0 && calculator.Failures == 0 ? 0 : 1;
     }
 
     private sealed class Comparison(Calculator calculator, TextWriter output)

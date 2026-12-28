@@ -18,6 +18,9 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
     /// <summary>How many texts criteria such as those of COUNTIFS have looked at.</summary>
     internal long TextsJudged { get; private set; }
 
+    /// <summary>How many calculations ended in an exception that nobody expected. Each is a fault of the engine, so tests and tools fail when there is one.</summary>
+    internal int Failures { get; private set; }
+
     /// <summary>
     /// The result of a formula in its file form, without "=", of the cell <paramref name="at"/>: one value, or for an array formula the rows and columns it has.
     /// A formula that cannot be calculated gives #NAME?.
@@ -49,6 +52,12 @@ public sealed class FormulaEvaluator(Workbook workbook, CalcOptions options)
         catch (CalculationStoppedException stopped)
         {
             return stopped.Outcome;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException && watcher is not { IsAsked: true })
+        {
+            // One formula without a value, and not a workbook that can never be calculated.
+            Failures++;
+            return Outcome.Failed;
         }
         finally
         {
