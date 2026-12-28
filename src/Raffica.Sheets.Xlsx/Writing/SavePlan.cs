@@ -46,7 +46,7 @@ internal sealed class SavePlan
             throw new NotSupportedException("A sheet or a styles part cannot be added to a file yet.");
         }
 
-        var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || options.RewriteAll)).ToList();
+        var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll)).ToList();
         Sheets = sheets;
         var tables = sheets.ConvertAll(sheet => MatchTables(sheet, tableParts(sheet)));
 
@@ -57,7 +57,8 @@ internal sealed class SavePlan
         // the sheet that is written, and Excel refuses a chain that names its cell.
         var chain = !keepCalcChain && (workbook.Sheets.Any(s => s.FormulasChanged) || sheets.Exists(s => s.HasLostFormulas)) ? package.CalcChain : null;
 
-        FullCalcOnLoad = workbook.Calc.FullCalcOnLoad || (workbook.ChangedCells && !options.CachedValuesAreCurrent);
+        // An error that is written as another one is calculated by whoever opens the file.
+        FullCalcOnLoad = workbook.Calc.FullCalcOnLoad || MayHoldOldResults(workbook, options.CachedValues) || sheets.Exists(s => s.Cells.HasErrorsWithoutName());
         if (FullCalcOnLoad && !workbook.Calc.FullCalcOnLoad)
         {
             workbook.Calc = workbook.Calc with { FullCalcOnLoad = true };
@@ -102,6 +103,14 @@ internal sealed class SavePlan
 
     /// <summary>Whether each sheet is selected in the new file, for the sheets this save was about; the others are as they were.</summary>
     public Dictionary<int, bool> Selection { get; } = [];
+
+    // A result counts as a change of its own: a calculation that stopped, or that could not give every formula one, has written some and left others.
+    private static bool MayHoldOldResults(Workbook workbook, CachedValues values) => values switch
+    {
+        CachedValues.Current => false,
+        CachedValues.NotCurrent => workbook.ChangedCells || workbook.IsDirty || workbook.Sheets.Any(s => s.IsDirty || s.ResultsChanged),
+        _ => workbook.ChangedCells || workbook.ChangedInputs || workbook.Sheets.Any(s => s.ResultsChanged),
+    };
 
     /// <summary>
     /// Excel refuses a table whose header cell is not a text equal to the name of its column, except for the case (Excel 16, probed 2026-12-23: a number is refused

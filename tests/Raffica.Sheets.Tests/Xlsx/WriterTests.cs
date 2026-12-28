@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml.Linq;
 using Raffica.Core.Saving;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
@@ -51,6 +52,99 @@ public sealed class WriterTests
         Assert.Equal([SheetOne, WorkbookPart], saved.ChangedSince(before).Order(StringComparer.Ordinal).Reverse());
         Assert.Equal(saved.ChangedSince(before), saved.Report!.Rewritten);
         Assert.Contains("fullCalcOnLoad=\"1\"", saved.Text(WorkbookPart), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASaveWritesASheetWhoseResultsChanged()
+    {
+        var before = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Sheet("<row r=\"1\"><c r=\"A1\"><f>1+1</f><v>2</v></c></row>").Build();
+        using var file = OpenAll(before);
+        file.Workbook.Sheets[0].SetValue(new CellRef(0, 0), CellValue.Num(3));
+        file.Workbook.Sheets[1].SetResult(new CellRef(0, 0), CellValue.Num(7));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
+
+        Assert.Contains("xl/worksheets/sheet2.xml", saved.Report!.Rewritten);
+        Assert.False(saved.Report.FullCalcOnLoad);
+        using var read = saved.Open();
+        Assert.False(read.Workbook.Calc.FullCalcOnLoad);
+        Assert.Equal(CellValue.Num(7), read.Workbook.Sheets[1].Cells.Get(0, 0));
+        Assert.Equal("1+1", read.Workbook.Sheets[1].FormulaText(new CellRef(0, 0)));
+    }
+
+    // Excel takes a text that an array formula fills in only as the text of a formula: any other form is #VALUE! there as long as it does not calculate.
+    [Fact]
+    public async Task ATextThatAnArrayFillsInIsWrittenAsAResult()
+    {
+        using var file = OpenAll(new XlsxBuilder().SharedStrings("<si><t>shared</t></si>").Sheet(
+            "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"str\" cm=\"1\"><f t=\"array\" ref=\"B1:C2\">E1:F2</f><v>one</v></c><c r=\"C1\" t=\"str\"><v>two</v></c><c r=\"D1\"><v>1</v></c></row>"
+            + "<row r=\"2\"><c r=\"A2\" t=\"str\"><v>left</v></c><c r=\"B2\" t=\"s\"><v>0</v></c><c r=\"C2\"><v>4</v></c><c r=\"D2\" t=\"str\"><v>right</v></c></row>"
+            + "<row r=\"3\"><c r=\"B3\" t=\"str\"><v>below</v></c></row>").Build());
+        var sheet = file.Workbook.Sheets[0];
+        sheet.SetValue(new CellRef(0, 3), CellValue.Num(2));
+
+        var saved = await SavedPackage.SaveAsync(file);
+
+        saved.AssertHolds(file.Workbook);
+        Assert.Equal("A1 s, B1 str, C1 str, D1 , A2 inlineStr, B2 str, C2 , D2 inlineStr, B3 inlineStr", Types());
+
+        // Where an array was before it was taken out, a text is one as any other.
+        Assert.Equal(CellChange.Changed, sheet.SetValue(new CellRef(0, 1), CellValue.Str("typed")));
+        Assert.Equal(CellChange.Changed, sheet.SetValue(new CellRef(0, 2), CellValue.Str("too")));
+        saved = await SavedPackage.SaveAsync(file);
+        Assert.Equal("A1 s, B1 inlineStr, C1 inlineStr, D1 , A2 inlineStr, D2 inlineStr, B3 inlineStr", Types());
+
+        string Types() => string.Join(", ", XDocument.Parse(saved.Text(SheetOne)).Descendants().Where(e => e.Name.LocalName == "c").Select(c => $"{c.Attribute("r")!.Value} {c.Attribute("t")?.Value}"));
+    }
+
+    // Excel does not open a file that names one of the newer errors. It writes #VALUE! for them itself, and calculates again when it is asked to.
+    [Theory]
+    [InlineData(CellError.Spill)]
+    [InlineData(CellError.Calc)]
+    public async Task AnErrorThatExcelDoesNotReadIsWrittenAsValue(CellError error)
+    {
+        using var file = OpenAll(new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f>B1</f><v>1</v></c></row>").Build());
+        var sheet = file.Workbook.Sheets[0];
+        sheet.SetResult(new CellRef(0, 0), CellValue.Err(error));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
+
+        Assert.Contains("<c r=\"A1\" t=\"e\"><f>B1</f><v>#VALUE!</v></c>", saved.Text(SheetOne), StringComparison.Ordinal);
+        Assert.True(saved.Report!.FullCalcOnLoad);
+        Assert.Contains("fullCalcOnLoad=\"1\"", saved.Text(WorkbookPart), StringComparison.Ordinal);
+        Assert.Equal(CellValue.Err(error), sheet.Cells.Get(0, 0));
+    }
+
+    [Fact]
+    public async Task ASheetWithoutNewResultsIsCopiedByteForByte()
+    {
+        var before = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f>1+1</f><v>2</v></c></row>").Build();
+        using var file = OpenAll(before);
+        file.Workbook.Sheets[0].SetResult(new CellRef(0, 0), CellValue.Num(2));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
+
+        Assert.Empty(saved.ChangedSince(before));
+    }
+
+    [Fact]
+    public async Task ASaveWritesAChangedArrayRangeAndItsResults()
+    {
+        var before = FullWorkbook.Builder().Build();
+        using var file = OpenAll(before);
+        var sheet = file.Workbook.Sheets[0];
+        var anchor = new CellRef(3, 1);
+        Assert.True(sheet.IsDynamicArray(anchor));
+        sheet.SetArrayRange(anchor, Range("B4:B6"));
+        sheet.SetResult(anchor, CellValue.Str("first"));
+        sheet.SetResult(new CellRef(4, 1), CellValue.Err(CellError.NA));
+        sheet.SetResult(new CellRef(5, 1), CellValue.Str("last"));
+
+        var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
+
+        Assert.Equal([SheetOne], saved.ChangedSince(before));
+        Assert.Contains("cm=\"1\"><f t=\"array\" ref=\"B4:B6\"", saved.Text(SheetOne), StringComparison.Ordinal);
+        saved.AssertHolds(file.Workbook);
     }
 
     [Fact]

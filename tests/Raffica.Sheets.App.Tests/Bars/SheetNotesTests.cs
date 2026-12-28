@@ -100,8 +100,11 @@ public sealed class SheetNotesTests
         Assert.Equal((LeftToRight, 1), (bar.Announcer.Last, bar.Announcer.Count));
 
         // One that joins is said alone.
+        var painter = tab.View.Cells.PaintGuard.Painter;
         tab.View.Cells.PaintGuard.Painter = static (_, _, _) => throw new InvalidOperationException();
         await DrawAsync(window, tab);
+        // Only this sheet fails: a painter that kept throwing gives the next sheet a note of its own whenever a frame of it is drawn.
+        tab.View.Cells.PaintGuard.Painter = painter;
         Assert.Equal((NotDrawn, 2), (bar.Announcer.Last, bar.Announcer.Count));
 
         // What stood already is not said again, neither with its sheet nor with its tab.

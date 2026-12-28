@@ -11,9 +11,14 @@ internal sealed partial class SheetWriter
     // The number in the file of each group of shared formulas, by the id of its formula.
     private readonly Dictionary<int, int> _groups = [];
 
+    // For each column the last row that an array or data table which began in this row or above fills; empty when the sheet has none that fills other cells.
+    private int[] _filledTo = [];
+
     private void WriteRows(PartWriter writer, CancellationToken token)
     {
         _groups.Clear();
+        var filled = FilledRanges();
+        var nextFilled = 0;
 
         // Three lists in the order of the file, each with an end that comes after everything.
         var end = new CellRef(int.MaxValue, 0);
@@ -33,6 +38,15 @@ internal sealed partial class SheetWriter
             }
 
             token.ThrowIfCancellationRequested();
+            for (; nextFilled < filled.Count && filled[nextFilled].First.Row <= current; nextFilled++)
+            {
+                var range = filled[nextFilled];
+                for (var col = range.First.Col; col <= Math.Min(range.Last.Col, _filledTo.Length - 1); col++)
+                {
+                    _filledTo[col] = Math.Max(_filledTo[col], range.Last.Row);
+                }
+            }
+
             var info = row == current ? rows.Current.Value : null;
             writer.Start("row");
             writer.Attribute("r", current + 1);
@@ -62,6 +76,25 @@ internal sealed partial class SheetWriter
                 row = rows.MoveNext() ? rows.Current.Key : int.MaxValue;
             }
         }
+    }
+
+    // The ranges of the arrays and data tables whose first cell still has the formula, from above.
+    private List<CellRange> FilledRanges()
+    {
+        var ranges = new List<CellRange>();
+        foreach (var id in _sheet.Formulas.Ranged)
+        {
+            ref readonly var formula = ref _sheet.Formulas.At(id);
+            if (formula.More!.Range is { } range && range.First != range.Last && _sheet.Cells.Formula(formula.Anchor.Row, formula.Anchor.Col) == id)
+            {
+                ranges.Add(range);
+            }
+        }
+
+        ranges.Sort((a, b) => a.First.Row.CompareTo(b.First.Row));
+        _filledTo = new int[ranges.Count == 0 ? 0 : _sheet.Cells.ColumnCount];
+        Array.Fill(_filledTo, -1);
+        return ranges;
     }
 
     private static void WriteRowInfo(PartWriter writer, RowInfo? info)
@@ -97,6 +130,9 @@ internal sealed partial class SheetWriter
         var style = block?.StyleAt(index) ?? 0;
         var formula = block?.FormulaAt(index) ?? -1;
 
+        // Excel takes a text that an array fills in for #VALUE! unless it is written as the text of a formula.
+        var isResult = formula >= 0 || (at.Col < _filledTo.Length && _filledTo[at.Col] >= at.Row);
+
         writer.Start("c");
         writer.Reference("r", at.Row, at.Col);
         if (style != 0)
@@ -104,7 +140,7 @@ internal sealed partial class SheetWriter
             writer.Attribute("s", style);
         }
 
-        writer.Attribute("t", extra.RawValue is not null ? extra.RawType == "n" ? null : extra.RawType : TypeOf(kind, block, index, formula >= 0));
+        writer.Attribute("t", extra.RawValue is not null ? extra.RawType == "n" ? null : extra.RawType : TypeOf(kind, block, index, isResult));
         writer.Attribute("cm", extra.CellMetadata);
         writer.Attribute("vm", extra.ValueMetadata);
         writer.Flag("ph", extra.Phonetic);
@@ -121,7 +157,7 @@ internal sealed partial class SheetWriter
         }
         else if (kind != CellKind.Empty)
         {
-            WriteValue(writer, kind, block!, index, formula >= 0);
+            WriteValue(writer, kind, block!, index, isResult);
         }
 
         writer.Raw(extra.ChildXml);
@@ -242,13 +278,12 @@ internal sealed partial class SheetWriter
     {
         CellError.Null => "#NULL!",
         CellError.Div0 => "#DIV/0!",
+        _ when error.IsWithoutName() => "#VALUE!",
         CellError.Value => "#VALUE!",
         CellError.Ref => "#REF!",
         CellError.Name => "#NAME?",
         CellError.Num => "#NUM!",
         CellError.NA => "#N/A",
-        CellError.Spill => "#SPILL!",
-        CellError.Calc => "#CALC!",
         _ => throw new InvalidOperationException("An error value needs an error."),
     };
 }

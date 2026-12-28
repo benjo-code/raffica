@@ -6,6 +6,8 @@
     <ProjectReference Include="..\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Raffica.Sheets.Grid" />
     <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+    <InternalsVisibleTo Include="sheets-corpus" />
   </ItemGroup>
 </Project>

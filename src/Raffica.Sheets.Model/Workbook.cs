@@ -10,7 +10,7 @@ public sealed class Workbook : IChangeOwner
 
     public Workbook()
     {
-        Names = new TrackedList<DefinedName>(this);
+        Names = new TrackedList<DefinedName>(new InputOwner(this, this));
         Unknown = new UnknownContent(this);
     }
 
@@ -40,6 +40,12 @@ public sealed class Workbook : IChangeOwner
 
     /// <summary>Whether day 0 of the dates is in 1904 and not in 1900. Belongs to the file: a change would move every date.</summary>
     public bool Date1904 { get; internal set; }
+
+    /// <summary>
+    /// The compatibility version the file sets, 0 without one. From 2 on Excel counts a character outside the Basic Multilingual Plane as one in the functions
+    /// that count characters. Belongs to the file.
+    /// </summary>
+    public int CompatibilityVersion { get; internal set; }
 
     /// <summary>The colours and fonts of the theme, null without a theme part that can be read. Belongs to the file.</summary>
     public WorkbookTheme? Theme { get; internal set; }
@@ -72,6 +78,12 @@ public sealed class Workbook : IChangeOwner
 
     /// <summary>Whether <see cref="Worksheet.SetValue"/> or <see cref="Worksheet.SetFormula"/> changed a cell since the workbook was read or saved.</summary>
     public bool ChangedCells { get; internal set; }
+
+    /// <summary>
+    /// Whether something else that a formula can read changed since the workbook was read or saved: a name, a merged range (a result does not spill over one), a table, or
+    /// whether a row is hidden.
+    /// </summary>
+    public bool ChangedInputs { get; internal set; }
 
     /// <summary>
     /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
@@ -115,6 +127,7 @@ public sealed class Workbook : IChangeOwner
     {
         _cleanRevision = Revision;
         ChangedCells = false;
+        ChangedInputs = false;
         Styles.MarkClean();
         foreach (var sheet in _sheets)
         {

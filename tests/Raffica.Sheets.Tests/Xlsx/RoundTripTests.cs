@@ -29,7 +29,7 @@ public sealed class RoundTripTests
         {
             w.Sheets[0].SetValue(At("A1"), CellValue.Num(0.1 + 0.2));
             w.Sheets[0].SetValue(At("XFD1048576"), CellValue.Bool(false));
-            w.Sheets[0].SetValue(At("B1"), CellValue.Err(CellError.Calc));
+            w.Sheets[0].SetValue(At("B1"), CellValue.Err(CellError.NA));
             w.Sheets[0].SetValue(At("C2"), CellValue.Str("new"));
             w.Sheets[0].SetValue(At("E2"), CellValue.Str(string.Empty));
         },

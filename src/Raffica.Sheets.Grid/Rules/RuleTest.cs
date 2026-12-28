@@ -1,4 +1,5 @@
 using System.Globalization;
+using Raffica.Sheets.Engine.Values;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Grid;
@@ -63,7 +64,7 @@ internal sealed record ContainsTest(string Text, bool Negated) : RuleTest
     public override bool ReadsText => true;
 
     // An error holds no text.
-    public override bool Matches(in CellValue value, CultureInfo culture) => (RuleText.Of(value, culture) is { } text && _pattern.IsIn(text)) != Negated;
+    public override bool Matches(in CellValue value, CultureInfo culture) => (ExcelText.Of(value, culture) is { } text && _pattern.IsIn(text)) != Negated;
 
     public override long CostOf(int length) => _pattern.CostOf(length);
 
@@ -79,13 +80,13 @@ internal sealed record EdgeTest(string Text, int Length, bool AtEnd) : RuleTest
 
     public override bool Matches(in CellValue value, CultureInfo culture)
     {
-        if (RuleText.Of(value, culture) is not { } text)
+        if (ExcelText.Of(value, culture) is not { } text)
         {
             return false;
         }
 
         var length = Math.Min(Length, text.Length);
-        return RuleText.AreEqual(AtEnd ? text[^length..] : text[..length], Text);
+        return ExcelText.AreEqual(AtEnd ? text[^length..] : text[..length], Text);
     }
 
     public override long CostOf(int length) => Math.Min(Length, length);
@@ -118,7 +119,7 @@ internal sealed record PeriodTest(double First, double Last, bool Date1904) : Ru
             case CellKind.Number:
                 number = value.Number;
                 break;
-            case CellKind.Text when RuleNumbers.TryRead(value.Text ?? string.Empty, culture, Date1904, out var read):
+            case CellKind.Text when ExcelNumbers.TryRead(value.Text ?? string.Empty, culture, Date1904, out var read):
                 number = read;
                 break;
             default:
@@ -154,7 +155,7 @@ internal sealed record PeriodTest(double First, double Last, bool Date1904) : Ru
             _ => null,
         };
 
-        PeriodTest Days(DateOnly first, DateOnly last) => new(RuleNumbers.SerialOf(first, date1904), RuleNumbers.SerialOf(last, date1904), date1904);
+        PeriodTest Days(DateOnly first, DateOnly last) => new(ExcelNumbers.SerialOf(first, date1904), ExcelNumbers.SerialOf(last, date1904), date1904);
     }
 }
 
@@ -168,7 +169,7 @@ internal sealed record NumberTest(double Limit, bool Below, bool Inclusive) : Ru
             return false;
         }
 
-        var order = RuleNumbers.Compare(value.Number, Limit);
+        var order = ExcelNumbers.Compare(value.Number, Limit);
         return order == 0 ? Inclusive : order < 0 == Below;
     }
 }

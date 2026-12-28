@@ -5,9 +5,11 @@ What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workb
 ## Tools
 
 - `tools/excel-open-check.ps1` opens a copy of each file with `CorruptLoad = xlNormalLoad`, so Excel repairs nothing on its own: a damaged file fails to open. It also fails a file that Excel calls repaired or wrote a repair log for. `-Expect` compares cells with `Range.Value2` after Excel has calculated, `-Baseline` compares the used range and every formula (`Formula2`) and value with a file of the same name; a cell Excel does not give fails the file. The exit code is the number of files that failed, 101 for bad arguments or while another Excel is open.
+- `tools/excel-recalculate.ps1` lets Excel calculate each file in full and saves a copy with its results, by default to `artifacts/sheets-corpus/recalculated`. Each file gets an Excel of its own: one that had a file with iterative calculation open wrote `iterate="1"` into the next one too. A copy names the user of Excel in its properties, so none is committed.
+- `sheets-corpus calculate --in <file> --expect <copy>` calculates the file with the engine and compares every cell with the copy, numbers bit by bit. Volatile cells and what reads them are left out; a cell that has no result of the engine (its formula is refused, or it reads such a cell) is compared as it is, counted and marked, and a sheet with a formula that cannot be read is named. "0 differences" says something only about the others.
 - `tools/excel-make-specimens.ps1` makes the corpus files `excel-formulas`, `excel-formats` and `excel-arrays`.
 - `sheets-corpus run --keep <dir>` leaves both saved forms of every workbook of the corpus: `plain/` (nothing changed, so nothing is written anew) and `rewritten/` (every sheet, the styles and the workbook part written from the model, `RewriteAll`).
-- `sheets-corpus edit` makes one change through the library; its sheets count from 0.
+- `sheets-corpus edit` makes one change through the library; its sheets count from 0. With `--calculate` the engine calculates what the change reaches before the save.
 
 `$corpus` below stands for `dotnet run --project bench/sheets-corpus -c Release --`.
 
@@ -23,6 +25,8 @@ pwsh tools/excel-open-check.ps1 artifacts/sheets-corpus/kept/rewritten/*.xls? -B
 |---|---|
 | 43 saved plain (the corpus without its 3 CSV files) | all open without repair, `failed: 0` |
 | the same 43 saved with `RewriteAll` | all open without repair, `failed: 0`; Excel finds the same used ranges, formulas and values as in the plain ones: 79,085 formulas and values read and compared, one cell by its value only (below) |
+
+Again on 2026-12-28, after the change of the writer below ("The engine and Excel"): 44 files (with `generated-unsupported`), both forms `failed: 0`, 79,135 formulas and values equal.
 
 `generated-values` has a text of 32,767 characters, the longest a cell can hold (`A30` of the second sheet). Excel gives no `Formula2` for it, nor for its whole range, so that range is read row by row and this cell is compared by `HasFormula` (no) and its whole `Value2`. For a text a little over 8,192 characters `Formula2` is cut off without an error; `Value2` is not. The first run recorded 79,023: the script then took the missing table of that range (64 cells) for equal on both sides. Read properly, nothing differs.
 
@@ -287,3 +291,158 @@ Asked on 2026-12-25 (Excel 16.0 build 20625) with real mouse and keys, on a shee
 | click A6, Shift+Space | 5:7 | A6 |
 
 **The pointer on a header takes exactly the lines it was on; the keys take in whole merges,** also when they go on from a header. *Was a bug (the pointer took them in too), fixed:* `HeadersBesideMergesAreTakenAsInExcel`. Not asked: where Enter and Tab go in a line that cuts a merge. In Sheets the part of the merge inside the selection has one turn, in its first cell (`EnterAndTabStayInALineThatCutsAMerge`).
+
+## The engine (5.3a)
+
+### The engine and Excel
+
+Run on 2026-12-28 on the Windows PC (Excel 16.0 build 20625, German). `formulas-50k.xlsx` (written by `generate --large`, never committed) has 50,000 rules, ten formulas for each (`XLOOKUP`, `VLOOKUP`, `INDEX` with `MATCH`, text functions, a running sum, `XMATCH`), a chain of 10,000 cells, `COUNTIFS` and `SUMIFS` over all rules, eight volatile formulas and six spills.
+
+```
+$corpus generate --large --out artifacts/sheets-corpus/large
+pwsh tools/excel-recalculate.ps1 artifacts/sheets-corpus/large/formulas-50k.xlsx
+$corpus calculate --in artifacts/sheets-corpus/large/formulas-50k.xlsx --expect artifacts/sheets-corpus/recalculated/formulas-50k.xlsx
+```
+
+| File | Formulas | Not calculated by Sheets | Volatile, left out | Differences |
+|---|---|---|---|---|
+| `formulas-50k` | 510,225 | 0 | 8 | **0** |
+| `formulas-1m` | 1,000,000 | 0 | 0 | **0** |
+| `generated-formulas` | 33 | 0 | 0 | **0** |
+| `generated-rules` | 400 | 0 | 0 | **0** |
+| `generated-dynamic-arrays` | 5 | 0 | 0 | **0** |
+| `generated-inline-strings` | 2 | 0 | 0 | **0** |
+| `generated-objects` | 5 | 5 (structured references) | 0 | **0**, stored values |
+| `generated-unsupported` | 5 | 4 (`MEDIAN` and the formula that reads it, another workbook, a structured reference) | 0 | **0**, stored values |
+
+These are all generated workbooks with formulas. **That Excel really calculated:** the same files (but `formulas-1m` and `generated-unsupported`) with every stored result set to 0 (a script that was thrown away) gave the same results in Excel, 0 differences again. **Control:** the engine against `formulas-50k` with the zeros finds 504,902 differences; the others are 0 anyway.
+
+Files that `edit --calculate` wrote, opened with `tools/excel-open-check.ps1`. "Of Excel" is a file that Excel had saved before: it says so in `fileVersion`, so Excel shows the results of Sheets and calculates nothing when the file does not ask for it.
+
+| File and change | `fullCalcOnLoad` | Expected in Excel | Result |
+|---|---|---|---|
+| `generated-formulas`, as it is and of Excel, `--set 0!A2=2` | no | `Formulas!A2=56`, `A8=59.07`, `E2=10.64`, `C4=12` (array), `B11=560` (shared) | no repair, ok |
+| `generated-unsupported`, as it is and of Excel, `--set 0!A1=9` | yes | `Data!B1=4` (`MEDIAN`, 3 in the file), `B2=8` (reads it, 6 in the file), `B3=7`, `B4=60`, `B5=20` | no repair, Excel calculated them |
+| a workbook of Excel with `MEDIAN(A1:A5)`, `--set 0!A1=9`, and that file again with `--set 0!E1=1` | yes, both times | `Data!B1=9`, `C1=18` | no repair, ok (**fixed**, below) |
+| `generated-dynamic-arrays`, `--set 0!D6=1`, then `--set 0!A2=5`: a spill without room | yes | `Spills!D2=#SPILL!`, `D6=1` | no repair, ok |
+| `generated-dynamic-arrays`, as it is and of Excel, `--set 0!B3=50`: a spill of texts that grows | no | `Spills!F6=dmz`, `G6=9`, `D3=lan` | no repair, ok (**fixed**, below) |
+| array formulas of the older kind that give texts, empty texts, errors and logical values, `--set 0!B1=5`, as they are (texts) and of Excel (all) | no | each value of Sheets | no repair, ok (**fixed**, below) |
+
+What this found in Sheets, both fixed with a test:
+
+- **A text that an array fills in has to be `t="str"`.** Written as `t="s"` or `t="inlineStr"` the file opens without repair, but in a file of Excel that asks for no calculation Excel shows `#VALUE!` in that cell. Any other file is calculated when it opens, which hides it. An "opens without repair" alone does not find this: expect a value of an array, in a file of Excel. The text cells of a data table are written as `str` too; that was not tried in Excel.
+- **An old value stayed "current" after a save.** A formula that Sheets cannot calculate and that is out of date sets `fullCalcOnLoad`. When that file was opened again, its stored value counted as good, so the next save took the flag away and the old value was left. In a file that asks for a calculation such a formula and its readers are stale now, and the flag stays.
+
+**When Excel calculates a file it opens.** Asked with a file of Excel (`fileVersion`, `calcId` of this Excel) whose stored results were changed by hand to wrong ones, each opened in an Excel of its own:
+
+| `calcPr` | Excel shows |
+|---|---|
+| nothing, `calcCompleted="1"` | the old results |
+| `calcCompleted="0"` (also `false`, and with `calcOnSave="0"`) | **the old results**: Excel takes no notice of it, and neither does Sheets |
+| `fullCalcOnLoad="1"` | new results |
+| `forceFullCalc="1"` | **new results, at every open**; Sheets treats it as `fullCalcOnLoad` since this check (`AFileIsCalculatedWhenItIsOpenedWhereExcelDoesSo`) |
+| `calcMode="manual"`, alone or with `calcCompleted="0"` | the old results |
+| `calcMode="manual"` with `fullCalcOnLoad="1"` or `forceFullCalc="1"` | the old results, with a calculation pending |
+
+### Cycles, order and coercion
+
+Asked on 2026-12-27 for the plan of the engine.
+
+- **A cycle is what a formula really reads:** `A1 =IF(TRUE,1,A1)` is 1 and no circular reference. The value Excel shows in a cell of a real cycle is 0 or the last one, depending on what it calculated before; Raffica Sheets gives 0 and marks the cell.
+- **Comparison:** numbers come before texts and texts before logical values; numbers are compared with 15 digits (0.1+0.2 equals 0.3).
+- **Order of texts** (each is smaller than the next named): `a` < `B`, `ä` < `b`, `ä` < `z`, `ab` < `a-b`, `_` < `0`, `a b` < `ab`, `10` < `9`. `ß` equals `SS`; `é` does not equal `e`.
+- **A number as a text:** 1/3 is `0.333333333333333`, `1E+20` stays `1E+20`, 0.00001 is written out, and a number typed with more than 15 digits is cut off (`123456789012345678` is `123456789012345000`).
+- **A text as a number:** the table below.
+
+### A text as a number
+
+Asked on 2026-12-27 with `VALUE`, separators `.` and `,` set in Excel on a German system (dates and the currency stayed German), and again with the system's separators:
+
+| Text | Excel |
+|---|---|
+| `1,2345`, `1234,567` | a number: a group behind a separator has three digits or more |
+| `1,23`, `1,,234`, `1,234,56` | no number |
+| `123456789012345678`, `0.1234567890123456789` | 15 digits, the rest cut off, not rounded |
+| `1e308`, `1e-400` | no number |
+| `(1)`, `( 1 )`, `(1%)` | negative; `(-1)` and `-(1)` are no numbers |
+| `- 1`, `%5`, `5 %`, the currency before or behind, with or without a space | numbers; `$1` is none on a German system |
+| `1 1/2`, `-1 1/2`, `1 3/2`, `1 0/2` | 1.5, -1.5, 2.5, 1 |
+| `1 1/32767`, `1 32767/2` | numbers; `1 1/32768`, `1 32768/2`, `1 100000/7` are none: numerator and denominator go up to 32767 |
+| `1 00001/2`, `1 000001/2`, `1 1/000002` | 1.5, none, none: they have five digits at most |
+| `32768 1/2`, `2147483648 1/2`, `0000001 1/2`, `1.234 1/2` (German) | numbers: the whole part has no such limit and may have group separators; `1234567890123456789 1/2` is cut to 15 digits |
+| `1  1/2`, `1 1 /2`, `1 1/ 2`, `1e2 1/2`, `1,5 1/2` (German) | no number |
+| `25:00`, `12:99`, `1:60:00`, `1000:00` | numbers: one unit may be more than it holds; `99:99` and `10000:00` are none |
+| `12:30,5` (decimal comma) | 12 minutes 30.5 seconds; `12:30,5 PM` is 12:12:30.5, with `AM` 0:12:30.5 |
+| `12:30,`, `12:30:45,` | 12:30 and 12:30:45: a decimal mark with no digit behind it counts for nothing |
+| `12:,`, `12:,5`, `1:,`, `12:30:,`, `12,:30`, `12:30,,5`, `12:30, PM` | no number |
+| `12 :`, `12:30:`, `1:2:`, `1:2:3:` | 12:00, 12:30, 1:02, 1:02:03 |
+| `12::`, `12::30`, `1::`, `:30`, `1:2:3::`, `12: PM`, `1:2: PM`, `12:30: PM` | no number |
+| `12:`, `1 PM`, `12:30 a`, `0:30 PM` | numbers; `12:30PM` and `13:00 PM` are none |
+| `2026-01-02 12:30`, `12:30 2026-01-02` | a date with a time; with a `T` it is none |
+| `1900-01-01`, `1900-02-29`, `1900-03-01` | 1, 60, 61 |
+| `2/1/30` (day, month, year) | a year of 1930 |
+| a tab before or behind, ` true`, `0x1A` | no number |
+| German `1.23` | a date (January 2023). **Not read by Sheets:** dates without a year or with the name of a month give `#VALUE!` |
+
+What Sheets assumes beyond these answers:
+
+- The en-US forms (month before day, `$`, the decimal point in a time, `TRUE` and `FALSE` as texts) are inferred from the answers of a German system; no English Excel was asked.
+- A year of two digits is read as 1930 to 2029. Excel follows a setting of Windows.
+- Formulas and colour rules read texts differently: a colour rule (`ExcelNumbers.TryRead`, "Colour rules" above) takes a plain number, a percentage or a date, and no group separators, times, fractions, currency or parentheses.
+
+## Formulas as they are typed (5.3a)
+
+Asked on 2026-12-27 (Excel 16, German) with a throwaway script: typed texts set through `Range.Formula2`, read back, and the saved file read. The cases are in `FormulaParserTests` and `FormulaTextTests`.
+
+- **Binding:** `-2^2` is 4 and `2^3^2` is 64; the percent sign is taken before `^`. A range binds before the intersection (a space) and that before the union (a comma, also outside of parentheses).
+- **Refused:** `SUM (A1)`, `$1` and `$A` alone, `1:B`, `#` behind a number or behind `SUM(...)`, anything but constants in `{}` and a sign with a space behind it there.
+- **Rewritten:** `A01` to `A1`, `b2:a1` to `A1:B2`, `.5` to `0.5`, `1e5` to `100000`, spaces around `:` removed. Raffica Sheets keeps numbers, the order of a range and spaces as typed.
+- **Length:** `=` with 8,191 characters behind it is taken, one more is refused.
+- **Arguments:** `IF` takes 2 or 3, `INDEX` 2 to 4, `CONCAT` at most 254, `COUNTIFS` pairs, `SUMIFS` a range and pairs, `SORTBY` 2 or an odd number, `LET` an odd number from 3.
+- **In the file:** `IFNA`, `CONCAT`, `XLOOKUP`, `XMATCH`, `UNIQUE`, `SORTBY`, `SEQUENCE` and `LET` get `_xlfn.`, `SORT` and `FILTER` `_xlfn._xlws.`, the names of a `LET` `_xlpm.`; `A1#` is `_xlfn.ANCHORARRAY(A1)`, `SUM(@A:A)` is `SUM(_xlfn.SINGLE(A:A))`, `ROWS(Print_Area)` is `ROWS(_xlnm.Print_Area)` (likewise `Print_Titles` and `_FilterDatabase`; `Criteria`, `Database` and the other built-in names are left as typed by Raffica Sheets). An `@` that only says what a formula without it does (`=@A1:A3`) is left out by Excel; Raffica Sheets writes `_xlfn.SINGLE` there too.
+- **Names:** a relative reference of a defined name is stored as seen from `A1` and wraps around the sheet (`Sheet1!A1048576` is the cell above).
+- **`@`:** takes the intersection that follows and ends at a union: `@A1 B1` is `SINGLE(A1 B1)`, `@A1,B1` is `SINGLE(A1),B1`. It may stand behind `:` and behind the space of an intersection (`A1:@B1:C1` is `A1:SINGLE(B1:C1)`), where a `-` or `+` is refused.
+- **`#` behind an error:** only `#REF!#` is taken and saved as `ANCHORARRAY(#REF!)`.
+- **`Range.Formula2` reads a text that is no A1 formula as R1C1:** `=R1C1` becomes `=$A$1`, and `=LET(a1,5,a1+C1)` becomes `LET(_xlpm.a1,5,_xlpm.a1+$A:$A)`, while `=LET(a1,5,a1+$B$1)` is refused. So a probe that Excel "takes" with such a result says nothing about typing in A1: a name of `LET` written like a cell is refused by Raffica Sheets. Whether the formula bar of a German Excel refuses it too was not tried by hand.
+- **Names of `LET` in a file:** only the words with `_xlpm.` are names; `LET(_xlpm.q1,5,_xlpm.q1+Q1)` adds the cell `Q1`.
+- **A typed name of `LET` like a column:** `x:y` is a range from the name when `x` is declared (`_xlpm.x:y`), and the columns when only `y` is; with `$` or a sheet it is always the columns.
+
+## What formulas give (5.3a)
+
+Asked on 2026-12-27 (Excel 16, German) with `tools/excel-function-probe.ps1`; the cases and answers are in `testdata/sheets-functions`, the differences in its README.
+
+- **A sum or difference that cancels** is 0 only as the last step of a whole formula that is not in parentheses (also for each value of an array) and in the final addition of `SUM` and `AVERAGE`, also inside another formula. `(1+2^-50-1)*1` keeps what is left.
+- **Texts:** `&` cuts a result at 32,767 characters without an error.
+- **Logical values:** the words of the user interface are logical values where a value is given for one: `IF("WAHR",1,2)` is 1, `NOT("WAHR")` is FALSE, `IF("TRUE",1,2)` is `#VALUE!` in a German Excel (Raffica Sheets has the words TRUE and FALSE in every language). `AND` and `OR` take such a text when it is given for one value (`AND("x","WAHR")`, `AND(+A1)`) and leave out every other one and all texts of a range or array constant (`AND("WAHR")` is TRUE, `AND({"WAHR"})` and `AND(A1)` are `#VALUE!`). An empty value that a formula gives for one cell (`AND(+A8)`) is FALSE, the empty cells of a range or array are left out.
+- **References:** `IF` and `@` give a reference on, `IFERROR` and a `+` in front give its values.
+- **Normal formulas (`Range.Formula`):** ranges are intersected, but an `IF` with an array condition that a function such as `SUM` takes reads the ranges of its branches whole (`SUM(IF({1,0},C1:C3,D1:D3))` is 21), and so does an `IF` that is a branch of an `IF`. An `IF` that an operator or a function of single values takes gives the first value of an array only (`SUM(IF({1},C1:C3)*1)` is `C1`), and `IFERROR` and `IFNA` do so everywhere (`SUM(IFERROR({1,2},0))` is 1).
+- **Numbers:** `MOD` gives 0 where its rest is too small to change the divisor; `INT` takes a number from 1E+15 as it is, a smaller one by its 15 digits; a constant below the smallest normal number is 0.
+- **Arrays of different sizes:** where one has no value the result is `#N/A`, also when the other one holds an error. `IF`, `IFERROR` and `IFNA` give `#N/A` only when the missing value is the one they take; a missing value of `IFERROR` is an error and takes the fallback.
+- **Counts and positions that are not whole:** `LEFT`, `RIGHT`, `FIND`, `SEARCH`, the instance of `SUBSTITUTE` and `DATE` take a number that is less than 2^-22 below a whole one for that one (`LEFT("abc",2.9999999)` has three characters); `MID` and `REPT` cut the number off as it is. A negative count is `#VALUE!`, however small.
+- **Texts over 32,767 characters:** `REPT` and `SUBSTITUTE` give `#VALUE!`, `CONCAT` gives `#CALC!`, `CONCATENATE` and `&` cut the text.
+- **`CONCAT`, `CONCATENATE`:** a union is `#VALUE!`. As in `SUM`, an error an argument of `CONCAT` gives on its own comes before what is in ranges and arrays.
+- **`SEARCH`:** `?`, `*` and `~` (a `~` at the end counts for nothing); a text to find of more than 255 characters is `#VALUE!`, and so is a start behind the last character, also for an empty text (`FIND` takes one more). `SUBSTITUTE` with an instance number counts overlapping places too (`SUBSTITUTE("aaaa","aa","b",2)` is `aba`).
+- **Case:** `UPPER` and `LOWER` know fewer letters than Unicode (the tables are in `ExcelCase`, asked for every character below U+10000), `UPPER` takes the accent off a Greek small letter, `LOWER` writes the final sigma (962) in front of the end and of these codes, asked for every one below U+10000: 9, 10, 13, 32 to 39, 43 to 47, 58 to 64, 91 to 93, 95, 123 to 125. `SEARCH` knows more letters than `UPPER`.
+- **`HEX2DEC`:** a range of several cells is `#VALUE!`, also in a normal formula; `+` in front of it gives an array.
+- **Dates:** the date functions round to the nearest second before they cut. A month of `DATE` beyond -32,767 to 32,766 is `#NUM!`, a day beyond what 16 bits hold counts as 32,767. In a 1904 workbook (asked with a script of its own) the numbers are 1,462 less and there is no date before 1904.
+- **Compatibility version:** a new workbook (version 2) counts a character outside the Basic Multilingual Plane as one in `LEN`, `MID`, `FIND` and their like, a file without the setting as two; the setting is `xlwcv:version setVersion` in the `extLst` of `workbook.xml`. The limit of a text stays in UTF-16 units there too (`REPT` of 16,384 emoji is `#VALUE!`, `&` cuts at 32,767 units).
+- **Texts as dates** (German Excel, `="text"+0` of a text cell): read are German month names and short names (also `Mrz`, `Septem`, `Dezemb`, not `Marz` or `Maerz`) as day month year (`4. März 2026`, `4März2026`), month year (`März 2026`, `Mär 4` is March 2004) and day month (`4. März`), with a time before or behind; numbers as day and month (`4/3`, `4-3`, `4 . 3`, `4.3`, not `4.3.` or `4 3`), month and year (`10/20`, `3/2026`, `4.13`), and `4. 3. 2026`. Not read: English names (`March 4, 2026`, `4-Mar-26`), weekdays, `2026 März`.
+- **Criteria** (`COUNTIF`, `SUMIF` and their like): a number matches numbers and texts that read as it; `""` matches empty cells and empty texts, `"="` empty cells only, `"<>"` everything else; `"<>5"` leaves out only the number 5, the text `"5"` counts; an order (`">"`, `"<="`) compares only values of the kind of the operand, errors by their codes; `*`, `?`, `~` work in an operand that has `*` or `?`, else a text is equal as `=` compares it (`ß` is `ss`). A criterion of more than 255 characters is `#VALUE!`. `SUMIF` takes the shape of the range it looks at from the first cell of the sum range, clipped at the sheet edge, and does not cancel a sum to 0.
+- **Lookups:** numbers come before texts, logical values, errors and empty cells. `MATCH` and `VLOOKUP` look for 0 when the value sought is empty or left out; `XMATCH` and `XLOOKUP` find it only in empty cells. A single text in place of the array of `MATCH` is `#VALUE!`, a number `#N/A`. `MATCH` with type 0 always reads wildcards and does not take `ß` for `ss`, `XMATCH` does. Halving (`MATCH` 1, the approximate `VLOOKUP`, search mode 2 and -2) runs over the whole range, empty cells included, and `MATCH` 1 skips values of another kind; `MATCH` -1 reads from the start until a value is smaller. `XLOOKUP` of several values takes the first value of an `if_not_found` array for each it does not find.
+- **Normal formulas and arrays:** `ROWS`, `COLUMNS`, the first argument of `INDEX` and the arrays of `XMATCH`, `XLOOKUP`, `FILTER`, `SORT`, `UNIQUE` and `SORTBY` are calculated as arrays; `ROW` and `COLUMN` of a range give the first one.
+- **Empty values:** what `VLOOKUP`, `FILTER`, `SORT`, `SORTBY` and `UNIQUE` take from an empty cell stays empty inside the formula (`&""` gives `""`, `ISBLANK` TRUE); the `if_empty` of `FILTER` is 0 when it is an empty cell. `INDEX` with one number on an array of several rows gives a row, which stays an array also as one value (`COUNT` leaves an empty one out; with row and column given it counts).
+- **Arrays for single values in a normal formula:** `VLOOKUP` (value and range lookup), `INDEX` (row, column, area), `XLOOKUP` (value and modes), `SEQUENCE`, `UNIQUE` and `SORT` (the yes or no arguments), `SORTBY` (order) and `INDIRECT` take the first value of an array and intersect a range, wherever they stand. The column of `VLOOKUP` takes the first value too, but all of them under a function that takes arrays (`ROWS`, `FILTER`, `SORT`, `INDEX`). The functions of single values, `MATCH`, `XMATCH`, `COUNTIF`, `SUMIF` and their like and `SUBTOTAL` take all values.
+- **Order of texts:** all signs come before digits and letters, in the order listed in `ExcelText` (space, `!`, `"`, `#`, ..., `~`, `€`, `+`, `<`, `=`, `>`, ...). Apostrophes, hyphens and dashes count only between texts that are equal without them, in the order `'`, fullwidth apostrophe, `-`, fullwidth hyphen, minus, U+2010 to U+2015.
+- **Criteria with a currency:** in a German Excel `"€5"` in a criterion is a text, `"5 €"` the number 5; a formula reads both as 5.
+- **`OFFSET` sizes:** 0 is `#REF!`; a height or width between 0 and 1 counts as -2, between -1 and 0 as 2.
+- **`SORT`:** more sort columns than the array has, or more than one order but not as many as sort columns, is `#VALUE!`.
+- **`INDIRECT`:** spaces behind `!` and around `:` are taken, a space in front of the text or before `!` is `#REF!`.
+- **Spills:** `A1#` is the range of a spilling formula or of an array formula of the older kind, the cell itself for any other formula and `#REF!` without one (also behind another cell of an older array); a formula that could not spill gives its `#SPILL!`.
+- **What is in the way of a spill** (`#SPILL!` in its cell, the others empty): any value and any formula, also `=""`; a merge that touches the range; a cell of a table, even an empty one; a cell of another array; the edge of the sheet. A cell with a format alone is not. A result of one cell fits into a merged cell and into a table. When the cell comes free, the merge is undone or the result gets smaller, the formula spills again. Clearing one cell of a spill changes nothing.
+- **Two spills that want the same cells:** the one that has them keeps them, also in a full calculation, and the other shows `#SPILL!` until they come free. When both want free cells in the same calculation, the order of Excel's calculation decides; Raffica Sheets gives them to the formula that stands first by column and row.
+- **A size that depends on the own spill:** Excel stops after one pass, with values that do not belong to each other (`D2 =SEQUENCE(IF(ISNUMBER(C4),1,4))` with `B4 =SEQUENCE(1,IF(ISNUMBER(D3),2,1))` leaves both spilled). Raffica Sheets shows `#SPILL!`, marked as not current, when the ranges come to no rest. A size that changes between the passes (`SEQUENCE(RANDBETWEEN(1,9))`) is `#SPILL!` in Excel. A formula that reads its own first cell is a circular reference.
+- **Empty cells and errors in a spill:** `=A1:A3` of empty cells gives three 0, `SEQUENCE(3)/0` three `#DIV/0!`, `FILTER` without a hit one `#CALC!`.
+- **Array formulas of the older kind** keep their range: a single value, row or column is repeated (an error too), a larger result is cut off, cells without a value are `#N/A`. One that reads its own range (`{=C1:C3+1}` in C1:C3) is a circular reference with 0 everywhere. `ROW()` and `COLUMN()` give there the rows or columns of the whole range as an array (`SUM(ROW())` over rows 2 to 4 is 9, `INDIRECT("A"&ROW()-1)` is `#VALUE!`), in a formula that spills one number.
+- **`#SPILL!` and `#CALC!` in a file:** Excel does not open a file whose cell has one of them as its error value (`t="e"`, with and without a formula of an array, tried without repair). It writes `#VALUE!` itself, with value metadata (`vm`) and a record in `xl/richData`. Raffica Sheets writes `#VALUE!` without the record and asks for a full calculation; Excel shows `#SPILL!` and `#CALC!` then, and Raffica Sheets calculates everything too when it opens a file that asks for it. Excel's own files without that flag keep the stored `#VALUE!` until a change reaches the cell, because the rich value records are not read. Files saved after a spill had grown, shrunk to one cell, been blocked, and with an older array with repeated values and `#N/A` were opened by `tools/excel-open-check.ps1` with no repair and the expected values, and so were two files of Excel with blocked spills after a full calculation in Raffica Sheets.
+- **`SUBTOTAL`** leaves out every cell whose formula holds `SUBTOTAL` or `AGGREGATE` anywhere, and with 101 to 111 hidden rows.
+- **`INDEX`, `OFFSET`, `SEQUENCE`:** `INDEX` cuts numbers as `LEFT` does; `OFFSET` cuts towards zero; `SEQUENCE` of more than 1,048,576 rows or columns is `#VALUE!`, of 0 `#CALC!`, and empty cells sort last in either direction.

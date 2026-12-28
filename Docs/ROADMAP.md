@@ -65,7 +65,9 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.2.1 | Sheets: the grid library (5.2a) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2a-sheets-grid.md) | 2026-12-24 |
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | 2026-12-25 |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | 2026-12-27 |
-| 5.3 | Sheets: editing and the formula engine | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
+| 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.6 | Sheets: cell formatting and number formats | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -172,6 +174,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-25 (Milestone 5.2.3):** The first-screen limit of section 5 of the Sheets spec ("process start to the first 100 rows, at most 100 ms") is read in the app as at most 100 ms from a file being handed to an already running Sheets to its first rows (owner). Cold and warm start get their own budgets from measurement, as PDF and Write do. Starting the app alone took longer than 100 ms in the measurements of milestone 5.2.2.
 - **2026-12-25 (Milestone 5.2.3):** The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner).
 - **2026-12-27 (Milestone 5.2.3):** The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision "Raffica Sheets: speed and memory budgets (M5.2c)" in `Docs/DECISIONS.md`.
+- **2026-12-27 (Milestone 5.3):** Milestone 5.3 is split into three, as section 7 of the Sheets spec allows and as 5.2 was: 5.3.1 the formula engine, 5.3.2 the editing library with undo and the missing parts of a save, 5.3.3 editing in the app with save and recovery. Each gets its own plan, written when the one before it is done; its tasks and criteria are distributed, none is dropped. The backlog item about the comparer test for sheets that are not loaded is a task of 5.3.2.
 
 ---
 
@@ -1175,26 +1178,60 @@ Goal: The speed and memory of the Sheets app are measured, limited and checked.
 - [x] The scroll, jump and first-screen limits of section 5 of the spec hold in the app on the Linux laptop – 2026-12-26, commit 00ee38b2, Linux laptop on mains, `measure.yml` run 52016211147: a file of 1,000,000 rows handed to a running Sheets 77.4 ms (CSV) and 63.1 ms (XLSX) of 100, scrolled frame p95 9.11 of 16 and p99 18.45 of 25 ms, jump 6.47 of 50 ms; `measure.cs check --target sheets --platform linux` passes on `Docs/measurements/sheets-app-2026-12-26/linux`
 - [x] The app budgets and the memory limit are recorded in `Docs/DECISIONS.md` and checked by `measure.yml` – 2026-12-27, commit 01d03921: `s_sheetsBudgets` and the decision "Raffica Sheets: speed and memory budgets (M5.2c)"; `measure.yml` run 52049243499 (Linux laptop on mains) green with the limits in force; run 52049246386 (Intel Mac): `check --target sheets` ok, the run red at the bench step (first screen of the XLSX file 117.6 ms of 100, which does not bind there); Windows by hand (no runner), `check --target sheets` ok and the bench within its limits
 
-## Milestone 5.3 – Sheets: editing and the formula engine
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.2.3
+## Milestone 5.3.1 – Sheets: the formula engine (5.3a)
+**Status:** 🔵 in progress · **Plan:** [2026-12-27-milestone-05-3a-sheets-engine.md](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) · **Prerequisites:** M5.2.3
 
-Goal: A workbook can be edited, calculated and saved, with undo and recovery.
+Goal: The formulas of a workbook are calculated as Excel does, only those an edit reaches, starting from the results stored in the file.
 
 **Tasks**
-- [ ] Cell entry and the formula bar, clipboard (own format and text), fill, insert and delete, undo and redo
-- [ ] The engine core with its function list from the census (about 60 functions) and recalculation with the oracle
-- [ ] Dirty state, Save as XLSX, new workbook, autosave and recovery (the recovery store moved into a shared project)
+- [x] Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate
+- [x] The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census
+- [x] The dependency graph, incremental recalculation, cycles, spills and array formulas
+- [x] The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`
 
 **Acceptance criteria**
-- [ ] An edit with few dependents is at most 16 ms on the large corpus workbook, also as the first edit after opening, and the engine limits of section 5 of the spec hold; edits with many dependents are recorded
-- [ ] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded)
-- [ ] Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation
-- [ ] The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC)
+- [ ] In `sheets-bench` on the Linux laptop an edit with few dependents is at most 16 ms on both large workbooks, also as the first edit from the stored values, and a viewport read of 5,000 values at most 2 ms; edits with many dependents are recorded
+- [x] Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation – `CorpusCalculationTests` (Raffica.Sheets.Tests, 2,803 tests, 0 failed, 2026-12-28)
+- [x] The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC), and every function has expected values from Excel in CI – `sheets-corpus calculate` against Excel's copies: 0 differences on 510,225 and 1,000,000 formulas and the generated workbooks (Windows PC, 2026-12-28); `ExcelFunctionTests` compares the expected values from Excel in CI
+- [x] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded) – `SaveOfResultsTests`; Excel script, `Docs/sheets-excel-check.md`, section The engine (5.3a)
+
+## Milestone 5.3.2 – Sheets: the editing library (5.3b)
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.1
+
+Goal: Every edit of 5.3 is an operation on the model that can be undone and saved.
+
+**Tasks**
+- [ ] Entry rules for typed values and formulas, fill, clear, move and copy ranges
+- [ ] Insert and delete rows, columns and cells with one reference-shift pass; hide and unhide
+- [ ] Undo and redo with the budget of the spec, and the question before an edit that does not fit it
+- [ ] The clipboard formats: tab-separated text and Sheets' own format with its limits
+- [ ] What a save cannot write yet: a new workbook, a CSV as XLSX, a first styles part, a renamed table header; before that a comparer test for sheets loaded in neither workbook
+
+**Acceptance criteria**
+- [ ] Insert, then delete the same rows or columns gives the original workbook on every corpus file (test), and an insert or delete equals Excel's result (script, recorded)
+- [ ] Undoing seeded operations gives the original workbook, and redoing them the edited one (test)
+- [ ] An edited workbook, a new one and a CSV saved as XLSX open in Excel without repair (script, recorded)
+
+## Milestone 5.3.3 – Sheets: editing in the app (5.3c)
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.2
+
+Goal: A workbook can be edited, calculated and saved in the app, with undo and recovery.
+
+**Tasks**
+- [ ] Cell entry in the grid and the formula bar, the edit commands and keys, the clipboard of each system
+- [ ] Recalculation in the background with the cells in view first, the calculation state, manual calculation (F9)
+- [ ] Colour rules with a formula are applied
+- [ ] Dirty state, Save, Save as XLSX, the close question, new workbook
+- [ ] Autosave and recovery (the recovery store moved into a shared project)
+
+**Acceptance criteria**
+- [ ] An edit with few dependents is at most 16 ms of processor time in the app on the large corpus workbook, also as the first edit after opening (Linux laptop), and a key never waits for a recalculation or a save
 - [ ] Recovery after a killed process restores the workbook (test)
-- [ ] A file Sheets saved after editing opens in Excel without repair (recorded)
+- [ ] A file the app saved after editing opens in Excel without repair (recorded)
+- [ ] The Write tests stay green after the recovery store has moved
 
 ## Milestone 5.4 – Sheets: sort, filter and colour rules
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.3
 
 Goal: The owner's everyday work (CSV, colour rules, sort, filter, save as XLSX) can be done in Sheets.
 
@@ -1319,7 +1356,6 @@ Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, o
 - **macOS: the application menu of PDF and Write has no About and Settings:** Found in the hosted look of 5.2b (macOS 15): Avalonia reads the application menu once, right after `Initialize`, and both apps make it later, so it shows "About Avalonia" of the framework only. Raffica Sheets has the fix (`App.axaml.cs`, test `SheetsMacMenuTests.TheMenuOfTheApplicationIsThereAfterInitialize`). The items of Avalonia (Services, Hide, Show All, Quit) stay English in a German app.
 - **All apps: small faults found in the look of 5.2b:** The labels of the ribbon lose the lowest pixel of g and p at 100 percent on Linux and macOS (line height 14 in `RibbonButton`); the result list of the command search has the font of the system; Control+Tab does nothing on macOS, because the system keeps the key; the names of the scroll bar buttons are English in the German app and the slider buttons have none. A closed list of the ribbon (`RibbonPicker`) that has the keyboard should take the wheel as a choice (read in the code, not tried).
 - **Sheets: frozen panes, with the freeze command:** Before a command can freeze or release panes. `ViewPatch` works out the places after a freeze by hand and mirrors `ViewReader`; one definition for both would be safer. Freezing one direction in memory loses the sideways scroll until the file is saved (`GridSheet.StartOf`). A cost test of a hostile `topLeftCell` with many merges and row entries is missing (measured once: fine).
-- **Sheets: comparer test for sheets that are not loaded, before the first save:** `WorkbookComparer` compares the kind and the visibility of a sheet. No test covers a difference on a sheet that is loaded in neither workbook. Add it before milestone 5.3 lets the app save.
 - **Hosting: the common window code of the three apps:** Raffica PDF, Write and Sheets have near-copies of the same code: `GuardAsync`, the folder launcher of "Open folder", `--print-string`, the file picker, drop, the `MeasuredWindow` adapters, the block "count tabs, open, compare, throw" of the measurement runs, and `FailTyping` of Write beside `MeasurementRun.Fail` (without its `IsFinished` guard). Move it to `Raffica.Hosting` before a fourth app starts.
 - **CI: split build-macos into parallel jobs:** The job `build-macos` of `ci.yml` builds, tests and publishes the apps for two architectures one after another. Split it into jobs that run at the same time.
 - **Sheets: small problems of the viewer (5.2b):** None blocking. **Cost:** `GridGeometry` is made again for each zoom step, about 25 ms and 53 MB in a sheet with a height of its own for each of 1,048,576 rows; a change of the outline takes about 130 ms with 10,000 sheets and 60,000 names while the navigator is open. **Behaviour:** a dropped file can be lost when the part under the pointer leaves the window between the last move and the release (Avalonia raises `Drop` on the last target; to try: no `AllowDrop` on the parts that are swapped); a type change that fails unexpectedly goes back without a reason; the counts of a type change in the status bar hide the name of the pane that F6 shows there; the lists of the Data tab have no visible label; an English UI on a German system writes `33,333` in the fix bar and `1.735` in the status bar. **Ask Excel first:** the figure of a negative value with the format `[h]` (the status bar shows -1,5, the cell -36). **Test gap:** Open without a window on macOS (`App.AttachMenu`).

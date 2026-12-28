@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Raffica.Sheets.Engine.Values;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
@@ -800,5 +801,5 @@ public sealed class ConditionalRulesTests
     [InlineData(100.0 / 3, "33.3333333333333")]
     [InlineData(1.5e300, "1.5E+300")]
     [InlineData(-0.0, "0")]
-    public void ANumberHasTheTextAFormulaGivesIt(double value, string expected) => Assert.Equal(expected, RuleNumbers.TextOf(value, CultureInfo.InvariantCulture));
+    public void ANumberHasTheTextAFormulaGivesIt(double value, string expected) => Assert.Equal(expected, ExcelNumbers.TextOf(value, CultureInfo.InvariantCulture));
 }

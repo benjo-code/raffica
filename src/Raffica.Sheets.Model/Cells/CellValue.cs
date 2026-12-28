@@ -25,6 +25,15 @@ public enum CellError : byte
     Calc,
 }
 
+internal static class CellErrors
+{
+    /// <summary>
+    /// Whether an error is newer than the file format. Excel refuses a file that names it: it writes #VALUE! with a record of its own beside it, and so does Sheets
+    /// without the record.
+    /// </summary>
+    public static bool IsWithoutName(this CellError error) => error is CellError.Spill or CellError.Calc;
+}
+
 /// <summary>
 /// The value of a cell. The default is an empty cell; a logical value is 1 or 0 in <see cref="Number"/>. A text that was read from a cell stays in the pool of its
 /// workbook until <see cref="Text"/> is asked for, so reading many cells makes no string.

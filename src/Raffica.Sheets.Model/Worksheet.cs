@@ -14,7 +14,7 @@ public enum CellChange
 /// A sheet of a workbook. Every public change raises <see cref="Revision"/> and throws <see cref="InvalidOperationException"/> while the sheet is not loaded.
 /// A reader fills it through the internal members and the cell store, which do neither, and then sets <see cref="IsLoaded"/> and calls <see cref="MarkClean"/>.
 /// </summary>
-public sealed class Worksheet : IChangeOwner
+public sealed partial class Worksheet : IChangeOwner
 {
     private readonly Workbook _workbook;
     private readonly SortedDictionary<int, RowInfo> _rows = [];
@@ -30,11 +30,11 @@ public sealed class Worksheet : IChangeOwner
         Name = name;
         Cells = new CellStore(workbook.Strings);
         Columns = new TrackedList<ColumnInfo>(this);
-        Merges = new TrackedList<CellRange>(this);
+        Merges = new TrackedList<CellRange>(new InputOwner(this, workbook));
         ConditionalFormats = new TrackedList<ConditionalFormat>(this);
         Validations = new TrackedList<DataValidation>(this);
         Hyperlinks = new TrackedList<Hyperlink>(this);
-        Tables = new TrackedList<SheetTable>(this);
+        Tables = new TrackedList<SheetTable>(new InputOwner(this, workbook));
         Unknown = new UnknownContent(this);
         _extras = new CellExtras(this);
     }
@@ -63,7 +63,7 @@ public sealed class Worksheet : IChangeOwner
     public bool FormulasChanged => IsLoaded && Cells.FormulaRevision != _cleanFormulaRevision;
 
     /// <summary>Whether a cell of the read file has a formula this model has no text for, so that the cell is a plain value here and in every file written from it.</summary>
-    internal bool HasLostFormulas { get; set; }
+    public bool HasLostFormulas { get; internal set; }
 
     public CellStore Cells { get; }
 
@@ -118,6 +118,7 @@ public sealed class Worksheet : IChangeOwner
         {
             FillRow(row, info);
             Revision++;
+            _workbook.ChangedInputs |= old is { Hidden: true } != info is { Hidden: true };
         }
     }
 
@@ -278,6 +279,7 @@ public sealed class Worksheet : IChangeOwner
     {
         _cleanRevision = Revision;
         _cleanFormulaRevision = Cells.FormulaRevision;
+        ResultsChanged = false;
     }
 
     /// <summary>
@@ -389,7 +391,7 @@ public sealed class Worksheet : IChangeOwner
             }
 
             // Also of cells that hold nothing but an extra, so the store does not know them.
-            foreach (var cell in _extras.Items.Keys.Where(range.Contains).ToList())
+            foreach (var cell in ExtrasIn(range).ToList())
             {
                 _extras.DropValue(cell);
             }

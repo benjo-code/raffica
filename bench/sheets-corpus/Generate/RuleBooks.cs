@@ -29,18 +29,28 @@ internal static class RuleBooks
 
     public static BookBuilder WithFormulas(int rows)
     {
-        var last = (rows + 1).ToString(CultureInfo.InvariantCulture);
-        var columns = string.Concat(s_widths.Select((width, i) => string.Create(CultureInfo.InvariantCulture, $"<col min=\"{i + 1}\" max=\"{i + 1}\" width=\"{width}\" customWidth=\"1\"/>")));
         var book = new BookBuilder();
-        book.Sheet(
-            "Rules",
-            cells => WriteRules(cells, rows, last),
-            before: $"""<dimension ref="A1:{ResultColumn}{last}"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>{columns}</cols>""",
-            after: """<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>""");
+        AddRules(book, rows, hasResults: true);
         return book;
     }
 
-    private static void WriteRules(CellWriter cells, int rows, string last)
+    /// <summary>Adds the sheet with the rules.</summary>
+    /// <param name="book">Where it goes.</param>
+    /// <param name="rows">How many rules.</param>
+    /// <param name="hasResults">Whether it has the column with the shared formula.</param>
+    public static void AddRules(BookBuilder book, int rows, bool hasResults)
+    {
+        var last = (rows + 1).ToString(CultureInfo.InvariantCulture);
+        var columns = string.Concat(s_widths.Take(hasResults ? s_widths.Length : RuleTable.Columns).Select((width, i) => string.Create(CultureInfo.InvariantCulture, $"<col min=\"{i + 1}\" max=\"{i + 1}\" width=\"{width}\" customWidth=\"1\"/>")));
+        book.Sheet(
+            "Rules",
+            cells => WriteRules(cells, rows, hasResults ? last : null),
+            before: $"""<dimension ref="A1:{(hasResults ? ResultColumn : (char)(ResultColumn - 1))}{last}"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>{columns}</cols>""",
+            after: """<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>""");
+    }
+
+    // Without the last row there is no formula.
+    private static void WriteRules(CellWriter cells, int rows, string? last)
     {
         cells.Row(1);
         foreach (var name in RuleTable.Header)
@@ -48,7 +58,11 @@ internal static class RuleBooks
             cells.Text(name, StyleSheets.Bold);
         }
 
-        cells.Text("denied hits", StyleSheets.Bold);
+        if (last is not null)
+        {
+            cells.Text("denied hits", StyleSheets.Bold);
+        }
+
         for (var i = 0; i < rows; i++)
         {
             var rule = RuleTable.Row(i);
@@ -62,6 +76,11 @@ internal static class RuleBooks
 
                 cells.At((char)('A' + col));
                 _ = RuleTable.IsNumber(col, rule[col]) ? cells.Number(rule[col]) : cells.Text(rule[col]);
+            }
+
+            if (last is null)
+            {
+                continue;
             }
 
             var hits = rule[3] == "deny" ? rule[RuleTable.Hits] : "0";

@@ -88,6 +88,60 @@ public sealed class CellStore
         }
     }
 
+    /// <summary>Whether a cell holds one of the newer errors, for which a file has no name that Excel reads (<see cref="CellErrors.IsWithoutName"/>).</summary>
+    internal bool HasErrorsWithoutName()
+    {
+        foreach (var column in _columns.AsSpan(0, ColumnCount))
+        {
+            foreach (var block in column?.Blocks ?? [])
+            {
+                for (var i = block?.Codes is null ? -1 : block.Kinds.IndexOf((byte)CellKind.Error); i >= 0 && i < CellBlock.Rows; i++)
+                {
+                    if (block!.Kinds[i] == (byte)CellKind.Error && ((CellError)block.Codes![i]).IsWithoutName())
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The number of cells that are there (<see cref="Contains"/>) and of blocks that have one. Lets go of the blocks in which every cell was emptied.</summary>
+    internal (long Cells, int Blocks) CountUsed()
+    {
+        var cells = 0L;
+        for (var col = 0; col < ColumnCount; col++)
+        {
+            for (var i = 0; _columns[col] is { } column && i < column.Blocks.Length; i++)
+            {
+                if (column.Blocks[i] is not { } block)
+                {
+                    continue;
+                }
+
+                var used = block.CountUsed();
+                cells += used;
+                if (used > 0)
+                {
+                    continue;
+                }
+
+                if (column.Generation != _generation)
+                {
+                    // A snapshot keeps the one it has.
+                    _columns[col] = column = new CellColumn(_generation, (CellBlock?[])column.Blocks.Clone());
+                }
+
+                column.Blocks[i] = null;
+                BlockCount--;
+            }
+        }
+
+        return (cells, BlockCount);
+    }
+
     /// <summary>The smallest range that holds every cell that is there (<see cref="Contains"/>), null for none.</summary>
     internal CellRange? UsedRange()
     {
@@ -137,6 +191,9 @@ public sealed class CellStore
         _lastSnapshot = new CellSnapshot(_columns.AsSpan(0, ColumnCount).ToArray(), _strings, Revision);
         return _lastSnapshot;
     }
+
+    /// <summary>The blocks of a column, null for one that was never written. For reading only, and only until the next write.</summary>
+    internal CellColumn? ColumnAt(int col) => CellGrid.ColumnAt(_columns, col);
 
     /// <summary>The block that holds a cell, null when nothing was ever written there. For reading only.</summary>
     internal CellBlock? BlockAt(int row, int col) => CellGrid.BlockOf(_columns, row, col);

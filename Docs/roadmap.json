@@ -473,6 +473,11 @@
       "date": "2026-12-27",
       "context": "Milestone 5.2.3",
       "text": "The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision \"Raffica Sheets: speed and memory budgets (M5.2c)\" in `Docs/DECISIONS.md`."
+    },
+    {
+      "date": "2026-12-27",
+      "context": "Milestone 5.3",
+      "text": "Milestone 5.3 is split into three, as section 7 of the Sheets spec allows and as 5.2 was: 5.3.1 the formula engine, 5.3.2 the editing library with undo and the missing parts of a save, 5.3.3 editing in the app with save and recovery. Each gets its own plan, written when the one before it is done; its tasks and criteria are distributed, none is dropped. The backlog item about the comparer test for sheets that are not loaded is a task of 5.3.2."
     }
   ],
   "subprojects": [
@@ -1672,30 +1677,69 @@
           ]
         },
         {
-          "id": "5.3",
-          "title": "Sheets: editing and the formula engine",
-          "status": "open",
+          "id": "5.3.1",
+          "title": "Sheets: the formula engine (5.3a)",
+          "status": "in-progress",
+          "plan": "superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md",
           "prerequisites": ["5.2.3"],
-          "goal": "A workbook can be edited, calculated and saved, with undo and recovery.",
+          "goal": "The formulas of a workbook are calculated as Excel does, only those an edit reaches, starting from the results stored in the file.",
           "tasks": [
-            { "text": "Cell entry and the formula bar, clipboard (own format and text), fill, insert and delete, undo and redo", "done": false },
-            { "text": "The engine core with its function list from the census (about 60 functions) and recalculation with the oracle", "done": false },
-            { "text": "Dirty state, Save as XLSX, new workbook, autosave and recovery (the recovery store moved into a shared project)", "done": false }
+            { "text": "Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate", "done": true },
+            { "text": "The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census", "done": true },
+            { "text": "The dependency graph, incremental recalculation, cycles, spills and array formulas", "done": true },
+            { "text": "The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`", "done": true }
           ],
           "acceptance": [
-            { "text": "An edit with few dependents is at most 16 ms on the large corpus workbook, also as the first edit after opening, and the engine limits of section 5 of the spec hold; edits with many dependents are recorded", "done": false },
-            { "text": "A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded)", "done": false },
-            { "text": "Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation", "done": false },
-            { "text": "The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC)", "done": false },
+            { "text": "In `sheets-bench` on the Linux laptop an edit with few dependents is at most 16 ms on both large workbooks, also as the first edit from the stored values, and a viewport read of 5,000 values at most 2 ms; edits with many dependents are recorded", "done": false },
+            { "text": "Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation", "done": true, "evidence": "`CorpusCalculationTests` (Raffica.Sheets.Tests, 2,803 tests, 0 failed, 2026-12-28)" },
+            { "text": "The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC), and every function has expected values from Excel in CI", "done": true, "evidence": "`sheets-corpus calculate` against Excel's copies: 0 differences on 510,225 and 1,000,000 formulas and the generated workbooks (Windows PC, 2026-12-28); `ExcelFunctionTests` compares the expected values from Excel in CI" },
+            { "text": "A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded)", "done": true, "evidence": "`SaveOfResultsTests`; Excel script, `Docs/sheets-excel-check.md`, section The engine (5.3a)" }
+          ]
+        },
+        {
+          "id": "5.3.2",
+          "title": "Sheets: the editing library (5.3b)",
+          "status": "open",
+          "prerequisites": ["5.3.1"],
+          "goal": "Every edit of 5.3 is an operation on the model that can be undone and saved.",
+          "tasks": [
+            { "text": "Entry rules for typed values and formulas, fill, clear, move and copy ranges", "done": false },
+            { "text": "Insert and delete rows, columns and cells with one reference-shift pass; hide and unhide", "done": false },
+            { "text": "Undo and redo with the budget of the spec, and the question before an edit that does not fit it", "done": false },
+            { "text": "The clipboard formats: tab-separated text and Sheets' own format with its limits", "done": false },
+            { "text": "What a save cannot write yet: a new workbook, a CSV as XLSX, a first styles part, a renamed table header; before that a comparer test for sheets loaded in neither workbook", "done": false }
+          ],
+          "acceptance": [
+            { "text": "Insert, then delete the same rows or columns gives the original workbook on every corpus file (test), and an insert or delete equals Excel's result (script, recorded)", "done": false },
+            { "text": "Undoing seeded operations gives the original workbook, and redoing them the edited one (test)", "done": false },
+            { "text": "An edited workbook, a new one and a CSV saved as XLSX open in Excel without repair (script, recorded)", "done": false }
+          ]
+        },
+        {
+          "id": "5.3.3",
+          "title": "Sheets: editing in the app (5.3c)",
+          "status": "open",
+          "prerequisites": ["5.3.2"],
+          "goal": "A workbook can be edited, calculated and saved in the app, with undo and recovery.",
+          "tasks": [
+            { "text": "Cell entry in the grid and the formula bar, the edit commands and keys, the clipboard of each system", "done": false },
+            { "text": "Recalculation in the background with the cells in view first, the calculation state, manual calculation (F9)", "done": false },
+            { "text": "Colour rules with a formula are applied", "done": false },
+            { "text": "Dirty state, Save, Save as XLSX, the close question, new workbook", "done": false },
+            { "text": "Autosave and recovery (the recovery store moved into a shared project)", "done": false }
+          ],
+          "acceptance": [
+            { "text": "An edit with few dependents is at most 16 ms of processor time in the app on the large corpus workbook, also as the first edit after opening (Linux laptop), and a key never waits for a recalculation or a save", "done": false },
             { "text": "Recovery after a killed process restores the workbook (test)", "done": false },
-            { "text": "A file Sheets saved after editing opens in Excel without repair (recorded)", "done": false }
+            { "text": "A file the app saved after editing opens in Excel without repair (recorded)", "done": false },
+            { "text": "The Write tests stay green after the recovery store has moved", "done": false }
           ]
         },
         {
           "id": "5.4",
           "title": "Sheets: sort, filter and colour rules",
           "status": "open",
-          "prerequisites": ["5.3"],
+          "prerequisites": ["5.3.3"],
           "goal": "The owner's everyday work (CSV, colour rules, sort, filter, save as XLSX) can be done in Sheets.",
           "tasks": [
             { "text": "Sort and auto-filter", "done": false },
@@ -1842,10 +1886,6 @@
     {
       "title": "Sheets: frozen panes, with the freeze command",
       "text": "Before a command can freeze or release panes. `ViewPatch` works out the places after a freeze by hand and mirrors `ViewReader`; one definition for both would be safer. Freezing one direction in memory loses the sideways scroll until the file is saved (`GridSheet.StartOf`). A cost test of a hostile `topLeftCell` with many merges and row entries is missing (measured once: fine)."
-    },
-    {
-      "title": "Sheets: comparer test for sheets that are not loaded, before the first save",
-      "text": "`WorkbookComparer` compares the kind and the visibility of a sheet. No test covers a difference on a sheet that is loaded in neither workbook. Add it before milestone 5.3 lets the app save."
     },
     {
       "title": "Hosting: the common window code of the three apps",

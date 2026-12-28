@@ -1,4 +1,5 @@
 using System.Globalization;
+using Raffica.Sheets.Engine.Values;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Grid;
@@ -252,14 +253,14 @@ internal sealed class RuleStatistics(GridSheet sheet, CultureInfo culture, Cance
             switch (value.Kind)
             {
                 case CellKind.Number:
-                    Count(_numbers, RuleNumbers.Rounded(value.Number));
+                    Count(_numbers, ExcelNumbers.Rounded(value.Number));
                     break;
                 case CellKind.Text:
                     var text = value.Text!;
-                    Count(_texts, RuleText.Fold(text));
-                    if (RuleNumbers.TryRead(text, culture, date1904, out var number))
+                    Count(_texts, ExcelText.Fold(text));
+                    if (ExcelNumbers.TryRead(text, culture, date1904, out var number))
                     {
-                        Count(_numbers, RuleNumbers.Rounded(number));
+                        Count(_numbers, ExcelNumbers.Rounded(number));
                     }
 
                     break;
@@ -384,14 +385,14 @@ internal sealed record DuplicateTest(
             case CellKind.Empty:
                 return false;
             case CellKind.Number:
-                return Numbers.Contains(RuleNumbers.Rounded(value.Number)) != Unique;
+                return Numbers.Contains(ExcelNumbers.Rounded(value.Number)) != Unique;
             case CellKind.Text:
-                if (RuleNumbers.TryRead(value.Text!, Culture, Date1904, out var number))
+                if (ExcelNumbers.TryRead(value.Text!, Culture, Date1904, out var number))
                 {
-                    return Numbers.Contains(RuleNumbers.Rounded(number)) != Unique;
+                    return Numbers.Contains(ExcelNumbers.Rounded(number)) != Unique;
                 }
 
-                var text = RuleText.Fold(value.Text!);
+                var text = ExcelText.Fold(value.Text!);
                 return IsPattern(text) ? Patterns.GetValueOrDefault(text) is var count && (Unique ? count == 1 : count > 1)
                     : (Texts.Contains(text) || (text.Length == 0 && HasBlank)) != Unique;
             default:

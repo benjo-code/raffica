@@ -1,22 +1,12 @@
 using System.Globalization;
 using System.Text;
+using Raffica.Sheets.Engine.Values;
 
 namespace Raffica.Sheets.Engine.Formats;
 
 /// <summary>Writes a serial number as a date or a time. Only the finished text is allocated.</summary>
 internal ref struct DateRenderer : IDisposable
 {
-    private const int SecondsPerDay = 86400;
-
-    /// <summary>The serial number of the first day after 31 December 9999.</summary>
-    private const int EndOfDays = 2958466;
-
-    /// <summary>How many days later the 1904 system begins.</summary>
-    private const int Days1904 = 1462;
-
-    /// <summary>29 February 1900, a day there never was: Excel has it for the sake of Lotus 1-2-3.</summary>
-    private const int NoDay = 60;
-
     /// <summary>The digits that fit into the widest column of Excel: more of them can only be shown as "####".</summary>
     private const int WidestColumn = 255;
 
@@ -24,9 +14,6 @@ internal ref struct DateRenderer : IDisposable
     private const double LargestExact = 1L << 52;
 
     private static readonly int[] s_scales = [1, 10, 100, 1000];
-
-    /// <summary>The day number of <see cref="DateOnly"/> for the serial number 0 before the day there never was; behind it one less.</summary>
-    private static readonly int s_firstDay = new DateOnly(1899, 12, 31).DayNumber;
 
     private static SystemForms? s_system;
 
@@ -131,8 +118,8 @@ internal ref struct DateRenderer : IDisposable
     /// </summary>
     private bool SetElapsed(double value)
     {
-        _serial = value + (0.5 / SecondsPerDay / _scale);
-        return double.IsFinite(_serial * SecondsPerDay);
+        _serial = value + (0.5 / SerialParts.SecondsPerDay / _scale);
+        return double.IsFinite(_serial * SerialParts.SecondsPerDay);
     }
 
     /// <summary>
@@ -141,33 +128,15 @@ internal ref struct DateRenderer : IDisposable
     /// </summary>
     private bool SetDate(double value, bool date1904)
     {
-        if (!SetElapsed(value) || _serial >= (date1904 ? EndOfDays - Days1904 : EndOfDays))
+        if (!SetElapsed(value) || _serial >= (date1904 ? SerialParts.EndOfDays - SerialParts.Days1904 : SerialParts.EndOfDays))
         {
             return false;
         }
 
-        var serial = (int)_serial;
-        var hours = (_serial - serial) * 24;
-        _hour = (int)hours;
-        var minutes = (hours - _hour) * 60;
-        _minute = (int)minutes;
-        var units = (int)((minutes - _minute) * 60 * _scale);
-        _second = units / _scale;
-        _fraction = units % _scale;
-        SetDay(date1904 ? serial + Days1904 : serial);
+        var parts = SerialParts.Of(_serial, _scale, date1904);
+        (_year, _month, _day, _weekday) = (parts.Year, parts.Month, parts.Day, parts.Weekday);
+        (_hour, _minute, _second, _fraction) = (parts.Hour, parts.Minute, parts.Second, parts.Fraction);
         return true;
-    }
-
-    private void SetDay(int serial)
-    {
-        _weekday = (serial + 6) % 7; // the serial number 1 is a Sunday in Excel
-        if (serial is 0 or NoDay)
-        {
-            (_year, _month, _day) = serial == 0 ? (1900, 1, 0) : (1900, 2, 29);
-            return;
-        }
-
-        (_year, _month, _day) = DateOnly.FromDayNumber(s_firstDay + serial - (serial > NoDay ? 1 : 0));
     }
 
     private void Write(FormatToken token)
