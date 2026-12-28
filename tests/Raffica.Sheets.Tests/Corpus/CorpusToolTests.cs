@@ -348,6 +348,21 @@ public sealed class CorpusToolTests : IDisposable
         static (int, string) Result((int Code, string Output, string Error) result) => (result.Code, result.Output.ReplaceLineEndings("\n"));
     }
 
+    // Such a formula has no sign of its own in the text: it is refused at the values it meets, or because the file lost another one of its sheet.
+    [Theory]
+    [InlineData("<c r=\"C1\"><f>COUNTIF(A1:A3,\"1 Jan 2020\")</f><v>999</v></c><c r=\"D1\"><f>C1+1</f><v>1000</v></c><c r=\"E1\"><f>A1+1</f><v>9</v></c>", "3 formulas, 2 not", "")]
+    [InlineData("<c r=\"B1\"><f t=\"shared\" si=\"5\"/><v>3</v></c><c r=\"C1\"><f>A1+1</f><v>777</v></c>", "1 formulas, 1 not", "sheet 1: a formula of the file cannot be read, so none of the sheet is calculated\n")]
+    public void CalculateCountsWhatItCouldNotCalculate(string cells, string counts, string note)
+    {
+        byte[] Book(string content) => new XlsxBuilder().Sheet($"<row r=\"1\"><c r=\"A1\"><v>1</v></c>{content}</row>", name: Secret).Build();
+        var source = Write("source.xlsx", Book(cells));
+        var right = Write("right.xlsx", Book(cells.Replace("<v>9</v>", "<v>2</v>", StringComparison.Ordinal)));
+
+        var (code, output, _) = Run("calculate", "--in", source, "--expect", right);
+
+        Assert.Equal((0, $"{note}sheets-corpus calculate: {counts} calculated, 0 volatile cells left out, 0 difference(s)\n"), (code, output.ReplaceLineEndings("\n")));
+    }
+
     [Fact]
     public void CalculateComparesTheCellsOfASpillAndTheErrorsExcelHasOtherNamesFor()
     {

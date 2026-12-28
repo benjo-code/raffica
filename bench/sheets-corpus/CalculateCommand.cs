@@ -38,6 +38,8 @@ internal static class CalculateCommand
             return 1;
         }
 
+        // No stored value counts then: whatever is not calculated is stale, also where that shows only at the values a formula meets.
+        file.Workbook.Calc = file.Workbook.Calc with { FullCalcOnLoad = true };
         var calculator = new Calculator(file.Workbook, CalcOptions);
         calculator.MarkAll();
         calculator.Run(() => false);
@@ -81,6 +83,11 @@ internal static class CalculateCommand
         /// <summary>The cells whose value is an old one, that of a circle or that of a formula that cannot be calculated.</summary>
         public void FindNotCalculated(Worksheet sheet)
         {
+            if (sheet.HasLostFormulas)
+            {
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"sheet {sheet.Index + 1}: a formula of the file cannot be read, so none of the sheet is calculated"));
+            }
+
             foreach (var at in sheet.Cells.CellsInRowOrder())
             {
                 Formulas += sheet.Cells.Formula(at.Row, at.Col) >= 0 ? 1 : 0;

@@ -63,7 +63,7 @@ public sealed partial class Worksheet : IChangeOwner
     public bool FormulasChanged => IsLoaded && Cells.FormulaRevision != _cleanFormulaRevision;
 
     /// <summary>Whether a cell of the read file has a formula this model has no text for, so that the cell is a plain value here and in every file written from it.</summary>
-    internal bool HasLostFormulas { get; set; }
+    public bool HasLostFormulas { get; internal set; }
 
     public CellStore Cells { get; }
 

@@ -42,7 +42,7 @@ dotnet run --project bench/sheets-corpus -c Release -- calculate --in <xlsx> --e
 - `table` writes `Docs/sheets-corpus.md`. Regenerate it by hand and commit it with every change of the corpus or the round trip.
 - `compare` prints up to 50 differences between two workbooks; sheets are counted from 1.
 - `edit` makes one change through the library (for the check in Excel); its sheets are counted **from 0**, as in `XlsxSaveException.SheetIndex`. `--keep-calc-chain` leaves the calculation chain as it was, which damages the file on purpose: Excel must find it, or the check in Excel proves nothing. `--calculate` lets the engine calculate what the change reaches; the file asks for a full calculation then only when a value in it is an old one.
-- `calculate` calculates everything in a workbook and compares its cells with those of another file, the copy that Excel calculated (`tools/excel-recalculate.ps1`): up to 50 differences with sheet (from 1), cell and kind of value, never the value. Volatile cells and what reads them are left out.
+- `calculate` calculates everything in a workbook and compares its cells with those of another file, the copy that Excel calculated (`tools/excel-recalculate.ps1`): up to 50 differences with sheet (from 1), cell and kind of value, never the value. Volatile cells and what reads them are left out; cells without a result of the engine are counted, and a sheet with a formula that cannot be read is named.
 - `generate` gives the same bytes on every run and system. `--large` writes `firewall-1m.csv` and `formulas-1m.xlsx` (1,000,000 rows each) and `formulas-50k.xlsx` (50,000 rules and 510,225 formulas, with the results of the engine) instead; write them into `artifacts/`, they are never committed.
 
 ## Sources

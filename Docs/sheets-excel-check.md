@@ -6,7 +6,7 @@ What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workb
 
 - `tools/excel-open-check.ps1` opens a copy of each file with `CorruptLoad = xlNormalLoad`, so Excel repairs nothing on its own: a damaged file fails to open. It also fails a file that Excel calls repaired or wrote a repair log for. `-Expect` compares cells with `Range.Value2` after Excel has calculated, `-Baseline` compares the used range and every formula (`Formula2`) and value with a file of the same name; a cell Excel does not give fails the file. The exit code is the number of files that failed, 101 for bad arguments or while another Excel is open.
 - `tools/excel-recalculate.ps1` lets Excel calculate each file in full and saves a copy with its results, by default to `artifacts/sheets-corpus/recalculated`. Each file gets an Excel of its own: one that had a file with iterative calculation open wrote `iterate="1"` into the next one too. A copy names the user of Excel in its properties, so none is committed.
-- `sheets-corpus calculate --in <file> --expect <copy>` calculates the file with the engine and compares every cell with the copy, numbers bit by bit. Volatile cells and what reads them are left out; a cell the engine does not calculate is compared with its stored value and marked.
+- `sheets-corpus calculate --in <file> --expect <copy>` calculates the file with the engine and compares every cell with the copy, numbers bit by bit. Volatile cells and what reads them are left out; a cell that has no result of the engine (its formula is refused, or it reads such a cell) is compared as it is, counted and marked, and a sheet with a formula that cannot be read is named. "0 differences" says something only about the others.
 - `tools/excel-make-specimens.ps1` makes the corpus files `excel-formulas`, `excel-formats` and `excel-arrays`.
 - `sheets-corpus run --keep <dir>` leaves both saved forms of every workbook of the corpus: `plain/` (nothing changed, so nothing is written anew) and `rewritten/` (every sheet, the styles and the workbook part written from the model, `RewriteAll`).
 - `sheets-corpus edit` makes one change through the library; its sheets count from 0. With `--calculate` the engine calculates what the change reaches before the save.
@@ -313,7 +313,7 @@ $corpus calculate --in artifacts/sheets-corpus/large/formulas-50k.xlsx --expect 
 | `generated-dynamic-arrays` | 5 | 0 | 0 | **0** |
 | `generated-inline-strings` | 2 | 0 | 0 | **0** |
 | `generated-objects` | 5 | 5 (structured references) | 0 | **0**, stored values |
-| `generated-unsupported` | 5 | 3 (`MEDIAN`, another workbook, a structured reference) | 0 | **0**, stored values |
+| `generated-unsupported` | 5 | 4 (`MEDIAN` and the formula that reads it, another workbook, a structured reference) | 0 | **0**, stored values |
 
 These are all generated workbooks with formulas. **That Excel really calculated:** the same files (but `formulas-1m` and `generated-unsupported`) with every stored result set to 0 (a script that was thrown away) gave the same results in Excel, 0 differences again. **Control:** the engine against `formulas-50k` with the zeros finds 504,902 differences; the others are 0 anyway.
 
@@ -330,8 +330,19 @@ Files that `edit --calculate` wrote, opened with `tools/excel-open-check.ps1`. "
 
 What this found in Sheets, both fixed with a test:
 
-- **A text that an array fills in has to be `t="str"`.** Written as `t="s"` or `t="inlineStr"` the file opens without repair, but in a file of Excel that asks for no calculation Excel shows `#VALUE!` in that cell. Any other file is calculated when it opens, which hides it. An "opens without repair" alone does not find this: expect a value of an array, in a file of Excel.
+- **A text that an array fills in has to be `t="str"`.** Written as `t="s"` or `t="inlineStr"` the file opens without repair, but in a file of Excel that asks for no calculation Excel shows `#VALUE!` in that cell. Any other file is calculated when it opens, which hides it. An "opens without repair" alone does not find this: expect a value of an array, in a file of Excel. The text cells of a data table are written as `str` too; that was not tried in Excel.
 - **An old value stayed "current" after a save.** A formula that Sheets cannot calculate and that is out of date sets `fullCalcOnLoad`. When that file was opened again, its stored value counted as good, so the next save took the flag away and the old value was left. In a file that asks for a calculation such a formula and its readers are stale now, and the flag stays.
+
+**When Excel calculates a file it opens.** Asked with a file of Excel (`fileVersion`, `calcId` of this Excel) whose stored results were changed by hand to wrong ones, each opened in an Excel of its own:
+
+| `calcPr` | Excel shows |
+|---|---|
+| nothing, `calcCompleted="1"` | the old results |
+| `calcCompleted="0"` (also `false`, and with `calcOnSave="0"`) | **the old results**: Excel takes no notice of it, and neither does Sheets |
+| `fullCalcOnLoad="1"` | new results |
+| `forceFullCalc="1"` | **new results, at every open**; Sheets treats it as `fullCalcOnLoad` since this check (`AFileIsCalculatedWhenItIsOpenedWhereExcelDoesSo`) |
+| `calcMode="manual"`, alone or with `calcCompleted="0"` | the old results |
+| `calcMode="manual"` with `fullCalcOnLoad="1"` or `forceFullCalc="1"` | the old results, with a calculation pending |
 
 ### A text as a number
 
