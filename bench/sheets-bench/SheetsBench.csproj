@@ -13,6 +13,7 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <ProjectReference Include="..\..\src\Raffica.Fonts\Raffica.Fonts.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />
+    <ProjectReference Include="..\..\src\Raffica.Sheets.Engine\Raffica.Sheets.Engine.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Grid\Raffica.Sheets.Grid.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Xlsx\Raffica.Sheets.Xlsx.csproj" />

@@ -12,6 +12,7 @@ internal static class Measurement
     // As sheets-corpus generate --large names them.
     public const string CsvName = "firewall-1m.csv";
     public const string WorkbookName = "formulas-1m.xlsx";
+    public const string FormulasName = "formulas-50k.xlsx";
 
     // Section 5 of the Sheets spec, and the decision "Raffica Sheets: CSV import and XLSX open (M5)" for the ratio.
     private const double FirstScreenLimit = 100;
@@ -19,6 +20,10 @@ internal static class Measurement
     private const double SpanOverRawLimit = 2;
     private const double ScrollP95Limit = 16;
     private const double ScrollP99Limit = 25;
+
+    // Section 5 of the Sheets spec: an edit with few dependents, also the first one, and the values of a viewport.
+    private const double EditLimit = 16;
+    private const double CalcViewportLimit = ViewportLimit;
 
     public static List<Figure> Run(string folder, int runs, int warmup, TextWriter output)
     {
@@ -47,11 +52,19 @@ internal static class Measurement
                 Add(name, WorkbookName, value);
             }
 
+            foreach (var file in new[] { WorkbookName, FormulasName })
+            {
+                foreach (var (name, value) in Child("calculate", Path.Combine(folder, file)).Values)
+                {
+                    Add(name, file, value);
+                }
+            }
+
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"run {i + 1}{(isWarmup ? " (warm-up)" : string.Empty)}: {string.Join(", ", line)}"));
 
             void Add(string metric, string file, double value)
             {
-                line.Add(string.Create(CultureInfo.InvariantCulture, $"{metric}{(file == CsvName ? "/csv" : "/xlsx")} {value:0.00}"));
+                line.Add(string.Create(CultureInfo.InvariantCulture, $"{metric}{(file == CsvName ? "/csv" : file == FormulasName ? "/50k" : "/xlsx")} {value:0.00}"));
                 if (!isWarmup)
                 {
                     (samples.TryGetValue((metric, file), out var list) ? list : samples[(metric, file)] = []).Add(value);
@@ -80,8 +93,15 @@ internal static class Measurement
             figures.Add(new Figure("scroll-p99", file, "ms", ScrollP99Limit, samples[("scroll-p99", file)]));
         }
 
+        foreach (var file in new[] { WorkbookName, FormulasName })
+        {
+            figures.Add(new Figure("first-edit", file, "ms", EditLimit, samples[("first-edit", file)]));
+            figures.Add(new Figure("edit-few", file, "ms", EditLimit, samples[("edit-few", file)]));
+            figures.Add(new Figure("calc-viewport", file, "ms", CalcViewportLimit, samples[("calc-viewport", file)]));
+        }
+
         figures.AddRange(samples
-            .Where(entry => entry.Key.Metric is not ("first-screen" or "viewport" or "scroll-p95" or "scroll-p99"))
+            .Where(entry => entry.Key.Metric is not ("first-screen" or "viewport" or "scroll-p95" or "scroll-p99" or "first-edit" or "edit-few" or "calc-viewport"))
             .Select(entry => new Figure(entry.Key.Metric, entry.Key.File, entry.Key.Metric.EndsWith("memory", StringComparison.Ordinal) ? "MiB" : "ms", null, entry.Value)));
         return figures;
     }

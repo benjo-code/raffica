@@ -84,7 +84,7 @@ internal static class Samples
     }
 
     /// <summary>The 95th percentile of reading 5,000 values of a fresh snapshot with the strings of their texts, at places all over the sheet that were not looked at before.</summary>
-    private static double ReadViewports(CellStore cells)
+    internal static double ReadViewports(CellStore cells)
     {
         var cols = Math.Min(cells.ColumnCount, 50);
         var rows = Math.Min(cells.RowCount, (ViewportValues + cols - 1) / cols);
@@ -125,7 +125,7 @@ internal static class Samples
     }
 
     /// <summary>A number in the middle of the sheet that is no result.</summary>
-    private static CellRef FirstInput(CellStore cells)
+    internal static CellRef FirstInput(CellStore cells)
     {
         for (var row = cells.RowCount / 2; row < cells.RowCount; row++)
         {
@@ -144,7 +144,7 @@ internal static class Samples
     /// <summary>The processor time of all threads of this process: the reader inflates and reads the shared strings on others, the raw pass uses one.</summary>
     private static double CpuTime() => Environment.CpuUsage.TotalTime.TotalMilliseconds;
 
-    private static double WorkingSet()
+    internal static double WorkingSet()
     {
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
         using var process = Process.GetCurrentProcess();

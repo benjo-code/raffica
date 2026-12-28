@@ -2,6 +2,7 @@ using System.Globalization;
 using Raffica.Sheets.Tests.Support;
 using Raffica.TestSupport;
 using SheetsBench;
+using SheetsCorpus.Generate;
 using SkiaSharp;
 using Xunit;
 
@@ -184,7 +185,9 @@ public sealed class SheetsBenchTests : IDisposable
 
         Assert.Equal(
             [("first-screen", Measurement.CsvName, 100d), ("first-screen", Measurement.WorkbookName, 100d), ("span-over-raw", Measurement.WorkbookName, 2d), ("viewport", Measurement.WorkbookName, 2d),
-                ("scroll-p95", Measurement.CsvName, 16d), ("scroll-p99", Measurement.CsvName, 25d), ("scroll-p95", Measurement.WorkbookName, 16d), ("scroll-p99", Measurement.WorkbookName, 25d)],
+                ("scroll-p95", Measurement.CsvName, 16d), ("scroll-p99", Measurement.CsvName, 25d), ("scroll-p95", Measurement.WorkbookName, 16d), ("scroll-p99", Measurement.WorkbookName, 25d),
+                ("first-edit", Measurement.WorkbookName, 16d), ("edit-few", Measurement.WorkbookName, 16d), ("calc-viewport", Measurement.WorkbookName, 2d),
+                ("first-edit", Measurement.FormulasName, 16d), ("edit-few", Measurement.FormulasName, 16d), ("calc-viewport", Measurement.FormulasName, 2d)],
             figures.Where(figure => figure.Limit is not null).Select(figure => (figure.Metric, figure.File, figure.Limit!.Value)));
 
         Assert.Equal(figures.Count, figures.Select(figure => (figure.Metric, figure.File)).Distinct().Count());
@@ -194,6 +197,66 @@ public sealed class SheetsBenchTests : IDisposable
         Assert.Equal((2d, false), (ratio.Median, ratio.IsMissed));
         Assert.Equal("MiB", figures.Single(figure => figure.Metric == "read-memory").Unit);
     }
+
+    [Fact]
+    public void TheEngineFiguresCarryTheirLimits()
+    {
+        var samples = SamplesWith(read: [1], raw: [1]);
+        foreach (var metric in new[] { "prepare", "edit-many", "full", "calc-memory" })
+        {
+            samples[(metric, Measurement.FormulasName)] = [500];
+        }
+
+        var figures = Measurement.Figures(samples).Where(figure => figure.File == Measurement.FormulasName).ToList();
+
+        Assert.Equal(
+            [("first-edit", 16d), ("edit-few", 16d), ("calc-viewport", 2d)],
+            figures.Where(figure => figure.Limit is not null).Select(figure => (figure.Metric, figure.Limit!.Value)));
+        Assert.Equal(
+            [("prepare", "ms"), ("edit-many", "ms"), ("full", "ms"), ("calc-memory", "MiB")],
+            figures.Where(figure => figure.Limit is null).Select(figure => (figure.Metric, figure.Unit)));
+    }
+
+    [Fact]
+    public void TheCalculateSampleRunsOnASmallFile()
+    {
+        var folder = Path.Combine(TestData.Root, "testdata", "sheets-corpus", "excel-formulas");
+
+        var (code, output, error) = Run("calculate", "--file", Directory.EnumerateFiles(folder, "*.xlsx").First());
+
+        Assert.Equal((0, string.Empty), (code, error));
+        Assert.Equal(["prepare", "first-edit", "edit-few", "calc-viewport", "calc-memory"], Names(output));
+    }
+
+    [Fact]
+    public void TheCalculateSampleMakesEveryEditOfTheLargeWorkbooks()
+    {
+        LargeFiles.Write(_folder.Path, rows: 200);
+
+        var (code, output, error) = Run("calculate", "--file", Path.Combine(_folder.Path, Measurement.FormulasName));
+
+        Assert.Equal((0, string.Empty), (code, error));
+        Assert.Equal(["prepare", "first-edit", "edit-few", "edit-many", "edit-hits", "edit-name", "edit-zone", "calc-viewport", "full", "calc-memory"], Names(output));
+
+        (code, output, error) = Run("calculate", "--file", Path.Combine(_folder.Path, Measurement.WorkbookName));
+
+        Assert.Equal((0, string.Empty), (code, error));
+        Assert.Equal(["prepare", "first-edit", "edit-few", "calc-viewport", "calc-memory"], Names(output));
+    }
+
+    [Fact]
+    public void ItsOutputHoldsNoCellText()
+    {
+        var (code, output, error) = Run("calculate", "--file", SmallWorkbook());
+
+        Assert.Equal((0, string.Empty), (code, error));
+        Assert.All(
+            output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries),
+            line => Assert.Matches("^[a-z-]+=[0-9]+\\.[0-9]+$", line));
+    }
+
+    private static IEnumerable<string> Names(string output) =>
+        output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(line => line[..line.IndexOf('=', StringComparison.Ordinal)]);
 
     [Fact]
     public void OneFigureOverItsLimitFailsTheVerdict()
@@ -236,6 +299,12 @@ public sealed class SheetsBenchTests : IDisposable
 
     private static Dictionary<(string Metric, string File), List<double>> SamplesWith(List<double> read, List<double> raw) => new()
     {
+        [("first-edit", Measurement.WorkbookName)] = [1],
+        [("first-edit", Measurement.FormulasName)] = [1],
+        [("edit-few", Measurement.WorkbookName)] = [1],
+        [("edit-few", Measurement.FormulasName)] = [1],
+        [("calc-viewport", Measurement.WorkbookName)] = [1],
+        [("calc-viewport", Measurement.FormulasName)] = [1],
         [("first-screen", Measurement.CsvName)] = [1],
         [("first-screen", Measurement.WorkbookName)] = [1],
         [("viewport", Measurement.WorkbookName)] = [1],
