@@ -25,9 +25,11 @@ internal static partial class Program
           sheets-corpus add <xlsx|xlsm|csv> --root <dir> --id <id> --source <url|text> --license <spdx> --license-file <path>
           sheets-corpus compare <a.xlsx> <b.xlsx>
           sheets-corpus table --root <dir> --out <md>
-          sheets-corpus generate --out <dir> [--large]   (the files generated-* of the corpus; with --large instead of them a CSV file and a workbook of 1,000,000 rows)
+          sheets-corpus generate --out <dir> [--large]   (the files generated-* of the corpus; with --large instead of them a CSV file and a workbook of 1,000,000 rows, and a workbook of 510,225 formulas)
           sheets-corpus edit --in <xlsx> --out <xlsx> --set <sheet>!<cell>=<number>   (the sheets count from 0: 0!B7=12.5)
           sheets-corpus edit --in <xlsx> --out <xlsx> --clear-formula <sheet>!<cell> [--keep-calc-chain]   (puts the result in the place of the formula; with --keep-calc-chain the file is damaged on purpose)
+          sheets-corpus edit ... --calculate   (calculates what the change reaches before the save)
+          sheets-corpus calculate --in <xlsx> --expect <xlsx>   (calculates everything and compares the cells with those of the other file, without the volatile ones)
           sheets-corpus functions --out <md> [--cases <tsv>]   (the functions of the engine; --cases is testdata/sheets-functions/cases.tsv by default)
           sheets-corpus census --root <dir>   (function names and counts of every .xlsx and .xlsm below the folder)
         """;
@@ -48,6 +50,7 @@ internal static partial class Program
                 ["table", .. var rest] => Table(rest, output, error),
                 ["generate", .. var rest] => Generate(rest, output, error),
                 ["edit", .. var rest] => EditCommand.Run(rest, output, error),
+                ["calculate", .. var rest] => CalculateCommand.Run(rest, output, error),
                 ["functions", .. var rest] => FunctionsCommand.Run(rest, output, error),
                 ["census", .. var rest] => CensusCommand.Run(rest, output, error),
                 _ => Fail(error, "unknown command"),

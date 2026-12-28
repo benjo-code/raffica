@@ -20,6 +20,7 @@ internal static class Generator
         Workbook("generated-inline-strings", CellBooks.InlineStrings),
         Workbook("generated-formulas", CellBooks.Formulas),
         Workbook("generated-dynamic-arrays", CellBooks.DynamicArrays),
+        Workbook("generated-unsupported", FormulaBooks.Unsupported),
         Workbook("generated-date1904", CellBooks.Date1904),
         Workbook("generated-styles", LayoutBooks.Styles),
         Workbook("generated-conditions", LayoutBooks.Conditions),

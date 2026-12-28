@@ -66,6 +66,11 @@ internal static class RuleTable
         "service", "port", "protocol", "schedule", "hit count", "last hit", "created", "comment",
     ];
 
+    public static IReadOnlyList<string> Zones => s_zones;
+
+    /// <summary>The 1,000 ports a rule may have as a number, in their order, with their services.</summary>
+    public static IReadOnlyList<(string Port, string Service)> Ports => s_ports;
+
     /// <summary>A rule, the first one with the number 0. The numbers are drawn in a fixed order.</summary>
     public static string[] Row(long index)
     {

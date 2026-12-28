@@ -5,9 +5,11 @@ What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workb
 ## Tools
 
 - `tools/excel-open-check.ps1` opens a copy of each file with `CorruptLoad = xlNormalLoad`, so Excel repairs nothing on its own: a damaged file fails to open. It also fails a file that Excel calls repaired or wrote a repair log for. `-Expect` compares cells with `Range.Value2` after Excel has calculated, `-Baseline` compares the used range and every formula (`Formula2`) and value with a file of the same name; a cell Excel does not give fails the file. The exit code is the number of files that failed, 101 for bad arguments or while another Excel is open.
+- `tools/excel-recalculate.ps1` lets Excel calculate each file in full and saves a copy with its results, by default to `artifacts/sheets-corpus/recalculated`. Each file gets an Excel of its own: one that had a file with iterative calculation open wrote `iterate="1"` into the next one too. A copy names the user of Excel in its properties, so none is committed.
+- `sheets-corpus calculate --in <file> --expect <copy>` calculates the file with the engine and compares every cell with the copy, numbers bit by bit. Volatile cells and what reads them are left out; a cell the engine does not calculate is compared with its stored value and marked.
 - `tools/excel-make-specimens.ps1` makes the corpus files `excel-formulas`, `excel-formats` and `excel-arrays`.
 - `sheets-corpus run --keep <dir>` leaves both saved forms of every workbook of the corpus: `plain/` (nothing changed, so nothing is written anew) and `rewritten/` (every sheet, the styles and the workbook part written from the model, `RewriteAll`).
-- `sheets-corpus edit` makes one change through the library; its sheets count from 0.
+- `sheets-corpus edit` makes one change through the library; its sheets count from 0. With `--calculate` the engine calculates what the change reaches before the save.
 
 `$corpus` below stands for `dotnet run --project bench/sheets-corpus -c Release --`.
 
@@ -23,6 +25,8 @@ pwsh tools/excel-open-check.ps1 artifacts/sheets-corpus/kept/rewritten/*.xls? -B
 |---|---|
 | 43 saved plain (the corpus without its 3 CSV files) | all open without repair, `failed: 0` |
 | the same 43 saved with `RewriteAll` | all open without repair, `failed: 0`; Excel finds the same used ranges, formulas and values as in the plain ones: 79,085 formulas and values read and compared, one cell by its value only (below) |
+
+Again on 2026-12-28, after the change of the writer below ("The engine and Excel"): 44 files (with `generated-unsupported`), both forms `failed: 0`, 79,135 formulas and values equal.
 
 `generated-values` has a text of 32,767 characters, the longest a cell can hold (`A30` of the second sheet). Excel gives no `Formula2` for it, nor for its whole range, so that range is read row by row and this cell is compared by `HasFormula` (no) and its whole `Value2`. For a text a little over 8,192 characters `Formula2` is cut off without an error; `Value2` is not. The first run recorded 79,023: the script then took the missing table of that range (64 cells) for equal on both sides. Read properly, nothing differs.
 
@@ -289,6 +293,45 @@ Asked on 2026-12-25 (Excel 16.0 build 20625) with real mouse and keys, on a shee
 **The pointer on a header takes exactly the lines it was on; the keys take in whole merges,** also when they go on from a header. *Was a bug (the pointer took them in too), fixed:* `HeadersBesideMergesAreTakenAsInExcel`. Not asked: where Enter and Tab go in a line that cuts a merge. In Sheets the part of the merge inside the selection has one turn, in its first cell (`EnterAndTabStayInALineThatCutsAMerge`).
 
 ## The engine (5.3a)
+
+### The engine and Excel
+
+Run on 2026-12-28 on the Windows PC (Excel 16.0 build 20625, German). `formulas-50k.xlsx` (written by `generate --large`, never committed) has 50,000 rules, ten formulas for each (`XLOOKUP`, `VLOOKUP`, `INDEX` with `MATCH`, text functions, a running sum, `XMATCH`), a chain of 10,000 cells, `COUNTIFS` and `SUMIFS` over all rules, eight volatile formulas and six spills.
+
+```
+$corpus generate --large --out artifacts/sheets-corpus/large
+pwsh tools/excel-recalculate.ps1 artifacts/sheets-corpus/large/formulas-50k.xlsx
+$corpus calculate --in artifacts/sheets-corpus/large/formulas-50k.xlsx --expect artifacts/sheets-corpus/recalculated/formulas-50k.xlsx
+```
+
+| File | Formulas | Not calculated by Sheets | Volatile, left out | Differences |
+|---|---|---|---|---|
+| `formulas-50k` | 510,225 | 0 | 8 | **0** |
+| `formulas-1m` | 1,000,000 | 0 | 0 | **0** |
+| `generated-formulas` | 33 | 0 | 0 | **0** |
+| `generated-rules` | 400 | 0 | 0 | **0** |
+| `generated-dynamic-arrays` | 5 | 0 | 0 | **0** |
+| `generated-inline-strings` | 2 | 0 | 0 | **0** |
+| `generated-objects` | 5 | 5 (structured references) | 0 | **0**, stored values |
+| `generated-unsupported` | 5 | 3 (`MEDIAN`, another workbook, a structured reference) | 0 | **0**, stored values |
+
+These are all generated workbooks with formulas. **That Excel really calculated:** the same files (but `formulas-1m` and `generated-unsupported`) with every stored result set to 0 (a script that was thrown away) gave the same results in Excel, 0 differences again. **Control:** the engine against `formulas-50k` with the zeros finds 504,902 differences; the others are 0 anyway.
+
+Files that `edit --calculate` wrote, opened with `tools/excel-open-check.ps1`. "Of Excel" is a file that Excel had saved before: it says so in `fileVersion`, so Excel shows the results of Sheets and calculates nothing when the file does not ask for it.
+
+| File and change | `fullCalcOnLoad` | Expected in Excel | Result |
+|---|---|---|---|
+| `generated-formulas`, as it is and of Excel, `--set 0!A2=2` | no | `Formulas!A2=56`, `A8=59.07`, `E2=10.64`, `C4=12` (array), `B11=560` (shared) | no repair, ok |
+| `generated-unsupported`, as it is and of Excel, `--set 0!A1=9` | yes | `Data!B1=4` (`MEDIAN`, 3 in the file), `B2=8` (reads it, 6 in the file), `B3=7`, `B4=60`, `B5=20` | no repair, Excel calculated them |
+| a workbook of Excel with `MEDIAN(A1:A5)`, `--set 0!A1=9`, and that file again with `--set 0!E1=1` | yes, both times | `Data!B1=9`, `C1=18` | no repair, ok (**fixed**, below) |
+| `generated-dynamic-arrays`, `--set 0!D6=1`, then `--set 0!A2=5`: a spill without room | yes | `Spills!D2=#SPILL!`, `D6=1` | no repair, ok |
+| `generated-dynamic-arrays`, as it is and of Excel, `--set 0!B3=50`: a spill of texts that grows | no | `Spills!F6=dmz`, `G6=9`, `D3=lan` | no repair, ok (**fixed**, below) |
+| array formulas of the older kind that give texts, empty texts, errors and logical values, `--set 0!B1=5`, as they are (texts) and of Excel (all) | no | each value of Sheets | no repair, ok (**fixed**, below) |
+
+What this found in Sheets, both fixed with a test:
+
+- **A text that an array fills in has to be `t="str"`.** Written as `t="s"` or `t="inlineStr"` the file opens without repair, but in a file of Excel that asks for no calculation Excel shows `#VALUE!` in that cell. Any other file is calculated when it opens, which hides it. An "opens without repair" alone does not find this: expect a value of an array, in a file of Excel.
+- **An old value stayed "current" after a save.** A formula that Sheets cannot calculate and that is out of date sets `fullCalcOnLoad`. When that file was opened again, its stored value counted as good, so the next save took the flag away and the old value was left. In a file that asks for a calculation such a formula and its readers are stale now, and the flag stays.
 
 ### A text as a number
 

@@ -6,7 +6,7 @@ namespace SheetsCorpus.Generate;
 /// <summary>Writes rows and their cells one after the other. A cell goes behind the one before it; <see cref="At"/> leaves cells out.</summary>
 internal sealed class CellWriter(TextWriter writer, SharedStringList strings)
 {
-    private static readonly string[] s_letters = [.. Enumerable.Range(0, 26).Select(i => ((char)('A' + i)).ToString())];
+    private static readonly string[] s_letters = [.. Enumerable.Range(0, 52).Select(i => (i < 26 ? "" : "A") + (char)('A' + (i % 26)))];
 
     private int _row;
     private int _col;
@@ -27,6 +27,13 @@ internal sealed class CellWriter(TextWriter writer, SharedStringList strings)
     public CellWriter At(char letter)
     {
         _col = letter - 'A';
+        return this;
+    }
+
+    /// <summary>Goes to a column up to AZ.</summary>
+    public CellWriter At(string column)
+    {
+        _col = Array.IndexOf(s_letters, column);
         return this;
     }
 
