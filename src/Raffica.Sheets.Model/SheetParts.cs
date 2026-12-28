@@ -6,7 +6,14 @@ namespace Raffica.Sheets.Model;
 public sealed record DefinedName(string Name, int? SheetIndex, string Formula, bool Hidden, IReadOnlyList<RawAttr> OtherAttributes);
 
 /// <summary>How the workbook is calculated.</summary>
-public sealed record CalcSettings(bool Manual, bool FullCalcOnLoad, IReadOnlyList<RawAttr> OtherAttributes);
+public sealed record CalcSettings(bool Manual, bool FullCalcOnLoad, IReadOnlyList<RawAttr> OtherAttributes)
+{
+    /// <summary>
+    /// Whether the stored results do not count when the file is opened: it asks for a calculation once, or for one each time (<c>forceFullCalc</c>). Excel takes no
+    /// notice of <c>calcCompleted</c>.
+    /// </summary>
+    public bool AsksForCalculation => FullCalcOnLoad || OtherAttributes.Any(a => a.Prefix.Length == 0 && a.LocalName == "forceFullCalc" && a.Value is "1" or "true");
+}
 
 /// <summary>What a row has of its own. The height is in points.</summary>
 public sealed record RowInfo(double? Height, bool CustomHeight, bool Hidden, int? Style, int OutlineLevel, bool Collapsed, IReadOnlyList<RawAttr> OtherAttributes)

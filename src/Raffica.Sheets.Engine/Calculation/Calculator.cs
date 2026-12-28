@@ -71,15 +71,15 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private bool _marksAll;
 
     // The sheets whose formulas the file wants to have calculated and that were not there yet: all at first, those that are loaded later at the end.
-    private readonly HashSet<int> _uncalculated = workbook.Calc.FullCalcOnLoad ? [.. workbook.Sheets.Select(sheet => sheet.Index)] : [];
+    private readonly HashSet<int> _uncalculated = workbook.Calc.AsksForCalculation ? [.. workbook.Sheets.Select(sheet => sheet.Index)] : [];
 
     // What the names meant when the formulas were read last, and those that mean something else since then.
     private WorkbookNames _names = new(workbook);
     private readonly HashSet<string> _changedNames = new(StringComparer.OrdinalIgnoreCase);
 
     // Whether there was a change at all, whether the volatile formulas have to follow one, and whether a Run was paused and nothing has changed since.
-    private bool _hasChanged = workbook.Calc.FullCalcOnLoad;
-    private bool _isDue = workbook.Calc.FullCalcOnLoad;
+    private bool _hasChanged = workbook.Calc.AsksForCalculation;
+    private bool _isDue = workbook.Calc.AsksForCalculation;
     private bool _isRunning;
 
     // Whether a sheet has formulas that are not known here, so that any change may reach them, and whether that is one that can still be loaded. What has changed

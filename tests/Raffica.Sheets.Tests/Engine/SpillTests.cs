@@ -939,6 +939,23 @@ public sealed class SpillTests
         Assert.False(book.Calculator.CachedValuesAreCurrent);
     }
 
+    // Excel calculates a file with forceFullCalc whenever it opens it, and one with calcCompleted="0" not at all.
+    [Theory]
+    [InlineData("forceFullCalc", "1", "B1=10 Current, B2=3 Stale")]
+    [InlineData("forceFullCalc", "true", "B1=10 Current, B2=3 Stale")]
+    [InlineData("forceFullCalc", "0", "B1=77 Current, B2=3 NotSupported")]
+    [InlineData("calcCompleted", "0", "B1=77 Current, B2=3 NotSupported")]
+    public void AFileIsCalculatedWhenItIsOpenedWhereExcelDoesSo(string attribute, string value, string expected)
+    {
+        var book = new CalculatedBook().Fill("A1", 9).Fill("B1", "=A1+1", 77).Fill("B2", "=MEDIAN(A1)", 3);
+        book.Workbook.Calc = book.Workbook.Calc with { OtherAttributes = [new RawAttr("", attribute, "", value)] };
+        book = book.Reopen();
+
+        book.Run();
+
+        Assert.Equal(expected, book.Show("B1", "B2"));
+    }
+
     private static CalculatedBook Flagged(CalculatedBook book)
     {
         book.Workbook.Calc = book.Workbook.Calc with { FullCalcOnLoad = true };
