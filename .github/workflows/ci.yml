@@ -404,7 +404,7 @@ jobs:
           & ./out/write-corpus/write-corpus.exe table --root testdata/write-corpus --out "$env:RUNNER_TEMP/write-corpus.md"
           if ($LASTEXITCODE -ne 0) { throw "table exited with $LASTEXITCODE" }
 
-      # The Sheets corpus through the published tool, and two samples of the published bench (scroll draws, so it needs its native libraries). No time is judged here: the limits belong to measure.yml (target sheets).
+      # The Sheets corpus through the published tool, and three samples of the published bench (scroll draws, so it needs its native libraries). No time is judged here: the limits belong to measure.yml (target sheets).
       - name: Sheets corpus check and round trip of the published tools (Linux)
         if: runner.os == 'Linux'
         run: |

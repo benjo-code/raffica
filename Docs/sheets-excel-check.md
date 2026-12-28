@@ -344,6 +344,16 @@ What this found in Sheets, both fixed with a test:
 | `calcMode="manual"`, alone or with `calcCompleted="0"` | the old results |
 | `calcMode="manual"` with `fullCalcOnLoad="1"` or `forceFullCalc="1"` | the old results, with a calculation pending |
 
+### Cycles, order and coercion
+
+Asked on 2026-12-27 for the plan of the engine.
+
+- **A cycle is what a formula really reads:** `A1 =IF(TRUE,1,A1)` is 1 and no circular reference. The value Excel shows in a cell of a real cycle is 0 or the last one, depending on what it calculated before; Raffica Sheets gives 0 and marks the cell.
+- **Comparison:** numbers come before texts and texts before logical values; numbers are compared with 15 digits (0.1+0.2 equals 0.3).
+- **Order of texts** (each is smaller than the next named): `a` < `B`, `ä` < `b`, `ä` < `z`, `ab` < `a-b`, `_` < `0`, `a b` < `ab`, `10` < `9`. `ß` equals `SS`; `é` does not equal `e`.
+- **A number as a text:** 1/3 is `0.333333333333333`, `1E+20` stays `1E+20`, 0.00001 is written out, and a number typed with more than 15 digits is cut off (`123456789012345678` is `123456789012345000`).
+- **A text as a number:** the table below.
+
 ### A text as a number
 
 Asked on 2026-12-27 with `VALUE`, separators `.` and `,` set in Excel on a German system (dates and the currency stayed German), and again with the system's separators:

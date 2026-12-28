@@ -15,6 +15,74 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-28 – Raffica Sheets: the formula engine library (M5.3a)
+
+**Context:** Milestone 5.3.1 builds the engine that "Raffica Sheets: the formula engine (M5)" chose to write in C#, as product code with tests. It calculates what an edit reaches, starting from the results stored in the file. No app uses it yet: editing is 5.3b, the app and saving from it are 5.3c. Plan: `Docs/superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md`. Excel's answers: `Docs/sheets-excel-check.md`, "The engine (5.3a)", "Formulas as they are typed (5.3a)" and "What formulas give (5.3a)"; differences: `testdata/sheets-functions/README.md`.
+
+**Decision: the library.** `Raffica.Sheets.Engine` (`Formulas`, `Functions`, `Values`, `Calculation`) references the model only. `Calculator` is its entry point: `Prepare`, `CellsChanged`, `Reset`, `MarkAll`, `Run` (pausable), `StateOf`, `SpillOf`, `CachedValuesAreCurrent`. A cell is `Current`, `Waiting`, `NotSupported`, `Stale` or `Cycle`. The rule throughout is "never a wrong value": what cannot be calculated keeps its stored value and is marked. Exceptions to that rule are under the known limits.
+
+**The calls of the plan:**
+1. 5.3 is split into 5.3a (engine), 5.3b (editing library and writer) and 5.3c (app, save, recovery), each with its own plan.
+2. The graph stores runs, not cells: cells of one column with consecutive rows and the same tree are one entry.
+3. A cycle is decided by what a formula really reads (`A1 =IF(TRUE,1,A1)` is 1 and no cycle). Every cell of a cycle is 0 and flagged, and what reads it calculates with that 0. Excel shows 0 or the last value, depending on what was calculated before, so its value cannot be copied.
+4. A normal `<f>` formula uses implicit intersection; only an array formula and a dynamic array calculate with whole arrays.
+5. In a file with iterative calculation on, a cycle keeps its stored values and is flagged. Sheets does not iterate.
+6. A save with a stale or circular cell sets `fullCalcOnLoad`: the caller passes `CachedValuesAreCurrent` of the calculator as `XlsxSaveOptions.CachedValuesAreCurrent`, and the writer sets the flag when cells were changed and that is false. A file that had the flag keeps it.
+7. The list has 65 functions: the 61 of the spike and `SUBTOTAL`, `REPT`, `HEX2DEC` and `SEARCH` from the census of the corpus; `#` is an operator. The table with the number of Excel cases is `Docs/sheets-functions.md`.
+
+**Decision: what the work added.**
+- A formula refused by a budget keeps its value: 40,000,000 array values or 100,000,000 characters of made texts in one calculation. A small file must not end the app.
+- The references of a tree cover everything the formula can read; where that is not known from the text, the formula is volatile.
+- A file that asks for a calculation (`fullCalcOnLoad`, or `forceFullCalc`, which Excel honours at every open) is calculated whole by the first `Run`. A formula there that cannot be calculated is `Stale`, so the flag stays.
+- Excel does not open a file whose cell holds `#SPILL!` or `#CALC!` as its error. The writer writes `#VALUE!` and sets `fullCalcOnLoad`.
+- A text that an array formula or data table fills in is written as `t="str"`; in a file of Excel that asks for no calculation, another form showed `#VALUE!`.
+- Raffica Sheets has the logical words `TRUE` and `FALSE` in every language. **A German file whose formulas use the text `"WAHR"` in `IF` or `NOT`, or as a value of its own in `AND` or `OR`, calculates differently than in a German Excel** (Sheets behaves as an English Excel does there, as inferred: no English Excel was asked), and `TRUE&""` is `TRUE`, not `WAHR`.
+
+**Census of the corpus** (`sheets-corpus census --root testdata/sheets-corpus`, 2026-12-28): 44 workbooks, 13,828 formulas, none unreadable by the lexer. It names 28 functions; all are in the engine's table but `MEDIAN` (in `generated-unsupported`, made for that) and `ANCHORARRAY`, the file form of `#`. It skips hidden files and does not count formulas it lost, `x14` parts or thresholds of colour scales and icon sets; the list of Excel's function names it matches against was written from memory.
+
+**Against Excel** (2026-12-28, Windows PC, Excel 16.0 build 20625, German): 0 differences on the two large workbooks (510,225 and 1,000,000 formulas) and the generated corpus workbooks with formulas; 9 formulas of two of those have no result of Sheets (5 structured references, `MEDIAN` and its reader, another workbook, a structured reference) and were compared by their stored values, and 8 volatile ones were left out. Every function has expected values from Excel (4,318 cases) that CI compares; `NOW` and `TODAY` have their own tests. Corpus files that are not generated were not recalculated by Excel for this comparison.
+
+**Incremental equals full:** `CorpusCalculationTests` makes seeded edits in every corpus file, from a full calculation and from the stored values, and compares values, states and array ranges with a full calculation. It leaves out, only where both sides are flagged, the values of refused formulas and their readers and of cycles with iterative calculation (together at most 0.1 percent of the formulas compared). Its edits type no spilling formula, and two faults planted on purpose (a stale value not passed on, a blocked spill not asked again) are found by unit tests only.
+
+**Speed** (`sheets-bench run --check`, Native AOT, Windows PC i5-9500T, 2026-12-28, median of 10 runs after 2 warm-ups). Limits: the first edit and an edit with few dependents 16 ms, a viewport of 5,000 values 2 ms.
+
+| Figure | 510,225 formulas | 1,000,000 formulas |
+|---|---|---|
+| First edit after `Prepare` (ms) | 11.7 (single samples up to 19.7) | 12.8 (up to 16.5) |
+| Edit with few dependents (ms) | 11.6 | 0.03 |
+| Viewport of 5,000 values (ms) | 0.106 | 0.372 |
+| `Prepare` (ms), recorded | 1,452 | 57 |
+| Calculation memory (MiB), recorded | 210 | 446 |
+
+Edits of the first workbook with many dependents, recorded and not judged: a changed name 1,893 ms, a changed hit count 1,844 ms, `edit-many` 627 ms, `edit-zone` 243 ms, a full calculation 5,445 ms. An edit that feeds a `FILTER` of 75,872 cells took 25 to 49 ms (single runs). The single-cell edits of the first workbook have little room under 16 ms. **The Linux laptop, which is binding, has not been measured,** so the speed criterion of the milestone is open. CI runs one sample of the published bench and judges no time.
+
+**Known limits, wrong or unflagged values:**
+- A stale spill that would be larger than it is shown: formulas that read the free cells beside it, and spills into them, stay `Current`. It may be any cell up to the next filled one; marking all of them would flag right values too.
+- A spill that is refused keeps its last range; the cells a calculation would have added or emptied are `Current`. `CachedValuesAreCurrent` is false in both cases.
+- A lost formula (`Worksheet.HasLostFormulas`) is a plain value to the model: a formula on another sheet that reads it is calculated with the stored value.
+- A comparison of texts is not transitive where zero-width characters mix with signs.
+- Volatile formulas, `OFFSET` and `INDIRECT` among them, were not compared with Excel in the large workbooks.
+
+**Known limits, refused or different from Excel:**
+- Refused and marked: structured references, references to other workbooks and over several sheets, data tables, calls of a defined name (`LAMBDA`), a union outside the aggregates, functions not in the table, dates written with month names or without a year, `LEN` and its like on emoji in a workbook of compatibility version 2, and the rows of the README.
+- Formulas and colour rules read texts differently (`Coercion.TryNumber`, `ExcelNumbers.TryRead`). The en-US forms are inferred from a German Excel.
+- A size that depends on its own spill can end as a flagged `#SPILL!`. Many spills of sizes that do not settle are slow (1,000 took 1.7 s, JIT).
+- A file of Excel with `#SPILL!` or `#CALC!` shows `#VALUE!` until a change reaches the cell, unless it asks for a calculation: the rich value records are not read. A calculated error equal to the stored one keeps its value metadata.
+- Typing into a spill is still refused by the model.
+
+**Known limits, cost:**
+- There is no lookup index and there are no prefix sums (5.5).
+- Texts that results make stay in the pool of the workbook, which never shrinks.
+- `CellsChanged` and `Reset` cannot be paused (about 145 ms for 1,000,000 dependents; `Reset` reads all formulas again). `SORT` cannot be interrupted inside the sort.
+
+**Carried to 5.3b and 5.3c:**
+- 5.3b: the compatibility version of a new workbook.
+- 5.3c: one `Calculator` for each workbook; call `Prepare` ahead of the first edit; call `CellsChanged` also for rows hidden or shown and for merges, and `Reset` after names, tables or sheets changed; clear `FullCalcOnLoad` before a save whose values are current, because neither the calculator nor the writer does; keep the text of the file when a typed formula is committed unchanged (the `_xlfn.` mark of an unknown function cannot be restored).
+
+**Rejected alternatives:**
+- A bucket index of 1,024 rows for the readers, as planned: one reference could need thousands of entries. Ranges stand in tiles of doubling sizes instead, at most four each.
+- Marking every free cell a stale spill can reach: see the first known limit.
+
 ## 2026-12-27 – Raffica Sheets: speed and memory budgets (M5.2c)
 
 **Context:** Milestone 5.2.3 measures the Sheets app, sets its budgets and brings its memory down before editing is built in 5.3. Spec: `Docs/superpowers/specs/2026-12-23-raffica-sheets-design.md`, section 5; plan: `Docs/superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md`. Before it (Windows PC, 2026-12-25) a CSV of 1,000,000 rows took 426 ms from the start of the process to its first rows, and the process then had a working set of 1,004 MiB (one reading). The Windows memory figures below are private bytes, so they do not compare with that one.
