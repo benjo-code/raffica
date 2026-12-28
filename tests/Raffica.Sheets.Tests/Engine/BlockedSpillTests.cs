@@ -299,6 +299,50 @@ public sealed class BlockedSpillTests
         Assert.Equal((CellState.Stale, CellState.Stale), (book.State("E6"), book.State("H2")));
     }
 
+    // Two in each other's way give up. One of them has a single cell at last, so it wants none that could come free later.
+    [Theory]
+    [InlineData("IF(ISNUMBER(D3),2,1)", "D2", 7)]
+    [InlineData("IF(AND(A1=1,ISNUMBER(D3)),2,1)", "A1", 0)]
+    [InlineData("IF(A1=1,IF(ISNUMBER(D3),2,1),20000)", "A1", 0)]
+    public void ASpillThatGaveUpIsKnownAgainWhenItNeedsNoOtherCell(string size, string cell, int value)
+    {
+        var book = new CalculatedBook().Fill("A1", 0).FillDynamic("B4", $"=SEQUENCE(1,{size}+A1*0)", 1).FillDynamic("D2", "=SEQUENCE(IF(ISNUMBER(C4),1,4)+A1*0)", 1)
+            .Fill("G2", "=IFERROR(B4*2,2)", 2).Open();
+        book.EditAndRun("A1", 1);
+        Assert.Equal((CellState.Stale, CellState.Stale), (book.State("B4"), book.State("G2")));
+
+        book.EditAndRun(cell, value);
+
+        var expected = size.Contains("20000", StringComparison.Ordinal) ? "#Spill" : "1";
+        Assert.Equal($"B4={expected} Current, G2=2 Current", book.Show("B4", "G2"));
+        Assert.True(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    // B1 has no known size for F6 to begin with, so E7 is in doubt and F6 with it. It gets one while a calculation is not at its end, wherever that has stopped.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SpillsInDoubtAreKnownAgainWhenTheSizeIsAlsoAfterAPause(bool marksAll)
+    {
+        for (var asks = 1; asks < 40; asks++)
+        {
+            var book = new CalculatedBook().Fill("A1", 2).Fill("B1", "=MEDIAN(A1)", 2).FillDynamic("F6:F7", "=SEQUENCE(B1)", 1, 2).Open();
+            book.EditAndRun("A1", 1);
+            book.EditDynamic("E7", "=SEQUENCE(1,2)");
+            var left = asks;
+            book.Calculator.Run(() => --left < 0);
+
+            book.EditAndRun("B1", 2);
+            if (marksAll)
+            {
+                book.Calculator.MarkAll();
+                book.Run();
+            }
+
+            Assert.Equal($"{asks}: F6=1 Current, F7=2 Current, E7=#Spill Current", $"{asks}: {book.Show("F6", "F7", "E7")}");
+        }
+    }
+
     // Fails instead of going on for ever.
     private static void RunToTheEnd(CalculatedBook book)
     {

@@ -257,6 +257,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     public void MarkAll()
     {
         Change();
+        _asksDoubts = true;
         if (IsPrepared)
         {
             WaitForAll();
@@ -300,6 +301,8 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     private void Change()
     {
+        // What waits already is not marked again, so a formula in doubt would not hear of it.
+        _asksDoubts |= _isRunning;
         (_hasChanged, _isDue) = (true, true);
         Stop();
     }

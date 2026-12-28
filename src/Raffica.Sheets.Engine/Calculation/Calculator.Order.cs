@@ -91,6 +91,11 @@ public sealed partial class Calculator
 
             _blind.Clear();
             _isDue = false;
+            if (_asksDoubts)
+            {
+                AskAllDoubtful();
+            }
+
             Spread();
         }
 

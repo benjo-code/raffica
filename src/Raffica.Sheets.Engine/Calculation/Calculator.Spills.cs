@@ -30,6 +30,9 @@ public sealed partial class Calculator
     private int _doubts;
     private readonly List<(Cell Cell, CellRange Range)> _lostDoubts = [];
 
+    // Whether the next calculation asks all that are in doubt again.
+    private bool _asksDoubts;
+
     // The arrays that were calculated since it was asked last whose place is in doubt.
     private readonly HashSet<Cell> _placed = [];
 
@@ -387,18 +390,17 @@ public sealed partial class Calculator
         {
             SetDoubt(array, true);
         }
+        else if (wanted is null && !array.HasOthers)
+        {
+            // A single cell, or no room on the sheet: no other formula has a say in that. AskPlaces does not come to it.
+            SetDoubt(array, false);
+        }
 
         Write(array, result);
         _stale.RemoveRange(sheet, range);
         _cycles.RemoveRange(sheet, range);
         Done(array.Cell);
-        if (array.IsUnsteady)
-        {
-            // The next change tries it anew.
-            AddStale(array.Cell);
-            _blind.Add(sheet, at);
-        }
-        else if (array.IsDoubtful)
+        if (array.IsDoubtful)
         {
             AddStale(array.Cell);
         }
@@ -619,12 +621,19 @@ public sealed partial class Calculator
 
         _placed.Clear();
         var hasMore = false;
-        foreach (var array in asked.Select(cell => _ranges[cell]))
+        foreach (var cell in asked)
         {
-            // One that goes on to change its mind stays in doubt.
+            var array = _ranges[cell];
             var isDoubtful = IsInDoubt(array);
-            if (isDoubtful == array.IsDoubtful || (!isDoubtful && array.Doubts >= MostRounds))
+            if (isDoubtful == array.IsDoubtful)
             {
+                continue;
+            }
+
+            if (!isDoubtful && array.Doubts >= MostRounds)
+            {
+                // One that goes on to change its mind stays in doubt.
+                _blind.Add(cell.Sheet, cell.At);
                 continue;
             }
 
@@ -740,6 +749,16 @@ public sealed partial class Calculator
         }
     }
 
+    // Two in each other's way keep each other in doubt, also when nothing else is unknown any more. So all of them are asked where it is not known what has changed.
+    private void AskAllDoubtful()
+    {
+        _asksDoubts = false;
+        if (_doubts > 0)
+        {
+            _ranges.Values.Where(array => array.IsDoubtful).ToList().ForEach(AskAgain);
+        }
+    }
+
     // As if nothing were known of its place, but not when that was asked in this calculation: two could go on to put each other in doubt.
     private void AskAgain(ArrayCells array)
     {
@@ -784,7 +803,12 @@ public sealed partial class Calculator
         }
     }
 
-    private static void GiveUp(ArrayCells array) => (array.IsUnsteady, array.Doubts) = (true, Math.Max(array.Doubts, MostRounds));
+    // The next change tries it anew.
+    private void GiveUp(ArrayCells array)
+    {
+        (array.IsUnsteady, array.Doubts) = (true, Math.Max(array.Doubts, MostRounds));
+        _blind.Add(array.Cell.Sheet, array.Cell.At);
+    }
 
     // A circle that goes through the cells a formula has spilled into may be over with another size: it is calculated as if it had not spilled yet. False when no
     // formula of the circle has.
