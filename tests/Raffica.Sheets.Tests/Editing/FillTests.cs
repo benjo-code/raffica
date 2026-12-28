@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
@@ -43,6 +44,20 @@ public sealed class FillTests
             book => Copy(book, "K1", "K2")),
         ["a rule whose reference would leave the sheet"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "K1>1", null, []))), book => Copy(book, "K5", "K2")),
         ["a turned formula that reads whole columns"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.SetFormula(At("J5"), "SUM(K:K)")), book => Copy(book, "J5:J6", "L20", PasteWhat.Transposed)),
+        ["a formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Rate*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
+        ["shared formulas with a name of their sheet"] = (EditRefusal.CannotMove, () => WithRates("Rate*2", isShared: true), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
+        ["an array formula with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); WithArray(book, "Rate*A1:A2"); }), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
+        ["a turned formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Rate*2"), book => Copy(book, "J5:J6", "A1", PasteWhat.Transposed, 1)),
+        ["a name that the other sheet has too"] = (EditRefusal.CannotMove, () => WithRates("Own*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
+        ["a colour rule with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRule("Rate>5"), book => Copy(book, "K5", "A1", PasteWhat.Formats, 1)),
+        ["a limit of a colour scale with a name of its sheet"] = (EditRefusal.CannotMove, () => WithScale("Rate"), book => Copy(book, "K5", "A1", toSheet: 1)),
+        ["a validation with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "list", null, "Rate", null, [])); }), book => Copy(book, "K5", "A1", toSheet: 1)),
+        ["filled over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.FillDown(0, Range("K2:K5"))),
+        ["the handle over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.Fill(0, Range("K2"), Range("K2:K5"), s_english)),
+        ["copied from rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "K1:K6", "A1", PasteWhat.Values, 1)),
+        ["formats onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "A8", "K3", PasteWhat.Formats)),
+        ["rows that the filter of a table hides"] = (EditRefusal.HiddenByFilter, () => FilteredTable(), book => Copy(book, "B6", "B3")),
+        ["rows that a filter with criteria elsewhere hides"] = (EditRefusal.HiddenByFilter, () => Filtered("<sheetPr filterMode=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>"), book => book.Editor.FillDown(0, Range("K2:K5"))),
         ["a value that waits"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => Copy(book, "B8", "K2", PasteWhat.Values)),
         ["a value that cannot be calculated"] = (EditRefusal.NotCalculated, Stale, book => Copy(book, "C6", "K2", PasteWhat.Values)),
         ["a value that such a formula fills in"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A4", 3))), book => Copy(book, "C2", "K2", PasteWhat.Values)),
@@ -268,6 +283,167 @@ public sealed class FillTests
         Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
+    // A filter that hides nothing here is no reason to refuse, and rows that the user has hidden are filled as in Excel.
+    [Fact]
+    public void OnlyRowsThatAFilterHidesAreInTheWay()
+    {
+        var book = Filtered();
+        Done(book.Editor.FillDown(0, Range("K1:K2")));
+        Done(Copy(book, "K5", "K8"));
+
+        var plain = Sample();
+        Done(plain.Set("K1", 1));
+        Done(plain.Editor.SetHidden(0, 2, 2, rows: true, hidden: true));
+        Done(plain.Editor.FillDown(0, Range("K1:K5")));
+        Assert.Equal(CellValue.Num(1), plain["K3"]);
+
+        // The arrows alone hide nothing.
+        plain.Sheet.Unknown.Elements.Add(new UnknownElement("autoFilter", FilterOf("<filterColumn colId=\"0\" hiddenButton=\"1\"/>")));
+        Done(plain.Editor.FillDown(0, Range("K1:K6")));
+    }
+
+    // Asked of Excel 16.0 build 20625 on 2026-12-28 with the numbers of the cells' addresses: one row or column of a target stands for as many as are copied.
+    [Theory]
+    [InlineData("A1:C1", "J30:J33", "J30:L33")]
+    [InlineData("A1:A3", "J30:M30", "J30:M32")]
+    [InlineData("A1:B2", "J30:J33", "J30:K33")]
+    [InlineData("A1:B2", "J30:M30", "J30:M31")]
+    [InlineData("A1:B2", "J30:J32", "J30:K31")]
+    [InlineData("A1:B2", "J30:M32", "J30:K31")]
+    [InlineData("A1:C1", "J30:K33", "J30:L30")]
+    [InlineData("A1:C1", "J30:M33", "J30:L30")]
+    [InlineData("A1:C1", "J30:O31", "J30:O31")]
+    [InlineData("A1:A3", "J30:K33", "J30:J32")]
+    [InlineData("A1:C1", "J30:J33", "J30:J32", PasteWhat.Transposed)]
+    [InlineData("A1:C1", "J30:O31", "J30:J32", PasteWhat.Transposed)]
+    [InlineData("A1:B2", "J30:M30", "J30:M31", PasteWhat.Transposed)]
+    [InlineData("A1:C1", "J30:J33", "J30:L33", PasteWhat.Values)]
+    [InlineData("A1:C1", "J30:J33", "J30:L33", PasteWhat.Formulas)]
+    public void OneRowOrColumnOfTheTargetStandsForAll(string cells, string target, string filled, PasteWhat what = PasteWhat.All)
+    {
+        var workbook = new Workbook();
+        workbook.AddSheet("Sheet1");
+        var book = new EditBook(workbook);
+        var (source, area) = (Range(cells), Range(filled));
+        for (var row = 0; row < 3; row++)
+        {
+            for (var col = 0; col < 3; col++)
+            {
+                Done(book.Editor.SetValues(0, new CellRef(row, col), EditBook.Row((row * 10) + col + 1)));
+            }
+        }
+
+        Done(Copy(book, cells, target, what));
+
+        for (var row = 28; row < 36; row++)
+        {
+            for (var col = 8; col < 17; col++)
+            {
+                var (down, right) = (row - area.First.Row, col - area.First.Col);
+                (down, right) = what == PasteWhat.Transposed ? (right, down) : (down, right);
+                Assert.Equal(area.Contains(new CellRef(row, col)) ? CellValue.Num((down % source.Rows * 10) + (right % source.Columns) + 1) : default, book.Sheet.Cells.Get(row, col));
+            }
+        }
+    }
+
+    // On its own sheet a name means the same everywhere, and one of the workbook does on every sheet that has none of that name.
+    [Fact]
+    public void AFormulaWithANameIsCopiedWhereTheNameMeansTheSame()
+    {
+        var book = WithRates("Rate*2");
+        Done(Copy(book, "J5", "J8"));
+        Done(book.Formula("J6", "Everywhere+Sheet1!Rate"));
+        Done(Copy(book, "J6", "A1", toSheet: 1));
+        book.Run();
+
+        Assert.Equal((CellValue.Num(20), "Everywhere+Sheet1!Rate", CellValue.Num(17)), (book["J8"], book.Workbook.Sheets[1].FormulaText(At("A1")), book.Workbook.Sheets[1].Cells.Get(0, 0)));
+        HistoryTests.AssertCalculated(book);
+    }
+
+    // One cell can stand for tens of millions. What is too much is refused before anything is listed.
+    [Theory]
+    [InlineData("A1+1", "K:BG")]
+    [InlineData("A1+1", "K:WRV")]
+    [InlineData("Sheet2!A1+1", "K:AX")]
+    [InlineData("Sheet2!A1+1", "K:M")]
+    [InlineData("A1+1", "K:AX")]
+    [InlineData("A1+1", null)]
+    public void TooManyFormulasAreRefusedAtOnce(string formula, string? columns)
+    {
+        var book = Many(formula, 10);
+
+        var (outcome, milliseconds, bytes) = Measured(() => columns is null ? book.Editor.FillDown(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)))
+            : Copy(book, "B1", columns.Replace(":", "1:", StringComparison.Ordinal) + CellRef.MaxRows.ToString(CultureInfo.InvariantCulture)));
+
+        Assert.Equal((EditRefusal.TooLarge, 0), (outcome.Refusal, book.Editor.HistorySteps));
+        Assert.InRange(milliseconds, 0, 1_000);
+        Assert.InRange(bytes, 0, 200L << 20);
+    }
+
+    // What is allowed has a bound too: a column of formulas of their own, and some of shared ones.
+    [Theory]
+    [InlineData("Sheet2!A1+1", "K:K")]
+    [InlineData("A1+1", "K:N")]
+    public void AColumnOfFormulasIsFilledInTime(string formula, string columns)
+    {
+        var book = Many(formula, 1);
+
+        var (outcome, milliseconds, bytes) = Measured(() => Copy(book, "B1", columns.Replace(":", "1:", StringComparison.Ordinal) + CellRef.MaxRows.ToString(CultureInfo.InvariantCulture)));
+
+        Done(outcome);
+        Assert.Equal(formula.Replace("A1", "J" + CellRef.MaxRows, StringComparison.Ordinal), book.FormulaOf("K" + CellRef.MaxRows));
+        Assert.InRange(milliseconds, 0, 15_000);
+        Assert.InRange(bytes, 0, 3L << 30);
+    }
+
+    [Theory]
+    [InlineData("Item ")]
+    [InlineData("text")]
+    public void ALongSeriesOfTextsIsFilledInTime(string text)
+    {
+        const int Rows = 80_000;
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("Sheet1");
+        for (var row = 0; row < Rows; row++)
+        {
+            sheet.Cells.Set(row, 0, CellValue.Str(text + (text == "text" ? string.Empty : (row + 1).ToString(CultureInfo.InvariantCulture))));
+        }
+
+        workbook.MarkClean();
+        var book = new EditBook(workbook, new EditOptions(AllowUnrecorded: true));
+
+        var (outcome, milliseconds, bytes) = Measured(() => book.Editor.Fill(0, Range("A1:A" + Rows), Range("A1:A" + (Rows + 10)), s_english));
+
+        Done(outcome);
+        Assert.Equal(CellValue.Str(text == "text" ? text : text + (Rows + 10)), book["A" + (Rows + 10)]);
+        Assert.InRange(milliseconds, 0, 3_000);
+        Assert.InRange(bytes, 0, 1L << 30);
+    }
+
+    private static (EditOutcome Outcome, double Milliseconds, long Bytes) Measured(Func<EditOutcome> edit)
+    {
+        var (watch, before) = (Stopwatch.StartNew(), GC.GetAllocatedBytesForCurrentThread());
+        var outcome = edit();
+        var (time, bytes) = (watch.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{time:F0} ms, {bytes >> 20} MiB");
+        return (outcome, time, bytes);
+    }
+
+    // The formula stands in B1, and in the cells beside it.
+    private static EditBook Many(string formula, int count)
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("Sheet1");
+        workbook.AddSheet("Sheet2");
+        for (var i = 0; i < count; i++)
+        {
+            sheet.SetFormula(new CellRef(0, i + 1), formula);
+        }
+
+        workbook.MarkClean();
+        return new EditBook(workbook, new EditOptions(AllowUnrecorded: true));
+    }
+
     // A value that is pasted is one for good: it is only taken when it is right.
     [Fact]
     public void AValueIsPastedOnceItIsCalculated()
@@ -316,6 +492,80 @@ public sealed class FillTests
         change(book);
         return book;
     }
+
+    // Rate is 10 on the first sheet and 99 elsewhere, Own is another one on the second sheet, and Everywhere is 7.
+    private static void WithRate(EditBook book)
+    {
+        foreach (var (name, sheet, value) in ((string, int?, string)[])[("Rate", 0, "10"), ("Rate", null, "99"), ("Own", null, "1"), ("Own", 1, "2"), ("Everywhere", null, "7")])
+        {
+            book.Workbook.Names.Add(new DefinedName(name, sheet, value, false, []));
+        }
+
+        book.Calculator.Reset();
+    }
+
+    private static void WithArray(EditBook book, string formula)
+    {
+        var id = book.Sheet.Formulas.Add(new CellFormula(FormulaKind.Array, formula, At("J5"), Range("J5:J6"), []));
+        book.Sheet.Cells.SetFormula(4, 9, id);
+        book.Calculator.Reset();
+        book.Run();
+    }
+
+    private static EditBook WithRates(string formula, bool isShared = false) => With(book =>
+    {
+        WithRate(book);
+        Done(book.Formula("J5", formula));
+        if (isShared)
+        {
+            Done(book.Editor.FillDown(0, Range("J5:J8")));
+        }
+
+        book.Run();
+    });
+
+    private static EditBook WithRule(string formula) => With(book =>
+    {
+        WithRate(book);
+        book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K5")], [new ConditionalRule("expression", 9, null, false, null, [formula], [], null)]));
+    });
+
+    private static EditBook WithScale(string limit) => With(book =>
+    {
+        WithRate(book);
+        book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K5")], [new ConditionalRule("colorScale", 9, null, false, null, [], [],
+            $"<colorScale xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cfvo type=\"min\"/><cfvo type=\"formula\" val=\"{limit}\"/><color rgb=\"FFFF0000\"/><color rgb=\"FF00FF00\"/></colorScale>")]));
+    });
+
+    private static string FilterOf(string columns) => $"<autoFilter ref=\"K1:K6\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{columns}</autoFilter>";
+
+    // A list in K1:K6 of which a filter hides the rows 3, 4 and 6.
+    private static EditBook Filtered(string? element = null) => With(book =>
+    {
+        for (var row = 1; row <= 6; row++)
+        {
+            Done(book.Set("K" + row, row));
+        }
+
+        Done(book.Editor.SetHidden(0, 2, 2, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(0, 5, 1, rows: true, hidden: true));
+        book.Sheet.Unknown.Elements.Add(element is null
+            ? new UnknownElement("autoFilter", FilterOf("<filterColumn colId=\"0\"><filters><filter val=\"2\"/><filter val=\"5\"/></filters></filterColumn>"))
+            : new UnknownElement("sheetPr", element));
+        book.Run();
+    });
+
+    private static EditBook FilteredTable() => WithTableAnd(book =>
+    {
+        Done(book.Editor.SetHidden(0, 2, 1, rows: true, hidden: true));
+        var table = book.Sheet.Tables[0];
+        const string Filter = "<filterColumn colId=\"0\"><filters><filter val=\"1\"/></filters></filterColumn>";
+        var root = System.Xml.Linq.XElement.Parse(table.Xml);
+        var ns = root.Name.Namespace;
+        System.Xml.Linq.Extensions.Remove(root.Elements(ns + "autoFilter"));
+        root.AddFirst(new System.Xml.Linq.XElement(ns + "autoFilter", new System.Xml.Linq.XAttribute("ref", "A1:B4"), System.Xml.Linq.XElement.Parse(Filter.Replace("<filterColumn", $"<filterColumn xmlns=\"{ns}\"", StringComparison.Ordinal))));
+        book.Sheet.Tables[0] = table with { Xml = root.ToString() };
+    });
 
     private static EditBook Stale()
     {

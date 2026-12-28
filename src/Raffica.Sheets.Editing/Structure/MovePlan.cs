@@ -113,7 +113,7 @@ internal sealed class MovePlan
                     return EditRefusal.CannotMove;
                 }
 
-                if (_places.LeavesSheet && CopiedRules.Take(_from, _to, _tiling, formats, validations) is var taken and not EditRefusal.None)
+                if (_places.LeavesSheet && CopiedRules.Take(_from, _to, _tiling, new SheetNames(_workbook, _from, _to), formats, validations) is var taken and not EditRefusal.None)
                 {
                     return taken;
                 }

@@ -115,10 +115,10 @@ internal sealed class SeriesFill
     }
 
     /// <summary>The cells that go on together from a place on: of one kind, with nothing but empty ones between them. None when the first of them is no series.</summary>
-    private static (CellSort Sort, List<int> Places, List<SeriesReading[]>? Readings) GroupFrom(IReadOnlyList<SeriesCell> cells, int first, bool germanFirst)
+    private static (CellSort Sort, List<int> Places, List<List<SeriesReading>>? Readings) GroupFrom(IReadOnlyList<SeriesCell> cells, int first, bool germanFirst)
     {
         var sort = SortOf(cells[first]);
-        var readings = sort == CellSort.Text ? SeriesText.Read(cells[first].Value.Text!, germanFirst).ConvertAll(way => (SeriesReading[])[way]) : null;
+        var readings = sort == CellSort.Text ? SeriesText.Read(cells[first].Value.Text!, germanFirst).ConvertAll(way => (List<SeriesReading>)[way]) : null;
         if (sort is CellSort.None or CellSort.Empty || readings?.Count == 0)
         {
             return (sort, [], null);
@@ -144,7 +144,7 @@ internal sealed class SeriesFill
         return (sort, places, readings);
     }
 
-    private void Continue(CellSort sort, List<int> places, List<SeriesReading[]>? readings)
+    private void Continue(CellSort sort, List<int> places, List<List<SeriesReading>>? readings)
     {
         var (first, length) = (places[0], places[^1] - places[0] + 1);
 
@@ -170,16 +170,27 @@ internal sealed class SeriesFill
     }
 
     /// <summary>Goes on with the ways that the texts so far and the next one have in common. False without one: then the next text begins a new series.</summary>
-    private static bool TryJoin(List<SeriesReading[]> readings, List<SeriesReading> next)
+    private static bool TryJoin(List<List<SeriesReading>> readings, List<SeriesReading> next)
     {
-        var joined = readings.Select(way => next.Find(each => each.Key == way[0].Key) is { } same ? (SeriesReading[])[.. way, same] : null).OfType<SeriesReading[]>().ToList();
-        if (joined.Count > 0)
+        var same = readings.ConvertAll(way => next.Find(each => each.Key == way[0].Key));
+        if (same.TrueForAll(each => each is null))
         {
-            readings.Clear();
-            readings.AddRange(joined);
+            return false;
         }
 
-        return joined.Count > 0;
+        for (var i = readings.Count - 1; i >= 0; i--)
+        {
+            if (same[i] is { } reading)
+            {
+                readings[i].Add(reading);
+            }
+            else
+            {
+                readings.RemoveAt(i);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The line through numbers: the one closest to all of them when they do not lie on one, and then gaps are filled too.</summary>
@@ -274,11 +285,11 @@ internal sealed class SeriesFill
         }
     }
 
-    private static Func<long, CellValue?>? TextLine(long[] at, SeriesReading[] cells)
+    private static Func<long, CellValue?>? TextLine(long[] at, List<SeriesReading> cells)
     {
         var (first, digits) = (cells[0], cells.Max(cell => cell.Digits));
         var (goesRound, step) = (first.Modulus is > 0 and <= 400, 1L);
-        if (cells.Length > 1)
+        if (cells.Count > 1)
         {
             long[] values = [.. cells.Select(cell => cell.Value)];
             if (first.Modulus > 0 && !goesRound && values[1] - values[0] is var far && Math.Abs(far) > first.Modulus / 2)

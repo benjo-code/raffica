@@ -125,6 +125,14 @@ internal static class RuleLists
         return true;
     }
 
+    /// <summary>The formulas among the limits in the XML of a rule. False when it cannot be read.</summary>
+    public static bool TryLimits(string? xml, out List<string> formulas)
+    {
+        var isRead = Limits.TryRead(xml, out var limits);
+        formulas = limits.Formulas;
+        return isRead;
+    }
+
     /// <summary>The formulas among the limits of a colour scale, data bar or icon set.</summary>
     private sealed class Limits
     {

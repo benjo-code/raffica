@@ -59,6 +59,9 @@ public sealed class MoveTests
         ["a function of an add-in"] = (EditRefusal.CannotMove, () => WithFormula("Sheet2!MyFn(K5)"), book => Move(book, "K5", "M5")),
         ["a range that stands for one cell"] = (EditRefusal.CannotMove, () => WithFormula("K5:K9*2"), book => Move(book, "K5:K9", "M5")),
         ["one on another sheet"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Sheets[1].SetFormula(At("A3"), "Sheet1!K5:K9*2")), book => Move(book, "K5:K9", "M5")),
+        ["a name that the other sheet has too"] = (EditRefusal.CannotMove, () => With(book => { WithOwn(book); Done(book.Formula("K5", "Own*2")); }), book => Move(book, "K5", "A1", 1)),
+        ["a rule with a name that the other sheet has too"] = (EditRefusal.CannotMove, () => With(book => { WithOwn(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Own>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
+        ["a rule with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { book.Workbook.Names.Add(new DefinedName("Rate", 0, "10", false, [])); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Rate>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
         ["a name with half of its dollar signs"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Names.Add(new DefinedName("Half", null, "Sheet1!$K$5:K6", false, []))), book => Move(book, "K5:K6", "M5", 1)),
     };
 
@@ -94,6 +97,22 @@ public sealed class MoveTests
         Done(Move(book, "N9", "C9", 1));
         Assert.Equal(("Sheet2!C9+$N$10+SUM(N10:N10)+Five+A7", "Sheet2!C9*2", "Sheet2!$C$9"), (book.FormulaOf("K1"), book.Workbook.Sheets[1].FormulaText(At("A2")), book.Workbook.Names[0].Formula));
         book.Run();
+        HistoryTests.AssertCalculated(book);
+    }
+
+    // One of the sheet that the cells leave is named with it, so the other sheet may have the same.
+    [Fact]
+    public void ANameOfTheSheetIsFollowedToAnotherOne()
+    {
+        var book = Sample();
+        WithOwn(book);
+        book.Workbook.Names.Add(new DefinedName("Own", 0, "10", false, []));
+        book.Calculator.Reset();
+        Done(book.Formula("K5", "Own*2"));
+        Done(Move(book, "K5", "A1", 1));
+        book.Run();
+
+        Assert.Equal(("Sheet1!Own*2", CellValue.Num(20)), (book.Workbook.Sheets[1].FormulaText(At("A1")), book.Workbook.Sheets[1].Cells.Get(0, 0)));
         HistoryTests.AssertCalculated(book);
     }
 
@@ -163,7 +182,7 @@ public sealed class MoveTests
     // Nothing is pushed off by a move, no formula is typed and no value is taken for right.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.WouldPushCellsOff]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.WouldPushCellsOff]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
     // The rules and validations that stay, when C5:E9 moves to J12 (probed; what is no cell there reads as Excel writes it).
@@ -467,6 +486,14 @@ public sealed class MoveTests
 
     // The formula is in J5.
     private static EditBook WithFormula(string formula) => With(book => book.Sheet.SetFormula(At("J5"), formula));
+
+    // Own is 1, and 2 on the second sheet.
+    private static void WithOwn(EditBook book)
+    {
+        book.Workbook.Names.Add(new DefinedName("Own", null, "1", false, []));
+        book.Workbook.Names.Add(new DefinedName("Own", 1, "2", false, []));
+        book.Calculator.Reset();
+    }
 
     private static EditBook WithTableAnd(Action<EditBook> change)
     {

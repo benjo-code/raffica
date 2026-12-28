@@ -19,9 +19,10 @@ internal static class CopiedRules
     /// <param name="from">The sheet of the copied cells.</param>
     /// <param name="to">The sheet they go to.</param>
     /// <param name="tiling">The cells, and those they go to.</param>
+    /// <param name="names">The names that mean something else on the other sheet.</param>
     /// <param name="isFill">Whether the cells are filled on, so that the copies belong to their rules.</param>
     /// <param name="formats">The colour rules of the target sheet afterwards.</param>
-    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, bool isFill, out List<ConditionalFormat> formats)
+    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, bool isFill, out List<ConditionalFormat> formats)
     {
         if (HasPivotRule(from, tiling.Source))
         {
@@ -32,7 +33,7 @@ internal static class CopiedRules
         var refusal = Paste([.. from.ConditionalFormats], from == to ? null : [.. to.ConditionalFormats], tiling, format => format.Ranges, With,
             (format, images) => isFill || images.Exists(image => format.Ranges.Any(image.Overlaps)), out var kept, out var added);
         formats = [.. kept, .. Behind(to, added)];
-        return refusal;
+        return refusal != EditRefusal.None ? refusal : added.Exists(format => Has(format, names)) ? EditRefusal.CannotMove : EditRefusal.None;
     }
 
     /// <summary>
@@ -41,9 +42,10 @@ internal static class CopiedRules
     /// <param name="from">The sheet that the cells leave.</param>
     /// <param name="to">The one they come to.</param>
     /// <param name="tiling">The cells and their places there.</param>
+    /// <param name="names">The names that mean something else there.</param>
     /// <param name="formats">The colour rules that the sheet has besides; those of the cells are added.</param>
     /// <param name="validations">Its validations.</param>
-    public static EditRefusal Take(Worksheet from, Worksheet to, Tiling tiling, List<ConditionalFormat> formats, List<DataValidation> validations)
+    public static EditRefusal Take(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, List<ConditionalFormat> formats, List<DataValidation> validations)
     {
         if (HasPivotRule(from, tiling.Source))
         {
@@ -61,7 +63,8 @@ internal static class CopiedRules
 
         // Excel keeps a rule that reads another sheet in a part of the file that Sheets does not write.
         if (added.SelectMany(format => format.Rules).Any(rule => rule.Formulas.Any(NamesSheet) || (rule.ChildXml is { } xml && NamesSheet(xml)))
-            || addedValidations.Exists(validation => NamesSheet(validation.Formula1) || NamesSheet(validation.Formula2)))
+            || addedValidations.Exists(validation => NamesSheet(validation.Formula1) || NamesSheet(validation.Formula2))
+            || added.Exists(format => Has(format, names)) || addedValidations.Exists(validation => Has(validation, names)))
         {
             return EditRefusal.CannotMove;
         }
@@ -72,6 +75,11 @@ internal static class CopiedRules
     }
 
     private static bool NamesSheet(string? formula) => formula?.Contains('!') == true;
+
+    private static bool Has(ConditionalFormat format, SheetNames names) =>
+        !names.IsEmpty && format.Rules.Any(rule => rule.Formulas.Any(names.AreIn) || !RuleLists.TryLimits(rule.ChildXml, out var limits) || limits.Exists(names.AreIn));
+
+    private static bool Has(DataValidation validation, SheetNames names) => names.AreIn(validation.Formula1) || names.AreIn(validation.Formula2);
 
     // A rule of a pivot table belongs to its cells there.
     private static bool HasPivotRule(Worksheet sheet, CellRange range) =>
@@ -90,11 +98,11 @@ internal static class CopiedRules
         return added.ConvertAll(format => format with { Rules = [.. format.Rules.Select(rule => rule with { Priority = ranks[rule] })] });
     }
 
-    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, out List<DataValidation> validations)
+    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, out List<DataValidation> validations)
     {
         var refusal = Paste([.. from.Validations], from == to ? null : [.. to.Validations], tiling, validation => validation.Ranges, With, (_, _) => true, out var kept, out var added);
         validations = [.. kept, .. added];
-        return refusal;
+        return refusal != EditRefusal.None ? refusal : added.Exists(validation => Has(validation, names)) ? EditRefusal.CannotMove : EditRefusal.None;
     }
 
     /// <summary>The links of a sheet with those of copied cells. One of the target goes with its last cell, and otherwise only where a new one is.</summary>

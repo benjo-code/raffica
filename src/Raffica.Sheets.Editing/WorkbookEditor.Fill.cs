@@ -7,8 +7,9 @@ namespace Raffica.Sheets.Editing;
 public sealed partial class WorkbookEditor
 {
     /// <summary>
-    /// Copies cells. A target that is a multiple of them in both directions is filled with copies; otherwise its first cell says where the only one goes. References of
-    /// formulas that are not fixed shift with them. The values are read before the first one is written, so source and target may overlap.
+    /// Copies cells. A target that is a multiple of them in both directions is filled with copies, and one row or column of it stands for as many as the cells have;
+    /// otherwise its first cell says where the only one goes. References of formulas that are not fixed shift with them. The values are read before the first one is
+    /// written, so source and target may overlap.
     /// </summary>
     /// <param name="sheet">The place of the sheet with the cells.</param>
     /// <param name="source">The cells.</param>
@@ -25,15 +26,14 @@ public sealed partial class WorkbookEditor
         var (from, to) = (SheetAt(sheet, source), SheetAt(toSheet, target));
         var isTransposed = what == PasteWhat.Transposed;
         var (rows, columns) = isTransposed ? (source.Columns, source.Rows) : (source.Rows, source.Columns);
-        if (target.Rows % rows != 0 || target.Columns % columns != 0)
+        var isFilled = (target.Rows == 1 || target.Rows % rows == 0) && (target.Columns == 1 || target.Columns % columns == 0);
+        var (height, width) = isFilled ? (Math.Max(target.Rows, rows), Math.Max(target.Columns, columns)) : (rows, columns);
+        if (height > CellRef.MaxRows - target.First.Row || width > CellRef.MaxColumns - target.First.Col)
         {
-            if (rows > CellRef.MaxRows - target.First.Row || columns > CellRef.MaxColumns - target.First.Col)
-            {
-                return EditOutcome.Refused(EditRefusal.TooLarge);
-            }
-
-            target = target with { Last = new CellRef(target.First.Row + rows - 1, target.First.Col + columns - 1) };
+            return EditOutcome.Refused(EditRefusal.TooLarge);
         }
+
+        target = target with { Last = new CellRef(target.First.Row + height - 1, target.First.Col + width - 1) };
 
         return from == to && target == source && what is not (PasteWhat.Values or PasteWhat.Transposed) ? EditOutcome.Refused(EditRefusal.Nothing)
             : MakeCopy(from, to, new Tiling(source, target, isTransposed), target, what);
@@ -90,12 +90,7 @@ public sealed partial class WorkbookEditor
     private EditOutcome MakeCopy(Worksheet from, Worksheet to, Tiling tiling, CellRange changed, PasteWhat what, bool isFill = false, SeriesOrder? series = null)
     {
         var plan = new CopyPlan(workbook, calculator, from, to, tiling, what, isFill, series);
-        if (plan.Make() is var refusal and not EditRefusal.None)
-        {
-            return EditOutcome.Refused(refusal);
-        }
-
-        var (cells, blocks) = plan.Room();
-        return HasRoom(to, tiling.Target, cells, Math.Min(blocks, BlocksOf(tiling.Target))) ? Edit([(to.Index, changed)], [to.Index], plan.Apply) : EditOutcome.Refused(EditRefusal.TooLarge);
+        var refusal = plan.Make(cells => HasRoom(to, tiling.Target, cells, Math.Min(cells, BlocksOf(tiling.Target))));
+        return refusal == EditRefusal.None ? Edit([(to.Index, changed)], [to.Index], plan.Apply) : EditOutcome.Refused(refusal);
     }
 }

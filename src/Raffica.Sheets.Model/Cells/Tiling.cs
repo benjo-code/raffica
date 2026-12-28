@@ -61,6 +61,19 @@ internal sealed class Tiling
         return Count(rows, Rows, Target.Rows, joined) * Count(columns, Columns, Target.Columns, joined);
     }
 
+    /// <summary>How many cells of the target belong to one of the source.</summary>
+    public long CountImages(CellRef source)
+    {
+        var (rows, columns) = Offsets(new CellRange(source, source));
+        return Count(rows.First, Rows, _origin.Row, (Target.First.Row, Target.Last.Row)) * Count(columns.First, Columns, _origin.Col, (Target.First.Col, Target.Last.Col));
+    }
+
+    private static long Count(int offset, int size, int origin, (int First, int Last) target)
+    {
+        var first = target.First + Place(origin + offset - target.First, size);
+        return first > target.Last ? 0 : ((target.Last - first) / size) + 1L;
+    }
+
     private static long Count((int First, int Last) part, int size, int length, bool joined) =>
         joined && part.First == 0 && part.Last == size - 1 ? 1 : (length / size) + 2L;
 

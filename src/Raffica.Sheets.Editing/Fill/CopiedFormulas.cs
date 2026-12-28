@@ -1,3 +1,4 @@
+using Raffica.Sheets.Editing.Structure;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 
@@ -10,10 +11,17 @@ namespace Raffica.Sheets.Editing.Fill;
 /// <param name="from">The sheet that is copied from.</param>
 /// <param name="tiling">Where the cells go.</param>
 /// <param name="isLeftOut">Which cells of the target get none.</param>
-internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef, bool> isLeftOut)
+/// <param name="names">The names that mean something else where the cells go.</param>
+internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef, bool> isLeftOut, SheetNames names)
 {
+    // Each cell with a formula is listed here, and then known to the calculator. Those with a text of their own take several times as much.
+    private const long MostCells = 5_000_000;
+    private const long MostTexts = 2_000_000;
+
     // An array formula is looked at for each cell that is typed into.
     private const int MostArrays = 100_000;
+
+    private long _texts;
 
     private readonly TransposedReferences _transposed = new(from.Name, tiling.Source);
 
@@ -29,14 +37,20 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     {
         foreach (var (id, range) in from.ArrayRanges())
         {
-            if (Structure.Rectangles.Common(range, tiling.Source) is { } part && PlaceArray(id, range, part) is var refusal and not EditRefusal.None)
+            if (Rectangles.Common(range, tiling.Source) is { } part && PlaceArray(id, range, part) is var refusal and not EditRefusal.None)
             {
                 return refusal;
             }
         }
 
+        var cells = from.FormulaCells(tiling.Source);
+        if (cells.Sum(tiling.CountImages) > MostCells)
+        {
+            return EditRefusal.TooLarge;
+        }
+
         var shared = new Dictionary<int, List<CellRef>>();
-        foreach (var cell in from.FormulaCells(tiling.Source))
+        foreach (var cell in cells)
         {
             var id = from.Cells.Formula(cell.Row, cell.Col);
             var more = from.Formulas.At(id).More;
@@ -81,6 +95,11 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     {
         var formula = from.Formulas[id];
         if (formula.Kind == FormulaKind.DataTable || (tiling.IsTransposed && part.First != range.First && !from.IsDynamicArray(range.First)))
+        {
+            return EditRefusal.CannotMove;
+        }
+
+        if (names.AreIn(formula.Text))
         {
             return EditRefusal.CannotMove;
         }
@@ -139,9 +158,20 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
             return EditRefusal.None;
         }
 
+        if (names.AreIn(text))
+        {
+            return EditRefusal.CannotMove;
+        }
+
         if (tiling.IsTransposed || targets.Count == 1 || !CanBeShared(text) || !CornersOf(targets).All(corner => FormulaShift.Shift(text, corner.Row - at.Row, corner.Col - at.Col) is var there
             && CanBeShared(there) && there.Length <= FormulaLimits.Length))
         {
+            _texts += targets.Count;
+            if (_texts > MostTexts)
+            {
+                return EditRefusal.TooLarge;
+            }
+
             foreach (var to in targets)
             {
                 var own = string.Empty;

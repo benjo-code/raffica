@@ -32,7 +32,7 @@ public enum EditRefusal
 
     /// <summary>
     /// The sheet holds something with positions that cannot be moved, or cut: formats are not cleared where a newer rule, validation or data bar of Excel applies, whose
-    /// ranges Sheets keeps as they are.
+    /// ranges Sheets keeps as they are. Also for what would mean something else at its new place, such as a formula with a name that is limited to a sheet.
     /// </summary>
     CannotMove,
 
@@ -44,6 +44,9 @@ public enum EditRefusal
 
     /// <summary>Values are copied of formulas whose results are not calculated, or cannot be: they would stay wrong for good.</summary>
     NotCalculated,
+
+    /// <summary>Cells would be copied from, or over, rows that a filter hides.</summary>
+    HiddenByFilter,
 
     /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>
     Nothing,

@@ -39,5 +39,19 @@ What Raffica Sheets makes of a sheet when cells are moved, copied, pasted or fil
 | A part of a formula that fills other cells is moved | does nothing, without a word | refuses |
 | The first cell of such a formula is moved alone | forgets its results | keeps them until they are calculated again |
 | Whole rows or columns are moved out of a filter | cuts the hidden name `_FilterDatabase`, not the filter | leaves both |
+| Cells with notes or comments are copied | copies these too | leaves them behind without a word: Sheets keeps notes in the file and does not know them |
+| A formula is copied to so many cells that more than 5,000,000 would have one, or 2,000,000 one with a text of its own (it names a sheet, or is turned) | does it | refuses (`TooLarge`) |
 
 Not among the edits of this folder: a rule for `J1:K30` that reads `C1` (`C1>1`), when `C5:E9` moves to `J12`. Excel leaves `C5` in the rule for `J5:K9`, whose cells have moved; Sheets writes `J12` there, as Excel does everywhere else.
+
+## Not asked of Excel
+
+| Case | Sheets |
+|---|---|
+| Cells are copied or filled from, or over, rows that a filter hides | refuses (`HiddenByFilter`), for every hidden row of a filtered sheet: a file does not say which of them the filter hides. Rows hidden by hand without a filter are copied and filled |
+| Cells are moved from, or over, such rows | moves them like all others |
+| A formula, a rule or a validation with a name that is limited to one of the two sheets is copied to the other | refuses (`CannotMove`): the name would mean something else there, or nothing |
+| Such a formula is moved, and the name is one of the workbook that the other sheet has too | refuses (`CannotMove`); a name of the sheet that it leaves is written with that sheet, as Excel does it (`testdata/sheets-shifts`) |
+| A filter with a condition is moved up or down with all its cells, but not with whole rows | refuses (`CannotMove`) |
+| A formula that fills other cells is moved to another sheet | does it; Excel ends itself when a script asks (see above) |
+| Notes and comments of copied cells | what the table above says of Excel is known from its use, not from an answer in this folder |

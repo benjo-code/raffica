@@ -27,6 +27,7 @@ internal sealed class CopyPlan
     private readonly SeriesOrder? _series;
     private readonly bool _isFill;
     private readonly Func<CellRef, bool> _isLeftOut;
+    private readonly SheetNames _names;
     private readonly CopiedFormulas _formulas;
     private readonly HashSet<CellRef> _filled = [];
 
@@ -51,7 +52,8 @@ internal sealed class CopyPlan
 
         // What is pasted without merged ranges leaves the cells under those of the target empty.
         _isLeftOut = what is PasteWhat.Values or PasteWhat.Formulas && to.IsLoaded ? WorkbookEditor.CoveredIn(to, tiling.Target) : _ => false;
-        _formulas = new CopiedFormulas(from, tiling, _isLeftOut);
+        _names = new SheetNames(workbook, from, to);
+        _formulas = new CopiedFormulas(from, tiling, _isLeftOut, _names);
     }
 
     private bool TakesAll => _what is PasteWhat.All or PasteWhat.Transposed;
@@ -63,7 +65,8 @@ internal sealed class CopyPlan
     private PasteParts Parts => TakesAll ? PasteParts.All : TakesLooks ? PasteParts.Looks : PasteParts.Contents;
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
-    public EditRefusal Make()
+    /// <param name="hasRoom">Whether the target may get so many cells. It is asked before anything is listed for each of them.</param>
+    public EditRefusal Make(Func<long, bool> hasRoom)
     {
         if (!_from.IsLoaded || !_to.IsLoaded)
         {
@@ -76,7 +79,12 @@ internal sealed class CopyPlan
             return EditRefusal.LostFormulas;
         }
 
-        foreach (var step in (Func<EditRefusal>[])[CheckTarget, PlaceMerges, TakeValues, PlaceFormulas, PlaceLists])
+        if (FilteredRows.AreIn(_from, _tiling.Source) || FilteredRows.AreIn(_to, _tiling.Target))
+        {
+            return EditRefusal.HiddenByFilter;
+        }
+
+        foreach (var step in (Func<EditRefusal>[])[CheckTarget, PlaceMerges, TakeValues, () => hasRoom(CellsNeeded()) ? EditRefusal.None : EditRefusal.TooLarge, PlaceFormulas, PlaceLists])
         {
             if (step() is var refusal and not EditRefusal.None)
             {
@@ -84,14 +92,14 @@ internal sealed class CopyPlan
             }
         }
 
-        _cells = new CopiedCells(_from, _tiling.Source);
         return EditRefusal.None;
     }
 
-    /// <summary>At most how many cells and blocks of cells the target gets.</summary>
-    public (long Cells, long Blocks) Room()
+    // At most how many cells the target gets.
+    private long CellsNeeded()
     {
-        var stored = _cells!.Stored().ToList();
+        _cells = new CopiedCells(_from, _tiling.Source);
+        var stored = _cells.Stored().ToList();
         var cells = _to.CellsToPaste(_cells, _tiling, Parts, stored.Count);
         if (_series is { } series)
         {
@@ -99,7 +107,7 @@ internal sealed class CopyPlan
             cells += (long)Lanes(stored, series).Count * (series.AlongRows ? _tiling.Target.Rows : _tiling.Target.Columns);
         }
 
-        return (cells, cells);
+        return cells;
     }
 
     public void Apply()
@@ -277,13 +285,13 @@ internal sealed class CopyPlan
             return EditRefusal.None;
         }
 
-        var refusal = CopiedRules.Paste(_from, _to, _tiling, _isFill, out _formats);
+        var refusal = CopiedRules.Paste(_from, _to, _tiling, _names, _isFill, out _formats);
         if (refusal != EditRefusal.None || !TakesAll)
         {
             return refusal;
         }
 
-        refusal = CopiedRules.Paste(_from, _to, _tiling, out _validations);
+        refusal = CopiedRules.Paste(_from, _to, _tiling, _names, out _validations);
         refusal = refusal != EditRefusal.None ? refusal : CopiedRules.Paste(_from, _to, _tiling, out _links);
         return refusal != EditRefusal.None ? refusal : CopiedElements.TryPaste(_from, _to, _tiling, out _elements) ? EditRefusal.None : EditRefusal.CannotMove;
     }

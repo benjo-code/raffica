@@ -17,6 +17,9 @@ internal sealed class FormulaFollower
     // The names that are limited to the sheet that cells leave.
     private readonly IReadOnlySet<string>? _sheetNames;
 
+    // Those of the sheet they come to that would take the place of one of the workbook.
+    private readonly SheetNames? _newNames;
+
     // The names of tables that go, and of those that lose columns with the names of these.
     private readonly List<(string Table, IReadOnlyList<string> Columns)> _lost = [];
 
@@ -28,6 +31,7 @@ internal sealed class FormulaFollower
             : [workbook.Sheets[shift.Sheet].Name];
         _names = [.. names.Concat(names.Select(name => name.Replace("'", "''", StringComparison.Ordinal))).Distinct()];
         _sheetNames = names.Length > 1 ? ReferenceRewrite.NamesOf(workbook, shift.Sheet) : null;
+        _newNames = _sheetNames is null ? null : new SheetNames(ReferenceRewrite.NamesOf(workbook, shift.ToSheet).Except(_sheetNames, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>Notes that a table goes, or that columns of it do. A formula that reads them would name something that is not there, which Excel refuses in a file.</summary>
@@ -49,7 +53,11 @@ internal sealed class FormulaFollower
     }
 
     /// <summary>The formula of something that a move takes along: a cell, a rule, a table. False when it cannot be followed.</summary>
-    public bool TryFollowMoved(string text, out string result) => ReferenceRewrite.TryRewriteMoved(text, _shift, _workbook, out result, _sheetNames);
+    public bool TryFollowMoved(string text, out string result)
+    {
+        result = text;
+        return _newNames?.AreIn(text) != true && ReferenceRewrite.TryRewriteMoved(text, _shift, _workbook, out result, _sheetNames);
+    }
 
     /// <summary>What a defined name stands for after the shift.</summary>
     public bool TryFollow(DefinedName name, out string result)
