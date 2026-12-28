@@ -1187,13 +1187,13 @@ Goal: The formulas of a workbook are calculated as Excel does, only those an edi
 - [x] Results of formulas in the model and in a save, with `fullCalcOnLoad` only where Sheets cannot calculate
 - [x] The parser, the evaluator and 65 functions, checked against expected values from Excel; the function table and the census
 - [x] The dependency graph, incremental recalculation, cycles, spills and array formulas
-- [ ] The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`
+- [x] The recalculation oracle over the corpus, the comparison with Excel and the engine cases of `bench/sheets-bench`
 
 **Acceptance criteria**
 - [ ] In `sheets-bench` on the Linux laptop an edit with few dependents is at most 16 ms on both large workbooks, also as the first edit from the stored values, and a viewport read of 5,000 values at most 2 ms; edits with many dependents are recorded
-- [ ] Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation
-- [ ] The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC), and every function has expected values from Excel in CI
-- [ ] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded)
+- [x] Incremental recalculation equals a full one on every corpus file after seeded edits, also from cached values without a first full calculation – `CorpusCalculationTests` (Raffica.Sheets.Tests, 2,803 tests, 0 failed, 2026-12-28)
+- [x] The engine's values equal Excel's on the generated workbooks (0 unexplained, Windows PC), and every function has expected values from Excel in CI – `sheets-corpus calculate` against Excel's copies: 0 differences on 510,225 and 1,000,000 formulas and the generated workbooks (Windows PC, 2026-12-28); `ExcelFunctionTests` compares the expected values from Excel in CI
+- [x] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded) – `SaveOfResultsTests`; Excel script, `Docs/sheets-excel-check.md`, section The engine (5.3a)
 
 ## Milestone 5.3.2 – Sheets: the editing library (5.3b)
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.1

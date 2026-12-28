@@ -74,9 +74,12 @@ Edits of the first workbook with many dependents, recorded and not judged: a cha
 - A size that depends on its own spill can end as a flagged `#SPILL!`. Many spills of sizes that do not settle are slow (1,000 took 1.7 s, JIT).
 - A file of Excel with `#SPILL!` or `#CALC!` shows `#VALUE!` until a change reaches the cell, unless it asks for a calculation: the rich value records are not read. A calculated error equal to the stored one keeps its value metadata.
 - Typing into a spill is still refused by the model.
+- A run that is paused while an array is written counts that array twice if the next `Run` comes without a change. Within its own size of the bound on filled cells it can then be refused and stay half written and `Stale` until an edit.
+- When a change frees cells, an array without room can stay `Stale` until the next `Run`, although the arrays asked before it took less than was held for them.
 
 **Known limits, cost:**
 - There is no lookup index and there are no prefix sums (5.5).
+- Above about 39,000 cell blocks, the used cells are counted again for each spill that changes its size. 300 such spills in a workbook of 42,000 blocks took 1.4 s with numbers and 20 s with formulas in them (JIT, Windows PC); the run can be paused. To fix before editing ships (5.3b).
 - Texts that results make stay in the pool of the workbook, which never shrinks.
 - `CellsChanged` and `Reset` cannot be paused (about 145 ms for 1,000,000 dependents; `Reset` reads all formulas again). `SORT` cannot be interrupted inside the sort, nor the emptying of the cells of a spill that gets smaller, nor the writing of a large array that is part of a cycle.
 
